@@ -1,0 +1,528 @@
+package stau.metro.ui.results;
+
+import com.intellij.icons.AllIcons;
+import com.intellij.ide.highlighter.JavaFileType;
+import com.intellij.openapi.module.ModuleType;
+import com.intellij.openapi.util.Pair;
+import com.intellij.psi.JavaPsiFacade;
+import com.intellij.psi.PsiClass;
+import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiFile;
+import com.intellij.psi.PsiJavaFile;
+import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import stau.metro.core.MetricLevel;
+import stau.metro.core.Metric;
+import stau.metro.core.MetricDefinition;
+import stau.metro.i18n.MetroBundle;
+import stau.metro.metrics.classes.ClassMetrics;
+import stau.metro.metrics.filetypes.FileTypeMetrics;
+import stau.metro.metrics.methods.MethodMetrics;
+import stau.metro.metrics.modules.ModuleMetrics;
+import stau.metro.metrics.packages.PackageMetrics;
+import stau.metro.profile.MetricInstance;
+import stau.metro.profile.MetricsProfile;
+import stau.metro.profile.MetricsProfileRepository;
+import stau.metro.run.MetricsResult;
+import stau.metro.settings.MetricTableSpecification;
+import stau.metro.testutil.Profiles;
+import stau.metro.testutil.TestMetric;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+
+public class MetricTableModelTest extends BasePlatformTestCase {
+
+    // The profile the results are shown with
+    private static MetricsProfile selectedProfile() {
+        return MetricsProfileRepository.getInstance().getSelectedProfile();
+    }
+
+    public void testElementTextIsTheFileTypeDescriptionOnlyWhenThereIsAnOriginal() {
+        final MetricDefinition files = FileTypeMetrics.NUM_FILES;
+        final MetricsResult results = new MetricsResult();
+        results.postValue(files, "JAVA", 3.0);
+        results.postValue(files, "OTHER", 1.0);
+        results.setOriginalForMeasuredObject("JAVA", JavaFileType.INSTANCE);
+
+        final MetricTableModel model =
+                new MetricTableModel(results, MetricLevel.FILE_TYPE, new MetricTableSpecification(),
+                        selectedProfile());
+
+        int javaRows = 0;
+        int otherRows = 0;
+        for (int row = 0; row < model.getRowCount(); row++) {
+            final Object key = model.getValueAt(row, 0);
+            if ("JAVA".equals(key)) {
+                javaRows++;
+                assertEquals(JavaFileType.INSTANCE.getDescription(), model.getElementText(row, "JAVA"));
+            } else if ("OTHER".equals(key)) {
+                otherRows++;
+                assertEquals("OTHER", model.getElementText(row, "OTHER"));
+            }
+        }
+        assertEquals(1, javaRows);
+        assertEquals(1, otherRows);
+    }
+
+    public void testHasSnapshotForNeedsValuesInBothResults() {
+        final MetricDefinition cc = MethodMetrics.CYCLOMATIC_COMPLEXITY;
+        final MetricDefinition nbd = MethodMetrics.NESTING_DEPTH;
+        final MetricsResult current = new MetricsResult();
+        current.postValue(cc, "A.m()", 3.0);
+        current.postValue(nbd, "A.m()", 2.0);
+        final MetricsResult previous = new MetricsResult();
+        previous.postValue(cc, "A.m()", 1.0);
+        final MetricTableModel model =
+                new MetricTableModel(current, MetricLevel.METHOD, new MetricTableSpecification(), selectedProfile());
+
+        assertFalse(model.hasSnapshotFor(cc));
+        model.setSnapshotResults(previous);
+        assertTrue(model.hasSnapshotFor(cc));
+        assertFalse(model.hasSnapshotFor(nbd));   // the snapshot has no values of it
+
+        final MetricsResult wider = new MetricsResult();
+        wider.postValue(cc, "A.m()", 1.0);
+        wider.postValue(nbd, "A.m()", 1.0);
+        final MetricsResult narrower = new MetricsResult();
+        narrower.postValue(cc, "A.m()", 3.0);
+        final MetricTableModel other = new MetricTableModel(narrower, MetricLevel.METHOD,
+                new MetricTableSpecification(), selectedProfile());
+        other.setSnapshotResults(wider);
+        assertFalse(other.hasSnapshotFor(nbd));   // the current results have no values of it
+    }
+
+    public void testDiffWithMoreMetricsThanCurrentRun() {
+        final MetricDefinition loc = MethodMetrics.LINES_OF_CODE;
+        final MetricDefinition cc = MethodMetrics.CYCLOMATIC_COMPLEXITY;
+        final MetricsResult current = new MetricsResult();
+        current.postValue(loc, "A.m()", 3.0);
+        final MetricsResult previous = new MetricsResult();
+        previous.postValue(loc, "A.m()", 2.0);
+        previous.postValue(cc, "A.m()", 1.0);
+
+        final MetricTableModel model =
+                new MetricTableModel(current, MetricLevel.METHOD, new MetricTableSpecification(), selectedProfile());
+        model.setSnapshotResults(previous);
+
+        assertEquals(3, model.getColumnCount());
+        for (int column = 0; column < model.getColumnCount(); column++) {
+            assertNotNull(model.getColumnName(column));
+            model.getValueAt(0, column);
+        }
+    }
+
+    // What the footer shows: the name of the row in the element column; a value without a snapshot, a pair with one
+    public void testSummaryValuesAreValuesWithoutASnapshotAndPairsWithOne() {
+        final MetricDefinition loc = MethodMetrics.LINES_OF_CODE;
+        final MetricsResult current = new MetricsResult();
+        current.postValue(loc, "A.a()", 3.0);
+        current.postValue(loc, "A.b()", 5.0);
+        final MetricsResult previous = new MetricsResult();
+        previous.postValue(loc, "A.a()", 1.0);
+        previous.postValue(loc, "A.b()", 2.0);
+        final MetricTableModel model =
+                new MetricTableModel(current, MetricLevel.METHOD, new MetricTableSpecification(), selectedProfile());
+        final int column = columns(model).indexOf("method.loc");
+
+        assertEquals(2, model.getRowCount());
+        assertTrue(model.hasSummaryRows());
+        assertEquals(8.0, model.getSummaryValueAt(column, true));
+        assertEquals(4.0, model.getSummaryValueAt(column, false));
+        assertEquals(MetroBundle.message("ui.table.row-total"),
+                model.getSummaryValueAt(model.getElementColumn(), true));
+        assertEquals(MetroBundle.message("ui.table.row-mean"),
+                model.getSummaryValueAt(model.getElementColumn(), false));
+
+        model.setSnapshotResults(previous);
+        assertEquals(Pair.create(8.0, 3.0), model.getSummaryValueAt(column, true));
+        assertEquals(Pair.create(4.0, 1.5), model.getSummaryValueAt(column, false));
+    }
+
+    public void testASingleRowHasNoSummary() {
+        final MetricsResult results = new MetricsResult();
+        results.postValue(MethodMetrics.LINES_OF_CODE, "A.a()", 3.0);
+        final MetricTableModel model =
+                new MetricTableModel(results, MetricLevel.METHOD, new MetricTableSpecification(), selectedProfile());
+        assertFalse(model.hasSummaryRows());
+
+        model.setResults(new MetricsResult());
+        assertFalse(model.hasSummaryRows());
+    }
+
+    public void testElementIconsOfFileTypesAndModules() {
+        final MetricsResult fileTypes = new MetricsResult();
+        fileTypes.postValue(FileTypeMetrics.NUM_FILES, "JAVA", 3.0);
+        fileTypes.postValue(FileTypeMetrics.NUM_FILES, "OTHER", 1.0);
+        fileTypes.setOriginalForMeasuredObject("JAVA", JavaFileType.INSTANCE);
+        final MetricTableModel fileModel = new MetricTableModel(fileTypes, MetricLevel.FILE_TYPE,
+                new MetricTableSpecification(), selectedProfile());
+
+        assertEquals(2, fileModel.getRowCount());
+        for (int row = 0; row < 2; row++) {
+            final Object name = fileModel.getValueAt(row, fileModel.getElementColumn());
+            assertEquals("JAVA".equals(name) ? JavaFileType.INSTANCE.getIcon() : null, fileModel.getElementIcon(row));
+        }
+
+        final MetricsResult modules = new MetricsResult();
+        modules.postValue(ModuleMetrics.LINES_OF_CODE, "m1", 3.0);
+        modules.postValue(ModuleMetrics.LINES_OF_CODE, "m2", 1.0);
+        modules.setOriginalForMeasuredObject("m1", getModule());
+        final MetricTableModel moduleModel = new MetricTableModel(modules, MetricLevel.MODULE,
+                new MetricTableSpecification(), selectedProfile());
+        for (int row = 0; row < 2; row++) {
+            final Object name = moduleModel.getValueAt(row, moduleModel.getElementColumn());
+            assertEquals("m1".equals(name) ? ModuleType.get(getModule()).getIcon() : null,
+                    moduleModel.getElementIcon(row));
+        }
+    }
+
+    private static MetricsResult methods() {
+        final MetricsResult methods = new MetricsResult();
+        methods.postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "A.a()", 5.0);
+        methods.postValue(MethodMetrics.NESTING_DEPTH, "A.a()", 1.0);
+        methods.postValue(MethodMetrics.LINES_OF_CODE, "A.a()", 30.0);
+        methods.postValue(MethodMetrics.SOURCE_LINES_OF_CODE, "A.a()", 20.0);
+        methods.postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "A.b()", 9.0);
+        methods.postValue(MethodMetrics.NESTING_DEPTH, "A.b()", 2.0);
+        methods.postValue(MethodMetrics.LINES_OF_CODE, "A.b()", 10.0);
+        methods.postValue(MethodMetrics.SOURCE_LINES_OF_CODE, "A.b()", 8.0);
+        return methods;
+    }
+
+    private static List<String> columns(MetricTableModel model) {
+        final List<String> columns = new ArrayList<>();
+        for (int column = 0; column < model.getColumnCount(); column++) {
+            columns.add(model.getColumnId(column));
+        }
+        return columns;
+    }
+
+    public void testDefaultOrderIsByAbbreviation() {
+        final MetricTableModel model =
+                new MetricTableModel(methods(), MetricLevel.METHOD, new MetricTableSpecification(), selectedProfile());
+
+        assertEquals(List.of("@element", "method.loc", "method.nbd", "method.ncloc", "method.cc"), columns(model));
+    }
+
+    public void testSavedOrderIsKeptAsItIs() {
+        final MetricTableSpecification specification = new MetricTableSpecification();
+        specification.setColumnOrder(new ArrayList<>(List.of("@element", "method.cc", "method.ncloc", "method.nbd",
+                "method.loc")));
+
+        final MetricTableModel model = new MetricTableModel(methods(), MetricLevel.METHOD, specification,
+                selectedProfile());
+
+        assertEquals(List.of("@element", "method.cc", "method.ncloc", "method.nbd", "method.loc"), columns(model));
+    }
+
+    public void testColumnsMissingFromTheSavedOrderGoLastByAbbreviation() {
+        final MetricTableSpecification specification = new MetricTableSpecification();
+        specification.setColumnOrder(new ArrayList<>(List.of("@element", "method.cc")));
+
+        final MetricTableModel model = new MetricTableModel(methods(), MetricLevel.METHOD, specification,
+                selectedProfile());
+
+        assertEquals(List.of("@element", "method.cc", "method.loc", "method.nbd", "method.ncloc"), columns(model));
+    }
+
+    public void testSortColumnIdWinsOverAStaleIndex() {
+        final MetricTableSpecification specification = new MetricTableSpecification();
+        specification.setSortColumn(0);
+        specification.setSortColumnId("method.nbd");
+
+        final MetricTableModel model = new MetricTableModel(methods(), MetricLevel.METHOD, specification,
+                selectedProfile());
+
+        assertEquals(2, model.getSortColumn());
+    }
+
+    public void testAMissingSortColumnIdFallsBackToTheDefaultOrder() {
+        final MetricTableSpecification specification = new MetricTableSpecification();
+        specification.setSortColumn(3);
+        specification.setSortColumnId("NoSuchMetric");
+        specification.setAscending(false);
+
+        final MetricTableModel model = new MetricTableModel(methods(), MetricLevel.METHOD, specification,
+                selectedProfile());
+
+        assertEquals(MetricTableModel.NO_SORT_COLUMN, model.getSortColumn());
+        assertTrue(model.isAscending());
+        assertEquals("NoSuchMetric", specification.getSortColumnId());
+    }
+
+    public void testAMissingSortColumnIdFallsBackToTheDefaultOrderWhereverTheElementColumnIs() {
+        final MetricTableSpecification specification = new MetricTableSpecification();
+        specification.setColumnOrder(new ArrayList<>(List.of("method.loc", "@element")));
+        specification.setSortColumn(3);
+        specification.setSortColumnId("NoSuchMetric");
+        specification.setAscending(false);
+
+        final MetricTableModel model = new MetricTableModel(methods(), MetricLevel.METHOD, specification,
+                selectedProfile());
+
+        assertTrue(model.getElementColumn() != 0);
+        assertEquals(MetricTableModel.NO_SORT_COLUMN, model.getSortColumn());
+        assertTrue(model.isAscending());
+    }
+
+    public void testAnOutOfRangeSortColumnFallsBackToTheDefaultOrderWhereverTheElementColumnIs() {
+        final MetricTableSpecification specification = new MetricTableSpecification();
+        specification.setColumnOrder(new ArrayList<>(List.of("method.loc", "@element")));
+        specification.setSortColumn(99);
+        specification.setAscending(false);
+
+        final MetricTableModel model = new MetricTableModel(methods(), MetricLevel.METHOD, specification,
+                selectedProfile());
+
+        assertTrue(model.getElementColumn() != 0);
+        assertEquals(MetricTableModel.NO_SORT_COLUMN, model.getSortColumn());
+        assertTrue(model.isAscending());
+    }
+
+    // U-08: with no saved sort column id (a layout never sorted) the rows are in the default order, wherever the
+    // element column is
+    public void testWithoutASortColumnIdFallsBackToTheDefaultOrderWhereverTheElementColumnIs() {
+        final MetricTableSpecification specification = new MetricTableSpecification();
+        specification.setColumnOrder(new ArrayList<>(List.of("method.loc", "@element")));
+
+        final MetricTableModel model = new MetricTableModel(methods(), MetricLevel.METHOD, specification,
+                selectedProfile());
+
+        assertTrue(model.getElementColumn() != 0);
+        assertEquals(MetricTableModel.NO_SORT_COLUMN, model.getSortColumn());
+        assertEquals(List.of("A.a()", "A.b()"), rows(model).subList(0, 2));
+    }
+
+    public void testChangeSortSavesTheColumnId() {
+        final MetricTableSpecification specification = new MetricTableSpecification();
+        final MetricTableModel model = new MetricTableModel(methods(), MetricLevel.METHOD, specification,
+                selectedProfile());
+
+        model.changeSort(3, true);
+
+        assertEquals(3, specification.getSortColumn());
+        assertEquals("method.ncloc", specification.getSortColumnId());
+    }
+
+    public void testColumnIdIsTheMetricIdAndTheHeaderTheAbbreviation() {
+        final MetricTableModel model = new MetricTableModel(methods(), MetricLevel.METHOD,
+                new MetricTableSpecification(), selectedProfile());
+        final int column = columns(model).indexOf("method.cc");
+
+        assertEquals("method.cc", model.getColumnId(column));
+        assertEquals("v(G)", model.getColumnName(column));
+    }
+
+    // U1: a metric of the run that the profile lacks is left out instead of failing
+    public void testMetricMissingFromTheProfileIsLeftOut() {
+        final MetricTableModel model = new MetricTableModel(methods(), MetricLevel.METHOD,
+                new MetricTableSpecification(), new MetricsProfile("empty", List.of()));
+
+        assertEquals(List.of("@element"), columns(model));
+    }
+
+    // U4: Edit Source finds the element of a row through its measured object; there is none outside the rows
+    public void testMeasuredObjectAtRowIsNullOutsideTheRows() {
+        final MetricDefinition cc = MethodMetrics.CYCLOMATIC_COMPLEXITY;
+        final MetricsResult results = new MetricsResult();
+        results.postValue(cc, "A.a()", 1.0);
+        results.postValue(cc, "A.b()", 2.0);
+        final MetricTableModel model =
+                new MetricTableModel(results, MetricLevel.METHOD, new MetricTableSpecification(), selectedProfile());
+
+        assertEquals(2, model.getRowCount());   // two methods
+        for (int row = 0; row < 2; row++) {
+            assertEquals(model.getValueAt(row, model.getElementColumn()), model.getMeasuredObjectAtRow(row));
+        }
+        assertNull(model.getMeasuredObjectAtRow(2));
+    }
+
+    // U9: a negative sort column in a damaged options file falls back to the default order
+    public void testNegativeSavedSortColumnFallsBackToTheDefaultOrder() {
+        final MetricTableSpecification specification = new MetricTableSpecification();
+        specification.setSortColumn(-1);
+
+        final MetricTableModel model = new MetricTableModel(methods(), MetricLevel.METHOD, specification,
+                selectedProfile());
+
+        assertEquals(MetricTableModel.NO_SORT_COLUMN, model.getSortColumn());
+    }
+
+    // R16: names sort naturally; a missing value comes first ascending and last descending
+    public void testRowsSortNaturallyWithMissingValuesFirstWhenAscending() {
+        final MetricsResult methods = new MetricsResult();
+        methods.postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "A.m10()", 5.0);
+        methods.postValue(MethodMetrics.LINES_OF_CODE, "A.m10()", 1.0);
+        methods.postValue(MethodMetrics.LINES_OF_CODE, "A.m2()", 1.0);
+        methods.postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "A.m1()", 1.0);
+        methods.postValue(MethodMetrics.LINES_OF_CODE, "A.m1()", 1.0);
+        final MetricTableModel model = new MetricTableModel(methods, MetricLevel.METHOD,
+                new MetricTableSpecification(), selectedProfile());
+        final int complexity = columns(model).indexOf("method.cc");
+
+        model.changeSort(0, true);
+        assertEquals(List.of("A.m1()", "A.m2()", "A.m10()"), rows(model).subList(0, 3));
+        model.changeSort(complexity, true);
+        assertEquals(List.of("A.m2()", "A.m1()", "A.m10()"), rows(model).subList(0, 3));
+        model.changeSort(complexity, false);
+        assertEquals(List.of("A.m10()", "A.m1()", "A.m2()"), rows(model).subList(0, 3));
+    }
+
+    private static MetricsResult tiedMethods() {
+        final MetricsResult methods = new MetricsResult();
+        for (int i = 1; i <= 12; i++) {
+            methods.postValue(MethodMetrics.LINES_OF_CODE, "A.m" + i + "()", 0.0);
+        }
+        return methods;
+    }
+
+    // U-09: rows with the same value sort by name (naturally), also after the results are replaced, in both directions
+    public void testTiedRowsSortByNameAlsoAfterRefreshing() {
+        final MetricTableModel model = new MetricTableModel(tiedMethods(), MetricLevel.METHOD,
+                new MetricTableSpecification(), selectedProfile());
+        final int loc = columns(model).indexOf("method.loc");
+        final List<String> natural = new ArrayList<>();
+        for (int i = 1; i <= 12; i++) {
+            natural.add("A.m" + i + "()");
+        }
+
+        model.setResults(tiedMethods());
+        model.changeSort(loc, true);
+        assertEquals(natural, rows(model).subList(0, 12));
+        model.changeSort(loc, false);
+        assertEquals(natural, rows(model).subList(0, 12));
+        model.setResults(tiedMethods());
+        assertEquals(natural, rows(model).subList(0, 12));
+    }
+
+    // U-07: the icon of a row comes from the file of the element's pointer: the element is not restored while painting
+    public void testElementIconsDoNotRestoreThePsiElement() {
+        final PsiFile file = myFixture.addFileToProject("p/A.java", "package p; class A {}");
+        final PsiClass aClass = ((PsiJavaFile) file).getClasses()[0];
+        final MetricsResult classes = new MetricsResult() {
+            @Override
+            public PsiElement getElementForMeasuredObject(String measuredObject) {
+                throw new AssertionError("the element was restored");
+            }
+        };
+        classes.postValue(ClassMetrics.PERCENT_METHODS_JAVADOCED, "p.A", 0.5);
+        classes.postValue(ClassMetrics.PERCENT_METHODS_JAVADOCED, "p.B", 0.5);
+        classes.setElementForMeasuredObject("p.A", aClass);
+        final MetricTableModel classModel = new MetricTableModel(classes, MetricLevel.CLASS,
+                new MetricTableSpecification(), selectedProfile());
+        assertEquals(JavaFileType.INSTANCE.getIcon(), classModel.getElementIcon(rowOf(classModel, "p.A")));
+        assertNull(classModel.getElementIcon(rowOf(classModel, "p.B")));
+
+        final MetricsResult packages = new MetricsResult() {
+            @Override
+            public PsiElement getElementForMeasuredObject(String measuredObject) {
+                throw new AssertionError("the element was restored");
+            }
+        };
+        packages.postValue(PackageMetrics.NUM_ABSTRACT_CLASSES, "p", 1.0);
+        packages.postValue(PackageMetrics.NUM_ABSTRACT_CLASSES, "q", 1.0);
+        packages.setElementForMeasuredObject("p", JavaPsiFacade.getInstance(getProject()).findPackage("p"));
+        final MetricTableModel packageModel = new MetricTableModel(packages, MetricLevel.PACKAGE,
+                new MetricTableSpecification(), selectedProfile());
+        assertSame(AllIcons.Nodes.Package, packageModel.getElementIcon(rowOf(packageModel, "p")));
+        assertNull(packageModel.getElementIcon(rowOf(packageModel, "q")));
+    }
+
+    // v(G) has the reference thresholds in this profile: warning 10, error 20
+    private static MetricTableModel complexityModel(MetricTableSpecification specification, MetricsResult results) {
+        return new MetricTableModel(results, MetricLevel.METHOD, specification, Profiles.prebuilt("complexity"));
+    }
+
+    private static MetricsResult cyclomatic(Object... elementsAndValues) {
+        final MetricsResult results = new MetricsResult();
+        for (int i = 0; i < elementsAndValues.length; i += 2) {
+            results.postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, (String) elementsAndValues[i],
+                    ((Number) elementsAndValues[i + 1]).doubleValue());
+        }
+        return results;
+    }
+
+    private static MetricsResult fourSeverities() {
+        return cyclomatic("A.ok()", 4, "B.warning()", 12, "C.error()", 23, "D.worse()", 40);
+    }
+
+    public void testWithoutASavedSortTheWorstRowsGoFirst() {
+        final MetricTableModel model = complexityModel(new MetricTableSpecification(), fourSeverities());
+
+        assertEquals(MetricTableModel.NO_SORT_COLUMN, model.getSortColumn());
+        assertEquals(List.of("D.worse()", "C.error()", "B.warning()", "A.ok()"), rows(model).subList(0, 4));
+    }
+
+    public void testASavedSortOnTheElementColumnIsKept() {
+        final MetricTableSpecification specification = new MetricTableSpecification();
+        specification.setSortColumnId("@element");
+
+        final MetricTableModel model = complexityModel(specification, fourSeverities());
+
+        assertEquals(model.getElementColumn(), model.getSortColumn());
+        assertEquals(List.of("A.ok()", "B.warning()", "C.error()", "D.worse()"), rows(model).subList(0, 4));
+    }
+
+    public void testSortWorstFirstForgetsTheSavedColumn() {
+        final MetricTableSpecification specification = new MetricTableSpecification();
+        final MetricTableModel model = complexityModel(specification, fourSeverities());
+
+        model.changeSort(columns(model).indexOf("method.cc"), true);
+        model.sortWorstFirst();
+
+        assertNull(specification.getSortColumnId());
+        assertEquals(MetricTableModel.NO_SORT_COLUMN, model.getSortColumn());
+        assertEquals("D.worse()", rows(model).get(0));
+    }
+
+    public void testRowsOnlyInTheSnapshotGoAfterTheProblems() {
+        final MetricTableModel model = complexityModel(new MetricTableSpecification(),
+                cyclomatic("B.warning()", 12, "Z.ok()", 4));
+
+        model.setSnapshotResults(cyclomatic("A.gone()", 40, "B.warning()", 12, "Z.ok()", 4));
+
+        assertEquals(List.of("B.warning()", "A.gone()", "Z.ok()"), rows(model).subList(0, 3));
+    }
+
+    public void testWorstFirstCopesWithNaNAndInfinity() {
+        final MetricTableModel model = complexityModel(new MetricTableSpecification(),
+                cyclomatic("A.nan()", Double.NaN, "B.inf()", Double.POSITIVE_INFINITY, "C.error()", 23, "D.ok()", 4));
+
+        assertEquals("B.inf()", rows(model).get(0));
+        assertEquals(4, new HashSet<>(rows(model).subList(0, 4)).size());   // sorted without throwing, no row lost
+    }
+
+    public void testSortsAscendingFirst() {
+        final Metric outside = TestMetric.outsideCatalog(MetricLevel.METHOD);
+        final List<Metric> metrics = List.of(ClassMetrics.PERCENT_METHODS_JAVADOCED,
+                MethodMetrics.CYCLOMATIC_COMPLEXITY, MethodMetrics.NUM_BRANCH_STATEMENTS, outside);
+        final MetricsResult results = new MetricsResult();
+        for (Metric metric : metrics) {
+            results.postValue(metric, "A.a()", 1.0);
+        }
+        final MetricsProfile profile = new MetricsProfile("first click",
+                metrics.stream().map(MetricInstance::new).toList());
+        final MetricTableModel model =
+                new MetricTableModel(results, MetricLevel.METHOD, new MetricTableSpecification(), profile);
+        final List<String> columns = columns(model);
+
+        assertTrue(model.sortsAscendingFirst(model.getElementColumn()));
+        assertTrue(model.sortsAscendingFirst(columns.indexOf("class.javadoc-method-coverage")));
+        assertFalse(model.sortsAscendingFirst(columns.indexOf("method.cc")));
+        assertFalse(model.sortsAscendingFirst(columns.indexOf("method.branch-statements")));
+        assertFalse(model.sortsAscendingFirst(columns.indexOf(outside.getId())));
+    }
+
+    private static int rowOf(MetricTableModel model, String element) {
+        return rows(model).indexOf(element);
+    }
+
+    private static List<String> rows(MetricTableModel model) {
+        final List<String> rows = new ArrayList<>();
+        for (int row = 0; row < model.getRowCount(); row++) {
+            rows.add((String) model.getValueAt(row, model.getElementColumn()));
+        }
+        return rows;
+    }
+}

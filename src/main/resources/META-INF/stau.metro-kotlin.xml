@@ -1,0 +1,6 @@
+<idea-plugin>
+    <extensions defaultExtensionNs="stau.metro">
+        <metricProvider implementation="stau.metro.metrics.kotlin.KotlinMetricProvider"/>
+        <languageSupport implementation="stau.metro.metrics.kotlin.KotlinLanguageSupport"/>
+    </extensions>
+</idea-plugin>

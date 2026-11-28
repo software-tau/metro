@@ -1,0 +1,433 @@
+package stau.metro.metrics.kotlin;
+
+import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiRecursiveElementWalkingVisitor;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.jetbrains.kotlin.KtNodeTypes;
+import org.jetbrains.kotlin.psi.KtConstantExpression;
+import org.jetbrains.kotlin.psi.KtDoWhileExpression;
+import org.jetbrains.kotlin.psi.KtExpressionWithLabel;
+import org.jetbrains.kotlin.psi.KtReturnExpression;
+import org.jetbrains.kotlin.psi.KtThrowExpression;
+import org.jetbrains.kotlin.psi.KtWhileExpression;
+import org.jetbrains.kotlin.psi.KtAnnotatedExpression;
+import org.jetbrains.kotlin.psi.KtBlockExpression;
+import org.jetbrains.kotlin.psi.KtBreakExpression;
+import org.jetbrains.kotlin.psi.KtCatchClause;
+import org.jetbrains.kotlin.psi.KtClassBody;
+import org.jetbrains.kotlin.psi.KtClassInitializer;
+import org.jetbrains.kotlin.psi.KtClassOrObject;
+import org.jetbrains.kotlin.psi.KtContainerNodeForControlStructureBody;
+import org.jetbrains.kotlin.psi.KtContinueExpression;
+import org.jetbrains.kotlin.psi.KtDeclaration;
+import org.jetbrains.kotlin.psi.KtDeclarationWithBody;
+import org.jetbrains.kotlin.psi.KtExpression;
+import org.jetbrains.kotlin.psi.KtFinallySection;
+import org.jetbrains.kotlin.psi.KtFunctionLiteral;
+import org.jetbrains.kotlin.psi.KtIfExpression;
+import org.jetbrains.kotlin.psi.KtLabeledExpression;
+import org.jetbrains.kotlin.psi.KtLambdaExpression;
+import org.jetbrains.kotlin.psi.KtLoopExpression;
+import org.jetbrains.kotlin.psi.KtNamedFunction;
+import org.jetbrains.kotlin.psi.KtParenthesizedExpression;
+import org.jetbrains.kotlin.psi.KtTryExpression;
+import org.jetbrains.kotlin.psi.KtWhenEntry;
+import org.jetbrains.kotlin.psi.KtWhenExpression;
+
+import java.util.function.Predicate;
+
+/// The control flow of a piece of Kotlin code that the nesting and density metrics ask, the twin of `ControlFlow`,
+/// `NestingDepthCalculator`, `ConditionalNestingDepthCalculator`, `LoopNestingDepthCalculator` and
+/// `ControlDensityCalculator` for Java ("Otras equivalencias" of the design). Everything is read from the tree and the
+/// walks use no recursion.
+final class KotlinControlFlow {
+
+    private KotlinControlFlow() {
+    }
+
+    /// Whether the `if` is the `else` branch of another `if` (an `else if`).
+    static boolean isElseIf(@NotNull KtIfExpression expression) {
+        return expression.getParent() instanceof KtContainerNodeForControlStructureBody container
+                && container.getParent() instanceof KtIfExpression parent && parent.getElse() == expression;
+    }
+
+    /// The deepest nesting of bodies in the declaration, as `NestingDepthCalculator` for Java. Each of these adds a
+    /// level, with or without braces: the branch of an `if` and of an `else` (not an `else if`), the body of a loop,
+    /// the block of a `try`, a `catch` and a `finally`, a `when`, a lambda, a local or anonymous function, a local
+    /// class or object expression and its `init` blocks. An `if` adds its level also when used as a value (Java's `?:`
+    /// adds none). The block of a `when` entry, the body of the declaration and the functions of a local class add
+    /// none. A function without a body has depth 0.
+    static int nestingDepth(@NotNull KtDeclaration declaration) {
+        return maxDepth(declaration, element -> isLevel(element, declaration, true));
+    }
+
+    /// The nesting depth that the quality criteria profiles use, as `NestingDepthCalculator.depthOf(method, false)`
+    /// for Java: that of [#nestingDepth] without the level of a lambda, of a local or anonymous function, of a local
+    /// class or object expression and of its `init` blocks; the levels inside them still count.
+    static int nestingDepthWithoutNestedCode(@NotNull KtDeclaration declaration) {
+        return maxDepth(declaration, element -> isLevel(element, declaration, false));
+    }
+
+    /// The deepest chain of `if` expressions, one inside the other; an `else if` stays at the level of its chain.
+    static int conditionalNestingDepth(@NotNull KtDeclaration declaration) {
+        return maxDepth(declaration, element -> element instanceof KtIfExpression expression && !isElseIf(expression));
+    }
+
+    /// The deepest chain of loops, one inside the other.
+    static int loopNestingDepth(@NotNull KtDeclaration declaration) {
+        return maxDepth(declaration, element -> element instanceof KtLoopExpression);
+    }
+
+    /// The control statements of a declaration and the statements they are measured against.
+    record Density(int controls, int statements) {
+    }
+
+    /// The control statements of the declaration over its statements, as `ControlDensityCalculator` for Java ("Otras
+    /// equivalencias" of the design).
+    ///
+    /// - A statement is a direct child of a block; the unbraced body of an `if`, an `else` (an `else if` is one) and a
+    ///   loop; each entry of a `when` and its body if it has no braces; and an expression body. A label, an
+    ///   annotation or parentheses are not one: the statement is what they wrap. The default values of parameters, the
+    ///   initializers of properties and the `: this(...)` call are not statements.
+    /// - A control statement is an `if`, `for`, `while`, `do`, `try`, `when`, an entry of a `when` (the `else` one too),
+    ///   `break` and `continue`, wherever written. Not `catch`, `return`, `throw` or `?:`.
+    /// - A control statement that is not a statement by the first rule (`val y = x ?: continue`, an `if` used as a
+    ///   value, an expression body) adds 1 to the statements, as a Java switch expression does, so that the density
+    ///   never exceeds 1.
+    static @NotNull Density density(@NotNull KtDeclaration declaration) {
+        final Counts counts = counts(declaration, element -> false);
+        return new Density(counts.controls(), counts.statements() + counts.outside());
+    }
+
+    /// The statements of a piece of code and its control statements, counted by the rules of [#density]: `statements`
+    /// are the statements as such, `controls` every control statement and `outside` those that are not statements
+    /// (they are counted in `controls` but not in `statements`).
+    record Counts(int statements, int controls, int outside) {
+
+        /// The statements that are not control statements: the executable ones.
+        int executable() {
+            return statements - (controls - outside);
+        }
+    }
+
+    /// The statements and control statements of the code under the root, not entering the elements that the
+    /// predicate accepts.
+    static @NotNull Counts counts(@NotNull PsiElement root, @NotNull Predicate<PsiElement> skip) {
+        final DensityVisitor visitor = new DensityVisitor(skip);
+        root.accept(visitor);
+        return new Counts(visitor.statements, visitor.controls, visitor.outside);
+    }
+
+    // The deepest nesting of the elements that the predicate accepts, each counted with those that enclose it
+    private static int maxDepth(KtDeclaration declaration, Predicate<PsiElement> counts) {
+        final int[] max = {0};
+        declaration.accept(new PsiRecursiveElementWalkingVisitor() {
+            @Override
+            public void visitElement(@NotNull PsiElement element) {
+                if (element != declaration && counts.test(element)) {
+                    int depth = 1;
+                    for (PsiElement parent = element.getParent(); parent != null && parent != declaration;
+                         parent = parent.getParent()) {
+                        if (counts.test(parent)) {
+                            depth++;
+                        }
+                    }
+                    max[0] = Math.max(max[0], depth);
+                }
+                super.visitElement(element);
+            }
+        });
+        return max[0];
+    }
+
+    // `nestedCode`: whether a lambda, a local or anonymous function, a local class or object expression and its `init`
+    // blocks add a level
+    private static boolean isLevel(PsiElement element, PsiElement declaration, boolean nestedCode) {
+        if (element == declaration) {
+            return false;
+        }
+        if (element instanceof KtWhenExpression) {
+            return true;
+        }
+        if (element instanceof KtLambdaExpression || element instanceof KtClassOrObject) {
+            return nestedCode;
+        }
+        final PsiElement parent = element.getParent();
+        if (element instanceof KtNamedFunction) {
+            return nestedCode && !(parent instanceof KtClassBody);
+        }
+        final PsiElement owner = parent instanceof KtContainerNodeForControlStructureBody ? parent.getParent() : parent;
+        return switch (owner) {
+            case KtIfExpression expression -> element == expression.getThen()
+                    || element == expression.getElse() && !(element instanceof KtIfExpression);
+            case KtLoopExpression loop -> element == loop.getBody();
+            case KtTryExpression expression -> element == expression.getTryBlock();
+            case KtCatchClause clause -> element == clause.getCatchBody();
+            case KtFinallySection section -> element == section.getFinalExpression();
+            case KtClassInitializer initializer -> nestedCode && element == initializer.getBody();
+            case null, default -> false;
+        };
+    }
+
+    private static final class DensityVisitor extends PsiRecursiveElementWalkingVisitor {
+
+        private int controls = 0;
+        private int statements = 0;
+        // control statements that are not statements
+        private int outside = 0;
+        private final Predicate<PsiElement> skip;
+
+        DensityVisitor(Predicate<PsiElement> skip) {
+            this.skip = skip;
+        }
+
+        // a control statement; the entries of a when are statements always
+        private void control(PsiElement element) {
+            controls++;
+            if (!isStatement(element)) {
+                outside++;
+            }
+        }
+
+        private void unbraced(@Nullable KtExpression body) {
+            if (body != null && !(body instanceof KtBlockExpression)) {
+                statements++;
+            }
+        }
+
+        @Override
+        public void visitElement(@NotNull PsiElement element) {
+            if (skip.test(element)) {
+                return;
+            }
+            switch (element) {
+                case KtBlockExpression block -> statements += block.getStatements().size();
+                case KtIfExpression expression -> {
+                    control(expression);
+                    unbraced(expression.getThen());
+                    unbraced(expression.getElse());
+                }
+                case KtLoopExpression loop -> {
+                    control(loop);
+                    unbraced(loop.getBody());
+                }
+                case KtWhenEntry entry -> {
+                    controls++;
+                    statements++;
+                    unbraced(entry.getExpression());
+                }
+                case KtWhenExpression expression -> control(expression);
+                case KtTryExpression expression -> control(expression);
+                case KtBreakExpression expression -> control(expression);
+                case KtContinueExpression expression -> control(expression);
+                case KtFunctionLiteral ignored -> {
+                }
+                case KtDeclarationWithBody function -> {
+                    if (function.hasBody() && !function.hasBlockBody()) {
+                        statements++;
+                    }
+                }
+                default -> {
+                }
+            }
+            super.visitElement(element);
+        }
+    }
+
+    /// Whether the expression, taken as a statement, can complete normally: the twin of `ControlFlow.mayCompleteNormally`
+    /// with `when` in place of `switch`, `for` for the foreach and the `catch` bodies of a `try`. A jump (`return`,
+    /// `throw`, `break`, `continue`) cannot; a loop whose condition is the literal `true` only through a `break` that
+    /// exits it; a block through its statements; an `if` with `else` through either branch; a `try` through its block
+    /// or a catch, and only if its `finally` can; a `when` through an entry that can, or because it has no `else` (an
+    /// enum or a sealed type cannot be told from the text). A label, an annotation and parentheses are what they wrap.
+    /// `null`, for no statement, completes. An `else if` chain is walked with a loop.
+    static boolean mayCompleteNormally(@Nullable KtExpression statement) {
+        KtExpression current = statement;
+        while (true) {
+            switch (current) {
+                case null -> {
+                    return true;
+                }
+                case KtParenthesizedExpression parenthesized -> current = parenthesized.getExpression();
+                case KtAnnotatedExpression annotated -> current = annotated.getBaseExpression();
+                case KtLabeledExpression labeled -> current = labeled.getBaseExpression();
+                case KtReturnExpression ignored -> {
+                    return false;
+                }
+                case KtThrowExpression ignored -> {
+                    return false;
+                }
+                case KtBreakExpression ignored -> {
+                    return false;
+                }
+                case KtContinueExpression ignored -> {
+                    return false;
+                }
+                case KtBlockExpression block -> {
+                    return blockMayCompleteNormally(block);
+                }
+                case KtIfExpression expression -> {
+                    if (expression.getElse() == null || mayCompleteNormally(expression.getThen())) {
+                        return true;
+                    }
+                    current = expression.getElse();
+                }
+                case KtWhileExpression loop -> {
+                    return !isConstantTrue(loop.getCondition()) || isExitedByBreak(loop);
+                }
+                case KtDoWhileExpression loop -> {
+                    return doWhileMayCompleteNormally(loop);
+                }
+                case KtTryExpression expression -> {
+                    return tryMayCompleteNormally(expression);
+                }
+                case KtWhenExpression expression -> {
+                    return whenMayCompleteNormally(expression);
+                }
+                default -> {
+                    return true;
+                }
+            }
+        }
+    }
+
+    /// Whether the statements of the block can all be completed.
+    static boolean blockMayCompleteNormally(@NotNull KtBlockExpression block) {
+        for (final KtExpression statement : block.getStatements()) {
+            if (!mayCompleteNormally(statement)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // The body completes, or a continue goes back to the condition; then the condition must be able to be false
+    private static boolean doWhileMayCompleteNormally(KtDoWhileExpression loop) {
+        final KtExpression body = loop.getBody();
+        final boolean reachesCondition = mayCompleteNormally(body) || isContinued(loop);
+        return reachesCondition && !isConstantTrue(loop.getCondition()) || isExitedByBreak(loop);
+    }
+
+    private static boolean tryMayCompleteNormally(KtTryExpression expression) {
+        final KtFinallySection finallySection = expression.getFinallyBlock();
+        if (finallySection != null && !mayCompleteNormally(finallySection.getFinalExpression())) {
+            return false;
+        }
+        if (mayCompleteNormally(expression.getTryBlock())) {
+            return true;
+        }
+        for (final KtCatchClause clause : expression.getCatchClauses()) {
+            if (mayCompleteNormally(clause.getCatchBody())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean whenMayCompleteNormally(KtWhenExpression expression) {
+        boolean exhaustive = false;
+        for (final KtWhenEntry entry : expression.getEntries()) {
+            exhaustive |= entry.isElse();
+        }
+        if (!exhaustive) {
+            return true;
+        }
+        for (final KtWhenEntry entry : expression.getEntries()) {
+            if (mayCompleteNormally(entry.getExpression())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Only the literal, with or without parentheses: nothing is resolved, so a constant is not evaluated
+    private static boolean isConstantTrue(@Nullable KtExpression condition) {
+        KtExpression current = condition;
+        while (current instanceof KtParenthesizedExpression parenthesized) {
+            current = parenthesized.getExpression();
+        }
+        return current instanceof KtConstantExpression constant
+                && constant.getNode().getElementType() == KtNodeTypes.BOOLEAN_CONSTANT
+                && "true".equals(constant.getText());
+    }
+
+    // Whether a break inside the loop exits it
+    private static boolean isExitedByBreak(KtLoopExpression loop) {
+        return hasJumpTo(loop, KtBreakExpression.class);
+    }
+
+    // Whether a continue inside the loop goes on with it
+    private static boolean isContinued(KtLoopExpression loop) {
+        return hasJumpTo(loop, KtContinueExpression.class);
+    }
+
+    // Walks the loop, lambdas included (a break or a continue inside a lambda leaves or repeats the loop outside it,
+    // "Saltos y lambdas" of the design, as `Reductions.jumps` takes them) but not the local and anonymous functions
+    // nor the classes inside it, which cannot jump out of it
+    private static boolean hasJumpTo(KtLoopExpression loop, Class<? extends KtExpressionWithLabel> kind) {
+        final boolean[] found = {false};
+        loop.accept(new PsiRecursiveElementWalkingVisitor() {
+            @Override
+            public void visitElement(@NotNull PsiElement element) {
+                if (kind.isInstance(element) && jumpsTo((KtExpressionWithLabel) element, loop)) {
+                    found[0] = true;
+                    stopWalking();
+                } else if (!(element instanceof KtNamedFunction || element instanceof KtClassOrObject)) {
+                    super.visitElement(element);
+                }
+            }
+        });
+        return found[0];
+    }
+
+    // The loop that a break or a continue leaves or repeats: the closest one, or that of its label
+    private static boolean jumpsTo(KtExpressionWithLabel jump, KtLoopExpression loop) {
+        final String label = jump.getLabelName();
+        for (PsiElement parent = jump.getParent(); parent != null; parent = parent.getParent()) {
+            if (label == null) {
+                if (parent instanceof KtLoopExpression closest) {
+                    return closest == loop;
+                }
+            } else if (parent instanceof KtLabeledExpression labeled && label.equals(labeled.getLabelName())) {
+                return unwrap(labeled.getBaseExpression()) == loop;
+            }
+        }
+        return false;
+    }
+
+    private static @Nullable KtExpression unwrap(@Nullable KtExpression expression) {
+        KtExpression current = expression;
+        while (true) {
+            switch (current) {
+                case KtParenthesizedExpression parenthesized -> current = parenthesized.getExpression();
+                case KtAnnotatedExpression annotated -> current = annotated.getBaseExpression();
+                case KtLabeledExpression labeled -> current = labeled.getBaseExpression();
+                case null, default -> {
+                    return current;
+                }
+            }
+        }
+    }
+
+    // Whether the control statement is a statement by the rules of the design: the child of a block, the unbraced body
+    // of an if, else or loop, or the body of a when entry (an expression body is not, here)
+    private static boolean isStatement(PsiElement element) {
+        PsiElement top = element;
+        while (top.getParent() instanceof KtLabeledExpression || top.getParent() instanceof KtAnnotatedExpression
+                || top.getParent() instanceof KtParenthesizedExpression) {
+            top = top.getParent();
+        }
+        final PsiElement parent = top.getParent();
+        return switch (parent) {
+            case KtBlockExpression ignored -> true;
+            case KtWhenEntry entry -> entry.getExpression() == top;
+            case KtContainerNodeForControlStructureBody container -> switch (container.getParent()) {
+                case KtIfExpression expression -> expression.getThen() == top || expression.getElse() == top;
+                case KtLoopExpression loop -> loop.getBody() == top;
+                case null, default -> false;
+            };
+            case null, default -> false;
+        };
+    }
+}

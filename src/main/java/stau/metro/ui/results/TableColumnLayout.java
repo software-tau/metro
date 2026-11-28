@@ -1,0 +1,182 @@
+package stau.metro.ui.results;
+
+import com.intellij.util.ui.JBUI;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import stau.metro.settings.MetricTableSpecification;
+
+import javax.swing.*;
+import javax.swing.event.ChangeEvent;
+import javax.swing.event.ListSelectionEvent;
+import javax.swing.event.TableColumnModelEvent;
+import javax.swing.event.TableColumnModelListener;
+import javax.swing.table.TableColumn;
+import javax.swing.table.TableColumnModel;
+import java.awt.*;
+import java.awt.geom.Rectangle2D;
+import java.beans.PropertyChangeEvent;
+import java.beans.PropertyChangeListener;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * The columns a results table shows, in which order and how wide, and how that is saved.
+ * {@link #rebuilt} runs after every rebuild of the table's columns.
+ */
+final class TableColumnLayout implements TableColumnModelListener, PropertyChangeListener {
+
+    private static final int MEASURED_ROWS = 500; // rows, not pixels
+    private static final int MIN_ELEMENT_WIDTH = 100;
+    private static final int MAX_ELEMENT_WIDTH = 500;
+    private static final int ELEMENT_PADDING = 5;
+    private static final int METRIC_WIDTH = 100;
+
+    private final JTable table;
+    // every column of the model, by id
+    private final Map<String, TableColumn> columns = new LinkedHashMap<>();
+    private @Nullable MetricTableSpecification specification = null;
+    // A layout of the table sets the width of every column: the widths are saved once, after it
+    private boolean savePending = false;
+
+    TableColumnLayout(@NotNull JTable table) {
+        this.table = table;
+        table.getColumnModel().addColumnModelListener(this);
+    }
+
+    /**
+     * After the table created its columns from the model (all of them, in model order) and got its renderers.
+     */
+    void rebuilt(@NotNull MetricTableSpecification specification) {
+        // The columns of a pending width change no longer exist
+        savePending = false;
+        this.specification = specification;
+        columns.clear();
+        final MetricTableModel model = model();
+        final TableColumnModel columnModel = table.getColumnModel();
+        for (int i = 0; i < columnModel.getColumnCount(); i++) {
+            final TableColumn column = columnModel.getColumn(i);
+            columns.put(model.getColumnId(column.getModelIndex()), column);
+            column.removePropertyChangeListener(this);
+            column.addPropertyChangeListener(this);
+        }
+        applyWidths();
+    }
+
+    private void scheduleSave() {
+        if (specification == null || savePending) {
+            return;
+        }
+        savePending = true;
+        SwingUtilities.invokeLater(this::flushSave);
+    }
+
+    private void flushSave() {
+        if (savePending) {
+            savePending = false;
+            save();
+        }
+    }
+
+    private void save() {
+        if (specification == null) {
+            return;
+        }
+        final List<String> order = shownIds();
+        final List<Integer> widths = new ArrayList<>(order.size());
+        for (String id : order) {
+            widths.add(columns.get(id).getWidth());
+        }
+        specification.setColumns(order, widths);
+    }
+
+    private List<String> shownIds() {
+        final MetricTableModel model = model();
+        final List<String> ids = new ArrayList<>(table.getColumnCount());
+        for (int column = 0; column < table.getColumnCount(); column++) {
+            ids.add(model.getColumnId(table.convertColumnIndexToModel(column)));
+        }
+        return ids;
+    }
+
+    private Map<String, Integer> savedWidths() {
+        final List<String> order = specification.getColumnOrder();
+        final List<Integer> widths = specification.getColumnWidths();
+        final Map<String, Integer> byId = new HashMap<>();
+        for (int i = 0; i < Math.min(order.size(), widths.size()); i++) {
+            byId.put(order.get(i), widths.get(i));
+        }
+        return byId;
+    }
+
+    private void applyWidths() {
+        final Map<String, Integer> saved = savedWidths();
+        final MetricTableModel model = model();
+        final int elementColumn = model.getElementColumn();
+        final boolean elementWidthSaved = saved.containsKey(model.getColumnId(elementColumn));
+        final int elementWidth = elementWidthSaved ? 0 : measuredElementWidth(model, elementColumn);
+        for (Map.Entry<String, TableColumn> entry : columns.entrySet()) {
+            final TableColumn column = entry.getValue();
+            final Integer width = saved.get(entry.getKey());
+            if (width != null) {
+                column.setPreferredWidth(width);
+            } else {
+                column.setPreferredWidth(column.getModelIndex() == elementColumn
+                        ? elementWidth : JBUI.scale(METRIC_WIDTH));
+            }
+        }
+    }
+
+    private int measuredElementWidth(MetricTableModel model, int elementColumn) {
+        final Graphics graphics = table.getGraphics();
+        final FontMetrics fontMetrics = table.getFontMetrics(table.getFont());
+        final int rowCount = Math.min(model.getRowCount(), MEASURED_ROWS);
+        int widest = JBUI.scale(MIN_ELEMENT_WIDTH);
+        for (int row = 0; row < rowCount; row++) {
+            final String key = (String) model.getValueAt(row, elementColumn);
+            // The text the cell renders, as MetricCellRenderer shows it
+            final String name = key == null ? null : model.getElementText(row, key);
+            if (name != null && !name.isEmpty()) {
+                final Rectangle2D stringBounds = fontMetrics.getStringBounds(name, graphics);
+                final Icon icon = model.getElementIcon(row);
+                final int iconWidth = icon == null ? 0 : icon.getIconWidth();
+                widest = Math.max(widest, (int) stringBounds.getWidth() + iconWidth);
+            }
+        }
+        return Math.min(JBUI.scale(MAX_ELEMENT_WIDTH), widest + JBUI.scale(ELEMENT_PADDING));
+    }
+
+    private MetricTableModel model() {
+        return (MetricTableModel) table.getModel();
+    }
+
+    @Override
+    public void columnMoved(TableColumnModelEvent e) {
+        save();
+    }
+
+    @Override
+    public void propertyChange(PropertyChangeEvent evt) {
+        if ("width".equalsIgnoreCase(evt.getPropertyName())) {
+            scheduleSave();
+        }
+    }
+
+    @Override
+    public void columnAdded(TableColumnModelEvent e) {
+    }
+
+    @Override
+    public void columnRemoved(TableColumnModelEvent e) {
+    }
+
+    @Override
+    public void columnMarginChanged(ChangeEvent e) {
+    }
+
+    @Override
+    public void columnSelectionChanged(ListSelectionEvent e) {
+    }
+}

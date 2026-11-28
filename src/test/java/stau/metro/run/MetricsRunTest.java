@@ -1,0 +1,177 @@
+package stau.metro.run;
+
+import com.intellij.analysis.AnalysisScope;
+import com.intellij.ide.highlighter.JavaFileType;
+import com.intellij.psi.PsiAnonymousClass;
+import com.intellij.psi.PsiClass;
+import com.intellij.psi.PsiJavaFile;
+import com.intellij.psi.PsiMethod;
+import com.intellij.psi.util.PsiTreeUtil;
+import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import stau.metro.core.Metric;
+import stau.metro.core.MetricLevel;
+import stau.metro.metrics.classes.ClassMetrics;
+import stau.metro.metrics.filetypes.FileTypeMetrics;
+import stau.metro.metrics.methods.MethodMetrics;
+import stau.metro.metrics.project.ProjectMetrics;
+import stau.metro.metrics.psi.MethodSignatures;
+import stau.metro.profile.MetricsProfile;
+
+import java.util.List;
+import java.util.Set;
+
+public class MetricsRunTest extends BasePlatformTestCase {
+
+    public void testFileTypeRowsAreKeyedByTheFileTypeName() {
+        final MetricsRun run = new MetricsRun();
+
+        run.record(FileTypeMetrics.NUM_FILES, JavaFileType.INSTANCE, 3.0);
+
+        final MetricsResult results = run.getResults(MetricLevel.FILE_TYPE);
+        // The name is stable; the description follows the IDE language
+        assertEquals(List.of(JavaFileType.INSTANCE.getName()), List.of(results.getMeasuredObjects()));
+        assertSame(JavaFileType.INSTANCE, results.getOriginalForMeasuredObject(JavaFileType.INSTANCE.getName()));
+    }
+
+    public void testRecordFilesTheValueUnderTheLevelOfTheMetric() {
+        final PsiClass aClass =
+                ((PsiJavaFile) myFixture.addFileToProject("A.java", "class A { void m(int i) { } }")).getClasses()[0];
+        final PsiMethod method = aClass.getMethods()[0];
+        final Metric metric = MethodMetrics.LINES_OF_CODE;
+        final MetricsRun run = new MetricsRun();
+
+        run.record(metric, method, 7.0);
+
+        final MetricsResult results = run.getResults(MetricLevel.METHOD);
+        final String signature = MethodSignatures.of(method);
+        assertEquals(List.of(signature), List.of(results.getMeasuredObjects()));
+        assertEquals(7.0, results.getValueForMetric(metric, signature));
+        assertSame(method, results.getElementForMeasuredObject(signature));
+    }
+
+    public void testAPlainValueHasDenominatorOne() {
+        final MetricsRun run = new MetricsRun();
+
+        run.record(ProjectMetrics.NUM_FILES, getProject(), 5.0);
+
+        final MetricsResult results = run.getResults(MetricLevel.PROJECT);
+        assertEquals(new MetricsResult.Fraction(5.0, 1.0),
+                results.getFractionForMetric(ProjectMetrics.NUM_FILES, "project"));
+    }
+
+    public void testAClassWithoutQualifiedNameRecordsNothing() {
+        final PsiClass anonymous = PsiTreeUtil.findChildOfType(
+                myFixture.addFileToProject("B.java", "class B { Object o = new Object() { }; }"),
+                PsiAnonymousClass.class);
+        assertNotNull(anonymous);
+        final MetricsRun run = new MetricsRun();
+
+        run.record(ClassMetrics.LINES_OF_CODE, anonymous, 3.0);
+
+        final MetricsResult results = run.getResults(MetricLevel.CLASS);
+        assertEquals(0, results.getMeasuredObjects().length);
+        assertNull(results.getElementForMeasuredObject(null));
+    }
+
+    public void testRecordRejectsAnElementOfAnotherLevel() {
+        final PsiClass aClass =
+                ((PsiJavaFile) myFixture.addFileToProject("A.java", "class A { }")).getClasses()[0];
+        final Metric metric = MethodMetrics.LINES_OF_CODE;
+
+        try {
+            new MetricsRun().record(metric, aClass, 1.0);
+            fail("A class is not a method");
+        } catch (IllegalArgumentException expected) {
+            assertTrue(expected.getMessage(), expected.getMessage().contains(metric.getId()));
+            assertTrue(expected.getMessage(), expected.getMessage().contains("METHOD"));
+        }
+    }
+
+    public void testWithMetricsKeepsOnlyTheChosenMetrics() {
+        final Metric first = MethodMetrics.CYCLOMATIC_COMPLEXITY;
+        final Metric second = MethodMetrics.LINES_OF_CODE;
+        final MetricsRun run = new MetricsRun();
+        run.setProfileName("p");
+        final TimeStamp timestamp = new TimeStamp();
+        run.setTimestamp(timestamp);
+        final MetricsResult results = run.getResults(MetricLevel.METHOD);
+        results.postValue(first, "A.m()", 3.0);
+        results.postValue(first, "A.n()", 5.0);
+        results.postValue(second, "A.m()", 10.0);
+
+        final MetricsRun kept = run.withMetrics(metric -> metric == first);
+
+        assertEquals(List.of(first), kept.getMetrics());
+        assertEquals("p", kept.getProfileName());
+        assertSame(timestamp, kept.getTimestamp());
+        final MetricsResult keptResults = kept.getResults(MetricLevel.METHOD);
+        assertEquals(List.of("A.m()", "A.n()"), List.of(keptResults.getMeasuredObjects()));
+        assertEquals(3.0, keptResults.getValueForMetric(first, "A.m()"));
+        assertEquals(5.0, keptResults.getValueForMetric(first, "A.n()"));
+        assertNull(keptResults.getValueForMetric(second, "A.m()"));
+        assertEquals(2, results.getMetrics().length);
+    }
+
+    public void testANewRunDoesNotKnowWhatItCalculated() {
+        assertNull(new MetricsRun().getCalculatedMetrics());
+    }
+
+    public void testCopiesKeepTheCalculatedMetrics() {
+        final Metric a = MethodMetrics.CYCLOMATIC_COMPLEXITY;
+        final Metric b = MethodMetrics.LINES_OF_CODE;
+        final MetricsProfile profile = new MetricsProfile("p", List.of());
+        final MetricsRun run = new MetricsRun();
+
+        assertNull(run.withMetrics(m -> true).getCalculatedMetrics());
+        assertNull(run.filterRowsWithoutWarnings(profile).getCalculatedMetrics());
+
+        run.setCalculatedMetrics(List.of(a, b));
+
+        assertEquals(Set.of(a), run.withMetrics(m -> m == a).getCalculatedMetrics());
+        assertEquals(Set.of(a, b), run.filterRowsWithoutWarnings(profile).getCalculatedMetrics());
+    }
+
+    public void testTheSignatureOfAMethodIsComputedOncePerFile() {
+        final PsiClass aClass =
+                ((PsiJavaFile) myFixture.addFileToProject("A.java", "class A { void m(int i) { } }")).getClasses()[0];
+        final PsiMethod method = aClass.getMethods()[0];
+        final MetricsRun run = new MetricsRun();
+
+        final String key = run.methodKey(method);
+
+        assertEquals(MethodSignatures.of(method), key);
+        assertSame(key, run.methodKey(method));
+        run.forgetCurrentFile();
+        assertNotSame(key, run.methodKey(method));
+    }
+
+    private static MetricsRun runOf(String projectName, String scopeName) {
+        final MetricsRun run = new MetricsRun();
+        run.setProjectName(projectName);
+        run.setScopeName(scopeName);
+        return run;
+    }
+
+    public void testRunsOfAnotherProjectOrScopeDoNotHaveTheSameOrigin() {
+        final MetricsRun run = runOf("p", "Project 'p'");
+
+        assertTrue(run.sameOriginAs(runOf("p", "Project 'p'")));
+        assertFalse(run.sameOriginAs(runOf("q", "Project 'p'")));
+        assertFalse(run.sameOriginAs(runOf("p", "Module 'm'")));
+        // an old snapshot does not know its origin
+        assertTrue(run.sameOriginAs(runOf(null, null)));
+        assertTrue(runOf(null, null).sameOriginAs(run));
+    }
+
+    public void testTheOriginOfARunWithAContextIsItsScope() {
+        final AnalysisScope scope = new AnalysisScope(getProject());
+        final MetricsRun run = new MetricsRun();
+        run.setScope(scope);
+
+        assertEquals(getProject().getName(), run.getProjectName());
+        assertEquals(scope.getDisplayName(), run.getScopeName());
+        assertEquals(scope.getDisplayName(), run.withMetrics(m -> true).getScopeName());
+        final MetricsRun snapshot = runOf("p", "s");
+        assertEquals("s", snapshot.filterRowsWithoutWarnings(new MetricsProfile("p", List.of())).getScopeName());
+    }
+}

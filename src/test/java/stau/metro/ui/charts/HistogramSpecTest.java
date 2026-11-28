@@ -1,0 +1,225 @@
+package stau.metro.ui.charts;
+
+import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import stau.metro.catalog.Direction;
+import stau.metro.i18n.StauLocale;
+import stau.metro.metrics.classes.ClassMetrics;
+import stau.metro.metrics.methods.MethodMetrics;
+import stau.metro.profile.Side;
+import stau.metro.profile.ThresholdLevel;
+import stau.metro.thresholds.Limit;
+import stau.metro.thresholds.Severity;
+import stau.metro.thresholds.Source;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+import static stau.metro.testutil.Languages.english;
+import static stau.metro.thresholds.Severity.*;
+import static stau.metro.ui.charts.SpecLookup.scale;
+
+@SuppressWarnings("unchecked")
+public class HistogramSpecTest extends BasePlatformTestCase {
+
+    private static final List<Limit> CC_LIMITS = List.of(
+            new Limit(Side.ABOVE, ThresholdLevel.WARNING, 10, Source.REFERENCE),
+            new Limit(Side.ABOVE, ThresholdLevel.ERROR, 20, Source.REFERENCE));
+
+    private static ChartElement now(double value, Severity zone) {
+        return new ChartElement("e" + value, value, null, zone, NONE);
+    }
+
+    private static ChartData complexity(ChartElement... elements) {
+        return new ChartData(MethodMetrics.CYCLOMATIC_COMPLEXITY, Direction.HIGHER_IS_WORSE, CC_LIMITS, false,
+                List.of(elements));
+    }
+
+    private static Map<String, Object> build(ChartData data) {
+        return HistogramSpec.build(data, Binning.of(data.elements(), data.limits(), data.isRatio()));
+    }
+
+    private static List<Map<String, Object>> layers(Map<String, Object> spec, String geom) {
+        final List<Map<String, Object>> found = new ArrayList<>();
+        for (Object layer : (List<Object>) spec.get("layers")) {
+            if (geom.equals(((Map<String, Object>) layer).get("geom"))) {
+                found.add((Map<String, Object>) layer);
+            }
+        }
+        return found;
+    }
+
+    // D-06: data with floating point noise below the tolerance is whole for the histogram labels, as for {1, 2, 3}
+    public void testNoiseBelowTheToleranceLabelsTheBarsAsWholeNumbers() {
+        final Object exact = english(() -> layers(build(complexity(now(1, NONE), now(2, NONE), now(3, NONE))),
+                "rect").get(0).get("data"));
+        final Object noisy = english(() -> layers(build(complexity(now(1, NONE), now(2, NONE),
+                now(3.00000001, NONE))), "rect").get(0).get("data"));
+
+        assertEquals(((Map<String, Object>) exact).get("tip"), ((Map<String, Object>) noisy).get("tip"));
+    }
+
+    private static List<Object> column(Map<String, Object> layer, String name) {
+        return (List<Object>) ((Map<String, Object>) layer.get("data")).get(name);
+    }
+
+    public void testZonesAreStackedInsideABin() {
+        final ChartData data = complexity(now(10, OK), now(12, WARNING));
+        final Binning.Result bins = new Binning.Result(List.of(new Binning.Bin(10, 15, 2, 3, 0, 0)), false, true);
+
+        final Map<String, Object> rects = layers(english(() -> HistogramSpec.build(data, bins)), "rect").get(0);
+
+        assertEquals(List.of("OK", "WARNING"), column(rects, "zone"));
+        assertEquals(List.of(0.0, 2.0), column(rects, "ymin"));
+        assertEquals(List.of(2.0, 5.0), column(rects, "ymax"));
+        assertEquals("11–12: 5 · Warning: 3", column(rects, "tip").get(1));
+    }
+
+    private static List<Object> tips(ChartData data) {
+        final Map<String, Object> rects = layers(english(() -> build(data)), "rect").get(0);
+        return column(rects, "tip");
+    }
+
+    private static ChartData ofValues(double... values) {
+        final List<ChartElement> elements = new ArrayList<>();
+        for (double value : values) {
+            elements.add(now(value, NONE));
+        }
+        return new ChartData(MethodMetrics.CYCLOMATIC_COMPLEXITY, Direction.HIGHER_IS_WORSE, List.of(), false,
+                elements);
+    }
+
+    // G-06: no "-0" from floating point noise in the edges of the bars
+    public void testTheRangesOfDecimalDataHaveNoNegativeZero() {
+        final List<Object> tips = tips(ofValues(0, 0.2, 0.5, 1));
+
+        for (Object tip : tips) {
+            assertFalse(tip.toString(), tip.toString().matches(".*(^|[^0-9.])-0([^.0-9]|$).*"));
+        }
+        assertEquals("0: 1", tips.get(0));
+    }
+
+    public void testTheEdgesOfTheBarsAreRoundedToTheirDecimals() {
+        final Binning.Result result = Binning.of(List.of(now(0, NONE), now(0.2, NONE), now(0.5, NONE), now(1, NONE)),
+                List.of(), false);
+
+        for (Binning.Bin bin : result.bins()) {
+            assertEquals(Math.rint(bin.lower() * 1e9) / 1e9, bin.lower(), 0.0);
+            assertEquals(Math.rint(bin.upper() * 1e9) / 1e9, bin.upper(), 0.0);
+            assertTrue(Math.copySign(1, bin.lower()) > 0 || bin.lower() != 0);
+        }
+    }
+
+    // G-07: the first and the last range show the real minimum and maximum; whole numbers do not share an edge
+    public void testTheRangesOfCountsStartAtTheMinimumAndDoNotShareAnEdge() {
+        final List<Object> tips = tips(ofValues(0, 3, 120, 500));
+
+        assertEquals(List.of("0: 1", "1–50: 1", "101–150: 1", "451–500: 1"), tips);
+        assertFalse(tips.toString(), tips.toString().contains("-"));
+    }
+
+    public void testConsecutiveRangesOfWholeNumbersStartAfterThePreviousEdge() {
+        final List<Object> tips = tips(ofValues(1, 4, 6, 9, 11, 15, 26, 30, 40, 60, 80, 100));
+
+        final String text = tips.toString();
+        assertTrue(text, text.contains("6–10"));
+        assertTrue(text, text.contains("11–15"));
+        assertFalse(text, text.contains("10–15"));
+    }
+
+    public void testTheRangesOfARatioStayBetweenZeroAndOneHundredPercent() {
+        final ChartData data = new ChartData(ClassMetrics.PERCENT_METHODS_JAVADOCED, Direction.HIGHER_IS_BETTER,
+                List.of(), false, List.of(now(0, NONE), now(0, NONE), now(1, NONE)));
+
+        final List<Object> tips = tips(data);
+
+        assertEquals("0%: 2", tips.get(0));
+        assertEquals("95%–100%: 1", tips.get(tips.size() - 1));
+    }
+
+    public void testOneLabelledLinePerLimit() {
+        final Map<String, Object> spec = english(() -> build(complexity(now(4, OK), now(12, WARNING),
+                now(23, ERROR))));
+
+        final List<Map<String, Object>> lines = layers(spec, "vline");
+        assertEquals(2, lines.size());
+        assertEquals(10.5, lines.get(0).get("xintercept"));
+        assertEquals(20.5, lines.get(1).get("xintercept"));
+        final List<Object> labels = layers(spec, "text").stream().map(layer -> layer.get("label")).toList();
+        assertTrue(labels.toString(), labels.contains("Warning > 10 (reference)"));
+        assertTrue(labels.toString(), labels.contains("Error > 20 (reference)"));
+    }
+
+    public void testRatioLimitIsAFractionLabelledAsPercentage() {
+        final Limit below = new Limit(Side.BELOW, ThresholdLevel.WARNING, 0.2, Source.PROFILE);
+        final ChartData data = new ChartData(ClassMetrics.PERCENT_METHODS_JAVADOCED, Direction.HIGHER_IS_BETTER,
+                List.of(below), false, List.of(now(0.1, WARNING), now(0.35, OK), now(0.9, OK)));
+
+        final Map<String, Object> spec = english(() -> build(data));
+
+        assertEquals(0.2, layers(spec, "vline").get(0).get("xintercept"));
+        final List<Object> labels = layers(spec, "text").stream().map(layer -> layer.get("label")).toList();
+        assertTrue(labels.toString(), labels.contains("Warning < 20% (profile)"));
+        assertTrue(((List<Object>) scale(spec, "x").get("labels")).stream().allMatch(l -> l.toString().endsWith("%")));
+    }
+
+    public void testLegendListsOnlyThePresentZones() {
+        final Map<String, Object> fill = scale(english(() -> build(complexity(now(3, OK), now(12, WARNING)))), "fill");
+
+        assertEquals(List.of("OK", "WARNING"), fill.get("breaks"));
+        assertEquals(List.of("OK", "Warning"), fill.get("labels"));
+        assertEquals(List.of("OK", "WARNING", "ERROR"), fill.get("limits"));
+        assertEquals(3, ((List<Object>) fill.get("values")).size());
+    }
+
+    public void testWithoutThresholdsThereIsNoLegendNorLine() {
+        final ChartData data = new ChartData(MethodMetrics.CYCLOMATIC_COMPLEXITY, Direction.HIGHER_IS_WORSE, List.of(),
+                false, List.of(now(1, NONE), now(3, NONE)));
+
+        final Map<String, Object> spec = english(() -> build(data));
+
+        assertTrue(layers(spec, "vline").isEmpty());
+        assertEquals("none", scale(spec, "fill").get("guide"));
+    }
+
+    public void testSpanishAxesAndDecimalComma() {
+        final Map<String, Object> spec = StauLocale.withOverride(StauLocale.SPANISH, () -> build(complexity(
+                now(0.5, OK), now(1.25, OK), now(2.75, OK))));
+
+        assertEquals("Complejidad ciclomática (v(G))", scale(spec, "x").get("name"));
+        assertEquals("Métodos", scale(spec, "y").get("name"));
+        assertTrue(scale(spec, "x").get("labels").toString(),
+                ((List<Object>) scale(spec, "x").get("labels")).stream().anyMatch(l -> l.toString().contains(",")));
+        assertEquals(List.of("Dentro"), scale(spec, "fill").get("labels"));
+    }
+
+    public void testSpanishLegendNamesTheZones() {
+        final Map<String, Object> spec = StauLocale.withOverride(StauLocale.SPANISH, () -> build(complexity(
+                now(4, OK), now(12, WARNING), now(23, ERROR))));
+
+        assertEquals(List.of("Dentro", "Aviso", "Error"), scale(spec, "fill").get("labels"));
+    }
+
+    public void testBreaksAreDoublesAndTheSpecCanBeDrawn() {
+        final Map<String, Object> spec = english(() -> build(complexity(now(4, OK), now(12, WARNING),
+                now(23, ERROR), now(60, ERROR))));
+
+        for (String aesthetic : List.of("x", "y")) {
+            for (Object value : (List<Object>) scale(spec, aesthetic).get("breaks")) {
+                assertTrue(aesthetic + " break " + value, value instanceof Double);
+            }
+        }
+        assertNull(PlotRenderer.validate(spec));
+    }
+
+    public void testRatioOfZerosAndOnesHasPercentTicks() {
+        final ChartData data = new ChartData(ClassMetrics.PERCENT_METHODS_JAVADOCED, Direction.HIGHER_IS_BETTER,
+                List.of(new Limit(Side.BELOW, ThresholdLevel.WARNING, 0.8, Source.PROFILE)), false,
+                List.of(now(0, WARNING), now(0, WARNING), now(1, OK)));
+
+        final Map<String, Object> spec = english(() -> build(data));
+
+        assertEquals(0.8, layers(spec, "vline").get(0).get("xintercept"));
+        assertEquals(List.of("0%", "20%", "40%", "60%", "80%", "100%"), scale(spec, "x").get("labels"));
+    }
+}

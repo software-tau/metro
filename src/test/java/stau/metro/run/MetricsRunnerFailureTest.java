@@ -1,0 +1,224 @@
+package stau.metro.run;
+
+import com.intellij.analysis.AnalysisScope;
+import com.intellij.util.ExceptionUtil;
+import stau.metro.core.MethodMeasure;
+import stau.metro.core.MetricLevel;
+import stau.metro.core.RunInput;
+import stau.metro.i18n.StauLocale;
+import stau.metro.profile.MetricsProfile;
+import stau.metro.testutil.LoggedErrors;
+import stau.metro.testutil.TestMetric;
+
+import static stau.metro.testutil.LoggedErrors.loggedErrors;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+
+public class MetricsRunnerFailureTest extends MetricsRunnerTestCase {
+
+    public void testAMetricThatFailsDoesNotStopTheOthers() {
+        myFixture.addClass("class A {}");
+        myFixture.addClass("class Bad {}");
+        final ProbeMetric counter = new ProbeMetric("Counter", Step.NONE);
+        final ProbeMetric onFile = new ProbeMetric("FailsOnFile", Step.FILE);
+        final ProbeMetric inBegin = new ProbeMetric("FailsInBegin", Step.BEGIN);
+        final ProbeMetric inEnd = new ProbeMetric("FailsInEnd", Step.END);
+        final MetricsProfile profile = profile(counter, onFile, inBegin, inEnd);
+        final MetricsRun[] run = new MetricsRun[1];
+
+        final List<String> errors = loggedErrors(
+                () -> run[0] = calculateInBackground(profile, new AnalysisScope(getProject())));
+
+        assertEquals(2.0, value(run[0], MetricLevel.PROJECT, counter, "project"));
+        assertEquals(1.0, value(run[0], MetricLevel.PROJECT, onFile, "project"));
+        assertNull(value(run[0], MetricLevel.PROJECT, inBegin, "project"));
+        assertNull(value(run[0], MetricLevel.PROJECT, inEnd, "project"));
+        assertEquals(0, inBegin.last.files);
+        assertEquals(errors.toString(), 3, errors.size());
+        assertEquals(1, errors.stream().filter(e -> e.contains("FailsOnFile") && e.contains("Bad.java")).count());
+        assertEquals(1, errors.stream().filter(e -> e.contains("FailsInBegin")).count());
+        assertEquals(1, errors.stream().filter(e -> e.contains("FailsInEnd")).count());
+    }
+
+    public void testAStackOverflowOrLinkageErrorOnlyDropsThatMetric() {
+        myFixture.addClass("class A {}");
+        myFixture.addClass("class Bad {}");
+        final ProbeMetric counter = new ProbeMetric("Counter", Step.NONE);
+        final ProbeMetric overflows = new ProbeMetric("Overflows", Step.STACK_OVERFLOW);
+        final ProbeMetric linkage = new ProbeMetric("Linkage", Step.LINKAGE);
+        final MetricsRun[] run = new MetricsRun[1];
+
+        final List<String> errors = loggedErrors(() ->
+                run[0] = calculateInBackground(profile(counter, overflows, linkage), new AnalysisScope(getProject())));
+
+        assertEquals(2.0, value(run[0], MetricLevel.PROJECT, counter, "project"));
+        assertEquals(1.0, value(run[0], MetricLevel.PROJECT, overflows, "project"));
+        assertEquals(1.0, value(run[0], MetricLevel.PROJECT, linkage, "project"));
+        assertEquals(errors.toString(), 2, errors.size());
+        assertEquals(1, errors.stream().filter(e -> e.contains("Overflows") && e.contains("Bad.java")).count());
+        assertEquals(1, errors.stream().filter(e -> e.contains("Linkage") && e.contains("Bad.java")).count());
+    }
+
+    public void testAnOutOfMemoryErrorStopsTheRun() {
+        myFixture.addClass("class Bad {}");
+        final MetricsProfile profile = profile(new ProbeMetric("OutOfMemory", Step.OUT_OF_MEMORY));
+
+        try {
+            calculateInBackground(profile, new AnalysisScope(getProject()));
+            fail("The error must reach the caller");
+        } catch (AssertionError error) {
+            assertNotNull(error.toString(), ExceptionUtil.findCause(error, OutOfMemoryError.class));
+        }
+    }
+
+    public void testTheRunRecordsTheMetricsThatFailedOnAFile() {
+        myFixture.addClass("class A {}");
+        myFixture.addClass("class Bad {}");
+        final ProbeMetric counter = new ProbeMetric("Counter", Step.NONE);
+        final ProbeMetric onFile = new ProbeMetric("FailsOnFile", Step.FILE);
+        final ProbeMetric overflows = new ProbeMetric("Overflows", Step.STACK_OVERFLOW);
+        final ProbeMetric inBegin = new ProbeMetric("FailsInBegin", Step.BEGIN);
+        final ProbeMetric inEnd = new ProbeMetric("FailsInEnd", Step.END);
+        final MetricsRun[] run = new MetricsRun[1];
+
+        loggedErrors(() -> run[0] = calculateInBackground(profile(counter, onFile, overflows, inBegin, inEnd),
+                new AnalysisScope(getProject())));
+
+        assertEquals(Set.of(onFile, overflows), run[0].getPartialMetrics());
+        assertEquals("Some metrics failed on some files, so their values may be partial: FailsOnFile, Overflows",
+                StauLocale.withOverride(Locale.ENGLISH,
+                        () -> MetricsRunner.partialResultsMessage(List.of(overflows, onFile))));
+    }
+
+    // R2-5: the balloon reads HTML, so the text of the exception is escaped
+    public void testTheFailureMessageEscapesTheTextOfTheException() {
+        assertEquals("The metrics could not be calculated: &lt;b&gt;x &amp; y&lt;/b&gt;",
+                StauLocale.withOverride(Locale.ENGLISH,
+                        () -> MetricsRunner.runFailedMessage(new IllegalStateException("<b>x & y</b>"))));
+        assertEquals("The metrics could not be calculated: IllegalStateException",
+                StauLocale.withOverride(Locale.ENGLISH,
+                        () -> MetricsRunner.runFailedMessage(new IllegalStateException())));
+    }
+
+    public void testRepeatedFailuresOfAMetricLogOneErrorAndOneSummary() {
+        myFixture.addClass("class A {}");
+        myFixture.addClass("class Bad1 {}");
+        myFixture.addClass("class Bad2 {}");
+        myFixture.addClass("class Bad3 {}");
+        final ProbeMetric onFile = new ProbeMetric("FailsOnFile", Step.FILE);
+        final MetricsRun[] run = new MetricsRun[1];
+        final List<String> warnings = new ArrayList<>();
+        final List<Throwable> causes = new ArrayList<>();
+
+        final List<String> errors = loggedErrors(() -> run[0] =
+                calculateInBackground(profile(onFile), new AnalysisScope(getProject())), warnings, causes);
+
+        assertEquals(errors.toString(), 1, errors.size());
+        assertEquals(warnings.toString(), 1, warnings.size());
+        assertTrue(warnings.toString(), warnings.getFirst().contains("FailsOnFile")
+                && warnings.getFirst().contains("3 times"));
+        assertNull(causes.getFirst());
+        assertEquals(1.0, value(run[0], MetricLevel.PROJECT, onFile, "project"));
+    }
+
+    public void testAMetricWhoseDeclaredInputFailsIsLeftOut() {
+        myFixture.addClass("class A {}");
+        final RunInput<String> failing = RunInput.of("failing input", context -> {
+            throw new IllegalStateException("probe");
+        });
+        final ProbeMetric counter = new ProbeMetric("Counter", Step.NONE);
+        final ProbeMetric needsIt = new ProbeMetric("NeedsTheInput", Step.NONE, failing);
+        final MetricsRun[] run = new MetricsRun[1];
+
+        final List<String> errors = loggedErrors(() -> run[0] =
+                calculateInBackground(profile(needsIt, counter), new AnalysisScope(getProject())));
+
+        assertEquals(errors.toString(), 1, errors.size());
+        assertTrue(errors.toString(), errors.getFirst().contains("NeedsTheInput"));
+        assertNull(value(run[0], MetricLevel.PROJECT, needsIt, "project"));
+        assertEquals(0, needsIt.last.files);
+        assertEquals(1.0, value(run[0], MetricLevel.PROJECT, counter, "project"));
+    }
+
+    public void testAMetricThatFailsToCreateItsComputationIsLeftOut() {
+        myFixture.addClass("class A {}");
+        final ProbeMetric counter = new ProbeMetric("Counter", Step.NONE);
+        final ProbeMetric inCreate = new ProbeMetric("FailsInCreate", Step.CREATE);
+        final MetricsRun[] run = new MetricsRun[1];
+
+        final List<String> errors = loggedErrors(() -> run[0] =
+                calculateInBackground(profile(inCreate, counter), new AnalysisScope(getProject())));
+
+        assertEquals(errors.toString(), 1, errors.size());
+        assertTrue(errors.toString(), errors.getFirst().contains("FailsInCreate"));
+        assertNull(value(run[0], MetricLevel.PROJECT, inCreate, "project"));
+        assertEquals(1.0, value(run[0], MetricLevel.PROJECT, counter, "project"));
+    }
+
+    public void testTheRunRecordsTheMetricsThatBegan() {
+        myFixture.addClass("class A {}");
+        myFixture.addClass("class Bad {}");
+        final ProbeMetric counter = new ProbeMetric("Counter", Step.NONE);
+        final ProbeMetric noValues = new ProbeMetric("NoValues", Step.NO_VALUES);
+        final ProbeMetric inCreate = new ProbeMetric("FailsInCreate", Step.CREATE);
+        final ProbeMetric inPrepare = new ProbeMetric("FailsInPrepare", Step.PREPARE);
+        final ProbeMetric inBegin = new ProbeMetric("FailsInBegin", Step.BEGIN);
+        final ProbeMetric onFile = new ProbeMetric("FailsOnFile", Step.FILE);
+        final ProbeMetric inEnd = new ProbeMetric("FailsInEnd", Step.END);
+        final ProbeMetric disabled = new ProbeMetric("Disabled", Step.NONE);
+        final MetricsProfile profile = profile(counter, noValues, inCreate, inPrepare, inBegin, onFile, inEnd,
+                disabled);
+        profile.getMetricInstances().stream().filter(i -> i.getMetric() == disabled)
+                .forEach(i -> i.setEnabled(false));
+        final MetricsRun[] run = new MetricsRun[1];
+
+        loggedErrors(() -> run[0] = calculateInBackground(profile, new AnalysisScope(getProject())));
+
+        assertEquals(Set.of(counter, noValues, onFile, inEnd), run[0].getCalculatedMetrics());
+    }
+
+    public void testARunWithoutComputationsRecordsAnEmptySet() {
+        myFixture.addClass("class A {}");
+        final MetricsProfile profile = profile(new ProbeMetric("FailsInBegin", Step.BEGIN));
+        final MetricsRun[] run = new MetricsRun[1];
+
+        loggedErrors(() -> run[0] = calculateInBackground(profile, new AnalysisScope(getProject())));
+
+        assertEquals(Set.of(), run[0].getCalculatedMetrics());
+    }
+
+    public void testAMeasureThatFailsOnAMethodLosesOnlyTheRestOfThatFile() {
+        myFixture.addClass("class A { void a() {} void bad() {} void c() {} }");
+        myFixture.addClass("class B { void d() {} }");
+        final TestMetric failing = formProbe("FailsOnBad", MetricLevel.METHOD,
+                () -> (MethodMeasure) (method, context, out) -> {
+                    if (method.getName().equals("bad")) {
+                        throw new IllegalStateException("probe");
+                    }
+                    out.value(1);
+                });
+        final TestMetric counter = formProbe("CountsMethods", MetricLevel.METHOD,
+                () -> (MethodMeasure) (method, context, out) -> out.value(1));
+        final MetricsRun[] run = new MetricsRun[1];
+
+        final LoggedErrors.Logged logged = LoggedErrors.capture(
+                () -> run[0] = calculateInBackground(profile(failing, counter), new AnalysisScope(getProject())));
+        final List<String> errors = logged.errors();
+        final List<Throwable> traces = logged.errorCauses();
+
+        assertEquals(1.0, value(run[0], MetricLevel.METHOD, failing, "A.a()"));
+        assertEquals(1.0, value(run[0], MetricLevel.METHOD, failing, "B.d()"));
+        assertNull(value(run[0], MetricLevel.METHOD, failing, "A.bad()"));
+        assertNull(value(run[0], MetricLevel.METHOD, failing, "A.c()"));
+        for (String method : List.of("A.a()", "A.bad()", "A.c()", "B.d()")) {
+            assertEquals(method, 1.0, value(run[0], MetricLevel.METHOD, counter, method));
+        }
+        assertEquals(Set.of(failing), run[0].getPartialMetrics());
+        assertEquals(errors.toString(), 1, errors.size());
+        assertTrue(errors.toString(), errors.getFirst().contains("FailsOnBad") && errors.getFirst().contains("A.java"));
+        assertEquals("probe", traces.getFirst().getMessage());
+    }
+}

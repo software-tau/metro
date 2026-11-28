@@ -1,0 +1,196 @@
+package stau.metro.metrics.dependency;
+
+import com.intellij.openapi.progress.ProgressManager;
+import com.intellij.openapi.project.Project;
+import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.psi.*;
+import com.intellij.psi.search.GlobalSearchScope;
+import com.intellij.psi.search.PsiShortNamesCache;
+import com.intellij.psi.util.PsiTreeUtil;
+import stau.metro.core.LanguageSupport;
+import stau.metro.core.RunInput;
+import stau.metro.metrics.psi.TestSources;
+
+import com.intellij.util.Processor;
+
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
+
+/// Counts the calls of each method, for the three Number of times called metrics (all, from tests, from production
+/// code). A call is a reference to the method from a code file of the project (documentation comments, imports and
+/// files that hold no code do not count); the search covers the whole project, not only the analysed scope.
+///
+/// A call is kept as a long key (file index and offset), not as a `PsiReference`, which would retain the syntax tree
+/// of its file for the whole run. The calls to the ancestors of a method (those in the project) are merged into its
+/// own, as sets, so a call through several paths counts once. The counts of a method are worked out the first time
+/// and kept for the whole run, whichever file is in progress.
+///
+/// Each query searches the references of the method (and of its ancestors) inside the read action of the
+/// computation, in the thread of the run, and checks the cancellation of the run's indicator. Not thread-safe.
+public class MethodCallMap {
+
+    /// The map of the run. Creating it takes no read action; the three Number of times called calculators get it
+    /// lazily with `context.get(MethodCallMap.INPUT)`, and the searches are done by the queries, in smart mode.
+    public static final RunInput<MethodCallMap> INPUT = RunInput.of("MethodCallMap", context -> new MethodCallMap());
+
+    private record Calls(Set<Long> all, Set<Long> test, Set<Long> product) {
+    }
+
+    // the sets of a method being filled by the threads of a search
+    private record Concurrent(Set<Long> all, Set<Long> test, Set<Long> product) {
+    }
+
+    // the calls of each method with its ancestors', and the direct ones (just the references to the method itself)
+    private final Map<SmartPsiElementPointer<PsiMethod>, Calls> callsPerMethod = new HashMap<>(1024);
+    private final Map<SmartPsiElementPointer<PsiMethod>, Calls> directPerMethod = new HashMap<>(1024);
+    // At most this many methods are searched together. A batch runs whole inside the read action of the file that asks
+    // first, and an unbounded one (remove, toString, equals... ~400 methods in the benchmark corpus, with several such
+    // names asked by one file) held it for seconds; a chunk of this size takes about a tenth of a second
+    static final int MAX_BATCH = 32;
+    // written by the threads of a search, hence concurrent
+    private final Map<VirtualFile, Integer> fileIndices = new ConcurrentHashMap<>();
+    private final AtomicInteger fileCount = new AtomicInteger();
+
+    /// The distinct calls to the method, directly or through the methods it overrides.
+    public int countCalls(PsiMethod method) {
+        return callsOf(method).all().size();
+    }
+
+    /// The part of [#countCalls] that comes from test files.
+    public int countTestCalls(PsiMethod method) {
+        return callsOf(method).test().size();
+    }
+
+    /// The part of [#countCalls] that comes from production files. A call from a file that is neither test nor
+    /// production counts in the total only.
+    public int countProductCalls(PsiMethod method) {
+        return callsOf(method).product().size();
+    }
+
+    private Calls callsOf(PsiMethod method) {
+        final SmartPointerManager manager = SmartPointerManager.getInstance(method.getProject());
+        final SmartPsiElementPointer<PsiMethod> pointer = manager.createSmartPsiElementPointer(method);
+        // get and put, not computeIfAbsent: calculateCalls calls callsOf again for the super methods, and a nested
+        // insertion makes HashMap.computeIfAbsent throw ConcurrentModificationException
+        Calls calls = callsPerMethod.get(pointer);
+        if (calls == null) {
+            calls = calculateCalls(method);
+            callsPerMethod.put(pointer, calls);
+        }
+        return calls;
+    }
+
+    private Calls calculateCalls(final PsiMethod method) {
+        final Calls direct = directCalls(method);
+        Set<Long> allCalls = null;
+        Set<Long> testCalls = null;
+        Set<Long> productCalls = null;
+
+        for (PsiMethod ancestorMethod : method.findSuperMethods()) {
+            if (!method.getManager().isInProject(ancestorMethod)) {
+                // calls to JDK or library methods (Object.toString(), Runnable.run()...) say nothing about this one
+                continue;
+            }
+            final Calls ancestorCalls = callsOf(ancestorMethod);
+            if (allCalls == null) {
+                allCalls = new HashSet<>(direct.all());
+                testCalls = new HashSet<>(direct.test());
+                productCalls = new HashSet<>(direct.product());
+            }
+            allCalls.addAll(ancestorCalls.all());
+            testCalls.addAll(ancestorCalls.test());
+            productCalls.addAll(ancestorCalls.product());
+        }
+        return allCalls == null ? direct : new Calls(allCalls, testCalls, productCalls);
+    }
+
+    /// The references to the method itself. They are searched together with up to [#MAX_BATCH] - 1 other project
+    /// methods of that name whose calls are not known yet (see [BatchedReferenceSearch]); each one keeps its own set,
+    /// which does not depend on the methods it was searched with.
+    private Calls directCalls(final PsiMethod method) {
+        final SmartPointerManager manager = SmartPointerManager.getInstance(method.getProject());
+        final SmartPsiElementPointer<PsiMethod> pointer = manager.createSmartPsiElementPointer(method);
+        Calls calls = directPerMethod.get(pointer);
+        if (calls == null) {
+            final Set<PsiMethod> targets = new LinkedHashSet<>();
+            targets.add(method);   // also a method that the short names cache does not return
+            final GlobalSearchScope scope = GlobalSearchScope.projectScope(method.getProject());
+            final PsiShortNamesCache names = PsiShortNamesCache.getInstance(method.getProject());
+            for (PsiMethod other : names.getMethodsByName(method.getName(), scope)) {
+                if (targets.size() >= MAX_BATCH) {
+                    break;
+                }
+                if (!directPerMethod.containsKey(manager.createSmartPsiElementPointer(other))) {
+                    targets.add(other);
+                }
+            }
+            searchDirectCalls(targets);
+            calls = directPerMethod.get(pointer);
+        }
+        return calls;
+    }
+
+    // Nothing is kept if the search is cancelled half way: a partial set would give lower counts the next time
+    private void searchDirectCalls(final Set<PsiMethod> targets) {
+        final Project project = targets.iterator().next().getProject();
+        final Map<PsiMethod, Processor<? super PsiReference>> consumers = new LinkedHashMap<>();
+        final Map<PsiMethod, Concurrent> sets = new HashMap<>();
+        for (PsiMethod target : targets) {
+            final Concurrent three = new Concurrent(ConcurrentHashMap.newKeySet(), ConcurrentHashMap.newKeySet(),
+                    ConcurrentHashMap.newKeySet());
+            sets.put(target, three);
+            consumers.put(target, reference -> {
+                ProgressManager.checkCanceled();
+                countCall(reference, three.all(), three.test(), three.product());
+                return true;
+            });
+        }
+        BatchedReferenceSearch.search(consumers, GlobalSearchScope.projectScope(project));
+
+        final SmartPointerManager manager = SmartPointerManager.getInstance(project);
+        sets.forEach((target, three) -> directPerMethod.put(manager.createSmartPsiElementPointer(target),
+                new Calls(Set.copyOf(three.all()), Set.copyOf(three.test()), Set.copyOf(three.product()))));
+    }
+
+    private void countCall(PsiReference reference, Set<Long> allCalls, Set<Long> testCalls, Set<Long> productCalls) {
+        final PsiElement element = reference.getElement();
+
+        if (PsiTreeUtil.getParentOfType(element, PsiDocCommentBase.class, PsiImportStatementBase.class) != null) {
+            return; // {@link}, @see, KDoc, a static import...: they name the method, they do not call it
+        }
+        for (final LanguageSupport support : LanguageSupport.EXTENSION_POINT_NAME.getExtensionList()) {
+            if (support.namesWithoutUsing(element)) {
+                return; // an import of another language (Kotlin...), which is no PsiImportStatementBase
+            }
+        }
+
+        // by the file, which a call at the top level of a Kotlin file needs, or by an enclosing PsiClass, which a
+        // JSP scriptlet has (in a synthetic class) although its file is no PsiClassOwner
+        final PsiFile file = element.getContainingFile();
+        if (!(file instanceof PsiClassOwner) && PsiTreeUtil.getParentOfType(element, PsiClass.class) == null) {
+            return; // a reference from a file that holds no code (an XML descriptor...) is not a call
+        }
+        final long key = keyOf(reference);
+        allCalls.add(key);
+        if (TestSources.isTest(file)) {
+            testCalls.add(key);
+        } else if (TestSources.isProduction(file)) {
+            productCalls.add(key);
+        }
+    }
+
+    // The file of the reference, numbered in order of appearance, in the high half; its offset in the low half
+    private long keyOf(PsiReference reference) {
+        final PsiElement element = reference.getElement();
+        final VirtualFile file = element.getContainingFile().getOriginalFile().getVirtualFile();
+        final int fileIndex = file == null ? -1 : fileIndices.computeIfAbsent(file, f -> fileCount.getAndIncrement());
+        final int offset = element.getTextRange().getStartOffset() + reference.getRangeInElement().getStartOffset();
+        return ((long) fileIndex << 32) | offset;
+    }
+}

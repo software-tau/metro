@@ -1,0 +1,92 @@
+package stau.metro.ui.charts;
+
+import org.jetbrains.annotations.NotNull;
+import stau.metro.i18n.MetroBundle;
+import stau.metro.profile.Side;
+import stau.metro.thresholds.Limit;
+import stau.metro.thresholds.Severity;
+
+import java.util.List;
+import java.util.Map;
+
+import static stau.metro.ui.charts.SpecSupport.*;
+
+/**
+ * Cumulative distribution as steps, with the percentage on the left of each threshold.
+ */
+final class EcdfSpec {
+
+    private static final double LABEL_TOP = 20;
+    private static final double LABEL_STEP = 8;
+    private static final double LABEL_BOTTOM = 10;
+    private static final int X_TICKS = 8;
+    private static final List<Double> PERCENT_BREAKS = List.of(0.0, 25.0, 50.0, 75.0, 100.0);
+
+    private EcdfSpec() {
+    }
+
+    static @NotNull Map<String, Object> build(@NotNull ChartData data, @NotNull Ecdf ecdf) {
+        final boolean percent = data.isRatio();
+        final List<Object> x = list();
+        final List<Object> y = list();
+        final List<Object> tip = list();
+        boolean integral = !percent;
+        boolean first = true;
+        for (Ecdf.Point point : ecdf.points()) {
+            final String pointTip = MetroBundle.message("charts.cumulative.tip",
+                    AxisTicks.format(point.percent() / 100, true), AxisTicks.format(point.value(), percent));
+            if (first) {
+                // A single starting point at 0% so the step rises from 0 instead of a zero-length path.
+                x.add(point.value());
+                y.add(0.0);
+                tip.add(pointTip);
+                first = false;
+            }
+            x.add(point.value());
+            y.add(point.percent());
+            tip.add(pointTip);
+            integral &= Binning.isWhole(point.value());
+        }
+        double min = ecdf.quantile(0);
+        double max = ecdf.max();
+        for (Limit limit : data.limits()) {
+            min = Math.min(min, limit.value());
+            max = Math.max(max, limit.value());
+        }
+        // A constant series (every value equal, no limit elsewhere) gets a range one unit wide: one tick would hide
+        // the axis
+        final boolean constant = !(max > min);
+        final double xMax = constant ? min + 1 : max;
+        final List<Object> layers = list(map("geom", "step", "direction", "hv",
+                "data", map("x", x, "y", y, "tip", tip),
+                "mapping", map("x", "x", "y", "y"),
+                "color", ChartTheme.zoneHex(Severity.OK), "size", 1.2,
+                "tooltips", tipTooltips()));
+        // The labels hang below their y: the lowest must stay above the axis, whatever the number of limits
+        final double labelTop = Math.max(LABEL_TOP, (data.limits().size() - 1) * LABEL_STEP + LABEL_BOTTOM);
+        layers.addAll(limitLines(data.limits(), Limit::value, limit -> label(ecdf, limit, percent), min,
+                xMax, labelTop, LABEL_STEP));
+        final List<Object> percentLabels = list();
+        for (double value : PERCENT_BREAKS) {
+            percentLabels.add(AxisTicks.format(value / 100, true));
+        }
+        final Map<String, Object> yScale = map("aesthetic", "y",
+                "name", MetroBundle.message("charts.axis.percent",
+                        ChartTexts.elements(data.metric().getLevel())),
+                "limits", list(0.0, 100.0), "breaks", copy(PERCENT_BREAKS), "labels", percentLabels);
+        final Map<String, Object> xScale = scale("x", ChartTexts.axisTitle(data.metric()),
+                AxisTicks.of(min, xMax, X_TICKS, integral, percent));
+        if (constant) {
+            xScale.put("limits", list(min, xMax)); // lets-plot would otherwise pick its own range around min
+        }
+        return plot(layers, list(xScale, yScale));
+    }
+
+    private static String label(Ecdf ecdf, Limit limit, boolean percent) {
+        final String share = AxisTicks.format(ecdf.percentLeftOf(limit) / 100, true);
+        final String value = AxisTicks.format(limit.value(), percent);
+        return limit.side() == Side.ABOVE
+                ? MetroBundle.message("charts.cumulative.limit.above", share, value)
+                : MetroBundle.message("charts.cumulative.limit.below", share, value);
+    }
+}

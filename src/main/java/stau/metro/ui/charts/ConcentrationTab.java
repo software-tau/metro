@@ -1,0 +1,73 @@
+package stau.metro.ui.charts;
+
+import com.intellij.openapi.Disposable;
+import com.intellij.ui.ScrollPaneFactory;
+import org.jetbrains.annotations.NotNull;
+import stau.metro.i18n.MetroBundle;
+
+import javax.swing.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Predicate;
+
+/**
+ * Which elements add up to most of the total? Only for count metrics.
+ */
+final class ConcentrationTab implements ChartTab {
+
+    private final ChartData data;
+    private final Concentration concentration;
+    private final Predicate<String> navigator;
+
+    ConcentrationTab(@NotNull ChartData data, @NotNull Predicate<String> navigator) {
+        this.data = data;
+        this.navigator = navigator;
+        concentration = Concentration.of(data.elements());
+    }
+
+    @Override
+    public @NotNull ChartKind kind() {
+        return ChartKind.CONCENTRATION;
+    }
+
+    @Override
+    public @NotNull JComponent build(@NotNull Disposable parent) {
+        if (concentration.rows().isEmpty()) {
+            return ChartTab.message(concentration.valuedCount() == 0
+                    ? MetroBundle.message("charts.empty")
+                    : MetroBundle.message("charts.concentration.all.zero",
+                            AxisTicks.formatCount(concentration.valuedCount())));
+        }
+        final List<RankingRow> rows = new ArrayList<>(concentration.rows().size());
+        final Map<String, String> shown = data.shownNames();
+        for (Concentration.Row row : concentration.rows()) {
+            rows.add(new RankingRow(row.name(), shown.getOrDefault(row.name(), row.name()), row.value(), row.zone(),
+                    List.of(AxisTicks.format(row.value(), false),
+                    AxisTicks.format(row.share(), true), AxisTicks.format(row.cumulative(), true))));
+        }
+        final RankingTable table = new RankingTable(ChartTexts.elements(data.metric().getLevel()),
+                List.of(MetroBundle.message("charts.column.value"),
+                        MetroBundle.message("charts.column.share"),
+                        MetroBundle.message("charts.column.cumulative")), rows, navigator);
+        return ChartTab.withSummary(summary(), ScrollPaneFactory.createScrollPane(table));
+    }
+
+    @NotNull List<String> summary() {
+        final int valued = concentration.valuedCount();
+        if (concentration.rows().isEmpty() || valued == 0) {
+            return List.of();
+        }
+        final int half = concentration.elementsFor(0.5);
+        final int most = concentration.elementsFor(0.8);
+        final List<String> lines = new ArrayList<>(2);
+        lines.add(MetroBundle.message("charts.concentration.summary", AxisTicks.formatCount(half),
+                AxisTicks.formatCount(valued), AxisTicks.format((double) half / valued, true),
+                AxisTicks.formatCount(most), AxisTicks.format((double) most / valued, true)));
+        if (concentration.zeroCount() > 0) {
+            lines.add(MetroBundle.message("charts.concentration.zeros",
+                    AxisTicks.formatCount(concentration.zeroCount())));
+        }
+        return lines;
+    }
+}

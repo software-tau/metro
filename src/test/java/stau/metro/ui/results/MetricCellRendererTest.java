@@ -1,0 +1,256 @@
+package stau.metro.ui.results;
+
+import com.intellij.icons.AllIcons;
+import com.intellij.openapi.editor.colors.EditorColors;
+import com.intellij.openapi.editor.colors.EditorColorsManager;
+import com.intellij.openapi.editor.colors.EditorColorsScheme;
+import com.intellij.ui.Cell;
+import com.intellij.ui.ColoredTableCellRenderer;
+import stau.metro.core.MetricLevel;
+import stau.metro.metrics.methods.MethodMetrics;
+import stau.metro.run.MetricsResult;
+import stau.metro.run.MetricsRun;
+import stau.metro.settings.MetricDisplaySpecification;
+import stau.metro.testutil.Profiles;
+
+import javax.swing.*;
+
+import static stau.metro.testutil.Languages.english;
+import static stau.metro.testutil.Languages.spanish;
+
+import java.awt.Dimension;
+
+public class MetricCellRendererTest extends MetricsDisplayTestCase {
+
+    private static int metricColumn(JTable table) {
+        final MetricTableModel model = (MetricTableModel) table.getModel();
+        return table.convertColumnIndexToView(model.getElementColumn() == 0 ? 1 : 0);
+    }
+
+    private void withComplexityProfile(Runnable action) {
+        Profiles.withSelected(Profiles.prebuilt("complexity"), action);
+    }
+
+    private static final String LONG_NAME = "com.example.operations.LongClassName.method()";
+
+    // The last part of it is long, so that it is cut at any character
+    private static final String NAME_WITH_A_LONG_END = "com.example.Operations.aVeryLongMethodNameThatNeedsCutting()";
+
+    private static JTable longNameTable(MetricsDisplay display) {
+        return longNameTable(display, LONG_NAME);
+    }
+
+    private static JTable longNameTable(MetricsDisplay display, String name) {
+        final MetricsRun run = new MetricsRun();
+        run.getResults(MetricLevel.METHOD).postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, name, 4.0);
+        display.setMetricsResults(new MetricDisplaySpecification(), run, selectedProfile());
+        return methodTable(display);
+    }
+
+    private static int elementColumn(JTable table) {
+        return table.convertColumnIndexToView(((MetricTableModel) table.getModel()).getElementColumn());
+    }
+
+    public void testALongElementNameIsCutAtTheStartAndKeptInTheTooltip() {
+        english(() -> {
+            final JTable table = longNameTable(new MetricsDisplay(getProject()));
+            final int row = rowOf(table, LONG_NAME);
+            final int c = elementColumn(table);
+
+            table.getColumnModel().getColumn(c).setWidth(120);
+            final String shown = rendered(table, row, c).getCharSequence(false).toString();
+            assertTrue(shown, shown.startsWith("…"));
+            assertTrue(shown, shown.endsWith("method()"));
+            assertEquals(LONG_NAME, tooltip(table, row, c));
+
+            table.getColumnModel().getColumn(c).setWidth(2000);
+            assertEquals(LONG_NAME, rendered(table, row, c).getCharSequence(false).toString());
+            assertNull(tooltip(table, row, c));
+        });
+    }
+
+    public void testACutNameFitsInTheCellWithAColumnMargin() {
+        english(() -> {
+            final JTable table = longNameTable(new MetricsDisplay(getProject()), NAME_WITH_A_LONG_END);
+            final int row = rowOf(table, NAME_WITH_A_LONG_END);
+            final int c = elementColumn(table);
+            table.setIntercellSpacing(new Dimension(60, 1));
+            table.getColumnModel().getColumn(c).setWidth(140);
+
+            final ColoredTableCellRenderer renderer = rendered(table, row, c);
+            assertTrue(renderer.getCharSequence(false).toString(), renderer.getCharSequence(false).toString()
+                    .startsWith("…"));
+            assertTrue(renderer.getPreferredSize().width <= table.getCellRect(row, c, false).width);
+        });
+    }
+
+    public void testTheSpeedSearchUsesTheWholeName() {
+        english(() -> {
+            final JTable table = longNameTable(new MetricsDisplay(getProject()));
+            final int row = rowOf(table, LONG_NAME);
+            final int c = elementColumn(table);
+            table.getColumnModel().getColumn(c).setWidth(120);
+
+            assertEquals(LONG_NAME, ((ResultsTable) table).speedSearchText(table.getValueAt(row, c), new Cell(row, c)));
+        });
+    }
+
+    public void testCellsShowSeverityIconAndTooltip() {
+        withComplexityProfile(() -> english(() -> {
+            final MetricsDisplay display = new MetricsDisplay(getProject());
+            display.setMetricsResults(new MetricDisplaySpecification(), cyclomaticRun(23, 12, 4), selectedProfile());
+            final JTable table = methodTable(display);
+            final int column = metricColumn(table);
+
+            final ColoredTableCellRenderer error = rendered(table, rowOf(table, "A.error()"), column);
+            assertSame(AllIcons.General.Error, error.getIcon());
+            assertNull(error.getToolTipText()); // the renderer no longer builds the text
+            assertEquals("23 > error 20 · reference value", tooltip(table, rowOf(table, "A.error()"), column));
+            final ColoredTableCellRenderer warning = rendered(table, rowOf(table, "A.warning()"), column);
+            assertSame(AllIcons.General.Warning, warning.getIcon());
+            final ColoredTableCellRenderer ok = rendered(table, rowOf(table, "A.ok()"), column);
+            assertNull(ok.getIcon());
+            assertEquals("OK · warning > 10, error > 20", tooltip(table, rowOf(table, "A.ok()"), column));
+            final ResultsFooter footer = display.getFooter(MetricLevel.METHOD);   // the total, 39, beyond error 20
+            assertNull(rendered(footer, 0, column).getIcon());
+            assertNull(tooltip(footer, 0, column));
+            assertNull(tooltip(table, rowOf(table, "A.error()"), table.convertColumnIndexToView(
+                    ((MetricTableModel) table.getModel()).getElementColumn())));
+        }));
+    }
+
+    public void testDiffCellsUseTheCurrentValue() {
+        withComplexityProfile(() -> english(() -> {
+            final MetricsDisplay display = new MetricsDisplay(getProject());
+            final MetricDisplaySpecification specification = new MetricDisplaySpecification();
+            display.setMetricsResults(specification, cyclomaticRun(23, 12, 4), selectedProfile());
+            final MetricsRun previous = new MetricsRun();
+            final MetricsResult methods = previous.getResults(MetricLevel.METHOD);
+            methods.postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "A.error()", 5.0);
+            methods.postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "A.gone()", 30.0);
+            display.overlayWithDiff(previous);
+            final JTable table = methodTable(display);
+            final int column = metricColumn(table);
+
+            assertSame(AllIcons.General.Error, rendered(table, rowOf(table, "A.error()"), column).getIcon());
+            final ColoredTableCellRenderer gone = rendered(table, rowOf(table, "A.gone()"), column);
+            assertNull(gone.getIcon());
+            assertEquals("Removed, value in the snapshot 30", tooltip(table, rowOf(table, "A.gone()"), column));
+            assertEquals("Changed, value 23, in the snapshot 5. 23 > error 20 · reference value",
+                    tooltip(table, rowOf(table, "A.error()"), column));
+        }));
+    }
+
+    // U-06: a metric cell is read with its value and severity, and described with the explanation of the tooltip
+    public void testCellsHaveAnAccessibleNameAndDescription() {
+        withComplexityProfile(() -> english(() -> {
+            final MetricsDisplay display = new MetricsDisplay(getProject());
+            display.setMetricsResults(new MetricDisplaySpecification(), cyclomaticRun(23, 12, 4), selectedProfile());
+            final JTable table = methodTable(display);
+            final int column = metricColumn(table);
+
+            final ColoredTableCellRenderer error = rendered(table, rowOf(table, "A.error()"), column);
+            assertEquals("23, Error", error.getAccessibleContext().getAccessibleName());
+            assertEquals("23 > error 20 · reference value", error.getAccessibleContext().getAccessibleDescription());
+            final ColoredTableCellRenderer warning = rendered(table, rowOf(table, "A.warning()"), column);
+            assertEquals("12, Warning", warning.getAccessibleContext().getAccessibleName());
+            final ColoredTableCellRenderer ok = rendered(table, rowOf(table, "A.ok()"), column);
+            assertEquals("4", ok.getAccessibleContext().getAccessibleName());
+            assertEquals("OK · warning > 10, error > 20", ok.getAccessibleContext().getAccessibleDescription());
+        }));
+    }
+
+    // U-05: in a comparison the tooltip and the accessible name give the current value, the previous one and the state
+    public void testComparisonCellsSayTheirStateInTheTooltipAndTheAccessibleName() {
+        withComplexityProfile(() -> english(() -> {
+            final MetricsDisplay display = new MetricsDisplay(getProject());
+            final MetricDisplaySpecification specification = new MetricDisplaySpecification();
+            display.setMetricsResults(specification, cyclomaticRun(23, 12, 4), selectedProfile());
+            final MetricsRun previous = new MetricsRun();
+            final MetricsResult methods = previous.getResults(MetricLevel.METHOD);
+            methods.postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "A.error()", 5.0);
+            methods.postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "A.warning()", 12.0);
+            methods.postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "A.gone()", 30.0);
+            display.overlayWithDiff(previous);
+            final JTable table = methodTable(display);
+            final int column = metricColumn(table);
+
+            final int changed = rowOf(table, "A.error()");
+            assertEquals("Changed, value 23, in the snapshot 5. 23 > error 20 · reference value",
+                    tooltip(table, changed, column));
+            assertEquals("Changed, value 23, in the snapshot 5, Error",
+                    rendered(table, changed, column).getAccessibleContext().getAccessibleName());
+            final int added = rowOf(table, "A.ok()");
+            assertEquals("New, value 4, not in the snapshot. OK · warning > 10, error > 20",
+                    tooltip(table, added, column));
+            assertEquals("New, value 4, not in the snapshot",
+                    rendered(table, added, column).getAccessibleContext().getAccessibleName());
+            final int gone = rowOf(table, "A.gone()");
+            assertEquals("Removed, value in the snapshot 30", tooltip(table, gone, column));
+            assertEquals("Removed, value in the snapshot 30",
+                    rendered(table, gone, column).getAccessibleContext().getAccessibleName());
+            final int same = rowOf(table, "A.warning()");
+            assertEquals("12, Warning", rendered(table, same, column).getAccessibleContext().getAccessibleName());
+            assertFalse(tooltip(table, same, column), tooltip(table, same, column).startsWith("Changed"));
+        }));
+    }
+
+    // Element and value cells: Total in bold, Average in its format; in a comparison both values on the colour of the
+    // change
+    public void testCellsShowTheValuesTheTotalInBoldAndTheChangeColour() {
+        english(() -> {
+            final MetricsDisplay display = new MetricsDisplay(getProject());
+            display.setMetricsResults(new MetricDisplaySpecification(), cyclomaticRun(23, 12, 4), selectedProfile());
+            final JTable table = methodTable(display);
+            final MetricTableModel model = (MetricTableModel) table.getModel();
+            final int column = metricColumn(table);
+            final int elementColumn = table.convertColumnIndexToView(model.getElementColumn());
+            final ResultsFooter footer = display.getFooter(MetricLevel.METHOD);
+
+            assertEquals("23 bg=null", look(table, rowOf(table, "A.error()"), column));
+            assertEquals("A.error() bg=null", look(table, rowOf(table, "A.error()"), elementColumn));
+            assertEquals("39 bold bg=null", look(footer, 0, column));
+            assertEquals("Total bold bg=null", look(footer, 0, elementColumn));
+            assertEquals("13.00 bg=null", look(footer, 1, column));
+
+            final MetricsRun previous = new MetricsRun();
+            final MetricsResult methods = previous.getResults(MetricLevel.METHOD);
+            methods.postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "A.error()", 5.0);
+            methods.postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "A.warning()", 12.0);
+            methods.postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "A.gone()", 30.0);
+            display.overlayWithDiff(previous);
+            final EditorColorsScheme scheme = EditorColorsManager.getInstance().getGlobalScheme();
+
+            assertEquals("23/5 bg=" + scheme.getColor(EditorColors.MODIFIED_LINES_COLOR),
+                    look(table, rowOf(table, "A.error()"), column));
+            assertEquals("12 bg=null", look(table, rowOf(table, "A.warning()"), column));
+            assertEquals("4 bg=" + scheme.getColor(EditorColors.ADDED_LINES_COLOR),
+                    look(table, rowOf(table, "A.ok()"), column));
+            assertEquals("30 bg=" + scheme.getColor(EditorColors.DELETED_LINES_COLOR),
+                    look(table, rowOf(table, "A.gone()"), column));
+            assertEquals("39/47 bold bg=" + scheme.getColor(EditorColors.MODIFIED_LINES_COLOR),
+                    look(footer, 0, column));
+            assertEquals("13.00/15.67 bg=" + scheme.getColor(EditorColors.MODIFIED_LINES_COLOR),
+                    look(footer, 1, column));
+        });
+    }
+
+    public void testTooltipsFollowTheLanguageAfterUpdate() {
+        withComplexityProfile(() -> {
+            final MetricsDisplay display = new MetricsDisplay(getProject());
+            final MetricDisplaySpecification specification = new MetricDisplaySpecification();
+            english(() -> display.setMetricsResults(specification, cyclomaticRun(23, 12, 4), selectedProfile()));
+            spanish(() -> {
+                display.updateMetricsResults(cyclomaticRun(23, 12, 4));
+                final JTable table = methodTable(display);
+                final int column = metricColumn(table);
+                assertEquals("23 > error 20 · valor de referencia",
+                        tooltip(table, rowOf(table, "A.error()"), column));
+                final JComponent header = (JComponent) table.getColumnModel().getColumn(column).getHeaderRenderer()
+                        .getTableCellRendererComponent(table, table.getColumnName(column), false, false, -1, column);
+                assertTrue(header.getToolTipText(),
+                        header.getToolTipText().contains("Más alto es peor · Aviso &gt; 10"));
+            });
+        });
+    }
+}

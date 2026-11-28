@@ -1,0 +1,346 @@
+package stau.metro.ui.results;
+
+import com.intellij.openapi.util.text.StringUtil;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import stau.metro.core.MetricLevel;
+import stau.metro.hotspots.Change;
+import stau.metro.hotspots.HotSpot;
+import stau.metro.hotspots.HotSpotGroup;
+import stau.metro.hotspots.HotSpotGroups;
+import stau.metro.i18n.MetroBundle;
+import stau.metro.thresholds.Severity;
+
+import javax.swing.RowSorter;
+import javax.swing.SortOrder;
+import javax.swing.table.AbstractTableModel;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * The rows of the Summary's hot-spot table; the Change column exists only when there is a snapshot.
+ * <p>
+ * The rows are the visible ones: a row per group (an element, or a class or interface with its methods beyond a
+ * threshold) and, while a group is expanded, the rows of its methods right after it. A group that is no hot spot
+ * itself is a context row: no severity, excess, count or change of its own.
+ * <p>
+ * The model sorts its own rows, so a view row is a model row. The groups sort by the value of their row and the
+ * methods by the same column inside their group, so that a method never leaves its class; a context row sorts by its
+ * worst method (its first one) and by the worst change of its methods. Ties, and the rows without sort keys, keep
+ * the order given: the groups as they come and the methods as their group lists them.
+ */
+final class HotSpotTableModel extends AbstractTableModel {
+
+    static final int SEVERITY_COLUMN = 0;
+    static final int ELEMENT_COLUMN = 1;
+    static final int LEVEL_COLUMN = 2;
+    static final int EXCESS_COLUMN = 3;
+    static final int COUNT_COLUMN = 4;
+    static final int EXPLANATION_COLUMN = 5;
+    // The last one, only with a snapshot
+    static final int CHANGE_COLUMN = 6;
+
+    // A row: a group (method < 0) or one of its methods
+    private record Row(int group, int method) {
+        boolean isChild() {
+            return method >= 0;
+        }
+    }
+
+    private final boolean snapshot;
+    // The keys of the expanded classes, also those that are no longer a group
+    private final Set<String> expanded;
+    private List<RowSorter.SortKey> sortKeys = List.of();
+    private List<HotSpotGroup> groups;
+    private List<String> groupExplanations;
+    private List<List<String>> methodExplanations;
+    // The groups and, for each group, its methods, in the sorted order
+    private List<Integer> groupOrder;
+    private List<List<Integer>> methodOrder;
+    private List<Row> rows;
+
+    HotSpotTableModel(@NotNull List<HotSpotGroup> groups, boolean snapshot, @NotNull Set<String> expanded) {
+        this.snapshot = snapshot;
+        this.expanded = new HashSet<>(expanded);
+        load(groups);
+    }
+
+    private void load(List<HotSpotGroup> groups) {
+        this.groups = groups;
+        groupExplanations = groups.stream().map(HotSpotTexts::explanation).toList();
+        methodExplanations = groups.stream()
+                .map(group -> group.methods().stream().map(HotSpotTexts::explanation).toList()).toList();
+        order();
+    }
+
+    /** Replaces the rows, keeping the columns, the sort and the expanded classes */
+    void setGroups(@NotNull List<HotSpotGroup> groups) {
+        load(groups);
+        fireTableDataChanged();
+    }
+
+    boolean hasSnapshot() {
+        return snapshot;
+    }
+
+    /** @return some group has methods */
+    boolean isNested() {
+        return groups.stream().anyMatch(group -> !group.methods().isEmpty());
+    }
+
+    @NotNull MetricLevel levelAt(int row) {
+        final HotSpot hotSpot = hotSpotAt(row);
+        return hotSpot == null ? groups.get(rows.get(row).group()).level() : hotSpot.level();
+    }
+
+    /** @return the key of the row */
+    @NotNull String elementAt(int row) {
+        final HotSpot hotSpot = hotSpotAt(row);
+        return hotSpot == null ? groups.get(rows.get(row).group()).element() : hotSpot.element();
+    }
+
+    /** @return null for a context row */
+    @Nullable HotSpot hotSpotAt(int row) {
+        return hotSpot(rows.get(row));
+    }
+
+    /** @return the methods of a group row; 0 for any other row */
+    int methodCount(int row) {
+        final Row at = rows.get(row);
+        return at.isChild() ? 0 : groups.get(at.group()).methods().size();
+    }
+
+    boolean isChild(int row) {
+        return rows.get(row).isChild();
+    }
+
+    boolean isExpanded(int row) {
+        return methodCount(row) > 0 && expanded.contains(groups.get(rows.get(row).group()).element());
+    }
+
+    /** @return the row of the group of a method row; the row itself otherwise */
+    int groupRow(int row) {
+        if (!isChild(row)) {
+            return row;
+        }
+        final int group = rows.get(row).group();
+        int at = row;
+        while (rows.get(at).isChild() || rows.get(at).group() != group) {
+            at--;
+        }
+        return at;
+    }
+
+    /** @return the name of a method row inside its class ({@link HotSpotGroups#nameIn}); the shown element otherwise */
+    @NotNull String shownName(int row) {
+        final Row at = rows.get(row);
+        if (at.isChild()) {
+            return HotSpotGroups.nameIn(elementAt(row), groups.get(at.group()).element());
+        }
+        return (String) getValueAt(row, ELEMENT_COLUMN);
+    }
+
+    /** @return the row of the element, or of its class when that is collapsed; -1 when it is not in the rows */
+    int rowOf(@NotNull MetricLevel level, @NotNull String element) {
+        for (int row = 0; row < rows.size(); row++) {
+            if (levelAt(row) == level && elementAt(row).equals(element)) {
+                return row;
+            }
+        }
+        for (int row = 0; row < rows.size(); row++) {
+            if (!isChild(row) && groups.get(rows.get(row).group()).methods().stream()
+                    .anyMatch(method -> method.level() == level && method.element().equals(element))) {
+                return row;
+            }
+        }
+        return -1;
+    }
+
+    /** Expands or collapses a group row with methods; does nothing for any other row */
+    void setExpanded(int row, boolean expand) {
+        if (methodCount(row) == 0 || isExpanded(row) == expand) {
+            return;
+        }
+        final String element = groups.get(rows.get(row).group()).element();
+        if (expand) {
+            expanded.add(element);
+        } else {
+            expanded.remove(element);
+        }
+        rebuildRows();
+        fireTableDataChanged();
+    }
+
+    void expandAll() {
+        for (HotSpotGroup group : groups) {
+            if (!group.methods().isEmpty()) {
+                expanded.add(group.element());
+            }
+        }
+        rebuildRows();
+        fireTableDataChanged();
+    }
+
+    void collapseAll() {
+        expanded.clear();
+        rebuildRows();
+        fireTableDataChanged();
+    }
+
+    /** @return the keys of the expanded classes, a copy */
+    @NotNull Set<String> expanded() {
+        return Set.copyOf(expanded);
+    }
+
+    @NotNull List<RowSorter.SortKey> sortKeys() {
+        return sortKeys;
+    }
+
+    /** Sorts the groups, and the methods inside each, by the keys; without keys, the default order */
+    void sort(@NotNull List<? extends RowSorter.SortKey> keys) {
+        sortKeys = List.copyOf(keys);
+        order();
+        fireTableDataChanged();
+    }
+
+    private void order() {
+        final Comparator<Row> comparator = comparator();
+        final List<Row> groupRows = new ArrayList<>(groups.size());
+        final List<List<Integer>> methods = new ArrayList<>(groups.size());
+        for (int group = 0; group < groups.size(); group++) {
+            groupRows.add(new Row(group, -1));
+            final List<Row> methodRows = new ArrayList<>();
+            for (int method = 0; method < groups.get(group).methods().size(); method++) {
+                methodRows.add(new Row(group, method));
+            }
+            methodRows.sort(comparator.thenComparingInt(Row::method));
+            methods.add(methodRows.stream().map(Row::method).toList());
+        }
+        groupRows.sort(comparator.thenComparingInt(Row::group));
+        groupOrder = groupRows.stream().map(Row::group).toList();
+        methodOrder = methods;
+        rebuildRows();
+    }
+
+    private void rebuildRows() {
+        final List<Row> visible = new ArrayList<>();
+        for (int group : groupOrder) {
+            visible.add(new Row(group, -1));
+            if (expanded.contains(groups.get(group).element())) {
+                for (int method : methodOrder.get(group)) {
+                    visible.add(new Row(group, method));
+                }
+            }
+        }
+        rows = visible;
+    }
+
+    private Comparator<Row> comparator() {
+        Comparator<Row> comparator = (first, second) -> 0;
+        for (RowSorter.SortKey key : sortKeys) {
+            if (key.getSortOrder() == SortOrder.UNSORTED || key.getColumn() >= getColumnCount()) {
+                continue;
+            }
+            final Comparator<Row> byColumn = byColumn(key.getColumn());
+            comparator = comparator.thenComparing(
+                    key.getSortOrder() == SortOrder.DESCENDING ? byColumn.reversed() : byColumn);
+        }
+        return comparator;
+    }
+
+    private Comparator<Row> byColumn(int column) {
+        return switch (column) {
+            case SEVERITY_COLUMN -> Comparator.comparing(row -> ranked(row).severity());
+            case EXCESS_COLUMN -> Comparator.comparingDouble(row -> ranked(row).maxExcess());
+            case COUNT_COLUMN -> Comparator.comparingInt(row -> ranked(row).count());
+            case CHANGE_COLUMN -> Comparator.comparing(this::change);
+            default -> Comparator.comparing(row -> (String) value(row, column), StringUtil::naturalCompare);
+        };
+    }
+
+    // The hot spot a row sorts by: its own, or the worst method of a context row
+    private HotSpot ranked(Row row) {
+        final HotSpot hotSpot = hotSpot(row);
+        return hotSpot == null ? groups.get(row.group()).methods().get(0) : hotSpot;
+    }
+
+    private Change change(Row row) {
+        final HotSpot hotSpot = hotSpot(row);
+        return hotSpot != null ? hotSpot.change() : groups.get(row.group()).methods().stream()
+                .map(HotSpot::change).max(Comparator.naturalOrder()).orElse(Change.NONE);
+    }
+
+    private @Nullable HotSpot hotSpot(Row row) {
+        final HotSpotGroup group = groups.get(row.group());
+        return row.isChild() ? group.methods().get(row.method()) : group.hotSpot();
+    }
+
+    @Override
+    public int getRowCount() {
+        return rows.size();
+    }
+
+    @Override
+    public int getColumnCount() {
+        return snapshot ? CHANGE_COLUMN + 1 : CHANGE_COLUMN;
+    }
+
+    @Override
+    public String getColumnName(int column) {
+        return switch (column) {
+            case SEVERITY_COLUMN -> "";
+            case ELEMENT_COLUMN -> MetroBundle.message("summary.column.element");
+            case LEVEL_COLUMN -> MetroBundle.message("summary.column.category");
+            case EXCESS_COLUMN -> MetroBundle.message("summary.column.excess");
+            case COUNT_COLUMN -> MetroBundle.message("summary.column.count");
+            case EXPLANATION_COLUMN -> MetroBundle.message("summary.column.explanation");
+            default -> MetroBundle.message("summary.column.change");   // CHANGE_COLUMN
+        };
+    }
+
+    @Override
+    public Class<?> getColumnClass(int column) {
+        return switch (column) {
+            case SEVERITY_COLUMN -> Severity.class;
+            case EXCESS_COLUMN -> Double.class;
+            case COUNT_COLUMN -> Integer.class;
+            default -> String.class;
+        };
+    }
+
+    @Override
+    public Object getValueAt(int row, int column) {
+        return value(rows.get(row), column);
+    }
+
+    private Object value(Row row, int column) {
+        final HotSpotGroup group = groups.get(row.group());
+        final HotSpot hotSpot = hotSpot(row);
+        if (hotSpot == null) {
+            // a context row: a class listed only for its methods
+            return switch (column) {
+                case ELEMENT_COLUMN -> group.element();
+                case LEVEL_COLUMN -> HotSpotTexts.level(group.level());
+                case EXPLANATION_COLUMN -> groupExplanations.get(row.group());
+                case CHANGE_COLUMN -> "";
+                default -> null;   // SEVERITY_COLUMN, EXCESS_COLUMN and COUNT_COLUMN
+            };
+        }
+        return switch (column) {
+            case SEVERITY_COLUMN -> hotSpot.severity();
+            // the project row in the plugin language, as MetricTableModel#getElementText shows it
+            case ELEMENT_COLUMN -> hotSpot.level() == MetricLevel.PROJECT
+                    ? MetroBundle.message("ui.element.project") : hotSpot.element();
+            case LEVEL_COLUMN -> HotSpotTexts.level(hotSpot.level());
+            // a number, so that the rows sort by it; the renderer writes it as HotSpotTexts#excess
+            case EXCESS_COLUMN -> hotSpot.maxExcess();
+            case COUNT_COLUMN -> hotSpot.count();
+            case EXPLANATION_COLUMN -> row.isChild()
+                    ? methodExplanations.get(row.group()).get(row.method()) : groupExplanations.get(row.group());
+            default -> HotSpotTexts.change(hotSpot.change());   // CHANGE_COLUMN
+        };
+    }
+}

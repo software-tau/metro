@@ -1,0 +1,710 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Metrics catalog: one <concept> per metric concept (the variants of one metric at several levels).
+  Texts live in messages/MetricHelpBundle*.properties under concept.<id>.{summary,description,purpose,interpretation}.
+  Thresholds: warn and/or error (either level may be missing); ratios as fractions (0.2 = 20 %).
+-->
+<catalog>
+  <!-- SIZE -->
+  <concept id="average-operation-size" aspect="SIZE" direction="HIGHER_IS_WORSE">
+    <metric id="class.osavg"/>
+  </concept>
+  <concept id="class-size-attributes" aspect="SIZE" direction="NEUTRAL">
+    <metric id="class.csa"/>
+  </concept>
+  <concept id="class-size-operations" aspect="SIZE" direction="NEUTRAL">
+    <metric id="class.cso"/>
+  </concept>
+  <concept id="class-size-operations-attributes" aspect="SIZE" direction="NEUTRAL">
+    <metric id="class.csoa"/>
+  </concept>
+  <concept id="interface-size-attributes" aspect="SIZE" direction="NEUTRAL">
+    <metric id="interface.isa"/>
+  </concept>
+  <concept id="interface-size-operations" aspect="SIZE" direction="HIGHER_IS_WORSE">
+    <metric id="interface.iso"/>
+    <ref title="Wikipedia — Interface segregation principle" url="https://en.wikipedia.org/wiki/Interface_segregation_principle"/>
+  </concept>
+  <concept id="interface-size-operations-attributes" aspect="SIZE" direction="NEUTRAL">
+    <metric id="interface.isoa"/>
+  </concept>
+  <concept id="lines-of-code" aspect="SIZE" direction="HIGHER_IS_WORSE">
+    <metric id="method.loc"/>
+    <metric id="class.loc"/>
+    <metric id="interface.loc"/>
+    <ref title="Wikipedia — Source lines of code" url="https://en.wikipedia.org/wiki/Source_lines_of_code"/>
+  </concept>
+  <concept id="lines-of-code-aggregate" aspect="SIZE" direction="NEUTRAL">
+    <metric id="package.loc"/>
+    <metric id="package-recursive.loc"/>
+    <metric id="module.loc"/>
+    <metric id="project.loc"/>
+    <metric id="filetype.loc"/>
+    <ref title="Wikipedia — Source lines of code" url="https://en.wikipedia.org/wiki/Source_lines_of_code"/>
+  </concept>
+  <concept id="lines-of-html" aspect="SIZE" direction="NEUTRAL">
+    <metric id="module.html-lines"/>
+    <metric id="project.html-lines"/>
+    <ref title="Wikipedia — Source lines of code" url="https://en.wikipedia.org/wiki/Source_lines_of_code"/>
+  </concept>
+  <concept id="lines-of-java" aspect="SIZE" direction="NEUTRAL">
+    <metric id="module.java-lines"/>
+    <metric id="project.java-lines"/>
+    <ref title="Wikipedia — Source lines of code" url="https://en.wikipedia.org/wiki/Source_lines_of_code"/>
+  </concept>
+  <concept id="lines-of-kotlin" aspect="SIZE" direction="NEUTRAL">
+    <metric id="module.kotlin-lines"/>
+    <metric id="project.kotlin-lines"/>
+    <ref title="Wikipedia — Source lines of code" url="https://en.wikipedia.org/wiki/Source_lines_of_code"/>
+  </concept>
+  <concept id="lines-of-product-code" aspect="SIZE" direction="NEUTRAL">
+    <metric id="package.loc-product"/>
+    <metric id="package-recursive.loc-product"/>
+    <metric id="module.loc-product"/>
+    <metric id="project.loc-product"/>
+    <ref title="Wikipedia — Source lines of code" url="https://en.wikipedia.org/wiki/Source_lines_of_code"/>
+  </concept>
+  <concept id="lines-of-xml" aspect="SIZE" direction="NEUTRAL">
+    <metric id="module.xml-lines"/>
+    <metric id="project.xml-lines"/>
+    <ref title="Wikipedia — Source lines of code" url="https://en.wikipedia.org/wiki/Source_lines_of_code"/>
+  </concept>
+  <concept id="maximum-operation-size" aspect="SIZE" direction="HIGHER_IS_WORSE">
+    <metric id="class.osmax"/>
+  </concept>
+  <concept id="num-abstract-classes" aspect="SIZE" direction="NEUTRAL">
+    <metric id="package.abstract-classes"/>
+    <metric id="package-recursive.abstract-classes"/>
+    <metric id="module.abstract-classes"/>
+    <metric id="project.abstract-classes"/>
+  </concept>
+  <concept id="num-annotation-classes" aspect="SIZE" direction="NEUTRAL">
+    <metric id="package.annotation-interfaces"/>
+    <metric id="package-recursive.annotation-interfaces"/>
+    <metric id="module.annotation-interfaces"/>
+    <metric id="project.annotation-interfaces"/>
+  </concept>
+  <concept id="num-anonymous-classes" aspect="SIZE" direction="NEUTRAL">
+    <metric id="package.anonymous-classes"/>
+  </concept>
+  <concept id="num-classes" aspect="SIZE" direction="NEUTRAL">
+    <metric id="package.classes"/>
+    <metric id="package-recursive.classes"/>
+    <metric id="module.classes"/>
+    <metric id="project.classes"/>
+  </concept>
+  <concept id="num-commands" aspect="SIZE" direction="NEUTRAL">
+    <metric id="class.commands"/>
+    <metric id="interface.commands"/>
+  </concept>
+  <concept id="num-concrete-classes" aspect="SIZE" direction="NEUTRAL">
+    <metric id="package.concrete-classes"/>
+    <metric id="package-recursive.concrete-classes"/>
+    <metric id="module.concrete-classes"/>
+    <metric id="project.concrete-classes"/>
+  </concept>
+  <concept id="num-constructors" aspect="SIZE" direction="NEUTRAL">
+    <metric id="class.constructors"/>
+  </concept>
+  <concept id="num-enum-classes" aspect="SIZE" direction="NEUTRAL">
+    <metric id="package.enum-classes"/>
+    <metric id="package-recursive.enum-classes"/>
+    <metric id="module.enum-classes"/>
+    <metric id="project.enum-classes"/>
+  </concept>
+  <concept id="num-executable-statements" aspect="SIZE" direction="HIGHER_IS_WORSE">
+    <metric id="method.executable-statements"/>
+  </concept>
+  <concept id="num-expressions" aspect="SIZE" direction="NEUTRAL">
+    <metric id="method.expressions"/>
+  </concept>
+  <concept id="num-files" aspect="SIZE" direction="NEUTRAL">
+    <metric id="module.files"/>
+    <metric id="project.files"/>
+    <metric id="filetype.files"/>
+  </concept>
+  <concept id="num-html-files" aspect="SIZE" direction="NEUTRAL">
+    <metric id="module.html-files"/>
+    <metric id="project.html-files"/>
+  </concept>
+  <concept id="num-inner-classes" aspect="SIZE" direction="NEUTRAL">
+    <metric id="class.inner-classes"/>
+  </concept>
+  <concept id="num-interfaces" aspect="SIZE" direction="NEUTRAL">
+    <metric id="package.interfaces"/>
+    <metric id="package-recursive.interfaces"/>
+    <metric id="module.interfaces"/>
+    <metric id="project.interfaces"/>
+  </concept>
+  <concept id="num-java-files" aspect="SIZE" direction="NEUTRAL">
+    <metric id="module.java-files"/>
+    <metric id="project.java-files"/>
+  </concept>
+  <concept id="num-kotlin-files" aspect="SIZE" direction="NEUTRAL">
+    <metric id="module.kotlin-files"/>
+    <metric id="project.kotlin-files"/>
+  </concept>
+  <concept id="num-lambdas" aspect="SIZE" direction="NEUTRAL">
+    <metric id="package.lambdas"/>
+  </concept>
+  <concept id="num-methods" aspect="SIZE" direction="NEUTRAL">
+    <metric id="package.methods"/>
+    <metric id="package-recursive.methods"/>
+    <metric id="module.methods"/>
+    <metric id="project.methods"/>
+  </concept>
+  <concept id="num-modules" aspect="SIZE" direction="NEUTRAL">
+    <metric id="project.modules"/>
+  </concept>
+  <concept id="num-packages" aspect="SIZE" direction="NEUTRAL">
+    <metric id="project.packages"/>
+  </concept>
+  <concept id="num-product-classes" aspect="SIZE" direction="NEUTRAL">
+    <metric id="package.product-classes"/>
+    <metric id="package-recursive.product-classes"/>
+    <metric id="module.product-classes"/>
+    <metric id="project.product-classes"/>
+  </concept>
+  <concept id="num-queries" aspect="SIZE" direction="NEUTRAL">
+    <metric id="class.queries"/>
+    <metric id="interface.queries"/>
+  </concept>
+  <concept id="num-statements" aspect="SIZE" direction="HIGHER_IS_WORSE">
+    <metric id="method.statements"/>
+    <metric id="class.statements"/>
+  </concept>
+  <concept id="num-top-level-classes" aspect="SIZE" direction="NEUTRAL">
+    <metric id="package.top-level-classes"/>
+    <metric id="package-recursive.top-level-classes"/>
+    <metric id="module.top-level-classes"/>
+    <metric id="project.top-level-classes"/>
+  </concept>
+  <concept id="num-top-level-interfaces" aspect="SIZE" direction="NEUTRAL">
+    <metric id="package.top-level-interfaces"/>
+    <metric id="package-recursive.top-level-interfaces"/>
+    <metric id="module.top-level-interfaces"/>
+    <metric id="project.top-level-interfaces"/>
+  </concept>
+  <concept id="num-type-parameters" aspect="SIZE" direction="NEUTRAL">
+    <metric id="method.type-parameters"/>
+    <metric id="class.type-parameters"/>
+    <metric id="interface.type-parameters"/>
+  </concept>
+  <concept id="num-xml-files" aspect="SIZE" direction="NEUTRAL">
+    <metric id="module.xml-files"/>
+    <metric id="project.xml-files"/>
+  </concept>
+  <concept id="relative-lines-of-code" aspect="SIZE" direction="NEUTRAL">
+    <metric id="method.rloc"/>
+    <ref title="Wikipedia — Source lines of code" url="https://en.wikipedia.org/wiki/Source_lines_of_code"/>
+  </concept>
+  <concept id="source-lines-of-code" aspect="SIZE" direction="HIGHER_IS_WORSE" essential="true">
+    <metric id="method.ncloc" warn="30" error="100"/>
+    <metric id="class.ncloc"/>
+    <metric id="interface.ncloc"/>
+    <ref title="Wikipedia — Source lines of code" url="https://en.wikipedia.org/wiki/Source_lines_of_code"/>
+  </concept>
+  <concept id="source-lines-of-code-aggregate" aspect="SIZE" direction="NEUTRAL">
+    <metric id="package.ncloc"/>
+    <metric id="package-recursive.ncloc"/>
+    <metric id="module.ncloc"/>
+    <metric id="project.ncloc"/>
+    <metric id="filetype.ncloc"/>
+    <ref title="Wikipedia — Source lines of code" url="https://en.wikipedia.org/wiki/Source_lines_of_code"/>
+  </concept>
+  <concept id="source-lines-of-code-product" aspect="SIZE" direction="NEUTRAL">
+    <metric id="package.ncloc-product"/>
+    <metric id="package-recursive.ncloc-product"/>
+    <metric id="module.ncloc-product"/>
+    <metric id="project.ncloc-product"/>
+    <ref title="Wikipedia — Source lines of code" url="https://en.wikipedia.org/wiki/Source_lines_of_code"/>
+  </concept>
+
+  <!-- COMPLEXITY -->
+  <concept id="average-cyclomatic-complexity" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+    <metric id="package.cc-avg"/>
+    <metric id="module.cc-avg"/>
+    <metric id="project.cc-avg"/>
+    <ref title="Wikipedia — Cyclomatic complexity" url="https://en.wikipedia.org/wiki/Cyclomatic_complexity"/>
+  </concept>
+  <concept id="average-operation-complexity" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+    <metric id="class.ocavg" warn="3.1" error="4.7"/>
+    <ref title="Wikipedia — Cyclomatic complexity" url="https://en.wikipedia.org/wiki/Cyclomatic_complexity"/>
+    <ref title="Lanza, M. and Marinescu, R. — Object-Oriented Metrics in Practice (Springer, 2006)" url="https://doi.org/10.1007/3-540-39538-5"/>
+  </concept>
+  <concept id="average-operation-parameters" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+    <metric id="class.opavg"/>
+  </concept>
+  <concept id="cognitive-complexity" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE" essential="true">
+    <metric id="method.cognitive-complexity" warn="15" error="25"/>
+    <ref title="SonarSource — Cognitive Complexity whitepaper" url="https://www.sonarsource.com/docs/CognitiveComplexity.pdf"/>
+  </concept>
+  <concept id="conditional-nesting-depth" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+    <metric id="method.conditional-nesting-depth"/>
+  </concept>
+  <concept id="control-density" aspect="COMPLEXITY" direction="NEUTRAL">
+    <metric id="method.control-density"/>
+  </concept>
+  <concept id="cyclomatic-complexity" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE" essential="true">
+    <metric id="method.cc" warn="10" error="20"/>
+    <ref title="McCabe, T.J. — A Complexity Measure (IEEE TSE, 1976)" url="https://ieeexplore.ieee.org/document/1702388"/>
+    <ref title="Wikipedia — Cyclomatic complexity" url="https://en.wikipedia.org/wiki/Cyclomatic_complexity"/>
+  </concept>
+  <concept id="design-complexity" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+    <metric id="method.iv"/>
+    <ref title="McCabe, T.J. — A Complexity Measure (IEEE TSE, 1976)" url="https://ieeexplore.ieee.org/document/1702388"/>
+    <ref title="McCabe, T.J. and Butler, C.W. — Design Complexity Measurement and Testing (Communications of the ACM, 1989)" url="https://doi.org/10.1145/76380.76382"/>
+  </concept>
+  <concept id="essential-cyclomatic-complexity" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+    <metric id="method.ev"/>
+    <ref title="Wikipedia — Essential complexity" url="https://en.wikipedia.org/wiki/Cyclomatic_complexity#Essential_complexity"/>
+  </concept>
+  <concept id="halstead-bugs" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+    <metric id="method.halstead-bugs"/>
+    <metric id="class.halstead-bugs"/>
+    <ref title="Wikipedia — Halstead complexity measures" url="https://en.wikipedia.org/wiki/Halstead_complexity_measures"/>
+  </concept>
+  <concept id="halstead-difficulty" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+    <metric id="method.halstead-difficulty"/>
+    <metric id="class.halstead-difficulty"/>
+    <ref title="Wikipedia — Halstead complexity measures" url="https://en.wikipedia.org/wiki/Halstead_complexity_measures"/>
+  </concept>
+  <concept id="halstead-effort" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+    <metric id="method.halstead-effort"/>
+    <metric id="class.halstead-effort"/>
+    <ref title="Wikipedia — Halstead complexity measures" url="https://en.wikipedia.org/wiki/Halstead_complexity_measures"/>
+  </concept>
+  <concept id="halstead-length" aspect="COMPLEXITY" direction="NEUTRAL">
+    <metric id="method.halstead-length"/>
+    <metric id="class.halstead-length"/>
+    <ref title="Wikipedia — Halstead complexity measures" url="https://en.wikipedia.org/wiki/Halstead_complexity_measures"/>
+  </concept>
+  <concept id="halstead-vocabulary" aspect="COMPLEXITY" direction="NEUTRAL">
+    <metric id="method.halstead-vocabulary"/>
+    <metric id="class.halstead-vocabulary"/>
+    <ref title="Wikipedia — Halstead complexity measures" url="https://en.wikipedia.org/wiki/Halstead_complexity_measures"/>
+  </concept>
+  <concept id="halstead-volume" aspect="COMPLEXITY" direction="NEUTRAL">
+    <metric id="method.halstead-volume"/>
+    <metric id="class.halstead-volume"/>
+    <ref title="Wikipedia — Halstead complexity measures" url="https://en.wikipedia.org/wiki/Halstead_complexity_measures"/>
+  </concept>
+  <concept id="loop-nesting-depth" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+    <metric id="method.loop-nesting-depth"/>
+  </concept>
+  <concept id="maximum-operation-complexity" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+    <metric id="class.ocmax"/>
+    <ref title="Wikipedia — Cyclomatic complexity" url="https://en.wikipedia.org/wiki/Cyclomatic_complexity"/>
+  </concept>
+  <concept id="nesting-depth" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE" essential="true">
+    <metric id="method.nbd" warn="3" error="5"/>
+  </concept>
+  <concept id="num-asserts" aspect="COMPLEXITY" direction="NEUTRAL">
+    <metric id="method.assert-statements"/>
+  </concept>
+  <concept id="num-branch-statements" aspect="COMPLEXITY" direction="NEUTRAL">
+    <metric id="method.branch-statements"/>
+  </concept>
+  <concept id="num-control-statements" aspect="COMPLEXITY" direction="NEUTRAL">
+    <metric id="method.control-statements"/>
+  </concept>
+  <concept id="num-exceptions-caught" aspect="COMPLEXITY" direction="NEUTRAL">
+    <metric id="method.exceptions-caught"/>
+    <ref title="Wikipedia — Exception handling" url="https://en.wikipedia.org/wiki/Exception_handling"/>
+  </concept>
+  <concept id="num-exceptions-thrown" aspect="COMPLEXITY" direction="NEUTRAL">
+    <metric id="method.exceptions-thrown"/>
+    <ref title="Wikipedia — Exception handling" url="https://en.wikipedia.org/wiki/Exception_handling"/>
+  </concept>
+  <concept id="num-loops" aspect="COMPLEXITY" direction="NEUTRAL">
+    <metric id="method.loop-statements"/>
+  </concept>
+  <concept id="num-null-checks" aspect="COMPLEXITY" direction="NEUTRAL">
+    <metric id="method.null-checks"/>
+  </concept>
+  <concept id="num-parameters" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE" essential="true">
+    <metric id="method.parameters" warn="5" error="7"/>
+  </concept>
+  <concept id="num-return-points" aspect="COMPLEXITY" direction="NEUTRAL">
+    <metric id="method.return-points"/>
+  </concept>
+  <concept id="num-type-cast-expressions" aspect="COMPLEXITY" direction="NEUTRAL">
+    <metric id="method.type-casts"/>
+  </concept>
+  <concept id="qcp-correctness" aspect="COMPLEXITY" direction="NEUTRAL">
+    <metric id="method.qcp-correctness"/>
+  </concept>
+  <concept id="qcp-maintainability" aspect="COMPLEXITY" direction="NEUTRAL">
+    <metric id="method.qcp-maintainability"/>
+  </concept>
+  <concept id="qcp-reliability" aspect="COMPLEXITY" direction="NEUTRAL">
+    <metric id="method.qcp-reliability"/>
+  </concept>
+  <concept id="total-cyclomatic-complexity" aspect="COMPLEXITY" direction="NEUTRAL">
+    <metric id="package.cc-total"/>
+    <metric id="module.cc-total"/>
+    <metric id="project.cc-total"/>
+    <ref title="Wikipedia — Cyclomatic complexity" url="https://en.wikipedia.org/wiki/Cyclomatic_complexity"/>
+  </concept>
+  <concept id="weighted-method-complexity" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE" essential="true">
+    <metric id="class.wmc" warn="31" error="47"/>
+    <ref title="Chidamber, S.R. and Kemerer, C.F. — A Metrics Suite for Object Oriented Design (IEEE TSE, 1994)" url="https://doi.org/10.1109/32.295895"/>
+    <ref title="Lanza, M. and Marinescu, R. — Object-Oriented Metrics in Practice (Springer, 2006)" url="https://doi.org/10.1007/3-540-39538-5"/>
+  </concept>
+
+  <!-- COUPLING -->
+  <concept id="adjusted-level-order" aspect="COUPLING" direction="NEUTRAL">
+    <metric id="class.adjusted-level-order"/>
+    <metric id="interface.adjusted-level-order"/>
+    <metric id="package.adjusted-level-order"/>
+  </concept>
+  <concept id="afferent-coupling" aspect="COUPLING" direction="NEUTRAL">
+    <metric id="package.ca"/>
+    <ref title="Wikipedia — Software package metrics" url="https://en.wikipedia.org/wiki/Software_package_metrics"/>
+    <ref title="Martin, R.C. — OO Design Quality Metrics: An Analysis of Dependencies (1994)" url="https://web.archive.org/web/2011id_/http://www.objectmentor.com/resources/articles/oodmetrc.pdf"/>
+  </concept>
+  <concept id="coupling-between-objects" aspect="COUPLING" direction="HIGHER_IS_WORSE" essential="true">
+    <metric id="class.cbo" warn="13" error="20"/>
+    <ref title="Wikipedia — Coupling (computer programming)" url="https://en.wikipedia.org/wiki/Coupling_(computer_programming)"/>
+    <ref title="Chidamber, S.R. and Kemerer, C.F. — A Metrics Suite for Object Oriented Design (IEEE TSE, 1994)" url="https://doi.org/10.1109/32.295895"/>
+  </concept>
+  <concept id="coupling-between-objects-interface" aspect="COUPLING" direction="NEUTRAL">
+    <metric id="interface.cbo"/>
+    <ref title="Wikipedia — Coupling (computer programming)" url="https://en.wikipedia.org/wiki/Coupling_(computer_programming)"/>
+    <ref title="Chidamber, S.R. and Kemerer, C.F. — A Metrics Suite for Object Oriented Design (IEEE TSE, 1994)" url="https://doi.org/10.1109/32.295895"/>
+  </concept>
+  <concept id="coupling-factor" aspect="COUPLING" direction="HIGHER_IS_WORSE">
+    <metric id="project.cf"/>
+    <ref title="Brito e Abreu, F. and Melo, W. — Evaluating the Impact of Object-Oriented Design on Software Quality (METRICS 1996)" url="https://doi.org/10.1109/METRIC.1996.492446"/>
+    <ref title="Harrison, R., Counsell, S.J. and Nithi, R.V. — An Evaluation of the MOOD Set of Object-Oriented Software Metrics (IEEE TSE, 1998)" url="https://doi.org/10.1109/32.689404"/>
+    <ref title="Wikipedia — Coupling (computer programming)" url="https://en.wikipedia.org/wiki/Coupling_(computer_programming)"/>
+  </concept>
+  <concept id="efferent-coupling" aspect="COUPLING" direction="NEUTRAL">
+    <metric id="package.ce"/>
+    <ref title="Wikipedia — Software package metrics" url="https://en.wikipedia.org/wiki/Software_package_metrics"/>
+    <ref title="Martin, R.C. — OO Design Quality Metrics: An Analysis of Dependencies (1994)" url="https://web.archive.org/web/2011id_/http://www.objectmentor.com/resources/articles/oodmetrc.pdf"/>
+  </concept>
+  <concept id="level-order" aspect="COUPLING" direction="NEUTRAL">
+    <metric id="class.level-order"/>
+    <metric id="interface.level-order"/>
+    <metric id="package.level-order"/>
+  </concept>
+  <concept id="message-passing-coupling" aspect="COUPLING" direction="HIGHER_IS_WORSE">
+    <metric id="class.mpc"/>
+    <ref title="Wikipedia — Coupling (computer programming)" url="https://en.wikipedia.org/wiki/Coupling_(computer_programming)"/>
+  </concept>
+  <concept id="num-cyclic-dependencies" aspect="COUPLING" direction="HIGHER_IS_WORSE" essential="true">
+    <metric id="class.cyclic-dependencies"/>
+    <metric id="interface.cyclic-dependencies"/>
+    <metric id="package.cyclic-dependencies" error="0"/>
+    <ref title="Wikipedia — Circular dependency" url="https://en.wikipedia.org/wiki/Circular_dependency"/>
+    <ref title="Wikipedia — Package principles" url="https://en.wikipedia.org/wiki/Package_principles"/>
+    <ref title="Martin, R.C. — Granularity (The C++ Report, 1996): Acyclic Dependencies Principle" url="https://web.archive.org/web/2011id_/http://www.objectmentor.com/resources/articles/granularity.pdf"/>
+    <ref title="NDepend — ND1401 Avoid namespaces dependency cycles" url="https://www.ndepend.com/default-rules/NDepend-Rules-Explorer.html?ruleid=ND1401"/>
+  </concept>
+  <concept id="num-dependencies" aspect="COUPLING" direction="HIGHER_IS_WORSE">
+    <metric id="class.dependencies"/>
+    <metric id="interface.dependencies"/>
+    <ref title="Wikipedia — Coupling (computer programming)" url="https://en.wikipedia.org/wiki/Coupling_(computer_programming)"/>
+  </concept>
+  <concept id="num-dependency-packages" aspect="COUPLING" direction="NEUTRAL">
+    <metric id="package.package-dependencies"/>
+    <ref title="Wikipedia — Coupling (computer programming)" url="https://en.wikipedia.org/wiki/Coupling_(computer_programming)"/>
+  </concept>
+  <concept id="num-dependent-packages" aspect="COUPLING" direction="NEUTRAL">
+    <metric id="package.dependent-packages"/>
+    <ref title="Wikipedia — Coupling (computer programming)" url="https://en.wikipedia.org/wiki/Coupling_(computer_programming)"/>
+  </concept>
+  <concept id="num-dependents" aspect="COUPLING" direction="NEUTRAL">
+    <metric id="class.dependents"/>
+    <metric id="interface.dependents"/>
+    <ref title="Wikipedia — Coupling (computer programming)" url="https://en.wikipedia.org/wiki/Coupling_(computer_programming)"/>
+  </concept>
+  <concept id="num-method-calls" aspect="COUPLING" direction="NEUTRAL">
+    <metric id="method.method-calls"/>
+  </concept>
+  <concept id="num-package-dependencies" aspect="COUPLING" direction="NEUTRAL">
+    <metric id="class.package-dependencies"/>
+    <metric id="interface.package-dependencies"/>
+    <ref title="Wikipedia — Coupling (computer programming)" url="https://en.wikipedia.org/wiki/Coupling_(computer_programming)"/>
+  </concept>
+  <concept id="num-package-dependents" aspect="COUPLING" direction="NEUTRAL">
+    <metric id="class.dependent-packages"/>
+    <metric id="interface.dependent-packages"/>
+    <ref title="Wikipedia — Coupling (computer programming)" url="https://en.wikipedia.org/wiki/Coupling_(computer_programming)"/>
+  </concept>
+  <concept id="num-times-called" aspect="COUPLING" direction="NEUTRAL">
+    <metric id="method.times-called"/>
+  </concept>
+  <concept id="num-times-called-product" aspect="COUPLING" direction="NEUTRAL">
+    <metric id="method.times-called-product"/>
+  </concept>
+  <concept id="num-transitive-dependencies" aspect="COUPLING" direction="NEUTRAL">
+    <metric id="class.transitive-dependencies"/>
+    <metric id="interface.transitive-dependencies"/>
+    <ref title="Wikipedia — Coupling (computer programming)" url="https://en.wikipedia.org/wiki/Coupling_(computer_programming)"/>
+  </concept>
+  <concept id="num-transitive-dependency-packages" aspect="COUPLING" direction="NEUTRAL">
+    <metric id="package.transitive-package-dependencies"/>
+    <ref title="Wikipedia — Coupling (computer programming)" url="https://en.wikipedia.org/wiki/Coupling_(computer_programming)"/>
+  </concept>
+  <concept id="num-transitive-dependent-packages" aspect="COUPLING" direction="NEUTRAL">
+    <metric id="package.transitive-dependent-packages"/>
+    <ref title="Wikipedia — Coupling (computer programming)" url="https://en.wikipedia.org/wiki/Coupling_(computer_programming)"/>
+  </concept>
+  <concept id="num-transitive-dependents" aspect="COUPLING" direction="NEUTRAL">
+    <metric id="class.transitive-dependents"/>
+    <metric id="interface.transitive-dependents"/>
+    <ref title="Wikipedia — Coupling (computer programming)" url="https://en.wikipedia.org/wiki/Coupling_(computer_programming)"/>
+  </concept>
+  <concept id="response-for-class" aspect="COUPLING" direction="HIGHER_IS_WORSE" essential="true">
+    <metric id="class.rfc" warn="50" error="100"/>
+    <ref title="Chidamber, S.R. and Kemerer, C.F. — A Metrics Suite for Object Oriented Design (IEEE TSE, 1994)" url="https://doi.org/10.1109/32.295895"/>
+  </concept>
+
+  <!-- COHESION -->
+  <concept id="lack-of-cohesion-of-methods" aspect="COHESION" direction="HIGHER_IS_WORSE" essential="true">
+    <metric id="class.lcom" warn="1"/>
+    <ref title="Chidamber, S.R. and Kemerer, C.F. — A Metrics Suite for Object Oriented Design (IEEE TSE, 1994)" url="https://doi.org/10.1109/32.295895"/>
+    <ref title="Hitz, M. and Montazeri, B. — Measuring Product Attributes of Object-Oriented Systems (ESEC 1995)" url="https://doi.org/10.1007/3-540-60406-5_11"/>
+    <ref title="Hitz, M. and Montazeri, B. — Measuring Coupling and Cohesion In Object-Oriented Systems (ISACC 1995)" url="https://web.archive.org/web/2020id_/http://www.isys.uni-klu.ac.at/PDF/1995-0043-MHBM.pdf"/>
+    <ref title="Aivosto — Project Metrics Help: cohesion metrics (LCOM4)" url="https://www.aivosto.com/project/help/pm-oo-cohesion.html"/>
+  </concept>
+
+  <!-- INHERITANCE -->
+  <concept id="attribute-inheritance-factor" aspect="INHERITANCE" direction="NEUTRAL">
+    <metric id="project.aif"/>
+    <ref title="Brito e Abreu, F. and Melo, W. — Evaluating the Impact of Object-Oriented Design on Software Quality (METRICS 1996)" url="https://doi.org/10.1109/METRIC.1996.492446"/>
+    <ref title="Harrison, R., Counsell, S.J. and Nithi, R.V. — An Evaluation of the MOOD Set of Object-Oriented Software Metrics (IEEE TSE, 1998)" url="https://doi.org/10.1109/32.689404"/>
+  </concept>
+  <concept id="depth-of-inheritance" aspect="INHERITANCE" direction="HIGHER_IS_WORSE" essential="true">
+    <metric id="class.dit" warn="5" error="8"/>
+    <ref title="Chidamber, S.R. and Kemerer, C.F. — A Metrics Suite for Object Oriented Design (IEEE TSE, 1994)" url="https://doi.org/10.1109/32.295895"/>
+  </concept>
+  <concept id="method-inheritance-factor" aspect="INHERITANCE" direction="NEUTRAL">
+    <metric id="project.mif"/>
+    <ref title="Brito e Abreu, F. and Melo, W. — Evaluating the Impact of Object-Oriented Design on Software Quality (METRICS 1996)" url="https://doi.org/10.1109/METRIC.1996.492446"/>
+    <ref title="Harrison, R., Counsell, S.J. and Nithi, R.V. — An Evaluation of the MOOD Set of Object-Oriented Software Metrics (IEEE TSE, 1998)" url="https://doi.org/10.1109/32.689404"/>
+    <ref title="Wikipedia — Inheritance (object-oriented programming)" url="https://en.wikipedia.org/wiki/Inheritance_(object-oriented_programming)"/>
+  </concept>
+  <concept id="num-attributes-added" aspect="INHERITANCE" direction="NEUTRAL">
+    <metric id="class.naac"/>
+  </concept>
+  <concept id="num-attributes-inherited" aspect="INHERITANCE" direction="NEUTRAL">
+    <metric id="class.naic"/>
+  </concept>
+  <concept id="num-children" aspect="INHERITANCE" direction="NEUTRAL">
+    <metric id="class.noc"/>
+    <ref title="Chidamber, S.R. and Kemerer, C.F. — A Metrics Suite for Object Oriented Design (IEEE TSE, 1994)" url="https://doi.org/10.1109/32.295895"/>
+  </concept>
+  <concept id="num-implementations" aspect="INHERITANCE" direction="NEUTRAL">
+    <metric id="method.implementations"/>
+    <metric id="interface.implementations"/>
+  </concept>
+  <concept id="num-interfaces-implemented" aspect="INHERITANCE" direction="NEUTRAL">
+    <metric id="class.interfaces-implemented"/>
+  </concept>
+  <concept id="num-leaf-classes" aspect="INHERITANCE" direction="NEUTRAL">
+    <metric id="package.leaf-classes"/>
+    <metric id="package-recursive.leaf-classes"/>
+    <metric id="module.leaf-classes"/>
+    <metric id="project.leaf-classes"/>
+  </concept>
+  <concept id="num-operations-added" aspect="INHERITANCE" direction="NEUTRAL">
+    <metric id="class.noac"/>
+  </concept>
+  <concept id="num-operations-inherited" aspect="INHERITANCE" direction="NEUTRAL">
+    <metric id="class.noic"/>
+  </concept>
+  <concept id="num-operations-overridden" aspect="INHERITANCE" direction="NEUTRAL">
+    <metric id="class.nooc"/>
+  </concept>
+  <concept id="num-overrides" aspect="INHERITANCE" direction="NEUTRAL">
+    <metric id="method.overrides"/>
+  </concept>
+  <concept id="num-root-classes" aspect="INHERITANCE" direction="NEUTRAL">
+    <metric id="package.root-classes"/>
+    <metric id="package-recursive.root-classes"/>
+    <metric id="module.root-classes"/>
+    <metric id="project.root-classes"/>
+  </concept>
+  <concept id="num-subclasses" aspect="INHERITANCE" direction="NEUTRAL">
+    <metric id="class.subclasses"/>
+  </concept>
+  <concept id="num-subinterfaces" aspect="INHERITANCE" direction="NEUTRAL">
+    <metric id="interface.subinterfaces"/>
+  </concept>
+  <concept id="polymorphism-factor" aspect="INHERITANCE" direction="NEUTRAL">
+    <metric id="project.pf"/>
+    <ref title="Brito e Abreu, F. and Melo, W. — Evaluating the Impact of Object-Oriented Design on Software Quality (METRICS 1996)" url="https://doi.org/10.1109/METRIC.1996.492446"/>
+    <ref title="Harrison, R., Counsell, S.J. and Nithi, R.V. — An Evaluation of the MOOD Set of Object-Oriented Software Metrics (IEEE TSE, 1998)" url="https://doi.org/10.1109/32.689404"/>
+    <ref title="Wikipedia — Polymorphism (computer science)" url="https://en.wikipedia.org/wiki/Polymorphism_(computer_science)"/>
+  </concept>
+
+  <!-- ENCAPSULATION -->
+  <concept id="attribute-hiding-factor" aspect="ENCAPSULATION" direction="HIGHER_IS_BETTER">
+    <metric id="project.ahf"/>
+    <ref title="Brito e Abreu, F. and Melo, W. — Evaluating the Impact of Object-Oriented Design on Software Quality (METRICS 1996)" url="https://doi.org/10.1109/METRIC.1996.492446"/>
+    <ref title="Harrison, R., Counsell, S.J. and Nithi, R.V. — An Evaluation of the MOOD Set of Object-Oriented Software Metrics (IEEE TSE, 1998)" url="https://doi.org/10.1109/32.689404"/>
+    <ref title="Wikipedia — Encapsulation (computer programming)" url="https://en.wikipedia.org/wiki/Encapsulation_(computer_programming)"/>
+  </concept>
+  <concept id="encapsulation-ratio" aspect="ENCAPSULATION" direction="NEUTRAL">
+    <metric id="package.encapsulation-ratio"/>
+    <metric id="module.encapsulation-ratio"/>
+    <ref title="Wikipedia — Encapsulation (computer programming)" url="https://en.wikipedia.org/wiki/Encapsulation_(computer_programming)"/>
+  </concept>
+  <concept id="method-hiding-factor" aspect="ENCAPSULATION" direction="HIGHER_IS_BETTER">
+    <metric id="project.mhf"/>
+    <ref title="Brito e Abreu, F. and Melo, W. — Evaluating the Impact of Object-Oriented Design on Software Quality (METRICS 1996)" url="https://doi.org/10.1109/METRIC.1996.492446"/>
+    <ref title="Harrison, R., Counsell, S.J. and Nithi, R.V. — An Evaluation of the MOOD Set of Object-Oriented Software Metrics (IEEE TSE, 1998)" url="https://doi.org/10.1109/32.689404"/>
+  </concept>
+
+  <!-- DOCUMENTATION -->
+  <concept id="comment-lines-of-code" aspect="DOCUMENTATION" direction="NEUTRAL">
+    <metric id="method.cloc"/>
+    <metric id="class.cloc"/>
+    <metric id="interface.cloc"/>
+    <metric id="package.cloc"/>
+    <metric id="package-recursive.cloc"/>
+    <metric id="module.cloc"/>
+    <metric id="project.cloc"/>
+    <metric id="filetype.cloc"/>
+  </concept>
+  <concept id="comment-ratio" aspect="DOCUMENTATION" direction="NEUTRAL">
+    <metric id="method.comment-ratio"/>
+    <metric id="class.comment-ratio"/>
+    <metric id="interface.comment-ratio"/>
+    <metric id="package.comment-ratio"/>
+    <metric id="package-recursive.comment-ratio"/>
+    <metric id="module.comment-ratio"/>
+    <metric id="project.comment-ratio"/>
+    <metric id="filetype.comment-ratio"/>
+  </concept>
+  <concept id="javadoc-lines-of-code" aspect="DOCUMENTATION" direction="NEUTRAL">
+    <metric id="method.jloc"/>
+    <metric id="class.jloc"/>
+    <metric id="interface.jloc"/>
+    <metric id="package.jloc"/>
+    <metric id="package-recursive.jloc"/>
+    <metric id="module.jloc"/>
+    <metric id="project.jloc"/>
+    <ref title="Wikipedia — Javadoc" url="https://en.wikipedia.org/wiki/Javadoc"/>
+  </concept>
+  <concept id="percent-classes-javadoced" aspect="DOCUMENTATION" direction="HIGHER_IS_BETTER">
+    <metric id="package.javadoc-class-coverage"/>
+    <metric id="package-recursive.javadoc-class-coverage"/>
+    <metric id="module.javadoc-class-coverage"/>
+    <metric id="project.javadoc-class-coverage"/>
+    <ref title="Wikipedia — Javadoc" url="https://en.wikipedia.org/wiki/Javadoc"/>
+  </concept>
+  <concept id="percent-fields-javadoced" aspect="DOCUMENTATION" direction="HIGHER_IS_BETTER">
+    <metric id="class.javadoc-field-coverage"/>
+    <metric id="interface.javadoc-field-coverage"/>
+    <metric id="package.javadoc-field-coverage"/>
+    <metric id="package-recursive.javadoc-field-coverage"/>
+    <metric id="module.javadoc-field-coverage"/>
+    <metric id="project.javadoc-field-coverage"/>
+    <ref title="Wikipedia — Javadoc" url="https://en.wikipedia.org/wiki/Javadoc"/>
+  </concept>
+  <concept id="percent-methods-javadoced" aspect="DOCUMENTATION" direction="HIGHER_IS_BETTER" essential="true">
+    <metric id="class.javadoc-method-coverage"/>
+    <metric id="interface.javadoc-method-coverage"/>
+    <metric id="package.javadoc-method-coverage"/>
+    <metric id="package-recursive.javadoc-method-coverage"/>
+    <metric id="module.javadoc-method-coverage"/>
+    <metric id="project.javadoc-method-coverage"/>
+    <ref title="Wikipedia — Javadoc" url="https://en.wikipedia.org/wiki/Javadoc"/>
+  </concept>
+  <concept id="todo-comment-count" aspect="DOCUMENTATION" direction="NEUTRAL">
+    <metric id="method.todo-comments"/>
+    <metric id="class.todo-comments"/>
+    <metric id="interface.todo-comments"/>
+    <metric id="package.todo-comments"/>
+    <metric id="package-recursive.todo-comments"/>
+    <metric id="module.todo-comments"/>
+    <metric id="project.todo-comments"/>
+    <metric id="filetype.todo-comments"/>
+  </concept>
+  <concept id="true-comment-ratio" aspect="DOCUMENTATION" direction="NEUTRAL">
+    <metric id="method.true-comment-ratio"/>
+    <metric id="class.true-comment-ratio"/>
+    <metric id="interface.true-comment-ratio"/>
+    <metric id="package.true-comment-ratio"/>
+    <metric id="package-recursive.true-comment-ratio"/>
+    <metric id="module.true-comment-ratio"/>
+    <metric id="project.true-comment-ratio"/>
+  </concept>
+
+  <!-- TESTING -->
+  <concept id="lines-of-test-code" aspect="TESTING" direction="NEUTRAL">
+    <metric id="package.loc-test"/>
+    <metric id="package-recursive.loc-test"/>
+    <metric id="module.loc-test"/>
+    <metric id="project.loc-test"/>
+    <ref title="Wikipedia — Source lines of code" url="https://en.wikipedia.org/wiki/Source_lines_of_code"/>
+  </concept>
+  <concept id="num-test-asserts" aspect="TESTING" direction="NEUTRAL">
+    <metric id="class.test-assertions"/>
+    <metric id="package.test-assertions"/>
+    <metric id="package-recursive.test-assertions"/>
+    <metric id="module.test-assertions"/>
+    <metric id="project.test-assertions"/>
+    <ref title="Wikipedia — Unit testing" url="https://en.wikipedia.org/wiki/Unit_testing"/>
+  </concept>
+  <concept id="num-test-cases" aspect="TESTING" direction="NEUTRAL">
+    <metric id="package.test-cases"/>
+    <metric id="package-recursive.test-cases"/>
+    <metric id="module.test-cases"/>
+    <metric id="project.test-cases"/>
+    <ref title="Wikipedia — Unit testing" url="https://en.wikipedia.org/wiki/Unit_testing"/>
+  </concept>
+  <concept id="num-test-classes" aspect="TESTING" direction="NEUTRAL">
+    <metric id="package.test-classes"/>
+    <metric id="package-recursive.test-classes"/>
+    <metric id="module.test-classes"/>
+    <metric id="project.test-classes"/>
+    <ref title="Wikipedia — Unit testing" url="https://en.wikipedia.org/wiki/Unit_testing"/>
+  </concept>
+  <concept id="num-test-methods" aspect="TESTING" direction="NEUTRAL">
+    <metric id="class.test-methods"/>
+    <metric id="package.test-methods"/>
+    <metric id="package-recursive.test-methods"/>
+    <metric id="module.test-methods"/>
+    <metric id="project.test-methods"/>
+    <ref title="Wikipedia — Unit testing" url="https://en.wikipedia.org/wiki/Unit_testing"/>
+  </concept>
+  <concept id="num-times-called-test" aspect="TESTING" direction="NEUTRAL">
+    <metric id="method.times-called-test"/>
+  </concept>
+  <concept id="source-lines-of-code-test" aspect="TESTING" direction="NEUTRAL">
+    <metric id="package.ncloc-test"/>
+    <metric id="package-recursive.ncloc-test"/>
+    <metric id="module.ncloc-test"/>
+    <metric id="project.ncloc-test"/>
+    <ref title="Wikipedia — Source lines of code" url="https://en.wikipedia.org/wiki/Source_lines_of_code"/>
+  </concept>
+  <concept id="test-ratio" aspect="TESTING" direction="HIGHER_IS_BETTER" essential="true">
+    <metric id="package.test-ratio"/>
+    <metric id="module.test-ratio"/>
+    <metric id="project.test-ratio"/>
+    <ref title="Wikipedia — Unit testing" url="https://en.wikipedia.org/wiki/Unit_testing"/>
+  </concept>
+
+  <!-- PACKAGE_DESIGN -->
+  <concept id="abstractness" aspect="PACKAGE_DESIGN" direction="NEUTRAL">
+    <metric id="package.a"/>
+    <ref title="Wikipedia — Software package metrics" url="https://en.wikipedia.org/wiki/Software_package_metrics"/>
+    <ref title="Martin, R.C. — OO Design Quality Metrics: An Analysis of Dependencies (1994)" url="https://web.archive.org/web/2011id_/http://www.objectmentor.com/resources/articles/oodmetrc.pdf"/>
+  </concept>
+  <concept id="distance" aspect="PACKAGE_DESIGN" direction="HIGHER_IS_WORSE" essential="true">
+    <metric id="package.d" warn="0.7"/>
+    <ref title="Wikipedia — Software package metrics" url="https://en.wikipedia.org/wiki/Software_package_metrics"/>
+    <ref title="Martin, R.C. — OO Design Quality Metrics: An Analysis of Dependencies (1994)" url="https://web.archive.org/web/2011id_/http://www.objectmentor.com/resources/articles/oodmetrc.pdf"/>
+    <ref title="NDepend — ND1407 Assemblies that don't satisfy the Abstractness/Instability principle" url="https://www.ndepend.com/default-rules/NDepend-Rules-Explorer.html?ruleid=ND1407"/>
+  </concept>
+  <concept id="instability" aspect="PACKAGE_DESIGN" direction="NEUTRAL">
+    <metric id="package.i"/>
+    <ref title="Wikipedia — Software package metrics" url="https://en.wikipedia.org/wiki/Software_package_metrics"/>
+    <ref title="Martin, R.C. — OO Design Quality Metrics: An Analysis of Dependencies (1994)" url="https://web.archive.org/web/2011id_/http://www.objectmentor.com/resources/articles/oodmetrc.pdf"/>
+  </concept>
+</catalog>

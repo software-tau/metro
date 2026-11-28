@@ -1,0 +1,224 @@
+import org.jetbrains.changelog.Changelog
+import org.jetbrains.intellij.platform.gradle.TestFrameworkType
+import org.jetbrains.intellij.platform.gradle.tasks.VerifyPluginTask
+
+plugins {
+    id("java")
+    id("org.jetbrains.intellij.platform") version "2.19.0"
+    id("org.jetbrains.changelog") version "2.5.0"
+}
+
+// ./gradlew ... -PplatformLine=263 builds, tests and verifies the plugin for IntelliJ IDEA 2026.3 and later. The charts
+// module moved: a platform module (intellij.charts) in 262, a module of the com.intellij.platform.charts plugin in 263
+val platformLine = providers.gradleProperty("platformLine").getOrElse("262")
+require(platformLine == "262" || platformLine == "263") { "platformLine must be 262 or 263, not $platformLine" }
+
+group = "stau.metro"
+// One artifact per platform line, 0.1.0-262 and 0.1.0-263: Marketplace does not accept the same version twice
+val baseVersion = "0.1.0"
+version = "$baseVersion-$platformLine"
+
+repositories {
+    mavenCentral()
+    intellijPlatform {
+        defaultRepositories()
+    }
+}
+
+// stau/metro/plugin-version.properties: the version written into snapshots (stau.metro.run.MetricsRun),
+// without platform API
+val pluginVersionResources = tasks.register("pluginVersionResources") {
+    val outputDir = layout.buildDirectory.dir("generated/pluginVersion")
+    val pluginVersion = version.toString()
+    inputs.property("version", pluginVersion)
+    outputs.dir(outputDir)
+    doLast {
+        val file = outputDir.get().file("stau/metro/plugin-version.properties").asFile
+        file.parentFile.mkdirs()
+        file.writeText("version=$pluginVersion\n")
+    }
+}
+
+sourceSets {
+    main {
+        // META-INF/stau.metro-charts.xml: the dependency on the charts module of this platform line
+        resources.srcDir("src/main/resources-$platformLine")
+        resources.srcDir(pluginVersionResources)
+    }
+}
+
+// META-INF/LICENSE and META-INF/NOTICE: in the plugin jar and on the test classpath
+tasks.processResources {
+    from(files("LICENSE", "NOTICE")) {
+        into("META-INF")
+    }
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+dependencies {
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.opentest4j:opentest4j:1.3.0")
+
+    intellijPlatform {
+        intellijIdea(if (platformLine == "262") "2026.2.3" else "2026.3")
+        testFramework(TestFrameworkType.Platform)
+        testFramework(TestFrameworkType.Plugin.Java)
+
+        bundledPlugin("com.intellij.java")
+        bundledPlugin("org.jetbrains.kotlin")
+        if (platformLine == "262") {
+            bundledModule("intellij.charts")
+        } else {
+            bundledPlugin("com.intellij.platform.charts")
+        }
+    }
+}
+
+// repositoryUrl is left unset: the remote is private
+changelog {
+    groups = listOf("Added", "Changed", "Fixed")
+    // patchChangelog names the released section after the base version, without the -262/-263 suffix
+    version = baseVersion
+}
+
+intellijPlatform {
+    pluginConfiguration {
+        // The notes of the base version's section of CHANGELOG.md once patchChangelog has written it, the Unreleased
+        // ones before that
+        changeNotes = provider {
+            changelog.renderItem(
+                (changelog.getOrNull(baseVersion) ?: changelog.getUnreleased())
+                    .withHeader(false).withEmptySections(false),
+                Changelog.OutputType.HTML,
+            )
+        }
+        ideaVersion {
+            sinceBuild = platformLine
+            // 262 ends where the charts module moved; the 263 build has no upper bound
+            if (platformLine == "262") {
+                untilBuild = "262.*"
+            } else {
+                untilBuild = provider { null }
+            }
+        }
+    }
+
+    // Secrets come from the environment, never from the repository: CERTIFICATE_CHAIN and PRIVATE_KEY (PEM),
+    // PRIVATE_KEY_PASSWORD, and PUBLISH_TOKEN (a JetBrains Marketplace token)
+    signing {
+        certificateChain = providers.environmentVariable("CERTIFICATE_CHAIN")
+        privateKey = providers.environmentVariable("PRIVATE_KEY")
+        password = providers.environmentVariable("PRIVATE_KEY_PASSWORD")
+    }
+
+    publishing {
+        token = providers.environmentVariable("PUBLISH_TOKEN")
+    }
+
+    pluginVerification {
+        // Experimental usages (PsiDeconstructionPattern) are deliberate. Deprecated usages are
+        // left out because the recommended 263 build deprecates FileEditorManager.openTextEditor, not deprecated in 262
+        failureLevel = listOf(
+            VerifyPluginTask.FailureLevel.COMPATIBILITY_PROBLEMS,
+            VerifyPluginTask.FailureLevel.SCHEDULED_FOR_REMOVAL_API_USAGES,
+            VerifyPluginTask.FailureLevel.INTERNAL_API_USAGES,
+            VerifyPluginTask.FailureLevel.OVERRIDE_ONLY_API_USAGES,
+            VerifyPluginTask.FailureLevel.MISSING_DEPENDENCIES,
+            VerifyPluginTask.FailureLevel.INVALID_PLUGIN,
+            VerifyPluginTask.FailureLevel.NON_EXTENDABLE_API_USAGES,
+            VerifyPluginTask.FailureLevel.NOT_DYNAMIC,
+        )
+        ides {
+            recommended()
+        }
+    }
+}
+
+val regenerateMetricReference =
+    providers.gradleProperty("regenerateMetricReference").map(String::toBoolean).getOrElse(false)
+val regenerateGolden = providers.gradleProperty("regenerateGolden").map(String::toBoolean).getOrElse(false)
+
+tasks.test {
+    // Classes run sequentially within a test JVM, which the Locale.setDefault tests rely on; one JVM because the
+    // platform test sandbox is shared
+    maxParallelForks = 1
+    // Relative to the project directory (the working directory below), so the task's cache key does not depend on
+    // where the project is checked out
+    workingDir = layout.projectDirectory.asFile
+    systemProperty("stau.plugin.version", version.toString())
+    // -PregenerateMetricReference=true rewrites src/test/resources/metric-metadata-reference.txt instead of comparing
+    systemProperty("stau.metrics.reference.source", "src/test/resources/metric-metadata-reference.txt")
+    systemProperty("stau.metrics.reference.regenerate", regenerateMetricReference.toString())
+    if (regenerateMetricReference) {
+        outputs.upToDateWhen { false }
+        outputs.cacheIf { false }
+    }
+    // -PregenerateGolden=true rewrites the files of src/test/resources/golden instead of comparing them
+    systemProperty("stau.golden.source", "src/test/resources/golden")
+    systemProperty("stau.golden.regenerate", regenerateGolden.toString())
+    if (regenerateGolden) {
+        outputs.upToDateWhen { false }
+        outputs.cacheIf { false }
+    }
+}
+
+// ./gradlew test -Pbenchmark=true runs only stau.metro.bench.MetricsRunBenchmark, which times the full and the quick
+// profile over a fixed corpus: the sources of three open source libraries pinned by version (1,964 Java files), one
+// module each. The plain test task leaves the benchmark out. -PbenchmarkJfr=<file> also records a JFR session.
+// The other classes of stau.metro.bench run only when named with --tests, e.g.
+// ./gradlew test -Pbenchmark=true --tests stau.metro.bench.ProfileRunBenchmark
+val benchmark = providers.gradleProperty("benchmark").map(String::toBoolean).getOrElse(false)
+// a build script filter and --tests must both match, so the default narrows to MetricsRunBenchmark only without --tests
+val testsOnCommandLine = gradle.startParameter.taskRequests.any { request ->
+    request.args.any { it == "--tests" || it.startsWith("--tests=") }
+}
+val benchmarkJfr = providers.gradleProperty("benchmarkJfr")
+val benchmarkCorpus by configurations.creating {
+    isTransitive = false
+}
+dependencies {
+    benchmarkCorpus("com.google.guava:guava:33.4.8-jre:sources")
+    benchmarkCorpus("org.apache.commons:commons-math3:3.6.1:sources")
+    benchmarkCorpus("org.apache.commons:commons-collections4:4.5.0:sources")
+}
+val unpackBenchmarkCorpus = tasks.register<Sync>("unpackBenchmarkCorpus") {
+    // one directory per library, named after the artifact
+    // the artifacts are resolved lazily, at execution time: configuring the build downloads nothing
+    listOf("guava", "commons-math3", "commons-collections4").forEach { name ->
+        from(zipTree(provider { benchmarkCorpus.files.single { it.name.startsWith("$name-") } })) {
+            include("**/*.java")
+            into(name)
+        }
+    }
+    into(layout.buildDirectory.dir("benchmark-corpus"))
+}
+
+tasks.test {
+    if (benchmark) {
+        dependsOn(unpackBenchmarkCorpus)
+        filter.includeTestsMatching(
+            if (testsOnCommandLine) "stau.metro.bench.*" else "stau.metro.bench.MetricsRunBenchmark"
+        )
+        systemProperty("stau.benchmark.corpus", layout.buildDirectory.dir("benchmark-corpus").get().asFile.path)
+        // a measurement, never up to date and never taken from the cache
+        outputs.upToDateWhen { false }
+        outputs.cacheIf { false }
+        // deep stacks for any recording, the -PbenchmarkJfr one or one a benchmark starts itself (ProfileRunBenchmark)
+        jvmArgs("-XX:FlightRecorderOptions:stackdepth=512")
+        if (benchmarkJfr.isPresent) {
+            jvmArgs("-XX:StartFlightRecording=filename=${file(benchmarkJfr.get()).absolutePath},settings=profile")
+        }
+    } else {
+        exclude("stau/metro/bench/**")
+    }
+}
+
+tasks.withType<JavaCompile> {
+    options.encoding = "UTF-8"
+    options.compilerArgs.add("-Xlint:all,-serial")
+}

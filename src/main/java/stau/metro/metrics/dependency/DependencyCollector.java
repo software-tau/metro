@@ -1,0 +1,201 @@
+package stau.metro.metrics.dependency;
+
+import com.intellij.psi.*;
+import org.jetbrains.annotations.NotNull;
+import stau.metro.metrics.psi.ClassTraits;
+
+import java.util.ArrayDeque;
+import java.util.Deque;
+
+/// Collects the classes of a Java file and the classes they depend on into a [DependencyMap].
+///
+/// The dependents are the classes that are not anonymous or local ([ClassTraits#isAnonymousOrLocal]): what an
+/// anonymous or a local class uses counts for the class that holds it, but a class declared inside one of them is a
+/// dependent of its own. A class depends on every other source class that its code names or uses:
+///
+/// - the types it declares: supertypes, the types of its fields, parameters, local and pattern variables, the return
+///   types and the exceptions thrown by its methods, the bounds of its type parameters, the explicit type arguments
+///   of a call or a method reference (`Range.<Cut<C>>all()`), each with its type arguments and array components,
+///   every alternative of a multi-catch and every bound of an intersection;
+/// - the classes its code uses: of a `new`, of the method a call or a method reference resolves to, of the field a
+///   reference resolves to, of a class literal, an `instanceof`, a cast, an annotation or a record pattern, and the
+///   functional interface of a lambda or a method reference.
+///
+/// Compiled classes, type parameters, anonymous and local classes and the class itself are no dependencies. Imports
+/// and documentation comments name classes without using them, and add nothing.
+///
+/// One collector visits one file (or element); it runs inside the read action of the build of the map.
+final class DependencyCollector extends JavaRecursiveElementVisitor {
+
+    private final DependencyMap map;
+    // The dependent classes being visited, innermost first; the first is the dependent of what is found
+    private final Deque<PsiClass> namedClasses = new ArrayDeque<>();
+
+    DependencyCollector(DependencyMap map) {
+        this.map = map;
+    }
+
+    @Override
+    public void visitClass(@NotNull PsiClass aClass) {
+        if (aClass instanceof PsiTypeParameter typeParameter) {
+            addTypes(typeParameter.getExtendsListTypes());
+            super.visitClass(aClass);
+            return;
+        }
+        if (aClass instanceof PsiAnonymousClass anonymousClass) {
+            addType(anonymousClass.getBaseClassType());
+            super.visitClass(aClass);
+            return;
+        }
+        final boolean named = !ClassTraits.isAnonymousOrLocal(aClass);
+        if (named) {
+            map.addNamedClass(aClass);
+            namedClasses.push(aClass);
+        }
+        try {
+            addTypes(aClass.getExtendsListTypes());
+            addTypes(aClass.getImplementsListTypes());
+            super.visitClass(aClass);
+        } finally {
+            if (named) {
+                namedClasses.pop();
+            }
+        }
+    }
+
+    @Override
+    public void visitMethodCallExpression(@NotNull PsiMethodCallExpression expression) {
+        addMemberClass(expression.resolveMethod());
+        super.visitMethodCallExpression(expression);
+    }
+
+    @Override
+    public void visitReferenceExpression(@NotNull PsiReferenceExpression expression) {
+        addTypes(expression.getTypeParameters());
+        // the method of a call was resolved with the call
+        if (!(expression.getParent() instanceof PsiMethodCallExpression call
+                && call.getMethodExpression() == expression)) {
+            switch (expression.resolve()) {
+                case PsiClass aClass -> addClass(aClass);
+                case PsiField field -> addMemberClass(field);
+                case null, default -> {
+                }
+            }
+        }
+        super.visitReferenceExpression(expression);
+    }
+
+    @Override
+    public void visitMethod(@NotNull PsiMethod method) {
+        addTypeElement(method.getReturnTypeElement());
+        addTypes(method.getThrowsList().getReferencedTypes());
+        super.visitMethod(method);
+    }
+
+    @Override
+    public void visitNewExpression(@NotNull PsiNewExpression expression) {
+        // the class of an anonymous class is visited with it
+        if (expression.getAnonymousClass() == null) {
+            addType(expression.getType());
+        }
+        super.visitNewExpression(expression);
+    }
+
+    @Override
+    public void visitVariable(@NotNull PsiVariable variable) {
+        addTypeElement(variable.getTypeElement());
+        super.visitVariable(variable);
+    }
+
+    @Override
+    public void visitClassObjectAccessExpression(@NotNull PsiClassObjectAccessExpression exp) {
+        addTypeElement(exp.getOperand());
+        super.visitClassObjectAccessExpression(exp);
+    }
+
+    @Override
+    public void visitInstanceOfExpression(@NotNull PsiInstanceOfExpression exp) {
+        // a pattern adds its type with its variable or as a record pattern
+        addTypeElement(exp.getCheckType());
+        super.visitInstanceOfExpression(exp);
+    }
+
+    @Override
+    public void visitTypeCastExpression(@NotNull PsiTypeCastExpression exp) {
+        addTypeElement(exp.getCastType());
+        super.visitTypeCastExpression(exp);
+    }
+
+    @Override
+    public void visitAnnotation(@NotNull PsiAnnotation annotation) {
+        final PsiJavaCodeReferenceElement reference = annotation.getNameReferenceElement();
+        if (reference != null && reference.resolve() instanceof PsiClass annotationType) {
+            addClass(annotationType);
+        }
+        super.visitAnnotation(annotation);
+    }
+
+    @Override
+    public void visitDeconstructionPattern(@NotNull PsiDeconstructionPattern pattern) {
+        addTypeElement(pattern.getTypeElement());
+        super.visitDeconstructionPattern(pattern);
+    }
+
+    @Override
+    public void visitMethodReferenceExpression(@NotNull PsiMethodReferenceExpression expression) {
+        addType(expression.getFunctionalInterfaceType());
+        if (expression.resolve() instanceof PsiMember member) {
+            addMemberClass(member);
+        }
+        super.visitMethodReferenceExpression(expression);
+    }
+
+    @Override
+    public void visitLambdaExpression(@NotNull PsiLambdaExpression expression) {
+        addType(expression.getFunctionalInterfaceType());
+        super.visitLambdaExpression(expression);
+    }
+
+    private void addMemberClass(PsiMember member) {
+        if (member != null) {
+            addClass(member.getContainingClass());
+        }
+    }
+
+    private void addTypeElement(PsiTypeElement typeElement) {
+        // an inferred type (var, an implicit lambda parameter) is named nowhere in the code
+        if (typeElement != null && !typeElement.isInferredType()) {
+            addType(typeElement.getType());
+        }
+    }
+
+    private void addTypes(PsiType[] types) {
+        for (final PsiType type : types) {
+            addType(type);
+        }
+    }
+
+    // The classes of the type: with its type arguments and array components, every alternative of a disjunction,
+    // every bound of an intersection or a wildcard
+    private void addType(PsiType type) {
+        switch (type) {
+            case PsiArrayType arrayType -> addType(arrayType.getDeepComponentType());
+            case PsiDisjunctionType disjunction -> disjunction.getDisjunctions().forEach(this::addType);
+            case PsiIntersectionType intersection -> addTypes(intersection.getConjuncts());
+            case PsiWildcardType wildcard -> addType(wildcard.getBound());
+            case PsiClassType classType -> {
+                addClass(classType.resolve());
+                addTypes(classType.getParameters());
+            }
+            case null, default -> {
+            }
+        }
+    }
+
+    private void addClass(PsiClass dependency) {
+        final PsiClass dependent = namedClasses.peek();
+        if (dependent != null && dependency != null) {
+            map.addUse(dependent, dependency);
+        }
+    }
+}

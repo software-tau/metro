@@ -1,0 +1,168 @@
+package stau.metro.ui.results;
+
+import com.intellij.openapi.util.Pair;
+import com.intellij.pom.Navigatable;
+import com.intellij.ui.Cell;
+import org.jetbrains.annotations.Nls;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import stau.metro.help.MetricHelpRenderer;
+import stau.metro.help.ThresholdTexts;
+import stau.metro.profile.MetricInstance;
+import stau.metro.thresholds.ThresholdResolver;
+
+import javax.swing.SwingConstants;
+import javax.swing.event.TableModelEvent;
+import javax.swing.table.TableCellRenderer;
+import javax.swing.table.TableColumn;
+import javax.swing.table.TableColumnModel;
+import java.awt.*;
+import java.awt.event.MouseEvent;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Objects;
+import java.util.function.Supplier;
+
+/**
+ * The table of one level of results. A metric cell explains its value and thresholds when the mouse rests on it;
+ * the text is built then, not on every paint.
+ */
+final class ResultsTable extends NavigatableTable {
+
+    // Null while the JBTable constructor runs (it sets the model, which calls tableChanged)
+    private @Nullable Runnable structureListener = null;
+    // The selected elements, to select them again when sorting or new results rebuild the rows
+    private List<String> selectedObjects = List.of();
+    // The element of the lead row, selected last so that it stays the lead (what autoscroll and the keys move from)
+    private @Nullable String leadObject = null;
+    private boolean refreshing = false;
+
+    ResultsTable() {
+        getSelectionModel().addListSelectionListener(event -> {
+            if (!refreshing && getModel() instanceof MetricTableModel model) {
+                selectedObjects = Arrays.stream(getSelectedRows())
+                        .mapToObj(model::getMeasuredObjectAtRow).filter(Objects::nonNull).toList();
+                final int lead = getSelectionModel().getLeadSelectionIndex();
+                leadObject = lead >= 0 && isRowSelected(lead) ? model.getMeasuredObjectAtRow(lead) : null;
+            }
+        });
+    }
+
+    /**
+     * @param listener runs after the table recreated its columns because the model's structure changed or the model
+     *                 was replaced
+     */
+    void setStructureListener(@Nullable Runnable listener) {
+        structureListener = listener;
+    }
+
+    @Override
+    public void tableChanged(TableModelEvent e) {
+        refreshing = true;
+        try {
+            restoreSelection(() -> {
+                super.tableChanged(e);   // clears the selection
+                reselectObjects();
+            });
+        } finally {
+            refreshing = false;
+        }
+        if ((e == null || e.getFirstRow() == TableModelEvent.HEADER_ROW) && structureListener != null) {
+            structureListener.run();
+        }
+    }
+
+    // Selects again the elements that were selected before the rows were rebuilt, the lead last
+    private void reselectObjects() {
+        if (!(getModel() instanceof MetricTableModel model)) {
+            return;
+        }
+        for (String measured : selectedObjects) {
+            if (!measured.equals(leadObject)) {
+                select(model, measured);
+            }
+        }
+        if (leadObject != null && selectedObjects.contains(leadObject)) {
+            select(model, leadObject);
+        }
+    }
+
+    private void select(MetricTableModel model, String measured) {
+        final int row = model.getRowOfMeasuredObject(measured);
+        if (row >= 0) {
+            addRowSelectionInterval(row, row);
+        }
+    }
+
+    /**
+     * Gives every column its renderers; the table recreates its columns with default ones when the structure
+     * changes.
+     */
+    void installRenderers() {
+        final MetricTableModel model = (MetricTableModel) getModel();
+        final TableColumnModel columnModel = getColumnModel();
+        for (int i = 0; i < model.getColumnCount(); i++) {
+            final TableColumn column = columnModel.getColumn(i);
+            if (model.isElementColumn(i)) {
+                column.setCellRenderer(new MetricCellRenderer(null));
+                column.setHeaderRenderer(new HeaderRenderer(null, model, SwingConstants.LEFT));
+            } else {
+                final MetricInstance metricInstance = model.getMetricForColumn(i);
+                final TableCellRenderer renderer = new MetricCellRenderer(metricInstance);
+                column.setCellRenderer(renderer);
+                column.setHeaderRenderer(new HeaderRenderer(MetricHelpRenderer.headerTooltip(metricInstance), model,
+                        SwingConstants.RIGHT));
+            }
+        }
+    }
+
+    /**
+     * @return what quick search matches in a cell: the text shown for an element, nothing for a value
+     */
+    @NotNull String speedSearchText(@Nullable Object value, @NotNull Cell cell) {
+        if (cell.row < 0 || cell.column < 0 || !(getModel() instanceof MetricTableModel model)
+                || !model.isElementColumn(convertColumnIndexToModel(cell.column))) {
+            return "";
+        }
+        return value instanceof String text ? model.getElementText(cell.row, text) : "";
+    }
+
+    @Override
+    protected @Nullable Supplier<@Nullable Navigatable> locate(int viewRow) {
+        if (!(getModel() instanceof MetricTableModel model)) {
+            return null;
+        }
+        // The model sorts itself: view row == model row
+        final String measured = model.getMeasuredObjectAtRow(viewRow);
+        return measured == null ? null : elementOf(model.getResults(), measured);
+    }
+
+    @Override
+    public @Nullable String getToolTipText(@NotNull MouseEvent event) {
+        final Point point = event.getPoint();
+        final String tooltip = cellTooltip(rowAtPoint(point), columnAtPoint(point));
+        return tooltip != null ? tooltip : super.getToolTipText(event);
+    }
+
+    /**
+     * @return the state of the cell in a comparison, then the assessment of the current value; null for the element
+     * column, an empty cell and a metric without thresholds
+     */
+    @Nullable @Nls String cellTooltip(int row, int column) {
+        if (row < 0 || column < 0 || !(getModel() instanceof MetricTableModel model)) {
+            return null;
+        }
+        final int modelColumn = convertColumnIndexToModel(column);
+        if (model.isElementColumn(modelColumn)) {
+            return null;
+        }
+        final Object value = getValueAt(row, column);
+        final MetricInstance instance = model.getMetricForColumn(modelColumn);
+        final String diff = MetricCellRenderer.diffText(instance.getMetric(), value, false);
+        final Object current = value instanceof Pair<?, ?> pair ? pair.getFirst() : value;
+        final String assessment = !(current instanceof Double currentValue) ? null
+                : ThresholdTexts.cellTooltip(instance.getMetric(), currentValue,
+                        ThresholdResolver.assess(instance, currentValue));
+        return diff == null ? assessment : assessment == null ? diff : diff + ". " + assessment;
+    }
+}

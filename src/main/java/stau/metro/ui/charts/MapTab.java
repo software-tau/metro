@@ -1,0 +1,172 @@
+package stau.metro.ui.charts;
+
+import com.intellij.openapi.Disposable;
+import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.application.ModalityState;
+import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.diagnostic.Logger;
+import com.intellij.openapi.progress.ProcessCanceledException;
+import com.intellij.openapi.util.Disposer;
+import com.intellij.psi.SmartPsiElementPointer;
+import com.intellij.util.concurrency.AppExecutorUtil;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import stau.metro.i18n.MetroBundle;
+
+import javax.swing.*;
+import java.awt.*;
+import java.awt.event.HierarchyEvent;
+import java.awt.event.HierarchyListener;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Function;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
+
+/// Where is the code, and how is the metric there? One rectangle per element with code, sized by its lines.
+final class MapTab implements ChartTab {
+
+    private static final Logger LOG = Logger.getInstance(MapTab.class);
+    private static final int BATCH = 500;
+
+    private final ChartData data;
+    private final Predicate<String> navigator;
+    private final List<Map.Entry<String, SmartPsiElementPointer<?>>> pointers;
+    private @Nullable MapGroup root;
+    private @Nullable String failure;
+
+    /// Called in the EDT: asks for the pointer of every element at once
+    MapTab(@NotNull ChartData data, @NotNull Predicate<String> navigator,
+           @NotNull Function<String, @Nullable SmartPsiElementPointer<?>> pointers) {
+        this.data = data;
+        this.navigator = navigator;
+        final Map<String, SmartPsiElementPointer<?>> found = new LinkedHashMap<>();
+        for (ChartElement element : data.elements()) {
+            final SmartPsiElementPointer<?> pointer = pointers.apply(element.name());
+            if (pointer != null) {
+                found.putIfAbsent(element.name(), pointer);
+            }
+        }
+        this.pointers = List.copyOf(found.entrySet());
+    }
+
+    @Override
+    public @NotNull ChartKind kind() {
+        return ChartKind.MAP;
+    }
+
+    @Override
+    public @NotNull JComponent build(@NotNull Disposable parent) {
+        if (pointers.isEmpty()) {
+            return ChartTab.message(MetroBundle.message("charts.map.no.code"));
+        }
+        if (isCounted() || failure != null) {
+            return map();
+        }
+        final JPanel holder = new JPanel(new BorderLayout());
+        holder.add(ChartTab.message(MetroBundle.message("charts.map.counting")), BorderLayout.CENTER);
+        holder.addHierarchyListener(new HierarchyListener() {
+            @Override
+            public void hierarchyChanged(HierarchyEvent e) {
+                if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && holder.isShowing()) {
+                    holder.removeHierarchyListener(this);
+                    startCounting(parent, ModalityState.stateForComponent(holder), () -> {
+                        holder.removeAll();
+                        holder.add(map(), BorderLayout.CENTER);
+                        holder.revalidate();
+                        holder.repaint();
+                    });
+                }
+            }
+        });
+        return holder;
+    }
+
+    /// The map, once counted; the reason when the count failed
+    private JComponent map() {
+        if (failure != null) {
+            return ChartTab.message(MetroBundle.message("charts.render.failed", failure));
+        }
+        assert root != null;
+        if (root.allItems().isEmpty()) {
+            return ChartTab.message(MetroBundle.message("charts.map.no.code"));
+        }
+        final Set<MapFill> used = root.allItems().stream().map(MapItem::fill).collect(Collectors.toSet());
+        final JPanel content = new JPanel(new BorderLayout());
+        content.add(new TreemapPanel(data, root, navigator), BorderLayout.CENTER);
+        content.add(TreemapPanel.legend(MapTexts.legend(data.hasThresholds(), used)), BorderLayout.SOUTH);
+        return ChartTab.withSummary(summary(), content);
+    }
+
+    /// Counts the lines off the EDT, in batches, each in a read action that gives way to a write action, and
+    /// then, in the EDT, keeps them ({@link #counted}) and runs whenDone. Disposing the parent cancels it.
+    void startCounting(@NotNull Disposable parent, @NotNull Runnable whenDone) {
+        startCounting(parent, ModalityState.defaultModalityState(), whenDone);
+    }
+
+    private void startCounting(Disposable parent, ModalityState modality, Runnable whenDone) {
+        if (isCounted()) {
+            whenDone.run();
+            return;
+        }
+        final AtomicBoolean released = new AtomicBoolean();
+        if (!Disposer.tryRegister(parent, () -> released.set(true))) {
+            return;
+        }
+        final List<Map.Entry<String, SmartPsiElementPointer<?>>> all = pointers;
+        AppExecutorUtil.getAppExecutorService().execute(() -> {
+            try {
+                final Map<String, CodeSpan> spans = new HashMap<>();
+                for (int from = 0; from < all.size() && !released.get(); from += BATCH) {
+                    final List<Map.Entry<String, SmartPsiElementPointer<?>>> batch =
+                            new ArrayList<>(all.subList(from, Math.min(all.size(), from + BATCH)));
+                    spans.putAll(ReadAction.nonBlocking(() -> CodeSpans.read(batch))
+                            .expireWith(parent)
+                            .executeSynchronously());
+                }
+                inEdt(released, modality, () -> {
+                    counted(spans);
+                    whenDone.run();
+                });
+            } catch (ProcessCanceledException e) {
+                // the tab was closed or rebuilt: nobody waits for the map
+            } catch (RuntimeException e) {
+                LOG.warn("Stau Metro could not count the lines of the map", e);
+                inEdt(released, modality, () -> {
+                    failure = e.toString();
+                    whenDone.run();
+                });
+            }
+        });
+    }
+
+    private static void inEdt(AtomicBoolean released, ModalityState modality, Runnable action) {
+        ApplicationManager.getApplication().invokeLater(() -> {
+            if (!released.get()) {
+                action.run();
+            }
+        }, modality);
+    }
+
+    /// Keeps what the count found: from now on build shows the map at once
+    void counted(@NotNull Map<String, CodeSpan> spans) {
+        root = MapGroup.of(data.metric().getLevel(), data.hasThresholds(), data.elements(), spans);
+        failure = null;
+    }
+
+    boolean isCounted() {
+        return root != null;
+    }
+
+    @NotNull List<String> summary() {
+        if (root == null) {
+            return List.of();
+        }
+        return MapTexts.summary(data, root, data.elements().size() - root.allItems().size());
+    }
+}

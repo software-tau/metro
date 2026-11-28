@@ -1,0 +1,25 @@
+# Gradle
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+local.properties
+
+# IntelliJ Platform Gradle Plugin (downloaded IDEs, sandboxes)
+.intellijPlatform/
+.kotlin/
+.qodana/
+
+# IntelliJ IDEA (shared run configurations live in .run/, which is committed)
+.idea/
+*.iml
+*.ipr
+*.iws
+out/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Misc
+*.log
+.env

@@ -1,0 +1,142 @@
+package stau.metro.ui.results;
+
+import com.intellij.analysis.AnalysisScope;
+import com.intellij.openapi.actionSystem.AnActionEvent;
+import com.intellij.openapi.ui.Messages;
+import com.intellij.openapi.ui.TestDialogManager;
+import com.intellij.openapi.util.io.FileUtil;
+import com.intellij.openapi.wm.ToolWindowManager;
+import com.intellij.testFramework.TestActionEvent;
+import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import stau.metro.core.MetricLevel;
+import stau.metro.i18n.StauLocale;
+import stau.metro.metrics.methods.MethodMetrics;
+import stau.metro.profile.MetricInstance;
+import stau.metro.profile.MetricsProfile;
+import stau.metro.profile.MetricsProfileRepository;
+import stau.metro.profile.Side;
+import stau.metro.profile.ThresholdLevel;
+import stau.metro.profile.ThresholdSetting;
+import stau.metro.run.MetricsRun;
+import stau.metro.run.TimeStamp;
+
+import java.io.File;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+public class EditThresholdsActionTest extends BasePlatformTestCase {
+
+    private MetricsProfileRepository repository;
+    private MetricsProfile originalSelection;
+    private MetricsProfile profile;
+
+    @Override
+    protected void setUp() throws Exception {
+        super.setUp();
+        ResultsToolWindow.register(getProject());
+        repository = MetricsProfileRepository.getInstance();
+        originalSelection = repository.getSelectedProfile();
+        profile = repository.createEmptyProfile(repository.generateNewProfileName("edit thresholds"));
+    }
+
+    @Override
+    protected void tearDown() throws Exception {
+        try {
+            ToolWindowManager.getInstance(getProject()).getToolWindow(MetricsView.TOOL_WINDOW_ID).getContentManager()
+                    .removeAllContents(true);
+        } finally {
+            try {
+                repository.deleteProfile(profile);
+                repository.setSelectedProfile(originalSelection);
+            } finally {
+                super.tearDown();
+            }
+        }
+    }
+
+    public void testDisabledWhileTheSummaryIsSelected() {
+        StauLocale.withOverride(Locale.ENGLISH, () -> {
+            final MetricsView view = showResultsOf(profile);
+            final EditThresholdsAction action = new EditThresholdsAction(view);
+            assertTrue(view.isSummarySelected());
+            final AnActionEvent onSummary = TestActionEvent.createTestEvent(action);
+            action.update(onSummary);
+            assertFalse(onSummary.getPresentation().isEnabled());
+            assertEquals("Select a category tab to edit its thresholds",
+                    onSummary.getPresentation().getDescription());
+
+            view.getMetricsDisplay().getTabbedPane().setSelectedIndex(1);
+            final AnActionEvent onTable = TestActionEvent.createTestEvent(action);
+            action.update(onTable);
+            assertTrue(onTable.getPresentation().isEnabled());
+            return null;
+        });
+    }
+
+    public void testDisabledOnceTheProfileOfTheResultsIsDeleted() {
+        StauLocale.withOverride(Locale.ENGLISH, () -> {
+            final MetricsView view = showResultsOf(profile);
+            final EditThresholdsAction action = new EditThresholdsAction(view);
+            view.getMetricsDisplay().getTabbedPane().setSelectedIndex(1);
+            final AnActionEvent before = TestActionEvent.createTestEvent(action);
+            action.update(before);
+            assertTrue(before.getPresentation().isEnabled());
+
+            try {
+                repository.deleteProfile(profile);
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+            final AnActionEvent after = TestActionEvent.createTestEvent(action);
+            action.update(after);
+            assertFalse(after.getPresentation().isEnabled());
+            assertEquals("The profile '" + profile.getName() + "' of these results has been deleted",
+                    after.getPresentation().getDescription());
+            return null;
+        });
+    }
+
+    public void testAFailedSaveLeavesTheProfileAsItWas() throws IOException {
+        final File blocker = MetricsProfileRepository.profileFile(profile.getName());
+        try {
+            final MetricInstance live = profile.getMetricInstance("method.cc");
+            live.setEnabled(true);
+            MetricsProfileRepository.persistProfile(profile);
+            final MetricsView view = showResultsOf(profile);
+            final EditThresholdsAction action = new EditThresholdsAction(view);
+            final MetricInstance edited = new MetricInstance(live);
+            edited.setThreshold(Side.ABOVE, ThresholdLevel.WARNING, new ThresholdSetting.Custom(15));
+            FileUtil.delete(blocker);
+            Files.createDirectories(blocker.toPath());
+            Files.writeString(blocker.toPath().resolve("inside.txt"), "x");
+            final List<String> shown = new ArrayList<>();
+            TestDialogManager.setTestDialog(message -> {
+                shown.add(message);
+                return Messages.OK;
+            }, getTestRootDisposable());
+
+            action.applyEdits(getProject(), profile, List.of(edited));
+
+            assertTrue(shown.toString(), shown.stream().anyMatch(message -> message.contains(profile.getName())));
+            assertEquals(ThresholdSetting.INHERIT,
+                    profile.getMetricInstance("method.cc").getThreshold(Side.ABOVE, ThresholdLevel.WARNING));
+            assertSame(profile, repository.getProfileByName(profile.getName()));
+        } finally {
+            FileUtil.delete(blocker);
+        }
+    }
+
+    private MetricsView showResultsOf(MetricsProfile profile) {
+        final MetricsRun run = new MetricsRun();
+        run.setProfileName(profile.getName());
+        run.setTimestamp(new TimeStamp());
+        run.getResults(MetricLevel.METHOD).postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "A.m()", 25);
+        final MetricsView view = new MetricsView(getProject());
+        view.show(run, profile, new AnalysisScope(getProject()), false);
+        return view;
+    }
+}

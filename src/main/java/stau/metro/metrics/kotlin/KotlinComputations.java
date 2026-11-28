@@ -1,0 +1,1004 @@
+package stau.metro.metrics.kotlin;
+
+import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiFile;
+import com.intellij.psi.PsiRecursiveElementWalkingVisitor;
+import com.intellij.psi.tree.IElementType;
+import com.intellij.psi.util.PsiTreeUtil;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.jetbrains.kotlin.KtNodeTypes;
+import org.jetbrains.kotlin.lexer.KtTokens;
+import org.jetbrains.kotlin.psi.KtBinaryExpression;
+import org.jetbrains.kotlin.psi.KtBreakExpression;
+import org.jetbrains.kotlin.psi.KtCallExpression;
+import org.jetbrains.kotlin.psi.KtCallableReferenceExpression;
+import org.jetbrains.kotlin.psi.KtCatchClause;
+import org.jetbrains.kotlin.psi.KtClassOrObject;
+import org.jetbrains.kotlin.psi.KtContinueExpression;
+import org.jetbrains.kotlin.psi.KtDeclaration;
+import org.jetbrains.kotlin.psi.KtFile;
+import org.jetbrains.kotlin.psi.KtIfExpression;
+import org.jetbrains.kotlin.psi.KtLambdaExpression;
+import org.jetbrains.kotlin.psi.KtLoopExpression;
+import org.jetbrains.kotlin.psi.KtNamedFunction;
+import org.jetbrains.kotlin.psi.KtObjectLiteralExpression;
+import org.jetbrains.kotlin.psi.KtReturnExpression;
+import org.jetbrains.kotlin.psi.KtThrowExpression;
+import org.jetbrains.kotlin.psi.KtWhenEntry;
+import com.intellij.psi.PsiClass;
+import com.intellij.psi.PsiMethod;
+import stau.metro.core.ClassMeasure;
+import stau.metro.core.LanguageMeasure;
+import stau.metro.core.Measurement;
+import stau.metro.core.Metric;
+import stau.metro.core.MethodMeasure;
+import stau.metro.core.MetricLevel;
+import stau.metro.core.RunContext;
+import stau.metro.core.RunInput;
+import stau.metro.metrics.classes.ClassMetrics;
+import stau.metro.metrics.dependency.DependencyMap;
+import stau.metro.metrics.dependency.MethodCallMap;
+import stau.metro.metrics.interfaces.InterfaceMetrics;
+import stau.metro.metrics.methods.MethodMetrics;
+import stau.metro.metrics.psi.CurrentFileCache;
+import stau.metro.metrics.psi.LineCounts;
+
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
+import java.util.function.ToDoubleFunction;
+import java.util.function.ToIntBiFunction;
+
+/// The Kotlin computation of each covered method, class or interface metric, by metric id. Each is the twin of the
+/// Java computation of its metric and follows its definition, over the rows of [KotlinRows] with the keys of
+/// [KotlinKeys].
+final class KotlinComputations {
+
+    private static final Map<String, Supplier<LanguageMeasure>> MEASURES = Map.ofEntries(
+            Map.entry(MethodMetrics.LINES_OF_CODE.getId(),
+                    () -> methodMeasure(LineCounts::countLines)),
+            Map.entry(ClassMetrics.LINES_OF_CODE.getId(),
+                    () -> classMeasure(KotlinComputations::isMeasuredClass,
+                            KotlinComputations::linesWithoutInnerClasses)),
+            Map.entry(InterfaceMetrics.LINES_OF_CODE.getId(),
+                    () -> classMeasure(KotlinComputations::isMeasuredInterface,
+                            KotlinComputations::linesWithoutInnerClasses)),
+            Map.entry(MethodMetrics.SOURCE_LINES_OF_CODE.getId(),
+                    () -> methodMeasure(method -> LineCounts.countLines(method)
+                            - LineCounts.countCommentOnlyLines(method))),
+            Map.entry(ClassMetrics.SOURCE_LINES_OF_CODE.getId(),
+                    () -> classMeasure(KotlinComputations::isMeasuredClass,
+                            KotlinComputations::sourceLinesWithoutInnerClasses)),
+            Map.entry(InterfaceMetrics.SOURCE_LINES_OF_CODE.getId(),
+                    () -> classMeasure(KotlinComputations::isMeasuredInterface,
+                            KotlinComputations::sourceLinesWithoutInnerClasses)),
+            Map.entry(MethodMetrics.RELATIVE_LINES_OF_CODE.getId(),
+                    KotlinComputations::relativeLinesMeasure),
+            Map.entry(MethodMetrics.COMMENT_LINES_OF_CODE.getId(),
+                    () -> methodMeasure(LineCounts::countCommentLines)),
+            Map.entry(MethodMetrics.COMMENT_RATIO.getId(),
+                    KotlinComputations::methodCommentRatioMeasure),
+            Map.entry(MethodMetrics.TRUE_COMMENT_RATIO.getId(),
+                    KotlinComputations::methodTrueCommentRatioMeasure),
+            Map.entry(MethodMetrics.TODO_COMMENT_COUNT.getId(),
+                    () -> (file, context, out) -> {
+                        final CurrentFileCache cache = context.get(CurrentFileCache.INPUT);
+                        for (final Map.Entry<KtDeclaration, String> row : FileRows.of(file, context).methods()
+                                .entrySet()) {
+                            out.value(row.getValue(), row.getKey(), cache.todoItemsCount(row.getKey()));
+                        }
+                    }),
+            Map.entry(ClassMetrics.COMMENT_LINES_OF_CODE.getId(),
+                    () -> classMeasure(KotlinComputations::isMeasuredClass, KotlinComments::ownCommentLines)),
+            Map.entry(InterfaceMetrics.COMMENT_LINES_OF_CODE.getId(),
+                    () -> classMeasure(KotlinComputations::isMeasuredInterface, KotlinComments::ownCommentLines)),
+            Map.entry(ClassMetrics.COMMENT_RATIO.getId(),
+                    () -> classCommentRatioMeasure(KotlinComputations::isMeasuredClass, false)),
+            Map.entry(InterfaceMetrics.COMMENT_RATIO.getId(),
+                    () -> classCommentRatioMeasure(KotlinComputations::isMeasuredInterface, false)),
+            Map.entry(ClassMetrics.TRUE_COMMENT_RATIO.getId(),
+                    () -> classCommentRatioMeasure(KotlinComputations::isMeasuredClass, true)),
+            Map.entry(InterfaceMetrics.TRUE_COMMENT_RATIO.getId(),
+                    () -> classCommentRatioMeasure(KotlinComputations::isMeasuredInterface, true)),
+            Map.entry(ClassMetrics.TODO_COMMENT_COUNT.getId(),
+                    () -> classTodoMeasure(KotlinComputations::isMeasuredClass)),
+            Map.entry(InterfaceMetrics.TODO_COMMENT_COUNT.getId(),
+                    () -> classTodoMeasure(KotlinComputations::isMeasuredInterface)),
+            Map.entry(MethodMetrics.JAVADOC_LINES_OF_CODE.getId(),
+                    () -> methodMeasure(KotlinComments::docLines)),
+            Map.entry(ClassMetrics.JAVADOC_LINES_OF_CODE.getId(),
+                    () -> classMeasure(KotlinComputations::isMeasuredClass, KotlinComments::ownDocLines)),
+            Map.entry(InterfaceMetrics.JAVADOC_LINES_OF_CODE.getId(),
+                    () -> classMeasure(KotlinComputations::isMeasuredInterface, KotlinComments::ownDocLines)),
+            Map.entry(ClassMetrics.PERCENT_METHODS_JAVADOCED.getId(),
+                    () -> docCoverageMeasure(KotlinComputations::isMeasuredClass, KotlinComments::documentableMethods)),
+            Map.entry(InterfaceMetrics.PERCENT_METHODS_JAVADOCED.getId(),
+                    () -> docCoverageMeasure(KotlinComputations::isMeasuredInterface,
+                            KotlinComments::documentableMethods)),
+            Map.entry(ClassMetrics.NUM_TEST_METHODS.getId(),
+                    () -> classMeasure(KotlinComputations::isMeasuredClass, KotlinComputations::testMethods)),
+            Map.entry(ClassMetrics.NUM_TEST_ASSERTS.getId(),
+                    () -> classMeasure(KotlinComputations::isMeasuredClass, KotlinComputations::testAssertions)),
+            Map.entry(ClassMetrics.PERCENT_FIELDS_JAVADOCED.getId(),
+                    () -> docCoverageMeasure(KotlinComputations::isMeasuredClass, KotlinComments::documentableFields)),
+            Map.entry(InterfaceMetrics.PERCENT_FIELDS_JAVADOCED.getId(),
+                    () -> docCoverageMeasure(KotlinComputations::isMeasuredInterface,
+                            KotlinComments::documentableFields)),
+            Map.entry(MethodMetrics.CYCLOMATIC_COMPLEXITY.getId(),
+                    () -> codeMeasure(KotlinCyclomaticComplexity::calculate)),
+            Map.entry(MethodMetrics.ESSENTIAL_CYCLOMATIC_COMPLEXITY.getId(),
+                    () -> codeMeasure(method -> KotlinCyclomaticComplexity.calculate(method,
+                            decision -> !Reductions.isEssentialReducible(decision)))),
+            Map.entry(MethodMetrics.DESIGN_COMPLEXITY.getId(),
+                    () -> codeMeasure(method -> KotlinCyclomaticComplexity.calculate(method,
+                            decision -> !Reductions.isDesignReducible(decision)))),
+            Map.entry(MethodMetrics.COGNITIVE_COMPLEXITY.getId(),
+                    () -> codeMeasure(KotlinCognitiveComplexity::calculate)),
+            Map.entry(MethodMetrics.NESTING_DEPTH.getId(),
+                    () -> codeMeasure(KotlinControlFlow::nestingDepth)),
+            Map.entry(MethodMetrics.CONDITIONAL_NESTING_DEPTH.getId(),
+                    () -> codeMeasure(KotlinControlFlow::conditionalNestingDepth)),
+            Map.entry(MethodMetrics.LOOP_NESTING_DEPTH.getId(),
+                    () -> codeMeasure(KotlinControlFlow::loopNestingDepth)),
+            Map.entry(MethodMetrics.CONTROL_DENSITY.getId(),
+                    KotlinComputations::controlDensityMeasure),
+            Map.entry(ClassMetrics.WEIGHTED_METHOD_COMPLEXITY.getId(),
+                    () -> classMeasure(KotlinComputations::isMeasuredClass, KotlinComputations::weightedComplexity)),
+            Map.entry(ClassMetrics.AVERAGE_OPERATION_COMPLEXITY.getId(),
+                    () -> operationComplexityMeasure(true)),
+            Map.entry(ClassMetrics.MAXIMUM_OPERATION_COMPLEXITY.getId(),
+                    () -> operationComplexityMeasure(false)),
+            Map.entry(MethodMetrics.NUM_STATEMENTS.getId(),
+                    () -> codeMeasure(KotlinCounts::statements)),
+            Map.entry(MethodMetrics.NUM_EXECUTABLE_STATEMENTS.getId(),
+                    () -> codeMeasure(KotlinCounts::executableStatements)),
+            Map.entry(MethodMetrics.NUM_BRANCH_STATEMENTS.getId(),
+                    () -> codeMeasure(KotlinCounts::branchStatements)),
+            Map.entry(MethodMetrics.NUM_CONTROL_STATEMENTS.getId(),
+                    () -> codeMeasure(KotlinCounts::controlStatements)),
+            Map.entry(MethodMetrics.NUM_LOOPS.getId(),
+                    () -> codeMeasure(KotlinCounts::loops)),
+            Map.entry(MethodMetrics.NUM_EXCEPTIONS_CAUGHT.getId(),
+                    () -> codeMeasure(KotlinCounts::exceptionsCaught)),
+            Map.entry(MethodMetrics.NUM_NULL_CHECKS.getId(),
+                    () -> codeMeasure(KotlinCounts::nullChecks)),
+            Map.entry(MethodMetrics.NUM_RETURN_POINTS.getId(),
+                    () -> codeMeasure(KotlinCounts::returnPoints)),
+            Map.entry(MethodMetrics.NUM_TYPE_CAST_EXPRESSIONS.getId(),
+                    () -> codeMeasure(KotlinCounts::typeCasts)),
+            Map.entry(MethodMetrics.NUM_ASSERTS.getId(),
+                    () -> codeMeasure(KotlinCounts::asserts)),
+            Map.entry(MethodMetrics.NUM_EXCEPTIONS_THROWN.getId(),
+                    () -> methodMeasure(KotlinCounts::exceptionsThrown)),
+            Map.entry(MethodMetrics.NUM_METHOD_CALLS.getId(),
+                    () -> codeMeasure(KotlinCalls::inMethod)),
+            Map.entry(MethodMetrics.NUM_EXPRESSIONS.getId(),
+                    () -> codeMeasure(KotlinExpressions::count)),
+            // as for Java, an abstract function has these two
+            Map.entry(MethodMetrics.NUM_PARAMETERS.getId(),
+                    () -> methodMeasure(KotlinCounts::parameters)),
+            Map.entry(MethodMetrics.NUM_TYPE_PARAMETERS.getId(),
+                    () -> methodMeasure(KotlinCounts::typeParameters)),
+            Map.entry(MethodMetrics.NUM_TIMES_CALLED.getId(),
+                    () -> timesCalledMeasure(MethodCallMap::countCalls)),
+            Map.entry(MethodMetrics.NUM_TIMES_CALLED_PRODUCT.getId(),
+                    () -> timesCalledMeasure(MethodCallMap::countProductCalls)),
+            Map.entry(MethodMetrics.NUM_TIMES_CALLED_TEST.getId(),
+                    () -> timesCalledMeasure(MethodCallMap::countTestCalls)),
+            Map.entry(ClassMetrics.MESSAGE_PASSING_COUPLING.getId(),
+                    () -> classMeasure(KotlinComputations::isMeasuredClass, KotlinCalls::messagesOf)),
+            Map.entry(ClassMetrics.RESPONSE_FOR_CLASS.getId(),
+                    () -> classMeasure(KotlinComputations::isMeasuredClass, KotlinCalls::responseOf)),
+            Map.entry(ClassMetrics.NUM_STATEMENTS.getId(),
+                    KotlinComputations::classStatementsMeasure),
+            Map.entry(ClassMetrics.AVERAGE_OPERATION_SIZE.getId(),
+                    () -> operationSizeMeasure(true)),
+            Map.entry(ClassMetrics.MAXIMUM_OPERATION_SIZE.getId(),
+                    () -> operationSizeMeasure(false)),
+            Map.entry(ClassMetrics.AVERAGE_OPERATION_PARAMETERS.getId(),
+                    KotlinComputations::operationParametersMeasure),
+            Map.entry(ClassMetrics.NUM_CONSTRUCTORS.getId(),
+                    () -> classMeasure(KotlinComputations::isMeasuredClass, KotlinComputations::constructors)),
+            Map.entry(ClassMetrics.NUM_INNER_CLASSES.getId(),
+                    () -> classMeasure(KotlinComputations::isMeasuredClass,
+                            aClass -> KotlinRows.innerClasses(aClass).size())),
+            Map.entry(ClassMetrics.NUM_COMMANDS.getId(),
+                    () -> classMeasure(KotlinComputations::isMeasuredClass, KotlinCounts::commands)),
+            Map.entry(ClassMetrics.NUM_QUERIES.getId(),
+                    () -> classMeasure(KotlinComputations::isMeasuredClass, KotlinCounts::queries)),
+            Map.entry(InterfaceMetrics.NUM_COMMANDS.getId(),
+                    () -> classMeasure(KotlinComputations::isMeasuredInterface, KotlinCounts::commands)),
+            Map.entry(InterfaceMetrics.NUM_QUERIES.getId(),
+                    () -> classMeasure(KotlinComputations::isMeasuredInterface, KotlinCounts::queries)),
+            Map.entry(ClassMetrics.NUM_TYPE_PARAMETERS.getId(),
+                    () -> classMeasure(KotlinComputations::isMeasuredClass, KotlinCounts::classTypeParameters)),
+            Map.entry(InterfaceMetrics.NUM_TYPE_PARAMETERS.getId(),
+                    () -> classMeasure(KotlinComputations::isMeasuredInterface, KotlinCounts::classTypeParameters)),
+            Map.entry(MethodMetrics.HALSTEAD_LENGTH.getId(),
+                    () -> methodHalsteadMeasure(KotlinHalstead.Counts::length)),
+            Map.entry(MethodMetrics.HALSTEAD_VOCABULARY.getId(),
+                    () -> methodHalsteadMeasure(KotlinHalstead.Counts::vocabulary)),
+            Map.entry(MethodMetrics.HALSTEAD_DIFFICULTY.getId(),
+                    () -> methodHalsteadMeasure(KotlinHalstead.Counts::difficulty)),
+            Map.entry(MethodMetrics.HALSTEAD_VOLUME.getId(),
+                    () -> methodHalsteadMeasure(KotlinHalstead.Counts::volume)),
+            Map.entry(MethodMetrics.HALSTEAD_EFFORT.getId(),
+                    () -> methodHalsteadMeasure(KotlinHalstead.Counts::effort)),
+            Map.entry(MethodMetrics.HALSTEAD_BUGS.getId(),
+                    () -> methodHalsteadMeasure(KotlinHalstead.Counts::bugs)),
+            Map.entry(MethodMetrics.QCP_CORRECTNESS.getId(),
+                    () -> qcpMeasure(counts -> counts.halstead().difficulty() + counts.controls()
+                            + counts.executable() + 2 * counts.branches())),
+            Map.entry(MethodMetrics.QCP_MAINTAINABILITY.getId(),
+                    () -> qcpMeasure(counts -> 3 * counts.halstead().length() + counts.executable() + counts.controls()
+                            + counts.depth() + 2 * counts.branches() + counts.jumps())),
+            Map.entry(MethodMetrics.QCP_RELIABILITY.getId(),
+                    () -> qcpMeasure(counts -> counts.halstead().length() + 2 * counts.depth()
+                            + 3 * counts.branches() + counts.jumps() + counts.controls() + counts.executable())),
+            Map.entry(ClassMetrics.HALSTEAD_LENGTH.getId(),
+                    () -> classHalsteadMeasure(KotlinHalstead.Counts::length)),
+            Map.entry(ClassMetrics.HALSTEAD_VOCABULARY.getId(),
+                    () -> classHalsteadMeasure(KotlinHalstead.Counts::vocabulary)),
+            Map.entry(ClassMetrics.HALSTEAD_DIFFICULTY.getId(),
+                    () -> classHalsteadMeasure(KotlinHalstead.Counts::difficulty)),
+            Map.entry(ClassMetrics.HALSTEAD_VOLUME.getId(),
+                    () -> classHalsteadMeasure(KotlinHalstead.Counts::volume)),
+            Map.entry(ClassMetrics.HALSTEAD_EFFORT.getId(),
+                    () -> classHalsteadMeasure(KotlinHalstead.Counts::effort)),
+            Map.entry(ClassMetrics.HALSTEAD_BUGS.getId(),
+                    () -> classHalsteadMeasure(KotlinHalstead.Counts::bugs)),
+            Map.entry(ClassMetrics.NUM_ATTRIBUTES_ADDED.getId(),
+                    () -> classMeasure(KotlinComputations::isMeasuredClass,
+                            aClass -> KotlinMembers.attributes(aClass).size())),
+            Map.entry(InterfaceMetrics.INTERFACE_SIZE_ATTRIBUTES.getId(),
+                    () -> classMeasure(KotlinComputations::isMeasuredInterface,
+                            aClass -> KotlinMembers.attributes(aClass).size())),
+            Map.entry(ClassMetrics.CLASS_SIZE_ATTRIBUTES.getId(),
+                    () -> attributeSumMeasure(KotlinComputations::isMeasuredClass,
+                            ClassMetrics.NUM_ATTRIBUTES_INHERITED)),
+            Map.entry(ClassMetrics.CLASS_SIZE_OPERATIONS_ATTRIBUTES.getId(),
+                    () -> attributeSumMeasure(KotlinComputations::isMeasuredClass,
+                            ClassMetrics.NUM_ATTRIBUTES_INHERITED, ClassMetrics.CLASS_SIZE_OPERATIONS)),
+            Map.entry(InterfaceMetrics.INTERFACE_SIZE_OPERATIONS_ATTRIBUTES.getId(),
+                    () -> attributeSumMeasure(KotlinComputations::isMeasuredInterface,
+                            InterfaceMetrics.INTERFACE_SIZE_OPERATIONS)),
+            Map.entry(ClassMetrics.LACK_OF_COHESION_OF_METHODS.getId(),
+                    () -> classMeasure(KotlinComputations::isMeasuredClass, KotlinCohesion::lcom)));
+
+    /// The metrics of the hierarchy, which have no input of the dependency map but ask `InheritorMap`: the Java
+    /// computation applied to the node of each row ([#graphMeasure]).
+    private static final Set<String> HIERARCHY_METRICS = Set.of(ClassMetrics.DEPTH_OF_INHERITANCE.getId(),
+            ClassMetrics.NUM_CHILDREN.getId(), ClassMetrics.NUM_SUBCLASSES.getId(),
+            ClassMetrics.NUM_INTERFACES_IMPLEMENTED.getId(), InterfaceMetrics.NUM_IMPLEMENTATIONS.getId(),
+            InterfaceMetrics.NUM_SUBINTERFACES.getId());
+
+    /// The metrics of the operations of a class or an interface, which count the methods that Java sees and somebody
+    /// wrote (`ClassMembers`): the Java computation applied to the node of each row ([#graphMeasure]).
+    private static final Set<String> OPERATION_METRICS = Set.of(ClassMetrics.CLASS_SIZE_OPERATIONS.getId(),
+            ClassMetrics.NUM_OPERATIONS_ADDED.getId(), ClassMetrics.NUM_OPERATIONS_INHERITED.getId(),
+            ClassMetrics.NUM_OPERATIONS_OVERRIDDEN.getId(), InterfaceMetrics.INTERFACE_SIZE_OPERATIONS.getId());
+
+    /// The attributes that a class inherits: the Java computation applied to the node of each row ([#graphMeasure]),
+    /// which counts the fields of the superclasses that Java sees.
+    private static final Set<String> ATTRIBUTE_METRICS = Set.of(ClassMetrics.NUM_ATTRIBUTES_INHERITED.getId());
+
+    /// The metrics of the overriding of methods, which ask `InheritorMap`: the Java computation applied to the
+    /// method that Java sees for each method row ([#rowMethodMeasure]).
+    private static final Set<String> OVERRIDING_METRICS = Set.of(MethodMetrics.NUM_OVERRIDES.getId(),
+            MethodMetrics.NUM_IMPLEMENTATIONS.getId());
+
+    private KotlinComputations() {
+    }
+
+    /// A new computation of the metric for one run, or `null` if the metric has no Kotlin computation.
+    static @Nullable LanguageMeasure measure(@NotNull String metricId) {
+        final Supplier<LanguageMeasure> measure = MEASURES.get(metricId);
+        return measure == null ? null : measure.get();
+    }
+
+    /// A new computation of the metric for one run: that of its id ([#measure(String)]), or, for a class or interface
+    /// metric of the dependency map (it declares `DependencyMap.INPUT` and its computation is a `ClassMeasure`) or of
+    /// the hierarchy ([#HIERARCHY_METRICS]) or of the operations ([#OPERATION_METRICS]), the Java computation applied
+    /// to the nodes of the class rows ([#graphMeasure]); `null` if there is none.
+    static @Nullable LanguageMeasure measure(@NotNull Metric metric) {
+        final LanguageMeasure own = measure(metric.getId());
+        if (own != null) {
+            return own;
+        }
+        if ((metric.getLevel() == MetricLevel.CLASS || metric.getLevel() == MetricLevel.INTERFACE)
+                && (metric.getInputs().contains(DependencyMap.INPUT) || HIERARCHY_METRICS.contains(metric.getId())
+                        || OPERATION_METRICS.contains(metric.getId())
+                        || ATTRIBUTE_METRICS.contains(metric.getId()))
+                && metric.createComputation() instanceof ClassMeasure java) {
+            return graphMeasure(java);
+        }
+        if (metric.getLevel() == MetricLevel.METHOD && OVERRIDING_METRICS.contains(metric.getId())
+                && metric.createComputation() instanceof MethodMeasure java) {
+            return rowMethodMeasure(java);
+        }
+        return null;
+    }
+
+    /// A measure that applies the Java computation of a metric of the dependency map to the node of each class row
+    /// ([KotlinGraph#nodes]), which Java sees as the class, and reports what it gives with the key and the
+    /// declaration of the row. The queries are those of Java, and so is the filter of classes or interfaces.
+    private static @NotNull LanguageMeasure graphMeasure(@NotNull ClassMeasure java) {
+        return (file, context, out) -> {
+            final Map<PsiElement, PsiClass> nodes = KotlinGraph.nodes((KtFile) file);
+            for (final Map.Entry<KtClassOrObject, String> row : FileRows.of(file, context).classes().entrySet()) {
+                final PsiClass node = nodes.get(row.getKey());
+                if (node == null) {
+                    continue;
+                }
+                java.measure(node, context, new Measurement() {
+                    @Override
+                    public void value(double value) {
+                        out.value(row.getValue(), row.getKey(), value);
+                    }
+
+                    @Override
+                    public void ratio(double numerator, double denominator) {
+                        out.ratio(row.getValue(), row.getKey(), numerator, denominator);
+                    }
+                });
+            }
+        };
+    }
+
+    /// A measure that adds to the attributes of the tree of each class row the value that the Java computation of
+    /// each of the `parts` gives for the node of the row ([KotlinGraph#nodes]), as the Java metric adds up its own
+    /// pieces; a row for which a part has no value has none.
+    private static @NotNull LanguageMeasure attributeSumMeasure(@NotNull Predicate<KtClassOrObject> measured,
+                                                                @NotNull Metric... parts) {
+        return (file, context, out) -> {
+            final Map<PsiElement, PsiClass> nodes = KotlinGraph.nodes((KtFile) file);
+            for (final Map.Entry<KtClassOrObject, String> row : FileRows.of(file, context).classes().entrySet()) {
+                final PsiClass node = nodes.get(row.getKey());
+                if (node == null || !measured.test(row.getKey())) {
+                    continue;
+                }
+                final double[] sum = {KotlinMembers.attributes(row.getKey()).size()};
+                final int[] reported = {0};
+                for (final Metric part : parts) {
+                    ((ClassMeasure) part.createComputation()).measure(node, context, new Measurement() {
+                        @Override
+                        public void value(double value) {
+                            sum[0] += value;
+                            reported[0]++;
+                        }
+
+                        @Override
+                        public void ratio(double numerator, double denominator) {
+                        }
+                    });
+                }
+                if (reported[0] == parts.length) {
+                    out.value(row.getValue(), row.getKey(), sum[0]);
+                }
+            }
+        };
+    }
+
+    /// A measure that applies the Java computation of a method metric to the method that Java sees for each method
+    /// row ([KotlinGraph#rowMethodOf]) and reports what it gives with the key and the declaration of the row, as
+    /// [#timesCalledMeasure]; a row without a method has no value.
+    private static @NotNull LanguageMeasure rowMethodMeasure(@NotNull MethodMeasure java) {
+        return (file, context, out) -> {
+            for (final Map.Entry<KtDeclaration, String> row : FileRows.of(file, context).methods().entrySet()) {
+                final PsiMethod method = KotlinGraph.rowMethodOf(row.getKey());
+                if (method != null) {
+                    java.measure(method, context, new Measurement() {
+                        @Override
+                        public void value(double value) {
+                            out.value(row.getValue(), row.getKey(), value);
+                        }
+
+                        @Override
+                        public void ratio(double numerator, double denominator) {
+                            out.ratio(row.getValue(), row.getKey(), numerator, denominator);
+                        }
+                    });
+                }
+            }
+        };
+    }
+
+    /// What a measure of a method row gives for the declaration.
+    @FunctionalInterface
+    interface MethodValue {
+        double of(@NotNull KtDeclaration method);
+    }
+
+    /// What a measure of a class row gives for the class.
+    @FunctionalInterface
+    interface ClassValue {
+        double of(@NotNull KtClassOrObject aClass);
+    }
+
+    /// A measure that gives every method row of the file its value.
+    static @NotNull LanguageMeasure methodMeasure(@NotNull MethodValue value) {
+        return (file, context, out) -> {
+            for (final Map.Entry<KtDeclaration, String> row : FileRows.of(file, context).methods().entrySet()) {
+                out.value(row.getValue(), row.getKey(), value.of(row.getKey()));
+            }
+        };
+    }
+
+    /// `method.times-called`, `-product` or `-test`, as the Java calculators do: what the `MethodCallMap` of the run
+    /// counts for the method that Java sees ([KotlinGraph#methodOf]); a row without one has no value.
+    private static @NotNull LanguageMeasure timesCalledMeasure(
+            @NotNull ToIntBiFunction<MethodCallMap, PsiMethod> count) {
+        return (file, context, out) -> {
+            for (final Map.Entry<KtDeclaration, String> row : FileRows.of(file, context).methods().entrySet()) {
+                final PsiMethod method = KotlinGraph.methodOf(row.getKey());
+                if (method != null) {
+                    out.value(row.getValue(), row.getKey(),
+                            count.applyAsInt(context.get(MethodCallMap.INPUT), method));
+                }
+            }
+        };
+    }
+
+    /// A measure that gives the class rows of the file that the filter accepts their value.
+    static @NotNull LanguageMeasure classMeasure(@NotNull Predicate<KtClassOrObject> measured,
+                                                 @NotNull ClassValue value) {
+        return (file, context, out) -> {
+            for (final Map.Entry<KtClassOrObject, String> row : FileRows.of(file, context).classes().entrySet()) {
+                if (measured.test(row.getKey())) {
+                    out.value(row.getValue(), row.getKey(), value.of(row.getKey()));
+                }
+            }
+        };
+    }
+
+    /// A measure that gives every method row of the file that is not abstract its value, as for Java an abstract
+    /// method has none.
+    static @NotNull LanguageMeasure codeMeasure(@NotNull MethodValue value) {
+        return (file, context, out) -> {
+            for (final Map.Entry<KtDeclaration, String> row : FileRows.of(file, context).methods().entrySet()) {
+                if (!isAbstract(row.getKey())) {
+                    out.value(row.getValue(), row.getKey(), value.of(row.getKey()));
+                }
+            }
+        };
+    }
+
+    /// Whether the method row is abstract, as `MethodTraits.isAbstract` for Java: a function without a body that is
+    /// not `external`. An `external` function is the `native` method of Kotlin: no body, but not abstract.
+    static boolean isAbstract(@NotNull KtDeclaration method) {
+        return method instanceof KtNamedFunction function && !function.hasBody()
+                && !function.hasModifier(KtTokens.EXTERNAL_KEYWORD);
+    }
+
+    /// Whether the method row has a body, as `PsiMethod#getBody` is not `null` for Java: every row but a function
+    /// without one. A secondary constructor always has one, as a Java constructor (`constructor() : this(1)` is
+    /// `A() { this(1); }`); an accessor has a row only with a body.
+    static boolean hasBody(@NotNull KtDeclaration method) {
+        return !(method instanceof KtNamedFunction function) || function.hasBody();
+    }
+
+    /// `method.halstead-*`, as `HalsteadMethodCalculator` does for Java: the measure of the Halstead counts of every
+    /// method row that is not abstract, counted once per file ([FileHalstead]).
+    private static @NotNull LanguageMeasure methodHalsteadMeasure(
+            @NotNull ToDoubleFunction<KotlinHalstead.Counts> measure) {
+        return (file, context, out) -> {
+            final FileHalstead halstead = FileHalstead.of(file, context);
+            for (final Map.Entry<KtDeclaration, String> row : FileRows.of(file, context).methods().entrySet()) {
+                if (!isAbstract(row.getKey())) {
+                    out.value(row.getValue(), row.getKey(), measure.applyAsDouble(halstead.ofMethod(row.getKey())));
+                }
+            }
+        };
+    }
+
+    /// The counts that the three quality criteria profiles of a method row add up, as `QCPCounts` for Java: `branches`
+    /// is the cyclomatic complexity without `&&`, `||` and `catch`, and `jumps`, the `break` and `continue`.
+    private record QcpCounts(KotlinHalstead.Counts halstead, int branches, int controls, int executable, int jumps,
+                             int depth) {
+    }
+
+    /// `method.qcp-*`, with the formulas of `QCPCorrectnessCalculator`, `QCPMaintainabilityCalculator` and
+    /// `QCPReliabilityCalculator`, of every method row that is not abstract; the Halstead counts are those of the
+    /// file ([FileHalstead]).
+    private static @NotNull LanguageMeasure qcpMeasure(@NotNull ToDoubleFunction<QcpCounts> formula) {
+        return (file, context, out) -> {
+            final FileHalstead halstead = FileHalstead.of(file, context);
+            for (final Map.Entry<KtDeclaration, String> row : FileRows.of(file, context).methods().entrySet()) {
+                final KtDeclaration method = row.getKey();
+                if (!isAbstract(method)) {
+                    out.value(row.getValue(), method, formula.applyAsDouble(new QcpCounts(
+                            halstead.ofMethod(method),
+                            KotlinCyclomaticComplexity.calculateBranches(method), KotlinCounts.controlStatements(method),
+                            KotlinCounts.executableStatements(method), KotlinCounts.branchStatements(method),
+                            KotlinControlFlow.nestingDepthWithoutNestedCode(method))));
+                }
+            }
+        };
+    }
+
+    /// `class.halstead-*`, as `HalsteadClassCalculator` does for Java: the measure of the Halstead counts of the code
+    /// of every class row of the class metrics, counted once per file ([FileHalstead]).
+    private static @NotNull LanguageMeasure classHalsteadMeasure(
+            @NotNull ToDoubleFunction<KotlinHalstead.Counts> measure) {
+        return (file, context, out) -> {
+            final FileHalstead halstead = FileHalstead.of(file, context);
+            for (final Map.Entry<KtClassOrObject, String> row : FileRows.of(file, context).classes().entrySet()) {
+                if (isMeasuredClass(row.getKey())) {
+                    out.value(row.getValue(), row.getKey(), measure.applyAsDouble(halstead.ofClass(row.getKey())));
+                }
+            }
+        };
+    }
+
+    // As NumConstructorsCalculator does for Java: the constructors that are written, the primary one being written when
+    // the header has its parentheses
+    private static double constructors(KtClassOrObject aClass) {
+        return (aClass.getPrimaryConstructorParameterList() == null ? 0 : 1) + aClass.getSecondaryConstructors().size();
+    }
+
+    // As NumTestMethodsClassCalculator does for Java: the methods of the class that are test methods
+    private static double testMethods(KtClassOrObject aClass) {
+        int tests = 0;
+        for (final KtDeclaration method : KotlinRows.methodsOf(aClass)) {
+            if (KotlinTests.isTestMethod(method)) {
+                tests++;
+            }
+        }
+        return tests;
+    }
+
+    // As NumTestAssertsClassCalculator does for Java: the assertion calls of the test methods of the class
+    private static double testAssertions(KtClassOrObject aClass) {
+        int assertions = 0;
+        for (final KtDeclaration method : KotlinRows.methodsOf(aClass)) {
+            if (KotlinTests.isTestMethod(method)) {
+                assertions += KotlinTests.assertions(method);
+            }
+        }
+        return assertions;
+    }
+
+    // As WeightedMethodComplexityCalculator does for Java: the branches of the methods of the class that are not
+    // abstract
+    private static double weightedComplexity(KtClassOrObject aClass) {
+        int complexity = 0;
+        for (final KtDeclaration method : KotlinRows.methodsOf(aClass)) {
+            if (!isAbstract(method)) {
+                complexity += KotlinCyclomaticComplexity.calculateBranches(method);
+            }
+        }
+        return complexity;
+    }
+
+    /// `class.ocavg` (`average`) or `class.ocmax`, as `AverageOperationComplexityCalculator` and
+    /// `MaximumOperationComplexityCalculator` do for Java: over the branches of the methods of the class with a
+    /// body; a class without any has no value.
+    private static @NotNull LanguageMeasure operationComplexityMeasure(boolean average) {
+        return (file, context, out) -> {
+            for (final Map.Entry<KtClassOrObject, String> row : FileRows.of(file, context).classes().entrySet()) {
+                if (!isMeasuredClass(row.getKey())) {
+                    continue;
+                }
+                int complexity = 0;
+                int maxComplexity = 0;
+                int numMethods = 0;
+                for (final KtDeclaration method : KotlinRows.methodsOf(row.getKey())) {
+                    if (hasBody(method)) {
+                        final int branches = KotlinCyclomaticComplexity.calculateBranches(method);
+                        complexity += branches;
+                        maxComplexity = Math.max(maxComplexity, branches);
+                        numMethods++;
+                    }
+                }
+                if (numMethods != 0) {
+                    if (average) {
+                        out.ratio(row.getValue(), row.getKey(), complexity, numMethods);
+                    } else {
+                        out.value(row.getValue(), row.getKey(), maxComplexity);
+                    }
+                }
+            }
+        };
+    }
+
+    /// `class.statements`, as `NumStatementsClassCalculator` does for Java: the statements of the code of the class
+    /// itself, not that of its nested classes with a row.
+    private static @NotNull LanguageMeasure classStatementsMeasure() {
+        return (file, context, out) -> {
+            final Map<KtClassOrObject, String> classes = FileRows.of(file, context).classes();
+            final Set<KtClassOrObject> rows = classes.keySet();
+            for (final Map.Entry<KtClassOrObject, String> row : classes.entrySet()) {
+                if (isMeasuredClass(row.getKey())) {
+                    out.value(row.getValue(), row.getKey(), KotlinCounts.statements(row.getKey(), rows));
+                }
+            }
+        };
+    }
+
+    /// `class.osavg` (`average`) or `class.osmax`, as `AverageOperationSizeCalculator` and
+    /// `MaximumOperationSizeCalculator` do for Java: the statements of the functions of the class with a body; a class
+    /// without any has no value.
+    private static @NotNull LanguageMeasure operationSizeMeasure(boolean average) {
+        return (file, context, out) -> {
+            for (final Map.Entry<KtClassOrObject, String> row : FileRows.of(file, context).classes().entrySet()) {
+                if (!isMeasuredClass(row.getKey())) {
+                    continue;
+                }
+                final List<Integer> sizes = KotlinCounts.operationSizes(row.getKey());
+                if (!sizes.isEmpty()) {
+                    if (average) {
+                        out.ratio(row.getValue(), row.getKey(), sizes.stream().mapToInt(Integer::intValue).sum(),
+                                sizes.size());
+                    } else {
+                        out.value(row.getValue(), row.getKey(), Collections.max(sizes));
+                    }
+                }
+            }
+        };
+    }
+
+    /// `class.opavg`, as `AverageOperationParametersCalculator` does for Java: the parameters of the functions of the
+    /// class over their number, those without a body included.
+    private static @NotNull LanguageMeasure operationParametersMeasure() {
+        return (file, context, out) -> {
+            for (final Map.Entry<KtClassOrObject, String> row : FileRows.of(file, context).classes().entrySet()) {
+                if (isMeasuredClass(row.getKey())) {
+                    final List<KtDeclaration> methods = KotlinRows.methodsOf(row.getKey());
+                    int parameters = 0;
+                    for (final KtDeclaration method : methods) {
+                        parameters += KotlinCounts.parameters(method);
+                    }
+                    out.ratio(row.getValue(), row.getKey(), parameters, methods.size());
+                }
+            }
+        };
+    }
+
+    /// `method.control-density`, as `ControlDensityCalculator` does for Java: the control statements over the
+    /// statements of every method row that is not abstract, 0 without statements.
+    private static @NotNull LanguageMeasure controlDensityMeasure() {
+        return (file, context, out) -> {
+            for (final Map.Entry<KtDeclaration, String> row : FileRows.of(file, context).methods().entrySet()) {
+                if (!isAbstract(row.getKey())) {
+                    final KotlinControlFlow.Density density = KotlinControlFlow.density(row.getKey());
+                    if (density.statements() == 0) {
+                        out.value(row.getValue(), row.getKey(), 0);
+                    } else {
+                        out.ratio(row.getValue(), row.getKey(), density.controls(), density.statements());
+                    }
+                }
+            }
+        };
+    }
+
+    /// `method.rloc`, as `RelativeLinesOfCodeCalculator` does for Java: the lines of the method over those of its
+    /// class; a function that is not in a class has no value.
+    private static @NotNull LanguageMeasure relativeLinesMeasure() {
+        return (file, context, out) -> {
+            // the lines of each class, counted once per class and not per method
+            final Map<KtClassOrObject, Integer> classLines = new HashMap<>();
+            for (final Map.Entry<KtDeclaration, String> row : FileRows.of(file, context).methods().entrySet()) {
+                final KtClassOrObject owner = PsiTreeUtil.getParentOfType(row.getKey(), KtClassOrObject.class, true);
+                if (owner != null) {
+                    out.ratio(row.getValue(), row.getKey(), LineCounts.countLines(row.getKey()),
+                            classLines.computeIfAbsent(owner, KotlinComputations::linesWithoutInnerClasses));
+                }
+            }
+        };
+    }
+
+    /// `method.comment-ratio`, as `CommentRatioMethodCalculator` does for Java: the lines of the comments of the
+    /// declaration over its lines; 0 if it has none.
+    private static @NotNull LanguageMeasure methodCommentRatioMeasure() {
+        return (file, context, out) -> {
+            for (final Map.Entry<KtDeclaration, String> row : FileRows.of(file, context).methods().entrySet()) {
+                final int lines = LineCounts.countLines(row.getKey());
+                if (lines == 0) {
+                    out.value(row.getValue(), row.getKey(), 0);
+                } else {
+                    out.ratio(row.getValue(), row.getKey(), LineCounts.countCommentLines(row.getKey()), lines);
+                }
+            }
+        };
+    }
+
+    /// `method.true-comment-ratio`, as `TrueCommentRatioMethodCalculator` does for Java: the lines that only hold
+    /// comments over the other lines of the declaration.
+    private static @NotNull LanguageMeasure methodTrueCommentRatioMeasure() {
+        return (file, context, out) -> {
+            for (final Map.Entry<KtDeclaration, String> row : FileRows.of(file, context).methods().entrySet()) {
+                final int commentLines = LineCounts.countCommentOnlyLines(row.getKey());
+                out.ratio(row.getValue(), row.getKey(), commentLines,
+                        LineCounts.countLines(row.getKey()) - commentLines);
+            }
+        };
+    }
+
+    /// `class.comment-ratio` or, with `onlyComments`, `class.true-comment-ratio` (and those of interfaces), as
+    /// `CommentRatioTypeCalculator` and `TrueCommentRatioTypeCalculator` do for Java: the lines of the comments of the
+    /// class over its own lines, or the own lines that only hold comments over its other own lines.
+    private static @NotNull LanguageMeasure classCommentRatioMeasure(@NotNull Predicate<KtClassOrObject> measured,
+                                                                     boolean onlyComments) {
+        return (file, context, out) -> {
+            for (final Map.Entry<KtClassOrObject, String> row : FileRows.of(file, context).classes().entrySet()) {
+                final KtClassOrObject aClass = row.getKey();
+                if (!measured.test(aClass)) {
+                    continue;
+                }
+                final int lines = linesWithoutInnerClasses(aClass);
+                if (onlyComments) {
+                    final Set<KtClassOrObject> inner = Set.copyOf(KotlinRows.innerClassesWithRow(aClass));
+                    final int commentLines = LineCounts.countCommentOnlyLines(aClass, inner::contains);
+                    out.ratio(row.getValue(), aClass, commentLines, lines - commentLines);
+                } else {
+                    out.ratio(row.getValue(), aClass, KotlinComments.ownCommentLines(aClass), lines);
+                }
+            }
+        };
+    }
+
+    /// `class.javadoc-method-coverage`, `class.javadoc-field-coverage` and those of interfaces, as
+    /// `PercentMethodsJavadocedTypeCalculator` and `PercentFieldsJavadocedClassCalculator` do for Java: the documented
+    /// declarations among those the class has to document; 0 over 0 if it has none.
+    private static @NotNull LanguageMeasure docCoverageMeasure(
+            @NotNull Predicate<KtClassOrObject> measured,
+            @NotNull Function<KtClassOrObject, List<KtDeclaration>> documentable) {
+        return (file, context, out) -> {
+            for (final Map.Entry<KtClassOrObject, String> row : FileRows.of(file, context).classes().entrySet()) {
+                if (measured.test(row.getKey())) {
+                    final List<KtDeclaration> declarations = documentable.apply(row.getKey());
+                    out.ratio(row.getValue(), row.getKey(),
+                            declarations.stream().filter(KotlinComments::isDocumented).count(), declarations.size());
+                }
+            }
+        };
+    }
+
+    /// `class.todo-comments` and `interface.todo-comments`, as `TodoCommentCountTypeCalculator` does for Java: the TODO
+    /// items inside the declaration of the class, those of its nested classes included.
+    private static @NotNull LanguageMeasure classTodoMeasure(@NotNull Predicate<KtClassOrObject> measured) {
+        return (file, context, out) -> {
+            final CurrentFileCache cache = context.get(CurrentFileCache.INPUT);
+            for (final Map.Entry<KtClassOrObject, String> row : FileRows.of(file, context).classes().entrySet()) {
+                if (measured.test(row.getKey())) {
+                    out.value(row.getValue(), row.getKey(), cache.todoItemsCount(row.getKey()));
+                }
+            }
+        };
+    }
+
+    /// A row of the class metrics, as `ClassTraits.isMeasuredClass` for Java: neither an interface nor an annotation
+    /// class.
+    static boolean isMeasuredClass(@NotNull KtClassOrObject aClass) {
+        return !KotlinRows.isInterface(aClass) && !KotlinRows.isAnnotation(aClass);
+    }
+
+    /// A row of the interface metrics, as `ClassTraits.isMeasuredInterface` for Java: an interface, not an annotation
+    /// class.
+    static boolean isMeasuredInterface(@NotNull KtClassOrObject aClass) {
+        return KotlinRows.isInterface(aClass);
+    }
+
+    // As LineCounts.countLinesWithoutInnerClasses does for Java
+    private static int linesWithoutInnerClasses(KtClassOrObject aClass) {
+        int lines = LineCounts.countLines(aClass);
+        for (final KtClassOrObject inner : KotlinRows.innerClassesWithRow(aClass)) {
+            lines -= LineCounts.countLines(inner);
+        }
+        return lines;
+    }
+
+    // As SourceLinesOfCodeTypeCalculator does for Java
+    private static double sourceLinesWithoutInnerClasses(KtClassOrObject aClass) {
+        final Set<KtClassOrObject> inner = Set.copyOf(KotlinRows.innerClassesWithRow(aClass));
+        return linesWithoutInnerClasses(aClass) - LineCounts.countCommentOnlyLines(aClass, inner::contains);
+    }
+
+    /// The rows of the file in progress and their keys, computed once per file for every metric of the run. Only the
+    /// file in progress is kept, as `CurrentFileCache` does for Java: asking about another file drops them.
+    static final class FileRows {
+
+        static final RunInput<FileRows> INPUT = RunInput.of("KotlinFileRows", context -> new FileRows());
+
+        private @Nullable KtFile file = null;
+        private @Nullable Map<KtDeclaration, String> methods = null;
+        private @Nullable Map<KtClassOrObject, String> classes = null;
+
+        private FileRows() {
+        }
+
+        /// The rows of the file, from the context of the run.
+        static @NotNull FileRows of(@NotNull PsiFile file, @NotNull RunContext context) {
+            final FileRows rows = context.get(INPUT);
+            rows.enter((KtFile) file);
+            return rows;
+        }
+
+        /// The method rows of the file and their keys, in document order.
+        @NotNull Map<KtDeclaration, String> methods() {
+            if (methods == null) {
+                methods = KotlinKeys.ofMethods(file);
+            }
+            return methods;
+        }
+
+        /// The class rows of the file and their keys, nested ones first.
+        @NotNull Map<KtClassOrObject, String> classes() {
+            if (classes == null) {
+                final Map<KtClassOrObject, String> keys = new LinkedHashMap<>();
+                for (final KtClassOrObject aClass : KotlinRows.classes(file)) {
+                    keys.put(aClass, KotlinKeys.ofClass(aClass));
+                }
+                classes = keys;
+            }
+            return classes;
+        }
+
+        private void enter(KtFile file) {
+            if (file != this.file) {
+                this.file = file;
+                methods = null;
+                classes = null;
+            }
+        }
+    }
+
+    /// The Halstead counts of the rows of the file in progress ([KotlinHalstead]), computed once per file and run for
+    /// every metric that asks for them. Only the file in progress is kept, as [FileRows] does: asking about another
+    /// file drops them.
+    static final class FileHalstead {
+
+        static final RunInput<FileHalstead> INPUT = RunInput.of("KotlinFileHalstead", context -> new FileHalstead());
+
+        private @Nullable PsiFile file = null;
+        private final Map<KtDeclaration, KotlinHalstead.Counts> methods = new HashMap<>();
+        private final Map<KtClassOrObject, KotlinHalstead.Counts> classes = new HashMap<>();
+
+        private FileHalstead() {
+        }
+
+        /// The counts of the file, from the context of the run.
+        static @NotNull FileHalstead of(@NotNull PsiFile file, @NotNull RunContext context) {
+            final FileHalstead halstead = context.get(INPUT);
+            if (file != halstead.file) {
+                halstead.file = file;
+                halstead.methods.clear();
+                halstead.classes.clear();
+            }
+            return halstead;
+        }
+
+        /// Those of a method row of the file.
+        @NotNull KotlinHalstead.Counts ofMethod(@NotNull KtDeclaration method) {
+            return methods.computeIfAbsent(method, KotlinHalstead::ofMethod);
+        }
+
+        /// Those of a class row of the file.
+        @NotNull KotlinHalstead.Counts ofClass(@NotNull KtClassOrObject aClass) {
+            return classes.computeIfAbsent(aClass, KotlinHalstead::ofClass);
+        }
+    }
+
+    /// The reduction criteria of `method.ev` and `method.iv`: whether a decision of [KotlinCyclomaticComplexity]
+    /// reduces, so that it does not count. The twins of `EssentialCyclomaticComplexityCalculator` and
+    /// `DesignComplexityCalculator`. Nothing is resolved; the walks use no recursion.
+    static final class Reductions {
+
+        private Reductions() {
+        }
+
+        /// For `ev`: the decision has no early exit inside, by the rule of the design ("Saltos y lambdas"). Outside a
+        /// lambda every `return` (labelled or not), `throw`, `break` and `continue` is a jump (a `break` of Kotlin
+        /// always leaves a loop, since a `when` has none). Inside a lambda, measured from the decision, an unlabelled
+        /// `return`, a `break` and a `continue` are jumps (they leave the function or the loop outside, from an
+        /// inline lambda), not a `return@label` or a `throw`. Local and anonymous functions, classes and object
+        /// expressions are another function: nothing in them is a jump of the decision. Known error: a
+        /// `return@function` written inside a lambda is taken as one of the lambda.
+        static boolean isEssentialReducible(@NotNull PsiElement decision) {
+            return !jumps(decision);
+        }
+
+        /// For `iv`: the branch of the decision calls nothing, a call being what is written as one ("Llamada (iv)" of
+        /// the design): a call expression (`f(...)`, `f { }`, of a function or a constructor, an array creation
+        /// included), a named infix call (`a to b`), a callable reference or an object expression; not an operator
+        /// (`a + b`, `map[k]`, `a in b`) nor a property access, even if a function runs underneath.
+        /// The condition is not part of the branch: the branch of a `?:` is its right operand, the left one being its
+        /// condition; the operands of a chain of `&&` or `||` after the first are the branch of the chain; and the
+        /// branch of a `when` entry is its expression, without the conditions of the `if` expressions and loops inside
+        /// it.
+        static boolean isDesignReducible(@NotNull PsiElement decision) {
+            return switch (decision) {
+                case KtIfExpression expression -> !calls(expression.getThen(), false)
+                        && !calls(expression.getElse(), false);
+                case KtLoopExpression loop -> !calls(loop.getBody(), false);
+                case KtCatchClause clause -> !calls(clause.getCatchBody(), false);
+                case KtWhenEntry entry -> !calls(entry.getExpression(), true);
+                case KtBinaryExpression elvis when KotlinCyclomaticComplexity.isElvis(elvis) ->
+                        !calls(elvis.getRight(), false);
+                case KtBinaryExpression chain -> {
+                    for (final KtBinaryExpression link : KotlinCyclomaticComplexity.chainOf(chain)) {
+                        if (calls(link.getRight(), false)) {
+                            yield false;
+                        }
+                    }
+                    yield true;
+                }
+                default -> true;
+            };
+        }
+
+        private static boolean jumps(PsiElement decision) {
+            final boolean[] found = {false};
+            decision.accept(new PsiRecursiveElementWalkingVisitor() {
+                @Override
+                public void visitElement(@NotNull PsiElement element) {
+                    final boolean jump = switch (element) {
+                        case KtReturnExpression ret -> ret.getLabelName() == null || !inLambda(ret, decision);
+                        case KtThrowExpression ignored -> !inLambda(element, decision);
+                        case KtBreakExpression ignored -> true;
+                        case KtContinueExpression ignored -> true;
+                        default -> false;
+                    };
+                    if (jump) {
+                        found[0] = true;
+                        stopWalking();
+                    } else if (!(element instanceof KtNamedFunction || element instanceof KtClassOrObject)) {
+                        super.visitElement(element);
+                    }
+                }
+            });
+            return found[0];
+        }
+
+        // Whether a lambda lies between the decision and the element inside it (no function or class can: the walk
+        // does not enter them)
+        private static boolean inLambda(PsiElement element, PsiElement decision) {
+            for (PsiElement parent = element.getParent(); parent != null && parent != decision;
+                 parent = parent.getParent()) {
+                if (parent instanceof KtLambdaExpression) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // With `skipConditions`, the conditions of the `if` expressions and loops inside the element (and the range
+        // of a `for`) are the business of those decisions, not of the branch that holds them
+        private static boolean calls(@Nullable PsiElement branch, boolean skipConditions) {
+            if (branch == null) {
+                return false;
+            }
+            final boolean[] found = {false};
+            branch.accept(new PsiRecursiveElementWalkingVisitor() {
+                @Override
+                public void visitElement(@NotNull PsiElement element) {
+                    if (element instanceof KtCallExpression || element instanceof KtCallableReferenceExpression
+                            || element instanceof KtObjectLiteralExpression || isInfixCall(element)) {
+                        found[0] = true;
+                        stopWalking();
+                    } else if (!(skipConditions && isCondition(element))) {
+                        super.visitElement(element);
+                    }
+                }
+            });
+            return found[0];
+        }
+
+        // A named infix call, `a to b`: a binary expression whose operation is a name, not an operator
+        private static boolean isInfixCall(PsiElement element) {
+            return element instanceof KtBinaryExpression binary && binary.getOperationToken() == KtTokens.IDENTIFIER;
+        }
+
+        private static boolean isCondition(PsiElement element) {
+            final IElementType type = element.getNode().getElementType();
+            return type == KtNodeTypes.CONDITION || type == KtNodeTypes.LOOP_RANGE;
+        }
+    }
+}

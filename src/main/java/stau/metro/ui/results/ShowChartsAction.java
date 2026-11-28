@@ -1,0 +1,113 @@
+package stau.metro.ui.results;
+
+import com.intellij.openapi.actionSystem.AnActionEvent;
+import com.intellij.openapi.project.DumbAwareAction;
+import com.intellij.openapi.project.Project;
+import com.intellij.openapi.ui.DialogWrapper;
+import com.intellij.openapi.util.Disposer;
+import com.intellij.openapi.wm.ToolWindow;
+import com.intellij.openapi.wm.ToolWindowManager;
+import com.intellij.psi.SmartPsiElementPointer;
+import com.intellij.ui.content.Content;
+import com.intellij.ui.content.ContentManager;
+import com.intellij.ui.content.ContentManagerEvent;
+import com.intellij.ui.content.ContentManagerListener;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import stau.metro.core.Metric;
+import stau.metro.i18n.MetroBundle;
+import stau.metro.run.MetricsResult;
+import stau.metro.ui.charts.ChartData;
+import stau.metro.ui.charts.ChartKind;
+import stau.metro.ui.charts.ChartsDialog;
+
+import javax.swing.*;
+import java.util.function.Function;
+
+class ShowChartsAction extends DumbAwareAction {
+
+    private final Project project;
+    private final JTable table;
+
+    ShowChartsAction(Project project, JTable table) {
+        super(MetroBundle.message("charts.action"));
+        this.project = project;
+        this.table = table;
+    }
+
+    static boolean isAvailable(@NotNull MetricTableModel model, int modelColumn) {
+        final Metric metric = model.getMetricForColumn(modelColumn).getMetric();
+        return !ChartKind.available(metric, model.hasSnapshotFor(metric)).isEmpty();
+    }
+
+    @Override
+    public void actionPerformed(@NotNull AnActionEvent e) {
+        final MetricTableModel model = (MetricTableModel) table.getModel();
+        final int modelColumn = table.convertColumnIndexToModel(table.getSelectedColumn());
+        final ChartData data = ChartDataCollector.collect(model, modelColumn);
+        final ChartsDialog dialog = new ChartsDialog(project, data, element -> navigate(project, table, element),
+                pointersOf(model));
+        closeWithResultsTab(project, table, dialog);
+        dialog.show();
+    }
+
+    /**
+     * @return what finds the code of an element in the results the table shows now, whatever it shows later
+     */
+    static @NotNull Function<String, @Nullable SmartPsiElementPointer<?>> pointersOf(@NotNull MetricTableModel model) {
+        final MetricsResult results = model.getResults();
+        return results::getElementPointerForMeasuredObject;
+    }
+
+    /**
+     * Selects the element of a chart in the results table, showing the results window and its tab first: a double click
+     * in the chart works with the window hidden.
+     *
+     * @return false if the table no longer has the element, so that the chart says so
+     */
+    static boolean navigate(@NotNull Project project, @NotNull JTable table, @NotNull String element) {
+        final ToolWindow toolWindow = resultsToolWindow(project);
+        final Content content = toolWindow == null ? null : resultsTabOf(toolWindow, table);
+        if (content == null) {
+            return false;
+        }
+        toolWindow.activate(null);
+        toolWindow.getContentManager().setSelectedContent(content, true);
+        return ResultsTableNavigator.selectAndReveal(table, element);
+    }
+
+    /**
+     * Closes the dialog when the results tab of its table is closed: its elements are no longer anywhere.
+     */
+    static void closeWithResultsTab(@NotNull Project project, @NotNull JTable table, @NotNull ChartsDialog dialog) {
+        final ToolWindow toolWindow = resultsToolWindow(project);
+        final Content content = toolWindow == null ? null : resultsTabOf(toolWindow, table);
+        if (content == null) {
+            return;
+        }
+        final ContentManager contentManager = toolWindow.getContentManager();
+        final ContentManagerListener listener = new ContentManagerListener() {
+            @Override
+            public void contentRemoved(@NotNull ContentManagerEvent event) {
+                if (event.getContent() == content) {
+                    dialog.close(DialogWrapper.CLOSE_EXIT_CODE);
+                }
+            }
+        };
+        contentManager.addContentManagerListener(listener);
+        Disposer.register(dialog.getDisposable(), () -> contentManager.removeContentManagerListener(listener));
+    }
+
+    private static @Nullable ToolWindow resultsToolWindow(@NotNull Project project) {
+        return ToolWindowManager.getInstance(project).getToolWindow(MetricsView.TOOL_WINDOW_ID);
+    }
+
+    private static @Nullable Content resultsTabOf(@NotNull ToolWindow toolWindow, @NotNull JTable table) {
+        for (Content content : toolWindow.getContentManager().getContents()) {
+            if (SwingUtilities.isDescendingFrom(table, content.getComponent())) {
+                return content;
+            }
+        }
+        return null;
+    }
+}

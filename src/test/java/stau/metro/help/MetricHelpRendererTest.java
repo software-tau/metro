@@ -1,0 +1,161 @@
+package stau.metro.help;
+
+import com.intellij.openapi.util.text.StringUtil;
+import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import stau.metro.catalog.CatalogTestSupport;
+import stau.metro.catalog.Direction;
+import stau.metro.catalog.MetricCatalog;
+import stau.metro.catalog.MetricConcept;
+import stau.metro.catalog.QualityAspect;
+import stau.metro.catalog.Reference;
+import stau.metro.core.Metric;
+import stau.metro.core.MetricLevel;
+import stau.metro.i18n.LevelNames;
+import stau.metro.i18n.MetricHelpBundle;
+import stau.metro.i18n.MetroBundle;
+import stau.metro.i18n.StauLocale;
+import stau.metro.metrics.methods.MethodMetrics;
+import stau.metro.profile.MetricInstance;
+import stau.metro.profile.MetricsProfile;
+import stau.metro.profile.Side;
+import stau.metro.profile.ThresholdLevel;
+import stau.metro.profile.ThresholdSetting;
+import stau.metro.testutil.TestMetric;
+
+import java.util.List;
+
+import static stau.metro.testutil.Languages.english;
+
+public class MetricHelpRendererTest extends BasePlatformTestCase {
+
+    private static final Metric UNKNOWN_METRIC =
+            new TestMetric("NotInCatalog", "Size & \"weight\"", "S<W>", MetricLevel.CLASS);
+
+    public void testTooltipShowsNameAspectSummaryAndThresholds() {
+        english(() -> {
+            final Metric metric = MethodMetrics.CYCLOMATIC_COMPLEXITY;
+            final MetricConcept concept = MetricCatalog.getInstance().conceptFor(metric);
+            final String tooltip = MetricHelpRenderer.headerTooltip(new MetricInstance(metric));
+            assertTrue(tooltip, tooltip.contains("Cyclomatic Complexity"));
+            assertTrue(tooltip, tooltip.contains("(v(G))"));
+            assertTrue(tooltip, tooltip.contains(QualityAspect.COMPLEXITY.displayName()));
+            assertTrue(tooltip, tooltip.contains(concept.summary()));
+            assertTrue(tooltip, tooltip.contains("Higher is worse"));
+            assertTrue(tooltip, tooltip.contains("Warning &gt; 10"));
+            assertTrue(tooltip, tooltip.contains("Error &gt; 20"));
+            return null;
+        });
+    }
+
+    public void testTooltipOmitsDirectionForNeutralMetric() {
+        english(() -> {
+            final Metric neutral = CatalogTestSupport.builtInMetrics().stream()
+                    .filter(metric -> MetricCatalog.getInstance().conceptFor(metric).direction() == Direction.NEUTRAL)
+                    .findFirst()
+                    .orElseThrow();
+            final String tooltip = MetricHelpRenderer.headerTooltip(new MetricInstance(neutral));
+            assertFalse(tooltip, tooltip.contains("Higher is"));
+            assertFalse(tooltip, tooltip.contains("Warning"));
+            return null;
+        });
+    }
+
+    public void testExplanationHasAllSections() {
+        english(() -> {
+            final Metric metric = MethodMetrics.LINES_OF_CODE;
+            final MetricConcept concept = MetricCatalog.getInstance().conceptFor(metric);
+            final String html = MetricHelpRenderer.explanation(metric);
+            assertTrue(html, html.contains("<h2>" + metric.getDisplayName()));
+            for (String key : List.of("help.section.what", "help.section.why", "help.section.interpret",
+                    "help.section.thresholds", "help.section.available")) {
+                assertTrue(key, html.contains(MetricHelpBundle.message(key)));
+            }
+            assertTrue(html, html.contains(concept.description()));
+            assertTrue(html, html.contains(concept.purpose()));
+            assertTrue(html, html.contains(concept.interpretation()));
+            assertTrue(html, html.contains("<b>" + MetricHelpBundle.message("help.element") + ":</b> "
+                    + LevelNames.shortName(MetricLevel.METHOD) + "<br>"));
+            final List<String> available =
+                    List.of(sectionText(html, MetricHelpBundle.message("help.section.available")).split(", "));
+            assertTrue(available.toString(),
+                    available.contains(LevelNames.shortName(MetricLevel.CLASS)));
+            for (Reference reference : concept.references()) {
+                assertTrue(html, html.contains("href=\"" + reference.url() + "\""));
+            }
+            return null;
+        });
+    }
+
+    private static String sectionText(String html, String title) {
+        final String start = "<h3>" + title + "</h3><p>";
+        final int from = html.indexOf(start);
+        assertTrue(html, from >= 0);
+        return html.substring(from + start.length(), html.indexOf("</p>", from));
+    }
+
+    public void testUnknownMetricGetsEscapedFallback() {
+        english(() -> {
+            final String html = MetricHelpRenderer.explanation(UNKNOWN_METRIC);
+            assertTrue(html, html.contains("Size &amp; &quot;weight&quot;"));
+            assertTrue(html, html.contains("S&lt;W&gt;"));
+            assertTrue(html, html.contains(MetricHelpBundle.message("help.no.description")));
+            final String tooltip = MetricHelpRenderer.headerTooltip(new MetricInstance(UNKNOWN_METRIC));
+            assertTrue(tooltip, tooltip.contains("Size &amp;"));
+            assertEquals("", MetricHelpRenderer.searchableText(UNKNOWN_METRIC));
+            return null;
+        });
+    }
+
+    public void testSpanishExplanationUsesSpanishTexts() {
+        final String html = StauLocale.withOverride(StauLocale.SPANISH,
+                () -> MetricHelpRenderer.explanation(MethodMetrics.CYCLOMATIC_COMPLEXITY));
+        assertTrue(html, html.contains("Qué mide"));
+        assertTrue(html, html.contains("Complejidad ciclomática"));
+    }
+
+    public void testSearchableTextContainsAspectAndSummary() {
+        english(() -> {
+            final Metric metric = MethodMetrics.CYCLOMATIC_COMPLEXITY;
+            final String text = MetricHelpRenderer.searchableText(metric);
+            assertTrue(text, text.contains(QualityAspect.COMPLEXITY.displayName()));
+            assertFalse(text, text.contains("<code>"));
+            return null;
+        });
+    }
+
+    public void testPrebuiltProfileDescription() {
+        english(() -> {
+            final MetricsProfile complexity = new MetricsProfile("complexity", List.of());
+            complexity.setPrebuiltId("complexity");
+            final String html = MetricHelpRenderer.profileDescription(complexity);
+            assertTrue(html, html.contains(MetricHelpBundle.message("profile.complexity.description")));
+            assertTrue(html, html.contains(MetricHelpBundle.message("help.profile.when")));
+            assertTrue(html, html.contains(MetricHelpBundle.message("profile.complexity.when")));
+            return null;
+        });
+    }
+
+    public void testUserProfileHasNoDescription() {
+        assertEquals("", MetricHelpRenderer.profileDescription(new MetricsProfile("mine", List.of())));
+    }
+
+    public void testHeaderMarksThresholdsOfTheProfile() {
+        final MetricInstance instance = new MetricInstance(MethodMetrics.CYCLOMATIC_COMPLEXITY);
+        instance.setThreshold(Side.ABOVE, ThresholdLevel.WARNING, new ThresholdSetting.Custom(12));
+        final String tooltip = english(() -> MetricHelpRenderer.headerTooltip(instance));
+        assertTrue(tooltip, tooltip.contains("Higher is worse · Warning &gt; 12 (your profile) · Error &gt; 20"));
+    }
+
+    public void testHeaderOfAMetricOutsideTheCatalogShowsTheProfileThresholds() {
+        final MetricInstance instance = new MetricInstance(UNKNOWN_METRIC);
+        instance.setThreshold(Side.ABOVE, ThresholdLevel.WARNING, new ThresholdSetting.Custom(7));
+        english(() -> {
+            final String tooltip = MetricHelpRenderer.headerTooltip(instance);
+            assertTrue(tooltip, tooltip.contains("<br>Warning &gt; 7 (your profile)</html>"));
+            final String more = MetricHelpBundle.message("help.tooltip.more",
+                    MetroBundle.message("ui.explanation.open-action"));
+            assertFalse(tooltip, tooltip.contains(StringUtil.escapeXmlEntities(more)));
+            return null;
+        });
+    }
+}

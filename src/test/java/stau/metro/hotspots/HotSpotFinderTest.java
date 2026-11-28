@@ -1,0 +1,344 @@
+package stau.metro.hotspots;
+
+import junit.framework.TestCase;
+import stau.metro.core.Metric;
+import stau.metro.core.MetricLevel;
+import stau.metro.metrics.classes.ClassMetrics;
+import stau.metro.metrics.interfaces.InterfaceMetrics;
+import stau.metro.metrics.methods.MethodMetrics;
+import stau.metro.metrics.packages.PackageMetrics;
+import stau.metro.profile.MetricInstance;
+import stau.metro.profile.MetricsProfile;
+import stau.metro.profile.Side;
+import stau.metro.profile.ThresholdLevel;
+import stau.metro.profile.ThresholdSetting;
+import stau.metro.run.MetricsRun;
+import stau.metro.testutil.BackgroundRun;
+import stau.metro.testutil.TestMetric;
+import stau.metro.thresholds.Severity;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+public class HotSpotFinderTest extends TestCase {
+
+    // Catalog thresholds (all "above"): v(G) warning 10 / error 20 (COMPLEXITY); NBD warning 3 / error 5
+    // (COMPLEXITY); NCLOC warning 30 / error 100 (SIZE); cycles between packages error 0 (COUPLING).
+    private static final Metric CC = MethodMetrics.CYCLOMATIC_COMPLEXITY;
+    private static final Metric NESTING = MethodMetrics.NESTING_DEPTH;
+    private static final Metric SLOC = MethodMetrics.SOURCE_LINES_OF_CODE;
+    private static final Metric LOC = MethodMetrics.LINES_OF_CODE;
+    private static final Metric CYCLES = PackageMetrics.NUM_CYCLIC_DEPENDENCIES;
+
+    private static final Metric OUTSIDE_CATALOG = TestMetric.outsideCatalog(MetricLevel.METHOD);
+
+    private static MetricsProfile profile(Metric... metrics) {
+        final List<MetricInstance> instances = new ArrayList<>();
+        for (Metric metric : metrics) {
+            instances.add(new MetricInstance(metric));
+        }
+        return new MetricsProfile("test", instances);
+    }
+
+    private static MetricsProfile enabledProfile(Metric... metrics) {
+        return BackgroundRun.enabledProfile("test", metrics);
+    }
+
+    private static void post(MetricsRun run, Metric metric, String element, double value) {
+        run.getResults(metric.getLevel()).postValue(metric, element, value);
+    }
+
+    private static HotSpot spot(HotSpotReport report, String element) {
+        return report.hotSpots().stream().filter(hotSpot -> hotSpot.element().equals(element)).findFirst()
+                .orElseThrow(() -> new AssertionError("No hot spot " + element));
+    }
+
+    private static List<String> order(HotSpotReport report) {
+        return report.hotSpots().stream().map(HotSpot::element).toList();
+    }
+
+    public void testWorstSeverityCountAndExcess() {
+        final MetricsRun run = new MetricsRun();
+        post(run, CC, "A.m()", 25);
+        post(run, NESTING, "A.m()", 4);
+        post(run, SLOC, "A.m()", 10);
+
+        final HotSpotReport report = HotSpotFinder.find(run, null, profile(CC, NESTING, SLOC));
+
+        assertEquals(1, report.hotSpots().size());
+        final HotSpot hotSpot = spot(report, "A.m()");
+        assertEquals(MetricLevel.METHOD, hotSpot.level());
+        assertEquals(Severity.ERROR, hotSpot.severity());
+        assertEquals(2, hotSpot.count());
+        assertSame(CC, hotSpot.crossings().get(0).metric());
+        assertEquals(ThresholdLevel.ERROR, hotSpot.crossings().get(0).limit().level());
+        assertEquals(20.0, hotSpot.crossings().get(0).limit().value(), 1e-12);
+        assertEquals(0.25, hotSpot.crossings().get(0).excess(), 1e-12);
+        assertEquals(Severity.WARNING, hotSpot.crossings().get(1).severity());
+        assertEquals(1.0 / 3, hotSpot.maxExcess(), 1e-12);
+        assertEquals(Change.NONE, hotSpot.change());
+        assertEquals(1, report.errorCount());
+        assertFalse(report.hasSnapshot());
+    }
+
+    public void testOrderBySeverityThenExcessThenCount() {
+        final MetricsRun run = new MetricsRun();
+        post(run, CC, "A.warn2()", 12);
+        post(run, NESTING, "A.warn2()", 4);
+        post(run, CC, "A.err1big()", 40);
+        post(run, CC, "A.err1small()", 22);
+        post(run, CC, "A.err2()", 21);
+        post(run, NESTING, "A.err2()", 6);
+        post(run, CC, "A.warn1()", 11);
+        post(run, CC, "A.ok()", 3);
+
+        final HotSpotReport report = HotSpotFinder.find(run, null, profile(CC, NESTING));
+
+        assertEquals(List.of("A.err1big()", "A.err2()", "A.err1small()", "A.warn2()", "A.warn1()"), order(report));
+    }
+
+    public void testWithTheSameExcessMoreMetricsGoFirst() {
+        final MetricsRun run = new MetricsRun();
+        post(run, CC, "A.one()", 40);
+        post(run, CC, "B.two()", 40);
+        post(run, NESTING, "B.two()", 6);
+
+        final HotSpotReport report = HotSpotFinder.find(run, null, profile(CC, NESTING));
+
+        assertEquals(List.of("B.two()", "A.one()"), order(report));
+    }
+
+    public void testTiesAreOrderedByLevelThenName() {
+        final MetricsRun run = new MetricsRun();
+        post(run, CYCLES, "p", 1);
+        post(run, CC, "B.m()", 40);
+        post(run, CC, "A.m()", 40);
+
+        final HotSpotReport report = HotSpotFinder.find(run, null, profile(CC, CYCLES));
+
+        assertEquals(List.of("A.m()", "B.m()", "p"), order(report));
+    }
+
+    public void testSameNameInTwoLevelsGivesTwoRows() {
+        final Metric interfaceMethods = InterfaceMetrics.NUM_COMMANDS;
+        final MetricInstance custom = new MetricInstance(interfaceMethods);
+        custom.setThreshold(Side.ABOVE, ThresholdLevel.WARNING, new ThresholdSetting.Custom(1));
+        final MetricsRun run = new MetricsRun();
+        post(run, NESTING, "Shape", 4);
+        post(run, interfaceMethods, "Shape", 3);
+
+        final HotSpotReport report = HotSpotFinder.find(run, null,
+                new MetricsProfile("test", List.of(new MetricInstance(NESTING), custom)));
+
+        assertEquals(2, report.hotSpots().size());
+        assertEquals(Set.of(MetricLevel.METHOD, MetricLevel.INTERFACE),
+                report.hotSpots().stream().map(HotSpot::level).collect(Collectors.toSet()));
+    }
+
+    public void testExcessBelowAndOnAZeroLimit() {
+        final MetricInstance coverage = new MetricInstance(ClassMetrics.PERCENT_METHODS_JAVADOCED);
+        coverage.setThreshold(Side.BELOW, ThresholdLevel.WARNING, new ThresholdSetting.Custom(50));
+        final MetricsRun run = new MetricsRun();
+        run.getResults(MetricLevel.CLASS).postValue(coverage.getMetric(), "A", 0.2);
+        post(run, CYCLES, "p", 3);
+
+        final HotSpotReport report = HotSpotFinder.find(run, null,
+                new MetricsProfile("test", List.of(coverage, new MetricInstance(CYCLES))));
+
+        assertEquals(0.6, spot(report, "A").maxExcess(), 1e-12);
+        assertEquals(Severity.WARNING, spot(report, "A").severity());
+        assertEquals(3.0, spot(report, "p").maxExcess(), 1e-12);
+    }
+
+    public void testInfinityCountsAndNaNDoesNot() {
+        final MetricsRun run = new MetricsRun();
+        post(run, CC, "A.big()", 1000);
+        post(run, CC, "A.infinite()", Double.POSITIVE_INFINITY);
+        post(run, CC, "A.nan()", Double.NaN);
+
+        final HotSpotReport report = HotSpotFinder.find(run, null, profile(CC));
+
+        assertEquals(List.of("A.infinite()", "A.big()"), order(report));
+        assertTrue(Double.isInfinite(spot(report, "A.infinite()").maxExcess()));
+    }
+
+    public void testElementCountAndThresholds() {
+        final MetricsRun onlyLoc = new MetricsRun();
+        post(onlyLoc, LOC, "A.a()", 500);
+        post(onlyLoc, LOC, "A.b()", 3);
+
+        final HotSpotReport noThresholds = HotSpotFinder.find(onlyLoc, null, profile(LOC));
+
+        assertFalse(noThresholds.hasThresholds());
+        assertTrue(noThresholds.hotSpots().isEmpty());
+        assertEquals(2, noThresholds.elementCount());
+
+        final MetricsRun healthy = new MetricsRun();
+        post(healthy, CC, "A.a()", 2);
+        post(healthy, CYCLES, "p", 0);
+
+        final HotSpotReport clean = HotSpotFinder.find(healthy, null, profile(CC, CYCLES));
+
+        assertTrue(clean.hasThresholds());
+        assertTrue(clean.hotSpots().isEmpty());
+        assertEquals(2, clean.elementCount());
+    }
+
+    public void testThresholdsWithoutValuesAreNotMeasured() {
+        final MetricsRun run = new MetricsRun();
+        post(run, LOC, "A.a()", 500);   // CC, the metric with thresholds, got no values
+
+        final HotSpotReport report = HotSpotFinder.find(run, null, enabledProfile(CC, LOC));
+
+        assertFalse(report.hasThresholds());
+        assertTrue(report.profileHasThresholds());
+    }
+
+    public void testAMetricEnabledAfterTheRunNeedsARecalculation() {
+        final MetricsRun run = new MetricsRun();
+        post(run, LOC, "A.a()", 500);
+        run.setCalculatedMetrics(List.of(LOC));
+
+        final HotSpotReport report = HotSpotFinder.find(run, null, enabledProfile(CC, LOC));
+
+        assertFalse(report.hasThresholds());
+        assertTrue(report.profileHasThresholds());
+        assertTrue(report.needsRecalculation());
+    }
+
+    public void testACalculatedMetricWithoutValuesIsNotARecalculation() {
+        final MetricsRun run = new MetricsRun();
+        post(run, LOC, "A.a()", 500);
+        run.setCalculatedMetrics(List.of(CC, LOC));
+
+        final HotSpotReport report = HotSpotFinder.find(run, null, enabledProfile(CC, LOC));
+
+        assertTrue(report.profileHasThresholds());
+        assertFalse(report.needsRecalculation());
+    }
+
+    public void testARunThatDoesNotKnowWhatItCalculatedKeepsTodaysMessage() {
+        final MetricsRun run = new MetricsRun();
+        post(run, LOC, "A.a()", 500);
+
+        final HotSpotReport report = HotSpotFinder.find(run, null, enabledProfile(CC, LOC));
+
+        assertTrue(report.profileHasThresholds());
+        assertFalse(report.needsRecalculation());
+    }
+
+    public void testOneMetricWithoutValuesAndOneNotCalculatedNeedsARecalculation() {
+        final MetricsRun run = new MetricsRun();
+        post(run, LOC, "A.a()", 500);
+        run.setCalculatedMetrics(List.of(LOC, CC));
+
+        final HotSpotReport report = HotSpotFinder.find(run, null, enabledProfile(CC, NESTING, LOC));
+
+        assertTrue(report.needsRecalculation());
+    }
+
+    public void testSnapshotMarksNewAndWorseAndCountsResolved() {
+        final MetricsRun before = new MetricsRun();
+        post(before, CC, "A.same()", 25);
+        post(before, CC, "A.worse()", 12);
+        post(before, CC, "A.more()", 25);
+        post(before, CC, "A.fixed()", 25);
+        post(before, CC, "A.gone()", 30);
+        post(before, CC, "A.better()", 25);
+        // A snapshot computed with NBD, like the current run (NBD 1 crosses nothing)
+        post(before, NESTING, "A.same()", 1);
+        final MetricsRun now = new MetricsRun();
+        post(now, CC, "A.same()", 26);
+        post(now, CC, "A.worse()", 25);
+        post(now, CC, "A.more()", 25);
+        post(now, NESTING, "A.more()", 4);
+        post(now, CC, "A.fixed()", 5);
+        post(now, CC, "A.new()", 22);
+        post(now, CC, "A.better()", 12);
+
+        final HotSpotReport report = HotSpotFinder.find(now, before, profile(CC, NESTING));
+
+        assertTrue(report.hasSnapshot());
+        assertEquals(Change.NONE, spot(report, "A.same()").change());
+        assertEquals(Change.WORSE, spot(report, "A.worse()").change());
+        assertEquals(Change.WORSE, spot(report, "A.more()").change());
+        assertEquals(Change.NEW, spot(report, "A.new()").change());
+        assertEquals(Change.NONE, spot(report, "A.better()").change());
+        assertEquals(2, report.resolvedCount());
+    }
+
+    public void testMetricOnlyInTheCurrentRunDoesNotMakeHotSpotsNewOrWorse() {
+        final MetricsRun before = new MetricsRun();
+        post(before, CC, "A.a()", 25);
+        post(before, CC, "A.b()", 3);
+        final MetricsRun now = new MetricsRun();
+        post(now, CC, "A.a()", 25);
+        post(now, NESTING, "A.a()", 4);
+        post(now, CC, "A.b()", 3);
+        post(now, NESTING, "A.b()", 6);
+
+        final HotSpotReport report = HotSpotFinder.find(now, before, profile(CC, NESTING));
+
+        assertEquals(Change.NONE, spot(report, "A.a()").change());
+        assertEquals(2, spot(report, "A.a()").count());
+        assertEquals(Change.NONE, spot(report, "A.b()").change());
+        assertEquals(0, report.resolvedCount());
+    }
+
+    public void testMetricOnlyInTheSnapshotResolvesNothing() {
+        final MetricsRun before = new MetricsRun();
+        post(before, CC, "A.a()", 25);
+        post(before, NESTING, "A.a()", 4);
+        post(before, NESTING, "A.b()", 6);
+        final MetricsRun now = new MetricsRun();
+        post(now, CC, "A.a()", 25);
+        post(now, CC, "A.b()", 2);
+
+        final HotSpotReport report = HotSpotFinder.find(now, before, profile(CC, NESTING));
+
+        assertEquals(1, report.hotSpots().size());
+        assertEquals(Change.NONE, spot(report, "A.a()").change());
+        assertEquals(0, report.resolvedCount());
+    }
+
+    public void testAMetricOnlyInTheCurrentRunLeavesTheOtherChanges() {
+        final MetricsRun before = new MetricsRun();
+        post(before, SLOC, "A.s()", 50);
+        final MetricsRun now = new MetricsRun();
+        post(now, SLOC, "A.s()", 120);
+        post(now, NESTING, "A.n()", 4);
+
+        final HotSpotReport report = HotSpotFinder.find(now, before, profile(SLOC, NESTING));
+
+        assertEquals(Change.WORSE, spot(report, "A.s()").change());
+        assertEquals(Change.NONE, spot(report, "A.n()").change());
+    }
+
+    public void testWorseIsJudgedWithTheWorstCrossingNotTheFirstOne() {
+        final MetricsRun before = new MetricsRun();
+        post(before, CC, "A.x()", 12);      // CC warning (10)
+        post(before, NESTING, "A.x()", 4);  // NBD warning (3)
+        final MetricsRun now = new MetricsRun();
+        post(now, CC, "A.x()", 25);         // CC error (20)
+        post(now, NESTING, "A.x()", 4);
+
+        final HotSpotReport report = HotSpotFinder.find(now, before, profile(CC, NESTING));
+
+        assertEquals(Change.WORSE, spot(report, "A.x()").change());
+    }
+
+    public void testAMetricOutsideTheCatalogGivesHotSpots() {
+        final MetricInstance outside = new MetricInstance(OUTSIDE_CATALOG);
+        outside.setThreshold(Side.ABOVE, ThresholdLevel.ERROR, new ThresholdSetting.Custom(5));
+        final MetricsRun run = new MetricsRun();
+        post(run, CC, "A.a()", 25);
+        post(run, OUTSIDE_CATALOG, "A.c()", 7);
+
+        final HotSpotReport report = HotSpotFinder.find(run, null,
+                new MetricsProfile("test", List.of(new MetricInstance(CC), outside)));
+
+        assertEquals(Severity.ERROR, spot(report, "A.c()").severity());
+    }
+}

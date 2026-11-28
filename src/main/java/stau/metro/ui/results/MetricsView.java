@@ -1,0 +1,271 @@
+package stau.metro.ui.results;
+
+import com.intellij.analysis.AnalysisScope;
+import com.intellij.openapi.Disposable;
+import com.intellij.openapi.actionSystem.ActionManager;
+import com.intellij.openapi.actionSystem.ActionToolbar;
+import com.intellij.openapi.actionSystem.DefaultActionGroup;
+import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.project.Project;
+import com.intellij.openapi.util.Disposer;
+import com.intellij.openapi.wm.ToolWindow;
+import com.intellij.openapi.wm.ToolWindowManager;
+import com.intellij.ui.content.Content;
+import com.intellij.ui.content.ContentFactory;
+import com.intellij.ui.content.ContentManager;
+import org.jetbrains.annotations.NonNls;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import stau.metro.core.Metric;
+import stau.metro.core.MetricLevel;
+import stau.metro.i18n.MetroBundle;
+import stau.metro.profile.MetricsProfile;
+import stau.metro.profile.MetricsProfileRepository;
+import stau.metro.run.MetricsRun;
+import stau.metro.settings.StauMetroConfig;
+
+import javax.swing.*;
+import java.awt.*;
+import java.util.function.Predicate;
+
+/// The results of one run in a tab of the results tool window: the tables of [MetricsDisplay] and a toolbar to update,
+/// compare, snapshot, export and edit thresholds. The view follows its profile: when it is saved or reloaded
+/// elsewhere, the thresholds, and the metrics the profile still has, are shown again.
+public final class MetricsView {
+
+    @NonNls
+    public static final String TOOL_WINDOW_ID = "StauMetro";
+
+    private final Project project;
+    private final MetricsDisplay display;
+    private final JPanel panel = new JPanel(new BorderLayout());
+    private @Nullable Content content = null;
+    // Lives as long as the tab; the subscription to the changes of the profile ends with it
+    private @Nullable Disposable lifetime = null;
+    private boolean released = true;
+    private MetricsRun currentRun = null;
+    private AnalysisScope scope = null;
+    private MetricsProfile profile = null;
+    private boolean calculating = false;
+
+    public MetricsView(@NotNull final Project project) {
+        this.project = project;
+        display = new MetricsDisplay(project);
+        panel.add(createToolbar().getComponent(), BorderLayout.WEST);
+        panel.add(display.getComponent(), BorderLayout.CENTER);
+    }
+
+    private ActionToolbar createToolbar() {
+        final DefaultActionGroup group = new DefaultActionGroup();
+        group.add(new UpdateMetricsViewAction(this, project));
+        group.add(new UpdateWithDiffAction(this, project));
+        group.addSeparator();
+        group.add(new CreateSnapshotAction(this, project));
+        group.add(new DiffSnapshotAction(this, project));
+        group.add(new RemoveDiffAction(this));
+        group.addSeparator();
+        group.add(new ExportAction(this, project));
+        group.add(new EditThresholdsAction(this));
+        group.add(new ToggleAutoscrollAction());
+        group.add(new ToggleOnlyWarningsAction(this));
+        final ActionToolbar toolbar = ActionManager.getInstance().createActionToolbar(TOOL_WINDOW_ID, group, false);
+        toolbar.setTargetComponent(display.getComponent());
+        return toolbar;
+    }
+
+    /// Shows the results of a run in a new tab of the tool window (or in the one this view has), selecting the
+    /// Summary if there is something to look at in it.
+    ///
+    /// @param profile the profile the run was calculated with
+    /// @param showOnlyWarnings whether the tables show only the rows with a warning
+    public void show(@NotNull final MetricsRun results, @NotNull final MetricsProfile profile,
+                     @NotNull final AnalysisScope scope, final boolean showOnlyWarnings) {
+        this.profile = profile;
+        this.scope = scope;
+        currentRun = results;
+        display.setShowOnlyWarnings(showOnlyWarnings);
+        display.setMetricsResults(StauMetroConfig.getInstance().getDisplaySpecification(profile), results, profile);
+        display.selectInitialTab();
+        showTab();
+    }
+
+    public boolean isShowOnlyWarnings() {
+        return display.isShowOnlyWarnings();
+    }
+
+    /** Shows only the rows with a warning, or every row, without calculating again; the settings remember it. */
+    public void setShowOnlyWarnings(final boolean showOnlyWarnings) {
+        StauMetroConfig.getInstance().setShowOnlyWarnings(showOnlyWarnings);
+        display.setShowOnlyWarnings(showOnlyWarnings);
+        if (currentRun != null) {
+            display.updateMetricsResults(currentRun);
+        }
+    }
+
+    public void update(@NotNull final MetricsRun results) {
+        currentRun = results;
+        display.updateMetricsResults(results);
+        refreshTitle();
+    }
+
+    /// Shows the thresholds of the profile again, for instance after they were edited, with the rows they now keep.
+    public void refreshThresholds() {
+        if (currentRun == null) {
+            return;
+        }
+        display.setProfile(profile);
+        display.updateMetricsResults(currentRun);
+    }
+
+    /// Shows a new run compared with the one shown until now.
+    public void updateWithDiff(@NotNull final MetricsRun results) {
+        display.updateMetricsResultsWithDiff(results);
+        currentRun = results;
+        refreshTitle();
+    }
+
+    /// Compares the run shown with a snapshot read from a file.
+    public void reloadAsDiff(@NotNull final MetricsRun snapshot) {
+        display.overlayWithDiff(snapshot);
+        refreshTitle();
+    }
+
+    public void removeDiffOverlay() {
+        display.removeDiffOverlay();
+        refreshTitle();
+    }
+
+    public boolean hasDiffOverlay() {
+        return display.hasDiffOverlay();
+    }
+
+    /// The whole run shown, also when the tables show only the rows with a warning.
+    public MetricsRun getCurrentRun() {
+        return currentRun;
+    }
+
+    public AnalysisScope getCurrentScope() {
+        return scope;
+    }
+
+    public MetricsProfile getCurrentProfile() {
+        return profile;
+    }
+
+    boolean isCalculating() {
+        return calculating;
+    }
+
+    void setCalculating(final boolean calculating) {
+        this.calculating = calculating;
+    }
+
+    @Nullable
+    public MetricLevel getSelectedLevel() {
+        return display.getSelectedLevel();
+    }
+
+    public boolean isSummarySelected() {
+        return display.isSummarySelected();
+    }
+
+    boolean isSubscribedToProfileChanges() {
+        return !released;
+    }
+
+    MetricsDisplay getMetricsDisplay() {
+        return display;
+    }
+
+    // Adds the tab, once, and follows the profile for as long as it lasts
+    private void showTab() {
+        final ToolWindow toolWindow = ToolWindowManager.getInstance(project).getToolWindow(TOOL_WINDOW_ID);
+        final ContentManager contents = toolWindow == null ? null : toolWindow.getContentManager();
+        if (contents != null && (content == null || contents.getIndexOfContent(content) < 0)) {
+            if (!released) {
+                Disposer.dispose(lifetime);
+            }
+            content = ContentFactory.getInstance().createContent(panel, title(), false);
+            content.setCloseable(true);
+            content.setDisposer(newLifetime());
+            contents.addContent(content);
+        } else if (released) {
+            Disposer.register(project, newLifetime());
+        }
+        refreshTitle();
+        if (contents != null) {
+            contents.setSelectedContent(content, true);
+            toolWindow.activate(null);
+        }
+    }
+
+    // Starts the lifetime of the tab, which the caller ties to what ends it, and follows the profile during it
+    private Disposable newLifetime() {
+        final Disposable newLifetime = Disposer.newDisposable("Stau Metro results view");
+        lifetime = newLifetime;
+        released = false;
+        Disposer.register(newLifetime, () -> released = true);
+        subscribeToProfileChanges(newLifetime);
+        return newLifetime;
+    }
+
+    private void subscribeToProfileChanges(final Disposable parent) {
+        ApplicationManager.getApplication().getMessageBus().connect(parent)
+                .subscribe(MetricsProfileRepository.PROFILE_CHANGED, name -> {
+                    if (ApplicationManager.getApplication().isDispatchThread()) {
+                        profileChanged(name);
+                    } else {
+                        // dropped if the project closes before it runs
+                        ApplicationManager.getApplication().invokeLater(() -> profileChanged(name),
+                                project.getDisposed());
+                    }
+                });
+    }
+
+    // The profile of the results was saved or reloaded: its thresholds, and the metrics it has, are shown again
+    private void profileChanged(@NotNull final String name) {
+        if (project.isDisposed() || currentRun == null || profile == null || !profile.getName().equals(name)) {
+            return;
+        }
+        if (!profile.isPrebuilt()) {
+            // A reload replaces the profile by another object of the same name
+            final MetricsProfile stored = MetricsProfileRepository.getInstance().getProfileByName(name);
+            if (stored != null) {
+                profile = stored;
+            }
+        }
+        final MetricsProfile shown = profile;
+        final Predicate<Metric> keep = metric -> shown.getMetricInstance(metric) != null;
+        final MetricsRun snapshot = display.getSnapshotRun();
+        if (hasMetricsOutside(currentRun, keep) || snapshot != null && hasMetricsOutside(snapshot, keep)) {
+            display.retainMetrics(keep);
+            currentRun = currentRun.withMetrics(keep);
+        }
+        display.setProfile(profile);
+        display.updateMetricsResults(currentRun);
+        refreshTitle();
+    }
+
+    private static boolean hasMetricsOutside(final MetricsRun run, final Predicate<Metric> keep) {
+        return run.getMetrics().stream().anyMatch(keep.negate());
+    }
+
+    // In the language of the plugin: the profile, the scope and the date, or those of the snapshot and of the run
+    private void refreshTitle() {
+        if (content != null) {
+            content.setDisplayName(title());
+        }
+    }
+
+    private String title() {
+        final String scopeName = ReadAction.computeBlocking(scope::getDisplayName);
+        final String now = currentRun.getTimestamp() == null ? "" : currentRun.getTimestamp().toDisplayString();
+        final MetricsRun snapshot = display.getSnapshotRun();
+        if (snapshot == null || snapshot.getTimestamp() == null) {
+            return MetroBundle.message("ui.run.summary", profile.getName(), scopeName, now);
+        }
+        return MetroBundle.message("ui.run.summary-compared", profile.getName(), scopeName,
+                snapshot.getTimestamp().toDisplayString(), now);
+    }
+}

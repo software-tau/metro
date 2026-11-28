@@ -1,0 +1,517 @@
+package stau.metro.metrics.kotlin;
+
+import com.intellij.psi.PsiFile;
+import stau.metro.core.Metric;
+import stau.metro.metrics.methods.MethodMetrics;
+import stau.metro.testutil.MetricTestCase;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/// The cognitive complexity, the nesting depths and the control density of the Kotlin rows (`method.cognitive-complexity`,
+/// `method.nbd`, `method.conditional-nesting-depth`, `method.loop-nesting-depth`, `method.control-density`), twins of
+/// the Java ones: the cases of `CognitiveComplexityMetricTest` and `MethodMetricValuesTest` that have a Kotlin
+/// equivalent, translated, expect the same value. The cases built on something Kotlin does not have (the ternary
+/// operator, `case:` groups, `yield`, `for(;;)`, `synchronized`) are translated to the Kotlin form, and their value
+/// is the one the rules of the design give; each says so.
+public class KotlinComplexityTest extends MetricTestCase {
+
+    private int files;
+
+    // the code goes in a file K.kt of package p, in a directory of its own for each call
+    private Map<String, Double> calculate(Metric metric, String code) {
+        final PsiFile file = myFixture.addFileToProject("d" + (++files) + "/p/K.kt", "package p\n" + code + "\n");
+        return calculate(metric, List.of(file));
+    }
+
+    private double single(Metric metric, String code) {
+        final Map<String, Double> values = calculate(metric, code);
+        assertEquals(values.toString(), 1, values.size());
+        return values.values().iterator().next();
+    }
+
+    private double cognitive(String code) {
+        return single(MethodMetrics.COGNITIVE_COMPLEXITY, code);
+    }
+
+    private double density(String code) {
+        return single(MethodMetrics.CONTROL_DENSITY, code);
+    }
+
+    // ---- cognitive complexity, from CognitiveComplexityMetricTest ----
+
+    public void testNestedIf() {
+        assertEquals(3.0, cognitive("""
+                fun m(a: Boolean, b: Boolean) {
+                    if (a) {
+                        if (b) {
+                            doSomething()
+                        }
+                    }
+                }
+                """));
+    }
+
+    public void testIfInsideLoop() {
+        // for +1, for +2, if +3, continue@outer +1
+        assertEquals(7.0, cognitive("""
+                fun sumOfPrimes(max: Int): Int {
+                    var total = 0
+                    outer@ for (i in 1..max) {
+                        for (j in 2 until i) {
+                            if (i % j == 0) {
+                                continue@outer
+                            }
+                        }
+                        total += i
+                    }
+                    return total
+                }
+                """));
+    }
+
+    public void testLoopInsideIf() {
+        // if +1, for +2, while +3, catch +1, if +2
+        assertEquals(9.0, cognitive("""
+                fun myMethod(condition1: Boolean, condition2: Boolean) {
+                    try {
+                        if (condition1) {
+                            for (i in 0 until 10) {
+                                while (condition2) { }
+                            }
+                        }
+                    } catch (e: IllegalStateException) {
+                        if (condition2) { }
+                    }
+                }
+                """));
+    }
+
+    public void testRecursionCountsOncePerMethodAlsoFromALambda() {
+        // Java: ?: +1 and the recursion +1 = 2. The Kotlin if has an else, which adds 1: if +1, else +1, recursion +1
+        assertEquals(Map.of("p.C.fib(Int)", 3.0), calculate(MethodMetrics.COGNITIVE_COMPLEXITY, """
+                class C {
+                    fun fib(n: Int): Int = if (n < 2) n else fib(n - 1) + fib(n - 2)
+                }"""));
+        // with a when, which has no else of its own: when +1, recursion +1, as the Java ?: and recursion
+        assertEquals(Map.of("p.C.fib(Int)", 2.0), calculate(MethodMetrics.COGNITIVE_COMPLEXITY, """
+                class C {
+                    fun fib(n: Int): Int = when { n < 2 -> n; else -> fib(n - 1) + fib(n - 2) }
+                }"""));
+        assertEquals(Map.of("p.C.walk(List<List<*>>)", 1.0), calculate(MethodMetrics.COGNITIVE_COMPLEXITY, """
+                class C {
+                    fun walk(n: List<List<*>>) { n.forEach { c -> walk(emptyList()) } }
+                }"""));
+    }
+
+    public void testEachNewSequenceOfLikeOperatorsCountsInReadingOrder() {
+        final Map<String, Double> values = calculate(MethodMetrics.COGNITIVE_COMPLEXITY, """
+                class C {
+                    fun like(a: Boolean, b: Boolean, c: Boolean, d: Boolean) = a && b && c && d
+                    fun mixed(a: Boolean, b: Boolean, c: Boolean, d: Boolean) = a || b && c || d
+                    fun paper(a: Boolean, b: Boolean, c: Boolean, d: Boolean, e: Boolean, f: Boolean) =
+                        a && b && c || d || e && f
+                    fun paren(a: Boolean, b: Boolean, c: Boolean) = a && (b && c)
+                }""");
+        assertEquals(1.0, values.get("p.C.like(Boolean, Boolean, Boolean, Boolean)"));
+        assertEquals(3.0, values.get("p.C.mixed(Boolean, Boolean, Boolean, Boolean)"));
+        assertEquals(3.0, values.get("p.C.paper(Boolean, Boolean, Boolean, Boolean, Boolean, Boolean)"));
+        assertEquals(2.0, values.get("p.C.paren(Boolean, Boolean, Boolean)"));
+    }
+
+    public void testElseIfChainHasNoNestingIncrement() {
+        // toRegexp of SonarQube's WildcardPattern. Java gives 20: its first line is a ternary (1) with a || (1). In
+        // Kotlin that line is an if with an else: 1 more, 21
+        assertEquals(21.0, calculate(MethodMetrics.COGNITIVE_COMPLEXITY, """
+                object WildcardPattern {
+                    private const val SPECIAL_CHARS = "()[]^${'$'}.{}+|"
+
+                    fun toRegexp(antPattern: String, directorySeparator: String): String {
+                        val escapedDirectorySeparator = "x" + directorySeparator
+                        val sb = StringBuilder(antPattern.length)
+                        sb.append('^')
+                        var i = if (antPattern.startsWith("/") || antPattern.startsWith("y")) 1 else 0
+                        while (i < antPattern.length) {
+                            val ch = antPattern[i]
+                            if (SPECIAL_CHARS.indexOf(ch) != -1) {
+                                sb.append('z').append(ch)
+                            } else if (ch == '*') {
+                                if (i + 1 < antPattern.length && antPattern[i + 1] == '*') {
+                                    if (i + 2 < antPattern.length && isSlash(antPattern[i + 2])) {
+                                        sb.append("(?:.*").append(escapedDirectorySeparator).append("|)")
+                                        i += 2
+                                    } else {
+                                        sb.append(".*")
+                                        i += 1
+                                    }
+                                } else {
+                                    sb.append("[^").append(escapedDirectorySeparator).append("]*?")
+                                }
+                            } else if (ch == '?') {
+                                sb.append("[^").append(escapedDirectorySeparator).append("]")
+                            } else if (isSlash(ch)) {
+                                sb.append(escapedDirectorySeparator)
+                            } else {
+                                sb.append(ch)
+                            }
+                            i++
+                        }
+                        sb.append('$')
+                        return sb.toString()
+                    }
+
+                    private fun isSlash(ch: Char) = ch == '/' || ch == '|'
+                }
+                """).get("p.WildcardPattern.toRegexp(String, String)"));
+    }
+
+    public void testConditionsAndHeadersAreNestedInTheirStructure() {
+        // Java uses the ternary operator here, which adds 1; the Kotlin if expression also has an else, +1 more
+        final Map<String, Double> values = calculate(MethodMetrics.COGNITIVE_COMPLEXITY, """
+                class C {
+                    fun cond(a: Boolean, x: Int, y: Int): Int { if (if (a) x < y else x > y) { return 1 }; return 0 }
+                    fun header(n: Int, s: Boolean) { for (i in 0 until n step (if (s) 1 else 2)) { } }
+                    fun chain(a: Boolean, x0: Int) {
+                        var x = x0
+                        while (x > 0) {
+                            if (if (a) x < 2 else x > 3) { x-- } else if (if (a) x < 1 else x > 4) { x++ }
+                        }
+                    }
+                    fun selector(a: Boolean): Int { when (if (a) 1 else 2) { else -> return 0 } }
+                }""");
+        // if +1, inner if +2, its else +1 (Java 3)
+        assertEquals(4.0, values.get("p.C.cond(Boolean, Int, Int)"));
+        // for +1, if +2, else +1 (Java 3)
+        assertEquals(4.0, values.get("p.C.header(Int, Boolean)"));
+        // while +1, if +2, inner if +3, else +1, else if +1, inner if +3, else +1 (Java 10)
+        assertEquals(12.0, values.get("p.C.chain(Boolean, Int)"));
+        // when +1, if +2, else +1 (Java 3)
+        assertEquals(4.0, values.get("p.C.selector(Boolean)"));
+    }
+
+    public void testACallFromAFunctionOfAnObjectExpressionIsNotRecursion() {
+        final Map<String, Double> values = calculate(MethodMetrics.COGNITIVE_COMPLEXITY, """
+                class R {
+                    fun anonymous(n: Int): Runnable = object : Runnable { override fun run() { anonymous(n - 1) } }
+                    fun lambda(n: Int): () -> Unit = { lambda(n - 1) }
+                }""");
+        assertEquals(0.0, values.get("p.R.anonymous(Int)"));
+        assertEquals(1.0, values.get("p.R.lambda(Int)"));
+    }
+
+    public void testFunctionsOfObjectExpressionsHaveNoRow() {
+        assertEquals(Set.of("p.A.m(Boolean)"), calculate(MethodMetrics.COGNITIVE_COMPLEXITY, """
+                class A {
+                    fun m(b: Boolean) {
+                        val r = object : Runnable { override fun run() { if (b) {} } }
+                    }
+                }""").keySet());
+    }
+
+    // ---- cognitive complexity of Kotlin ----
+
+    public void testAWhenIsWhatAJavaSwitchIs() {
+        assertEquals(1.0, cognitive("fun f(a: Int) = when (a) { 1 -> 1; 2 -> 2; else -> 3 }"));
+    }
+
+    public void testElvisAndSafeCallsAddNothingAndDoNotNest() {
+        assertEquals(0.0, cognitive("fun f(s: String?) = s?.length ?: 0"));
+        // the if inside the right operand of ?: is at the level of the elvis
+        // if +1, else +1; the elvis adds nothing and nests nothing
+        assertEquals(2.0, cognitive("fun f(s: String?, a: Boolean): Int = s?.length ?: if (a) 1 else 2"));
+    }
+
+    public void testALambdaNestsLikeAJavaLambda() {
+        assertEquals(2.0, cognitive("fun f(l: List<Int>) { l.forEach { if (it > 0) println(it) } }"));
+    }
+
+    public void testALocalFunctionNestsLikeALambda() {
+        assertEquals(2.0, cognitive("fun f(a: Boolean) { fun g() { if (a) println() } }"));
+    }
+
+    public void testALabelledBreak() {
+        // for +1, for +2, if +3, break@outer +1
+        assertEquals(7.0, cognitive(
+                "fun f() { outer@ for (i in 1..3) { for (j in 1..3) { if (j == 2) break@outer } } }"));
+    }
+
+    public void testAnUnlabelledJumpNeverAdds() {
+        // for +1, if +2, else +1: the break and the continue add nothing
+        assertEquals(4.0, cognitive("fun f(xs: List<Int>) { for (x in xs) { if (x > 0) break else continue } }"));
+        assertEquals(0.0, cognitive("fun f(xs: List<Int>) { xs.forEach { return } }"));
+    }
+
+    public void testALabelledJumpAddsEvenInALambda() {
+        assertEquals(1.0, cognitive("fun f(xs: List<Int>) { xs.forEach { return@forEach } }"));
+        assertEquals(2.0, cognitive("fun f(xs: List<Int>) { outer@ while (true) { xs.forEach { break@outer } } }"));
+    }
+
+    public void testTheRecursionRuleDoesNotResolve() {
+        // the overload is another function: 2 arguments, f(a) takes 1
+        final Map<String, Double> overload = calculate(MethodMetrics.COGNITIVE_COMPLEXITY,
+                "fun f(a: Int): Int = f(a, 0)\nfun f(a: Int, b: Int) = a");
+        assertEquals(0.0, overload.get("p.KKt.f(Int)"));
+        assertEquals(0.0, overload.get("p.KKt.f(Int, Int)"));
+        // a default value: f(a - 1) is accepted; if +1, else +1, recursion +1
+        assertEquals(3.0, cognitive("fun f(a: Int, b: Int = 0): Int = if (a > 0) f(a - 1) else b"));
+        // another receiver
+        assertEquals(0.0, cognitive("fun f(a: Int): Int = other.f(a)"));
+        assertEquals(1.0, cognitive("fun f(a: Int): Int = this.f(a - 1)"));
+        assertEquals(0.0, cognitive("fun close() = super.close()"));
+        assertEquals(0.0, cognitive("fun f(a: Int): Int = this?.f(a - 1)"));
+    }
+
+    public void testRecursionCountsOnceAndAcceptsVarargsAndATrailingLambda() {
+        assertEquals(1.0, cognitive("fun f(vararg a: Int): Int = f(1, 2, 3) + f()"));
+        assertEquals(0.0, cognitive("fun f(a: Int, b: Int) = f(1)"));
+        assertEquals(0.0, cognitive("fun f(a: Int, b: Int) = f(1, 2, 3)"));
+        assertEquals(1.0, cognitive("fun f(a: Int, g: () -> Int): Int = f(a) { 1 }"));
+        assertEquals(1.0, cognitive("fun f(a: Int) { fun g() { f(a) } }"));
+    }
+
+    public void testAnExternalFunctionIsWorthWhatANativeMethodIs() {
+        final String code = "abstract class A { external fun n(); fun m() {}; abstract fun a() }";
+        for (final Metric metric : List.of(MethodMetrics.COGNITIVE_COMPLEXITY, MethodMetrics.NESTING_DEPTH,
+                MethodMetrics.CONDITIONAL_NESTING_DEPTH, MethodMetrics.LOOP_NESTING_DEPTH,
+                MethodMetrics.CONTROL_DENSITY)) {
+            final Map<String, Double> values = calculate(metric, code);
+            assertEquals(metric.getId(), 0.0, values.get("p.A.n()"));
+            assertEquals(metric.getId(), 0.0, values.get("p.A.m()"));
+            assertFalse(metric.getId(), values.containsKey("p.A.a()"));
+        }
+    }
+
+    // ---- nesting depth, from MethodMetricValuesTest ----
+
+    public void testNestingDepthIgnoresTypeParameters() {
+        final Map<String, Double> values = calculate(MethodMetrics.NESTING_DEPTH,
+                "class A { fun <T> generic(t: T) = t; fun plain(t: Any) = t }");
+        assertEquals(0.0, values.get("p.A.generic(T)"));
+        assertEquals(0.0, values.get("p.A.plain(Any)"));
+    }
+
+    public void testNestingDepthCountsBodiesWithOrWithoutBraces() {
+        final Map<String, Double> values = calculate(MethodMetrics.NESTING_DEPTH, """
+                class A {
+                    var p = false
+                    var q = false
+                    fun x() {}
+                    fun unbraced() { if (p) while (true) while (q) x() }
+                    fun braced() { if (p) { while (true) { while (q) { x() } } } }
+                    fun rule(k: Int) { when (k) { 1 -> { if (p) { x() } } else -> {} } }
+                    fun label(k: Int) { when (k) { 1 -> if (p) { x() } } }
+                    fun elseIf() { if (p) { x() } else if (q) { x() } }
+                    fun lambda() { val r = { x() } }
+                    fun anonymous() { val r = object : Runnable { override fun run() { x() } } }
+                }""");
+        assertEquals(3.0, values.get("p.A.unbraced()"));
+        assertEquals(3.0, values.get("p.A.braced()"));
+        assertEquals(2.0, values.get("p.A.rule(Int)"));
+        // the case group of Java, here an entry without braces: when +1, if +1
+        assertEquals(2.0, values.get("p.A.label(Int)"));
+        assertEquals(1.0, values.get("p.A.elseIf()"));
+        assertEquals(1.0, values.get("p.A.lambda()"));
+        assertEquals(1.0, values.get("p.A.anonymous()"));
+    }
+
+    public void testNestingDepthCountsTryCatchFinallyAndLocalFunctions() {
+        final Map<String, Double> values = calculate(MethodMetrics.NESTING_DEPTH, """
+                fun t() { try { if (true) { } } catch (e: Exception) { } finally { } }
+                fun u() { fun g() { if (true) { } } }
+                fun v() { val h = fun() { if (true) { } } }
+                fun w(a: Boolean) { val x = if (a) 1 else 2 }""");
+        assertEquals(2.0, values.get("p.KKt.t()"));
+        assertEquals(2.0, values.get("p.KKt.u()"));
+        assertEquals(2.0, values.get("p.KKt.v()"));
+        // an if used as a value adds a level like any other (Java's ternary would add none)
+        assertEquals(1.0, values.get("p.KKt.w(Boolean)"));
+    }
+
+    public void testNestingDepthCountsTheInitializerBlockOfAnObjectExpression() {
+        assertEquals(2.0, single(MethodMetrics.NESTING_DEPTH, "fun m(): Any = object { var f = 0; init { f = 1 } }"));
+    }
+
+    private static final String MODERN = """
+            class Modern {
+                data class Point(val x: Int, val y: Int) { fun sum() = x + y }
+                enum class Op {
+                    TIMES { override fun apply(a: Int, b: Int): Int { if (a == 0) return 0; return a * b } };
+                    abstract fun apply(a: Int, b: Int): Int
+                }
+                fun run() { if (ready()) for (i in 0 until 3) step() }
+                fun ready() = true
+                fun step() {}
+                fun arrow(k: Int): Int {
+                    when (k) {
+                        1 -> { if (ready()) { step() } }
+                        else -> step()
+                    }
+                    return 0
+                }
+                fun expression(k: Int) = when (k) {
+                    1 -> 10
+                    2 -> { step(); 20 }
+                    else -> 0
+                }
+                fun unbraced(p: Boolean, q: Boolean) { if (p) while (true) while (q) step() }
+                fun create(b: Boolean): Any? { if (b && ready()) { return StringBuilder() }; return null }
+            }""";
+
+    public void testModernNestingDepth() {
+        assertEquals(Map.of(
+                "p.Modern.Point.sum()", 0.0, "p.Modern.Op.TIMES.apply(Int, Int)", 1.0, "p.Modern.run()", 2.0,
+                "p.Modern.ready()", 0.0, "p.Modern.step()", 0.0, "p.Modern.arrow(Int)", 2.0,
+                "p.Modern.expression(Int)", 1.0, "p.Modern.unbraced(Boolean, Boolean)", 3.0,
+                "p.Modern.create(Boolean)", 1.0), calculate(MethodMetrics.NESTING_DEPTH, MODERN));
+    }
+
+    // ---- conditional and loop nesting depth ----
+
+    public void testConditionalNestingDepthIgnoresElseIfAndCountsNestedIfs() {
+        final Map<String, Double> values = calculate(MethodMetrics.CONDITIONAL_NESTING_DEPTH, """
+                class A {
+                    fun nested(a: Boolean, b: Boolean) {
+                        if (a) {
+                            if (b) {
+                            } else if (a) {
+                            }
+                        }
+                        if (b) {
+                        }
+                    }
+                    fun chain(a: Boolean) {
+                        if (a) {
+                        } else if (!a) {
+                        } else {
+                        }
+                    }
+                    fun none() {}
+                    fun value(a: Boolean) = if (a) (if (a) 1 else 2) else 3
+                }""");
+        assertEquals(2.0, values.get("p.A.nested(Boolean, Boolean)"));
+        assertEquals(1.0, values.get("p.A.chain(Boolean)"));
+        assertEquals(0.0, values.get("p.A.none()"));
+        assertEquals(2.0, values.get("p.A.value(Boolean)"));
+    }
+
+    public void testLoopNestingDepthCountsEveryKindOfLoop() {
+        final Map<String, Double> values = calculate(MethodMetrics.LOOP_NESTING_DEPTH, """
+                class A {
+                    fun m(xs: IntArray) {
+                        for (x0 in xs) {
+                            var x = x0
+                            while (x > 0) {
+                                do {
+                                    x--
+                                } while (x > 5)
+                            }
+                        }
+                        while (true) {
+                        }
+                    }
+                    fun none() {}
+                }""");
+        assertEquals(3.0, values.get("p.A.m(IntArray)"));
+        assertEquals(0.0, values.get("p.A.none()"));
+    }
+
+    // ---- control density, from MethodMetricValuesTest ----
+
+    public void testControlStatementsRecogniseWhenEntries() {
+        final Map<String, Double> cd = calculate(MethodMetrics.CONTROL_DENSITY, """
+                class A {
+                    fun classic(x: Int): Int { when (x) { 1 -> return 10; 2 -> return 20; else -> return 0 } }
+                    fun modern(x: Int) = when (x) { 1 -> 10; 2 -> 20; else -> 0 }
+                    fun rules(x: Int) { when (x) { 1 -> a(); else -> { a() } } }
+                    fun a() {}
+                }""");
+        assertEquals(4.0 / 7, cd.get("p.A.classic(Int)"), 1.0e-9);
+        assertEquals(4.0 / 8, cd.get("p.A.modern(Int)"), 1.0e-9);
+        assertEquals(3.0 / 5, cd.get("p.A.rules(Int)"), 1.0e-9);
+        assertEquals(0.0, cd.get("p.A.a()"), 1.0e-9);
+    }
+
+    public void testControlDensityNeverExceedsOneWithNestedWhenExpressions() {
+        // Java: 6/7 and 4/4, with the yields; here the entries and the when expressions
+        final Map<String, Double> cd = calculate(MethodMetrics.CONTROL_DENSITY, """
+                class A {
+                    fun nested(a: Int, b: Int) = when (a) { else -> when (b) { else -> 0 } }
+                    fun inCondition(a: Int) { if (when (a) { else -> true }) {} }
+                }""");
+        // statements: the body, 2 entries, the inner when, 0 = 5, and the outer when, an expression body: 6; control: 4
+        assertEquals(4.0 / 6, cd.get("p.A.nested(Int, Int)"), 1.0e-9);
+        // statements: if, the entry, true = 3, and the when, in a condition: 4; control: if, when, entry
+        assertEquals(3.0 / 4, cd.get("p.A.inCondition(Int)"), 1.0e-9);
+    }
+
+    public void testModernControlDensity() {
+        final Map<String, Double> cd = calculate(MethodMetrics.CONTROL_DENSITY, MODERN);
+        assertEquals(0.0, cd.get("p.Modern.Point.sum()"), 1.0e-9);
+        assertEquals(1.0 / 3, cd.get("p.Modern.Op.TIMES.apply(Int, Int)"), 1.0e-9);
+        // Java 2/5, with the initializer and the update of its for(;;)
+        assertEquals(2.0 / 3, cd.get("p.Modern.run()"), 1.0e-9);
+        assertEquals(0.0, cd.get("p.Modern.ready()"), 1.0e-9);
+        assertEquals(0.0, cd.get("p.Modern.step()"), 1.0e-9);
+        assertEquals(4.0 / 7, cd.get("p.Modern.arrow(Int)"), 1.0e-9);
+        // Java 5/9, where the yield is a control statement
+        assertEquals(4.0 / 9, cd.get("p.Modern.expression(Int)"), 1.0e-9);
+        assertEquals(3.0 / 4, cd.get("p.Modern.unbraced(Boolean, Boolean)"), 1.0e-9);
+        assertEquals(1.0 / 3, cd.get("p.Modern.create(Boolean)"), 1.0e-9);
+    }
+
+    // ---- statements and control statements of Kotlin ----
+
+    public void testUnbracedBodiesAreStatementsAsInJava() {
+        assertEquals(1.0 / 2, density("fun f(p: Boolean) { if (p) x() }"), 1.0e-9);
+        // if, x(), the else if, y(): 4 statements, 2 control
+        assertEquals(2.0 / 4, density("fun f(a: Boolean, b: Boolean) { if (a) x() else if (b) y() }"), 1.0e-9);
+        assertEquals(3.0 / 4, density("fun f(p: Boolean, q: Boolean) { if (p) while (true) while (q) step() }"), 1.0e-9);
+    }
+
+    public void testAnExpressionBodyIsOneStatement() {
+        assertEquals(0.0, density("fun f() = 1"));
+        assertEquals(0.0, density("class C { val p: Int get() = 1 }"));
+        // the expression body, 1; the if is not a statement of its own, +1; its branches, 2
+        assertEquals(1.0 / 4, density("fun f(a: Boolean) = if (a) 1 else 2"), 1.0e-9);
+    }
+
+    public void testAControlStatementInsideAnExpressionAddsOneToTheDenominator() {
+        assertEquals(1.0 / 4, density("fun f(a: Boolean) { val x = if (a) 1 else 2 }"), 1.0e-9);
+        assertEquals(2.0 / 3, density("fun f(xs: List<Int?>) { for (x in xs) { val y = x ?: continue } }"), 1.0e-9);
+    }
+
+    public void testALabelAndParenthesesWrapTheStatement() {
+        assertEquals(1.0, density("fun f(xs: List<Int>) { outer@ for (x in xs) { } }"), 1.0e-9);
+    }
+
+    public void testNoStatementsGiveZero() {
+        assertEquals(0.0, density("fun f() {}"));
+    }
+
+    public void testCatchReturnAndThrowAreNotControlStatements() {
+        // statements: the try, the throw and the return = 3; control: the try
+        assertEquals(1.0 / 3, density("fun f(): Int { try { throw Exception() } catch (e: Exception) { return 1 } }"),
+                1.0e-9);
+    }
+
+    public void testAHugeExpressionDoesNotOverflowTheStack() {
+        final String code = "fun f(a: Boolean) = " + "a || ".repeat(2000) + "a";
+        assertEquals(1.0, cognitive(code));
+        assertEquals(0.0, density(code));
+    }
+
+    public void testAWhileTrueLoopIsAControlStatementAndAStatement() {
+        assertEquals(1.0, density("fun f(a: Boolean) { while (true) { } }"));
+    }
+
+    public void testHalfWrittenCodeGivesValues() {
+        for (final Metric metric : List.of(MethodMetrics.COGNITIVE_COMPLEXITY, MethodMetrics.NESTING_DEPTH,
+                MethodMetrics.CONDITIONAL_NESTING_DEPTH, MethodMetrics.LOOP_NESTING_DEPTH,
+                MethodMetrics.CONTROL_DENSITY)) {
+            final Map<String, Double> values = calculate(metric,
+                    "fun ok() { if (true) { } }\nfun broken(x: Int) { when (x) {\nfun g() { if ( }");
+            assertTrue(metric.getId(), values.containsKey("p.KKt.ok()"));
+        }
+    }
+}

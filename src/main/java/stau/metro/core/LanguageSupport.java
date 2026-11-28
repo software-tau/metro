@@ -1,0 +1,90 @@
+package stau.metro.core;
+
+import com.intellij.openapi.extensions.ExtensionPointName;
+import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.psi.PsiClass;
+import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiFile;
+import com.intellij.psi.PsiJavaFile;
+import com.intellij.psi.PsiMember;
+import com.intellij.psi.PsiMethod;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
+
+/// What a language other than Java gives a run. Implementations are registered at `stau.metro.languageSupport`.
+///
+/// A file that a support handles gets its method, class and interface values from the [LanguageMeasure]s of that
+/// support, not from [MethodMeasure] and [ClassMeasure], which see Java only; and, for a package, module or project
+/// metric with a [RowContribution] of that support, adds to its rows through the contribution. Without any support
+/// registered (the optional language plugin is missing) the run is the same as with Java alone.
+///
+/// Called on the thread of the run, inside its read action.
+public interface LanguageSupport {
+
+    ExtensionPointName<LanguageSupport> EXTENSION_POINT_NAME =
+            ExtensionPointName.create("stau.metro.languageSupport");
+
+    /// The support that handles the file; `null` for a `PsiJavaFile`, without asking any support.
+    static @Nullable LanguageSupport forFile(@NotNull PsiFile file) {
+        if (file instanceof PsiJavaFile) {
+            return null;
+        }
+        for (final LanguageSupport support : EXTENSION_POINT_NAME.getExtensionList()) {
+            if (support.handles(file)) {
+                return support;
+            }
+        }
+        return null;
+    }
+
+    /// Whether this support may measure the file, judged by its type without reading it: `false` only for a file that
+    /// [#handles] would reject. Asked while the dependency map is built, before any read action, so that a file of no
+    /// supported language (an XML file, a properties file...) costs nothing; `true` by default.
+    default boolean mayHandle(@NotNull VirtualFile file) {
+        return true;
+    }
+
+    /// Whether this support measures the file; reads its PSI.
+    boolean handles(@NotNull PsiFile file);
+
+    /// A new computation of a method, class or interface metric for this language, for one run; `null` if the
+    /// metric is not covered.
+    @Nullable LanguageMeasure measure(@NotNull Metric metric);
+
+    /// What the files of this language add to the rows of a package, module or project metric, for one run;
+    /// `null` if the metric has no contribution, so that its accumulator visits the file as any other.
+    @Nullable RowContribution rowContribution(@NotNull Metric metric);
+
+    /// Puts the classes of the file and what they use into the dependency map; nothing by default. Called while the
+    /// map is built, inside the read action of the file, for a file that this support handles and that the main
+    /// traversal would visit.
+    default void collectDependencies(@NotNull PsiFile file, @NotNull DependencySink sink) {
+    }
+
+    /// The classes of the file in the dependency graph, as `PsiClass`: those that [#collectDependencies] adds; none
+    /// by default.
+    default @NotNull List<PsiClass> graphClasses(@NotNull PsiFile file) {
+        return List.of();
+    }
+
+    /// Whether the element names a declaration without using it, as an import of the language does. Asked of
+    /// every registered support for a reference from any file, from the threads of a search; `false` by default.
+    default boolean namesWithoutUsing(@NotNull PsiElement element) {
+        return false;
+    }
+
+    /// For a method that Java sees of a class of a source file of this language: whether somebody wrote it (`true`)
+    /// or the language adds it to the class (`false`); `null` (the default) for a method of any other class. Asked
+    /// only of a method that is not physical.
+    default @Nullable Boolean isWritten(@NotNull PsiMethod method) {
+        return null;
+    }
+
+    /// The attributes of a class of this language that Java sees, each as the member that carries its visibility:
+    /// its getter, or its field if it has no getter; `null` (the default) for a class of any other language.
+    default @Nullable List<PsiMember> attributes(@NotNull PsiClass aClass) {
+        return null;
+    }
+}

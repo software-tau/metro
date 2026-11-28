@@ -1,0 +1,38 @@
+package stau.metro.metrics.filetypes;
+
+import com.intellij.psi.*;
+import org.jetbrains.annotations.NotNull;
+import stau.metro.core.Metric;
+import stau.metro.metrics.aggregate.RowRatioAccumulator;
+import stau.metro.metrics.psi.LineCounts;
+
+class CommentRatioFileTypeCalculator extends RowRatioAccumulator {
+
+    public CommentRatioFileTypeCalculator(Metric metric) {
+        super(metric);
+    }
+
+    @Override
+    protected PsiElementVisitor createVisitor() {
+        return new Visitor();
+    }
+
+    private class Visitor extends PsiRecursiveElementVisitor {
+
+        @Override
+        public void visitFile(@NotNull PsiFile file) {
+            ratios.addRows(file);
+            super.visitFile(file);
+            ratios.addDenominator(file, LineCounts.countLines(file));
+        }
+
+        @Override
+        public void visitElement(@NotNull PsiElement element) {
+            super.visitElement(element);
+            if (element instanceof PsiComment) {
+                final int lineCount = LineCounts.countLines(element);
+                ratios.addNumerator(element, lineCount);
+            }
+        }
+    }
+}

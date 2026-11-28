@@ -1,0 +1,303 @@
+class.adjusted-level-order	Class	NONE	true	Adjusted Level Order	AdjLvlOrd	Orden de nivel ajustado	AdjLvlOrd	TypeDependencyCalculator
+class.cbo	Class	NONE	true	Coupling Between Objects	CBO	Acoplamiento entre objetos	CBO	TypeDependencyCalculator
+class.cloc	Class	SUM	false	Comment Lines of Code	CLOC	Líneas de comentarios	CLOC	CommentLinesOfCodeTypeCalculator
+class.commands	Class	SUM	false	Commands	Commands	Comandos	Commands	NumCommandsClassCalculator
+class.comment-ratio	Class	RATIO	false	Comment Ratio	CmtRatio	Proporción de comentarios	CmtRatio	CommentRatioTypeCalculator
+class.constructors	Class	SUM	false	Constructors	Ctors	Constructores	Ctors	NumConstructorsCalculator
+class.csa	Class	SUM	false	Class Size (Attributes)	CSA	Tamaño de la clase (atributos)	CSA	ClassSizeAttributesCalculator
+class.cso	Class	SUM	false	Class Size (Operations)	CSO	Tamaño de la clase (operaciones)	CSO	ClassSizeOperationsCalculator
+class.csoa	Class	SUM	false	Class Size (Operations and Attributes)	CSOA	Tamaño de la clase (operaciones y atributos)	CSOA	ClassSizeOperationsAttributesCalculator
+class.cyclic-dependencies	Class	NONE	true	Cyclic Dependencies	CycDeps	Dependencias cíclicas	CycDeps	TypeDependencyCalculator
+class.dependencies	Class	NONE	true	Dependencies	Deps	Dependencias	Deps	TypeDependencyCalculator
+class.dependent-packages	Class	NONE	true	Dependent Packages	DepPkgs	Paquetes dependientes	DepPkgs	TypeDependencyCalculator
+class.dependents	Class	NONE	true	Dependents	Dependents	Dependientes	Dependents	TypeDependencyCalculator
+class.dit	Class	NONE	false	Depth of Inheritance Tree	DIT	Profundidad del árbol de herencia	DIT	DepthOfInheritanceCalculator
+class.halstead-bugs	Class	NONE	false	Halstead Bugs	HalBugs	Errores de Halstead	HalBugs	HalsteadClassCalculator
+class.halstead-difficulty	Class	NONE	false	Halstead Difficulty	HalDiff	Dificultad de Halstead	HalDiff	HalsteadClassCalculator
+class.halstead-effort	Class	NONE	false	Halstead Effort	HalEff	Esfuerzo de Halstead	HalEff	HalsteadClassCalculator
+class.halstead-length	Class	NONE	false	Halstead Length	HalLen	Longitud de Halstead	HalLen	HalsteadClassCalculator
+class.halstead-vocabulary	Class	NONE	false	Halstead Vocabulary	HalVoc	Vocabulario de Halstead	HalVoc	HalsteadClassCalculator
+class.halstead-volume	Class	NONE	false	Halstead Volume	HalVol	Volumen de Halstead	HalVol	HalsteadClassCalculator
+class.inner-classes	Class	NONE	false	Inner Classes	InnerCls	Clases internas	InnerCls	NumInnerClassesCalculator
+class.interfaces-implemented	Class	NONE	false	Interfaces Implemented	IfacesImpl	Interfaces implementadas	IfacesImpl	NumInterfacesImplementedCalculator
+class.javadoc-field-coverage	Class	RATIO	false	Javadoc Field Coverage	JdocFldCov	Cobertura de Javadoc en campos	JdocFldCov	PercentFieldsJavadocedClassCalculator
+class.javadoc-method-coverage	Class	RATIO	false	Javadoc Method Coverage	JdocMthCov	Cobertura de Javadoc en métodos	JdocMthCov	PercentMethodsJavadocedTypeCalculator
+class.jloc	Class	SUM	false	Javadoc Lines of Code	JLOC	Líneas de Javadoc	JLOC	JavadocLinesOfCodeTypeCalculator
+class.lcom	Class	NONE	false	Lack of Cohesion of Methods	LCOM	Falta de cohesión de los métodos	LCOM	LackOfCohesionOfMethodsClassCalculator
+class.level-order	Class	NONE	true	Level Order	LvlOrd	Orden de nivel	LvlOrd	TypeDependencyCalculator
+class.loc	Class	SUM	false	Lines of Code	LOC	Líneas de código	LOC	LinesOfCodeTypeCalculator
+class.mpc	Class	NONE	false	Message Passing Coupling	MPC	Acoplamiento por paso de mensajes	MPC	MessagePassingCouplingClassCalculator
+class.naac	Class	SUM	false	Attributes Added	NAAC	Atributos añadidos	NAAC	NumAttributesAddedCalculator
+class.naic	Class	SUM	false	Attributes Inherited	NAIC	Atributos heredados	NAIC	NumAttributesInheritedCalculator
+class.ncloc	Class	SUM	false	Source Lines of Code	NCLOC	Líneas de código fuente	NCLOC	SourceLinesOfCodeTypeCalculator
+class.noac	Class	SUM	false	Operations Added	NOAC	Operaciones añadidas	NOAC	NumOperationsAddedCalculator
+class.noc	Class	NONE	false	Number of Children	NOC	Número de hijos	NOC	NumberOfChildrenCalculator
+class.noic	Class	SUM	false	Operations Inherited	NOIC	Operaciones heredadas	NOIC	NumOperationsInheritedCalculator
+class.nooc	Class	SUM	false	Operations Overridden	NOOC	Operaciones redefinidas	NOOC	NumOperationsOverriddenCalculator
+class.ocavg	Class	AVERAGE	false	Average Method Complexity	OCavg	Complejidad media de los métodos	OCavg	AverageOperationComplexityCalculator
+class.ocmax	Class	NONE	false	Maximum Method Complexity	OCmax	Complejidad máxima de los métodos	OCmax	MaximumOperationComplexityCalculator
+class.opavg	Class	AVERAGE	false	Average Method Parameters	OPavg	Media de parámetros por método	OPavg	AverageOperationParametersCalculator
+class.osavg	Class	AVERAGE	false	Average Method Size	OSavg	Tamaño medio de los métodos	OSavg	AverageOperationSizeCalculator
+class.osmax	Class	NONE	false	Maximum Method Size	OSmax	Tamaño máximo de los métodos	OSmax	MaximumOperationSizeCalculator
+class.package-dependencies	Class	NONE	true	Package Dependencies	PkgDeps	Dependencias de paquetes	PkgDeps	TypeDependencyCalculator
+class.queries	Class	SUM	false	Queries	Queries	Consultas	Queries	NumQueriesClassCalculator
+class.rfc	Class	NONE	false	Response for Class	RFC	Respuesta de la clase	RFC	ResponseForClassCalculator
+class.statements	Class	SUM	false	Statements	Stmts	Sentencias	Stmts	NumStatementsClassCalculator
+class.subclasses	Class	NONE	false	Subclasses	Subclasses	Subclases	Subclasses	NumSubclassesCalculator
+class.test-assertions	Class	SUM	false	Test Assertions	TestAsserts	Aserciones de test	TestAsserts	NumTestAssertsClassCalculator
+class.test-methods	Class	SUM	false	Test Methods	TestMethods	Métodos de test	TestMethods	NumTestMethodsClassCalculator
+class.todo-comments	Class	SUM	false	TODO Comments	TODOs	Comentarios TODO	TODOs	TodoCommentCountTypeCalculator
+class.transitive-dependencies	Class	NONE	true	Transitive Dependencies	TransDeps	Dependencias transitivas	TransDeps	TypeDependencyCalculator
+class.transitive-dependents	Class	NONE	true	Transitive Dependents	TransDependents	Dependientes transitivos	TransDependents	TypeDependencyCalculator
+class.true-comment-ratio	Class	RATIO	false	True Comment Ratio	TrueCmtRatio	Proporción real de comentarios	TrueCmtRatio	TrueCommentRatioTypeCalculator
+class.type-parameters	Class	NONE	false	Type Parameters	TypeParams	Parámetros de tipo	TypeParams	NumTypeParametersTypeCalculator
+class.wmc	Class	SUM	false	Weighted Method Complexity	WMC	Complejidad ponderada de los métodos	WMC	WeightedMethodComplexityCalculator
+filetype.cloc	FileType	SUM	false	Comment Lines of Code	CLOC	Líneas de comentarios	CLOC	CommentLinesOfCodeFileTypeCalculator
+filetype.comment-ratio	FileType	RATIO	false	Comment Ratio	CmtRatio	Proporción de comentarios	CmtRatio	CommentRatioFileTypeCalculator
+filetype.files	FileType	SUM	false	Files	Files	Ficheros	Files	NumFilesFileTypeCalculator
+filetype.loc	FileType	SUM	false	Lines of Code	LOC	Líneas de código	LOC	LinesOfCodeFileTypeCalculator
+filetype.ncloc	FileType	SUM	false	Source Lines of Code	NCLOC	Líneas de código fuente	NCLOC	NonCommentLinesOfCodeFileTypeCalculator
+filetype.todo-comments	FileType	SUM	false	TODO Comments	TODOs	Comentarios TODO	TODOs	TodoCommentCountFileTypeCalculator
+interface.adjusted-level-order	Interface	NONE	true	Adjusted Level Order	AdjLvlOrd	Orden de nivel ajustado	AdjLvlOrd	TypeDependencyCalculator
+interface.cbo	Interface	NONE	true	Coupling Between Objects	CBO	Acoplamiento entre objetos	CBO	TypeDependencyCalculator
+interface.cloc	Interface	SUM	false	Comment Lines of Code	CLOC	Líneas de comentarios	CLOC	CommentLinesOfCodeTypeCalculator
+interface.commands	Interface	SUM	false	Commands	Commands	Comandos	Commands	NumCommandsInterfaceCalculator
+interface.comment-ratio	Interface	RATIO	false	Comment Ratio	CmtRatio	Proporción de comentarios	CmtRatio	CommentRatioTypeCalculator
+interface.cyclic-dependencies	Interface	NONE	true	Cyclic Dependencies	CycDeps	Dependencias cíclicas	CycDeps	TypeDependencyCalculator
+interface.dependencies	Interface	NONE	true	Dependencies	Deps	Dependencias	Deps	TypeDependencyCalculator
+interface.dependent-packages	Interface	NONE	true	Dependent Packages	DepPkgs	Paquetes dependientes	DepPkgs	TypeDependencyCalculator
+interface.dependents	Interface	NONE	true	Dependents	Dependents	Dependientes	Dependents	TypeDependencyCalculator
+interface.implementations	Interface	NONE	false	Implementations	Impls	Implementaciones	Impls	NumImplementationsCalculator
+interface.isa	Interface	SUM	false	Interface Size (Attributes)	ISA	Tamaño de la interfaz (atributos)	ISA	InterfaceSizeAttributesCalculator
+interface.iso	Interface	SUM	false	Interface Size (Operations)	ISO	Tamaño de la interfaz (operaciones)	ISO	InterfaceSizeOperationsCalculator
+interface.isoa	Interface	SUM	false	Interface Size (Operations and Attributes)	ISOA	Tamaño de la interfaz (operaciones y atributos)	ISOA	InterfaceSizeOperationsAttributesCalculator
+interface.javadoc-field-coverage	Interface	RATIO	false	Javadoc Field Coverage	JdocFldCov	Cobertura de Javadoc en campos	JdocFldCov	PercentFieldsJavadocedInterfaceCalculator
+interface.javadoc-method-coverage	Interface	RATIO	false	Javadoc Method Coverage	JdocMthCov	Cobertura de Javadoc en métodos	JdocMthCov	PercentMethodsJavadocedTypeCalculator
+interface.jloc	Interface	SUM	false	Javadoc Lines of Code	JLOC	Líneas de Javadoc	JLOC	JavadocLinesOfCodeTypeCalculator
+interface.level-order	Interface	NONE	true	Level Order	LvlOrd	Orden de nivel	LvlOrd	TypeDependencyCalculator
+interface.loc	Interface	SUM	false	Lines of Code	LOC	Líneas de código	LOC	LinesOfCodeTypeCalculator
+interface.ncloc	Interface	SUM	false	Source Lines of Code	NCLOC	Líneas de código fuente	NCLOC	SourceLinesOfCodeTypeCalculator
+interface.package-dependencies	Interface	NONE	true	Package Dependencies	PkgDeps	Dependencias de paquetes	PkgDeps	TypeDependencyCalculator
+interface.queries	Interface	SUM	false	Queries	Queries	Consultas	Queries	NumQueriesInterfaceCalculator
+interface.subinterfaces	Interface	NONE	false	Subinterfaces	Subifaces	Subinterfaces	Subifaces	NumSubinterfacesCalculator
+interface.todo-comments	Interface	SUM	false	TODO Comments	TODOs	Comentarios TODO	TODOs	TodoCommentCountTypeCalculator
+interface.transitive-dependencies	Interface	NONE	true	Transitive Dependencies	TransDeps	Dependencias transitivas	TransDeps	TypeDependencyCalculator
+interface.transitive-dependents	Interface	NONE	true	Transitive Dependents	TransDependents	Dependientes transitivos	TransDependents	TypeDependencyCalculator
+interface.true-comment-ratio	Interface	RATIO	false	True Comment Ratio	TrueCmtRatio	Proporción real de comentarios	TrueCmtRatio	TrueCommentRatioTypeCalculator
+interface.type-parameters	Interface	NONE	false	Type Parameters	TypeParams	Parámetros de tipo	TypeParams	NumTypeParametersTypeCalculator
+method.assert-statements	Method	SUM	false	Assert Statements	Asserts	Sentencias assert	Asserts	NumAssertsCalculator
+method.branch-statements	Method	SUM	false	Branch Statements	BranchStmts	Sentencias de salto	BranchStmts	NumBranchStatementsCalculator
+method.cc	Method	SUM	false	Cyclomatic Complexity	v(G)	Complejidad ciclomática	v(G)	CyclomaticComplexityCalculator
+method.cloc	Method	SUM	false	Comment Lines of Code	CLOC	Líneas de comentarios	CLOC	CommentLinesOfCodeMethodCalculator
+method.cognitive-complexity	Method	SUM	false	Cognitive Complexity	CogC	Complejidad cognitiva	CogC	CognitiveComplexityCalculator
+method.comment-ratio	Method	RATIO	false	Comment Ratio	CmtRatio	Proporción de comentarios	CmtRatio	CommentRatioMethodCalculator
+method.conditional-nesting-depth	Method	NONE	false	Conditional Nesting Depth	CondDepth	Profundidad de anidamiento condicional	CondDepth	ConditionalNestingDepthCalculator
+method.control-density	Method	RATIO	false	Control Density	CtrlDens	Densidad de control	CtrlDens	ControlDensityCalculator
+method.control-statements	Method	SUM	false	Control Statements	CtrlStmts	Sentencias de control	CtrlStmts	NumControlStatementsCalculator
+method.ev	Method	SUM	false	Essential Cyclomatic Complexity	ev(G)	Complejidad ciclomática esencial	ev(G)	EssentialCyclomaticComplexityCalculator
+method.exceptions-caught	Method	NONE	false	Exceptions Caught	ExcCaught	Excepciones capturadas	ExcCaught	NumExceptionsCaughtCalculator
+method.exceptions-thrown	Method	NONE	false	Exceptions Thrown	ExcThrown	Excepciones lanzadas	ExcThrown	NumExceptionsThrownCalculator
+method.executable-statements	Method	SUM	false	Executable Statements	ExecStmts	Sentencias ejecutables	ExecStmts	NumExecutableStatementsCalculator
+method.expressions	Method	SUM	false	Expressions	Exprs	Expresiones	Exprs	NumExpressionsCalculator
+method.halstead-bugs	Method	NONE	false	Halstead Bugs	HalBugs	Errores de Halstead	HalBugs	HalsteadMethodCalculator
+method.halstead-difficulty	Method	NONE	false	Halstead Difficulty	HalDiff	Dificultad de Halstead	HalDiff	HalsteadMethodCalculator
+method.halstead-effort	Method	NONE	false	Halstead Effort	HalEff	Esfuerzo de Halstead	HalEff	HalsteadMethodCalculator
+method.halstead-length	Method	NONE	false	Halstead Length	HalLen	Longitud de Halstead	HalLen	HalsteadMethodCalculator
+method.halstead-vocabulary	Method	NONE	false	Halstead Vocabulary	HalVoc	Vocabulario de Halstead	HalVoc	HalsteadMethodCalculator
+method.halstead-volume	Method	NONE	false	Halstead Volume	HalVol	Volumen de Halstead	HalVol	HalsteadMethodCalculator
+method.implementations	Method	NONE	false	Implementations	Impls	Implementaciones	Impls	NumImplementationsMethodCalculator
+method.iv	Method	SUM	false	Design Complexity	iv(G)	Complejidad de diseño	iv(G)	DesignComplexityCalculator
+method.jloc	Method	SUM	false	Javadoc Lines of Code	JLOC	Líneas de Javadoc	JLOC	JavadocLinesOfCodeMethodCalculator
+method.loc	Method	SUM	false	Lines of Code	LOC	Líneas de código	LOC	LinesOfCodeMethodCalculator
+method.loop-nesting-depth	Method	NONE	false	Loop Nesting Depth	LoopDepth	Profundidad de anidamiento de bucles	LoopDepth	LoopNestingDepthCalculator
+method.loop-statements	Method	SUM	false	Loop Statements	Loops	Sentencias de bucle	Loops	NumLoopsCalculator
+method.method-calls	Method	SUM	false	Method Calls	Calls	Llamadas a métodos	Calls	NumMethodCallsCalculator
+method.nbd	Method	NONE	false	Nested Block Depth	NBD	Profundidad de bloques anidados	NBD	NestingDepthCalculator
+method.ncloc	Method	SUM	false	Source Lines of Code	NCLOC	Líneas de código fuente	NCLOC	SourceLinesOfCodeMethodCalculator
+method.null-checks	Method	SUM	false	Null Checks	NullChecks	Comprobaciones de null	NullChecks	NumNullChecksCalculator
+method.overrides	Method	NONE	false	Overriding Methods	Overrides	Métodos que lo redefinen	Overrides	NumOverridesMethodCalculator
+method.parameters	Method	NONE	false	Parameters	Params	Parámetros	Params	NumParametersCalculator
+method.qcp-correctness	Method	NONE	false	QCP Correctness	QCPcor	Corrección (QCP)	QCPcor	QCPCorrectnessCalculator
+method.qcp-maintainability	Method	NONE	false	QCP Maintainability	QCPmnt	Mantenibilidad (QCP)	QCPmnt	QCPMaintainabilityCalculator
+method.qcp-reliability	Method	NONE	false	QCP Reliability	QCPrel	Fiabilidad (QCP)	QCPrel	QCPReliabilityCalculator
+method.return-points	Method	NONE	false	Return Points	Returns	Puntos de retorno	Returns	NumReturnPointsCalculator
+method.rloc	Method	RATIO	false	Relative Lines of Code	RLOC	Líneas de código relativas	RLOC	RelativeLinesOfCodeCalculator
+method.statements	Method	SUM	false	Statements	Stmts	Sentencias	Stmts	NumStatementsCalculator
+method.times-called	Method	NONE	false	Times Called	Called	Veces llamado	Called	NumTimesCalledCalculator
+method.times-called-product	Method	NONE	false	Times Called (product code)	CalledProd	Veces llamado (código de producto)	CalledProd	NumTimesCalledProductCalculator
+method.times-called-test	Method	NONE	false	Times Called (test code)	CalledTest	Veces llamado (código de test)	CalledTest	NumTimesCalledTestCalculator
+method.todo-comments	Method	SUM	false	TODO Comments	TODOs	Comentarios TODO	TODOs	TodoCommentCountMethodCalculator
+method.true-comment-ratio	Method	RATIO	false	True Comment Ratio	TrueCmtRatio	Proporción real de comentarios	TrueCmtRatio	TrueCommentRatioMethodCalculator
+method.type-casts	Method	SUM	false	Type Casts	Casts	Conversiones de tipo	Casts	NumTypeCastExpressionsCalculator
+method.type-parameters	Method	NONE	false	Type Parameters	TypeParams	Parámetros de tipo	TypeParams	NumTypeParametersCalculator
+module.abstract-classes	Module	SUM	false	Abstract Classes	AbsCls	Clases abstractas	AbsCls	ClassCountCalculator
+module.annotation-interfaces	Module	SUM	false	Annotation Types	AnnTypes	Tipos de anotación	AnnTypes	ClassCountCalculator
+module.cc-avg	Module	AVERAGE	false	Average Cyclomatic Complexity	CCavg	Complejidad ciclomática media	CCavg	AverageCyclomaticComplexityCalculator
+module.cc-total	Module	SUM	false	Total Cyclomatic Complexity	CCtotal	Complejidad ciclomática total	CCtotal	TotalCyclomaticComplexityCalculator
+module.classes	Module	SUM	false	Classes	Classes	Clases	Classes	ClassCountCalculator
+module.cloc	Module	SUM	false	Comment Lines of Code	CLOC	Líneas de comentarios	CLOC	CommentLinesCalculator
+module.comment-ratio	Module	RATIO	false	Comment Ratio	CmtRatio	Proporción de comentarios	CmtRatio	CommentRatioCalculator
+module.concrete-classes	Module	SUM	false	Concrete Classes	ConcCls	Clases concretas	ConcCls	ClassCountCalculator
+module.encapsulation-ratio	Module	RATIO	false	Encapsulation Ratio	EncRatio	Proporción de encapsulación	EncRatio	EncapsulationRatioCalculator
+module.enum-classes	Module	SUM	false	Enum Classes	Enums	Clases enum	Enums	ClassCountCalculator
+module.files	Module	SUM	false	Files	Files	Ficheros	Files	FileMeasureCalculator
+module.html-files	Module	SUM	false	HTML Files	HtmlFiles	Ficheros HTML	HtmlFiles	FileMeasureCalculator
+module.html-lines	Module	SUM	false	Lines of HTML	HtmlLOC	Líneas de HTML	HtmlLOC	FileMeasureCalculator
+module.interfaces	Module	SUM	false	Interfaces	Ifaces	Interfaces	Ifaces	ClassCountCalculator
+module.java-files	Module	SUM	false	Java Files	JavaFiles	Ficheros Java	JavaFiles	FileMeasureCalculator
+module.java-lines	Module	SUM	false	Lines of Java	JavaLOC	Líneas de Java	JavaLOC	FileMeasureCalculator
+module.javadoc-class-coverage	Module	RATIO	false	Javadoc Class Coverage	JdocClsCov	Cobertura de Javadoc en clases	JdocClsCov	PercentJavadocedCalculator
+module.javadoc-field-coverage	Module	RATIO	false	Javadoc Field Coverage	JdocFldCov	Cobertura de Javadoc en campos	JdocFldCov	PercentJavadocedCalculator
+module.javadoc-method-coverage	Module	RATIO	false	Javadoc Method Coverage	JdocMthCov	Cobertura de Javadoc en métodos	JdocMthCov	PercentJavadocedCalculator
+module.jloc	Module	SUM	false	Javadoc Lines of Code	JLOC	Líneas de Javadoc	JLOC	JavadocLinesCalculator
+module.kotlin-files	Module	SUM	false	Kotlin Files	KotlinFiles	Ficheros Kotlin	KotlinFiles	FileMeasureCalculator
+module.kotlin-lines	Module	SUM	false	Lines of Kotlin	KotlinLOC	Líneas de Kotlin	KotlinLOC	FileMeasureCalculator
+module.leaf-classes	Module	SUM	false	Leaf Classes	LeafCls	Clases hoja	LeafCls	ClassCountCalculator
+module.loc	Module	SUM	false	Lines of Code	LOC	Líneas de código	LOC	FileMeasureCalculator
+module.loc-product	Module	SUM	false	Lines of Code (product code)	LOCprod	Líneas de código (código de producto)	LOCprod	FileMeasureCalculator
+module.loc-test	Module	SUM	false	Lines of Code (test code)	LOCtest	Líneas de código (código de test)	LOCtest	FileMeasureCalculator
+module.methods	Module	SUM	false	Methods	Methods	Métodos	Methods	MethodCountCalculator
+module.ncloc	Module	SUM	false	Source Lines of Code	NCLOC	Líneas de código fuente	NCLOC	FileMeasureCalculator
+module.ncloc-product	Module	SUM	false	Source Lines of Code (product code)	NCLOCprod	Líneas de código fuente (código de producto)	NCLOCprod	FileMeasureCalculator
+module.ncloc-test	Module	SUM	false	Source Lines of Code (test code)	NCLOCtest	Líneas de código fuente (código de test)	NCLOCtest	FileMeasureCalculator
+module.product-classes	Module	SUM	false	Classes (product code)	ProdCls	Clases (código de producto)	ProdCls	ClassCountCalculator
+module.root-classes	Module	SUM	false	Root Classes	RootCls	Clases raíz	RootCls	ClassCountCalculator
+module.test-assertions	Module	SUM	false	Test Assertions	TestAsserts	Aserciones de test	TestAsserts	TestAssertCountCalculator
+module.test-cases	Module	SUM	false	Test Cases	TestCases	Casos de test	TestCases	ClassCountCalculator
+module.test-classes	Module	SUM	false	Test Classes	TestCls	Clases de test	TestCls	ClassCountCalculator
+module.test-methods	Module	SUM	false	Test Methods	TestMethods	Métodos de test	TestMethods	NumTestMethodsModuleCalculator
+module.test-ratio	Module	RATIO	false	Test Ratio	TestRatio	Proporción de test	TestRatio	TestRatioCalculator
+module.todo-comments	Module	SUM	false	TODO Comments	TODOs	Comentarios TODO	TODOs	FileMeasureCalculator
+module.top-level-classes	Module	SUM	false	Top-Level Classes	TopCls	Clases de primer nivel	TopCls	ClassCountCalculator
+module.top-level-interfaces	Module	SUM	false	Top-Level Interfaces	TopIfaces	Interfaces de primer nivel	TopIfaces	ClassCountCalculator
+module.true-comment-ratio	Module	RATIO	false	True Comment Ratio	TrueCmtRatio	Proporción real de comentarios	TrueCmtRatio	TrueCommentRatioCalculator
+module.xml-files	Module	SUM	false	XML Files	XmlFiles	Ficheros XML	XmlFiles	FileMeasureCalculator
+module.xml-lines	Module	SUM	false	Lines of XML	XmlLOC	Líneas de XML	XmlLOC	FileMeasureCalculator
+package-recursive.abstract-classes	Package	SUM recursive	false	Abstract Classes (recursive)	AbsCls_rec	Clases abstractas (recursivo)	AbsCls_rec	ClassCountCalculator
+package-recursive.annotation-interfaces	Package	SUM recursive	false	Annotation Types (recursive)	AnnTypes_rec	Tipos de anotación (recursivo)	AnnTypes_rec	ClassCountCalculator
+package-recursive.classes	Package	SUM recursive	false	Classes (recursive)	Classes_rec	Clases (recursivo)	Classes_rec	ClassCountCalculator
+package-recursive.cloc	Package	SUM recursive	false	Comment Lines of Code (recursive)	CLOC_rec	Líneas de comentarios (recursivo)	CLOC_rec	CommentLinesCalculator
+package-recursive.comment-ratio	Package	RATIO recursive	false	Comment Ratio (recursive)	CmtRatio_rec	Proporción de comentarios (recursivo)	CmtRatio_rec	CommentRatioCalculator
+package-recursive.concrete-classes	Package	SUM recursive	false	Concrete Classes (recursive)	ConcCls_rec	Clases concretas (recursivo)	ConcCls_rec	ClassCountCalculator
+package-recursive.enum-classes	Package	SUM recursive	false	Enum Classes (recursive)	Enums_rec	Clases enum (recursivo)	Enums_rec	ClassCountCalculator
+package-recursive.interfaces	Package	SUM recursive	false	Interfaces (recursive)	Ifaces_rec	Interfaces (recursivo)	Ifaces_rec	ClassCountCalculator
+package-recursive.javadoc-class-coverage	Package	RATIO recursive	false	Javadoc Class Coverage (recursive)	JdocClsCov_rec	Cobertura de Javadoc en clases (recursivo)	JdocClsCov_rec	PercentJavadocedCalculator
+package-recursive.javadoc-field-coverage	Package	RATIO recursive	false	Javadoc Field Coverage (recursive)	JdocFldCov_rec	Cobertura de Javadoc en campos (recursivo)	JdocFldCov_rec	PercentJavadocedCalculator
+package-recursive.javadoc-method-coverage	Package	RATIO recursive	false	Javadoc Method Coverage (recursive)	JdocMthCov_rec	Cobertura de Javadoc en métodos (recursivo)	JdocMthCov_rec	PercentJavadocedCalculator
+package-recursive.jloc	Package	SUM recursive	false	Javadoc Lines of Code (recursive)	JLOC_rec	Líneas de Javadoc (recursivo)	JLOC_rec	JavadocLinesCalculator
+package-recursive.leaf-classes	Package	SUM recursive	false	Leaf Classes (recursive)	LeafCls_rec	Clases hoja (recursivo)	LeafCls_rec	ClassCountCalculator
+package-recursive.loc	Package	SUM recursive	false	Lines of Code (recursive)	LOC_rec	Líneas de código (recursivo)	LOC_rec	FileMeasureCalculator
+package-recursive.loc-product	Package	SUM recursive	false	Lines of Code (product code) (recursive)	LOCprod_rec	Líneas de código (código de producto) (recursivo)	LOCprod_rec	FileMeasureCalculator
+package-recursive.loc-test	Package	SUM recursive	false	Lines of Code (test code) (recursive)	LOCtest_rec	Líneas de código (código de test) (recursivo)	LOCtest_rec	FileMeasureCalculator
+package-recursive.methods	Package	SUM recursive	false	Methods (recursive)	Methods_rec	Métodos (recursivo)	Methods_rec	MethodCountCalculator
+package-recursive.ncloc	Package	SUM recursive	false	Source Lines of Code (recursive)	NCLOC_rec	Líneas de código fuente (recursivo)	NCLOC_rec	FileMeasureCalculator
+package-recursive.ncloc-product	Package	SUM recursive	false	Source Lines of Code (product code) (recursive)	NCLOCprod_rec	Líneas de código fuente (código de producto) (recursivo)	NCLOCprod_rec	FileMeasureCalculator
+package-recursive.ncloc-test	Package	SUM recursive	false	Source Lines of Code (test code) (recursive)	NCLOCtest_rec	Líneas de código fuente (código de test) (recursivo)	NCLOCtest_rec	FileMeasureCalculator
+package-recursive.product-classes	Package	SUM recursive	false	Classes (product code) (recursive)	ProdCls_rec	Clases (código de producto) (recursivo)	ProdCls_rec	ClassCountCalculator
+package-recursive.root-classes	Package	SUM recursive	false	Root Classes (recursive)	RootCls_rec	Clases raíz (recursivo)	RootCls_rec	ClassCountCalculator
+package-recursive.test-assertions	Package	SUM recursive	false	Test Assertions (recursive)	TestAsserts_rec	Aserciones de test (recursivo)	TestAsserts_rec	TestAssertCountCalculator
+package-recursive.test-cases	Package	SUM recursive	false	Test Cases (recursive)	TestCases_rec	Casos de test (recursivo)	TestCases_rec	ClassCountCalculator
+package-recursive.test-classes	Package	SUM recursive	false	Test Classes (recursive)	TestCls_rec	Clases de test (recursivo)	TestCls_rec	ClassCountCalculator
+package-recursive.test-methods	Package	SUM recursive	false	Test Methods (recursive)	TestMethods_rec	Métodos de test (recursivo)	TestMethods_rec	MethodCountCalculator
+package-recursive.todo-comments	Package	SUM recursive	false	TODO Comments (recursive)	TODOs_rec	Comentarios TODO (recursivo)	TODOs_rec	FileMeasureCalculator
+package-recursive.top-level-classes	Package	SUM recursive	false	Top-Level Classes (recursive)	TopCls_rec	Clases de primer nivel (recursivo)	TopCls_rec	ClassCountCalculator
+package-recursive.top-level-interfaces	Package	SUM recursive	false	Top-Level Interfaces (recursive)	TopIfaces_rec	Interfaces de primer nivel (recursivo)	TopIfaces_rec	ClassCountCalculator
+package-recursive.true-comment-ratio	Package	RATIO recursive	false	True Comment Ratio (recursive)	TrueCmtRatio_rec	Proporción real de comentarios (recursivo)	TrueCmtRatio_rec	TrueCommentRatioCalculator
+package.a	Package	AVERAGE	false	Abstractness	A	Abstracción	A	AbstractnessCalculator
+package.abstract-classes	Package	SUM	false	Abstract Classes	AbsCls	Clases abstractas	AbsCls	ClassCountCalculator
+package.adjusted-level-order	Package	NONE	true	Adjusted Level Order	AdjLvlOrd	Orden de nivel ajustado	AdjLvlOrd	PackageDependencyCalculator
+package.annotation-interfaces	Package	SUM	false	Annotation Types	AnnTypes	Tipos de anotación	AnnTypes	ClassCountCalculator
+package.anonymous-classes	Package	SUM	false	Anonymous Classes	AnonCls	Clases anónimas	AnonCls	ClassCountCalculator
+package.ca	Package	NONE	true	Afferent Coupling	Ca	Acoplamiento aferente	Ca	AfferentCouplingCalculator
+package.cc-avg	Package	AVERAGE	false	Average Cyclomatic Complexity	CCavg	Complejidad ciclomática media	CCavg	AverageCyclomaticComplexityCalculator
+package.cc-total	Package	SUM	false	Total Cyclomatic Complexity	CCtotal	Complejidad ciclomática total	CCtotal	TotalCyclomaticComplexityCalculator
+package.ce	Package	NONE	true	Efferent Coupling	Ce	Acoplamiento eferente	Ce	EfferentCouplingCalculator
+package.classes	Package	SUM	false	Classes	Classes	Clases	Classes	ClassCountCalculator
+package.cloc	Package	SUM	false	Comment Lines of Code	CLOC	Líneas de comentarios	CLOC	CommentLinesCalculator
+package.comment-ratio	Package	RATIO	false	Comment Ratio	CmtRatio	Proporción de comentarios	CmtRatio	CommentRatioCalculator
+package.concrete-classes	Package	SUM	false	Concrete Classes	ConcCls	Clases concretas	ConcCls	ClassCountCalculator
+package.cyclic-dependencies	Package	NONE	true	Cyclic Dependencies	CycDeps	Dependencias cíclicas	CycDeps	PackageDependencyCalculator
+package.d	Package	AVERAGE	true	Distance from the Main Sequence	D	Distancia a la secuencia principal	D	DistanceCalculator
+package.dependent-packages	Package	NONE	true	Dependent Packages	DepPkgs	Paquetes dependientes	DepPkgs	PackageDependencyCalculator
+package.encapsulation-ratio	Package	RATIO	false	Encapsulation Ratio	EncRatio	Proporción de encapsulación	EncRatio	EncapsulationRatioCalculator
+package.enum-classes	Package	SUM	false	Enum Classes	Enums	Clases enum	Enums	ClassCountCalculator
+package.i	Package	AVERAGE	true	Instability	I	Inestabilidad	I	InstabilityCalculator
+package.interfaces	Package	SUM	false	Interfaces	Ifaces	Interfaces	Ifaces	ClassCountCalculator
+package.javadoc-class-coverage	Package	RATIO	false	Javadoc Class Coverage	JdocClsCov	Cobertura de Javadoc en clases	JdocClsCov	PercentJavadocedCalculator
+package.javadoc-field-coverage	Package	RATIO	false	Javadoc Field Coverage	JdocFldCov	Cobertura de Javadoc en campos	JdocFldCov	PercentJavadocedCalculator
+package.javadoc-method-coverage	Package	RATIO	false	Javadoc Method Coverage	JdocMthCov	Cobertura de Javadoc en métodos	JdocMthCov	PercentJavadocedCalculator
+package.jloc	Package	SUM	false	Javadoc Lines of Code	JLOC	Líneas de Javadoc	JLOC	JavadocLinesCalculator
+package.lambdas	Package	SUM	false	Lambda Expressions	Lambdas	Expresiones lambda	Lambdas	NumLambdasPackageCalculator
+package.leaf-classes	Package	SUM	false	Leaf Classes	LeafCls	Clases hoja	LeafCls	ClassCountCalculator
+package.level-order	Package	NONE	true	Level Order	LvlOrd	Orden de nivel	LvlOrd	PackageDependencyCalculator
+package.loc	Package	SUM	false	Lines of Code	LOC	Líneas de código	LOC	FileMeasureCalculator
+package.loc-product	Package	SUM	false	Lines of Code (product code)	LOCprod	Líneas de código (código de producto)	LOCprod	FileMeasureCalculator
+package.loc-test	Package	SUM	false	Lines of Code (test code)	LOCtest	Líneas de código (código de test)	LOCtest	FileMeasureCalculator
+package.methods	Package	SUM	false	Methods	Methods	Métodos	Methods	MethodCountCalculator
+package.ncloc	Package	SUM	false	Source Lines of Code	NCLOC	Líneas de código fuente	NCLOC	FileMeasureCalculator
+package.ncloc-product	Package	SUM	false	Source Lines of Code (product code)	NCLOCprod	Líneas de código fuente (código de producto)	NCLOCprod	FileMeasureCalculator
+package.ncloc-test	Package	SUM	false	Source Lines of Code (test code)	NCLOCtest	Líneas de código fuente (código de test)	NCLOCtest	FileMeasureCalculator
+package.package-dependencies	Package	NONE	true	Package Dependencies	PkgDeps	Dependencias de paquetes	PkgDeps	PackageDependencyCalculator
+package.product-classes	Package	SUM	false	Classes (product code)	ProdCls	Clases (código de producto)	ProdCls	ClassCountCalculator
+package.root-classes	Package	SUM	false	Root Classes	RootCls	Clases raíz	RootCls	ClassCountCalculator
+package.test-assertions	Package	SUM	false	Test Assertions	TestAsserts	Aserciones de test	TestAsserts	TestAssertCountCalculator
+package.test-cases	Package	SUM	false	Test Cases	TestCases	Casos de test	TestCases	ClassCountCalculator
+package.test-classes	Package	SUM	false	Test Classes	TestCls	Clases de test	TestCls	ClassCountCalculator
+package.test-methods	Package	SUM	false	Test Methods	TestMethods	Métodos de test	TestMethods	MethodCountCalculator
+package.test-ratio	Package	RATIO	false	Test Ratio	TestRatio	Proporción de test	TestRatio	TestRatioCalculator
+package.todo-comments	Package	SUM	false	TODO Comments	TODOs	Comentarios TODO	TODOs	FileMeasureCalculator
+package.top-level-classes	Package	SUM	false	Top-Level Classes	TopCls	Clases de primer nivel	TopCls	ClassCountCalculator
+package.top-level-interfaces	Package	SUM	false	Top-Level Interfaces	TopIfaces	Interfaces de primer nivel	TopIfaces	ClassCountCalculator
+package.transitive-dependent-packages	Package	NONE	true	Transitive Dependent Packages	TransDepPkgs	Paquetes dependientes transitivos	TransDepPkgs	PackageDependencyCalculator
+package.transitive-package-dependencies	Package	NONE	true	Transitive Package Dependencies	TransPkgDeps	Dependencias transitivas de paquetes	TransPkgDeps	PackageDependencyCalculator
+package.true-comment-ratio	Package	RATIO	false	True Comment Ratio	TrueCmtRatio	Proporción real de comentarios	TrueCmtRatio	TrueCommentRatioCalculator
+project.abstract-classes	Project	SUM	false	Abstract Classes	AbsCls	Clases abstractas	AbsCls	ClassCountCalculator
+project.ahf	Project	RATIO	false	Attribute Hiding Factor	AHF	Factor de ocultación de atributos	AHF	AttributeHidingFactorProjectCalculator
+project.aif	Project	RATIO	false	Attribute Inheritance Factor	AIF	Factor de herencia de atributos	AIF	AttributeInheritanceFactorProjectCalculator
+project.annotation-interfaces	Project	SUM	false	Annotation Types	AnnTypes	Tipos de anotación	AnnTypes	ClassCountCalculator
+project.cc-avg	Project	AVERAGE	false	Average Cyclomatic Complexity	CCavg	Complejidad ciclomática media	CCavg	AverageCyclomaticComplexityCalculator
+project.cc-total	Project	SUM	false	Total Cyclomatic Complexity	CCtotal	Complejidad ciclomática total	CCtotal	TotalCyclomaticComplexityCalculator
+project.cf	Project	RATIO	true	Coupling Factor	CF	Factor de acoplamiento	CF	CouplingFactorProjectCalculator
+project.classes	Project	SUM	false	Classes	Classes	Clases	Classes	ClassCountCalculator
+project.cloc	Project	SUM	false	Comment Lines of Code	CLOC	Líneas de comentarios	CLOC	CommentLinesCalculator
+project.comment-ratio	Project	RATIO	false	Comment Ratio	CmtRatio	Proporción de comentarios	CmtRatio	CommentRatioCalculator
+project.concrete-classes	Project	SUM	false	Concrete Classes	ConcCls	Clases concretas	ConcCls	ClassCountCalculator
+project.enum-classes	Project	SUM	false	Enum Classes	Enums	Clases enum	Enums	ClassCountCalculator
+project.files	Project	SUM	false	Files	Files	Ficheros	Files	FileMeasureCalculator
+project.html-files	Project	SUM	false	HTML Files	HtmlFiles	Ficheros HTML	HtmlFiles	FileMeasureCalculator
+project.html-lines	Project	SUM	false	Lines of HTML	HtmlLOC	Líneas de HTML	HtmlLOC	FileMeasureCalculator
+project.interfaces	Project	SUM	false	Interfaces	Ifaces	Interfaces	Ifaces	ClassCountCalculator
+project.java-files	Project	SUM	false	Java Files	JavaFiles	Ficheros Java	JavaFiles	FileMeasureCalculator
+project.java-lines	Project	SUM	false	Lines of Java	JavaLOC	Líneas de Java	JavaLOC	FileMeasureCalculator
+project.javadoc-class-coverage	Project	RATIO	false	Javadoc Class Coverage	JdocClsCov	Cobertura de Javadoc en clases	JdocClsCov	PercentJavadocedCalculator
+project.javadoc-field-coverage	Project	RATIO	false	Javadoc Field Coverage	JdocFldCov	Cobertura de Javadoc en campos	JdocFldCov	PercentJavadocedCalculator
+project.javadoc-method-coverage	Project	RATIO	false	Javadoc Method Coverage	JdocMthCov	Cobertura de Javadoc en métodos	JdocMthCov	PercentJavadocedCalculator
+project.jloc	Project	SUM	false	Javadoc Lines of Code	JLOC	Líneas de Javadoc	JLOC	JavadocLinesCalculator
+project.kotlin-files	Project	SUM	false	Kotlin Files	KotlinFiles	Ficheros Kotlin	KotlinFiles	FileMeasureCalculator
+project.kotlin-lines	Project	SUM	false	Lines of Kotlin	KotlinLOC	Líneas de Kotlin	KotlinLOC	FileMeasureCalculator
+project.leaf-classes	Project	SUM	false	Leaf Classes	LeafCls	Clases hoja	LeafCls	ClassCountCalculator
+project.loc	Project	SUM	false	Lines of Code	LOC	Líneas de código	LOC	FileMeasureCalculator
+project.loc-product	Project	SUM	false	Lines of Code (product code)	LOCprod	Líneas de código (código de producto)	LOCprod	FileMeasureCalculator
+project.loc-test	Project	SUM	false	Lines of Code (test code)	LOCtest	Líneas de código (código de test)	LOCtest	FileMeasureCalculator
+project.methods	Project	SUM	false	Methods	Methods	Métodos	Methods	MethodCountCalculator
+project.mhf	Project	RATIO	false	Method Hiding Factor	MHF	Factor de ocultación de métodos	MHF	MethodHidingFactorProjectCalculator
+project.mif	Project	RATIO	false	Method Inheritance Factor	MIF	Factor de herencia de métodos	MIF	MethodInheritanceFactorProjectCalculator
+project.modules	Project	SUM	false	Modules	Modules	Módulos	Modules	NumModulesInProjectCalculator
+project.ncloc	Project	SUM	false	Source Lines of Code	NCLOC	Líneas de código fuente	NCLOC	FileMeasureCalculator
+project.ncloc-product	Project	SUM	false	Source Lines of Code (product code)	NCLOCprod	Líneas de código fuente (código de producto)	NCLOCprod	FileMeasureCalculator
+project.ncloc-test	Project	SUM	false	Source Lines of Code (test code)	NCLOCtest	Líneas de código fuente (código de test)	NCLOCtest	FileMeasureCalculator
+project.packages	Project	SUM	false	Packages	Packages	Paquetes	Packages	NumPackagesCalculator
+project.pf	Project	RATIO	false	Polymorphism Factor	PF	Factor de polimorfismo	PF	PolymorphismFactorProjectCalculator
+project.product-classes	Project	SUM	false	Classes (product code)	ProdCls	Clases (código de producto)	ProdCls	ClassCountCalculator
+project.root-classes	Project	SUM	false	Root Classes	RootCls	Clases raíz	RootCls	ClassCountCalculator
+project.test-assertions	Project	SUM	false	Test Assertions	TestAsserts	Aserciones de test	TestAsserts	TestAssertCountCalculator
+project.test-cases	Project	SUM	false	Test Cases	TestCases	Casos de test	TestCases	ClassCountCalculator
+project.test-classes	Project	SUM	false	Test Classes	TestCls	Clases de test	TestCls	ClassCountCalculator
+project.test-methods	Project	SUM	false	Test Methods	TestMethods	Métodos de test	TestMethods	MethodCountCalculator
+project.test-ratio	Project	RATIO	false	Test Ratio	TestRatio	Proporción de test	TestRatio	TestRatioCalculator
+project.todo-comments	Project	SUM	false	TODO Comments	TODOs	Comentarios TODO	TODOs	FileMeasureCalculator
+project.top-level-classes	Project	SUM	false	Top-Level Classes	TopCls	Clases de primer nivel	TopCls	ClassCountCalculator
+project.top-level-interfaces	Project	SUM	false	Top-Level Interfaces	TopIfaces	Interfaces de primer nivel	TopIfaces	ClassCountCalculator
+project.true-comment-ratio	Project	RATIO	false	True Comment Ratio	TrueCmtRatio	Proporción real de comentarios	TrueCmtRatio	TrueCommentRatioCalculator
+project.xml-files	Project	SUM	false	XML Files	XmlFiles	Ficheros XML	XmlFiles	FileMeasureCalculator
+project.xml-lines	Project	SUM	false	Lines of XML	XmlLOC	Líneas de XML	XmlLOC	FileMeasureCalculator

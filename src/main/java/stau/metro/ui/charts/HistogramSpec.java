@@ -1,0 +1,174 @@
+package stau.metro.ui.charts;
+
+import org.jetbrains.annotations.NotNull;
+import stau.metro.i18n.MetroBundle;
+import stau.metro.thresholds.Limit;
+import stau.metro.thresholds.Severity;
+
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import static stau.metro.ui.charts.SpecSupport.*;
+
+/**
+ * Stacked histogram of the distribution tab, with one dashed line per threshold.
+ */
+final class HistogramSpec {
+
+    private static final List<Severity> STACK = List.of(Severity.OK, Severity.WARNING, Severity.ERROR, Severity.NONE);
+    private static final double HEADROOM = 1.2;
+    private static final double LABEL_TOP = 1.18;
+    private static final double LABEL_STEP = 0.08;
+    private static final double COUNT_GAP = 0.01;
+    private static final int X_TICKS = 8;
+
+    private HistogramSpec() {
+    }
+
+    static @NotNull Map<String, Object> build(@NotNull ChartData data, @NotNull Binning.Result bins) {
+        final boolean percent = data.isRatio();
+        final List<Object> xmin = list();
+        final List<Object> xmax = list();
+        final List<Object> ymin = list();
+        final List<Object> ymax = list();
+        final List<Object> zone = list();
+        final List<Object> tip = list();
+        final List<Object> countX = list();
+        final List<Object> countY = list();
+        final List<Object> countLabel = list();
+        double top = 1;
+        final RangeLabels labels = new RangeLabels(data, bins);
+        for (Binning.Bin bin : bins.bins()) {
+            double base = 0;
+            for (Severity severity : STACK) {
+                final int count = bin.count(severity);
+                if (count == 0) {
+                    continue;
+                }
+                xmin.add(bin.lower());
+                xmax.add(bin.upper());
+                ymin.add(base);
+                ymax.add(base + count);
+                zone.add(severity.name());
+                tip.add(tip(labels.label(bin), severity, count, bin.total()));
+                base += count;
+            }
+            if (bin.total() > 0) {
+                countX.add((bin.lower() + bin.upper()) / 2);
+                countY.add((double) bin.total());
+                countLabel.add(AxisTicks.formatCount(bin.total()));
+            }
+            top = Math.max(top, bin.total());
+        }
+        final List<Object> layers = list(
+                map("geom", "rect",
+                        "data", map("xmin", xmin, "xmax", xmax, "ymin", ymin, "ymax", ymax, "zone", zone, "tip", tip),
+                        "mapping", map("xmin", "xmin", "xmax", "xmax", "ymin", "ymin", "ymax", "ymax", "fill", "zone"),
+                        "color", ChartTheme.background(), "size", 0.5,
+                        "tooltips", tipTooltips()),
+                counts(map("x", countX, "y", countY, "label", countLabel), top * COUNT_GAP));
+        double xMin = bins.min();
+        double xMax = bins.max();
+        for (Limit limit : data.limits()) {
+            xMin = Math.min(xMin, Binning.linePosition(limit, bins));
+            xMax = Math.max(xMax, Binning.linePosition(limit, bins));
+        }
+        layers.addAll(limitLines(data.limits(), limit -> Binning.linePosition(limit, bins),
+                limit -> ChartTexts.limit(limit, percent), xMin, xMax, top * LABEL_TOP, top * LABEL_STEP));
+        return plot(layers, list(
+                scale("x", ChartTexts.axisTitle(data.metric()),
+                        AxisTicks.of(xMin, xMax, X_TICKS, bins.integral(), percent)),
+                countScale(ChartTexts.elements(data.metric().getLevel()), top * HEADROOM),
+                fill(presentZones(data))));
+    }
+
+    private static Set<Severity> presentZones(ChartData data) {
+        final Set<Severity> present = EnumSet.noneOf(Severity.class);
+        if (data.hasThresholds()) {
+            for (ChartElement element : data.valued()) {
+                present.add(element.currentZone());
+            }
+        }
+        present.retainAll(ZoneCounts.ZONES);
+        return present;
+    }
+
+    // The colours stay those of the three zones; only the legend (breaks and labels) is limited to the present ones.
+    private static Map<String, Object> fill(Set<Severity> present) {
+        if (present.isEmpty()) {
+            return map("aesthetic", "fill", "name", "", "values", list(ChartTheme.zoneHex(Severity.NONE)),
+                    "limits", list(Severity.NONE.name()), "guide", "none");
+        }
+        final List<Object> values = list();
+        final List<Object> limits = list();
+        final List<Object> breaks = list();
+        final List<Object> labels = list();
+        for (Severity severity : ZoneCounts.ZONES) {
+            values.add(ChartTheme.zoneHex(severity));
+            limits.add(severity.name());
+            if (present.contains(severity)) {
+                breaks.add(severity.name());
+                labels.add(ChartTexts.zone(severity));
+            }
+        }
+        return map("aesthetic", "fill", "name", "", "values", values, "limits", limits, "breaks", breaks,
+                "labels", labels);
+    }
+
+    private static String tip(String range, Severity zone, int count, int binTotal) {
+        final String total = AxisTicks.formatCount(binTotal);
+        return zone == Severity.NONE
+                ? MetroBundle.message("charts.histogram.tip", range, total)
+                : MetroBundle.message("charts.histogram.tip.zone", range, total, ChartTexts.zone(zone),
+                AxisTicks.formatCount(count));
+    }
+
+    /**
+     * The range each bar shows. The bars keep their edges, which are those of the counting; the text trims the first
+     * and the last to the real minimum and maximum (0 and 100 % for a ratio), and with whole numbers starts each range
+     * after the edge that closes the previous one: "6–10", "11–15".
+     */
+    private static final class RangeLabels {
+
+        private final Binning.Result bins;
+        private final boolean percent;
+        private final boolean closedAbove;
+        private final double min;
+        private final double max;
+
+        RangeLabels(ChartData data, Binning.Result bins) {
+            this.bins = bins;
+            percent = data.isRatio();
+            closedAbove = Binning.closedAbove(data.limits());
+            min = percent ? 0 : data.valued().stream().mapToDouble(ChartElement::current).min().orElse(0);
+            max = percent ? 1 : data.valued().stream().mapToDouble(ChartElement::current).max().orElse(0);
+        }
+
+        String label(Binning.Bin bin) {
+            final double width = bin.upper() - bin.lower();
+            if (bins.unitBins()) {
+                return AxisTicks.format((bin.lower() + bin.upper()) / 2, percent);
+            }
+            double lower = bin.lower();
+            double upper = bin.upper();
+            if (bins.integral() && Binning.isWhole(lower) && Binning.isWhole(upper)) {
+                if (closedAbove) {
+                    lower++;
+                } else {
+                    upper--;
+                }
+            }
+            if (bin == bins.bins().get(0)) {
+                lower = Math.max(lower, min);
+            }
+            if (bin == bins.bins().get(bins.bins().size() - 1)) {
+                upper = Math.min(upper, max);
+            }
+            return lower >= upper
+                    ? AxisTicks.format(lower, percent, width)
+                    : AxisTicks.format(lower, percent, width) + "–" + AxisTicks.format(upper, percent, width);
+        }
+    }
+}

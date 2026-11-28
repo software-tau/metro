@@ -1,0 +1,9 @@
+<METRICS_PROFILE name="a&lt;b &amp; &quot;c&quot; 'd' é">
+  <METRIC metricId="package.a" enabled="true" errorAbove="off" warnBelow="12.5" />
+  <METRIC metricId="package-recursive.loc" enabled="true" warnAbove="off" errorAbove="16.5" errorBelow="off" />
+  <METRIC metricId="interface.iso" enabled="false" errorAbove="off" warnBelow="15.5" />
+  <METRIC metricId="class.mpc" enabled="false" warnAbove="17.5" warnBelow="off" errorBelow="17.5" />
+  <METRIC metricId="method.cloc" enabled="false" warnAbove="off" errorAbove="13.5" errorBelow="off" />
+  <METRIC metricId="method.iv" enabled="true" warnAbove="14.5" warnBelow="off" errorBelow="14.5" />
+  <METRIC metricId="NoSuchMetric" enabled="true" warnAbove="7.0" errorBelow="off" />
+</METRICS_PROFILE>

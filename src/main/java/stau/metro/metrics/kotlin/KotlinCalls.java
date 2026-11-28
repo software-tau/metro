@@ -1,0 +1,159 @@
+package stau.metro.metrics.kotlin;
+
+import com.intellij.psi.PsiClass;
+import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiRecursiveElementWalkingVisitor;
+import com.intellij.psi.util.PsiTreeUtil;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.kotlin.lexer.KtTokens;
+import org.jetbrains.kotlin.psi.KtAnnotationEntry;
+import org.jetbrains.kotlin.psi.KtBinaryExpression;
+import org.jetbrains.kotlin.psi.KtCallExpression;
+import org.jetbrains.kotlin.psi.KtClass;
+import org.jetbrains.kotlin.psi.KtClassBody;
+import org.jetbrains.kotlin.psi.KtClassOrObject;
+import org.jetbrains.kotlin.psi.KtConstructorDelegationCall;
+import org.jetbrains.kotlin.psi.KtDeclaration;
+import org.jetbrains.kotlin.psi.KtEnumEntry;
+import org.jetbrains.kotlin.psi.KtObjectLiteralExpression;
+import org.jetbrains.kotlin.psi.KtPrimaryConstructor;
+import org.jetbrains.kotlin.psi.KtSuperTypeCallEntry;
+import org.jetbrains.kotlin.psi.KtSuperTypeListEntry;
+
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+/// What is written as a call in Kotlin code, by the table "Qué es una llamada" of the design. [#isCall] and
+/// [#inMethod] read the tree only; [#messagesOf] and [#responseOf] resolve through [KotlinTargets]. The walks use no
+/// recursion.
+final class KotlinCalls {
+
+    private KotlinCalls() {
+    }
+
+    /// Whether the element is a call: a `KtCallExpression`; a binary expression whose operation is a named infix
+    /// function; a `this(...)` or `super(...)` written in a secondary constructor (not the implicit one); or the
+    /// supertype constructor call of a class header that has arguments. Never one inside an annotation, nor the
+    /// arguments of an enum entry (`A(1)`), which in Java is an enum constant and neither a call nor a `new`.
+    static boolean isCall(@NotNull PsiElement element) {
+        final boolean call = switch (element) {
+            case KtCallExpression ignored -> true;
+            case KtBinaryExpression binary -> binary.getOperationToken() == KtTokens.IDENTIFIER;
+            case KtConstructorDelegationCall delegation -> !delegation.isImplicit();
+            case KtSuperTypeCallEntry entry -> !entry.getValueArguments().isEmpty() && !isOfEnumEntry(entry);
+            default -> false;
+        };
+        return call && PsiTreeUtil.getParentOfType(element, KtAnnotationEntry.class) == null;
+    }
+
+    /// `method.method-calls`: the calls of the code of the method row, lambdas, local functions and object
+    /// expressions included; an object expression is one call and its supertype constructor call is not another.
+    static int inMethod(@NotNull KtDeclaration method) {
+        final int[] count = {0};
+        method.accept(new PsiRecursiveElementWalkingVisitor() {
+            @Override
+            public void visitElement(@NotNull PsiElement element) {
+                if (element instanceof KtObjectLiteralExpression) {
+                    count[0]++;
+                } else if (isCall(element) && !isOfObjectExpression(element)) {
+                    count[0]++;
+                }
+                super.visitElement(element);
+            }
+        });
+        return count[0];
+    }
+
+    /// `class.mpc`: the calls of the code of the class that do not create an object. The code is that of "Código
+    /// de cada clase" of the design: with its local classes, object expressions and enum entries, without its
+    /// nested classes with a row. `this(...)`, `super(...)` and a supertype call with arguments count.
+    ///
+    /// As `MessagePassingCouplingClassCalculator` does for Java, which counts the method calls and not the `new`: a
+    /// call expression whose name is a constructor or a class does not count, one that does not resolve does (Java
+    /// counts every call written). An object expression is a `new` and does not count, nor its supertype call.
+    static int messagesOf(@NotNull KtClassOrObject aClass) {
+        final Set<KtClassOrObject> nested = Set.copyOf(KotlinRows.innerClassesWithRow(aClass));
+        final int[] count = {0};
+        aClass.accept(new PsiRecursiveElementWalkingVisitor() {
+            @Override
+            public void visitElement(@NotNull PsiElement element) {
+                if (element instanceof KtClassOrObject inner && nested.contains(inner)) {
+                    return;
+                }
+                if (isCall(element) && !isOfObjectExpression(element)
+                        && !(element instanceof KtCallExpression && KotlinTargets.createsObject(element))) {
+                    count[0]++;
+                }
+                super.visitElement(element);
+            }
+        });
+        return count[0];
+    }
+
+    /// `class.rfc`: the method rows of the class, its primary constructor if written, and the distinct targets
+    /// ([KotlinTargets#called]) of the calls of its own code: not that of its local classes, object expressions,
+    /// enum entry bodies or nested classes; that of its lambdas, local functions and enum entry arguments, yes.
+    ///
+    /// As `ResponseForClassCalculator` does for Java, which enters the class itself only: any target that resolves
+    /// counts, also one of a library; a call that does not resolve adds nothing; the call of a class without a
+    /// written constructor adds the class. An object expression is the `new A(1) { }` of Java: the supertype call of
+    /// its header adds the constructor of its base, or the base if it has no written constructor, with arguments or
+    /// not; an interface it implements (no call) adds nothing. An interface is never in the response: a SAM
+    /// constructor (`Runnable { }`) is a call, but it adds nothing, as a lambda of Java.
+    static int responseOf(@NotNull KtClassOrObject aClass) {
+        final Set<PsiElement> response = new HashSet<>(KotlinRows.methodsOf(aClass));
+        final KtPrimaryConstructor primary = aClass.getPrimaryConstructor();
+        if (primary != null) {
+            response.add(primary);
+        }
+        aClass.accept(new PsiRecursiveElementWalkingVisitor() {
+            @Override
+            public void visitElement(@NotNull PsiElement element) {
+                if (element instanceof KtObjectLiteralExpression object) {
+                    // the `new A(1) { }` of Java: only the supertype call of its header, with arguments or not
+                    for (final KtSuperTypeListEntry entry : object.getObjectDeclaration().getSuperTypeListEntries()) {
+                        if (entry instanceof KtSuperTypeCallEntry call) {
+                            addResponse(response, KotlinTargets.called(call));
+                        }
+                    }
+                    return;
+                }
+                if (element instanceof KtClassBody && element.getParent() instanceof KtEnumEntry entry
+                        && entry != aClass) {
+                    return;   // the body of an enum entry is not code of the enum; its arguments are, as in Java
+                }
+                if (element != aClass && element instanceof KtClassOrObject && !(element instanceof KtEnumEntry)) {
+                    return;
+                }
+                if (isCall(element)) {
+                    addResponse(response, KotlinTargets.called(element));
+                }
+                super.visitElement(element);
+            }
+        });
+        return response.size();
+    }
+
+    // The targets that are not an interface, as Java never adds one (that of a SAM constructor, `Runnable { }`)
+    private static void addResponse(Set<PsiElement> response, List<PsiElement> targets) {
+        for (final PsiElement target : targets) {
+            if (!(target instanceof PsiClass psiClass && psiClass.isInterface()
+                    || target instanceof KtClass ktClass && ktClass.isInterface())) {
+                response.add(target);
+            }
+        }
+    }
+
+    // The supertype call of an enum entry, under its initializer list
+    private static boolean isOfEnumEntry(KtSuperTypeCallEntry call) {
+        return call.getParent() != null && call.getParent().getParent() instanceof KtEnumEntry;
+    }
+
+    // The supertype call of the header of an object expression: the expression counts for it
+    static boolean isOfObjectExpression(PsiElement call) {
+        return call instanceof KtSuperTypeCallEntry && call.getParent() != null
+                && call.getParent().getParent() != null
+                && call.getParent().getParent().getParent() instanceof KtObjectLiteralExpression;
+    }
+}

@@ -1,0 +1,289 @@
+package stau.metro.ui.results;
+
+import com.intellij.analysis.AnalysisScope;
+import com.intellij.openapi.actionSystem.ActionUpdateThread;
+import com.intellij.openapi.actionSystem.AnAction;
+import com.intellij.openapi.actionSystem.AnActionEvent;
+import com.intellij.openapi.project.DumbAware;
+import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.testFramework.TestActionEvent;
+import com.intellij.ui.content.Content;
+import stau.metro.core.MetricLevel;
+import stau.metro.i18n.StauLocale;
+import stau.metro.metrics.methods.MethodMetrics;
+import stau.metro.metrics.project.ProjectMetrics;
+import stau.metro.profile.MetricInstance;
+import stau.metro.profile.MetricsProfile;
+import stau.metro.profile.MetricsProfileRepository;
+import stau.metro.profile.Side;
+import stau.metro.profile.ThresholdLevel;
+import stau.metro.profile.ThresholdSetting;
+import stau.metro.run.MetricsRun;
+import stau.metro.run.TimeStamp;
+import stau.metro.testutil.Profiles;
+
+import javax.swing.*;
+
+import static stau.metro.testutil.Languages.english;
+import static stau.metro.testutil.Languages.spanish;
+
+import java.beans.PropertyChangeListener;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+public class MetricsViewTest extends MetricsViewTestCase {
+
+    public void testUpdateAfterLanguageSwitchTranslatesTheContentTitle() {
+        final AnalysisScope scope = new AnalysisScope(getProject());
+        final MetricsView view = StauLocale.withOverride(Locale.ENGLISH, () -> {
+            final MetricsView created = new MetricsView(getProject());
+            created.show(sampleRun(), new MetricsProfile("p", List.of()), scope, false);
+            return created;
+        });
+        assertTrue(contentManager().getContents()[0].getDisplayName(),
+                contentManager().getContents()[0].getDisplayName().startsWith("Profile: p · "));
+
+        spanish(() -> {
+            view.update(sampleRun());
+        });
+        assertTrue(contentManager().getContents()[0].getDisplayName(),
+                contentManager().getContents()[0].getDisplayName().startsWith("Perfil: p · "));
+    }
+
+    // U-11: Update keeps saying which snapshot the cells are compared with
+    public void testUpdateWithASnapshotShownKeepsTheComparisonInTheTitle() {
+        english(() -> {
+            final MetricsView view = new MetricsView(getProject());
+            view.show(sampleRun(), new MetricsProfile("p", List.of()), new AnalysisScope(getProject()), false);
+            final MetricsRun snapshot = sampleRun();
+            snapshot.setTimestamp(new TimeStamp("Sat, 14 Nov 2026 12:00:00 UTC"));
+            view.reloadAsDiff(snapshot);
+
+            view.update(sampleRun());
+
+            final String title = contentManager().getContents()[0].getDisplayName();
+            assertTrue(title, title.contains(" · Snapshot from: Sat, 14 Nov 2026 ") && title.contains(" · Run at: "));
+        });
+    }
+
+    // U-13: the date of the title follows the language of the plugin
+    public void testTheTitleShowsTheDateInThePluginLanguage() {
+        spanish(() -> {
+            final MetricsRun run = sampleRun();
+            run.setTimestamp(new TimeStamp("Sat, 14 Nov 2026 12:00:00 UTC"));
+            new MetricsView(getProject()).show(run, new MetricsProfile("p", List.of()),
+                    new AnalysisScope(getProject()), false);
+            final String title = contentManager().getContents()[0].getDisplayName();
+            assertTrue(title, title.contains(" · Ejecuci\u00f3n: s\u00e1b, 14 nov 2026 "));
+        });
+    }
+
+    // U-13: the project row is painted in the language of the plugin; its key does not change
+    public void testTheProjectRowIsShownInThePluginLanguage() {
+        spanish(() -> {
+            final MetricsRun run = sampleRun();
+            run.record(ProjectMetrics.LINES_OF_CODE, getProject(), 10.0);
+            final MetricsView view = new MetricsView(getProject());
+            view.show(run, new MetricsProfile("p", List.of()), new AnalysisScope(getProject()), false);
+            final MetricTableModel model = (MetricTableModel) view.getMetricsDisplay()
+                    .getTable(MetricLevel.PROJECT).getModel();
+
+            assertEquals("project", model.getValueAt(0, model.getElementColumn()));
+            assertEquals("Proyecto", model.getElementText(0, "project"));
+        });
+    }
+
+    private static boolean enabled(AnAction action) {
+        final AnActionEvent event = TestActionEvent.createTestEvent(action);
+        action.update(event);
+        return event.getPresentation().isEnabled();
+    }
+
+    // D-02: like its sibling actions, Remove Diff reads Swing state and so declares the EDT
+    public void testRemoveDiffActionUpdatesOnTheEdt() throws NoSuchMethodException {
+        // The platform default is already the EDT, so the declaration itself is what is checked
+        assertEquals(RemoveDiffAction.class,
+                RemoveDiffAction.class.getMethod("getActionUpdateThread").getDeclaringClass());
+        final MetricsView view = new MetricsView(getProject());
+        assertEquals(ActionUpdateThread.EDT, new RemoveDiffAction(view).getActionUpdateThread());
+    }
+
+    // U-04: while a recalculation of the view is running neither Update nor Update with Differences starts another
+    public void testUpdatesAreDisabledWhileTheViewIsCalculating() {
+        final MetricsView view = new MetricsView(getProject());
+        view.show(sampleRun(), new MetricsProfile("p", List.of()), new AnalysisScope(getProject()), false);
+        final AnAction update = new UpdateMetricsViewAction(view, getProject());
+        final AnAction updateWithDiff = new UpdateWithDiffAction(view, getProject());
+        assertEquals(ActionUpdateThread.EDT, update.getActionUpdateThread());
+        assertEquals(ActionUpdateThread.EDT, updateWithDiff.getActionUpdateThread());
+        assertTrue(enabled(update));
+        assertTrue(enabled(updateWithDiff));
+
+        view.setCalculating(true);
+        assertFalse(enabled(update));
+        assertFalse(enabled(updateWithDiff));
+
+        view.setCalculating(false);
+        assertTrue(enabled(update));
+        assertTrue(enabled(updateWithDiff));
+    }
+
+    // U-04: the actions mark the view while their run lasts and clear it when it ends
+    public void testAnUpdateMarksTheViewUntilItsRunEnds() {
+        final MetricsView view = new MetricsView(getProject());
+        final MetricsRun earlier = sampleRun();
+        earlier.setTimestamp(new TimeStamp("Sat, 14 Nov 2026 12:00:00 UTC"));
+        view.show(earlier, new MetricsProfile("p", List.of()), new AnalysisScope(getProject()), false);
+        final Content content = contentManager().getContents()[0];
+        for (AnAction action : List.of(new UpdateMetricsViewAction(view, getProject()),
+                new UpdateWithDiffAction(view, getProject()))) {
+            // The new title is set when the results arrive, before the run ends
+            final List<Boolean> calculatingWhenTitled = new ArrayList<>();
+            final PropertyChangeListener listener = event -> {
+                if (Content.PROP_DISPLAY_NAME.equals(event.getPropertyName())) {
+                    calculatingWhenTitled.add(view.isCalculating());
+                }
+            };
+            content.addPropertyChangeListener(listener);
+            try {
+                action.actionPerformed(TestActionEvent.createTestEvent(action));
+                PlatformTestUtil.waitWithEventsDispatching("the run did not end", () -> !view.isCalculating(), 30);
+            } finally {
+                content.removePropertyChangeListener(listener);
+            }
+            assertFalse(calculatingWhenTitled.isEmpty());
+            assertFalse(calculatingWhenTitled.contains(false));
+            assertTrue(enabled(action));
+        }
+    }
+
+    // R2-3: an update over a scope that is no longer valid does not leave the view marked as calculating
+    public void testAnUpdateOverAScopeNoLongerValidEnds() {
+        final AnalysisScope invalid = new AnalysisScope(getProject()) {
+            @Override
+            public boolean isValid() {
+                return false;
+            }
+        };
+        final MetricsView view = new MetricsView(getProject());
+        view.show(sampleRun(), new MetricsProfile("p", List.of()), invalid, false);
+        for (AnAction action : List.of(new UpdateMetricsViewAction(view, getProject()),
+                new UpdateWithDiffAction(view, getProject()))) {
+            action.actionPerformed(TestActionEvent.createTestEvent(action));
+            assertFalse(view.isCalculating());
+            assertTrue(enabled(action));
+        }
+    }
+
+    public void testAPrebuiltProfileIsNotTakenForAUserProfileWithItsOldName() throws IOException {
+        final MetricsProfile prebuilt = Profiles.prebuilt("quick-health-check");
+        MetricsProfile userProfile = null;
+        try {
+            final MetricsView view = StauLocale.withOverride(Locale.ENGLISH, () -> {
+                final MetricsRun run = sampleRun();
+                run.setProfileName(prebuilt.getName());
+                final MetricsView created = new MetricsView(getProject());
+                created.show(run, prebuilt, new AnalysisScope(getProject()), false);
+                return created;
+            });
+            final String englishName = StauLocale.withOverride(Locale.ENGLISH, prebuilt::getName);
+            userProfile = StauLocale.withOverride(StauLocale.SPANISH, () -> {
+                try {
+                    return repository.createEmptyProfile(englishName);
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+            });
+            spanish(() -> {
+                assertSame(prebuilt, view.getCurrentProfile());
+            });
+        } finally {
+            if (userProfile != null) {
+                repository.deleteProfile(userProfile);
+            }
+            repository.setSelectedProfile(original);
+        }
+    }
+
+    public void testAPrebuiltProfileChangedAfterALanguageSwitchRefreshesTheView() {
+        final MetricsProfile prebuilt = Profiles.prebuilt("quick-health-check");
+        final MetricInstance cyclomatic = prebuilt.getMetricInstance(MethodMetrics.CYCLOMATIC_COMPLEXITY.getId());
+        assertNotNull(cyclomatic);
+        final boolean wasEnabled = cyclomatic.isEnabled();
+        cyclomatic.setEnabled(true);
+        try {
+            final JComponent root = StauLocale.withOverride(Locale.ENGLISH, () -> {
+                showViewOf(prebuilt, cyclomatic);
+                return contentManager().getContents()[0].getComponent();
+            });
+            spanish(() -> {
+                cyclomatic.setThreshold(Side.ABOVE, ThresholdLevel.WARNING, new ThresholdSetting.Custom(12));
+                MetricsProfileRepository.publishProfileChanged(prebuilt.getName());
+            });
+            assertTrue(headerTooltip(root, "v(G)"), headerTooltip(root, "v(G)").contains("&gt; 12"));
+        } finally {
+            cyclomatic.setThreshold(Side.ABOVE, ThresholdLevel.WARNING, new ThresholdSetting.Inherit());
+            cyclomatic.setEnabled(wasEnabled);
+        }
+    }
+
+    public void testRefreshActionsAreUnavailableWhileIndexing() {
+        assertFalse(DumbAware.class.isAssignableFrom(UpdateMetricsViewAction.class));
+        assertFalse(DumbAware.class.isAssignableFrom(UpdateWithDiffAction.class));
+    }
+
+    public void testRefreshThresholdsRebuildsTheHeaderTooltips() {
+        final MetricInstance cyclomatic = enabledCyclomatic(profile);
+        final MetricsRun run = sampleRun();
+        run.getResults(MetricLevel.METHOD).postValue(cyclomatic.getMetric(), "A.m()", 11.0);
+        english(() -> {
+            final MetricsView view = new MetricsView(getProject());
+            view.show(run, profile, new AnalysisScope(getProject()), false);
+            final JComponent root = contentManager().getContents()[0].getComponent();
+            assertTrue(headerTooltip(root, "v(G)"), headerTooltip(root, "v(G)").contains("Warning &gt; 10 · "));
+
+            cyclomatic.setThreshold(Side.ABOVE, ThresholdLevel.WARNING, new ThresholdSetting.Custom(12));
+            view.refreshThresholds();
+
+            assertTrue(headerTooltip(root, "v(G)"),
+                    headerTooltip(root, "v(G)").contains("Warning &gt; 12 (your profile)"));
+        });
+    }
+
+    // U1: the results keep the thresholds of the profile of their run when another profile is selected
+    public void testRefreshThresholdsUsesTheProfileOfTheRunNotTheSelectedOne() {
+        final MetricInstance cyclomatic = enabledCyclomatic(profile);
+        cyclomatic.setThreshold(Side.ABOVE, ThresholdLevel.WARNING, new ThresholdSetting.Custom(12));
+        final MetricsRun run = sampleRun();
+        run.setProfileName(profile.getName());
+        run.getResults(MetricLevel.METHOD).postValue(cyclomatic.getMetric(), "A.m()", 11.0);
+        english(() -> {
+            final MetricsView view = new MetricsView(getProject());
+            view.show(run, profile, new AnalysisScope(getProject()), false);
+
+            repository.setSelectedProfile(Profiles.prebuilt("complexity"));
+            view.refreshThresholds();
+
+            final JComponent root = contentManager().getContents()[0].getComponent();
+            assertTrue(headerTooltip(root, "v(G)"),
+                    headerTooltip(root, "v(G)").contains("Warning &gt; 12 (your profile)"));
+        });
+    }
+
+    // U1: after the profile is reloaded from disk (Cancel in the configuration dialog) the view edits the new object
+    public void testCurrentProfileFollowsAReloadedProfile() {
+        final MetricsRun run = sampleRun();
+        run.setProfileName(profile.getName());
+        final MetricsView view = new MetricsView(getProject());
+        view.show(run, profile, new AnalysisScope(getProject()), false);
+
+        repository.reloadProfileFromStorage(profile);
+
+        final MetricsProfile reloaded = repository.getProfileByName(profile.getName());
+        assertNotSame(profile, reloaded);
+        assertSame(reloaded, view.getCurrentProfile());
+    }
+}

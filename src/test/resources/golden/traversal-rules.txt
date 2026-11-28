@@ -1,0 +1,2217 @@
+Class	class.adjusted-level-order	tr.Base	1.0	1.0
+Class	class.adjusted-level-order	tr.Fields	1.0	1.0
+Class	class.adjusted-level-order	tr.Impl	2.0	1.0
+Class	class.adjusted-level-order	tr.ImplTest	3.0	1.0
+Class	class.adjusted-level-order	tr.Locals	1.0	1.0
+Class	class.adjusted-level-order	tr.Locals.Level1	1.0	1.0
+Class	class.adjusted-level-order	tr.Locals.Level1.Level2	1.0	1.0
+Class	class.adjusted-level-order	tr.Op	1.0	1.0
+Class	class.adjusted-level-order	tr.Pair	1.0	1.0
+Class	class.adjusted-level-order	tr.Point	1.0	1.0
+Class	class.cbo	tr.Base	1.0	1.0
+Class	class.cbo	tr.Fields	0.0	1.0
+Class	class.cbo	tr.Impl	2.0	1.0
+Class	class.cbo	tr.ImplTest	2.0	1.0
+Class	class.cbo	tr.Locals	0.0	1.0
+Class	class.cbo	tr.Locals.Level1	0.0	1.0
+Class	class.cbo	tr.Locals.Level1.Level2	0.0	1.0
+Class	class.cbo	tr.Op	0.0	1.0
+Class	class.cbo	tr.Pair	0.0	1.0
+Class	class.cbo	tr.Point	0.0	1.0
+Class	class.cloc	tr.Base	2.0	1.0
+Class	class.cloc	tr.Fields	5.0	1.0
+Class	class.cloc	tr.Impl	0.0	1.0
+Class	class.cloc	tr.ImplTest	0.0	1.0
+Class	class.cloc	tr.Locals	3.0	1.0
+Class	class.cloc	tr.Locals.Level1	3.0	1.0
+Class	class.cloc	tr.Locals.Level1.Level2	3.0	1.0
+Class	class.cloc	tr.Op	3.0	1.0
+Class	class.cloc	tr.Pair	0.0	1.0
+Class	class.cloc	tr.Point	2.0	1.0
+Class	class.commands	tr.Base	0.0	1.0
+Class	class.commands	tr.Fields	0.0	1.0
+Class	class.commands	tr.Impl	0.0	1.0
+Class	class.commands	tr.ImplTest	2.0	1.0
+Class	class.commands	tr.Locals	0.0	1.0
+Class	class.commands	tr.Locals.Level1	0.0	1.0
+Class	class.commands	tr.Locals.Level1.Level2	0.0	1.0
+Class	class.commands	tr.Op	0.0	1.0
+Class	class.commands	tr.Pair	0.0	1.0
+Class	class.commands	tr.Point	0.0	1.0
+Class	class.comment-ratio	tr.Base	2.0	7.0
+Class	class.comment-ratio	tr.Fields	5.0	37.0
+Class	class.comment-ratio	tr.Impl	0.0	5.0
+Class	class.comment-ratio	tr.ImplTest	0.0	4.0
+Class	class.comment-ratio	tr.Locals	3.0	25.0
+Class	class.comment-ratio	tr.Locals.Level1	3.0	7.0
+Class	class.comment-ratio	tr.Locals.Level1.Level2	3.0	7.0
+Class	class.comment-ratio	tr.Op	3.0	19.0
+Class	class.comment-ratio	tr.Pair	0.0	9.0
+Class	class.comment-ratio	tr.Point	2.0	8.0
+Class	class.constructors	tr.Base	0.0	1.0
+Class	class.constructors	tr.Fields	0.0	1.0
+Class	class.constructors	tr.Impl	0.0	1.0
+Class	class.constructors	tr.ImplTest	0.0	1.0
+Class	class.constructors	tr.Locals	0.0	1.0
+Class	class.constructors	tr.Locals.Level1	0.0	1.0
+Class	class.constructors	tr.Locals.Level1.Level2	0.0	1.0
+Class	class.constructors	tr.Op	0.0	1.0
+Class	class.constructors	tr.Pair	0.0	1.0
+Class	class.constructors	tr.Point	1.0	1.0
+Class	class.csa	tr.Base	0.0	1.0
+Class	class.csa	tr.Fields	3.0	1.0
+Class	class.csa	tr.Impl	0.0	1.0
+Class	class.csa	tr.ImplTest	0.0	1.0
+Class	class.csa	tr.Locals	0.0	1.0
+Class	class.csa	tr.Locals.Level1	1.0	1.0
+Class	class.csa	tr.Locals.Level1.Level2	1.0	1.0
+Class	class.csa	tr.Op	2.0	1.0
+Class	class.csa	tr.Pair	2.0	1.0
+Class	class.csa	tr.Point	2.0	1.0
+Class	class.cso	tr.Base	3.0	1.0
+Class	class.cso	tr.Fields	1.0	1.0
+Class	class.cso	tr.Impl	3.0	1.0
+Class	class.cso	tr.ImplTest	2.0	1.0
+Class	class.cso	tr.Locals	1.0	1.0
+Class	class.cso	tr.Locals.Level1	1.0	1.0
+Class	class.cso	tr.Locals.Level1.Level2	1.0	1.0
+Class	class.cso	tr.Op	3.0	1.0
+Class	class.cso	tr.Pair	2.0	1.0
+Class	class.cso	tr.Point	2.0	1.0
+Class	class.csoa	tr.Base	3.0	1.0
+Class	class.csoa	tr.Fields	4.0	1.0
+Class	class.csoa	tr.Impl	3.0	1.0
+Class	class.csoa	tr.ImplTest	2.0	1.0
+Class	class.csoa	tr.Locals	1.0	1.0
+Class	class.csoa	tr.Locals.Level1	2.0	1.0
+Class	class.csoa	tr.Locals.Level1.Level2	2.0	1.0
+Class	class.csoa	tr.Op	5.0	1.0
+Class	class.csoa	tr.Pair	4.0	1.0
+Class	class.csoa	tr.Point	4.0	1.0
+Class	class.cyclic-dependencies	tr.Base	0.0	1.0
+Class	class.cyclic-dependencies	tr.Fields	0.0	1.0
+Class	class.cyclic-dependencies	tr.Impl	0.0	1.0
+Class	class.cyclic-dependencies	tr.ImplTest	0.0	1.0
+Class	class.cyclic-dependencies	tr.Locals	0.0	1.0
+Class	class.cyclic-dependencies	tr.Locals.Level1	0.0	1.0
+Class	class.cyclic-dependencies	tr.Locals.Level1.Level2	0.0	1.0
+Class	class.cyclic-dependencies	tr.Op	0.0	1.0
+Class	class.cyclic-dependencies	tr.Pair	0.0	1.0
+Class	class.cyclic-dependencies	tr.Point	0.0	1.0
+Class	class.dependencies	tr.Base	0.0	1.0
+Class	class.dependencies	tr.Fields	0.0	1.0
+Class	class.dependencies	tr.Impl	1.0	1.0
+Class	class.dependencies	tr.ImplTest	2.0	1.0
+Class	class.dependencies	tr.Locals	0.0	1.0
+Class	class.dependencies	tr.Locals.Level1	0.0	1.0
+Class	class.dependencies	tr.Locals.Level1.Level2	0.0	1.0
+Class	class.dependencies	tr.Op	0.0	1.0
+Class	class.dependencies	tr.Pair	0.0	1.0
+Class	class.dependencies	tr.Point	0.0	1.0
+Class	class.dependent-packages	tr.Base	1.0	1.0
+Class	class.dependent-packages	tr.Fields	0.0	1.0
+Class	class.dependent-packages	tr.Impl	1.0	1.0
+Class	class.dependent-packages	tr.ImplTest	0.0	1.0
+Class	class.dependent-packages	tr.Locals	0.0	1.0
+Class	class.dependent-packages	tr.Locals.Level1	0.0	1.0
+Class	class.dependent-packages	tr.Locals.Level1.Level2	0.0	1.0
+Class	class.dependent-packages	tr.Op	0.0	1.0
+Class	class.dependent-packages	tr.Pair	0.0	1.0
+Class	class.dependent-packages	tr.Point	0.0	1.0
+Class	class.dependents	tr.Base	1.0	1.0
+Class	class.dependents	tr.Fields	0.0	1.0
+Class	class.dependents	tr.Impl	1.0	1.0
+Class	class.dependents	tr.ImplTest	0.0	1.0
+Class	class.dependents	tr.Locals	0.0	1.0
+Class	class.dependents	tr.Locals.Level1	0.0	1.0
+Class	class.dependents	tr.Locals.Level1.Level2	0.0	1.0
+Class	class.dependents	tr.Op	0.0	1.0
+Class	class.dependents	tr.Pair	0.0	1.0
+Class	class.dependents	tr.Point	0.0	1.0
+Class	class.dit	tr.Base	0.0	1.0
+Class	class.dit	tr.Fields	0.0	1.0
+Class	class.dit	tr.Impl	1.0	1.0
+Class	class.dit	tr.ImplTest	0.0	1.0
+Class	class.dit	tr.Locals	0.0	1.0
+Class	class.dit	tr.Locals.Level1	0.0	1.0
+Class	class.dit	tr.Locals.Level1.Level2	0.0	1.0
+Class	class.dit	tr.Pair	0.0	1.0
+Class	class.halstead-bugs	tr.Base	0.0	1.0
+Class	class.halstead-bugs	tr.Fields	0.09088895291192317	1.0
+Class	class.halstead-bugs	tr.Impl	0.012944074543408528	1.0
+Class	class.halstead-bugs	tr.ImplTest	0.005519305767765066	1.0
+Class	class.halstead-bugs	tr.Locals	0.2058001053204063	1.0
+Class	class.halstead-bugs	tr.Locals.Level1	0.003063600184050184	1.0
+Class	class.halstead-bugs	tr.Locals.Level1.Level2	0.0036469818385629123	1.0
+Class	class.halstead-bugs	tr.Op	0.07139488557845215	1.0
+Class	class.halstead-bugs	tr.Pair	0.012404943480462213	1.0
+Class	class.halstead-bugs	tr.Point	0.028478226104635795	1.0
+Class	class.halstead-difficulty	tr.Base	0.0	1.0
+Class	class.halstead-difficulty	tr.Fields	15.272727272727273	1.0
+Class	class.halstead-difficulty	tr.Impl	4.5	1.0
+Class	class.halstead-difficulty	tr.ImplTest	3.0	1.0
+Class	class.halstead-difficulty	tr.Locals	33.75	1.0
+Class	class.halstead-difficulty	tr.Locals.Level1	2.0	1.0
+Class	class.halstead-difficulty	tr.Locals.Level1.Level2	2.0	1.0
+Class	class.halstead-difficulty	tr.Op	13.5	1.0
+Class	class.halstead-difficulty	tr.Pair	4.375	1.0
+Class	class.halstead-difficulty	tr.Point	9.625	1.0
+Class	class.halstead-effort	tr.Base	0.0	1.0
+Class	class.halstead-effort	tr.Fields	4502.446202048609	1.0
+Class	class.halstead-effort	tr.Impl	241.98496879867804	1.0
+Class	class.halstead-effort	tr.ImplTest	67.3765181293825	1.0
+Class	class.halstead-effort	tr.Locals	15340.879940247678	1.0
+Class	class.halstead-effort	tr.Locals.Level1	27.863137138648348	1.0
+Class	class.halstead-effort	tr.Locals.Level1.Level2	36.18947501009619	1.0
+Class	class.halstead-effort	tr.Op	3134.602928097939	1.0
+Class	class.halstead-effort	tr.Pair	227.02519997307263	1.0
+Class	class.halstead-effort	tr.Point	789.6802616373718	1.0
+Class	class.halstead-length	tr.Base	12.0	1.0
+Class	class.halstead-length	tr.Fields	62.0	1.0
+Class	class.halstead-length	tr.Impl	15.0	1.0
+Class	class.halstead-length	tr.ImplTest	8.0	1.0
+Class	class.halstead-length	tr.Locals	86.0	1.0
+Class	class.halstead-length	tr.Locals.Level1	6.0	1.0
+Class	class.halstead-length	tr.Locals.Level1.Level2	7.0	1.0
+Class	class.halstead-length	tr.Op	50.0	1.0
+Class	class.halstead-length	tr.Pair	15.0	1.0
+Class	class.halstead-length	tr.Point	21.0	1.0
+Class	class.halstead-vocabulary	tr.Base	9.0	1.0
+Class	class.halstead-vocabulary	tr.Fields	27.0	1.0
+Class	class.halstead-vocabulary	tr.Impl	12.0	1.0
+Class	class.halstead-vocabulary	tr.ImplTest	7.0	1.0
+Class	class.halstead-vocabulary	tr.Locals	39.0	1.0
+Class	class.halstead-vocabulary	tr.Locals.Level1	5.0	1.0
+Class	class.halstead-vocabulary	tr.Locals.Level1.Level2	6.0	1.0
+Class	class.halstead-vocabulary	tr.Op	25.0	1.0
+Class	class.halstead-vocabulary	tr.Pair	11.0	1.0
+Class	class.halstead-vocabulary	tr.Point	15.0	1.0
+Class	class.halstead-volume	tr.Base	38.03910001730775	1.0
+Class	class.halstead-volume	tr.Fields	294.8030251341351	1.0
+Class	class.halstead-volume	tr.Impl	53.77443751081734	1.0
+Class	class.halstead-volume	tr.ImplTest	22.458839376460833	1.0
+Class	class.halstead-volume	tr.Locals	454.5445908221534	1.0
+Class	class.halstead-volume	tr.Locals.Level1	13.931568569324174	1.0
+Class	class.halstead-volume	tr.Locals.Level1.Level2	18.094737505048094	1.0
+Class	class.halstead-volume	tr.Op	232.19280948873623	1.0
+Class	class.halstead-volume	tr.Pair	51.89147427955946	1.0
+Class	class.halstead-volume	tr.Point	82.0447025077789	1.0
+Class	class.inner-classes	tr.Base	0.0	1.0
+Class	class.inner-classes	tr.Fields	0.0	1.0
+Class	class.inner-classes	tr.Impl	0.0	1.0
+Class	class.inner-classes	tr.ImplTest	0.0	1.0
+Class	class.inner-classes	tr.Locals	1.0	1.0
+Class	class.inner-classes	tr.Locals.Level1	1.0	1.0
+Class	class.inner-classes	tr.Locals.Level1.Level2	0.0	1.0
+Class	class.inner-classes	tr.Op	0.0	1.0
+Class	class.inner-classes	tr.Pair	0.0	1.0
+Class	class.inner-classes	tr.Point	0.0	1.0
+Class	class.interfaces-implemented	tr.Base	0.0	1.0
+Class	class.interfaces-implemented	tr.Fields	0.0	1.0
+Class	class.interfaces-implemented	tr.Impl	0.0	1.0
+Class	class.interfaces-implemented	tr.ImplTest	0.0	1.0
+Class	class.interfaces-implemented	tr.Locals	0.0	1.0
+Class	class.interfaces-implemented	tr.Locals.Level1	0.0	1.0
+Class	class.interfaces-implemented	tr.Locals.Level1.Level2	0.0	1.0
+Class	class.interfaces-implemented	tr.Op	0.0	1.0
+Class	class.interfaces-implemented	tr.Pair	0.0	1.0
+Class	class.interfaces-implemented	tr.Point	0.0	1.0
+Class	class.javadoc-field-coverage	tr.Base	0.0	0.0
+Class	class.javadoc-field-coverage	tr.Fields	0.0	3.0
+Class	class.javadoc-field-coverage	tr.Impl	0.0	0.0
+Class	class.javadoc-field-coverage	tr.ImplTest	0.0	0.0
+Class	class.javadoc-field-coverage	tr.Locals	0.0	0.0
+Class	class.javadoc-field-coverage	tr.Locals.Level1	0.0	1.0
+Class	class.javadoc-field-coverage	tr.Locals.Level1.Level2	0.0	1.0
+Class	class.javadoc-field-coverage	tr.Op	1.0	2.0
+Class	class.javadoc-field-coverage	tr.Pair	0.0	2.0
+Class	class.javadoc-field-coverage	tr.Point	0.0	0.0
+Class	class.javadoc-method-coverage	tr.Base	1.0	3.0
+Class	class.javadoc-method-coverage	tr.Fields	1.0	1.0
+Class	class.javadoc-method-coverage	tr.Impl	0.0	3.0
+Class	class.javadoc-method-coverage	tr.ImplTest	0.0	2.0
+Class	class.javadoc-method-coverage	tr.Locals	1.0	1.0
+Class	class.javadoc-method-coverage	tr.Locals.Level1	1.0	1.0
+Class	class.javadoc-method-coverage	tr.Locals.Level1.Level2	1.0	1.0
+Class	class.javadoc-method-coverage	tr.Op	0.0	3.0
+Class	class.javadoc-method-coverage	tr.Pair	0.0	2.0
+Class	class.javadoc-method-coverage	tr.Point	0.0	2.0
+Class	class.jloc	tr.Base	2.0	1.0
+Class	class.jloc	tr.Fields	3.0	1.0
+Class	class.jloc	tr.Impl	0.0	1.0
+Class	class.jloc	tr.ImplTest	0.0	1.0
+Class	class.jloc	tr.Locals	2.0	1.0
+Class	class.jloc	tr.Locals.Level1	2.0	1.0
+Class	class.jloc	tr.Locals.Level1.Level2	2.0	1.0
+Class	class.jloc	tr.Op	2.0	1.0
+Class	class.jloc	tr.Pair	0.0	1.0
+Class	class.jloc	tr.Point	1.0	1.0
+Class	class.lcom	tr.Base	1.0	1.0
+Class	class.lcom	tr.Fields	1.0	1.0
+Class	class.lcom	tr.Impl	3.0	1.0
+Class	class.lcom	tr.ImplTest	1.0	1.0
+Class	class.lcom	tr.Locals	1.0	1.0
+Class	class.lcom	tr.Locals.Level1	1.0	1.0
+Class	class.lcom	tr.Locals.Level1.Level2	1.0	1.0
+Class	class.lcom	tr.Op	2.0	1.0
+Class	class.lcom	tr.Pair	2.0	1.0
+Class	class.lcom	tr.Point	1.0	1.0
+Class	class.level-order	tr.Base	1.0	1.0
+Class	class.level-order	tr.Fields	1.0	1.0
+Class	class.level-order	tr.Impl	2.0	1.0
+Class	class.level-order	tr.ImplTest	3.0	1.0
+Class	class.level-order	tr.Locals	1.0	1.0
+Class	class.level-order	tr.Locals.Level1	1.0	1.0
+Class	class.level-order	tr.Locals.Level1.Level2	1.0	1.0
+Class	class.level-order	tr.Op	1.0	1.0
+Class	class.level-order	tr.Pair	1.0	1.0
+Class	class.level-order	tr.Point	1.0	1.0
+Class	class.loc	tr.Base	7.0	1.0
+Class	class.loc	tr.Fields	37.0	1.0
+Class	class.loc	tr.Impl	5.0	1.0
+Class	class.loc	tr.ImplTest	4.0	1.0
+Class	class.loc	tr.Locals	25.0	1.0
+Class	class.loc	tr.Locals.Level1	7.0	1.0
+Class	class.loc	tr.Locals.Level1.Level2	7.0	1.0
+Class	class.loc	tr.Op	19.0	1.0
+Class	class.loc	tr.Pair	9.0	1.0
+Class	class.loc	tr.Point	8.0	1.0
+Class	class.mpc	tr.Base	2.0	1.0
+Class	class.mpc	tr.Fields	7.0	1.0
+Class	class.mpc	tr.Impl	1.0	1.0
+Class	class.mpc	tr.ImplTest	2.0	1.0
+Class	class.mpc	tr.Locals	5.0	1.0
+Class	class.mpc	tr.Locals.Level1	0.0	1.0
+Class	class.mpc	tr.Locals.Level1.Level2	0.0	1.0
+Class	class.mpc	tr.Op	0.0	1.0
+Class	class.mpc	tr.Pair	2.0	1.0
+Class	class.mpc	tr.Point	1.0	1.0
+Class	class.naac	tr.Base	0.0	1.0
+Class	class.naac	tr.Fields	3.0	1.0
+Class	class.naac	tr.Impl	0.0	1.0
+Class	class.naac	tr.ImplTest	0.0	1.0
+Class	class.naac	tr.Locals	0.0	1.0
+Class	class.naac	tr.Locals.Level1	1.0	1.0
+Class	class.naac	tr.Locals.Level1.Level2	1.0	1.0
+Class	class.naac	tr.Op	2.0	1.0
+Class	class.naac	tr.Pair	2.0	1.0
+Class	class.naac	tr.Point	2.0	1.0
+Class	class.naic	tr.Base	0.0	1.0
+Class	class.naic	tr.Fields	0.0	1.0
+Class	class.naic	tr.Impl	0.0	1.0
+Class	class.naic	tr.ImplTest	0.0	1.0
+Class	class.naic	tr.Locals	0.0	1.0
+Class	class.naic	tr.Locals.Level1	0.0	1.0
+Class	class.naic	tr.Locals.Level1.Level2	0.0	1.0
+Class	class.naic	tr.Op	0.0	1.0
+Class	class.naic	tr.Pair	0.0	1.0
+Class	class.naic	tr.Point	0.0	1.0
+Class	class.ncloc	tr.Base	5.0	1.0
+Class	class.ncloc	tr.Fields	32.0	1.0
+Class	class.ncloc	tr.Impl	5.0	1.0
+Class	class.ncloc	tr.ImplTest	4.0	1.0
+Class	class.ncloc	tr.Locals	22.0	1.0
+Class	class.ncloc	tr.Locals.Level1	4.0	1.0
+Class	class.ncloc	tr.Locals.Level1.Level2	4.0	1.0
+Class	class.ncloc	tr.Op	16.0	1.0
+Class	class.ncloc	tr.Pair	9.0	1.0
+Class	class.ncloc	tr.Point	6.0	1.0
+Class	class.noac	tr.Base	1.0	1.0
+Class	class.noac	tr.Fields	1.0	1.0
+Class	class.noac	tr.Impl	2.0	1.0
+Class	class.noac	tr.ImplTest	2.0	1.0
+Class	class.noac	tr.Locals	1.0	1.0
+Class	class.noac	tr.Locals.Level1	1.0	1.0
+Class	class.noac	tr.Locals.Level1.Level2	1.0	1.0
+Class	class.noac	tr.Op	2.0	1.0
+Class	class.noac	tr.Pair	2.0	1.0
+Class	class.noac	tr.Point	1.0	1.0
+Class	class.noc	tr.Base	1.0	1.0
+Class	class.noc	tr.Fields	0.0	1.0
+Class	class.noc	tr.Impl	0.0	1.0
+Class	class.noc	tr.ImplTest	0.0	1.0
+Class	class.noc	tr.Locals	0.0	1.0
+Class	class.noc	tr.Locals.Level1	0.0	1.0
+Class	class.noc	tr.Locals.Level1.Level2	0.0	1.0
+Class	class.noc	tr.Pair	0.0	1.0
+Class	class.noc	tr.Point	0.0	1.0
+Class	class.noic	tr.Base	0.0	1.0
+Class	class.noic	tr.Fields	0.0	1.0
+Class	class.noic	tr.Impl	0.0	1.0
+Class	class.noic	tr.ImplTest	0.0	1.0
+Class	class.noic	tr.Locals	0.0	1.0
+Class	class.noic	tr.Locals.Level1	0.0	1.0
+Class	class.noic	tr.Locals.Level1.Level2	0.0	1.0
+Class	class.noic	tr.Op	0.0	1.0
+Class	class.noic	tr.Pair	0.0	1.0
+Class	class.noic	tr.Point	0.0	1.0
+Class	class.nooc	tr.Base	0.0	1.0
+Class	class.nooc	tr.Fields	0.0	1.0
+Class	class.nooc	tr.Impl	1.0	1.0
+Class	class.nooc	tr.ImplTest	0.0	1.0
+Class	class.nooc	tr.Locals	0.0	1.0
+Class	class.nooc	tr.Locals.Level1	0.0	1.0
+Class	class.nooc	tr.Locals.Level1.Level2	0.0	1.0
+Class	class.nooc	tr.Op	0.0	1.0
+Class	class.nooc	tr.Pair	0.0	1.0
+Class	class.nooc	tr.Point	0.0	1.0
+Class	class.ocavg	tr.Base	1.0	1.0
+Class	class.ocavg	tr.Fields	1.0	1.0
+Class	class.ocavg	tr.Impl	3.0	3.0
+Class	class.ocavg	tr.ImplTest	2.0	2.0
+Class	class.ocavg	tr.Locals	4.0	1.0
+Class	class.ocavg	tr.Locals.Level1	1.0	1.0
+Class	class.ocavg	tr.Locals.Level1.Level2	1.0	1.0
+Class	class.ocavg	tr.Op	3.0	2.0
+Class	class.ocavg	tr.Pair	3.0	2.0
+Class	class.ocavg	tr.Point	3.0	2.0
+Class	class.ocmax	tr.Base	1.0	1.0
+Class	class.ocmax	tr.Fields	1.0	1.0
+Class	class.ocmax	tr.Impl	1.0	1.0
+Class	class.ocmax	tr.ImplTest	1.0	1.0
+Class	class.ocmax	tr.Locals	4.0	1.0
+Class	class.ocmax	tr.Locals.Level1	1.0	1.0
+Class	class.ocmax	tr.Locals.Level1.Level2	1.0	1.0
+Class	class.ocmax	tr.Op	2.0	1.0
+Class	class.ocmax	tr.Pair	2.0	1.0
+Class	class.ocmax	tr.Point	2.0	1.0
+Class	class.opavg	tr.Base	0.0	3.0
+Class	class.opavg	tr.Fields	0.0	1.0
+Class	class.opavg	tr.Impl	0.0	3.0
+Class	class.opavg	tr.ImplTest	2.0	2.0
+Class	class.opavg	tr.Locals	1.0	1.0
+Class	class.opavg	tr.Locals.Level1	0.0	1.0
+Class	class.opavg	tr.Locals.Level1.Level2	0.0	1.0
+Class	class.opavg	tr.Op	3.0	3.0
+Class	class.opavg	tr.Pair	2.0	2.0
+Class	class.opavg	tr.Point	2.0	2.0
+Class	class.osavg	tr.Base	1.0	1.0
+Class	class.osavg	tr.Fields	3.0	1.0
+Class	class.osavg	tr.Impl	3.0	3.0
+Class	class.osavg	tr.ImplTest	1.0	2.0
+Class	class.osavg	tr.Locals	21.0	1.0
+Class	class.osavg	tr.Locals.Level1	1.0	1.0
+Class	class.osavg	tr.Locals.Level1.Level2	1.0	1.0
+Class	class.osavg	tr.Op	2.0	2.0
+Class	class.osavg	tr.Pair	4.0	2.0
+Class	class.osavg	tr.Point	3.0	2.0
+Class	class.osmax	tr.Base	1.0	1.0
+Class	class.osmax	tr.Fields	3.0	1.0
+Class	class.osmax	tr.Impl	1.0	1.0
+Class	class.osmax	tr.ImplTest	1.0	1.0
+Class	class.osmax	tr.Locals	21.0	1.0
+Class	class.osmax	tr.Locals.Level1	1.0	1.0
+Class	class.osmax	tr.Locals.Level1.Level2	1.0	1.0
+Class	class.osmax	tr.Op	1.0	1.0
+Class	class.osmax	tr.Pair	3.0	1.0
+Class	class.osmax	tr.Point	2.0	1.0
+Class	class.package-dependencies	tr.Base	0.0	1.0
+Class	class.package-dependencies	tr.Fields	0.0	1.0
+Class	class.package-dependencies	tr.Impl	1.0	1.0
+Class	class.package-dependencies	tr.ImplTest	2.0	1.0
+Class	class.package-dependencies	tr.Locals	0.0	1.0
+Class	class.package-dependencies	tr.Locals.Level1	0.0	1.0
+Class	class.package-dependencies	tr.Locals.Level1.Level2	0.0	1.0
+Class	class.package-dependencies	tr.Op	0.0	1.0
+Class	class.package-dependencies	tr.Pair	0.0	1.0
+Class	class.package-dependencies	tr.Point	0.0	1.0
+Class	class.queries	tr.Base	3.0	1.0
+Class	class.queries	tr.Fields	1.0	1.0
+Class	class.queries	tr.Impl	3.0	1.0
+Class	class.queries	tr.ImplTest	0.0	1.0
+Class	class.queries	tr.Locals	1.0	1.0
+Class	class.queries	tr.Locals.Level1	1.0	1.0
+Class	class.queries	tr.Locals.Level1.Level2	1.0	1.0
+Class	class.queries	tr.Op	3.0	1.0
+Class	class.queries	tr.Pair	2.0	1.0
+Class	class.queries	tr.Point	1.0	1.0
+Class	class.rfc	tr.Base	3.0	1.0
+Class	class.rfc	tr.Fields	1.0	1.0
+Class	class.rfc	tr.Impl	4.0	1.0
+Class	class.rfc	tr.ImplTest	4.0	1.0
+Class	class.rfc	tr.Locals	5.0	1.0
+Class	class.rfc	tr.Locals.Level1	1.0	1.0
+Class	class.rfc	tr.Locals.Level1.Level2	1.0	1.0
+Class	class.rfc	tr.Op	3.0	1.0
+Class	class.rfc	tr.Pair	2.0	1.0
+Class	class.rfc	tr.Point	2.0	1.0
+Class	class.statements	tr.Base	1.0	1.0
+Class	class.statements	tr.Fields	16.0	1.0
+Class	class.statements	tr.Impl	3.0	1.0
+Class	class.statements	tr.ImplTest	1.0	1.0
+Class	class.statements	tr.Locals	21.0	1.0
+Class	class.statements	tr.Locals.Level1	1.0	1.0
+Class	class.statements	tr.Locals.Level1.Level2	1.0	1.0
+Class	class.statements	tr.Op	10.0	1.0
+Class	class.statements	tr.Pair	4.0	1.0
+Class	class.statements	tr.Point	3.0	1.0
+Class	class.subclasses	tr.Base	1.0	1.0
+Class	class.subclasses	tr.Fields	0.0	1.0
+Class	class.subclasses	tr.Impl	0.0	1.0
+Class	class.subclasses	tr.ImplTest	0.0	1.0
+Class	class.subclasses	tr.Locals	0.0	1.0
+Class	class.subclasses	tr.Locals.Level1	0.0	1.0
+Class	class.subclasses	tr.Locals.Level1.Level2	0.0	1.0
+Class	class.subclasses	tr.Pair	0.0	1.0
+Class	class.subclasses	tr.Point	0.0	1.0
+Class	class.test-assertions	tr.Base	0.0	1.0
+Class	class.test-assertions	tr.Fields	0.0	1.0
+Class	class.test-assertions	tr.Impl	0.0	1.0
+Class	class.test-assertions	tr.ImplTest	1.0	1.0
+Class	class.test-assertions	tr.Locals	0.0	1.0
+Class	class.test-assertions	tr.Locals.Level1	0.0	1.0
+Class	class.test-assertions	tr.Locals.Level1.Level2	0.0	1.0
+Class	class.test-assertions	tr.Op	0.0	1.0
+Class	class.test-assertions	tr.Pair	0.0	1.0
+Class	class.test-assertions	tr.Point	0.0	1.0
+Class	class.test-methods	tr.Base	0.0	1.0
+Class	class.test-methods	tr.Fields	0.0	1.0
+Class	class.test-methods	tr.Impl	0.0	1.0
+Class	class.test-methods	tr.ImplTest	1.0	1.0
+Class	class.test-methods	tr.Locals	0.0	1.0
+Class	class.test-methods	tr.Locals.Level1	0.0	1.0
+Class	class.test-methods	tr.Locals.Level1.Level2	0.0	1.0
+Class	class.test-methods	tr.Op	0.0	1.0
+Class	class.test-methods	tr.Pair	0.0	1.0
+Class	class.test-methods	tr.Point	0.0	1.0
+Class	class.todo-comments	tr.Base	0.0	1.0
+Class	class.todo-comments	tr.Fields	1.0	1.0
+Class	class.todo-comments	tr.Impl	0.0	1.0
+Class	class.todo-comments	tr.ImplTest	0.0	1.0
+Class	class.todo-comments	tr.Locals	1.0	1.0
+Class	class.todo-comments	tr.Locals.Level1	1.0	1.0
+Class	class.todo-comments	tr.Locals.Level1.Level2	0.0	1.0
+Class	class.todo-comments	tr.Op	1.0	1.0
+Class	class.todo-comments	tr.Pair	0.0	1.0
+Class	class.todo-comments	tr.Point	0.0	1.0
+Class	class.transitive-dependencies	tr.Base	0.0	1.0
+Class	class.transitive-dependencies	tr.Fields	0.0	1.0
+Class	class.transitive-dependencies	tr.Impl	1.0	1.0
+Class	class.transitive-dependencies	tr.ImplTest	3.0	1.0
+Class	class.transitive-dependencies	tr.Locals	0.0	1.0
+Class	class.transitive-dependencies	tr.Locals.Level1	0.0	1.0
+Class	class.transitive-dependencies	tr.Locals.Level1.Level2	0.0	1.0
+Class	class.transitive-dependencies	tr.Op	0.0	1.0
+Class	class.transitive-dependencies	tr.Pair	0.0	1.0
+Class	class.transitive-dependencies	tr.Point	0.0	1.0
+Class	class.transitive-dependents	tr.Base	2.0	1.0
+Class	class.transitive-dependents	tr.Fields	0.0	1.0
+Class	class.transitive-dependents	tr.Impl	1.0	1.0
+Class	class.transitive-dependents	tr.ImplTest	0.0	1.0
+Class	class.transitive-dependents	tr.Locals	0.0	1.0
+Class	class.transitive-dependents	tr.Locals.Level1	0.0	1.0
+Class	class.transitive-dependents	tr.Locals.Level1.Level2	0.0	1.0
+Class	class.transitive-dependents	tr.Op	0.0	1.0
+Class	class.transitive-dependents	tr.Pair	0.0	1.0
+Class	class.transitive-dependents	tr.Point	0.0	1.0
+Class	class.true-comment-ratio	tr.Base	2.0	5.0
+Class	class.true-comment-ratio	tr.Fields	5.0	32.0
+Class	class.true-comment-ratio	tr.Impl	0.0	5.0
+Class	class.true-comment-ratio	tr.ImplTest	0.0	4.0
+Class	class.true-comment-ratio	tr.Locals	3.0	22.0
+Class	class.true-comment-ratio	tr.Locals.Level1	3.0	4.0
+Class	class.true-comment-ratio	tr.Locals.Level1.Level2	3.0	4.0
+Class	class.true-comment-ratio	tr.Op	3.0	16.0
+Class	class.true-comment-ratio	tr.Pair	0.0	9.0
+Class	class.true-comment-ratio	tr.Point	2.0	6.0
+Class	class.type-parameters	tr.Base	0.0	1.0
+Class	class.type-parameters	tr.Fields	0.0	1.0
+Class	class.type-parameters	tr.Impl	0.0	1.0
+Class	class.type-parameters	tr.ImplTest	0.0	1.0
+Class	class.type-parameters	tr.Locals	0.0	1.0
+Class	class.type-parameters	tr.Locals.Level1	0.0	1.0
+Class	class.type-parameters	tr.Locals.Level1.Level2	0.0	1.0
+Class	class.type-parameters	tr.Op	0.0	1.0
+Class	class.type-parameters	tr.Pair	2.0	1.0
+Class	class.type-parameters	tr.Point	0.0	1.0
+Class	class.wmc	tr.Base	1.0	1.0
+Class	class.wmc	tr.Fields	1.0	1.0
+Class	class.wmc	tr.Impl	3.0	1.0
+Class	class.wmc	tr.ImplTest	2.0	1.0
+Class	class.wmc	tr.Locals	4.0	1.0
+Class	class.wmc	tr.Locals.Level1	1.0	1.0
+Class	class.wmc	tr.Locals.Level1.Level2	1.0	1.0
+Class	class.wmc	tr.Op	3.0	1.0
+Class	class.wmc	tr.Pair	3.0	1.0
+Class	class.wmc	tr.Point	3.0	1.0
+FileType	filetype.cloc	JAVA	26.0	1.0
+FileType	filetype.comment-ratio	JAVA	26.0	162.0
+FileType	filetype.files	JAVA	11.0	1.0
+FileType	filetype.loc	JAVA	162.0	1.0
+FileType	filetype.ncloc	JAVA	136.0	1.0
+FileType	filetype.todo-comments	JAVA	3.0	1.0
+Interface	interface.adjusted-level-order	tr.Shape	1.0	1.0
+Interface	interface.adjusted-level-order	tr.Shape.Visitor	1.0	1.0
+Interface	interface.cbo	tr.Shape	1.0	1.0
+Interface	interface.cbo	tr.Shape.Visitor	1.0	1.0
+Interface	interface.cloc	tr.Shape	2.0	1.0
+Interface	interface.cloc	tr.Shape.Visitor	1.0	1.0
+Interface	interface.commands	tr.Shape	0.0	1.0
+Interface	interface.commands	tr.Shape.Visitor	1.0	1.0
+Interface	interface.comment-ratio	tr.Shape	2.0	10.0
+Interface	interface.comment-ratio	tr.Shape.Visitor	1.0	2.0
+Interface	interface.cyclic-dependencies	tr.Shape	0.0	1.0
+Interface	interface.cyclic-dependencies	tr.Shape.Visitor	0.0	1.0
+Interface	interface.dependencies	tr.Shape	0.0	1.0
+Interface	interface.dependencies	tr.Shape.Visitor	1.0	1.0
+Interface	interface.dependent-packages	tr.Shape	1.0	1.0
+Interface	interface.dependent-packages	tr.Shape.Visitor	0.0	1.0
+Interface	interface.dependents	tr.Shape	1.0	1.0
+Interface	interface.dependents	tr.Shape.Visitor	0.0	1.0
+Interface	interface.implementations	tr.Shape	0.0	1.0
+Interface	interface.implementations	tr.Shape.Visitor	0.0	1.0
+Interface	interface.isa	tr.Shape	1.0	1.0
+Interface	interface.isa	tr.Shape.Visitor	0.0	1.0
+Interface	interface.iso	tr.Shape	5.0	1.0
+Interface	interface.iso	tr.Shape.Visitor	1.0	1.0
+Interface	interface.isoa	tr.Shape	6.0	1.0
+Interface	interface.isoa	tr.Shape.Visitor	1.0	1.0
+Interface	interface.javadoc-field-coverage	tr.Shape	1.0	1.0
+Interface	interface.javadoc-field-coverage	tr.Shape.Visitor	0.0	0.0
+Interface	interface.javadoc-method-coverage	tr.Shape	0.0	5.0
+Interface	interface.javadoc-method-coverage	tr.Shape.Visitor	0.0	1.0
+Interface	interface.jloc	tr.Shape	2.0	1.0
+Interface	interface.jloc	tr.Shape.Visitor	1.0	1.0
+Interface	interface.level-order	tr.Shape	1.0	1.0
+Interface	interface.level-order	tr.Shape.Visitor	1.0	1.0
+Interface	interface.loc	tr.Shape	10.0	1.0
+Interface	interface.loc	tr.Shape.Visitor	2.0	1.0
+Interface	interface.ncloc	tr.Shape	8.0	1.0
+Interface	interface.ncloc	tr.Shape.Visitor	1.0	1.0
+Interface	interface.package-dependencies	tr.Shape	0.0	1.0
+Interface	interface.package-dependencies	tr.Shape.Visitor	1.0	1.0
+Interface	interface.queries	tr.Shape	5.0	1.0
+Interface	interface.queries	tr.Shape.Visitor	0.0	1.0
+Interface	interface.subinterfaces	tr.Shape	0.0	1.0
+Interface	interface.subinterfaces	tr.Shape.Visitor	0.0	1.0
+Interface	interface.todo-comments	tr.Shape	0.0	1.0
+Interface	interface.todo-comments	tr.Shape.Visitor	0.0	1.0
+Interface	interface.transitive-dependencies	tr.Shape	0.0	1.0
+Interface	interface.transitive-dependencies	tr.Shape.Visitor	1.0	1.0
+Interface	interface.transitive-dependents	tr.Shape	1.0	1.0
+Interface	interface.transitive-dependents	tr.Shape.Visitor	0.0	1.0
+Interface	interface.true-comment-ratio	tr.Shape	2.0	8.0
+Interface	interface.true-comment-ratio	tr.Shape.Visitor	1.0	1.0
+Interface	interface.type-parameters	tr.Shape	1.0	1.0
+Interface	interface.type-parameters	tr.Shape.Visitor	0.0	1.0
+Method	method.assert-statements	tr.Base.describe()	0.0	1.0
+Method	method.assert-statements	tr.Fields$1.run()	0.0	1.0
+Method	method.assert-statements	tr.Fields$1.total()	0.0	1.0
+Method	method.assert-statements	tr.Fields$2.run()	0.0	1.0
+Method	method.assert-statements	tr.Fields$3.run()	0.0	1.0
+Method	method.assert-statements	tr.Fields$4.run()	0.0	1.0
+Method	method.assert-statements	tr.Fields.use()	0.0	1.0
+Method	method.assert-statements	tr.Impl.describe()	0.0	1.0
+Method	method.assert-statements	tr.Impl.label()	0.0	1.0
+Method	method.assert-statements	tr.Impl.size()	0.0	1.0
+Method	method.assert-statements	tr.ImplTest.assertEquals(String, String)	0.0	1.0
+Method	method.assert-statements	tr.ImplTest.describes()	0.0	1.0
+Method	method.assert-statements	tr.Locals.Level1.Level2.twice()	0.0	1.0
+Method	method.assert-statements	tr.Locals.Level1.get()	0.0	1.0
+Method	method.assert-statements	tr.Locals.run(int)	0.0	1.0
+Method	method.assert-statements	tr.Op$1.apply(int, int)	0.0	1.0
+Method	method.assert-statements	tr.Op$2.apply(int, int)	0.0	1.0
+Method	method.assert-statements	tr.Op$2.neutral()	0.0	1.0
+Method	method.assert-statements	tr.Op.neutral()	0.0	1.0
+Method	method.assert-statements	tr.Op.of(char)	0.0	1.0
+Method	method.assert-statements	tr.Pair.first()	0.0	1.0
+Method	method.assert-statements	tr.Pair.pick(List<R>, int)	0.0	1.0
+Method	method.assert-statements	tr.Point.Point(int, int)	0.0	1.0
+Method	method.assert-statements	tr.Point.norm()	0.0	1.0
+Method	method.assert-statements	tr.Shape.half()	0.0	1.0
+Method	method.assert-statements	tr.Shape.helper(double)	0.0	1.0
+Method	method.assert-statements	tr.Shape.unit()	0.0	1.0
+Method	method.branch-statements	tr.Base.describe()	0.0	1.0
+Method	method.branch-statements	tr.Fields$1.run()	0.0	1.0
+Method	method.branch-statements	tr.Fields$1.total()	0.0	1.0
+Method	method.branch-statements	tr.Fields$2.run()	0.0	1.0
+Method	method.branch-statements	tr.Fields$3.run()	0.0	1.0
+Method	method.branch-statements	tr.Fields$4.run()	0.0	1.0
+Method	method.branch-statements	tr.Fields.use()	0.0	1.0
+Method	method.branch-statements	tr.Impl.describe()	0.0	1.0
+Method	method.branch-statements	tr.Impl.label()	0.0	1.0
+Method	method.branch-statements	tr.Impl.size()	0.0	1.0
+Method	method.branch-statements	tr.ImplTest.assertEquals(String, String)	0.0	1.0
+Method	method.branch-statements	tr.ImplTest.describes()	0.0	1.0
+Method	method.branch-statements	tr.Locals.Level1.Level2.twice()	0.0	1.0
+Method	method.branch-statements	tr.Locals.Level1.get()	0.0	1.0
+Method	method.branch-statements	tr.Locals.run(int)	0.0	1.0
+Method	method.branch-statements	tr.Op$1.apply(int, int)	0.0	1.0
+Method	method.branch-statements	tr.Op$2.apply(int, int)	0.0	1.0
+Method	method.branch-statements	tr.Op$2.neutral()	0.0	1.0
+Method	method.branch-statements	tr.Op.neutral()	0.0	1.0
+Method	method.branch-statements	tr.Op.of(char)	0.0	1.0
+Method	method.branch-statements	tr.Pair.first()	0.0	1.0
+Method	method.branch-statements	tr.Pair.pick(List<R>, int)	0.0	1.0
+Method	method.branch-statements	tr.Point.Point(int, int)	0.0	1.0
+Method	method.branch-statements	tr.Point.norm()	0.0	1.0
+Method	method.branch-statements	tr.Shape.half()	0.0	1.0
+Method	method.branch-statements	tr.Shape.helper(double)	0.0	1.0
+Method	method.branch-statements	tr.Shape.unit()	0.0	1.0
+Method	method.cc	tr.Base.describe()	1.0	1.0
+Method	method.cc	tr.Fields$1.run()	2.0	1.0
+Method	method.cc	tr.Fields$1.total()	1.0	1.0
+Method	method.cc	tr.Fields$2.run()	1.0	1.0
+Method	method.cc	tr.Fields$3.run()	1.0	1.0
+Method	method.cc	tr.Fields$4.run()	1.0	1.0
+Method	method.cc	tr.Fields.use()	1.0	1.0
+Method	method.cc	tr.Impl.describe()	1.0	1.0
+Method	method.cc	tr.Impl.label()	1.0	1.0
+Method	method.cc	tr.Impl.size()	1.0	1.0
+Method	method.cc	tr.ImplTest.assertEquals(String, String)	1.0	1.0
+Method	method.cc	tr.ImplTest.describes()	1.0	1.0
+Method	method.cc	tr.Locals.Level1.Level2.twice()	1.0	1.0
+Method	method.cc	tr.Locals.Level1.get()	1.0	1.0
+Method	method.cc	tr.Locals.run(int)	4.0	1.0
+Method	method.cc	tr.Op$1.apply(int, int)	1.0	1.0
+Method	method.cc	tr.Op$2.apply(int, int)	2.0	1.0
+Method	method.cc	tr.Op$2.neutral()	1.0	1.0
+Method	method.cc	tr.Op.neutral()	1.0	1.0
+Method	method.cc	tr.Op.of(char)	2.0	1.0
+Method	method.cc	tr.Pair.first()	1.0	1.0
+Method	method.cc	tr.Pair.pick(List<R>, int)	2.0	1.0
+Method	method.cc	tr.Point.Point(int, int)	2.0	1.0
+Method	method.cc	tr.Point.norm()	1.0	1.0
+Method	method.cc	tr.Shape.half()	1.0	1.0
+Method	method.cc	tr.Shape.helper(double)	1.0	1.0
+Method	method.cc	tr.Shape.unit()	1.0	1.0
+Method	method.cloc	tr.Base.describe()	1.0	1.0
+Method	method.cloc	tr.Base.label()	0.0	1.0
+Method	method.cloc	tr.Base.size()	0.0	1.0
+Method	method.cloc	tr.Fields$1.run()	1.0	1.0
+Method	method.cloc	tr.Fields$1.total()	0.0	1.0
+Method	method.cloc	tr.Fields$2.run()	0.0	1.0
+Method	method.cloc	tr.Fields$3.run()	0.0	1.0
+Method	method.cloc	tr.Fields$4.run()	0.0	1.0
+Method	method.cloc	tr.Fields.use()	1.0	1.0
+Method	method.cloc	tr.Impl.describe()	0.0	1.0
+Method	method.cloc	tr.Impl.label()	0.0	1.0
+Method	method.cloc	tr.Impl.size()	0.0	1.0
+Method	method.cloc	tr.ImplTest.assertEquals(String, String)	0.0	1.0
+Method	method.cloc	tr.ImplTest.describes()	0.0	1.0
+Method	method.cloc	tr.Locals.Level1.Level2.twice()	1.0	1.0
+Method	method.cloc	tr.Locals.Level1.get()	1.0	1.0
+Method	method.cloc	tr.Locals.run(int)	2.0	1.0
+Method	method.cloc	tr.Op$1.apply(int, int)	0.0	1.0
+Method	method.cloc	tr.Op$2.apply(int, int)	0.0	1.0
+Method	method.cloc	tr.Op$2.neutral()	0.0	1.0
+Method	method.cloc	tr.Op.apply(int, int)	0.0	1.0
+Method	method.cloc	tr.Op.neutral()	0.0	1.0
+Method	method.cloc	tr.Op.of(char)	0.0	1.0
+Method	method.cloc	tr.Pair.first()	0.0	1.0
+Method	method.cloc	tr.Pair.pick(List<R>, int)	0.0	1.0
+Method	method.cloc	tr.Point.Point(int, int)	1.0	1.0
+Method	method.cloc	tr.Point.norm()	0.0	1.0
+Method	method.cloc	tr.Shape.Visitor.visit(Shape<?>)	0.0	1.0
+Method	method.cloc	tr.Shape.area()	0.0	1.0
+Method	method.cloc	tr.Shape.half()	0.0	1.0
+Method	method.cloc	tr.Shape.helper(double)	0.0	1.0
+Method	method.cloc	tr.Shape.size()	0.0	1.0
+Method	method.cloc	tr.Shape.unit()	0.0	1.0
+Method	method.cloc	tr.Tag.level()	0.0	1.0
+Method	method.cloc	tr.Tag.name()	0.0	1.0
+Method	method.cognitive-complexity	tr.Base.describe()	0.0	1.0
+Method	method.cognitive-complexity	tr.Fields$1.run()	1.0	1.0
+Method	method.cognitive-complexity	tr.Fields$1.total()	0.0	1.0
+Method	method.cognitive-complexity	tr.Fields$2.run()	0.0	1.0
+Method	method.cognitive-complexity	tr.Fields$3.run()	0.0	1.0
+Method	method.cognitive-complexity	tr.Fields$4.run()	0.0	1.0
+Method	method.cognitive-complexity	tr.Fields.use()	0.0	1.0
+Method	method.cognitive-complexity	tr.Impl.describe()	0.0	1.0
+Method	method.cognitive-complexity	tr.Impl.label()	0.0	1.0
+Method	method.cognitive-complexity	tr.Impl.size()	0.0	1.0
+Method	method.cognitive-complexity	tr.ImplTest.assertEquals(String, String)	0.0	1.0
+Method	method.cognitive-complexity	tr.ImplTest.describes()	0.0	1.0
+Method	method.cognitive-complexity	tr.Locals.Level1.Level2.twice()	0.0	1.0
+Method	method.cognitive-complexity	tr.Locals.Level1.get()	0.0	1.0
+Method	method.cognitive-complexity	tr.Locals.run(int)	4.0	1.0
+Method	method.cognitive-complexity	tr.Op$1.apply(int, int)	0.0	1.0
+Method	method.cognitive-complexity	tr.Op$2.apply(int, int)	1.0	1.0
+Method	method.cognitive-complexity	tr.Op$2.neutral()	0.0	1.0
+Method	method.cognitive-complexity	tr.Op.neutral()	0.0	1.0
+Method	method.cognitive-complexity	tr.Op.of(char)	1.0	1.0
+Method	method.cognitive-complexity	tr.Pair.first()	0.0	1.0
+Method	method.cognitive-complexity	tr.Pair.pick(List<R>, int)	1.0	1.0
+Method	method.cognitive-complexity	tr.Point.Point(int, int)	1.0	1.0
+Method	method.cognitive-complexity	tr.Point.norm()	0.0	1.0
+Method	method.cognitive-complexity	tr.Shape.half()	0.0	1.0
+Method	method.cognitive-complexity	tr.Shape.helper(double)	0.0	1.0
+Method	method.cognitive-complexity	tr.Shape.unit()	0.0	1.0
+Method	method.comment-ratio	tr.Base.describe()	1.0	2.0
+Method	method.comment-ratio	tr.Base.label()	0.0	1.0
+Method	method.comment-ratio	tr.Base.size()	0.0	1.0
+Method	method.comment-ratio	tr.Fields$1.run()	1.0	4.0
+Method	method.comment-ratio	tr.Fields$1.total()	0.0	1.0
+Method	method.comment-ratio	tr.Fields$2.run()	0.0	1.0
+Method	method.comment-ratio	tr.Fields$3.run()	0.0	1.0
+Method	method.comment-ratio	tr.Fields$4.run()	0.0	1.0
+Method	method.comment-ratio	tr.Fields.use()	1.0	6.0
+Method	method.comment-ratio	tr.Impl.describe()	0.0	1.0
+Method	method.comment-ratio	tr.Impl.label()	0.0	1.0
+Method	method.comment-ratio	tr.Impl.size()	0.0	1.0
+Method	method.comment-ratio	tr.ImplTest.assertEquals(String, String)	0.0	1.0
+Method	method.comment-ratio	tr.ImplTest.describes()	0.0	1.0
+Method	method.comment-ratio	tr.Locals.Level1.Level2.twice()	1.0	2.0
+Method	method.comment-ratio	tr.Locals.Level1.get()	1.0	2.0
+Method	method.comment-ratio	tr.Locals.run(int)	2.0	22.0
+Method	method.comment-ratio	tr.Op$1.apply(int, int)	0.0	1.0
+Method	method.comment-ratio	tr.Op$2.apply(int, int)	0.0	5.0
+Method	method.comment-ratio	tr.Op$2.neutral()	0.0	1.0
+Method	method.comment-ratio	tr.Op.apply(int, int)	0.0	1.0
+Method	method.comment-ratio	tr.Op.neutral()	0.0	1.0
+Method	method.comment-ratio	tr.Op.of(char)	0.0	1.0
+Method	method.comment-ratio	tr.Pair.first()	0.0	1.0
+Method	method.comment-ratio	tr.Pair.pick(List<R>, int)	0.0	4.0
+Method	method.comment-ratio	tr.Point.Point(int, int)	1.0	4.0
+Method	method.comment-ratio	tr.Point.norm()	0.0	1.0
+Method	method.comment-ratio	tr.Shape.Visitor.visit(Shape<?>)	0.0	1.0
+Method	method.comment-ratio	tr.Shape.area()	0.0	1.0
+Method	method.comment-ratio	tr.Shape.half()	0.0	1.0
+Method	method.comment-ratio	tr.Shape.helper(double)	0.0	1.0
+Method	method.comment-ratio	tr.Shape.size()	0.0	1.0
+Method	method.comment-ratio	tr.Shape.unit()	0.0	1.0
+Method	method.comment-ratio	tr.Tag.level()	0.0	1.0
+Method	method.comment-ratio	tr.Tag.name()	0.0	1.0
+Method	method.conditional-nesting-depth	tr.Base.describe()	0.0	1.0
+Method	method.conditional-nesting-depth	tr.Fields$1.run()	0.0	1.0
+Method	method.conditional-nesting-depth	tr.Fields$1.total()	0.0	1.0
+Method	method.conditional-nesting-depth	tr.Fields$2.run()	0.0	1.0
+Method	method.conditional-nesting-depth	tr.Fields$3.run()	0.0	1.0
+Method	method.conditional-nesting-depth	tr.Fields$4.run()	0.0	1.0
+Method	method.conditional-nesting-depth	tr.Fields.use()	0.0	1.0
+Method	method.conditional-nesting-depth	tr.Impl.describe()	0.0	1.0
+Method	method.conditional-nesting-depth	tr.Impl.label()	0.0	1.0
+Method	method.conditional-nesting-depth	tr.Impl.size()	0.0	1.0
+Method	method.conditional-nesting-depth	tr.ImplTest.assertEquals(String, String)	0.0	1.0
+Method	method.conditional-nesting-depth	tr.ImplTest.describes()	0.0	1.0
+Method	method.conditional-nesting-depth	tr.Locals.Level1.Level2.twice()	0.0	1.0
+Method	method.conditional-nesting-depth	tr.Locals.Level1.get()	0.0	1.0
+Method	method.conditional-nesting-depth	tr.Locals.run(int)	0.0	1.0
+Method	method.conditional-nesting-depth	tr.Op$1.apply(int, int)	0.0	1.0
+Method	method.conditional-nesting-depth	tr.Op$2.apply(int, int)	0.0	1.0
+Method	method.conditional-nesting-depth	tr.Op$2.neutral()	0.0	1.0
+Method	method.conditional-nesting-depth	tr.Op.neutral()	0.0	1.0
+Method	method.conditional-nesting-depth	tr.Op.of(char)	0.0	1.0
+Method	method.conditional-nesting-depth	tr.Pair.first()	0.0	1.0
+Method	method.conditional-nesting-depth	tr.Pair.pick(List<R>, int)	1.0	1.0
+Method	method.conditional-nesting-depth	tr.Point.Point(int, int)	1.0	1.0
+Method	method.conditional-nesting-depth	tr.Point.norm()	0.0	1.0
+Method	method.conditional-nesting-depth	tr.Shape.half()	0.0	1.0
+Method	method.conditional-nesting-depth	tr.Shape.helper(double)	0.0	1.0
+Method	method.conditional-nesting-depth	tr.Shape.unit()	0.0	1.0
+Method	method.control-density	tr.Base.describe()	0.0	1.0
+Method	method.control-density	tr.Fields$1.run()	1.0	4.0
+Method	method.control-density	tr.Fields$1.total()	0.0	1.0
+Method	method.control-density	tr.Fields$2.run()	0.0	1.0
+Method	method.control-density	tr.Fields$3.run()	0.0	1.0
+Method	method.control-density	tr.Fields$4.run()	0.0	1.0
+Method	method.control-density	tr.Fields.use()	0.0	3.0
+Method	method.control-density	tr.Impl.describe()	0.0	1.0
+Method	method.control-density	tr.Impl.label()	0.0	1.0
+Method	method.control-density	tr.Impl.size()	0.0	1.0
+Method	method.control-density	tr.ImplTest.assertEquals(String, String)	0.0	1.0
+Method	method.control-density	tr.ImplTest.describes()	0.0	1.0
+Method	method.control-density	tr.Locals.Level1.Level2.twice()	0.0	1.0
+Method	method.control-density	tr.Locals.Level1.get()	0.0	1.0
+Method	method.control-density	tr.Locals.run(int)	2.0	21.0
+Method	method.control-density	tr.Op$1.apply(int, int)	0.0	1.0
+Method	method.control-density	tr.Op$2.apply(int, int)	1.0	6.0
+Method	method.control-density	tr.Op$2.neutral()	0.0	1.0
+Method	method.control-density	tr.Op.neutral()	0.0	1.0
+Method	method.control-density	tr.Op.of(char)	0.0	1.0
+Method	method.control-density	tr.Pair.first()	0.0	1.0
+Method	method.control-density	tr.Pair.pick(List<R>, int)	1.0	3.0
+Method	method.control-density	tr.Point.Point(int, int)	1.0	2.0
+Method	method.control-density	tr.Point.norm()	0.0	1.0
+Method	method.control-density	tr.Shape.half()	0.0	1.0
+Method	method.control-density	tr.Shape.helper(double)	0.0	1.0
+Method	method.control-density	tr.Shape.unit()	0.0	1.0
+Method	method.control-statements	tr.Base.describe()	0.0	1.0
+Method	method.control-statements	tr.Fields$1.run()	1.0	1.0
+Method	method.control-statements	tr.Fields$1.total()	0.0	1.0
+Method	method.control-statements	tr.Fields$2.run()	0.0	1.0
+Method	method.control-statements	tr.Fields$3.run()	0.0	1.0
+Method	method.control-statements	tr.Fields$4.run()	0.0	1.0
+Method	method.control-statements	tr.Fields.use()	0.0	1.0
+Method	method.control-statements	tr.Impl.describe()	0.0	1.0
+Method	method.control-statements	tr.Impl.label()	0.0	1.0
+Method	method.control-statements	tr.Impl.size()	0.0	1.0
+Method	method.control-statements	tr.ImplTest.assertEquals(String, String)	0.0	1.0
+Method	method.control-statements	tr.ImplTest.describes()	0.0	1.0
+Method	method.control-statements	tr.Locals.Level1.Level2.twice()	0.0	1.0
+Method	method.control-statements	tr.Locals.Level1.get()	0.0	1.0
+Method	method.control-statements	tr.Locals.run(int)	2.0	1.0
+Method	method.control-statements	tr.Op$1.apply(int, int)	0.0	1.0
+Method	method.control-statements	tr.Op$2.apply(int, int)	1.0	1.0
+Method	method.control-statements	tr.Op$2.neutral()	0.0	1.0
+Method	method.control-statements	tr.Op.neutral()	0.0	1.0
+Method	method.control-statements	tr.Op.of(char)	0.0	1.0
+Method	method.control-statements	tr.Pair.first()	0.0	1.0
+Method	method.control-statements	tr.Pair.pick(List<R>, int)	1.0	1.0
+Method	method.control-statements	tr.Point.Point(int, int)	1.0	1.0
+Method	method.control-statements	tr.Point.norm()	0.0	1.0
+Method	method.control-statements	tr.Shape.half()	0.0	1.0
+Method	method.control-statements	tr.Shape.helper(double)	0.0	1.0
+Method	method.control-statements	tr.Shape.unit()	0.0	1.0
+Method	method.ev	tr.Base.describe()	1.0	1.0
+Method	method.ev	tr.Fields$1.run()	1.0	1.0
+Method	method.ev	tr.Fields$1.total()	1.0	1.0
+Method	method.ev	tr.Fields$2.run()	1.0	1.0
+Method	method.ev	tr.Fields$3.run()	1.0	1.0
+Method	method.ev	tr.Fields$4.run()	1.0	1.0
+Method	method.ev	tr.Fields.use()	1.0	1.0
+Method	method.ev	tr.Impl.describe()	1.0	1.0
+Method	method.ev	tr.Impl.label()	1.0	1.0
+Method	method.ev	tr.Impl.size()	1.0	1.0
+Method	method.ev	tr.ImplTest.assertEquals(String, String)	1.0	1.0
+Method	method.ev	tr.ImplTest.describes()	1.0	1.0
+Method	method.ev	tr.Locals.Level1.Level2.twice()	1.0	1.0
+Method	method.ev	tr.Locals.Level1.get()	1.0	1.0
+Method	method.ev	tr.Locals.run(int)	1.0	1.0
+Method	method.ev	tr.Op$1.apply(int, int)	1.0	1.0
+Method	method.ev	tr.Op$2.apply(int, int)	1.0	1.0
+Method	method.ev	tr.Op$2.neutral()	1.0	1.0
+Method	method.ev	tr.Op.neutral()	1.0	1.0
+Method	method.ev	tr.Op.of(char)	1.0	1.0
+Method	method.ev	tr.Pair.first()	1.0	1.0
+Method	method.ev	tr.Pair.pick(List<R>, int)	2.0	1.0
+Method	method.ev	tr.Point.Point(int, int)	2.0	1.0
+Method	method.ev	tr.Point.norm()	1.0	1.0
+Method	method.ev	tr.Shape.half()	1.0	1.0
+Method	method.ev	tr.Shape.helper(double)	1.0	1.0
+Method	method.ev	tr.Shape.unit()	1.0	1.0
+Method	method.exceptions-caught	tr.Base.describe()	0.0	1.0
+Method	method.exceptions-caught	tr.Fields$1.run()	0.0	1.0
+Method	method.exceptions-caught	tr.Fields$1.total()	0.0	1.0
+Method	method.exceptions-caught	tr.Fields$2.run()	0.0	1.0
+Method	method.exceptions-caught	tr.Fields$3.run()	0.0	1.0
+Method	method.exceptions-caught	tr.Fields$4.run()	0.0	1.0
+Method	method.exceptions-caught	tr.Fields.use()	0.0	1.0
+Method	method.exceptions-caught	tr.Impl.describe()	0.0	1.0
+Method	method.exceptions-caught	tr.Impl.label()	0.0	1.0
+Method	method.exceptions-caught	tr.Impl.size()	0.0	1.0
+Method	method.exceptions-caught	tr.ImplTest.assertEquals(String, String)	0.0	1.0
+Method	method.exceptions-caught	tr.ImplTest.describes()	0.0	1.0
+Method	method.exceptions-caught	tr.Locals.Level1.Level2.twice()	0.0	1.0
+Method	method.exceptions-caught	tr.Locals.Level1.get()	0.0	1.0
+Method	method.exceptions-caught	tr.Locals.run(int)	0.0	1.0
+Method	method.exceptions-caught	tr.Op$1.apply(int, int)	0.0	1.0
+Method	method.exceptions-caught	tr.Op$2.apply(int, int)	0.0	1.0
+Method	method.exceptions-caught	tr.Op$2.neutral()	0.0	1.0
+Method	method.exceptions-caught	tr.Op.neutral()	0.0	1.0
+Method	method.exceptions-caught	tr.Op.of(char)	0.0	1.0
+Method	method.exceptions-caught	tr.Pair.first()	0.0	1.0
+Method	method.exceptions-caught	tr.Pair.pick(List<R>, int)	0.0	1.0
+Method	method.exceptions-caught	tr.Point.Point(int, int)	0.0	1.0
+Method	method.exceptions-caught	tr.Point.norm()	0.0	1.0
+Method	method.exceptions-caught	tr.Shape.half()	0.0	1.0
+Method	method.exceptions-caught	tr.Shape.helper(double)	0.0	1.0
+Method	method.exceptions-caught	tr.Shape.unit()	0.0	1.0
+Method	method.exceptions-thrown	tr.Base.describe()	0.0	1.0
+Method	method.exceptions-thrown	tr.Base.label()	0.0	1.0
+Method	method.exceptions-thrown	tr.Base.size()	0.0	1.0
+Method	method.exceptions-thrown	tr.Fields$1.run()	0.0	1.0
+Method	method.exceptions-thrown	tr.Fields$1.total()	0.0	1.0
+Method	method.exceptions-thrown	tr.Fields$2.run()	0.0	1.0
+Method	method.exceptions-thrown	tr.Fields$3.run()	0.0	1.0
+Method	method.exceptions-thrown	tr.Fields$4.run()	0.0	1.0
+Method	method.exceptions-thrown	tr.Fields.use()	0.0	1.0
+Method	method.exceptions-thrown	tr.Impl.describe()	0.0	1.0
+Method	method.exceptions-thrown	tr.Impl.label()	0.0	1.0
+Method	method.exceptions-thrown	tr.Impl.size()	0.0	1.0
+Method	method.exceptions-thrown	tr.ImplTest.assertEquals(String, String)	0.0	1.0
+Method	method.exceptions-thrown	tr.ImplTest.describes()	0.0	1.0
+Method	method.exceptions-thrown	tr.Locals.Level1.Level2.twice()	0.0	1.0
+Method	method.exceptions-thrown	tr.Locals.Level1.get()	0.0	1.0
+Method	method.exceptions-thrown	tr.Locals.run(int)	0.0	1.0
+Method	method.exceptions-thrown	tr.Op$1.apply(int, int)	0.0	1.0
+Method	method.exceptions-thrown	tr.Op$2.apply(int, int)	0.0	1.0
+Method	method.exceptions-thrown	tr.Op$2.neutral()	0.0	1.0
+Method	method.exceptions-thrown	tr.Op.apply(int, int)	0.0	1.0
+Method	method.exceptions-thrown	tr.Op.neutral()	0.0	1.0
+Method	method.exceptions-thrown	tr.Op.of(char)	0.0	1.0
+Method	method.exceptions-thrown	tr.Pair.first()	0.0	1.0
+Method	method.exceptions-thrown	tr.Pair.pick(List<R>, int)	0.0	1.0
+Method	method.exceptions-thrown	tr.Point.Point(int, int)	0.0	1.0
+Method	method.exceptions-thrown	tr.Point.norm()	0.0	1.0
+Method	method.exceptions-thrown	tr.Shape.Visitor.visit(Shape<?>)	0.0	1.0
+Method	method.exceptions-thrown	tr.Shape.area()	0.0	1.0
+Method	method.exceptions-thrown	tr.Shape.half()	0.0	1.0
+Method	method.exceptions-thrown	tr.Shape.helper(double)	0.0	1.0
+Method	method.exceptions-thrown	tr.Shape.size()	0.0	1.0
+Method	method.exceptions-thrown	tr.Shape.unit()	0.0	1.0
+Method	method.exceptions-thrown	tr.Tag.level()	0.0	1.0
+Method	method.exceptions-thrown	tr.Tag.name()	0.0	1.0
+Method	method.executable-statements	tr.Base.describe()	1.0	1.0
+Method	method.executable-statements	tr.Fields$1.run()	3.0	1.0
+Method	method.executable-statements	tr.Fields$1.total()	1.0	1.0
+Method	method.executable-statements	tr.Fields$2.run()	1.0	1.0
+Method	method.executable-statements	tr.Fields$3.run()	1.0	1.0
+Method	method.executable-statements	tr.Fields$4.run()	1.0	1.0
+Method	method.executable-statements	tr.Fields.use()	3.0	1.0
+Method	method.executable-statements	tr.Impl.describe()	1.0	1.0
+Method	method.executable-statements	tr.Impl.label()	1.0	1.0
+Method	method.executable-statements	tr.Impl.size()	1.0	1.0
+Method	method.executable-statements	tr.ImplTest.assertEquals(String, String)	0.0	1.0
+Method	method.executable-statements	tr.ImplTest.describes()	1.0	1.0
+Method	method.executable-statements	tr.Locals.Level1.Level2.twice()	1.0	1.0
+Method	method.executable-statements	tr.Locals.Level1.get()	1.0	1.0
+Method	method.executable-statements	tr.Locals.run(int)	19.0	1.0
+Method	method.executable-statements	tr.Op$1.apply(int, int)	1.0	1.0
+Method	method.executable-statements	tr.Op$2.apply(int, int)	5.0	1.0
+Method	method.executable-statements	tr.Op$2.neutral()	1.0	1.0
+Method	method.executable-statements	tr.Op.neutral()	1.0	1.0
+Method	method.executable-statements	tr.Op.of(char)	1.0	1.0
+Method	method.executable-statements	tr.Pair.first()	1.0	1.0
+Method	method.executable-statements	tr.Pair.pick(List<R>, int)	2.0	1.0
+Method	method.executable-statements	tr.Point.Point(int, int)	1.0	1.0
+Method	method.executable-statements	tr.Point.norm()	1.0	1.0
+Method	method.executable-statements	tr.Shape.half()	1.0	1.0
+Method	method.executable-statements	tr.Shape.helper(double)	1.0	1.0
+Method	method.executable-statements	tr.Shape.unit()	1.0	1.0
+Method	method.expressions	tr.Base.describe()	3.0	1.0
+Method	method.expressions	tr.Fields$1.run()	9.0	1.0
+Method	method.expressions	tr.Fields$1.total()	1.0	1.0
+Method	method.expressions	tr.Fields$2.run()	6.0	1.0
+Method	method.expressions	tr.Fields$3.run()	2.0	1.0
+Method	method.expressions	tr.Fields$4.run()	2.0	1.0
+Method	method.expressions	tr.Fields.use()	10.0	1.0
+Method	method.expressions	tr.Impl.describe()	4.0	1.0
+Method	method.expressions	tr.Impl.label()	1.0	1.0
+Method	method.expressions	tr.Impl.size()	1.0	1.0
+Method	method.expressions	tr.ImplTest.assertEquals(String, String)	0.0	1.0
+Method	method.expressions	tr.ImplTest.describes()	4.0	1.0
+Method	method.expressions	tr.Locals.Level1.Level2.twice()	3.0	1.0
+Method	method.expressions	tr.Locals.Level1.get()	1.0	1.0
+Method	method.expressions	tr.Locals.run(int)	53.0	1.0
+Method	method.expressions	tr.Op$1.apply(int, int)	3.0	1.0
+Method	method.expressions	tr.Op$2.apply(int, int)	11.0	1.0
+Method	method.expressions	tr.Op$2.neutral()	1.0	1.0
+Method	method.expressions	tr.Op.neutral()	1.0	1.0
+Method	method.expressions	tr.Op.of(char)	6.0	1.0
+Method	method.expressions	tr.Pair.first()	1.0	1.0
+Method	method.expressions	tr.Pair.pick(List<R>, int)	6.0	1.0
+Method	method.expressions	tr.Point.Point(int, int)	5.0	1.0
+Method	method.expressions	tr.Point.norm()	9.0	1.0
+Method	method.expressions	tr.Shape.half()	2.0	1.0
+Method	method.expressions	tr.Shape.helper(double)	3.0	1.0
+Method	method.expressions	tr.Shape.unit()	1.0	1.0
+Method	method.halstead-bugs	tr.Base.describe()	0.0	1.0
+Method	method.halstead-bugs	tr.Fields$1.run()	0.01737779579205337	1.0
+Method	method.halstead-bugs	tr.Fields$1.total()	9.425525573729414E-4	1.0
+Method	method.halstead-bugs	tr.Fields$2.run()	9.425525573729414E-4	1.0
+Method	method.halstead-bugs	tr.Fields$3.run()	0.0017471609294725976	1.0
+Method	method.halstead-bugs	tr.Fields$4.run()	0.0017471609294725976	1.0
+Method	method.halstead-bugs	tr.Fields.use()	0.003476944758806696	1.0
+Method	method.halstead-bugs	tr.Impl.describe()	0.0038186432128421402	1.0
+Method	method.halstead-bugs	tr.Impl.label()	3.333333333333333E-4	1.0
+Method	method.halstead-bugs	tr.Impl.size()	0.0017471609294725976	1.0
+Method	method.halstead-bugs	tr.ImplTest.assertEquals(String, String)	0.0	1.0
+Method	method.halstead-bugs	tr.ImplTest.describes()	0.002712967490108627	1.0
+Method	method.halstead-bugs	tr.Locals.Level1.Level2.twice()	0.002239505320238735	1.0
+Method	method.halstead-bugs	tr.Locals.Level1.get()	9.425525573729414E-4	1.0
+Method	method.halstead-bugs	tr.Locals.run(int)	0.20259690937530997	1.0
+Method	method.halstead-bugs	tr.Op$1.apply(int, int)	0.002802662411680566	1.0
+Method	method.halstead-bugs	tr.Op$2.apply(int, int)	0.02243273902813528	1.0
+Method	method.halstead-bugs	tr.Op$2.neutral()	9.425525573729414E-4	1.0
+Method	method.halstead-bugs	tr.Op.neutral()	9.425525573729414E-4	1.0
+Method	method.halstead-bugs	tr.Op.of(char)	0.0057327950453865155	1.0
+Method	method.halstead-bugs	tr.Pair.first()	3.333333333333333E-4	1.0
+Method	method.halstead-bugs	tr.Pair.pick(List<R>, int)	0.003986528732566614	1.0
+Method	method.halstead-bugs	tr.Point.Point(int, int)	0.005108729549290353	1.0
+Method	method.halstead-bugs	tr.Point.norm()	0.006845154327775627	1.0
+Method	method.halstead-bugs	tr.Shape.half()	0.0	1.0
+Method	method.halstead-bugs	tr.Shape.helper(double)	0.0036469818385629123	1.0
+Method	method.halstead-bugs	tr.Shape.unit()	9.425525573729414E-4	1.0
+Method	method.halstead-difficulty	tr.Base.describe()	0.0	1.0
+Method	method.halstead-difficulty	tr.Fields$1.run()	7.0	1.0
+Method	method.halstead-difficulty	tr.Fields$1.total()	1.0	1.0
+Method	method.halstead-difficulty	tr.Fields$2.run()	1.0	1.0
+Method	method.halstead-difficulty	tr.Fields$3.run()	1.5	1.0
+Method	method.halstead-difficulty	tr.Fields$4.run()	1.5	1.0
+Method	method.halstead-difficulty	tr.Fields.use()	1.5	1.0
+Method	method.halstead-difficulty	tr.Impl.describe()	2.5	1.0
+Method	method.halstead-difficulty	tr.Impl.label()	0.5	1.0
+Method	method.halstead-difficulty	tr.Impl.size()	1.5	1.0
+Method	method.halstead-difficulty	tr.ImplTest.assertEquals(String, String)	0.0	1.0
+Method	method.halstead-difficulty	tr.ImplTest.describes()	2.0	1.0
+Method	method.halstead-difficulty	tr.Locals.Level1.Level2.twice()	1.5	1.0
+Method	method.halstead-difficulty	tr.Locals.Level1.get()	1.0	1.0
+Method	method.halstead-difficulty	tr.Locals.run(int)	33.75	1.0
+Method	method.halstead-difficulty	tr.Op$1.apply(int, int)	1.5	1.0
+Method	method.halstead-difficulty	tr.Op$2.apply(int, int)	7.0	1.0
+Method	method.halstead-difficulty	tr.Op$2.neutral()	1.0	1.0
+Method	method.halstead-difficulty	tr.Op.neutral()	1.0	1.0
+Method	method.halstead-difficulty	tr.Op.of(char)	2.5	1.0
+Method	method.halstead-difficulty	tr.Pair.first()	0.5	1.0
+Method	method.halstead-difficulty	tr.Pair.pick(List<R>, int)	2.0	1.0
+Method	method.halstead-difficulty	tr.Point.Point(int, int)	2.5	1.0
+Method	method.halstead-difficulty	tr.Point.norm()	4.0	1.0
+Method	method.halstead-difficulty	tr.Shape.half()	0.0	1.0
+Method	method.halstead-difficulty	tr.Shape.helper(double)	2.0	1.0
+Method	method.halstead-difficulty	tr.Shape.unit()	1.0	1.0
+Method	method.halstead-effort	tr.Base.describe()	0.0	1.0
+Method	method.halstead-effort	tr.Fields$1.run()	376.4210625757214	1.0
+Method	method.halstead-effort	tr.Fields$1.total()	4.754887502163468	1.0
+Method	method.halstead-effort	tr.Fields$2.run()	4.754887502163468	1.0
+Method	method.halstead-effort	tr.Fields$3.run()	12.0	1.0
+Method	method.halstead-effort	tr.Fields$4.run()	12.0	1.0
+Method	method.halstead-effort	tr.Fields.use()	33.68825906469125	1.0
+Method	method.halstead-effort	tr.Impl.describe()	38.77443751081734	1.0
+Method	method.halstead-effort	tr.Impl.label()	1.0	1.0
+Method	method.halstead-effort	tr.Impl.size()	12.0	1.0
+Method	method.halstead-effort	tr.ImplTest.assertEquals(String, String)	0.0	1.0
+Method	method.halstead-effort	tr.ImplTest.describes()	23.219280948873624	1.0
+Method	method.halstead-effort	tr.Locals.Level1.Level2.twice()	17.414460711655217	1.0
+Method	method.halstead-effort	tr.Locals.Level1.get()	4.754887502163468	1.0
+Method	method.halstead-effort	tr.Locals.run(int)	14984.115290474472	1.0
+Method	method.halstead-effort	tr.Op$1.apply(int, int)	24.380244996317302	1.0
+Method	method.halstead-effort	tr.Op$2.apply(int, int)	552.084225111058	1.0
+Method	method.halstead-effort	tr.Op$2.neutral()	4.754887502163468	1.0
+Method	method.halstead-effort	tr.Op.neutral()	4.754887502163468	1.0
+Method	method.halstead-effort	tr.Op.of(char)	71.32331253245204	1.0
+Method	method.halstead-effort	tr.Pair.first()	1.0	1.0
+Method	method.halstead-effort	tr.Pair.pick(List<R>, int)	41.3594000115385	1.0
+Method	method.halstead-effort	tr.Point.Point(int, int)	60.0	1.0
+Method	method.halstead-effort	tr.Point.norm()	93.05865002596163	1.0
+Method	method.halstead-effort	tr.Shape.half()	0.0	1.0
+Method	method.halstead-effort	tr.Shape.helper(double)	36.18947501009619	1.0
+Method	method.halstead-effort	tr.Shape.unit()	4.754887502163468	1.0
+Method	method.halstead-length	tr.Base.describe()	5.0	1.0
+Method	method.halstead-length	tr.Fields$1.run()	15.0	1.0
+Method	method.halstead-length	tr.Fields$1.total()	3.0	1.0
+Method	method.halstead-length	tr.Fields$2.run()	3.0	1.0
+Method	method.halstead-length	tr.Fields$3.run()	4.0	1.0
+Method	method.halstead-length	tr.Fields$4.run()	4.0	1.0
+Method	method.halstead-length	tr.Fields.use()	8.0	1.0
+Method	method.halstead-length	tr.Impl.describe()	6.0	1.0
+Method	method.halstead-length	tr.Impl.label()	2.0	1.0
+Method	method.halstead-length	tr.Impl.size()	4.0	1.0
+Method	method.halstead-length	tr.ImplTest.assertEquals(String, String)	2.0	1.0
+Method	method.halstead-length	tr.ImplTest.describes()	5.0	1.0
+Method	method.halstead-length	tr.Locals.Level1.Level2.twice()	5.0	1.0
+Method	method.halstead-length	tr.Locals.Level1.get()	3.0	1.0
+Method	method.halstead-length	tr.Locals.run(int)	84.0	1.0
+Method	method.halstead-length	tr.Op$1.apply(int, int)	7.0	1.0
+Method	method.halstead-length	tr.Op$2.apply(int, int)	22.0	1.0
+Method	method.halstead-length	tr.Op$2.neutral()	3.0	1.0
+Method	method.halstead-length	tr.Op.neutral()	3.0	1.0
+Method	method.halstead-length	tr.Op.of(char)	9.0	1.0
+Method	method.halstead-length	tr.Pair.first()	2.0	1.0
+Method	method.halstead-length	tr.Pair.pick(List<R>, int)	8.0	1.0
+Method	method.halstead-length	tr.Point.Point(int, int)	8.0	1.0
+Method	method.halstead-length	tr.Point.norm()	9.0	1.0
+Method	method.halstead-length	tr.Shape.half()	5.0	1.0
+Method	method.halstead-length	tr.Shape.helper(double)	7.0	1.0
+Method	method.halstead-length	tr.Shape.unit()	3.0	1.0
+Method	method.halstead-vocabulary	tr.Base.describe()	5.0	1.0
+Method	method.halstead-vocabulary	tr.Fields$1.run()	12.0	1.0
+Method	method.halstead-vocabulary	tr.Fields$1.total()	3.0	1.0
+Method	method.halstead-vocabulary	tr.Fields$2.run()	3.0	1.0
+Method	method.halstead-vocabulary	tr.Fields$3.run()	4.0	1.0
+Method	method.halstead-vocabulary	tr.Fields$4.run()	4.0	1.0
+Method	method.halstead-vocabulary	tr.Fields.use()	7.0	1.0
+Method	method.halstead-vocabulary	tr.Impl.describe()	6.0	1.0
+Method	method.halstead-vocabulary	tr.Impl.label()	2.0	1.0
+Method	method.halstead-vocabulary	tr.Impl.size()	4.0	1.0
+Method	method.halstead-vocabulary	tr.ImplTest.assertEquals(String, String)	2.0	1.0
+Method	method.halstead-vocabulary	tr.ImplTest.describes()	5.0	1.0
+Method	method.halstead-vocabulary	tr.Locals.Level1.Level2.twice()	5.0	1.0
+Method	method.halstead-vocabulary	tr.Locals.Level1.get()	3.0	1.0
+Method	method.halstead-vocabulary	tr.Locals.run(int)	39.0	1.0
+Method	method.halstead-vocabulary	tr.Op$1.apply(int, int)	5.0	1.0
+Method	method.halstead-vocabulary	tr.Op$2.apply(int, int)	12.0	1.0
+Method	method.halstead-vocabulary	tr.Op$2.neutral()	3.0	1.0
+Method	method.halstead-vocabulary	tr.Op.neutral()	3.0	1.0
+Method	method.halstead-vocabulary	tr.Op.of(char)	9.0	1.0
+Method	method.halstead-vocabulary	tr.Pair.first()	2.0	1.0
+Method	method.halstead-vocabulary	tr.Pair.pick(List<R>, int)	6.0	1.0
+Method	method.halstead-vocabulary	tr.Point.Point(int, int)	8.0	1.0
+Method	method.halstead-vocabulary	tr.Point.norm()	6.0	1.0
+Method	method.halstead-vocabulary	tr.Shape.half()	5.0	1.0
+Method	method.halstead-vocabulary	tr.Shape.helper(double)	6.0	1.0
+Method	method.halstead-vocabulary	tr.Shape.unit()	3.0	1.0
+Method	method.halstead-volume	tr.Base.describe()	11.609640474436812	1.0
+Method	method.halstead-volume	tr.Fields$1.run()	53.77443751081734	1.0
+Method	method.halstead-volume	tr.Fields$1.total()	4.754887502163468	1.0
+Method	method.halstead-volume	tr.Fields$2.run()	4.754887502163468	1.0
+Method	method.halstead-volume	tr.Fields$3.run()	8.0	1.0
+Method	method.halstead-volume	tr.Fields$4.run()	8.0	1.0
+Method	method.halstead-volume	tr.Fields.use()	22.458839376460833	1.0
+Method	method.halstead-volume	tr.Impl.describe()	15.509775004326938	1.0
+Method	method.halstead-volume	tr.Impl.label()	2.0	1.0
+Method	method.halstead-volume	tr.Impl.size()	8.0	1.0
+Method	method.halstead-volume	tr.ImplTest.assertEquals(String, String)	2.0	1.0
+Method	method.halstead-volume	tr.ImplTest.describes()	11.609640474436812	1.0
+Method	method.halstead-volume	tr.Locals.Level1.Level2.twice()	11.609640474436812	1.0
+Method	method.halstead-volume	tr.Locals.Level1.get()	4.754887502163468	1.0
+Method	method.halstead-volume	tr.Locals.run(int)	443.9737863844288	1.0
+Method	method.halstead-volume	tr.Op$1.apply(int, int)	16.253496664211536	1.0
+Method	method.halstead-volume	tr.Op$2.apply(int, int)	78.86917501586544	1.0
+Method	method.halstead-volume	tr.Op$2.neutral()	4.754887502163468	1.0
+Method	method.halstead-volume	tr.Op.neutral()	4.754887502163468	1.0
+Method	method.halstead-volume	tr.Op.of(char)	28.529325012980813	1.0
+Method	method.halstead-volume	tr.Pair.first()	2.0	1.0
+Method	method.halstead-volume	tr.Pair.pick(List<R>, int)	20.67970000576925	1.0
+Method	method.halstead-volume	tr.Point.Point(int, int)	24.0	1.0
+Method	method.halstead-volume	tr.Point.norm()	23.264662506490406	1.0
+Method	method.halstead-volume	tr.Shape.half()	11.609640474436812	1.0
+Method	method.halstead-volume	tr.Shape.helper(double)	18.094737505048094	1.0
+Method	method.halstead-volume	tr.Shape.unit()	4.754887502163468	1.0
+Method	method.implementations	tr.Base.label()	1.0	1.0
+Method	method.implementations	tr.Base.size()	1.0	1.0
+Method	method.implementations	tr.Op.apply(int, int)	0.0	1.0
+Method	method.implementations	tr.Shape.Visitor.visit(Shape<?>)	0.0	1.0
+Method	method.implementations	tr.Shape.area()	0.0	1.0
+Method	method.implementations	tr.Shape.size()	0.0	1.0
+Method	method.implementations	tr.Tag.level()	0.0	1.0
+Method	method.implementations	tr.Tag.name()	0.0	1.0
+Method	method.iv	tr.Base.describe()	1.0	1.0
+Method	method.iv	tr.Fields$1.run()	1.0	1.0
+Method	method.iv	tr.Fields$1.total()	1.0	1.0
+Method	method.iv	tr.Fields$2.run()	1.0	1.0
+Method	method.iv	tr.Fields$3.run()	1.0	1.0
+Method	method.iv	tr.Fields$4.run()	1.0	1.0
+Method	method.iv	tr.Fields.use()	1.0	1.0
+Method	method.iv	tr.Impl.describe()	1.0	1.0
+Method	method.iv	tr.Impl.label()	1.0	1.0
+Method	method.iv	tr.Impl.size()	1.0	1.0
+Method	method.iv	tr.ImplTest.assertEquals(String, String)	1.0	1.0
+Method	method.iv	tr.ImplTest.describes()	1.0	1.0
+Method	method.iv	tr.Locals.Level1.Level2.twice()	1.0	1.0
+Method	method.iv	tr.Locals.Level1.get()	1.0	1.0
+Method	method.iv	tr.Locals.run(int)	3.0	1.0
+Method	method.iv	tr.Op$1.apply(int, int)	1.0	1.0
+Method	method.iv	tr.Op$2.apply(int, int)	1.0	1.0
+Method	method.iv	tr.Op$2.neutral()	1.0	1.0
+Method	method.iv	tr.Op.neutral()	1.0	1.0
+Method	method.iv	tr.Op.of(char)	1.0	1.0
+Method	method.iv	tr.Pair.first()	1.0	1.0
+Method	method.iv	tr.Pair.pick(List<R>, int)	1.0	1.0
+Method	method.iv	tr.Point.Point(int, int)	2.0	1.0
+Method	method.iv	tr.Point.norm()	1.0	1.0
+Method	method.iv	tr.Shape.half()	1.0	1.0
+Method	method.iv	tr.Shape.helper(double)	1.0	1.0
+Method	method.iv	tr.Shape.unit()	1.0	1.0
+Method	method.jloc	tr.Base.describe()	1.0	1.0
+Method	method.jloc	tr.Base.label()	0.0	1.0
+Method	method.jloc	tr.Base.size()	0.0	1.0
+Method	method.jloc	tr.Fields$1.run()	1.0	1.0
+Method	method.jloc	tr.Fields$1.total()	0.0	1.0
+Method	method.jloc	tr.Fields$2.run()	0.0	1.0
+Method	method.jloc	tr.Fields$3.run()	0.0	1.0
+Method	method.jloc	tr.Fields$4.run()	0.0	1.0
+Method	method.jloc	tr.Fields.use()	1.0	1.0
+Method	method.jloc	tr.Impl.describe()	0.0	1.0
+Method	method.jloc	tr.Impl.label()	0.0	1.0
+Method	method.jloc	tr.Impl.size()	0.0	1.0
+Method	method.jloc	tr.ImplTest.assertEquals(String, String)	0.0	1.0
+Method	method.jloc	tr.ImplTest.describes()	0.0	1.0
+Method	method.jloc	tr.Locals.Level1.Level2.twice()	1.0	1.0
+Method	method.jloc	tr.Locals.Level1.get()	1.0	1.0
+Method	method.jloc	tr.Locals.run(int)	1.0	1.0
+Method	method.jloc	tr.Op$1.apply(int, int)	0.0	1.0
+Method	method.jloc	tr.Op$2.apply(int, int)	0.0	1.0
+Method	method.jloc	tr.Op$2.neutral()	0.0	1.0
+Method	method.jloc	tr.Op.apply(int, int)	0.0	1.0
+Method	method.jloc	tr.Op.neutral()	0.0	1.0
+Method	method.jloc	tr.Op.of(char)	0.0	1.0
+Method	method.jloc	tr.Pair.first()	0.0	1.0
+Method	method.jloc	tr.Pair.pick(List<R>, int)	0.0	1.0
+Method	method.jloc	tr.Point.Point(int, int)	0.0	1.0
+Method	method.jloc	tr.Point.norm()	0.0	1.0
+Method	method.jloc	tr.Shape.Visitor.visit(Shape<?>)	0.0	1.0
+Method	method.jloc	tr.Shape.area()	0.0	1.0
+Method	method.jloc	tr.Shape.half()	0.0	1.0
+Method	method.jloc	tr.Shape.helper(double)	0.0	1.0
+Method	method.jloc	tr.Shape.size()	0.0	1.0
+Method	method.jloc	tr.Shape.unit()	0.0	1.0
+Method	method.jloc	tr.Tag.level()	0.0	1.0
+Method	method.jloc	tr.Tag.name()	0.0	1.0
+Method	method.loc	tr.Base.describe()	2.0	1.0
+Method	method.loc	tr.Base.label()	1.0	1.0
+Method	method.loc	tr.Base.size()	1.0	1.0
+Method	method.loc	tr.Fields$1.run()	4.0	1.0
+Method	method.loc	tr.Fields$1.total()	1.0	1.0
+Method	method.loc	tr.Fields$2.run()	1.0	1.0
+Method	method.loc	tr.Fields$3.run()	1.0	1.0
+Method	method.loc	tr.Fields$4.run()	1.0	1.0
+Method	method.loc	tr.Fields.use()	6.0	1.0
+Method	method.loc	tr.Impl.describe()	1.0	1.0
+Method	method.loc	tr.Impl.label()	1.0	1.0
+Method	method.loc	tr.Impl.size()	1.0	1.0
+Method	method.loc	tr.ImplTest.assertEquals(String, String)	1.0	1.0
+Method	method.loc	tr.ImplTest.describes()	1.0	1.0
+Method	method.loc	tr.Locals.Level1.Level2.twice()	2.0	1.0
+Method	method.loc	tr.Locals.Level1.get()	2.0	1.0
+Method	method.loc	tr.Locals.run(int)	22.0	1.0
+Method	method.loc	tr.Op$1.apply(int, int)	1.0	1.0
+Method	method.loc	tr.Op$2.apply(int, int)	5.0	1.0
+Method	method.loc	tr.Op$2.neutral()	1.0	1.0
+Method	method.loc	tr.Op.apply(int, int)	1.0	1.0
+Method	method.loc	tr.Op.neutral()	1.0	1.0
+Method	method.loc	tr.Op.of(char)	1.0	1.0
+Method	method.loc	tr.Pair.first()	1.0	1.0
+Method	method.loc	tr.Pair.pick(List<R>, int)	4.0	1.0
+Method	method.loc	tr.Point.Point(int, int)	4.0	1.0
+Method	method.loc	tr.Point.norm()	1.0	1.0
+Method	method.loc	tr.Shape.Visitor.visit(Shape<?>)	1.0	1.0
+Method	method.loc	tr.Shape.area()	1.0	1.0
+Method	method.loc	tr.Shape.half()	1.0	1.0
+Method	method.loc	tr.Shape.helper(double)	1.0	1.0
+Method	method.loc	tr.Shape.size()	1.0	1.0
+Method	method.loc	tr.Shape.unit()	1.0	1.0
+Method	method.loc	tr.Tag.level()	1.0	1.0
+Method	method.loc	tr.Tag.name()	1.0	1.0
+Method	method.loop-nesting-depth	tr.Base.describe()	0.0	1.0
+Method	method.loop-nesting-depth	tr.Fields$1.run()	1.0	1.0
+Method	method.loop-nesting-depth	tr.Fields$1.total()	0.0	1.0
+Method	method.loop-nesting-depth	tr.Fields$2.run()	0.0	1.0
+Method	method.loop-nesting-depth	tr.Fields$3.run()	0.0	1.0
+Method	method.loop-nesting-depth	tr.Fields$4.run()	0.0	1.0
+Method	method.loop-nesting-depth	tr.Fields.use()	0.0	1.0
+Method	method.loop-nesting-depth	tr.Impl.describe()	0.0	1.0
+Method	method.loop-nesting-depth	tr.Impl.label()	0.0	1.0
+Method	method.loop-nesting-depth	tr.Impl.size()	0.0	1.0
+Method	method.loop-nesting-depth	tr.ImplTest.assertEquals(String, String)	0.0	1.0
+Method	method.loop-nesting-depth	tr.ImplTest.describes()	0.0	1.0
+Method	method.loop-nesting-depth	tr.Locals.Level1.Level2.twice()	0.0	1.0
+Method	method.loop-nesting-depth	tr.Locals.Level1.get()	0.0	1.0
+Method	method.loop-nesting-depth	tr.Locals.run(int)	1.0	1.0
+Method	method.loop-nesting-depth	tr.Op$1.apply(int, int)	0.0	1.0
+Method	method.loop-nesting-depth	tr.Op$2.apply(int, int)	1.0	1.0
+Method	method.loop-nesting-depth	tr.Op$2.neutral()	0.0	1.0
+Method	method.loop-nesting-depth	tr.Op.neutral()	0.0	1.0
+Method	method.loop-nesting-depth	tr.Op.of(char)	0.0	1.0
+Method	method.loop-nesting-depth	tr.Pair.first()	0.0	1.0
+Method	method.loop-nesting-depth	tr.Pair.pick(List<R>, int)	0.0	1.0
+Method	method.loop-nesting-depth	tr.Point.Point(int, int)	0.0	1.0
+Method	method.loop-nesting-depth	tr.Point.norm()	0.0	1.0
+Method	method.loop-nesting-depth	tr.Shape.half()	0.0	1.0
+Method	method.loop-nesting-depth	tr.Shape.helper(double)	0.0	1.0
+Method	method.loop-nesting-depth	tr.Shape.unit()	0.0	1.0
+Method	method.loop-statements	tr.Base.describe()	0.0	1.0
+Method	method.loop-statements	tr.Fields$1.run()	1.0	1.0
+Method	method.loop-statements	tr.Fields$1.total()	0.0	1.0
+Method	method.loop-statements	tr.Fields$2.run()	0.0	1.0
+Method	method.loop-statements	tr.Fields$3.run()	0.0	1.0
+Method	method.loop-statements	tr.Fields$4.run()	0.0	1.0
+Method	method.loop-statements	tr.Fields.use()	0.0	1.0
+Method	method.loop-statements	tr.Impl.describe()	0.0	1.0
+Method	method.loop-statements	tr.Impl.label()	0.0	1.0
+Method	method.loop-statements	tr.Impl.size()	0.0	1.0
+Method	method.loop-statements	tr.ImplTest.assertEquals(String, String)	0.0	1.0
+Method	method.loop-statements	tr.ImplTest.describes()	0.0	1.0
+Method	method.loop-statements	tr.Locals.Level1.Level2.twice()	0.0	1.0
+Method	method.loop-statements	tr.Locals.Level1.get()	0.0	1.0
+Method	method.loop-statements	tr.Locals.run(int)	2.0	1.0
+Method	method.loop-statements	tr.Op$1.apply(int, int)	0.0	1.0
+Method	method.loop-statements	tr.Op$2.apply(int, int)	1.0	1.0
+Method	method.loop-statements	tr.Op$2.neutral()	0.0	1.0
+Method	method.loop-statements	tr.Op.neutral()	0.0	1.0
+Method	method.loop-statements	tr.Op.of(char)	0.0	1.0
+Method	method.loop-statements	tr.Pair.first()	0.0	1.0
+Method	method.loop-statements	tr.Pair.pick(List<R>, int)	0.0	1.0
+Method	method.loop-statements	tr.Point.Point(int, int)	0.0	1.0
+Method	method.loop-statements	tr.Point.norm()	0.0	1.0
+Method	method.loop-statements	tr.Shape.half()	0.0	1.0
+Method	method.loop-statements	tr.Shape.helper(double)	0.0	1.0
+Method	method.loop-statements	tr.Shape.unit()	0.0	1.0
+Method	method.method-calls	tr.Base.describe()	2.0	1.0
+Method	method.method-calls	tr.Fields$1.run()	0.0	1.0
+Method	method.method-calls	tr.Fields$1.total()	0.0	1.0
+Method	method.method-calls	tr.Fields$2.run()	2.0	1.0
+Method	method.method-calls	tr.Fields$3.run()	0.0	1.0
+Method	method.method-calls	tr.Fields$4.run()	0.0	1.0
+Method	method.method-calls	tr.Fields.use()	3.0	1.0
+Method	method.method-calls	tr.Impl.describe()	1.0	1.0
+Method	method.method-calls	tr.Impl.label()	0.0	1.0
+Method	method.method-calls	tr.Impl.size()	0.0	1.0
+Method	method.method-calls	tr.ImplTest.assertEquals(String, String)	0.0	1.0
+Method	method.method-calls	tr.ImplTest.describes()	3.0	1.0
+Method	method.method-calls	tr.Locals.Level1.Level2.twice()	0.0	1.0
+Method	method.method-calls	tr.Locals.Level1.get()	0.0	1.0
+Method	method.method-calls	tr.Locals.run(int)	8.0	1.0
+Method	method.method-calls	tr.Op$1.apply(int, int)	0.0	1.0
+Method	method.method-calls	tr.Op$2.apply(int, int)	0.0	1.0
+Method	method.method-calls	tr.Op$2.neutral()	0.0	1.0
+Method	method.method-calls	tr.Op.neutral()	0.0	1.0
+Method	method.method-calls	tr.Op.of(char)	0.0	1.0
+Method	method.method-calls	tr.Pair.first()	0.0	1.0
+Method	method.method-calls	tr.Pair.pick(List<R>, int)	2.0	1.0
+Method	method.method-calls	tr.Point.Point(int, int)	1.0	1.0
+Method	method.method-calls	tr.Point.norm()	1.0	1.0
+Method	method.method-calls	tr.Shape.half()	2.0	1.0
+Method	method.method-calls	tr.Shape.helper(double)	0.0	1.0
+Method	method.method-calls	tr.Shape.unit()	0.0	1.0
+Method	method.nbd	tr.Base.describe()	0.0	1.0
+Method	method.nbd	tr.Fields$1.run()	1.0	1.0
+Method	method.nbd	tr.Fields$1.total()	0.0	1.0
+Method	method.nbd	tr.Fields$2.run()	0.0	1.0
+Method	method.nbd	tr.Fields$3.run()	0.0	1.0
+Method	method.nbd	tr.Fields$4.run()	0.0	1.0
+Method	method.nbd	tr.Fields.use()	0.0	1.0
+Method	method.nbd	tr.Impl.describe()	0.0	1.0
+Method	method.nbd	tr.Impl.label()	0.0	1.0
+Method	method.nbd	tr.Impl.size()	0.0	1.0
+Method	method.nbd	tr.ImplTest.assertEquals(String, String)	0.0	1.0
+Method	method.nbd	tr.ImplTest.describes()	0.0	1.0
+Method	method.nbd	tr.Locals.Level1.Level2.twice()	0.0	1.0
+Method	method.nbd	tr.Locals.Level1.get()	0.0	1.0
+Method	method.nbd	tr.Locals.run(int)	2.0	1.0
+Method	method.nbd	tr.Op$1.apply(int, int)	0.0	1.0
+Method	method.nbd	tr.Op$2.apply(int, int)	1.0	1.0
+Method	method.nbd	tr.Op$2.neutral()	0.0	1.0
+Method	method.nbd	tr.Op.neutral()	0.0	1.0
+Method	method.nbd	tr.Op.of(char)	0.0	1.0
+Method	method.nbd	tr.Pair.first()	0.0	1.0
+Method	method.nbd	tr.Pair.pick(List<R>, int)	1.0	1.0
+Method	method.nbd	tr.Point.Point(int, int)	1.0	1.0
+Method	method.nbd	tr.Point.norm()	0.0	1.0
+Method	method.nbd	tr.Shape.half()	0.0	1.0
+Method	method.nbd	tr.Shape.helper(double)	0.0	1.0
+Method	method.nbd	tr.Shape.unit()	0.0	1.0
+Method	method.ncloc	tr.Base.describe()	1.0	1.0
+Method	method.ncloc	tr.Base.label()	1.0	1.0
+Method	method.ncloc	tr.Base.size()	1.0	1.0
+Method	method.ncloc	tr.Fields$1.run()	3.0	1.0
+Method	method.ncloc	tr.Fields$1.total()	1.0	1.0
+Method	method.ncloc	tr.Fields$2.run()	1.0	1.0
+Method	method.ncloc	tr.Fields$3.run()	1.0	1.0
+Method	method.ncloc	tr.Fields$4.run()	1.0	1.0
+Method	method.ncloc	tr.Fields.use()	5.0	1.0
+Method	method.ncloc	tr.Impl.describe()	1.0	1.0
+Method	method.ncloc	tr.Impl.label()	1.0	1.0
+Method	method.ncloc	tr.Impl.size()	1.0	1.0
+Method	method.ncloc	tr.ImplTest.assertEquals(String, String)	1.0	1.0
+Method	method.ncloc	tr.ImplTest.describes()	1.0	1.0
+Method	method.ncloc	tr.Locals.Level1.Level2.twice()	1.0	1.0
+Method	method.ncloc	tr.Locals.Level1.get()	1.0	1.0
+Method	method.ncloc	tr.Locals.run(int)	20.0	1.0
+Method	method.ncloc	tr.Op$1.apply(int, int)	1.0	1.0
+Method	method.ncloc	tr.Op$2.apply(int, int)	5.0	1.0
+Method	method.ncloc	tr.Op$2.neutral()	1.0	1.0
+Method	method.ncloc	tr.Op.apply(int, int)	1.0	1.0
+Method	method.ncloc	tr.Op.neutral()	1.0	1.0
+Method	method.ncloc	tr.Op.of(char)	1.0	1.0
+Method	method.ncloc	tr.Pair.first()	1.0	1.0
+Method	method.ncloc	tr.Pair.pick(List<R>, int)	4.0	1.0
+Method	method.ncloc	tr.Point.Point(int, int)	3.0	1.0
+Method	method.ncloc	tr.Point.norm()	1.0	1.0
+Method	method.ncloc	tr.Shape.Visitor.visit(Shape<?>)	1.0	1.0
+Method	method.ncloc	tr.Shape.area()	1.0	1.0
+Method	method.ncloc	tr.Shape.half()	1.0	1.0
+Method	method.ncloc	tr.Shape.helper(double)	1.0	1.0
+Method	method.ncloc	tr.Shape.size()	1.0	1.0
+Method	method.ncloc	tr.Shape.unit()	1.0	1.0
+Method	method.ncloc	tr.Tag.level()	1.0	1.0
+Method	method.ncloc	tr.Tag.name()	1.0	1.0
+Method	method.null-checks	tr.Base.describe()	0.0	1.0
+Method	method.null-checks	tr.Fields$1.run()	0.0	1.0
+Method	method.null-checks	tr.Fields$1.total()	0.0	1.0
+Method	method.null-checks	tr.Fields$2.run()	0.0	1.0
+Method	method.null-checks	tr.Fields$3.run()	0.0	1.0
+Method	method.null-checks	tr.Fields$4.run()	0.0	1.0
+Method	method.null-checks	tr.Fields.use()	0.0	1.0
+Method	method.null-checks	tr.Impl.describe()	0.0	1.0
+Method	method.null-checks	tr.Impl.label()	0.0	1.0
+Method	method.null-checks	tr.Impl.size()	0.0	1.0
+Method	method.null-checks	tr.ImplTest.assertEquals(String, String)	0.0	1.0
+Method	method.null-checks	tr.ImplTest.describes()	0.0	1.0
+Method	method.null-checks	tr.Locals.Level1.Level2.twice()	0.0	1.0
+Method	method.null-checks	tr.Locals.Level1.get()	0.0	1.0
+Method	method.null-checks	tr.Locals.run(int)	0.0	1.0
+Method	method.null-checks	tr.Op$1.apply(int, int)	0.0	1.0
+Method	method.null-checks	tr.Op$2.apply(int, int)	0.0	1.0
+Method	method.null-checks	tr.Op$2.neutral()	0.0	1.0
+Method	method.null-checks	tr.Op.neutral()	0.0	1.0
+Method	method.null-checks	tr.Op.of(char)	0.0	1.0
+Method	method.null-checks	tr.Pair.first()	0.0	1.0
+Method	method.null-checks	tr.Pair.pick(List<R>, int)	0.0	1.0
+Method	method.null-checks	tr.Point.Point(int, int)	0.0	1.0
+Method	method.null-checks	tr.Point.norm()	0.0	1.0
+Method	method.null-checks	tr.Shape.half()	0.0	1.0
+Method	method.null-checks	tr.Shape.helper(double)	0.0	1.0
+Method	method.null-checks	tr.Shape.unit()	0.0	1.0
+Method	method.overrides	tr.Base.describe()	1.0	1.0
+Method	method.overrides	tr.Fields.use()	0.0	1.0
+Method	method.overrides	tr.Impl.describe()	0.0	1.0
+Method	method.overrides	tr.Impl.label()	0.0	1.0
+Method	method.overrides	tr.Impl.size()	0.0	1.0
+Method	method.overrides	tr.ImplTest.describes()	0.0	1.0
+Method	method.overrides	tr.Locals.Level1.Level2.twice()	0.0	1.0
+Method	method.overrides	tr.Locals.Level1.get()	0.0	1.0
+Method	method.overrides	tr.Locals.run(int)	0.0	1.0
+Method	method.overrides	tr.Op.neutral()	0.0	1.0
+Method	method.overrides	tr.Pair.first()	0.0	1.0
+Method	method.overrides	tr.Pair.pick(List<R>, int)	0.0	1.0
+Method	method.overrides	tr.Shape.half()	0.0	1.0
+Method	method.parameters	tr.Base.describe()	0.0	1.0
+Method	method.parameters	tr.Base.label()	0.0	1.0
+Method	method.parameters	tr.Base.size()	0.0	1.0
+Method	method.parameters	tr.Fields$1.run()	0.0	1.0
+Method	method.parameters	tr.Fields$1.total()	0.0	1.0
+Method	method.parameters	tr.Fields$2.run()	0.0	1.0
+Method	method.parameters	tr.Fields$3.run()	0.0	1.0
+Method	method.parameters	tr.Fields$4.run()	0.0	1.0
+Method	method.parameters	tr.Fields.use()	0.0	1.0
+Method	method.parameters	tr.Impl.describe()	0.0	1.0
+Method	method.parameters	tr.Impl.label()	0.0	1.0
+Method	method.parameters	tr.Impl.size()	0.0	1.0
+Method	method.parameters	tr.ImplTest.assertEquals(String, String)	2.0	1.0
+Method	method.parameters	tr.ImplTest.describes()	0.0	1.0
+Method	method.parameters	tr.Locals.Level1.Level2.twice()	0.0	1.0
+Method	method.parameters	tr.Locals.Level1.get()	0.0	1.0
+Method	method.parameters	tr.Locals.run(int)	1.0	1.0
+Method	method.parameters	tr.Op$1.apply(int, int)	2.0	1.0
+Method	method.parameters	tr.Op$2.apply(int, int)	2.0	1.0
+Method	method.parameters	tr.Op$2.neutral()	0.0	1.0
+Method	method.parameters	tr.Op.apply(int, int)	2.0	1.0
+Method	method.parameters	tr.Op.neutral()	0.0	1.0
+Method	method.parameters	tr.Op.of(char)	1.0	1.0
+Method	method.parameters	tr.Pair.first()	0.0	1.0
+Method	method.parameters	tr.Pair.pick(List<R>, int)	2.0	1.0
+Method	method.parameters	tr.Point.Point(int, int)	2.0	1.0
+Method	method.parameters	tr.Point.norm()	0.0	1.0
+Method	method.parameters	tr.Shape.Visitor.visit(Shape<?>)	1.0	1.0
+Method	method.parameters	tr.Shape.area()	0.0	1.0
+Method	method.parameters	tr.Shape.half()	0.0	1.0
+Method	method.parameters	tr.Shape.helper(double)	1.0	1.0
+Method	method.parameters	tr.Shape.size()	0.0	1.0
+Method	method.parameters	tr.Shape.unit()	0.0	1.0
+Method	method.parameters	tr.Tag.level()	0.0	1.0
+Method	method.parameters	tr.Tag.name()	0.0	1.0
+Method	method.qcp-correctness	tr.Base.describe()	3.0	1.0
+Method	method.qcp-correctness	tr.Fields$1.run()	15.0	1.0
+Method	method.qcp-correctness	tr.Fields$1.total()	4.0	1.0
+Method	method.qcp-correctness	tr.Fields$2.run()	4.0	1.0
+Method	method.qcp-correctness	tr.Fields$3.run()	4.5	1.0
+Method	method.qcp-correctness	tr.Fields$4.run()	4.5	1.0
+Method	method.qcp-correctness	tr.Fields.use()	6.5	1.0
+Method	method.qcp-correctness	tr.Impl.describe()	5.5	1.0
+Method	method.qcp-correctness	tr.Impl.label()	3.5	1.0
+Method	method.qcp-correctness	tr.Impl.size()	4.5	1.0
+Method	method.qcp-correctness	tr.ImplTest.assertEquals(String, String)	2.0	1.0
+Method	method.qcp-correctness	tr.ImplTest.describes()	5.0	1.0
+Method	method.qcp-correctness	tr.Locals.Level1.Level2.twice()	4.5	1.0
+Method	method.qcp-correctness	tr.Locals.Level1.get()	4.0	1.0
+Method	method.qcp-correctness	tr.Locals.run(int)	62.75	1.0
+Method	method.qcp-correctness	tr.Op$1.apply(int, int)	4.5	1.0
+Method	method.qcp-correctness	tr.Op$2.apply(int, int)	17.0	1.0
+Method	method.qcp-correctness	tr.Op$2.neutral()	4.0	1.0
+Method	method.qcp-correctness	tr.Op.neutral()	4.0	1.0
+Method	method.qcp-correctness	tr.Op.of(char)	7.5	1.0
+Method	method.qcp-correctness	tr.Pair.first()	3.5	1.0
+Method	method.qcp-correctness	tr.Pair.pick(List<R>, int)	9.0	1.0
+Method	method.qcp-correctness	tr.Point.Point(int, int)	8.5	1.0
+Method	method.qcp-correctness	tr.Point.norm()	7.0	1.0
+Method	method.qcp-correctness	tr.Shape.half()	3.0	1.0
+Method	method.qcp-correctness	tr.Shape.helper(double)	5.0	1.0
+Method	method.qcp-correctness	tr.Shape.unit()	4.0	1.0
+Method	method.qcp-maintainability	tr.Base.describe()	18.0	1.0
+Method	method.qcp-maintainability	tr.Fields$1.run()	54.0	1.0
+Method	method.qcp-maintainability	tr.Fields$1.total()	12.0	1.0
+Method	method.qcp-maintainability	tr.Fields$2.run()	12.0	1.0
+Method	method.qcp-maintainability	tr.Fields$3.run()	15.0	1.0
+Method	method.qcp-maintainability	tr.Fields$4.run()	15.0	1.0
+Method	method.qcp-maintainability	tr.Fields.use()	29.0	1.0
+Method	method.qcp-maintainability	tr.Impl.describe()	21.0	1.0
+Method	method.qcp-maintainability	tr.Impl.label()	9.0	1.0
+Method	method.qcp-maintainability	tr.Impl.size()	15.0	1.0
+Method	method.qcp-maintainability	tr.ImplTest.assertEquals(String, String)	8.0	1.0
+Method	method.qcp-maintainability	tr.ImplTest.describes()	18.0	1.0
+Method	method.qcp-maintainability	tr.Locals.Level1.Level2.twice()	18.0	1.0
+Method	method.qcp-maintainability	tr.Locals.Level1.get()	12.0	1.0
+Method	method.qcp-maintainability	tr.Locals.run(int)	282.0	1.0
+Method	method.qcp-maintainability	tr.Op$1.apply(int, int)	24.0	1.0
+Method	method.qcp-maintainability	tr.Op$2.apply(int, int)	77.0	1.0
+Method	method.qcp-maintainability	tr.Op$2.neutral()	12.0	1.0
+Method	method.qcp-maintainability	tr.Op.neutral()	12.0	1.0
+Method	method.qcp-maintainability	tr.Op.of(char)	32.0	1.0
+Method	method.qcp-maintainability	tr.Pair.first()	9.0	1.0
+Method	method.qcp-maintainability	tr.Pair.pick(List<R>, int)	32.0	1.0
+Method	method.qcp-maintainability	tr.Point.Point(int, int)	31.0	1.0
+Method	method.qcp-maintainability	tr.Point.norm()	30.0	1.0
+Method	method.qcp-maintainability	tr.Shape.half()	18.0	1.0
+Method	method.qcp-maintainability	tr.Shape.helper(double)	24.0	1.0
+Method	method.qcp-maintainability	tr.Shape.unit()	12.0	1.0
+Method	method.qcp-reliability	tr.Base.describe()	9.0	1.0
+Method	method.qcp-reliability	tr.Fields$1.run()	27.0	1.0
+Method	method.qcp-reliability	tr.Fields$1.total()	7.0	1.0
+Method	method.qcp-reliability	tr.Fields$2.run()	7.0	1.0
+Method	method.qcp-reliability	tr.Fields$3.run()	8.0	1.0
+Method	method.qcp-reliability	tr.Fields$4.run()	8.0	1.0
+Method	method.qcp-reliability	tr.Fields.use()	14.0	1.0
+Method	method.qcp-reliability	tr.Impl.describe()	10.0	1.0
+Method	method.qcp-reliability	tr.Impl.label()	6.0	1.0
+Method	method.qcp-reliability	tr.Impl.size()	8.0	1.0
+Method	method.qcp-reliability	tr.ImplTest.assertEquals(String, String)	5.0	1.0
+Method	method.qcp-reliability	tr.ImplTest.describes()	9.0	1.0
+Method	method.qcp-reliability	tr.Locals.Level1.Level2.twice()	9.0	1.0
+Method	method.qcp-reliability	tr.Locals.Level1.get()	7.0	1.0
+Method	method.qcp-reliability	tr.Locals.run(int)	119.0	1.0
+Method	method.qcp-reliability	tr.Op$1.apply(int, int)	11.0	1.0
+Method	method.qcp-reliability	tr.Op$2.apply(int, int)	36.0	1.0
+Method	method.qcp-reliability	tr.Op$2.neutral()	7.0	1.0
+Method	method.qcp-reliability	tr.Op.neutral()	7.0	1.0
+Method	method.qcp-reliability	tr.Op.of(char)	16.0	1.0
+Method	method.qcp-reliability	tr.Pair.first()	6.0	1.0
+Method	method.qcp-reliability	tr.Pair.pick(List<R>, int)	19.0	1.0
+Method	method.qcp-reliability	tr.Point.Point(int, int)	18.0	1.0
+Method	method.qcp-reliability	tr.Point.norm()	13.0	1.0
+Method	method.qcp-reliability	tr.Shape.half()	9.0	1.0
+Method	method.qcp-reliability	tr.Shape.helper(double)	11.0	1.0
+Method	method.qcp-reliability	tr.Shape.unit()	7.0	1.0
+Method	method.return-points	tr.Base.describe()	1.0	1.0
+Method	method.return-points	tr.Fields$1.run()	1.0	1.0
+Method	method.return-points	tr.Fields$1.total()	1.0	1.0
+Method	method.return-points	tr.Fields$2.run()	1.0	1.0
+Method	method.return-points	tr.Fields$3.run()	1.0	1.0
+Method	method.return-points	tr.Fields$4.run()	1.0	1.0
+Method	method.return-points	tr.Fields.use()	1.0	1.0
+Method	method.return-points	tr.Impl.describe()	1.0	1.0
+Method	method.return-points	tr.Impl.label()	1.0	1.0
+Method	method.return-points	tr.Impl.size()	1.0	1.0
+Method	method.return-points	tr.ImplTest.assertEquals(String, String)	1.0	1.0
+Method	method.return-points	tr.ImplTest.describes()	1.0	1.0
+Method	method.return-points	tr.Locals.Level1.Level2.twice()	1.0	1.0
+Method	method.return-points	tr.Locals.Level1.get()	1.0	1.0
+Method	method.return-points	tr.Locals.run(int)	1.0	1.0
+Method	method.return-points	tr.Op$1.apply(int, int)	1.0	1.0
+Method	method.return-points	tr.Op$2.apply(int, int)	1.0	1.0
+Method	method.return-points	tr.Op$2.neutral()	1.0	1.0
+Method	method.return-points	tr.Op.neutral()	1.0	1.0
+Method	method.return-points	tr.Op.of(char)	1.0	1.0
+Method	method.return-points	tr.Pair.first()	1.0	1.0
+Method	method.return-points	tr.Pair.pick(List<R>, int)	2.0	1.0
+Method	method.return-points	tr.Point.Point(int, int)	1.0	1.0
+Method	method.return-points	tr.Point.norm()	1.0	1.0
+Method	method.return-points	tr.Shape.half()	1.0	1.0
+Method	method.return-points	tr.Shape.helper(double)	1.0	1.0
+Method	method.return-points	tr.Shape.unit()	1.0	1.0
+Method	method.rloc	tr.Base.describe()	2.0	7.0
+Method	method.rloc	tr.Base.label()	1.0	7.0
+Method	method.rloc	tr.Base.size()	1.0	7.0
+Method	method.rloc	tr.Fields$1.run()	4.0	8.0
+Method	method.rloc	tr.Fields$1.total()	1.0	8.0
+Method	method.rloc	tr.Fields$2.run()	1.0	3.0
+Method	method.rloc	tr.Fields$3.run()	1.0	3.0
+Method	method.rloc	tr.Fields$4.run()	1.0	3.0
+Method	method.rloc	tr.Fields.use()	6.0	37.0
+Method	method.rloc	tr.Impl.describe()	1.0	5.0
+Method	method.rloc	tr.Impl.label()	1.0	5.0
+Method	method.rloc	tr.Impl.size()	1.0	5.0
+Method	method.rloc	tr.ImplTest.assertEquals(String, String)	1.0	4.0
+Method	method.rloc	tr.ImplTest.describes()	1.0	4.0
+Method	method.rloc	tr.Locals.Level1.Level2.twice()	2.0	7.0
+Method	method.rloc	tr.Locals.Level1.get()	2.0	7.0
+Method	method.rloc	tr.Locals.run(int)	22.0	25.0
+Method	method.rloc	tr.Op$1.apply(int, int)	1.0	3.0
+Method	method.rloc	tr.Op$2.apply(int, int)	5.0	8.0
+Method	method.rloc	tr.Op$2.neutral()	1.0	8.0
+Method	method.rloc	tr.Op.apply(int, int)	1.0	19.0
+Method	method.rloc	tr.Op.neutral()	1.0	19.0
+Method	method.rloc	tr.Op.of(char)	1.0	19.0
+Method	method.rloc	tr.Pair.first()	1.0	9.0
+Method	method.rloc	tr.Pair.pick(List<R>, int)	4.0	9.0
+Method	method.rloc	tr.Point.Point(int, int)	4.0	8.0
+Method	method.rloc	tr.Point.norm()	1.0	8.0
+Method	method.rloc	tr.Shape.Visitor.visit(Shape<?>)	1.0	2.0
+Method	method.rloc	tr.Shape.area()	1.0	10.0
+Method	method.rloc	tr.Shape.half()	1.0	10.0
+Method	method.rloc	tr.Shape.helper(double)	1.0	10.0
+Method	method.rloc	tr.Shape.size()	1.0	10.0
+Method	method.rloc	tr.Shape.unit()	1.0	10.0
+Method	method.rloc	tr.Tag.level()	1.0	5.0
+Method	method.rloc	tr.Tag.name()	1.0	5.0
+Method	method.statements	tr.Base.describe()	1.0	1.0
+Method	method.statements	tr.Fields$1.run()	4.0	1.0
+Method	method.statements	tr.Fields$1.total()	1.0	1.0
+Method	method.statements	tr.Fields$2.run()	1.0	1.0
+Method	method.statements	tr.Fields$3.run()	1.0	1.0
+Method	method.statements	tr.Fields$4.run()	1.0	1.0
+Method	method.statements	tr.Fields.use()	3.0	1.0
+Method	method.statements	tr.Impl.describe()	1.0	1.0
+Method	method.statements	tr.Impl.label()	1.0	1.0
+Method	method.statements	tr.Impl.size()	1.0	1.0
+Method	method.statements	tr.ImplTest.assertEquals(String, String)	0.0	1.0
+Method	method.statements	tr.ImplTest.describes()	1.0	1.0
+Method	method.statements	tr.Locals.Level1.Level2.twice()	1.0	1.0
+Method	method.statements	tr.Locals.Level1.get()	1.0	1.0
+Method	method.statements	tr.Locals.run(int)	21.0	1.0
+Method	method.statements	tr.Op$1.apply(int, int)	1.0	1.0
+Method	method.statements	tr.Op$2.apply(int, int)	6.0	1.0
+Method	method.statements	tr.Op$2.neutral()	1.0	1.0
+Method	method.statements	tr.Op.neutral()	1.0	1.0
+Method	method.statements	tr.Op.of(char)	1.0	1.0
+Method	method.statements	tr.Pair.first()	1.0	1.0
+Method	method.statements	tr.Pair.pick(List<R>, int)	3.0	1.0
+Method	method.statements	tr.Point.Point(int, int)	2.0	1.0
+Method	method.statements	tr.Point.norm()	1.0	1.0
+Method	method.statements	tr.Shape.half()	1.0	1.0
+Method	method.statements	tr.Shape.helper(double)	1.0	1.0
+Method	method.statements	tr.Shape.unit()	1.0	1.0
+Method	method.times-called	tr.Base.describe()	1.0	1.0
+Method	method.times-called	tr.Base.label()	1.0	1.0
+Method	method.times-called	tr.Base.size()	1.0	1.0
+Method	method.times-called	tr.Fields$1.run()	0.0	1.0
+Method	method.times-called	tr.Fields$1.total()	0.0	1.0
+Method	method.times-called	tr.Fields$2.run()	0.0	1.0
+Method	method.times-called	tr.Fields$3.run()	0.0	1.0
+Method	method.times-called	tr.Fields$4.run()	0.0	1.0
+Method	method.times-called	tr.Fields.use()	0.0	1.0
+Method	method.times-called	tr.Impl.describe()	2.0	1.0
+Method	method.times-called	tr.Impl.label()	1.0	1.0
+Method	method.times-called	tr.Impl.size()	1.0	1.0
+Method	method.times-called	tr.ImplTest.assertEquals(String, String)	1.0	1.0
+Method	method.times-called	tr.ImplTest.describes()	0.0	1.0
+Method	method.times-called	tr.Locals.Level1.Level2.twice()	0.0	1.0
+Method	method.times-called	tr.Locals.Level1.get()	0.0	1.0
+Method	method.times-called	tr.Locals.run(int)	0.0	1.0
+Method	method.times-called	tr.Op$1.apply(int, int)	0.0	1.0
+Method	method.times-called	tr.Op$2.apply(int, int)	0.0	1.0
+Method	method.times-called	tr.Op$2.neutral()	0.0	1.0
+Method	method.times-called	tr.Op.apply(int, int)	0.0	1.0
+Method	method.times-called	tr.Op.neutral()	0.0	1.0
+Method	method.times-called	tr.Op.of(char)	0.0	1.0
+Method	method.times-called	tr.Pair.first()	0.0	1.0
+Method	method.times-called	tr.Pair.pick(List<R>, int)	0.0	1.0
+Method	method.times-called	tr.Point.Point(int, int)	0.0	1.0
+Method	method.times-called	tr.Point.norm()	0.0	1.0
+Method	method.times-called	tr.Shape.Visitor.visit(Shape<?>)	0.0	1.0
+Method	method.times-called	tr.Shape.area()	1.0	1.0
+Method	method.times-called	tr.Shape.half()	0.0	1.0
+Method	method.times-called	tr.Shape.helper(double)	1.0	1.0
+Method	method.times-called	tr.Shape.size()	0.0	1.0
+Method	method.times-called	tr.Shape.unit()	0.0	1.0
+Method	method.times-called	tr.Tag.level()	0.0	1.0
+Method	method.times-called	tr.Tag.name()	0.0	1.0
+Method	method.times-called-product	tr.Base.describe()	1.0	1.0
+Method	method.times-called-product	tr.Base.label()	1.0	1.0
+Method	method.times-called-product	tr.Base.size()	1.0	1.0
+Method	method.times-called-product	tr.Fields$1.run()	0.0	1.0
+Method	method.times-called-product	tr.Fields$1.total()	0.0	1.0
+Method	method.times-called-product	tr.Fields$2.run()	0.0	1.0
+Method	method.times-called-product	tr.Fields$3.run()	0.0	1.0
+Method	method.times-called-product	tr.Fields$4.run()	0.0	1.0
+Method	method.times-called-product	tr.Fields.use()	0.0	1.0
+Method	method.times-called-product	tr.Impl.describe()	2.0	1.0
+Method	method.times-called-product	tr.Impl.label()	1.0	1.0
+Method	method.times-called-product	tr.Impl.size()	1.0	1.0
+Method	method.times-called-product	tr.ImplTest.assertEquals(String, String)	1.0	1.0
+Method	method.times-called-product	tr.ImplTest.describes()	0.0	1.0
+Method	method.times-called-product	tr.Locals.Level1.Level2.twice()	0.0	1.0
+Method	method.times-called-product	tr.Locals.Level1.get()	0.0	1.0
+Method	method.times-called-product	tr.Locals.run(int)	0.0	1.0
+Method	method.times-called-product	tr.Op$1.apply(int, int)	0.0	1.0
+Method	method.times-called-product	tr.Op$2.apply(int, int)	0.0	1.0
+Method	method.times-called-product	tr.Op$2.neutral()	0.0	1.0
+Method	method.times-called-product	tr.Op.apply(int, int)	0.0	1.0
+Method	method.times-called-product	tr.Op.neutral()	0.0	1.0
+Method	method.times-called-product	tr.Op.of(char)	0.0	1.0
+Method	method.times-called-product	tr.Pair.first()	0.0	1.0
+Method	method.times-called-product	tr.Pair.pick(List<R>, int)	0.0	1.0
+Method	method.times-called-product	tr.Point.Point(int, int)	0.0	1.0
+Method	method.times-called-product	tr.Point.norm()	0.0	1.0
+Method	method.times-called-product	tr.Shape.Visitor.visit(Shape<?>)	0.0	1.0
+Method	method.times-called-product	tr.Shape.area()	1.0	1.0
+Method	method.times-called-product	tr.Shape.half()	0.0	1.0
+Method	method.times-called-product	tr.Shape.helper(double)	1.0	1.0
+Method	method.times-called-product	tr.Shape.size()	0.0	1.0
+Method	method.times-called-product	tr.Shape.unit()	0.0	1.0
+Method	method.times-called-product	tr.Tag.level()	0.0	1.0
+Method	method.times-called-product	tr.Tag.name()	0.0	1.0
+Method	method.times-called-test	tr.Base.describe()	0.0	1.0
+Method	method.times-called-test	tr.Base.label()	0.0	1.0
+Method	method.times-called-test	tr.Base.size()	0.0	1.0
+Method	method.times-called-test	tr.Fields$1.run()	0.0	1.0
+Method	method.times-called-test	tr.Fields$1.total()	0.0	1.0
+Method	method.times-called-test	tr.Fields$2.run()	0.0	1.0
+Method	method.times-called-test	tr.Fields$3.run()	0.0	1.0
+Method	method.times-called-test	tr.Fields$4.run()	0.0	1.0
+Method	method.times-called-test	tr.Fields.use()	0.0	1.0
+Method	method.times-called-test	tr.Impl.describe()	0.0	1.0
+Method	method.times-called-test	tr.Impl.label()	0.0	1.0
+Method	method.times-called-test	tr.Impl.size()	0.0	1.0
+Method	method.times-called-test	tr.ImplTest.assertEquals(String, String)	0.0	1.0
+Method	method.times-called-test	tr.ImplTest.describes()	0.0	1.0
+Method	method.times-called-test	tr.Locals.Level1.Level2.twice()	0.0	1.0
+Method	method.times-called-test	tr.Locals.Level1.get()	0.0	1.0
+Method	method.times-called-test	tr.Locals.run(int)	0.0	1.0
+Method	method.times-called-test	tr.Op$1.apply(int, int)	0.0	1.0
+Method	method.times-called-test	tr.Op$2.apply(int, int)	0.0	1.0
+Method	method.times-called-test	tr.Op$2.neutral()	0.0	1.0
+Method	method.times-called-test	tr.Op.apply(int, int)	0.0	1.0
+Method	method.times-called-test	tr.Op.neutral()	0.0	1.0
+Method	method.times-called-test	tr.Op.of(char)	0.0	1.0
+Method	method.times-called-test	tr.Pair.first()	0.0	1.0
+Method	method.times-called-test	tr.Pair.pick(List<R>, int)	0.0	1.0
+Method	method.times-called-test	tr.Point.Point(int, int)	0.0	1.0
+Method	method.times-called-test	tr.Point.norm()	0.0	1.0
+Method	method.times-called-test	tr.Shape.Visitor.visit(Shape<?>)	0.0	1.0
+Method	method.times-called-test	tr.Shape.area()	0.0	1.0
+Method	method.times-called-test	tr.Shape.half()	0.0	1.0
+Method	method.times-called-test	tr.Shape.helper(double)	0.0	1.0
+Method	method.times-called-test	tr.Shape.size()	0.0	1.0
+Method	method.times-called-test	tr.Shape.unit()	0.0	1.0
+Method	method.times-called-test	tr.Tag.level()	0.0	1.0
+Method	method.times-called-test	tr.Tag.name()	0.0	1.0
+Method	method.todo-comments	tr.Base.describe()	0.0	1.0
+Method	method.todo-comments	tr.Base.label()	0.0	1.0
+Method	method.todo-comments	tr.Base.size()	0.0	1.0
+Method	method.todo-comments	tr.Fields$1.run()	0.0	1.0
+Method	method.todo-comments	tr.Fields$1.total()	0.0	1.0
+Method	method.todo-comments	tr.Fields$2.run()	0.0	1.0
+Method	method.todo-comments	tr.Fields$3.run()	0.0	1.0
+Method	method.todo-comments	tr.Fields$4.run()	0.0	1.0
+Method	method.todo-comments	tr.Fields.use()	0.0	1.0
+Method	method.todo-comments	tr.Impl.describe()	0.0	1.0
+Method	method.todo-comments	tr.Impl.label()	0.0	1.0
+Method	method.todo-comments	tr.Impl.size()	0.0	1.0
+Method	method.todo-comments	tr.ImplTest.assertEquals(String, String)	0.0	1.0
+Method	method.todo-comments	tr.ImplTest.describes()	0.0	1.0
+Method	method.todo-comments	tr.Locals.Level1.Level2.twice()	0.0	1.0
+Method	method.todo-comments	tr.Locals.Level1.get()	0.0	1.0
+Method	method.todo-comments	tr.Locals.run(int)	0.0	1.0
+Method	method.todo-comments	tr.Op$1.apply(int, int)	0.0	1.0
+Method	method.todo-comments	tr.Op$2.apply(int, int)	0.0	1.0
+Method	method.todo-comments	tr.Op$2.neutral()	0.0	1.0
+Method	method.todo-comments	tr.Op.apply(int, int)	0.0	1.0
+Method	method.todo-comments	tr.Op.neutral()	0.0	1.0
+Method	method.todo-comments	tr.Op.of(char)	0.0	1.0
+Method	method.todo-comments	tr.Pair.first()	0.0	1.0
+Method	method.todo-comments	tr.Pair.pick(List<R>, int)	0.0	1.0
+Method	method.todo-comments	tr.Point.Point(int, int)	0.0	1.0
+Method	method.todo-comments	tr.Point.norm()	0.0	1.0
+Method	method.todo-comments	tr.Shape.Visitor.visit(Shape<?>)	0.0	1.0
+Method	method.todo-comments	tr.Shape.area()	0.0	1.0
+Method	method.todo-comments	tr.Shape.half()	0.0	1.0
+Method	method.todo-comments	tr.Shape.helper(double)	0.0	1.0
+Method	method.todo-comments	tr.Shape.size()	0.0	1.0
+Method	method.todo-comments	tr.Shape.unit()	0.0	1.0
+Method	method.todo-comments	tr.Tag.level()	0.0	1.0
+Method	method.todo-comments	tr.Tag.name()	0.0	1.0
+Method	method.true-comment-ratio	tr.Base.describe()	1.0	1.0
+Method	method.true-comment-ratio	tr.Base.label()	0.0	1.0
+Method	method.true-comment-ratio	tr.Base.size()	0.0	1.0
+Method	method.true-comment-ratio	tr.Fields$1.run()	1.0	3.0
+Method	method.true-comment-ratio	tr.Fields$1.total()	0.0	1.0
+Method	method.true-comment-ratio	tr.Fields$2.run()	0.0	1.0
+Method	method.true-comment-ratio	tr.Fields$3.run()	0.0	1.0
+Method	method.true-comment-ratio	tr.Fields$4.run()	0.0	1.0
+Method	method.true-comment-ratio	tr.Fields.use()	1.0	5.0
+Method	method.true-comment-ratio	tr.Impl.describe()	0.0	1.0
+Method	method.true-comment-ratio	tr.Impl.label()	0.0	1.0
+Method	method.true-comment-ratio	tr.Impl.size()	0.0	1.0
+Method	method.true-comment-ratio	tr.ImplTest.assertEquals(String, String)	0.0	1.0
+Method	method.true-comment-ratio	tr.ImplTest.describes()	0.0	1.0
+Method	method.true-comment-ratio	tr.Locals.Level1.Level2.twice()	1.0	1.0
+Method	method.true-comment-ratio	tr.Locals.Level1.get()	1.0	1.0
+Method	method.true-comment-ratio	tr.Locals.run(int)	2.0	20.0
+Method	method.true-comment-ratio	tr.Op$1.apply(int, int)	0.0	1.0
+Method	method.true-comment-ratio	tr.Op$2.apply(int, int)	0.0	5.0
+Method	method.true-comment-ratio	tr.Op$2.neutral()	0.0	1.0
+Method	method.true-comment-ratio	tr.Op.apply(int, int)	0.0	1.0
+Method	method.true-comment-ratio	tr.Op.neutral()	0.0	1.0
+Method	method.true-comment-ratio	tr.Op.of(char)	0.0	1.0
+Method	method.true-comment-ratio	tr.Pair.first()	0.0	1.0
+Method	method.true-comment-ratio	tr.Pair.pick(List<R>, int)	0.0	4.0
+Method	method.true-comment-ratio	tr.Point.Point(int, int)	1.0	3.0
+Method	method.true-comment-ratio	tr.Point.norm()	0.0	1.0
+Method	method.true-comment-ratio	tr.Shape.Visitor.visit(Shape<?>)	0.0	1.0
+Method	method.true-comment-ratio	tr.Shape.area()	0.0	1.0
+Method	method.true-comment-ratio	tr.Shape.half()	0.0	1.0
+Method	method.true-comment-ratio	tr.Shape.helper(double)	0.0	1.0
+Method	method.true-comment-ratio	tr.Shape.size()	0.0	1.0
+Method	method.true-comment-ratio	tr.Shape.unit()	0.0	1.0
+Method	method.true-comment-ratio	tr.Tag.level()	0.0	1.0
+Method	method.true-comment-ratio	tr.Tag.name()	0.0	1.0
+Method	method.type-casts	tr.Base.describe()	0.0	1.0
+Method	method.type-casts	tr.Fields$1.run()	0.0	1.0
+Method	method.type-casts	tr.Fields$1.total()	0.0	1.0
+Method	method.type-casts	tr.Fields$2.run()	0.0	1.0
+Method	method.type-casts	tr.Fields$3.run()	0.0	1.0
+Method	method.type-casts	tr.Fields$4.run()	0.0	1.0
+Method	method.type-casts	tr.Fields.use()	1.0	1.0
+Method	method.type-casts	tr.Impl.describe()	0.0	1.0
+Method	method.type-casts	tr.Impl.label()	0.0	1.0
+Method	method.type-casts	tr.Impl.size()	0.0	1.0
+Method	method.type-casts	tr.ImplTest.assertEquals(String, String)	0.0	1.0
+Method	method.type-casts	tr.ImplTest.describes()	0.0	1.0
+Method	method.type-casts	tr.Locals.Level1.Level2.twice()	0.0	1.0
+Method	method.type-casts	tr.Locals.Level1.get()	0.0	1.0
+Method	method.type-casts	tr.Locals.run(int)	1.0	1.0
+Method	method.type-casts	tr.Op$1.apply(int, int)	0.0	1.0
+Method	method.type-casts	tr.Op$2.apply(int, int)	0.0	1.0
+Method	method.type-casts	tr.Op$2.neutral()	0.0	1.0
+Method	method.type-casts	tr.Op.neutral()	0.0	1.0
+Method	method.type-casts	tr.Op.of(char)	0.0	1.0
+Method	method.type-casts	tr.Pair.first()	0.0	1.0
+Method	method.type-casts	tr.Pair.pick(List<R>, int)	0.0	1.0
+Method	method.type-casts	tr.Point.Point(int, int)	0.0	1.0
+Method	method.type-casts	tr.Point.norm()	0.0	1.0
+Method	method.type-casts	tr.Shape.half()	0.0	1.0
+Method	method.type-casts	tr.Shape.helper(double)	0.0	1.0
+Method	method.type-casts	tr.Shape.unit()	0.0	1.0
+Method	method.type-parameters	tr.Base.describe()	0.0	1.0
+Method	method.type-parameters	tr.Base.label()	0.0	1.0
+Method	method.type-parameters	tr.Base.size()	0.0	1.0
+Method	method.type-parameters	tr.Fields$1.run()	0.0	1.0
+Method	method.type-parameters	tr.Fields$1.total()	0.0	1.0
+Method	method.type-parameters	tr.Fields$2.run()	0.0	1.0
+Method	method.type-parameters	tr.Fields$3.run()	0.0	1.0
+Method	method.type-parameters	tr.Fields$4.run()	0.0	1.0
+Method	method.type-parameters	tr.Fields.use()	0.0	1.0
+Method	method.type-parameters	tr.Impl.describe()	0.0	1.0
+Method	method.type-parameters	tr.Impl.label()	0.0	1.0
+Method	method.type-parameters	tr.Impl.size()	0.0	1.0
+Method	method.type-parameters	tr.ImplTest.assertEquals(String, String)	0.0	1.0
+Method	method.type-parameters	tr.ImplTest.describes()	0.0	1.0
+Method	method.type-parameters	tr.Locals.Level1.Level2.twice()	0.0	1.0
+Method	method.type-parameters	tr.Locals.Level1.get()	0.0	1.0
+Method	method.type-parameters	tr.Locals.run(int)	0.0	1.0
+Method	method.type-parameters	tr.Op$1.apply(int, int)	0.0	1.0
+Method	method.type-parameters	tr.Op$2.apply(int, int)	0.0	1.0
+Method	method.type-parameters	tr.Op$2.neutral()	0.0	1.0
+Method	method.type-parameters	tr.Op.apply(int, int)	0.0	1.0
+Method	method.type-parameters	tr.Op.neutral()	0.0	1.0
+Method	method.type-parameters	tr.Op.of(char)	0.0	1.0
+Method	method.type-parameters	tr.Pair.first()	0.0	1.0
+Method	method.type-parameters	tr.Pair.pick(List<R>, int)	1.0	1.0
+Method	method.type-parameters	tr.Point.Point(int, int)	0.0	1.0
+Method	method.type-parameters	tr.Point.norm()	0.0	1.0
+Method	method.type-parameters	tr.Shape.Visitor.visit(Shape<?>)	0.0	1.0
+Method	method.type-parameters	tr.Shape.area()	0.0	1.0
+Method	method.type-parameters	tr.Shape.half()	0.0	1.0
+Method	method.type-parameters	tr.Shape.helper(double)	0.0	1.0
+Method	method.type-parameters	tr.Shape.size()	0.0	1.0
+Method	method.type-parameters	tr.Shape.unit()	0.0	1.0
+Method	method.type-parameters	tr.Tag.level()	0.0	1.0
+Method	method.type-parameters	tr.Tag.name()	0.0	1.0
+Module	module.abstract-classes	light_idea_test_case	1.0	1.0
+Module	module.annotation-interfaces	light_idea_test_case	2.0	1.0
+Module	module.cc-avg	light_idea_test_case	35.0	27.0
+Module	module.cc-total	light_idea_test_case	35.0	1.0
+Module	module.classes	light_idea_test_case	23.0	1.0
+Module	module.cloc	light_idea_test_case	26.0	1.0
+Module	module.comment-ratio	light_idea_test_case	26.0	162.0
+Module	module.concrete-classes	light_idea_test_case	15.0	1.0
+Module	module.encapsulation-ratio	light_idea_test_case	14.0	14.0
+Module	module.enum-classes	light_idea_test_case	2.0	1.0
+Module	module.files	light_idea_test_case	11.0	1.0
+Module	module.html-files	light_idea_test_case	0.0	1.0
+Module	module.html-lines	light_idea_test_case	0.0	1.0
+Module	module.interfaces	light_idea_test_case	5.0	1.0
+Module	module.java-files	light_idea_test_case	11.0	1.0
+Module	module.java-lines	light_idea_test_case	162.0	1.0
+Module	module.javadoc-class-coverage	light_idea_test_case	10.0	14.0
+Module	module.javadoc-field-coverage	light_idea_test_case	2.0	10.0
+Module	module.javadoc-method-coverage	light_idea_test_case	5.0	27.0
+Module	module.jloc	light_idea_test_case	18.0	1.0
+Module	module.kotlin-files	light_idea_test_case	0.0	1.0
+Module	module.kotlin-lines	light_idea_test_case	0.0	1.0
+Module	module.leaf-classes	light_idea_test_case	17.0	1.0
+Module	module.loc	light_idea_test_case	162.0	1.0
+Module	module.loc-product	light_idea_test_case	162.0	1.0
+Module	module.loc-test	light_idea_test_case	0.0	1.0
+Module	module.methods	light_idea_test_case	41.0	1.0
+Module	module.ncloc	light_idea_test_case	136.0	1.0
+Module	module.ncloc-product	light_idea_test_case	136.0	1.0
+Module	module.ncloc-test	light_idea_test_case	0.0	1.0
+Module	module.product-classes	light_idea_test_case	23.0	1.0
+Module	module.root-classes	light_idea_test_case	17.0	1.0
+Module	module.test-assertions	light_idea_test_case	1.0	1.0
+Module	module.test-cases	light_idea_test_case	1.0	1.0
+Module	module.test-classes	light_idea_test_case	0.0	1.0
+Module	module.test-methods	light_idea_test_case	1.0	1.0
+Module	module.test-ratio	light_idea_test_case	0.0	162.0
+Module	module.todo-comments	light_idea_test_case	3.0	1.0
+Module	module.top-level-classes	light_idea_test_case	8.0	1.0
+Module	module.top-level-interfaces	light_idea_test_case	3.0	1.0
+Module	module.true-comment-ratio	light_idea_test_case	26.0	136.0
+Module	module.xml-files	light_idea_test_case	0.0	1.0
+Module	module.xml-lines	light_idea_test_case	0.0	1.0
+Package	package-recursive.abstract-classes	org	0.0	1.0
+Package	package-recursive.abstract-classes	org.junit	0.0	1.0
+Package	package-recursive.abstract-classes	org.junit.jupiter	0.0	1.0
+Package	package-recursive.abstract-classes	org.junit.jupiter.api	0.0	1.0
+Package	package-recursive.abstract-classes	tr	1.0	1.0
+Package	package-recursive.annotation-interfaces	org	1.0	1.0
+Package	package-recursive.annotation-interfaces	org.junit	1.0	1.0
+Package	package-recursive.annotation-interfaces	org.junit.jupiter	1.0	1.0
+Package	package-recursive.annotation-interfaces	org.junit.jupiter.api	1.0	1.0
+Package	package-recursive.annotation-interfaces	tr	1.0	1.0
+Package	package-recursive.classes	org	1.0	1.0
+Package	package-recursive.classes	org.junit	1.0	1.0
+Package	package-recursive.classes	org.junit.jupiter	1.0	1.0
+Package	package-recursive.classes	org.junit.jupiter.api	1.0	1.0
+Package	package-recursive.classes	tr	22.0	1.0
+Package	package-recursive.cloc	org	0.0	1.0
+Package	package-recursive.cloc	org.junit	0.0	1.0
+Package	package-recursive.cloc	org.junit.jupiter	0.0	1.0
+Package	package-recursive.cloc	org.junit.jupiter.api	0.0	1.0
+Package	package-recursive.cloc	tr	26.0	1.0
+Package	package-recursive.comment-ratio	org	0.0	2.0
+Package	package-recursive.comment-ratio	org.junit	0.0	2.0
+Package	package-recursive.comment-ratio	org.junit.jupiter	0.0	2.0
+Package	package-recursive.comment-ratio	org.junit.jupiter.api	0.0	2.0
+Package	package-recursive.comment-ratio	tr	26.0	160.0
+Package	package-recursive.concrete-classes	org	0.0	1.0
+Package	package-recursive.concrete-classes	org.junit	0.0	1.0
+Package	package-recursive.concrete-classes	org.junit.jupiter	0.0	1.0
+Package	package-recursive.concrete-classes	org.junit.jupiter.api	0.0	1.0
+Package	package-recursive.concrete-classes	tr	15.0	1.0
+Package	package-recursive.enum-classes	org	0.0	1.0
+Package	package-recursive.enum-classes	org.junit	0.0	1.0
+Package	package-recursive.enum-classes	org.junit.jupiter	0.0	1.0
+Package	package-recursive.enum-classes	org.junit.jupiter.api	0.0	1.0
+Package	package-recursive.enum-classes	tr	2.0	1.0
+Package	package-recursive.interfaces	org	1.0	1.0
+Package	package-recursive.interfaces	org.junit	1.0	1.0
+Package	package-recursive.interfaces	org.junit.jupiter	1.0	1.0
+Package	package-recursive.interfaces	org.junit.jupiter.api	1.0	1.0
+Package	package-recursive.interfaces	tr	4.0	1.0
+Package	package-recursive.javadoc-class-coverage	org	0.0	1.0
+Package	package-recursive.javadoc-class-coverage	org.junit	0.0	1.0
+Package	package-recursive.javadoc-class-coverage	org.junit.jupiter	0.0	1.0
+Package	package-recursive.javadoc-class-coverage	org.junit.jupiter.api	0.0	1.0
+Package	package-recursive.javadoc-class-coverage	tr	10.0	13.0
+Package	package-recursive.javadoc-field-coverage	tr	2.0	10.0
+Package	package-recursive.javadoc-method-coverage	tr	5.0	27.0
+Package	package-recursive.jloc	org	0.0	1.0
+Package	package-recursive.jloc	org.junit	0.0	1.0
+Package	package-recursive.jloc	org.junit.jupiter	0.0	1.0
+Package	package-recursive.jloc	org.junit.jupiter.api	0.0	1.0
+Package	package-recursive.jloc	tr	18.0	1.0
+Package	package-recursive.leaf-classes	org	0.0	1.0
+Package	package-recursive.leaf-classes	org.junit	0.0	1.0
+Package	package-recursive.leaf-classes	org.junit.jupiter	0.0	1.0
+Package	package-recursive.leaf-classes	org.junit.jupiter.api	0.0	1.0
+Package	package-recursive.leaf-classes	tr	17.0	1.0
+Package	package-recursive.loc	org	2.0	1.0
+Package	package-recursive.loc	org.junit	2.0	1.0
+Package	package-recursive.loc	org.junit.jupiter	2.0	1.0
+Package	package-recursive.loc	org.junit.jupiter.api	2.0	1.0
+Package	package-recursive.loc	tr	160.0	1.0
+Package	package-recursive.loc-product	org	2.0	1.0
+Package	package-recursive.loc-product	org.junit	2.0	1.0
+Package	package-recursive.loc-product	org.junit.jupiter	2.0	1.0
+Package	package-recursive.loc-product	org.junit.jupiter.api	2.0	1.0
+Package	package-recursive.loc-product	tr	160.0	1.0
+Package	package-recursive.loc-test	org	0.0	1.0
+Package	package-recursive.loc-test	org.junit	0.0	1.0
+Package	package-recursive.loc-test	org.junit.jupiter	0.0	1.0
+Package	package-recursive.loc-test	org.junit.jupiter.api	0.0	1.0
+Package	package-recursive.loc-test	tr	0.0	1.0
+Package	package-recursive.methods	org	0.0	1.0
+Package	package-recursive.methods	org.junit	0.0	1.0
+Package	package-recursive.methods	org.junit.jupiter	0.0	1.0
+Package	package-recursive.methods	org.junit.jupiter.api	0.0	1.0
+Package	package-recursive.methods	tr	41.0	1.0
+Package	package-recursive.ncloc	org	2.0	1.0
+Package	package-recursive.ncloc	org.junit	2.0	1.0
+Package	package-recursive.ncloc	org.junit.jupiter	2.0	1.0
+Package	package-recursive.ncloc	org.junit.jupiter.api	2.0	1.0
+Package	package-recursive.ncloc	tr	134.0	1.0
+Package	package-recursive.ncloc-product	org	2.0	1.0
+Package	package-recursive.ncloc-product	org.junit	2.0	1.0
+Package	package-recursive.ncloc-product	org.junit.jupiter	2.0	1.0
+Package	package-recursive.ncloc-product	org.junit.jupiter.api	2.0	1.0
+Package	package-recursive.ncloc-product	tr	134.0	1.0
+Package	package-recursive.ncloc-test	org	0.0	1.0
+Package	package-recursive.ncloc-test	org.junit	0.0	1.0
+Package	package-recursive.ncloc-test	org.junit.jupiter	0.0	1.0
+Package	package-recursive.ncloc-test	org.junit.jupiter.api	0.0	1.0
+Package	package-recursive.ncloc-test	tr	0.0	1.0
+Package	package-recursive.product-classes	org	1.0	1.0
+Package	package-recursive.product-classes	org.junit	1.0	1.0
+Package	package-recursive.product-classes	org.junit.jupiter	1.0	1.0
+Package	package-recursive.product-classes	org.junit.jupiter.api	1.0	1.0
+Package	package-recursive.product-classes	tr	22.0	1.0
+Package	package-recursive.root-classes	org	0.0	1.0
+Package	package-recursive.root-classes	org.junit	0.0	1.0
+Package	package-recursive.root-classes	org.junit.jupiter	0.0	1.0
+Package	package-recursive.root-classes	org.junit.jupiter.api	0.0	1.0
+Package	package-recursive.root-classes	tr	17.0	1.0
+Package	package-recursive.test-assertions	org	0.0	1.0
+Package	package-recursive.test-assertions	org.junit	0.0	1.0
+Package	package-recursive.test-assertions	org.junit.jupiter	0.0	1.0
+Package	package-recursive.test-assertions	org.junit.jupiter.api	0.0	1.0
+Package	package-recursive.test-assertions	tr	1.0	1.0
+Package	package-recursive.test-cases	org	0.0	1.0
+Package	package-recursive.test-cases	org.junit	0.0	1.0
+Package	package-recursive.test-cases	org.junit.jupiter	0.0	1.0
+Package	package-recursive.test-cases	org.junit.jupiter.api	0.0	1.0
+Package	package-recursive.test-cases	tr	1.0	1.0
+Package	package-recursive.test-classes	org	0.0	1.0
+Package	package-recursive.test-classes	org.junit	0.0	1.0
+Package	package-recursive.test-classes	org.junit.jupiter	0.0	1.0
+Package	package-recursive.test-classes	org.junit.jupiter.api	0.0	1.0
+Package	package-recursive.test-classes	tr	0.0	1.0
+Package	package-recursive.test-methods	org	0.0	1.0
+Package	package-recursive.test-methods	org.junit	0.0	1.0
+Package	package-recursive.test-methods	org.junit.jupiter	0.0	1.0
+Package	package-recursive.test-methods	org.junit.jupiter.api	0.0	1.0
+Package	package-recursive.test-methods	tr	1.0	1.0
+Package	package-recursive.todo-comments	org	0.0	1.0
+Package	package-recursive.todo-comments	org.junit	0.0	1.0
+Package	package-recursive.todo-comments	org.junit.jupiter	0.0	1.0
+Package	package-recursive.todo-comments	org.junit.jupiter.api	0.0	1.0
+Package	package-recursive.todo-comments	tr	3.0	1.0
+Package	package-recursive.top-level-classes	org	0.0	1.0
+Package	package-recursive.top-level-classes	org.junit	0.0	1.0
+Package	package-recursive.top-level-classes	org.junit.jupiter	0.0	1.0
+Package	package-recursive.top-level-classes	org.junit.jupiter.api	0.0	1.0
+Package	package-recursive.top-level-classes	tr	8.0	1.0
+Package	package-recursive.top-level-interfaces	org	1.0	1.0
+Package	package-recursive.top-level-interfaces	org.junit	1.0	1.0
+Package	package-recursive.top-level-interfaces	org.junit.jupiter	1.0	1.0
+Package	package-recursive.top-level-interfaces	org.junit.jupiter.api	1.0	1.0
+Package	package-recursive.top-level-interfaces	tr	2.0	1.0
+Package	package-recursive.true-comment-ratio	org	0.0	2.0
+Package	package-recursive.true-comment-ratio	org.junit	0.0	2.0
+Package	package-recursive.true-comment-ratio	org.junit.jupiter	0.0	2.0
+Package	package-recursive.true-comment-ratio	org.junit.jupiter.api	0.0	2.0
+Package	package-recursive.true-comment-ratio	tr	26.0	134.0
+Package	package.a	org.junit.jupiter.api	1.0	1.0
+Package	package.a	tr	4.0	13.0
+Package	package.abstract-classes	org.junit.jupiter.api	0.0	1.0
+Package	package.abstract-classes	tr	1.0	1.0
+Package	package.adjusted-level-order	org.junit.jupiter.api	1.0	1.0
+Package	package.adjusted-level-order	tr	2.0	1.0
+Package	package.annotation-interfaces	org.junit.jupiter.api	1.0	1.0
+Package	package.annotation-interfaces	tr	1.0	1.0
+Package	package.anonymous-classes	org.junit.jupiter.api	0.0	1.0
+Package	package.anonymous-classes	tr	5.0	1.0
+Package	package.ca	org.junit.jupiter.api	1.0	1.0
+Package	package.ca	tr	0.0	1.0
+Package	package.cc-avg	tr	35.0	27.0
+Package	package.cc-total	tr	35.0	1.0
+Package	package.ce	org.junit.jupiter.api	0.0	1.0
+Package	package.ce	tr	1.0	1.0
+Package	package.classes	org.junit.jupiter.api	1.0	1.0
+Package	package.classes	tr	22.0	1.0
+Package	package.cloc	org.junit.jupiter.api	0.0	1.0
+Package	package.cloc	tr	26.0	1.0
+Package	package.comment-ratio	org.junit.jupiter.api	0.0	2.0
+Package	package.comment-ratio	tr	26.0	160.0
+Package	package.concrete-classes	org.junit.jupiter.api	0.0	1.0
+Package	package.concrete-classes	tr	15.0	1.0
+Package	package.cyclic-dependencies	org.junit.jupiter.api	0.0	1.0
+Package	package.cyclic-dependencies	tr	0.0	1.0
+Package	package.d	org.junit.jupiter.api	0.0	1.0
+Package	package.d	tr	0.3076923076923077	1.0
+Package	package.dependent-packages	org.junit.jupiter.api	1.0	1.0
+Package	package.dependent-packages	tr	0.0	1.0
+Package	package.encapsulation-ratio	org.junit.jupiter.api	0.0	1.0
+Package	package.encapsulation-ratio	tr	13.0	13.0
+Package	package.enum-classes	org.junit.jupiter.api	0.0	1.0
+Package	package.enum-classes	tr	2.0	1.0
+Package	package.i	org.junit.jupiter.api	0.0	1.0
+Package	package.i	tr	1.0	1.0
+Package	package.interfaces	org.junit.jupiter.api	1.0	1.0
+Package	package.interfaces	tr	4.0	1.0
+Package	package.javadoc-class-coverage	org.junit.jupiter.api	0.0	1.0
+Package	package.javadoc-class-coverage	tr	10.0	13.0
+Package	package.javadoc-field-coverage	tr	2.0	10.0
+Package	package.javadoc-method-coverage	tr	5.0	27.0
+Package	package.jloc	org.junit.jupiter.api	0.0	1.0
+Package	package.jloc	tr	18.0	1.0
+Package	package.lambdas	org.junit.jupiter.api	0.0	1.0
+Package	package.lambdas	tr	2.0	1.0
+Package	package.leaf-classes	org.junit.jupiter.api	0.0	1.0
+Package	package.leaf-classes	tr	17.0	1.0
+Package	package.level-order	org.junit.jupiter.api	1.0	1.0
+Package	package.level-order	tr	2.0	1.0
+Package	package.loc	org.junit.jupiter.api	2.0	1.0
+Package	package.loc	tr	160.0	1.0
+Package	package.loc-product	org.junit.jupiter.api	2.0	1.0
+Package	package.loc-product	tr	160.0	1.0
+Package	package.loc-test	org.junit.jupiter.api	0.0	1.0
+Package	package.loc-test	tr	0.0	1.0
+Package	package.methods	org.junit.jupiter.api	0.0	1.0
+Package	package.methods	tr	41.0	1.0
+Package	package.ncloc	org.junit.jupiter.api	2.0	1.0
+Package	package.ncloc	tr	134.0	1.0
+Package	package.ncloc-product	org.junit.jupiter.api	2.0	1.0
+Package	package.ncloc-product	tr	134.0	1.0
+Package	package.ncloc-test	org.junit.jupiter.api	0.0	1.0
+Package	package.ncloc-test	tr	0.0	1.0
+Package	package.package-dependencies	org.junit.jupiter.api	0.0	1.0
+Package	package.package-dependencies	tr	1.0	1.0
+Package	package.product-classes	org.junit.jupiter.api	1.0	1.0
+Package	package.product-classes	tr	22.0	1.0
+Package	package.root-classes	org.junit.jupiter.api	0.0	1.0
+Package	package.root-classes	tr	17.0	1.0
+Package	package.test-assertions	org.junit.jupiter.api	0.0	1.0
+Package	package.test-assertions	tr	1.0	1.0
+Package	package.test-cases	org.junit.jupiter.api	0.0	1.0
+Package	package.test-cases	tr	1.0	1.0
+Package	package.test-classes	org.junit.jupiter.api	0.0	1.0
+Package	package.test-classes	tr	0.0	1.0
+Package	package.test-methods	org.junit.jupiter.api	0.0	1.0
+Package	package.test-methods	tr	1.0	1.0
+Package	package.test-ratio	org.junit.jupiter.api	0.0	2.0
+Package	package.test-ratio	tr	0.0	160.0
+Package	package.todo-comments	org.junit.jupiter.api	0.0	1.0
+Package	package.todo-comments	tr	3.0	1.0
+Package	package.top-level-classes	org.junit.jupiter.api	0.0	1.0
+Package	package.top-level-classes	tr	8.0	1.0
+Package	package.top-level-interfaces	org.junit.jupiter.api	1.0	1.0
+Package	package.top-level-interfaces	tr	2.0	1.0
+Package	package.transitive-dependent-packages	org.junit.jupiter.api	1.0	1.0
+Package	package.transitive-dependent-packages	tr	0.0	1.0
+Package	package.transitive-package-dependencies	org.junit.jupiter.api	0.0	1.0
+Package	package.transitive-package-dependencies	tr	1.0	1.0
+Package	package.true-comment-ratio	org.junit.jupiter.api	0.0	2.0
+Package	package.true-comment-ratio	tr	26.0	134.0
+Project	project.abstract-classes	project	1.0	1.0
+Project	project.ahf	project	55.0	130.0
+Project	project.aif	project	0.0	12.0
+Project	project.annotation-interfaces	project	2.0	1.0
+Project	project.cc-avg	project	35.0	27.0
+Project	project.cc-total	project	35.0	1.0
+Project	project.cf	project	3.0	182.0
+Project	project.classes	project	23.0	1.0
+Project	project.cloc	project	26.0	1.0
+Project	project.comment-ratio	project	26.0	162.0
+Project	project.concrete-classes	project	15.0	1.0
+Project	project.enum-classes	project	2.0	1.0
+Project	project.files	project	11.0	1.0
+Project	project.html-files	project	0.0	1.0
+Project	project.html-lines	project	0.0	1.0
+Project	project.interfaces	project	5.0	1.0
+Project	project.java-files	project	11.0	1.0
+Project	project.java-lines	project	162.0	1.0
+Project	project.javadoc-class-coverage	project	10.0	14.0
+Project	project.javadoc-field-coverage	project	2.0	10.0
+Project	project.javadoc-method-coverage	project	5.0	27.0
+Project	project.jloc	project	18.0	1.0
+Project	project.kotlin-files	project	0.0	1.0
+Project	project.kotlin-lines	project	0.0	1.0
+Project	project.leaf-classes	project	17.0	1.0
+Project	project.loc	project	162.0	1.0
+Project	project.loc-product	project	162.0	1.0
+Project	project.loc-test	project	0.0	1.0
+Project	project.methods	project	41.0	1.0
+Project	project.mhf	project	29.0	351.0
+Project	project.mif	project	0.0	27.0
+Project	project.modules	project	1.0	1.0
+Project	project.ncloc	project	136.0	1.0
+Project	project.ncloc-product	project	136.0	1.0
+Project	project.ncloc-test	project	0.0	1.0
+Project	project.packages	project	2.0	1.0
+Project	project.pf	project	6.0	7.0
+Project	project.product-classes	project	23.0	1.0
+Project	project.root-classes	project	17.0	1.0
+Project	project.test-assertions	project	1.0	1.0
+Project	project.test-cases	project	1.0	1.0
+Project	project.test-classes	project	0.0	1.0
+Project	project.test-methods	project	1.0	1.0
+Project	project.test-ratio	project	0.0	162.0
+Project	project.todo-comments	project	3.0	1.0
+Project	project.top-level-classes	project	8.0	1.0
+Project	project.top-level-interfaces	project	3.0	1.0
+Project	project.true-comment-ratio	project	26.0	136.0
+Project	project.xml-files	project	0.0	1.0
+Project	project.xml-lines	project	0.0	1.0

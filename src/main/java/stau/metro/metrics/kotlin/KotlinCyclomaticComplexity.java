@@ -1,0 +1,138 @@
+package stau.metro.metrics.kotlin;
+
+import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiRecursiveElementWalkingVisitor;
+import com.intellij.psi.tree.IElementType;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.jetbrains.kotlin.lexer.KtTokens;
+import org.jetbrains.kotlin.psi.KtBinaryExpression;
+import org.jetbrains.kotlin.psi.KtCatchClause;
+import org.jetbrains.kotlin.psi.KtIfExpression;
+import org.jetbrains.kotlin.psi.KtLoopExpression;
+import org.jetbrains.kotlin.psi.KtWhenEntry;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Predicate;
+
+/// McCabe's cyclomatic complexity of a piece of Kotlin code, counted on the syntax tree, the twin of
+/// `CyclomaticComplexity` for Java: 1 plus 1 for each decision point. The decisions are the `if` expressions, the
+/// loops (`for`, `while`, `do`), each `?:`, each entry of a `when` that is not the `else` one (whatever its number of
+/// conditions), each guard of a `when` entry, each `catch` and each operand after the first of a chain of `&&` or of
+/// `||`. `?.`, `!!`, `finally` and calls such as `forEach { }` are not decisions. Everything inside the element
+/// counts, the code of lambdas, local functions and object expressions included. Nothing is resolved; the walk uses
+/// no recursion.
+final class KotlinCyclomaticComplexity {
+
+    private KotlinCyclomaticComplexity() {
+    }
+
+    /// The cyclomatic complexity of the element, with every decision point; `null` gives 1.
+    static int calculate(@Nullable PsiElement element) {
+        return count(element, true, null);
+    }
+
+    /// 1 plus the branches of the element: like [#calculate(PsiElement)], but without the operands of `&&` and `||`
+    /// and without the `catch` clauses.
+    static int calculateBranches(@Nullable PsiElement element) {
+        return count(element, false, null);
+    }
+
+    /// 1 plus the decision points of the element for which `filter` holds. The filter receives the element of each
+    /// decision: the `KtIfExpression`, the `KtLoopExpression`, the `KtBinaryExpression` of a `?:`, the
+    /// `KtCatchClause`, the outermost `KtBinaryExpression` of a chain of `&&` or of `||` (which adds all its operands
+    /// but the first, or none), and, for an entry of a `when` and again for its guard, the `KtWhenEntry`.
+    static int calculate(@Nullable PsiElement element, @Nullable Predicate<PsiElement> filter) {
+        return count(element, true, filter);
+    }
+
+    /// Whether the expression is an `&&` or an `||`.
+    static boolean isLogical(@NotNull KtBinaryExpression expression) {
+        final IElementType operation = expression.getOperationToken();
+        return operation == KtTokens.ANDAND || operation == KtTokens.OROR;
+    }
+
+    /// Whether the expression is a `?:`.
+    static boolean isElvis(@NotNull KtBinaryExpression expression) {
+        return expression.getOperationToken() == KtTokens.ELVIS;
+    }
+
+    /// Whether the logical expression is the outermost of its chain: `a || b || c` is `(a || b) || c`, one chain with
+    /// three operands, as a Java polyadic expression. A parenthesized operand starts a chain of its own, as in Java.
+    static boolean isChainTop(@NotNull KtBinaryExpression expression) {
+        return !(expression.getParent() instanceof KtBinaryExpression parent
+                && parent.getLeft() == expression && parent.getOperationToken() == expression.getOperationToken());
+    }
+
+    /// The binary expressions of the chain whose outermost is `top`, outermost first: the right operand of each is
+    /// one of the operands after the first.
+    static @NotNull List<KtBinaryExpression> chainOf(@NotNull KtBinaryExpression top) {
+        final List<KtBinaryExpression> chain = new ArrayList<>();
+        final IElementType operation = top.getOperationToken();
+        KtBinaryExpression link = top;
+        while (true) {
+            chain.add(link);
+            if (link.getLeft() instanceof KtBinaryExpression left && left.getOperationToken() == operation) {
+                link = left;
+            } else {
+                return chain;
+            }
+        }
+    }
+
+    private static int count(@Nullable PsiElement element, boolean withChainsAndCatches,
+                             @Nullable Predicate<PsiElement> filter) {
+        if (element == null) {
+            return 1;
+        }
+        final DecisionVisitor visitor = new DecisionVisitor(withChainsAndCatches, filter);
+        element.accept(visitor);
+        return 1 + visitor.decisions;
+    }
+
+    private static final class DecisionVisitor extends PsiRecursiveElementWalkingVisitor {
+
+        private final boolean withChainsAndCatches;
+        private final @Nullable Predicate<PsiElement> filter;
+        private int decisions = 0;
+
+        DecisionVisitor(boolean withChainsAndCatches, @Nullable Predicate<PsiElement> filter) {
+            this.withChainsAndCatches = withChainsAndCatches;
+            this.filter = filter;
+        }
+
+        private void decide(PsiElement decision, int count) {
+            if (count > 0 && (filter == null || filter.test(decision))) {
+                decisions += count;
+            }
+        }
+
+        @Override
+        public void visitElement(@NotNull PsiElement element) {
+            switch (element) {
+                case KtIfExpression expression -> decide(expression, 1);
+                case KtLoopExpression loop -> decide(loop, 1);
+                case KtCatchClause clause -> {
+                    if (withChainsAndCatches) {
+                        decide(clause, 1);
+                    }
+                }
+                case KtWhenEntry entry -> {
+                    decide(entry, entry.isElse() ? 0 : 1);
+                    decide(entry, entry.getGuard() != null ? 1 : 0);
+                }
+                case KtBinaryExpression expression -> {
+                    if (isElvis(expression)) {
+                        decide(expression, 1);
+                    } else if (withChainsAndCatches && isLogical(expression) && isChainTop(expression)) {
+                        decide(expression, chainOf(expression).size());
+                    }
+                }
+                default -> {
+                }
+            }
+            super.visitElement(element);
+        }
+    }
+}

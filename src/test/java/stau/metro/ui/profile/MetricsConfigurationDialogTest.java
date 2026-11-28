@@ -1,0 +1,474 @@
+package stau.metro.ui.profile;
+
+import com.intellij.openapi.ui.Messages;
+import com.intellij.openapi.ui.TestDialog;
+import com.intellij.openapi.ui.TestDialogManager;
+import com.intellij.openapi.ui.ValidationInfo;
+import com.intellij.openapi.util.Disposer;
+import com.intellij.openapi.util.io.FileUtil;
+import stau.metro.i18n.MetroBundle;
+import stau.metro.profile.MetricInstance;
+import stau.metro.profile.MetricsProfile;
+import stau.metro.profile.MetricsProfileRepository;
+import stau.metro.core.PrebuiltMetricProfile;
+import stau.metro.profile.Side;
+import stau.metro.profile.ThresholdLevel;
+import stau.metro.profile.ThresholdSetting;
+import stau.metro.settings.StauMetroConfig;
+import stau.metro.ui.thresholds.ThresholdEditorAccess;
+
+import javax.swing.*;
+import javax.swing.text.html.HTMLEditorKit;
+import javax.swing.tree.DefaultMutableTreeNode;
+import javax.swing.tree.TreePath;
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Enumeration;
+import java.util.List;
+
+public class MetricsConfigurationDialogTest extends ConfigurationDialogTestCase {
+
+    // D-01: with no profile shown, toggling does nothing instead of throwing
+    public void testToggleWithoutAProfileDoesNothing() {
+        final List<MetricInstance> toggled = new ArrayList<>();
+        final MetricTree tree = new MetricTree(() -> null, new MetricTree.ToggleListener() {
+            @Override
+            public void metricToggled(MetricInstance instance) {
+                toggled.add(instance);
+            }
+
+            @Override
+            public void groupToggled() {
+                toggled.add(null);
+            }
+        });
+
+        tree.toggleSelectedNodes();
+
+        assertTrue(toggled.isEmpty());
+    }
+
+    // D-04: the dialog has a single title, the one it shows
+    public void testDialogTitleIsMetricsProfiles() {
+        assertEquals(MetroBundle.message("ui.profile.manage"), dialog.getTitle());
+    }
+
+    public void testTheDialogOpensOnTheSelectedProfile() {
+        assertSame(quickHealthCheck, dialog.profilesDropdown().getSelectedItem());
+    }
+
+    public void testEditorFollowsTheProfileChosenInTheCombo() {
+        selectMetric(CYCLOMATIC);
+        final JComboBox<?> mode =
+                ThresholdEditorAccess.modeBox(dialog.thresholdEditor(), Side.ABOVE, ThresholdLevel.WARNING);
+        assertFalse(mode.isEnabled());
+
+        dialog.profilesDropdown().setSelectedItem(copy);
+
+        assertTrue(mode.isEnabled());
+        ThresholdEditorAccess.selectMode(dialog.thresholdEditor(), Side.ABOVE, ThresholdLevel.WARNING, "OFF");
+        assertEquals(ThresholdSetting.OFF,
+                copy.getMetricInstance(CYCLOMATIC).getThreshold(Side.ABOVE, ThresholdLevel.WARNING));
+        assertEquals(ThresholdSetting.INHERIT,
+                quickHealthCheck.getMetricInstance(CYCLOMATIC).getThreshold(Side.ABOVE, ThresholdLevel.WARNING));
+    }
+
+    public void testEditorFollowsTheProfileShownAfterADeletion() {
+        dialog.profilesDropdown().setSelectedItem(copy);
+        selectMetric(CYCLOMATIC);
+        final JComboBox<?> mode =
+                ThresholdEditorAccess.modeBox(dialog.thresholdEditor(), Side.ABOVE, ThresholdLevel.WARNING);
+        ThresholdEditorAccess.selectMode(dialog.thresholdEditor(), Side.ABOVE, ThresholdLevel.WARNING, "OFF");
+        TestDialogManager.setTestDialog(TestDialog.YES, getTestRootDisposable());
+
+        dialog.deleteButton().doClick();
+
+        final MetricsProfile shown = (MetricsProfile) dialog.profilesDropdown().getSelectedItem();
+        assertNotNull(shown);
+        assertNotSame(copy, shown);
+        final MetricInstance instance = shown.getMetricInstance(CYCLOMATIC);
+        assertNotNull(instance);
+        assertEquals(ThresholdSetting.INHERIT, instance.getThreshold(Side.ABOVE, ThresholdLevel.WARNING));
+        assertEquals("REFERENCE",
+                ThresholdEditorAccess.mode(dialog.thresholdEditor(), Side.ABOVE, ThresholdLevel.WARNING));
+        assertEquals(!shown.isPrebuilt() && instance.isEnabled(), mode.isEnabled());
+    }
+
+    // U3: Delete asks before it deletes
+    public void testDeleteAsksAndKeepsTheProfileWhenTheAnswerIsNo() {
+        dialog.profilesDropdown().setSelectedItem(copy);
+        TestDialogManager.setTestDialog(TestDialog.NO, getTestRootDisposable());
+
+        dialog.deleteButton().doClick();
+
+        assertSame(copy, repository.getProfileByName(copy.getName()));
+        assertSame(copy, dialog.profilesDropdown().getSelectedItem());
+        assertTrue(MetricsProfileRepository.profileFile(copy.getName()).exists());
+    }
+
+    // U3: Cancel puts back the profile that was selected when the dialog opened
+    public void testCancelRestoresTheProfileSelectedWhenTheDialogOpened() {
+        dialog.profilesDropdown().setSelectedItem(copy);
+        assertSame(copy, repository.getSelectedProfile());
+
+        dialog.doCancelAction();
+
+        assertSame(quickHealthCheck, repository.getSelectedProfile());
+        assertEquals(PrebuiltMetricProfile.QUICK_HEALTH_CHECK,
+                StauMetroConfig.getInstance().getSelectedProfile());
+    }
+
+    public void testCancelAfterApplyKeepsTheAppliedSelection() {
+        dialog.profilesDropdown().setSelectedItem(copy);
+        selectMetric(CYCLOMATIC);
+        ThresholdEditorAccess.selectMode(dialog.thresholdEditor(), Side.ABOVE, ThresholdLevel.WARNING, "OFF");
+        dialog.clickApply();
+        assertFalse(dialog.isApplyEnabled());
+        dialog.profilesDropdown().setSelectedItem(quickHealthCheck);
+
+        dialog.doCancelAction();
+
+        assertEquals(copy.getName(), repository.getSelectedProfile().getName());
+    }
+
+    public void testCancelSelectsTheReloadedInitialProfile() {
+        repository.setSelectedProfile(copy);
+        final MetricsConfigurationDialog second = new MetricsConfigurationDialog(getProject(), repository);
+        try {
+            final DefaultMutableTreeNode root = (DefaultMutableTreeNode) second.metricsTree().getModel().getRoot();
+            final Enumeration<?> nodes = root.depthFirstEnumeration();
+            while (nodes.hasMoreElements()) {
+                final DefaultMutableTreeNode node = (DefaultMutableTreeNode) nodes.nextElement();
+                if (node.getUserObject() instanceof MetricInstance instance
+                        && instance.getMetric().getId().equals(CYCLOMATIC)) {
+                    second.metricsTree().setSelectionPath(new TreePath(node.getPath()));
+                    break;
+                }
+            }
+            ThresholdEditorAccess.selectMode(second.thresholdEditor(), Side.ABOVE, ThresholdLevel.WARNING, "OFF");
+            second.profilesDropdown().setSelectedItem(quickHealthCheck);
+
+            second.doCancelAction();
+
+            final MetricsProfile selected = repository.getSelectedProfile();
+            assertNotNull(selected);
+            assertFalse(selected.isPrebuilt());
+            assertEquals(copy.getName(), selected.getName());
+            assertEquals(ThresholdSetting.INHERIT,
+                    selected.getMetricInstance(CYCLOMATIC).getThreshold(Side.ABOVE, ThresholdLevel.WARNING));
+        } finally {
+            Disposer.dispose(second.getDisposable());
+        }
+    }
+
+    public void testCancelAfterDeletingTheInitialProfileKeepsWhatDeleteChose() {
+        repository.setSelectedProfile(copy);
+        final MetricsConfigurationDialog second = new MetricsConfigurationDialog(getProject(), repository);
+        try {
+            TestDialogManager.setTestDialog(TestDialog.YES, getTestRootDisposable());
+            second.deleteButton().doClick();
+            final MetricsProfile chosen = repository.getSelectedProfile();
+
+            second.doCancelAction();
+
+            assertSame(chosen, repository.getSelectedProfile());
+        } finally {
+            Disposer.dispose(second.getDisposable());
+        }
+    }
+
+    private void turnOffTheCyclomaticWarningOfTheCopyAndShowTheQuickHealthCheck() {
+        dialog.profilesDropdown().setSelectedItem(copy);
+        selectMetric(CYCLOMATIC);
+        ThresholdEditorAccess.selectMode(dialog.thresholdEditor(), Side.ABOVE, ThresholdLevel.WARNING, "OFF");
+        dialog.profilesDropdown().setSelectedItem(quickHealthCheck);
+    }
+
+    // U2: the edits of a profile left for another one stay pending
+    public void testApplyStaysEnabledForTheEditsOfAProfileLeftForAnother() {
+        turnOffTheCyclomaticWarningOfTheCopyAndShowTheQuickHealthCheck();
+
+        assertTrue(dialog.isApplyEnabled());
+    }
+
+    // U2: Cancel discards the edits of every profile, not only those of the one shown last
+    public void testCancelDiscardsTheEditsOfAProfileLeftForAnother() {
+        turnOffTheCyclomaticWarningOfTheCopyAndShowTheQuickHealthCheck();
+
+        dialog.doCancelAction();
+
+        final MetricsProfile stored = repository.getProfileByName(copy.getName());
+        assertEquals(ThresholdSetting.INHERIT,
+                stored.getMetricInstance(CYCLOMATIC).getThreshold(Side.ABOVE, ThresholdLevel.WARNING));
+    }
+
+    private File blockTheFileOfTheCopy() throws IOException {
+        final File blocker = MetricsProfileRepository.profileFile(copy.getName());
+        FileUtil.delete(blocker);
+        Files.createDirectories(blocker.toPath());
+        Files.writeString(blocker.toPath().resolve("inside.txt"), "x");
+        return blocker;
+    }
+
+    public void testCancelDiscardsTheEditsWhenTheFileCannotBeRead() throws IOException {
+        dialog.profilesDropdown().setSelectedItem(copy);
+        selectMetric(CYCLOMATIC);
+        ThresholdEditorAccess.selectMode(dialog.thresholdEditor(), Side.ABOVE, ThresholdLevel.WARNING, "OFF");
+        final File blocker = blockTheFileOfTheCopy();
+        try {
+            dialog.doCancelAction();
+
+            assertEquals(ThresholdSetting.INHERIT, repository.getProfileByName(copy.getName())
+                    .getMetricInstance(CYCLOMATIC).getThreshold(Side.ABOVE, ThresholdLevel.WARNING));
+        } finally {
+            FileUtil.delete(blocker);
+        }
+    }
+
+    public void testCancelRestoresWhatApplySavedWhenTheFileCannotBeRead() throws IOException {
+        dialog.profilesDropdown().setSelectedItem(copy);
+        selectMetric(CYCLOMATIC);
+        ThresholdEditorAccess.selectMode(dialog.thresholdEditor(), Side.ABOVE, ThresholdLevel.WARNING, "OFF");
+        dialog.clickApply();
+        ThresholdEditorAccess.selectMode(dialog.thresholdEditor(), Side.ABOVE, ThresholdLevel.WARNING, "REFERENCE");
+        final File blocker = blockTheFileOfTheCopy();
+        try {
+            dialog.doCancelAction();
+
+            assertEquals(ThresholdSetting.OFF, repository.getProfileByName(copy.getName())
+                    .getMetricInstance(CYCLOMATIC).getThreshold(Side.ABOVE, ThresholdLevel.WARNING));
+        } finally {
+            FileUtil.delete(blocker);
+        }
+    }
+
+    // A copy is made from the profile as last saved: the edits not yet applied stay in the original only
+    public void testCopyingAProfileWithPendingEditsCopiesTheSavedVersion() {
+        dialog.profilesDropdown().setSelectedItem(copy);
+        selectMetric(CYCLOMATIC);
+        ThresholdEditorAccess.selectMode(dialog.thresholdEditor(), Side.ABOVE, ThresholdLevel.WARNING, "OFF");
+        final String name = repository.generateNewProfileName("dialog test copy");
+        TestDialogManager.setTestInputDialog(message -> name);
+        try {
+            dialog.clickCopyProfile();
+
+            final MetricsProfile second = repository.getProfileByName(name);
+            assertNotNull(second);
+            assertNotSame(copy, second);
+            assertEquals(ThresholdSetting.INHERIT,
+                    second.getMetricInstance(CYCLOMATIC).getThreshold(Side.ABOVE, ThresholdLevel.WARNING));
+            assertEquals(ThresholdSetting.OFF,
+                    copy.getMetricInstance(CYCLOMATIC).getThreshold(Side.ABOVE, ThresholdLevel.WARNING));
+        } finally {
+            TestDialogManager.setTestInputDialog(null);
+            final MetricsProfile second = repository.getProfileByName(name);
+            if (second != null) {
+                try {
+                    repository.deleteProfile(second);
+                } catch (IOException e) {
+                    addSuppressedException(e);
+                }
+            }
+        }
+    }
+
+    // U2: OK saves the edits of every profile, not only those of the one shown last
+    public void testOkSavesTheEditsOfAProfileLeftForAnother() {
+        turnOffTheCyclomaticWarningOfTheCopyAndShowTheQuickHealthCheck();
+
+        dialog.doOKAction();
+
+        repository.reloadProfileFromStorage(repository.getProfileByName(copy.getName()));
+        final MetricsProfile stored = repository.getProfileByName(copy.getName());
+        assertEquals(ThresholdSetting.OFF,
+                stored.getMetricInstance(CYCLOMATIC).getThreshold(Side.ABOVE, ThresholdLevel.WARNING));
+    }
+
+    public void testOkReportsAProfileThatCannotBeSavedAndStaysOpen() throws IOException {
+        dialog.profilesDropdown().setSelectedItem(copy);
+        selectMetric(CYCLOMATIC);
+        ThresholdEditorAccess.selectMode(dialog.thresholdEditor(), Side.ABOVE, ThresholdLevel.WARNING, "OFF");
+        final File blocker = MetricsProfileRepository.profileFile(copy.getName());
+        FileUtil.delete(blocker);
+        Files.createDirectories(blocker.toPath());
+        Files.writeString(blocker.toPath().resolve("inside.txt"), "x");
+        final List<String> shown = new ArrayList<>();
+        TestDialogManager.setTestDialog(message -> {
+            shown.add(message);
+            return Messages.OK;
+        }, getTestRootDisposable());
+        try {
+            dialog.doOKAction();
+
+            assertTrue(shown.toString(), shown.stream().anyMatch(message -> message.contains(copy.getName())));
+            assertFalse(dialog.isDisposed());
+            assertTrue(dialog.isApplyEnabled());
+        } finally {
+            FileUtil.delete(blocker);
+        }
+    }
+
+    public void testDeleteThatFailsIsReportedAndKeepsTheProfile() throws IOException {
+        dialog.profilesDropdown().setSelectedItem(copy);
+        final File blocker = MetricsProfileRepository.profileFile(copy.getName());
+        FileUtil.delete(blocker);
+        Files.createDirectories(blocker.toPath());
+        Files.writeString(blocker.toPath().resolve("inside.txt"), "x");
+        final List<String> shown = new ArrayList<>();
+        TestDialogManager.setTestDialog(message -> {
+            shown.add(message);
+            return Messages.YES;
+        }, getTestRootDisposable());
+        try {
+            dialog.deleteButton().doClick();
+
+            assertEquals(shown.toString(), 2, shown.size());
+            assertTrue(shown.toString(), shown.get(1).contains(copy.getName()));
+            assertTrue(((DefaultComboBoxModel<?>) dialog.profilesDropdown().getModel()).getIndexOf(copy) >= 0);
+            assertTrue(repository.profileExists(copy.getName()));
+        } finally {
+            FileUtil.delete(blocker);
+        }
+    }
+
+    // U5: a filter that hides the selected metric leaves no metric bound to the editor
+    public void testFilteringOutTheSelectedMetricUnbindsTheEditor() {
+        dialog.profilesDropdown().setSelectedItem(copy);
+        selectMetric(CYCLOMATIC);
+        final JComboBox<?> mode =
+                ThresholdEditorAccess.modeBox(dialog.thresholdEditor(), Side.ABOVE, ThresholdLevel.WARNING);
+        assertTrue(mode.isEnabled());
+
+        dialog.filterTree("no metric matches this filter");
+
+        assertNull(dialog.metricsTree().getSelectionPath());
+        assertFalse(mode.isEnabled());
+    }
+
+    // U5: a custom threshold that is not a number blocks Apply (and OK)
+    public void testApplyIsRefusedWhileACustomThresholdIsNotANumber() {
+        dialog.profilesDropdown().setSelectedItem(copy);
+        selectMetric(CYCLOMATIC);
+        ThresholdEditorAccess.selectMode(dialog.thresholdEditor(), Side.ABOVE, ThresholdLevel.WARNING, "CUSTOM");
+        final JTextField field =
+                ThresholdEditorAccess.valueField(dialog.thresholdEditor(), Side.ABOVE, ThresholdLevel.WARNING);
+        field.setText("12a");
+
+        assertNotNull(dialog.doValidate());
+        dialog.clickApply();
+        assertTrue(dialog.isApplyEnabled());
+
+        field.setText("12");
+        assertNull(dialog.doValidate());
+        dialog.clickApply();
+        assertFalse(dialog.isApplyEnabled());
+    }
+
+    private void typeAnInvalidCustomThresholdInTheCopy() {
+        dialog.profilesDropdown().setSelectedItem(copy);
+        selectMetric(CYCLOMATIC);
+        ThresholdEditorAccess.selectMode(dialog.thresholdEditor(), Side.ABOVE, ThresholdLevel.WARNING, "CUSTOM");
+        dialog.clickApply();
+        ThresholdEditorAccess.valueField(dialog.thresholdEditor(), Side.ABOVE, ThresholdLevel.WARNING).setText("12a");
+    }
+
+    // Item 7a: an invalid text is an edit of the profile
+    public void testAnInvalidValueMarksTheProfileModified() {
+        dialog.profilesDropdown().setSelectedItem(copy);
+        selectMetric(CYCLOMATIC);
+        ThresholdEditorAccess.selectMode(dialog.thresholdEditor(), Side.ABOVE, ThresholdLevel.WARNING, "CUSTOM");
+        dialog.clickApply();
+        assertFalse(dialog.isApplyEnabled());
+
+        ThresholdEditorAccess.valueField(dialog.thresholdEditor(), Side.ABOVE, ThresholdLevel.WARNING).setText("12a");
+
+        assertTrue(dialog.isApplyEnabled());
+    }
+
+    // Item 7b: the message names the profile that holds the invalid text
+    public void testAnInvalidValueInAnotherProfileNamesIt() {
+        typeAnInvalidCustomThresholdInTheCopy();
+        dialog.profilesDropdown().setSelectedItem(quickHealthCheck);
+
+        final ValidationInfo validation = dialog.doValidate();
+
+        assertNotNull(validation);
+        assertTrue(validation.message, validation.message.contains(copy.getName()));
+        assertTrue(validation.message, validation.message.contains(
+                copy.getMetricInstance(CYCLOMATIC).getMetric().getAbbreviation()));
+    }
+
+    // D8 (guard): Apply refuses to write while another profile holds an invalid text, and the dialog stays active
+    public void testApplyIsRefusedWhenTheInvalidThresholdIsInAnotherProfile() throws IOException {
+        typeAnInvalidCustomThresholdInTheCopy();
+        final Path file = MetricsProfileRepository.profileFile(copy.getName()).toPath();
+        final String saved = Files.readString(file);
+        // A valid edit of the copy that a wrong Apply would write
+        ThresholdEditorAccess.selectMode(dialog.thresholdEditor(), Side.ABOVE, ThresholdLevel.ERROR, "OFF");
+        dialog.profilesDropdown().setSelectedItem(quickHealthCheck);
+
+        dialog.clickApply();
+
+        assertTrue(dialog.isApplyEnabled());
+        assertNotNull(dialog.doValidate());
+        assertEquals(saved, Files.readString(file));
+        assertEquals(ThresholdSetting.OFF,
+                copy.getMetricInstance(CYCLOMATIC).getThreshold(Side.ABOVE, ThresholdLevel.ERROR));
+        assertEquals(new ThresholdSetting.Custom(10),
+                copy.getMetricInstance(CYCLOMATIC).getThreshold(Side.ABOVE, ThresholdLevel.WARNING));
+    }
+
+    // Cancel leaves neither the invalid text nor the modified mark
+    public void testCancelLeavesNoInvalidTextNorModifiedMark() {
+        typeAnInvalidCustomThresholdInTheCopy();
+        dialog.profilesDropdown().setSelectedItem(quickHealthCheck);
+
+        dialog.doCancelAction();
+
+        assertNull(dialog.doValidate());
+        // The copy is back as Apply saved it (Custom 10), with no invalid text left
+        dialog.profilesDropdown().setSelectedItem(copy);
+        assertEquals(new ThresholdSetting.Custom(10),
+                copy.getMetricInstance(CYCLOMATIC).getThreshold(Side.ABOVE, ThresholdLevel.WARNING));
+        assertNull(dialog.doValidate());
+    }
+
+    // Cancel with two modified profiles, one of them with an invalid text, leaves both as they were saved
+    public void testCancelRestoresTwoModifiedProfilesAndDropsTheInvalidText() throws IOException {
+        repository.setSelectedProfile(quickHealthCheck);
+        final MetricsProfile second =
+                repository.duplicateSelectedProfile(repository.generateNewProfileName("dialog test two"));
+        repository.setSelectedProfile(quickHealthCheck);
+        dialog.profilesDropdown().addItem(second);
+        try {
+            typeAnInvalidCustomThresholdInTheCopy();
+            dialog.profilesDropdown().setSelectedItem(second);
+            selectMetric(CYCLOMATIC);
+            ThresholdEditorAccess.selectMode(dialog.thresholdEditor(), Side.ABOVE, ThresholdLevel.WARNING, "OFF");
+            dialog.profilesDropdown().setSelectedItem(quickHealthCheck);
+
+            dialog.doCancelAction();
+
+            assertNull(dialog.doValidate());
+            assertEquals(new ThresholdSetting.Custom(10), repository.getProfileByName(copy.getName())
+                    .getMetricInstance(CYCLOMATIC).getThreshold(Side.ABOVE, ThresholdLevel.WARNING));
+            assertEquals(ThresholdSetting.INHERIT, repository.getProfileByName(second.getName())
+                    .getMetricInstance(CYCLOMATIC).getThreshold(Side.ABOVE, ThresholdLevel.WARNING));
+        } finally {
+            repository.deleteProfile(repository.getProfileByName(second.getName()));
+        }
+    }
+
+    public void testTheProfileEditorDescriptionPaneUsesThePlatformHtmlKit() {
+        final MetricsConfigurationDialog dialog =
+                new MetricsConfigurationDialog(getProject(), MetricsProfileRepository.getInstance());
+        try {
+            assertFalse(HTMLEditorKit.class == dialog.descriptionPane().getEditorKit().getClass());
+        } finally {
+            Disposer.dispose(dialog.getDisposable());
+        }
+    }
+}

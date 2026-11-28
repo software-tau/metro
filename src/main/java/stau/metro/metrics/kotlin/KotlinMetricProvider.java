@@ -1,0 +1,33 @@
+package stau.metro.metrics.kotlin;
+
+import org.jetbrains.annotations.NotNull;
+import stau.metro.core.Metric;
+import stau.metro.core.MetricProvider;
+import stau.metro.core.PrebuiltMetricProfile;
+
+import java.util.List;
+
+public class KotlinMetricProvider implements MetricProvider {
+
+    private static PrebuiltMetricProfile createCodeSizeProfile() {
+        return PrebuiltMetricProfile.of("lines-of-code",
+                KotlinMetrics.LINES_OF_KOTLIN_PROJECT, KotlinMetrics.LINES_OF_KOTLIN_MODULE);
+    }
+
+    private static PrebuiltMetricProfile createFileCountProfile() {
+        return PrebuiltMetricProfile.of("file-count",
+                KotlinMetrics.NUM_KOTLIN_FILES_PROJECT, KotlinMetrics.NUM_KOTLIN_FILES_MODULE);
+    }
+
+    @NotNull
+    @Override
+    public List<Metric> getMetrics() {
+        return List.copyOf(KotlinMetrics.ALL);
+    }
+
+    @NotNull
+    @Override
+    public List<PrebuiltMetricProfile> getPrebuiltProfiles() {
+        return List.of(createCodeSizeProfile(), createFileCountProfile());
+    }
+}

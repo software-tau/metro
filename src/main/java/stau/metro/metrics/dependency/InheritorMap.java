@@ -1,0 +1,159 @@
+package stau.metro.metrics.dependency;
+
+import com.intellij.analysis.AnalysisScope;
+import com.intellij.lang.java.JavaLanguage;
+import com.intellij.openapi.progress.ProgressManager;
+import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.psi.PsiClass;
+import com.intellij.psi.PsiCompiledElement;
+import com.intellij.psi.PsiFile;
+import com.intellij.psi.PsiMethod;
+import com.intellij.psi.impl.search.JavaOverridingMethodsSearcher;
+import com.intellij.psi.search.GlobalSearchScope;
+import com.intellij.psi.search.searches.ClassInheritorsSearch;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import stau.metro.core.LanguageSupport;
+import stau.metro.core.RunContext;
+import stau.metro.core.RunInput;
+import stau.metro.metrics.psi.ClassTraits;
+import stau.metro.run.TraversedFiles;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/// The inheritors of the classes of a metrics run, shared by its hierarchy metrics (number of children and of
+/// subclasses, overrides, leaf classes...), so each class is searched once however many metrics ask.
+///
+/// Only the classes that the run counts are inheritors: named, non-compiled Java classes and interfaces, and the
+/// classes of the graph of a file that a language support handles ([#isSupportClass]), declared in a file the run
+/// traverses ([TraversedFiles#isTraversed]). The search itself covers the whole project, so a class of the scope has
+/// inheritors through ancestors outside the scope.
+///
+/// The searches run lazily, when a query asks, inside the read action of the computation, in the thread of the run,
+/// and check the cancellation of the run's indicator. Not thread-safe. The answers are kept only while the run stays
+/// in the file of the class asked about, so that no PSI of earlier files stays reachable: ask about the classes of one
+/// file at a time, as the traversal does.
+public final class InheritorMap {
+
+    /// The map of the run. Creating it takes no read action and does not wait for indexing (the searches are done
+    /// by the queries, in smart mode); it is not declared by the metrics, whose computations get it lazily with
+    /// `context.get(InheritorMap.INPUT)`.
+    public static final RunInput<InheritorMap> INPUT = RunInput.of("InheritorMap", InheritorMap::new);
+
+    private final AnalysisScope scope;
+    private final GlobalSearchScope searchScope;
+    private final Map<PsiClass, List<PsiClass>> inheritorsPerClass = new HashMap<>();
+    private final Map<VirtualFile, Boolean> traversedPerFile = new HashMap<>();
+    private int searches;
+    private PsiFile currentFile = null;
+
+    private InheritorMap(@NotNull RunContext context) {
+        scope = context.getScope();
+        searchScope = GlobalSearchScope.projectScope(context.getProject());
+    }
+
+    /// Every Java class and interface, and every class of a language support ([#isSupportClass]), that inherits from
+    /// `aClass`, directly or not, declared in a file the run traverses ([TraversedFiles#isTraversed]). Anonymous and
+    /// local classes ([ClassTraits#isAnonymousOrLocal]) are left out, and so are compiled ones, those that a support
+    /// does not measure (an object expression, a local class, an enum entry) and those of other languages. The order
+    /// is that of the platform search and is not specified. Remembered per class while the run stays in the file of `aClass`.
+    ///
+    /// @param aClass a valid class
+    /// @return a list the map keeps: the caller must not modify it; never `null`
+    public @NotNull List<PsiClass> getInheritors(@NotNull PsiClass aClass) {
+        // the file of the declaration: the node of a Kotlin class has a fake file of its own
+        final PsiFile file = aClass.getNavigationElement().getContainingFile();
+        if (file != currentFile) {
+            // only the PSI of the file in progress is kept
+            inheritorsPerClass.clear();
+            currentFile = file;
+        }
+        final List<PsiClass> cached = inheritorsPerClass.get(aClass);
+        if (cached != null) {
+            return cached;
+        }
+        ProgressManager.checkCanceled();
+        searches++;
+        final List<PsiClass> inheritors = new ArrayList<>();
+        ClassInheritorsSearch.search(aClass, searchScope, true, true, false).forEach(inheritor -> {
+            ProgressManager.checkCanceled();
+            if (isCounted(inheritor)) {
+                inheritors.add(inheritor);
+            }
+            return true;
+        });
+        inheritorsPerClass.put(aClass, inheritors);
+        return inheritors;
+    }
+
+    /// Whether some class that [#getInheritors] returns extends or implements `aClass` directly: the same test as
+    /// Number of children.
+    public boolean hasDirectSubclass(@NotNull PsiClass aClass) {
+        for (PsiClass inheritor : getInheritors(aClass)) {
+            if (inheritor.isInheritor(aClass, false)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// The methods that override `method`, directly or not, as `OverridingMethodsSearch` finds them, but only those
+    /// declared in a class that [#getInheritors] would count (or in a superclass of one of them that implements an
+    /// interface method for it). Empty for a method without a containing class.
+    ///
+    /// @return a set the caller may not modify, in the order of the inheritors; never `null`
+    public @NotNull Set<PsiMethod> getOverridingMethods(@NotNull PsiMethod method) {
+        final PsiClass containingClass = method.getContainingClass();
+        if (containingClass == null) {
+            return Set.of();
+        }
+        final Set<PsiMethod> overridingMethods = new LinkedHashSet<>();
+        for (PsiClass inheritor : getInheritors(containingClass)) {
+            ProgressManager.checkCanceled();
+            final PsiMethod found =
+                    JavaOverridingMethodsSearcher.findOverridingMethod(inheritor, method, containingClass);
+            if (found != null && isCounted(found.getContainingClass())) {
+                overridingMethods.add(found);
+            }
+        }
+        return overridingMethods;
+    }
+
+    /// The number of searches of inheritors that the map has done, for the tests.
+    public int searches() {
+        return searches;
+    }
+
+    /// Whether the class is one that a language support measures: a class of the graph
+    /// ([LanguageSupport#graphClasses]) of the file of its navigation element, if a support handles that file;
+    /// `false` for a Java class and for a class without a file.
+    public static boolean isSupportClass(@NotNull PsiClass aClass) {
+        final PsiFile file = aClass.getNavigationElement().getContainingFile();
+        if (file == null) {
+            return false;
+        }
+        final LanguageSupport support = LanguageSupport.forFile(file);
+        return support != null && support.graphClasses(file).contains(aClass);
+    }
+
+    private boolean isCounted(@Nullable PsiClass aClass) {
+        if (aClass == null || ClassTraits.isAnonymousOrLocal(aClass) || aClass instanceof PsiCompiledElement) {
+            return false;
+        }
+        return (aClass.getLanguage().isKindOf(JavaLanguage.INSTANCE) || isSupportClass(aClass)) && isTraversed(aClass);
+    }
+
+    private boolean isTraversed(@NotNull PsiClass aClass) {
+        final PsiFile file = aClass.getNavigationElement().getContainingFile();
+        final VirtualFile virtualFile = file == null ? null : file.getVirtualFile();
+        if (virtualFile == null) {
+            return false;
+        }
+        return traversedPerFile.computeIfAbsent(virtualFile, f -> TraversedFiles.isTraversed(scope, aClass));
+    }
+}

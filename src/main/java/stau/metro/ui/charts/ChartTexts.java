@@ -1,0 +1,67 @@
+package stau.metro.ui.charts;
+
+import org.jetbrains.annotations.Nls;
+import org.jetbrains.annotations.NotNull;
+import stau.metro.core.Metric;
+import stau.metro.core.MetricLevel;
+import stau.metro.i18n.MetroBundle;
+import stau.metro.profile.ThresholdLevel;
+import stau.metro.thresholds.Limit;
+import stau.metro.thresholds.Severity;
+import stau.metro.thresholds.Source;
+
+/**
+ * Texts shared by the charts: the measured elements, axis titles, zones and threshold labels.
+ */
+public final class ChartTexts {
+
+    private ChartTexts() {
+    }
+
+    /**
+     * @return the measured elements in plural, used as axis title and table header ("Methods")
+     */
+    public static @NotNull @Nls String elements(@NotNull MetricLevel level) {
+        return switch (level) {
+            case METHOD -> MetroBundle.message("charts.axis.elements.method");
+            case CLASS -> MetroBundle.message("charts.axis.elements.class");
+            case INTERFACE -> MetroBundle.message("charts.axis.elements.interface");
+            case PACKAGE -> MetroBundle.message("charts.axis.elements.package");
+            case MODULE -> MetroBundle.message("charts.axis.elements.module");
+            case FILE_TYPE -> MetroBundle.message("charts.axis.elements.file.type");
+            case PROJECT -> MetroBundle.message("charts.axis.elements.project");
+        };
+    }
+
+    /**
+     * @return the name of the metric followed by its abbreviation, which is never translated
+     */
+    public static @NotNull @Nls String axisTitle(@NotNull Metric metric) {
+        return MetroBundle.message("charts.axis.metric", metric.getDisplayName(), metric.getAbbreviation());
+    }
+
+    public static @NotNull @Nls String zone(@NotNull Severity zone) {
+        return switch (zone) {
+            case OK -> MetroBundle.message("charts.zone.ok");
+            case WARNING -> MetroBundle.message("charts.zone.warning");
+            case ERROR -> MetroBundle.message("charts.zone.error");
+            case NONE -> "";
+        };
+    }
+
+    public static @NotNull @Nls String zoneChange(@NotNull Severity from, @NotNull Severity to) {
+        return MetroBundle.message("charts.zone.change", zone(from), zone(to));
+    }
+
+    /**
+     * @return the label of a threshold line, e.g. "Warning > 10 (reference)"
+     */
+    public static @NotNull @Nls String limit(@NotNull Limit limit, boolean percent) {
+        final String level = zone(limit.level() == ThresholdLevel.WARNING ? Severity.WARNING : Severity.ERROR);
+        final String source = limit.source() == Source.REFERENCE
+                ? MetroBundle.message("charts.source.reference")
+                : MetroBundle.message("charts.source.profile");
+        return MetroBundle.message("charts.limit", level, limit.side().operator(),
+                AxisTicks.format(limit.value(), percent, limit.value()), source);
+    }
+}

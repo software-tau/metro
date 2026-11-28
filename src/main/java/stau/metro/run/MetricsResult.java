@@ -1,0 +1,284 @@
+package stau.metro.run;
+
+import com.intellij.psi.PsiElement;
+import com.intellij.psi.SmartPointerManager;
+import com.intellij.psi.SmartPsiElementPointer;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import stau.metro.core.Aggregation;
+import stau.metro.core.Metric;
+import stau.metro.profile.MetricInstance;
+import stau.metro.profile.MetricsProfile;
+import stau.metro.thresholds.Limit;
+import stau.metro.thresholds.ThresholdResolver;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.function.Predicate;
+
+/// The values of the metrics of one level: for each metric, the value of each measured object (the element of the
+/// level, by its key). A value is kept as a numerator and a denominator, so that a ratio can be added up exactly;
+/// the value is their quotient.
+///
+/// The rows are the measured objects, in the order of their names, so that a run does not depend on the order the
+/// elements were traversed; the metrics are in the order they were first posted. Not thread-safe.
+public class MetricsResult {
+
+    // Each key as first posted, in the order of the rows: every metric of an element shares that one instance
+    private final Map<String, String> keys = new TreeMap<>();
+    private final Map<Metric, Map<String, Fraction>> values = new LinkedHashMap<>();
+    private final Map<String, SmartPsiElementPointer<?>> pointers = new HashMap<>();
+    private final Map<String, Object> originals = new HashMap<>();
+
+    public void postValue(Metric metric, String measured, double value) {
+        postValue(metric, measured, value, 1.0);
+    }
+
+    public void postValue(Metric metric, String measured, double numerator, double denominator) {
+        final String key = canonicalKey(measured);
+        keys.putIfAbsent(key, key);
+        values.computeIfAbsent(metric, m -> new LinkedHashMap<>()).put(key, new Fraction(numerator, denominator));
+    }
+
+    String canonicalKey(String measured) {
+        final String known = keys.get(measured);
+        return known != null ? known : measured;
+    }
+
+    /// A value as the two numbers it is made of: a plain value has denominator 1.
+    public record Fraction(double numerator, double denominator) {
+
+        /// @return the quotient, or `null` if the denominator is zero (a ratio of nothing)
+        @Nullable
+        public Double value() {
+            return denominator == 0.0 ? null : numerator / denominator;
+        }
+    }
+
+    @Nullable
+    public Double getValueForMetric(Metric metric, String measured) {
+        final Fraction fraction = getFractionForMetric(metric, measured);
+        return fraction == null ? null : fraction.value();
+    }
+
+    @Nullable
+    public Fraction getFractionForMetric(Metric metric, String measured) {
+        final Map<String, Fraction> ofMetric = values.get(metric);
+        return ofMetric == null ? null : ofMetric.get(measured);
+    }
+
+    public String[] getMeasuredObjects() {
+        return keys.keySet().toArray(new String[0]);
+    }
+
+    public Metric[] getMetrics() {
+        return values.keySet().toArray(Metric.EMPTY_ARRAY);
+    }
+
+    @Nullable
+    public Double getMinimumForMetric(Metric metric) {
+        Double minimum = null;
+        for (Double value : valuesOf(metric)) {
+            if (minimum == null || value < minimum) {
+                minimum = value;
+            }
+        }
+        return minimum;
+    }
+
+    @Nullable
+    public Double getMaximumForMetric(Metric metric) {
+        Double maximum = null;
+        for (Double value : valuesOf(metric)) {
+            if (maximum == null || value > maximum) {
+                maximum = value;
+            }
+        }
+        return maximum;
+    }
+
+    /// The sum of the values of a count metric; `null` for the other aggregations, which a result does not add up,
+    /// and when there are no values.
+    @Nullable
+    public Double getTotalForMetric(Metric metric) {
+        if (metric.getAggregation() != Aggregation.SUM) {
+            return null;
+        }
+        final List<Double> all = valuesOf(metric);
+        return all.isEmpty() ? null : sum(all);
+    }
+
+    /// The mean of the values; for a ratio, the quotient of the sums of numerators and denominators. `null` for a
+    /// metric without aggregation and when there are no values.
+    @Nullable
+    public Double getAverageForMetric(Metric metric) {
+        return switch (metric.getAggregation()) {
+            case NONE -> null;
+            case RATIO -> {
+                final Map<String, Fraction> ofMetric = values.get(metric);
+                double numerator = 0.0;
+                double denominator = 0.0;
+                if (ofMetric != null) {
+                    for (Fraction fraction : ofMetric.values()) {
+                        numerator += fraction.numerator();
+                        denominator += fraction.denominator();
+                    }
+                }
+                yield denominator == 0.0 ? null : numerator / denominator;
+            }
+            case SUM, AVERAGE -> {
+                final List<Double> all = valuesOf(metric);
+                yield all.isEmpty() ? null : sum(all) / all.size();
+            }
+        };
+    }
+
+    // The values the metric has, leaving out the ratios of nothing
+    private List<Double> valuesOf(Metric metric) {
+        final Map<String, Fraction> ofMetric = values.get(metric);
+        final List<Double> all = new ArrayList<>();
+        if (ofMetric != null) {
+            for (Fraction fraction : ofMetric.values()) {
+                final Double value = fraction.value();
+                if (value != null) {
+                    all.add(value);
+                }
+            }
+        }
+        return all;
+    }
+
+    private static double sum(List<Double> all) {
+        double total = 0.0;
+        for (Double value : all) {
+            total += value;
+        }
+        return total;
+    }
+
+    public void setElementForMeasuredObject(String measuredObject, PsiElement element) {
+        final SmartPsiElementPointer<?> known = pointers.get(measuredObject);
+        if (known != null && known.getElement() == element) {
+            return;
+        }
+        pointers.put(measuredObject,
+                SmartPointerManager.getInstance(element.getProject()).createSmartPsiElementPointer(element));
+    }
+
+    @Nullable
+    public PsiElement getElementForMeasuredObject(String measuredObject) {
+        final SmartPsiElementPointer<?> pointer = pointers.get(measuredObject);
+        return pointer == null ? null : pointer.getElement();
+    }
+
+    @Nullable
+    public SmartPsiElementPointer<?> getElementPointerForMeasuredObject(String measuredObject) {
+        return pointers.get(measuredObject);
+    }
+
+    public void setOriginalForMeasuredObject(String measuredObject, Object original) {
+        originals.put(measuredObject, original);
+    }
+
+    @Nullable
+    public Object getOriginalForMeasuredObject(String measuredObject) {
+        return originals.get(measuredObject);
+    }
+
+    /// Whether some value of an enabled metric of the profile is beyond one of its thresholds.
+    public boolean hasWarnings(MetricsProfile profile) {
+        final Map<Metric, List<Limit>> limits = limitsOf(profile);
+        for (String key : keys.keySet()) {
+            if (rowHasWarning(limits, key, null)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public boolean hasValues() {
+        return !values.isEmpty();
+    }
+
+    public MetricsResult filterRowsWithoutWarnings(MetricsProfile profile) {
+        return filterRowsWithoutWarnings(profile, null);
+    }
+
+    /// A copy with only the rows that have a warning here or, for the same metric, in `other`.
+    public MetricsResult filterRowsWithoutWarnings(MetricsProfile profile, @Nullable MetricsResult other) {
+        // the limits of each metric are resolved once, not once per row
+        final Map<Metric, List<Limit>> limits = limitsOf(profile);
+        final MetricsResult filtered = new MetricsResult();
+        for (String key : keys.keySet()) {
+            if (rowHasWarning(limits, key, other)) {
+                copyRowTo(filtered, key, metric -> true);
+            }
+        }
+        return filtered;
+    }
+
+    @NotNull
+    public MetricsResult withMetrics(@NotNull Predicate<Metric> keep) {
+        final MetricsResult kept = new MetricsResult();
+        for (String key : keys.keySet()) {
+            copyRowTo(kept, key, keep);
+        }
+        return kept;
+    }
+
+    private Map<Metric, List<Limit>> limitsOf(MetricsProfile profile) {
+        final Map<Metric, List<Limit>> limits = new HashMap<>();
+        for (Metric metric : values.keySet()) {
+            final MetricInstance instance = profile.getMetricInstance(metric);
+            if (instance != null && instance.isEnabled()) {
+                limits.put(metric, ThresholdResolver.effectiveLimits(instance));
+            }
+        }
+        return limits;
+    }
+
+    private boolean rowHasWarning(Map<Metric, List<Limit>> limits, String key, @Nullable MetricsResult other) {
+        for (Map.Entry<Metric, List<Limit>> entry : limits.entrySet()) {
+            final Metric metric = entry.getKey();
+            if (isProblem(entry.getValue(), getValueForMetric(metric, key))
+                    || other != null && isProblem(entry.getValue(), other.getValueForMetric(metric, key))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isProblem(List<Limit> limits, @Nullable Double value) {
+        return ThresholdResolver.assess(limits, value).severity().isProblem();
+    }
+
+    // Copies the row, with the values of the metrics that pass the test, if it has any
+    private void copyRowTo(MetricsResult target, String key, Predicate<Metric> keep) {
+        boolean copied = false;
+        for (Map.Entry<Metric, Map<String, Fraction>> entry : values.entrySet()) {
+            final Fraction fraction = entry.getValue().get(key);
+            if (fraction != null && keep.test(entry.getKey())) {
+                target.postValue(entry.getKey(), key, fraction.numerator(), fraction.denominator());
+                copied = true;
+            }
+        }
+        if (copied) {
+            final SmartPsiElementPointer<?> pointer = pointers.get(key);
+            if (pointer != null) {
+                target.pointers.put(key, pointer);
+            }
+            final Object original = originals.get(key);
+            if (original != null) {
+                target.originals.put(key, original);
+            }
+        }
+    }
+
+    public String toString() {
+        return "MetricsResult" + keys.keySet();
+    }
+}

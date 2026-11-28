@@ -1,0 +1,52 @@
+package stau.metro.metrics.methods;
+
+import com.intellij.psi.*;
+import org.jetbrains.annotations.NotNull;
+import stau.metro.metrics.complexity.CyclomaticComplexity;
+import stau.metro.metrics.complexity.HalsteadVisitor;
+import stau.metro.core.RunContext;
+import stau.metro.metrics.psi.ControlFlow;
+import stau.metro.metrics.psi.CurrentFileCache;
+
+/// The counts that the three quality criteria profiles of a method add up. The cyclomatic complexity leaves out
+/// `&&`, `||` and `catch`.
+record QCPCounts(int halsteadLength, double halsteadDifficulty, int cyclomaticComplexity, int controlStatements, int executableStatements, int branchStatements, int maxNestingDepth) {
+
+    /// The counts of the method, worked out once per method for the three profiles.
+    static QCPCounts of(final @NotNull PsiMethod method, final @NotNull RunContext context) {
+        return context.get(CurrentFileCache.INPUT).methodValue(method, QCPCounts.class, QCPCounts::of);
+    }
+
+    static QCPCounts of(final @NotNull PsiMethod method) {
+        final HalsteadVisitor halstead = new HalsteadVisitor();
+        method.accept(halstead);
+        final ControlStatementCounter control = new ControlStatementCounter();
+        method.accept(control);
+        final BranchCounter branches = new BranchCounter();
+        method.accept(branches);
+        return new QCPCounts(halstead.getLength(), halstead.getDifficulty(),
+                CyclomaticComplexity.calculateBranches(method), control.controlStatements,
+                NumExecutableStatementsCalculator.count(method), branches.branches,
+                NestingDepthCalculator.depthOf(method, false));
+    }
+
+    // continue and break, but not the break that ends a switch group
+    private static final class BranchCounter extends JavaRecursiveElementWalkingVisitor {
+
+        private int branches = 0;
+
+        @Override
+        public void visitContinueStatement(final @NotNull PsiContinueStatement statement) {
+            branches++;
+            super.visitContinueStatement(statement);
+        }
+
+        @Override
+        public void visitBreakStatement(final @NotNull PsiBreakStatement statement) {
+            if (!ControlFlow.isSwitchBreak(statement)) {
+                branches++;
+            }
+            super.visitBreakStatement(statement);
+        }
+    }
+}

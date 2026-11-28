@@ -1,0 +1,291 @@
+package stau.metro.ui.results;
+
+import com.intellij.openapi.wm.IdeFocusManager;
+import com.intellij.pom.Navigatable;
+import com.intellij.ui.ScrollPaneFactory;
+import com.intellij.ui.components.ActionLink;
+import com.intellij.ui.components.JBLabel;
+import com.intellij.util.ui.JBUI;
+import com.intellij.util.ui.UIUtil;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import stau.metro.core.MetricLevel;
+import stau.metro.hotspots.HotSpot;
+import stau.metro.hotspots.HotSpotGroup;
+import stau.metro.hotspots.HotSpotGroups;
+import stau.metro.hotspots.HotSpotReport;
+import stau.metro.i18n.LevelNames;
+import stau.metro.i18n.MetroBundle;
+import stau.metro.ui.charts.AxisTicks;
+
+import javax.accessibility.AccessibleContext;
+import javax.accessibility.AccessibleRole;
+import javax.accessibility.AccessibleState;
+import javax.accessibility.AccessibleStateSet;
+import javax.accessibility.AccessibleValue;
+import javax.swing.*;
+import javax.swing.border.Border;
+import java.awt.*;
+import java.awt.event.ActionListener;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
+import java.awt.event.InputEvent;
+import java.awt.event.KeyEvent;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.BiFunction;
+import java.util.function.BiPredicate;
+import java.util.function.Supplier;
+
+/**
+ * The Summary tab of the results window: the global line, then one row per element beyond a threshold, worst first.
+ * While no level is chosen, the methods beyond a threshold are folded under their class, which is listed without a
+ * severity of its own when it goes beyond no threshold; the class of a method is told by the keys of the classes and
+ * interfaces of the run. With a level chosen the list is flat. When the hot spots are of two levels or more, links
+ * to the right of the global line count them by level and show only those of one level; the chosen level stays
+ * across refreshes while it has hot spots.
+ */
+final class SummaryPanel {
+
+    /** The border of the message without the focus: as wide as the focus line, so the text does not move */
+    static final Border MESSAGE_BORDER = JBUI.Borders.empty(1);
+
+    private final JPanel root = new JPanel(new BorderLayout());
+    private final JBLabel globalLine = new JBLabel();
+    // The global line and, to its right, the level links
+    private final JPanel top = new JPanel(new BorderLayout());
+    private final JPanel levelLinks = new JPanel(new FlowLayout(FlowLayout.LEFT, JBUI.scale(8), 0));
+    private final LevelLink allLink;
+    private final Map<MetricLevel, LevelLink> links = new EnumMap<>(MetricLevel.class);
+    private @Nullable MetricLevel chosenLevel = null;
+    private List<HotSpot> hotSpots = List.of();
+    // The classes and interfaces of the run, by key: where the methods nest while no level is chosen
+    private Map<String, MetricLevel> types = Map.of();
+    private boolean snapshot = false;
+    private final HotSpotTable hotSpotTable;
+    private final JBLabel message = new JBLabel("", SwingConstants.CENTER);
+
+    /** @param locate finds, in the EDT, what opens the element of a level from any thread; null when it has none */
+    SummaryPanel(@NotNull BiFunction<MetricLevel, String, @Nullable Supplier<@Nullable Navigatable>> locate,
+                 @NotNull BiPredicate<MetricLevel, String> showInTable) {
+        hotSpotTable = new HotSpotTable(locate, showInTable);
+        message.setForeground(UIUtil.getContextHelpForeground());
+        message.setFocusable(true);   // so that Tab and screen readers reach it when it is all the Summary shows
+        message.setBorder(MESSAGE_BORDER);
+        message.addFocusListener(new FocusAdapter() {
+            @Override
+            public void focusGained(FocusEvent e) {
+                message.setBorder(JBUI.Borders.customLine(JBUI.CurrentTheme.Focus.focusColor(), 1));
+            }
+
+            @Override
+            public void focusLost(FocusEvent e) {
+                message.setBorder(MESSAGE_BORDER);
+            }
+        });
+        globalLine.setBorder(JBUI.Borders.empty(8, 8, 4, 8));
+        allLink = new LevelLink(MetroBundle.message("summary.level.all"), (ActionListener) e -> choose(null));
+        levelLinks.add(allLink);
+        for (MetricLevel level : MetricLevel.values()) {
+            final LevelLink link = new LevelLink("", (ActionListener) e -> choose(level));
+            links.put(level, link);
+            levelLinks.add(link);
+        }
+        levelLinks.setBorder(JBUI.Borders.empty(8, 0, 4, 8));
+        top.add(globalLine, BorderLayout.WEST);
+        top.add(levelLinks, BorderLayout.CENTER);   // cut at the right when the window is narrow
+        // Tab leaves the table instead of moving to the next cell
+        hotSpotTable.setFocusTraversalKeys(KeyboardFocusManager.FORWARD_TRAVERSAL_KEYS,
+                Set.of(KeyStroke.getKeyStroke(KeyEvent.VK_TAB, 0)));
+        hotSpotTable.setFocusTraversalKeys(KeyboardFocusManager.BACKWARD_TRAVERSAL_KEYS,
+                Set.of(KeyStroke.getKeyStroke(KeyEvent.VK_TAB, InputEvent.SHIFT_DOWN_MASK)));
+    }
+
+    @NotNull JComponent getComponent() {
+        return root;
+    }
+
+    /** A report of a run without class or interface rows: a flat list */
+    void show(@NotNull HotSpotReport report) {
+        show(report, Map.of());
+    }
+
+    /** @param types the classes and interfaces of the run, by key: where the methods nest while no level is chosen */
+    void show(@NotNull HotSpotReport report, @NotNull Map<String, MetricLevel> types) {
+        // removeAll takes the focused component out of the hierarchy
+        final Component focused = message.isFocusOwner() ? message
+                : hotSpotTable.isFocusOwner() ? hotSpotTable : null;
+        hotSpots = report.hotSpots();
+        this.types = types;
+        snapshot = report.hasSnapshot();
+        root.removeAll();
+        if (!report.hasThresholds() || hotSpots.isEmpty()) {
+            message.setText(HotSpotTexts.emptySummary(report));
+            chosenLevel = null;   // no hot spots left in it
+            root.add(message, BorderLayout.CENTER);
+        } else {
+            globalLine.setText(HotSpotTexts.globalLine(report));
+            updateLevelLinks();
+            root.add(top, BorderLayout.NORTH);
+            hotSpotTable.show(shownGroups(), snapshot);
+            root.add(ScrollPaneFactory.createScrollPane(hotSpotTable), BorderLayout.CENTER);
+        }
+        root.revalidate();
+        root.repaint();
+        final Component toFocus = focusToRestore(focused);
+        if (toFocus != null) {
+            IdeFocusManager.getGlobalInstance().requestFocus(toFocus, true);
+        }
+    }
+
+    // The counts by level; a chosen level left without hot spots goes back to All
+    private void updateLevelLinks() {
+        final Map<MetricLevel, Integer> counts = new EnumMap<>(MetricLevel.class);
+        for (HotSpot hotSpot : hotSpots) {
+            counts.merge(hotSpot.level(), 1, Integer::sum);
+        }
+        if (chosenLevel != null && !counts.containsKey(chosenLevel)) {
+            chosenLevel = null;
+        }
+        for (Map.Entry<MetricLevel, LevelLink> entry : links.entrySet()) {
+            final Integer count = counts.get(entry.getKey());
+            entry.getValue().setVisible(count != null);
+            if (count != null) {
+                entry.getValue().setText(MetroBundle.message("summary.level.count",
+                        LevelNames.pluralName(entry.getKey()), AxisTicks.formatCount(count)));
+            }
+        }
+        levelLinks.setVisible(counts.size() >= 2);
+        updateBold();
+    }
+
+    private void choose(@Nullable MetricLevel level) {
+        chosenLevel = level;
+        updateBold();
+        hotSpotTable.show(shownGroups(), snapshot);
+    }
+
+    private void updateBold() {
+        allLink.setChosen(chosenLevel == null);
+        links.forEach((level, link) -> link.setChosen(level == chosenLevel));
+    }
+
+    /**
+     * A level link, in bold when it is the chosen one, and selected for screen readers; the bold follows a change of
+     * the theme or the font size
+     */
+    private static final class LevelLink extends ActionLink {
+        private boolean chosen = false;
+
+        LevelLink(@NotNull String text, @NotNull ActionListener listener) {
+            super(text, listener);
+        }
+
+        void setChosen(boolean chosen) {
+            final boolean changed = this.chosen != chosen;
+            this.chosen = chosen;
+            applyStyle();
+            if (changed && accessibleContext != null) {
+                accessibleContext.firePropertyChange(AccessibleContext.ACCESSIBLE_STATE_PROPERTY,
+                        chosen ? null : AccessibleState.SELECTED, chosen ? AccessibleState.SELECTED : null);
+            }
+        }
+
+        // As the one of ActionLink, a hyperlink without a value, with the selected state of the chosen link
+        @Override
+        public AccessibleContext getAccessibleContext() {
+            if (accessibleContext == null) {
+                accessibleContext = new AccessibleAbstractButton() {
+                    @Override
+                    public AccessibleRole getAccessibleRole() {
+                        return AccessibleRole.HYPERLINK;
+                    }
+
+                    @Override
+                    public AccessibleValue getAccessibleValue() {
+                        return null;
+                    }
+
+                    @Override
+                    public AccessibleStateSet getAccessibleStateSet() {
+                        final AccessibleStateSet states = super.getAccessibleStateSet();
+                        if (chosen) {
+                            states.add(AccessibleState.SELECTED);
+                        }
+                        return states;
+                    }
+                };
+            }
+            return accessibleContext;
+        }
+
+        @Override
+        public void updateUI() {
+            setFont(null);   // so that the look and feel installs its font, which is then made bold or plain
+            super.updateUI();
+            applyStyle();
+        }
+
+        private void applyStyle() {
+            final Font font = getFont();
+            if (font != null) {
+                setFont(font.deriveFont(chosen ? Font.BOLD : Font.PLAIN));
+            }
+        }
+    }
+
+    // All the hot spots, with the methods under their class, or those of the chosen level, flat, in the same order
+    private List<HotSpotGroup> shownGroups() {
+        return chosenLevel == null ? HotSpotGroups.group(hotSpots, types)
+                : HotSpotGroups.group(hotSpots.stream().filter(hotSpot -> hotSpot.level() == chosenLevel).toList(),
+                Map.of());
+    }
+
+    /** Where the focus goes once show has rebuilt the panel, given the component that had it before: see below. */
+    @Nullable Component focusToRestore(@Nullable Component focusedBefore) {
+        return focusAfterRefresh(focusedBefore, root, message, hotSpotTable);
+    }
+
+    /**
+     * Where the focus goes after a refresh: nowhere if the Summary did not have it, the same component if it is still
+     * shown, otherwise the first fallback that is shown (the message when the refresh left nothing else).
+     */
+    static @Nullable Component focusAfterRefresh(@Nullable Component focused, @NotNull Container root,
+                                                 @NotNull Component... fallbacks) {
+        if (focused == null) {
+            return null;
+        }
+        if (SwingUtilities.isDescendingFrom(focused, root)) {
+            return focused;
+        }
+        for (Component fallback : fallbacks) {
+            if (SwingUtilities.isDescendingFrom(fallback, root)) {
+                return fallback;
+            }
+        }
+        return null;
+    }
+
+    @NotNull HotSpotTable hotSpotTable() {
+        return hotSpotTable;
+    }
+
+    /** @param level null for the All link */
+    @NotNull ActionLink levelLink(@Nullable MetricLevel level) {
+        return level == null ? allLink : links.get(level);
+    }
+
+    boolean levelLinksShown() {
+        return levelLinks.isVisible();
+    }
+
+    @NotNull String globalLineText() {
+        return globalLine.getText();
+    }
+
+    @Nullable String messageText() {
+        return message.getParent() == root ? message.getText() : null;
+    }
+}

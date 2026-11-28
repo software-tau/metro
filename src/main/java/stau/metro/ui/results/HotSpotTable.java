@@ -1,0 +1,375 @@
+package stau.metro.ui.results;
+
+import com.intellij.icons.AllIcons;
+import com.intellij.openapi.actionSystem.DefaultActionGroup;
+import com.intellij.openapi.project.DumbAwareAction;
+import com.intellij.openapi.ui.MessageType;
+import com.intellij.openapi.ui.popup.Balloon;
+import com.intellij.openapi.ui.popup.JBPopupFactory;
+import com.intellij.pom.Navigatable;
+import com.intellij.ui.PopupHandler;
+import com.intellij.ui.TableSpeedSearch;
+import com.intellij.ui.awt.RelativePoint;
+import com.intellij.util.ui.EmptyIcon;
+import com.intellij.util.ui.JBUI;
+import com.intellij.util.ui.UIUtil;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import stau.metro.core.MetricLevel;
+import stau.metro.hotspots.Crossing;
+import stau.metro.hotspots.HotSpot;
+import stau.metro.hotspots.HotSpotGroup;
+import stau.metro.i18n.MetroBundle;
+import stau.metro.thresholds.Severity;
+
+import javax.swing.*;
+import javax.swing.border.EmptyBorder;
+import javax.swing.table.DefaultTableCellRenderer;
+import javax.swing.table.TableModel;
+import javax.swing.table.TableColumnModel;
+import java.awt.*;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
+import java.awt.event.KeyEvent;
+import java.awt.event.MouseEvent;
+import java.util.List;
+import java.util.Set;
+import java.util.function.BiFunction;
+import java.util.function.BiPredicate;
+import java.util.function.Supplier;
+
+import static stau.metro.ui.results.HotSpotTableModel.COUNT_COLUMN;
+import static stau.metro.ui.results.HotSpotTableModel.ELEMENT_COLUMN;
+import static stau.metro.ui.results.HotSpotTableModel.EXCESS_COLUMN;
+import static stau.metro.ui.results.HotSpotTableModel.EXPLANATION_COLUMN;
+import static stau.metro.ui.results.HotSpotTableModel.LEVEL_COLUMN;
+import static stau.metro.ui.results.HotSpotTableModel.SEVERITY_COLUMN;
+
+/**
+ * The hot spots of the Summary, worst first, with the methods of a class folded under it: opens them, shows them in
+ * their table, expands and collapses the classes, keeps the sort. A press on the arrow of a class, Right and Left, and
+ * the menu expand and collapse; none of them opens the editor.
+ */
+final class HotSpotTable extends NavigatableTable {
+
+    private static final int BALLOON_FADEOUT_MS = 3000;
+
+    private final BiFunction<MetricLevel, String, @Nullable Supplier<@Nullable Navigatable>> locate;
+    private final BiPredicate<MetricLevel, String> showInTable;
+    // The last press was on an arrow and the button is still down
+    private boolean arrowPressed = false;
+
+    /** @param locate finds, in the EDT, what opens the element of a level from any thread; null when it has none */
+    HotSpotTable(@NotNull BiFunction<MetricLevel, String, @Nullable Supplier<@Nullable Navigatable>> locate,
+                 @NotNull BiPredicate<MetricLevel, String> showInTable) {
+        this.locate = locate;
+        this.showInTable = showInTable;
+        setShowGrid(false);
+        setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        TableSpeedSearch.installOn(this);
+        addMouseListener(new PopupHandler() {
+            @Override
+            public void invokePopup(Component component, int x, int y) {
+                final int row = rowAtPoint(new Point(x, y));
+                if (row < 0) {
+                    return;
+                }
+                setRowSelectionInterval(row, row);
+                ColumnMenu.show(menu(row, new Point(x, y)), component, x, y);
+            }
+
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                super.mouseClicked(e);
+                if (e.isConsumed() || e.isPopupTrigger() || e.getClickCount() != 2
+                        || !SwingUtilities.isLeftMouseButton(e)) {
+                    return;
+                }
+                final int row = rowAtPoint(e.getPoint());
+                if (row >= 0) {
+                    open(row, true);   // a single click is autoscroll's (ResultsAutoscroll)
+                }
+            }
+        });
+        new ResultsAutoscroll().install(this);
+        // Right expands a collapsed class and Left collapses an expanded one or goes from a method to its class;
+        // otherwise they do what the table did
+        final KeyStroke right = KeyStroke.getKeyStroke(KeyEvent.VK_RIGHT, 0);
+        final ActionListener tableRight = getActionForKeyStroke(right);
+        registerKeyboardAction(event -> right(event, tableRight), right, WHEN_FOCUSED);
+        final KeyStroke left = KeyStroke.getKeyStroke(KeyEvent.VK_LEFT, 0);
+        final ActionListener tableLeft = getActionForKeyStroke(left);
+        registerKeyboardAction(event -> left(event, tableLeft), left, WHEN_FOCUSED);
+    }
+
+    /**
+     * Replaces the rows. While the columns stay the same (the Change column appears only with a snapshot) the model
+     * is reused, so widths, column order, sort and expanded classes stay. Otherwise the new model takes the expanded
+     * classes of the previous one and is sorted by its keys whose column still exists. The selected element is
+     * selected again when it is still there, or the row of its class when that is collapsed.
+     */
+    void show(@NotNull List<HotSpotGroup> groups, boolean snapshot) {
+        changeRows(() -> replaceRows(groups, snapshot));
+    }
+
+    // The model sorts its own rows: the sorter only keeps the keys for the header
+    @Override
+    public void setModel(@NotNull TableModel model) {
+        super.setModel(model);
+        setRowSorter(model instanceof HotSpotTableModel hotSpots
+                ? new HotSpotSortKeys(hotSpots, keys -> changeRows(() -> hotSpots.sort(keys))) : null);
+    }
+
+    /**
+     * Runs a change of the rows and selects again the element that was selected, or the row of its class when that
+     * is collapsed. Autoscroll does not follow that selection.
+     */
+    private void changeRows(@NotNull Runnable change) {
+        restoreSelection(() -> {
+            final int selectedRow = getSelectedRow();
+            final HotSpotTableModel before = getModel() instanceof HotSpotTableModel model ? model : null;
+            final MetricLevel level = before == null || selectedRow < 0 ? null : before.levelAt(selectedRow);
+            final String element = before == null || selectedRow < 0 ? null : before.elementAt(selectedRow);
+            change.run();
+            if (level != null && getModel() instanceof HotSpotTableModel model) {
+                final int row = model.rowOf(level, element);
+                if (row >= 0) {
+                    setRowSelectionInterval(row, row);
+                }
+            }
+        });
+    }
+
+    private void replaceRows(@NotNull List<HotSpotGroup> groups, boolean snapshot) {
+        if (getModel() instanceof HotSpotTableModel model && model.hasSnapshot() == snapshot) {
+            model.setGroups(groups);
+            return;
+        }
+        final HotSpotTableModel previous = getModel() instanceof HotSpotTableModel model ? model : null;
+        final HotSpotTableModel model = new HotSpotTableModel(groups, snapshot,
+                previous == null ? Set.of() : previous.expanded());
+        if (previous != null) {
+            final int columnCount = model.getColumnCount();
+            model.sort(previous.sortKeys().stream().filter(key -> key.getColumn() < columnCount).toList());
+        }
+        setModel(model);
+        configureColumns();
+    }
+
+    // A press on the arrow of a class expands or collapses it: the table neither selects the row nor opens it, also
+    // when the pointer moves before the release
+    @Override
+    protected void processMouseEvent(MouseEvent e) {
+        final boolean onArrow = (e.getID() == MouseEvent.MOUSE_PRESSED || e.getID() == MouseEvent.MOUSE_CLICKED)
+                && SwingUtilities.isLeftMouseButton(e) && !e.isPopupTrigger() && arrowRowAt(e.getPoint()) >= 0;
+        final int row = onArrow ? arrowRowAt(e.getPoint()) : -1;
+        final boolean releaseOfArrow = e.getID() == MouseEvent.MOUSE_RELEASED && arrowPressed;
+        if (e.getID() == MouseEvent.MOUSE_PRESSED) {
+            arrowPressed = onArrow;
+        } else if (releaseOfArrow) {
+            arrowPressed = false;
+        }
+        if (onArrow || releaseOfArrow) {
+            e.consume();   // the table's mouse handler and the double click ignore it
+        }
+        super.processMouseEvent(e);
+        // After the listeners, so that the selection kept stays the table's and autoscroll does not follow it
+        if (onArrow && e.getID() == MouseEvent.MOUSE_PRESSED) {
+            toggle(row);
+        }
+    }
+
+    // A drag that starts on the arrow would select the rows it goes over
+    @Override
+    protected void processMouseMotionEvent(MouseEvent e) {
+        if (arrowPressed && e.getID() == MouseEvent.MOUSE_DRAGGED) {
+            e.consume();
+        }
+        super.processMouseMotionEvent(e);
+    }
+
+    private int arrowRowAt(@NotNull Point point) {
+        final int row = rowAtPoint(point);
+        final Rectangle arrow = row < 0 ? null : arrowBounds(row);
+        return arrow != null && arrow.contains(point) ? row : -1;
+    }
+
+    /** @return the arrow of a class row with methods, in the coordinates of the table; null for any other row */
+    @Nullable Rectangle arrowBounds(int viewRow) {
+        final int column = convertColumnIndexToView(ELEMENT_COLUMN);
+        if (column < 0 || viewRow < 0 || viewRow >= getRowCount() || model().methodCount(viewRow) == 0) {
+            return null;
+        }
+        final Rectangle cell = getCellRect(viewRow, column, false);
+        final Component renderer = prepareRenderer(getCellRenderer(viewRow, column), viewRow, column);
+        final int left = renderer instanceof JComponent component ? component.getInsets().left : 0;
+        return new Rectangle(cell.x + left, cell.y, arrowWidth(), cell.height);
+    }
+
+    private void toggle(int row) {
+        final HotSpotTableModel model = model();
+        changeRows(() -> model.setExpanded(row, !model.isExpanded(row)));
+    }
+
+    private void right(@NotNull ActionEvent event, @Nullable ActionListener tableAction) {
+        final int row = getSelectedRow();
+        if (row >= 0 && model().methodCount(row) > 0 && !model().isExpanded(row)) {
+            toggle(row);
+        } else if (tableAction != null) {
+            tableAction.actionPerformed(event);
+        }
+    }
+
+    private void left(@NotNull ActionEvent event, @Nullable ActionListener tableAction) {
+        final int row = getSelectedRow();
+        if (row >= 0 && model().isExpanded(row)) {
+            toggle(row);
+        } else if (row >= 0 && model().isChild(row)) {
+            // the user's selection, which autoscroll follows
+            final int group = model().groupRow(row);
+            setRowSelectionInterval(group, group);
+            scrollRectToVisible(getCellRect(group, 0, true));
+        } else if (tableAction != null) {
+            tableAction.actionPerformed(event);
+        }
+    }
+
+    boolean showInTable(int viewRow) {
+        return showInTable.test(model().levelAt(viewRow), model().elementAt(viewRow));
+    }
+
+    @NotNull DefaultActionGroup menu(int viewRow, @NotNull Point point) {
+        final DefaultActionGroup menu = new DefaultActionGroup();
+        menu.add(DumbAwareAction.create(MetroBundle.message("summary.show.in.table"), event -> {
+            if (!showInTable(viewRow)) {
+                warnNotInTable(point);
+            }
+        }));
+        if (model().isNested()) {
+            final HotSpotTableModel model = model();
+            menu.addSeparator();
+            menu.add(DumbAwareAction.create(MetroBundle.message("expand.all"),
+                    event -> changeRows(model::expandAll)));
+            menu.add(DumbAwareAction.create(MetroBundle.message("collapse.all"),
+                    event -> changeRows(model::collapseAll)));
+        }
+        return menu;
+    }
+
+    private void warnNotInTable(@NotNull Point point) {
+        JBPopupFactory.getInstance()
+                .createHtmlTextBalloonBuilder(MetroBundle.message("charts.navigate.missing"), MessageType.WARNING, null)
+                .setFadeoutTime(BALLOON_FADEOUT_MS)
+                .createBalloon()
+                .show(new RelativePoint(this, point), Balloon.Position.above);
+    }
+
+    @Override
+    protected @Nullable Supplier<@Nullable Navigatable> locate(int viewRow) {
+        return viewRow < 0 || viewRow >= getRowCount() ? null
+                : locate.apply(model().levelAt(viewRow), model().elementAt(viewRow));
+    }
+
+    private HotSpotTableModel model() {
+        return (HotSpotTableModel) getModel();
+    }
+
+    private @Nullable HotSpot hotSpotAt(int viewRow) {
+        return model().hotSpotAt(viewRow);
+    }
+
+    // The width of the arrows of the classes; the rows without one keep it, so that the names align
+    private static int arrowWidth() {
+        return Math.max(UIUtil.getTreeCollapsedIcon().getIconWidth(), UIUtil.getTreeExpandedIcon().getIconWidth());
+    }
+
+    private static int arrowHeight() {
+        return Math.max(UIUtil.getTreeCollapsedIcon().getIconHeight(), UIUtil.getTreeExpandedIcon().getIconHeight());
+    }
+
+    private void configureColumns() {
+        final TableColumnModel columns = getColumnModel();
+        columns.getColumn(SEVERITY_COLUMN).setPreferredWidth(JBUI.scale(24));
+        columns.getColumn(SEVERITY_COLUMN).setMaxWidth(JBUI.scale(28));
+        columns.getColumn(SEVERITY_COLUMN).setCellRenderer(new DefaultTableCellRenderer() {
+            @Override
+            protected void setValue(Object value) {
+                // the renderer is reused: a context row clears what the previous row left
+                if (value == null) {
+                    setText("");
+                    setIcon(null);
+                    setToolTipText(null);
+                    getAccessibleContext().setAccessibleName(null);
+                    return;
+                }
+                final boolean error = value == Severity.ERROR;
+                final String text = MetroBundle.message(error ? "summary.severity.error" : "summary.severity.warning");
+                setText("");
+                setIcon(error ? AllIcons.General.Error : AllIcons.General.Warning);
+                setToolTipText(text);
+                // A JTable cell is read through the renderer's accessible name
+                getAccessibleContext().setAccessibleName(text);
+            }
+        });
+        columns.getColumn(ELEMENT_COLUMN).setPreferredWidth(JBUI.scale(320));
+        columns.getColumn(ELEMENT_COLUMN).setCellRenderer(new DefaultTableCellRenderer() {
+            // A long name is cut at the start, with the whole name in the tooltip and the accessible name. A method is
+            // shown inside its class, one level in; a class with methods has an arrow
+            @Override
+            public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
+                                                           boolean hasFocus, int row, int column) {
+                super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
+                final HotSpotTableModel model = model();
+                final String whole = value == null ? "" : value.toString();
+                final int methods = model.methodCount(row);
+                final boolean expanded = model.isExpanded(row);
+                Icon icon = null;
+                if (model.isNested()) {
+                    icon = methods == 0 ? EmptyIcon.create(arrowWidth(), arrowHeight())
+                            : expanded ? UIUtil.getTreeExpandedIcon() : UIUtil.getTreeCollapsedIcon();
+                    if (model.isChild(row)) {
+                        setBorder(BorderFactory.createCompoundBorder(getBorder(),
+                                new EmptyBorder(0, arrowWidth() + getIconTextGap(), 0, 0)));
+                    }
+                }
+                setIcon(icon);
+                final Insets insets = getInsets();
+                final int iconWidth = icon == null ? 0 : icon.getIconWidth() + getIconTextGap();
+                final int width = MetricCellRenderer.cellWidth(table, column) - insets.left - insets.right - iconWidth;
+                final String shown = LeftEllipsis.fit(model.shownName(row), width,
+                        getFontMetrics(getFont())::stringWidth);
+                setText(shown);
+                setToolTipText(shown.equals(whole) ? null : whole);
+                getAccessibleContext().setAccessibleName(methods > 0
+                        ? HotSpotTexts.groupName(whole, expanded, methods) : whole);
+                return this;
+            }
+        });
+        columns.getColumn(LEVEL_COLUMN).setPreferredWidth(JBUI.scale(90));
+        columns.getColumn(EXCESS_COLUMN).setPreferredWidth(JBUI.scale(80));
+        columns.getColumn(EXCESS_COLUMN).setCellRenderer(new DefaultTableCellRenderer() {
+            // The excess of the worst metric, with the crossing that gives it in the tooltip
+            @Override
+            public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
+                                                           boolean hasFocus, int row, int column) {
+                super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
+                final HotSpot hotSpot = hotSpotAt(row);
+                final Crossing crossing = hotSpot == null ? null : hotSpot.mostExceeded();
+                // empty for a context row
+                setText(crossing == null ? "" : HotSpotTexts.excess(crossing));
+                setHorizontalAlignment(RIGHT);
+                setToolTipText(crossing == null ? null : HotSpotTexts.crossing(crossing));
+                return this;
+            }
+        });
+        columns.getColumn(COUNT_COLUMN).setPreferredWidth(JBUI.scale(90));
+        columns.getColumn(EXPLANATION_COLUMN).setPreferredWidth(JBUI.scale(420));
+        columns.getColumn(EXPLANATION_COLUMN).setCellRenderer(new DefaultTableCellRenderer() {
+            @Override
+            protected void setValue(Object value) {
+                super.setValue(value);
+                setToolTipText(value == null ? null : value.toString());
+            }
+        });
+    }
+}

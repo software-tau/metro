@@ -1,0 +1,70 @@
+<idea-plugin xmlns:xi="http://www.w3.org/2001/XInclude">
+    <id>stau.metro</id>
+
+    <name>Stau Metro</name>
+
+    <vendor url="https://metro.stau.me/" email="tau-solutions@hotmail.com">stau</vendor>
+
+    <description><![CDATA[
+        <p>Stau Metro computes code complexity metrics and statistics for Java and Kotlin projects.
+        Choose <b>Calculate Metrics...</b> from the Code menu (next to Inspect Code and Code Cleanup) to measure the whole project or a chosen scope.</p>
+        <ul>
+            <li>Hundreds of metrics for methods, classes, interfaces, packages, modules and the project
+                (size, complexity, coupling, cohesion, inheritance, documentation and more).
+                Kotlin (JVM only, without <code>.kts</code> scripts) is measured by every metric that applies
+                to it, for methods, classes, interfaces, packages, modules and the project.</li>
+            <li>A Summary tab with the hot spots: the elements that go beyond a threshold, worst first.</li>
+            <li>Reference thresholds from a metrics catalog, which you can inherit, customize or switch off
+                per metric in your own profiles. Several prebuilt profiles are included.</li>
+            <li>Charts: distribution, cumulative distribution, concentration, changes since a snapshot, and a map
+                of the code sized by its lines and coloured by the metric.</li>
+            <li>Export of the results to CSV and XML.</li>
+            <li>Help texts for every metric, available in English and Spanish.</li>
+        </ul>
+        <p>Requires IntelliJ IDEA (the charts module is not available in other IDEs).</p>
+    ]]></description>
+
+    <resource-bundle>messages.MetroBundle</resource-bundle>
+
+    <depends>com.intellij.java</depends>
+    <depends optional="true" config-file="stau.metro-kotlin.xml">org.jetbrains.kotlin</depends>
+    <!-- The charts dependency differs per platform line: src/main/resources-262 or -263 (build.gradle.kts) -->
+    <xi:include href="/META-INF/stau.metro-charts.xml" xpointer="xpointer(/idea-plugin/*)"/>
+
+    <extensionPoints>
+        <extensionPoint name="metricProvider" interface="stau.metro.core.MetricProvider" dynamic="true"/>
+        <extensionPoint name="languageSupport" interface="stau.metro.core.LanguageSupport" dynamic="true"/>
+    </extensionPoints>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <applicationConfigurable parentId="tools"
+                                 instance="stau.metro.settings.StauMetroConfigurable"
+                                 id="stau.metro.settings"
+                                 displayName="Stau Metro"/>
+        <toolWindow id="StauMetro"
+                    factoryClass="stau.metro.ui.results.MetricsToolWindowFactory"
+                    icon="/icons/metrics.svg"
+                    anchor="bottom"
+                    canCloseContents="true"
+                    doNotActivateOnStart="true"/>
+    </extensions>
+
+    <extensions defaultExtensionNs="org.jetbrains.kotlin">
+        <supportsKotlinPluginMode supportsK2="true"/>
+    </extensions>
+
+    <extensions defaultExtensionNs="stau.metro">
+        <metricProvider implementation="stau.metro.metrics.DefaultMetricProvider"/>
+        <metricProvider implementation="stau.metro.metrics.JavaMetricProvider"/>
+    </extensions>
+
+    <actions>
+        <group id="StauMetro.Actions">
+            <action
+                    id="StauMetro.CalculateMetrics"
+                    class="stau.metro.action.ProjectMetricsAction"/>
+            <add-to-group group-id="InspectCodeGroup" anchor="last"/>
+        </group>
+    </actions>
+
+</idea-plugin>

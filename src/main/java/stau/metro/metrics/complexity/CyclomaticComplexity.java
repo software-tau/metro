@@ -1,0 +1,154 @@
+package stau.metro.metrics.complexity;
+
+import com.intellij.psi.*;
+import com.intellij.psi.tree.IElementType;
+import com.intellij.psi.util.PsiTreeUtil;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import stau.metro.metrics.psi.ControlFlow;
+
+import java.util.function.Predicate;
+
+/// McCabe's cyclomatic complexity of a piece of code, counted on the syntax tree: 1 plus 1 for each decision point.
+/// The decisions are the `if` statements, the loops (`for`, enhanced `for`, `while`, `do`), the `?:` operator, each
+/// `case` group of a `switch` (statement or expression) that is not the `default` one, each `when` guard, each
+/// `catch` and each operand after the first of a chain of `&&` or `||`. Everything inside the element counts, the
+/// code of lambdas, anonymous and local classes included. It reads PSI, so it runs inside a read action.
+public final class CyclomaticComplexity {
+
+    private CyclomaticComplexity() {
+    }
+
+    /// The cyclomatic complexity of the element, with every decision point; `null` gives 1.
+    public static int calculate(@Nullable PsiElement element) {
+        return count(element, true, null);
+    }
+
+    /// 1 plus the branches of the element: like [#calculate(PsiElement)], but without the operands of `&&` and `||`
+    /// and without the `catch` sections.
+    public static int calculateBranches(@Nullable PsiElement element) {
+        return count(element, false, null);
+    }
+
+    /// 1 plus the decision points of the element for which `filter` holds. The filter receives the element of each
+    /// decision: the `PsiIfStatement`, the `PsiLoopStatement`, the `PsiConditionalExpression`, the `PsiCatchSection`,
+    /// the `PsiPolyadicExpression` of a chain of `&&` or `||` (which adds all its operands but the first, or none),
+    /// and, for a `case` group and again for each `when` guard in it, the last label of the group: a
+    /// `PsiSwitchLabelStatement`, whose branch is the statements that follow it, or a `PsiSwitchLabeledRuleStatement`.
+    public static int calculate(@Nullable PsiElement element, Predicate<PsiElement> filter) {
+        return count(element, true, filter);
+    }
+
+    static boolean isLogical(final IElementType operation) {
+        return operation == JavaTokenType.ANDAND || operation == JavaTokenType.OROR;
+    }
+
+    private static int count(@Nullable PsiElement element, boolean withChainsAndCatches,
+                             @Nullable Predicate<PsiElement> filter) {
+        if (element == null) {
+            return 1;
+        }
+        final DecisionVisitor visitor = new DecisionVisitor(withChainsAndCatches, filter);
+        element.accept(visitor);
+        return 1 + visitor.decisions;
+    }
+
+    private static final class DecisionVisitor extends JavaRecursiveElementWalkingVisitor {
+
+        private final boolean withChainsAndCatches;
+        private final @Nullable Predicate<PsiElement> filter;
+        private int decisions = 0;
+
+        DecisionVisitor(final boolean withChainsAndCatches, final @Nullable Predicate<PsiElement> filter) {
+            this.withChainsAndCatches = withChainsAndCatches;
+            this.filter = filter;
+        }
+
+        private void decide(final PsiElement decision, final int count) {
+            if (count > 0 && (filter == null || filter.test(decision))) {
+                decisions += count;
+            }
+        }
+
+        @Override
+        public void visitIfStatement(@NotNull PsiIfStatement statement) {
+            decide(statement, 1);
+            super.visitIfStatement(statement);
+        }
+
+        @Override
+        public void visitForStatement(@NotNull PsiForStatement statement) {
+            decide(statement, 1);
+            super.visitForStatement(statement);
+        }
+
+        @Override
+        public void visitForeachStatement(@NotNull PsiForeachStatement statement) {
+            decide(statement, 1);
+            super.visitForeachStatement(statement);
+        }
+
+        @Override
+        public void visitWhileStatement(@NotNull PsiWhileStatement statement) {
+            decide(statement, 1);
+            super.visitWhileStatement(statement);
+        }
+
+        @Override
+        public void visitDoWhileStatement(@NotNull PsiDoWhileStatement statement) {
+            decide(statement, 1);
+            super.visitDoWhileStatement(statement);
+        }
+
+        @Override
+        public void visitConditionalExpression(@NotNull PsiConditionalExpression expression) {
+            decide(expression, 1);
+            super.visitConditionalExpression(expression);
+        }
+
+        @Override
+        public void visitCatchSection(@NotNull PsiCatchSection section) {
+            if (withChainsAndCatches) {
+                decide(section, 1);
+            }
+            super.visitCatchSection(section);
+        }
+
+        @Override
+        public void visitPolyadicExpression(@NotNull PsiPolyadicExpression expression) {
+            if (withChainsAndCatches && isLogical(expression.getOperationTokenType())) {
+                decide(expression, expression.getOperands().length - 1);
+            }
+            super.visitPolyadicExpression(expression);
+        }
+
+        // A group is the labels that follow one another before the statements of its branch: it counts at its last
+        // label, unless one of its labels is a default one
+        @Override
+        public void visitSwitchLabelStatement(@NotNull PsiSwitchLabelStatement statement) {
+            if (!(PsiTreeUtil.getNextSiblingOfType(statement, PsiStatement.class) instanceof PsiSwitchLabelStatement)) {
+                boolean isDefault = false;
+                int guards = 0;
+                PsiStatement label = statement;
+                while (label instanceof PsiSwitchLabelStatement groupLabel) {
+                    isDefault |= ControlFlow.isDefault(groupLabel);
+                    guards += groupLabel.getGuardExpression() != null ? 1 : 0;
+                    label = PsiTreeUtil.getPrevSiblingOfType(label, PsiStatement.class);
+                }
+                countGroup(statement, isDefault, guards);
+            }
+            super.visitSwitchLabelStatement(statement);
+        }
+
+        @Override
+        public void visitSwitchLabeledRuleStatement(@NotNull PsiSwitchLabeledRuleStatement statement) {
+            countGroup(statement, ControlFlow.isDefault(statement), statement.getGuardExpression() != null ? 1 : 0);
+            super.visitSwitchLabeledRuleStatement(statement);
+        }
+
+        private void countGroup(final PsiSwitchLabelStatementBase last, final boolean isDefault, final int guards) {
+            decide(last, isDefault ? 0 : 1);
+            decide(last, guards);
+        }
+    }
+}

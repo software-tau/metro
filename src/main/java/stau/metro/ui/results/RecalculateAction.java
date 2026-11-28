@@ -1,0 +1,68 @@
+package stau.metro.ui.results;
+
+import com.intellij.analysis.AnalysisScope;
+import com.intellij.openapi.actionSystem.ActionUpdateThread;
+import com.intellij.openapi.actionSystem.AnAction;
+import com.intellij.openapi.actionSystem.AnActionEvent;
+import com.intellij.openapi.project.Project;
+import org.jetbrains.annotations.NotNull;
+import stau.metro.profile.MetricsProfile;
+import stau.metro.run.MetricsRun;
+import stau.metro.run.MetricsRunner;
+
+import javax.swing.*;
+import java.util.function.Supplier;
+
+/**
+ * Calculates the scope and the profile of the view again and shows the new run. Not dumb-aware: the run needs the
+ * indexes.
+ */
+abstract class RecalculateAction extends AnAction {
+
+    protected final MetricsView view;
+    private final Project project;
+
+    RecalculateAction(@NotNull MetricsView view, @NotNull Project project, @NotNull Supplier<String> text,
+                      @NotNull Supplier<String> description, @NotNull Icon icon) {
+        super(text, description, icon);
+        this.view = view;
+        this.project = project;
+    }
+
+    /**
+     * Shows the new run in the view, from the callback of the runner that calculated it.
+     */
+    protected abstract void show(@NotNull MetricsRun run);
+
+    // One run at a time per view: a second one would compare the run with itself
+    @Override
+    public void update(@NotNull AnActionEvent event) {
+        event.getPresentation().setEnabled(!view.isCalculating());
+    }
+
+    @Override
+    public @NotNull ActionUpdateThread getActionUpdateThread() {
+        return ActionUpdateThread.EDT;
+    }
+
+    @Override
+    public void actionPerformed(@NotNull AnActionEvent event) {
+        final AnalysisScope scope = view.getCurrentScope();
+        final MetricsProfile profile = view.getCurrentProfile();
+        final MetricsRun metricsRun = new MetricsRun();
+        view.setCalculating(true);
+        new MetricsRunner(project, scope) {
+
+            @Override
+            public void onEnd() {
+                view.setCalculating(false);
+            }
+
+            @Override
+            public void onFinish() {
+                metricsRun.setOrigin(profile.getName(), scope);
+                show(metricsRun);
+            }
+        }.execute(profile, metricsRun);
+    }
+}

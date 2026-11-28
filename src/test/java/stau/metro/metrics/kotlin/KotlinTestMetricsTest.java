@@ -1,0 +1,216 @@
+package stau.metro.metrics.kotlin;
+
+import com.intellij.openapi.application.PathManager;
+import com.intellij.openapi.util.io.FileUtil;
+import com.intellij.psi.PsiFile;
+import com.intellij.testFramework.PsiTestUtil;
+import org.jetbrains.kotlin.idea.base.platforms.KotlinPlatformUtils;
+import org.jetbrains.kotlin.platform.js.JsPlatforms;
+import org.jetbrains.kotlin.psi.KtFile;
+import stau.metro.core.Metric;
+import stau.metro.metrics.classes.ClassMetrics;
+import stau.metro.metrics.modules.ModuleMetrics;
+import stau.metro.metrics.packages.PackageMetrics;
+import stau.metro.metrics.project.ProjectMetrics;
+import stau.metro.testutil.MetricTestCase;
+
+import java.io.File;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+/// The test classes, cases, methods and assertions of the Kotlin rows, twins of the Java ones: the definition is that
+/// of `JUnitElements`, applied to what Java sees of the Kotlin code.
+public class KotlinTestMetricsTest extends MetricTestCase {
+
+    private static final String MODULE = "light_idea_test_case";
+
+    static final String KOTLIN = """
+            package t
+            import org.junit.Test
+            fun assertEquals(a: Int, b: Int) {}
+            fun assertTrue(a: Boolean) {}
+            fun fail() {}
+            open class K1 {
+                @Test fun a() { assertEquals(1, 1); fail(); listOf(1).forEach { assertTrue(true) } }
+                fun helper() { assertTrue(true) }
+            }
+            class K2 : K1()
+            class K3 : junit.framework.TestCase() {
+                fun testX() { assertTrue(true) }
+                fun helper() {}
+                private fun testPriv() {}
+                fun testVal(): Int = 1
+            }
+            class K7 : JBase()
+            class K8 { @Test fun viaObject() { val o = object : Runnable { override fun run() { fail() } } } }
+            object O { @Test fun o() {} }
+            @Test fun topLevel() { fail() }
+            """;
+
+    static final String JAVA_BASE = """
+            package t;
+            public class JBase { @org.junit.Test public void jb() {} }
+            """;
+
+    /// Adds the JUnit sources of the project (under the test root) and the files of the fixture, in the same order:
+    /// `t/K.kt` and `t/JBase.java`.
+    private List<PsiFile> fixture() {
+        return fixture(KOTLIN);
+    }
+
+    private List<PsiFile> fixture(String kotlin) {
+        myFixture.addFileToProject("tests/org/junit/Test.java", "package org.junit;\npublic @interface Test { }\n");
+        myFixture.addFileToProject("tests/junit/framework/TestCase.java",
+                "package junit.framework;\npublic class TestCase { }\n");
+        final List<PsiFile> files = new ArrayList<>();
+        files.add(myFixture.addFileToProject("tests/t/K.kt", kotlin));
+        files.add(myFixture.addFileToProject("tests/t/JBase.java", JAVA_BASE));
+        return files;
+    }
+
+    private void assertFixtureValues(List<PsiFile> files) {
+        assertEquals(Map.of("t.K1", 1.0, "t.K2", 0.0, "t.K3", 1.0, "t.K7", 0.0, "t.K8", 1.0, "t.O", 1.0,
+                "t.JBase", 1.0), calculate(ClassMetrics.NUM_TEST_METHODS, files));
+        assertEquals(Map.of("t.K1", 3.0, "t.K2", 0.0, "t.K3", 1.0, "t.K7", 0.0, "t.K8", 0.0, "t.O", 0.0,
+                "t.JBase", 0.0), calculate(ClassMetrics.NUM_TEST_ASSERTS, files));
+        assertAllLevels(6.0, files, PackageMetrics.NUM_TEST_METHODS, PackageMetrics.NUM_TEST_METHODS_RECURSIVE,
+                ModuleMetrics.NUM_TEST_METHODS, ProjectMetrics.NUM_TEST_METHODS);
+        assertAllLevels(5.0, files, PackageMetrics.NUM_TEST_ASSERTS, PackageMetrics.NUM_TEST_ASSERTS_RECURSIVE,
+                ModuleMetrics.NUM_TEST_ASSERTS, ProjectMetrics.NUM_TEST_ASSERTS);
+        // K1, K2, K3, K7, K8, O and JBase
+        assertAllLevels(7.0, files, PackageMetrics.NUM_TEST_CASES, PackageMetrics.NUM_TEST_CASES_RECURSIVE,
+                ModuleMetrics.NUM_TEST_CASES, ProjectMetrics.NUM_TEST_CASES);
+        // the five K, O, the object expression and JBase
+        assertAllLevels(8.0, files, PackageMetrics.NUM_TEST_CLASSES, PackageMetrics.NUM_TEST_CLASSES_RECURSIVE,
+                ModuleMetrics.NUM_TEST_CLASSES, ProjectMetrics.NUM_TEST_CLASSES);
+    }
+
+    private void assertAllLevels(double expected, List<PsiFile> files, Metric pkg, Metric recursive, Metric module,
+                                 Metric project) {
+        assertEquals(Map.of("t", expected), calculate(pkg, files));
+        assertEquals(Map.of("t", expected), calculate(recursive, files));
+        assertEquals(Map.of(MODULE, expected), calculate(module, files));
+        assertEquals(Map.of("project", expected), calculate(project, files));
+    }
+
+    public void testTheTestMetricsOfClassesAndOfEveryLevel() {
+        underTestRoot(() -> assertFixtureValues(fixture()));
+    }
+
+    public void testTheSameValuesWithTheStandardLibrary() {
+        underTestRoot(() -> {
+            KotlinFixtures.addStdlib(getModule(), getTestRootDisposable());
+            assertFixtureValues(fixture());
+        });
+    }
+
+    public void testTheRealKotlinTestAnnotation() {
+        KotlinFixtures.addStdlib(getModule(), getTestRootDisposable());
+        final File lib = new File(PathManager.getHomePath(), "plugins/Kotlin/kotlinc/lib");
+        final File copies = new File(FileUtil.getTempDirectory(), "kotlin-test-jars");
+        assertTrue(copies.isDirectory() || copies.mkdirs());
+        // the tests may not read the jars of the platform: they are copied to the temporary directory
+        for (final String jar : List.of("kotlin-test.jar", "kotlin-test-junit.jar")) {
+            assertTrue(jar + " is not in " + lib, new File(lib, jar).isFile());
+            copy(new File(lib, jar), new File(copies, jar));
+        }
+        copy(new File(PathManager.getJarPathForClass(org.junit.Test.class)), new File(copies, "junit4.jar"));
+        PsiTestUtil.addLibrary(getTestRootDisposable(), getModule(), "kotlin-test", copies.getPath(),
+                "kotlin-test.jar", "kotlin-test-junit.jar");
+        PsiTestUtil.addLibrary(getTestRootDisposable(), getModule(), "junit4", copies.getPath(), "junit4.jar");
+        underTestRoot(() -> {
+            final List<PsiFile> files = List.of(myFixture.addFileToProject("tests/tk/K.kt",
+                    "package tk\nimport kotlin.test.Test\nclass K5 { @Test fun c() {} }\n"));
+            assertEquals(Map.of("tk.K5", 1.0), calculate(ClassMetrics.NUM_TEST_METHODS, files));
+            assertEquals(Map.of("tk", 1.0), calculate(PackageMetrics.NUM_TEST_CASES, files));
+        });
+    }
+
+    private static void copy(File from, File to) {
+        try {
+            Files.copy(from.toPath(), to.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    public void testAMemberOfAValueClassIsNoTestMethod() {
+        underTestRoot(() -> {
+            myFixture.addFileToProject("tests/org/junit/Test.java", "package org.junit;\npublic @interface Test { }\n");
+            final List<PsiFile> files = List.of(myFixture.addFileToProject("tests/v/V.kt",
+                    "package v\nimport org.junit.Test\nvalue class V(val x: Int) { @Test fun t() {} }\n"));
+            assertEquals(Map.of("v.V", 0.0), calculate(ClassMetrics.NUM_TEST_METHODS, files));
+        });
+    }
+
+    public void testAJUnit5Test() {
+        underTestRoot(() -> {
+            myFixture.addFileToProject("tests/org/junit/jupiter/api/Test.java",
+                    "package org.junit.jupiter.api;\npublic @interface Test { }\n");
+            final List<PsiFile> files = List.of(myFixture.addFileToProject("tests/j5/K.kt",
+                    "package j5\nclass K4 { @org.junit.jupiter.api.Test fun b() {} }\n"));
+            assertEquals(Map.of("j5.K4", 1.0), calculate(ClassMetrics.NUM_TEST_METHODS, files));
+        });
+    }
+
+    public void testTheTwinInJavaGivesTheSameAssertions() {
+        underTestRoot(() -> {
+            myFixture.addFileToProject("tests/org/junit/Test.java", "package org.junit;\npublic @interface Test { }\n");
+            final List<PsiFile> files = List.of(
+                    myFixture.addFileToProject("tests/g/G.kt", """
+                            package g
+                            import org.junit.Test
+                            fun fail() {}
+                            class GK { @Test fun a() { fail(); val o = object : Runnable { override fun run() { fail() } }; listOf(1).forEach { fail() } } }
+                            """),
+                    myFixture.addFileToProject("tests/g/GJ.java", """
+                            package g;
+                            class GJ { @org.junit.Test void a() { fail(); Runnable o = new Runnable() { public void run() { fail(); } }; Runnable r = () -> fail(); } static void fail() {} }
+                            """));
+            assertEquals(Map.of("g.GK", 2.0, "g.GJ", 2.0), calculate(ClassMetrics.NUM_TEST_ASSERTS, files));
+            assertEquals(Map.of("g.GK", 1.0, "g.GJ", 1.0), calculate(ClassMetrics.NUM_TEST_METHODS, files));
+        });
+    }
+
+    public void testWithoutJUnitNothingIsATestAndNothingThrows() {
+        final List<PsiFile> files = List.of(
+                myFixture.addFileToProject("n/N.kt",
+                        "package n\nimport org.junit.Test\nclass NoJUnit { @Test fun a() { fail() } }\n"),
+                myFixture.addFileToProject("n/NJ.java",
+                        "package n;\nimport org.junit.Test;\nclass NoJUnitJ { @Test void a() { fail(); } static void fail() {} }\n"));
+        assertEquals(Map.of("n.NoJUnit", 0.0, "n.NoJUnitJ", 0.0), calculate(ClassMetrics.NUM_TEST_METHODS, files));
+        assertEquals(Map.of("n.NoJUnit", 0.0, "n.NoJUnitJ", 0.0), calculate(ClassMetrics.NUM_TEST_ASSERTS, files));
+    }
+
+    public void testAHalfWrittenFileDoesNotThrowAndKeepsTheOtherRows() {
+        underTestRoot(() -> {
+            final List<PsiFile> broken = fixture(KOTLIN + "class Broken { fun m() { missing(; K(\n");
+            final Map<String, Double> methods = calculate(ClassMetrics.NUM_TEST_METHODS, broken);
+            assertEquals(1.0, methods.get("t.K1"));
+            assertEquals(3.0, calculate(ClassMetrics.NUM_TEST_ASSERTS, broken).get("t.K1"));
+            for (final Metric metric : List.of(PackageMetrics.NUM_TEST_METHODS, PackageMetrics.NUM_TEST_ASSERTS,
+                    PackageMetrics.NUM_TEST_CASES, PackageMetrics.NUM_TEST_CLASSES,
+                    PackageMetrics.NUM_TEST_METHODS_RECURSIVE, ModuleMetrics.NUM_TEST_METHODS,
+                    ProjectMetrics.NUM_TEST_CLASSES)) {
+                calculate(metric, broken);
+            }
+        });
+    }
+
+    public void testKotlinOfAnotherPlatformGivesOnlyWhatJavaHas() {
+        underTestRoot(() -> {
+            final List<PsiFile> files = fixture();
+            final double lines = calculate(PackageMetrics.LINES_OF_TEST_CODE, files).get("t");
+            KotlinPlatformUtils.setForcedTargetPlatform((KtFile) files.get(0),
+                    JsPlatforms.INSTANCE.getDefaultJsPlatform());
+            assertEquals(Map.of("t", 1.0), calculate(PackageMetrics.NUM_TEST_METHODS, files));
+            assertEquals(Map.of("t", 1.0), calculate(PackageMetrics.NUM_TEST_CASES, files));
+            assertEquals(Map.of("t", lines), calculate(PackageMetrics.LINES_OF_TEST_CODE, files));
+        });
+    }
+}

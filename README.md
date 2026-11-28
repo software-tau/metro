@@ -1,0 +1,47 @@
+# Stau Metro
+
+Stau Metro is an IntelliJ IDEA plugin that computes code complexity metrics and statistics for Java and Kotlin
+projects. Choose **Code | Calculate Metrics...** to measure the whole project or a chosen scope.
+
+- Hundreds of metrics for methods, classes, interfaces, packages, modules and the project: size, complexity,
+  coupling, cohesion, inheritance, documentation and more. Kotlin is measured by every metric that
+  applies to it, for methods, classes, interfaces, packages, modules and the project.
+  Only Kotlin for the JVM is measured, and `.kts` scripts have no rows: a file of another platform adds nothing to
+  the results, although its lines and the file counts still count. The row of a Kotlin declaration is named as it is
+  written in Kotlin, for example `p.KKt.f()` for `fun f()` in `p/K.kt` and `p.C.m(Int)` for a member,
+  `p.KKt.String.ext(Int)` for `fun String.ext(n: Int)`, `p.C.constructor(String)` for a secondary constructor and
+  `p.C.twice.get()` for the accessor of `val twice`.
+- A Summary tab with the hot spots: the elements that go beyond a threshold, worst first.
+- Reference thresholds from a metrics catalog, which you can inherit, customize or switch off per metric in your own
+  profiles. Several prebuilt profiles are included.
+- Charts: distribution, cumulative distribution, concentration, changes since a snapshot, and a map of
+  the code sized by its lines and coloured by the metric.
+- Export of the results to CSV and XML.
+- Help texts for every metric, in English and Spanish.
+
+## Requirements
+
+- IntelliJ IDEA 2026.2 or later (the charts module is not available in other IDEs).
+- JDK 25 to build. Gradle downloads it through the foojay resolver when no local JDK matches.
+
+## Building and testing
+
+```sh
+./gradlew buildPlugin                 # plugin for the 2026.2 line (262)
+./gradlew buildPlugin -PplatformLine=263   # plugin for 2026.3 and later
+./gradlew test                        # unit and platform tests
+./gradlew runIde                      # sandbox IDE with the plugin installed
+```
+
+Other tasks:
+
+- `./gradlew test -Pbenchmark=true` runs only the benchmark (`stau.metro.bench.MetricsRunBenchmark`) on the sources
+  of Guava, Commons Math and Commons Collections; `-PbenchmarkJfr=<file>` also records a JFR session.
+
+## License
+
+Stau Metro is licensed under the [Apache License, Version 2.0](LICENSE). It is based on
+[MetricsReloaded](https://github.com/BasLeijdekkers/MetricsReloaded) by Bas Leijdekkers (Sixth and Red River
+Software), also licensed under the Apache License 2.0. Its source code has been rewritten, but its metric catalog,
+profile and result model, and parts of its user interface come from MetricsReloaded. Stau Metro is an independent
+project, not affiliated with or endorsed by the MetricsReloaded authors; see [NOTICE](NOTICE).

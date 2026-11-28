@@ -1,0 +1,149 @@
+package stau.metro.ui.results;
+
+import com.intellij.openapi.actionSystem.AnAction;
+import com.intellij.openapi.actionSystem.DefaultActionGroup;
+import com.intellij.openapi.actionSystem.Separator;
+import com.intellij.testFramework.TestActionEvent;
+import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.intellij.util.ui.JBUI;
+import stau.metro.core.MetricLevel;
+import stau.metro.metrics.methods.MethodMetrics;
+import stau.metro.profile.MetricsProfile;
+import stau.metro.profile.MetricsProfileRepository;
+import stau.metro.run.MetricsResult;
+import stau.metro.run.MetricsRun;
+import stau.metro.settings.MetricDisplaySpecification;
+
+import javax.swing.*;
+import javax.swing.table.JTableHeader;
+import java.awt.*;
+import java.awt.event.MouseEvent;
+import java.awt.event.MouseListener;
+import java.util.ArrayList;
+import java.util.List;
+
+public class MetricTableMouseListenerTest extends BasePlatformTestCase {
+
+    // The profile the results are shown with
+    private static MetricsProfile selectedProfile() {
+        return MetricsProfileRepository.getInstance().getSelectedProfile();
+    }
+
+    private JTable table;
+
+    @Override
+    protected void setUp() throws Exception {
+        super.setUp();
+        final MetricsRun run = new MetricsRun();
+        final MetricsResult methods = run.getResults(MetricLevel.METHOD);
+        methods.postValue(MethodMetrics.LINES_OF_CODE, "A.m()", 3.0);
+        methods.postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "A.m()", 1.0);
+        // A saved layout where the user dragged the element-name column to the second position
+        final MetricDisplaySpecification specification = new MetricDisplaySpecification();
+        specification.getSpecification(MetricLevel.METHOD)
+                .setColumnOrder(new ArrayList<>(List.of("method.loc", "@element", "method.cc")));
+        final MetricsDisplay display = new MetricsDisplay(getProject());
+        display.setMetricsResults(specification, run, selectedProfile());
+        table = display.getTable(MetricLevel.METHOD);
+        assertTrue(((MetricTableModel) table.getModel()).isElementColumn(1));
+    }
+
+    private static <T extends MouseListener> T listener(Component component, Class<T> type) {
+        for (MouseListener listener : component.getMouseListeners()) {
+            if (type.isInstance(listener)) {
+                return type.cast(listener);
+            }
+        }
+        throw new AssertionError("No " + type.getSimpleName() + " on " + component);
+    }
+
+    public void testElementColumnFollowsTheSavedOrder() {
+        final MetricTableModel model = (MetricTableModel) table.getModel();
+        assertEquals(1, model.getElementColumn());
+        assertEquals("A.m()", model.getValueAt(0, model.getElementColumn()));
+    }
+
+    public void testDefaultWidthsSizeTheMovedElementColumn() {
+        // No saved widths: the element-name column is sized to its content, metric columns get 100
+        assertTrue(table.getColumnModel().getColumn(1).getPreferredWidth() > JBUI.scale(100));
+        assertEquals(JBUI.scale(100), table.getColumnModel().getColumn(0).getPreferredWidth());
+        assertEquals(JBUI.scale(100), table.getColumnModel().getColumn(2).getPreferredWidth());
+    }
+
+    private static List<String> texts(DefaultActionGroup menu) {
+        final List<String> texts = new ArrayList<>();
+        for (AnAction item : menu.getChildActionsOrStubs()) {
+            if (!(item instanceof Separator)) {
+                texts.add(item.getTemplatePresentation().getText());
+            }
+        }
+        return texts;
+    }
+
+    private static void run(DefaultActionGroup menu, String text) {
+        for (AnAction item : menu.getChildActionsOrStubs()) {
+            if (text.equals(item.getTemplatePresentation().getText())) {
+                item.actionPerformed(TestActionEvent.createTestEvent(item));
+                return;
+            }
+        }
+        throw new AssertionError("No item " + text);
+    }
+
+    public void testMenuOfTheMovedElementColumnOnlySorts() {
+        final DefaultActionGroup menu = ColumnMenu.create(getProject(), table, 1);
+        assertEquals(List.of("Sort Ascending", "Sort Descending", "Worst First"), texts(menu));
+    }
+
+    public void testMenuOfAMetricColumn() {
+        final DefaultActionGroup menu = ColumnMenu.create(getProject(), table, 0);
+        assertEquals(List.of("Charts...", "Explain This Metric", "Sort Ascending", "Sort Descending", "Worst First"),
+                texts(menu));
+        final AnAction[] items = menu.getChildActionsOrStubs();
+        assertEquals(6, items.length);
+        assertEquals("Explain This Metric", items[1].getTemplatePresentation().getText());
+        assertTrue(items[2] instanceof Separator);
+    }
+
+    public void testSortItemsSortByTheirColumn() {
+        final MetricTableModel model = (MetricTableModel) table.getModel();
+        table.setColumnSelectionInterval(2, 2);
+        final DefaultActionGroup menu = ColumnMenu.create(getProject(), table, 2);
+        run(menu, "Sort Descending");
+        assertEquals(table.convertColumnIndexToModel(2), model.getSortColumn());
+        assertFalse(model.isAscending());
+        assertEquals(2, table.getSelectedColumn());
+        run(menu, "Sort Ascending");
+        assertTrue(model.isAscending());
+        run(menu, "Worst First");
+        assertEquals(MetricTableModel.NO_SORT_COLUMN, model.getSortColumn());
+    }
+
+    private void clickHeader(int column) {
+        final JTableHeader header = table.getTableHeader();
+        final Rectangle rect = header.getHeaderRect(column);
+        listener(header, MetricTableHeaderMouseListener.class).mouseClicked(new MouseEvent(header,
+                MouseEvent.MOUSE_CLICKED, 0, 0, (int) rect.getCenterX(), (int) rect.getCenterY(), 1, false,
+                MouseEvent.BUTTON1));
+    }
+
+    // Column 2 is v(G), whose higher values are worse: the first click puts them on top
+    public void testHeaderClickTogglesTheSort() {
+        final MetricTableModel model = (MetricTableModel) table.getModel();
+        for (boolean expectedAscending : new boolean[]{false, true}) {
+            clickHeader(2);
+            assertEquals(table.convertColumnIndexToModel(2), model.getSortColumn());
+            assertEquals(expectedAscending, model.isAscending());
+        }
+    }
+
+    public void testTheFirstClickOnTheElementColumnSortsAscending() {
+        final MetricTableModel model = (MetricTableModel) table.getModel();
+        assertEquals(MetricTableModel.NO_SORT_COLUMN, model.getSortColumn());
+        clickHeader(1);
+        assertEquals(model.getElementColumn(), model.getSortColumn());
+        assertTrue(model.isAscending());
+        clickHeader(1);
+        assertFalse(model.isAscending());
+    }
+}

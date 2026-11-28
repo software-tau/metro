@@ -1,0 +1,195 @@
+package stau.metro.metrics.kotlin;
+
+import com.intellij.psi.PsiClass;
+import com.intellij.psi.PsiCompiledElement;
+import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiFile;
+import com.intellij.psi.PsiMember;
+import com.intellij.psi.PsiMethod;
+import com.intellij.psi.PsiRecursiveElementWalkingVisitor;
+import com.intellij.psi.PsiTypeParameter;
+import com.intellij.psi.PsiTypes;
+import com.intellij.psi.util.CachedValueProvider;
+import com.intellij.psi.util.CachedValuesManager;
+import com.intellij.psi.util.PsiModificationTracker;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.jetbrains.kotlin.psi.KtClassOrObject;
+import org.jetbrains.kotlin.psi.KtDeclaration;
+import org.jetbrains.kotlin.psi.KtElement;
+import org.jetbrains.kotlin.psi.KtFile;
+import org.jetbrains.kotlin.psi.KtNamedFunction;
+import org.jetbrains.kotlin.psi.KtProperty;
+import org.jetbrains.kotlin.psi.KtPropertyAccessor;
+import org.jetbrains.kotlin.psi.KtTypeAlias;
+import org.jetbrains.kotlin.psi.KtTypeParameter;
+import org.jetbrains.kotlin.psi.KtTypeReference;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Deque;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/// The classes of a Kotlin file in the dependency graph: the `PsiClass` that Java sees for each class with a row
+/// ([KotlinRows#classes], annotation classes included) and for the file class, if the file has top-level functions or
+/// properties (see "El grafo en Kotlin" of the design). They come from the platform only: `KtFile.getClasses()` and
+/// `getInnerClasses()`, matched with their declaration by `getNavigationElement()`.
+final class KotlinGraph {
+
+    private KotlinGraph() {
+    }
+
+    /// The nodes of the file by declaration (the `KtFile` itself for the file class), from `KtFile.getClasses()`
+    /// and `getInnerClasses()`, matched by `getNavigationElement()`; in the order of that walk. Kept until the PSI
+    /// changes.
+    static @NotNull Map<PsiElement, PsiClass> nodes(@NotNull KtFile file) {
+        return CachedValuesManager.getCachedValue(file, () -> CachedValueProvider.Result.create(
+                Collections.unmodifiableMap(computeNodes(file)), PsiModificationTracker.MODIFICATION_COUNT));
+    }
+
+    /// The node whose code the Kotlin element is: that of the nearest enclosing class with a node (the element
+    /// itself, if it is one), else the file class of its file; `null` for an element of a compiled file, of a script
+    /// or of a file without that node.
+    static @Nullable PsiClass nodeOf(@NotNull PsiElement element) {
+        final PsiFile containingFile = element.getContainingFile();
+        if (!(containingFile instanceof KtFile file) || file.isCompiled() || file.isScript()) {
+            return null;
+        }
+        final Map<PsiElement, PsiClass> nodes = nodes(file);
+        for (PsiElement parent = element; parent != null && parent != file; parent = parent.getParent()) {
+            if (parent instanceof KtClassOrObject) {
+                final PsiClass node = nodes.get(parent);
+                if (node != null) {
+                    return node;
+                }
+            }
+        }
+        return nodes.get(file);
+    }
+
+    /// The method that Java sees for a function or a secondary constructor: the first method of its node whose
+    /// `getNavigationElement()` is the declaration; `null` for an accessor and for a declaration without one (a
+    /// member of a value class, a function of an enum entry body).
+    static @Nullable PsiMethod methodOf(@NotNull KtDeclaration method) {
+        if (method instanceof KtPropertyAccessor) {
+            return null;
+        }
+        final PsiClass node = nodeOf(method);
+        if (node == null) {
+            return null;
+        }
+        for (final PsiMethod candidate : node.getMethods()) {
+            if (candidate.getNavigationElement() == method) {
+                return candidate;
+            }
+        }
+        return null;
+    }
+
+    /// The method that Java sees for a method row: that of [#methodOf] for a function or a secondary constructor;
+    /// for an accessor with a body, the method of the node of its property whose `getNavigationElement()` is the
+    /// property (or the accessor) and that returns `void` if and only if the accessor is the setter. `null` for a
+    /// row without one (a member of a value class, a function of an enum entry body).
+    static @Nullable PsiMethod rowMethodOf(@NotNull KtDeclaration method) {
+        if (!(method instanceof KtPropertyAccessor accessor)) {
+            return methodOf(method);
+        }
+        final PsiClass node = nodeOf(accessor);
+        if (node == null) {
+            return null;
+        }
+        final KtProperty property = accessor.getProperty();
+        for (final PsiMethod candidate : node.getMethods()) {
+            final PsiElement declaration = candidate.getNavigationElement();
+            if ((declaration == property || declaration == accessor) && !candidate.isConstructor()
+                    && PsiTypes.voidType().equals(candidate.getReturnType()) == accessor.isSetter()) {
+                return candidate;
+            }
+        }
+        return null;
+    }
+
+    /// The class of the graph that a target of a reference belongs to, by the table "Qué es una dependencia":
+    /// a Java class is itself, a Java member its class, a Kotlin declaration its [#nodeOf]; a type alias gives
+    /// those of the type it names; a package, a type parameter or a compiled target, none.
+    static @NotNull List<PsiClass> classesOf(@NotNull PsiElement target) {
+        return classesOf(target, new HashSet<>());
+    }
+
+    // `aliases` holds the type aliases being expanded, so that an alias that names itself ends
+    private static List<PsiClass> classesOf(PsiElement target, Set<KtTypeAlias> aliases) {
+        if (target instanceof PsiCompiledElement) {
+            return List.of();
+        }
+        return switch (target) {
+            case KtTypeAlias alias -> aliasClasses(alias, aliases);
+            case KtTypeParameter ignored -> List.of();
+            case KtElement kotlin -> single(nodeOf(kotlin));
+            case PsiTypeParameter ignored -> List.of();
+            case PsiClass aClass -> List.of(aClass);
+            case PsiMember member -> single(member.getContainingClass());
+            default -> List.of();
+        };
+    }
+
+    private static List<PsiClass> single(@Nullable PsiClass aClass) {
+        return (aClass == null || aClass instanceof PsiCompiledElement) ? List.of() : List.of(aClass);
+    }
+
+    // The classes of the targets of every reference of the type that the alias names, type arguments included
+    private static List<PsiClass> aliasClasses(KtTypeAlias alias, Set<KtTypeAlias> aliases) {
+        final KtTypeReference type = alias.getTypeReference();
+        if (type == null || !aliases.add(alias)) {
+            return List.of();
+        }
+        final Set<PsiClass> classes = new LinkedHashSet<>();
+        type.accept(new PsiRecursiveElementWalkingVisitor() {
+            @Override
+            public void visitElement(@NotNull PsiElement element) {
+                if (element instanceof KtElement) {
+                    for (final PsiElement target : KotlinTargets.of(element)) {
+                        classes.addAll(classesOf(target, aliases));
+                    }
+                }
+                super.visitElement(element);
+            }
+        });
+        aliases.remove(alias);
+        return new ArrayList<>(classes);
+    }
+
+    private static Map<PsiElement, PsiClass> computeNodes(KtFile file) {
+        final Set<KtClassOrObject> rows = new HashSet<>(KotlinRows.classes(file));
+        final Map<PsiElement, PsiClass> nodes = new LinkedHashMap<>();
+        final Deque<PsiClass> pending = new ArrayDeque<>(List.of(file.getClasses()));
+        while (!pending.isEmpty()) {
+            final PsiClass aClass = pending.removeFirst();
+            final PsiElement declaration = aClass.getNavigationElement();
+            if (declaration instanceof KtFile) {
+                // the file class: of a multifile class, its declaration may be another of its files
+                if (hasTopLevelCode(file)) {
+                    nodes.putIfAbsent(file, aClass);
+                }
+            } else if (declaration instanceof KtClassOrObject row && rows.contains(row)) {
+                nodes.putIfAbsent(row, aClass);
+                pending.addAll(List.of(aClass.getInnerClasses()));
+            }
+        }
+        return nodes;
+    }
+
+    private static boolean hasTopLevelCode(KtFile file) {
+        for (final KtDeclaration declaration : file.getDeclarations()) {
+            if (declaration instanceof KtNamedFunction || declaration instanceof KtProperty) {
+                return true;
+            }
+        }
+        return false;
+    }
+}

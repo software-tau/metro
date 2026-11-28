@@ -1,0 +1,354 @@
+package stau.metro.ui.results;
+
+import com.intellij.openapi.project.Project;
+import com.intellij.openapi.wm.IdeFocusManager;
+import com.intellij.pom.Navigatable;
+import com.intellij.ui.ScrollPaneFactory;
+import com.intellij.ui.TableSpeedSearch;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import stau.metro.core.Metric;
+import stau.metro.core.MetricLevel;
+import stau.metro.hotspots.HotSpotFinder;
+import stau.metro.hotspots.HotSpotGroups;
+import stau.metro.hotspots.HotSpotReport;
+import stau.metro.i18n.LevelNames;
+import stau.metro.i18n.MetroBundle;
+import stau.metro.profile.MetricsProfile;
+import stau.metro.run.MetricsRun;
+import stau.metro.settings.MetricDisplaySpecification;
+import stau.metro.settings.MetricTableSpecification;
+
+import javax.swing.*;
+import javax.swing.table.*;
+import java.awt.*;
+import java.util.*;
+import java.util.List;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
+
+public final class MetricsDisplay {
+
+    private final Map<MetricLevel, ResultsTable> tables = new EnumMap<>(MetricLevel.class);
+    private final Map<MetricLevel, TableColumnLayout> layouts = new EnumMap<>(MetricLevel.class);
+    private final Map<MetricLevel, ResultsFooter> footers = new EnumMap<>(MetricLevel.class);
+    // The component of the tab of each level: the scroll pane of its table and, below it, its footer
+    private final Map<MetricLevel, JComponent> tabs = new EnumMap<>(MetricLevel.class);
+    private final JTabbedPane tabbedPane = new JTabbedPane();
+    private final SummaryPanel summaryPanel = new SummaryPanel(this::locate, this::showInTable);
+    private final ResultsAutoscroll autoscroll = new ResultsAutoscroll();
+    // "Only warnings": the tables show the rows with a warning; the runs kept here, and the Summary, are whole
+    private boolean showOnlyWarnings = false;
+    private @Nullable MetricsRun currentRun = null;
+    private @Nullable MetricsRun snapshotRun = null;
+    private @Nullable HotSpotReport summaryReport = null;
+    private @Nullable MetricsProfile profile = null;
+    // The specification of the layouts: the one setMetricsResults was given
+    private @Nullable MetricDisplaySpecification displaySpecification = null;
+
+    // The order and the titles the tabs have until the first results arrive; setMetricsResults then gives them the long
+    // names in the order of MetricLevel
+    private static final List<Map.Entry<MetricLevel, String>> INITIAL_TABS = List.of(
+            Map.entry(MetricLevel.PROJECT, "ui.tab.project"),
+            Map.entry(MetricLevel.FILE_TYPE, "ui.tab.file-type"),
+            Map.entry(MetricLevel.MODULE, "ui.tab.module"),
+            Map.entry(MetricLevel.PACKAGE, "ui.tab.package"),
+            Map.entry(MetricLevel.CLASS, "ui.tab.class"),
+            Map.entry(MetricLevel.INTERFACE, "ui.tab.interface"),
+            Map.entry(MetricLevel.METHOD, "ui.tab.method"));
+
+    public MetricsDisplay(@NotNull Project project) {
+        tabbedPane.add(MetroBundle.message("summary.tab"), summaryPanel.getComponent());
+        for (Map.Entry<MetricLevel, String> initialTab : INITIAL_TABS) {
+            final MetricLevel level = initialTab.getKey();
+            final ResultsTable table = new ResultsTable();
+            tables.put(level, table);
+            setupTable(table, project);
+            final JScrollPane scrollPane = ScrollPaneFactory.createScrollPane(table, true);
+            final ResultsFooter footer = new ResultsFooter(table);
+            footers.put(level, footer);
+            footer.follow(scrollPane);
+            final JPanel tab = new JPanel(new BorderLayout());
+            tab.add(scrollPane, BorderLayout.CENTER);
+            tab.add(footer.getPane(), BorderLayout.SOUTH);
+            tabs.put(level, tab);
+            tabbedPane.add(MetroBundle.message(initialTab.getValue()), tab);
+            final TableColumnLayout layout = new TableColumnLayout(table);
+            layouts.put(level, layout);
+            // The table recreates its columns with default renderers whenever the model's structure changes
+            table.setStructureListener(() -> {
+                if (displaySpecification != null) {
+                    table.installRenderers();
+                    layout.rebuilt(displaySpecification.getSpecification(level));
+                }
+                footer.refresh();
+            });
+        }
+    }
+
+    private void setupTable(ResultsTable table, Project project) {
+        TableSpeedSearch.installOn(table, table::speedSearchText);
+        table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+        table.addMouseListener(new MetricTableMouseListener(project, table));
+        autoscroll.install(table);   // one handler for every table: its alarm keeps only the last one
+        final JTableHeader tableHeader = table.getTableHeader();
+        tableHeader.addMouseListener(new MetricTableHeaderMouseListener(project, table));
+    }
+
+    /**
+     * @param profile the profile the run was calculated with: its thresholds colour the tables and the Summary
+     */
+    public void setMetricsResults(MetricDisplaySpecification displaySpecification, MetricsRun run,
+                                  @NotNull MetricsProfile profile) {
+        this.profile = profile;
+        this.displaySpecification = displaySpecification;
+        final MetricsRun shownRun = shownRows(run, null);
+        for (MetricLevel level : MetricLevel.values()) {
+            final MetricTableSpecification tableSpecification = displaySpecification.getSpecification(level);
+            tables.get(level).setModel(new MetricTableModel(shownRun.getResults(level), level, tableSpecification,
+                    profile));
+        }
+        showLevelsWithRows();
+        currentRun = run;
+        snapshotRun = null;
+        refreshSummary();
+    }
+
+    public void updateMetricsResults(MetricsRun run) {
+        // The rows of a snapshot shown are filtered again too: the thresholds may have changed
+        showRuns(run, snapshotRun);
+        insertTabsOfNewLevels();
+        currentRun = run;
+        refreshSummary();
+    }
+
+    public void updateMetricsResultsWithDiff(MetricsRun run) {
+        if (currentRun == null) {
+            return;
+        }
+        showRuns(run, currentRun);
+        showLevelsWithRowsKeepingSelection();
+        snapshotRun = currentRun;
+        currentRun = run;
+        refreshSummary();
+    }
+
+    public void overlayWithDiff(MetricsRun snapshot) {
+        if (currentRun == null) {
+            return;
+        }
+        showRuns(currentRun, snapshot);
+        showLevelsWithRowsKeepingSelection();
+        snapshotRun = snapshot;
+        refreshSummary();
+    }
+
+    /**
+     * Drops the metrics that do not satisfy {@code keep} from the current run and the snapshot, for instance those
+     * of a plugin unloaded without a restart. The column layouts follow at once (see {@link ResultsTable#setStructureListener}).
+     */
+    public void retainMetrics(@NotNull Predicate<Metric> keep) {
+        if (currentRun == null) {
+            return;
+        }
+        currentRun = currentRun.withMetrics(keep);
+        if (snapshotRun != null) {
+            snapshotRun = snapshotRun.withMetrics(keep);
+        }
+        showRuns(currentRun, snapshotRun);
+        refreshSummary();
+    }
+
+    public void removeDiffOverlay() {
+        if (currentRun == null) {
+            return;
+        }
+        // Without the snapshot, the rows with a warning only there leave the tables
+        showRuns(currentRun, null);
+        showLevelsWithRowsKeepingSelection();
+        snapshotRun = null;
+        refreshSummary();
+    }
+
+    private MetricTableModel modelOf(MetricLevel level) {
+        return (MetricTableModel) tables.get(level).getModel();
+    }
+
+    // Gives every table the rows of the run and of the snapshot shown with it, if any
+    private void showRuns(@NotNull MetricsRun run, @Nullable MetricsRun snapshot) {
+        final MetricsRun shownRun = shownRows(run, snapshot);
+        final MetricsRun shownSnapshot = snapshot == null ? null : shownRows(snapshot, run);
+        for (MetricLevel level : MetricLevel.values()) {
+            modelOf(level).setResults(shownRun.getResults(level),
+                    shownSnapshot == null ? null : shownSnapshot.getResults(level));
+        }
+    }
+
+    // Retitles the level tabs, as the plugin language may have changed since they were added, and adds those of the
+    // levels that had no rows before
+    private void insertTabsOfNewLevels() {
+        int levelTabs = 0;
+        for (MetricLevel level : MetricLevel.values()) {
+            final Container tab = tabOf(level);
+            final String longName = LevelNames.longName(level);
+            final int tabIndex = tabbedPane.indexOfComponent(tab);
+            if (tabIndex != -1) {
+                tabbedPane.setTitleAt(tabIndex, longName);
+                levelTabs++;
+            } else if (modelOf(level).getRowCount() > 0) {
+                // A level that had no rows before: its tab goes where setMetricsResults puts it, after the Summary
+                // and the tabs of the levels before it. A tab left empty is kept.
+                tabbedPane.insertTab(longName, null, tab, null, 1 + levelTabs);
+                levelTabs++;
+            }
+        }
+    }
+
+    /**
+     * Whether the tables show only the rows with a warning under the thresholds of the profile; takes effect on the
+     * next update.
+     */
+    public void setShowOnlyWarnings(boolean showOnlyWarnings) {
+        this.showOnlyWarnings = showOnlyWarnings;
+    }
+
+    boolean isShowOnlyWarnings() {
+        return showOnlyWarnings;
+    }
+
+    /**
+     * @param other the run {@code run} is compared with, or null: with "only warnings" both sides keep the rows with a
+     *              warning in either run
+     */
+    private @NotNull MetricsRun shownRows(@NotNull MetricsRun run, @Nullable MetricsRun other) {
+        return showOnlyWarnings && profile != null ? run.filterRowsWithoutWarnings(profile, other) : run;
+    }
+
+    /**
+     * Changes the profile whose thresholds the next update uses, for instance after it was reloaded from disk.
+     */
+    public void setProfile(@NotNull MetricsProfile profile) {
+        this.profile = profile;
+        for (JTable table : tables.values()) {
+            if (table.getModel() instanceof MetricTableModel model) {
+                model.setProfile(profile);
+            }
+        }
+    }
+
+    // Gives the level tabs with rows the place and long name of setMetricsResults (after the Summary, in the order
+    // of MetricLevel) and removes the others. Adding a tab that is already there moves it, which resets the
+    // selection.
+    private void showLevelsWithRows() {
+        for (MetricLevel level : MetricLevel.values()) {
+            final Container tab = tabOf(level);
+            if (tables.get(level).getModel().getRowCount() == 0) {
+                tabbedPane.remove(tab);
+            } else {
+                tabbedPane.add(tab, LevelNames.longName(level));
+            }
+        }
+    }
+
+    /**
+     * @return the component of the tab of a level, in the tabs or not: the scroll pane of its table and its footer
+     */
+    @NotNull JComponent tabOf(@NotNull MetricLevel level) {
+        return tabs.get(level);
+    }
+
+    // The diff paths re-add tabs, which resets the selection; restore it if it is still present.
+    private void showLevelsWithRowsKeepingSelection() {
+        final Component selected = tabbedPane.getSelectedComponent();
+        showLevelsWithRows();
+        if (selected != null && tabbedPane.indexOfComponent(selected) != -1) {
+            tabbedPane.setSelectedComponent(selected);
+        }
+    }
+
+    // For tests
+    public JTabbedPane getTabbedPane() {
+        return tabbedPane;
+    }
+
+    /**
+     * @return the tabs of the results
+     */
+    public @NotNull JComponent getComponent() {
+        return tabbedPane;
+    }
+
+    // For tests: the table of a level, wherever its tab is
+    @NotNull ResultsTable getTable(@NotNull MetricLevel level) {
+        return tables.get(level);
+    }
+
+    // For tests
+    @NotNull ResultsFooter getFooter(@NotNull MetricLevel level) {
+        return footers.get(level);
+    }
+
+    // For tests
+    @NotNull TableColumnLayout getColumnLayout(@NotNull MetricLevel level) {
+        return layouts.get(level);
+    }
+
+    @Nullable MetricsRun getSnapshotRun() {
+        return snapshotRun;
+    }
+
+    public boolean hasDiffOverlay() {
+        return snapshotRun != null;
+    }
+
+    // Null when the Summary is selected
+    public @Nullable MetricLevel getSelectedLevel() {
+        final Component selected = tabbedPane.getSelectedComponent();
+        for (MetricLevel level : MetricLevel.values()) {
+            if (tabOf(level).equals(selected)) {
+                return level;
+            }
+        }
+        return null;
+    }
+
+    private void refreshSummary() {
+        tabbedPane.setTitleAt(0, MetroBundle.message("summary.tab"));
+        if (currentRun == null || profile == null) {
+            return;
+        }
+        summaryReport = HotSpotFinder.find(currentRun, snapshotRun, profile);
+        summaryPanel.show(summaryReport, HotSpotGroups.typesOf(currentRun));
+    }
+
+    /**
+     * After a new calculation: the Summary if there are hot spots, otherwise the first level tab.
+     */
+    void selectInitialTab() {
+        final boolean problems = summaryReport != null && !summaryReport.hotSpots().isEmpty();
+        tabbedPane.setSelectedIndex(problems || tabbedPane.getTabCount() == 1 ? 0 : 1);
+    }
+
+    boolean isSummarySelected() {
+        return tabbedPane.getSelectedComponent() == summaryPanel.getComponent();
+    }
+
+    // For tests
+    @NotNull SummaryPanel getSummaryPanel() {
+        return summaryPanel;
+    }
+
+    private @Nullable Supplier<@Nullable Navigatable> locate(@NotNull MetricLevel level, @NotNull String element) {
+        final MetricsRun run = currentRun;               // read in the EDT
+        return run == null ? null : NavigatableTable.elementOf(run.getResults(level), element);
+    }
+
+    private boolean showInTable(@NotNull MetricLevel level, @NotNull String element) {
+        final ResultsTable table = tables.get(level);
+        if (!ResultsTableNavigator.selectAndReveal(table, element)) {
+            return false;
+        }
+        IdeFocusManager.getGlobalInstance().requestFocus(table, true);   // the Summary tab is hidden now
+        return true;
+    }
+}

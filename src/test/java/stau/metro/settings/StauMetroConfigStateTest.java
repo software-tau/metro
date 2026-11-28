@@ -1,0 +1,195 @@
+package stau.metro.settings;
+
+import com.intellij.openapi.components.RoamingType;
+import com.intellij.openapi.components.State;
+import com.intellij.openapi.util.JDOMUtil;
+import com.intellij.util.xmlb.XmlSerializer;
+import junit.framework.TestCase;
+import stau.metro.core.MetricLevel;
+import stau.metro.i18n.PluginLanguage;
+import stau.metro.profile.MetricsProfile;
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Method;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
+
+public class StauMetroConfigStateTest extends TestCase {
+
+    // The saved settings must not move when the class is renamed
+    public void testStateKeepsItsStorageName() {
+        final State state = StauMetroConfig.class.getAnnotation(State.class);
+        assertNotNull(state);
+        assertEquals("StauMetro", state.name());
+        assertEquals(1, state.storages().length);
+        assertEquals("stau-metro.xml", state.storages()[0].value());
+        assertEquals(RoamingType.DISABLED, state.storages()[0].roamingType());
+    }
+
+    // getState makes its own snapshot under the lock: the platform may read it in a background thread. The attribute
+    // is deprecated, so it is read by reflection, only to see that the annotation keeps its default.
+    public void testTheStateIsNotReadInTheEdt() throws ReflectiveOperationException {
+        final State state = StauMetroConfig.class.getAnnotation(State.class);
+        assertNotNull(state);
+        final Method attribute = State.class.getMethod("getStateRequiresEdt");
+        assertEquals(Boolean.FALSE, attribute.getDefaultValue());
+        assertEquals(attribute.getDefaultValue(), attribute.invoke(state));
+    }
+
+    public void testGetStateIsASnapshot() throws ReflectiveOperationException {
+        final StauMetroConfig config = newConfig();
+        final MetricsProfile first = new MetricsProfile("first", List.of());
+        config.getDisplaySpecification(first).getSpecification(MetricLevel.METHOD).setSortColumn(1);
+
+        final StauMetroConfig state = config.getState();
+        final String saved = xml(state);
+        config.setAutoscroll(true);
+        config.getDisplaySpecification(first).getSpecification(MetricLevel.METHOD).setSortColumn(2);
+        config.getDisplaySpecification(new MetricsProfile("second", List.of()));
+
+        assertEquals(saved, xml(state));
+        assertNotSame(config, state);
+        assertNotSame(config.getDisplaySpecification(first), state.getDisplaySpecification(first));
+        assertNotSame(config.getDisplaySpecification(first).getSpecification(MetricLevel.METHOD),
+                state.getDisplaySpecification(first).getSpecification(MetricLevel.METHOD));
+    }
+
+    // The file saved by earlier builds must still be read, and the platform rewrites it only when it changes
+    public void testTheSavedXmlDoesNotChange() throws ReflectiveOperationException {
+        final StauMetroConfig config = newConfig();
+        config.setSelectedProfile("first");
+        config.setSelectedProfilePrebuilt(true);
+        config.setAutoscroll(true);
+        config.setGroupMetricsByAspect(false);
+        config.setShowOnlyWarnings(true);
+        config.setLanguage(PluginLanguage.ES);
+        final MetricTableSpecification method =
+                config.getDisplaySpecification(new MetricsProfile("first", List.of())).getSpecification(MetricLevel.METHOD);
+        method.setSortColumn(2);
+        method.setAscending(false);
+        method.setSortColumnId("method.cc");
+        method.setColumnOrder(List.of("@element", "method.cc", "method.loc"));
+        method.setColumnWidths(List.of(300, 61, 62));
+        config.getDisplaySpecification(new MetricsProfile("second", List.of())).getSpecification(MetricLevel.CLASS)
+                .setColumnOrder(List.of("@element"));
+
+        assertEquals(EXPECTED_XML, xml(config.getState()));
+    }
+
+    // The platform saves in a background thread while the interface changes the layouts in the EDT
+    public void testSavingWhileTheEdtChangesTheLayouts() throws Exception {
+        final StauMetroConfig config = newConfig();
+        final AtomicReference<Throwable> failure = new AtomicReference<>();
+        final Thread saver = new Thread(() -> {
+            try {
+                for (int i = 0; i < 2000; i++) {
+                    xml(config.getState());
+                }
+            } catch (Throwable e) {
+                failure.set(e);
+            }
+        });
+        saver.start();
+        int i = 0;
+        while (saver.isAlive()) {
+            final MetricsProfile profile = new MetricsProfile("p" + (i % 10), List.of());
+            final MetricTableSpecification table = config.getDisplaySpecification(profile)
+                    .getSpecification(MetricLevel.values()[i % MetricLevel.values().length]);
+            table.setSortColumn(i);
+            table.setColumnOrder(List.of("@element", "c" + i));
+            table.setColumnWidths(List.of(i, i + 1));
+            if (i % 3 == 0) {
+                config.removeDisplaySpecification(new MetricsProfile("p" + ((i + 5) % 10), List.of()));
+            }
+            i++;
+        }
+        saver.join();
+        if (failure.get() != null) {
+            throw new AssertionError(failure.get());
+        }
+    }
+
+    public void testLoadStateCopiesTheState() throws ReflectiveOperationException {
+        final StauMetroConfig other = newConfig();
+        final MetricsProfile first = new MetricsProfile("first", List.of());
+        other.getDisplaySpecification(first).getSpecification(MetricLevel.METHOD).setSortColumn(1);
+        final StauMetroConfig config = newConfig();
+
+        config.loadState(other);
+        final String loaded = xml(config);
+        other.setAutoscroll(true);
+        other.getDisplaySpecification(first).getSpecification(MetricLevel.METHOD).setSortColumn(2);
+        other.getDisplaySpecification(new MetricsProfile("second", List.of()));
+
+        assertEquals(loaded, xml(config));
+    }
+
+    // A language the plugin does not know (a newer version, a hand-edited file) loads as null: it falls back to AUTO
+    public void testAnUnknownLanguageLoadsAsAuto() throws Exception {
+        final StauMetroConfig saved = XmlSerializer.deserialize(JDOMUtil.load(
+                "<StauMetroConfig><option name=\"language\" value=\"FR\" /></StauMetroConfig>"), StauMetroConfig.class);
+        final StauMetroConfig config = newConfig();
+        config.setLanguage(PluginLanguage.ES);
+        config.loadState(saved);
+        assertEquals(PluginLanguage.AUTO, config.getLanguage());
+    }
+
+    // The constructor is private: the configuration is an application service, but these tests need instances of
+    // their own
+    private static StauMetroConfig newConfig() throws ReflectiveOperationException {
+        final Constructor<StauMetroConfig> constructor = StauMetroConfig.class.getDeclaredConstructor();
+        constructor.setAccessible(true);
+        return constructor.newInstance();
+    }
+
+    private static String xml(StauMetroConfig state) {
+        return JDOMUtil.write(XmlSerializer.serialize(state));
+    }
+
+    // Serialized by the code of main at 046f75b, which returned the live state from getState
+    private static final String EXPECTED_XML = """
+            <StauMetroConfig>
+              <option name="selectedProfilePrebuilt" value="true" />
+              <layout>
+                <profile name="first">
+                  <metrics_layout>
+                    <tables>
+                      <table category="Method">
+                        <table_layout sort_column="2" ascending="false" sort_column_id="method.cc">
+                          <column_order>
+                            <c>@element</c>
+                            <c>method.cc</c>
+                            <c>method.loc</c>
+                          </column_order>
+                          <column_widths>
+                            <w>300</w>
+                            <w>61</w>
+                            <w>62</w>
+                          </column_widths>
+                        </table_layout>
+                      </table>
+                    </tables>
+                  </metrics_layout>
+                </profile>
+                <profile name="second">
+                  <metrics_layout>
+                    <tables>
+                      <table category="Class">
+                        <table_layout sort_column="0" ascending="true">
+                          <column_order>
+                            <c>@element</c>
+                          </column_order>
+                          <column_widths />
+                        </table_layout>
+                      </table>
+                    </tables>
+                  </metrics_layout>
+                </profile>
+              </layout>
+              <option name="selectedProfile" value="first" />
+              <option name="prebuilt" value="true" />
+              <option name="autoscroll" value="true" />
+              <option name="groupMetricsByAspect" value="false" />
+              <option name="showOnlyWarnings" value="true" />
+              <option name="language" value="ES" />
+            </StauMetroConfig>""";
+}

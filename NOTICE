@@ -1,0 +1,18 @@
+Stau Metro
+Copyright 2026 Stau Metro contributors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This product is based on MetricsReloaded
+(https://github.com/BasLeijdekkers/MetricsReloaded),
+Copyright 2005-2021 Sixth and Red River Software, Bas Leijdekkers,
+licensed under the Apache License, Version 2.0.
+
+Stau Metro started as a derivative of MetricsReloaded. Its source code has
+since been rewritten, but the following still derive from MetricsReloaded:
+its metric catalog (metric definitions and names), its profile and result
+model, its public class and API names, the format of its persisted settings,
+and parts of its user interface.
+
+Stau Metro is an independent project and is not affiliated with or endorsed
+by the authors of MetricsReloaded.

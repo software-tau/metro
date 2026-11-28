@@ -1,0 +1,105 @@
+package stau.metro.ui.charts;
+
+import com.intellij.ide.ui.LafManager;
+import com.intellij.ide.ui.LafManagerListener;
+import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.util.Disposer;
+import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import stau.metro.catalog.Direction;
+import stau.metro.i18n.StauLocale;
+import stau.metro.metrics.methods.MethodMetrics;
+import stau.metro.metrics.packages.PackageMetrics;
+import stau.metro.thresholds.Severity;
+
+import javax.swing.*;
+import java.time.LocalTime;
+import java.util.List;
+import java.util.Locale;
+
+public class ChartsDialogTest extends BasePlatformTestCase {
+
+    private static ChartElement element(String name, Double current, Double previous) {
+        return new ChartElement(name, current, previous, current == null ? Severity.NONE : Severity.OK,
+                previous == null ? Severity.NONE : Severity.OK);
+    }
+
+    private ChartsDialog open(ChartData data) {
+        return StauLocale.withOverride(Locale.ENGLISH, () -> new ChartsDialog(getProject(), data, name -> true, name -> null));
+    }
+
+    public void testCountMetricWithoutSnapshot() {
+        final ChartsDialog dialog = open(new ChartData(MethodMetrics.CYCLOMATIC_COMPLEXITY, Direction.HIGHER_IS_WORSE,
+                List.of(), false, List.of(element("a", 1.0, null), element("b", null, null))));
+        try {
+            assertEquals(List.of("Distribution", "Cumulative", "Concentration", "Map"), dialog.tabTitles());
+            assertEquals(0, dialog.selectedTab());
+            assertEquals("Elements in the table: 2 · without value: 1",
+                    StauLocale.withOverride(Locale.ENGLISH, dialog::contextLine));
+            assertTrue(dialog.getTitle(), dialog.getTitle().startsWith("Charts: Cyclomatic Complexity (method) · "));
+        } finally {
+            Disposer.dispose(dialog.getDisposable());
+        }
+    }
+
+    // G-08: the title says when the data it shows were taken
+    public void testTheTitleHasTheTimeOfTheData() {
+        final ChartData data = new ChartData(MethodMetrics.CYCLOMATIC_COMPLEXITY, Direction.HIGHER_IS_WORSE,
+                List.of(), false, List.of(element("a", 1.0, null)));
+        final ChartsDialog dialog = StauLocale.withOverride(Locale.ENGLISH,
+                () -> new ChartsDialog(getProject(), data, name -> true, name -> null, LocalTime.of(14, 32)));
+        try {
+            assertEquals("Charts: Cyclomatic Complexity (method) · 14:32", dialog.getTitle());
+        } finally {
+            Disposer.dispose(dialog.getDisposable());
+        }
+    }
+
+    public void testContextLineCountsOutOfScaleValues() {
+        final ChartsDialog dialog = open(new ChartData(MethodMetrics.CYCLOMATIC_COMPLEXITY, Direction.HIGHER_IS_WORSE,
+                List.of(), false, List.of(element("a", 1.0, null), element("b", 2.0, null), element("c", null, null)),
+                1));
+        try {
+            assertEquals("Elements in the table: 3 · out of scale (±∞): 1",
+                    StauLocale.withOverride(Locale.ENGLISH, dialog::contextLine));
+        } finally {
+            Disposer.dispose(dialog.getDisposable());
+        }
+    }
+
+    public void testSnapshotOpensOnChanges() {
+        final ChartsDialog dialog = open(new ChartData(MethodMetrics.CYCLOMATIC_COMPLEXITY, Direction.HIGHER_IS_WORSE,
+                List.of(), true, List.of(element("a", 3.0, 1.0))));
+        try {
+            assertEquals(List.of("Distribution", "Cumulative", "Concentration", "Changes", "Map"), dialog.tabTitles());
+            assertEquals(3, dialog.selectedTab());
+        } finally {
+            Disposer.dispose(dialog.getDisposable());
+        }
+    }
+
+    public void testThemeChangeRebuildsTheTabs() {
+        final ChartsDialog dialog = open(new ChartData(MethodMetrics.CYCLOMATIC_COMPLEXITY, Direction.HIGHER_IS_WORSE,
+                List.of(), false, List.of(element("a", 1.0, null), element("b", 4.0, null))));
+        try {
+            final JComponent before = dialog.tabContent(0);
+
+            ApplicationManager.getApplication().getMessageBus().syncPublisher(LafManagerListener.TOPIC)
+                    .lookAndFeelChanged(LafManager.getInstance());
+
+            assertNotSame(before, dialog.tabContent(0));
+            assertEquals(4, dialog.tabTitles().size());
+        } finally {
+            Disposer.dispose(dialog.getDisposable());
+        }
+    }
+
+    public void testRecursiveMetricOnlyHasChanges() {
+        final ChartsDialog dialog = open(new ChartData(PackageMetrics.LINES_OF_CODE_RECURSIVE,
+                Direction.NEUTRAL, List.of(), true, List.of(element("p", 10.0, 8.0))));
+        try {
+            assertEquals(List.of("Changes"), dialog.tabTitles());
+        } finally {
+            Disposer.dispose(dialog.getDisposable());
+        }
+    }
+}

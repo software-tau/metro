@@ -1,0 +1,43 @@
+package stau.metro.metrics;
+
+import junit.framework.TestCase;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+
+/**
+ * Every metric of golden/all-metric-values.txt has at least one value other than zero, so that a calculator which
+ * always returns 0 cannot pass the golden test unnoticed.
+ */
+public class GoldenNonZeroTest extends TestCase {
+
+    // metrics that cannot have a non-zero value over the fixture of AllMetricValuesGoldenTest, each with its reason
+    private static final Set<String> EXCEPTIONS = Set.of();
+
+    public void testEveryMetricHasANonZeroRow() throws IOException {
+        final Map<String, Boolean> nonZero = new TreeMap<>();
+        try (InputStream in = getClass().getResourceAsStream("/golden/all-metric-values.txt")) {
+            assertNotNull(in);
+            for (String line : new String(in.readAllBytes(), StandardCharsets.UTF_8).split("\n")) {
+                if (line.isBlank()) {
+                    continue;
+                }
+                final String[] f = line.split("\t");
+                final boolean isNonZero = Double.parseDouble(f[3]) != 0.0;
+                nonZero.merge(f[0] + " " + f[1], isNonZero, Boolean::logicalOr);
+            }
+        }
+        final Set<String> allZero = new TreeSet<>();
+        nonZero.forEach((metric, value) -> {
+            if (!value && !EXCEPTIONS.contains(metric)) {
+                allZero.add(metric);
+            }
+        });
+        assertTrue("Metrics whose golden rows are all zero: " + allZero, allZero.isEmpty());
+    }
+}

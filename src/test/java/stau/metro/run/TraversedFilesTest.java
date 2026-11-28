@@ -1,0 +1,50 @@
+package stau.metro.run;
+
+import com.intellij.analysis.AnalysisScope;
+import com.intellij.psi.JavaPsiFacade;
+import com.intellij.psi.PsiClass;
+import com.intellij.psi.PsiJavaFile;
+import com.intellij.psi.search.GlobalSearchScope;
+import stau.metro.testutil.MetricTestCase;
+
+import java.util.List;
+
+public class TraversedFilesTest extends MetricTestCase {
+
+    public void testSourceFileOfTheScopeIsTraversed() {
+        final PsiClass a = myFixture.addClass("public class A {}");
+
+        assertTrue(TraversedFiles.isTraversable(a.getContainingFile()));
+        assertTrue(TraversedFiles.isTraversed(new AnalysisScope(getProject()), a));
+    }
+
+    public void testFileOutsideTheScopeIsNotTraversed() {
+        final PsiClass a = myFixture.addClass("public class A {}");
+        final PsiClass b = myFixture.addClass("public class B {}");
+        final AnalysisScope scope = new AnalysisScope(getProject(), List.of(a.getContainingFile().getVirtualFile()));
+
+        assertTrue(TraversedFiles.isTraversed(scope, a));
+        assertFalse(TraversedFiles.isTraversed(scope, b));
+        assertTrue(TraversedFiles.isTraversable(b.getContainingFile()));
+    }
+
+    public void testJavaFileUnderAResourceRootIsNotTraversed() {
+        underResourceRoot("tpl/R.java", "package tpl; public class R {}", file -> {
+            final AnalysisScope scope = new AnalysisScope(getProject());
+            final PsiClass r = ((PsiJavaFile) file).getClasses()[0];
+
+            // the scope alone is not enough: it only looks at the content and its filter
+            assertTrue(scope.contains(file.getVirtualFile()));
+            assertFalse(TraversedFiles.isTraversable(file));
+            assertFalse(TraversedFiles.isTraversed(scope, r));
+        });
+    }
+
+    public void testCompiledClassIsNotTraversed() {
+        final PsiClass string = JavaPsiFacade.getInstance(getProject())
+                .findClass("java.lang.String", GlobalSearchScope.allScope(getProject()));
+        assertNotNull(string);
+
+        assertFalse(TraversedFiles.isTraversed(new AnalysisScope(getProject()), string));
+    }
+}
