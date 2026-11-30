@@ -16,6 +16,14 @@ local.properties
 *.iws
 out/
 
+# The Kotlin-off demo is an IntelliJ module that has to be committed with its project definition (never workspace.xml)
+!tools/kotlin-off/demo/*.iml
+!tools/kotlin-off/demo/.idea/
+tools/kotlin-off/demo/.idea/workspace.xml
+
+# Local agent instructions (not versioned)
+CLAUDE.local.md
+
 # OS
 .DS_Store
 Thumbs.db

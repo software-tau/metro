@@ -1,0 +1,7 @@
+// Gradle init script: makes runIde open the demo project at start-up (no change to the Stau Metro build files).
+// The demo path comes from the kotlinOffDemo property, which run-without-kotlin.sh passes with -P.
+allprojects {
+    tasks.matching { it.name == "runIde" }.configureEach {
+        args(providers.gradleProperty("kotlinOffDemo").get())
+    }
+}
