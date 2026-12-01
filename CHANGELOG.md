@@ -8,6 +8,12 @@
 
 ### Fixed
 
+## 0.1.1 - 2026-12-01
+
+### Changed
+
+- The plugin has its own icon, a gauge, in place of the platform template one.
+
 ## 0.1.0 - 2026-11-28
 
 ### Added

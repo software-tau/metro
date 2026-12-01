@@ -16,7 +16,7 @@ require(platformLine == "262" || platformLine == "263") { "platformLine must be 
 group = "stau.metro"
 // One artifact per platform line, 0.1.0-262 and 0.1.0-263: Marketplace does not accept the same version twice
 val baseVersion = "0.1.1"
-version = "$baseVersion-$platformLine-SNAPSHOT"
+version = "$baseVersion-$platformLine"
 
 repositories {
     mavenCentral()
