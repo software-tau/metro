@@ -11,6 +11,7 @@ import stau.metro.help.ThresholdTexts;
 import stau.metro.profile.MetricInstance;
 import stau.metro.thresholds.ThresholdResolver;
 
+import javax.swing.ListSelectionModel;
 import javax.swing.SwingConstants;
 import javax.swing.event.TableModelEvent;
 import javax.swing.table.TableCellRenderer;
@@ -19,8 +20,10 @@ import javax.swing.table.TableColumnModel;
 import java.awt.*;
 import java.awt.event.MouseEvent;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Supplier;
 
 /**
@@ -72,25 +75,46 @@ final class ResultsTable extends NavigatableTable {
         }
     }
 
-    // Selects again the elements that were selected before the rows were rebuilt, the lead last
+    // Selects again the elements that were selected before the rows were rebuilt, the lead last. One pass maps each
+    // element to its row, so the cost is linear in the rows; the rows are selected as contiguous ranges in one batch.
     private void reselectObjects() {
-        if (!(getModel() instanceof MetricTableModel model)) {
+        // The fields are still null while the JBTable constructor runs, and the model is not ours yet
+        if (!(getModel() instanceof MetricTableModel model) || selectedObjects == null || selectedObjects.isEmpty()) {
             return;
         }
-        for (String measured : selectedObjects) {
-            if (!measured.equals(leadObject)) {
-                select(model, measured);
+        final Set<String> wanted = new HashSet<>(selectedObjects);
+        final int rowCount = model.getElementRowCount();
+        final boolean[] selected = new boolean[rowCount];
+        int leadRow = -1;
+        for (int row = 0; row < rowCount; row++) {
+            final String measured = model.getMeasuredObjectAtRow(row);
+            if (measured != null && wanted.contains(measured)) {
+                selected[row] = true;
+                if (measured.equals(leadObject)) {
+                    leadRow = row;
+                }
             }
         }
-        if (leadObject != null && selectedObjects.contains(leadObject)) {
-            select(model, leadObject);
-        }
-    }
-
-    private void select(MetricTableModel model, String measured) {
-        final int row = model.getRowOfMeasuredObject(measured);
-        if (row >= 0) {
-            addRowSelectionInterval(row, row);
+        final ListSelectionModel selection = getSelectionModel();
+        selection.setValueIsAdjusting(true);
+        try {
+            int row = 0;
+            while (row < rowCount) {
+                if (!selected[row]) {
+                    row++;
+                    continue;
+                }
+                final int first = row;
+                while (row < rowCount && selected[row]) {
+                    row++;
+                }
+                selection.addSelectionInterval(first, row - 1);
+            }
+            if (leadRow >= 0) {
+                selection.addSelectionInterval(leadRow, leadRow);   // already selected: only becomes the lead
+            }
+        } finally {
+            selection.setValueIsAdjusting(false);
         }
     }
 

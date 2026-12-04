@@ -93,6 +93,7 @@
 - In a comparison, the cells of a new element start with `+` and those of a removed one with `−`, and their text
   has contrast on the change colour, so they no longer differ only by colour.
 - Spanish texts use "fichero", "biblioteca" and "una API" consistently, the chart tabs agree in gender, and the concentration summary uses the singular verb for one element.
+- Sorting a table with many selected rows no longer freezes the IDE: the selection is restored in linear time.
 
 ## 0.1.1 - 2026-12-01
 
