@@ -1,12 +1,17 @@
 package stau.metro.run;
 
 import com.intellij.analysis.AnalysisScope;
+import com.intellij.openapi.application.WriteAction;
+import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.JavaPsiFacade;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiJavaFile;
 import com.intellij.psi.search.GlobalSearchScope;
+import stau.metro.core.RunContext;
+import stau.metro.core.SimpleRunContext;
 import stau.metro.testutil.MetricTestCase;
 
+import java.io.IOException;
 import java.util.List;
 
 public class TraversedFilesTest extends MetricTestCase {
@@ -46,5 +51,28 @@ public class TraversedFilesTest extends MetricTestCase {
         assertNotNull(string);
 
         assertFalse(TraversedFiles.isTraversed(new AnalysisScope(getProject()), string));
+    }
+
+    public void testListHasTheTraversableFilesOfTheScopeOnceAndInOrder() throws IOException {
+        final VirtualFile a = myFixture.addClass("public class A {}").getContainingFile().getVirtualFile();
+        final VirtualFile b = myFixture.addClass("public class B {}").getContainingFile().getVirtualFile();
+        final VirtualFile bin = WriteAction.computeAndWait(() -> {
+            final VirtualFile file = a.getParent().createChildData(this, "data.bin");
+            file.setBinaryContent(new byte[]{0, 1, 2, 3, (byte) 0xFF});
+            return file;
+        });
+        final AnalysisScope scope = new AnalysisScope(getProject(), List.of(a, bin, b, a));
+
+        final List<VirtualFile> files = TraversedFiles.list(scope);
+
+        assertEquals(2, files.size());
+        assertTrue(files.toString(), files.containsAll(List.of(a, b)));
+    }
+
+    public void testTheContextListsTheFilesOnlyOnce() {
+        myFixture.addClass("public class A {}");
+        final RunContext context = new SimpleRunContext(getProject(), new AnalysisScope(getProject()));
+
+        assertSame(context.getTraversedFiles(), context.getTraversedFiles());
     }
 }

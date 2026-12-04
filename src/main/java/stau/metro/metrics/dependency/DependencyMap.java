@@ -15,7 +15,6 @@ import com.intellij.psi.PsiJavaFile;
 import com.intellij.psi.PsiManager;
 import com.intellij.psi.PsiPackage;
 import com.intellij.psi.util.PsiUtil;
-import com.intellij.util.Processor;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.core.DependencySink;
 import stau.metro.core.LanguageSupport;
@@ -90,11 +89,10 @@ public class DependencyMap implements DependencySink {
     private final ComponentGraph<PsiPackage> packageDependentComponents =
             new ComponentGraph<>(this::calculatePackageToPackageDependents);
 
-    /// Builds the dependency map over the scope of the run, whose files the runner has already collected, so this
-    /// adds no file scan. It is the computation of [#INPUT], and runs without read access (it must not be called
+    /// Builds the dependency map over the files that the run visits ([RunContext#getTraversedFiles], listed once per
+    /// run), so this adds no file scan. It is the computation of [#INPUT], and runs without read access (it must not be called
     /// from inside a read action): it takes a smart-mode read action per Java file, waiting for indexing, and
-    /// reports its progress to the indicator of the thread, if there is one. Only the files the main traversal would
-    /// visit ([TraversedFiles#isTraversable], with [TraversedFiles#generatedFilesLeftOutByTheScope]) are collected:
+    /// reports its progress to the indicator of the thread, if there is one. Of those files:
     /// each Java file, and each other file that a [LanguageSupport] handles, through that support. Another file is
     /// only read if a support
     /// [may handle][LanguageSupport#mayHandle] its type, so without any support registered, or without the files of
@@ -115,11 +113,8 @@ public class DependencyMap implements DependencySink {
         final DependencyMap dependencyMap = newMap.get();
         final FileCollector collector = new FileCollector(dependencyMap, context);
         try {
-            context.getScope().accept(collector);
-            // the generated sources, which the scope does not list, when the settings include them
-            for (VirtualFile generated : SmartReadAction.compute(context.getProject(),
-                    () -> TraversedFiles.generatedFilesLeftOutByTheScope(context.getScope()))) {
-                collector.process(generated);
+            for (VirtualFile virtualFile : context.getTraversedFiles()) {
+                collector.process(virtualFile);
             }
         } finally {
             collector.warnIfSeveralFailures();
@@ -127,44 +122,33 @@ public class DependencyMap implements DependencySink {
         return dependencyMap;
     }
 
-    /// Collects each Java file of the scope, and each file of a [LanguageSupport], into the map, one smart-mode read
+    /// Collects each Java file of the run, and each file of a [LanguageSupport], into the map, one smart-mode read
     /// action per file, and counts the files that fail.
-    private static final class FileCollector implements Processor<VirtualFile> {
+    private static final class FileCollector {
 
         private final DependencyMap dependencyMap;
         private final Project project;
         private final PsiManager psiManager;
         private final ProgressIndicator progressIndicator = ProgressManager.getInstance().getProgressIndicator();
-        private final int allFilesCount;
-        private int visited = 0;
         private int failures = 0;
-        private final Set<VirtualFile> collected = new HashSet<>();
 
         FileCollector(DependencyMap dependencyMap, RunContext context) {
             this.dependencyMap = dependencyMap;
             this.project = context.getProject();
             this.psiManager = PsiManager.getInstance(project);
-            this.allFilesCount = context.getScope().getFileCount();
         }
 
-        @Override
-        public boolean process(VirtualFile virtualFile) {
-            if (!collected.add(virtualFile)) {
-                return true; // a generated source that the scope listed too
-            }
+        void process(VirtualFile virtualFile) {
             if (progressIndicator != null) {
                 progressIndicator.setText(
                         MetroBundle.message("building.dependency.structure.progress.string",
                                 virtualFile.getName()));
-                progressIndicator.setFraction(Math.min(1.0, (double) visited / (double) allFilesCount));
             }
-            visited++;
             if (virtualFile.getFileType() == JavaFileType.INSTANCE) {
                 SmartReadAction.run(project, () -> collect(virtualFile));
             } else if (anySupportMayHandle(virtualFile)) {
                 SmartReadAction.run(project, () -> collectInLanguage(virtualFile));
             }
-            return true;
         }
 
         // by the type of the file, before any read action: a project without the files of a language pays nothing

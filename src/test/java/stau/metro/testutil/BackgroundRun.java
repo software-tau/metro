@@ -47,12 +47,18 @@ public final class BackgroundRun {
     /// @param indicator receives the indicator of the run, in the pooled thread, before the run starts
     public static Future<?> start(Project project, AnalysisScope scope, MetricsProfile profile, MetricsRun run,
                                   Consumer<ProgressIndicator> indicator) {
+        return start(project, scope, profile, run, new EmptyProgressIndicator(), indicator);
+    }
+
+    /// Like [#start(Project, AnalysisScope, MetricsProfile, MetricsRun, Consumer)], under the given indicator, so that
+    /// a test can observe the progress of the run.
+    public static Future<?> start(Project project, AnalysisScope scope, MetricsProfile profile, MetricsRun run,
+                                  ProgressIndicator progress, Consumer<ProgressIndicator> indicator) {
         final CompletableFuture<Object> future = new CompletableFuture<>();
         // read in the calling thread, as MetricsRunner.execute does in the EDT
         final List<Metric> metrics = MetricsRunner.enabledMetrics(profile);
         ApplicationManager.getApplication().executeOnPooledThread(() -> {
             try {
-                final ProgressIndicator progress = new EmptyProgressIndicator();
                 indicator.accept(progress);
                 ProgressManager.getInstance().runProcess(
                         () -> new MetricsRunner(project, scope).calculateMetrics(metrics, run),

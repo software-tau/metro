@@ -7,12 +7,12 @@ import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.progress.ProgressIndicator;
 import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.progress.Task;
+import com.intellij.openapi.project.DumbService;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.MessageType;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.wm.ToolWindowManager;
-import com.intellij.psi.PsiElementVisitor;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiManager;
 import org.jetbrains.annotations.Nls;
@@ -42,17 +42,20 @@ import java.util.stream.Collectors;
 ///
 /// **A run**, in the thread of the task, with the progress indicator of the task:
 ///
-/// 1. For each metric of the run, in the order of the profile: its [MetricPass] is created and the inputs the metric
+/// 1. The scope is traversed, once: its files are listed ([TraversedFiles#list]), which commits the documents, and
+///    the list is kept in the [RunContext] for the rest of the run, so the inputs that need the files reuse it.
+/// 2. For each enabled metric, in the order of the profile: its [MetricPass] is created and the inputs the metric
 ///    declares ([Metric#getInputs]) are computed ([MetricPass#prepare]). This is done outside any read action, so
 ///    an input may wait for indexing. A metric that fails here is left out.
-/// 2. Each pass begins ([MetricPass#begin]) in its own smart-mode read action, which waits for indexing. A metric
+/// 3. Each pass begins ([MetricPass#begin]) in its own smart-mode read action, which waits for indexing. A metric
 ///    that fails here is left out too. The metrics that began are the ones the run calculated
 ///    ([MetricsRun#getCalculatedMetrics]); if there are none, the run ends here.
-/// 3. The scope is traversed: its files are listed first ([AnalysisScope#accept], which commits the documents, and
-///    [TraversedFiles#generatedFilesLeftOutByTheScope]), and then, for each file that [TraversedFiles#isTraversable]
-///    accepts, every pass processes it
-///    ([MetricPass#processFile]) in a blocking smart-mode read action, once.
-/// 4. Each pass ends ([MetricPass#end]) in a smart-mode read action.
+/// 4. For each listed file, every pass processes it ([MetricPass#processFile]) in a blocking smart-mode read
+///    action, once.
+/// 5. Each pass ends ([MetricPass#end]) in a smart-mode read action.
+///
+/// **Progress.** Listing, preparing and ending show their own text and no fraction (an indeterminate bar); the
+/// traversal advances the bar by the files of the list, which are the ones it visits, and the run ends at 1.0.
 ///
 /// **The profile.** The metrics of a run are the ones the profile had enabled when [#execute] was called: it reads
 /// them there, in the EDT, where profiles are edited, and hands the task an unmodifiable copy. The task never reads the
@@ -205,8 +208,10 @@ public class MetricsRunner {
         final ProgressIndicator indicator = ProgressManager.getInstance().getProgressIndicator();
         // new for each run: the inputs the computations share live as long as it
         final RunContext context = new SimpleRunContext(project, scope);
-        indicator.setIndeterminate(false);
-        indicator.setText(MetroBundle.message("ui.progress.preparing"));
+        // the phases whose length is unknown show their text and no fraction; the traversal is the only one that
+        // advances the bar
+        indicator.setIndeterminate(true);
+        indicator.setText(MetroBundle.message("ui.progress.listing-files"));
         if (!isScopeValid()) {
             // A run without results, as if cancelled: the view keeps what it shows
             scopeLost = true;
@@ -215,16 +220,27 @@ public class MetricsRunner {
         }
         // The scope keeps the files it found the first time: an update must see the files created since then
         scope.invalidate();
-        final int numFiles = scope.getFileCount();
+        final List<VirtualFile> files = listFiles(context, indicator);
+        indicator.setText(MetroBundle.message("ui.progress.preparing"));
         final List<MetricPass> prepared = preparePasses(metrics, context, indicator);
         final List<MetricPass> passes = beginPasses(prepared, run, context, indicator);
         run.setCalculatedMetrics(passes.stream().map(MetricPass::metric).toList());
-        if (passes.isEmpty()) {
-            return;
+        if (!passes.isEmpty()) {
+            traverse(passes, files, run, indicator);
+            indicator.setIndeterminate(true);
+            indicator.setText(MetroBundle.message("ui.progress.collecting-results"));
+            endPasses(passes, run, indicator);
         }
-        traverse(passes, run, indicator, numFiles);
-        indicator.setText(MetroBundle.message("ui.progress.collecting-results"));
-        endPasses(passes, run, indicator);
+        indicator.setIndeterminate(false);
+        indicator.setFraction(1.0);
+    }
+
+    // The only traversal of the scope: the files that the run visits, listed once and shared with the inputs through
+    // the context. The platform lists them in smart mode, so it waits for indexing first.
+    private List<VirtualFile> listFiles(RunContext context, ProgressIndicator indicator) {
+        indicator.checkCanceled();
+        DumbService.getInstance(project).waitForSmartMode();
+        return context.getTraversedFiles();
     }
 
     // Step 1: the passes of the metrics, with their declared inputs computed, outside any read action
@@ -258,10 +274,14 @@ public class MetricsRunner {
         return passes;
     }
 
-    // Step 3: every pass processes each traversable file of the scope
-    private void traverse(List<MetricPass> passes, MetricsRun run, ProgressIndicator indicator, int numFiles) {
+    // Step 3: every pass processes each traversable file of the scope. The bar counts the listed files, which are the
+    // ones that are visited, so it reaches 1.0 with the last one; a file that is no longer traversable still counts.
+    private void traverse(List<MetricPass> passes, List<VirtualFile> files, MetricsRun run,
+                          ProgressIndicator indicator) {
+        indicator.setIndeterminate(false);
+        indicator.setFraction(0.0);
         int visitedFiles = 0;
-        for (VirtualFile virtualFile : traversableFiles()) {
+        for (VirtualFile virtualFile : files) {
             indicator.checkCanceled();
             SmartReadAction.run(project, () -> {
                 final PsiFile file = virtualFile.isValid() ? PsiManager.getInstance(project).findFile(virtualFile) : null;
@@ -270,27 +290,8 @@ public class MetricsRunner {
                 }
             });
             visitedFiles++;
-            // the generated sources the scope does not count can take it past its count
-            indicator.setFraction(Math.min(1.0, (double) visitedFiles / (double) numFiles));
+            indicator.setFraction((double) visitedFiles / (double) files.size());
         }
-    }
-
-    // The files of the scope, only listed: the platform visits each file in a read action that it cancels and starts
-    // again when a write action comes, so a pass that had processed the file would see it twice. The generated
-    // sources, which the scope does not list, are added when the settings include them; the traversal checks them
-    private Set<VirtualFile> traversableFiles() {
-        final Set<VirtualFile> files = new LinkedHashSet<>();
-        scope.accept(new PsiElementVisitor() {
-            @Override
-            public void visitFile(@NotNull PsiFile file) {
-                super.visitFile(file);
-                if (TraversedFiles.isTraversable(file)) {
-                    files.add(file.getVirtualFile());
-                }
-            }
-        });
-        files.addAll(SmartReadAction.compute(project, () -> TraversedFiles.generatedFilesLeftOutByTheScope(scope)));
-        return files;
     }
 
     private void processFile(PsiFile file, List<MetricPass> passes, MetricsRun run, ProgressIndicator indicator) {

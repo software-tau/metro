@@ -94,6 +94,8 @@
   has contrast on the change colour, so they no longer differ only by colour.
 - Spanish texts use "fichero", "biblioteca" and "una API" consistently, the chart tabs agree in gender, and the concentration summary uses the singular verb for one element.
 - Sorting a table with many selected rows no longer freezes the IDE: the selection is restored in linear time.
+- The progress bar of a calculation counts only the files it visits, so it reaches 100%; listing the files, preparing
+  and collecting the results show their own text, and the scope is traversed once instead of three times.
 
 ## 0.1.1 - 2026-12-01
 

@@ -10,12 +10,15 @@ import com.intellij.openapi.roots.ProjectRootManager;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiCompiledElement;
 import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiElementVisitor;
 import com.intellij.psi.PsiFile;
+import com.intellij.psi.PsiManager;
 import com.intellij.psi.search.GlobalSearchScope;
 import com.intellij.psi.search.SearchScope;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.settings.StauMetroConfig;
 
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -30,6 +33,42 @@ import java.util.Set;
 public final class TraversedFiles {
 
     private TraversedFiles() {
+    }
+
+    /// The files that a run over the scope visits: those of the scope that [#isTraversable] accepts, plus the generated
+    /// sources that [#generatedFilesLeftOutByTheScope] adds and [#isTraversable] accepts, each once and in the order of
+    /// the scope. It traverses the scope, which commits the documents and parses each file, so a run calls it once
+    /// and shares the list. The files are only listed, not processed: the platform visits each file in a read action
+    /// that it cancels and starts again when a write action comes, so a pass that had processed the file would see it
+    /// twice. It takes its own read actions, so it must not be called inside one, and it checks for cancellation at
+    /// each file.
+    ///
+    /// @param scope the scope of the run
+    public static @NotNull List<VirtualFile> list(@NotNull AnalysisScope scope) {
+        final Set<VirtualFile> files = new LinkedHashSet<>();
+        scope.accept(new PsiElementVisitor() {
+            @Override
+            public void visitFile(@NotNull PsiFile file) {
+                super.visitFile(file);
+                ProgressManager.checkCanceled();
+                if (isTraversable(file)) {
+                    files.add(file.getVirtualFile());
+                }
+            }
+        });
+        final Project project = scope.getProject();
+        for (VirtualFile generated : SmartReadAction.compute(project, () -> generatedFilesLeftOutByTheScope(scope))) {
+            ProgressManager.checkCanceled();
+            if (!files.contains(generated) && SmartReadAction.compute(project, () -> isTraversableFile(project, generated))) {
+                files.add(generated);
+            }
+        }
+        return new ArrayList<>(files);
+    }
+
+    private static boolean isTraversableFile(@NotNull Project project, @NotNull VirtualFile virtualFile) {
+        final PsiFile file = virtualFile.isValid() ? PsiManager.getInstance(project).findFile(virtualFile) : null;
+        return file != null && isTraversable(file);
     }
 
     /// Whether the main traversal of a run visits this file, leaving its scope aside: a source file (not compiled,
