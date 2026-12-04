@@ -74,19 +74,29 @@ public class MethodCallMap {
     }
 
     private Calls callsOf(PsiMethod method) {
+        return callsOf(method, new HashSet<>());
+    }
+
+    // `visiting` holds the methods whose ancestors are being merged, so that broken code with a cycle in the
+    // hierarchy (class A extends B, class B extends A) ends: a method met again counts with its own calls only
+    private Calls callsOf(PsiMethod method, Set<PsiMethod> visiting) {
         final SmartPointerManager manager = SmartPointerManager.getInstance(method.getProject());
         final SmartPsiElementPointer<PsiMethod> pointer = manager.createSmartPsiElementPointer(method);
         // get and put, not computeIfAbsent: calculateCalls calls callsOf again for the super methods, and a nested
         // insertion makes HashMap.computeIfAbsent throw ConcurrentModificationException
         Calls calls = callsPerMethod.get(pointer);
         if (calls == null) {
-            calls = calculateCalls(method);
+            if (!visiting.add(method)) {
+                return directCalls(method);
+            }
+            calls = calculateCalls(method, visiting);
+            visiting.remove(method);
             callsPerMethod.put(pointer, calls);
         }
         return calls;
     }
 
-    private Calls calculateCalls(final PsiMethod method) {
+    private Calls calculateCalls(final PsiMethod method, final Set<PsiMethod> visiting) {
         final Calls direct = directCalls(method);
         Set<Long> allCalls = null;
         Set<Long> testCalls = null;
@@ -97,7 +107,7 @@ public class MethodCallMap {
                 // calls to JDK or library methods (Object.toString(), Runnable.run()...) say nothing about this one
                 continue;
             }
-            final Calls ancestorCalls = callsOf(ancestorMethod);
+            final Calls ancestorCalls = callsOf(ancestorMethod, visiting);
             if (allCalls == null) {
                 allCalls = new HashSet<>(direct.all());
                 testCalls = new HashSet<>(direct.test());

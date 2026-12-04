@@ -34,6 +34,62 @@ public class NumTimesCalledTest extends MetricTestCase {
         assertEquals(0.0, values.get("B.c"));
     }
 
+    public void testCyclicInheritanceStillGivesValues() {
+        final Map<String, Double> values = calculate(MethodMetrics.NUM_TIMES_CALLED,
+                """
+                class A extends B {
+                    void m() {}
+                }
+                """,
+                """
+                class B extends A {
+                    void m() {}
+                }
+                """,
+                """
+                class C {
+                    void use(A a, B b) { a.m(); b.m(); b.m(); }
+                }
+                """);
+        assertNotNull(values.get("A.m"));
+        assertNotNull(values.get("B.m"));
+        assertEquals(0.0, values.get("C.use"));
+    }
+
+    public void testCyclicInterfacesAndLongerCyclesStillGiveValues() {
+        final Map<String, Double> values = calculate(MethodMetrics.NUM_TIMES_CALLED,
+                """
+                interface I extends J {
+                    void m();
+                }
+                """,
+                """
+                interface J extends I {
+                    void m();
+                }
+                """,
+                """
+                class X extends Y implements I {
+                    public void m() {}
+                }
+                """,
+                """
+                class Y extends Z {
+                    public void m() {}
+                }
+                """,
+                """
+                class Z extends X {
+                    public void m() {}
+                    void use(X x, I i) { x.m(); i.m(); }
+                }
+                """);
+        assertNotNull(values.get("X.m"));
+        assertNotNull(values.get("Y.m"));
+        assertNotNull(values.get("Z.m"));
+        assertNotNull(values.get("I.m"));
+    }
+
     public void testCountsCallsThroughProjectSupertypesButNotLibraryOnes() {
         final Map<String, Double> values = calculate(MethodMetrics.NUM_TIMES_CALLED,
                 """

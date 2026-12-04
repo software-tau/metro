@@ -31,6 +31,7 @@
   local classes written there have rows of their own, as in Java (`p.Screen$1.changed(String?)`). For Kotlin this
   changes the method values, `class.wmc`, `ocavg`, `ocmax`, `osavg`, `osmax`, `opavg` and `rfc`, and the method count
   and the total and average cyclomatic complexity of packages, modules and the project.
+- Number of times called no longer fails on code with a cyclic class hierarchy (class A extends B, class B extends A).
 
 ## 0.1.1 - 2026-12-01
 
