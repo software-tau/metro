@@ -26,6 +26,12 @@ public class LeftEllipsisTest extends TestCase {
         assertEquals("…ext(Int)", LeftEllipsis.fit("p.KKt.String.ext(Int)", 12, String::length));
     }
 
+    public void testDotsInsideAQualifierAreNotCutPoints() {
+        assertEquals("…Util [app.main]", LeftEllipsis.fit("com.acme.Util [app.main]", 17, String::length));
+        assertEquals("…app.main]", LeftEllipsis.fit("com.acme.Util [app.main]", 10, String::length));
+        assertEquals("…m() [app.main]", LeftEllipsis.fit("com.acme.Util.m() [app.main]", 16, String::length));
+    }
+
     public void testNothingFits() {
         assertEquals("…", LeftEllipsis.fit("abc", 0, String::length));
     }

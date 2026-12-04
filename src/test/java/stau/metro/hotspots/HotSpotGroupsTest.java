@@ -57,6 +57,17 @@ public class HotSpotGroupsTest extends TestCase {
         assertNull(ownerOf("p.KKt.String.ext(Int)", types));
     }
 
+    public void testAQualifiedMethodBelongsToTheClassWithItsQualifier() {
+        final Set<String> types = Set.of("p.A [app]", "p.A [lib]", "p.B");
+        assertEquals("p.A [lib]", ownerOf("p.A.m() [lib]", types));
+        assertEquals("p.A [app, src]", ownerOf("p.A.m() [app, src]", Set.of("p.A [app, src]")));
+        assertEquals("p.B", ownerOf("p.B.m()", types));
+        // a method without a clash does not tell which of the two classes it is in
+        assertNull(ownerOf("p.A.n()", types));
+        assertNull(ownerOf("p.B.m() [lib]", types));
+        assertEquals("m()", nameIn("p.A.m() [lib]", "p.A [lib]"));
+    }
+
     public void testTheOwnerIsLookedForBeforeTheFirstParenthesis() {
         final Set<String> types = Set.of("p.C", "p.C.m(a", "p.C.(Int) -> Unit");
         assertEquals("p.C", ownerOf("p.C.m(a.B)", types));

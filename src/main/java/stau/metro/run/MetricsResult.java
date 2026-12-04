@@ -26,6 +26,11 @@ import java.util.function.Predicate;
 ///
 /// The rows are the measured objects, in the order of their names, so that a run does not depend on the order the
 /// elements were traversed; the metrics are in the order they were first posted. Not thread-safe.
+///
+/// **Elements with the same name.** A run asks [#keyFor] for the key of each class, interface or method it records,
+/// with the origin of the element: two elements of different origins with the same key (a class in two modules)
+/// get a row each, with a qualified key ([RowKeys]), and the row recorded first is renamed when the second one comes.
+/// Values posted directly ([#postValue], a snapshot) are filed under the key given.
 public class MetricsResult {
 
     // Each key as first posted, in the order of the rows: every metric of an element shares that one instance
@@ -33,6 +38,10 @@ public class MetricsResult {
     private final Map<Metric, Map<String, Fraction>> values = new LinkedHashMap<>();
     private final Map<String, SmartPsiElementPointer<?>> pointers = new HashMap<>();
     private final Map<String, Object> originals = new HashMap<>();
+    // The origin of the element of each plain key given to keyFor, while only one origin has it
+    private final Map<String, RowOrigin> origins = new HashMap<>();
+    // The plain keys that elements of several origins share, with the qualified key of each origin
+    private final Map<String, Map<RowOrigin, String>> clashes = new HashMap<>();
 
     public void postValue(Metric metric, String measured, double value) {
         postValue(metric, measured, value, 1.0);
@@ -42,6 +51,79 @@ public class MetricsResult {
         final String key = canonicalKey(measured);
         keys.putIfAbsent(key, key);
         values.computeIfAbsent(metric, m -> new LinkedHashMap<>()).put(key, new Fraction(numerator, denominator));
+    }
+
+    /// The key to file the values of an element under, given its plain key (a qualified name, a signature) and
+    /// where it is declared: the plain key while no element of another origin has had it; the key qualified with the
+    /// origin otherwise, and then the rows already filed under the plain key, or under a qualifier that no longer
+    /// tells them apart, are renamed (values, element and original) to their new qualified key.
+    ///
+    /// @param origin `null` if not known: the element goes with the row the key names, the first one on a clash
+    @NotNull
+    String keyFor(@NotNull String key, @Nullable RowOrigin origin) {
+        Map<RowOrigin, String> clash = clashes.get(key);
+        if (origin == null) {
+            return clash == null ? key : clash.values().iterator().next();
+        }
+        if (clash == null) {
+            final RowOrigin known = origins.putIfAbsent(key, origin);
+            if (known == null || known.equals(origin)) {
+                return key;
+            }
+            origins.remove(key);
+            clash = new LinkedHashMap<>();
+            clash.put(known, key);
+            clashes.put(key, clash);
+        } else {
+            final String qualified = clash.get(origin);
+            if (qualified != null) {
+                return qualified;
+            }
+        }
+        final List<RowOrigin> all = new ArrayList<>(clash.keySet());
+        all.add(origin);
+        final Map<RowOrigin, String> qualifiers = RowKeys.qualifiers(all);
+        final Map<String, String> renames = new HashMap<>();
+        for (Map.Entry<RowOrigin, String> entry : clash.entrySet()) {
+            final String qualified = RowKeys.qualified(key, qualifiers.get(entry.getKey()));
+            if (!qualified.equals(entry.getValue())) {
+                renames.put(entry.getValue(), qualified);
+                entry.setValue(qualified);
+            }
+        }
+        final String qualified = RowKeys.qualified(key, qualifiers.get(origin));
+        clash.put(origin, qualified);
+        renameRows(renames);
+        return qualified;
+    }
+
+    // Moves each row to its new key, all of them at once, so that a new key may be the old key of another row
+    private void renameRows(Map<String, String> renames) {
+        final List<String> renamed = new ArrayList<>(renames.size());
+        for (Map.Entry<String, String> rename : renames.entrySet()) {
+            if (keys.remove(rename.getKey()) != null) {
+                renamed.add(rename.getValue());
+            }
+        }
+        for (String key : renamed) {
+            keys.put(key, key);
+        }
+        for (Map<String, Fraction> ofMetric : values.values()) {
+            moveEntries(ofMetric, renames);
+        }
+        moveEntries(pointers, renames);
+        moveEntries(originals, renames);
+    }
+
+    private static <V> void moveEntries(Map<String, V> map, Map<String, String> renames) {
+        final Map<String, V> moved = new HashMap<>();
+        for (Map.Entry<String, String> rename : renames.entrySet()) {
+            final V value = map.remove(rename.getKey());
+            if (value != null) {
+                moved.put(rename.getValue(), value);
+            }
+        }
+        map.putAll(moved);
     }
 
     String canonicalKey(String measured) {

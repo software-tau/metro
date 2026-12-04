@@ -38,6 +38,10 @@
   changes the method values, `class.wmc`, `ocavg`, `ocmax`, `osavg`, `osmax`, `opavg` and `rfc`, and the method count
   and the total and average cyclomatic complexity of packages, modules and the project.
 - Number of times called no longer fails on code with a cyclic class hierarchy (class A extends B, class B extends A).
+- Two classes, interfaces or methods with the same qualified name in different modules, or in different source roots
+  of one module, no longer share a row: each has its own, named after its module (and its source root when that is
+  needed), as in `com.acme.Util [app]`, in the table, the snapshot and the export. Elements without a namesake keep
+  their key, so older snapshots still compare.
 
 ## 0.1.1 - 2026-12-01
 

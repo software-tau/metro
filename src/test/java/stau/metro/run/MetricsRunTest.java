@@ -145,6 +145,29 @@ public class MetricsRunTest extends BasePlatformTestCase {
         assertNotSame(key, run.methodKey(method));
     }
 
+    public void testElementsOfTwoFilesRecordedUnderOneKeyGetARowEach() {
+        // the path of a language measure, which gives the key: two declarations of one source root
+        final PsiClass first = ((PsiJavaFile) myFixture.addFileToProject("a/X.java", "class X { }")).getClasses()[0];
+        final PsiClass second = ((PsiJavaFile) myFixture.addFileToProject("b/X.java", "class X { }")).getClasses()[0];
+        final Metric metric = ClassMetrics.LINES_OF_CODE;
+        final MetricsRun run = new MetricsRun();
+
+        run.record(metric, "p.X", first, 1.0, 1.0);
+        run.record(metric, "p.X", first, 2.0, 1.0);
+        assertEquals(List.of("p.X"), List.of(run.getResults(MetricLevel.CLASS).getMeasuredObjects()));
+        run.record(metric, "p.X", second, 3.0, 1.0);
+
+        final MetricsResult results = run.getResults(MetricLevel.CLASS);
+        final String module = getModule().getName();
+        final String firstKey = "p.X [" + module + ", src, a/X.java]";
+        final String secondKey = "p.X [" + module + ", src, b/X.java]";
+        assertEquals(List.of(firstKey, secondKey), List.of(results.getMeasuredObjects()));
+        assertEquals(2.0, results.getValueForMetric(metric, firstKey));
+        assertEquals(3.0, results.getValueForMetric(metric, secondKey));
+        assertSame(first, results.getElementForMeasuredObject(firstKey));
+        assertSame(second, results.getElementForMeasuredObject(secondKey));
+    }
+
     private static MetricsRun runOf(String projectName, String scopeName) {
         final MetricsRun run = new MetricsRun();
         run.setProjectName(projectName);

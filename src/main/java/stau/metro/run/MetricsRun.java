@@ -51,6 +51,9 @@ public class MetricsRun implements ResultSink {
     // the signatures of the methods of the file in progress, computed once for all their metrics; only that file is kept
     private @Nullable PsiFile signatureFile = null;
     private final Map<PsiMethod, String> signatures = new HashMap<>();
+    // the origin of the elements of the last file recorded, computed once for all of them
+    private @Nullable PsiFile originFile = null;
+    private @Nullable RowOrigin fileOrigin = null;
 
     public MetricsRun() {
         final MetricLevel[] levels = MetricLevel.values();
@@ -72,8 +75,13 @@ public class MetricsRun implements ResultSink {
     /// name is ignored, as [ResultSink] says. The element is kept (as a smart pointer for PSI) so that the view can
     /// navigate to it.
     ///
+    /// A class, interface or method whose key another one of a different file already has (the same class in two
+    /// modules) gets a row of its own: the keys of both are qualified with where each is declared, as
+    /// [MetricsResult#keyFor] says; the rows without a clash keep their plain key.
+    ///
     /// A PSI element is read, so the call comes from inside a read action, as the computations do; the signature of
-    /// a method is computed once for all the metrics of its file ([#forgetCurrentFile] drops it).
+    /// a method, and the origin of the elements of a file, are computed once for all the metrics of its file
+    /// ([#forgetCurrentFile] drops them).
     ///
     /// @throws IllegalArgumentException if the element is not of the type of the level of the metric
     @Override
@@ -102,16 +110,23 @@ public class MetricsRun implements ResultSink {
         if (key == null) {
             return;
         }
-        results.postValue(metric, key, numerator, denominator);
-        if (element instanceof PsiElement psi) {
-            results.setElementForMeasuredObject(key, psi);
-        } else if (element instanceof Module || element instanceof FileType) {
-            results.setOriginalForMeasuredObject(key, element);
+        if (level == MetricLevel.PACKAGE) {
+            // one row for the package, whichever modules it spans
+            results.postValue(metric, key, numerator, denominator);
+            results.setElementForMeasuredObject(key, (PsiElement) element);
+        } else if (element instanceof PsiElement psi) {
+            post(results, metric, key, psi, numerator, denominator);
+        } else {
+            results.postValue(metric, key, numerator, denominator);
+            if (element instanceof Module || element instanceof FileType) {
+                results.setOriginalForMeasuredObject(key, element);
+            }
         }
     }
 
     /// Files the value under the key the caller gives and keeps the element (as a smart pointer) for navigation, as
-    /// [#record(Metric, Object, double, double)] does once it has the key.
+    /// [#record(Metric, Object, double, double)] does once it has the key, qualifying it as that method does if an
+    /// element of another file has it too.
     ///
     /// @throws IllegalArgumentException if the metric is not a method, class or interface metric
     @Override
@@ -122,9 +137,27 @@ public class MetricsRun implements ResultSink {
             throw new IllegalArgumentException(metric.getId() + " is a " + level
                     + " metric: only method, class and interface values are recorded under a given key");
         }
-        final MetricsResult results = getResults(level);
-        results.postValue(metric, key, numerator, denominator);
-        results.setElementForMeasuredObject(key, element);
+        post(getResults(level), metric, key, element, numerator, denominator);
+    }
+
+    // Files the value of a class, interface or method under its key, qualified if another element has it too
+    private void post(MetricsResult results, Metric metric, String key, PsiElement element,
+                      double numerator, double denominator) {
+        final String rowKey = results.keyFor(key, originOf(element));
+        results.postValue(metric, rowKey, numerator, denominator);
+        results.setElementForMeasuredObject(rowKey, element);
+    }
+
+    private @Nullable RowOrigin originOf(@NotNull PsiElement element) {
+        final PsiFile file = element.getContainingFile();
+        if (file == null) {
+            return RowOrigin.of(element);
+        }
+        if (file != originFile) {
+            originFile = file;
+            fileOrigin = RowOrigin.of(element);
+        }
+        return fileOrigin;
     }
 
     String methodKey(@NotNull PsiMethod method) {
@@ -136,10 +169,13 @@ public class MetricsRun implements ResultSink {
         return signatures.computeIfAbsent(method, MethodSignatures::of);
     }
 
-    // Drops the signatures kept for the file in progress, so that no PSI of it stays reachable from the run.
+    // Drops the signatures and the origin kept for the file in progress, so that no PSI of it stays reachable from
+    // the run.
     void forgetCurrentFile() {
         signatureFile = null;
         signatures.clear();
+        originFile = null;
+        fileOrigin = null;
     }
 
     /// The values of one level; empty, never `null`, if the run has none.

@@ -1,5 +1,7 @@
 package stau.metro.run;
 
+import com.intellij.psi.PsiClass;
+import com.intellij.psi.PsiJavaFile;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricDefinition;
@@ -42,6 +44,73 @@ public class MetricsResultTest extends BasePlatformTestCase {
         assertSame(first, results.canonicalKey(new String("A.m()")));
         assertSame(first, results.getMeasuredObjects()[0]);
         assertEquals(2.0, results.getValueForMetric(MethodMetrics.LINES_OF_CODE, "A.m()"));
+    }
+
+    private static RowOrigin origin(String module) {
+        return new RowOrigin("temp:///" + module + "/p/A.java", module, "src", "p/A.java");
+    }
+
+    public void testAnElementOfTheSameOriginKeepsThePlainKey() {
+        final MetricsResult results = new MetricsResult();
+
+        assertEquals("p.A", results.keyFor("p.A", origin("app")));
+        assertEquals("p.A", results.keyFor("p.A", origin("app")));
+        assertEquals("p.A", results.keyFor("p.A", null));
+    }
+
+    public void testASecondOriginQualifiesBothRows() {
+        final MetricsResult results = new MetricsResult();
+        final Metric loc = ClassMetrics.LINES_OF_CODE;
+        results.postValue(loc, results.keyFor("p.A", origin("app")), 10.0);
+        results.postValue(loc, results.keyFor("p.B", origin("app")), 5.0);
+
+        final String lib = results.keyFor("p.A", origin("lib"));
+        results.postValue(loc, lib, 20.0);
+
+        assertEquals("p.A [lib]", lib);
+        assertEquals(List.of("p.A [app]", "p.A [lib]", "p.B"), List.of(results.getMeasuredObjects()));
+        assertEquals(10.0, results.getValueForMetric(loc, "p.A [app]"));
+        assertEquals(20.0, results.getValueForMetric(loc, "p.A [lib]"));
+        assertNull(results.getValueForMetric(loc, "p.A"));
+        // later values of each element go to its own row; one whose origin is unknown goes to the first
+        assertEquals("p.A [app]", results.keyFor("p.A", origin("app")));
+        assertEquals("p.A [lib]", results.keyFor("p.A", origin("lib")));
+        assertEquals("p.A [app]", results.keyFor("p.A", null));
+    }
+
+    public void testAThirdOriginInAModuleAlreadySeenRenamesItsRow() {
+        final MetricsResult results = new MetricsResult();
+        final Metric loc = ClassMetrics.LINES_OF_CODE;
+        final RowOrigin main = new RowOrigin("temp:///app/main/p/A.java", "app", "main", "p/A.java");
+        final RowOrigin test = new RowOrigin("temp:///app/test/p/A.java", "app", "test", "p/A.java");
+        results.postValue(loc, results.keyFor("p.A", main), 1.0);
+        results.postValue(loc, results.keyFor("p.A", origin("lib")), 2.0);
+
+        results.postValue(loc, results.keyFor("p.A", test), 3.0);
+
+        assertEquals(List.of("p.A [app, main]", "p.A [app, test]", "p.A [lib]"),
+                List.of(results.getMeasuredObjects()));
+        assertEquals(1.0, results.getValueForMetric(loc, "p.A [app, main]"));
+        assertEquals(3.0, results.getValueForMetric(loc, "p.A [app, test]"));
+        assertEquals(2.0, results.getValueForMetric(loc, "p.A [lib]"));
+    }
+
+    public void testARenamedRowKeepsItsElementAndItsOtherMetrics() {
+        final PsiClass aClass = ((PsiJavaFile) myFixture.addFileToProject("p/A.java", "package p; class A { }"))
+                .getClasses()[0];
+        final MetricsResult results = new MetricsResult();
+        final String app = results.keyFor("p.A", origin("app"));
+        results.postValue(ClassMetrics.LINES_OF_CODE, app, 1.0);
+        results.postValue(ClassMetrics.NUM_OPERATIONS_ADDED, app, 4.0);
+        results.setElementForMeasuredObject(app, aClass);
+
+        results.keyFor("p.A", origin("lib"));
+
+        assertEquals(4.0, results.getValueForMetric(ClassMetrics.NUM_OPERATIONS_ADDED, "p.A [app]"));
+        assertSame(aClass, results.getElementForMeasuredObject("p.A [app]"));
+        assertNull(results.getElementForMeasuredObject("p.A"));
+        // nothing was posted for lib yet
+        assertEquals(List.of("p.A [app]"), List.of(results.getMeasuredObjects()));
     }
 
     public void testMissingValueDoesNotRaiseWarning() {

@@ -4,6 +4,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.core.MetricLevel;
 import stau.metro.run.MetricsRun;
+import stau.metro.run.RowKeys;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -46,26 +47,36 @@ public final class HotSpotGroups {
 
     /**
      * @return the longest prefix of the key that is one of the types and is followed by '.' or '$', looked for
-     * before the first '(' of the key; null when there is none
+     * before the first '(' of the key; null when there is none. The key of a method with a qualifier
+     * ({@link RowKeys}) looks for a type with the same qualifier: {@code p.A.m() [app]} is in {@code p.A [app]}; a
+     * method whose key has none is not in a type whose key has one.
      */
     public static @Nullable String ownerOf(@NotNull String methodKey, @NotNull Set<String> types) {
         if (types.isEmpty()) {
             return null;
         }
-        final int parenthesis = methodKey.indexOf('(');
-        final int end = parenthesis < 0 ? methodKey.length() : parenthesis;
+        final String plain = RowKeys.plain(methodKey);
+        final String qualifier = RowKeys.qualifierOf(methodKey);
+        final int parenthesis = plain.indexOf('(');
+        final int end = parenthesis < 0 ? plain.length() : parenthesis;
         for (int i = end - 1; i > 0; i--) {
-            final char c = methodKey.charAt(i);
-            if ((c == '.' || c == '$') && types.contains(methodKey.substring(0, i))) {
-                return methodKey.substring(0, i);
+            final char c = plain.charAt(i);
+            if (c == '.' || c == '$') {
+                final String owner = plain.substring(0, i) + qualifier;
+                if (types.contains(owner)) {
+                    return owner;
+                }
             }
         }
         return null;
     }
 
-    /** @return the key without its owner and the '.' after it; a '$' is kept: "sign(Request)", "$1.m()" */
+    /**
+     * @return the key without its owner and the '.' after it, and without the qualifier they share; a '$' is kept:
+     * "sign(Request)", "$1.m()"
+     */
     public static @NotNull String nameIn(@NotNull String methodKey, @NotNull String owner) {
-        final String rest = methodKey.substring(owner.length());
+        final String rest = RowKeys.plain(methodKey).substring(RowKeys.plain(owner).length());
         return rest.startsWith(".") ? rest.substring(1) : rest;
     }
 

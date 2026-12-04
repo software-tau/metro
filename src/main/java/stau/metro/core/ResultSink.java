@@ -24,7 +24,9 @@ import org.jetbrains.annotations.NotNull;
 /// An element that is not of the type of the level of the metric is a programming error: the implementation
 /// throws an [IllegalArgumentException] and records nothing. An element that is no longer valid is the caller's
 /// responsibility; the sink does not check for it. A class or interface without a qualified name (an anonymous
-/// one) has no key to file the value under, so the sink records neither a value nor an element for it.
+/// one) has no key to file the value under, so the sink records neither a value nor an element for it. Two classes,
+/// interfaces or methods of different files with the same key (the same class in two modules) are two rows: the
+/// sink tells them apart by their file.
 public interface ResultSink {
 
     /// Records the value of the metric for the element, replacing any value recorded before for that element.
@@ -45,7 +47,8 @@ public interface ResultSink {
     /// Records a value under a key the caller gives, for a row whose element is not a `PsiMethod` or a `PsiClass`.
     ///
     /// Used by a [LanguageMeasure], whose rows are declarations of another language. The value replaces any value
-    /// recorded before under that key for the metric, and the element is kept so that the view can navigate to it.
+    /// recorded before under that key for the metric by an element of the same file, and the element is kept so that
+    /// the view can navigate to it.
     /// A plain value is recorded as `value / 1`.
     ///
     /// @throws IllegalArgumentException if the metric is not a method, class or interface metric

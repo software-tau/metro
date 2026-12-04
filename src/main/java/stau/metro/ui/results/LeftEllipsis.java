@@ -1,6 +1,7 @@
 package stau.metro.ui.results;
 
 import org.jetbrains.annotations.NotNull;
+import stau.metro.run.RowKeys;
 
 import java.util.function.ToIntFunction;
 
@@ -14,15 +15,16 @@ final class LeftEllipsis {
 
     /**
      * @return the text when it fits in the width; otherwise "…" and the longest end of it that fits, which starts
-     * right after a '.' of the part before the first '(' when such an end fits, and at any character when not;
-     * "…" alone when nothing fits
+     * right after a '.' of the part before the first '(' and before the qualifier of a key ({@link RowKeys}) when
+     * such an end fits, and at any character when not; "…" alone when nothing fits
      */
     static @NotNull String fit(@NotNull String text, int width, @NotNull ToIntFunction<String> widthOf) {
         if (widthOf.applyAsInt(text) <= width) {
             return text;
         }
+        final int qualifier = RowKeys.qualifierStart(text);
         final int parenthesis = text.indexOf('(');
-        final int end = parenthesis < 0 ? text.length() : parenthesis;
+        final int end = parenthesis < 0 || parenthesis > qualifier ? qualifier : parenthesis;
         for (int dot = text.indexOf('.'); dot >= 0 && dot < end; dot = text.indexOf('.', dot + 1)) {
             final String cut = ELLIPSIS + text.substring(dot + 1);
             if (widthOf.applyAsInt(cut) <= width) {
