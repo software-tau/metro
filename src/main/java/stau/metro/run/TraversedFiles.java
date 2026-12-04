@@ -13,7 +13,6 @@ import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiElementVisitor;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiManager;
-import com.intellij.psi.search.GlobalSearchScope;
 import com.intellij.psi.search.SearchScope;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.settings.StauMetroConfig;
@@ -149,10 +148,9 @@ public final class TraversedFiles {
                 && searchScopeOf(scope).contains(file));
     }
 
-    // What the scope covers, generated sources included, narrowed by its filter as AnalysisScope#contains does
+    // What the scope covers, generated sources included. The filter that AnalysisScope#contains also applies is left
+    // out: reading it is internal API, and no scope of a run has one (only the platform's Run Inspection by Name sets it)
     private static @NotNull SearchScope searchScopeOf(@NotNull AnalysisScope scope) {
-        final SearchScope searchScope = scope.toSearchScope();
-        final GlobalSearchScope filter = scope.getFilter();
-        return filter == null ? searchScope : searchScope.intersectWith(filter);
+        return scope.toSearchScope();
     }
 }

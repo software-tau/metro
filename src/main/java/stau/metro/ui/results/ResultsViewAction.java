@@ -4,6 +4,7 @@ import com.intellij.openapi.actionSystem.ActionUpdateThread;
 import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.actionSystem.Presentation;
+import com.intellij.openapi.actionSystem.ex.ActionUtil;
 import com.intellij.openapi.project.Project;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
@@ -13,7 +14,8 @@ import stau.metro.i18n.MetroBundle;
 /// An action of the toolbar of the results, registered in plugin.xml by id so that it can have a keyboard shortcut and
 /// be found with Find Action. It runs the toolbar action of the view in the selected tab of the tool window, and is
 /// disabled when there is none. The toolbar actions hold the state of their view, so they cannot be registered
-/// themselves.
+/// themselves; they are updated and run through [ActionUtil], since only the platform may call `update` and
+/// `actionPerformed`.
 public abstract class ResultsViewAction extends AnAction {
 
     private final String id;
@@ -34,7 +36,7 @@ public abstract class ResultsViewAction extends AnAction {
         final MetricsView view = selectedView(event);
         presentation.setEnabled(view != null);
         if (view != null) {
-            targetIn(view).update(event);
+            ActionUtil.updateAction(targetIn(view), event);
         }
     }
 
@@ -42,7 +44,7 @@ public abstract class ResultsViewAction extends AnAction {
     public void actionPerformed(@NotNull AnActionEvent event) {
         final MetricsView view = selectedView(event);
         if (view != null) {
-            targetIn(view).actionPerformed(event);
+            ActionUtil.performAction(targetIn(view), event);
         }
     }
 
