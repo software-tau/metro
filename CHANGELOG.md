@@ -78,6 +78,8 @@
 - The toolbar buttons that follow the selection in the editor and show only the rows that exceed a threshold now
   follow a change of the plugin language in an open results tab, and every action of the plugin declares its update
   thread, so the IDE log no longer reports plugin errors for them.
+- The warning shown when comparing with a snapshot of another origin escapes the scope and project names read from
+  the file, so a name such as `R&D` or one with markup shows as written.
 
 ## 0.1.1 - 2026-12-01
 
