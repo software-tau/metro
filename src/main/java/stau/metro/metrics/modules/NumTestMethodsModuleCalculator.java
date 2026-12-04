@@ -1,6 +1,5 @@
 package stau.metro.metrics.modules;
 
-import com.intellij.psi.JavaRecursiveElementWalkingVisitor;
 import com.intellij.psi.PsiElementVisitor;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiMethod;
@@ -8,6 +7,7 @@ import org.jetbrains.annotations.NotNull;
 import stau.metro.core.Metric;
 import stau.metro.metrics.aggregate.RowCountAccumulator;
 import stau.metro.metrics.psi.JUnitElements;
+import stau.metro.metrics.psi.JavaWalkingVisitor;
 
 /// The test methods per module. A file of any type gives its module a row, so a module without Java files has 0.
 final class NumTestMethodsModuleCalculator extends RowCountAccumulator {
@@ -24,7 +24,7 @@ final class NumTestMethodsModuleCalculator extends RowCountAccumulator {
 
     @Override
     protected PsiElementVisitor createVisitor() {
-        return new JavaRecursiveElementWalkingVisitor() {
+        return new JavaWalkingVisitor() {
             @Override
             public void visitMethod(@NotNull PsiMethod method) {
                 super.visitMethod(method);

@@ -7,6 +7,7 @@ import stau.metro.core.Measurement;
 import stau.metro.core.MethodMeasure;
 import stau.metro.core.RunContext;
 import stau.metro.metrics.psi.ConstantExpressions;
+import stau.metro.metrics.psi.JavaWalkingVisitor;
 import stau.metro.metrics.psi.MethodTraits;
 
 /// The expressions of the method, sub-expressions, lambdas and local and anonymous classes included. An expression
@@ -24,7 +25,7 @@ class NumExpressionsCalculator implements MethodMeasure {
         out.value(visitor.expressions);
     }
 
-    private static final class Visitor extends JavaRecursiveElementWalkingVisitor {
+    private static final class Visitor extends JavaWalkingVisitor {
 
         private int expressions = 0;
 

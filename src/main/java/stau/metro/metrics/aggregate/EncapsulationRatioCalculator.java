@@ -1,6 +1,5 @@
 package stau.metro.metrics.aggregate;
 
-import com.intellij.psi.JavaRecursiveElementWalkingVisitor;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiElementVisitor;
 import com.intellij.psi.PsiModifier;
@@ -8,6 +7,7 @@ import org.jetbrains.annotations.NotNull;
 import stau.metro.core.Metric;
 import stau.metro.metrics.dependency.ClassReferenceCache;
 import stau.metro.metrics.psi.ClassTraits;
+import stau.metro.metrics.psi.JavaWalkingVisitor;
 import stau.metro.metrics.psi.TestSources;
 
 import java.util.function.BiPredicate;
@@ -25,7 +25,7 @@ public final class EncapsulationRatioCalculator extends RowRatioAccumulator {
 
     @Override
     protected PsiElementVisitor createVisitor() {
-        return new JavaRecursiveElementWalkingVisitor() {
+        return new JavaWalkingVisitor() {
             @Override
             public void visitClass(@NotNull PsiClass aClass) {
                 super.visitClass(aClass);

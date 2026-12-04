@@ -6,6 +6,7 @@ import stau.metro.core.Measurement;
 import stau.metro.core.MethodMeasure;
 import stau.metro.core.RunContext;
 import stau.metro.metrics.psi.ControlFlow;
+import stau.metro.metrics.psi.JavaWalkingVisitor;
 import stau.metro.metrics.psi.MethodTraits;
 
 class NumBranchStatementsCalculator implements MethodMeasure {
@@ -20,7 +21,7 @@ class NumBranchStatementsCalculator implements MethodMeasure {
         out.value(visitor.branchStatements);
     }
 
-    private static class Visitor extends JavaRecursiveElementWalkingVisitor {
+    private static class Visitor extends JavaWalkingVisitor {
 
         private int branchStatements = 0;
 

@@ -1,6 +1,5 @@
 package stau.metro.metrics.aggregate;
 
-import com.intellij.psi.JavaRecursiveElementWalkingVisitor;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiDocCommentOwner;
 import com.intellij.psi.PsiElementVisitor;
@@ -10,6 +9,7 @@ import com.intellij.psi.PsiMethod;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.core.Metric;
 import stau.metro.metrics.psi.ClassTraits;
+import stau.metro.metrics.psi.JavaWalkingVisitor;
 
 /**
  * The share of the counted classes (neither anonymous nor local), or of the fields or methods of counted classes
@@ -47,7 +47,7 @@ public final class PercentJavadocedCalculator extends RowRatioAccumulator {
         return containingClass != null && !ClassTraits.isAnonymousOrLocal(containingClass);
     }
 
-    private class Visitor extends JavaRecursiveElementWalkingVisitor {
+    private class Visitor extends JavaWalkingVisitor {
 
         @Override
         public void visitJavaFile(@NotNull PsiJavaFile file) {

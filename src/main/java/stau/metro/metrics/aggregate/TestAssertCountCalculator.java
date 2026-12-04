@@ -1,12 +1,12 @@
 package stau.metro.metrics.aggregate;
 
-import com.intellij.psi.JavaRecursiveElementWalkingVisitor;
 import com.intellij.psi.PsiElementVisitor;
 import com.intellij.psi.PsiJavaFile;
 import com.intellij.psi.PsiMethodCallExpression;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.core.Metric;
 import stau.metro.metrics.psi.JUnitElements;
+import stau.metro.metrics.psi.JavaWalkingVisitor;
 
 /**
  * The JUnit assertion calls per package, module or project. Every Java file gives its package or module a row; the
@@ -20,7 +20,7 @@ public final class TestAssertCountCalculator extends RowCountAccumulator {
 
     @Override
     protected PsiElementVisitor createVisitor() {
-        return new JavaRecursiveElementWalkingVisitor() {
+        return new JavaWalkingVisitor() {
             @Override
             public void visitJavaFile(@NotNull PsiJavaFile file) {
                 counts.addRows(file);

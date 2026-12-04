@@ -5,6 +5,7 @@ import org.jetbrains.annotations.NotNull;
 import stau.metro.core.Measurement;
 import stau.metro.core.MethodMeasure;
 import stau.metro.core.RunContext;
+import stau.metro.metrics.psi.JavaWalkingVisitor;
 import stau.metro.metrics.psi.MethodTraits;
 
 // a call is a call expression or a non-array new; a method reference is not one (DesignComplexityCalculator: it is)
@@ -20,7 +21,7 @@ class NumMethodCallsCalculator implements MethodMeasure {
         out.value(visitor.calls);
     }
 
-    private static class Visitor extends JavaRecursiveElementWalkingVisitor {
+    private static class Visitor extends JavaWalkingVisitor {
 
         private int calls = 0;
 

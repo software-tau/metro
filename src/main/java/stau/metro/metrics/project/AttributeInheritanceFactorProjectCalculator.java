@@ -11,6 +11,7 @@ import stau.metro.metrics.StagedCount;
 import stau.metro.metrics.StagedSet;
 import stau.metro.metrics.VisitingAccumulator;
 import stau.metro.metrics.psi.ClassTraits;
+import stau.metro.metrics.psi.JavaWalkingVisitor;
 
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -34,7 +35,7 @@ class AttributeInheritanceFactorProjectCalculator extends VisitingAccumulator {
 
     @Override
     protected PsiElementVisitor createVisitor() {
-        return new JavaRecursiveElementWalkingVisitor() {
+        return new JavaWalkingVisitor() {
             @Override
             public void visitClass(@NotNull PsiClass aClass) {
                 super.visitClass(aClass);

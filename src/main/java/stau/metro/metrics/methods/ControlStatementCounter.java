@@ -2,12 +2,13 @@ package stau.metro.metrics.methods;
 
 import com.intellij.psi.*;
 import org.jetbrains.annotations.NotNull;
+import stau.metro.metrics.psi.JavaWalkingVisitor;
 
 /**
  * Counts the control statements of what it visits: if, do, continue, break, for, foreach, switch label, switch
  * statement and expression, switch rule, yield, synchronized, try and while.
  */
-class ControlStatementCounter extends JavaRecursiveElementWalkingVisitor {
+class ControlStatementCounter extends JavaWalkingVisitor {
 
     protected int controlStatements = 0;
 

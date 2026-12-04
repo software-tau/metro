@@ -20,6 +20,7 @@ import stau.metro.metrics.StagedSet;
 import stau.metro.metrics.VisitingAccumulator;
 import stau.metro.metrics.psi.ClassMembers;
 import stau.metro.metrics.psi.ClassTraits;
+import stau.metro.metrics.psi.JavaWalkingVisitor;
 
 /// The method inheritance factor (MOOD): the methods that the named classes inherit, over the methods they declare
 /// plus those they inherit. Only methods of ancestors whose source is in the project are inherited. The classes of
@@ -37,7 +38,7 @@ class MethodInheritanceFactorProjectCalculator extends VisitingAccumulator {
 
     @Override
     protected PsiElementVisitor createVisitor() {
-        return new JavaRecursiveElementWalkingVisitor() {
+        return new JavaWalkingVisitor() {
             @Override
             public void visitClass(@NotNull PsiClass aClass) {
                 super.visitClass(aClass);

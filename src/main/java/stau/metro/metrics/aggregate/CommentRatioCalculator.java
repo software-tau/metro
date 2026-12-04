@@ -4,10 +4,10 @@ import com.intellij.psi.PsiComment;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiElementVisitor;
 import com.intellij.psi.PsiFile;
-import com.intellij.psi.PsiRecursiveElementWalkingVisitor;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.core.Metric;
 import stau.metro.metrics.psi.LineCounts;
+import stau.metro.metrics.psi.PsiWalkingVisitor;
 
 /**
  * The lines of the comments over all the lines of every file, of any language, per package, module or project. Every
@@ -21,7 +21,7 @@ public final class CommentRatioCalculator extends RowRatioAccumulator {
 
     @Override
     protected PsiElementVisitor createVisitor() {
-        return new PsiRecursiveElementWalkingVisitor() {
+        return new PsiWalkingVisitor() {
             @Override
             public void visitFile(@NotNull PsiFile file) {
                 ratios.addRows(file);

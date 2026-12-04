@@ -7,6 +7,7 @@ import stau.metro.core.Measurement;
 import stau.metro.core.RunContext;
 import stau.metro.metrics.psi.ClassMembers;
 import stau.metro.metrics.psi.ClassTraits;
+import stau.metro.metrics.psi.JavaWalkingVisitor;
 
 import java.util.Arrays;
 import java.util.HashSet;
@@ -26,7 +27,7 @@ class ResponseForClassCalculator implements ClassMeasure {
         out.value(response.size());
     }
 
-    private static class Visitor extends JavaRecursiveElementWalkingVisitor {
+    private static class Visitor extends JavaWalkingVisitor {
 
         private final PsiClass root;
         private final Set<PsiElement> response;

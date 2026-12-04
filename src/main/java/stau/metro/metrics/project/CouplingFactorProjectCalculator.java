@@ -10,6 +10,7 @@ import stau.metro.metrics.StagedSet;
 import stau.metro.metrics.VisitingAccumulator;
 import stau.metro.metrics.dependency.DependencyMap;
 import stau.metro.metrics.psi.ClassTraits;
+import stau.metro.metrics.psi.JavaWalkingVisitor;
 
 /// The coupling factor (MOOD): the ordered pairs of named classes of the scope in which the first depends on the
 /// second, over all the ordered pairs of distinct classes. Depending on an ancestor is not coupling.
@@ -26,7 +27,7 @@ class CouplingFactorProjectCalculator extends VisitingAccumulator {
 
     @Override
     protected PsiElementVisitor createVisitor() {
-        return new JavaRecursiveElementWalkingVisitor() {
+        return new JavaWalkingVisitor() {
             @Override
             public void visitClass(@NotNull PsiClass aClass) {
                 super.visitClass(aClass);

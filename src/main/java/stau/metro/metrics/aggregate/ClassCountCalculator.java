@@ -1,12 +1,12 @@
 package stau.metro.metrics.aggregate;
 
-import com.intellij.psi.JavaRecursiveElementWalkingVisitor;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiElementVisitor;
 import com.intellij.psi.PsiEnumConstantInitializer;
 import com.intellij.psi.PsiTypeParameter;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.core.Metric;
+import stau.metro.metrics.psi.JavaWalkingVisitor;
 
 /**
  * The number of classes of a {@link ClassKind} per package, module or project. Every class counted (type parameters
@@ -27,7 +27,7 @@ public final class ClassCountCalculator extends RowCountAccumulator {
         return new Visitor();
     }
 
-    private class Visitor extends JavaRecursiveElementWalkingVisitor {
+    private class Visitor extends JavaWalkingVisitor {
 
         @Override
         public void visitClass(@NotNull PsiClass aClass) {

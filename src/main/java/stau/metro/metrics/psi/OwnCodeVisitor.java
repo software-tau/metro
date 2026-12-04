@@ -1,6 +1,5 @@
 package stau.metro.metrics.psi;
 
-import com.intellij.psi.JavaRecursiveElementWalkingVisitor;
 import com.intellij.psi.PsiClass;
 import org.jetbrains.annotations.NotNull;
 
@@ -13,13 +12,13 @@ import org.jetbrains.annotations.NotNull;
 /// depth, is never visited, so it counts only for that class; the code of the anonymous and local classes that lie
 /// inside the class counts for it (and, if they are inside a nested class with a row, for that one).
 ///
-/// The walk uses no recursion, so a deep tree does not overflow the stack; a subclass that overrides a `visit` method
-/// runs what follows `super` before the children of the element, not after them.
+/// The walk is a [JavaWalkingVisitor], so a deep tree does not overflow the stack; a subclass that overrides a `visit`
+/// method runs what follows `super` before the children of the element, not after them.
 ///
 /// An instance is for one traversal, of one class: create a new one for each class. It keeps the class it started
-/// on, so it is not thread-safe. It runs on the thread and inside the read action of the caller of `accept`, does
-/// not check for cancellation and does not catch anything: what the subclass throws reaches the caller.
-public abstract class OwnCodeVisitor extends JavaRecursiveElementWalkingVisitor {
+/// on, so it is not thread-safe. It runs on the thread and inside the read action of the caller of `accept`, checks
+/// for cancellation as it walks and does not catch anything: what the subclass throws reaches the caller.
+public abstract class OwnCodeVisitor extends JavaWalkingVisitor {
 
     private boolean started = false;
 

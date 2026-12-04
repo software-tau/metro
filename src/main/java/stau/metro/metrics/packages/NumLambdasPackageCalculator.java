@@ -1,12 +1,12 @@
 package stau.metro.metrics.packages;
 
-import com.intellij.psi.JavaRecursiveElementWalkingVisitor;
 import com.intellij.psi.PsiElementVisitor;
 import com.intellij.psi.PsiJavaFile;
 import com.intellij.psi.PsiLambdaExpression;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.core.Metric;
 import stau.metro.metrics.aggregate.RowCountAccumulator;
+import stau.metro.metrics.psi.JavaWalkingVisitor;
 
 final class NumLambdasPackageCalculator extends RowCountAccumulator {
 
@@ -16,7 +16,7 @@ final class NumLambdasPackageCalculator extends RowCountAccumulator {
 
     @Override
     protected PsiElementVisitor createVisitor() {
-        return new JavaRecursiveElementWalkingVisitor() {
+        return new JavaWalkingVisitor() {
             @Override
             public void visitJavaFile(@NotNull PsiJavaFile file) {
                 counts.addRows(file);

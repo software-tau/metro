@@ -3,6 +3,7 @@ package stau.metro.metrics.dependency;
 import com.intellij.psi.*;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.metrics.psi.ClassTraits;
+import stau.metro.metrics.psi.JavaWalkingVisitor;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -24,9 +25,9 @@ import java.util.Deque;
 /// Compiled classes, type parameters, anonymous and local classes, the classes inside them and the class itself are no
 /// dependencies. Imports and documentation comments name classes without using them, and add nothing.
 ///
-/// One collector visits one file (or element); it runs inside the read action of the build of the map. The walk uses
-/// no recursion, so a deep tree (a chain of thousands of calls) does not overflow the stack.
-final class DependencyCollector extends JavaRecursiveElementWalkingVisitor {
+/// One collector visits one file (or element); it runs inside the read action of the build of the map. The walk is a
+/// [JavaWalkingVisitor], so a deep tree (a chain of thousands of calls) does not overflow the stack.
+final class DependencyCollector extends JavaWalkingVisitor {
 
     private final DependencyMap map;
     // The dependent classes being visited, innermost first; the first is the dependent of what is found

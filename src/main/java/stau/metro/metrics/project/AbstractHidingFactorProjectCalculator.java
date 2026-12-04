@@ -1,6 +1,5 @@
 package stau.metro.metrics.project;
 
-import com.intellij.psi.JavaRecursiveElementWalkingVisitor;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiMember;
@@ -16,6 +15,7 @@ import stau.metro.metrics.VisitingAccumulator;
 import stau.metro.metrics.dependency.InheritorMap;
 import stau.metro.metrics.psi.ClassTraits;
 import stau.metro.metrics.psi.ElementLocation;
+import stau.metro.metrics.psi.JavaWalkingVisitor;
 
 import java.util.List;
 import java.util.Set;
@@ -124,7 +124,7 @@ abstract class AbstractHidingFactorProjectCalculator extends VisitingAccumulator
     }
 
     /// Visits the classes of the population and counts them; a subclass adds the member visit.
-    protected class ClassVisitor extends JavaRecursiveElementWalkingVisitor {
+    protected class ClassVisitor extends JavaWalkingVisitor {
 
         @Override
         public void visitClass(@NotNull PsiClass aClass) {

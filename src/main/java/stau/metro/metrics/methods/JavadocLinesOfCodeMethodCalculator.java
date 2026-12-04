@@ -1,12 +1,12 @@
 package stau.metro.metrics.methods;
 
-import com.intellij.psi.JavaRecursiveElementWalkingVisitor;
 import com.intellij.psi.PsiMethod;
 import com.intellij.psi.javadoc.PsiDocComment;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.core.Measurement;
 import stau.metro.core.MethodMeasure;
 import stau.metro.core.RunContext;
+import stau.metro.metrics.psi.JavaWalkingVisitor;
 import stau.metro.metrics.psi.LineCounts;
 
 class JavadocLinesOfCodeMethodCalculator implements MethodMeasure {
@@ -18,7 +18,7 @@ class JavadocLinesOfCodeMethodCalculator implements MethodMeasure {
         out.value(visitor.javadocLines);
     }
 
-    private static class Visitor extends JavaRecursiveElementWalkingVisitor {
+    private static class Visitor extends JavaWalkingVisitor {
 
         private int javadocLines = 0;
 

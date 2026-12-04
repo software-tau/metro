@@ -4,6 +4,7 @@ import com.intellij.psi.*;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.metrics.psi.CodeText;
 import stau.metro.metrics.psi.ConstantExpressions;
+import stau.metro.metrics.psi.JavaWalkingVisitor;
 import stau.metro.metrics.psi.MethodSignatures;
 
 import java.util.HashSet;
@@ -25,9 +26,9 @@ import java.util.Set;
 /// ([CodeText#withoutLayout]), so that `MAX + 1` and `MAX+1` are the same operand and reformatting the code does not
 /// change the measures.
 ///
-/// The walk uses no recursion, so a deep tree (a chain of thousands of calls) does not overflow the stack. An instance
-/// is for one traversal.
-public class HalsteadVisitor extends JavaRecursiveElementWalkingVisitor {
+/// The walk is a [JavaWalkingVisitor], so a deep tree (a chain of thousands of calls) does not overflow the stack. An
+/// instance is for one traversal.
+public class HalsteadVisitor extends JavaWalkingVisitor {
 
     private final Set<String> operators = new HashSet<>();
     private final Set<String> operands = new HashSet<>();

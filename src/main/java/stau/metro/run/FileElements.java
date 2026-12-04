@@ -1,6 +1,5 @@
 package stau.metro.run;
 
-import com.intellij.psi.JavaRecursiveElementWalkingVisitor;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
@@ -9,6 +8,7 @@ import com.intellij.psi.PsiMethod;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.core.LanguageSupport;
+import stau.metro.metrics.psi.JavaWalkingVisitor;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -84,8 +84,8 @@ public final class FileElements {
         }
         final List<PsiMethod> foundMethods = new ArrayList<>();
         final List<PsiClass> foundClasses = new ArrayList<>();
-        // A walk without recursion: a field initializer may hold a chain of thousands of calls
-        file.accept(new JavaRecursiveElementWalkingVisitor() {
+        // A walk that does not overflow the stack: a field initializer may hold a chain of thousands of calls
+        file.accept(new JavaWalkingVisitor() {
             @Override
             public void visitMethod(@NotNull PsiMethod method) {
                 // Not into the body: a method declared there is part of this one, and a class declared there is

@@ -5,6 +5,7 @@ import org.jetbrains.annotations.NotNull;
 import stau.metro.core.Metric;
 import stau.metro.metrics.aggregate.RowRatioAccumulator;
 import stau.metro.metrics.psi.LineCounts;
+import stau.metro.metrics.psi.PsiWalkingVisitor;
 
 class CommentRatioFileTypeCalculator extends RowRatioAccumulator {
 
@@ -17,7 +18,7 @@ class CommentRatioFileTypeCalculator extends RowRatioAccumulator {
         return new Visitor();
     }
 
-    private class Visitor extends PsiRecursiveElementWalkingVisitor {
+    private class Visitor extends PsiWalkingVisitor {
 
         @Override
         public void visitFile(@NotNull PsiFile file) {

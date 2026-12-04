@@ -14,6 +14,7 @@ import stau.metro.metrics.StagedSet;
 import stau.metro.metrics.VisitingAccumulator;
 import stau.metro.metrics.dependency.InheritorMap;
 import stau.metro.metrics.psi.ClassMembers;
+import stau.metro.metrics.psi.JavaWalkingVisitor;
 import stau.metro.run.TraversedFiles;
 
 /// The polymorphism factor (MOOD): the actual overrides over the possible ones. A method that overrides a method of
@@ -35,7 +36,7 @@ class PolymorphismFactorProjectCalculator extends VisitingAccumulator {
 
     @Override
     protected PsiElementVisitor createVisitor() {
-        return new JavaRecursiveElementWalkingVisitor() {
+        return new JavaWalkingVisitor() {
             @Override
             public void visitClass(@NotNull PsiClass aClass) {
                 super.visitClass(aClass);
