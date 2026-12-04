@@ -2,6 +2,13 @@ package stau.metro.ui.results;
 
 import junit.framework.TestCase;
 import stau.metro.run.MetricsRun;
+import stau.metro.run.SnapshotFile;
+import stau.metro.run.SnapshotReading;
+
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.stream.IntStream;
 
 public class DiffSnapshotActionTest extends TestCase {
 
@@ -31,5 +38,55 @@ public class DiffSnapshotActionTest extends TestCase {
     public void testUnknownNamesShowAQuestionMark() {
         final String message = DiffSnapshotAction.otherOriginMessage(run(null, null), run("S", "P"));
         assertTrue(message, message.contains("?"));
+    }
+
+    private static SnapshotReading reading(List<String> unknown, int unidentified, Map<String, Integer> discarded) {
+        return new SnapshotReading(new MetricsRun(), null, null, unknown, unidentified, discarded);
+    }
+
+    public void testACompleteReadingHasNoMessages() {
+        assertEquals(List.of(), DiffSnapshotAction.readingMessages(reading(List.of(), 0, Map.of())));
+    }
+
+    // The Kotlin-off scenario: the metrics of the language that is not enabled are named
+    public void testUnknownMetricsAreNamedAndEscaped() {
+        final List<String> messages = DiffSnapshotAction.readingMessages(
+                reading(List.of("kotlin.a", "kotlin.<b>"), 0, Map.of()));
+        assertEquals(1, messages.size());
+        assertTrue(messages.get(0), messages.get(0).contains("kotlin.a, kotlin.&lt;b&gt;"));
+        assertFalse(messages.get(0), messages.get(0).contains("<b>"));
+    }
+
+    public void testDiscardedValuesAreCountedPerMetricAndUnidentifiedEntriesToo() {
+        final List<String> messages = DiffSnapshotAction.readingMessages(
+                reading(List.of(), 2, new TreeMap<>(Map.of("m.x", 3, "m.y", 1))));
+        assertEquals(2, messages.size());
+        assertTrue(messages.get(0), messages.get(0).contains("2"));
+        assertTrue(messages.get(1), messages.get(1).contains("m.x (3), m.y (1)"));
+    }
+
+    public void testALongListOfMetricsIsCut() {
+        final List<String> ids = IntStream.range(0, 10).mapToObj(i -> "k." + i).toList();
+        final String message = DiffSnapshotAction.readingMessages(reading(ids, 0, Map.of())).get(0);
+        assertTrue(message, message.contains("k.5"));
+        assertFalse(message, message.contains("k.6"));
+        assertTrue(message, message.contains("4 more"));
+    }
+
+    public void testTheMessageOfAFutureFormatNamesTheFormats() {
+        final SnapshotReading reading = new SnapshotReading(null, SnapshotReading.Failure.UNSUPPORTED_FORMAT, "7",
+                List.of(), 0, Map.of());
+        final String message = DiffSnapshotAction.failureMessage(reading, "/x/a.met");
+        assertTrue(message, message.contains("/x/a.met"));
+        assertTrue(message, message.contains("format 7"));
+        assertTrue(message, message.contains("format " + SnapshotFile.FORMAT));
+    }
+
+    public void testTheMessageOfAnUnreadableFileNamesIt() {
+        final String message = DiffSnapshotAction.failureMessage(
+                new SnapshotReading(null, SnapshotReading.Failure.UNREADABLE, null, List.of(), 0, Map.of()),
+                "/x/a.met");
+        assertTrue(message, message.contains("/x/a.met"));
+        assertFalse(message, message.contains("format"));
     }
 }

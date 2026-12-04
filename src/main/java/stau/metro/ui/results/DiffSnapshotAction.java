@@ -22,11 +22,16 @@ import org.jetbrains.annotations.Nullable;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.run.MetricsRun;
 import stau.metro.run.SnapshotFile;
+import stau.metro.run.SnapshotReading;
 
 import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 
 class DiffSnapshotAction extends DumbAwareAction {
+
+    private static final int MAX_LISTED = 6;
 
     private final MetricsView view;
     private final Project project;
@@ -55,35 +60,74 @@ class DiffSnapshotAction extends DumbAwareAction {
         }
         final File file = VfsUtilCore.virtualToIoFile(selected);
         new Task.Backgroundable(project, MetroBundle.message("snapshot.read.progress")) {
-            private MetricsRun snapshot = null;
+            private SnapshotReading reading = null;
 
             @Override
             public void run(@NotNull ProgressIndicator indicator) {
-                snapshot = SnapshotFile.read(file);
+                reading = SnapshotFile.read(file);
             }
 
             @Override
             public void onSuccess() {
+                final MetricsRun snapshot = reading.run();
                 if (snapshot == null) {
-                    Messages.showErrorDialog(project,
-                            MetroBundle.message("snapshot.read.failed", file.getPath()),
+                    Messages.showErrorDialog(project, failureMessage(reading, file.getPath()),
                             MetroBundle.message("ui.snapshot.compare-action"));
                     return;
                 }
                 final MetricsRun current = view.getCurrentRun();
                 view.reloadAsDiff(snapshot);
-                warnIfOtherOrigin(current, snapshot);
+                warn(current, snapshot, reading);
             }
         }.queue();
     }
 
-    // A warning, not a refusal: comparing another scope can be deliberate
-    private void warnIfOtherOrigin(@Nullable MetricsRun current, @NotNull MetricsRun snapshot) {
-        if (current == null || current.sameOriginAs(snapshot)) {
-            return;
+    // One balloon for all the warnings. They are warnings, not refusals: the comparison is shown anyway, and
+    // comparing another scope can be deliberate
+    private void warn(@Nullable MetricsRun current, @NotNull MetricsRun snapshot, @NotNull SnapshotReading reading) {
+        final List<String> lines = new ArrayList<>(readingMessages(reading));
+        if (current != null && !current.sameOriginAs(snapshot)) {
+            lines.add(otherOriginMessage(current, snapshot));
         }
-        ToolWindowManager.getInstance(project).notifyByBalloon(MetricsView.TOOL_WINDOW_ID,
-                MessageType.WARNING, otherOriginMessage(current, snapshot));
+        if (!lines.isEmpty()) {
+            ToolWindowManager.getInstance(project).notifyByBalloon(MetricsView.TOOL_WINDOW_ID,
+                    MessageType.WARNING, String.join("<br>", lines));
+        }
+    }
+
+    // The dialog reads plain text
+    static @Nls String failureMessage(@NotNull SnapshotReading reading, @NotNull String path) {
+        return reading.failure() == SnapshotReading.Failure.UNSUPPORTED_FORMAT
+                ? MetroBundle.message("snapshot.read.unsupported-format", path,
+                Objects.toString(reading.format(), "?"), SnapshotFile.FORMAT)
+                : MetroBundle.message("snapshot.read.failed", path);
+    }
+
+    /// What was left out of the snapshot, one line per kind; none if nothing was. The balloon reads HTML, and the
+    /// ids come from the file, so they are escaped.
+    static @NotNull List<String> readingMessages(@NotNull SnapshotReading reading) {
+        final List<String> lines = new ArrayList<>(3);
+        if (!reading.unknownMetrics().isEmpty()) {
+            lines.add(MetroBundle.message("snapshot.reading.unknown-metrics",
+                    idList(reading.unknownMetrics().stream().map(StringUtil::escapeXmlEntities).toList())));
+        }
+        if (reading.unidentifiedMetrics() > 0) {
+            lines.add(MetroBundle.message("snapshot.reading.unidentified-metrics", reading.unidentifiedMetrics()));
+        }
+        if (!reading.discardedValues().isEmpty()) {
+            lines.add(MetroBundle.message("snapshot.reading.discarded-values",
+                    idList(reading.discardedValues().entrySet().stream()
+                            .map(entry -> StringUtil.escapeXmlEntities(entry.getKey()) + " (" + entry.getValue() + ")")
+                            .toList())));
+        }
+        return lines;
+    }
+
+    // The first few, then how many more
+    private static String idList(List<String> entries) {
+        final String shown = String.join(", ", entries.subList(0, Math.min(entries.size(), MAX_LISTED)));
+        return entries.size() <= MAX_LISTED ? shown
+                : shown + MetroBundle.message("snapshot.reading.and-more", entries.size() - MAX_LISTED);
     }
 
     // The balloon reads HTML: the names come from the snapshot file, so they are escaped

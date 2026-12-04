@@ -50,7 +50,7 @@ public class SnapshotGoldenTest extends BasePlatformTestCase {
                     .replaceFirst("version=\"[^\"]*\"", "version=\"@VERSION@\"");
             GoldenFiles.check("snapshot.met", text);
 
-            final MetricsRun back = SnapshotFile.read(file);
+            final MetricsRun back = SnapshotFile.read(file).run();
             assertNotNull(back);
             assertEquals(PROFILE, back.getProfileName());
             assertEquals(run.getTimestamp().toString(), back.getTimestamp().toString());

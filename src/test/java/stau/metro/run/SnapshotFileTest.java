@@ -17,6 +17,7 @@ import java.io.OutputStream;
 import java.nio.file.Files;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 public class SnapshotFileTest extends BasePlatformTestCase {
@@ -47,7 +48,7 @@ public class SnapshotFileTest extends BasePlatformTestCase {
         final File file = snapshotFile();
 
         SnapshotFile.write(run, file.getPath());
-        final MetricsRun read = SnapshotFile.read(file);
+        final MetricsRun read = SnapshotFile.read(file).run();
 
         assertNotNull(read);
         final MetricsResult readResults = read.getResults(MetricLevel.CLASS);
@@ -81,7 +82,7 @@ public class SnapshotFileTest extends BasePlatformTestCase {
                 + "<METRIC class_name=\"stau.metro.stockmetrics.classMetrics.AverageOperationSizeMetric\">\n"
                 + "<VALUE measured=\"A\" numerator=\"3.0\" denominator=\"5.0\"/>\n</METRIC>\n</SNAPSHOT>\n");
 
-        final MetricsRun read = SnapshotFile.read(file);
+        final MetricsRun read = SnapshotFile.read(file).run();
 
         assertNotNull(read);
         assertNull(read.getResults(MetricLevel.CLASS).getValueForMetric(ratio, "A"));
@@ -96,7 +97,7 @@ public class SnapshotFileTest extends BasePlatformTestCase {
 
         SnapshotFile.write(run, file.getPath());
 
-        final MetricsRun read = SnapshotFile.read(file);
+        final MetricsRun read = SnapshotFile.read(file).run();
         assertNotNull(read);
         assertEquals("My profile", read.getProfileName());
     }
@@ -155,7 +156,7 @@ public class SnapshotFileTest extends BasePlatformTestCase {
                 + "<VALUE measured=\"" + measured + "\" numerator=\"3.0\" denominator=\"1.0\"/>\n"
                 + "</METRIC>\n</SNAPSHOT>\n");
 
-        final MetricsRun read = SnapshotFile.read(file);
+        final MetricsRun read = SnapshotFile.read(file).run();
 
         assertNotNull(read);
         assertEquals(List.of(measured),
@@ -172,7 +173,7 @@ public class SnapshotFileTest extends BasePlatformTestCase {
         final File file = snapshotFile();
 
         SnapshotFile.write(run, file.getPath());
-        final MetricsRun read = SnapshotFile.read(file);
+        final MetricsRun read = SnapshotFile.read(file).run();
 
         assertNotNull(read);
         assertNull(read.getCalculatedMetrics());
@@ -213,7 +214,8 @@ public class SnapshotFileTest extends BasePlatformTestCase {
         }
     }
 
-    public void testAMalformedValueDropsTheRestOfItsMetricOnly() throws IOException {
+    // MTR-33: a malformed value is dropped alone, and its metric is told to be partial
+    public void testAMalformedValueDropsOnlyThatValue() throws IOException {
         final MetricDefinition cc = MethodMetrics.CYCLOMATIC_COMPLEXITY;
         final MetricDefinition loc = MethodMetrics.LINES_OF_CODE;
         final File file = snapshotFile();
@@ -231,22 +233,164 @@ public class SnapshotFileTest extends BasePlatformTestCase {
                 + "<VALUE measured=\"a.A.m()\" numerator=\"7.0\" denominator=\"1.0\"><EXTRA/></VALUE>\n"
                 + "</METRIC>\n</SNAPSHOT>\n");
 
-        final MetricsRun read = SnapshotFile.read(file);
+        final SnapshotReading reading = SnapshotFile.read(file);
 
+        final MetricsRun read = reading.run();
         assertNotNull(read);
         final MetricsResult methods = read.getResults(MetricLevel.METHOD);
-        assertEquals(List.of("a.A.m()"), List.of(methods.getMeasuredObjects()));
+        assertEquals(List.of("a.A.m()", "a.A.o()"), List.of(methods.getMeasuredObjects()));
         assertEquals(3.0, methods.getValueForMetric(cc, "a.A.m()"));
+        assertEquals(4.0, methods.getValueForMetric(cc, "a.A.o()"));
+        assertNull(methods.getValueForMetric(cc, "a.A.n()"));
         assertEquals(7.0, methods.getValueForMetric(loc, "a.A.m()"));
         assertEquals("p", read.getProfileName());
+        assertEquals(Map.of(cc.getId(), 1), reading.discardedValues());
+        assertEquals(1, reading.discardedValueCount());
+        assertEquals(Set.of(registered(cc)), read.getPartialMetrics());
+        assertFalse(reading.isComplete());
+    }
+
+    public void testAValueWithoutAnAttributeIsDroppedAlone() throws IOException {
+        final MetricDefinition cc = MethodMetrics.CYCLOMATIC_COMPLEXITY;
+        final File file = snapshotFile();
+        Files.writeString(file.toPath(),
+                "<SNAPSHOT profile=\"p\" timestamp=\"" + new TimeStamp() + "\">\n"
+                + "<METRIC metric_id=\"" + cc.getId() + "\">\n"
+                + "<VALUE measured=\"a.A.m()\" numerator=\"3.0\"/>\n"
+                + "<VALUE numerator=\"3.0\" denominator=\"1.0\"/>\n"
+                + "<VALUE measured=\"a.A.o()\" numerator=\"4.0\" denominator=\"1.0\"/>\n"
+                + "</METRIC>\n</SNAPSHOT>\n");
+
+        final SnapshotReading reading = SnapshotFile.read(file);
+
+        assertNotNull(reading.run());
+        assertEquals(List.of("a.A.o()"), List.of(reading.run().getResults(MetricLevel.METHOD).getMeasuredObjects()));
+        assertEquals(Map.of(cc.getId(), 2), reading.discardedValues());
+    }
+
+    private static Metric registered(MetricDefinition definition) {
+        final Metric metric = MetricsProfileRepository.getInstance().getMetric(definition.getId());
+        assertNotNull(metric);
+        return metric;
+    }
+
+    // MTR-33: what the file has and the installation does not know is reported, not dropped in silence
+    public void testUnknownMetricsAreReported() throws IOException {
+        final MetricDefinition cc = MethodMetrics.CYCLOMATIC_COMPLEXITY;
+        final File file = snapshotFile();
+        Files.writeString(file.toPath(),
+                "<SNAPSHOT profile=\"p\" timestamp=\"" + new TimeStamp() + "\">\n"
+                + "<FAILED_METRIC metric_id=\"kotlin.z\"/>\n"
+                + "<PARTIAL_METRIC metric_id=\"kotlin.y\"/>\n"
+                + "<METRIC metric_id=\"kotlin.b\"><VALUE measured=\"m\" numerator=\"1\" denominator=\"1\"/></METRIC>\n"
+                + "<METRIC metric_id=\"kotlin.a\"/>\n"
+                + "<METRIC metric_id=\"kotlin.b\"/>\n"
+                + "<METRIC class_name=\"old.Metric\"/>\n"
+                + "<METRIC metric_id=\"" + cc.getId() + "\">"
+                + "<VALUE measured=\"a.A.m()\" numerator=\"3.0\" denominator=\"1.0\"/></METRIC>\n"
+                + "</SNAPSHOT>\n");
+
+        final SnapshotReading reading = SnapshotFile.read(file);
+
+        assertEquals(List.of("kotlin.a", "kotlin.b", "kotlin.y", "kotlin.z"), reading.unknownMetrics());
+        assertEquals(1, reading.unidentifiedMetrics());
+        assertEquals(Map.of(), reading.discardedValues());
+        assertFalse(reading.isComplete());
+        assertTrue(reading.isRead());
+        assertEquals(3.0, reading.run().getResults(MetricLevel.METHOD).getValueForMetric(cc, "a.A.m()"));
+    }
+
+    public void testASnapshotReadWithoutLossesIsComplete() throws IOException {
+        final MetricsRun run = new MetricsRun();
+        run.setProfileName("p");
+        run.setTimestamp(new TimeStamp());
+        run.getResults(MetricLevel.CLASS).postValue(registeredRatio(), "A", 3.0, 5.0);
+        final File file = snapshotFile();
+
+        SnapshotFile.write(run, file.getPath());
+        final SnapshotReading reading = SnapshotFile.read(file);
+
+        assertTrue(reading.isComplete());
+        assertNull(reading.failure());
+    }
+
+    // MTR-33: the root element has the format, so that a later change of the file can be told
+    public void testASnapshotIsWrittenWithItsFormat() throws Exception {
+        final MetricsRun run = new MetricsRun();
+        run.setProfileName("p");
+        run.setTimestamp(new TimeStamp());
+        final File file = snapshotFile();
+
+        SnapshotFile.write(run, file.getPath());
+
+        assertEquals("1", JDOMUtil.load(file.toPath()).getAttributeValue("format"));
+        assertEquals(1, SnapshotFile.FORMAT);
+    }
+
+    public void testASnapshotWithoutFormatIsOfFormat1() throws IOException {
+        final File file = snapshotFile();
+        Files.writeString(file.toPath(), "<SNAPSHOT profile=\"p\" timestamp=\"" + new TimeStamp() + "\"/>");
+
+        assertTrue(SnapshotFile.read(file).isComplete());
+    }
+
+    public void testASnapshotOfAFutureFormatIsRejected() throws IOException {
+        final File file = snapshotFile();
+        Files.writeString(file.toPath(), "<SNAPSHOT format=\"2\" profile=\"p\" timestamp=\"" + new TimeStamp()
+                + "\"><METRIC metric_id=\"" + MethodMetrics.CYCLOMATIC_COMPLEXITY.getId() + "\"/></SNAPSHOT>");
+
+        final SnapshotReading reading = SnapshotFile.read(file);
+
+        assertNull(reading.run());
+        assertFalse(reading.isRead());
+        assertEquals(SnapshotReading.Failure.UNSUPPORTED_FORMAT, reading.failure());
+        assertEquals("2", reading.format());
+    }
+
+    public void testAFormatThatIsNotAPositiveIntegerIsRejected() throws IOException {
+        final File file = snapshotFile();
+        for (String format : List.of("abc", "0", "-1", "1.5", "")) {
+            Files.writeString(file.toPath(), "<SNAPSHOT format=\"" + format + "\" profile=\"p\" timestamp=\""
+                    + new TimeStamp() + "\"/>");
+            final SnapshotReading reading = SnapshotFile.read(file);
+            assertEquals(format, SnapshotReading.Failure.UNSUPPORTED_FORMAT, reading.failure());
+            assertEquals(format, reading.format());
+        }
+    }
+
+    public void testAFileThatIsNotASnapshotIsUnreadable() throws IOException {
+        final File file = snapshotFile();
+        Files.writeString(file.toPath(), "not a snapshot");
+
+        final SnapshotReading reading = SnapshotFile.read(file);
+
+        assertEquals(SnapshotReading.Failure.UNREADABLE, reading.failure());
+        assertNull(reading.format());
+    }
+
+    // MTR-33: a metric that was partial in its run stays partial in the snapshot, with nothing lost in the reading
+    public void testAPartialRunStaysPartialInTheSnapshot() throws IOException {
+        final Metric ratio = registeredRatio();
+        final MetricsRun run = new MetricsRun();
+        run.setProfileName("p");
+        run.setTimestamp(new TimeStamp());
+        run.getResults(MetricLevel.CLASS).postValue(ratio, "A", 3.0, 5.0);
+        run.setPartialMetrics(List.of(ratio));
+        final File file = snapshotFile();
+
+        SnapshotFile.write(run, file.getPath());
+        final SnapshotReading reading = SnapshotFile.read(file);
+
+        assertEquals(Set.of(ratio), reading.run().getPartialMetrics());
+        assertTrue(reading.isComplete());
     }
 
     public void testASnapshotWithoutATimeStampOrNotXmlIsNotRead() throws IOException {
         final File file = snapshotFile();
         Files.writeString(file.toPath(), "<SNAPSHOT profile=\"p\"></SNAPSHOT>");
-        assertNull(SnapshotFile.read(file));
+        assertNull(SnapshotFile.read(file).run());
         Files.writeString(file.toPath(), "not a snapshot");
-        assertNull(SnapshotFile.read(file));
+        assertNull(SnapshotFile.read(file).run());
     }
 
     public void testASnapshotKeepsTheProjectAndTheScope() throws IOException {
@@ -258,7 +402,7 @@ public class SnapshotFileTest extends BasePlatformTestCase {
         final File file = snapshotFile();
 
         SnapshotFile.write(run, file.getPath());
-        final MetricsRun read = SnapshotFile.read(file);
+        final MetricsRun read = SnapshotFile.read(file).run();
 
         assertNotNull(read);
         assertEquals(getProject().getName(), read.getProjectName());
@@ -271,7 +415,7 @@ public class SnapshotFileTest extends BasePlatformTestCase {
         Files.writeString(file.toPath(),
                 "<SNAPSHOT profile=\"p\" timestamp=\"" + new TimeStamp() + "\" version=\"1\">\n</SNAPSHOT>\n");
 
-        final MetricsRun read = SnapshotFile.read(file);
+        final MetricsRun read = SnapshotFile.read(file).run();
 
         assertNotNull(read);
         assertNull(read.getProjectName());
@@ -292,7 +436,7 @@ public class SnapshotFileTest extends BasePlatformTestCase {
         final File file = snapshotFile();
 
         SnapshotFile.write(run, file.getPath());
-        final MetricsRun read = SnapshotFile.read(file);
+        final MetricsRun read = SnapshotFile.read(file).run();
 
         assertNotNull(read);
         assertEquals(Set.of(cc), read.getFailedMetrics());
@@ -310,7 +454,7 @@ public class SnapshotFileTest extends BasePlatformTestCase {
                 "<SNAPSHOT profile=\"p\" timestamp=\"" + new TimeStamp() + "\" version=\"1\">\n"
                 + "<FAILED_METRIC metric_id=\"no.such.Metric\"/>\n<PARTIAL_METRIC/>\n</SNAPSHOT>\n");
 
-        final MetricsRun read = SnapshotFile.read(file);
+        final MetricsRun read = SnapshotFile.read(file).run();
 
         assertNotNull(read);
         assertEquals(Set.of(), read.getFailedMetrics());

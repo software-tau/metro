@@ -143,7 +143,7 @@ public class SameQualifiedNameTest extends LightJavaCodeInsightFixtureTestCase {
         final File file = File.createTempFile("snapshot", ".xml");
         try {
             SnapshotFile.write(run, file.getPath());
-            final MetricsRun read = SnapshotFile.read(file);
+            final MetricsRun read = SnapshotFile.read(file).run();
             assertNotNull(read);
             final MetricsResult classes = read.getResults(MetricLevel.CLASS);
             assertEquals(List.of(libUtil, appUtil), List.of(classes.getMeasuredObjects()));

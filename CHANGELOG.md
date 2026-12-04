@@ -58,6 +58,8 @@
   `TestCalls`, and the help of the test metrics says what counts.
 - An installation section and a screenshots placeholder in the README, a contribution guide, issue and pull request
   templates, and `docs/plans/`.
+- Snapshot files carry a `format` attribute (now 1). A file without it reads as format 1, and a file of a newer
+  format is rejected with a message that says so.
 
 ### Changed
 
@@ -91,6 +93,8 @@
   project totals and averages, and the quality factors built on them drop by 1 for each such `when`; in the golden
   values, `label(Kinds)` goes from 3 to 2.
 - The platform of a Kotlin file comes from the Kotlin Analysis API, not from an internal helper of the Kotlin plugin.
+- Comparing with a snapshot warns about what could not be read from it: the metrics this installation does not know
+  (from a newer version, or from a language plugin that is disabled, such as Kotlin) and the malformed values.
 
 ### Fixed
 
@@ -173,6 +177,8 @@
   assertion that is off in production.
 - In Kotlin, `@param` in the KDoc of a class documents a `val` or `var` parameter of its primary constructor, as `@property` does.
 - In Kotlin, the receiver of an extension function and each context parameter count as parameters of the function.
+- A malformed value in a snapshot drops only that value, not the rest of its metric, and the metric is shown as
+  partial.
 
 ## 0.1.1 - 2026-12-01
 

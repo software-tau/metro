@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='UTF-8'?>
-<SNAPSHOT profile="a&lt;b &amp; &quot;c&quot;" timestamp="@TIMESTAMP@" version="@VERSION@">
+<SNAPSHOT format="1" profile="a&lt;b &amp; &quot;c&quot;" timestamp="@TIMESTAMP@" version="@VERSION@">
   <METRIC metric_id="method.cognitive-complexity">
     <VALUE measured="m&lt;T>(List&lt;String>) 😀" numerator="4.0" denominator="1.0"/>
   </METRIC>

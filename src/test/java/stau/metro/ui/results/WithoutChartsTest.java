@@ -58,7 +58,7 @@ public class WithoutChartsTest extends BasePlatformTestCase {
 
         final File snapshot = FileUtil.createTempFile("without-charts", ".xml", true);
         SnapshotFile.write(run, snapshot.getPath());
-        final MetricsRun previous = SnapshotFile.read(snapshot);
+        final MetricsRun previous = SnapshotFile.read(snapshot).run();
         assertNotNull(previous);
         final MetricsDisplay display = new MetricsDisplay(getProject());
         display.setMetricsResults(new MetricDisplaySpecification(), run, profile);

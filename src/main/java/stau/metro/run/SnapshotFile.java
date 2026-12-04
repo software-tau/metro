@@ -23,16 +23,26 @@ import java.nio.file.Path;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.regex.Pattern;
 
-/// Writes a [MetricsRun] to a snapshot file (`.met`) and reads it back. The file is one `SNAPSHOT` element, with the
-/// profile name, the time stamp, the plugin version and, when known, the project and the scope; it has a
-/// `FAILED_METRIC` element per metric that failed in the run ([MetricsRun#getFailedMetrics]), a `PARTIAL_METRIC` per
-/// metric whose values may be partial ([MetricsRun#getPartialMetrics]), and a `METRIC` element per metric with a
-/// value, which has a `VALUE` per measured object. The names of the elements and of the attributes are a format:
-/// files of earlier versions must keep reading, and earlier versions skip the elements they do not know.
+/// Writes a [MetricsRun] to a snapshot file (`.met`) and reads it back. The file is one `SNAPSHOT` element, with its
+/// `format` (an integer: [#FORMAT] in the files this version writes, and 1 in a file without it), the profile name,
+/// the time stamp, the plugin version and, when known, the project and the scope; it has a `FAILED_METRIC` element
+/// per metric that failed in the run ([MetricsRun#getFailedMetrics]), a `PARTIAL_METRIC` per metric whose values may
+/// be partial ([MetricsRun#getPartialMetrics]), and a `METRIC` element per metric with a value, which has a
+/// `VALUE` per measured object. The names of the elements and of the attributes are a format: files of earlier
+/// versions must keep reading, and earlier versions skip the elements they do not know. A change that an earlier
+/// version would misread raises the format, and a file of a format above [#FORMAT] is not read.
 public final class SnapshotFile {
+
+    /// The format of the snapshots this version writes, and the highest it reads.
+    public static final int FORMAT = 1;
 
     private static final Logger LOG = Logger.getInstance(SnapshotFile.class);
 
@@ -55,6 +65,7 @@ public final class SnapshotFile {
     @SuppressWarnings("HardCodedStringLiteral")
     private static byte[] document(MetricsRun run) {
         final StringBuilder xml = new StringBuilder("<?xml version='1.0' encoding='UTF-8'?>\n<SNAPSHOT");
+        attribute(xml, "format", String.valueOf(FORMAT));
         attribute(xml, "profile", run.getProfileName() == null ? "" : run.getProfileName());
         attribute(xml, "timestamp", run.getTimestamp().toString());
         attribute(xml, "version", PluginVersion.get());
@@ -120,81 +131,116 @@ public final class SnapshotFile {
         xml.append('"');
     }
 
-    /// @return the run in the file, or `null` if the file cannot be read or is not a snapshot
-    @Nullable
-    public static MetricsRun read(@NotNull File file) {
+    /// Reads the snapshot in the file; see [SnapshotReading] for what it gives back.
+    public static @NotNull SnapshotReading read(@NotNull File file) {
         return read(file, MetricsProfileRepository.getInstance());
     }
 
-    /// Metrics the repository does not know, and values that cannot be read, are left out: of a metric with a
-    /// malformed value, the values before it are kept and the rest are dropped.
-    @Nullable
+    /// Metrics the repository does not know, and values that cannot be read, are left out of the run and told in the
+    /// reading: a malformed value is dropped alone, the other values of its metric are kept, and the metric is
+    /// marked as partial. A file of a format above [#FORMAT] is not read.
     @SuppressWarnings("HardCodedStringLiteral")
-    static MetricsRun read(@NotNull File file, @NotNull MetricRepository metrics) {
+    static @NotNull SnapshotReading read(@NotNull File file, @NotNull MetricRepository metrics) {
         final Element root = load(file);
         if (root == null || !"SNAPSHOT".equals(root.getName())) {
             LOG.warn("Not a snapshot: " + file);
-            return null;
+            return SnapshotReading.failed(SnapshotReading.Failure.UNREADABLE, null);
+        }
+        final String format = root.getAttributeValue("format");
+        if (format != null && !isSupported(format)) {
+            LOG.warn("Snapshot in the unsupported format '" + format + "': " + file);
+            return SnapshotReading.failed(SnapshotReading.Failure.UNSUPPORTED_FORMAT, format);
         }
         final String timestamp = root.getAttributeValue("timestamp");
         if (timestamp == null) {
             LOG.warn("Snapshot without a time stamp: " + file);
-            return null;
+            return SnapshotReading.failed(SnapshotReading.Failure.UNREADABLE, null);
         }
         final MetricsRun run = new MetricsRun();
         try {
             run.setTimestamp(new TimeStamp(timestamp));
         } catch (DateTimeParseException e) {
             LOG.warn("Snapshot with an invalid time stamp '" + timestamp + "': " + file);
-            return null;
+            return SnapshotReading.failed(SnapshotReading.Failure.UNREADABLE, null);
         }
         final String profile = root.getAttributeValue("profile");
         run.setProfileName(profile == null ? "" : profile);
         run.setProjectName(root.getAttributeValue("project"));
         run.setScopeName(root.getAttributeValue("scope"));
-        run.setFailedMetrics(knownMetrics(root, "FAILED_METRIC", metrics));
-        run.setPartialMetrics(knownMetrics(root, "PARTIAL_METRIC", metrics));
+        final Set<String> unknown = new TreeSet<>();
+        final Set<Metric> partial = new HashSet<>(knownMetrics(root, "PARTIAL_METRIC", metrics, unknown));
+        run.setFailedMetrics(knownMetrics(root, "FAILED_METRIC", metrics, unknown));
+        final Map<String, Integer> discarded = new TreeMap<>();
+        int unidentified = 0;
         for (Element metricElement : root.getChildren("METRIC")) {
             final String metricId = metricElement.getAttributeValue("metric_id");
-            final Metric metric = metricId == null ? null : metrics.getMetric(metricId);
-            if (metric != null) {
-                readValues(metricElement, metric, run.getResults(metric.getLevel()));
+            if (metricId == null) {
+                unidentified++;
+                continue;
+            }
+            final Metric metric = metrics.getMetric(metricId);
+            if (metric == null) {
+                unknown.add(metricId);
+                continue;
+            }
+            final int dropped = readValues(metricElement, metric, run.getResults(metric.getLevel()));
+            if (dropped > 0) {
+                discarded.merge(metricId, dropped, Integer::sum);
+                partial.add(metric);
             }
         }
-        return run;
+        run.setPartialMetrics(partial);
+        return SnapshotReading.read(run, unknown, unidentified, discarded);
     }
 
-    // The metrics the elements name that the repository knows
+    // An integer from 1 to FORMAT
+    private static boolean isSupported(String format) {
+        try {
+            final int number = Integer.parseInt(format.trim());
+            return number >= 1 && number <= FORMAT;
+        } catch (NumberFormatException e) {
+            return false;
+        }
+    }
+
+    // The metrics the elements name that the repository knows; the ids of the ones it does not know go to `unknown`
     @SuppressWarnings("HardCodedStringLiteral")
-    private static List<Metric> knownMetrics(Element root, String element, MetricRepository metrics) {
+    private static List<Metric> knownMetrics(Element root, String element, MetricRepository metrics,
+                                             Set<String> unknown) {
         final List<Metric> known = new ArrayList<>();
         for (Element child : root.getChildren(element)) {
             final String metricId = child.getAttributeValue("metric_id");
             final Metric metric = metricId == null ? null : metrics.getMetric(metricId);
             if (metric != null) {
                 known.add(metric);
+            } else if (metricId != null) {
+                unknown.add(metricId);
             }
         }
         return known;
     }
 
+    /// @return how many values of the metric were malformed and left out
     @SuppressWarnings("HardCodedStringLiteral")
-    private static void readValues(Element metricElement, Metric metric, MetricsResult results) {
+    private static int readValues(Element metricElement, Metric metric, MetricsResult results) {
+        int dropped = 0;
         for (Element valueElement : metricElement.getChildren("VALUE")) {
             final String measured = valueElement.getAttributeValue("measured");
             final String numerator = valueElement.getAttributeValue("numerator");
             final String denominator = valueElement.getAttributeValue("denominator");
             if (measured == null || numerator == null || denominator == null) {
-                LOG.warn("Incomplete value of " + metric.getId() + " in a snapshot: the rest of it is ignored");
-                return;
+                LOG.warn("Incomplete value of " + metric.getId() + " in a snapshot: it is ignored");
+                dropped++;
+                continue;
             }
             try {
                 results.postValue(metric, measured, Double.parseDouble(numerator), Double.parseDouble(denominator));
             } catch (NumberFormatException e) {
-                LOG.warn("Invalid value of " + metric.getId() + " in a snapshot: the rest of it is ignored");
-                return;
+                LOG.warn("Invalid value of " + metric.getId() + " in a snapshot: it is ignored");
+                dropped++;
             }
         }
+        return dropped;
     }
 
     @Nullable
