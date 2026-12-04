@@ -36,7 +36,8 @@ public final class MaintainabilityIndex {
     private record Index(double value) {
     }
 
+    // StrictMath, as in the Halstead volume: the same last digit on every processor
     private static double logarithm(double value) {
-        return value < 1 ? 0 : Math.log(value);
+        return value < 1 ? 0 : StrictMath.log(value);
     }
 }

@@ -97,7 +97,7 @@ final class KotlinHalstead {
             if (vocabulary == 0) {
                 return 0.0;
             }
-            return length() * Math.log(vocabulary) / Math.log(2.0);
+            return length() * StrictMath.log(vocabulary) / StrictMath.log(2.0);
         }
 
         /// The difficulty times the volume.
@@ -107,7 +107,7 @@ final class KotlinHalstead {
 
         /// The effort to the power of two thirds, divided by 3000.
         double bugs() {
-            return Math.pow(effort(), 2.0 / 3.0) / 3000.0;
+            return StrictMath.pow(effort(), 2.0 / 3.0) / 3000.0;
         }
     }
 

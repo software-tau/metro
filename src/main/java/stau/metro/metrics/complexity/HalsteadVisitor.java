@@ -162,12 +162,13 @@ public class HalsteadVisitor extends JavaWalkingVisitor {
     }
 
     /// Halstead volume: the length times the base-2 logarithm of the vocabulary; 0 for an empty vocabulary.
+    /// [StrictMath] keeps the last digit the same on every processor, as the golden files and the baselines need.
     public double getVolume() {
         final int vocabulary = getVocabulary();
         if (vocabulary == 0) {
             return 0.0;
         }
-        return getLength() * Math.log(vocabulary) / Math.log(2.0);
+        return getLength() * StrictMath.log(vocabulary) / StrictMath.log(2.0);
     }
 
     /// Halstead effort: the difficulty times the volume.
@@ -177,6 +178,6 @@ public class HalsteadVisitor extends JavaWalkingVisitor {
 
     /// Halstead's estimate of the bugs: the effort to the power of two thirds, divided by 3000.
     public double getBugs() {
-        return Math.pow(getEffort(), 2.0 / 3.0) / 3000.0;
+        return StrictMath.pow(getEffort(), 2.0 / 3.0) / 3000.0;
     }
 }
