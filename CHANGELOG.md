@@ -8,9 +8,7 @@
 
 ### Fixed
 
-- The histogram of the threshold editor is drawn on IntelliJ IDEA 2026.3 and later, where it stayed empty.
-
-## [0.1.2] - 2026-12-04
+## [0.1.2] - 2026-12-05
 
 ### Added
 
@@ -360,6 +358,7 @@
 - When the roots of a project change on a background thread, as IntelliJ IDEA 2026.2 announces them, the results tool
   window updates whether it is available on the event dispatch thread, so the IDE no longer reports threading
   errors from it.
+- The histogram of the threshold editor is drawn on IntelliJ IDEA 2026.3 and later, where it stayed empty.
 
 ## [0.1.1] - 2026-12-01
 
