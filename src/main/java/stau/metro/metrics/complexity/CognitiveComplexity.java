@@ -20,6 +20,15 @@ import stau.metro.metrics.psi.ControlFlow;
 /// - a call of the method that contains the element (recursion) adds 1 once, also from inside a lambda, but not from
 ///   a method of a local or anonymous class, which is another method.
 ///
+/// Two decisions make the values differ from SonarQube's, and its limits do not carry over as they are. Both are
+/// deliberate, tested and described in the help of the metric:
+///
+/// - **Conditions nest.** The condition, header or selector of a structure is inside it, one level deeper, while in
+///   the specification only the branches and bodies are. A `?:` or a lambda in the condition of an `if` scores one
+///   more: in `if (a ? b : c)` the `?:` adds 2 here and 1 in SonarQube.
+/// - **Recursion counts once per method**, not once per recursive call as the specification has it: a method with
+///   two recursive calls, such as `fib`, adds 1 here and 2 in SonarQube.
+///
 /// It reads PSI, so it runs inside a read action.
 public final class CognitiveComplexity {
 

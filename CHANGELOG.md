@@ -28,6 +28,8 @@
 - The XML export starts with the XML declaration, and its root element names the project, the scope and the plugin
   version. Each metric has an `id` attribute with its stable identifier; `name` is kept, but it follows the language of
   the plugin, so read `id`.
+- The help of Cognitive Complexity explains the two differences with SonarQube (conditions count as nested and
+  recursion counts once per method) and says that Sonar's limits cannot be carried over as they are.
 
 ### Fixed
 

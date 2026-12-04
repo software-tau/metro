@@ -25,6 +25,7 @@ import stau.metro.testutil.TestMetric;
 import java.util.List;
 
 import static stau.metro.testutil.Languages.english;
+import static stau.metro.testutil.Languages.spanish;
 
 public class MetricHelpRendererTest extends BasePlatformTestCase {
 
@@ -157,5 +158,19 @@ public class MetricHelpRendererTest extends BasePlatformTestCase {
             assertFalse(tooltip, tooltip.contains(StringUtil.escapeXmlEntities(more)));
             return null;
         });
+    }
+
+    public void testCognitiveComplexityHelpExplainsTheDifferencesWithSonarQube() {
+        final Metric metric = MethodMetrics.COGNITIVE_COMPLEXITY;
+        final String english = english(() -> MetricHelpRenderer.explanation(metric));
+        assertTrue(english, english.contains("not comparable with SonarQube"));
+        assertTrue(english, english.contains("<code>if (a ? b : c)</code>"));
+        assertTrue(english, english.contains("once per method, not once per recursive call"));
+        assertTrue(english, english.contains("cannot be carried over"));
+        final String spanish = spanish(() -> MetricHelpRenderer.explanation(metric));
+        assertTrue(spanish, spanish.contains("no sean comparables con los de SonarQube"));
+        assertTrue(spanish, spanish.contains("<code>if (a ? b : c)</code>"));
+        assertTrue(spanish, spanish.contains("una sola vez por método, no una vez por cada llamada recursiva"));
+        assertTrue(spanish, spanish.contains("no se pueden trasladar tal cual"));
     }
 }
