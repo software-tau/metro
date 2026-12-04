@@ -48,6 +48,14 @@
   **Code | Inspect Code** the values beyond the thresholds of a profile (the last used one by default), and is
   suppressed as any other inspection. Both work with the metrics an element's own code gives; the ones that need the
   rest of the project stay with **Calculate Metrics**.
+- Test metrics of modern suites, in Java and Kotlin: the classes annotated with JUnit 5 `@Nested` are part of their
+  outer test class, so an outer class with only nested tests is a test case, a nested class is not a test case of its
+  own, and the test methods and assertions of a class include those of its nested classes (each nested class keeps its
+  own row); every `DynamicTest.dynamicTest(...)` call written in a `@TestFactory` method counts as a test method, with
+  at least one for the factory; and the calls of Mockito's `verify`, `verifyNoMoreInteractions` and
+  `verifyNoInteractions` (also `InOrder.verify` and BDDMockito's `then`) count as assertions; a chain of `assertThat` of
+  AssertJ, Truth or Hamcrest is one assertion. The methods recognised by qualified name are listed in one class,
+  `TestCalls`, and the help of the test metrics says what counts.
 
 ### Changed
 

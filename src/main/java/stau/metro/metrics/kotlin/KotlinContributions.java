@@ -159,12 +159,14 @@ final class KotlinContributions {
     }
 
     // As MethodCountCalculator with JUnitElements::isTestMethod: every Kotlin file gives its package, module or
-    // project a row, and every method row that is a test method counts, the top-level functions included
+    // project a row, and every method row that is a test method counts, the top-level functions included; a
+    // `@TestFactory` counts once for each dynamic test written in it
     private static final RowContribution TEST_METHODS = (file, context, tally) -> {
         tally.addRows(file);
         for (final KtDeclaration method : KotlinRows.methods((KtFile) file)) {
-            if (KotlinTests.isTestMethod(method)) {
-                tally.add(method, 1);
+            final int tests = KotlinTests.testCount(method);
+            if (tests > 0) {
+                tally.add(method, tests);
             }
         }
     };

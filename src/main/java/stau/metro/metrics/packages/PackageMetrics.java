@@ -224,11 +224,11 @@ public final class PackageMetrics {
                 m -> new ClassCountCalculator(m, ClassKinds.TEST)).recursive();
 
     public static final MetricDefinition NUM_TEST_METHODS =
-            define("package.test-methods", SUM, m -> new MethodCountCalculator(m, JUnitElements::isTestMethod));
+            define("package.test-methods", SUM, m -> MethodCountCalculator.weighted(m, JUnitElements::testCount));
 
     public static final MetricDefinition NUM_TEST_METHODS_RECURSIVE =
             define("package-recursive.test-methods", SUM,
-                m -> new MethodCountCalculator(m, JUnitElements::isTestMethod)).recursive();
+                m -> MethodCountCalculator.weighted(m, JUnitElements::testCount)).recursive();
 
     public static final MetricDefinition NUM_TOP_LEVEL_CLASSES =
             define("package.top-level-classes", SUM, m -> new ClassCountCalculator(m, ClassKinds.TOP_LEVEL_CLASS));

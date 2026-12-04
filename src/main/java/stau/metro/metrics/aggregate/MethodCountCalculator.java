@@ -8,6 +8,7 @@ import org.jetbrains.annotations.NotNull;
 import stau.metro.core.Metric;
 
 import java.util.function.Predicate;
+import java.util.function.ToIntFunction;
 
 /**
  * The methods that {@code counted} accepts, per package, module or project. Every Java file gives its package or
@@ -17,11 +18,20 @@ import java.util.function.Predicate;
  */
 public final class MethodCountCalculator extends RowCountAccumulator {
 
-    private final Predicate<PsiMethod> counted;
+    private final ToIntFunction<PsiMethod> amount;
 
     public MethodCountCalculator(Metric metric, Predicate<PsiMethod> counted) {
+        this(metric, (ToIntFunction<PsiMethod>) method -> counted.test(method) ? 1 : 0);
+    }
+
+    private MethodCountCalculator(Metric metric, ToIntFunction<PsiMethod> amount) {
         super(metric);
-        this.counted = counted;
+        this.amount = amount;
+    }
+
+    /// A calculator in which each method counts {@code amount} times, 0 for a method that does not count.
+    public static MethodCountCalculator weighted(Metric metric, ToIntFunction<PsiMethod> amount) {
+        return new MethodCountCalculator(metric, amount);
     }
 
     @Override
@@ -36,8 +46,9 @@ public final class MethodCountCalculator extends RowCountAccumulator {
             @Override
             public void visitMethod(@NotNull PsiMethod method) {
                 // not into the body: a method declared there is part of this one
-                if (counted.test(method)) {
-                    counts.add(method, 1);
+                final int times = amount.applyAsInt(method);
+                if (times > 0) {
+                    counts.add(method, times);
                 }
             }
         };

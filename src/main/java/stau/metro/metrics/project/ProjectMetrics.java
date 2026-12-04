@@ -171,7 +171,7 @@ public final class ProjectMetrics {
             define("project.test-classes", SUM, m -> new ClassCountCalculator(m, ClassKinds.TEST));
 
     public static final MetricDefinition NUM_TEST_METHODS =
-            define("project.test-methods", SUM, m -> new MethodCountCalculator(m, JUnitElements::isTestMethod));
+            define("project.test-methods", SUM, m -> MethodCountCalculator.weighted(m, JUnitElements::testCount));
 
     public static final MetricDefinition NUM_TOP_LEVEL_CLASSES =
             define("project.top-level-classes", SUM, m -> new ClassCountCalculator(m, ClassKinds.TOP_LEVEL_CLASS));

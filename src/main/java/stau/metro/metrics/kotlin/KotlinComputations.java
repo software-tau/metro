@@ -685,24 +685,30 @@ final class KotlinComputations {
         return (aClass.getPrimaryConstructorParameterList() == null ? 0 : 1) + aClass.getSecondaryConstructors().size();
     }
 
-    // As NumTestMethodsClassCalculator does for Java: the methods of the class that are test methods
+    // As NumTestMethodsClassCalculator does for Java: the test cases of the methods of the class, and those of its
+    // `@Nested` classes, which are part of it
     private static double testMethods(KtClassOrObject aClass) {
-        int tests = 0;
+        double tests = 0;
         for (final KtDeclaration method : KotlinRows.declaredMethodsOf(aClass)) {
-            if (KotlinTests.isTestMethod(method)) {
-                tests++;
-            }
+            tests += KotlinTests.testCount(method);
+        }
+        for (final KtClassOrObject nested : KotlinTests.nestedClasses(aClass)) {
+            tests += testMethods(nested);
         }
         return tests;
     }
 
-    // As NumTestAssertsClassCalculator does for Java: the assertion calls of the test methods of the class
+    // As NumTestAssertsClassCalculator does for Java: the assertion calls of the test methods of the class, and of its
+    // `@Nested` classes, which are part of it
     private static double testAssertions(KtClassOrObject aClass) {
-        int assertions = 0;
+        double assertions = 0;
         for (final KtDeclaration method : KotlinRows.declaredMethodsOf(aClass)) {
             if (KotlinTests.isTestMethod(method)) {
                 assertions += KotlinTests.assertions(method);
             }
+        }
+        for (final KtClassOrObject nested : KotlinTests.nestedClasses(aClass)) {
+            assertions += testAssertions(nested);
         }
         return assertions;
     }

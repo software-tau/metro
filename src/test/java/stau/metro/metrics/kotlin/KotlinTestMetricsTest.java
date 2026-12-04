@@ -210,4 +210,105 @@ public class KotlinTestMetricsTest extends MetricTestCase {
             assertEquals(Map.of("t", lines), calculate(PackageMetrics.LINES_OF_TEST_CODE, files));
         });
     }
+
+    private void addModernStubs() {
+        myFixture.addFileToProject("tests/org/junit/jupiter/api/Test.java",
+                "package org.junit.jupiter.api;\npublic @interface Test { }\n");
+        myFixture.addFileToProject("tests/org/junit/jupiter/api/Nested.java",
+                "package org.junit.jupiter.api;\npublic @interface Nested { }\n");
+        myFixture.addFileToProject("tests/org/junit/jupiter/api/TestFactory.java",
+                "package org.junit.jupiter.api;\npublic @interface TestFactory { }\n");
+        myFixture.addFileToProject("tests/org/junit/jupiter/api/DynamicTest.java", """
+                package org.junit.jupiter.api;
+                public class DynamicTest {
+                    public static DynamicTest dynamicTest(String name, Runnable body) { return null; }
+                }
+                """);
+        myFixture.addFileToProject("tests/org/assertj/core/api/Assertions.java", """
+                package org.assertj.core.api;
+                public class Assertions {
+                    public static Chain assertThat(Object actual) { return null; }
+                    public static class Chain {
+                        public Chain isNotNull() { return this; }
+                        public Chain hasSize(int size) { return this; }
+                    }
+                }
+                """);
+        myFixture.addFileToProject("tests/org/mockito/Mockito.java", """
+                package org.mockito;
+                public class Mockito { public static <T> T verify(T mock) { return mock; } }
+                """);
+        myFixture.addFileToProject("tests/org/mockito/kotlin/Verification.kt",
+                "package org.mockito.kotlin\nfun <T> verify(mock: T): T = mock\n");
+    }
+
+    private static final String MODERN = """
+            package kn
+            import org.assertj.core.api.Assertions.assertThat
+            import org.junit.jupiter.api.DynamicTest
+            import org.junit.jupiter.api.DynamicTest.dynamicTest
+            import org.junit.jupiter.api.Nested
+            import org.junit.jupiter.api.Test
+            import org.junit.jupiter.api.TestFactory
+            import org.mockito.Mockito
+            import org.mockito.kotlin.verify
+            class Service { fun run() {} }
+            class OuterK {
+                @Test fun a() {
+                    assertThat(1).isNotNull().hasSize(2)
+                    Mockito.verify(Service()).run()
+                    verify(Service()).run()
+                }
+                @Nested inner class Inner {
+                    @Test fun b() { assertThat(2).isNotNull() }
+                    @Test fun c() {}
+                }
+                @TestFactory fun dyn(): List<DynamicTest> = listOf(dynamicTest("x") {}, dynamicTest("y") {})
+                @TestFactory fun delegated(): List<DynamicTest> = dyn()
+            }
+            class OnlyNestedK { @Nested inner class G { @Test fun a() {} } }
+            """;
+
+    public void testNestedClassesDynamicTestsAndQualifiedAssertionsInKotlin() {
+        underTestRoot(() -> {
+            KotlinFixtures.addStdlib(getModule(), getTestRootDisposable());
+            addModernStubs();
+            final List<PsiFile> files = List.of(myFixture.addFileToProject("tests/kn/K.kt", MODERN));
+            // a, the two dynamic tests, the one of delegated and b and c of the nested class; the nested class keeps its
+            // own two
+            assertEquals(Map.of("kn.OuterK", 6.0, "kn.OuterK.Inner", 2.0, "kn.OnlyNestedK", 1.0,
+                    "kn.OnlyNestedK.G", 1.0, "kn.Service", 0.0), calculate(ClassMetrics.NUM_TEST_METHODS, files));
+            assertEquals(Map.of("kn.OuterK", 4.0, "kn.OuterK.Inner", 1.0, "kn.OnlyNestedK", 0.0,
+                    "kn.OnlyNestedK.G", 0.0, "kn.Service", 0.0), calculate(ClassMetrics.NUM_TEST_ASSERTS, files));
+            assertAllLevels(7.0, files, PackageMetrics.NUM_TEST_METHODS, PackageMetrics.NUM_TEST_METHODS_RECURSIVE,
+                    ModuleMetrics.NUM_TEST_METHODS, ProjectMetrics.NUM_TEST_METHODS, "kn");
+            assertAllLevels(4.0, files, PackageMetrics.NUM_TEST_ASSERTS, PackageMetrics.NUM_TEST_ASSERTS_RECURSIVE,
+                    ModuleMetrics.NUM_TEST_ASSERTS, ProjectMetrics.NUM_TEST_ASSERTS, "kn");
+            // OuterK and OnlyNestedK: a nested class is part of its outer class
+            assertAllLevels(2.0, files, PackageMetrics.NUM_TEST_CASES, PackageMetrics.NUM_TEST_CASES_RECURSIVE,
+                    ModuleMetrics.NUM_TEST_CASES, ProjectMetrics.NUM_TEST_CASES, "kn");
+        });
+    }
+
+    public void testAVerifyThatIsNotMockitoDoesNotCountInKotlin() {
+        underTestRoot(() -> {
+            addModernStubs();
+            final List<PsiFile> files = List.of(myFixture.addFileToProject("tests/ko/K.kt", """
+                    package ko
+                    import org.junit.jupiter.api.Test
+                    fun verify(x: Int) {}
+                    fun then(x: Int) {}
+                    class OwnK { @Test fun a() { verify(1); then(2) } }
+                    """));
+            assertEquals(0.0, calculate(ClassMetrics.NUM_TEST_ASSERTS, files).get("ko.OwnK"));
+        });
+    }
+
+    private void assertAllLevels(double expected, List<PsiFile> files, Metric pkg, Metric recursive, Metric module,
+                                 Metric project, String packageName) {
+        assertEquals(Map.of(packageName, expected), calculate(pkg, files));
+        assertEquals(Map.of(packageName, expected), calculate(recursive, files));
+        assertEquals(Map.of(MODULE, expected), calculate(module, files));
+        assertEquals(Map.of("project", expected), calculate(project, files));
+    }
 }

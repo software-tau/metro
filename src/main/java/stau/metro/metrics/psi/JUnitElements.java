@@ -3,6 +3,7 @@ package stau.metro.metrics.psi;
 import com.intellij.psi.*;
 import com.intellij.psi.util.InheritanceUtil;
 import com.intellij.psi.util.PsiTreeUtil;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -24,28 +25,46 @@ public final class JUnitElements {
             "org.testng.annotations.Test",
     };
 
+    private static final String NESTED = "org.junit.jupiter.api.Nested";
+    private static final String TEST_FACTORY = "org.junit.jupiter.api.TestFactory";
+
     // JUnit 5 composed annotations carry this one, directly or through another annotation
     private static final String TESTABLE = "org.junit.platform.commons.annotation.Testable";
 
     private JUnitElements() {
     }
 
-    /// A call, inside a test method ([#isTestMethod]), of a method whose name starts with `assert` or is `fail`.
-    /// The name is enough: the called method is not resolved. A call in a lambda counts for the method that holds
+    /// A call, inside a test method ([#isTestMethod]), that is an assertion ([TestCalls]): its name starts with
+    /// `assert` or is `fail`, which is enough and the called method is not resolved; or it resolves to a method
+    /// recognised by its qualified name, as Mockito's `verify`. A call in a lambda counts for the method that holds
     /// the lambda.
     public static boolean isAssertCall(PsiMethodCallExpression call) {
         final String name = call.getMethodExpression().getReferenceName();
-        if (name == null || !(name.startsWith("assert") || name.equals("fail"))) {
+        if (name == null || !TestCalls.mayBeAssertion(name)) {
             return false;
         }
         final PsiMethod method = PsiTreeUtil.getParentOfType(call, PsiMethod.class, true, PsiClass.class);
-        return method != null && isTestMethod(method);
+        if (method == null || !isTestMethod(method)) {
+            return false;
+        }
+        return TestCalls.isAssertionName(name) || TestCalls.isAssertionMethod(TestCalls.qualifiedName(call.resolveMethod()));
     }
 
     /// A class that declares a test method annotated with a test annotation, or inherits one from a superclass, or
-    /// extends JUnit 3's `junit.framework.TestCase`.
+    /// extends JUnit 3's `junit.framework.TestCase`, or has a [#isNested] class that is one of these, at any depth. A
+    /// `@Nested` class is part of its outer class, so it is not a test case of its own.
     public static boolean isTestCase(PsiClass aClass) {
-        if (aClass == null || aClass.isInterface() || aClass.isEnum() || aClass.isAnnotationType()) {
+        return aClass != null && !isNested(aClass) && hasTests(aClass);
+    }
+
+    /// A class that JUnit 5 runs as a part of the test class that holds it: a class annotated with
+    /// `org.junit.jupiter.api.Nested` inside another class.
+    public static boolean isNested(PsiClass aClass) {
+        return aClass != null && aClass.getContainingClass() != null && aClass.hasAnnotation(NESTED);
+    }
+
+    private static boolean hasTests(PsiClass aClass) {
+        if (aClass.isInterface() || aClass.isEnum() || aClass.isAnnotationType()) {
             return false;
         }
         if (InheritanceUtil.isInheritor(aClass, JUNIT3_TEST_CASE)) {
@@ -57,6 +76,11 @@ public final class JUnitElements {
                 if (hasTestAnnotation(method)) {
                     return true;
                 }
+            }
+        }
+        for (final PsiClass inner : aClass.getInnerClasses()) {
+            if (isNested(inner) && hasTests(inner)) {
+                return true;
             }
         }
         return false;
@@ -73,6 +97,37 @@ public final class JUnitElements {
             return false;
         }
         return isTestCase(method.getContainingClass());
+    }
+
+    /// The test cases that a test method stands for: 0 if it is not a test method ([#isTestMethod]), 1 if it is, and, for
+    /// a `@TestFactory` method, the number of `DynamicTest.dynamicTest(...)` calls written in it (at least 1: a factory
+    /// whose tests are not written in it, as one that calls a helper, counts 1). A call in a loop or in a lambda counts
+    /// once, as the number of times it runs is not known.
+    public static int testCount(@NotNull PsiMethod method) {
+        if (!isTestMethod(method)) {
+            return 0;
+        }
+        if (!method.hasAnnotation(TEST_FACTORY) || method.getBody() == null) {
+            return 1;
+        }
+        final int[] dynamicTests = {0};
+        method.getBody().accept(new JavaRecursiveElementWalkingVisitor() {
+            @Override
+            public void visitMethodCallExpression(@NotNull PsiMethodCallExpression call) {
+                super.visitMethodCallExpression(call);
+                final String name = call.getMethodExpression().getReferenceName();
+                if (name != null && TestCalls.mayBeDynamicTest(name)
+                        && TestCalls.isDynamicTestMethod(TestCalls.qualifiedName(call.resolveMethod()))) {
+                    dynamicTests[0]++;
+                }
+            }
+        });
+        return Math.max(1, dynamicTests[0]);
+    }
+
+    /// Whether the qualified name is that of the JUnit 5 `@TestFactory` annotation.
+    public static boolean isTestFactoryAnnotation(String qualifiedName) {
+        return TEST_FACTORY.equals(qualifiedName);
     }
 
     /// Whether the qualified name is that of a JUnit 4, JUnit 5 or TestNG test annotation.

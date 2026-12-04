@@ -17,9 +17,21 @@ class NumTestAssertsClassCalculator implements ClassMeasure {
         if (!ClassTraits.isMeasuredClass(aClass)) {
             return;
         }
+        out.value(count(aClass));
+    }
+
+    /// The assertions of the class's own code, and those of its `@Nested` classes ([JUnitElements#isNested]), which
+    /// are part of it. A nested class keeps its own row, with its own.
+    private static int count(PsiClass aClass) {
         final Visitor visitor = new Visitor();
         aClass.accept(visitor);
-        out.value(visitor.assertCount);
+        int total = visitor.assertCount;
+        for (final PsiClass inner : aClass.getInnerClasses()) {
+            if (JUnitElements.isNested(inner)) {
+                total += count(inner);
+            }
+        }
+        return total;
     }
 
     private static class Visitor extends OwnCodeVisitor {

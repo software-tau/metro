@@ -28,8 +28,9 @@ final class NumTestMethodsModuleCalculator extends RowCountAccumulator {
             @Override
             public void visitMethod(@NotNull PsiMethod method) {
                 super.visitMethod(method);
-                if (JUnitElements.isTestMethod(method)) {
-                    counts.add(method, 1);
+                final int tests = JUnitElements.testCount(method);
+                if (tests > 0) {
+                    counts.add(method, tests);
                 }
             }
         };

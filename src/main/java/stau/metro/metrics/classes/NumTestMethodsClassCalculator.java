@@ -17,9 +17,21 @@ class NumTestMethodsClassCalculator implements ClassMeasure {
         if (!ClassTraits.isMeasuredClass(aClass)) {
             return;
         }
+        out.value(count(aClass));
+    }
+
+    /// The test cases of the class's own code, and those of its `@Nested` classes ([JUnitElements#isNested]), which
+    /// are part of it. A nested class keeps its own row, with its own.
+    private static int count(PsiClass aClass) {
         final Visitor visitor = new Visitor();
         aClass.accept(visitor);
-        out.value(visitor.testMethodCount);
+        int total = visitor.testMethodCount;
+        for (final PsiClass inner : aClass.getInnerClasses()) {
+            if (JUnitElements.isNested(inner)) {
+                total += count(inner);
+            }
+        }
+        return total;
     }
 
     private static class Visitor extends OwnCodeVisitor {
@@ -29,9 +41,7 @@ class NumTestMethodsClassCalculator implements ClassMeasure {
         /// Does not enter the methods: the methods of the anonymous classes inside a method are not counted.
         @Override
         public void visitMethod(@NotNull PsiMethod method) {
-            if (JUnitElements.isTestMethod(method)) {
-                testMethodCount++;
-            }
+            testMethodCount += JUnitElements.testCount(method);
         }
     }
 }
