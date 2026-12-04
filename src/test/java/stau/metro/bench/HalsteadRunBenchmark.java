@@ -146,7 +146,7 @@ public class HalsteadRunBenchmark extends LightJavaCodeInsightFixtureTestCase {
         WriteAction.run(() -> PsiManager.getInstance(getProject()).dropPsiCaches());
         System.gc();
         final long[] millis = onPooledThread(() -> new MetricsRunner(getProject(), new AnalysisScope(getProject()))
-                .calculateMetrics(BackgroundRun.enabledProfile("halstead", metrics), new MetricsRun()));
+                .calculateMetrics(MetricsRunner.enabledMetrics(BackgroundRun.enabledProfile("halstead", metrics)), new MetricsRun()));
         line("Halstead-only run (%s): wall %d ms, CPU %d ms", name, millis[0], millis[1]);
         return millis;
     }
