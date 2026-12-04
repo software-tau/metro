@@ -10,6 +10,8 @@
 
 - JUnit 5 `@ParameterizedTest`, `@RepeatedTest`, `@TestFactory`, `@TestTemplate` and annotations marked with
   `@Testable` count as tests in the test metrics.
+- The order and the widths of the columns of a results table are kept when the table shows fewer columns, for instance
+  with the filter for warnings on.
 
 ## 0.1.1 - 2026-12-01
 

@@ -268,4 +268,69 @@ public class TableColumnLayoutTest extends BasePlatformTestCase {
         assertEquals(70, savedWidth("method.loc"));
         assertEquals(80, savedWidth("method.nbd"));
     }
+
+    // The layout the user chose: columns moved and widths changed, saved
+    private List<String> chooseALayout() {
+        table.getColumnModel().moveColumn(4, 1);
+        table.getColumnModel().moveColumn(4, 2);
+        column("method.nbd").setWidth(140);
+        column("method.loc").setWidth(90);
+        PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+        final List<String> chosen = List.of("@element", "method.cc", "method.ncloc", "method.loc", "method.nbd");
+        assertEquals(chosen, shown());
+        assertEquals(chosen, saved().getColumnOrder());
+        return chosen;
+    }
+
+    // MTR-39: a table with only the element column, as the warnings filter leaves it, does not erase the layout
+    public void testALayoutSurvivesATableWithOnlyTheElementColumn() {
+        final List<String> chosen = chooseALayout();
+        final int elementWidth = savedWidth("@element");
+
+        display.setShowOnlyWarnings(true);
+        display.updateMetricsResults(newRun());
+        assertEquals(List.of("@element"), shown());
+        // Whatever the table does with a table of one column: a drag, a width
+        column("@element").setWidth(elementWidth + 10);
+        PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+        table.getColumnModel().moveColumn(0, 0);
+
+        assertEquals(chosen, saved().getColumnOrder());
+        assertEquals(140, savedWidth("method.nbd"));
+        assertEquals(90, savedWidth("method.loc"));
+        assertEquals(elementWidth + 10, savedWidth("@element"));
+
+        display.setShowOnlyWarnings(false);
+        display.updateMetricsResults(newRun());
+        table = display.getTable(MetricLevel.METHOD);
+        assertEquals(chosen, shown());
+        assertEquals(140, column("method.nbd").getPreferredWidth());
+        assertEquals(90, column("method.loc").getPreferredWidth());
+    }
+
+    // MTR-39: the columns a table lacks keep their place among their neighbours and their width
+    public void testALayoutSurvivesATableWithSomeColumns() {
+        final List<String> chosen = chooseALayout();   // element, v(G), NCLOC, LOC, NBD
+        final MetricsRun partial = new MetricsRun();
+        final MetricsResult methods = partial.getResults(MetricLevel.METHOD);
+        methods.postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "A.m()", 1.0);
+        methods.postValue(MethodMetrics.LINES_OF_CODE, "A.m()", 3.0);
+
+        display.updateMetricsResults(partial);
+        assertEquals(List.of("@element", "method.cc", "method.loc"), shown());
+        table.getColumnModel().moveColumn(2, 1);   // LOC before v(G)
+        column("method.loc").setWidth(77);
+        PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+
+        // NCLOC stays after v(G) and NBD after LOC, though v(G) and LOC changed places
+        assertEquals(List.of("@element", "method.loc", "method.nbd", "method.cc", "method.ncloc"),
+                saved().getColumnOrder());
+        assertEquals(77, savedWidth("method.loc"));
+        assertEquals(140, savedWidth("method.nbd"));
+        assertEquals(chosen.size(), saved().getColumnWidths().size());
+
+        display.updateMetricsResults(newRun());
+        assertEquals(List.of("@element", "method.loc", "method.nbd", "method.cc", "method.ncloc"), shown());
+        assertEquals(140, column("method.nbd").getPreferredWidth());
+    }
 }

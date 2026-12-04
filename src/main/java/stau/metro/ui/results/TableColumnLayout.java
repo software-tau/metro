@@ -84,12 +84,17 @@ final class TableColumnLayout implements TableColumnModelListener, PropertyChang
         if (specification == null) {
             return;
         }
-        final List<String> order = shownIds();
-        final List<Integer> widths = new ArrayList<>(order.size());
-        for (String id : order) {
-            widths.add(columns.get(id).getWidth());
+        final List<String> shown = shownIds();
+        final List<Integer> shownWidths = new ArrayList<>(shown.size());
+        for (String id : shown) {
+            shownWidths.add(columns.get(id).getWidth());
         }
-        specification.setColumns(order, widths);
+        // The table has columns only for the metrics with values: what is saved about the others stays
+        final MetricTableModel model = model();
+        final ColumnOrder.Layout layout = ColumnOrder.merge(specification.getColumnOrder(),
+                specification.getColumnWidths(), shown, shownWidths, model::isKnownColumn,
+                JBUI.scale(METRIC_WIDTH));
+        specification.setColumns(layout.order(), layout.widths());
     }
 
     private List<String> shownIds() {

@@ -110,6 +110,11 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         return ELEMENT_ID.equals(columnIds.get(column));
     }
 
+    /** @return whether the id names the element column or a metric of the profile, shown or not */
+    boolean isKnownColumn(@NotNull String id) {
+        return ELEMENT_ID.equals(id) || profile.getMetricInstance(id) != null;
+    }
+
     public int getElementColumn() {
         return columnIds.indexOf(ELEMENT_ID);
     }
