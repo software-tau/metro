@@ -62,14 +62,16 @@ public class WithoutChartsTest extends BasePlatformTestCase {
         assertNotNull(previous);
         final MetricsDisplay display = new MetricsDisplay(getProject());
         display.setMetricsResults(new MetricDisplaySpecification(), run, profile);
+        ResultsUpdates.waitForShown();
         display.overlayWithDiff(previous);
+        ResultsUpdates.waitForShown();
         assertTrue(display.hasDiffOverlay());
 
         final JTable table = display.getTable(MetricLevel.METHOD);
         final MetricTableModel model = (MetricTableModel) table.getModel();
         final int column = model.getElementColumn() == 0 ? 1 : 0;
         assertEquals(Pair.create(2.0, 2.0), model.getValueAt(0, column));
-        assertEquals(List.of("Sort Ascending", "Sort Descending", "Worst First"),
+        assertEquals(List.of("Explain This Metric", "Sort Ascending", "Sort Descending", "Worst First"),
                 texts(ColumnMenu.create(getProject(), table, table.convertColumnIndexToView(column))));
     }
 
