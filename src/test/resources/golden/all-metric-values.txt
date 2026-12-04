@@ -4226,7 +4226,7 @@ Method	method.parameters	com.acme.core.O.o()	0.0	1.0
 Method	method.parameters	com.acme.core.Shape.area()	0.0	1.0
 Method	method.parameters	com.acme.core.Shape.kind()	0.0	1.0
 Method	method.parameters	com.acme.core.Shape.perimeter()	0.0	1.0
-Method	method.parameters	com.acme.core.ShapesKt.String.ext()	0.0	1.0
+Method	method.parameters	com.acme.core.ShapesKt.String.ext()	1.0	1.0
 Method	method.parameters	com.acme.core.ShapesKt.hidden()	0.0	1.0
 Method	method.parameters	com.acme.core.ShapesKt.top(Int)	1.0	1.0
 Method	method.parameters	com.acme.doc.Documented.<init>(Int, Int)	2.0	1.0

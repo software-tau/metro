@@ -37,6 +37,23 @@ public class KotlinDocCoverageTest extends MetricTestCase {
                 calculate(ClassMetrics.PERCENT_FIELDS_JAVADOCED, documentation()));
     }
 
+    public void testParamAndPropertyDocumentAConstructorPropertyAlike() {
+        final List<PsiFile> files = List.of(myFixture.addFileToProject("pp/K.kt", """
+                package pp
+                /** @param name the name */
+                class User(val name: String, val age: Int)
+                /**
+                 * @param a the a
+                 * @property b the b
+                 */
+                class Both(val a: Int, var b: Int, c: Int)
+                /** @param x not a property */
+                class Body(p: Int) { val x = 1 }
+                """));
+        assertEquals(Map.of("pp.User", 0.5, "pp.Both", 1.0, "pp.Body", 0.0),
+                calculate(ClassMetrics.PERCENT_FIELDS_JAVADOCED, files));
+    }
+
     public void testInterfaceFieldCoverage() {
         assertEquals(Map.of("p.I", 1.0), calculate(InterfaceMetrics.PERCENT_FIELDS_JAVADOCED, documentation()));
     }

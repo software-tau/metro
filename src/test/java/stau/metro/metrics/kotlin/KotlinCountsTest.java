@@ -41,8 +41,19 @@ public class KotlinCountsTest extends MetricTestCase {
 
     // ---- the cases of the plan ----
 
-    public void testTheReceiverOfAnExtensionIsNotAParameter() {
-        assertEquals(2.0, single(MethodMetrics.NUM_PARAMETERS, "fun String.f(a: Int, b: Int) = a"));
+    public void testTheReceiverOfAnExtensionIsAParameter() {
+        assertEquals(3.0, single(MethodMetrics.NUM_PARAMETERS, "fun String.f(a: Int, b: Int) = a"));
+        assertEquals(2.0, single(MethodMetrics.NUM_PARAMETERS, "fun String.pad(n: Int) = this"));
+    }
+
+    public void testEachContextParameterIsAParameter() {
+        assertEquals(1.0, single(MethodMetrics.NUM_PARAMETERS, "context(log: String) fun run() {}"));
+        assertEquals(4.0, single(MethodMetrics.NUM_PARAMETERS,
+                "context(a: String, b: Int) fun Long.run(n: Int) {}"));
+    }
+
+    public void testAnUnnamedContextReceiverIsAParameterToo() {
+        assertEquals(2.0, single(MethodMetrics.NUM_PARAMETERS, "context(String) fun f(n: Int) {}"));
     }
 
     public void testTypeParametersAreThoseOfTheWrittenList() {

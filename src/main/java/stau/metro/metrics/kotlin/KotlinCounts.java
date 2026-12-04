@@ -13,6 +13,7 @@ import org.jetbrains.kotlin.psi.KtAnonymousInitializer;
 import org.jetbrains.kotlin.psi.KtBlockExpression;
 import org.jetbrains.kotlin.psi.KtBreakExpression;
 import org.jetbrains.kotlin.psi.KtCallExpression;
+import org.jetbrains.kotlin.psi.KtCallableDeclaration;
 import org.jetbrains.kotlin.psi.KtCatchClause;
 import org.jetbrains.kotlin.psi.KtClassLiteralExpression;
 import org.jetbrains.kotlin.psi.KtClassOrObject;
@@ -154,13 +155,19 @@ final class KotlinCounts {
         return count[0];
     }
 
-    /// The value parameters of the function; the receiver of an extension is not one. Those of the primary constructor
-    /// for an `<init>` row.
+    /// The value parameters of the function, plus the receiver of an extension and each context parameter (or
+    /// unnamed context receiver) of its `context(...)` list, which are arguments of every call too. Those of the
+    /// primary constructor for an `<init>` row.
     static int parameters(@NotNull KtDeclaration method) {
         if (method instanceof KtClassOrObject aClass) {
             return aClass.getPrimaryConstructorParameters().size();
         }
-        return ((KtDeclarationWithBody) method).getValueParameters().size();
+        final int values = ((KtDeclarationWithBody) method).getValueParameters().size();
+        if (!(method instanceof KtCallableDeclaration function)) {
+            return values; // an accessor: the setter has its value parameter and no more
+        }
+        return values + (function.getReceiverTypeReference() == null ? 0 : 1)
+                + function.getContextParameters().size() + function.getContextReceivers().size();
     }
 
     /// The type parameters written in the function's list; only a function can have them.

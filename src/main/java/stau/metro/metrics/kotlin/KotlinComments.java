@@ -7,6 +7,7 @@ import com.intellij.psi.util.PsiTreeUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.kotlin.kdoc.parser.KDocKnownTag;
 import org.jetbrains.kotlin.kdoc.psi.api.KDoc;
+import org.jetbrains.kotlin.kdoc.psi.impl.KDocTag;
 import org.jetbrains.kotlin.psi.KtClassOrObject;
 import org.jetbrains.kotlin.psi.KtDeclaration;
 import org.jetbrains.kotlin.psi.KtEnumEntry;
@@ -90,7 +91,8 @@ final class KotlinComments {
 
     /// Whether the declaration has a KDoc comment, or is a property of a class (of its body or of its primary
     /// constructor) that the KDoc of the class names with `@property`
-    /// (`KDoc.findSectionByTag(KDocKnownTag.PROPERTY, name)`).
+    /// (`KDoc.findSectionByTag(KDocKnownTag.PROPERTY, name)`), or a `val` or `var` parameter of its primary
+    /// constructor that it names with `@param` too.
     static boolean isDocumented(@NotNull KtDeclaration declaration) {
         if (declaration.getDocComment() != null) {
             return true;
@@ -102,7 +104,21 @@ final class KotlinComments {
             return false;
         }
         final KDoc classDoc = owner.getDocComment();
-        return classDoc != null && classDoc.findSectionByTag(KDocKnownTag.PROPERTY, name) != null;
+        if (classDoc == null) {
+            return false;
+        }
+        return classDoc.findSectionByTag(KDocKnownTag.PROPERTY, name) != null
+                || declaration instanceof KtParameter && hasParamTag(classDoc, name);
+    }
+
+    // `@param` is not a section of the KDoc but a tag of its default one, so findSectionByTag does not see it
+    private static boolean hasParamTag(@NotNull KDoc classDoc, @NotNull String name) {
+        for (final KDocTag tag : classDoc.getDefaultSection().findTagsByName("param")) {
+            if (name.equals(tag.getSubjectName())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static int ownLines(@NotNull KtClassOrObject aClass, @NotNull Predicate<PsiComment> counted) {

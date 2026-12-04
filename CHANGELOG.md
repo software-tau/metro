@@ -130,6 +130,8 @@
 - The measurement of the element column's width releases the graphics context it uses.
 - The profile editor shows a metric that the selected profile does not have as unchecked, instead of relying on an
   assertion that is off in production.
+- In Kotlin, `@param` in the KDoc of a class documents a `val` or `var` parameter of its primary constructor, as `@property` does.
+- In Kotlin, the receiver of an extension function and each context parameter count as parameters of the function.
 
 ## 0.1.1 - 2026-12-01
 
