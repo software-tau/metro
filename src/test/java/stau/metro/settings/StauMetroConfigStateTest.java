@@ -124,6 +124,68 @@ public class StauMetroConfigStateTest extends TestCase {
         assertEquals(loaded, xml(config));
     }
 
+    // Layouts saved under the bare name or id move to the prefixed key the first time they are read
+    public void testLegacyLayoutsMoveToThePrefixedKey() throws Exception {
+        final StauMetroConfig config = newConfig();
+        config.loadState(XmlSerializer.deserialize(JDOMUtil.load(legacyXml("complexity", "mine")),
+                StauMetroConfig.class));
+
+        assertEquals(3, config.getDisplaySpecification(prebuilt("complexity"), name -> false)
+                .getSpecification(MetricLevel.METHOD).getSortColumn());
+        assertEquals(3, config.getDisplaySpecification(new MetricsProfile("mine", List.of()), name -> true)
+                .getSpecification(MetricLevel.METHOD).getSortColumn());
+        final String saved = xml(config.getState());
+        assertTrue(saved, saved.contains("name=\"builtin:complexity\""));
+        assertTrue(saved, saved.contains("name=\"user:mine\""));
+        assertFalse(saved, saved.contains("name=\"complexity\""));
+        assertFalse(saved, saved.contains("name=\"mine\""));
+    }
+
+    // With a user profile named like the prebuilt id, the old layout is the user's, not the prebuilt one's
+    public void testLegacyLayoutGoesToTheUserProfileWhenOneHasTheName() throws Exception {
+        final StauMetroConfig config = newConfig();
+        config.loadState(XmlSerializer.deserialize(JDOMUtil.load(legacyXml("complexity")), StauMetroConfig.class));
+
+        assertEquals(0, config.getDisplaySpecification(prebuilt("complexity"), name -> true)
+                .getSpecification(MetricLevel.METHOD).getSortColumn());
+        assertEquals(3, config.getDisplaySpecification(new MetricsProfile("complexity", List.of()), name -> true)
+                .getSpecification(MetricLevel.METHOD).getSortColumn());
+    }
+
+    // A user profile named like a prebuilt id has a layout of its own, and removing it leaves the prebuilt one
+    public void testUserProfileNamedLikeAPrebuiltOneHasItsOwnLayout() throws ReflectiveOperationException {
+        final StauMetroConfig config = newConfig();
+        final MetricsProfile builtin = prebuilt("complexity");
+        final MetricsProfile user = new MetricsProfile("complexity", List.of());
+        config.getDisplaySpecification(builtin, name -> false).getSpecification(MetricLevel.METHOD).setSortColumn(1);
+        config.getDisplaySpecification(user, name -> true).getSpecification(MetricLevel.METHOD).setSortColumn(2);
+
+        config.removeDisplaySpecification(user);
+
+        assertEquals(1, config.getDisplaySpecification(builtin, name -> true)
+                .getSpecification(MetricLevel.METHOD).getSortColumn());
+        assertEquals(0, config.getDisplaySpecification(user, name -> true)
+                .getSpecification(MetricLevel.METHOD).getSortColumn());
+    }
+
+    private static MetricsProfile prebuilt(String id) {
+        final MetricsProfile profile = new MetricsProfile("Prebuilt " + id, List.of());
+        profile.setPrebuiltId(id);
+        return profile;
+    }
+
+    // Settings as the versions before the prefixes saved them: a method layout sorted by column 3, under each key
+    private static String legacyXml(String... keys) {
+        final StringBuilder xml = new StringBuilder("<StauMetroConfig><layout>");
+        for (String key : keys) {
+            xml.append("<profile name=\"").append(key).append("\"><metrics_layout><tables><table category=\"Method\">")
+                    .append("<table_layout sort_column=\"3\" ascending=\"true\"><column_order><c>@element</c>")
+                    .append("</column_order><column_widths /></table_layout></table></tables></metrics_layout>")
+                    .append("</profile>");
+        }
+        return xml.append("</layout></StauMetroConfig>").toString();
+    }
+
     // A language the plugin does not know (a newer version, a hand-edited file) loads as null: it falls back to AUTO
     public void testAnUnknownLanguageLoadsAsAuto() throws Exception {
         final StauMetroConfig saved = XmlSerializer.deserialize(JDOMUtil.load(
@@ -164,7 +226,7 @@ public class StauMetroConfigStateTest extends TestCase {
             <StauMetroConfig>
               <option name="selectedProfilePrebuilt" value="true" />
               <layout>
-                <profile name="first">
+                <profile name="user:first">
                   <metrics_layout>
                     <tables>
                       <table category="Method">
@@ -184,7 +246,7 @@ public class StauMetroConfigStateTest extends TestCase {
                     </tables>
                   </metrics_layout>
                 </profile>
-                <profile name="second">
+                <profile name="user:second">
                   <metrics_layout>
                     <tables>
                       <table category="Class">

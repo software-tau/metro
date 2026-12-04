@@ -2,9 +2,11 @@ package stau.metro.profile;
 
 import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import stau.metro.core.MetricLevel;
 import stau.metro.core.PrebuiltMetricProfile;
 import stau.metro.i18n.StauLocale;
 import stau.metro.settings.MetricDisplaySpecification;
+import stau.metro.settings.MetricTableSpecification;
 import stau.metro.settings.StauMetroConfig;
 import stau.metro.testutil.Profiles;
 import stau.metro.thresholds.Limit;
@@ -129,6 +131,26 @@ public class MetricsProfileRepositoryTest extends BasePlatformTestCase {
         final MetricDisplaySpecification spanish =
                 StauLocale.withOverride(StauLocale.SPANISH, () -> config.getDisplaySpecification(complexity));
         assertSame(english, spanish);
+    }
+
+    // The layout of a user profile named like the id of a prebuilt one is its own, and deleting it leaves the other
+    public void testUserProfileNamedLikePrebuiltIdKeepsItsOwnLayout() throws IOException {
+        final StauMetroConfig config = StauMetroConfig.getInstance();
+        final MetricsProfile complexity = Profiles.prebuilt("complexity");
+        final MetricDisplaySpecification prebuiltLayout = config.getDisplaySpecification(complexity);
+        final MetricTableSpecification table = prebuiltLayout.getSpecification(MetricLevel.METHOD);
+        table.setColumnOrder(List.of("@element", "method.cc"));
+        final MetricsProfile user = repository.createEmptyProfile("complexity");
+        try {
+            final MetricDisplaySpecification userLayout = config.getDisplaySpecification(user);
+            assertNotSame(prebuiltLayout, userLayout);
+            userLayout.getSpecification(MetricLevel.METHOD).setColumnOrder(List.of("@element"));
+        } finally {
+            repository.deleteProfile(user);
+        }
+        assertSame(prebuiltLayout, config.getDisplaySpecification(complexity));
+        assertEquals(List.of("@element", "method.cc"),
+                config.getDisplaySpecification(complexity).getSpecification(MetricLevel.METHOD).getColumnOrder());
     }
 
     public void testUserProfileNamedLikeTranslatedPrebuiltStaysDistinct() throws IOException {

@@ -10,8 +10,10 @@ import com.intellij.util.xmlb.annotations.XMap;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.i18n.PluginLanguage;
 import stau.metro.profile.MetricsProfile;
+import stau.metro.profile.MetricsProfileRepository;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.Predicate;
 
 /// The settings of the plugin. The interface changes them in the EDT (the layouts of the tables, above all, which it
 /// keeps and changes later), and the platform saves them in a background thread. So the whole tree of settings, this
@@ -25,6 +27,9 @@ public final class StauMetroConfig implements PersistentStateComponent<StauMetro
     /// The lock of the whole tree of settings. Static: the service has one instance, and the deserializer creates the
     /// layouts with their empty constructors, with no way to hand them a reference.
     static final Object LOCK = new Object();
+
+    private static final String BUILTIN_PREFIX = "builtin:";
+    private static final String USER_PREFIX = "user:";
 
     private StauMetroConfig() {
     }
@@ -135,9 +140,27 @@ public final class StauMetroConfig implements PersistentStateComponent<StauMetro
         }
     }
 
+    /// The layout of the profile. A layout saved under the old key, the bare name or id, is moved to the new key the
+    /// first time it is read; a user profile with the name of a prebuilt one is told apart through the repository.
     public MetricDisplaySpecification getDisplaySpecification(MetricsProfile profile) {
+        return getDisplaySpecification(profile,
+                name -> MetricsProfileRepository.getInstance().getProfileByName(name) != null);
+    }
+
+    /// @param userProfileExists whether a user profile has this exact name
+    MetricDisplaySpecification getDisplaySpecification(MetricsProfile profile, Predicate<String> userProfileExists) {
+        final String key = layoutKey(profile);
+        final String legacyKey = legacyLayoutKey(profile);
+        // a legacy layout is the prebuilt profile's only if no user profile has that name; asked before the lock
+        final boolean legacyIsMine = !profile.isPrebuilt() || !userProfileExists.test(legacyKey);
         synchronized (LOCK) {
-            return displaySpecifications.computeIfAbsent(layoutKey(profile), key -> new MetricDisplaySpecification());
+            if (legacyIsMine && !displaySpecifications.containsKey(key)) {
+                final MetricDisplaySpecification legacy = displaySpecifications.remove(legacyKey);
+                if (legacy != null) {
+                    displaySpecifications.put(key, legacy);
+                }
+            }
+            return displaySpecifications.computeIfAbsent(key, k -> new MetricDisplaySpecification());
         }
     }
 
@@ -179,8 +202,14 @@ public final class StauMetroConfig implements PersistentStateComponent<StauMetro
         }
     }
 
-    // A prebuilt profile is found by its id, not by its name, which follows the language of the plugin
+    // A prebuilt profile is found by its id, not by its name, which follows the language of the plugin. The prefix
+    // keeps a user profile named like a prebuilt id apart from it.
     private static String layoutKey(MetricsProfile profile) {
+        return (profile.isPrebuilt() ? BUILTIN_PREFIX : USER_PREFIX) + legacyLayoutKey(profile);
+    }
+
+    // The key of the versions before the prefixes
+    private static String legacyLayoutKey(MetricsProfile profile) {
         final String prebuiltId = profile.getPrebuiltId();
         return prebuiltId != null ? prebuiltId : profile.getName();
     }

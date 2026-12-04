@@ -73,6 +73,8 @@
   already counted `!!` and `?:`. The Halstead values of Kotlin code that uses `?.` or a spread change.
 - The warnings filter now counts a metric disabled in the profile after the run, like the Summary tab and the cell
   painting do, so the three agree.
+- A user profile named like a prebuilt one (`complexity`, `mood`) no longer shares its table layout, so deleting it
+  does not reset the layout of the prebuilt profile. Saved layouts are migrated.
 
 ## 0.1.1 - 2026-12-01
 
