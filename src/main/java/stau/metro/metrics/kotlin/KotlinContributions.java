@@ -182,7 +182,8 @@ final class KotlinContributions {
 
     // As MethodCountCalculator with JUnitElements::isTestMethod: every Kotlin file gives its package, module or
     // project a row, and every method row that is a test method counts, the top-level functions included; a
-    // `@TestFactory` counts once for each dynamic test written in it
+    // `@TestFactory` counts once for each dynamic test written in it; and the tests of each Kotest or Spek spec, which
+    // are lambdas and have no method row, count for its class (KotlinSpecs)
     private static final RowContribution TEST_METHODS = (file, context, tally) -> {
         tally.addRows(file);
         for (final KtDeclaration method : KotlinRows.methods((KtFile) file)) {
@@ -191,15 +192,27 @@ final class KotlinContributions {
                 tally.add(method, tests);
             }
         }
+        for (final KtClassOrObject aClass : KotlinRows.classes((KtFile) file)) {
+            final int tests = KotlinSpecs.of(aClass).tests();
+            if (tests > 0) {
+                tally.add(aClass, tests);
+            }
+        }
     };
 
     // As TestAssertCountCalculator: every Kotlin file gives its row, and the assertion calls of each test method row
-    // count
+    // count, and those of the tests of each Kotest or Spek spec, for its class
     private static final RowContribution TEST_ASSERTIONS = (file, context, tally) -> {
         tally.addRows(file);
         for (final KtDeclaration method : KotlinRows.methods((KtFile) file)) {
             if (KotlinTests.isTestMethod(method)) {
                 tally.add(method, KotlinTests.assertions(method));
+            }
+        }
+        for (final KtClassOrObject aClass : KotlinRows.classes((KtFile) file)) {
+            final int assertions = KotlinSpecs.of(aClass).assertions();
+            if (assertions > 0) {
+                tally.add(aClass, assertions);
             }
         }
     };

@@ -2,6 +2,7 @@ package stau.metro.metrics.kotlin;
 
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiElementVisitor;
 import com.intellij.psi.PsiMethod;
 import com.intellij.psi.PsiRecursiveElementWalkingVisitor;
 import org.jetbrains.annotations.NotNull;
@@ -9,11 +10,13 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.kotlin.lexer.KtTokens;
 import org.jetbrains.kotlin.name.FqName;
 import org.jetbrains.kotlin.psi.KtAnnotationEntry;
+import org.jetbrains.kotlin.psi.KtBinaryExpression;
 import org.jetbrains.kotlin.psi.KtCallExpression;
 import org.jetbrains.kotlin.psi.KtClassOrObject;
 import org.jetbrains.kotlin.psi.KtConstructor;
 import org.jetbrains.kotlin.psi.KtConstructorCalleeExpression;
 import org.jetbrains.kotlin.psi.KtDeclaration;
+import org.jetbrains.kotlin.psi.KtExpression;
 import org.jetbrains.kotlin.psi.KtNamedFunction;
 import org.jetbrains.kotlin.psi.KtSimpleNameExpression;
 import stau.metro.metrics.psi.JUnitElements;
@@ -24,6 +27,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 /// The JUnit elements of Kotlin code, told by what Java sees of it: the definition is that of [JUnitElements], applied
@@ -35,6 +39,9 @@ import java.util.function.Predicate;
 /// test annotations, resolved by [KotlinTargets]; or, JUnit 3 style, not private or protected, returning `Unit`
 /// ([KotlinCounts#isCommand]), with a name that starts with `test`, in a test case. A member of a `value class` is
 /// never a test method, as JUnit cannot create the class.
+///
+/// Kotest and Spek tests are lambdas, not methods: [KotlinSpecs] counts them for their class, and a spec with tests is
+/// a test case ([#isTestCase]). Kotest's assertions (`x shouldBe 2`) are recognised by package, also in JUnit tests.
 final class KotlinTests {
 
     private KotlinTests() {
@@ -62,14 +69,21 @@ final class KotlinTests {
         final String name = function.getName();
         return owner != null && name != null && name.startsWith("test")
                 && !function.hasModifier(KtTokens.PRIVATE_KEYWORD) && !function.hasModifier(KtTokens.PROTECTED_KEYWORD)
-                && !isOfValueClass(function) && KotlinCounts.isCommand(function) && isTestCase(owner);
+                && !isOfValueClass(function) && KotlinCounts.isCommand(function) && isJUnitTestCase(owner);
     }
 
-    /// Whether the class is a test case: `JUnitElements.isTestCase` of its node ([KotlinGraph#nodes]), or a class (not
-    /// an interface, an enum or an annotation) that declares, or whose superclasses declare, a function that Java does
-    /// not see with a test annotation, or a `@Nested` class like that; `false` for a class without a node (a local
-    /// class, an object expression) and for a `@Nested` class, which is part of its outer class.
+    /// Whether the class is a test case: a JUnit test case ([#isJUnitTestCase]), or a Kotest or Spek spec with at
+    /// least one test ([KotlinSpecs]).
     static boolean isTestCase(@NotNull KtClassOrObject aClass) {
+        return isJUnitTestCase(aClass) || KotlinSpecs.of(aClass).tests() > 0;
+    }
+
+    /// Whether the class is a JUnit test case: `JUnitElements.isTestCase` of its node ([KotlinGraph#nodes]), or a
+    /// class (not an interface, an enum or an annotation) that declares, or whose superclasses declare, a function that
+    /// Java does not see with a test annotation, or a `@Nested` class like that; `false` for a class without a node (a
+    /// local class, an object expression) and for a `@Nested` class, which is part of its outer class. The functions
+    /// named `test...` of a spec are not JUnit 3 tests.
+    private static boolean isJUnitTestCase(@NotNull KtClassOrObject aClass) {
         final PsiClass node = KotlinGraph.nodes(aClass.getContainingKtFile()).get(aClass);
         if (node == null || JUnitElements.isNested(node)) {
             return false;
@@ -175,7 +189,7 @@ final class KotlinTests {
         if (!isTestFactory(method)) {
             return 1;
         }
-        return Math.max(1, countCalls(method, KotlinTests::isDynamicTest));
+        return Math.max(1, countCalls(KotlinCode.of(method)::accept, KotlinTests::isDynamicTest));
     }
 
     private static boolean isTestFactory(KtDeclaration method) {
@@ -187,24 +201,30 @@ final class KotlinTests {
                 && hasAnnotation(function, JUnitElements::isTestFactoryAnnotation);
     }
 
-    /// The assertion calls of the code of a method row ([KotlinCode]): the `KtCallExpression`s whose callee is a
-    /// simple name that starts with `assert` or is `fail`, or that call a method recognised by its qualified name
-    /// ([TestCalls]), those of its lambdas and local functions included, not those inside an object expression or a
-    /// local class.
+    /// The assertion calls of the code of a method row ([KotlinCode]): see [#assertionsIn].
     static int assertions(@NotNull KtDeclaration method) {
-        return countCalls(method, KotlinTests::isAssertion);
+        return countCalls(KotlinCode.of(method)::accept, KotlinTests::isAssertion);
     }
 
-    private static int countCalls(KtDeclaration method, Predicate<KtCallExpression> counted) {
+    /// The assertion calls of a piece of code: the `KtCallExpression`s whose callee is a simple name that starts with
+    /// `assert` or is `fail`, or that call a method recognised by its qualified name or package ([TestCalls]), and
+    /// the infix calls (`x shouldBe 2`) recognised the same way; those of its lambdas and local functions included,
+    /// not those inside an object expression or a local class.
+    static int assertionsIn(@NotNull PsiElement code) {
+        return countCalls(code::accept, KotlinTests::isAssertion);
+    }
+
+    // The calls that `counted` accepts in the code that `code` walks with a visitor
+    private static int countCalls(Consumer<PsiElementVisitor> code, Predicate<KtExpression> counted) {
         final int[] count = {0};
-        KotlinCode.of(method).accept(new PsiRecursiveElementWalkingVisitor() {
+        code.accept(new PsiRecursiveElementWalkingVisitor() {
             @Override
             public void visitElement(@NotNull PsiElement element) {
                 if (element instanceof KtClassOrObject) {
                     // a local class or an object expression: its code is not that of the method
                     return;
                 }
-                if (element instanceof KtCallExpression call && counted.test(call)) {
+                if (element instanceof KtExpression expression && counted.test(expression)) {
                     count[0]++;
                 }
                 super.visitElement(element);
@@ -213,22 +233,30 @@ final class KotlinTests {
         return count[0];
     }
 
-    private static boolean isAssertion(KtCallExpression call) {
-        if (!(call.getCalleeExpression() instanceof KtSimpleNameExpression callee)) {
+    // A call or an infix call whose name tells an assertion, or that resolves to one
+    private static boolean isAssertion(KtExpression expression) {
+        final KtSimpleNameExpression callee = switch (expression) {
+            case KtCallExpression call when call.getCalleeExpression() instanceof KtSimpleNameExpression name -> name;
+            case KtBinaryExpression binary when binary.getOperationToken() == KtTokens.IDENTIFIER ->
+                    binary.getOperationReference();
+            default -> null;
+        };
+        if (callee == null) {
             return false;
         }
         final String name = callee.getReferencedName();
         return TestCalls.isAssertionName(name)
-                || TestCalls.mayBeAssertion(name) && calls(call, TestCalls::isAssertionMethod);
+                || TestCalls.mayBeAssertion(name) && calls(expression, TestCalls::isAssertionMethod);
     }
 
-    private static boolean isDynamicTest(KtCallExpression call) {
-        return call.getCalleeExpression() instanceof KtSimpleNameExpression callee
+    private static boolean isDynamicTest(KtExpression expression) {
+        return expression instanceof KtCallExpression call
+                && call.getCalleeExpression() instanceof KtSimpleNameExpression callee
                 && TestCalls.mayBeDynamicTest(callee.getReferencedName()) && calls(call, TestCalls::isDynamicTestMethod);
     }
 
     // Whether one of the functions that the call calls has a qualified name that `accepted` accepts
-    private static boolean calls(KtCallExpression call, Predicate<String> accepted) {
+    private static boolean calls(KtExpression call, Predicate<String> accepted) {
         for (final PsiElement target : KotlinTargets.called(call)) {
             final String name = switch (target) {
                 case PsiMethod method -> TestCalls.qualifiedName(method);

@@ -6,10 +6,11 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
-/// The calls that the test metrics recognise in a test method, in one place: the assertions and the dynamic tests of
-/// JUnit 5. Java and Kotlin share them; each language tells the qualified name of what a call resolves to.
+/// The calls that the test metrics recognise in a test method, in one place: the assertions (of JUnit, TestNG,
+/// AssertJ, Truth, Hamcrest, Mockito and Kotest) and the dynamic tests of JUnit 5. Java and Kotlin share them; each language tells the qualified name of what a call resolves to.
 ///
 /// A call is an assertion when:
 ///
@@ -17,10 +18,14 @@ import java.util.Set;
 ///   name is enough and the call is not resolved; or
 /// - it resolves to one of the methods of [#ASSERTION_METHODS], whatever its name: the methods that verify but do not
 ///   start with `assert`, as Mockito's `verify`. These are told by qualified name because a plain `verify(...)` or
-///   `then(...)` is often some other method.
+///   `then(...)` is often some other method; or
+/// - its name starts with `should` and it resolves to a function of a package of [#KOTEST_ASSERTION_PACKAGES]: the
+///   assertions of Kotest (`shouldBe`, `shouldNotBe`, `shouldThrow`, `shouldContain`, the infix `should`...), told by
+///   package as they are many. The matchers that `should` takes (`beEmpty()`, `containExactly(...)`) do not start
+///   with `should`, so they do not count again.
 ///
 /// Only the call that starts a chain counts: `assertThat(x).isNotNull().hasSize(2)` is one assertion, and
-/// `verify(mock, times(2)).run()` is one.
+/// `verify(mock, times(2)).run()` is one. Each Kotest assertion counts, chained ones too, as each checks something.
 public final class TestCalls {
 
     /// The methods recognised as assertions by qualified name, as `class.method`, with the functions of Kotlin as
@@ -45,6 +50,12 @@ public final class TestCalls {
             "org.mockito.kotlin.verifyNoInteractions",
             "org.mockito.kotlin.verifyBlocking");
 
+    /// The packages whose functions starting with `should` are assertions: those of Kotest's matchers and assertions
+    /// (`io.kotest.matchers.shouldBe`, `io.kotest.assertions.throwables.shouldThrow`), their subpackages included.
+    public static final List<String> KOTEST_ASSERTION_PACKAGES = List.of("io.kotest.matchers", "io.kotest.assertions");
+
+    private static final String KOTEST_ASSERTION_PREFIX = "should";
+
     /// The method that creates a dynamic test of JUnit 5: each call of it inside a `@TestFactory` method is a test
     /// case.
     public static final String DYNAMIC_TEST = "org.junit.jupiter.api.DynamicTest.dynamicTest";
@@ -68,15 +79,31 @@ public final class TestCalls {
         return name.startsWith("assert") || name.equals("fail");
     }
 
-    /// Whether a call of this name may be an assertion: [#isAssertionName], or the name of one of
-    /// [#ASSERTION_METHODS], for the caller to resolve.
+    /// Whether a call of this name may be an assertion: [#isAssertionName], the name of one of [#ASSERTION_METHODS]
+    /// or a name starting with `should`, for the caller to resolve.
     public static boolean mayBeAssertion(@NotNull String name) {
-        return isAssertionName(name) || RESOLVED_NAMES.contains(name);
+        return isAssertionName(name) || RESOLVED_NAMES.contains(name) || name.startsWith(KOTEST_ASSERTION_PREFIX);
     }
 
-    /// Whether the qualified name (see [#qualifiedName]) is that of one of [#ASSERTION_METHODS].
+    /// Whether the qualified name (see [#qualifiedName]) is that of one of [#ASSERTION_METHODS], or that of a function
+    /// starting with `should` in one of [#KOTEST_ASSERTION_PACKAGES] (in Java, of a class of such a package, as
+    /// `io.kotest.matchers.ShouldKt.shouldBe`).
     public static boolean isAssertionMethod(@Nullable String qualifiedName) {
-        return qualifiedName != null && ASSERTION_METHODS.contains(qualifiedName);
+        if (qualifiedName == null) {
+            return false;
+        }
+        if (ASSERTION_METHODS.contains(qualifiedName)) {
+            return true;
+        }
+        if (!qualifiedName.substring(qualifiedName.lastIndexOf('.') + 1).startsWith(KOTEST_ASSERTION_PREFIX)) {
+            return false;
+        }
+        for (final String kotest : KOTEST_ASSERTION_PACKAGES) {
+            if (qualifiedName.startsWith(kotest + ".")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /// Whether a call of this name may create a dynamic test, for the caller to resolve.

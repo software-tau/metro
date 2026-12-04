@@ -738,9 +738,9 @@ final class KotlinComputations {
     }
 
     // As NumTestMethodsClassCalculator does for Java: the test cases of the methods of the class, and those of its
-    // `@Nested` classes, which are part of it
+    // `@Nested` classes, which are part of it; for a Kotest or Spek spec, its tests, which are lambdas (KotlinSpecs)
     private static double testMethods(KtClassOrObject aClass) {
-        double tests = 0;
+        double tests = KotlinSpecs.of(aClass).tests();
         for (final KtDeclaration method : KotlinRows.declaredMethodsOf(aClass)) {
             tests += KotlinTests.testCount(method);
         }
@@ -751,9 +751,9 @@ final class KotlinComputations {
     }
 
     // As NumTestAssertsClassCalculator does for Java: the assertion calls of the test methods of the class, and of its
-    // `@Nested` classes, which are part of it
+    // `@Nested` classes, which are part of it; for a Kotest or Spek spec, those of its tests (KotlinSpecs)
     private static double testAssertions(KtClassOrObject aClass) {
-        double assertions = 0;
+        double assertions = KotlinSpecs.of(aClass).assertions();
         for (final KtDeclaration method : KotlinRows.declaredMethodsOf(aClass)) {
             if (KotlinTests.isTestMethod(method)) {
                 assertions += KotlinTests.assertions(method);

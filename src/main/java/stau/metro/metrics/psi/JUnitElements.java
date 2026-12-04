@@ -14,7 +14,7 @@ public final class JUnitElements {
 
     private static final String JUNIT3_TEST_CASE = "junit.framework.TestCase";
 
-    // JUnit 4, JUnit 5 and TestNG
+    // JUnit 4, JUnit 5, TestNG and Kotest's AnnotationSpec
     private static final String[] TEST_ANNOTATIONS = {
             "org.junit.Test",
             "org.junit.jupiter.api.Test",
@@ -23,6 +23,7 @@ public final class JUnitElements {
             "org.junit.jupiter.api.TestFactory",
             "org.junit.jupiter.api.TestTemplate",
             "org.testng.annotations.Test",
+            "io.kotest.core.spec.style.AnnotationSpec.Test",
     };
 
     private static final String NESTED = "org.junit.jupiter.api.Nested";

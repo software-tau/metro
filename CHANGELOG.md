@@ -70,6 +70,14 @@
   `verifyNoInteractions` (also `InOrder.verify` and BDDMockito's `then`) count as assertions; a chain of `assertThat` of
   AssertJ, Truth or Hamcrest is one assertion. The methods recognised by qualified name are listed in one class,
   `TestCalls`, and the help of the test metrics says what counts.
+- Kotest and Spek tests in the test metrics of Kotlin. A class that extends a Kotest style (`StringSpec`, `FunSpec`,
+  `DescribeSpec`, `BehaviorSpec`, `ShouldSpec`, `FreeSpec`, `WordSpec`, `FeatureSpec`, `ExpectSpec`) or Spek's `Spek`,
+  told by its resolved supertype and not by name, counts each test of its DSL once (`"name" { }`, `test`, `it`,
+  `then`, `should`, `scenario`, `expect`, and Spek's `it`, `test` and gherkin steps, disabled and `.config(...)` ones
+  included); a spec with tests is a test case. These tests are lambdas, so they count for the class and its package,
+  module and project and create no method rows. Kotest's `AnnotationSpec` `@Test` is a test annotation. Kotest's
+  assertions count, as calls or infix (`x shouldBe 2`): every call starting with `should` that resolves to a function
+  of `io.kotest.matchers` or `io.kotest.assertions`, also in JUnit tests of Kotlin or Java.
 - An installation section and a screenshots placeholder in the README, a contribution guide, issue and pull request
   templates, and `docs/plans/`.
 - Snapshot files carry a `format` attribute (now 1). A file without it reads as format 1, and a file of a newer
