@@ -86,6 +86,9 @@ public class KotlinHiddenFunctionsTest extends MetricTestCase {
         final KtFile file = (KtFile) files(HIERARCHY).getFirst();
         final Map<String, Boolean> hidden = new TreeMap<>();
         for (final Map.Entry<KtDeclaration, String> row : KotlinKeys.ofMethods(file).entrySet()) {
+            if (KotlinRows.isInitRow(row.getKey())) {
+                continue; // the <init> row of a class is not a function
+            }
             hidden.put(row.getValue(), KotlinGraph.methodOf(row.getKey()) == null);
             assertEquals(row.getValue(), KotlinGraph.methodOf(row.getKey()) == null,
                     KotlinHiddenFunctions.isHidden(row.getKey()));
