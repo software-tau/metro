@@ -75,7 +75,12 @@ public final class MetricsProfileRepository implements MetricRepository {
     }
 
     /// Writes the profile to its file and tells the listeners of [#PROFILE_CHANGED].
+    ///
+    /// @throws IllegalArgumentException if the profile is a prebuilt one, which is read-only
     public static void persistProfile(MetricsProfile profile) throws IOException {
+        if (profile.isPrebuilt()) {
+            throw new IllegalArgumentException("The prebuilt profile '" + profile.getName() + "' is read-only");
+        }
         ProfileStorage.save(profile);
         publishProfileChanged(profile.getName());
     }

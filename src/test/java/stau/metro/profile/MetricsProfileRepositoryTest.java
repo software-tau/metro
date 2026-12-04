@@ -50,6 +50,21 @@ public class MetricsProfileRepositoryTest extends BasePlatformTestCase {
         }
     }
 
+    public void testPersistProfileRejectsPrebuiltProfile() throws IOException {
+        try {
+            MetricsProfileRepository.persistProfile(prebuilt);
+            fail("A prebuilt profile must not be persisted");
+        } catch (IllegalArgumentException expected) {
+            assertTrue(expected.getMessage().contains("read-only"));
+        }
+    }
+
+    public void testPersistProfileStillSavesUserProfile() throws IOException {
+        MetricsProfileRepository.persistProfile(copy);
+
+        assertTrue(MetricsProfileRepository.profileFile(copy.getName()).exists());
+    }
+
     public void testDuplicatedProfileDoesNotShareMetricInstances() {
         final MetricInstance inCopy = copy.getMetricInstances().get(0);
         final MetricInstance inPrebuilt = prebuilt.getMetricInstance(inCopy.getMetric());
