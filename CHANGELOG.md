@@ -8,6 +8,8 @@
 
 ### Fixed
 
+- The histogram of the threshold editor is drawn on IntelliJ IDEA 2026.3 and later, where it stayed empty.
+
 ## [0.1.2] - 2026-12-04
 
 ### Added

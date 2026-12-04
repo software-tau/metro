@@ -1,6 +1,7 @@
 package stau.metro.ui.charts;
 
 import com.intellij.openapi.Disposable;
+import com.intellij.openapi.application.impl.LaterInvocator;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
@@ -38,6 +39,33 @@ public class PlotRendererTest extends BasePlatformTestCase {
 
         assertTrue("the plot panel built no component", plot.getComponentCount() > 0);
         assertNull(PlotRenderer.validate(steps()));
+    }
+
+    // The preview of the threshold editor, a modal dialog, stayed empty on 2026.3: the panel of the charts module only
+    // builds its plot outside modal dialogs there
+    public void testThePlotForAModalDialogIsBuiltWhileOneIsOpen() {
+        final Object dialog = new Object();
+        LaterInvocator.enterModal(dialog);
+        try {
+            final JComponent plot = PlotRenderer.renderInModalDialog(steps(), getTestRootDisposable());
+            final JPanel host = new JPanel(new BorderLayout());
+            host.add(plot, BorderLayout.CENTER);
+            host.setSize(600, 400);
+            host.doLayout();
+
+            PlatformTestUtil.waitWithEventsDispatching("the plot was not built in the modal dialog",
+                    () -> plot.getComponentCount() > 0, 20);
+        } finally {
+            LaterInvocator.leaveModal(dialog);
+        }
+    }
+
+    public void testInvalidSpecForAModalDialogShowsTheReason() {
+        final JComponent component = PlotRenderer.renderInModalDialog(plot(list(map("geom", "no_such_geom")), list()),
+                getTestRootDisposable());
+
+        assertTrue(component instanceof JLabel);
+        assertTrue(((JLabel) component).getText(), ((JLabel) component).getText().contains("no_such_geom"));
     }
 
     public void testInvalidSpecShowsTheReason() {
