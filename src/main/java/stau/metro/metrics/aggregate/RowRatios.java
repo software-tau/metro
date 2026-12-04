@@ -6,29 +6,34 @@ import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
 import stau.metro.core.ResultSink;
 import stau.metro.metrics.CountsByKey;
-
-import java.util.LinkedHashSet;
-import java.util.Set;
+import stau.metro.metrics.StagedSet;
+import stau.metro.metrics.Staging;
 
 /**
  * Numerator and denominator per row of the level of a metric, posted as a ratio. Rows work as in {@link RowCounts}: only
  * the rows created with {@link #addRows} or {@link #addProjectRow} are posted, each with 0 for a part nothing was
- * added to, and {@code addNumerator} and {@code addDenominator} never create a row.
+ * added to, and {@code addNumerator} and {@code addDenominator} never create a row. The rows and both parts are part
+ * of the staged state of the accumulator ({@link Staging}).
  */
 public final class RowRatios {
 
     private final Metric metric;
-    private final Set<Object> rows = new LinkedHashSet<>();
-    private final CountsByKey<Object> numerators = new CountsByKey<>();
-    private final CountsByKey<Object> denominators = new CountsByKey<>();
+    private final StagedSet<Object> rows;
+    private final CountsByKey<Object> numerators;
+    private final CountsByKey<Object> denominators;
 
-    public RowRatios(Metric metric) {
+    public RowRatios(Metric metric, Staging staging) {
         this.metric = metric;
+        this.rows = staging.set();
+        this.numerators = staging.counts();
+        this.denominators = staging.counts();
     }
 
     /** Creates the rows of the element that do not exist yet; an element without rows creates none. */
     public void addRows(PsiElement e) {
-        rows.addAll(RowsOf.of(metric, e));
+        for (final Object row : RowsOf.of(metric, e)) {
+            rows.add(row);
+        }
     }
 
     /** Creates the project's single row. Only for a project metric. */

@@ -4,6 +4,7 @@ import com.intellij.openapi.module.Module;
 import com.intellij.openapi.module.ModuleManager;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.vfs.VirtualFileManager;
+import com.intellij.psi.util.PsiModificationTracker;
 import com.intellij.testFramework.LightProjectDescriptor;
 import com.intellij.testFramework.PsiTestUtil;
 import com.intellij.testFramework.VfsTestUtil;
@@ -13,13 +14,17 @@ import org.jetbrains.jps.model.java.JavaResourceRootType;
 import stau.metro.catalog.CatalogTestSupport;
 import stau.metro.core.Metric;
 import stau.metro.metrics.dependency.TransitiveCountCheck;
+import stau.metro.core.RunAccumulator;
 import stau.metro.testutil.ExtraModulesDescriptor;
 import stau.metro.testutil.GoldenFiles;
 import stau.metro.testutil.GoldenRun;
+import stau.metro.testutil.InterruptedMetric;
 
 import java.io.IOException;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Pins every value of every registered metric over a small three-module project to golden/all-metric-values.txt:
@@ -394,10 +399,42 @@ public class AllMetricValuesGoldenTest extends LightJavaCodeInsightFixtureTestCa
 
     public void testEveryValueMatchesGolden() throws IOException {
         addFixture();
-        final List<Metric> metrics = CatalogTestSupport.builtInMetrics().stream()
+        GoldenFiles.check("all-metric-values.txt", GoldenRun.lines(GoldenRun.calculateAll(getProject(), metrics())));
+    }
+
+    /**
+     * Write actions that interrupt the steps of every metric, before and after their work, at their start, their
+     * first Kotlin file and first other file or their first element, and their finish, change no value: each step
+     * runs again and only its last attempt counts.
+     */
+    public void testWriteActionsDuringTheRunChangeNoValue() {
+        addFixture();
+        final String withoutWrites = GoldenRun.lines(GoldenRun.calculateAll(getProject(), metrics()));
+        final Map<InterruptedMetric.Point, AtomicInteger> interruptions = InterruptedMetric.newCounts();
+        final List<Metric> interrupted = metrics().stream()
+                .<Metric>map(metric -> new InterruptedMetric(metric, getProject(), interruptions))
+                .toList();
+        final long modificationCount = PsiModificationTracker.getInstance(getProject()).getModificationCount();
+
+        final String withWrites = GoldenRun.lines(GoldenRun.calculateAll(getProject(), interrupted));
+
+        assertEquals(withoutWrites, withWrites);
+        // every point was interrupted, by writes that PSI saw as changes
+        for (InterruptedMetric.Point point : InterruptedMetric.Point.values()) {
+            assertTrue(point + ": " + interruptions, interruptions.get(point).get() >= 2);
+        }
+        final long accumulators = metrics().stream()
+                .filter(metric -> metric.createComputation() instanceof RunAccumulator)
+                .count();
+        assertEquals(2 * accumulators, interruptions.get(InterruptedMetric.Point.START).get());
+        assertEquals(2 * accumulators, interruptions.get(InterruptedMetric.Point.FINISH).get());
+        assertTrue(PsiModificationTracker.getInstance(getProject()).getModificationCount() > modificationCount);
+    }
+
+    private static List<Metric> metrics() {
+        return CatalogTestSupport.builtInMetrics().stream()
                 .sorted(Comparator.comparing(Metric::getId))
                 .toList();
-        GoldenFiles.check("all-metric-values.txt", GoldenRun.lines(GoldenRun.calculateAll(getProject(), metrics)));
     }
 
     // the transitive counts, worked out by propagating bit sets over the components, against a breadth-first walk

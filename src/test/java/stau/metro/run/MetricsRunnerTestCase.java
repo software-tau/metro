@@ -38,7 +38,7 @@ import java.util.stream.Collectors;
 
 public abstract class MetricsRunnerTestCase extends MetricTestCase {
 
-    enum Step { NONE, PREPARE, BEGIN, FILE, END, THROW_PCE, THROW_PCE_IN_PREPARE, CANCEL, CREATE, BLOCK, WAIT_FOR_WRITE,
+    enum Step { NONE, PREPARE, BEGIN, FILE, END, THROW_PCE, THROW_PCE_IN_PREPARE, CANCEL, CREATE, YIELD, WAIT_FOR_WRITE,
         NO_VALUES, STACK_OVERFLOW, LINKAGE, OUT_OF_MEMORY }
 
     // the indicator of the Task, which a user's cancel reaches; the one seen from a file is a per-file wrapper
@@ -84,7 +84,6 @@ public abstract class MetricsRunnerTestCase extends MetricTestCase {
         ProbeAccumulator last;
         List<String> events;
         CountDownLatch entered;
-        CountDownLatch release;
 
         ProbeMetric(String id, Step failAt, RunInput<?>... inputs) {
             super(id, id, id, MetricLevel.PROJECT);
@@ -150,19 +149,21 @@ public abstract class MetricsRunnerTestCase extends MetricTestCase {
             if (failAt == Step.THROW_PCE) {
                 throw new ProcessCanceledException();
             }
-            if (failAt == Step.BLOCK) {
-                files++;
-                probe.events.add("start " + files);
-                if (files == 1) {
+            if (failAt == Step.YIELD) {
+                probe.events.add("start " + file.getName());
+                if (probe.entered.getCount() > 0) {
+                    // the first attempt at the first file checks for cancellation until the write action that the
+                    // test starts cancels it; the deadline keeps a broken test from hanging the build
                     probe.entered.countDown();
-                    try {
-                        // the deadline keeps a broken test from hanging the build
-                        probe.release.await(10, TimeUnit.SECONDS);
-                    } catch (InterruptedException e) {
-                        Thread.currentThread().interrupt();
+                    final long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+                    while (System.nanoTime() < deadline) {
+                        ProgressManager.checkCanceled();
+                        Thread.onSpinWait();
                     }
-                    probe.events.add("end 1");
                 }
+                fileNames.add(file.getName());
+                files++;
+                probe.events.add("end " + file.getName());
                 return;
             }
             if (failAt == Step.WAIT_FOR_WRITE) {

@@ -21,9 +21,10 @@ public non-sealed interface MethodMeasure extends MetricComputation {
     ///
     /// Cancellation is checked by the runner before each metric of each file, not between methods, so a measure
     /// stops the run only through the PSI calls it makes, which throw `ProcessCanceledException` when the run is
-    /// cancelled (the user cancels, the scope is no longer valid, the project closes). The read action is blocking:
-    /// a pending write action waits for the file in progress. A measure must let that exception, like any
-    /// `ControlFlowException`, reach the runner: it ends the run instead of dropping the metric.
+    /// cancelled (the user cancels, the scope is no longer valid, the project closes) and when a write action
+    /// interrupts the read action, which then measures the file again. A measure must let that exception, like any
+    /// `ControlFlowException`, reach the runner: it ends the run or starts the file again instead of dropping the
+    /// metric.
     ///
     /// @param method  a valid method of the file in progress; never `null`
     /// @param context the context of the run, for its shared inputs; never `null`

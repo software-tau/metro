@@ -6,6 +6,7 @@ import com.intellij.psi.PsiPackage;
 import stau.metro.core.Aggregation;
 import stau.metro.core.MetricLevel;
 import stau.metro.core.ResultSink;
+import stau.metro.metrics.Staging;
 import stau.metro.testutil.MetricTestCase;
 
 import java.lang.reflect.Proxy;
@@ -41,7 +42,8 @@ public class RowAggregatesTest extends MetricTestCase {
     public void testCountsPostRowsCreatedWithZeroAndIgnoreOthers() {
         final PsiClass a = addClass("package a; class A {}");
         final PsiClass b = addClass("package b; class B {}");
-        final RowCounts counts = new RowCounts(RowsOfTest.metric(MetricLevel.PACKAGE, Aggregation.SUM, false));
+        final RowCounts counts =
+                new RowCounts(RowsOfTest.metric(MetricLevel.PACKAGE, Aggregation.SUM, false), new Staging());
         counts.addRows(a);
         counts.addRows(b);
         counts.add(a, 2);
@@ -53,7 +55,8 @@ public class RowAggregatesTest extends MetricTestCase {
     public void testOnlyTheRowsCreatedArePosted() {
         final PsiClass a = addClass("package a; class A {}");
         addClass("package b; class B {}");
-        final RowCounts counts = new RowCounts(RowsOfTest.metric(MetricLevel.PACKAGE, Aggregation.SUM, false));
+        final RowCounts counts =
+                new RowCounts(RowsOfTest.metric(MetricLevel.PACKAGE, Aggregation.SUM, false), new Staging());
         counts.addRows(a);
         final List<String> posts = new ArrayList<>();
         counts.postAll(recording(posts));
@@ -63,7 +66,8 @@ public class RowAggregatesTest extends MetricTestCase {
     public void testRatioRowOfDenominatorOnlyIsPosted() {
         final PsiClass a = addClass("package a; class A {}");
         final PsiClass b = addClass("package b; class B {}");
-        final RowRatios ratios = new RowRatios(RowsOfTest.metric(MetricLevel.PACKAGE, Aggregation.RATIO, false));
+        final RowRatios ratios =
+                new RowRatios(RowsOfTest.metric(MetricLevel.PACKAGE, Aggregation.RATIO, false), new Staging());
         ratios.addRows(a);
         ratios.addRows(b);
         ratios.addDenominator(a, 3);
@@ -74,7 +78,8 @@ public class RowAggregatesTest extends MetricTestCase {
     }
 
     public void testRatioRowWithNoCountsPostsZeroOverZero() {
-        final RowRatios ratios = new RowRatios(RowsOfTest.metric(MetricLevel.PROJECT, Aggregation.RATIO, false));
+        final RowRatios ratios =
+                new RowRatios(RowsOfTest.metric(MetricLevel.PROJECT, Aggregation.RATIO, false), new Staging());
         ratios.addProjectRow(getProject());
         final List<String> posts = new ArrayList<>();
         ratios.postAll(recording(posts));
@@ -83,7 +88,8 @@ public class RowAggregatesTest extends MetricTestCase {
 
     public void testProjectRowOnlyForProjectLevel() {
         try {
-            new RowCounts(RowsOfTest.metric(MetricLevel.MODULE, Aggregation.SUM, false)).addProjectRow(getProject());
+            new RowCounts(RowsOfTest.metric(MetricLevel.MODULE, Aggregation.SUM, false), new Staging())
+                    .addProjectRow(getProject());
             fail();
         } catch (IllegalStateException expected) {
             // expected

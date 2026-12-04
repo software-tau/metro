@@ -43,6 +43,7 @@ import stau.metro.metrics.dependency.MethodCallMap;
 import stau.metro.metrics.interfaces.InterfaceMetrics;
 import stau.metro.metrics.methods.MethodMetrics;
 import stau.metro.metrics.psi.CurrentFileCache;
+import stau.metro.metrics.psi.FileInProgress;
 import stau.metro.metrics.psi.LineCounts;
 
 import java.util.Collections;
@@ -942,11 +943,13 @@ final class KotlinComputations {
     }
 
     /// The rows of the file in progress and their keys, computed once per file for every metric of the run. Only the
-    /// file in progress is kept, as `CurrentFileCache` does for Java: asking about another file drops them.
+    /// file in progress is kept, as `CurrentFileCache` does for Java: asking about another file, or about the same file
+    /// after PSI has changed ([FileInProgress]), drops them.
     static final class FileRows {
 
         static final RunInput<FileRows> INPUT = RunInput.of("KotlinFileRows", context -> new FileRows());
 
+        private final FileInProgress inProgress = new FileInProgress();
         private @Nullable KtFile file = null;
         private @Nullable Map<KtDeclaration, String> methods = null;
         private @Nullable Map<KtClassOrObject, String> classes = null;
@@ -982,7 +985,7 @@ final class KotlinComputations {
         }
 
         private void enter(KtFile file) {
-            if (file != this.file) {
+            if (inProgress.enter(file)) {
                 this.file = file;
                 methods = null;
                 classes = null;
@@ -992,12 +995,12 @@ final class KotlinComputations {
 
     /// The Halstead counts of the rows of the file in progress ([KotlinHalstead]), computed once per file and run for
     /// every metric that asks for them. Only the file in progress is kept, as [FileRows] does: asking about another
-    /// file drops them.
+    /// file, or about the same file after PSI has changed, drops them.
     static final class FileHalstead {
 
         static final RunInput<FileHalstead> INPUT = RunInput.of("KotlinFileHalstead", context -> new FileHalstead());
 
-        private @Nullable PsiFile file = null;
+        private final FileInProgress inProgress = new FileInProgress();
         private final Map<KtDeclaration, KotlinHalstead.Counts> methods = new HashMap<>();
         private final Map<KtClassOrObject, KotlinHalstead.Counts> classes = new HashMap<>();
 
@@ -1007,8 +1010,7 @@ final class KotlinComputations {
         /// The counts of the file, from the context of the run.
         static @NotNull FileHalstead of(@NotNull PsiFile file, @NotNull RunContext context) {
             final FileHalstead halstead = context.get(INPUT);
-            if (file != halstead.file) {
-                halstead.file = file;
+            if (halstead.inProgress.enter(file)) {
                 halstead.methods.clear();
                 halstead.classes.clear();
             }

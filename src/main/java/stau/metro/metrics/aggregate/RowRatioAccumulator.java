@@ -35,7 +35,7 @@ public abstract class RowRatioAccumulator extends VisitingAccumulator {
 
     protected RowRatioAccumulator(Metric metric) {
         super(metric);
-        this.ratios = new RowRatios(metric);
+        this.ratios = new RowRatios(metric, staging);
     }
 
     /// The rows of [#ratios], for a contribution of a language.

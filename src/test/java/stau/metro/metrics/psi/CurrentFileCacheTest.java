@@ -1,8 +1,11 @@
 package stau.metro.metrics.psi;
 
 import com.intellij.analysis.AnalysisScope;
+import com.intellij.openapi.command.WriteCommandAction;
+import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.util.TextRange;
 import com.intellij.psi.PsiClass;
+import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiJavaFile;
@@ -174,6 +177,32 @@ public class CurrentFileCacheTest extends MetricTestCase {
         cache.classValue(other, Object[].class, compute);
         assertNotSame(f, cache.classValue(outer, Object[].class, compute));
         assertEquals(java.util.List.of("F", "G", "H", "F"), calls);
+    }
+
+    // A write action that interrupts the read action of a file changes it under the same PsiFile: the run then asks
+    // about the same file again, and the cache must not answer with what it kept before the change
+    public void testAChangeOfTheFileInProgressDropsItsData() {
+        final PsiFile file = myFixture.addClass("class F {\n    // one\n    int x;\n    void m() {\n    }\n}\n").getContainingFile();
+        final PsiMethod method = ((PsiJavaFile) file).getClasses()[0].getMethods()[0];
+        final CurrentFileCache cache = newCache();
+        assertEquals(1, cache.commentOnlyLines(file));
+        assertEquals(0, cache.commentOnlyLines(method));
+        assertFalse(cache.hasTodoItems(file));
+        assertEquals("first", cache.methodValue(method, String.class, m -> "first"));
+
+        final Document document = PsiDocumentManager.getInstance(getProject()).getDocument(file);
+        WriteCommandAction.runWriteCommandAction(getProject(), () -> {
+            document.insertString(document.getText().indexOf("    }"), "        // TODO two\n");
+            PsiDocumentManager.getInstance(getProject()).commitDocument(document);
+        });
+
+        assertSame(file, PsiDocumentManager.getInstance(getProject()).getPsiFile(document));
+        assertTrue(method.isValid());
+        assertEquals(2, cache.commentOnlyLines(file));
+        assertEquals(1, cache.commentOnlyLines(method));
+        assertTrue(cache.hasTodoItems(file));
+        assertEquals(1, cache.todoItemsCount(method));
+        assertEquals("again", cache.methodValue(method, String.class, m -> "again"));
     }
 
     public void testOneInstancePerContext() {

@@ -15,6 +15,8 @@ import org.jetbrains.annotations.NotNull;
 import stau.metro.core.LanguageSupport;
 import stau.metro.core.Metric;
 import stau.metro.core.ResultSink;
+import stau.metro.metrics.StagedCount;
+import stau.metro.metrics.StagedSet;
 import stau.metro.metrics.VisitingAccumulator;
 import stau.metro.metrics.psi.ClassMembers;
 import stau.metro.metrics.psi.ClassTraits;
@@ -24,10 +26,10 @@ import stau.metro.metrics.psi.ClassTraits;
 /// the graph of a file of a language support count too; the methods that their language generated are not inherited.
 class MethodInheritanceFactorProjectCalculator extends VisitingAccumulator {
 
-    private long inherited = 0;
-    private long available = 0;
+    private final StagedCount inherited = staging.count();
+    private final StagedCount available = staging.count();
     // the classes of the files of a language support already counted in this run
-    private final Set<PsiClass> countedSupportClasses = new HashSet<>();
+    private final StagedSet<PsiClass> countedSupportClasses = staging.set();
 
     public MethodInheritanceFactorProjectCalculator(Metric metric) {
         super(metric);
@@ -58,11 +60,11 @@ class MethodInheritanceFactorProjectCalculator extends VisitingAccumulator {
     }
 
     private void count(PsiClass aClass) {
-        available += ClassMembers.declaredMethods(aClass).length;
+        available.add(ClassMembers.declaredMethods(aClass).length);
         for (final PsiMethod method : mostDerivedInherited(aClass)) {
             if (!ClassTraits.isCompiled(method.getContainingClass())) {
-                inherited++;
-                available++;
+                inherited.increment();
+                available.increment();
             }
         }
         countInheritedStatics(aClass);
@@ -121,8 +123,8 @@ class MethodInheritanceFactorProjectCalculator extends VisitingAccumulator {
             for (final PsiMethod method : ClassMembers.declaredMethods(ancestor)) {
                 if (method.hasModifierProperty(PsiModifier.STATIC)
                         && !method.hasModifierProperty(PsiModifier.PRIVATE)) {
-                    inherited++;
-                    available++;
+                    inherited.increment();
+                    available.increment();
                 }
             }
         }
@@ -130,6 +132,6 @@ class MethodInheritanceFactorProjectCalculator extends VisitingAccumulator {
 
     @Override
     public void finish(@NotNull ResultSink sink) {
-        sink.record(metric, context.getProject(), inherited, available);
+        sink.record(metric, context.getProject(), inherited.get(), available.get());
     }
 }

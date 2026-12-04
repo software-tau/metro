@@ -18,6 +18,7 @@ import stau.metro.core.LanguageSupport;
 import stau.metro.core.RunContext;
 import stau.metro.core.RunInput;
 import stau.metro.metrics.psi.ClassTraits;
+import stau.metro.metrics.psi.FileInProgress;
 import stau.metro.run.TraversedFiles;
 
 import java.util.ArrayList;
@@ -38,7 +39,7 @@ import java.util.Set;
 /// The searches run lazily, when a query asks, inside the read action of the computation, in the thread of the run,
 /// and check the cancellation of the run's indicator. Not thread-safe. The answers are kept only while the run stays
 /// in the file of the class asked about, so that no PSI of earlier files stays reachable: ask about the classes of one
-/// file at a time, as the traversal does.
+/// file at a time, as the traversal does. They are dropped too when PSI changes ([FileInProgress]).
 public final class InheritorMap {
 
     /// The map of the run. Creating it takes no read action and does not wait for indexing (the searches are done
@@ -51,7 +52,7 @@ public final class InheritorMap {
     private final Map<PsiClass, List<PsiClass>> inheritorsPerClass = new HashMap<>();
     private final Map<VirtualFile, Boolean> traversedPerFile = new HashMap<>();
     private int searches;
-    private PsiFile currentFile = null;
+    private final FileInProgress currentFile = new FileInProgress();
 
     private InheritorMap(@NotNull RunContext context) {
         scope = context.getScope();
@@ -69,10 +70,9 @@ public final class InheritorMap {
     public @NotNull List<PsiClass> getInheritors(@NotNull PsiClass aClass) {
         // the file of the declaration: the node of a Kotlin class has a fake file of its own
         final PsiFile file = aClass.getNavigationElement().getContainingFile();
-        if (file != currentFile) {
-            // only the PSI of the file in progress is kept
+        if (currentFile.enter(file)) {
+            // only the PSI of the file in progress is kept, and only while PSI does not change
             inheritorsPerClass.clear();
-            currentFile = file;
         }
         final List<PsiClass> cached = inheritorsPerClass.get(aClass);
         if (cached != null) {

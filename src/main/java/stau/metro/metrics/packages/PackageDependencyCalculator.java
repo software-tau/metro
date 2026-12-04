@@ -9,12 +9,11 @@ import org.jetbrains.annotations.NotNull;
 import stau.metro.core.LanguageSupport;
 import stau.metro.core.Metric;
 import stau.metro.core.ResultSink;
+import stau.metro.metrics.StagedSet;
 import stau.metro.metrics.VisitingAccumulator;
 import stau.metro.metrics.dependency.DependencyMap;
 import stau.metro.metrics.psi.ElementLocation;
 
-import java.util.HashSet;
-import java.util.Set;
 import java.util.function.ToIntBiFunction;
 
 /**
@@ -24,7 +23,7 @@ import java.util.function.ToIntBiFunction;
 final class PackageDependencyCalculator extends VisitingAccumulator {
 
     private final ToIntBiFunction<DependencyMap, PsiPackage> measure;
-    private final Set<PsiPackage> packages = new HashSet<>();
+    private final StagedSet<PsiPackage> packages = staging.set();
 
     public PackageDependencyCalculator(Metric metric, ToIntBiFunction<DependencyMap, PsiPackage> measure) {
         super(metric);

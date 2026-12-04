@@ -10,16 +10,12 @@ import stau.metro.core.LanguageSupport;
 import stau.metro.core.Metric;
 import stau.metro.core.ResultSink;
 import stau.metro.metrics.CountsByKey;
+import stau.metro.metrics.StagedSet;
 import stau.metro.metrics.VisitingAccumulator;
 import stau.metro.metrics.dependency.DependencyMap;
 import stau.metro.metrics.psi.ClassTraits;
 import stau.metro.metrics.psi.ElementLocation;
 import stau.metro.metrics.psi.TestSources;
-
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Map;
-import java.util.Set;
 
 /**
  * Collects, per package, the counts behind Robert Martin's package metrics: classes, abstract classes, the distinct
@@ -29,12 +25,18 @@ import java.util.Set;
  */
 abstract class AbstractPackageCouplingCalculator extends VisitingAccumulator {
 
-    private final CountsByKey<PsiPackage> numClassesPerPackage = new CountsByKey<>();
-    private final CountsByKey<PsiPackage> numAbstractClassesPerPackage = new CountsByKey<>();
-    private final Map<PsiPackage, Set<PsiClass>> afferentClassesPerPackage = new HashMap<>();
-    private final CountsByKey<PsiPackage> efferentCouplingPerPackage = new CountsByKey<>();
+    private final CountsByKey<PsiPackage> numClassesPerPackage = staging.counts();
+    private final CountsByKey<PsiPackage> numAbstractClassesPerPackage = staging.counts();
+    // the classes of other packages that depend on each package, each counted once per package
+    private final StagedSet<Afferent> afferentClasses = staging.set();
+    private final CountsByKey<PsiPackage> afferentCouplingPerPackage = staging.counts();
+    private final CountsByKey<PsiPackage> efferentCouplingPerPackage = staging.counts();
     // the classes of the files of a language support already counted in this run
-    private final Set<PsiClass> countedSupportClasses = new HashSet<>();
+    private final StagedSet<PsiClass> countedSupportClasses = staging.set();
+
+    // A class of another package that depends on a class of the package
+    private record Afferent(PsiPackage aPackage, PsiClass dependent) {
+    }
 
     AbstractPackageCouplingCalculator(Metric metric) {
         super(metric);
@@ -48,7 +50,7 @@ abstract class AbstractPackageCouplingCalculator extends VisitingAccumulator {
         for (PsiPackage aPackage : numClassesPerPackage.keys()) {
             postPackage(sink, aPackage, numClassesPerPackage.get(aPackage),
                     numAbstractClassesPerPackage.get(aPackage),
-                    afferentClassesPerPackage.getOrDefault(aPackage, Set.of()).size(),
+                    afferentCouplingPerPackage.get(aPackage),
                     efferentCouplingPerPackage.get(aPackage));
         }
     }
@@ -97,8 +99,9 @@ abstract class AbstractPackageCouplingCalculator extends VisitingAccumulator {
         }
         final DependencyMap dependencyMap = dependencyMap();
         for (PsiClass dependent : dependencyMap.calculateDependents(aClass)) {
-            if (isOutsideProductionClass(dependent, currentPackage)) {
-                afferentClassesPerPackage.computeIfAbsent(currentPackage, p -> new HashSet<>()).add(dependent);
+            if (isOutsideProductionClass(dependent, currentPackage)
+                    && afferentClasses.add(new Afferent(currentPackage, dependent))) {
+                afferentCouplingPerPackage.increment(currentPackage);
             }
         }
         for (PsiClass dependency : dependencyMap.calculateDependencies(aClass)) {

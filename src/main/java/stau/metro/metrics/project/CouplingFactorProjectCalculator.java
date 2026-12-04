@@ -5,21 +5,20 @@ import org.jetbrains.annotations.NotNull;
 import stau.metro.core.LanguageSupport;
 import stau.metro.core.Metric;
 import stau.metro.core.ResultSink;
+import stau.metro.metrics.StagedCount;
+import stau.metro.metrics.StagedSet;
 import stau.metro.metrics.VisitingAccumulator;
 import stau.metro.metrics.dependency.DependencyMap;
 import stau.metro.metrics.psi.ClassTraits;
-
-import java.util.HashSet;
-import java.util.Set;
 
 /// The coupling factor (MOOD): the ordered pairs of named classes of the scope in which the first depends on the
 /// second, over all the ordered pairs of distinct classes. Depending on an ancestor is not coupling.
 class CouplingFactorProjectCalculator extends VisitingAccumulator {
 
-    private long numClasses = 0;
-    private long numCouplings = 0;
+    private final StagedCount numClasses = staging.count();
+    private final StagedCount numCouplings = staging.count();
     // the classes of the files of a language support already counted in this run
-    private final Set<PsiClass> countedSupportClasses = new HashSet<>();
+    private final StagedSet<PsiClass> countedSupportClasses = staging.set();
 
     public CouplingFactorProjectCalculator(Metric metric) {
         super(metric);
@@ -54,16 +53,16 @@ class CouplingFactorProjectCalculator extends VisitingAccumulator {
             return;
         }
         final DependencyMap map = dependencyMap();
-        numClasses++;
+        numClasses.increment();
         for (final PsiClass dependency : map.calculateDependencies(aClass)) {
             if (map.isAnalysed(dependency) && !aClass.isInheritor(dependency, true)) {
-                numCouplings++;
+                numCouplings.increment();
             }
         }
     }
 
     @Override
     public void finish(@NotNull ResultSink sink) {
-        sink.record(metric, context.getProject(), numCouplings, numClasses * (numClasses - 1));
+        sink.record(metric, context.getProject(), numCouplings.get(), numClasses.get() * (numClasses.get() - 1));
     }
 }

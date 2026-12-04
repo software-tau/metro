@@ -48,6 +48,10 @@ import java.util.function.Supplier;
 /// it found for the whole run (not a snapshot of their data), so a query reads PSI and belongs inside the read action
 /// of a computation, in the thread of the run. Not thread-safe. The answers of a query that the graphs compute
 /// (transitive counts, components, levels) are worked out the first time and kept.
+///
+/// While the build collects a file, what the file adds is kept apart and enters the map only once the file has been
+/// collected: a write action may interrupt the read action of the file, which then collects it again, and the
+/// classes of the interrupted attempt may be of PSI that the write changed.
 public class DependencyMap implements DependencySink {
 
     private static final Logger LOG = Logger.getInstance(DependencyMap.class);
@@ -79,6 +83,9 @@ public class DependencyMap implements DependencySink {
     private final Map<PsiClass, Boolean> testClasses = new HashMap<>();
     private final Map<PsiClass, Set<PsiPackage>> packageDependents = new HashMap<>();
     private final Map<PsiPackage, Set<PsiPackage>> packageToPackageDependents = new HashMap<>();
+    // While the build collects a file, the insertions of that file, made once it has been collected; otherwise null,
+    // and an insertion is made at once
+    private List<Runnable> fileInsertions = null;
     // The transitive counts are worked out on the components of these graphs, in one pass over them in reverse
     // topological order, so the members of a cycle share one count
     @SuppressWarnings("this-escape")
@@ -97,6 +104,9 @@ public class DependencyMap implements DependencySink {
     /// only read if a support
     /// [may handle][LanguageSupport#mayHandle] its type, so without any support registered, or without the files of
     /// a supported language, no other file is read.
+    ///
+    /// A write action may interrupt the read action of a file: the file is then collected again, in a new read action,
+    /// and only the attempt that completes adds to the map, at its end, in a non-cancelable section.
     ///
     /// A file whose collection throws a `RuntimeException` is skipped and the map is kept, with what was collected
     /// of it: the first such failure is logged as an error with its stack trace, the rest at debug level, and one
@@ -117,6 +127,7 @@ public class DependencyMap implements DependencySink {
                 collector.process(virtualFile);
             }
         } finally {
+            dependencyMap.fileInsertions = null;
             collector.warnIfSeveralFailures();
         }
         return dependencyMap;
@@ -145,10 +156,41 @@ public class DependencyMap implements DependencySink {
                                 virtualFile.getName()));
             }
             if (virtualFile.getFileType() == JavaFileType.INSTANCE) {
-                SmartReadAction.run(project, () -> collect(virtualFile));
+                SmartReadAction.run(project, () -> collectFile(virtualFile, false, () -> collect(virtualFile)));
             } else if (anySupportMayHandle(virtualFile)) {
-                SmartReadAction.run(project, () -> collectInLanguage(virtualFile));
+                SmartReadAction.run(project,
+                        () -> collectFile(virtualFile, true, () -> collectInLanguage(virtualFile)));
             }
+        }
+
+        // One attempt at a file, in its read action: the insertions wait until the attempt completes and are then made
+        // in a section that no write action interrupts, with the failure of the file logged there, so that an attempt
+        // that a write interrupts adds nothing and logs nothing. A failed file keeps what was collected before the
+        // failure. The compiler of a language can overflow the stack on one file (an expression of thousands of
+        // operands): for the file of a language support that is a failure of the file, and the map is kept.
+        private void collectFile(VirtualFile virtualFile, boolean inLanguage, Runnable collection) {
+            final List<Runnable> insertions = new ArrayList<>();
+            dependencyMap.fileInsertions = insertions;
+            Throwable failure = null;
+            try {
+                collection.run();
+            } catch (RuntimeException | StackOverflowError e) {
+                if (e instanceof ControlFlowException || e instanceof CancellationException
+                        || (e instanceof StackOverflowError && !inLanguage)) {
+                    throw e;
+                }
+                // a failure while the read action is being cancelled is most likely the cancellation
+                ProgressManager.checkCanceled();
+                failure = e;
+            }
+            final Throwable fileFailure = failure;
+            ProgressManager.getInstance().executeNonCancelableSection(() -> {
+                dependencyMap.fileInsertions = null;
+                insertions.forEach(Runnable::run);
+                if (fileFailure != null) {
+                    logFailure(virtualFile, fileFailure);
+                }
+            });
         }
 
         // by the type of the file, before any read action: a project without the files of a language pays nothing
@@ -171,18 +213,7 @@ public class DependencyMap implements DependencySink {
             if (support == null || !support.mayHandle(virtualFile)) {
                 return;
             }
-            try {
-                support.collectDependencies(file, dependencyMap);
-            } catch (RuntimeException e) {
-                if (e instanceof ControlFlowException || e instanceof CancellationException) {
-                    throw e;
-                }
-                logFailure(virtualFile, e);
-            } catch (StackOverflowError e) {
-                // the compiler of a language can overflow the stack on one file (an expression of thousands of
-                // operands): that file is lost, the map is kept
-                logFailure(virtualFile, e);
-            }
+            support.collectDependencies(file, dependencyMap);
         }
 
         private void collect(VirtualFile virtualFile) {
@@ -192,14 +223,7 @@ public class DependencyMap implements DependencySink {
             if (!(file instanceof PsiJavaFile) || !TraversedFiles.isTraversable(file)) {
                 return;
             }
-            try {
-                dependencyMap.collect(file);
-            } catch (RuntimeException e) {
-                if (e instanceof ControlFlowException || e instanceof CancellationException) {
-                    throw e;
-                }
-                logFailure(virtualFile, e);
-            }
+            dependencyMap.collect(file);
         }
 
         private void logFailure(VirtualFile virtualFile, Throwable e) {
@@ -322,7 +346,8 @@ public class DependencyMap implements DependencySink {
     @Override
     public void addNamedClass(@NotNull PsiClass aClass) {
         final PsiClass node = nodeOf(aClass);
-        classesByTopLevelClass.computeIfAbsent(topLevelOf(node), k -> new HashSet<>()).add(node);
+        final PsiClass topLevelClass = topLevelOf(node);
+        insert(() -> add(topLevelClass, node, classesByTopLevelClass));
     }
 
     /// The single definition of what a use is: a class that is not compiled or unnamed (anonymous, local or declared
@@ -356,36 +381,44 @@ public class DependencyMap implements DependencySink {
         return (support == null) ? aClass : support.dependencyNodeOf(aClass);
     }
 
+    // Works out, reading PSI, what the dependency adds to the maps, and adds it
     private void addDependency(@NotNull PsiClass dependent, @NotNull PsiClass dependency) {
         final PsiPackage dependentPackage = ElementLocation.packageOf(dependent);
         final PsiPackage dependencyPackage = ElementLocation.packageOf(dependency);
         final boolean dependentIsTest = isTest(dependent);
         final boolean dependencyIsTest = isTest(dependency);
-
-        // every class keeps its own dependencies, a test class included
-        add(dependent, dependency, dependencies);
-        if (dependencyPackage != null) {
-            add(dependent, dependencyPackage, packageDependencies);
-        }
-
         // a use from test code is no dependent of production code: a well tested class is not more coupled
-        if (dependentIsTest && !dependencyIsTest) {
-            return;
-        }
-        add(dependency, dependent, dependents);
-        if (dependentPackage != null) {
-            add(dependency, dependentPackage, packageDependents);
-        }
-
-        if (dependentPackage == null || dependencyPackage == null || dependentPackage.equals(dependencyPackage)) {
-            return;
-        }
+        final boolean isDependent = !dependentIsTest || dependencyIsTest;
         // src/main and src/test share packages: as in Ca and Ce, a test class adds no package to package dependency
-        if (dependentIsTest || dependencyIsTest) {
-            return;
+        final boolean betweenPackages = isDependent && dependentPackage != null && dependencyPackage != null
+                && !dependentPackage.equals(dependencyPackage) && !dependentIsTest && !dependencyIsTest;
+        insert(() -> {
+            // every class keeps its own dependencies, a test class included
+            add(dependent, dependency, dependencies);
+            if (dependencyPackage != null) {
+                add(dependent, dependencyPackage, packageDependencies);
+            }
+            if (!isDependent) {
+                return;
+            }
+            add(dependency, dependent, dependents);
+            if (dependentPackage != null) {
+                add(dependency, dependentPackage, packageDependents);
+            }
+            if (betweenPackages) {
+                add(dependentPackage, dependencyPackage, packageToPackageDependencies);
+                add(dependencyPackage, dependentPackage, packageToPackageDependents);
+            }
+        });
+    }
+
+    // At once, or once the file that the build is collecting has been collected
+    private void insert(Runnable insertion) {
+        if (fileInsertions == null) {
+            insertion.run();
+        } else {
+            fileInsertions.add(insertion);
         }
-        add(dependentPackage, dependencyPackage, packageToPackageDependencies);
-        add(dependencyPackage, dependentPackage, packageToPackageDependents);
     }
 
     // Whether the class is test code, looked up in the project index once per class

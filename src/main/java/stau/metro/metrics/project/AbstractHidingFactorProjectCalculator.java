@@ -10,12 +10,13 @@ import stau.metro.core.LanguageSupport;
 import stau.metro.core.Metric;
 import stau.metro.core.ResultSink;
 import stau.metro.metrics.CountsByKey;
+import stau.metro.metrics.StagedCount;
+import stau.metro.metrics.StagedSet;
 import stau.metro.metrics.VisitingAccumulator;
 import stau.metro.metrics.dependency.InheritorMap;
 import stau.metro.metrics.psi.ClassTraits;
 import stau.metro.metrics.psi.ElementLocation;
 
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -25,14 +26,15 @@ import java.util.Set;
 /// support.
 abstract class AbstractHidingFactorProjectCalculator extends VisitingAccumulator {
 
-    private final CountsByKey<String> classesPerPackage = new CountsByKey<>();
-    private final CountsByKey<String> packageVisibleMembersPerPackage = new CountsByKey<>();
-    private int numMembers = 0;
-    private int numPublicMembers = 0;
-    private int numClasses = 0;
-    private long totalVisibility = 0;
+    private final CountsByKey<String> classesPerPackage = staging.counts();
+    private final CountsByKey<String> packageVisibleMembersPerPackage = staging.counts();
+    private final StagedCount numMembers = staging.count();
+    private final StagedCount numPublicMembers = staging.count();
+    private final StagedCount numClasses = staging.count();
+    // the visibility counted member by member; finish adds that of the public and package-visible members
+    private final StagedCount memberVisibility = staging.count();
     // the classes of the files of a language support already counted in this run
-    private final Set<PsiClass> countedSupportClasses = new HashSet<>();
+    private final StagedSet<PsiClass> countedSupportClasses = staging.set();
 
     AbstractHidingFactorProjectCalculator(Metric metric) {
         super(metric);
@@ -51,16 +53,17 @@ abstract class AbstractHidingFactorProjectCalculator extends VisitingAccumulator
         return numSubclasses;
     }
 
+    // Leaves the state as it is: the end of a run may run again
     @Override
     public final void finish(@NotNull ResultSink sink) {
-        totalVisibility += (long) numPublicMembers * (numClasses - 1);
+        long totalVisibility = memberVisibility.get() + numPublicMembers.get() * (numClasses.get() - 1);
         final Set<String> packages = classesPerPackage.keys();
         for (String aPackage : packages) {
             final int visibleMembers = packageVisibleMembersPerPackage.get(aPackage);
             final int classes = classesPerPackage.get(aPackage);
             totalVisibility += (long) visibleMembers * (classes - 1);
         }
-        final long denominator = (long) numMembers * (numClasses - 1);
+        final long denominator = numMembers.get() * (numClasses.get() - 1);
         final long numerator = denominator - totalVisibility;
         sink.record(metric, context.getProject(), numerator, denominator);
     }
@@ -78,7 +81,7 @@ abstract class AbstractHidingFactorProjectCalculator extends VisitingAccumulator
         if (containingClass == null || ClassTraits.isAnonymousOrLocal(containingClass)) {
             return;
         }
-        numMembers++;
+        numMembers.increment();
 
         if (member.hasModifierProperty(PsiModifier.PRIVATE)
                 || containingClass.hasModifierProperty(PsiModifier.PRIVATE)) {
@@ -86,11 +89,11 @@ abstract class AbstractHidingFactorProjectCalculator extends VisitingAccumulator
         }
         if (member.hasModifierProperty(PsiModifier.PROTECTED)
                 || containingClass.hasModifierProperty(PsiModifier.PROTECTED)) {
-            totalVisibility += getSubclassCountOutsidePackage(containingClass);
+            memberVisibility.add(getSubclassCountOutsidePackage(containingClass));
             packageVisibleMembersPerPackage.increment(ElementLocation.packageNameOf(containingClass));
         } else if ((member.hasModifierProperty(PsiModifier.PUBLIC) || containingClass.isInterface())
                 && containingClass.hasModifierProperty(PsiModifier.PUBLIC)) {
-            numPublicMembers++;
+            numPublicMembers.increment();
         } else {
             packageVisibleMembersPerPackage.increment(ElementLocation.packageNameOf(containingClass));
         }
@@ -116,7 +119,7 @@ abstract class AbstractHidingFactorProjectCalculator extends VisitingAccumulator
                                                                        @NotNull LanguageSupport support);
 
     private void countClass(PsiClass aClass) {
-        numClasses++;
+        numClasses.increment();
         classesPerPackage.increment(ElementLocation.packageNameOf(aClass));
     }
 

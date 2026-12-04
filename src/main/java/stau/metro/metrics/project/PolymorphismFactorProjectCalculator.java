@@ -9,13 +9,12 @@ import org.jetbrains.annotations.NotNull;
 import stau.metro.core.LanguageSupport;
 import stau.metro.core.Metric;
 import stau.metro.core.ResultSink;
+import stau.metro.metrics.StagedCount;
+import stau.metro.metrics.StagedSet;
 import stau.metro.metrics.VisitingAccumulator;
 import stau.metro.metrics.dependency.InheritorMap;
 import stau.metro.metrics.psi.ClassMembers;
 import stau.metro.run.TraversedFiles;
-
-import java.util.HashSet;
-import java.util.Set;
 
 /// The polymorphism factor (MOOD): the actual overrides over the possible ones. A method that overrides a method of
 /// the analysed scope is an override (unless its class is an interface); one that does not could be overridden in
@@ -25,10 +24,10 @@ import java.util.Set;
 /// take part as Java classes do: their methods, the methods they override and their subclasses.
 class PolymorphismFactorProjectCalculator extends VisitingAccumulator {
 
-    private long overrides = 0;
-    private long possibleOverrides = 0;
+    private final StagedCount overrides = staging.count();
+    private final StagedCount possibleOverrides = staging.count();
     // the classes of the files of a language support already counted in this run
-    private final Set<PsiClass> countedSupportClasses = new HashSet<>();
+    private final StagedSet<PsiClass> countedSupportClasses = staging.set();
 
     public PolymorphismFactorProjectCalculator(Metric metric) {
         super(metric);
@@ -67,13 +66,13 @@ class PolymorphismFactorProjectCalculator extends VisitingAccumulator {
             }
             if (overridesInScope(method)) {
                 if (!aClass.isInterface()) {
-                    overrides++;
+                    overrides.increment();
                 }
             } else if (!method.hasModifierProperty(PsiModifier.FINAL)) {
                 if (subclasses < 0) {
                     subclasses = countSubclasses(aClass);
                 }
-                possibleOverrides += subclasses;
+                possibleOverrides.add(subclasses);
             }
         }
     }
@@ -113,6 +112,6 @@ class PolymorphismFactorProjectCalculator extends VisitingAccumulator {
 
     @Override
     public void finish(@NotNull ResultSink sink) {
-        sink.record(metric, context.getProject(), overrides, possibleOverrides);
+        sink.record(metric, context.getProject(), overrides.get(), possibleOverrides.get());
     }
 }

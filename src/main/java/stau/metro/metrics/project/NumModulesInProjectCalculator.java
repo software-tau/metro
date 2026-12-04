@@ -6,17 +6,15 @@ import com.intellij.psi.PsiFile;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.core.Metric;
 import stau.metro.core.ResultSink;
+import stau.metro.metrics.StagedSet;
 import stau.metro.metrics.VisitingAccumulator;
 import stau.metro.metrics.psi.ElementLocation;
-
-import java.util.HashSet;
-import java.util.Set;
 
 /// The number of distinct modules that hold at least one file of the run, of any type; a file outside every module
 /// adds none.
 class NumModulesInProjectCalculator extends VisitingAccumulator {
 
-    private final Set<Module> modules = new HashSet<>();
+    private final StagedSet<Module> modules = staging.set();
 
     public NumModulesInProjectCalculator(Metric metric) {
         super(metric);

@@ -7,10 +7,11 @@ import org.jetbrains.annotations.Nullable;
 import stau.metro.core.LanguageSupport;
 import stau.metro.core.Metric;
 import stau.metro.core.ResultSink;
+import stau.metro.metrics.StagedCount;
+import stau.metro.metrics.StagedSet;
 import stau.metro.metrics.VisitingAccumulator;
 import stau.metro.metrics.psi.ClassTraits;
 
-import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -22,10 +23,10 @@ import java.util.Set;
 /// fields.
 class AttributeInheritanceFactorProjectCalculator extends VisitingAccumulator {
 
-    private long inherited = 0;
-    private long available = 0;
+    private final StagedCount inherited = staging.count();
+    private final StagedCount available = staging.count();
     // the classes of the files of a language support already counted in this run
-    private final Set<PsiClass> countedSupportClasses = new HashSet<>();
+    private final StagedSet<PsiClass> countedSupportClasses = staging.set();
 
     public AttributeInheritanceFactorProjectCalculator(Metric metric) {
         super(metric);
@@ -53,7 +54,7 @@ class AttributeInheritanceFactorProjectCalculator extends VisitingAccumulator {
                 continue;
             }
             final List<PsiMember> own = support.attributes(aClass);
-            available += own == null ? 0 : own.size();
+            available.add(own == null ? 0 : own.size());
             final Set<PsiClass> ancestors = new LinkedHashSet<>();
             InheritanceUtil.getSuperClasses(aClass, ancestors, true);
             for (final PsiClass ancestor : ancestors) {
@@ -64,8 +65,8 @@ class AttributeInheritanceFactorProjectCalculator extends VisitingAccumulator {
                 final List<PsiMember> members = attributes != null ? attributes : List.of(ancestor.getFields());
                 for (final PsiMember member : members) {
                     if (!member.hasModifierProperty(PsiModifier.PRIVATE)) {
-                        inherited++;
-                        available++;
+                        inherited.increment();
+                        available.increment();
                     }
                 }
             }
@@ -84,20 +85,20 @@ class AttributeInheritanceFactorProjectCalculator extends VisitingAccumulator {
     }
 
     private void count(PsiClass aClass) {
-        available += aClass.getFields().length;
+        available.add(aClass.getFields().length);
         for (final PsiField field : aClass.getAllFields()) {
             final PsiClass owner = field.getContainingClass();
             if (owner == null || owner.equals(aClass) || ClassTraits.isCompiled(owner)
                     || field.hasModifierProperty(PsiModifier.PRIVATE)) {
                 continue;
             }
-            inherited++;
-            available++;
+            inherited.increment();
+            available.increment();
         }
     }
 
     @Override
     public void finish(@NotNull ResultSink sink) {
-        sink.record(metric, context.getProject(), inherited, available);
+        sink.record(metric, context.getProject(), inherited.get(), available.get());
     }
 }

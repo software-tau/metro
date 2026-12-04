@@ -1,14 +1,11 @@
 package stau.metro.run;
 
 import com.intellij.analysis.AnalysisScope;
-import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.WriteAction;
-import com.intellij.openapi.application.ex.ApplicationManagerEx;
 import com.intellij.openapi.progress.ProcessCanceledException;
 import com.intellij.psi.PsiFile;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.util.ExceptionUtil;
-import com.intellij.util.TimeoutUtil;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.core.MethodMeasure;
 import stau.metro.core.RunAccumulator;
@@ -68,41 +65,37 @@ public class MetricsRunnerCancellationTest extends MetricsRunnerTestCase {
         assertFalse(counter.last.ended);
     }
 
-    // Characterization: the write action waits for the file in progress, not for the whole run
-    public void testAWriteActionWaitsOnlyForTheFileInProgress() throws InterruptedException {
+    // A write action does not wait for the file in progress: it interrupts the read action, runs, and the file is
+    // processed again from the metric it interrupted; the metrics before it are not called again for the file
+    public void testAWriteActionInterruptsTheFileInProgress() throws InterruptedException {
         myFixture.addClass("class A {}");
         myFixture.addClass("class B {}");
         final List<String> events = java.util.Collections.synchronizedList(new ArrayList<>());
-        final CountDownLatch entered = new CountDownLatch(1);
-        final CountDownLatch release = new CountDownLatch(1);
-        final ProbeMetric blocks = new ProbeMetric("Blocks", Step.BLOCK);
-        blocks.events = events;
-        blocks.entered = entered;
-        blocks.release = release;
+        // the profile orders its metrics by name: one before the metric that yields and one after it
+        final ProbeMetric before = new ProbeMetric("A counts", Step.NONE);
+        final ProbeMetric yields = new ProbeMetric("B yields", Step.YIELD);
+        yields.events = events;
+        yields.entered = new CountDownLatch(1);
+        final ProbeMetric after = new ProbeMetric("C counts", Step.NONE);
 
-        final Future<?> future = startInBackground(profile(blocks), new AnalysisScope(getProject()),
+        final Future<?> future = startInBackground(profile(before, yields, after), new AnalysisScope(getProject()),
                 new MetricsRun());
-        assertTrue("The first file was never reached", entered.await(30, TimeUnit.SECONDS));
-        // released only once the write action is waiting for the file in progress, so the order does not depend on time
-        final AtomicBoolean sawPendingWrite = new AtomicBoolean();
-        ApplicationManager.getApplication().executeOnPooledThread(() -> {
-            final long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
-            while (!sawPendingWrite.get() && System.nanoTime() < deadline) {
-                sawPendingWrite.set(ApplicationManagerEx.getApplicationEx().isWriteActionPending());
-                TimeoutUtil.sleep(10);
-            }
-            release.countDown();
-        });
+        assertTrue("The first file was never reached", yields.entered.await(30, TimeUnit.SECONDS));
         WriteAction.run(() -> events.add("write"));
         PlatformTestUtil.waitForFuture(future, 60_000);
 
-        assertTrue("The write action never showed as pending", sawPendingWrite.get());
-        // the project has one more file than the two classes, so later "start" events may follow
-        assertEquals(List.of("start 1", "end 1", "write", "start 2"), new ArrayList<>(events).subList(0, 4));
+        final String first = events.getFirst().substring("start ".length());
+        assertEquals(List.of("start " + first, "write", "start " + first, "end " + first),
+                new ArrayList<>(events).subList(0, 4));
+        for (ProbeMetric probe : List.of(before, yields, after)) {
+            final List<String> names = probe.last.fileNames;
+            assertTrue(probe + ": " + names, names.containsAll(List.of("A.java", "B.java")));
+            assertEquals(probe + ": " + names, new HashSet<>(names).size(), names.size());
+        }
     }
 
-    // A write action that arrives during a file does not make the traversal visit the file again: the metrics that
-    // had processed it would count it twice
+    // A write action that arrives while a metric that does not check for cancellation processes a file waits for that
+    // metric, and the file then goes on with the next metric: no metric processes the file twice
     public void testAWriteActionDuringAFileDoesNotVisitItAgain() throws InterruptedException {
         myFixture.addClass("class A {}");
         myFixture.addClass("class B {}");

@@ -6,16 +6,14 @@ import com.intellij.psi.PsiJavaFile;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.core.Metric;
 import stau.metro.core.ResultSink;
+import stau.metro.metrics.StagedSet;
 import stau.metro.metrics.VisitingAccumulator;
 import stau.metro.metrics.psi.ElementLocation;
-
-import java.util.HashSet;
-import java.util.Set;
 
 /// The number of distinct packages that hold at least one class, by the package the Java files declare.
 class NumPackagesCalculator extends VisitingAccumulator {
 
-    private final Set<String> packages = new HashSet<>();
+    private final StagedSet<String> packages = staging.set();
 
     public NumPackagesCalculator(Metric metric) {
         super(metric);

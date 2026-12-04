@@ -23,7 +23,8 @@ import java.util.function.Predicate;
 /// and element. A run visits the files one after another and every metric within each, so only the data of the
 /// current file is kept: when a different file is asked about, all of it is dropped (and asking again about the
 /// earlier one computes it again), so that no PSI of earlier files stays reachable. The file in progress is the one
-/// of the last question.
+/// of the last question. The data is dropped too when PSI has changed since it was computed ([FileInProgress]): a
+/// write action interrupts the read action of the file, which is then processed again.
 ///
 /// Every question reads PSI and the TODO index, so it comes from inside the read action of a computation, in smart
 /// mode, in the thread of the run. Not thread-safe: the calculators of a run work in a single thread.
@@ -38,7 +39,7 @@ public final class CurrentFileCache {
     private final Map<PsiMethod, Integer> methodCommentLines = new HashMap<>();
     private final Map<Class<?>, Map<PsiMethod, Object>> methodValues = new HashMap<>();
     private final Map<Class<?>, Map<PsiClass, Object>> classValues = new HashMap<>();
-    private PsiFile currentFile = null;
+    private final FileInProgress currentFile = new FileInProgress();
     private Integer todoItemsInFile = null;
     private int[] todoStarts = null;
     private Integer fileCommentLines = null;
@@ -176,8 +177,7 @@ public final class CurrentFileCache {
 
     // only the data of the file in progress is kept, so no PSI of earlier files stays reachable
     private void enter(PsiFile file) {
-        if (file != currentFile) {
-            currentFile = file;
+        if (currentFile.enter(file)) {
             todoItemsInFile = null;
             todoStarts = null;
             fileCommentLines = null;

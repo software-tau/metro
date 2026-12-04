@@ -50,8 +50,7 @@ import java.util.stream.Collectors;
 /// 3. Each pass begins ([MetricPass#begin]) in its own smart-mode read action, which waits for indexing. A metric
 ///    that fails here is left out too. The metrics that began are the ones the run calculated
 ///    ([MetricsRun#getCalculatedMetrics]); if there are none, the run ends here.
-/// 4. For each listed file, every pass processes it ([MetricPass#processFile]) in a blocking smart-mode read
-///    action, once.
+/// 4. For each listed file, every pass processes it ([MetricPass#processFile]) in a smart-mode read action, once.
 /// 5. Each pass ends ([MetricPass#end]) in a smart-mode read action.
 ///
 /// **Progress.** Listing, preparing and ending show their own text and no fraction (an indeterminate bar); the
@@ -62,17 +61,28 @@ import java.util.stream.Collectors;
 /// profile, so editing it while a run is in progress (in the profiles dialog, or when a provider of metrics comes or
 /// goes) does not change what the run calculates.
 ///
-/// The run is one thread and none of its read actions yields to a write action: a write action that is waiting
-/// starts when the file, `begin` or `end` in progress is done. The values reach the [MetricsRun] while the run goes
-/// on, so a run that fails or is cancelled leaves it with what was posted so far.
+/// **Write actions.** The run is one thread, and its read actions yield to write actions ([SmartReadAction]): a write
+/// action that the user starts (typing, saving) cancels the read action in progress, runs, and the read action runs
+/// again. Each step of a metric (its `begin`, one file, its `end`) is kept apart until it completes, so that a step that
+/// runs again publishes nothing twice: the values it reports wait in a buffer of the metric, and what it changes in
+/// the state of an accumulator is staged ([MetricPass#rollback]). When the step completes, in a section that no write
+/// can interrupt, the changes are committed, the values reach the [MetricsRun] in the order they were reported and a
+/// failure of the step is reported. An attempt that a write interrupts leaves nothing: the next one drops what it had
+/// kept apart. Each metric commits a file as soon as it has processed it, so an interrupted file resumes with the first
+/// metric that had not processed it; if the write changed the file, the metrics before it measured the old content.
+/// The values reach the [MetricsRun] while the run goes on, so a run that fails or is cancelled leaves it with what
+/// was posted so far.
 ///
 /// **Cancellation.** The indicator is checked before each metric in every step (of each file, in the traversal)
 /// and in the platform calls a computation makes, so a cancelled run stops at the latest after the metric in progress.
 /// The user's Cancel, a scope that is no longer valid and a closing project cancel it. A cancellation reaches
-/// [#onCancel]; [MetricPass#end] is not called for the metrics still pending.
+/// [#onCancel]; [MetricPass#end] is not called for the metrics still pending, and the step in progress publishes
+/// nothing.
 ///
 /// **Failures.** Each step of each metric is isolated: a `RuntimeException`, a `StackOverflowError` or a
-/// `LinkageError` drops only that metric, for the rest of the file or of the run. The first failure of a metric in
+/// `LinkageError` drops only that metric, for the rest of the file or of the run; a value that the run rejects when
+/// the step publishes it is a failure of the step too. A failure is reported when its step completes, so an attempt
+/// that a write action interrupts reports none. The first failure of a metric in
 /// the run is logged as an error, with its stack trace and the file; the others only at debug level, and one warning
 /// per metric that failed more than once closes the run. A metric that fails on a file stays in the run and is
 /// reported as partial ([MetricsRun#getPartialMetrics]). One that fails in `prepare`, `begin` or `end` is reported as
@@ -80,8 +90,9 @@ import java.util.stream.Collectors;
 /// dropped, rather than shown as if they were all. The user is warned by a balloon, naming the failed and the partial
 /// metrics, when the run completes. A `ControlFlowException` (which includes
 /// `ProcessCanceledException`) or a `CancellationException` is not a failure of the metric: it is rethrown, and a
-/// `ProcessCanceledException` ends the run as cancelled. Any other `Error` (out of memory, say) is not isolated
-/// either: it ends the run, which is reported to the user as failed.
+/// `ProcessCanceledException` ends the run as cancelled, or, when a write action caused it, starts the step again. A
+/// failure while the read action is being cancelled is taken as that cancellation. Any other `Error` (out of memory,
+/// say) is not isolated either: it ends the run, which is reported to the user as failed.
 ///
 /// A runner serves one [#execute]: the state of the run is cleared at its end, but a scope found invalid is
 /// remembered. Not thread-safe; the callbacks run in the EDT.
@@ -223,8 +234,8 @@ public class MetricsRunner {
         final List<VirtualFile> files = listFiles(context, indicator);
         indicator.setText(MetroBundle.message("ui.progress.preparing"));
         final List<MetricPass> prepared = preparePasses(metrics, context, indicator);
-        final List<MetricPass> passes = beginPasses(prepared, run, context, indicator);
-        run.setCalculatedMetrics(passes.stream().map(MetricPass::metric).toList());
+        final List<Steps> passes = beginPasses(prepared, run, context, indicator);
+        run.setCalculatedMetrics(passes.stream().map(steps -> steps.pass.metric()).toList());
         if (!passes.isEmpty()) {
             traverse(passes, files, run, indicator);
             indicator.setIndeterminate(true);
@@ -250,25 +261,27 @@ public class MetricsRunner {
             indicator.checkCanceled();
             // created and prepared in the same isolation: a computation or an input that fails leaves only this
             // metric out
-            runIsolated(metric, null, () -> {
+            final Throwable failure = attempt(() -> {
                 final MetricPass pass = MetricPass.of(metric);
                 pass.prepare(context);
                 prepared.add(pass);
             });
+            if (failure != null) {
+                report(metric, null, failure);
+            }
         }
         return prepared;
     }
 
     // Step 2: the passes that began, each in its own smart-mode read action
-    private List<MetricPass> beginPasses(List<MetricPass> prepared, MetricsRun run, RunContext context,
-                                         ProgressIndicator indicator) {
-        final List<MetricPass> passes = new ArrayList<>(prepared.size());
+    private List<Steps> beginPasses(List<MetricPass> prepared, MetricsRun run, RunContext context,
+                                    ProgressIndicator indicator) {
+        final List<Steps> passes = new ArrayList<>(prepared.size());
         for (MetricPass pass : prepared) {
             indicator.checkCanceled();
-            final boolean begun = SmartReadAction.compute(project,
-                    () -> runIsolated(pass, null, () -> pass.begin(run, context)));
-            if (begun) {
-                passes.add(pass);
+            final Steps steps = new Steps(pass, run);
+            if (SmartReadAction.compute(project, () -> step(steps, null, () -> pass.begin(steps.values, context)))) {
+                passes.add(steps);
             }
         }
         return passes;
@@ -276,17 +289,19 @@ public class MetricsRunner {
 
     // Step 3: every pass processes each traversable file of the scope. The bar counts the listed files, which are the
     // ones that are visited, so it reaches 1.0 with the last one; a file that is no longer traversable still counts.
-    private void traverse(List<MetricPass> passes, List<VirtualFile> files, MetricsRun run,
+    private void traverse(List<Steps> passes, List<VirtualFile> files, MetricsRun run,
                           ProgressIndicator indicator) {
         indicator.setIndeterminate(false);
         indicator.setFraction(0.0);
         int visitedFiles = 0;
         for (VirtualFile virtualFile : files) {
             indicator.checkCanceled();
+            // how many passes have processed the file: an attempt that a write action interrupts resumes after them
+            final int[] processed = {0};
             SmartReadAction.run(project, () -> {
                 final PsiFile file = virtualFile.isValid() ? PsiManager.getInstance(project).findFile(virtualFile) : null;
                 if (file != null && TraversedFiles.isTraversable(file)) {
-                    processFile(file, passes, run, indicator);
+                    processFile(file, passes, processed, run, indicator);
                 }
             });
             visitedFiles++;
@@ -294,14 +309,20 @@ public class MetricsRunner {
         }
     }
 
-    private void processFile(PsiFile file, List<MetricPass> passes, MetricsRun run, ProgressIndicator indicator) {
+    // One attempt at a file, from the first pass that has not processed it yet
+    private void processFile(PsiFile file, List<Steps> passes, int[] processed, MetricsRun run,
+                             ProgressIndicator indicator) {
         indicator.setText(MetroBundle.message("ui.progress.scanning-file", file.getName()));
         // enumerated once, on the first measure that asks, and shared by every pass of the file
         final FileElements elements = FileElements.of(file);
+        // the signatures that an interrupted attempt kept may be of PSI that the write action changed
+        run.forgetCurrentFile();
         try {
-            for (MetricPass pass : passes) {
+            while (processed[0] < passes.size()) {
                 ProgressManager.checkCanceled();
-                runIsolated(pass, file, () -> pass.processFile(file, elements));
+                final Steps steps = passes.get(processed[0]);
+                step(steps, file, () -> steps.pass.processFile(file, elements));
+                processed[0]++;
             }
         } finally {
             run.forgetCurrentFile();
@@ -310,47 +331,106 @@ public class MetricsRunner {
 
     // Step 4: each pass ends in a smart-mode read action; the values a pass posted before it failed are dropped, so
     // that a truncated set (some packages out of all, say) is not shown as complete
-    private void endPasses(List<MetricPass> passes, MetricsRun run, ProgressIndicator indicator) {
-        for (MetricPass pass : passes) {
+    private void endPasses(List<Steps> passes, MetricsRun run, ProgressIndicator indicator) {
+        for (Steps steps : passes) {
             indicator.checkCanceled();
-            final boolean ended = SmartReadAction.compute(project, () -> runIsolated(pass, null, pass::end));
+            final boolean ended = SmartReadAction.compute(project, () -> step(steps, null, steps.pass::end));
             if (!ended) {
-                run.discardValues(pass.metric());
+                run.discardValues(steps.pass.metric());
             }
         }
     }
 
-    private boolean runIsolated(MetricPass pass, @Nullable PsiFile file, Runnable step) {
-        return runIsolated(pass.metric(), file, step);
+    // One step of a metric (its begin, a file, its end), in the read action of the step, which a write action may
+    // interrupt and run again: what an interrupted attempt kept apart is dropped first, the work runs isolated, and
+    // then, in a section that no write action interrupts, the step is published (Steps#publish). Returns whether the
+    // step completed without failure.
+    private boolean step(Steps steps, @Nullable PsiFile file, Runnable work) {
+        steps.beginAttempt();
+        final Throwable failure = attempt(work);
+        return ProgressManager.getInstance().computeInNonCancelableSection(() -> steps.publish(file, failure));
     }
 
-    // Runs one step of a metric: a failure drops only that metric (for the rest of the file, or of the run) and is
-    // logged; a cancellation or an Error other than a deep recursion or a missing class reaches the caller.
-    // Returns whether the step completed.
-    private boolean runIsolated(Metric metric, @Nullable PsiFile file, Runnable step) {
+    // Runs the work and returns its failure, without reporting it: a RuntimeException, a deep recursion or a missing
+    // class breaks one metric. A cancellation and any other Error (out of memory...) reach the caller, and so does a
+    // failure while the read action is being cancelled, as the cancellation it most likely comes from
+    private static @Nullable Throwable attempt(Runnable work) {
         try {
-            step.run();
-            return true;
+            work.run();
+            return null;
         } catch (RuntimeException | StackOverflowError | LinkageError e) {
-            // a deep recursion or a missing class breaks one metric; any other Error (out of memory...) stops the run
             if (e instanceof ControlFlowException || e instanceof CancellationException) {
                 throw e;
             }
-            if (file != null) {
-                failedOnFile.add(metric);
-            } else {
-                failedInRun.add(metric);
+            ProgressManager.checkCanceled();
+            return e;
+        }
+    }
+
+    // A failure drops only its metric, for the rest of the file or of the run, and is logged: the first failure of a
+    // metric with its stack trace in the error, the rest only at debug level and in the count
+    private void report(Metric metric, @Nullable PsiFile file, Throwable failure) {
+        if (file != null) {
+            failedOnFile.add(metric);
+        } else {
+            failedInRun.add(metric);
+        }
+        final VirtualFile virtualFile = file == null ? null : file.getVirtualFile();
+        final String message = "Metric " + metric.getId() + " failed"
+                + (virtualFile == null ? "" : " on " + virtualFile.getPath());
+        if (failures.merge(metric.getId(), 1, Integer::sum) == 1) {
+            LOG.error(message, failure);
+        } else {
+            LOG.debug(message, failure);
+        }
+    }
+
+    // A pass, with the values that its step in progress reports, which wait there until the step completes
+    private final class Steps {
+
+        private final MetricPass pass;
+        private final PendingValues values;
+        // whether an attempt at a step has begun and not been published: a write action interrupted it
+        private boolean interrupted = false;
+
+        Steps(MetricPass pass, MetricsRun run) {
+            this.pass = pass;
+            this.values = new PendingValues(run);
+        }
+
+        // Before an attempt at a step: what an interrupted attempt kept apart is dropped (only then, as a rollback
+        // also drops the visitor of an accumulator, which is otherwise reused from file to file)
+        void beginAttempt() {
+            if (interrupted) {
+                values.discard();
+                pass.rollback();
             }
-            final VirtualFile virtualFile = file == null ? null : file.getVirtualFile();
-            final String message = "Metric " + metric.getId() + " failed"
-                    + (virtualFile == null ? "" : " on " + virtualFile.getPath());
-            // the first failure of a metric has its stack trace in the error; the rest only go to debug and the count
-            if (failures.merge(metric.getId(), 1, Integer::sum) == 1) {
-                LOG.error(message, e);
-            } else {
-                LOG.debug(message, e);
+            interrupted = true;
+        }
+
+        // The step has completed: the changes of an accumulator are committed and the values posted to the run, in
+        // order. A value that the run rejects is a failure of the step (it would have stopped the step had it been
+        // posted then): the values after it are dropped, and it is the failure reported, rather than one the step met
+        // later. Called where no write action can interrupt it, so the step is published whole. Returns whether the
+        // step completed without failure.
+        boolean publish(@Nullable PsiFile file, @Nullable Throwable stepFailure) {
+            Throwable failure = stepFailure;
+            try {
+                pass.commit();
+                values.post();
+            } catch (RuntimeException | StackOverflowError | LinkageError e) {
+                if (e instanceof ControlFlowException || e instanceof CancellationException) {
+                    throw e;
+                }
+                failure = e;
+            } finally {
+                values.discard();
+                interrupted = false;
             }
-            return false;
+            if (failure != null) {
+                report(pass.metric(), file, failure);
+            }
+            return failure == null;
         }
     }
 

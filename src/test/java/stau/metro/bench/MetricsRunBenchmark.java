@@ -420,7 +420,8 @@ public class MetricsRunBenchmark extends LightJavaCodeInsightFixtureTestCase {
 
     /**
      * A metric whose computation adds up the time it spends in each phase of the run: its declared inputs; the
-     * start of an accumulator; processFile, or every call of a measure; the finish of an accumulator.
+     * start of an accumulator; processFile (with the commit and rollback of the changes of each step), or every call
+     * of a measure; the finish of an accumulator.
      */
     private static final class TimedMetric implements Metric {
 
@@ -505,6 +506,17 @@ public class MetricsRunBenchmark extends LightJavaCodeInsightFixtureTestCase {
                     @Override
                     public void finish(@NotNull ResultSink sink) {
                         time(END, () -> accumulator.finish(sink));
+                    }
+
+                    // the changes of a step are kept apart until it completes: part of the cost of the file
+                    @Override
+                    public void commit() {
+                        time(PROCESS, accumulator::commit);
+                    }
+
+                    @Override
+                    public void rollback() {
+                        time(PROCESS, accumulator::rollback);
                     }
                 };
             };

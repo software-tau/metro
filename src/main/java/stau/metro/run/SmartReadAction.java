@@ -10,27 +10,33 @@ import com.intellij.openapi.util.Computable;
 import com.intellij.openapi.util.Ref;
 import org.jetbrains.annotations.NotNull;
 
-/// A blocking read action that runs only in smart mode, waiting for indexing first, for the background thread of a
-/// run.
+/// A read action that runs only in smart mode, waiting for indexing first, and that yields to write actions, for the
+/// background thread of a run.
 ///
-/// Off the EDT it waits until indexing ends, takes the read action and checks again inside it, and starts over if
-/// indexing began meanwhile: the action runs once, never in dumb mode. It must not be called from inside a read
-/// action, where it could not wait for indexing (checked by an assertion). On the EDT it cannot wait either (dumb
-/// mode cannot end while the EDT waits), so it runs a read action at once, in dumb mode too.
+/// Off the EDT it waits until indexing ends, takes a non-blocking read action ([ReadAction#nonBlocking]) and checks
+/// again inside it, and starts over if indexing began meanwhile: the action never runs in dumb mode. A write action
+/// that is about to start cancels the action in progress (its PSI calls throw `ProcessCanceledException`), runs, and
+/// then the action runs again from its start, in a new read action. **The action may therefore run several times**:
+/// only the attempt that completes counts, so an action must change nothing that outlives it before it completes, or
+/// must do it last, in a non-cancelable section (`ProgressManager#executeNonCancelableSection`), where no write can
+/// interrupt it. It must not be called from inside a read action, where it could neither wait for indexing nor yield
+/// (checked by an assertion).
 ///
-/// The read action is blocking ([ReadAction#computeBlocking]): it does not yield to a write action, and a pending
-/// one waits until the action ends. What the action throws reaches the caller.
+/// On the EDT it cannot wait (dumb mode cannot end while the EDT waits, and no write action can come while it holds
+/// the EDT), so it runs a blocking read action at once, in dumb mode too. What the action throws, other than the
+/// cancellation of an attempt by a write action, reaches the caller.
 public final class SmartReadAction {
 
     private SmartReadAction() {
     }
 
-    /// Computes `action` inside a smart-mode read action.
+    /// Computes `action` inside a smart-mode read action that yields to write actions; see the class for what that
+    /// asks of `action`.
     ///
-    /// @param action what to compute, in the read action
-    /// @return what `action` returned
-    /// @throws ProcessCanceledException if the progress indicator of the thread is cancelled before the action runs
-    ///                                  or the project is closed before it runs
+    /// @param action what to compute, in the read action, maybe several times
+    /// @return what the attempt of `action` that completed returned
+    /// @throws ProcessCanceledException if the progress indicator of the thread is cancelled before the action
+    ///                                  completes or the project is closed before it runs
     public static <T> T compute(@NotNull Project project, @NotNull Computable<T> action) {
         // on the EDT dumb mode cannot end while we wait: there the read action runs at once, in dumb mode too
         final boolean mayWait = !ApplicationManager.getApplication().isDispatchThread();
@@ -43,7 +49,7 @@ public final class SmartReadAction {
                 dumbService.waitForSmartMode();
             }
             final Ref<T> result = new Ref<>();
-            final boolean ran = ReadAction.computeBlocking(() -> {
+            final Computable<Boolean> attempt = () -> {
                 // disposal happens under a write action, so it cannot start while this read action runs
                 if (project.isDisposed()) {
                     throw new ProcessCanceledException();
@@ -53,7 +59,10 @@ public final class SmartReadAction {
                 }
                 result.set(action.compute());
                 return true;
-            });
+            };
+            final boolean ran = mayWait
+                    ? ReadAction.nonBlocking(attempt::compute).executeSynchronously()
+                    : ReadAction.computeBlocking(attempt::compute);
             if (ran) {
                 return result.get();
             }

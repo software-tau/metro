@@ -31,6 +31,11 @@ import java.util.function.Consumer;
 /// [LanguageSupport] ([FileElements#support]) is measured, for a method, class or interface metric, by the
 /// [LanguageMeasure] that the support gives for the metric (one per run), which reports each value with its key.
 ///
+/// **Steps that run again.** `MetricsRunner` makes `begin`, each `processFile` and `end` a step that a write action may
+/// interrupt and run again: once a step has completed it calls [#commit], and before it runs an interrupted step
+/// again, [#rollback]. The pass does not hold back the values a step reports: the runner gives [#begin] a sink that keeps them
+/// until the step completes.
+///
 /// The pass does not isolate failures: an exception of the computation (or of the computation of a declared input)
 /// reaches the caller unchanged. `MetricsRunner` isolates each call, so that a failure drops only this metric, for
 /// the rest of the file or of the run (and stops using a pass whose `prepare` or `begin` failed); `MetricTestCase`
@@ -93,7 +98,8 @@ public final class MetricPass {
 
     /// Processes one traversed file, inside the read action of the traversal and under its progress indicator: a
     /// measure measures each of its elements in order, an accumulator gets the file. If the computation throws, the
-    /// rest of the file goes unmeasured for this metric.
+    /// rest of the file goes unmeasured for this metric. If a write action interrupts it, the runner calls
+    /// [#rollback] and then this again for the same file.
     ///
     /// @param elements the elements of `file`, shared by every pass of the file
     public void processFile(@NotNull PsiFile file, @NotNull FileElements elements) {
@@ -145,7 +151,7 @@ public final class MetricPass {
 
     /// Ends the run, inside a smart-mode read action: an accumulator reports its values ([RunAccumulator#finish]); a
     /// measure has nothing to do. Not called if the run is cancelled, or for a pass whose `begin` failed. If it
-    /// throws, the values reported before the failure stay.
+    /// throws, the values reported before the failure stay. It changes no state, so it may run again.
     public void end() {
         switch (computation) {
             case MethodMeasure ignored -> {
@@ -153,6 +159,22 @@ public final class MetricPass {
             case ClassMeasure ignored -> {
             }
             case RunAccumulator accumulator -> accumulator.finish(measurement.sink);
+        }
+    }
+
+    /// Keeps, as part of the run, what the step that has just completed ([#begin] or [#processFile]) changed in the
+    /// state of an accumulator ([RunAccumulator#commit]); a measure keeps no state between steps.
+    public void commit() {
+        if (computation instanceof RunAccumulator accumulator) {
+            accumulator.commit();
+        }
+    }
+
+    /// Drops what the last step changed in the state of an accumulator since the last [#commit]
+    /// ([RunAccumulator#rollback]): that step was interrupted, and the next one is about to run.
+    public void rollback() {
+        if (computation instanceof RunAccumulator accumulator) {
+            accumulator.rollback();
         }
     }
 

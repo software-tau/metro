@@ -35,7 +35,7 @@ public abstract class RowCountAccumulator extends VisitingAccumulator {
 
     protected RowCountAccumulator(Metric metric) {
         super(metric);
-        this.counts = new RowCounts(metric);
+        this.counts = new RowCounts(metric, staging);
     }
 
     /// The rows of [#counts], for a contribution of a language.

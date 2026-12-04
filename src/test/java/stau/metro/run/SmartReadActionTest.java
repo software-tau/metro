@@ -9,12 +9,17 @@ import com.intellij.openapi.project.Project;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 import com.intellij.util.ExceptionUtil;
+import stau.metro.testutil.WriteInterruption;
 
 import java.lang.reflect.Proxy;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public class SmartReadActionTest extends BasePlatformTestCase {
 
@@ -46,6 +51,23 @@ public class SmartReadActionTest extends BasePlatformTestCase {
         assertNotNull(ExceptionUtil.getThrowableText(failure),
                 ExceptionUtil.findCause(failure, ProcessCanceledException.class));
         assertFalse(ran.get());
+    }
+
+    // A write action that comes while the action runs cancels it, runs, and the action runs again from its start
+    public void testAWriteActionInterruptsTheActionWhichRunsAgain() {
+        final List<String> events = Collections.synchronizedList(new ArrayList<>());
+        final AtomicInteger attempts = new AtomicInteger();
+
+        final Future<String> future = inBackground(() -> SmartReadAction.compute(getProject(), () -> {
+            events.add("attempt " + attempts.incrementAndGet());
+            if (attempts.get() == 1) {
+                WriteInterruption.interrupt(getProject(), () -> events.add("write"));
+            }
+            return "ran";
+        }));
+
+        assertEquals("ran", PlatformTestUtil.waitForFuture(future, 60_000));
+        assertEquals(List.of("attempt 1", "write", "attempt 2"), events);
     }
 
     private static <T> Future<T> inBackground(Callable<T> action) {

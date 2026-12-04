@@ -28,12 +28,21 @@ import java.util.Optional;
 /// An accumulator with rows ([#tally] is not `null`) hands a file of a [LanguageSupport] that has a [RowContribution]
 /// for its metric to that contribution instead of its visitor; without one, the file goes to the visitor as above, or,
 /// for a Java visitor, to [#processSupportFile].
+///
+/// **State.** Whatever a subclass gathers across the files of the run lives in parts created from [#staging] (a
+/// [StagedCount], a [StagedSet], a [CountsByKey]), never in plain fields, so that a step that a write action
+/// interrupts runs again without counting anything twice: [#commit] and [#rollback] commit or drop them all. A
+/// rollback also drops the visitor, which a walk cut in the middle may leave in a bad state (a
+/// `JavaRecursiveElementVisitor` keeps a stack of the references it is in); the next file gets a new one.
 public abstract class VisitingAccumulator implements RunAccumulator {
 
     protected final Metric metric;
 
     /// The context of the run, kept by [#start].
     protected RunContext context;
+
+    /// Where a subclass creates the state it keeps across the files of the run.
+    protected final Staging staging = new Staging();
 
     private PsiElementVisitor visitor = null;
 
@@ -85,6 +94,17 @@ public abstract class VisitingAccumulator implements RunAccumulator {
     /// the metric; nothing by default. `support` is the one that handles the file. Only an accumulator with a Java
     /// visitor gets it: that visitor would not visit the file, while any other visitor still visits it as before.
     protected void processSupportFile(@NotNull PsiFile file, @NotNull LanguageSupport support) {
+    }
+
+    @Override
+    public final void commit() {
+        staging.commit();
+    }
+
+    @Override
+    public final void rollback() {
+        staging.rollback();
+        visitor = null;
     }
 
     /// Whether the accumulator visits the file at all; every file by default.

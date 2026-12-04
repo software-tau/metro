@@ -6,28 +6,32 @@ import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
 import stau.metro.core.ResultSink;
 import stau.metro.metrics.CountsByKey;
-
-import java.util.LinkedHashSet;
-import java.util.Set;
+import stau.metro.metrics.StagedSet;
+import stau.metro.metrics.Staging;
 
 /**
  * Counts per row of the level of a metric (see {@link RowsOf}). A row exists only because the calculator created it with {@link #addRows} or
  * {@link #addProjectRow}, and exactly the rows created are posted, each with its count (0 if nothing was added).
- * {@link #add} never creates a row: adding to a row that was not created is a programming error.
+ * {@link #add} never creates a row: adding to a row that was not created is a programming error. The rows and the
+ * counts are part of the staged state of the accumulator ({@link Staging}).
  */
 public final class RowCounts {
 
     private final Metric metric;
-    private final Set<Object> rows = new LinkedHashSet<>();
-    private final CountsByKey<Object> counts = new CountsByKey<>();
+    private final StagedSet<Object> rows;
+    private final CountsByKey<Object> counts;
 
-    public RowCounts(Metric metric) {
+    public RowCounts(Metric metric, Staging staging) {
         this.metric = metric;
+        this.rows = staging.set();
+        this.counts = staging.counts();
     }
 
     /** Creates the rows of the element that do not exist yet; an element without rows creates none. */
     public void addRows(PsiElement e) {
-        rows.addAll(RowsOf.of(metric, e));
+        for (final Object row : RowsOf.of(metric, e)) {
+            rows.add(row);
+        }
     }
 
     /** Creates the project's single row. Only for a project metric. */
