@@ -6,6 +6,8 @@ import com.intellij.openapi.editor.colors.EditorColorsManager;
 import com.intellij.openapi.editor.colors.EditorColorsScheme;
 import com.intellij.ui.Cell;
 import com.intellij.ui.ColoredTableCellRenderer;
+import com.intellij.ui.SimpleColoredComponent;
+import com.intellij.ui.SimpleTextAttributes;
 import stau.metro.core.MetricLevel;
 import stau.metro.metrics.methods.MethodMetrics;
 import stau.metro.run.MetricsResult;
@@ -14,6 +16,7 @@ import stau.metro.settings.MetricDisplaySpecification;
 import stau.metro.testutil.Profiles;
 
 import javax.swing.*;
+import java.awt.Color;
 
 import static stau.metro.testutil.Languages.english;
 import static stau.metro.testutil.Languages.spanish;
@@ -224,15 +227,54 @@ public class MetricCellRendererTest extends MetricsDisplayTestCase {
             assertEquals("23/5 bg=" + scheme.getColor(EditorColors.MODIFIED_LINES_COLOR),
                     look(table, rowOf(table, "A.error()"), column));
             assertEquals("12 bg=null", look(table, rowOf(table, "A.warning()"), column));
-            assertEquals("4 bg=" + scheme.getColor(EditorColors.ADDED_LINES_COLOR),
+            assertEquals("+4 bg=" + scheme.getColor(EditorColors.ADDED_LINES_COLOR),
                     look(table, rowOf(table, "A.ok()"), column));
-            assertEquals("30 bg=" + scheme.getColor(EditorColors.DELETED_LINES_COLOR),
+            assertEquals("−30 bg=" + scheme.getColor(EditorColors.DELETED_LINES_COLOR),
                     look(table, rowOf(table, "A.gone()"), column));
             assertEquals("39/47 bold bg=" + scheme.getColor(EditorColors.MODIFIED_LINES_COLOR),
                     look(footer, 0, column));
             assertEquals("13.00/15.67 bg=" + scheme.getColor(EditorColors.MODIFIED_LINES_COLOR),
                     look(footer, 1, column));
         });
+    }
+
+    // MTR-48: new and removed cells differ by a marker, not only by colour, and their text is readable on it
+    public void testNewAndRemovedCellsHaveAMarkerAndReadableText() {
+        english(() -> {
+            final MetricsDisplay display = new MetricsDisplay(getProject());
+            display.setMetricsResults(new MetricDisplaySpecification(), cyclomaticRun(23, 12, 4), selectedProfile());
+            final MetricsRun previous = new MetricsRun();
+            final MetricsResult methods = previous.getResults(MetricLevel.METHOD);
+            methods.postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "A.error()", 5.0);
+            methods.postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "A.gone()", 30.0);
+            display.overlayWithDiff(previous);
+            final JTable table = methodTable(display);
+            final int column = metricColumn(table);
+
+            for (String[] expected : new String[][]{{"A.ok()", "+4"}, {"A.gone()", "\u221230"}}) {
+                final ColoredTableCellRenderer renderer = rendered(table, rowOf(table, expected[0]), column);
+                assertEquals(expected[1], renderer.toString());
+                final SimpleTextAttributes attributes = firstAttributes(renderer);
+                assertNotNull(attributes.getBgColor());
+                assertNotNull(attributes.getFgColor());
+                assertTrue(MetricCellRenderer.contrast(attributes.getFgColor(), attributes.getBgColor()) >= 4.5);
+            }
+            assertFalse(rendered(table, rowOf(table, "A.error()"), column).toString().startsWith("+"));
+        });
+    }
+
+    public void testTheTextColourIsReadableOnAnyBackground() {
+        for (Color background : new Color[]{Color.WHITE, Color.BLACK, new Color(0x808080), new Color(0x2E7D32),
+                new Color(0xC62828), new Color(0xE8F5E9), new Color(0x1B3A1B), new Color(0x777777)}) {
+            assertTrue(background.toString(),
+                    MetricCellRenderer.contrast(MetricCellRenderer.readableOn(background), background) >= 4.5);
+        }
+    }
+
+    private static SimpleTextAttributes firstAttributes(ColoredTableCellRenderer renderer) {
+        final SimpleColoredComponent.ColoredIterator it = renderer.iterator();
+        it.next();
+        return it.getTextAttributes();
     }
 
     public void testTooltipsFollowTheLanguageAfterUpdate() {

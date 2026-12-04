@@ -28,6 +28,11 @@ import static com.intellij.ui.speedSearch.SpeedSearchUtil.appendFragmentsForSpee
 
 class MetricCellRenderer extends ColoredTableCellRenderer {
 
+    // Markers of a new and a removed element in a comparison, so that they do not depend on the colour; the cells of
+    // a change show "current/previous", so these are not confused with the sign of a difference
+    private static final String NEW_MARK = "+";
+    private static final String REMOVED_MARK = "\u2212";
+
     private final MetricInstance metricInstance;
     // Of the cell in progress, for its accessible name
     private @Nullable Assessment assessment = null;
@@ -197,7 +202,8 @@ class MetricCellRenderer extends ColoredTableCellRenderer {
                 attributes, selected, this);
     }
 
-    // The current and the previous value joined by "/", or the only one when they are equal; the colour is the change
+    // The current and the previous value joined by "/", or the only one when they are equal; the colour and, for a new
+    // or removed element, the marker are the change
     private void customizeComparison(JTable table, MetricRows model, Pair<?, ?> pair, boolean selected,
                                      int row) {
         final Double current = pair.getFirst() instanceof Double d ? d : null;
@@ -208,10 +214,12 @@ class MetricCellRenderer extends ColoredTableCellRenderer {
         final Metric metric = metricInstance.getMetric();
         final boolean average = model.isAverageRow(row);
         final String text;
-        if (Objects.equals(current, previous) || previous == null) {
+        if (Objects.equals(current, previous)) {
             text = MetricValueFormat.format(metric, current, average);
+        } else if (previous == null) {
+            text = NEW_MARK + MetricValueFormat.format(metric, current, average);
         } else if (current == null) {
-            text = MetricValueFormat.format(metric, previous, average);
+            text = REMOVED_MARK + MetricValueFormat.format(metric, previous, average);
         } else {
             text = MetricValueFormat.format(metric, current, average) + '/'
                     + MetricValueFormat.format(metric, previous, average);
@@ -221,8 +229,33 @@ class MetricCellRenderer extends ColoredTableCellRenderer {
                 : EditorColorsManager.getInstance().getGlobalScheme().getColor(changeColor);
         final int style = model.isTotalRow(row) ? SimpleTextAttributes.STYLE_BOLD : -1;
         final SimpleTextAttributes attributes =
-                SimpleTextAttributes.REGULAR_ATTRIBUTES.derive(style, null, background, null);
+                SimpleTextAttributes.REGULAR_ATTRIBUTES.derive(style,
+                        background == null ? null : readableOn(background), background, null);
         appendFragmentsForSpeedSearch(table, text, attributes, selected, this);
+    }
+
+    /**
+     * @return black or white, whichever has more contrast on the background, which comes from the editor colour
+     * scheme and may be any colour in a custom one
+     */
+    static @NotNull Color readableOn(@NotNull Color background) {
+        return contrast(Color.BLACK, background) >= contrast(Color.WHITE, background) ? Color.BLACK : Color.WHITE;
+    }
+
+    // The WCAG contrast ratio, from 1 to 21
+    static double contrast(@NotNull Color first, @NotNull Color second) {
+        final double a = luminance(first);
+        final double b = luminance(second);
+        return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    }
+
+    private static double luminance(Color color) {
+        return 0.2126 * linear(color.getRed()) + 0.7152 * linear(color.getGreen()) + 0.0722 * linear(color.getBlue());
+    }
+
+    private static double linear(int channel) {
+        final double c = channel / 255.0;
+        return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
     }
 
     private static @Nullable ColorKey changeColor(@Nullable Double current, @Nullable Double previous) {

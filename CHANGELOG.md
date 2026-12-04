@@ -90,6 +90,8 @@
   one it is.
 - The threshold editor reads `.` and `,` as decimal separators in both languages; grouping separators are still
   rejected.
+- In a comparison, the cells of a new element start with `+` and those of a removed one with `−`, and their text
+  has contrast on the change colour, so they no longer differ only by colour.
 
 ## 0.1.1 - 2026-12-01
 
