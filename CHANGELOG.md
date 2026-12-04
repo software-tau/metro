@@ -126,6 +126,7 @@
 - The platform of a Kotlin file comes from the Kotlin Analysis API, not from an internal helper of the Kotlin plugin.
 - Comparing with a snapshot warns about what could not be read from it: the metrics this installation does not know
   (from a newer version, or from a language plugin that is disabled, such as Kotlin) and the malformed values.
+- The charts dialog builds each tab the first time it is selected instead of all of them on opening, so it opens faster.
 
 ### Fixed
 

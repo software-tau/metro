@@ -95,6 +95,44 @@ public class ChartsDialogTest extends BasePlatformTestCase {
         }
     }
 
+    public void testOnlyTheInitialTabIsBuiltUntilAnotherIsSelected() {
+        final ChartsDialog dialog = open(new ChartData(MethodMetrics.CYCLOMATIC_COMPLEXITY, Direction.HIGHER_IS_WORSE,
+                List.of(), false, List.of(element("a", 1.0, null), element("b", 4.0, null))));
+        try {
+            assertTrue(dialog.isBuilt(0));
+            assertFalse(dialog.isBuilt(1));
+            assertFalse(dialog.isBuilt(3));
+
+            dialog.select(1);
+            assertTrue(dialog.isBuilt(1));
+            assertFalse(dialog.isBuilt(2));
+            assertFalse(dialog.isBuilt(3));
+
+            final JComponent cumulative = dialog.tabContent(1);
+            dialog.select(0);
+            dialog.select(1);
+            assertSame(cumulative, dialog.tabContent(1));
+        } finally {
+            Disposer.dispose(dialog.getDisposable());
+        }
+    }
+
+    public void testThemeChangeLeavesUnselectedTabsUnbuilt() {
+        final ChartsDialog dialog = open(new ChartData(MethodMetrics.CYCLOMATIC_COMPLEXITY, Direction.HIGHER_IS_WORSE,
+                List.of(), false, List.of(element("a", 1.0, null))));
+        try {
+            dialog.select(1);
+            ApplicationManager.getApplication().getMessageBus().syncPublisher(LafManagerListener.TOPIC)
+                    .lookAndFeelChanged(LafManager.getInstance());
+            assertTrue(dialog.isBuilt(1));
+            assertFalse(dialog.isBuilt(0));
+            dialog.select(0);
+            assertTrue(dialog.isBuilt(0));
+        } finally {
+            Disposer.dispose(dialog.getDisposable());
+        }
+    }
+
     public void testRecursiveMetricOnlyHasChanges() {
         final ChartsDialog dialog = open(new ChartData(PackageMetrics.LINES_OF_CODE_RECURSIVE,
                 Direction.NEUTRAL, List.of(), true, List.of(element("p", 10.0, 8.0))));

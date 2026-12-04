@@ -31,7 +31,7 @@ import java.util.function.Predicate;
 
 /**
  * Non-modal dialog with one tab per question about one metric. It shows the snapshot taken when it
- * opened; the charts are rebuilt when the IDE theme changes.
+ * opened; each tab is built the first time it is selected, and the built ones are rebuilt when the IDE theme changes.
  */
 public final class ChartsDialog extends DialogWrapper {
 
@@ -39,7 +39,9 @@ public final class ChartsDialog extends DialogWrapper {
 
     private final ChartData data;
     private final List<ChartTab> tabs;
+    /** Content scope of each tab, or null while the tab has not been built. */
     private final List<Disposable> contents = new ArrayList<>();
+    private final List<JPanel> holders = new ArrayList<>();
     private final JBTabbedPane tabbedPane = new JBTabbedPane();
     private final String contextLine;
 
@@ -97,12 +99,15 @@ public final class ChartsDialog extends DialogWrapper {
     @Override
     protected JComponent createCenterPanel() {
         for (ChartTab tab : tabs) {
-            final Disposable content = newTabContent();
-            contents.add(content);
-            tabbedPane.addTab(tab.kind().title(), tab.build(content));
+            final JPanel holder = new JPanel(new BorderLayout());
+            holders.add(holder);
+            contents.add(null);
+            tabbedPane.addTab(tab.kind().title(), holder);
         }
         final List<ChartKind> kinds = tabs.stream().map(ChartTab::kind).toList();
         tabbedPane.setSelectedIndex(kinds.indexOf(ChartKind.initial(kinds)));
+        buildSelected();
+        tabbedPane.addChangeListener(event -> buildSelected());
         final JBLabel context = new JBLabel(contextLine);
         context.setForeground(UIUtil.getContextHelpForeground());
         context.setBorder(JBUI.Borders.emptyTop(4));
@@ -117,13 +122,34 @@ public final class ChartsDialog extends DialogWrapper {
         return Disposer.newDisposable(getDisposable(), "Stau Metro chart tab");
     }
 
+    /** Builds the selected tab the first time it is selected; later selections reuse it. */
+    private void buildSelected() {
+        final int index = tabbedPane.getSelectedIndex();
+        if (index >= 0 && contents.get(index) == null) {
+            build(index);
+        }
+    }
+
+    private void build(int index) {
+        final Disposable content = newTabContent();
+        contents.set(index, content);
+        final JPanel holder = holders.get(index);
+        holder.removeAll();
+        holder.add(tabs.get(index).build(content), BorderLayout.CENTER);
+        holder.revalidate();
+        holder.repaint();
+    }
+
+    /** Drops the tabs built so far; the selected one is built again now and the others when selected. */
     private void rebuild() {
         for (int i = 0; i < tabs.size(); i++) {
-            Disposer.dispose(contents.get(i));
-            final Disposable content = newTabContent();
-            contents.set(i, content);
-            tabbedPane.setComponentAt(i, tabs.get(i).build(content));
+            final Disposable content = contents.set(i, null);
+            if (content != null) {
+                Disposer.dispose(content);
+                holders.get(i).removeAll();
+            }
         }
+        buildSelected();
     }
 
     @NotNull
@@ -154,7 +180,16 @@ public final class ChartsDialog extends DialogWrapper {
         return contextLine;
     }
 
+    /** The built content of a tab; fails if the tab has not been built yet. */
     @NotNull JComponent tabContent(int index) {
-        return (JComponent) tabbedPane.getComponentAt(index);
+        return (JComponent) holders.get(index).getComponent(0);
+    }
+
+    boolean isBuilt(int index) {
+        return contents.get(index) != null;
+    }
+
+    void select(int index) {
+        tabbedPane.setSelectedIndex(index);
     }
 }
