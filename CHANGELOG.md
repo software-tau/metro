@@ -38,6 +38,7 @@
 - The help of Cognitive Complexity explains the two differences with SonarQube (conditions count as nested and
   recursion counts once per method) and says that Sonar's limits cannot be carried over as they are.
 - One plugin for IntelliJ IDEA 2026.2 and later, instead of one for each version line.
+- Leaf class checks stop at the first direct subclass instead of searching all inheritors.
 
 ### Fixed
 

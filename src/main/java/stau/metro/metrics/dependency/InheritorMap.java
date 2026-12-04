@@ -11,6 +11,7 @@ import com.intellij.psi.PsiMethod;
 import com.intellij.psi.impl.search.JavaOverridingMethodsSearcher;
 import com.intellij.psi.search.GlobalSearchScope;
 import com.intellij.psi.search.searches.ClassInheritorsSearch;
+import com.intellij.psi.search.searches.DirectClassInheritorsSearch;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.core.LanguageSupport;
@@ -92,14 +93,24 @@ public final class InheritorMap {
     }
 
     /// Whether some class that [#getInheritors] returns extends or implements `aClass` directly: the same test as
-    /// Number of children.
+    /// Number of children. Uses the inheritors already found, if any; otherwise it searches only the direct
+    /// inheritors, over the same scope, and stops at the first one that counts, so a class with many subclasses is
+    /// not searched in full.
     public boolean hasDirectSubclass(@NotNull PsiClass aClass) {
-        for (PsiClass inheritor : getInheritors(aClass)) {
-            if (inheritor.isInheritor(aClass, false)) {
-                return true;
+        final List<PsiClass> cached = inheritorsPerClass.get(aClass);
+        if (cached != null) {
+            for (PsiClass inheritor : cached) {
+                if (inheritor.isInheritor(aClass, false)) {
+                    return true;
+                }
             }
+            return false;
         }
-        return false;
+        ProgressManager.checkCanceled();
+        return !DirectClassInheritorsSearch.search(aClass, searchScope, true).forEach(inheritor -> {
+            ProgressManager.checkCanceled();
+            return !(isCounted(inheritor) && inheritor.isInheritor(aClass, false));
+        });
     }
 
     /// The methods that override `method`, directly or not, as `OverridingMethodsSearch` finds them, but only those
