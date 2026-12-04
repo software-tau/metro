@@ -24,6 +24,7 @@
 - With "only warnings" on, the Total and Average of the table footer and the Minimum and Maximum of the thresholds
   editor are those of the whole run of the level, not of the rows shown.
 - A file whose `package` statement does not match its directory counts in the package it declares, so package rows add up to the module row.
+- The `permits` list of a sealed class or interface counts as a dependency, so sealed hierarchies show their cycles.
 
 ## 0.1.1 - 2026-12-01
 

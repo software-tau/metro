@@ -84,4 +84,19 @@ public class DependencyCollectorTest extends MetricTestCase {
 
         assertEquals(Set.of("B", "C"), names(map.calculateDependencies(a)));
     }
+
+    // the permits list of a sealed class or interface is a dependency, like extends and implements
+    public void testPermitsListIsADependencyAndFormsACycle() {
+        final DependencyMap map = mapOf("""
+                package p;
+                public sealed interface Shape permits Circle, Square {}
+                """, "package p; public final class Circle implements Shape {}",
+                "package p; public final class Square implements Shape {}");
+        final PsiClass shape = myFixture.findClass("p.Shape");
+        final PsiClass circle = myFixture.findClass("p.Circle");
+
+        assertEquals(Set.of("Circle", "Square"), names(map.calculateDependencies(shape)));
+        assertEquals(Set.of("Shape"), names(map.calculateDependencies(circle)));
+        assertTrue(names(map.calculateDependents(circle)).contains("Shape"));
+    }
 }

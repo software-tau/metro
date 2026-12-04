@@ -55,6 +55,7 @@ final class DependencyCollector extends JavaRecursiveElementVisitor {
         try {
             addTypes(aClass.getExtendsListTypes());
             addTypes(aClass.getImplementsListTypes());
+            addTypes(aClass.getPermitsListTypes());
             super.visitClass(aClass);
         } finally {
             if (named) {
