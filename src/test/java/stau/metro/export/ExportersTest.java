@@ -106,6 +106,46 @@ public class ExportersTest extends BasePlatformTestCase {
         assertEquals(english, spanish);
     }
 
+    public void testXmlDiffersByLanguageOnlyInTheMetricNames() {
+        final MetricsRun run = new MetricsRun();
+        run.setProfileName("p");
+        run.setProjectName("proj");
+        run.setScopeName("whole project");
+        run.setTimestamp(new TimeStamp());
+        run.getResults(MetricLevel.METHOD)
+                .postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "a.B.m()", 3.0);
+        run.getResults(MetricLevel.CLASS)
+                .postValue(ClassMetrics.AVERAGE_OPERATION_PARAMETERS, "a.B", 2.5);
+        final String english = StauLocale.withOverride(Locale.ENGLISH, () -> exportUnchecked(new XMLExporter(run)));
+        final String spanish = StauLocale.withOverride(StauLocale.SPANISH, () -> exportUnchecked(new XMLExporter(run)));
+
+        // The names are the presentation part: they do change with the language
+        assertFalse(english, english.equals(spanish));
+        assertEquals(withoutNames(english), withoutNames(spanish));
+        assertTrue(english, english.contains(" id=\"" + MethodMetrics.CYCLOMATIC_COMPLEXITY.getId() + "\""));
+        assertTrue(spanish, spanish.contains(" id=\"" + ClassMetrics.AVERAGE_OPERATION_PARAMETERS.getId() + "\""));
+    }
+
+    private static String withoutNames(String xml) {
+        return xml.replaceAll(" name=\"[^\"]*\"", "");
+    }
+
+    public void testXmlStartsWithTheDeclarationAndTheRootDescribesTheRun() throws IOException {
+        final MetricsRun run = run("p");
+        run.setProjectName("proj");
+        run.setScopeName("whole project");
+
+        final String xml = export(new XMLExporter(run));
+
+        assertTrue(xml, xml.startsWith("<?xml version=\"1.0\" encoding=\"UTF-8\"?>" + System.lineSeparator()
+                + "<METRICS "));
+        final String root = xml.substring(xml.indexOf("<METRICS "), xml.indexOf('>', xml.indexOf("<METRICS ")));
+        assertTrue(root, root.contains(" profile=\"p\""));
+        assertTrue(root, root.contains(" project=\"proj\""));
+        assertTrue(root, root.contains(" scope=\"whole project\""));
+        assertTrue(root, root.matches(".* version=\"[^\"]+\".*"));
+    }
+
     // A Kotlin method row is filed under a key written as in Kotlin, with brackets, commas and arrows
     public void testAKotlinKeyIsOneCsvFieldAndEscapedInXml() throws IOException {
         final MetricsRun run = new MetricsRun();

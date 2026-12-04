@@ -124,7 +124,8 @@ public final class SnapshotFile {
         xml.append('"');
     }
 
-    private static String pluginVersion() {
+    /// The version of the plugin, or `unknown` when it cannot be read.
+    public static String pluginVersion() {
         try (InputStream in = SnapshotFile.class.getResourceAsStream(VERSION_RESOURCE)) {
             if (in != null) {
                 final Properties properties = new Properties();

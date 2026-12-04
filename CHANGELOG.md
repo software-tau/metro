@@ -25,6 +25,9 @@
   other, a member of the companion used from Kotlin or from Java counts for the class, and the row of the companion
   takes the values of its class. Its size metrics keep their own row. Coupling, dependency and cohesion values of
   Kotlin classes with a companion change accordingly.
+- The XML export starts with the XML declaration, and its root element names the project, the scope and the plugin
+  version. Each metric has an `id` attribute with its stable identifier; `name` is kept, but it follows the language of
+  the plugin, so read `id`.
 
 ### Fixed
 
