@@ -284,8 +284,8 @@ public final class MetricsView {
             return;
         }
         if (!profile.isPrebuilt()) {
-            // A reload replaces the profile by another object of the same name
-            final MetricsProfile stored = MetricsProfileRepository.getInstance().getProfileByName(name);
+            // A reload replaces the profile by another object of the same name and origin
+            final MetricsProfile stored = MetricsProfileRepository.getInstance().currentVersionOf(profile);
             if (stored != null) {
                 profile = stored;
             }

@@ -51,7 +51,7 @@ public class ProjectMetricsAction extends BaseAnalysisAction {
 
     @Override
     protected void analyze(@NotNull Project project, @NotNull AnalysisScope analysisScope) {
-        final MetricsProfile profile = MetricsProfileRepository.getInstance().getSelectedProfile();
+        final MetricsProfile profile = MetricsProfileRepository.getInstance().getSelectedProfile(project);
         if (profile == null) {
             return;
         }

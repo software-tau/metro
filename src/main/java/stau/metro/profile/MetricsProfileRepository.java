@@ -4,6 +4,8 @@ import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.components.Service;
 import com.intellij.openapi.extensions.ExtensionPointListener;
 import com.intellij.openapi.extensions.PluginDescriptor;
+import com.intellij.openapi.project.Project;
+import com.intellij.openapi.project.ProjectManager;
 import com.intellij.util.messages.Topic;
 import kotlinx.coroutines.CoroutineScope;
 import org.jetbrains.annotations.NotNull;
@@ -21,13 +23,17 @@ import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
 /// The metrics and the profiles of the plugin: the metrics that the [MetricProvider]s offer, the prebuilt profiles
-/// they define, the user profiles stored in files, and which of them is selected. It follows the providers that come
-/// and go: the profiles gain the metrics of a provider that is loaded and keep the settings of one that is
-/// unloaded.
+/// they define, the IDE profiles stored in files of the IDE configuration, the project profiles of each project
+/// ([ProjectProfiles]), and which of them is selected. It follows the providers that come and go: the profiles gain
+/// the metrics of a provider that is loaded and keep the settings of one that is unloaded.
+///
+/// The "user profiles" of this class are the IDE profiles; the methods that take a project also see its project
+/// profiles. An IDE profile and a project profile may have the same name.
 ///
 /// The profiles are for the EDT; the metrics may be asked for from any thread. The editor (`stau.metro.editor`)
 /// looks profiles up from the threads of highlighting, as a run reads its profile from its own thread: only the
-/// lookups [#getSelectedProfile], [#getProfileByName] and [#getPrebuiltProfile], never an iteration.
+/// lookups [#getSelectedProfile], [#getProfileByName], [#getPrebuiltProfile] and [ProjectProfiles#getProfile], never
+/// an iteration.
 @Service(Service.Level.APP)
 public final class MetricsProfileRepository implements MetricRepository {
 
@@ -82,14 +88,19 @@ public final class MetricsProfileRepository implements MetricRepository {
         return ApplicationManager.getApplication().getService(MetricsProfileRepository.class);
     }
 
-    /// Writes the profile to its file and tells the listeners of [#PROFILE_CHANGED].
+    /// Writes the profile to its file, or to its project, and tells the listeners of [#PROFILE_CHANGED].
     ///
     /// @throws IllegalArgumentException if the profile is a prebuilt one, which is read-only
     public static void persistProfile(MetricsProfile profile) throws IOException {
         if (profile.isPrebuilt()) {
             throw new IllegalArgumentException("The prebuilt profile '" + profile.getName() + "' is read-only");
         }
-        ProfileStorage.save(profile);
+        final ProjectProfiles store = profile.projectStore();
+        if (store != null) {
+            store.save(profile);
+        } else {
+            ProfileStorage.save(profile);
+        }
         publishProfileChanged(profile.getName());
     }
 
@@ -138,38 +149,92 @@ public final class MetricsProfileRepository implements MetricRepository {
         return ProfileNames.nextFree(baseName, this::profileExists);
     }
 
+    /// `baseName`, or the first free name after it, among the IDE profiles or, with a project, among its project
+    /// profiles.
+    public String generateNewProfileName(@NotNull String baseName, @Nullable Project inProject) {
+        return ProfileNames.nextFree(baseName, name -> profileExists(name, inProject));
+    }
+
     @Override
     @Nullable
     public Metric getMetric(String id) {
         return metrics.get(id);
     }
 
-    /// The prebuilt profiles in the order of [PrebuiltMetricProfile#DISPLAY_ORDER], then the user profiles by name.
+    /// The prebuilt profiles in the order of [PrebuiltMetricProfile#DISPLAY_ORDER], then the IDE profiles by name.
     public MetricsProfile[] getProfiles() {
+        return getProfiles(null);
+    }
+
+    /// The prebuilt profiles in the order of [PrebuiltMetricProfile#DISPLAY_ORDER], then the IDE profiles by name,
+    /// then the project profiles of the project, if one is given, by name.
+    public MetricsProfile[] getProfiles(@Nullable Project project) {
         final List<MetricsProfile> profiles = new ArrayList<>(prebuiltProfiles.values());
         profiles.sort(Comparator.comparingInt(profile -> PrebuiltMetricProfile.displayRank(profile.getPrebuiltId())));
         profiles.addAll(userProfiles.values().stream().sorted(Comparator.comparing(MetricsProfile::getName)).toList());
+        if (project != null && ProjectProfiles.isAvailable(project)) {
+            profiles.addAll(ProjectProfiles.getInstance(project).getProfiles());
+        }
         return profiles.toArray(MetricsProfile.EMPTY_ARRAY);
     }
 
+    /// The profile selected last, in whichever project. See [#getSelectedProfile(Project)] for the one of a project.
     @Nullable
     public MetricsProfile getSelectedProfile() {
-        if (selected == null && !(prebuiltProfiles.isEmpty() && userProfiles.isEmpty())) {
-            final StauMetroConfig config = StauMetroConfig.getInstance();
-            selected = chooseInitialProfile(config.getSelectedProfile(), config.isSelectedProfilePrebuilt(),
-                    userProfiles, prebuiltProfiles);
-        }
-        return selected;
+        return getSelectedProfile(null);
     }
 
-    /// Selects the profile and remembers the choice in the settings: a prebuilt profile by its id, a user one by
-    /// its name. If it was not the selected profile, tells the listeners of [#PROFILE_SELECTED].
+    /// The selected profile as a project sees it. A project profile is the selection only in its own project: another
+    /// project sees its own project profile of that name if it has one, else the profile chosen at start when
+    /// nothing is stored (the Quick health check). Without a project, the selection is returned as it is.
+    @Nullable
+    public MetricsProfile getSelectedProfile(@Nullable Project project) {
+        final MetricsProfile current = selected;
+        if (current != null) {
+            final ProjectProfiles store = current.projectStore();
+            if (store == null || project == null || store.getProject() == project) {
+                return current;
+            }
+            final MetricsProfile same = projectProfile(project, current.getName());
+            return same != null ? same : defaultProfile();
+        }
+        if (prebuiltProfiles.isEmpty() && userProfiles.isEmpty()) {
+            return null;
+        }
+        final StauMetroConfig config = StauMetroConfig.getInstance();
+        if (config.isSelectedProfileInProject()) {
+            final MetricsProfile found = project == null ? null : projectProfile(project, config.getSelectedProfile());
+            if (found != null) {
+                selected = found;
+                return found;
+            }
+            // Another project may have it: nothing is remembered
+            return defaultProfile();
+        }
+        final MetricsProfile chosen = chooseInitialProfile(config.getSelectedProfile(),
+                config.isSelectedProfilePrebuilt(), userProfiles, prebuiltProfiles);
+        selected = chosen;
+        return chosen;
+    }
+
+    private static @Nullable MetricsProfile projectProfile(@NotNull Project project, @NotNull String name) {
+        return ProjectProfiles.isAvailable(project) ? ProjectProfiles.getInstance(project).getProfile(name) : null;
+    }
+
+    // What is selected when nothing that is stored can be
+    private MetricsProfile defaultProfile() {
+        return chooseInitialProfile("", false, userProfiles, prebuiltProfiles);
+    }
+
+    /// Selects the profile and remembers the choice in the settings: a prebuilt profile by its id, an IDE or a project
+    /// one by its name. If it was not the selected profile, tells the listeners of [#PROFILE_SELECTED].
     public void setSelectedProfile(MetricsProfile profile) {
         final MetricsProfile previous = selected;
         selected = profile;
         if (profile != null) {
             final StauMetroConfig config = StauMetroConfig.getInstance();
             config.setSelectedProfilePrebuilt(profile.isPrebuilt());
+            config.setSelectedProfileInProject(profile.isProjectProfile());
             config.setSelectedProfile(profile.isPrebuilt() ? profile.getPrebuiltId() : profile.getName());
             if (profile != previous) {
                 ApplicationManager.getApplication().getMessageBus().syncPublisher(PROFILE_SELECTED)
@@ -178,16 +243,23 @@ public final class MetricsProfileRepository implements MetricRepository {
         }
     }
 
-    /// Deletes the file of the profile and forgets it. If the file cannot be deleted the profile stays.
+    /// Deletes the file of the profile, or removes it from its project, and forgets it. If the file cannot be deleted
+    /// the profile stays.
     public void deleteProfile(MetricsProfile profile) throws IOException {
         if (profile.isPrebuilt()) {
             return;
         }
-        ProfileStorage.delete(profile);
-        userProfiles.values().removeIf(each -> each == profile || each.getName().equals(profile.getName()));
+        final ProjectProfiles store = profile.projectStore();
+        if (store != null) {
+            store.delete(profile);
+        } else {
+            ProfileStorage.delete(profile);
+            userProfiles.values().removeIf(each -> each == profile || each.getName().equals(profile.getName()));
+        }
         StauMetroConfig.getInstance().removeDisplaySpecification(profile);
-        if (selected == profile || selected != null && !selected.isPrebuilt()
-                && selected.getName().equals(profile.getName())) {
+        final MetricsProfile current = selected;
+        if (current == profile || current != null && !current.isPrebuilt() && current.projectStore() == store
+                && current.getName().equals(profile.getName())) {
             selected = null;
             final MetricsProfile next = getSelectedProfile();
             if (next != null) {
@@ -197,9 +269,26 @@ public final class MetricsProfileRepository implements MetricRepository {
         }
     }
 
-    /// Whether the repository holds this very profile, as a prebuilt or a user one.
+    /// Whether the repository holds this very profile, as a prebuilt, an IDE or a project one.
     public boolean isStored(@NotNull MetricsProfile profile) {
+        final ProjectProfiles store = profile.projectStore();
+        if (store != null) {
+            return !store.getProject().isDisposed() && store.holds(profile);
+        }
         return holds(prebuiltProfiles, profile) || holds(userProfiles, profile);
+    }
+
+    /// The profile as it is now: a prebuilt one is the same object; an IDE or a project one, the profile of the same
+    /// origin and name, which a reload may have replaced; `null` if it was deleted.
+    public @Nullable MetricsProfile currentVersionOf(@NotNull MetricsProfile profile) {
+        if (profile.isPrebuilt()) {
+            return profile;
+        }
+        final ProjectProfiles store = profile.projectStore();
+        if (store != null) {
+            return store.getProject().isDisposed() ? null : store.getProfile(profile.getName());
+        }
+        return userProfiles.get(profile.getName());
     }
 
     private static boolean holds(Map<String, MetricsProfile> profiles, MetricsProfile profile) {
@@ -214,13 +303,22 @@ public final class MetricsProfileRepository implements MetricRepository {
         if (profile.isPrebuilt()) {
             return true;
         }
-        final MetricsProfile loaded = ProfileStorage.load(profile, this);
-        if (loaded == null) {
-            return false;
+        final ProjectProfiles store = profile.projectStore();
+        final MetricsProfile loaded;
+        if (store != null) {
+            loaded = store.reload(profile);
+            if (loaded == null) {
+                return false;
+            }
+        } else {
+            loaded = ProfileStorage.load(profile, this);
+            if (loaded == null) {
+                return false;
+            }
+            complete(loaded);
+            userProfiles.values().removeIf(each -> each == profile || each.getName().equals(loaded.getName()));
+            userProfiles.put(loaded.getName(), loaded);
         }
-        complete(loaded);
-        userProfiles.values().removeIf(each -> each == profile || each.getName().equals(loaded.getName()));
-        userProfiles.put(loaded.getName(), loaded);
         if (selected == profile) {
             setSelectedProfile(loaded);
         }
@@ -239,51 +337,85 @@ public final class MetricsProfileRepository implements MetricRepository {
         return duplicateProfile(current, newProfileName);
     }
 
-    /// Saves a copy of the profile under the new name and selects it. The source is copied as it is: to copy a
-    /// profile as it was saved, pass that version (the profile dialog does).
+    /// Saves a copy of the profile as an IDE profile under the new name and selects it. The source is copied as it
+    /// is: to copy a profile as it was saved, pass that version (the profile dialog does).
     ///
     /// @throws IllegalArgumentException if the name cannot be a file name or a profile has it already
     public MetricsProfile duplicateProfile(@NotNull MetricsProfile source, String newProfileName) throws IOException {
-        checkNewName(newProfileName);
+        return duplicateProfile(source, newProfileName, null);
+    }
+
+    /// Saves a copy of the profile, of any origin, under the new name and selects it: an IDE profile, or a project
+    /// profile of the given project. This is how a profile is copied between the IDE and a project, and how an
+    /// imported one ([ProfileTransfer#read]) is added.
+    ///
+    /// @throws IllegalArgumentException if the name cannot be a file name or a profile of the same origin has it
+    ///                                  already
+    public MetricsProfile duplicateProfile(@NotNull MetricsProfile source, String newProfileName,
+                                           @Nullable Project inProject) throws IOException {
+        checkNewName(newProfileName, inProject);
         final MetricsProfile copy = new MetricsProfile(source);
         copy.setPrebuiltId(null);
         copy.setName(newProfileName);
-        return add(copy);
+        return add(copy, inProject);
     }
 
-    /// Saves a profile with all the metrics disabled under the name and selects it.
+    /// Saves an IDE profile with all the metrics disabled under the name and selects it.
     ///
     /// @throws IllegalArgumentException if the name cannot be a file name or a profile has it already
     public MetricsProfile createEmptyProfile(String newProfileName) throws IOException {
-        checkNewName(newProfileName);
+        return createEmptyProfile(newProfileName, null);
+    }
+
+    /// Saves a profile with all the metrics disabled under the name, in the IDE or in the project, and selects it.
+    ///
+    /// @throws IllegalArgumentException if the name cannot be a file name or a profile of the same origin has it
+    ///                                  already
+    public MetricsProfile createEmptyProfile(String newProfileName, @Nullable Project inProject) throws IOException {
+        checkNewName(newProfileName, inProject);
         final MetricsProfile profile = new MetricsProfile(newProfileName, List.of());
         complete(profile);
-        return add(profile);
+        return add(profile, inProject);
     }
 
     // Saves first: a profile that cannot be written is not created
-    private MetricsProfile add(MetricsProfile profile) throws IOException {
-        ProfileStorage.save(profile);
-        userProfiles.put(profile.getName(), profile);
+    private MetricsProfile add(MetricsProfile profile, @Nullable Project inProject) throws IOException {
+        if (inProject != null) {
+            ProjectProfiles.getInstance(inProject).add(profile);
+        } else {
+            ProfileStorage.save(profile);
+            userProfiles.put(profile.getName(), profile);
+        }
         setSelectedProfile(profile);
         return profile;
     }
 
-    private void checkNewName(String name) {
+    private void checkNewName(String name, @Nullable Project inProject) {
+        if (inProject != null && !ProjectProfiles.isAvailable(inProject)) {
+            throw new IllegalArgumentException("The project cannot hold profiles: " + inProject);
+        }
         if (!ProfileNames.isValid(name)) {
             throw new IllegalArgumentException("Not a valid profile name: '" + name + "'");
         }
-        if (profileExists(name)) {
+        if (profileExists(name, inProject)) {
             throw new IllegalArgumentException("A profile named '" + name + "' exists already");
         }
     }
 
-    /// Whether a user profile has this name, ignoring case: two such names would be the same file on some systems.
+    /// Whether an IDE profile has this name, ignoring case: two such names would be the same file on some systems.
     public boolean profileExists(String profileName) {
         return userProfiles.keySet().stream().anyMatch(name -> name.equalsIgnoreCase(profileName));
     }
 
-    /// @return the user profile with exactly this name, or `null`
+    /// Whether an IDE profile has this name or, with a project, one of its project profiles, ignoring case.
+    public boolean profileExists(String profileName, @Nullable Project inProject) {
+        if (inProject == null) {
+            return profileExists(profileName);
+        }
+        return ProjectProfiles.isAvailable(inProject) && ProjectProfiles.getInstance(inProject).profileExists(profileName);
+    }
+
+    /// @return the IDE profile with exactly this name, or `null`
     public MetricsProfile getProfileByName(String profileName) {
         return userProfiles.get(profileName);
     }
@@ -324,7 +456,7 @@ public final class MetricsProfileRepository implements MetricRepository {
     }
 
     // Gives the profile the metrics it lacks: those it kept apart come back as they were, the new ones disabled
-    private void complete(MetricsProfile profile) {
+    void complete(MetricsProfile profile) {
         profile.restoreUnloadedMetrics(this);
         for (Metric metric : metrics.values()) {
             if (profile.getMetricInstance(metric) == null) {
@@ -333,10 +465,50 @@ public final class MetricsProfileRepository implements MetricRepository {
         }
     }
 
+    /// A project closes: its profiles stop being the selection, so that they do not keep it in memory. The settings
+    /// still name the profile, which the project selects again when it opens.
+    void projectClosed(@NotNull ProjectProfiles store) {
+        final MetricsProfile current = selected;
+        if (current != null && current.projectStore() == store) {
+            selected = null;
+        }
+    }
+
+    /// The project profiles of the store were read again from a file that changed on disk: the selection, if it was
+    /// one of them, follows its name.
+    void projectProfilesReloaded(@NotNull ProjectProfiles store, @NotNull Map<String, MetricsProfile> before) {
+        final MetricsProfile current = selected;
+        if (current != null && current.projectStore() == store && before.get(current.getName()) == current) {
+            final MetricsProfile replacement = store.getProfile(current.getName());
+            if (replacement != null) {
+                setSelectedProfile(replacement);
+            } else {
+                selected = null;
+                final MetricsProfile next = getSelectedProfile(store.getProject());
+                if (next != null) {
+                    setSelectedProfile(next);
+                }
+            }
+        }
+    }
+
+    // Every profile, those of the open projects included
+    private List<MetricsProfile> allProfiles() {
+        final List<MetricsProfile> all = new ArrayList<>(List.of(getProfiles()));
+        for (Project project : ProjectManager.getInstance().getOpenProjects()) {
+            final ProjectProfiles store =
+                    project.isDisposed() ? null : project.getServiceIfCreated(ProjectProfiles.class);
+            if (store != null) {
+                all.addAll(store.loadedProfiles());
+            }
+        }
+        return all;
+    }
+
     private void providerAdded(MetricProvider provider) {
         registerMetrics(provider);
         applyPrebuilt(provider.getPrebuiltProfiles());
-        final List<MetricsProfile> all = List.of(getProfiles());
+        final List<MetricsProfile> all = allProfiles();
         for (MetricsProfile profile : all) {
             complete(profile);
         }
@@ -347,7 +519,7 @@ public final class MetricsProfileRepository implements MetricRepository {
     private void providerRemoved(MetricProvider provider) {
         final List<String> ids = provider.getMetrics().stream().map(Metric::getId).toList();
         ids.forEach(metrics::remove);
-        final List<MetricsProfile> all = List.of(getProfiles());
+        final List<MetricsProfile> all = allProfiles();
         for (MetricsProfile profile : all) {
             ids.forEach(profile::removeMetricInstance);
         }

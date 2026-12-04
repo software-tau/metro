@@ -1,0 +1,266 @@
+package stau.metro.profile;
+
+import com.intellij.ide.SaveAndSyncHandler;
+import com.intellij.openapi.Disposable;
+import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.components.PersistentStateComponent;
+import com.intellij.openapi.components.Service;
+import com.intellij.openapi.components.State;
+import com.intellij.openapi.components.Storage;
+import com.intellij.openapi.diagnostic.Logger;
+import com.intellij.openapi.project.Project;
+import org.jdom.Element;
+import org.jetbrains.annotations.NonNls;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.concurrent.ConcurrentHashMap;
+
+/// The project profiles of a project ([ProfileOrigin#PROJECT]): stored by the platform in
+/// `.idea/stau-metro-profiles.xml`, so that everyone who opens the project, and a CI job that checks it out, uses
+/// them. The platform reads the file again when it changes on disk (a pull, a checkout) and deletes it when there are
+/// no project profiles.
+///
+/// The file is meant to be reviewed in diffs: the profiles are sorted by name and the metrics of each by id, and a
+/// metric that is disabled and inherits its thresholds is left out (see [MetricsProfileXml#compactElement]). The
+/// metrics no provider offers now are written back as they were read.
+///
+/// What the platform saves is the state of each profile when it was last saved ([#save]), not the live profile: the
+/// profile dialog edits profiles in place until Apply, and a background save must not write edits that Cancel undoes.
+///
+/// The profiles are changed in the EDT; [#getProfile] may be called from any thread, as the editor does.
+@Service(Service.Level.PROJECT)
+@State(name = "StauMetroProfiles", storages = @Storage(ProjectProfiles.FILE_NAME))
+public final class ProjectProfiles implements PersistentStateComponent<Element>, Disposable {
+
+    /// The file in `.idea/` that holds the project profiles.
+    public static final @NonNls String FILE_NAME = "stau-metro-profiles.xml";
+
+    /// The version of the format of the file, and of the export files ([ProfileTransfer]).
+    public static final int FORMAT_VERSION = 1;
+
+    static final @NonNls String FORMAT_VERSION_ATTRIBUTE = "formatVersion";
+
+    private static final Logger LOG = Logger.getInstance(ProjectProfiles.class);
+
+    private final Project project;
+    private final Object lock = new Object();
+    // The elements of the profiles as last saved, by name: what getState writes. Guarded by the lock
+    private final Map<String, Element> saved = new TreeMap<>();
+    // The live profiles by name, built from the saved elements the first time they are asked for
+    private volatile @Nullable Map<String, MetricsProfile> profiles = null;
+
+    public ProjectProfiles(@NotNull Project project) {
+        this.project = project;
+    }
+
+    public static @NotNull ProjectProfiles getInstance(@NotNull Project project) {
+        return project.getService(ProjectProfiles.class);
+    }
+
+    /// Whether the project can hold project profiles: not the default project, which is only a template.
+    public static boolean isAvailable(@Nullable Project project) {
+        return project != null && !project.isDefault() && !project.isDisposed();
+    }
+
+    @NotNull Project getProject() {
+        return project;
+    }
+
+    /// The profiles of the project, by name.
+    public @NotNull List<MetricsProfile> getProfiles() {
+        final List<MetricsProfile> list = new ArrayList<>(profiles().values());
+        list.sort(Comparator.comparing(MetricsProfile::getName));
+        return list;
+    }
+
+    /// The profile with exactly this name, or `null`.
+    public @Nullable MetricsProfile getProfile(@NotNull String name) {
+        return profiles().get(name);
+    }
+
+    /// Whether a profile of the project has this name, ignoring case, as for the IDE profiles: the two kinds share the
+    /// rules of names, so that a profile can be copied from one to the other.
+    public boolean profileExists(@NotNull String name) {
+        return profiles().keySet().stream().anyMatch(each -> each.equalsIgnoreCase(name));
+    }
+
+    /// Whether this very profile is one of the project.
+    public boolean holds(@NotNull MetricsProfile profile) {
+        return profiles().values().stream().anyMatch(each -> each == profile);
+    }
+
+    @Override
+    public @NotNull Element getState() {
+        synchronized (lock) {
+            final Element state = new Element("state");
+            if (!saved.isEmpty()) {
+                // Without profiles the state stays empty, and the platform deletes the file
+                state.setAttribute(FORMAT_VERSION_ATTRIBUTE, String.valueOf(FORMAT_VERSION));
+                saved.values().forEach(element -> state.addContent(element.clone()));
+            }
+            return state;
+        }
+    }
+
+    /// Takes the profiles of the file. When the profiles were already in use (the file changed on disk), they are
+    /// built again, and the listeners of [MetricsProfileRepository#PROFILE_CHANGED] told.
+    @Override
+    public void loadState(@NotNull Element state) {
+        final String version = state.getAttributeValue(FORMAT_VERSION_ATTRIBUTE);
+        if (version != null && ProfileTransfer.parseVersion(version) != FORMAT_VERSION) {
+            LOG.warn("The project profiles of " + project + " have format version " + version + "; this version of "
+                    + "Stau Metro reads version " + FORMAT_VERSION + ", as far as it can");
+        }
+        final Map<String, Element> read = new TreeMap<>();
+        final Map<String, String> lowerCase = new TreeMap<>();
+        for (Element element : state.getChildren(MetricsProfileXml.ROOT_ELEMENT)) {
+            final String name = element.getAttributeValue("name");
+            if (name == null || !ProfileNames.isValid(name)) {
+                LOG.warn("Project profile '" + name + "' of " + project + " not loaded: the name is not valid");
+                continue;
+            }
+            final String other = lowerCase.putIfAbsent(name.toLowerCase(Locale.ROOT), name);
+            if (other != null) {
+                LOG.warn("Project profile '" + name + "' of " + project + " not loaded: '" + other
+                        + "' has the same name");
+                continue;
+            }
+            read.put(name, element.clone());
+        }
+        final boolean inUse;
+        synchronized (lock) {
+            saved.clear();
+            saved.putAll(read);
+            inUse = profiles != null;
+        }
+        if (inUse) {
+            if (ApplicationManager.getApplication().isDispatchThread()) {
+                reloadAll();
+            } else {
+                ApplicationManager.getApplication().invokeLater(this::reloadAll, project.getDisposed());
+            }
+        }
+    }
+
+    @Override
+    public void dispose() {
+        final MetricsProfileRepository repository =
+                ApplicationManager.getApplication().getServiceIfCreated(MetricsProfileRepository.class);
+        if (repository != null) {
+            repository.projectClosed(this);
+        }
+    }
+
+    /// The profiles if they were asked for already, else none: what a provider that comes or goes has to update.
+    @NotNull List<MetricsProfile> loadedProfiles() {
+        final Map<String, MetricsProfile> current = profiles;
+        return current == null ? List.of() : new ArrayList<>(current.values());
+    }
+
+    /// Adds the profile to the project and saves it.
+    void add(@NotNull MetricsProfile profile) {
+        profile.setProjectStore(this);
+        profiles().put(profile.getName(), profile);
+        save(profile);
+    }
+
+    /// Makes the profile, as it is now, what the platform saves, and asks the platform to save the project soon.
+    void save(@NotNull MetricsProfile profile) {
+        final Element element = MetricsProfileXml.compactElement(profile, profile.storedName());
+        synchronized (lock) {
+            saved.put(profile.getName(), element);
+        }
+        scheduleSave();
+    }
+
+    void delete(@NotNull MetricsProfile profile) {
+        profiles().values().removeIf(each -> each == profile || each.getName().equals(profile.getName()));
+        synchronized (lock) {
+            saved.remove(profile.getName());
+        }
+        scheduleSave();
+    }
+
+    /// The profile as it was last saved, in the place of the given one; `null` if it was never saved.
+    @Nullable MetricsProfile reload(@NotNull MetricsProfile profile) {
+        final Element element;
+        synchronized (lock) {
+            element = saved.get(profile.getName());
+        }
+        final MetricsProfile loaded = element == null ? null : build(element);
+        if (loaded != null) {
+            final Map<String, MetricsProfile> current = profiles();
+            current.values().removeIf(each -> each == profile || each.getName().equals(loaded.getName()));
+            current.put(loaded.getName(), loaded);
+        }
+        return loaded;
+    }
+
+    // In the EDT: the file changed on disk. Every profile is built again, and the selection follows its name
+    private void reloadAll() {
+        if (project.isDisposed()) {
+            return;
+        }
+        final Map<String, MetricsProfile> before = profiles();
+        final Map<String, MetricsProfile> after = new ConcurrentHashMap<>();
+        synchronized (lock) {
+            for (Element element : saved.values()) {
+                final MetricsProfile profile = build(element);
+                if (profile != null) {
+                    after.put(profile.getName(), profile);
+                }
+            }
+            profiles = after;
+        }
+        final MetricsProfileRepository repository = MetricsProfileRepository.getInstance();
+        repository.projectProfilesReloaded(this, before);
+        final List<String> names = new ArrayList<>(before.keySet());
+        after.keySet().stream().filter(name -> !before.containsKey(name)).forEach(names::add);
+        names.forEach(MetricsProfileRepository::publishProfileChanged);
+    }
+
+    private Map<String, MetricsProfile> profiles() {
+        Map<String, MetricsProfile> current = profiles;
+        if (current == null) {
+            synchronized (lock) {
+                current = profiles;
+                if (current == null) {
+                    current = new ConcurrentHashMap<>();
+                    for (Element element : saved.values()) {
+                        final MetricsProfile profile = build(element);
+                        if (profile != null) {
+                            current.put(profile.getName(), profile);
+                        }
+                    }
+                    profiles = current;
+                }
+            }
+        }
+        return current;
+    }
+
+    private @Nullable MetricsProfile build(Element element) {
+        final MetricsProfileRepository repository = MetricsProfileRepository.getInstance();
+        final MetricsProfile profile = MetricsProfileXml.read(element, repository);
+        if (profile == null) {
+            return null;
+        }
+        repository.complete(profile);
+        profile.setProjectStore(this);
+        return profile;
+    }
+
+    private void scheduleSave() {
+        // A test saves the project when it wants to look at the file
+        if (!project.isDefault() && !ApplicationManager.getApplication().isUnitTestMode()) {
+            SaveAndSyncHandler.getInstance().scheduleProjectSave(project);
+        }
+    }
+}

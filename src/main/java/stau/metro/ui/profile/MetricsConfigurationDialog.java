@@ -7,6 +7,11 @@ import com.intellij.openapi.actionSystem.ActionUpdateThread;
 import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.actionSystem.DefaultActionGroup;
 import com.intellij.openapi.actionSystem.ToggleAction;
+import com.intellij.openapi.fileChooser.FileChooser;
+import com.intellij.openapi.fileChooser.FileChooserDescriptor;
+import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory;
+import com.intellij.openapi.fileChooser.FileChooserFactory;
+import com.intellij.openapi.fileChooser.FileSaverDescriptor;
 import com.intellij.openapi.project.DumbAwareAction;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.ComboBox;
@@ -14,6 +19,8 @@ import com.intellij.openapi.ui.DialogWrapper;
 import com.intellij.openapi.ui.Messages;
 import com.intellij.openapi.ui.ValidationInfo;
 import com.intellij.openapi.util.text.StringUtil;
+import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.openapi.vfs.VirtualFileWrapper;
 import com.intellij.ui.DocumentAdapter;
 import com.intellij.ui.JBSplitter;
 import com.intellij.ui.ScrollPaneFactory;
@@ -30,6 +37,8 @@ import stau.metro.i18n.MetroBundle;
 import stau.metro.profile.MetricInstance;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.profile.MetricsProfileRepository;
+import stau.metro.profile.ProfileTransfer;
+import stau.metro.profile.ProjectProfiles;
 import stau.metro.settings.StauMetroConfig;
 import stau.metro.ui.help.DescriptionHyperlinkListener;
 import stau.metro.ui.help.HelpPane;
@@ -41,6 +50,7 @@ import javax.swing.tree.TreePath;
 import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -48,10 +58,16 @@ import java.util.Objects;
 /// Edits the metrics profiles: the profile to edit, the tree of its metrics with a checkbox each, and, for the one
 /// selected, its description and the editor of its thresholds. Several profiles can be edited before Apply or OK
 /// saves them all; Cancel puts each back as it was last saved. A prebuilt profile is shown read-only.
+///
+/// The profiles of the three origins are listed together: prebuilt, IDE and those of the project of the dialog
+/// ([stau.metro.profile.ProfileOrigin]). A new profile, a copy, or one imported from a file goes to the IDE or to the
+/// project, and the profile shown can be exported to a file.
 public final class MetricsConfigurationDialog extends DialogWrapper {
 
     @NonNls
     private static final String DIMENSION_KEY = "StauMetro.MetricsConfigurationDialog";
+    @NonNls
+    private static final String PROFILE_EXTENSION = "xml";
 
     private final @Nullable Project project;
     private final MetricsProfileRepository repository;
@@ -93,7 +109,7 @@ public final class MetricsConfigurationDialog extends DialogWrapper {
         super(project, false);
         this.project = project;
         this.repository = repository;
-        session = new ProfileEditSession(repository);
+        session = new ProfileEditSession(repository, project);
         setTitle(MetroBundle.message("ui.profile.manage"));
         init();
     }
@@ -129,9 +145,9 @@ public final class MetricsConfigurationDialog extends DialogWrapper {
     @Override
     @Nullable
     protected JComponent createCenterPanel() {
-        profiles = new ComboBox<>(new DefaultComboBoxModel<>(repository.getProfiles()));
+        profiles = new ComboBox<>(new DefaultComboBoxModel<>(repository.getProfiles(project)));
         profiles.setRenderer(new ProfileListCellRenderer());
-        profiles.setSelectedItem(repository.getSelectedProfile());
+        profiles.setSelectedItem(repository.getSelectedProfile(project));
 
         description = new JEditorPane();
         HelpPane.configure(description);
@@ -178,9 +194,13 @@ public final class MetricsConfigurationDialog extends DialogWrapper {
         add.addActionListener(event -> showAddMenu(add));
         delete = new JButton(UIUtil.removeMnemonic(MetroBundle.message("ui.profile.remove-button")));
         delete.addActionListener(event -> deleteShownProfile());
+        final JButton export = new JButton(UIUtil.removeMnemonic(MetroBundle.message("ui.profile.export-button")));
+        export.setToolTipText(MetroBundle.message("ui.profile.export.hint"));
+        export.addActionListener(event -> chooseFileAndExport());
         final JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, JBUI.scale(6), 0));
         buttons.add(add);
         buttons.add(delete);
+        buttons.add(export);
         final JPanel row = new JPanel(new BorderLayout(JBUI.scale(6), 0));
         row.add(label, BorderLayout.WEST);
         row.add(profiles, BorderLayout.CENTER);
@@ -316,35 +336,136 @@ public final class MetricsConfigurationDialog extends DialogWrapper {
         return true;
     }
 
+    // A section for the IDE and, in a real project, one for the project: copying the profile shown into the other
+    // section is how a profile moves between the IDE and the project
     private void showAddMenu(final Component invoker) {
         final DefaultActionGroup menu = new DefaultActionGroup();
-        menu.add(DumbAwareAction.create(MetroBundle.message("ui.profile.add-duplicate"), event -> addProfile(true)));
-        menu.add(DumbAwareAction.create(MetroBundle.message("ui.profile.add-blank"), event -> addProfile(false)));
+        addSection(menu, null, "ui.profile.add.section.ide");
+        final Project target = projectTarget();
+        if (target != null) {
+            addSection(menu, target, "ui.profile.add.section.project");
+        }
         ActionManager.getInstance().createActionPopupMenu("StauMetro.ProfileAdd", menu).getComponent()
                 .show(invoker, 0, invoker.getHeight());
     }
 
-    // A new profile, a copy of the one shown as it was last saved or empty, which is selected
-    private void addProfile(final boolean copy) {
-        final MetricsProfile source = repository.getSelectedProfile();
+    private void addSection(final DefaultActionGroup menu, final @Nullable Project target,
+                            final @NonNls String titleKey) {
+        menu.addSeparator(MetroBundle.message(titleKey));
+        menu.add(DumbAwareAction.create(MetroBundle.message("ui.profile.add-duplicate"),
+                event -> addProfile(true, target)));
+        menu.add(DumbAwareAction.create(MetroBundle.message("ui.profile.add-blank"),
+                event -> addProfile(false, target)));
+        menu.add(DumbAwareAction.create(MetroBundle.message("ui.profile.import"),
+                event -> chooseFileAndImport(target)));
+    }
+
+    // The project of the dialog, if it can hold project profiles
+    private @Nullable Project projectTarget() {
+        return ProjectProfiles.isAvailable(project) ? project : null;
+    }
+
+    // A new profile, in the IDE or in the project: a copy of the one shown as it was last saved, or empty. It is
+    // selected. A copy into the other origin is offered the name of its source
+    private void addProfile(final boolean copy, final @Nullable Project target) {
+        final MetricsProfile source = repository.getSelectedProfile(project);
         if (copy && source == null) {
             return;
         }
-        final String name = Messages.showInputDialog(project, MetroBundle.message("ui.profile.create-dialog-prompt"),
-                MetroBundle.message("ui.profile.create-dialog-title"), Messages.getQuestionIcon(),
-                repository.generateNewProfileName(), new ProfileNameValidator(repository));
+        final String suggested = copy ? source.getName() : MetroBundle.message("ui.profile.suggested-name");
+        final String name = askName(suggested, target);
         if (name == null) {
             return;
         }
         try {
-            final MetricsProfile created = copy ? repository.duplicateProfile(session.savedVersionOf(source), name)
-                    : repository.createEmptyProfile(name);
-            session.profileCreated(created);
-            profiles.addItem(created);
-            profiles.setSelectedItem(created);
+            added(copy ? repository.duplicateProfile(session.savedVersionOf(source), name, target)
+                    : repository.createEmptyProfile(name, target));
         } catch (IOException | IllegalArgumentException e) {
             Messages.showErrorDialog(project, Objects.toString(e.getMessage(), e.toString()),
                     MetroBundle.message("ui.profile.create-failed-title"));
+        }
+    }
+
+    private @Nullable String askName(final String suggested, final @Nullable Project target) {
+        return Messages.showInputDialog(project, MetroBundle.message("ui.profile.create-dialog-prompt"),
+                MetroBundle.message("ui.profile.create-dialog-title"), Messages.getQuestionIcon(),
+                repository.generateNewProfileName(suggested, target), new ProfileNameValidator(repository, target));
+    }
+
+    private void added(final MetricsProfile created) {
+        session.profileCreated(created);
+        profiles.addItem(created);
+        profiles.setSelectedItem(created);
+    }
+
+    private void chooseFileAndImport(final @Nullable Project target) {
+        final FileChooserDescriptor descriptor = FileChooserDescriptorFactory.singleFile()
+                .withTitle(MetroBundle.message("ui.profile.import.title"))
+                .withExtensionFilter(MetroBundle.message("ui.profile.files"), PROFILE_EXTENSION);
+        final VirtualFile selected = FileChooser.chooseFile(descriptor, getContentPanel(), project, null);
+        if (selected != null) {
+            importProfile(selected.toNioPath(), target);
+        }
+    }
+
+    // Reads the profile of the file and adds it, in the IDE or in the project, under the name the user confirms
+    void importProfile(final Path file, final @Nullable Project target) {
+        final MetricsProfile read;
+        try {
+            read = ProfileTransfer.read(file, repository);
+        } catch (ProfileTransfer.ImportException e) {
+            Messages.showErrorDialog(project, importFailureMessage(file, e),
+                    MetroBundle.message("ui.profile.import.title"));
+            return;
+        }
+        final String name = askName(read.getName(), target);
+        if (name == null) {
+            return;
+        }
+        try {
+            added(repository.duplicateProfile(read, name, target));
+        } catch (IOException | IllegalArgumentException e) {
+            Messages.showErrorDialog(project, Objects.toString(e.getMessage(), e.toString()),
+                    MetroBundle.message("ui.profile.create-failed-title"));
+        }
+    }
+
+    static String importFailureMessage(final Path file, final ProfileTransfer.ImportException e) {
+        final String fileName = String.valueOf(file.getFileName());
+        return switch (e.reason()) {
+            case UNREADABLE -> MetroBundle.message("profile.import.unreadable", fileName,
+                    e.getCause() == null ? "" : Objects.toString(e.getCause().getMessage(), e.getCause().toString()));
+            case NOT_A_PROFILE -> MetroBundle.message("profile.import.not-a-profile", fileName);
+            case NEWER_FORMAT -> MetroBundle.message("profile.import.newer-format", fileName, e.version(),
+                    ProjectProfiles.FORMAT_VERSION);
+        };
+    }
+
+    private void chooseFileAndExport() {
+        final MetricsProfile profile = shownProfile();
+        if (profile == null) {
+            return;
+        }
+        final FileSaverDescriptor descriptor = new FileSaverDescriptor(MetroBundle.message("ui.profile.export.title"),
+                MetroBundle.message("ui.profile.export.hint"), PROFILE_EXTENSION);
+        final VirtualFileWrapper target = FileChooserFactory.getInstance()
+                .createSaveFileDialog(descriptor, getContentPanel())
+                .save((Path) null, profile.getName() + '.' + PROFILE_EXTENSION);
+        if (target == null) {
+            return;
+        }
+        @NonNls final String selected = target.getFile().getAbsolutePath();
+        exportProfile(profile, Path.of(StringUtil.endsWithIgnoreCase(selected, '.' + PROFILE_EXTENSION)
+                ? selected : selected + '.' + PROFILE_EXTENSION));
+    }
+
+    // Writes the profile as it was last saved, as a copy is made: the edits not yet applied are not exported
+    void exportProfile(final MetricsProfile profile, final Path file) {
+        try {
+            ProfileTransfer.export(session.savedVersionOf(profile), file);
+        } catch (IOException e) {
+            Messages.showErrorDialog(project, MetroBundle.message("profile.export.failed", profile.getName(),
+                    Objects.toString(e.getMessage(), e.toString())), MetroBundle.message("ui.profile.export.title"));
         }
     }
 
@@ -431,7 +552,17 @@ public final class MetricsConfigurationDialog extends DialogWrapper {
 
     @TestOnly
     void clickCopyProfile() {
-        addProfile(true);
+        addProfile(true, null);
+    }
+
+    @TestOnly
+    void clickCopyProfileIntoProject() {
+        addProfile(true, projectTarget());
+    }
+
+    @TestOnly
+    void clickBlankProfileInProject() {
+        addProfile(false, projectTarget());
     }
 
     @TestOnly

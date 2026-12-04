@@ -4,7 +4,9 @@ import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 import com.intellij.ui.components.JBList;
 import stau.metro.i18n.StauLocale;
 import stau.metro.profile.MetricsProfile;
+import stau.metro.profile.MetricsProfileRepository;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.Locale;
 
@@ -28,6 +30,23 @@ public class ProfileListCellRendererTest extends BasePlatformTestCase {
     public void testUserProfileShowsItsName() {
         final String text = StauLocale.withOverride(Locale.ENGLISH,
                 () -> render(new MetricsProfile("mine", List.of())));
-        assertEquals("mine  (user)", text);
+        assertEquals("mine  (IDE)", text);
+    }
+
+    // An IDE profile and a project profile of the same name are told apart, in English and in Spanish
+    public void testProjectProfileShowsItsNameAndOrigin() throws IOException {
+        final MetricsProfileRepository repository = MetricsProfileRepository.getInstance();
+        final MetricsProfile original = repository.getSelectedProfile();
+        final MetricsProfile shared = repository.createEmptyProfile("renderer test", getProject());
+        try {
+            assertEquals("renderer test  (project)", StauLocale.withOverride(Locale.ENGLISH, () -> render(shared)));
+            assertEquals("renderer test  (proyecto)",
+                    StauLocale.withOverride(StauLocale.SPANISH, () -> render(shared)));
+            assertEquals("renderer test  (IDE)", StauLocale.withOverride(StauLocale.SPANISH,
+                    () -> render(new MetricsProfile("renderer test", List.of()))));
+        } finally {
+            repository.deleteProfile(shared);
+            repository.setSelectedProfile(original);
+        }
     }
 }

@@ -21,13 +21,16 @@ public final class ProfileSelectionPanel extends JPanel {
     private static final int DESCRIPTION_WIDTH = 420;
 
     private final MetricsProfileRepository repository = MetricsProfileRepository.getInstance();
-    private final ComboBox<MetricsProfile> profiles = new ComboBox<>(repository.getProfiles());
+    private final Project project;
+    private final ComboBox<MetricsProfile> profiles;
     private final JEditorPane description = new JEditorPane();
 
     public ProfileSelectionPanel(final Project project) {
         super(new BorderLayout(0, JBUI.scale(6)));
+        this.project = project;
+        profiles = new ComboBox<>(repository.getProfiles(project));
         profiles.setRenderer(new ProfileListCellRenderer());
-        profiles.setSelectedItem(repository.getSelectedProfile());
+        profiles.setSelectedItem(repository.getSelectedProfile(project));
         profiles.addActionListener(event -> {
             if (profiles.getSelectedItem() instanceof MetricsProfile profile) {
                 repository.setSelectedProfile(profile);
@@ -46,14 +49,14 @@ public final class ProfileSelectionPanel extends JPanel {
         description.setOpaque(false);
         add(row, BorderLayout.NORTH);
         add(description, BorderLayout.CENTER);
-        showDescription(repository.getSelectedProfile());
+        showDescription(repository.getSelectedProfile(project));
     }
 
     // OK or Cancel: profiles were created, deleted or replaced meanwhile (Cancel puts the edited ones back as new
     // objects), so the list and the selection are read again from the repository
     void profilesDialogClosed() {
-        profiles.setModel(new DefaultComboBoxModel<>(repository.getProfiles()));
-        final MetricsProfile selected = repository.getSelectedProfile();
+        profiles.setModel(new DefaultComboBoxModel<>(repository.getProfiles(project)));
+        final MetricsProfile selected = repository.getSelectedProfile(project);
         profiles.setSelectedItem(selected);
         showDescription(selected);
     }

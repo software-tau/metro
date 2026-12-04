@@ -1,5 +1,6 @@
 package stau.metro.ui.profile;
 
+import com.intellij.openapi.project.Project;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.profile.MetricInstance;
@@ -23,6 +24,7 @@ final class ProfileEditSession {
     }
 
     private final MetricsProfileRepository repository;
+    private final @Nullable Project project;
     private @Nullable MetricsProfile initialSelection;
     // Identity, in the order of the first edit, so that saving and restoring are deterministic
     private final List<MetricsProfile> modified = new ArrayList<>();
@@ -31,9 +33,15 @@ final class ProfileEditSession {
     private final Map<MetricsProfile, List<MetricInstance>> lastSaved = new IdentityHashMap<>();
 
     ProfileEditSession(@NotNull MetricsProfileRepository repository) {
+        this(repository, null);
+    }
+
+    /** @param project the project of the dialog, whose project profiles it edits too */
+    ProfileEditSession(@NotNull MetricsProfileRepository repository, @Nullable Project project) {
         this.repository = repository;
-        initialSelection = repository.getSelectedProfile();
-        for (MetricsProfile stored : repository.getProfiles()) {
+        this.project = project;
+        initialSelection = repository.getSelectedProfile(project);
+        for (MetricsProfile stored : repository.getProfiles(project)) {
             rememberSaved(stored);
         }
     }
@@ -73,7 +81,7 @@ final class ProfileEditSession {
 
     /** Apply succeeded: the profile selected now is what Cancel selects again. */
     void applied() {
-        initialSelection = repository.getSelectedProfile();
+        initialSelection = repository.getSelectedProfile(project);
     }
 
     List<MetricsProfile> modifiedProfiles() {
@@ -149,8 +157,8 @@ final class ProfileEditSession {
             repository.setSelectedProfile(initialSelection);
             return;
         }
-        final MetricsProfile stored = repository.getProfileByName(initialSelection.getName());
-        if (stored != null && !stored.isPrebuilt()) {
+        final MetricsProfile stored = repository.currentVersionOf(initialSelection);
+        if (stored != null) {
             repository.setSelectedProfile(stored);
         }
     }

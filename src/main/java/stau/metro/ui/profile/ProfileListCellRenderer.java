@@ -11,7 +11,8 @@ import stau.metro.profile.MetricsProfile;
 import javax.swing.*;
 
 /// A profile in a list: a prebuilt one as the question it answers followed by its name (or as its name and "(system)" when
-/// it has no question), a user one as its name and "(user)".
+/// it has no question), an IDE one as its name and "(IDE)", a project one as its name and "(project)": an IDE profile and
+/// a project profile of the same name are told apart.
 public class ProfileListCellRenderer extends ColoredListCellRenderer<MetricsProfile> {
 
     @Override
@@ -32,7 +33,8 @@ public class ProfileListCellRenderer extends ColoredListCellRenderer<MetricsProf
             }
         } else {
             append(profile.getName());
-            append("  " + MetroBundle.message("profile.kind.user"), SimpleTextAttributes.GRAYED_ATTRIBUTES);
+            append("  " + MetroBundle.message(profile.isProjectProfile() ? "profile.kind.project" : "profile.kind.ide"),
+                    SimpleTextAttributes.GRAYED_ATTRIBUTES);
         }
     }
 }

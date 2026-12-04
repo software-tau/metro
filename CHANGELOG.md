@@ -139,9 +139,22 @@
   top-level functions or properties has none. The package, module and project values do not change: those functions
   already counted there, and the class counts do not count the file class. The editor hints and inspection leave this
   row out.
+- Project profiles, shared with the team: a profile can be kept with the project, in `.idea/stau-metro-profiles.xml`,
+  so that everyone who opens the project, and a CI job that checks it out, uses the same metrics and thresholds. The
+  file lists the profiles by name and their metrics by id, only those enabled or with a threshold, so that it reads
+  well in a diff, and it keeps the metrics a profile names that no plugin offers now (Kotlin metrics without the Kotlin
+  plugin, for instance). The **Add** menu of **Metrics Profiles...** creates a profile in the IDE or in the project, as
+  a copy of the profile shown or blank, which is also how a profile is copied between the two. The lists show where
+  each profile comes from: prebuilt (read-only), "(IDE)" or "(project)"; an IDE profile and a project profile may have
+  the same name, and each keeps its own table layout.
+- **Export...** in **Metrics Profiles...** writes the profile shown to an XML file with a format version, and
+  **Import from File...** in the **Add** menu adds one to the IDE or to the project. The file of an IDE profile can be
+  imported too; a file written by a newer version is refused with a message that says so.
 
 ### Changed
 
+- The profiles stored in the IDE configuration are marked "(IDE)" in the lists, instead of "(user)", to tell them from
+  the project profiles.
 - The dependency metrics build their map of dependencies faster: the package and the test condition of a class are
   looked up once per class, and a dependency already registered is not worked out again for each reference. The
   values do not change.

@@ -66,7 +66,7 @@ final class MetricsLauncher {
     /// The profile as it is now: a prebuilt one is the same object, a user one may have been reloaded; `null` if it
     /// was deleted.
     static @Nullable MetricsProfile currentVersionOf(@NotNull MetricsProfile profile) {
-        return profile.isPrebuilt() ? profile : MetricsProfileRepository.getInstance().getProfileByName(profile.getName());
+        return MetricsProfileRepository.getInstance().currentVersionOf(profile);
     }
 
     static void tell(@NotNull Project project, @Nls String message) {

@@ -5,6 +5,8 @@ import com.intellij.codeInspection.ProblemsHolder;
 import com.intellij.codeInspection.options.OptDropdown;
 import com.intellij.codeInspection.options.OptPane;
 import com.intellij.openapi.progress.ProgressManager;
+import com.intellij.openapi.project.Project;
+import com.intellij.openapi.project.ProjectManager;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiElementVisitor;
 import com.intellij.psi.PsiFile;
@@ -16,6 +18,7 @@ import stau.metro.i18n.MetroBundle;
 import stau.metro.i18n.StauLocale;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.profile.MetricsProfileRepository;
+import stau.metro.profile.ProjectProfiles;
 import stau.metro.thresholds.Assessment;
 import stau.metro.thresholds.Severity;
 
@@ -66,7 +69,7 @@ public final class ThresholdInspection extends LocalInspectionTool {
         if (!EditorElements.measures(file)) {
             return PsiElementVisitor.EMPTY_VISITOR;
         }
-        final ProfileLimits limits = ProfileLimits.of(profile);
+        final ProfileLimits limits = ProfileLimits.of(profile, file.getProject());
         final List<Metric> metrics = limits.enabledLocalMetricsWithLimits();
         if (metrics.isEmpty()) {
             return PsiElementVisitor.EMPTY_VISITOR;
@@ -124,6 +127,20 @@ public final class ThresholdInspection extends LocalInspectionTool {
                 MetroBundle.message("inspection.threshold.option.last-used")));
         for (final MetricsProfile each : MetricsProfileRepository.getInstance().getProfiles()) {
             options.add(OptPane.option(ProfileLimits.keyOf(each), each.getName()));
+        }
+        // The options pane does not know its project: the project profiles of the open projects, each name once. A
+        // file of a project without that profile uses the last used one
+        for (final Project open : ProjectManager.getInstance().getOpenProjects()) {
+            if (!ProjectProfiles.isAvailable(open)) {
+                continue;
+            }
+            for (final MetricsProfile each : ProjectProfiles.getInstance(open).getProfiles()) {
+                final String key = ProfileLimits.keyOf(each);
+                if (options.stream().noneMatch(option -> option.key().equals(key))) {
+                    options.add(OptPane.option(key,
+                            each.getName() + "  " + MetroBundle.message("profile.kind.project")));
+                }
+            }
         }
         if (options.stream().noneMatch(option -> option.key().equals(profile))) {
             options.add(OptPane.option(profile, profile));

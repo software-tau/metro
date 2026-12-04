@@ -6,6 +6,7 @@ import com.intellij.openapi.components.RoamingType;
 import com.intellij.openapi.components.Service;
 import com.intellij.openapi.components.State;
 import com.intellij.openapi.components.Storage;
+import com.intellij.util.xmlb.annotations.Transient;
 import com.intellij.util.xmlb.annotations.XMap;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.export.CsvOptions;
@@ -32,6 +33,7 @@ public final class StauMetroConfig implements PersistentStateComponent<StauMetro
 
     private static final String BUILTIN_PREFIX = "builtin:";
     private static final String USER_PREFIX = "user:";
+    private static final String PROJECT_PREFIX = "project:";
 
     private StauMetroConfig() {
     }
@@ -42,6 +44,9 @@ public final class StauMetroConfig implements PersistentStateComponent<StauMetro
     public String selectedProfile = "";
 
     public boolean prebuilt = false;
+
+    /// Whether [#selectedProfile] names a project profile, in the project that selects it.
+    public boolean selectedInProject = false;
 
     public boolean autoscroll = false;
 
@@ -86,6 +91,20 @@ public final class StauMetroConfig implements PersistentStateComponent<StauMetro
     public void setSelectedProfilePrebuilt(boolean prebuilt) {
         synchronized (LOCK) {
             this.prebuilt = prebuilt;
+        }
+    }
+
+    // Transient: the field is the setting, the accessors are not a second one
+    @Transient
+    public boolean isSelectedProfileInProject() {
+        synchronized (LOCK) {
+            return selectedInProject;
+        }
+    }
+
+    public void setSelectedProfileInProject(boolean selectedInProject) {
+        synchronized (LOCK) {
+            this.selectedInProject = selectedInProject;
         }
     }
 
@@ -176,8 +195,10 @@ public final class StauMetroConfig implements PersistentStateComponent<StauMetro
     MetricDisplaySpecification getDisplaySpecification(MetricsProfile profile, Predicate<String> userProfileExists) {
         final String key = layoutKey(profile);
         final String legacyKey = legacyLayoutKey(profile);
-        // a legacy layout is the prebuilt profile's only if no user profile has that name; asked before the lock
-        final boolean legacyIsMine = !profile.isPrebuilt() || !userProfileExists.test(legacyKey);
+        // a legacy layout is the prebuilt profile's only if no user profile has that name; asked before the lock. The
+        // project profiles came after the prefixes: no legacy layout is theirs
+        final boolean legacyIsMine = !profile.isProjectProfile()
+                && (!profile.isPrebuilt() || !userProfileExists.test(legacyKey));
         synchronized (LOCK) {
             if (legacyIsMine && !displaySpecifications.containsKey(key)) {
                 final MetricDisplaySpecification legacy = displaySpecifications.remove(legacyKey);
@@ -215,6 +236,7 @@ public final class StauMetroConfig implements PersistentStateComponent<StauMetro
     private void copyFrom(StauMetroConfig state) {
         selectedProfile = state.selectedProfile;
         prebuilt = state.prebuilt;
+        selectedInProject = state.selectedInProject;
         autoscroll = state.autoscroll;
         groupMetricsByAspect = state.groupMetricsByAspect;
         showOnlyWarnings = state.showOnlyWarnings;
@@ -232,9 +254,15 @@ public final class StauMetroConfig implements PersistentStateComponent<StauMetro
     }
 
     // A prebuilt profile is found by its id, not by its name, which follows the language of the plugin. The prefix
-    // keeps a user profile named like a prebuilt id apart from it.
+    // keeps a user profile named like a prebuilt id apart from it, and an IDE profile apart from a project profile of
+    // the same name
     private static String layoutKey(MetricsProfile profile) {
-        return (profile.isPrebuilt() ? BUILTIN_PREFIX : USER_PREFIX) + legacyLayoutKey(profile);
+        final String prefix = switch (profile.getOrigin()) {
+            case PREBUILT -> BUILTIN_PREFIX;
+            case IDE -> USER_PREFIX;
+            case PROJECT -> PROJECT_PREFIX;
+        };
+        return prefix + legacyLayoutKey(profile);
     }
 
     // The key of the versions before the prefixes

@@ -1,5 +1,6 @@
 package stau.metro.editor;
 
+import com.intellij.openapi.project.Project;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -7,6 +8,7 @@ import stau.metro.core.Metric;
 import stau.metro.profile.MetricInstance;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.profile.MetricsProfileRepository;
+import stau.metro.profile.ProjectProfiles;
 import stau.metro.thresholds.Assessment;
 import stau.metro.thresholds.Limit;
 import stau.metro.thresholds.ThresholdResolver;
@@ -20,14 +22,16 @@ import java.util.concurrent.ConcurrentHashMap;
 /// inspection, so that the profile is read once and its limits are resolved ([ThresholdResolver]) once per metric.
 ///
 /// A profile is named by a key, as the options of the inspection store it: [#LAST_USED] (the empty string) for the
-/// profile selected last, `prebuilt:<id>` for a prebuilt profile, or the name of a user profile (which cannot hold a
-/// `:`). A key that names no profile any more falls back to the last used one.
+/// profile selected last, `prebuilt:<id>` for a prebuilt profile, `project:<name>` for a project profile of the project
+/// of the file, or the name of an IDE profile (which cannot hold a `:`). A key that names no profile any more falls
+/// back to the last used one.
 final class ProfileLimits {
 
     /// The key of the last used profile, the one Calculate Metrics selected last.
     static final @NonNls String LAST_USED = "";
 
     private static final @NonNls String PREBUILT_PREFIX = "prebuilt:";
+    private static final @NonNls String PROJECT_PREFIX = "project:";
 
     private final @Nullable MetricsProfile profile;
     // by metric id
@@ -39,7 +43,13 @@ final class ProfileLimits {
 
     /// The thresholds of the profile the key names, or of the last used profile if it names none.
     static @NotNull ProfileLimits of(@NotNull String key) {
-        return new ProfileLimits(find(key));
+        return of(key, null);
+    }
+
+    /// The thresholds of the profile the key names in the project, or of the last used profile there if it names
+    /// none.
+    static @NotNull ProfileLimits of(@NotNull String key, @Nullable Project project) {
+        return new ProfileLimits(find(key, project));
     }
 
     /// The thresholds of the profile.
@@ -49,20 +59,33 @@ final class ProfileLimits {
 
     /// The profile the key names, or the last used one if it names none; `null` only if there are no profiles.
     static @Nullable MetricsProfile find(@NotNull String key) {
+        return find(key, null);
+    }
+
+    /// The profile the key names in the project, or the last used one there if it names none; `null` only if there
+    /// are no profiles. Without a project, the key of a project profile names none.
+    static @Nullable MetricsProfile find(@NotNull String key, @Nullable Project project) {
         final MetricsProfileRepository repository = MetricsProfileRepository.getInstance();
         MetricsProfile found = null;
         if (key.startsWith(PREBUILT_PREFIX)) {
             found = repository.getPrebuiltProfile(key.substring(PREBUILT_PREFIX.length()));
+        } else if (key.startsWith(PROJECT_PREFIX)) {
+            found = ProjectProfiles.isAvailable(project)
+                    ? ProjectProfiles.getInstance(project).getProfile(key.substring(PROJECT_PREFIX.length()))
+                    : null;
         } else if (!key.equals(LAST_USED)) {
             found = repository.getProfileByName(key);
         }
-        return found != null ? found : repository.getSelectedProfile();
+        return found != null ? found : repository.getSelectedProfile(project);
     }
 
     /// The key that names the profile.
     static @NotNull String keyOf(@NotNull MetricsProfile profile) {
-        final String prebuiltId = profile.getPrebuiltId();
-        return prebuiltId != null ? PREBUILT_PREFIX + prebuiltId : profile.getName();
+        return switch (profile.getOrigin()) {
+            case PREBUILT -> PREBUILT_PREFIX + profile.getPrebuiltId();
+            case PROJECT -> PROJECT_PREFIX + profile.getName();
+            case IDE -> profile.getName();
+        };
     }
 
     /// The name of the profile, in the language of the plugin for a prebuilt one; `null` if there is no profile.

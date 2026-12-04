@@ -283,7 +283,7 @@ public class StauMetroConfigStateTest extends TestCase {
     }
 
     // Serialized by the code of main at 046f75b, which returned the live state from getState, with the option
-    // includeGeneratedCode added since
+    // includeGeneratedCode and selectedInProject added since
     private static final String EXPECTED_XML = """
             <StauMetroConfig>
               <option name="selectedProfilePrebuilt" value="true" />
@@ -325,6 +325,7 @@ public class StauMetroConfigStateTest extends TestCase {
               </layout>
               <option name="selectedProfile" value="first" />
               <option name="prebuilt" value="true" />
+              <option name="selectedInProject" value="false" />
               <option name="autoscroll" value="true" />
               <option name="groupMetricsByAspect" value="false" />
               <option name="showOnlyWarnings" value="true" />

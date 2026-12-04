@@ -37,7 +37,7 @@ public final class MetricsInlayHintsProvider implements InlayHintsProvider {
                     return Unit.INSTANCE;
                 });
             }
-            final ProfileLimits limits = ProfileLimits.of(ProfileLimits.LAST_USED);
+            final ProfileLimits limits = ProfileLimits.of(ProfileLimits.LAST_USED, file.getProject());
             for (final MetricHints.Hint hint : MetricHints.collect(file, enabled, limits)) {
                 sink.addPresentation(new AboveLineIndentedPosition(hint.offset(), 0, 0), null, hint.tooltip(),
                         HintFormat.Companion.getDefault(), builder -> {

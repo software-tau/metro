@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 /**
  * The XML form of a {@link MetricsProfile}: one {@code METRICS_PROFILE} element with a {@code METRIC} child per
@@ -27,12 +28,13 @@ final class MetricsProfileXml {
     @NonNls
     private static final String OFF = "off";
     @NonNls
-    private static final String ROOT_ELEMENT = "METRICS_PROFILE";
+    static final String ROOT_ELEMENT = "METRICS_PROFILE";
+    @NonNls
+    private static final String METRIC_ELEMENT = "METRIC";
 
     private MetricsProfileXml() {
     }
 
-    @SuppressWarnings("HardCodedStringLiteral")
     static @Nullable MetricsProfile read(File file, MetricRepository metrics) {
         final Element profileRoot;
         try {
@@ -41,14 +43,26 @@ final class MetricsProfileXml {
             LOG.warn("Cannot read metrics profile " + file, e);
             return null;
         }
+        final MetricsProfile profile = read(profileRoot, metrics);
+        if (profile == null) {
+            LOG.warn("Not a metrics profile: " + file);
+        }
+        return profile;
+    }
+
+    /// The profile of a `METRICS_PROFILE` element. The metrics that the repository does not know are kept apart, as
+    /// their elements, to be written back as they were.
+    ///
+    /// @return `null` if the element is not a profile with a name
+    @SuppressWarnings("HardCodedStringLiteral")
+    static @Nullable MetricsProfile read(Element profileRoot, MetricRepository metrics) {
         final String profileName = profileRoot.getAttributeValue("name");
         if (!ROOT_ELEMENT.equals(profileRoot.getName()) || profileName == null || profileName.isBlank()) {
-            LOG.warn("Not a metrics profile: " + file);
             return null;
         }
         final List<MetricInstance> profileMetrics = new ArrayList<>(200);
         final Map<String, Element> unloaded = new LinkedHashMap<>();
-        for (Element metricElement : profileRoot.getChildren("METRIC")) {
+        for (Element metricElement : profileRoot.getChildren(METRIC_ELEMENT)) {
             final MetricInstance metric = parseMetric(metricElement, metrics);
             if (metric != null) {
                 profileMetrics.add(metric);
@@ -60,6 +74,47 @@ final class MetricsProfileXml {
             }
         }
         return new MetricsProfile(profileName, profileMetrics, unloaded);
+    }
+
+    /// The profile as a `METRICS_PROFILE` element meant to be read by people, in a diff: the metrics sorted by id,
+    /// whatever the language of the plugin, and without those that are disabled and inherit every threshold, which is
+    /// what a profile that does not list a metric gives it. The metrics no provider offers now are written as they
+    /// were read.
+    ///
+    /// @param name the name to write, which for a prebuilt profile is the one shown
+    @SuppressWarnings("HardCodedStringLiteral")
+    static Element compactElement(MetricsProfile profile, String name) {
+        final Element root = new Element(ROOT_ELEMENT);
+        root.setAttribute("name", name);
+        final Map<String, Element> byId = new TreeMap<>();
+        for (MetricInstance metric : profile.getMetricInstances()) {
+            if (!isDefault(metric)) {
+                byId.put(metric.getMetric().getId(), metricElement(metric));
+            }
+        }
+        for (Element unloaded : profile.unloadedMetricElements()) {
+            final String metricId = unloaded.getAttributeValue("metricId");
+            if (metricId != null) {
+                byId.putIfAbsent(metricId, unloaded.clone());
+            }
+        }
+        byId.values().forEach(root::addContent);
+        return root;
+    }
+
+    // Disabled and inheriting every threshold: what a metric the profile does not list gets
+    private static boolean isDefault(MetricInstance metric) {
+        if (metric.isEnabled()) {
+            return false;
+        }
+        for (Side side : Side.values()) {
+            for (ThresholdLevel level : ThresholdLevel.values()) {
+                if (!(metric.getThreshold(side, level) instanceof ThresholdSetting.Inherit)) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     @SuppressWarnings("HardCodedStringLiteral")
@@ -79,7 +134,7 @@ final class MetricsProfileXml {
 
     @SuppressWarnings("HardCodedStringLiteral")
     static Element metricElement(MetricInstance metric) {
-        final Element element = new Element("METRIC");
+        final Element element = new Element(METRIC_ELEMENT);
         element.setAttribute("metricId", metric.getMetric().getId());
         element.setAttribute("enabled", String.valueOf(metric.isEnabled()));
         for (Side side : Side.values()) {
