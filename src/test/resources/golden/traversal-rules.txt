@@ -1914,7 +1914,7 @@ Module	module.leaf-classes	light_idea_test_case	17.0	1.0
 Module	module.loc	light_idea_test_case	162.0	1.0
 Module	module.loc-product	light_idea_test_case	162.0	1.0
 Module	module.loc-test	light_idea_test_case	0.0	1.0
-Module	module.methods	light_idea_test_case	41.0	1.0
+Module	module.methods	light_idea_test_case	35.0	1.0
 Module	module.ncloc	light_idea_test_case	136.0	1.0
 Module	module.ncloc-product	light_idea_test_case	136.0	1.0
 Module	module.ncloc-test	light_idea_test_case	0.0	1.0
@@ -2007,7 +2007,7 @@ Package	package-recursive.methods	org	0.0	1.0
 Package	package-recursive.methods	org.junit	0.0	1.0
 Package	package-recursive.methods	org.junit.jupiter	0.0	1.0
 Package	package-recursive.methods	org.junit.jupiter.api	0.0	1.0
-Package	package-recursive.methods	tr	41.0	1.0
+Package	package-recursive.methods	tr	35.0	1.0
 Package	package-recursive.ncloc	org	2.0	1.0
 Package	package-recursive.ncloc	org.junit	2.0	1.0
 Package	package-recursive.ncloc	org.junit.jupiter	2.0	1.0
@@ -2130,7 +2130,7 @@ Package	package.loc-product	tr	160.0	1.0
 Package	package.loc-test	org.junit.jupiter.api	0.0	1.0
 Package	package.loc-test	tr	0.0	1.0
 Package	package.methods	org.junit.jupiter.api	0.0	1.0
-Package	package.methods	tr	41.0	1.0
+Package	package.methods	tr	35.0	1.0
 Package	package.ncloc	org.junit.jupiter.api	2.0	1.0
 Package	package.ncloc	tr	134.0	1.0
 Package	package.ncloc-product	org.junit.jupiter.api	2.0	1.0
@@ -2193,7 +2193,7 @@ Project	project.leaf-classes	project	17.0	1.0
 Project	project.loc	project	162.0	1.0
 Project	project.loc-product	project	162.0	1.0
 Project	project.loc-test	project	0.0	1.0
-Project	project.methods	project	41.0	1.0
+Project	project.methods	project	35.0	1.0
 Project	project.mhf	project	29.0	351.0
 Project	project.mif	project	0.0	27.0
 Project	project.modules	project	1.0	1.0

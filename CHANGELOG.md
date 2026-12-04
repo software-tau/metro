@@ -51,6 +51,11 @@
 - TODO comments of a class or interface count only in the innermost class or interface with a row that holds them,
   so a TODO of a nested class no longer counts again in the class around it, in Java and in Kotlin. In the golden
   values, `tr.Locals` goes from 1 to 0: its TODO is in `Level1`.
+- The method counts of packages, modules and the project count the methods that have a method row: a method of an
+  anonymous or a local class declared inside a method (in Kotlin, a member of an `object` expression or a local class
+  declared in a function) is part of that method, as for the average and total cyclomatic complexity. In the golden
+  values, `com.acme.core` goes from 43 to 38 methods and the traversal fixture `tr` from 41 to 35, with their
+  recursive packages, module and project.
 
 ## 0.1.1 - 2026-12-01
 

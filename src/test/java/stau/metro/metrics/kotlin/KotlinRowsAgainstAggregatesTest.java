@@ -86,15 +86,16 @@ public class KotlinRowsAgainstAggregatesTest extends MetricTestCase {
         assertEquals(classes - anonymous - annotations, (double) rows);
     }
 
-    public void testMethodRowsAreTheMethodsButTheMembersOfObjectExpressionsAndLocalClassesOfFunctions() {
+    // as for Java, the methods are the method rows: run() of the object expression in m() is part of m()
+    public void testTheMethodsAreTheMethodRows() {
         final List<PsiFile> file = List.of(myFixture.addFileToProject("q/K.kt", KotlinRowsTest.SOURCE.replace("package p", "package q")));
-        // run() of the object expression of m() is the only member of an anonymous class; <init> is a row and a method
-        assertEquals(calculate(MethodMetrics.LINES_OF_CODE, file).size() + 1.0,
+        assertEquals((double) calculate(MethodMetrics.LINES_OF_CODE, file).size(),
                 calculate(PackageMetrics.NUM_METHODS, file).get("q"));
     }
 
     // The kind of declaration that is a method (named function, secondary constructor, accessor with a body) is the same
-    // for the rows and for the count; the count adds the members of local classes and object expressions
+    // for the rows and for the count; the members of local classes and object expressions declared in a function are
+    // part of it for both
     public void testTheRowsAndTheMethodCountAgreeOnWhatIsAMethod() {
         final List<PsiFile> file = List.of(myFixture.addFileToProject("q/M.kt", """
                 package q
@@ -123,8 +124,8 @@ public class KotlinRowsAgainstAggregatesTest extends MetricTestCase {
         assertEquals(rows.toString(), java.util.Set.of("q.C.<init>(Int)", "q.C.constructor()", "q.C.d.get()",
                 "q.C.e.get()", "q.C.e.set()", "q.C.m()", "q.C.E.A.inEntry()", "q.C.Companion.c()", "q.MKt.top()",
                 "q.MKt.topProperty.get()"), rows.keySet());
-        // the rows, and inObject, inLocal and the accessor of x
-        assertEquals(rows.size() + 3.0, calculate(PackageMetrics.NUM_METHODS, file).get("q"));
+        // the rows, without inObject, inLocal and the accessor of x
+        assertEquals((double) rows.size(), calculate(PackageMetrics.NUM_METHODS, file).get("q"));
     }
 
     public void testTheTestMethodsAndAssertionsOfTheClassesAddUpToThePackage() {

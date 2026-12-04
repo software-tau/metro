@@ -71,8 +71,8 @@ public class KotlinClassStructureTest extends MetricTestCase {
         assertEquals(2.0, calculate(PackageMetrics.NUM_TOP_LEVEL_INTERFACES, file).get("p"));
         assertEquals(1.0, calculate(PackageMetrics.NUM_ANONYMOUS_CLASSES, file).get("p"));
         assertEquals(1.0, calculate(PackageMetrics.NUM_LAMBDAS, file).get("p"));
-        // the ten rows (the <init> of C among them) plus run() of the object expression
-        assertEquals(11.0, calculate(PackageMetrics.NUM_METHODS, file).get("p"));
+        // the ten rows (the <init> of C among them): run() of the object expression is part of m()
+        assertEquals(10.0, calculate(PackageMetrics.NUM_METHODS, file).get("p"));
         assertEquals(9.0, calculate(PackageMetrics.NUM_PRODUCT_CLASSES, file).get("p"));
     }
 
@@ -172,8 +172,8 @@ public class KotlinClassStructureTest extends MetricTestCase {
     private static final String JAVA = """
             package p;
             public class A {
-                Object o;
-                A() { o = new Object() { public String toString() { return ""; } }; }
+                Object o = new Object() { public String toString() { return ""; } };
+                A() { }
                 void f() { class L { void g() {} } Runnable r = () -> {}; }
                 enum E { X { void h() {} }, Y; void e() {} }
                 interface I { void i(); }
@@ -214,8 +214,8 @@ public class KotlinClassStructureTest extends MetricTestCase {
                 PackageMetrics.NUM_METHODS, PackageMetrics.NUM_CLASSES_RECURSIVE,
                 PackageMetrics.NUM_METHODS_RECURSIVE);
         final Map<String, Double> expected = values(packageMetrics, java, "p");
-        // hand computed: A, the object expression, L, E, I, An and B; the constructor (the <init> of Kotlin), f, g,
-        // toString, h, e, i and b
+        // hand computed: A, the object expression, L, E, I, An and B; the constructor (the <init> of Kotlin), f, toString,
+        // h, e, i and b (g is part of f)
         assertEquals(7.0, expected.get("classes"));
         assertEquals(1.0, expected.get("abstract-classes"));
         assertEquals(3.0, expected.get("concrete-classes"));
@@ -227,7 +227,7 @@ public class KotlinClassStructureTest extends MetricTestCase {
         assertEquals(7.0, expected.get("product-classes"));
         assertEquals(1.0, expected.get("anonymous-classes"));
         assertEquals(1.0, expected.get("lambdas"));
-        assertEquals(8.0, expected.get("methods"));
+        assertEquals(7.0, expected.get("methods"));
         assertEquals(expected, values(packageMetrics, kotlin, "p"));
 
         final String module = getModule().getName();
@@ -279,8 +279,8 @@ public class KotlinClassStructureTest extends MetricTestCase {
         assertEquals(0.0, count(PackageMetrics.NUM_TOP_LEVEL_CLASSES, code));
         assertEquals(1.0, count(PackageMetrics.NUM_ANONYMOUS_CLASSES, code));
         assertEquals(2.0, count(PackageMetrics.NUM_CONCRETE_CLASSES, code));
-        // f and the member functions of the local class and of the object expression
-        assertEquals(3.0, count(PackageMetrics.NUM_METHODS, code));
+        // f: the member functions of the local class and of the object expression are part of it, as in Java
+        assertEquals(1.0, count(PackageMetrics.NUM_METHODS, code));
     }
 
     public void testObjectExpressionsInPropertiesAndInitializersCount() {

@@ -5312,7 +5312,7 @@ Module	module.loc-test	docs	0.0	1.0
 Module	module.loc-test	lib	7.0	1.0
 Module	module.loc-test	light_idea_test_case	17.0	1.0
 Module	module.methods	lib	6.0	1.0
-Module	module.methods	light_idea_test_case	83.0	1.0
+Module	module.methods	light_idea_test_case	78.0	1.0
 Module	module.ncloc	docs	3.0	1.0
 Module	module.ncloc	lib	15.0	1.0
 Module	module.ncloc	light_idea_test_case	189.0	1.0
@@ -5616,9 +5616,9 @@ Package	package-recursive.methods		1.0	1.0
 Package	package-recursive.methods	a	3.0	1.0
 Package	package-recursive.methods	a.b	2.0	1.0
 Package	package-recursive.methods	a.b.c	1.0	1.0
-Package	package-recursive.methods	com	85.0	1.0
-Package	package-recursive.methods	com.acme	85.0	1.0
-Package	package-recursive.methods	com.acme.core	44.0	1.0
+Package	package-recursive.methods	com	80.0	1.0
+Package	package-recursive.methods	com.acme	80.0	1.0
+Package	package-recursive.methods	com.acme.core	39.0	1.0
 Package	package-recursive.methods	com.acme.doc	6.0	1.0
 Package	package-recursive.methods	com.acme.lib	6.0	1.0
 Package	package-recursive.methods	com.acme.spec	4.0	1.0
@@ -6190,7 +6190,7 @@ Package	package.methods		1.0	1.0
 Package	package.methods	a	1.0	1.0
 Package	package.methods	a.b	1.0	1.0
 Package	package.methods	a.b.c	1.0	1.0
-Package	package.methods	com.acme.core	44.0	1.0
+Package	package.methods	com.acme.core	39.0	1.0
 Package	package.methods	com.acme.doc	6.0	1.0
 Package	package.methods	com.acme.lib	6.0	1.0
 Package	package.methods	com.acme.spec	4.0	1.0
@@ -6445,7 +6445,7 @@ Project	project.leaf-classes	project	34.0	1.0
 Project	project.loc	project	241.0	1.0
 Project	project.loc-product	project	212.0	1.0
 Project	project.loc-test	project	24.0	1.0
-Project	project.methods	project	89.0	1.0
+Project	project.methods	project	84.0	1.0
 Project	project.mhf	project	702.0	4000.0
 Project	project.mif	project	17.0	97.0
 Project	project.modules	project	3.0	1.0

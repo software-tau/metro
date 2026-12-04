@@ -260,9 +260,8 @@ final class KotlinRows {
     }
 
     /// Whether the element is of the kind that is a method: a named function, a secondary constructor or an accessor
-    /// with a body. Where it is declared is another matter (a method row is in a file or a class with a row, or a
-    /// member of an object expression or local class outside the other rows; the count of methods also takes those
-    /// of the local classes and object expressions inside functions, never a local function).
+    /// with a body. Where it is declared is another matter (a method row is in a file or a class with a row; the count
+    /// of methods takes every one that is not inside a function, never what is declared inside one).
     static boolean isMethodKind(@NotNull PsiElement element) {
         return switch (element) {
             // a function without a name is only in code still being written

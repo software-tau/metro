@@ -14,8 +14,8 @@ import org.jetbrains.kotlin.psi.KtEnumEntry;
 import org.jetbrains.kotlin.psi.KtFile;
 import org.jetbrains.kotlin.psi.KtLambdaExpression;
 import org.jetbrains.kotlin.psi.KtNamedFunction;
-import org.jetbrains.kotlin.psi.KtPropertyAccessor;
 import org.jetbrains.kotlin.psi.KtProperty;
+import org.jetbrains.kotlin.psi.KtPropertyAccessor;
 import stau.metro.core.MetricDefinition;
 import stau.metro.core.RowContribution;
 import stau.metro.core.RunContext;
@@ -37,7 +37,7 @@ import java.util.function.Predicate;
 /// What the Kotlin files add to the rows of each covered package, module or project metric, by metric id. The
 /// cyclomatic contributions go through the method rows of the file ([KotlinRows#methods]) and do with each declaration
 /// what the Java visitor of the accumulator of its metric does with a `PsiMethod`; the counts of classes, methods and
-/// lambdas walk the whole file, since they also count what has no row.
+/// lambdas walk the file, since they also count what has no row.
 final class KotlinContributions {
 
     // As TotalCyclomaticComplexityCalculator: the cyclomatic complexity of each method that is not abstract
@@ -84,17 +84,22 @@ final class KotlinContributions {
         });
     }
 
-    // As MethodCountCalculator: every Kotlin file gives its package, module or project a row, and every method counts:
-    // the method rows, the `<init>` ones included (the constructor that Java counts), and also the member functions of
-    // `object` expressions and of local classes, as the methods of an anonymous or a local class are methods in Java.
-    // Local functions are not methods.
+    // As MethodCountCalculator: every Kotlin file gives its package, module or project a row, and every method that
+    // is not inside another one counts, the `<init>` rows (the constructor that Java counts) included. What is declared in the body of a function (local functions, the members of
+    // `object` expressions and of local classes) is part of it, as the methods of the anonymous and the local classes
+    // declared in a method are for Java; the members of an `object` expression in a property or an `init` block
+    // count, as those of an anonymous class in a field or an initializer block do for Java.
     private static final RowContribution METHODS = (file, context, tally) -> {
         tally.addRows(file);
         file.accept(new PsiRecursiveElementWalkingVisitor() {
             @Override
             public void visitElement(@NotNull PsiElement element) {
-                if (isMethod(element)) {
-                    tally.add(element, 1);
+                if (KotlinRows.isMethodKind(element)) {
+                    // not into the body: what is declared there is part of the function
+                    if (isMethod(element)) {
+                        tally.add(element, 1);
+                    }
+                    return;
                 }
                 super.visitElement(element);
             }
@@ -236,9 +241,6 @@ final class KotlinContributions {
     // A method of the kind of the rows (see KotlinRows#isMethodKind) declared in the file or in the body of a class,
     // object or enum entry; not a local function
     private static boolean isMethod(PsiElement element) {
-        if (!KotlinRows.isMethodKind(element)) {
-            return false;
-        }
         return switch (element) {
             case KtNamedFunction function -> isMember(function.getParent());
             case KtPropertyAccessor accessor -> accessor.getParent() instanceof KtProperty property

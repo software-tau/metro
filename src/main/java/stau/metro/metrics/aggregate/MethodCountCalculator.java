@@ -11,7 +11,9 @@ import java.util.function.Predicate;
 
 /**
  * The methods that {@code counted} accepts, per package, module or project. Every Java file gives its package or
- * module a row; the project always has its row.
+ * module a row; the project always has its row. The methods are those with a method row
+ * ({@link stau.metro.run.FileElements#methods()}): a method declared inside another method, in an anonymous or a local
+ * class, is part of it and does not count, as for the average and the total cyclomatic complexity.
  */
 public final class MethodCountCalculator extends RowCountAccumulator {
 
@@ -33,7 +35,7 @@ public final class MethodCountCalculator extends RowCountAccumulator {
 
             @Override
             public void visitMethod(@NotNull PsiMethod method) {
-                super.visitMethod(method);
+                // not into the body: a method declared there is part of this one
                 if (counted.test(method)) {
                     counts.add(method, 1);
                 }

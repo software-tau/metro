@@ -575,9 +575,11 @@ public class ProjectMetricValuesTest extends MetricTestCase {
         assertEquals(2.0, calculate(ModuleMetrics.NUM_TEST_ASSERTS, files).get(getModule().getName()));
     }
 
-    public void testProjectCountsIncludeAnonymousAndNestedClassesLikeModule() {
+    // the methods of an anonymous class declared in a method are part of it, at both levels
+    public void testProjectCountsTheMethodRowsLikeModule() {
         final List<PsiFile> files = List.of(myFixture.addClass(
-                "package p; public class A { void m() { new Runnable() { public void run() {} }; } }")
+                "package p; public class A { void m() { new Runnable() { public void run() {} }; }"
+                        + " static class N { void n() {} } }")
                 .getContainingFile());
 
         assertEquals(2.0, calculate(ProjectMetrics.NUM_METHODS, files).get("project"));

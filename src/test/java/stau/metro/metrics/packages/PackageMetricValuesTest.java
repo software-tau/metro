@@ -15,7 +15,9 @@ import stau.metro.core.Metric;
 import stau.metro.core.RunContext;
 import stau.metro.core.SimpleRunContext;
 import stau.metro.metrics.classes.ClassMetrics;
+import stau.metro.metrics.methods.MethodMetrics;
 import stau.metro.metrics.modules.ModuleMetrics;
+import stau.metro.metrics.project.ProjectMetrics;
 import stau.metro.run.FileElements;
 import stau.metro.run.MetricPass;
 import stau.metro.testutil.MetricTestCase;
@@ -573,5 +575,35 @@ public class PackageMetricValuesTest extends MetricTestCase {
         final Map<String, Double> values = calculate(PackageMetrics.NUM_ANONYMOUS_CLASSES,
                 "package p; public enum E { A { }, B; Runnable r = new Runnable() { public void run() {} }; }");
         assertEquals(1.0, values.get("p"));
+    }
+
+    // The methods are the method rows: a method declared inside another one (in an anonymous or a local class) is
+    // part of it, so the total complexity over the methods is the average
+    public void testMethodsCountTheMethodRows() {
+        final List<PsiFile> files = addClasses("""
+                package p;
+                public class A {
+                    Runnable field = new Runnable() { public void run() { if (field == null) { } } };
+                    int m(int x) {
+                        class Local { void local() { } }
+                        Runnable r = new Runnable() { public void run() { } };
+                        return x > 0 ? 1 : 2;
+                    }
+                }
+                """);
+        final String module = getModule().getName();
+
+        assertEquals(2.0, calculate(PackageMetrics.NUM_METHODS, files).get("p"));
+        assertEquals(2.0, calculate(PackageMetrics.NUM_METHODS_RECURSIVE, files).get("p"));
+        assertEquals(2.0, calculate(ModuleMetrics.NUM_METHODS, files).get(module));
+        assertEquals(2.0, calculate(ProjectMetrics.NUM_METHODS, files).get("project"));
+        assertEquals((double) calculate(MethodMetrics.CYCLOMATIC_COMPLEXITY, files).size(),
+                calculate(PackageMetrics.NUM_METHODS, files).get("p"));
+        assertEquals(calculate(PackageMetrics.AVERAGE_CYCLOMATIC_COMPLEXITY, files).get("p"),
+                calculate(PackageMetrics.TOTAL_CYCLOMATIC_COMPLEXITY, files).get("p")
+                        / calculate(PackageMetrics.NUM_METHODS, files).get("p"), 1e-9);
+        assertEquals(calculate(ModuleMetrics.AVERAGE_CYCLOMATIC_COMPLEXITY, files).get(module),
+                calculate(ModuleMetrics.TOTAL_CYCLOMATIC_COMPLEXITY, files).get(module)
+                        / calculate(ModuleMetrics.NUM_METHODS, files).get(module), 1e-9);
     }
 }
