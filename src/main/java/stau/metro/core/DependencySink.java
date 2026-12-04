@@ -7,10 +7,12 @@ import org.jetbrains.annotations.NotNull;
 /// built. Called inside the read action of that file.
 public interface DependencySink {
 
-    /// The class is one of the classes of the analysed scope.
+    /// The class is one of the classes of the analysed scope; its node ([LanguageSupport#dependencyNodeOf]) is the
+    /// class of the graph.
     void addNamedClass(@NotNull PsiClass aClass);
 
-    /// The dependent uses the class. It becomes a dependency unless the class is the dependent itself, a compiled
-    /// class or an anonymous or local one: the filter that `DependencyCollector.addClass` had.
+    /// The dependent uses the class. It becomes a dependency between the nodes of the two
+    /// ([LanguageSupport#dependencyNodeOf]) unless the class is a compiled class or an anonymous or local one, the
+    /// filter that `DependencyCollector.addClass` had, or its node is that of the dependent.
     void addUse(@NotNull PsiClass dependent, @NotNull PsiClass used);
 }

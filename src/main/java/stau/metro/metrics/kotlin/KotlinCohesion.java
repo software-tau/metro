@@ -10,6 +10,7 @@ import org.jetbrains.kotlin.psi.KtDeclarationWithBody;
 import org.jetbrains.kotlin.psi.KtExpression;
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression;
 import org.jetbrains.kotlin.psi.KtNamedFunction;
+import org.jetbrains.kotlin.psi.KtObjectDeclaration;
 import org.jetbrains.kotlin.psi.KtProperty;
 import org.jetbrains.kotlin.psi.KtPropertyAccessor;
 import org.jetbrains.kotlin.psi.KtQualifiedExpression;
@@ -24,7 +25,8 @@ import java.util.Set;
 
 /// LCOM4 of a Kotlin class, the twin of `LackOfCohesionOfMethodsClassCalculator`, by "Cohesión" of the design.
 /// Resolves with [KotlinTargets], and not the names that [KotlinExpressions.Constants#isLocal] tells are local; the
-/// walk uses no recursion.
+/// walk uses no recursion. The functions, accessors and stored properties of the companion object are those of the
+/// class, as the static members of a Java class are ([KotlinGraph#ownerOf]).
 final class KotlinCohesion {
 
     private static final Set<String> BOILERPLATE =
@@ -33,10 +35,14 @@ final class KotlinCohesion {
     private KotlinCohesion() {
     }
 
-    /// The number of groups that the methods of the class form; 0 without methods.
+    /// The number of groups that the methods of the class and of its companion object form; 0 without methods.
     static int lcom(@NotNull KtClassOrObject aClass) {
         final List<KtDeclarationWithBody> methods = methods(aClass);
         final Set<PsiElement> fields = new HashSet<>(KotlinMembers.attributes(aClass));
+        for (final KtObjectDeclaration companion : aClass.getCompanionObjects()) {
+            methods.addAll(methods(companion));
+            fields.addAll(KotlinMembers.attributes(companion));
+        }
         final Map<KtProperty, List<Integer>> accessors = new HashMap<>();
         final Map<PsiElement, Integer> indices = new HashMap<>();
         final int[] parent = new int[methods.size()];

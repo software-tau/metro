@@ -63,8 +63,17 @@ public interface LanguageSupport {
     default void collectDependencies(@NotNull PsiFile file, @NotNull DependencySink sink) {
     }
 
-    /// The classes of the file in the dependency graph, as `PsiClass`: those that [#collectDependencies] adds; none
-    /// by default.
+    /// The node of the dependency graph that a class of a file of this support is part of: the class itself by
+    /// default, or the class that the language folds it into (a Kotlin companion object is part of the class that
+    /// declares it). The dependency map applies it to every class that it is given, from a file of any language, so
+    /// that a use of the class is a use of its node and the two are no dependency of each other. Asked only for a
+    /// source class whose navigation element is in a file that this support handles.
+    default @NotNull PsiClass dependencyNodeOf(@NotNull PsiClass aClass) {
+        return aClass;
+    }
+
+    /// The classes of the file in the dependency graph, as `PsiClass`: those that [#collectDependencies] adds,
+    /// before the map folds them into their nodes ([#dependencyNodeOf]); none by default.
     default @NotNull List<PsiClass> graphClasses(@NotNull PsiFile file) {
         return List.of();
     }

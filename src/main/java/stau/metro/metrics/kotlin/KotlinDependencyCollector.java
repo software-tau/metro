@@ -15,8 +15,8 @@ import java.util.List;
 
 /// Collects the classes of a Kotlin file and what they use into the dependency map, by "El grafo en Kotlin" of the
 /// design: every Kotlin reference written in the code of a node, with all its targets, is a use of the classes of
-/// the graph that hold them ([KotlinGraph#classesOf]); the sink filters out the node itself and what is compiled,
-/// anonymous or local.
+/// the graph that hold them ([KotlinGraph#classesOf]); the sink folds a companion object into its class
+/// ([KotlinGraph#dependencyNodeOf]) and filters out the node itself and what is compiled, anonymous or local.
 ///
 /// The code is that of the declarations of the file: the classes and the top-level functions and properties. The
 /// imports, the package line, the annotations of the file, the `typealias` declarations and KDoc name without using

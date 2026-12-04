@@ -20,6 +20,11 @@
   processor, protobuf, jOOQ or OpenAPI output) and the files whose top-level classes are all annotated with
   `@Generated` (`javax.annotation.Generated`, `javax.annotation.processing.Generated`,
   `jakarta.annotation.Generated`, or any other annotation named `Generated` whose retention is not `SOURCE`).
+- In Kotlin, a `companion object` is part of the class that declares it for coupling, dependencies, cycles and
+  cohesion, as the static members of a Java class are: the class and its companion are no longer a dependency of each
+  other, a member of the companion used from Kotlin or from Java counts for the class, and the row of the companion
+  takes the values of its class. Its size metrics keep their own row. Coupling, dependency and cohesion values of
+  Kotlin classes with a companion change accordingly.
 
 ### Fixed
 

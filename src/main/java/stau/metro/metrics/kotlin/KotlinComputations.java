@@ -271,8 +271,10 @@ final class KotlinComputations {
             Map.entry(InterfaceMetrics.INTERFACE_SIZE_OPERATIONS_ATTRIBUTES.getId(),
                     () -> attributeSumMeasure(KotlinComputations::isMeasuredInterface,
                             InterfaceMetrics.INTERFACE_SIZE_OPERATIONS)),
+            // a companion object is part of its class: its row takes the value of the class
             Map.entry(ClassMetrics.LACK_OF_COHESION_OF_METHODS.getId(),
-                    () -> classMeasure(KotlinComputations::isMeasuredClass, KotlinCohesion::lcom)));
+                    () -> classMeasure(aClass -> isMeasuredClass(KotlinGraph.ownerOf(aClass)),
+                            aClass -> KotlinCohesion.lcom(KotlinGraph.ownerOf(aClass)))));
 
     /// The metrics of the hierarchy, which have no input of the dependency map but ask `InheritorMap`: the Java
     /// computation applied to the node of each row ([#graphMeasure]).
@@ -308,18 +310,25 @@ final class KotlinComputations {
     /// A new computation of the metric for one run: that of its id ([#measure(String)]), or, for a class or interface
     /// metric of the dependency map (it declares `DependencyMap.INPUT` and its computation is a `ClassMeasure`) or of
     /// the hierarchy ([#HIERARCHY_METRICS]) or of the operations ([#OPERATION_METRICS]), the Java computation applied
-    /// to the nodes of the class rows ([#graphMeasure]); `null` if there is none.
+    /// to the nodes of the class rows ([#graphMeasure]); `null` if there is none. A companion object is part of its
+    /// class in the dependency map, so its row takes the values of the map of its class.
     static @Nullable LanguageMeasure measure(@NotNull Metric metric) {
         final LanguageMeasure own = measure(metric.getId());
         if (own != null) {
             return own;
         }
         if ((metric.getLevel() == MetricLevel.CLASS || metric.getLevel() == MetricLevel.INTERFACE)
-                && (metric.getInputs().contains(DependencyMap.INPUT) || HIERARCHY_METRICS.contains(metric.getId())
-                        || OPERATION_METRICS.contains(metric.getId())
-                        || ATTRIBUTE_METRICS.contains(metric.getId()))
                 && metric.createComputation() instanceof ClassMeasure java) {
-            return graphMeasure(java);
+            if (metric.getInputs().contains(DependencyMap.INPUT)) {
+                // the row must be of the level, since the class of a companion object may be an interface
+                final Predicate<KtClassOrObject> ofTheLevel = metric.getLevel() == MetricLevel.CLASS
+                        ? KotlinComputations::isMeasuredClass : KotlinComputations::isMeasuredInterface;
+                return graphMeasure(java, row -> ofTheLevel.test(row) ? KotlinGraph.ownerOf(row) : null);
+            }
+            if (HIERARCHY_METRICS.contains(metric.getId()) || OPERATION_METRICS.contains(metric.getId())
+                    || ATTRIBUTE_METRICS.contains(metric.getId())) {
+                return graphMeasure(java, Function.identity());
+            }
         }
         if (metric.getLevel() == MetricLevel.METHOD && OVERRIDING_METRICS.contains(metric.getId())
                 && metric.createComputation() instanceof MethodMeasure java) {
@@ -328,14 +337,17 @@ final class KotlinComputations {
         return null;
     }
 
-    /// A measure that applies the Java computation of a metric of the dependency map to the node of each class row
-    /// ([KotlinGraph#nodes]), which Java sees as the class, and reports what it gives with the key and the
-    /// declaration of the row. The queries are those of Java, and so is the filter of classes or interfaces.
-    private static @NotNull LanguageMeasure graphMeasure(@NotNull ClassMeasure java) {
+    /// A measure that applies the Java computation of a metric to the node of the class that `measured` gives for
+    /// each class row ([KotlinGraph#nodes]), which Java sees as the class, and reports what it gives with the key and
+    /// the declaration of the row; a row for which `measured` gives `null` has no value. The queries are those of
+    /// Java, and so is the filter of classes or interfaces.
+    private static @NotNull LanguageMeasure graphMeasure(@NotNull ClassMeasure java,
+                                                         @NotNull Function<KtClassOrObject, KtClassOrObject> measured) {
         return (file, context, out) -> {
             final Map<PsiElement, PsiClass> nodes = KotlinGraph.nodes((KtFile) file);
             for (final Map.Entry<KtClassOrObject, String> row : FileRows.of(file, context).classes().entrySet()) {
-                final PsiClass node = nodes.get(row.getKey());
+                final KtClassOrObject aClass = measured.apply(row.getKey());
+                final PsiClass node = (aClass == null) ? null : nodes.get(aClass);
                 if (node == null) {
                     continue;
                 }

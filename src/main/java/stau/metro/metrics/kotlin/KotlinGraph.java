@@ -12,6 +12,7 @@ import com.intellij.psi.PsiTypes;
 import com.intellij.psi.util.CachedValueProvider;
 import com.intellij.psi.util.CachedValuesManager;
 import com.intellij.psi.util.PsiModificationTracker;
+import com.intellij.psi.util.PsiTreeUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.kotlin.psi.KtClassOrObject;
@@ -19,6 +20,7 @@ import org.jetbrains.kotlin.psi.KtDeclaration;
 import org.jetbrains.kotlin.psi.KtElement;
 import org.jetbrains.kotlin.psi.KtFile;
 import org.jetbrains.kotlin.psi.KtNamedFunction;
+import org.jetbrains.kotlin.psi.KtObjectDeclaration;
 import org.jetbrains.kotlin.psi.KtProperty;
 import org.jetbrains.kotlin.psi.KtPropertyAccessor;
 import org.jetbrains.kotlin.psi.KtTypeAlias;
@@ -40,6 +42,11 @@ import java.util.Set;
 /// ([KotlinRows#classes], annotation classes included) and for the file class, if the file has top-level functions or
 /// properties (see "El grafo en Kotlin" of the design). They come from the platform only: `KtFile.getClasses()` and
 /// `getInnerClasses()`, matched with their declaration by `getNavigationElement()`.
+///
+/// A companion object has its own `PsiClass`, which Java sees as a nested class and which keeps the size of the
+/// companion; but in the dependency graph it is part of its class ([#ownerOf], [#dependencyNodeOf]), as the static
+/// members of a Java class are, so that the two form no cycle and a member of the companion is of the class, whether
+/// Kotlin or Java code uses it.
 final class KotlinGraph {
 
     private KotlinGraph() {
@@ -71,6 +78,30 @@ final class KotlinGraph {
             }
         }
         return nodes.get(file);
+    }
+
+    /// The class whose part the declaration is in the dependency graph and in the cohesion: for a companion object,
+    /// the class that declares it; for any other class, the class itself.
+    static @NotNull KtClassOrObject ownerOf(@NotNull KtClassOrObject aClass) {
+        if (aClass instanceof KtObjectDeclaration object && object.isCompanion()
+                && PsiTreeUtil.getParentOfType(object, KtClassOrObject.class) instanceof KtClassOrObject owner) {
+            return owner;
+        }
+        return aClass;
+    }
+
+    /// The node of the dependency graph that a class of a Kotlin source file is part of: for the `PsiClass` of a
+    /// companion object, the node of its class ([#ownerOf]), if that class has one; for any other class, the class
+    /// itself.
+    static @NotNull PsiClass dependencyNodeOf(@NotNull PsiClass aClass) {
+        if (aClass.getNavigationElement() instanceof KtObjectDeclaration object && object.isCompanion()
+                && object.getContainingFile() instanceof KtFile file && !file.isCompiled() && !file.isScript()) {
+            final PsiClass node = nodes(file).get(ownerOf(object));
+            if (node != null) {
+                return node;
+            }
+        }
+        return aClass;
     }
 
     /// The method that Java sees for a function or a secondary constructor: the first method of its node whose

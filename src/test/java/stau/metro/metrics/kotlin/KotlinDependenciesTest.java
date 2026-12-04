@@ -137,11 +137,11 @@ public class KotlinDependenciesTest extends MetricTestCase {
         assertDependencies(2, "class C { fun m() = make() + make() }");
     }
 
-    public void testACompanionFunctionIsOfTheCompanion() {
-        final Map<String, Double> values = dependencies(ClassMetrics.NUM_DEPENDENCIES,
+    public void testACompanionFunctionIsOfTheClassOfTheCompanion() {
+        final Map<String, Double> values = dependencies(ClassMetrics.NUM_DEPENDENTS,
                 "class C { fun m() = H.make() }");
-        assertEquals(values.toString(), 1.0, values.get("p.C"));
-        assertEquals(values.toString(), 0.0, values.get("p.H.Companion"));
+        assertEquals(values.toString(), 1.0, values.get("p.H"));
+        assertEquals(values.toString(), 1.0, values.get("p.H.Companion"));
     }
 
     public void testCompiledTargetsAreNoDependencies() {
@@ -186,6 +186,100 @@ public class KotlinDependenciesTest extends MetricTestCase {
 
     public void testAnExtensionIsOfTheFileClass() {
         assertDependencies(0, "fun C.ext() = D()\nclass C");
+    }
+
+    // ---------------------------------------------------------------- a companion object is part of its class
+
+    // The example of the issue: the class reads a constant of its companion and the companion builds the class
+    private static final String FOO = """
+            package f
+            class Foo private constructor(val tag: String) {
+                fun log() = println(TAG)
+                companion object {
+                    const val TAG = "Foo"
+                    fun create() = Foo(TAG)
+                }
+            }
+            """;
+
+    private static final String USERS = """
+            package f
+            class D
+            class Holder { companion object { fun make() = D(); class Nested { val h: Holder? = null } } }
+            class User { fun m() = Holder.make() }
+            interface Api { companion object { fun d() = D() } }
+            """;
+
+    private static final List<MetricDefinition> COMPANION_METRICS = List.of(ClassMetrics.NUM_DEPENDENCIES,
+            ClassMetrics.NUM_DEPENDENTS, ClassMetrics.COUPLING_BETWEEN_OBJECTS, ClassMetrics.NUM_CYCLIC_DEPENDENCIES,
+            ClassMetrics.NUM_TRANSITIVE_DEPENDENCIES, ClassMetrics.NUM_TRANSITIVE_DEPENDENTS);
+
+    public void testACompanionAndItsClassAreNoDependencyOfEachOther() {
+        final List<PsiFile> files = List.of(myFixture.addFileToProject("f/Foo.kt", FOO));
+        for (final MetricDefinition metric : COMPANION_METRICS) {
+            final Map<String, Double> values = calculate(metric, files);
+            assertEquals(metric.getId() + " in " + values, 0.0, values.get("f.Foo"));
+            assertEquals(metric.getId() + " in " + values, 0.0, values.get("f.Foo.Companion"));
+        }
+    }
+
+    public void testWhatACompanionUsesAndWhatUsesItCountsForItsClass() {
+        final List<PsiFile> files = List.of(myFixture.addFileToProject("f/U.kt", USERS));
+        final Map<String, Double> dependencies = calculate(ClassMetrics.NUM_DEPENDENCIES, files);
+        assertValues(dependencies,
+                new String[]{"f.Holder", "f.Holder.Companion", "f.User", "f.Holder.Companion.Nested"},
+                new double[]{1, 1, 1, 1});
+        final Map<String, Double> dependents = calculate(ClassMetrics.NUM_DEPENDENTS, files);
+        assertValues(dependents, new String[]{"f.Holder", "f.Holder.Companion", "f.D"}, new double[]{2, 2, 2});
+        final Map<String, Double> ofInterfaces = calculate(InterfaceMetrics.NUM_DEPENDENCIES, files);
+        assertValues(ofInterfaces, new String[]{"f.Api"}, new double[]{1});
+        // the companion of an interface takes the values of the interface, which are no values of a class, and is
+        // no interface itself
+        assertNull(dependencies.toString(), dependencies.get("f.Api.Companion"));
+        assertNull(ofInterfaces.toString(), ofInterfaces.get("f.Api.Companion"));
+    }
+
+    public void testAMemberOfACompanionIsOfItsClassForJavaToo() {
+        final List<PsiFile> files = List.of(myFixture.addFileToProject("f/Foo.kt", FOO),
+                myFixture.addFileToProject("f/J.java", """
+                        package f;
+                        public class J { Object m() { return Foo.Companion.create(); } String t() { return Foo.TAG; } }
+                        """),
+                myFixture.addFileToProject("f/JTag.java", """
+                        package f;
+                        public class JTag { String t() { return Foo.TAG; } }
+                        """));
+        assertValues(calculate(ClassMetrics.NUM_DEPENDENCIES, files),
+                new String[]{"f.J", "f.JTag", "f.Foo", "f.Foo.Companion"}, new double[]{1, 1, 0, 0});
+        assertValues(calculate(ClassMetrics.NUM_DEPENDENTS, files),
+                new String[]{"f.Foo", "f.Foo.Companion"}, new double[]{2, 2});
+    }
+
+    public void testTheValuesOfAClassWithACompanionAreThoseOfItsJavaTwin() {
+        final List<PsiFile> files = new ArrayList<>(List.of(myFixture.addFileToProject("f/Foo.kt", FOO),
+                myFixture.addFileToProject("f/J.java", """
+                        package f;
+                        public class J { Object m() { return Foo.Companion.create(); } }
+                        """),
+                myFixture.addFileToProject("fj/Foo.java", """
+                        package fj;
+                        public class Foo { public static final String TAG = "Foo"; private final String tag;
+                            private Foo(String tag) { this.tag = tag; } public String getTag() { return tag; }
+                            void log() { System.out.println(TAG); }
+                            public static Foo create() { return new Foo(TAG); } }
+                        """),
+                myFixture.addFileToProject("fj/J.java", """
+                        package fj;
+                        public class J { Object m() { return Foo.create(); } }
+                        """)));
+        for (final MetricDefinition metric : mapMetrics(ClassMetrics.ALL)) {
+            final Map<String, Double> values = calculate(metric, files);
+            for (final String name : new String[]{"Foo", "J"}) {
+                assertNotNull(metric.getId() + " of " + name + " in " + values, values.get("f." + name));
+                assertEquals(metric.getId() + " of " + name + " in " + values,
+                        values.get("fj." + name), values.get("f." + name));
+            }
+        }
     }
 
     // ---------------------------------------------------------------- one graph with Java

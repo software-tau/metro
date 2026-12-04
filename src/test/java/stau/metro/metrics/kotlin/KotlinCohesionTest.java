@@ -108,8 +108,8 @@ public class KotlinCohesionTest extends MetricTestCase {
                 "Abs", 4, "En", 1, "Obj", 2, "Lam", 2, "Ctor", 1, "Shadow", 3, "Other", 1, "Empty", 0,
                 "OnlyProps", 0);
         final Map<String, Double> kotlin = new TreeMap<>(java);
-        // the declared difference: `helper` is of the companion object
-        kotlin.put("WithCompanion", 2.0);
+        // `helper` is of the companion object, which is part of its class as a static method is: its row takes the
+        // value of the class
         kotlin.put("WithCompanion.Companion", 1.0);
         kotlin.put("Ext", 2.0);
         assertEquals(values.toString(), kotlin, withPrefix(values, "c."));
@@ -118,6 +118,25 @@ public class KotlinCohesionTest extends MetricTestCase {
 
     public void testTheKotlinCasesAndTheirJavaTwins() {
         assertCasesAndTheirTwins();
+    }
+
+    // A function of the class and one of its companion share the constant of the companion, as two methods of a Java
+    // class share a static field; the companion of an interface has no value, as the interface has none
+    public void testACompanionObjectIsPartOfTheCohesionOfItsClass() {
+        final Map<String, Double> values = lcom(List.of(myFixture.addFileToProject("f/Foo.kt", """
+                package f
+                class Foo private constructor(val tag: String) {
+                    fun log() = TAG.length
+                    fun alone() = 0
+                    companion object {
+                        const val TAG = "Foo"
+                        fun create() = Foo(TAG)
+                        fun other() = 1
+                    }
+                }
+                interface Api { companion object { fun a() = 1 } }
+                """)));
+        assertEquals(values.toString(), of("f.Foo", 3, "f.Foo.Companion", 3), new TreeMap<>(values));
     }
 
     public void testTheSameValuesWithTheStandardLibrary() {
@@ -150,10 +169,11 @@ public class KotlinCohesionTest extends MetricTestCase {
         return files;
     }
 
-    // `h.V` counts `twice`, which is no operation in `cso`: the cohesion is read from the tree
+    // `h.V` counts `twice`, which is no operation in `cso`: the cohesion is read from the tree. `make` of the
+    // companion of `h.Base` is a group of `h.Base`, whose value the companion takes
     public void testTheClassesOfTheMixedHierarchy() {
-        final Map<String, Double> expected = of("h.Base", 6, "h.Leaf", 2, "h.V", 2, "h.Mid", 1, "h.Single", 1,
-                "h.Base.Companion", 1, "h.E", 0, "h.Deleg", 0, "h.Over", 0, "h.Sealed", 0, "h.Sealed.One", 0,
+        final Map<String, Double> expected = of("h.Base", 7, "h.Leaf", 2, "h.V", 2, "h.Mid", 1, "h.Single", 1,
+                "h.Base.Companion", 7, "h.E", 0, "h.Deleg", 0, "h.Over", 0, "h.Sealed", 0, "h.Sealed.One", 0,
                 "h.Sealed.Two", 0, "h.KImpl", 0, "h.KSubOfJava", 0, "h.Plain", 0,
                 "h.JShape", 3, "o.JFar", 2, "h.JRoot", 0, "h.JSub", 0);
         final Map<String, Double> values = lcom(hierarchy());

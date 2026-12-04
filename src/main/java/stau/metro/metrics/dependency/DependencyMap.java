@@ -1,6 +1,7 @@
 package stau.metro.metrics.dependency;
 
 import com.intellij.ide.highlighter.JavaFileType;
+import com.intellij.lang.java.JavaLanguage;
 import com.intellij.openapi.diagnostic.ControlFlowException;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.progress.ProgressIndicator;
@@ -61,6 +62,8 @@ public class DependencyMap implements DependencySink {
     public static final RunInput<DependencyMap> INPUT =
             RunInput.of("dependencyMap", context -> build(context, DependencyMap::new));
 
+    // The node of each class given to the map that is not of Java ([LanguageSupport#dependencyNodeOf])
+    private final Map<PsiClass, PsiClass> nodes = new HashMap<>();
     private final Map<PsiClass, Set<PsiClass>> dependencies = new HashMap<>();
     // Named classes by top-level class: a nested class counts as part of its top-level class in the cycles
     private final Map<PsiClass, Set<PsiClass>> classesByTopLevelClass = new HashMap<>();
@@ -329,19 +332,42 @@ public class DependencyMap implements DependencySink {
         element.accept(new DependencyCollector(this));
     }
 
+    /// Adds the node of the class ([LanguageSupport#dependencyNodeOf]): a class that its language folds into
+    /// another is no class of the map of its own.
     @Override
     public void addNamedClass(@NotNull PsiClass aClass) {
-        classesByTopLevelClass.computeIfAbsent(topLevelOf(aClass), k -> new HashSet<>()).add(aClass);
+        final PsiClass node = nodeOf(aClass);
+        classesByTopLevelClass.computeIfAbsent(topLevelOf(node), k -> new HashSet<>()).add(node);
     }
 
-    /// The single definition of what a use is: a class that is not the dependent itself, compiled, anonymous or
-    /// local. For a Java class `equals` is identity, as the check had been.
+    /// The single definition of what a use is: a class that is not compiled, anonymous or local, and whose node is
+    /// not that of the dependent ([LanguageSupport#dependencyNodeOf]). The dependency is between the nodes. For a
+    /// Java class `equals` is identity, as the check had been.
     @Override
     public void addUse(@NotNull PsiClass dependent, @NotNull PsiClass used) {
-        if (used.equals(dependent) || ClassTraits.isCompiled(used) || ClassTraits.isAnonymousOrLocal(used)) {
+        if (ClassTraits.isCompiled(used) || ClassTraits.isAnonymousOrLocal(used)) {
             return;
         }
-        addDependency(dependent, used);
+        final PsiClass dependentNode = nodeOf(dependent);
+        final PsiClass usedNode = nodeOf(used);
+        if (usedNode.equals(dependentNode)) {
+            return;
+        }
+        addDependency(dependentNode, usedNode);
+    }
+
+    // A Java class is its own node; any other asks the support of the file of its navigation element, once
+    private PsiClass nodeOf(PsiClass aClass) {
+        if (aClass.getLanguage().isKindOf(JavaLanguage.INSTANCE)) {
+            return aClass;
+        }
+        return nodes.computeIfAbsent(aClass, DependencyMap::computeNodeOf);
+    }
+
+    private static PsiClass computeNodeOf(PsiClass aClass) {
+        final PsiFile file = aClass.getNavigationElement().getContainingFile();
+        final LanguageSupport support = (file == null) ? null : LanguageSupport.forFile(file);
+        return (support == null) ? aClass : support.dependencyNodeOf(aClass);
     }
 
     private void addDependency(@NotNull PsiClass dependent, @NotNull PsiClass dependency) {

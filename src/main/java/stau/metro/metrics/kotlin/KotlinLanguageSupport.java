@@ -57,6 +57,12 @@ public final class KotlinLanguageSupport implements LanguageSupport {
         KotlinDependencyCollector.collect((KtFile) file, sink);
     }
 
+    /// A companion object is part of the class that declares it ([KotlinGraph#dependencyNodeOf]).
+    @Override
+    public @NotNull PsiClass dependencyNodeOf(@NotNull PsiClass aClass) {
+        return KotlinGraph.dependencyNodeOf(aClass);
+    }
+
     @Override
     public @NotNull List<PsiClass> graphClasses(@NotNull PsiFile file) {
         return new ArrayList<>(KotlinGraph.nodes((KtFile) file).values());
