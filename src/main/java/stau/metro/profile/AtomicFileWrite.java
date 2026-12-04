@@ -25,7 +25,9 @@ public final class AtomicFileWrite {
         void write(@NotNull Path file) throws IOException;
     }
 
-    public static void writeAtomically(@NotNull Path target, @NotNull ContentWriter writer) throws IOException {
+    public static void writeAtomically(@NotNull Path requested, @NotNull ContentWriter writer) throws IOException {
+        // A symbolic link is followed, so that the linked file gets the content and the link stays a link
+        final Path target = Files.exists(requested) ? requested.toRealPath() : requested.toAbsolutePath();
         if (Files.isDirectory(target)) {
             // the move would replace an empty directory
             throw new FileSystemException(target.toString(), null, "Is a directory");

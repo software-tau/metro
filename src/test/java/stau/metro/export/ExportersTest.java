@@ -45,6 +45,16 @@ public class ExportersTest extends BasePlatformTestCase {
         return out.toString();
     }
 
+    public void testExportToANameWithoutDirectoryUsesTheCurrentDirectory() throws IOException {
+        final String name = "exporter-test-" + System.nanoTime() + ".csv";
+        try {
+            Exporter.exportToFile(out -> out.print("a,b"), name);
+            assertEquals("a,b", Files.readString(Path.of(name).toAbsolutePath()));
+        } finally {
+            Files.deleteIfExists(Path.of(name).toAbsolutePath());
+        }
+    }
+
     public void testCsvEscapesCarriageReturn() {
         assertEquals("\"a\rb\"", CSVExporter.escape("a\rb"));
     }

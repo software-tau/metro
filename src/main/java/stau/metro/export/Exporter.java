@@ -45,7 +45,7 @@ public interface Exporter {
      * Writes the export to the file through a temporary file, so that a failed export leaves the previous file.
      */
     static void exportToFile(@NotNull Exporter exporter, @NotNull String fileName) throws IOException {
-        AtomicFileWrite.writeAtomically(Path.of(fileName), temp -> {
+        AtomicFileWrite.writeAtomically(Path.of(fileName).toAbsolutePath(), temp -> {
             try (OutputStream out = Files.newOutputStream(temp)) {
                 export(exporter, out);
             }

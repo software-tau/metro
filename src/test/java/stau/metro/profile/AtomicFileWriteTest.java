@@ -46,7 +46,7 @@ public class AtomicFileWriteTest extends TestCase {
         final Path target = dir.resolve("mine.xml");
 
         AtomicFileWrite.writeAtomically(target, temp -> {
-            assertEquals(dir, temp.getParent());
+            assertEquals(dir.toRealPath(), temp.getParent());
             assertTrue(temp.getFileName().toString().endsWith(".tmp"));
             Files.writeString(temp, "new");
         });
@@ -100,5 +100,39 @@ public class AtomicFileWriteTest extends TestCase {
 
         assertEquals(PosixFilePermissions.toString(Files.getPosixFilePermissions(reference)),
                 PosixFilePermissions.toString(Files.getPosixFilePermissions(target)));
+    }
+
+    public void testSaveThroughASymbolicLinkWritesTheLinkedFileAndKeepsTheLink() throws IOException {
+        final Path realDir = Files.createTempDirectory("real");
+        final Path linkDir = Files.createTempDirectory("links");
+        final Path real = realDir.resolve("mine.xml");
+        Files.writeString(real, "old");
+        final Path link = linkDir.resolve("mine.xml");
+        try {
+            Files.createSymbolicLink(link, real);
+        } catch (UnsupportedOperationException | IOException | SecurityException e) {
+            // the file system or the account does not allow symbolic links
+            return;
+        }
+
+        AtomicFileWrite.writeAtomically(link, temp -> {
+            assertEquals(real.toRealPath().getParent(), temp.toRealPath().getParent());
+            Files.writeString(temp, "new");
+        });
+
+        assertTrue("the link was replaced by a regular file", Files.isSymbolicLink(link));
+        assertEquals("new", Files.readString(real));
+        assertEquals(List.of(real), listing(realDir));
+        assertEquals(List.of(link), listing(linkDir));
+    }
+
+    public void testSaveToANameWithoutDirectoryUsesTheCurrentDirectory() throws IOException {
+        final Path target = Path.of("atomic-write-test-" + System.nanoTime() + ".out");
+        try {
+            AtomicFileWrite.writeAtomically(target, temp -> Files.writeString(temp, "content"));
+            assertEquals("content", Files.readString(target.toAbsolutePath()));
+        } finally {
+            Files.deleteIfExists(target.toAbsolutePath());
+        }
     }
 }
