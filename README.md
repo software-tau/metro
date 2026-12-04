@@ -55,6 +55,10 @@ the Stau Metro tool window) to measure the whole project or a chosen scope.
   meant for scripts: stable metric identifiers, plain numbers, the thresholds applied and the severity of each value,
   and nothing that depends on the language of the IDE. Its layout is described in
   [docs/json-export.md](docs/json-export.md).
+- Export of the hot spots as issues for other tools: SARIF 2.1.0, for GitHub code scanning and the SARIF viewers, and
+  the generic format of external issues of SonarQube. Each metric beyond a threshold is an issue with the stable id of
+  the metric as its rule, its level, a message with the value and the threshold, and the file (relative to the project)
+  and the lines of its element; see [docs/issues-export.md](docs/issues-export.md).
 - A headless command for continuous integration, `idea.sh stau-metro`, that writes the results to files and fails the
   build when values go beyond the thresholds of a profile or get worse than a baseline snapshot (see
   [Use in CI](#use-in-ci)).
@@ -119,8 +123,8 @@ It needs:
 | `<project>`             | The project directory: an IntelliJ IDEA project, a Gradle build or a Maven project                      | required             |
 | `--profile <profile>`   | An included profile by id (`quick-health-check`, `complexity`, `lines-of-code`...) or by name, a user profile of the IDE configuration by name, or a profile file (`.xml`, or any path with a separator) | `quick-health-check` |
 | `--scope <scope>`       | `project`, `module:<name>` or `directory:<path>`, the path relative to the project directory            | `project`            |
-| `--output <file>`       | A file to write, repeatable; the extension gives the format: `.csv`, `.xml`, `.html` (or `.htm`), `.met` (a snapshot) | none          |
-| `--format <format>`     | `csv`, `xml`, `html` or `snapshot`, for a single `--output` whose extension is another one              | from the extension   |
+| `--output <file>`       | A file to write, repeatable; the extension gives the format: `.csv`, `.xml`, `.html` (or `.htm`), `.sarif` (the hot spots for GitHub code scanning), `.sonar.json` (the hot spots as SonarQube external issues), `.met` (a snapshot) | none          |
+| `--format <format>`     | `csv`, `xml`, `html`, `sarif`, `sonar` or `snapshot`, for a single `--output` whose extension is another one | from the extension   |
 | `--baseline <file.met>` | A snapshot to compare with: only the values that got worse than in it fail                              | none                 |
 | `--fail-on-warnings`    | Values beyond a warning threshold fail too, not only those beyond an error threshold                    | off                  |
 | `-h`, `--help`          | Prints the usage                                                                                         |                      |
@@ -240,6 +244,48 @@ profile and baseline paths with yours; without `--profile` the command uses `qui
 `--baseline` it fails on every value beyond an error threshold. To try the command from this repository, start the
 sandbox IDE with it: `JAVA_TOOL_OPTIONS=-Djava.awt.headless=true ./gradlew runIde --args="stau-metro <project> ..."`
 (Gradle then reports a non-zero exit code as a failed task).
+
+### Hot spots in GitHub code scanning
+
+With `--output <file>.sarif` the command writes the hot spots as a SARIF log, which GitHub shows as code scanning alerts
+and as annotations of the pull requests. Each metric beyond a threshold is an alert, an error or a warning, at the lines
+of its method, class or interface; the rule is the metric (`method.cc`), with its name and summary in English. The paths
+are relative to the project directory, so measure the repository root (`$GITHUB_WORKSPACE`). The hot spots of packages,
+modules and the project have no file and are left out. To upload them, give the job above the permission to write
+security events, write the SARIF file and upload it:
+
+```yaml
+jobs:
+  metrics:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      # ... checkout, JDK, IntelliJ IDEA and Stau Metro, as above
+
+      - name: Calculate the metrics
+        env:
+          IDEA_PROPERTIES: ${{ runner.temp }}/idea.properties
+          JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
+        run: |
+          "$RUNNER_TEMP/idea/bin/idea.sh" stau-metro "$GITHUB_WORKSPACE" \
+            --profile "$GITHUB_WORKSPACE/config/metrics-profile.xml" \
+            --output "$GITHUB_WORKSPACE/build/metrics/metrics.sarif" \
+            --output "$GITHUB_WORKSPACE/build/metrics/metrics.html"
+
+      - name: Upload the hot spots to code scanning
+        if: always()
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: build/metrics/metrics.sarif
+          category: stau-metro
+```
+
+`if: always()` uploads the alerts also when the command fails the build on a threshold. For SonarQube, write
+`--output build/metrics/metrics.sonar.json` and pass it to the analysis with
+`-Dsonar.externalIssuesReportPaths=build/metrics/metrics.sonar.json`. Both formats are described in
+[docs/issues-export.md](docs/issues-export.md).
 
 ## Building and testing
 

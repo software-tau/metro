@@ -1,5 +1,7 @@
 package stau.metro.cli;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.testFramework.PlatformTestUtil;
@@ -88,6 +90,41 @@ public class MetricsCommandTest extends BasePlatformTestCase {
         assertTrue(result.out(), result.out().contains(HeadlessRun.result(ExitCode.OK)));
         // a warning alone does not fail, and is not listed as a failure
         assertFalse(result.out(), result.out().contains("grade"));
+    }
+
+    // The warning of Branchy.grade (lines 8 to 15 of app/src/demo/app/Branchy.java) as a SARIF result and a SonarQube
+    // issue, with the file relative to the project directory
+    public void testWritesTheHotSpotsAsSarifAndSonarQubeIssues() throws IOException {
+        final Path out = workDir.resolve("reports");
+        final Result result = command(project.toString(), "--profile", profile(),
+                "--output", out.resolve("metrics.sarif").toString(),
+                "--output", out.resolve("metrics.sonar.json").toString());
+
+        assertEquals(result.toString(), ExitCode.OK, result.exitCode());
+        final JsonObject sarif = JsonParser.parseString(Files.readString(out.resolve("metrics.sarif")))
+                .getAsJsonObject();
+        final JsonObject run = sarif.getAsJsonArray("runs").get(0).getAsJsonObject();
+        final JsonObject grade = run.getAsJsonArray("results").get(0).getAsJsonObject();
+        assertEquals("method.cc", grade.get("ruleId").getAsString());
+        assertEquals("warning", grade.get("level").getAsString());
+        final JsonObject physical = grade.getAsJsonArray("locations").get(0).getAsJsonObject()
+                .getAsJsonObject("physicalLocation");
+        assertEquals("app/src/demo/app/Branchy.java",
+                physical.getAsJsonObject("artifactLocation").get("uri").getAsString());
+        assertEquals("%SRCROOT%", physical.getAsJsonObject("artifactLocation").get("uriBaseId").getAsString());
+        assertEquals(8, physical.getAsJsonObject("region").get("startLine").getAsInt());
+        assertEquals(15, physical.getAsJsonObject("region").get("endLine").getAsInt());
+
+        final JsonObject sonar = JsonParser.parseString(Files.readString(out.resolve("metrics.sonar.json")))
+                .getAsJsonObject();
+        final JsonObject issue = sonar.getAsJsonArray("issues").get(0).getAsJsonObject();
+        assertEquals("method.cc", issue.get("ruleId").getAsString());
+        final JsonObject location = issue.getAsJsonObject("primaryLocation");
+        assertEquals("app/src/demo/app/Branchy.java", location.get("filePath").getAsString());
+        assertEquals(8, location.getAsJsonObject("textRange").get("startLine").getAsInt());
+        assertTrue(location.get("message").getAsString(),
+                location.get("message").getAsString().startsWith("demo.app.Branchy.grade(int): "));
+        assertEquals("method.cc", sonar.getAsJsonArray("rules").get(0).getAsJsonObject().get("id").getAsString());
     }
 
     public void testWarningsFailWithTheOption() {

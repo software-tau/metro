@@ -21,26 +21,44 @@ import stau.metro.i18n.MetroBundle;
 
 import javax.swing.*;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 
 /// Asks for the choices of an export, once the file is chosen: what to write (everything, only the rows the tables
-/// show, or only the Summary), which every format offers, and, for a CSV file, the separator, the byte order mark for
-/// Excel and the line of metric identifiers. The CSV options start from the ones given, which are those of the last
-/// export; the content always starts as everything.
+/// show, or only the Summary), which every format of the results offers, and, for a CSV file, the separator, the byte
+/// order mark for Excel and the line of metric identifiers. For a JSON file it first asks which JSON to write: the
+/// results (Stau Metro JSON) or the hot spots as SonarQube external issues. The formats of issues (SARIF and SonarQube)
+/// write the hot spots only, so the content is not asked for them, and a note says what they have. The CSV options
+/// start from the ones given, which are those of the last export; the content always starts as everything.
 final class ExportDialog extends DialogWrapper {
 
+    // The layouts of a JSON file
+    private static final List<ExportFormat> JSON_LAYOUTS = List.of(ExportFormat.JSON, ExportFormat.SONAR);
+
     private final ExportFormat format;
+    private final Map<ExportFormat, JBRadioButton> layoutButtons = new EnumMap<>(ExportFormat.class);
     private final Map<ExportContent, JBRadioButton> contentButtons = new EnumMap<>(ExportContent.class);
+    private final JBLabel issuesNote = note("export.issues.note");
     private final ComboBox<CsvSeparator> separatorCombo = new ComboBox<>(CsvSeparator.values());
     private final JBCheckBox bomCheck = new JBCheckBox(MetroBundle.message("export.csv.bom"));
     private final JBCheckBox idsCheck = new JBCheckBox(MetroBundle.message("export.csv.ids"));
     private JComponent panel;
 
-    /// @param format the format of the file, which says whether the CSV options are asked
+    /// @param format the format of the file, which says whether the CSV options are asked; for a JSON file, the layout
+    ///               to start from
     /// @param initial the CSV options to start from; they are shown only for a CSV file
     ExportDialog(@Nullable Project project, @NotNull ExportFormat format, @NotNull CsvOptions initial) {
         super(project, false);
         this.format = format;
+        if (format.isJson()) {
+            final ButtonGroup layouts = new ButtonGroup();
+            for (ExportFormat layout : JSON_LAYOUTS) {
+                final JBRadioButton button = new JBRadioButton(layoutLabel(layout), layout == format);
+                button.addActionListener(event -> formatChanged());
+                layouts.add(button);
+                layoutButtons.put(layout, button);
+            }
+        }
         final ButtonGroup group = new ButtonGroup();
         for (ExportContent content : ExportContent.values()) {
             final JBRadioButton button = new JBRadioButton(label(content), content == ExportContent.ALL);
@@ -51,15 +69,27 @@ final class ExportDialog extends DialogWrapper {
         separatorCombo.setItem(initial.separator());
         bomCheck.setSelected(initial.bom());
         idsCheck.setSelected(initial.metricIds());
-        setTitle(MetroBundle.message("export.title", format.name()));
+        setTitle(MetroBundle.message("export.title", format.fileType()));
         init();
+        formatChanged();
     }
 
     @Override
     protected @NotNull JComponent createCenterPanel() {
         final FormBuilder form = FormBuilder.createFormBuilder();
+        if (format.isJson()) {
+            form.addComponent(new JBLabel(MetroBundle.message("export.json.layout")));
+            form.addComponent(layoutButtons.get(ExportFormat.JSON))
+                    .addComponentToRightColumn(note("export.json.layout.results.note"));
+            form.addComponent(layoutButtons.get(ExportFormat.SONAR))
+                    .addComponentToRightColumn(note("export.json.layout.sonar.note"));
+            form.addVerticalGap(UIUtil.DEFAULT_VGAP * 2);
+        }
         for (ExportContent content : ExportContent.values()) {
             form.addComponent(contentButtons.get(content)).addComponentToRightColumn(note(noteKey(content)));
+        }
+        if (format.isJson() || format.isIssues()) {
+            form.addVerticalGap(UIUtil.DEFAULT_VGAP).addComponent(issuesNote);
         }
         if (format == ExportFormat.CSV) {
             separatorCombo.setRenderer(new SimpleListCellRenderer<CsvSeparator>() {
@@ -87,6 +117,20 @@ final class ExportDialog extends DialogWrapper {
     // The Summary has no table, so there is no line of identifiers to add under a header
     private void contentChanged() {
         idsCheck.setEnabled(content() != ExportContent.SUMMARY);
+    }
+
+    // The issues have no content to choose: the hot spots, which the note describes
+    private void formatChanged() {
+        final boolean issues = format().isIssues();
+        for (JBRadioButton button : contentButtons.values()) {
+            button.setEnabled(!issues);
+        }
+        issuesNote.setVisible(issues);
+    }
+
+    private static @Nls String layoutLabel(ExportFormat layout) {
+        return layout == ExportFormat.SONAR
+                ? MetroBundle.message("export.json.layout.sonar") : MetroBundle.message("export.json.layout.results");
     }
 
     private static @Nls String label(ExportContent content) {
@@ -117,11 +161,27 @@ final class ExportDialog extends DialogWrapper {
 
     @Override
     public @Nullable JComponent getPreferredFocusedComponent() {
-        return contentButtons.get(content());
+        if (format.isJson()) {
+            return layoutButtons.get(format());
+        }
+        return format.isIssues() ? null : contentButtons.get(content());
     }
 
-    /// What the user chose to write.
+    /// The format to write: the one of the file, or the JSON layout chosen for a JSON file.
+    @NotNull ExportFormat format() {
+        for (Map.Entry<ExportFormat, JBRadioButton> entry : layoutButtons.entrySet()) {
+            if (entry.getValue().isSelected()) {
+                return entry.getKey();
+            }
+        }
+        return format;
+    }
+
+    /// What the user chose to write; the Summary, which has the hot spots, for a format of issues.
     @NotNull ExportContent content() {
+        if (format().isIssues()) {
+            return ExportContent.SUMMARY;
+        }
         for (Map.Entry<ExportContent, JBRadioButton> entry : contentButtons.entrySet()) {
             if (entry.getValue().isSelected()) {
                 return entry.getKey();
@@ -142,6 +202,17 @@ final class ExportDialog extends DialogWrapper {
     @TestOnly
     JBRadioButton contentButton(@NotNull ExportContent content) {
         return contentButtons.get(content);
+    }
+
+    /// The button of a JSON layout; `null` when the file is not JSON.
+    @TestOnly
+    @Nullable JBRadioButton layoutButton(@NotNull ExportFormat layout) {
+        return layoutButtons.get(layout);
+    }
+
+    @TestOnly
+    JBLabel issuesNote() {
+        return issuesNote;
     }
 
     @TestOnly

@@ -68,7 +68,7 @@ public class ExportContentTest extends BasePlatformTestCase {
     private static String text(ExportFormat format, ExportContent content, boolean onlyWarnings) {
         final MetricsRun run = sampleRun();
         final MetricsRun toExport = content.runToExport(run, profile(), null, onlyWarnings);
-        return text(format.exporter(toExport, profile(), content, CsvOptions.DEFAULT));
+        return text(format.exporter(toExport, profile(), content, CsvOptions.DEFAULT, SourceLocator.NONE));
     }
 
     // ---- what run the tables show

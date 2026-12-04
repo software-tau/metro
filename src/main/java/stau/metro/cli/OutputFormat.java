@@ -5,6 +5,9 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.export.CSVExporter;
 import stau.metro.export.HtmlExporter;
+import stau.metro.export.SarifExporter;
+import stau.metro.export.SonarIssuesExporter;
+import stau.metro.export.SourceLocator;
 import stau.metro.export.XMLExporter;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.run.MetricsRun;
@@ -24,6 +27,11 @@ public enum OutputFormat {
     XML("xml", List.of("xml")),
     /// The self-contained HTML report, coloured by the thresholds of the profile.
     HTML("html", List.of("html", "htm")),
+    /// The hot spots as a SARIF 2.1.0 log, for GitHub code scanning, with the files relative to the project directory.
+    SARIF("sarif", List.of("sarif")),
+    /// The hot spots as SonarQube external issues (`sonar.externalIssuesReportPaths`), with the files relative to the
+    /// project directory.
+    SONAR("sonar", List.of("sonar.json")),
     /// A snapshot (`.met`), which a later run takes as its `--baseline`.
     SNAPSHOT("snapshot", List.of("met"));
 
@@ -50,30 +58,38 @@ public enum OutputFormat {
         return null;
     }
 
-    /// @return the format that the extension of the file name tells, in any case, or `null`
+    /// @return the format that the extension of the file name tells, in any case, or `null`. An extension may have two
+    /// parts (`.sonar.json`); a dot in a directory name is not one.
     public static @Nullable OutputFormat forFileName(@NotNull String fileName) {
-        final int dot = fileName.lastIndexOf('.');
-        if (dot < 0 || dot < Math.max(fileName.lastIndexOf('/'), fileName.lastIndexOf('\\'))) {
-            return null;
-        }
-        final String extension = fileName.substring(dot + 1).toLowerCase(Locale.ROOT);
+        final String name = fileName.substring(Math.max(fileName.lastIndexOf('/'), fileName.lastIndexOf('\\')) + 1)
+                .toLowerCase(Locale.ROOT);
+        OutputFormat found = null;
+        int longest = 0;
+        // the longest extension that matches: .sonar.json is not taken for a plain .json
         for (OutputFormat format : values()) {
-            if (format.extensions.contains(extension)) {
-                return format;
+            for (String extension : format.extensions) {
+                if (extension.length() > longest && name.endsWith("." + extension)) {
+                    found = format;
+                    longest = extension.length();
+                }
             }
         }
-        return null;
+        return found;
     }
 
     /// Writes the run to the file, through a temporary file beside it, as the export and snapshot actions do.
     ///
-    /// @param profile the profile of the run: its thresholds colour the HTML report
-    public void write(@NotNull MetricsRun run, @NotNull MetricsProfile profile, @NotNull Path file) throws IOException {
+    /// @param profile the profile of the run: its thresholds colour the HTML report and tell the hot spots
+    /// @param locator where the elements of the run are declared, for SARIF and SonarQube
+    public void write(@NotNull MetricsRun run, @NotNull MetricsProfile profile, @NotNull SourceLocator locator,
+                      @NotNull Path file) throws IOException {
         final String fileName = file.toString();
         switch (this) {
             case CSV -> new CSVExporter(run).export(fileName);
             case XML -> new XMLExporter(run).export(fileName);
             case HTML -> new HtmlExporter(run, profile).export(fileName);
+            case SARIF -> new SarifExporter(run, profile, locator).export(fileName);
+            case SONAR -> new SonarIssuesExporter(run, profile, locator).export(fileName);
             case SNAPSHOT -> SnapshotFile.write(run, fileName);
         }
     }

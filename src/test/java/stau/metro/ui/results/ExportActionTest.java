@@ -7,6 +7,9 @@ import stau.metro.export.ExportFormat;
 import stau.metro.export.CSVExporter;
 import stau.metro.export.HtmlExporter;
 import stau.metro.export.JsonExporter;
+import stau.metro.export.SarifExporter;
+import stau.metro.export.SonarIssuesExporter;
+import stau.metro.export.SourceLocator;
 import stau.metro.export.XMLExporter;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.run.MetricsRun;
@@ -20,6 +23,8 @@ public class ExportActionTest extends TestCase {
         assertEquals("/tmp/metrics.csv", ExportAction.withExportExtension("/tmp/metrics.csv"));
         assertEquals("/tmp/metrics.html", ExportAction.withExportExtension("/tmp/metrics.html"));
         assertEquals("/tmp/metrics.json", ExportAction.withExportExtension("/tmp/metrics.json"));
+        assertEquals("/tmp/metrics.sarif", ExportAction.withExportExtension("/tmp/metrics.sarif"));
+        assertEquals("/tmp/metrics.sonar.json", ExportAction.withExportExtension("/tmp/metrics.sonar.json"));
     }
 
     public void testAddsCsvWhenTheNameHasNoSupportedExtension() {
@@ -43,16 +48,36 @@ public class ExportActionTest extends TestCase {
         assertEquals(ExportFormat.JSON, ExportFormat.of("/tmp/m.JSON"));
         assertEquals(ExportFormat.CSV, ExportFormat.of("/tmp/m.csv"));
         assertEquals(ExportFormat.CSV, ExportFormat.of("/tmp/m"));
+        assertEquals(ExportFormat.SARIF, ExportFormat.of("/tmp/m.sarif"));
+        assertEquals(ExportFormat.SARIF, ExportFormat.of("/tmp/m.SARIF"));
+        assertEquals(ExportFormat.SONAR, ExportFormat.of("/tmp/m.sonar.json"));
+        assertEquals(ExportFormat.SONAR, ExportFormat.of("/tmp/m.Sonar.JSON"));
+        assertEquals(ExportFormat.JSON, ExportFormat.of("/tmp/sonar.json/m.json"));
+        assertEquals(ExportFormat.JSON, ExportFormat.of("/tmp/mysonar.json"));
+    }
+
+    // The save dialog filters by the last extension only: .sonar.json files are among the .json ones
+    public void testTheFilterOfTheSaveDialogHasEachLastExtensionOnce() {
+        assertEquals(List.of("csv", "xml", "html", "json", "sarif"), List.of(ExportFormat.filterExtensions()));
     }
 
     public void testEachFormatHasItsExporter() {
         final MetricsRun run = new MetricsRun();
         final MetricsProfile profile = new MetricsProfile("p", List.of());
+        final SourceLocator none = SourceLocator.NONE;
         for (ExportContent content : ExportContent.values()) {
-            assertTrue(ExportFormat.HTML.exporter(run, profile, content, CsvOptions.DEFAULT) instanceof HtmlExporter);
-            assertTrue(ExportFormat.XML.exporter(run, profile, content, CsvOptions.DEFAULT) instanceof XMLExporter);
-            assertTrue(ExportFormat.JSON.exporter(run, profile, content, CsvOptions.DEFAULT) instanceof JsonExporter);
-            assertTrue(ExportFormat.CSV.exporter(run, profile, content, CsvOptions.DEFAULT) instanceof CSVExporter);
+            assertTrue(ExportFormat.HTML.exporter(run, profile, content, CsvOptions.DEFAULT, none)
+                    instanceof HtmlExporter);
+            assertTrue(ExportFormat.XML.exporter(run, profile, content, CsvOptions.DEFAULT, none)
+                    instanceof XMLExporter);
+            assertTrue(ExportFormat.JSON.exporter(run, profile, content, CsvOptions.DEFAULT, none)
+                    instanceof JsonExporter);
+            assertTrue(ExportFormat.CSV.exporter(run, profile, content, CsvOptions.DEFAULT, none)
+                    instanceof CSVExporter);
+            assertTrue(ExportFormat.SARIF.exporter(run, profile, content, CsvOptions.DEFAULT, none)
+                    instanceof SarifExporter);
+            assertTrue(ExportFormat.SONAR.exporter(run, profile, content, CsvOptions.DEFAULT, none)
+                    instanceof SonarIssuesExporter);
         }
     }
 }

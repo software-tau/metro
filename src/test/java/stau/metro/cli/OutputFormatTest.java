@@ -19,6 +19,18 @@ public class OutputFormatTest extends TestCase {
         assertSame(OutputFormat.HTML, OutputFormat.forFileName("metrics.html"));
         assertSame(OutputFormat.HTML, OutputFormat.forFileName("metrics.htm"));
         assertSame(OutputFormat.SNAPSHOT, OutputFormat.forFileName("C:\\ci\\baseline.met"));
+        assertSame(OutputFormat.SARIF, OutputFormat.forFileName("build/metrics.sarif"));
+        assertSame(OutputFormat.SONAR, OutputFormat.forFileName("build/metrics.sonar.json"));
+        assertSame(OutputFormat.SONAR, OutputFormat.forFileName("build/metrics.Sonar.JSON"));
+    }
+
+    // A plain .json file is not the SonarQube issues: the name of the format says what it is
+    public void testOnlyTheWholeDoubleExtensionTellsSonarQube() {
+        assertNull(OutputFormat.forFileName("metrics.json"));
+        assertNull(OutputFormat.forFileName("mysonar.json"));
+        assertNull(OutputFormat.forFileName("build/x.sonar.json/metrics"));
+        assertSame(OutputFormat.SONAR, OutputFormat.named("sonar"));
+        assertSame(OutputFormat.SARIF, OutputFormat.named("SARIF"));
     }
 
     public void testNoExtensionTellsNothing() {

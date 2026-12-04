@@ -162,3 +162,6 @@ For `summary`:
   `severity`) with a `CROSSING` for each crossing (`id`, `abbreviation`, `value`, `severity`, `side`, `limit` and
   `excess`). The numbers are written as the `value` of a `VALUE` is.
 - **HTML**: the Summary section and no tables; for `shown-rows`, the tables and no Summary. The header says which.
+
+The hot spots can also be written as issues for other tools, in SARIF or in the format of SonarQube: see
+[issues-export.md](issues-export.md).

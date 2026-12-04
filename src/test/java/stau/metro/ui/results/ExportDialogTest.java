@@ -49,8 +49,11 @@ public class ExportDialogTest extends BasePlatformTestCase {
         assertEquals(new CsvOptions(CsvSeparator.TAB, true, false), dialog.options());
     }
 
-    public void testEveryFormatOffersEverythingTheRowsShownAndTheSummary() {
+    public void testEveryFormatOfTheResultsOffersEverythingTheRowsShownAndTheSummary() {
         for (ExportFormat format : ExportFormat.values()) {
+            if (format.isIssues()) {
+                continue;
+            }
             final ExportDialog shown = new ExportDialog(getProject(), format, CsvOptions.DEFAULT);
             try {
                 assertEquals(format.name(), ExportContent.ALL, shown.content());
@@ -67,6 +70,98 @@ public class ExportDialogTest extends BasePlatformTestCase {
                 Disposer.dispose(shown.getDisposable());
             }
         }
+    }
+
+    // SARIF and SonarQube write the hot spots: there is no content to choose, and a note says what they have
+    public void testTheFormatsOfIssuesAskForNoContent() {
+        dialog = new ExportDialog(getProject(), ExportFormat.SARIF, CsvOptions.DEFAULT);
+
+        for (ExportContent content : ExportContent.values()) {
+            assertFalse(content.name(), dialog.contentButton(content).isEnabled());
+        }
+        assertEquals(ExportContent.SUMMARY, dialog.content());
+        assertEquals(ExportFormat.SARIF, dialog.format());
+        assertTrue(isShowing(dialog.panel(), dialog.issuesNote()));
+        assertTrue(dialog.issuesNote().isVisible());
+        assertNull(dialog.layoutButton(ExportFormat.SONAR));
+        assertFalse(isShowing(dialog.panel(), dialog.bomCheck()));
+    }
+
+    // A JSON file can be the results or the SonarQube issues; the dialog asks which
+    public void testAJsonFileOffersTheResultsOrTheSonarQubeIssues() {
+        dialog = new ExportDialog(getProject(), ExportFormat.JSON, CsvOptions.DEFAULT);
+        assertEquals(ExportFormat.JSON, dialog.format());
+        assertTrue(dialog.layoutButton(ExportFormat.JSON).isSelected());
+        assertTrue(dialog.contentButton(ExportContent.SHOWN_ROWS).isEnabled());
+        assertFalse(dialog.issuesNote().isVisible());
+
+        dialog.contentButton(ExportContent.SHOWN_ROWS).doClick();
+        dialog.layoutButton(ExportFormat.SONAR).doClick();
+
+        assertEquals(ExportFormat.SONAR, dialog.format());
+        assertEquals(ExportContent.SUMMARY, dialog.content());
+        assertFalse(dialog.contentButton(ExportContent.SHOWN_ROWS).isEnabled());
+        assertTrue(dialog.issuesNote().isVisible());
+
+        dialog.layoutButton(ExportFormat.JSON).doClick();
+
+        assertEquals(ExportFormat.JSON, dialog.format());
+        assertEquals(ExportContent.SHOWN_ROWS, dialog.content());
+        assertTrue(dialog.contentButton(ExportContent.SHOWN_ROWS).isEnabled());
+    }
+
+    public void testASonarJsonFileStartsAsTheSonarQubeIssues() {
+        dialog = new ExportDialog(getProject(), ExportFormat.SONAR, CsvOptions.DEFAULT);
+
+        assertEquals(ExportFormat.SONAR, dialog.format());
+        assertTrue(dialog.layoutButton(ExportFormat.SONAR).isSelected());
+        assertFalse(dialog.layoutButton(ExportFormat.JSON).isSelected());
+        assertEquals(ExportContent.SUMMARY, dialog.content());
+    }
+
+    public void testOnlyAJsonFileOffersTheLayouts() {
+        for (ExportFormat format : ExportFormat.values()) {
+            final ExportDialog shown = new ExportDialog(getProject(), format, CsvOptions.DEFAULT);
+            try {
+                assertEquals(format.name(), format.isJson(), shown.layoutButton(ExportFormat.SONAR) != null);
+            } finally {
+                Disposer.dispose(shown.getDisposable());
+            }
+        }
+    }
+
+    public void testTheJsonLayoutsAreOfferedByNameInBothLanguages() {
+        assertEquals(List.of("Stau Metro JSON", "SonarQube external issues"), layoutLabels(Locale.ENGLISH));
+        assertEquals(List.of("JSON de Stau Metro", "Incidencias externas de SonarQube"),
+                layoutLabels(StauLocale.SPANISH));
+    }
+
+    private List<String> layoutLabels(Locale locale) {
+        return StauLocale.withOverride(locale, () -> {
+            final ExportDialog shown = new ExportDialog(getProject(), ExportFormat.JSON, CsvOptions.DEFAULT);
+            try {
+                return List.of(shown.layoutButton(ExportFormat.JSON).getText(),
+                        shown.layoutButton(ExportFormat.SONAR).getText());
+            } finally {
+                Disposer.dispose(shown.getDisposable());
+            }
+        });
+    }
+
+    public void testTheTitleOfAnIssuesExportNamesTheTypeOfFile() {
+        assertEquals("Export to SARIF", titleOf(ExportFormat.SARIF));
+        assertEquals("Export to JSON", titleOf(ExportFormat.SONAR));
+    }
+
+    private String titleOf(ExportFormat format) {
+        return StauLocale.withOverride(Locale.ENGLISH, () -> {
+            final ExportDialog shown = new ExportDialog(getProject(), format, CsvOptions.DEFAULT);
+            try {
+                return shown.getTitle();
+            } finally {
+                Disposer.dispose(shown.getDisposable());
+            }
+        });
     }
 
     public void testTheContentChoicesAreExclusive() {

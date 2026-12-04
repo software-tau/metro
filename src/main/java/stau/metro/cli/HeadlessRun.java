@@ -23,6 +23,8 @@ import stau.metro.baseline.Acceptances;
 import stau.metro.baseline.ProjectBaseline;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
+import stau.metro.export.PsiSourceLocator;
+import stau.metro.export.SourceLocator;
 import stau.metro.hotspots.HotSpotFinder;
 import stau.metro.hotspots.HotSpotReport;
 import stau.metro.hotspots.HotSpotTexts;
@@ -183,7 +185,7 @@ public final class HeadlessRun {
         out.println(report.hasThresholds() && !report.hotSpots().isEmpty()
                 ? HotSpotTexts.globalLine(report) : HotSpotTexts.emptySummary(report));
 
-        final boolean written = writeOutputs(run, profile, options.outputs());
+        final boolean written = writeOutputs(run, profile, locator(run, directory), options.outputs());
         final QualityGate.Verdict verdict =
                 QualityGate.judge(run, baseline, profile, options.failOnWarnings(), acceptances);
         if (verdict.accepted() > 0) {
@@ -263,9 +265,14 @@ public final class HeadlessRun {
                 : shown + MetroBundle.message("snapshot.reading.and-more", entries.size() - MAX_LISTED_IDS);
     }
 
+    // Where the elements of the run are, relative to the project directory, for SARIF and SonarQube
+    private static @NotNull SourceLocator locator(@NotNull MetricsRun run, @NotNull Path directory) {
+        return new PsiSourceLocator(run, LocalFileSystem.getInstance().findFileByNioFile(directory));
+    }
+
     /// @return whether every output was written; each failure is told on the error stream
     private boolean writeOutputs(@NotNull MetricsRun run, @NotNull MetricsProfile profile,
-                                 @NotNull List<CommandOptions.Output> outputs) {
+                                 @NotNull SourceLocator locator, @NotNull List<CommandOptions.Output> outputs) {
         boolean written = true;
         for (CommandOptions.Output output : outputs) {
             final Path file = path(output.file());
@@ -274,7 +281,7 @@ public final class HeadlessRun {
                 if (parent != null) {
                     Files.createDirectories(parent);
                 }
-                output.format().write(run, profile, file);
+                output.format().write(run, profile, locator, file);
                 out.println(MetroBundle.message("cli.report.written", file));
             } catch (IOException | RuntimeException e) {
                 LOG.warn("The headless metrics command could not write " + file, e);

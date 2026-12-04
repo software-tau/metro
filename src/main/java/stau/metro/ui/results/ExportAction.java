@@ -17,6 +17,8 @@ import org.jetbrains.annotations.Nullable;
 import stau.metro.export.CsvOptions;
 import stau.metro.export.ExportContent;
 import stau.metro.export.ExportFormat;
+import stau.metro.export.PsiSourceLocator;
+import stau.metro.export.SourceLocator;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.run.MetricsRun;
@@ -24,7 +26,6 @@ import stau.metro.settings.StauMetroConfig;
 
 import java.io.IOException;
 import java.nio.file.Path;
-import java.util.Arrays;
 import java.util.Objects;
 
 class ExportAction extends DumbAwareAction {
@@ -49,27 +50,27 @@ class ExportAction extends DumbAwareAction {
     public void actionPerformed(@NotNull AnActionEvent event) {
         final FileSaverDescriptor descriptor = new FileSaverDescriptor(
                 MetroBundle.message("ui.export.action"), MetroBundle.message("ui.export.hint"));
-        descriptor.withExtensionFilter(MetroBundle.message("export.files"),
-                Arrays.stream(ExportFormat.values()).map(ExportFormat::extension).toArray(String[]::new));
+        descriptor.withExtensionFilter(MetroBundle.message("export.files"), ExportFormat.filterExtensions());
         final VirtualFileWrapper target =
                 FileChooserFactory.getInstance().createSaveFileDialog(descriptor, project).save((Path) null, null);
         if (target == null) {
             return;
         }
         final String fileName = withExportExtension(target.getFile().getAbsolutePath());
-        final ExportFormat format = ExportFormat.of(fileName);
-        // The choices are asked for after the file, once its format is known; cancelling them cancels the export
+        // The choices are asked for after the file, once its format is known; cancelling them cancels the export. For
+        // a JSON file the dialog also asks which JSON: the export of the results or the SonarQube issues
         final StauMetroConfig config = StauMetroConfig.getInstance();
-        final ExportDialog dialog = new ExportDialog(project, format, config.lastCsvOptions());
+        final ExportDialog dialog = new ExportDialog(project, ExportFormat.of(fileName), config.lastCsvOptions());
         if (!dialog.showAndGet()) {
             return;
         }
+        final ExportFormat format = dialog.format();
         final ExportContent content = dialog.content();
         final CsvOptions csvOptions = format == ExportFormat.CSV ? dialog.options() : config.lastCsvOptions();
         if (format == ExportFormat.CSV) {
             config.rememberCsvOptions(csvOptions);
         }
-        final Request request = Request.of(view, format, content, csvOptions);
+        final Request request = Request.of(view, project, format, content, csvOptions);
         new Task.Backgroundable(project, MetroBundle.message("export.progress")) {
             private IOException failure = null;
 
@@ -102,21 +103,24 @@ class ExportAction extends DumbAwareAction {
      * @param profile    a copy of the profile of the results
      * @param snapshot   the run the results are compared with, or null
      * @param onlyWarnings whether the tables show only the rows that exceed a threshold
+     * @param locator    where the elements of the run are declared, for SARIF and SonarQube, relative to the
+     *                   directory of the project
      */
     record Request(@NotNull MetricsRun run, @NotNull MetricsProfile profile, @Nullable MetricsRun snapshot,
                    boolean onlyWarnings, @NotNull ExportFormat format, @NotNull ExportContent content,
-                   @NotNull CsvOptions csvOptions) {
+                   @NotNull CsvOptions csvOptions, @NotNull SourceLocator locator) {
 
-        static @NotNull Request of(@NotNull MetricsView view, @NotNull ExportFormat format,
+        static @NotNull Request of(@NotNull MetricsView view, @NotNull Project project, @NotNull ExportFormat format,
                                    @NotNull ExportContent content, @NotNull CsvOptions csvOptions) {
-            return new Request(view.getCurrentRun(), new MetricsProfile(view.getCurrentProfile()),
-                    view.getSnapshotRun(), view.isShowOnlyWarnings(), format, content, csvOptions);
+            final MetricsRun run = view.getCurrentRun();
+            return new Request(run, new MetricsProfile(view.getCurrentProfile()), view.getSnapshotRun(),
+                    view.isShowOnlyWarnings(), format, content, csvOptions, PsiSourceLocator.of(project, run));
         }
 
         /** Picks the rows the tables show, if that is what is asked for, and writes the file */
         void writeTo(@NotNull String fileName) throws IOException {
             final MetricsRun toExport = content.runToExport(run, profile, snapshot, onlyWarnings);
-            format.exporter(toExport, profile, content, csvOptions).export(fileName);
+            format.exporter(toExport, profile, content, csvOptions, locator).export(fileName);
         }
     }
 

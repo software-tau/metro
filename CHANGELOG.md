@@ -23,6 +23,16 @@
   The acceptances are stored in `.idea/stau-metro-baseline.xml`, sorted by element and metric, to be shared through
   version control, and the headless command respects them. An element is matched by the key of its row, so a renamed
   or moved one shows up again. The cells of the tables and the exports are unchanged.
+- Export of the hot spots as issues: SARIF 2.1.0 (`.sarif`), for GitHub code scanning and the SARIF viewers, and the
+  generic format of external issues of SonarQube (`.sonar.json`, or a `.json` file for which the export dialog is told
+  so), for `sonar.externalIssuesReportPaths`. Each metric of a hot spot is an issue whose rule is the metric, with its
+  stable id and its name and summary in English, whatever the language of the IDE; its level is warning or error (in
+  SonarQube, the severity of the rule: high when one of its issues is an error); its message has the value and the
+  threshold; and its place is the file, relative to the project directory (SARIF: base `%SRCROOT%`), and the lines of
+  the method, class or interface. The hot spots of packages, modules, file types and the project have no file and are
+  left out. Both are in **Export Results...** and in the headless command (`--output metrics.sarif`,
+  `--output metrics.sonar.json`, `--format sarif`, `--format sonar`). The README has a GitHub Actions job that uploads
+  the SARIF file to code scanning; the formats are described in `docs/issues-export.md`.
 - Export of the results to JSON, for scripts: a `format` member with the name and the version of the layout, the run
   (project, scope, profile, date, plugin version and the metrics that are partial or failed), every metric with its
   stable id, level and the thresholds applied, every value as a plain number with its severity, and the hot spots. It

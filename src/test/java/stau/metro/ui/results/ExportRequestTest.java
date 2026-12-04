@@ -18,6 +18,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /// What the export writes of the results a view shows, with the filter of the tables on and off, for every format.
@@ -43,10 +44,16 @@ public class ExportRequestTest extends MetricsViewTestCase {
         return view;
     }
 
-    private static String export(MetricsView view, ExportFormat format, ExportContent content) throws IOException {
+    // The formats of the results; SARIF and SonarQube write the hot spots of the code, which this run has none of
+    private static List<ExportFormat> resultFormats() {
+        return Arrays.stream(ExportFormat.values()).filter(format -> !format.isIssues()).toList();
+    }
+
+    private String export(MetricsView view, ExportFormat format, ExportContent content) throws IOException {
         final Path target = Files.createTempFile("export", "." + format.extension());
         try {
-            ExportAction.Request.of(view, format, content, CsvOptions.DEFAULT).writeTo(target.toString());
+            ExportAction.Request.of(view, getProject(), format, content, CsvOptions.DEFAULT)
+                    .writeTo(target.toString());
             return Files.readString(target, StandardCharsets.UTF_8);
         } finally {
             Files.delete(target);
@@ -100,7 +107,7 @@ public class ExportRequestTest extends MetricsViewTestCase {
     public void testEverythingKeepsEveryRowWithTheFilterOn() throws IOException {
         final MetricsView view = viewShowing(true);
 
-        for (ExportFormat format : ExportFormat.values()) {
+        for (ExportFormat format : resultFormats()) {
             final String text = export(view, format, ExportContent.ALL);
             assertTrue(format + text, text.contains("A.ok()"));
             assertTrue(format + text, text.contains("A.bad()"));
@@ -108,7 +115,7 @@ public class ExportRequestTest extends MetricsViewTestCase {
     }
 
     public void testTheSummaryIsTheSameWithTheFilterOnOrOff() throws IOException {
-        for (ExportFormat format : ExportFormat.values()) {
+        for (ExportFormat format : resultFormats()) {
             if (format == ExportFormat.HTML) {
                 continue;
             }
@@ -143,7 +150,7 @@ public class ExportRequestTest extends MetricsViewTestCase {
     // The view may change while the export runs in the background: the request keeps what it took
     public void testTheRequestKeepsTheStateOfTheViewWhenItWasTaken() throws IOException {
         final MetricsView view = viewShowing(false);
-        final ExportAction.Request request = ExportAction.Request.of(view, ExportFormat.JSON,
+        final ExportAction.Request request = ExportAction.Request.of(view, getProject(), ExportFormat.JSON,
                 ExportContent.SHOWN_ROWS, CsvOptions.DEFAULT);
 
         view.setShowOnlyWarnings(true);
