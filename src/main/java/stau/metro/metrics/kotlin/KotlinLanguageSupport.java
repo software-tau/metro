@@ -28,7 +28,9 @@ import java.util.List;
 
 /// The Kotlin of the JVM: a `KtFile` that is not a script and whose platform is the JVM. Code of another platform
 /// (common, JS, native) has no rows, since every platform of a multiplatform project has its own `actual class C`
-/// with the same key.
+/// with the same key. Two files of the JVM may still declare the same key (the same file in two modules, or in two
+/// JVM source sets of a multiplatform project): the run gives each declaration a row of its own, qualified with its
+/// module and, when that is not enough, its source root ([stau.metro.run.RowKeys]).
 public final class KotlinLanguageSupport implements LanguageSupport {
 
     /// A file of the Kotlin file type: any other file is no `KtFile`.

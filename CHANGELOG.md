@@ -138,7 +138,9 @@
 - Two classes, interfaces or methods with the same qualified name in different modules, or in different source roots
   of one module, no longer share a row: each has its own, named after its module (and its source root when that is
   needed), as in `com.acme.Util [app]`, in the table, the snapshot and the export. Elements without a namesake keep
-  their key, so older snapshots still compare.
+  their key, so older snapshots still compare. The same holds for Kotlin: two files with the same package and name in
+  different modules or source sets, such as `p/Extensions.kt` in two modules, no longer lose the rows of their
+  top-level functions (`p.ExtensionsKt.shout() [app]`).
 - In Kotlin, only an unqualified `field` inside an accessor counts as a backing field, not `node.field` nor a local variable or parameter called `field`.
 - TODO comments of a class or interface count only in the innermost class or interface with a row that holds them,
   so a TODO of a nested class no longer counts again in the class around it, in Java and in Kotlin. In the golden

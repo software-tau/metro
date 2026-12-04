@@ -42,6 +42,12 @@ import java.util.StringJoiner;
 ///
 /// `@file:JvmName`, `suspend`, `@JvmName`, `@JvmOverloads` and `@JvmStatic` change nothing. Names lose their
 /// backticks. Two method rows of a file with the same key get `#2`, `#3`... in document order.
+///
+/// A key names no module or source root, so two files with the same package and name (`p/Extensions.kt` in two
+/// modules, `p/Platform.kt` in two source sets) give their namesake declarations the same key. The run tells them
+/// apart, as it does for Java: it files each under the key qualified with where it is declared
+/// (`p.ExtensionsKt.f() [app]`), and the declarations without a namesake keep the key written here
+/// ([stau.metro.run.RowKeys]).
 final class KotlinKeys {
 
     private KotlinKeys() {
