@@ -55,7 +55,8 @@ public final class MetricsDisplay {
     private final Map<MetricLevel, SearchTextField> filterFields = new EnumMap<>(MetricLevel.class);
     // The component of the tab of each level: the scroll pane of its table and, below it, its footer
     private final Map<MetricLevel, JComponent> tabs = new EnumMap<>(MetricLevel.class);
-    private final JTabbedPane tabbedPane = new JTabbedPane();
+    // One row of tabs, scrolled when they do not fit, so that a narrow window does not take a row from the table
+    private final JTabbedPane tabbedPane = new JTabbedPane(SwingConstants.TOP, JTabbedPane.SCROLL_TAB_LAYOUT);
     private final UpdatingLayer updatingLayer = new UpdatingLayer();
     private final JLayer<JComponent> layer = new JLayer<>(tabbedPane, updatingLayer);
     // Accept... and Remove Acceptance of the Summary and of the cells

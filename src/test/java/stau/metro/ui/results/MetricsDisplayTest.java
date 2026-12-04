@@ -634,4 +634,11 @@ public class MetricsDisplayTest extends MetricsDisplayTestCase {
         display.getTabbedPane().setSelectedIndex(0);
         assertNull(display.getSelectedLevel());
     }
+
+    // MTR-8: the tabs of the results stay in one row in a narrow window, scrolled when they do not fit. The test IDE
+    // has no screen and does not lay the tabs out in rows, so the policy is what can be checked here
+    public void testTheTabsStayInOneScrolledRow() {
+        final JTabbedPane tabbedPane = new MetricsDisplay(getProject()).getTabbedPane();
+        assertEquals(JTabbedPane.SCROLL_TAB_LAYOUT, tabbedPane.getTabLayoutPolicy());
+    }
 }
