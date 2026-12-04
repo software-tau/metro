@@ -6,11 +6,13 @@ import stau.metro.i18n.MetricValueFormat;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.profile.MetricInstance;
 import stau.metro.run.MetricsResult;
+import stau.metro.ui.profile.MetricFilter;
 import javax.swing.table.AbstractTableModel;
 import java.util.List;
 
 /// The metrics whose thresholds are edited, one per row: name, abbreviation, the smallest and the largest value of the
-/// results and the thresholds in force. Read-only: the thresholds are edited below the table.
+/// results and the thresholds in force. Read-only: the thresholds are edited below the table. A filter leaves out the
+/// metrics whose name or abbreviation does not have its words; the metrics stay in the list the model was given.
 public class ThresholdTableModel extends AbstractTableModel {
 
     private static final int NAME_COLUMN = 0;
@@ -19,12 +21,28 @@ public class ThresholdTableModel extends AbstractTableModel {
     private static final int MAXIMUM_COLUMN = 3;
     private static final int COLUMNS = 5;
 
-    private final List<MetricInstance> metrics;
+    private final List<MetricInstance> all;
     private final MetricsResult result;
+    private List<MetricInstance> metrics;
 
     public ThresholdTableModel(final List<MetricInstance> metrics, final MetricsResult result) {
+        this.all = metrics;
         this.metrics = metrics;
         this.result = result;
+    }
+
+    /// Shows only the metrics whose name or abbreviation has every word of `text` (ignoring case and accents); all of
+    /// them for a blank text.
+    public void setFilter(final String text) {
+        final List<String> tokens = MetricFilter.tokenize(text);
+        metrics = tokens.isEmpty() ? all
+                : all.stream().filter(instance -> MetricFilter.acceptsName(instance.getMetric(), tokens)).toList();
+        fireTableDataChanged();
+    }
+
+    /// @return the row of the metric, or -1 when the filter leaves it out
+    public int rowOf(final MetricInstance instance) {
+        return metrics.indexOf(instance);
     }
 
     @Override

@@ -22,6 +22,7 @@ import stau.metro.profile.ThresholdSetting;
 import stau.metro.run.MetricsRun;
 import stau.metro.run.TimeStamp;
 import stau.metro.ui.thresholds.ThresholdDialog;
+import stau.metro.ui.thresholds.ThresholdEditorAccess;
 
 import javax.swing.table.TableModel;
 import java.io.File;
@@ -163,6 +164,71 @@ public class EditThresholdsActionTest extends BasePlatformTestCase {
             assertEquals(1, thresholds.getRowCount());
             assertEquals(MetricValueFormat.format(MethodMetrics.CYCLOMATIC_COMPLEXITY, 1.0), thresholds.getValueAt(0, 2));
             assertEquals(MetricValueFormat.format(MethodMetrics.CYCLOMATIC_COMPLEXITY, 25.0), thresholds.getValueAt(0, 3));
+        } finally {
+            Disposer.dispose(dialog.getDisposable());
+        }
+    }
+
+    // MTR-92: what the thresholds would flag is counted on the whole run too, whatever rows the table shows
+    public void testThePreviewCountsOnTheWholeRunWithTheFilterOn() {
+        final MetricInstance live = profile.getMetricInstance("method.cc");
+        live.setEnabled(true);
+        final MetricsRun run = new MetricsRun();
+        run.setProfileName(profile.getName());
+        run.setTimestamp(new TimeStamp());
+        run.getResults(MetricLevel.METHOD).postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "A.bad()", 25);
+        run.getResults(MetricLevel.METHOD).postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "A.ok()", 1);
+        run.getResults(MetricLevel.METHOD).postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "A.fine()", 2);
+        final MetricsView view = new MetricsView(getProject());
+        view.show(run, profile, new AnalysisScope(getProject()), true);
+        ResultsUpdates.waitForShown();
+        final MetricTableModel model =
+                (MetricTableModel) view.getMetricsDisplay().getTable(MetricLevel.METHOD).getModel();
+        assertEquals(1, model.getRowCount());
+
+        final EditThresholdsAction action = new EditThresholdsAction(view);
+        final ThresholdDialog dialog = action.createDialog(getProject(), profile,
+                List.of(new MetricInstance(live)), model);
+        try {
+            StauLocale.withOverride(Locale.ENGLISH, () -> {
+                assertEquals("1 of 3 elements exceeds the warning", ThresholdEditorAccess.warningCountText(dialog));
+                return null;
+            });
+        } finally {
+            Disposer.dispose(dialog.getDisposable());
+        }
+    }
+
+    // MTR-92: Reset All reaches every metric of the profile, and what is accepted is saved in it
+    public void testResetAllReturnsTheWholeProfileToTheCatalogOnceAccepted() throws IOException {
+        final MetricInstance cc = profile.getMetricInstance("method.cc");
+        cc.setEnabled(true);
+        cc.setThreshold(Side.ABOVE, ThresholdLevel.WARNING, new ThresholdSetting.Custom(12));
+        final MetricInstance loc = profile.getMetricInstance("class.loc");
+        loc.setThreshold(Side.ABOVE, ThresholdLevel.ERROR, new ThresholdSetting.Custom(900));
+        MetricsProfileRepository.persistProfile(profile);
+        ResultsUpdates.waitForShown();
+        final MetricsView view = showResultsOf(profile);
+        final MetricTableModel model =
+                (MetricTableModel) view.getMetricsDisplay().getTable(MetricLevel.METHOD).getModel();
+        final EditThresholdsAction action = new EditThresholdsAction(view);
+        final List<MetricInstance> shown = new ArrayList<>();
+        for (MetricInstance instance : model.getMetricInstances()) {
+            shown.add(new MetricInstance(instance));
+        }
+        final ThresholdDialog dialog = action.createDialog(getProject(), profile, shown, model);
+        try {
+            TestDialogManager.setTestDialog(message -> Messages.YES, getTestRootDisposable());
+            assertTrue(dialog.resetAll());
+            // Nothing happens to the profile until the dialog is accepted
+            assertEquals(new ThresholdSetting.Custom(12), cc.getThreshold(Side.ABOVE, ThresholdLevel.WARNING));
+
+            action.applyEdits(getProject(), profile, dialog.editedMetrics());
+            ResultsUpdates.waitForShown();
+
+            assertEquals(ThresholdSetting.INHERIT, cc.getThreshold(Side.ABOVE, ThresholdLevel.WARNING));
+            assertEquals(ThresholdSetting.INHERIT, loc.getThreshold(Side.ABOVE, ThresholdLevel.ERROR));
+            assertTrue(cc.isEnabled());
         } finally {
             Disposer.dispose(dialog.getDisposable());
         }

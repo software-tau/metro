@@ -136,7 +136,8 @@ public final class MetricsConfigurationDialog extends DialogWrapper {
         description = new JEditorPane();
         HelpPane.configure(description);
         description.addHyperlinkListener(new DescriptionHyperlinkListener());
-        editor = new ThresholdEditorPanel(this::thresholdsEdited);
+        // No run here: the preview of the editor says so
+        editor = new ThresholdEditorPanel(this::thresholdsEdited, null, getDisposable());
         tree = new MetricTree(this::shownProfile, new MetricTree.ToggleListener() {
             @Override
             public void metricToggled(@NotNull final MetricInstance instance) {
@@ -161,7 +162,7 @@ public final class MetricsConfigurationDialog extends DialogWrapper {
         final JPanel panel = new JPanel(new BorderLayout(0, JBUI.scale(8)));
         panel.add(profileRow(), BorderLayout.NORTH);
         panel.add(splitter, BorderLayout.CENTER);
-        panel.setPreferredSize(JBUI.size(900, 560));
+        panel.setPreferredSize(JBUI.size(900, 600));
 
         if (tree.getRowCount() > 0) {
             tree.setSelectionRow(0);

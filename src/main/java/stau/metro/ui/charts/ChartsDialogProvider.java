@@ -1,14 +1,17 @@
 package stau.metro.ui.charts;
 
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.DialogWrapper;
 import com.intellij.psi.SmartPsiElementPointer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.core.Metric;
+import stau.metro.i18n.MetroBundle;
 import stau.metro.ui.results.ChartData;
 import stau.metro.ui.results.ChartsProvider;
 
+import javax.swing.*;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
@@ -28,5 +31,14 @@ public final class ChartsDialogProvider implements ChartsProvider {
             @NotNull Project project, @NotNull ChartData data, @NotNull Predicate<String> navigator,
             @NotNull Function<String, @Nullable SmartPsiElementPointer<?>> pointers) {
         return new ChartsDialog(project, data, navigator, pointers);
+    }
+
+    @Override
+    public @NotNull JComponent createHistogram(@NotNull ChartData data, @NotNull Disposable parent) {
+        final Binning.Result bins = Binning.of(data.elements(), data.limits(), data.isRatio());
+        if (bins.bins().isEmpty()) {
+            return ChartTab.message(MetroBundle.message("charts.empty"));
+        }
+        return PlotRenderer.render(HistogramSpec.build(data, bins, true), parent);
     }
 }

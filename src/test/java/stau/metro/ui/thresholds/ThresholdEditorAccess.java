@@ -29,4 +29,9 @@ public final class ThresholdEditorAccess {
     public static JTextField valueField(ThresholdEditorPanel panel, Side side, ThresholdLevel level) {
         return panel.valueField(side, level);
     }
+
+    /** The line of the preview of the dialog that counts the elements beyond the warning, or null if it is hidden. */
+    public static String warningCountText(ThresholdDialog dialog) {
+        return dialog.editor().preview().warningCountText();
+    }
 }

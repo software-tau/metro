@@ -17,4 +17,21 @@ public class MetricInstanceTest extends TestCase {
         assertEquals(instance.hashCode(), sameMetric.hashCode());
         assertFalse(instance.equals(otherMetric));
     }
+
+    public void testResetThresholdsInheritsTheCatalogAndKeepsTheMetricEnabled() {
+        final MetricInstance instance = new MetricInstance(MethodMetrics.CYCLOMATIC_COMPLEXITY);
+        instance.setEnabled(true);
+        instance.setThreshold(Side.ABOVE, ThresholdLevel.WARNING, new ThresholdSetting.Custom(12));
+        instance.setThreshold(Side.ABOVE, ThresholdLevel.ERROR, ThresholdSetting.OFF);
+        instance.setThreshold(Side.BELOW, ThresholdLevel.WARNING, new ThresholdSetting.Custom(1));
+
+        instance.resetThresholds();
+
+        for (Side side : Side.values()) {
+            for (ThresholdLevel level : ThresholdLevel.values()) {
+                assertEquals(ThresholdSetting.INHERIT, instance.getThreshold(side, level));
+            }
+        }
+        assertTrue(instance.isEnabled());
+    }
 }

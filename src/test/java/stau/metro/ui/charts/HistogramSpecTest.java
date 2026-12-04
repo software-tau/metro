@@ -77,6 +77,24 @@ public class HistogramSpecTest extends BasePlatformTestCase {
         assertEquals("11–12: 5 · Warning: 3", column(rects, "tip").get(1));
     }
 
+    // MTR-92: the small histogram of the threshold editor has the bars and the lines of the limits, no counts and no legend
+    public void testTheCompactHistogramHasNoCountsAndNoLegendButKeepsTheLimitLines() {
+        final ChartData data = complexity(now(5, OK), now(12, WARNING), now(25, Severity.ERROR));
+        final Binning.Result bins = Binning.of(data.elements(), data.limits(), data.isRatio());
+
+        final Map<String, Object> full = english(() -> HistogramSpec.build(data, bins));
+        final Map<String, Object> compact = english(() -> HistogramSpec.build(data, bins, true));
+
+        assertEquals(1, layers(full, "text").stream().filter(layer -> layer.get("data") != null).count());
+        assertEquals(0, layers(compact, "text").stream().filter(layer -> layer.get("data") != null).count());
+        assertEquals(layers(full, "vline").stream().map(layer -> layer.get("xintercept")).toList(),
+                layers(compact, "vline").stream().map(layer -> layer.get("xintercept")).toList());
+        assertEquals(2, layers(compact, "vline").size());
+        assertEquals("none", SpecLookup.scale(compact, "fill").get("guide"));
+        assertNull(SpecLookup.scale(full, "fill").get("guide"));
+        assertNull(PlotRenderer.validate(compact));
+    }
+
     private static List<Object> tips(ChartData data) {
         final Map<String, Object> rects = layers(english(() -> build(data)), "rect").get(0);
         return column(rects, "tip");

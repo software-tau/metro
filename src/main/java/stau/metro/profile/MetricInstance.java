@@ -25,9 +25,7 @@ public final class MetricInstance implements Comparable<MetricInstance> {
 
     public MetricInstance(Metric metric) {
         this.metric = Objects.requireNonNull(metric);
-        for (ThresholdSetting[] row : thresholds) {
-            Arrays.fill(row, ThresholdSetting.INHERIT);
-        }
+        resetThresholds();
     }
 
     public MetricInstance(MetricInstance copy) {
@@ -40,6 +38,14 @@ public final class MetricInstance implements Comparable<MetricInstance> {
         enabled = o.enabled;
         for (int side = 0; side < thresholds.length; side++) {
             System.arraycopy(o.thresholds[side], 0, thresholds[side], 0, thresholds[side].length);
+        }
+    }
+
+    /// Makes the four thresholds inherit the catalog, as in a profile that never changed them. The metric stays as
+    /// enabled or disabled as it was.
+    public void resetThresholds() {
+        for (ThresholdSetting[] row : thresholds) {
+            Arrays.fill(row, ThresholdSetting.INHERIT);
         }
     }
 

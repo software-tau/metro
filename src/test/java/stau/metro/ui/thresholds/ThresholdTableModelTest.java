@@ -28,4 +28,25 @@ public class ThresholdTableModelTest extends BasePlatformTestCase {
         assertFalse(model.isCellEditable(0, 4));
         assertSame(instance, model.getMetricInstance(0));
     }
+
+    public void testAFilterLeavesOutTheMetricsWhoseNameOrAbbreviationDoesNotHaveItsWords() {
+        final MetricInstance cc = new MetricInstance(MethodMetrics.CYCLOMATIC_COMPLEXITY);
+        final MetricInstance loc = new MetricInstance(MethodMetrics.LINES_OF_CODE);
+        final ThresholdTableModel model = new ThresholdTableModel(List.of(cc, loc), new MetricsResult());
+        StauLocale.withOverride(Locale.ENGLISH, () -> {
+            model.setFilter("cyclomatic");
+            assertEquals(1, model.getRowCount());
+            assertSame(cc, model.getMetricInstance(0));
+            assertEquals(0, model.rowOf(cc));
+            assertEquals(-1, model.rowOf(loc));
+
+            model.setFilter("LOC");
+            assertEquals(1, model.getRowCount());
+            assertSame(loc, model.getMetricInstance(0));
+
+            model.setFilter("  ");
+            assertEquals(2, model.getRowCount());
+            return null;
+        });
+    }
 }

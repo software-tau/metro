@@ -1,6 +1,7 @@
 package stau.metro.ui.thresholds;
 
 import com.intellij.icons.AllIcons;
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.ui.ComboBox;
 import com.intellij.openapi.ui.ValidationInfo;
 import com.intellij.ui.DocumentAdapter;
@@ -20,6 +21,7 @@ import stau.metro.profile.MetricInstance;
 import stau.metro.profile.Side;
 import stau.metro.profile.ThresholdLevel;
 import stau.metro.profile.ThresholdSetting;
+import stau.metro.run.MetricsResult;
 import stau.metro.thresholds.ThresholdResolver;
 
 import javax.swing.*;
@@ -37,7 +39,8 @@ import java.util.function.Function;
 
 /**
  * Edits the four thresholds of a metric in a profile: warning and error, above and below. Each one inherits the
- * reference value of the catalog, uses its own value or is switched off.
+ * reference value of the catalog, uses its own value or is switched off. Under them, what the thresholds would flag
+ * in a run: see {@link ThresholdPreview}.
  */
 public final class ThresholdEditorPanel extends JPanel {
 
@@ -73,6 +76,7 @@ public final class ThresholdEditorPanel extends JPanel {
     private final Map<Slot, JBTextField> fields = new HashMap<>();
     private final List<JBLabel> percentLabels = new ArrayList<>();
     private final JBLabel incoherence = new JBLabel();
+    private final ThresholdPreview preview;
     // Custom texts that do not parse, per metric: they keep blocking OK and Apply after another metric is shown
     private final Map<MetricInstance, Map<Slot, String>> invalidTexts = new IdentityHashMap<>();
     // Metrics whose thresholds were changed here: if they end up contradicting themselves they block OK and Apply too
@@ -81,9 +85,20 @@ public final class ThresholdEditorPanel extends JPanel {
     private boolean editable;
     private boolean updating;
 
+    /** An editor with no run to preview the thresholds on. */
     public ThresholdEditorPanel(@NotNull Runnable onChange) {
+        this(onChange, null, null);
+    }
+
+    /**
+     * @param run    the whole run of the level of the metrics edited, which the thresholds are previewed on; null
+     *               when there is none
+     * @param parent what the preview is disposed with; needed with a run
+     */
+    public ThresholdEditorPanel(@NotNull Runnable onChange, @Nullable MetricsResult run, @Nullable Disposable parent) {
         super(new GridBagLayout());
         this.onChange = onChange;
+        preview = new ThresholdPreview(run, parent);
         final GridBagConstraints constraints = new GridBagConstraints();
         constraints.insets = JBUI.insets(2, 4);
         constraints.anchor = GridBagConstraints.WEST;
@@ -107,6 +122,11 @@ public final class ThresholdEditorPanel extends JPanel {
         incoherence.setIcon(AllIcons.General.Warning);
         incoherence.setVisible(false);
         add(incoherence, constraints);
+        constraints.gridy++;
+        constraints.weightx = 1;
+        constraints.weighty = 1;
+        constraints.fill = GridBagConstraints.BOTH;
+        add(preview, constraints);
         setMetricInstance(null, false);
     }
 
@@ -178,6 +198,12 @@ public final class ThresholdEditorPanel extends JPanel {
             updating = false;
         }
         refreshIncoherence();
+        preview.show(instance);
+    }
+
+    /** Shows the thresholds of the metric again, after they were changed from outside. */
+    public void refresh() {
+        setMetricInstance(instance, editable);
     }
 
     private void modeChanged(Slot slot) {
@@ -246,6 +272,7 @@ public final class ThresholdEditorPanel extends JPanel {
         }
         refreshInheritedValues();
         refreshIncoherence();
+        preview.thresholdsChanged();
         onChange.run();
     }
 
@@ -381,6 +408,11 @@ public final class ThresholdEditorPanel extends JPanel {
     @TestOnly
     JBTextField valueField(Side side, ThresholdLevel level) {
         return fields.get(new Slot(side, level));
+    }
+
+    @TestOnly
+    ThresholdPreview preview() {
+        return preview;
     }
 
     @TestOnly

@@ -12,16 +12,28 @@ import java.util.regex.Pattern;
 
 /// The filter of the metrics tree: every word typed must appear in the name, the abbreviation or the help of the
 /// metric, ignoring case and accents. Words in quotes are one.
-final class MetricFilter {
+public final class MetricFilter {
 
     private static final Pattern DIACRITICS = Pattern.compile("\\p{M}+");
 
     private MetricFilter() {
     }
 
-    static Predicate<Metric> matching(final String filter) {
+    public static Predicate<Metric> matching(final String filter) {
         final List<String> tokens = tokenize(filter);
         return metric -> accepts(metric, tokens);
+    }
+
+    /// Whether the name or the abbreviation of the metric has every one of the words of the filter, ignoring case
+    /// and accents: for the lists that filter by name only, not by help text.
+    public static boolean acceptsName(final Metric metric, final List<String> tokens) {
+        final String text = normalizeForSearch(metric.getDisplayName() + " " + metric.getAbbreviation());
+        for (String token : tokens) {
+            if (!text.contains(normalizeForSearch(token))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     static boolean accepts(final Metric metric, final List<String> tokens) {
@@ -45,7 +57,7 @@ final class MetricFilter {
 
     /// Splits the filter at white space; a part in single or double quotes keeps its spaces and loses the quotes
     /// (one left open runs to the end).
-    static List<String> tokenize(final CharSequence filter) {
+    public static List<String> tokenize(final CharSequence filter) {
         final List<String> tokens = new ArrayList<>();
         final StringBuilder token = new StringBuilder();
         char quote = 0;

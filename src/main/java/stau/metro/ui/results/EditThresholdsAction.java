@@ -75,17 +75,25 @@ class EditThresholdsAction extends DumbAwareAction {
         for (MetricInstance instance : model.getMetricInstances()) {
             edited.add(new MetricInstance(instance));
         }
-        if (createDialog(project, profile, edited, model).showAndGet()) {
-            applyEdits(project, profile, edited);
+        final ThresholdDialog dialog = createDialog(project, profile, edited, model);
+        if (dialog.showAndGet()) {
+            applyEdits(project, profile, dialog.editedMetrics());
         }
     }
 
     // The dialog shows the values of the metrics in the whole run of the level, not only in the rows the table shows
     // (the filter of "only warnings" would leave out those under the thresholds, the ones a new threshold is chosen
-    // among)
+    // among). It also takes copies of the other metrics of the profile, which it does not list but resets with the
+    // rest.
     ThresholdDialog createDialog(@NotNull final Project project, @NotNull final MetricsProfile profile,
                                  @NotNull final List<MetricInstance> edited, @NotNull final MetricTableModel model) {
-        return new ThresholdDialog(project, profile.getName(), edited, model.getScopeResults());
+        final List<MetricInstance> others = new ArrayList<>();
+        for (MetricInstance instance : profile.getMetricInstances()) {
+            if (!edited.contains(instance)) {
+                others.add(new MetricInstance(instance));
+            }
+        }
+        return new ThresholdDialog(project, profile.getName(), edited, model.getScopeResults(), others);
     }
 
     /// Puts the edited thresholds in the profile and saves it; the view refreshes when the profile is saved. If the

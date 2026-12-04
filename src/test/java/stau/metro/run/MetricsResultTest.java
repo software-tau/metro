@@ -215,4 +215,17 @@ public class MetricsResultTest extends BasePlatformTestCase {
         assertEquals(4.0 / 6.0, filtered.getAverageForMetric(ratio));
         assertEquals(result.getAverageForMetric(ratio), filtered.getAverageForMetric(ratio));
     }
+
+    public void testTheValuesOfAMetricByElementLeaveOutTheRatiosOfNothing() {
+        final MetricsResult result = new MetricsResult();
+        result.postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "B.m()", 7.0);
+        result.postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "A.m()", 3.0);
+        result.postValue(MethodMetrics.LINES_OF_CODE, "A.m()", 10.0);
+        result.postValue(ClassMetrics.PERCENT_METHODS_JAVADOCED, "A", 0.0, 0.0);
+
+        assertEquals(java.util.Map.of("A.m()", 3.0, "B.m()", 7.0),
+                result.getValuesByElement(MethodMetrics.CYCLOMATIC_COMPLEXITY));
+        assertTrue(result.getValuesByElement(ClassMetrics.PERCENT_METHODS_JAVADOCED).isEmpty());
+        assertTrue(result.getValuesByElement(MethodMetrics.NUM_PARAMETERS).isEmpty());
+    }
 }

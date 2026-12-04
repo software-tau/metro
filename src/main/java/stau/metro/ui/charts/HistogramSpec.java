@@ -30,6 +30,15 @@ final class HistogramSpec {
     }
 
     static @NotNull Map<String, Object> build(@NotNull ChartData data, @NotNull Binning.Result bins) {
+        return build(data, bins, false);
+    }
+
+    /**
+     * @param compact the small histogram of the threshold editor: no count above each bar and no legend, which the
+     *                editor tells in its own words
+     */
+    static @NotNull Map<String, Object> build(@NotNull ChartData data, @NotNull Binning.Result bins,
+                                              boolean compact) {
         final boolean percent = data.isRatio();
         final List<Object> xmin = list();
         final List<Object> xmax = list();
@@ -69,8 +78,10 @@ final class HistogramSpec {
                         "data", map("xmin", xmin, "xmax", xmax, "ymin", ymin, "ymax", ymax, "zone", zone, "tip", tip),
                         "mapping", map("xmin", "xmin", "xmax", "xmax", "ymin", "ymin", "ymax", "ymax", "fill", "zone"),
                         "color", ChartTheme.background(), "size", 0.5,
-                        "tooltips", tipTooltips()),
-                counts(map("x", countX, "y", countY, "label", countLabel), top * COUNT_GAP));
+                        "tooltips", tipTooltips()));
+        if (!compact) {
+            layers.add(counts(map("x", countX, "y", countY, "label", countLabel), top * COUNT_GAP));
+        }
         // The axis follows the data: a limit far from it is shown at the edge, not by stretching the axis
         final double xMin = bins.min();
         final double xMax = bins.max();
@@ -80,7 +91,7 @@ final class HistogramSpec {
                 scale("x", ChartTexts.axisTitle(data.metric()),
                         AxisTicks.of(xMin, xMax, X_TICKS, bins.integral(), percent)),
                 countScale(ChartTexts.elements(data.metric().getLevel()), top * HEADROOM),
-                fill(presentZones(data))));
+                fill(presentZones(data), compact)));
     }
 
     private static Set<Severity> presentZones(ChartData data) {
@@ -95,7 +106,7 @@ final class HistogramSpec {
     }
 
     // The colours stay those of the three zones; only the legend (breaks and labels) is limited to the present ones.
-    private static Map<String, Object> fill(Set<Severity> present) {
+    private static Map<String, Object> fill(Set<Severity> present, boolean compact) {
         if (present.isEmpty()) {
             return map("aesthetic", "fill", "name", "", "values", list(ChartTheme.zoneHex(Severity.NONE)),
                     "limits", list(Severity.NONE.name()), "guide", "none");
@@ -112,8 +123,12 @@ final class HistogramSpec {
                 labels.add(ChartTexts.zone(severity));
             }
         }
-        return map("aesthetic", "fill", "name", "", "values", values, "limits", limits, "breaks", breaks,
-                "labels", labels);
+        final Map<String, Object> scale = map("aesthetic", "fill", "name", "", "values", values, "limits", limits,
+                "breaks", breaks, "labels", labels);
+        if (compact) {
+            scale.put("guide", "none");
+        }
+        return scale;
     }
 
     private static String tip(String range, Severity zone, int count, int binTotal) {

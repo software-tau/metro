@@ -96,6 +96,13 @@
   method row. They are in the full profile and in the Complexity profile, with help in English and Spanish. The classes
   have default thresholds of this plugin, with no published reference: 40 and 80 for the total, 4 and 8 for the
   average, and 15 and 25 for the maximum, the limits of the cognitive complexity of a method.
+- The threshold editor of the results previews the thresholds on the whole run, not on the rows the table shows: a
+  small histogram of the values with a line at the warning and error limits that moves as you edit them (where the
+  IDE has the charts module), and how many elements exceed the warning and the error, which updates as you type.
+  Without a run, the space of the histogram says so.
+- The list of metrics of the threshold editor can be filtered by name or abbreviation.
+- **Reset All** in the threshold editor returns every threshold of the profile to the catalog value, after asking;
+  Cancel in the editor undoes it.
 
 ### Changed
 

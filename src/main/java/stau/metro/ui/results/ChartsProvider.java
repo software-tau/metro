@@ -1,5 +1,6 @@
 package stau.metro.ui.results;
 
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.extensions.ExtensionPointName;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.DialogWrapper;
@@ -8,6 +9,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.core.Metric;
 
+import javax.swing.*;
 import java.util.List;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -45,4 +47,12 @@ public interface ChartsProvider {
     @NotNull DialogWrapper createDialog(@NotNull Project project, @NotNull ChartData data,
                                         @NotNull Predicate<String> navigator,
                                         @NotNull Function<String, @Nullable SmartPsiElementPointer<?>> pointers);
+
+    /**
+     * @param data   the values of the whole run of a metric, with the limits to draw (see {@link ChartData#ofValues})
+     * @param parent disposed when the component is no longer shown
+     * @return a small histogram of the values, with a line at each limit, for the threshold editor; a text instead
+     * when there is nothing to draw
+     */
+    @NotNull JComponent createHistogram(@NotNull ChartData data, @NotNull Disposable parent);
 }

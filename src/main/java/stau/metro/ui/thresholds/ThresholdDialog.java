@@ -2,40 +2,70 @@ package stau.metro.ui.thresholds;
 
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.DialogWrapper;
+import com.intellij.openapi.ui.Messages;
 import com.intellij.openapi.ui.ValidationInfo;
+import com.intellij.ui.DocumentAdapter;
 import com.intellij.ui.ScrollPaneFactory;
+import com.intellij.ui.SearchTextField;
 import com.intellij.ui.table.JBTable;
 import com.intellij.util.ui.JBUI;
 import org.jetbrains.annotations.NonNls;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.TestOnly;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.profile.MetricInstance;
 import stau.metro.run.MetricsResult;
 import javax.swing.*;
+import javax.swing.event.DocumentEvent;
 import java.awt.*;
+import java.awt.event.ActionEvent;
+import java.util.ArrayList;
 import java.util.List;
 
-/// Edits the thresholds of the metrics of a profile: a table of the metrics, with their values in the results, and
-/// under it the editor of the one selected. The instances given are edited in place; the caller keeps them only if the
-/// dialog is accepted.
+/// Edits the thresholds of the metrics of a profile: a table of the metrics, with their values in the results and a
+/// filter by name, and under it the editor of the one selected, with what its thresholds would flag in the results. A
+/// button resets every threshold of the profile to those of the catalog. The instances given are edited in place; the
+/// caller keeps them only if the dialog is accepted.
 public final class ThresholdDialog extends DialogWrapper {
 
     @NonNls
     private static final String DIMENSION_KEY = "StauMetro.ThresholdDialog";
 
+    private final Project project;
+    private final String profileName;
     private final List<MetricInstance> metrics;
+    private final List<MetricInstance> others;
     private final MetricsResult result;
     private ThresholdTableModel model;
     private ThresholdEditorPanel editor;
+    private JBTable table;
+    private SearchTextField filter;
 
     public ThresholdDialog(final Project project, final String profileName, final List<MetricInstance> metrics,
                            final MetricsResult result) {
+        this(project, profileName, metrics, result, List.of());
+    }
+
+    /// @param metrics the metrics of the table
+    /// @param others  the other metrics of the profile, which the table does not show and "Reset All" does reset
+    public ThresholdDialog(final Project project, final String profileName, final List<MetricInstance> metrics,
+                           final MetricsResult result, final List<MetricInstance> others) {
         super(project, false);
+        this.project = project;
+        this.profileName = profileName;
         this.metrics = metrics;
+        this.others = others;
         this.result = result;
         setTitle(MetroBundle.message("thresholds.for.profile", profileName));
         init();
+    }
+
+    /// @return every metric edited here, those of the table first
+    public List<MetricInstance> editedMetrics() {
+        final List<MetricInstance> all = new ArrayList<>(metrics);
+        all.addAll(others);
+        return all;
     }
 
     @Override
@@ -43,8 +73,9 @@ public final class ThresholdDialog extends DialogWrapper {
     protected JComponent createCenterPanel() {
         model = new ThresholdTableModel(metrics, result);
         // a change of the editor shows in the thresholds column
-        editor = new ThresholdEditorPanel(this::thresholdsChanged);
-        final JBTable table = new JBTable(model);
+        // The preview counts on the whole run, whatever rows the table that opened this dialog shows
+        editor = new ThresholdEditorPanel(this::thresholdsChanged, result, getDisposable());
+        table = new JBTable(model);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         table.getSelectionModel().addListSelectionListener(event -> {
             if (!event.getValueIsAdjusting()) {
@@ -52,14 +83,77 @@ public final class ThresholdDialog extends DialogWrapper {
                 editor.setMetricInstance(row < 0 ? null : model.getMetricInstance(row), row >= 0);
             }
         });
+        filter = new SearchTextField();
+        filter.getTextEditor().getAccessibleContext().setAccessibleName(MetroBundle.message("thresholds.filter.accessible"));
+        filter.getTextEditor().getEmptyText().setText(MetroBundle.message("thresholds.filter.empty"));
+        filter.addDocumentListener(new DocumentAdapter() {
+            @Override
+            protected void textChanged(@NotNull final DocumentEvent event) {
+                applyFilter(filter.getText());
+            }
+        });
+        final JPanel list = new JPanel(new BorderLayout(0, JBUI.scale(4)));
+        list.add(filter, BorderLayout.NORTH);
+        list.add(ScrollPaneFactory.createScrollPane(table), BorderLayout.CENTER);
         final JPanel panel = new JPanel(new BorderLayout(0, JBUI.scale(8)));
-        panel.add(ScrollPaneFactory.createScrollPane(table), BorderLayout.CENTER);
+        panel.add(list, BorderLayout.CENTER);
         panel.add(editor, BorderLayout.SOUTH);
-        panel.setPreferredSize(JBUI.size(720, 360));
+        panel.setPreferredSize(JBUI.size(720, 600));
         if (model.getRowCount() > 0) {
             table.setRowSelectionInterval(0, 0);
         }
         return panel;
+    }
+
+    /// Shows only the metrics whose name or abbreviation has the words of `text`. The metric selected stays selected
+    /// if it is still shown; otherwise the first one is.
+    void applyFilter(final String text) {
+        final MetricInstance selected = selectedMetric();
+        model.setFilter(text);
+        final int row = selected == null ? -1 : model.rowOf(selected);
+        if (row >= 0) {
+            table.setRowSelectionInterval(row, row);
+        } else if (model.getRowCount() > 0) {
+            table.setRowSelectionInterval(0, 0);
+        } else {
+            editor.setMetricInstance(null, false);
+        }
+    }
+
+    private @Nullable MetricInstance selectedMetric() {
+        final int row = table.getSelectedRow();
+        return row < 0 ? null : model.getMetricInstance(row);
+    }
+
+    @Override
+    protected Action @NotNull [] createLeftSideActions() {
+        return new Action[]{new AbstractAction(MetroBundle.message("thresholds.reset-all")) {
+            @Override
+            public void actionPerformed(final ActionEvent event) {
+                confirmAndResetAll();
+            }
+        }};
+    }
+
+    /// After asking, makes every threshold of every metric of the profile inherit the catalog again, and the
+    /// metrics keep their enabled flag. Cancel in the dialog undoes it, as any other edit.
+    ///
+    /// @return whether the thresholds were reset
+    boolean confirmAndResetAll() {
+        final int answer = Messages.showYesNoDialog(project,
+                MetroBundle.message("thresholds.reset-all.confirm", profileName),
+                MetroBundle.message("thresholds.reset-all.title"),
+                MetroBundle.message("thresholds.reset-all.yes"), MetroBundle.message("thresholds.reset-all.no"),
+                Messages.getQuestionIcon());
+        if (answer != Messages.YES) {
+            return false;
+        }
+        final List<MetricInstance> all = editedMetrics();
+        all.forEach(MetricInstance::resetThresholds);
+        editor.discardInvalidValues(all);
+        editor.refresh();
+        thresholdsChanged();
+        return true;
     }
 
     // Rows updated, not the whole table: that would clear the selection
@@ -78,6 +172,16 @@ public final class ThresholdDialog extends DialogWrapper {
     @Override
     protected String getDimensionServiceKey() {
         return DIMENSION_KEY;
+    }
+
+    @TestOnly
+    public void filterBy(final String text) {
+        filter.setText(text);
+    }
+
+    @TestOnly
+    public boolean resetAll() {
+        return confirmAndResetAll();
     }
 
     @TestOnly

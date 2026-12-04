@@ -218,19 +218,26 @@ public class MetricsResult {
         };
     }
 
-    // The values the metric has, leaving out the ratios of nothing
-    private List<Double> valuesOf(Metric metric) {
+    /// The values the metric has in this result, by the key of the element, in the order of its rows; the ratios of
+    /// nothing have none. A view of the whole result: it does not depend on what a table shows of it.
+    @NotNull
+    public Map<String, Double> getValuesByElement(@NotNull Metric metric) {
         final Map<String, Fraction> ofMetric = values.get(metric);
-        final List<Double> all = new ArrayList<>();
+        final Map<String, Double> byElement = new LinkedHashMap<>();
         if (ofMetric != null) {
-            for (Fraction fraction : ofMetric.values()) {
-                final Double value = fraction.value();
+            for (Map.Entry<String, Fraction> entry : ofMetric.entrySet()) {
+                final Double value = entry.getValue().value();
                 if (value != null) {
-                    all.add(value);
+                    byElement.put(entry.getKey(), value);
                 }
             }
         }
-        return all;
+        return byElement;
+    }
+
+    // The values the metric has, leaving out the ratios of nothing
+    private List<Double> valuesOf(Metric metric) {
+        return new ArrayList<>(getValuesByElement(metric).values());
     }
 
     private static double sum(List<Double> all) {
