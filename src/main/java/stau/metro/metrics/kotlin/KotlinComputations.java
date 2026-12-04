@@ -37,6 +37,7 @@ import stau.metro.core.MethodMeasure;
 import stau.metro.core.MetricLevel;
 import stau.metro.core.RunContext;
 import stau.metro.core.RunInput;
+import stau.metro.metrics.classes.AttributeUses;
 import stau.metro.metrics.classes.ClassMetrics;
 import stau.metro.metrics.dependency.DependencyMap;
 import stau.metro.metrics.dependency.InheritorMap;
@@ -54,6 +55,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -286,7 +288,13 @@ final class KotlinComputations {
             Map.entry(ClassMetrics.ACCESS_TO_FOREIGN_DATA.getId(),
                     () -> classMeasure(KotlinComputations::isMeasuredClass, KotlinForeignData::ofClass)),
             Map.entry(ClassMetrics.WEIGHT_OF_CLASS.getId(),
-                    KotlinComputations::weightOfClassMeasure));
+                    KotlinComputations::weightOfClassMeasure),
+            Map.entry(ClassMetrics.TIGHT_CLASS_COHESION.getId(),
+                    () -> cohesionMeasure(AttributeUses::tightClassCohesion)),
+            Map.entry(ClassMetrics.LOOSE_CLASS_COHESION.getId(),
+                    () -> cohesionMeasure(AttributeUses::looseClassCohesion)),
+            Map.entry(ClassMetrics.LACK_OF_COHESION_HENDERSON_SELLERS.getId(),
+                    () -> cohesionMeasure(AttributeUses::lackOfCohesionHendersonSellers)));
 
     /// The metrics of the hierarchy, which have no input of the dependency map but ask `InheritorMap`: the Java
     /// computation applied to the node of each row ([#graphMeasure]).
@@ -596,6 +604,30 @@ final class KotlinComputations {
                 if (measured.test(row.getKey())) {
                     out.value(row.getValue(), row.getKey(), value.of(row.getKey()));
                 }
+            }
+        };
+    }
+
+    /// A measure of TCC, LCC or LCOM-HS ([KotlinCohesion#uses]) for the class rows, which reports what the metric
+    /// gives, if anything. A companion object is part of its class: its row takes the value of the class.
+    private static @NotNull LanguageMeasure cohesionMeasure(@NotNull BiConsumer<AttributeUses, Measurement> metric) {
+        return (file, context, out) -> {
+            for (final Map.Entry<KtClassOrObject, String> row : FileRows.of(file, context).classes().entrySet()) {
+                final KtClassOrObject owner = KotlinGraph.ownerOf(row.getKey());
+                if (!isMeasuredClass(owner)) {
+                    continue;
+                }
+                metric.accept(KotlinCohesion.uses(owner), new Measurement() {
+                    @Override
+                    public void value(double value) {
+                        out.value(row.getValue(), row.getKey(), value);
+                    }
+
+                    @Override
+                    public void ratio(double numerator, double denominator) {
+                        out.ratio(row.getValue(), row.getKey(), numerator, denominator);
+                    }
+                });
             }
         };
     }

@@ -75,6 +75,11 @@
   Coupling Between Objects (with tests), for Java and Kotlin classes. They give both views at once, with and without
   tests; the difference is the number of test classes that use the class. For a test class they give the same value
   as the base metric, and the CBO variant has no warning or error limits.
+- Three class metrics of cohesion, for Java and Kotlin: Tight Class Cohesion (TCC) and Loose Class Cohesion (LCC)
+  of Bieman and Kang, the share of the pairs of visible methods that use a field in common, directly or through a
+  chain of methods, and the Lack of Cohesion of Methods of Henderson-Sellers (LCOM-HS), from 0 to 2. They take the
+  methods and fields of LCOM, a call of a getter or of another method of the class uses what that method uses, and a
+  class with fewer than two methods or without fields has an empty cell. TCC warns below 33%.
 
 ### Changed
 

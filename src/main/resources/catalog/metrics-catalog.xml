@@ -500,6 +500,21 @@
     <ref title="Hitz, M. and Montazeri, B. — Measuring Coupling and Cohesion In Object-Oriented Systems (ISACC 1995)" url="https://web.archive.org/web/2020id_/http://www.isys.uni-klu.ac.at/PDF/1995-0043-MHBM.pdf"/>
     <ref title="Aivosto — Project Metrics Help: cohesion metrics (LCOM4)" url="https://www.aivosto.com/project/help/pm-oo-cohesion.html"/>
   </concept>
+  <concept id="lack-of-cohesion-henderson-sellers" aspect="COHESION" direction="HIGHER_IS_WORSE">
+    <metric id="class.lcom-hs"/>
+    <ref title="Aivosto — Project Metrics Help: cohesion metrics (LCOM HS)" url="https://www.aivosto.com/project/help/pm-oo-cohesion.html"/>
+  </concept>
+  <concept id="loose-class-cohesion" aspect="COHESION" direction="HIGHER_IS_BETTER">
+    <metric id="class.lcc"/>
+    <ref title="Bieman, J.M. and Kang, B.-K. — Cohesion and Reuse in an Object-Oriented System (SSR 1995)" url="https://doi.org/10.1145/211782.211856"/>
+    <ref title="Aivosto — Project Metrics Help: cohesion metrics (TCC and LCC)" url="https://www.aivosto.com/project/help/pm-oo-cohesion.html"/>
+  </concept>
+  <concept id="tight-class-cohesion" aspect="COHESION" direction="HIGHER_IS_BETTER">
+    <metric id="class.tcc" warn="0.33"/>
+    <ref title="Bieman, J.M. and Kang, B.-K. — Cohesion and Reuse in an Object-Oriented System (SSR 1995)" url="https://doi.org/10.1145/211782.211856"/>
+    <ref title="Lanza, M. and Marinescu, R. — Object-Oriented Metrics in Practice (Springer, 2006)" url="https://doi.org/10.1007/3-540-39538-5"/>
+    <ref title="Aivosto — Project Metrics Help: cohesion metrics (TCC and LCC)" url="https://www.aivosto.com/project/help/pm-oo-cohesion.html"/>
+  </concept>
 
   <!-- INHERITANCE -->
   <concept id="attribute-inheritance-factor" aspect="INHERITANCE" direction="NEUTRAL">

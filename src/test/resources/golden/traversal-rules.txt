@@ -276,6 +276,8 @@ Class	class.jloc	tr.Locals.Level1.Level2	2.0	1.0
 Class	class.jloc	tr.Op	2.0	1.0
 Class	class.jloc	tr.Pair	0.0	1.0
 Class	class.jloc	tr.Point	1.0	1.0
+Class	class.lcc	tr.Op	0.0	1.0
+Class	class.lcc	tr.Pair	0.0	1.0
 Class	class.lcom	tr.Base	1.0	1.0
 Class	class.lcom	tr.Fields	1.0	1.0
 Class	class.lcom	tr.Impl	3.0	1.0
@@ -286,6 +288,8 @@ Class	class.lcom	tr.Locals.Level1.Level2	1.0	1.0
 Class	class.lcom	tr.Op	2.0	1.0
 Class	class.lcom	tr.Pair	2.0	1.0
 Class	class.lcom	tr.Point	1.0	1.0
+Class	class.lcom-hs	tr.Op	1.0	1.0
+Class	class.lcom-hs	tr.Pair	1.5	1.0
 Class	class.level-order	tr.Base	1.0	1.0
 Class	class.level-order	tr.Fields	1.0	1.0
 Class	class.level-order	tr.Impl	2.0	1.0
@@ -484,6 +488,8 @@ Class	class.subclasses	tr.Locals.Level1	0.0	1.0
 Class	class.subclasses	tr.Locals.Level1.Level2	0.0	1.0
 Class	class.subclasses	tr.Pair	0.0	1.0
 Class	class.subclasses	tr.Point	0.0	1.0
+Class	class.tcc	tr.Op	0.0	1.0
+Class	class.tcc	tr.Pair	0.0	1.0
 Class	class.test-assertions	tr.Base	0.0	1.0
 Class	class.test-assertions	tr.Fields	0.0	1.0
 Class	class.test-assertions	tr.Impl	0.0	1.0

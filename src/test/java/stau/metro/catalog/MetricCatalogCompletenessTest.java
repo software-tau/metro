@@ -36,7 +36,9 @@ public class MetricCatalogCompletenessTest extends BasePlatformTestCase {
             Map.entry("package.d", Thresholds.warnOnly(0.7)),
             // Lanza and Marinescu: ATFD above FEW (5), WOC below a third
             Map.entry("class.atfd", Thresholds.warnOnly(5)),
-            Map.entry("class.woc", Thresholds.warnOnly(0.33)));
+            Map.entry("class.woc", Thresholds.warnOnly(0.33)),
+            // Lanza and Marinescu's "one third" of TCC in the detection of God Classes
+            Map.entry("class.tcc", Thresholds.warnOnly(0.33)));
 
     private static final Set<String> ESSENTIAL_METRICS = Set.of(
             "method.ncloc", "method.cc", "method.cognitive-complexity", "class.wmc",

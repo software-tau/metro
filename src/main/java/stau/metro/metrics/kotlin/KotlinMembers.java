@@ -97,7 +97,7 @@ final class KotlinMembers {
 
     /// Whether the reference is the `field` identifier of an accessor: named `field`, not the selector of a
     /// qualified expression (`node.field`) and not resolving to a parameter or a local variable of that name.
-    private static boolean isBackingField(KtNameReferenceExpression reference) {
+    static boolean isBackingField(@NotNull KtNameReferenceExpression reference) {
         if (!"field".equals(reference.getReferencedName())) {
             return false;
         }

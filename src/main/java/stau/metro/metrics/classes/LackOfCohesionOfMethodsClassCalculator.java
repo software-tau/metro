@@ -22,14 +22,7 @@ class LackOfCohesionOfMethodsClassCalculator implements ClassMeasure {
         if (!ClassTraits.isMeasuredClass(aClass)) {
             return;
         }
-        final List<PsiMethod> methods = new ArrayList<>();
-        for (final PsiMethod method : ClassMembers.declaredMethods(aClass)) {
-            final PsiCodeBlock body = method.getBody();
-            if (!method.isConstructor() && !BOILERPLATE.contains(method.getName())
-                    && body != null && body.getStatementCount() > 0) {
-                methods.add(method);
-            }
-        }
+        final List<PsiMethod> methods = methods(aClass);
         final Set<PsiField> fields = new HashSet<>(Arrays.asList(aClass.getFields()));
         final int[] parent = new int[methods.size()];
         for (int i = 0; i < parent.length; i++) {
@@ -73,6 +66,20 @@ class LackOfCohesionOfMethodsClassCalculator implements ClassMeasure {
             }
         }
         out.value(clusters);
+    }
+
+    /// The methods of the class that the cohesion metrics relate: those written in it that are not constructors nor
+    /// boilerplate and have a body with some statement (an abstract or a native method has none).
+    static List<PsiMethod> methods(@NotNull PsiClass aClass) {
+        final List<PsiMethod> methods = new ArrayList<>();
+        for (final PsiMethod method : ClassMembers.declaredMethods(aClass)) {
+            final PsiCodeBlock body = method.getBody();
+            if (!method.isConstructor() && !BOILERPLATE.contains(method.getName())
+                    && body != null && body.getStatementCount() > 0) {
+                methods.add(method);
+            }
+        }
+        return methods;
     }
 
     private static int find(final int[] parent, int i) {

@@ -3,6 +3,7 @@ package stau.metro.metrics.kotlin;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiRecursiveElementWalkingVisitor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.kotlin.lexer.KtTokens;
 import org.jetbrains.kotlin.psi.KtBlockExpression;
 import org.jetbrains.kotlin.psi.KtClassOrObject;
 import org.jetbrains.kotlin.psi.KtDeclaration;
@@ -14,6 +15,7 @@ import org.jetbrains.kotlin.psi.KtObjectDeclaration;
 import org.jetbrains.kotlin.psi.KtProperty;
 import org.jetbrains.kotlin.psi.KtPropertyAccessor;
 import org.jetbrains.kotlin.psi.KtQualifiedExpression;
+import stau.metro.metrics.classes.AttributeUses;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -26,7 +28,8 @@ import java.util.Set;
 /// LCOM4 of a Kotlin class, the twin of `LackOfCohesionOfMethodsClassCalculator`, by "Cohesión" of the design.
 /// Resolves with [KotlinTargets], and not the names that [KotlinExpressions.Constants#isLocal] tells are local; the
 /// walk uses no recursion. The functions, accessors and stored properties of the companion object are those of the
-/// class, as the static members of a Java class are ([KotlinGraph#ownerOf]).
+/// class, as the static members of a Java class are ([KotlinGraph#ownerOf]). The same methods and attributes give the
+/// [AttributeUses] of TCC, LCC and LCOM-HS ([#uses]).
 final class KotlinCohesion {
 
     private static final Set<String> BOILERPLATE =
@@ -80,6 +83,71 @@ final class KotlinCohesion {
             }
         }
         return clusters;
+    }
+
+    /// What the methods of the class and of its companion object (those of [#lcom]) access and call, for TCC, LCC
+    /// and LCOM-HS: a stored property is an attribute, and naming it accesses it; naming a property whose accessors
+    /// have code calls them too, as `getFull()` does in Java, except for the `field` of an accessor, which is only its
+    /// backing field. A method is visible when neither it nor, for an accessor, its property is `private`.
+    static @NotNull AttributeUses uses(@NotNull KtClassOrObject aClass) {
+        final List<KtDeclarationWithBody> methods = methods(aClass);
+        final List<KtDeclaration> attributes = new ArrayList<>(KotlinMembers.attributes(aClass));
+        for (final KtObjectDeclaration companion : aClass.getCompanionObjects()) {
+            methods.addAll(methods(companion));
+            attributes.addAll(KotlinMembers.attributes(companion));
+        }
+        final Map<PsiElement, Integer> attributeIndices = new HashMap<>();
+        for (int i = 0; i < attributes.size(); i++) {
+            attributeIndices.put(attributes.get(i), i);
+        }
+        final Map<PsiElement, List<Integer>> methodIndices = new HashMap<>();
+        for (int i = 0; i < methods.size(); i++) {
+            final PsiElement called = methods.get(i) instanceof KtPropertyAccessor accessor
+                    ? accessor.getProperty() : methods.get(i);
+            methodIndices.computeIfAbsent(called, key -> new ArrayList<>()).add(i);
+        }
+        final AttributeUses uses = new AttributeUses(methods.size(), attributes.size());
+        for (int i = 0; i < methods.size(); i++) {
+            final KtDeclarationWithBody method = methods.get(i);
+            if (isVisible(method)) {
+                uses.visible(i);
+            }
+            final KtExpression body = method.getBodyExpression();
+            if (body == null) {
+                continue;
+            }
+            final int index = i;
+            body.accept(new PsiRecursiveElementWalkingVisitor() {
+                @Override
+                public void visitElement(@NotNull PsiElement element) {
+                    if (element instanceof KtNameReferenceExpression name && !isLocal(name)) {
+                        final boolean backingField = method instanceof KtPropertyAccessor
+                                && KotlinMembers.isBackingField(name);
+                        for (final PsiElement target : KotlinTargets.of(name)) {
+                            final Integer attribute = attributeIndices.get(target);
+                            if (attribute != null) {
+                                uses.access(index, attribute);
+                            }
+                            final List<Integer> callees = methodIndices.get(target);
+                            if (callees != null && !backingField) {
+                                callees.forEach(callee -> uses.call(index, callee));
+                            }
+                        }
+                    }
+                    super.visitElement(element);
+                }
+            });
+        }
+        return uses;
+    }
+
+    // Not private, nor the accessor of a private property
+    private static boolean isVisible(KtDeclarationWithBody method) {
+        if (method.hasModifier(KtTokens.PRIVATE_KEYWORD)) {
+            return false;
+        }
+        return !(method instanceof KtPropertyAccessor accessor
+                && accessor.getProperty().hasModifier(KtTokens.PRIVATE_KEYWORD));
     }
 
     // The method rows that the class declares that are a function or an accessor, are not boilerplate and have code;

@@ -26,7 +26,9 @@ class.interfaces-implemented	Class	NONE	false	Interfaces Implemented	IfacesImpl	
 class.javadoc-field-coverage	Class	RATIO	false	Javadoc Field Coverage	JdocFldCov	Cobertura de Javadoc en campos	JdocFldCov	PercentFieldsJavadocedClassCalculator
 class.javadoc-method-coverage	Class	RATIO	false	Javadoc Method Coverage	JdocMthCov	Cobertura de Javadoc en métodos	JdocMthCov	PercentMethodsJavadocedTypeCalculator
 class.jloc	Class	SUM	false	Javadoc Lines of Code	JLOC	Líneas de Javadoc	JLOC	JavadocLinesOfCodeTypeCalculator
+class.lcc	Class	RATIO	false	Loose Class Cohesion	LCC	Cohesión laxa de la clase	LCC	AttributeCohesionClassCalculator
 class.lcom	Class	NONE	false	Lack of Cohesion of Methods	LCOM	Falta de cohesión de los métodos	LCOM	LackOfCohesionOfMethodsClassCalculator
+class.lcom-hs	Class	NONE	false	Lack of Cohesion of Methods (Henderson-Sellers)	LCOM-HS	Falta de cohesión de los métodos (Henderson-Sellers)	LCOM-HS	AttributeCohesionClassCalculator
 class.level-order	Class	NONE	true	Level Order	LvlOrd	Orden de nivel	LvlOrd	TypeDependencyCalculator
 class.loc	Class	SUM	false	Lines of Code	LOC	Líneas de código	LOC	LinesOfCodeTypeCalculator
 class.mpc	Class	NONE	false	Message Passing Coupling	MPC	Acoplamiento por paso de mensajes	MPC	MessagePassingCouplingClassCalculator
@@ -47,6 +49,7 @@ class.queries	Class	SUM	false	Queries	Queries	Consultas	Queries	NumQueriesClassC
 class.rfc	Class	NONE	false	Response for Class	RFC	Respuesta de la clase	RFC	ResponseForClassCalculator
 class.statements	Class	SUM	false	Statements	Stmts	Sentencias	Stmts	NumStatementsClassCalculator
 class.subclasses	Class	NONE	false	Subclasses	Subclasses	Subclases	Subclasses	NumSubclassesCalculator
+class.tcc	Class	RATIO	false	Tight Class Cohesion	TCC	Cohesión estrecha de la clase	TCC	AttributeCohesionClassCalculator
 class.test-assertions	Class	SUM	false	Test Assertions	TestAsserts	Aserciones de test	TestAsserts	NumTestAssertsClassCalculator
 class.test-methods	Class	SUM	false	Test Methods	TestMethods	Métodos de test	TestMethods	NumTestMethodsClassCalculator
 class.todo-comments	Class	SUM	false	TODO Comments	TODOs	Comentarios TODO	TODOs	TodoCommentCountTypeCalculator
