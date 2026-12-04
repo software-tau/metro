@@ -491,8 +491,9 @@ public class ClassMetricValuesTest extends MetricTestCase {
         final List<PsiFile> files = List.of(myFixture.addClass(source).getContainingFile());
         final double loc = calculate(ClassMetrics.LINES_OF_CODE, files).get("A");
         final Map<String, Double> sloc = calculate(ClassMetrics.SOURCE_LINES_OF_CODE, files);
-        assertEquals(2.0, loc);
-        assertEquals(2.0, sloc.get("A"));
+        // the second line holds code of A, so it is one of its lines though the nested class starts on it
+        assertEquals(3.0, loc);
+        assertEquals(3.0, sloc.get("A"));
         assertTrue(sloc.get("A") <= loc);
         assertEquals(0.0, calculate(ClassMetrics.TRUE_COMMENT_RATIO, files).get("A"));
     }

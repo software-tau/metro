@@ -94,8 +94,9 @@ public class InterfaceMetricValuesTest extends MetricTestCase {
         final List<PsiFile> files = List.of(myFixture.addClass(source).getContainingFile());
         final double loc = calculate(InterfaceMetrics.LINES_OF_CODE, files).get("A");
         final Map<String, Double> sloc = calculate(InterfaceMetrics.SOURCE_LINES_OF_CODE, files);
-        assertEquals(2.0, loc);
-        assertEquals(2.0, sloc.get("A"));
+        // the second line holds code of A, so it is one of its lines though the nested class starts on it
+        assertEquals(3.0, loc);
+        assertEquals(3.0, sloc.get("A"));
         assertTrue(sloc.get("A") <= loc);
         assertEquals(0.0, calculate(InterfaceMetrics.TRUE_COMMENT_RATIO, files).get("A"));
     }

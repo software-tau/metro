@@ -2,12 +2,15 @@ package stau.metro.metrics.psi;
 
 import com.intellij.psi.*;
 import com.intellij.psi.util.PsiTreeUtil;
+import stau.metro.core.Metric;
 import stau.metro.metrics.classes.ClassMetrics;
+import stau.metro.metrics.methods.MethodMetrics;
 import stau.metro.metrics.project.ProjectMetrics;
 import stau.metro.testutil.MetricTestCase;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 public class LineCountsTest extends MetricTestCase {
@@ -129,5 +132,89 @@ public class LineCountsTest extends MetricTestCase {
                 assertFalse(LineCounts.textOf(e) instanceof String);
             }
         }
+    }
+
+    public void testSeveralNestedClassesOnTheLineOfTheirOuterClassLeaveItItsLine() {
+        final PsiFile file = myFixture.addClass("class A { record P(int x) {} record Q(int y) {} }")
+                .getContainingFile();
+
+        assertEquals(1.0, calculate(ClassMetrics.LINES_OF_CODE, List.of(file)).get("A"), 1e-9);
+        assertEquals(1.0, calculate(ClassMetrics.LINES_OF_CODE, List.of(file)).get("A.P"), 1e-9);
+        assertEquals(1.0, calculate(ClassMetrics.SOURCE_LINES_OF_CODE, List.of(file)).get("A"), 1e-9);
+    }
+
+    public void testANestedClassOnALineWithCodeOfTheOuterClassDoesNotTakeTheLineAway() {
+        final PsiFile file = myFixture.addClass("""
+                class A {
+                    int x; class B { int y; }
+                    int z;
+                    class C {
+                        int w;
+                    }
+                }
+                """).getContainingFile();
+
+        // the lines of A are all but the three of C
+        assertEquals(4.0, calculate(ClassMetrics.LINES_OF_CODE, List.of(file)).get("A"), 1e-9);
+        assertEquals(1.0, calculate(ClassMetrics.LINES_OF_CODE, List.of(file)).get("A.B"), 1e-9);
+        assertEquals(3.0, calculate(ClassMetrics.LINES_OF_CODE, List.of(file)).get("A.C"), 1e-9);
+    }
+
+    public void testNestedClassesThatTakeWholeLinesStillLeaveThemOut() {
+        final PsiFile file = myFixture.addClass("""
+                class A {
+                    class B {
+                        class C {
+                        }
+                    }
+                    int x;
+                }
+                """).getContainingFile();
+
+        assertEquals(3.0, calculate(ClassMetrics.LINES_OF_CODE, List.of(file)).get("A"), 1e-9);
+        assertEquals(2.0, calculate(ClassMetrics.LINES_OF_CODE, List.of(file)).get("A.B"), 1e-9);
+        assertEquals(2.0, calculate(ClassMetrics.LINES_OF_CODE, List.of(file)).get("A.B.C"), 1e-9);
+    }
+
+    public void testNoClassHasNegativeLines() {
+        final PsiFile file = myFixture.addClass(
+                "class A { class B { class C {} class D {} } class E {} enum F { X; class G {} class H {} } }")
+                .getContainingFile();
+
+        for (final Metric metric : List.of(ClassMetrics.LINES_OF_CODE, ClassMetrics.SOURCE_LINES_OF_CODE)) {
+            for (final Map.Entry<String, Double> row : calculate(metric, List.of(file)).entrySet()) {
+                assertTrue(row.getKey() + " has " + row.getValue(), row.getValue() > 0.0);
+            }
+        }
+    }
+
+    public void testRelativeLinesOfCodeOfAClassWithNestedClassesOnItsLine() {
+        final PsiFile file = myFixture.addClass("class A { void m() {} record P(int x) {} record Q(int y) {} }")
+                .getContainingFile();
+
+        final Map<String, Double> values = calculate(MethodMetrics.RELATIVE_LINES_OF_CODE, List.of(file));
+        assertEquals(1.0, values.get("A.m"), 1e-9);
+    }
+
+    public void testRelativeLinesOfCodeOfTheMethodsOfNestedClassesOnTheLineOfTheOuterClass() {
+        final PsiFile file = myFixture.addClass("""
+                class A { class B { void n() {} } class C { void p() {} }
+                    void m() {}
+                }
+                """).getContainingFile();
+
+        final Map<String, Double> values = calculate(MethodMetrics.RELATIVE_LINES_OF_CODE, List.of(file));
+        // A has 3 lines, all of them its own: the first holds code of A
+        assertEquals(1.0 / 3.0, values.get("A.m"), 1e-9);
+        assertEquals(1.0, values.get("A.B.n"), 1e-9);
+        assertEquals(1.0, values.get("A.C.p"), 1e-9);
+    }
+
+    public void testOwnLinesOfAnElementWithoutNestedElements() {
+        final PsiFile file = myFixture.addClass("class A {\n\n    int x;\n}\n").getContainingFile();
+        final PsiClass a = ((PsiJavaFile) file).getClasses()[0];
+
+        assertEquals(3, LineCounts.countLinesWithoutInnerClasses(a));
+        assertEquals(3, LineCounts.countLinesOutside(a, List.of()));
     }
 }

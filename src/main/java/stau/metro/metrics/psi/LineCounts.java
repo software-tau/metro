@@ -8,11 +8,15 @@ import com.intellij.psi.util.PsiTreeUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.BitSet;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.List;
 import java.util.function.Predicate;
 
 /// Counts lines of PSI elements: the non-blank ones, those with only comments, and the lines of the comments, plus
-/// the class-own helpers `countLinesWithoutInnerClasses`, `countOwnCommentLines` and `countOwnJavadocLines`.
+/// the class-own helpers `countLinesWithoutInnerClasses`, `countLinesOutside`, `countOwnCommentLines` and `countOwnJavadocLines`.
 public final class LineCounts {
 
     private LineCounts() {
@@ -132,13 +136,89 @@ public final class LineCounts {
         return count;
     }
 
-    /// The lines of a class that are its own: those of [#countLines(PsiElement)] minus those of its inner classes.
+    /// The lines of a class that are its own: those of [#countLinesOutside] with its inner classes as the nested
+    /// elements. A line shared with an inner class (`class A { class B {} }`) still counts for the outer class when
+    /// it holds code of it.
     public static int countLinesWithoutInnerClasses(PsiClass aClass) {
-        int lines = countLines(aClass);
-        for (PsiClass innerClass : aClass.getInnerClasses()) {
-            lines -= countLines(innerClass);
+        return countLinesOutside(aClass, List.of(aClass.getInnerClasses()));
+    }
+
+    /// The non-blank lines of `element` that are its own and not those of the `nested` elements, counted per line and
+    /// not by subtracting the total of each nested element, which takes a line shared by several of them away once
+    /// for each. A line is its own if it holds code of the element outside the nested ones, or a comment of the
+    /// element and nothing of a nested one. A line that a nested element shares with a comment of the element only
+    /// belongs to the nested element, as it does for [#countCommentOnlyLines(PsiElement, Predicate)]. A nested element
+    /// that is not inside `element` is ignored.
+    public static int countLinesOutside(@Nullable PsiElement element, @NotNull Collection<? extends PsiElement> nested) {
+        if (element == null || element instanceof PsiCompiledElement) {
+            return 0;
         }
-        return lines;
+        final TextRange range = element.getTextRange();
+        final List<TextRange> nestedRanges = new ArrayList<>();
+        if (range != null) {
+            for (final PsiElement n : nested) {
+                final TextRange nestedRange = n.getTextRange();
+                if (!(n instanceof PsiCompiledElement) && nestedRange != null && range.contains(nestedRange)
+                        && n.getContainingFile() == element.getContainingFile()) {
+                    nestedRanges.add(nestedRange.shiftLeft(range.getStartOffset()));
+                }
+            }
+        }
+        if (nestedRanges.isEmpty()) {
+            return countLines(element);
+        }
+        final CharSequence text = textOf(element);
+        final Cover inNested = new Cover(nestedRanges);
+        final List<TextRange> commentRanges = new ArrayList<>();
+        for (final PsiComment comment : PsiTreeUtil.findChildrenOfType(element, PsiComment.class)) {
+            commentRanges.add(comment.getTextRange().shiftLeft(range.getStartOffset()));
+        }
+        final Cover inComment = new Cover(commentRanges);
+        int lines = 0;
+        boolean code = false;
+        boolean comment = false;
+        boolean nestedText = false;
+        for (int i = 0; i < text.length(); i++) {
+            final char c = text.charAt(i);
+            final boolean nestedHere = inNested.covers(i);
+            final boolean commentHere = inComment.covers(i);
+            if (c == '\n' || c == '\r') {
+                if (code || comment && !nestedText) {
+                    lines++;
+                }
+                code = false;
+                comment = false;
+                nestedText = false;
+            } else if (c != ' ' && c != '\t') {
+                if (nestedHere) {
+                    nestedText = true;
+                } else if (commentHere) {
+                    comment = true;
+                } else {
+                    code = true;
+                }
+            }
+        }
+        return code || comment && !nestedText ? lines + 1 : lines;
+    }
+
+    // Whether an offset is inside any of some ranges; asked for increasing offsets
+    private static final class Cover {
+        private final List<TextRange> ranges;
+        private int next = 0;
+        private int end = -1;
+
+        Cover(List<TextRange> ranges) {
+            this.ranges = ranges;
+            ranges.sort(Comparator.comparingInt(TextRange::getStartOffset));
+        }
+
+        boolean covers(int offset) {
+            while (next < ranges.size() && ranges.get(next).getStartOffset() <= offset) {
+                end = Math.max(end, ranges.get(next++).getEndOffset());
+            }
+            return offset < end;
+        }
     }
 
     /// The lines of the comments of the code that belongs to the row of a class (see [OwnCodeVisitor]), doc comments

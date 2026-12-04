@@ -92,6 +92,10 @@
 
 ### Fixed
 
+- The lines of code of a class are no longer zero or negative when several nested classes share a line, as in
+  `class A { record P(int x) {} record Q(int y) {} }`, which now has one line. A line that holds code of the outer
+  class counts for it even if a nested class starts or ends there. When the lines of a class were zero, the relative
+  lines of code of its methods have an empty cell instead of a division by zero.
 - JUnit 5 `@ParameterizedTest`, `@RepeatedTest`, `@TestFactory`, `@TestTemplate` and annotations marked with
   `@Testable` count as tests in the test metrics.
 - The order and the widths of the columns of a results table are kept when the table shows fewer columns, for instance
