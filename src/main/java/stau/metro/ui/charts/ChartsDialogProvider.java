@@ -46,6 +46,7 @@ public final class ChartsDialogProvider implements ChartsProvider {
         if (bins.bins().isEmpty()) {
             return ChartTab.message(MetroBundle.message("charts.empty"));
         }
-        return PlotRenderer.render(HistogramSpec.build(data, bins, true), parent);
+        // The threshold editor that shows it is a modal dialog
+        return PlotRenderer.renderInModalDialog(HistogramSpec.build(data, bins, true), parent);
     }
 }

@@ -12,6 +12,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.letsPlot.awt.canvas.FontManager;
 import org.jetbrains.letsPlot.awt.plot.PlotImageExport;
+import org.jetbrains.letsPlot.awt.plot.swing.SwingPlotPanel;
 import org.jetbrains.letsPlot.commons.geometry.DoubleVector;
 import org.jetbrains.letsPlot.core.spec.config.PlotConfig;
 import org.jetbrains.letsPlot.core.util.MonolithicCommon;
@@ -21,6 +22,8 @@ import org.jetbrains.letsPlot.core.util.sizing.SizingPolicy;
 import stau.metro.i18n.MetroBundle;
 
 import javax.swing.*;
+import kotlin.Unit;
+
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
@@ -31,17 +34,19 @@ import java.util.Map;
  * fails with it, and the log gets the details.
  * <p>
  * {@code ChartPage.createPlot} takes a processed spec, and lets-plot offers no stable API to process a raw one:
- * {@code MonolithicCommon}, {@code PlotConfig}, {@code DoubleVector}, {@code SizingPolicy}, {@code PlotSvgExport}
- * and {@code PlotImageExport} are implementation classes of lets-plot, which the IDE may update with any release. Their use stays here, in the optional charts
- * module, so a change can break the charts but never the rest of the plugin: an incompatible lets-plot (a
- * {@link LinkageError}) is reported like a rejected spec, {@code verifyPlugin} flags it as a compatibility problem,
- * and the tests have lets-plot build every kind of plot of the charts on each platform line.
+ * {@code MonolithicCommon}, {@code PlotConfig}, {@code DoubleVector}, {@code SizingPolicy}, {@code PlotSvgExport},
+ * {@code PlotImageExport} and {@code SwingPlotPanel} are implementation classes of lets-plot, which the IDE may update
+ * with any release. Their use stays here, in the optional charts module, so a change can break the charts but never
+ * the rest of the plugin: an incompatible lets-plot (a {@link LinkageError}) is reported like a rejected spec,
+ * {@code verifyPlugin} flags it as a compatibility problem, and the tests have lets-plot build every kind of plot of the charts on each platform line.
  */
 public final class PlotRenderer {
 
     private static final Logger LOG = Logger.getInstance(PlotRenderer.class);
     private static final double CHECK_WIDTH = 600;
     private static final double CHECK_HEIGHT = 400;
+    // The delay lets-plot waits after a resize before it draws the plot again, as in its own Swing panels
+    private static final int REPAINT_DELAY = 300;
 
     private PlotRenderer() {
     }
@@ -56,6 +61,31 @@ public final class PlotRenderer {
                     SeriesSettingsPanel.Mode.WITHOUT_COLUMNS_LIST);
             Disposer.register(parent, page);
             final ChartPlotPanel panel = page.createPlot(processed);
+            Disposer.register(parent, panel::dispose);
+            return panel;
+        } catch (RuntimeException | LinkageError e) {
+            return failed(e.toString(), e);
+        }
+    }
+
+    /**
+     * Turns a spec into the plain Swing panel of lets-plot, for a modal dialog. The panel of {@code intellij.charts}
+     * ({@link #render}) builds its plot in a coroutine of the EDT that, from 2026.3 on, only runs outside modal
+     * dialogs: in one it stays empty. The panel of lets-plot builds the plot in the Swing event queue, which also runs
+     * there; it has the tooltips but not the toolbar of the charts.
+     */
+    public static @NotNull JComponent renderInModalDialog(@NotNull Map<String, Object> spec,
+                                                          @NotNull Disposable parent) {
+        try {
+            final Map<String, Object> processed = MonolithicCommon.INSTANCE.processRawSpecs(spec, false);
+            if (PlotConfig.Companion.isFailure(processed)) {
+                return failed(PlotConfig.Companion.getErrorMessage(processed), null);
+            }
+            final SwingPlotPanel panel = new SwingPlotPanel(processed, false, false, REPAINT_DELAY, messages -> {
+                messages.forEach(message -> LOG.info("Stau Metro chart: " + message));
+                return Unit.INSTANCE;
+            });
+            panel.setOpaque(false);
             Disposer.register(parent, panel::dispose);
             return panel;
         } catch (RuntimeException | LinkageError e) {
