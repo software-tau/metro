@@ -951,8 +951,12 @@ final class KotlinComputations {
                 final KtClassOrObject owner = KotlinRows.isInitRow(row.getKey()) ? (KtClassOrObject) row.getKey()
                         : PsiTreeUtil.getParentOfType(row.getKey(), KtClassOrObject.class, true);
                 if (owner != null) {
-                    out.ratio(row.getValue(), row.getKey(), KotlinCode.of(row.getKey()).lines(),
-                            classLines.computeIfAbsent(owner, KotlinComputations::linesWithoutInnerClasses));
+                    final int numClassLines = classLines.computeIfAbsent(owner,
+                            KotlinComputations::linesWithoutInnerClasses);
+                    // no lines of its own to divide by: the cell stays empty
+                    if (numClassLines > 0) {
+                        out.ratio(row.getValue(), row.getKey(), KotlinCode.of(row.getKey()).lines(), numClassLines);
+                    }
                 }
             }
         };
@@ -1068,13 +1072,11 @@ final class KotlinComputations {
         return KotlinRows.isInterface(aClass);
     }
 
-    // As LineCounts.countLinesWithoutInnerClasses does for Java
+    // As LineCounts.countLinesWithoutInnerClasses does for Java: counted per line and not by subtracting the lines of
+    // each inner class, which takes a line shared by several of them away once for each (`class A { object B; object
+    // C }` has one line), so it is never zero or negative for a class with code of its own
     private static int linesWithoutInnerClasses(KtClassOrObject aClass) {
-        int lines = LineCounts.countLines(aClass);
-        for (final KtClassOrObject inner : KotlinRows.innerClassesWithRow(aClass)) {
-            lines -= LineCounts.countLines(inner);
-        }
-        return lines;
+        return LineCounts.countLinesOutside(aClass, KotlinRows.innerClassesWithRow(aClass));
     }
 
     // As SourceLinesOfCodeTypeCalculator does for Java

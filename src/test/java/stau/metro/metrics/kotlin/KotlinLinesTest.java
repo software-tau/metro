@@ -1,6 +1,7 @@
 package stau.metro.metrics.kotlin;
 
 import com.intellij.psi.PsiFile;
+import stau.metro.core.Metric;
 import stau.metro.metrics.classes.ClassMetrics;
 import stau.metro.metrics.interfaces.InterfaceMetrics;
 import stau.metro.metrics.methods.MethodMetrics;
@@ -162,7 +163,84 @@ public class KotlinLinesTest extends MetricTestCase {
     public void testDocAfterCodeOnTheSameLineIsNotSubtractedFromTheOuter() {
         final PsiFile file = myFixture.addFileToProject("p/K.kt",
                 "package p\ninterface A {\n    val x: Int /** d */\n    interface I {\n    }\n}\n");
-        assertEquals(2.0, calculate(InterfaceMetrics.LINES_OF_CODE, List.of(file)).get("p.A"));
-        assertEquals(2.0, calculate(InterfaceMetrics.SOURCE_LINES_OF_CODE, List.of(file)).get("p.A"));
+        // the line of `val x` holds code of A, though the KDoc after it belongs to I: A has its three lines
+        assertEquals(3.0, calculate(InterfaceMetrics.LINES_OF_CODE, List.of(file)).get("p.A"));
+        assertEquals(3.0, calculate(InterfaceMetrics.SOURCE_LINES_OF_CODE, List.of(file)).get("p.A"));
+    }
+
+    public void testSeveralNestedObjectsOnTheLineOfTheirSealedInterfaceLeaveItItsLine() {
+        final PsiFile file = myFixture.addFileToProject("p/K.kt",
+                "package p\nsealed interface Cmd { data object Start : Cmd; data object Stop : Cmd }\n");
+        assertEquals(1.0, calculate(InterfaceMetrics.LINES_OF_CODE, List.of(file)).get("p.Cmd"), 1e-9);
+        assertEquals(1.0, calculate(InterfaceMetrics.SOURCE_LINES_OF_CODE, List.of(file)).get("p.Cmd"), 1e-9);
+        assertEquals(Map.of("p.Cmd.Start", 1.0, "p.Cmd.Stop", 1.0),
+                calculate(ClassMetrics.LINES_OF_CODE, List.of(file)));
+    }
+
+    public void testACompanionObjectOnTheLineOfItsClassLeavesItItsLine() {
+        final PsiFile file = myFixture.addFileToProject("p/K.kt",
+                "package p\nclass Foo { companion object { const val TAG = \"Foo\" } }\n");
+        final Map<String, Double> lines = calculate(ClassMetrics.LINES_OF_CODE, List.of(file));
+        assertEquals(1.0, lines.get("p.Foo"), 1e-9);
+        assertEquals(1.0, lines.get("p.Foo.Companion"), 1e-9);
+        assertEquals(1.0, calculate(ClassMetrics.SOURCE_LINES_OF_CODE, List.of(file)).get("p.Foo"), 1e-9);
+    }
+
+    public void testNestedClassesOnALineWithCodeOfTheOuterClassDoNotTakeTheLineAway() {
+        final PsiFile file = myFixture.addFileToProject("p/K.kt", """
+                package p
+                class A {
+                    val x = 1; class B { val y = 2 }; class C
+                    val z = 3
+                    class D {
+                        val w = 4
+                    }
+                }
+                """);
+        final Map<String, Double> lines = calculate(ClassMetrics.LINES_OF_CODE, List.of(file));
+        // A keeps its header, the line of x and the line of z: the three lines of D are not its own
+        assertEquals(4.0, lines.get("p.A"), 1e-9);
+        assertEquals(1.0, lines.get("p.A.B"), 1e-9);
+        assertEquals(3.0, lines.get("p.A.D"), 1e-9);
+    }
+
+    public void testNoKotlinClassOrInterfaceHasZeroOrNegativeLines() {
+        final PsiFile file = myFixture.addFileToProject("p/K.kt", """
+                package p
+                class A { class B { class C; class D }; class E; interface F { object G; object H } }
+                sealed interface Cmd { data object Start : Cmd; data object Stop : Cmd }
+                class Foo { companion object { const val TAG = "Foo" } }
+                """);
+        for (final Metric metric : List.of(ClassMetrics.LINES_OF_CODE, ClassMetrics.SOURCE_LINES_OF_CODE,
+                InterfaceMetrics.LINES_OF_CODE, InterfaceMetrics.SOURCE_LINES_OF_CODE)) {
+            for (final Map.Entry<String, Double> row : calculate(metric, List.of(file)).entrySet()) {
+                assertTrue(row.getKey() + " has " + row.getValue(), row.getValue() > 0.0);
+            }
+        }
+    }
+
+    public void testRelativeLinesOfAClassWithNestedObjectsOnItsLine() {
+        final PsiFile file = myFixture.addFileToProject("p/K.kt",
+                "package p\nclass Foo { fun m() = 1; companion object { fun make() = Foo() } }\n");
+        final Map<String, Double> values = calculate(MethodMetrics.RELATIVE_LINES_OF_CODE, List.of(file));
+        assertEquals(1.0, values.get("p.Foo.m()"), 1e-9);
+        assertEquals(1.0, values.get("p.Foo.Companion.make()"), 1e-9);
+    }
+
+    public void testCommentRatiosOfAClassWithNestedObjectsOnItsLineDoNotDivideByZeroOrANegative() {
+        final PsiFile file = myFixture.addFileToProject("p/K.kt", """
+                package p
+                sealed interface Cmd { data object Start : Cmd; data object Stop : Cmd }
+                class Foo { companion object { const val TAG = "Foo" } }
+                """);
+        for (final Metric metric : List.of(ClassMetrics.COMMENT_RATIO, ClassMetrics.TRUE_COMMENT_RATIO,
+                InterfaceMetrics.COMMENT_RATIO, InterfaceMetrics.TRUE_COMMENT_RATIO)) {
+            final Map<String, Double> values = calculate(metric, List.of(file));
+            for (final Map.Entry<String, Double> row : values.entrySet()) {
+                assertTrue(row.getKey() + " has " + row.getValue(), row.getValue() >= 0.0);
+            }
+        }
+        assertEquals(0.0, calculate(InterfaceMetrics.COMMENT_RATIO, List.of(file)).get("p.Cmd"), 1e-9);
+        assertEquals(0.0, calculate(ClassMetrics.TRUE_COMMENT_RATIO, List.of(file)).get("p.Foo"), 1e-9);
     }
 }
