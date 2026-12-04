@@ -101,7 +101,7 @@ From disk:
 2. In IntelliJ IDEA open **Settings | Plugins**, click the gear icon and choose **Install Plugin from Disk...**.
 3. Select the ZIP and restart the IDE.
 
-Use the build for your IDE line: 2026.2 (262) or 2026.3 and later (263).
+The same ZIP serves IntelliJ IDEA 2026.2 and later.
 
 ## Requirements
 
@@ -208,8 +208,8 @@ jobs:
     timeout-minutes: 30
     env:
       IDEA_VERSION: "2026.2.3"
-      # The plugin ZIP for the IDE line, stau-metro-<version>-262.zip (2026.2) or -263.zip (2026.3 and later)
-      STAU_METRO_ZIP: https://example.com/stau-metro-0.1.1-262.zip
+      # The plugin ZIP, stau-metro-<version>.zip, the same for 2026.2 and later
+      STAU_METRO_ZIP: https://example.com/stau-metro-0.1.2.zip
     steps:
       - uses: actions/checkout@v7
 
@@ -316,8 +316,8 @@ jobs:
 Continuous integration (GitHub Actions) runs `./gradlew buildPlugin test verifyPlugin -PplatformLine=<line>` for 262
 and 263 on every push to `main` and on every pull request, so a pull request shows one check per line, and uploads
 the plugin ZIPs (and, if a run fails, the test and verification reports) as artifacts. Pushing a tag `release/<version>`
-builds both ZIPs and attaches them to a draft GitHub release; it neither signs the plugin nor publishes it to
-JetBrains Marketplace.
+builds the plugin for both lines and attaches the ZIP built against 262, the one that serves 2026.2 and later, to a
+draft GitHub release; it neither signs the plugin nor publishes it to JetBrains Marketplace.
 
 Other tasks:
 

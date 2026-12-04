@@ -92,7 +92,7 @@ opened from a snapshot, which do not keep the elements of the code: export the r
       "tool": {
         "driver": {
           "name": "Stau Metro",
-          "version": "0.1.1",
+          "version": "0.1.2",
           "informationUri": "https://github.com/software-tau/metro",
           "rules": [
             {

@@ -1,6 +1,14 @@
 # Changelog
 
-## Unreleased
+## [Unreleased]
+
+### Added
+
+### Changed
+
+### Fixed
+
+## [0.1.2] - 2026-12-04
 
 ### Added
 
@@ -49,8 +57,8 @@
   value got worse than in a `--baseline` snapshot and 3 on a usage or execution error. Failed and partial metrics are
   reported as the Summary reports them. The README has a section *Use in CI* with a GitHub Actions job.
 - Continuous integration on GitHub Actions: every push to `main` and every pull request builds, tests and verifies
-  the plugin for the 262 and 263 platform lines, and a `release/<version>` tag drafts a GitHub release with both
-  plugin ZIPs.
+  the plugin for the 262 and 263 platform lines, and a `release/<version>` tag drafts a GitHub release with the
+  plugin ZIP.
 - **Measure generated code** in **Settings | Tools | Stau Metro**, off by default, includes generated code in the
   metrics.
 - **Measure Kotlin scripts (.kts)**, **Include Gradle scripts (.gradle.kts)** and **Measure Kotlin of other platforms
@@ -140,7 +148,6 @@
   thresholds or the exports.
 - **Reset Layout** forgets, for the tab and the profile, the sort, the order and widths of the columns and the hidden
   columns, and goes back to the default ones.
-
 - Three class metrics that count the test classes that the dependents, transitive dependents and coupling between
   objects (CBO) of a production class leave out: Dependents (with tests), Transitive Dependents (with tests) and
   Coupling Between Objects (with tests), for Java and Kotlin classes. They give both views at once, with and without
@@ -349,13 +356,13 @@
   `scope` only to show it; a snapshot without the identity, saved by an earlier version, is compared by the name as
   before. The format version stays 1: earlier versions skip the attribute.
 
-## 0.1.1 - 2026-12-01
+## [0.1.1] - 2026-12-01
 
 ### Changed
 
 - The plugin has its own icon, a gauge, in place of the platform template one.
 
-## 0.1.0 - 2026-11-28
+## [0.1.0] - 2026-11-28
 
 ### Added
 
@@ -367,3 +374,8 @@
 - Charts: distribution, cumulative distribution, concentration, changes since a snapshot, and a map of the code.
 - Export of the results to CSV and XML.
 - Help texts for every metric, in English and Spanish.
+
+[Unreleased]: https://github.com/software-tau/metro/compare/release/0.1.2...HEAD
+[0.1.2]: https://github.com/software-tau/metro/compare/release/0.1.1...release/0.1.2
+[0.1.1]: https://github.com/software-tau/metro/compare/release/0.1.0...release/0.1.1
+[0.1.0]: https://github.com/software-tau/metro/commits/release/0.1.0
