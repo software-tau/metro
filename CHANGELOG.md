@@ -63,6 +63,9 @@
   operands apart by their text without spaces, line breaks and comments, in Java and in Kotlin. In the golden values,
   `a.b.Y.back(X)` (`return x.total;`) and its class lose the operand `x`, which changes their Halstead measures and
   the quality criteria profiles of the method.
+- A class declared inside an anonymous or a local class is part of the class that holds them in the dependency map,
+  as it has no row of its own; Coupling factor and the Martin package metrics count it the same way. No golden value
+  changes.
 
 ## 0.1.1 - 2026-12-01
 

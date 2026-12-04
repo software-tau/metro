@@ -24,8 +24,8 @@ import java.util.Set;
 /**
  * Collects, per package, the counts behind Robert Martin's package metrics: classes, abstract classes, the distinct
  * classes of other packages that depend on the package (afferent) and the classes of the package that depend on other
- * packages (efferent). Anonymous and local classes are part of their enclosing class, and test classes are left out of
- * every count. Couplings are only collected by metrics that declare {@code DependencyMap.INPUT}.
+ * packages (efferent). Anonymous and local classes, and the classes declared inside them, are part of their enclosing
+ * class, and test classes are left out of every count. Couplings are only collected by metrics that declare {@code DependencyMap.INPUT}.
  */
 abstract class AbstractPackageCouplingCalculator extends VisitingAccumulator {
 
@@ -79,8 +79,9 @@ abstract class AbstractPackageCouplingCalculator extends VisitingAccumulator {
     }
 
     private void processClass(PsiClass aClass) {
-        // anonymous and local classes are part of their enclosing class; test classes are left out
-        if (ClassTraits.isAnonymousOrLocal(aClass) || TestSources.isTest(aClass)) {
+        // anonymous and local classes and the classes inside them are part of their enclosing class, as in the
+        // dependency map; test classes are left out
+        if (ClassTraits.isUnnamed(aClass) || TestSources.isTest(aClass)) {
             return;
         }
         final PsiPackage currentPackage = ElementLocation.packageOf(aClass);

@@ -48,9 +48,9 @@ public class DependencyCollectorTest extends MetricTestCase {
         assertEquals(Set.of("F", "B"), names(map.calculateDependencies(a)));
     }
 
-    // as HashBiMap.Inverse in Guava and CellExtractor in Commons Collections: a class declared in an anonymous class
-    // is a class of its own; only the anonymous class is part of the class that holds it
-    public void testAClassInsideAnAnonymousClassIsADependentOfItsOwn() {
+    // as HashBiMap.Inverse in Guava and CellExtractor in Commons Collections: a class declared in an anonymous or a
+    // local class has no row, so it is part of the class that holds them, as they are
+    public void testAClassInsideAnAnonymousOrALocalClassIsPartOfTheClassThatHoldsThem() {
         final DependencyMap map = mapOf("""
                 package p;
                 public class A {
@@ -58,17 +58,17 @@ public class DependencyCollectorTest extends MetricTestCase {
                         class Member { q.B b; }
                         Member member = new Member();
                     };
+                    void m() { class Local { class Deep { q.C c; } } }
                 }
-                """, "package q; public class B {}");
+                """, "package q; public class B {}", "package q; public class C {}");
         final PsiClass a = myFixture.findClass("p.A");
         final PsiClass b = myFixture.findClass("q.B");
         final PsiClass member = PsiTreeUtil.findChildrenOfType(a, PsiClass.class).stream()
                 .filter(c -> "Member".equals(c.getName())).findFirst().orElseThrow();
 
-        assertEquals(Set.of("Member"), names(map.calculateDependencies(a)));
-        assertEquals(Set.of("B"), names(map.calculateDependencies(member)));
-        assertEquals(Set.of("Member"), names(map.calculateDependents(b)));
-        assertTrue(map.isAnalysed(member));
+        assertEquals(Set.of("B", "C"), names(map.calculateDependencies(a)));
+        assertEquals(Set.of("A"), names(map.calculateDependents(b)));
+        assertFalse(map.isAnalysed(member));
     }
 
     // guard: an anonymous or local class stays part of the class that holds it

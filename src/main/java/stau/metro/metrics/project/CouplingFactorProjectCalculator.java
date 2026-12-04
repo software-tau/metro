@@ -48,8 +48,9 @@ class CouplingFactorProjectCalculator extends VisitingAccumulator {
     }
 
     private void processClass(PsiClass aClass) {
-        // the classes of the dependency map: a class inside an anonymous class is one of its own
-        if (ClassTraits.isAnonymousOrLocal(aClass)) {
+        // the classes of the dependency map: a class inside an anonymous or a local class is part of the class that
+        // holds them
+        if (ClassTraits.isUnnamed(aClass)) {
             return;
         }
         final DependencyMap map = dependencyMap();

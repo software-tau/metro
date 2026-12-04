@@ -9,9 +9,9 @@ import java.util.Deque;
 
 /// Collects the classes of a Java file and the classes they depend on into a [DependencyMap].
 ///
-/// The dependents are the classes that are not anonymous or local ([ClassTraits#isAnonymousOrLocal]): what an
-/// anonymous or a local class uses counts for the class that holds it, but a class declared inside one of them is a
-/// dependent of its own. A class depends on every other source class that its code names or uses:
+/// The dependents are the classes with a qualified name, those that have a row ([ClassTraits#isUnnamed]): what an
+/// anonymous or a local class uses counts for the class that holds it, and so does what a class declared inside one
+/// of them uses, since it has no row either. A class depends on every other source class that its code names or uses:
 ///
 /// - the types it declares: supertypes, the types of its fields, parameters, local and pattern variables, the return
 ///   types and the exceptions thrown by its methods, the bounds of its type parameters, the explicit type arguments
@@ -21,8 +21,8 @@ import java.util.Deque;
 ///   reference resolves to, of a class literal, an `instanceof`, a cast, an annotation or a record pattern, and the
 ///   functional interface of a lambda or a method reference.
 ///
-/// Compiled classes, type parameters, anonymous and local classes and the class itself are no dependencies. Imports
-/// and documentation comments name classes without using them, and add nothing.
+/// Compiled classes, type parameters, anonymous and local classes, the classes inside them and the class itself are no
+/// dependencies. Imports and documentation comments name classes without using them, and add nothing.
 ///
 /// One collector visits one file (or element); it runs inside the read action of the build of the map.
 final class DependencyCollector extends JavaRecursiveElementVisitor {
@@ -47,7 +47,7 @@ final class DependencyCollector extends JavaRecursiveElementVisitor {
             super.visitClass(aClass);
             return;
         }
-        final boolean named = !ClassTraits.isAnonymousOrLocal(aClass);
+        final boolean named = !ClassTraits.isUnnamed(aClass);
         if (named) {
             map.addNamedClass(aClass);
             namedClasses.push(aClass);

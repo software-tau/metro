@@ -340,12 +340,13 @@ public class DependencyMap implements DependencySink {
         classesByTopLevelClass.computeIfAbsent(topLevelOf(node), k -> new HashSet<>()).add(node);
     }
 
-    /// The single definition of what a use is: a class that is not compiled, anonymous or local, and whose node is
-    /// not that of the dependent ([LanguageSupport#dependencyNodeOf]). The dependency is between the nodes. For a
-    /// Java class `equals` is identity, as the check had been.
+    /// The single definition of what a use is: a class that is not compiled or unnamed (anonymous, local or declared
+    /// inside one of those: [ClassTraits#isUnnamed]), and whose node is not that of the dependent
+    /// ([LanguageSupport#dependencyNodeOf]). The dependency is between the nodes. For a Java class `equals` is
+    /// identity, as the check had been.
     @Override
     public void addUse(@NotNull PsiClass dependent, @NotNull PsiClass used) {
-        if (ClassTraits.isCompiled(used) || ClassTraits.isAnonymousOrLocal(used)) {
+        if (ClassTraits.isCompiled(used) || ClassTraits.isUnnamed(used)) {
             return;
         }
         final PsiClass dependentNode = nodeOf(dependent);
