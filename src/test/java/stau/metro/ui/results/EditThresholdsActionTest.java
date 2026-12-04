@@ -147,6 +147,7 @@ public class EditThresholdsActionTest extends BasePlatformTestCase {
         run.getResults(MetricLevel.METHOD).postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "A.ok()", 1);
         final MetricsView view = new MetricsView(getProject());
         view.show(run, profile, new AnalysisScope(getProject()), true);
+        ResultsUpdates.waitForShown();
         final MetricTableModel model =
                 (MetricTableModel) view.getMetricsDisplay().getTable(MetricLevel.METHOD).getModel();
         assertEquals(1, model.getRowCount());   // only the method over the threshold is shown

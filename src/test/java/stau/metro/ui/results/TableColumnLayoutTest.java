@@ -297,7 +297,9 @@ public class TableColumnLayoutTest extends BasePlatformTestCase {
         final int elementWidth = savedWidth("@element");
 
         display.setShowOnlyWarnings(true);
+        ResultsUpdates.waitForShown();
         display.updateMetricsResults(newRun());
+        ResultsUpdates.waitForShown();
         assertEquals(List.of("@element"), shown());
         // Whatever the table does with a table of one column: a drag, a width
         column("@element").setWidth(elementWidth + 10);
@@ -310,7 +312,9 @@ public class TableColumnLayoutTest extends BasePlatformTestCase {
         assertEquals(elementWidth + 10, savedWidth("@element"));
 
         display.setShowOnlyWarnings(false);
+        ResultsUpdates.waitForShown();
         display.updateMetricsResults(newRun());
+        ResultsUpdates.waitForShown();
         table = display.getTable(MetricLevel.METHOD);
         assertEquals(chosen, shown());
         assertEquals(140, column("method.nbd").getPreferredWidth());
@@ -326,6 +330,7 @@ public class TableColumnLayoutTest extends BasePlatformTestCase {
         methods.postValue(MethodMetrics.LINES_OF_CODE, "A.m()", 3.0);
 
         display.updateMetricsResults(partial);
+        ResultsUpdates.waitForShown();
         assertEquals(List.of("@element", "method.cc", "method.loc"), shown());
         table.getColumnModel().moveColumn(2, 1);   // LOC before v(G)
         column("method.loc").setWidth(77);
@@ -339,6 +344,7 @@ public class TableColumnLayoutTest extends BasePlatformTestCase {
         assertEquals(chosen.size(), saved().getColumnWidths().size());
 
         display.updateMetricsResults(newRun());
+        ResultsUpdates.waitForShown();
         assertEquals(List.of("@element", "method.loc", "method.nbd", "method.cc", "method.ncloc"), shown());
         assertEquals(140, column("method.nbd").getPreferredWidth());
     }

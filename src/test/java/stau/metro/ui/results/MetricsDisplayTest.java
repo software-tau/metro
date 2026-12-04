@@ -183,6 +183,7 @@ public class MetricsDisplayTest extends MetricsDisplayTestCase {
         run.setPartialMetrics(List.of(MethodMetrics.LINES_OF_CODE));
         english(() -> {
             display.setMetricsResults(specification, run, selectedProfile());
+            ResultsUpdates.waitForShown();
             assertEquals(List.of(
                     "Metrics that failed in this run, without values: "
                             + ClassMetrics.PERCENT_METHODS_JAVADOCED.getDisplayName(),
@@ -194,28 +195,33 @@ public class MetricsDisplayTest extends MetricsDisplayTestCase {
             final MetricsRun snapshot = cyclomaticRun(4, 4, 4);
             snapshot.setFailedMetrics(List.of(MethodMetrics.CYCLOMATIC_COMPLEXITY));
             display.overlayWithDiff(snapshot);
+            ResultsUpdates.waitForShown();
             assertEquals("Metrics that failed in the snapshot, without values in it: "
                             + MethodMetrics.CYCLOMATIC_COMPLEXITY.getDisplayName(),
                     display.getSummaryPanel().noticeLines().get(2));
 
             display.removeDiffOverlay();
+            ResultsUpdates.waitForShown();
             assertEquals(2, display.getSummaryPanel().noticeLines().size());
 
             // without hot spots, above the message
             final MetricsRun healthy = cyclomaticRun(5, 4, 3);
             healthy.setFailedMetrics(List.of(ClassMetrics.PERCENT_METHODS_JAVADOCED));
             display.updateMetricsResults(healthy);
+            ResultsUpdates.waitForShown();
             assertEquals(1, display.getSummaryPanel().noticeLines().size());
             assertEquals("No value exceeds the thresholds · elements: 3", display.getSummaryPanel().messageText());
         });
         spanish(() -> {
             display.updateMetricsResults(run);
+            ResultsUpdates.waitForShown();
             assertEquals("Métricas que fallaron en esta ejecución, sin valores: "
                             + ClassMetrics.PERCENT_METHODS_JAVADOCED.getDisplayName(),
                     display.getSummaryPanel().noticeLines().getFirst());
         });
 
         display.updateMetricsResults(cyclomaticRun(23, 12, 4));
+        ResultsUpdates.waitForShown();
         assertEquals(List.of(), display.getSummaryPanel().noticeLines());
     }
 
@@ -405,6 +411,7 @@ public class MetricsDisplayTest extends MetricsDisplayTestCase {
         final MetricsDisplay display = new MetricsDisplay(getProject());
         final MetricDisplaySpecification specification = new MetricDisplaySpecification();
         display.setShowOnlyWarnings(onlyWarnings);
+        ResultsUpdates.waitForShown();
         final List<String> states = new ArrayList<>();
 
         display.setMetricsResults(specification, cyclomaticRun(23, 12, 4), selectedProfile());
@@ -549,6 +556,7 @@ public class MetricsDisplayTest extends MetricsDisplayTestCase {
         assertFalse(footer.getPane().isVisible());
 
         display.setShowOnlyWarnings(true);
+        ResultsUpdates.waitForShown();
         display.updateMetricsResults(methodRun());                       // nothing beyond a threshold: no rows
         ResultsUpdates.waitForShown();
         assertEquals(0, display.getTable(MetricLevel.METHOD).getRowCount());
@@ -566,6 +574,7 @@ public class MetricsDisplayTest extends MetricsDisplayTestCase {
         assertEquals(13.0, footer.getValueAt(ResultsFooter.AVERAGE_ROW, c));
 
         display.setShowOnlyWarnings(true);
+        ResultsUpdates.waitForShown();
         display.updateMetricsResults(cyclomaticRun(23, 12, 4));          // A.error() and A.warning() stay
         ResultsUpdates.waitForShown();
         assertEquals(2, display.getTable(MetricLevel.METHOD).getRowCount());

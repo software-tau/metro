@@ -78,6 +78,7 @@ public class MetricsViewOnlyWarningsTest extends MetricsViewTestCase {
         final MetricsView view = new MetricsView(getProject());
         view.show(badAndOkRun(profile.getName(), cyclomatic.getMetric()), profile,
                 new AnalysisScope(getProject()), true);
+        ResultsUpdates.waitForShown();
         assertEquals(1, shownMethods(view));
 
         final MetricsDisplay display = view.getMetricsDisplay();
@@ -93,6 +94,7 @@ public class MetricsViewOnlyWarningsTest extends MetricsViewTestCase {
 
         // and it is the same with the filter off
         view.setShowOnlyWarnings(false);
+        ResultsUpdates.waitForShown();
         final MetricTableModel unfiltered = (MetricTableModel) display.getTable(MetricLevel.METHOD).getModel();
         assertEquals(26.0, unfiltered.getSummaryValueAt(column, true));
         assertEquals(13.0, unfiltered.getSummaryValueAt(column, false));
@@ -104,7 +106,9 @@ public class MetricsViewOnlyWarningsTest extends MetricsViewTestCase {
         final MetricsView view = new MetricsView(getProject());
         view.show(badAndOkRun(profile.getName(), cyclomatic.getMetric()), profile,
                 new AnalysisScope(getProject()), true);
+        ResultsUpdates.waitForShown();
         view.updateWithDiff(badAndOkRun(profile.getName(), cyclomatic.getMetric()));
+        ResultsUpdates.waitForShown();
 
         final MetricTableModel model = (MetricTableModel) view.getMetricsDisplay()
                 .getTable(MetricLevel.METHOD).getModel();
@@ -244,6 +248,7 @@ public class MetricsViewOnlyWarningsTest extends MetricsViewTestCase {
             test.run();
         } finally {
             config.setShowOnlyWarnings(before);
+            ResultsUpdates.waitForShown();
         }
     }
 

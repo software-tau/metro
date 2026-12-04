@@ -252,11 +252,13 @@ public class MetricCellRendererTest extends MetricsDisplayTestCase {
         english(() -> {
             final MetricsDisplay display = new MetricsDisplay(getProject());
             display.setMetricsResults(new MetricDisplaySpecification(), cyclomaticRun(23, 12, 4), selectedProfile());
+            ResultsUpdates.waitForShown();
             final MetricsRun previous = new MetricsRun();
             final MetricsResult methods = previous.getResults(MetricLevel.METHOD);
             methods.postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "A.error()", 5.0);
             methods.postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "A.gone()", 30.0);
             display.overlayWithDiff(previous);
+            ResultsUpdates.waitForShown();
             final JTable table = methodTable(display);
             final int column = metricColumn(table);
 
