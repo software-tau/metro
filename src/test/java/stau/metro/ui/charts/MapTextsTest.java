@@ -89,10 +89,11 @@ public class MapTextsTest extends BasePlatformTestCase {
         final ChartData data = data(CC_LIMITS, THREE);
         final MapGroup root = root(THREE);
         assertEquals(List.of("Methods: 3 · lines: 24", "Without code, not in the map: 1",
-                        "The size of a rectangle is its lines of code. Double-click one to select it in the results table."),
+                        "The size of a rectangle is its lines of code. Double-click a package or file to zoom into it, and an element to select it in the results table.",
+                        "Keyboard: arrows move, Enter opens the code of an element or zooms into a package or file, Shift+Enter selects the element in the results table, Esc goes up one level."),
                 english(() -> MapTexts.summary(data, root, 1)));
         final List<String> none = english(() -> MapTexts.summary(data, root, 0));
-        assertEquals(2, none.size());
+        assertEquals(3, none.size());
         assertEquals("Methods: 3 · lines: 24", none.get(0));
         assertEquals("Métodos: 3 · líneas: 24", spanish(() -> MapTexts.summary(data, root, 0)).get(0));
     }
@@ -106,6 +107,38 @@ public class MapTextsTest extends BasePlatformTestCase {
         final ChartData plain = data(List.of(), THREE);
         assertEquals("3 elements, coloured from the lowest to the highest value",
                 english(() -> MapTexts.accessibleDescription(plain, root)));
+    }
+
+    public void testWhatAScreenReaderSaysOfTheNodeTheKeyboardIsOn() {
+        final ChartData data = data(CC_LIMITS, THREE);
+        final MapGroup root = root(THREE);
+        final MapGroup p = root.groups().get(0);
+        assertEquals("p.A.big(List<String>). v(G): 23. 23 > error 20 · reference value. Lines: 45",
+                english(() -> MapTexts.focusDescription(data, BIG_ITEM)));
+        assertEquals("p: 2 elements, 18 lines. Press Enter to zoom in.",
+                english(() -> MapTexts.focusDescription(data, p)));
+        assertEquals("p: 2 elementos, 18 líneas. Pulsa Intro para entrar.",
+                spanish(() -> MapTexts.focusDescription(data, p)));
+    }
+
+    public void testTheBreadcrumbSaysWhereTheMapIsZoomedIn() {
+        final MapGroup file = new MapGroup("A.java", List.of(), List.of(), 0);
+        final MapGroup pack = new MapGroup("p", List.of(file), List.of(), 0);
+        final MapGroup defaultPack = new MapGroup("", List.of(file), List.of(), 0);
+        final MapGroup root = new MapGroup("", List.of(pack, defaultPack), List.of(), 0);
+        assertEquals("Whole map", english(() -> MapTexts.breadcrumb(List.of(root))));
+        assertEquals("Whole map › p › A.java", english(() -> MapTexts.breadcrumb(List.of(root, pack, file))));
+        assertEquals("Whole map › (default package)", english(() -> MapTexts.breadcrumb(List.of(root, defaultPack))));
+        assertEquals("Todo el mapa › p", spanish(() -> MapTexts.breadcrumb(List.of(root, pack))));
+    }
+
+    public void testTheKeyboardHintIsInBothLanguages() {
+        final ChartData data = data(CC_LIMITS, THREE);
+        final MapGroup root = root(THREE);
+        final List<String> english = english(() -> MapTexts.summary(data, root, 0));
+        assertTrue(english.get(2), english.get(2).startsWith("Keyboard: arrows move, Enter"));
+        final List<String> spanish = spanish(() -> MapTexts.summary(data, root, 0));
+        assertTrue(spanish.get(2), spanish.get(2).startsWith("Teclado: las flechas se mueven, Intro"));
     }
 
     public void testTheTitleOfTheDefaultPackage() {

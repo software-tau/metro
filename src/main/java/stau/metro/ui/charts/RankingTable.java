@@ -7,6 +7,7 @@ import com.intellij.ui.awt.RelativePoint;
 import com.intellij.ui.table.JBTable;
 import com.intellij.util.ui.JBUI;
 import org.jetbrains.annotations.Nls;
+import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.i18n.MetroBundle;
@@ -87,8 +88,17 @@ public final class RankingTable extends JBTable {
      * Shows the balloon that says an element is no longer in the results table
      */
     static void sayMissing(@NotNull RelativePoint where) {
+        sayMissing(where, "charts.navigate.missing");
+    }
+
+    /**
+     * Shows the balloon that says something about an element is no longer where it was asked for
+     *
+     * @param key the text of the bundle
+     */
+    static void sayMissing(@NotNull RelativePoint where, @NotNull @NonNls String key) {
         JBPopupFactory.getInstance()
-                .createHtmlTextBalloonBuilder(MetroBundle.message("charts.navigate.missing"),
+                .createHtmlTextBalloonBuilder(MetroBundle.message(key),
                         MessageType.WARNING, null)
                 .setFadeoutTime(BALLOON_FADEOUT_MS)
                 .createBalloon()

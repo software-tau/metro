@@ -196,6 +196,20 @@ public class ChartExportTest extends BasePlatformTestCase {
         assertEquals(ChartTheme.color(MapFill.ERROR).getRGB() & 0xFFFFFF, image.getRGB(x, y) & 0xFFFFFF);
     }
 
+    public void testTheCaptionOfAZoomedMapIsWrittenAboveItAndEscaped() throws IOException {
+        final ChartData data = sample();
+        final MapGroup map = map(data);
+        final MapExport plain = new MapExport(data, map);
+        final MapExport captioned = new MapExport(data, map, "Whole map › p<q>");
+        assertFalse(plain.svg().contains("Whole map"));
+        assertTrue(captioned.svg().contains("Whole map › p&lt;q&gt;"));
+        // the map is drawn lower and a little shorter to make room for the caption
+        assertTrue(captioned.layout().root().height() < plain.layout().root().height());
+        final BufferedImage image = ImageIO.read(new ByteArrayInputStream(captioned.png()));
+        assertEquals(MapExport.WIDTH, image.getWidth());
+        assertEquals(MapExport.HEIGHT, image.getHeight());
+    }
+
     public void testAMapThatIsNotCountedHasNoExport() {
         final MapTab tab = new MapTab(sample(), name -> true, name -> null);
 

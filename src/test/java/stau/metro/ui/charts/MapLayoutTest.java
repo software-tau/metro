@@ -96,6 +96,42 @@ public class MapLayoutTest extends TestCase {
         assertNull(layout.cellOf("gone"));
     }
 
+    public void testTheTitleAtAPoint() {
+        final MapGroup files = files();
+        final MapLayout layout = MapLayout.of(files, 600, 400, 20);
+        final MapLayout.Box p = layout.root().boxes().get(0);
+        assertSame(p, layout.titleAt(100, 10));
+        assertSame(p.boxes().get(0), layout.titleAt(100, 30));
+        assertSame(p.boxes().get(1), layout.titleAt(500, 30));
+        assertNull(layout.titleAt(100, 200));    // a cell
+        assertNull(layout.titleAt(-1, 5));
+        assertNull(layout.titleAt(600, 400));
+        assertSame(files.groups().get(0), layout.titleAt(100, 10).group());
+    }
+
+    public void testNoTitleWhereAGroupIsTooSmallForOne() {
+        final MapLayout layout = MapLayout.of(packages(), 600, 40, 20);
+        assertNull(layout.titleAt(100, 5));
+    }
+
+    public void testTheRectangleOfANode() {
+        final MapGroup packages = packages();
+        final MapLayout layout = MapLayout.of(packages, 600, 400, 20);
+        final MapGroup p = packages.groups().get(0);
+        final MapItem a = p.items().get(0);
+        assertEquals(new MapLayout.Rect(0, 0, 450, 400), layout.rectOf(p));
+        assertEquals(new MapLayout.Rect(0, 20, 300, 380), layout.rectOf(a));
+        assertEquals(new MapLayout.Rect(0, 0, 600, 400), layout.rectOf(packages));
+        assertEquals(225, layout.rectOf(p).centreX(), TOLERANCE);
+        assertEquals(200, layout.rectOf(p).centreY(), TOLERANCE);
+    }
+
+    public void testANodeOfAnotherMapHasNoRectangle() {
+        final MapLayout layout = MapLayout.of(packages(), 600, 400, 20);
+        assertNull(layout.rectOf(packages().groups().get(0)));
+        assertNull(layout.rectOf(item("a", 12)));
+    }
+
     public void testFortyThousandItems() {
         final int total = 40_070;
         final List<MapGroup> packages = new ArrayList<>();

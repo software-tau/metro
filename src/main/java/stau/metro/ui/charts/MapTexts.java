@@ -84,6 +84,7 @@ final class MapTexts {
             lines.add(MetroBundle.message("charts.map.missing", NumberTexts.formatCount(missing)));
         }
         lines.add(MetroBundle.message("charts.map.hint"));
+        lines.add(MetroBundle.message("charts.map.hint.keys"));
         return List.copyOf(lines);
     }
 
@@ -101,6 +102,27 @@ final class MapTexts {
         final long warnings = items.stream().filter(item -> item.fill() == MapFill.WARNING).count();
         return MetroBundle.message("charts.map.accessible.zones", count, NumberTexts.formatCount(errors),
                 NumberTexts.formatCount(warnings));
+    }
+
+    /// @return what a screen reader says when the keyboard is on a rectangle: an element as its tooltip does, a group
+    /// by its name, its elements and lines, and what Enter does
+    static @NotNull @Nls String focusDescription(@NotNull ChartData data, @NotNull MapNode node) {
+        if (node instanceof MapItem item) {
+            return String.join(". ", tooltipLines(data, item));
+        }
+        final MapGroup group = (MapGroup) node;
+        return MetroBundle.message("charts.map.accessible.group", groupTitle(group),
+                NumberTexts.formatCount(group.allItems().size()), NumberTexts.formatCount(group.lines()));
+    }
+
+    /// @return where the map is zoomed in: the whole map, then each group down to the one shown
+    static @NotNull @Nls String breadcrumb(@NotNull List<MapGroup> path) {
+        final List<String> names = new ArrayList<>(path.size());
+        names.add(MetroBundle.message("charts.map.root"));
+        for (MapGroup group : path.subList(1, path.size())) {
+            names.add(groupTitle(group));
+        }
+        return String.join(" › ", names);
     }
 
     /// @return the name of the group, with its qualifier if it has one; a text for the default package

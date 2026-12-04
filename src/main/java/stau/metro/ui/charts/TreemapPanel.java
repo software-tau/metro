@@ -5,41 +5,67 @@ import com.intellij.ui.components.JBLabel;
 import com.intellij.util.ui.GraphicsUtil;
 import com.intellij.util.ui.JBUI;
 import com.intellij.util.ui.UIUtil;
+import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.ui.results.ChartData;
 
 import javax.swing.*;
 import java.awt.*;
+import java.awt.event.ActionEvent;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
 
 /// The map: one rectangle per element, sized by its lines and coloured by its fill, inside its groups. Painted
-/// with Swing alone. The mouse gives a tooltip, selects with a click and asks the results table for the element
-/// with a double click; the keyboard does not reach it.
+/// with Swing alone.
+///
+/// With the mouse: a tooltip, a click selects a rectangle, a double click on a package or file (its title) zooms
+/// into it, and on an element asks the results table for it.
+///
+/// With the keyboard, which the panel has when it is focused, the way of a tree: the arrows move between the
+/// rectangles of the group shown, Enter goes into a package or file, or opens the code of an element in the editor,
+/// Shift+Enter selects the element in the results table, Escape comes out of a group, and Home and End go to the
+/// largest and the smallest. The focus is drawn as a ring, and read as the description of the map.
 class TreemapPanel extends JPanel {
 
     private static final int MIN_LABEL_WIDTH = 40;
     private static final int GAP_FROM = 3;
+    private static final int RING = 2;
 
     private final ChartData data;
-    private final MapGroup root;
+    private final MapNavigation navigation;
     private final Predicate<String> navigator;
+    private final Predicate<String> opener;
+    private final List<Runnable> viewListeners = new ArrayList<>();
     private @Nullable MapLayout layout;
+    private @Nullable MapGroup layoutView;
     private int layoutWidth = -1;
     private int layoutHeight = -1;
     private @Nullable String selected;
 
-    TreemapPanel(@NotNull ChartData data, @NotNull MapGroup root, @NotNull Predicate<String> navigator) {
+    /// @param navigator selects an element in the results table; false when it is no longer there
+    /// @param opener    opens the code of an element in the editor; false when it is no longer there
+    TreemapPanel(@NotNull ChartData data, @NotNull MapGroup root, @NotNull Predicate<String> navigator,
+                 @NotNull Predicate<String> opener) {
+        this(data, new MapNavigation(root), navigator, opener);
+    }
+
+    /// @param navigation where the user is in the map, which a map built again, as after a theme change, keeps
+    TreemapPanel(@NotNull ChartData data, @NotNull MapNavigation navigation, @NotNull Predicate<String> navigator,
+                 @NotNull Predicate<String> opener) {
         super(null);
         this.data = data;
-        this.root = root;
+        this.navigation = navigation;
         this.navigator = navigator;
+        this.opener = opener;
         getAccessibleContext().setAccessibleName(MapTexts.accessibleName(data));
-        getAccessibleContext().setAccessibleDescription(MapTexts.accessibleDescription(data, root));
-        setFocusable(false);
+        describe();
+        setFocusable(true);
         ToolTipManager.sharedInstance().registerComponent(this);
         addMouseListener(new MouseAdapter() {
             @Override
@@ -49,18 +75,76 @@ class TreemapPanel extends JPanel {
                 }
             }
         });
+        addFocusListener(new FocusAdapter() {
+            @Override
+            public void focusGained(FocusEvent e) {
+                navigation.focusFirst();
+                syncSelection();
+                describe();
+                repaint();
+            }
+
+            @Override
+            public void focusLost(FocusEvent e) {
+                repaint();
+            }
+        });
+        bindKeys();
+    }
+
+    private void bindKeys() {
+        final InputMap keys = getInputMap(WHEN_FOCUSED);
+        final ActionMap actions = getActionMap();
+        for (MapNavigation.Direction direction : MapNavigation.Direction.values()) {
+            final String name = direction.name();
+            bind(keys, actions, name, "map." + name, e -> move(direction));
+            bind(keys, actions, "KP_" + name, "map." + name, e -> move(direction));
+        }
+        bind(keys, actions, "ENTER", "map.enter", e -> enter());
+        bind(keys, actions, "shift ENTER", "map.select", e -> selectInResultsTable());
+        bind(keys, actions, "HOME", "map.first", e -> moveToEnd(false));
+        bind(keys, actions, "END", "map.last", e -> moveToEnd(true));
+        // Escape closes the dialog unless the map is zoomed, where it comes out of the group; a disabled action
+        // does not take the key
+        keys.put(KeyStroke.getKeyStroke("ESCAPE"), "map.out");
+        actions.put("map.out", new AbstractAction() {
+            @Override
+            public boolean isEnabled() {
+                return navigation.isZoomed();
+            }
+
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                zoomOut();
+            }
+        });
+    }
+
+    private static void bind(InputMap keys, ActionMap actions, @NonNls String key, @NonNls String name,
+                             java.util.function.Consumer<ActionEvent> action) {
+        keys.put(KeyStroke.getKeyStroke(key), name);
+        if (actions.get(name) == null) {
+            actions.put(name, new AbstractAction() {
+                @Override
+                public void actionPerformed(ActionEvent e) {
+                    action.accept(e);
+                }
+            });
+        }
     }
 
     private int titleHeight() {
         return getFontMetrics(getFont()).getHeight() + JBUI.scale(4);
     }
 
-    /// @return the layout of the size the component has now, computed once per size
+    /// @return the layout of the group shown and the size the component has now, computed once for each
     @NotNull MapLayout layoutNow() {
         final int width = getWidth();
         final int height = getHeight();
-        if (layout == null || width != layoutWidth || height != layoutHeight) {
-            layout = MapLayout.of(root, width, height, titleHeight());
+        final MapGroup view = navigation.view();
+        if (layout == null || view != layoutView || width != layoutWidth || height != layoutHeight) {
+            layout = MapLayout.of(view, width, height, titleHeight());
+            layoutView = view;
             layoutWidth = width;
             layoutHeight = height;
         }
@@ -77,17 +161,29 @@ class TreemapPanel extends JPanel {
         return cell == null ? null : MapTexts.tooltip(data, cell.item());
     }
 
-    /// What a click of the left button does: one click selects the element at the point, or nothing outside the
-    /// rectangles; two ask the results table for it, and warn when it is no longer there
+    /// What a click of the left button does. One click selects the element at the point, or nothing outside the
+    /// rectangles, and gives the keyboard the rectangle it hit when that is one of the shown group, as the title of a
+    /// package or file is. A double click on a title zooms into its group; on an element it asks the results table
+    /// for it, and warns when it is no longer there.
     void click(int x, int y, int clickCount) {
-        final MapLayout.Cell cell = layoutNow().cellAt(x, y);
+        final MapLayout now = layoutNow();
+        final MapLayout.Cell cell = now.cellAt(x, y);
+        final MapLayout.Box title = now.titleAt(x, y);
         final String name = cell == null ? null : cell.item().element().name();
+        if (clickCount >= 2 && title != null && zoomTo(title.group())) {
+            return;
+        }
         if (clickCount == 1 || name != null) {
             selected = name;
+            // the keyboard goes to the rectangle hit when it is one of the group shown, and starts again otherwise
+            navigation.focus(null);
+            navigation.focus(cell != null ? cell.item() : title != null ? title.group() : null);
+            describe();
+            requestFocusInWindow();
             repaint();
         }
         if (clickCount >= 2 && name != null && !navigator.test(name)) {
-            sayMissing(new Point(x, y));
+            sayMissing(new Point(x, y), "charts.navigate.missing");
         }
     }
 
@@ -96,9 +192,128 @@ class TreemapPanel extends JPanel {
         return selected;
     }
 
-    /// Says the element is no longer in the results table, as the other tabs do. A test overrides it.
-    void sayMissing(@NotNull Point at) {
-        RankingTable.sayMissing(new RelativePoint(this, at));
+    /// @return what the keyboard is on: a rectangle of the group shown, or nothing yet
+    @Nullable MapNode focus() {
+        return navigation.focus();
+    }
+
+    /// @return the group the map shows
+    @NotNull MapGroup view() {
+        return navigation.view();
+    }
+
+    /// @return the groups from the whole map to the one shown
+    @NotNull List<MapGroup> viewPath() {
+        return navigation.path();
+    }
+
+    boolean canZoomOut() {
+        return navigation.isZoomed();
+    }
+
+    /// Calls the listener when the group shown changes
+    void addViewListener(@NotNull Runnable listener) {
+        viewListeners.add(listener);
+    }
+
+    /// An arrow: the keyboard goes to the neighbour in that direction
+    void move(@NotNull MapNavigation.Direction direction) {
+        if (navigation.move(direction, layoutNow())) {
+            focusChanged();
+        }
+    }
+
+    /// Home and End: the keyboard goes to the largest rectangle, or the smallest
+    void moveToEnd(boolean last) {
+        navigation.focusEnd(last);
+        focusChanged();
+    }
+
+    /// Enter: into the package or file the keyboard is on, or the code of the element in the editor, and a warning
+    /// when that is no longer there
+    void enter() {
+        if (navigation.zoomIn()) {
+            viewChanged();
+            return;
+        }
+        if (navigation.focus() instanceof MapItem item) {
+            if (!opener.test(item.element().name())) {
+                sayMissing(centreOf(item), "charts.map.code.missing");
+            }
+        }
+    }
+
+    /// Shift+Enter: the element the keyboard is on, selected in the results table, as a double click does
+    void selectInResultsTable() {
+        if (navigation.focus() instanceof MapItem item && !navigator.test(item.element().name())) {
+            sayMissing(centreOf(item), "charts.navigate.missing");
+        }
+    }
+
+    /// Escape: out of the group shown, which has the keyboard then
+    ///
+    /// @return false when the whole map is shown
+    boolean zoomOut() {
+        if (!navigation.zoomOut()) {
+            return false;
+        }
+        viewChanged();
+        return true;
+    }
+
+    private boolean zoomTo(MapGroup group) {
+        if (!navigation.zoomTo(group)) {
+            return false;
+        }
+        viewChanged();
+        return true;
+    }
+
+    private void focusChanged() {
+        syncSelection();
+        describe();
+        repaint();
+    }
+
+    private void viewChanged() {
+        layout = null;
+        syncSelection();
+        describe();
+        repaint();
+        for (Runnable listener : List.copyOf(viewListeners)) {
+            listener.run();
+        }
+    }
+
+    // The element the keyboard is on is the selected one; on a group, none is
+    private void syncSelection() {
+        selected = navigation.focus() instanceof MapItem item ? item.element().name() : null;
+    }
+
+    // What a screen reader says of the map: the node the keyboard is on, or the map
+    private void describe() {
+        final MapNode focus = navigation.focus();
+        getAccessibleContext().setAccessibleDescription(focus == null
+                ? MapTexts.accessibleDescription(data, navigation.view())
+                : MapTexts.focusDescription(data, focus));
+    }
+
+    private @NotNull Point centreOf(@NotNull MapItem item) {
+        final MapLayout.Rect rect = layoutNow().rectOf(item);
+        return rect == null ? new Point(getWidth() / 2, getHeight() / 2)
+                : new Point((int) rect.centreX(), (int) rect.centreY());
+    }
+
+    /// Says an element is no longer where it was asked for, as the other tabs do. A test overrides it.
+    ///
+    /// @param key the text of the bundle
+    void sayMissing(@NotNull Point at, @NonNls @NotNull String key) {
+        RankingTable.sayMissing(new RelativePoint(this, at), key);
+    }
+
+    /// @return whether the ring of the focus is drawn: when the panel has the focus of the keyboard
+    boolean isFocusShown() {
+        return hasFocus();
     }
 
     @Override
@@ -122,10 +337,27 @@ class TreemapPanel extends JPanel {
             final int y = (int) Math.round(cell.y());
             final int width = (int) Math.round(cell.x() + cell.width()) - x;
             final int height = (int) Math.round(cell.y() + cell.height()) - y;
-            for (int inset = 0; inset < 2; inset++) {
+            for (int inset = 0; inset < RING; inset++) {
                 g.drawRect(x + inset, y + inset, Math.max(0, width - 1 - 2 * inset),
                         Math.max(0, height - 1 - 2 * inset));
             }
+        }
+        final MapNode focus = navigation.focus();
+        final MapLayout.Rect rect = focus == null || !isFocusShown() ? null : layoutNow().rectOf(focus);
+        if (rect != null) {
+            paintFocus(g, rect);
+        }
+    }
+
+    // A ring of two rings, the colour of the text and the one of the background, which one of them is seen on any fill
+    private static void paintFocus(Graphics g, MapLayout.Rect rect) {
+        final int x = (int) Math.round(rect.x());
+        final int y = (int) Math.round(rect.y());
+        final int width = (int) Math.round(rect.x() + rect.width()) - x;
+        final int height = (int) Math.round(rect.y() + rect.height()) - y;
+        for (int inset = 0; inset < 2 * RING; inset++) {
+            g.setColor(inset < RING ? UIUtil.getLabelForeground() : UIUtil.getPanelBackground());
+            g.drawRect(x + inset, y + inset, Math.max(0, width - 1 - 2 * inset), Math.max(0, height - 1 - 2 * inset));
         }
     }
 

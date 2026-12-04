@@ -18,7 +18,7 @@ import java.util.TreeMap;
 /// @param qualifier what tells a file group apart from another file of the same name in the same package: the
 ///                  source root, shortened to what differs; empty when the name is enough
 record MapGroup(@NotNull String name, @NotNull List<MapGroup> groups, @NotNull List<MapItem> items, long lines,
-                @NotNull String qualifier) {
+                @NotNull String qualifier) implements MapNode {
 
     MapGroup(@NotNull String name, @NotNull List<MapGroup> groups, @NotNull List<MapItem> items, long lines) {
         this(name, groups, items, lines, "");

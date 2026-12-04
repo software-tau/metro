@@ -109,6 +109,18 @@
 - The list of metrics of the threshold editor can be filtered by name or abbreviation.
 - **Reset All** in the threshold editor returns every threshold of the profile to the catalog value, after asking;
   Cancel in the editor undoes it.
+- The charts dialog exports the chart of the selected tab to a PNG or SVG file (1400 x 900 points, in the colours of
+  the theme), with a name that starts from the metric and the chart. The map exports the group it shows, with where it
+  is zoomed in.
+- The distribution and cumulative charts have an optional logarithmic scale, log(1 + x), which keeps the zeros and says
+  so in the axis title; the axis is labelled with the values, not with their logarithms.
+- The charts dialog has a selector to switch to another metric of the table without closing it. The tabs are built
+  again for the new metric, and the lines of the map are counted once for all of them.
+- The map of the charts dialog works with the keyboard. It shows a focus ring and the arrows move between the
+  rectangles. Enter goes into a package or file, or opens the code of an element in the editor; Shift+Enter selects the
+  element in the results table; Escape comes out of a group (and closes the dialog from the whole map). A double click
+  on the title of a package or file zooms into it, and a breadcrumb with a link says where the map is zoomed in. A
+  screen reader reads the rectangle the focus is on.
 
 ### Changed
 

@@ -4,6 +4,7 @@ import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.util.ui.JBFont;
 import com.intellij.util.ui.UIUtil;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import stau.metro.ui.results.ChartData;
 
 import javax.imageio.ImageIO;
@@ -19,25 +20,39 @@ import java.util.stream.Collectors;
 /// The map as an image of a report: the group it shows now, with its legend, 1400 × 900 points. The SVG is written
 /// here, from the layout; the PNG is the Swing panel painted off screen, so that it is what the tab draws.
 ///
-/// @param view the group the map shows: the whole map, or the group it is zoomed in
-record MapExport(@NotNull ChartData data, @NotNull MapGroup view) implements ChartExport {
+/// @param view    the group the map shows: the whole map, or the group it is zoomed in
+/// @param caption where the map is zoomed in, written above it; null for the whole map
+record MapExport(@NotNull ChartData data, @NotNull MapGroup view, @Nullable String caption) implements ChartExport {
 
     static final int WIDTH = 1400;
     static final int HEIGHT = 900;
     private static final int LEGEND_HEIGHT = 28;
+    private static final int CAPTION_HEIGHT = 28;
     private static final int GAP = 8;
     private static final int SWATCH = 10;
     private static final int MARGIN = 3;
     private static final int MIN_LABEL_WIDTH = 40;
     private static final int GAP_FROM = 3;
 
+    MapExport(@NotNull ChartData data, @NotNull MapGroup view) {
+        this(data, view, null);
+    }
+
+    private int captionHeight() {
+        return caption == null ? 0 : CAPTION_HEIGHT;
+    }
+
+    private int mapHeight() {
+        return HEIGHT - LEGEND_HEIGHT - captionHeight();
+    }
+
     private @NotNull Set<MapFill> used() {
         return view.allItems().stream().map(MapItem::fill).collect(Collectors.toSet());
     }
 
-    /// @return the layout of the map in the image, above the legend
+    /// @return the layout of the map in the image, between the caption and the legend
     @NotNull MapLayout layout() {
-        return MapLayout.of(view, WIDTH, HEIGHT - LEGEND_HEIGHT, titleHeight(metricsOf(JBFont.label())));
+        return MapLayout.of(view, WIDTH, mapHeight(), titleHeight(metricsOf(JBFont.label())));
     }
 
     private static int titleHeight(FontMetrics metrics) {
@@ -49,7 +64,7 @@ record MapExport(@NotNull ChartData data, @NotNull MapGroup view) implements Cha
         final Font font = JBFont.label();
         final FontMetrics metrics = metricsOf(font);
         final int titleHeight = titleHeight(metrics);
-        final MapLayout layout = MapLayout.of(view, WIDTH, HEIGHT - LEGEND_HEIGHT, titleHeight);
+        final MapLayout layout = MapLayout.of(view, WIDTH, mapHeight(), titleHeight);
         final StringBuilder svg = new StringBuilder(16 * 1024);
         svg.append("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"").append(WIDTH).append("\" height=\"")
                 .append(HEIGHT).append("\" viewBox=\"0 0 ").append(WIDTH).append(' ').append(HEIGHT)
@@ -57,16 +72,23 @@ record MapExport(@NotNull ChartData data, @NotNull MapGroup view) implements Cha
                 .append("\" font-size=\"").append(font.getSize()).append("\">\n");
         svg.append("<rect width=\"").append(WIDTH).append("\" height=\"").append(HEIGHT).append("\" fill=\"")
                 .append(ChartTheme.hex(UIUtil.getPanelBackground())).append("\"/>\n");
+        if (caption != null) {
+            svg.append("<text x=\"").append(GAP).append("\" y=\"")
+                    .append((CAPTION_HEIGHT - metrics.getHeight()) / 2 + metrics.getAscent()).append("\" fill=\"")
+                    .append(ChartTheme.hex(UIUtil.getLabelForeground())).append("\">")
+                    .append(StringUtil.escapeXmlEntities(caption)).append("</text>\n");
+        }
+        svg.append("<g transform=\"translate(0 ").append(captionHeight()).append(")\">\n");
         box(svg, layout.root(), metrics, titleHeight);
+        svg.append("</g>\n");
         legend(svg, metrics);
         return svg.append("</svg>\n").toString();
     }
 
     private void box(StringBuilder svg, MapLayout.Box box, FontMetrics metrics, int titleHeight) {
         if (box.titled()) {
-            final double width = box.width();
             svg.append("<svg x=\"").append(number(box.x())).append("\" y=\"").append(number(box.y()))
-                    .append("\" width=\"").append(number(width)).append("\" height=\"").append(titleHeight)
+                    .append("\" width=\"").append(number(box.width())).append("\" height=\"").append(titleHeight)
                     .append("\"><text x=\"").append(MARGIN).append("\" y=\"")
                     .append((titleHeight - metrics.getHeight()) / 2 + metrics.getAscent()).append("\" fill=\"")
                     .append(ChartTheme.hex(UIUtil.getLabelForeground())).append("\">")
@@ -131,21 +153,33 @@ record MapExport(@NotNull ChartData data, @NotNull MapGroup view) implements Cha
 
     @Override
     public byte @NotNull [] png() throws IOException {
-        final TreemapPanel map = new TreemapPanel(data, view, name -> true);
+        final Font font = JBFont.label();
+        final TreemapPanel map = new TreemapPanel(data, view, name -> true, name -> true);
         final JComponent legend = TreemapPanel.legend(MapTexts.legend(data.hasThresholds(), used()));
-        map.setFont(JBFont.label());
-        map.setSize(WIDTH, HEIGHT - LEGEND_HEIGHT);
+        map.setFont(font);
+        map.setSize(WIDTH, mapHeight());
         legend.setSize(WIDTH, LEGEND_HEIGHT);
         legend.doLayout();
         legend.validate();
         final BufferedImage image = new BufferedImage(WIDTH, HEIGHT, BufferedImage.TYPE_INT_RGB);
         final Graphics2D graphics = image.createGraphics();
         try {
-            map.paint(graphics);
+            graphics.setColor(UIUtil.getPanelBackground());
+            graphics.fillRect(0, 0, WIDTH, HEIGHT);
+            if (caption != null) {
+                final FontMetrics metrics = graphics.getFontMetrics(font);
+                graphics.setFont(font);
+                graphics.setColor(UIUtil.getLabelForeground());
+                graphics.drawString(caption, GAP, (CAPTION_HEIGHT - metrics.getHeight()) / 2 + metrics.getAscent());
+            }
+            final Graphics2D above = (Graphics2D) graphics.create(0, captionHeight(), WIDTH, mapHeight());
+            try {
+                map.paint(above);
+            } finally {
+                above.dispose();
+            }
             final Graphics2D below = (Graphics2D) graphics.create(0, HEIGHT - LEGEND_HEIGHT, WIDTH, LEGEND_HEIGHT);
             try {
-                below.setColor(UIUtil.getPanelBackground());
-                below.fillRect(0, 0, WIDTH, LEGEND_HEIGHT);
                 legend.paint(below);
             } finally {
                 below.dispose();

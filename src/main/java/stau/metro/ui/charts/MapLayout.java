@@ -5,6 +5,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -31,6 +32,20 @@ final class MapLayout {
     private final Box root;
     private final double titleHeight;
     private final Map<String, Cell> cells = new HashMap<>();
+    private final Map<MapItem, Cell> itemCells = new IdentityHashMap<>();
+    private final Map<MapGroup, Box> groupBoxes = new IdentityHashMap<>();
+
+    /// The place of a node of the map
+    record Rect(double x, double y, double width, double height) {
+
+        double centreX() {
+            return x + width / 2;
+        }
+
+        double centreY() {
+            return y + height / 2;
+        }
+    }
 
     private MapLayout(@NotNull MapGroup root, double width, double height, double titleHeight) {
         this.titleHeight = titleHeight;
@@ -72,10 +87,13 @@ final class MapLayout {
                             rects[4 * i + 3]);
                     boxCells.add(cell);
                     cells.put(item.element().name(), cell);
+                    itemCells.put(item, cell);
                 }
             }
         }
-        return new Box(group, x, y, width, height, titled, List.copyOf(boxes), List.copyOf(boxCells));
+        final Box box = new Box(group, x, y, width, height, titled, List.copyOf(boxes), List.copyOf(boxCells));
+        groupBoxes.put(group, box);
+        return box;
     }
 
     private static boolean hasArea(double[] rects, int i) {
@@ -116,6 +134,41 @@ final class MapLayout {
             }
             box = inside;
         }
+    }
+
+    /// @return the box of the deepest group whose title strip is at the point; null elsewhere, and where a group is
+    /// too small for its title
+    @Nullable Box titleAt(double x, double y) {
+        Box box = root;
+        if (!box.contains(x, y)) {
+            return null;
+        }
+        while (true) {
+            if (box.titled() && y < box.y() + titleHeight) {
+                return box;
+            }
+            Box inside = null;
+            for (Box child : box.boxes()) {
+                if (child.contains(x, y)) {
+                    inside = child;
+                    break;
+                }
+            }
+            if (inside == null) {
+                return null;
+            }
+            box = inside;
+        }
+    }
+
+    /// @return where the node is, or null when its area is nothing and it has no place
+    @Nullable Rect rectOf(@NotNull MapNode node) {
+        if (node instanceof MapItem item) {
+            final Cell cell = itemCells.get(item);
+            return cell == null ? null : new Rect(cell.x(), cell.y(), cell.width(), cell.height());
+        }
+        final Box box = groupBoxes.get((MapGroup) node);
+        return box == null ? null : new Rect(box.x(), box.y(), box.width(), box.height());
     }
 
     /// @return the cell of the element, by its name

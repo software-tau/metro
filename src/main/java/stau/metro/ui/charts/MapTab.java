@@ -8,7 +8,10 @@ import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.progress.ProcessCanceledException;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.psi.SmartPsiElementPointer;
+import com.intellij.ui.components.ActionLink;
+import com.intellij.ui.components.JBLabel;
 import com.intellij.util.concurrency.AppExecutorUtil;
+import com.intellij.util.ui.JBUI;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.i18n.MetroBundle;
@@ -40,6 +43,8 @@ final class MapTab implements ChartTab {
     private final Predicate<String> navigator;
     private final MapSpans shared;
     private @Nullable MapGroup root;
+    // where the user is in the map, which a map built again keeps
+    private @Nullable MapNavigation navigation;
     private @Nullable String failure;
 
     /// Called in the EDT: asks for the pointer of every element at once
@@ -100,10 +105,39 @@ final class MapTab implements ChartTab {
             return ChartTab.message(MetroBundle.message("charts.map.no.code"));
         }
         final Set<MapFill> used = root.allItems().stream().map(MapItem::fill).collect(Collectors.toSet());
+        assert navigation != null;
+        final TreemapPanel panel = new TreemapPanel(data, navigation, navigator, this::openCode);
         final JPanel content = new JPanel(new BorderLayout());
-        content.add(new TreemapPanel(data, root, navigator), BorderLayout.CENTER);
+        content.add(breadcrumb(panel), BorderLayout.NORTH);
+        content.add(panel, BorderLayout.CENTER);
         content.add(TreemapPanel.legend(MapTexts.legend(data.hasThresholds(), used)), BorderLayout.SOUTH);
         return ChartTab.withSummary(summary(), content);
+    }
+
+    /// Where the map is zoomed in, and the way up
+    private static JComponent breadcrumb(TreemapPanel panel) {
+        final JBLabel path = new JBLabel();
+        final ActionLink up = new ActionLink(MetroBundle.message("charts.map.up"), e -> {
+            panel.zoomOut();
+            panel.requestFocusInWindow();
+        });
+        final JPanel bar = new JPanel(new FlowLayout(FlowLayout.LEFT, JBUI.scale(8), JBUI.scale(2)));
+        bar.add(path);
+        bar.add(up);
+        final Runnable update = () -> {
+            path.setText(MapTexts.breadcrumb(panel.viewPath()));
+            up.setVisible(panel.canZoomOut());
+        };
+        update.run();
+        panel.addViewListener(update);
+        return bar;
+    }
+
+    /// Opens the code of an element in the editor
+    ///
+    /// @return false when the element has no code now
+    boolean openCode(@NotNull String element) {
+        return CodeNavigation.open(shared.pointers().get(element));
     }
 
     /// Counts the lines off the EDT, in batches, each in a read action that gives way to a write action, and
@@ -163,6 +197,7 @@ final class MapTab implements ChartTab {
     void counted(@NotNull Map<String, CodeSpan> spans) {
         shared.counted(spans);
         root = MapGroup.of(data.metric().getLevel(), data.hasThresholds(), data.elements(), spans);
+        navigation = new MapNavigation(root);
         failure = null;
     }
 
@@ -177,7 +212,12 @@ final class MapTab implements ChartTab {
 
     @Override
     public @Nullable ChartExport export() {
-        return root == null || root.allItems().isEmpty() ? null : new MapExport(data, root);
+        if (root == null || navigation == null || root.allItems().isEmpty()) {
+            return null;
+        }
+        // what is shown: the group the map is zoomed in, with where it is
+        return new MapExport(data, navigation.view(),
+                navigation.isZoomed() ? MapTexts.breadcrumb(navigation.path()) : null);
     }
 
     @NotNull List<String> summary() {

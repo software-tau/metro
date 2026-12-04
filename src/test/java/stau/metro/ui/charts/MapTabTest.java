@@ -113,9 +113,73 @@ public class MapTabTest extends BasePlatformTestCase {
         tab.counted(Map.of("p.A.m()", new CodeSpan("p", "/src/p/A.java", 30, 90, 4)));
         assertTrue(tab.isCounted());
         assertEquals(List.of("Methods: 1 · lines: 4", "Without code, not in the map: 1",
-                        "The size of a rectangle is its lines of code. Double-click one to select it in the results table."),
+                        "The size of a rectangle is its lines of code. Double-click a package or file to zoom into it, and an element to select it in the results table.",
+                        "Keyboard: arrows move, Enter opens the code of an element or zooms into a package or file, Shift+Enter selects the element in the results table, Esc goes up one level."),
                 english(tab::summary));
         assertEquals(1, find(tab.build(parent), TreemapPanel.class).size());
+    }
+
+    public void testTheCodeOfAnElementOpensWhereItsPointerLeads() {
+        final MapTab tab = tab(data("p.A.m()", "p.A.gone()"), name -> "p.A.m()".equals(name) ? pointer : null);
+        assertTrue(tab.openCode("p.A.m()"));
+        assertFalse(tab.openCode("p.A.gone()"));
+        assertFalse(tab.openCode("not.an.Element()"));
+    }
+
+    public void testTheMapShowsWhereItIsZoomedInAndTheWayUp() {
+        final MapTab tab = tab(data("p.A.m()"), name -> pointer);
+        tab.counted(Map.of("p.A.m()", new CodeSpan("p", "/src/p/A.java", 30, 90, 4)));
+        final JComponent built = english(() -> tab.build(parent));
+        final TreemapPanel panel = find(built, TreemapPanel.class).get(0);
+        final List<JLabel> labels = find(built, JLabel.class);
+        final com.intellij.ui.components.ActionLink up = find(built, com.intellij.ui.components.ActionLink.class).get(0);
+        assertTrue(labels.stream().anyMatch(label -> "Whole map".equals(label.getText())));
+        assertFalse(up.isVisible());
+
+        panel.setSize(600, 400);
+        panel.click(5, 5, 2);
+        assertTrue(panel.canZoomOut());
+        assertTrue(labels.stream().anyMatch(label -> "Whole map › p".equals(label.getText())));
+        assertTrue(up.isVisible());
+
+        assertTrue(panel.zoomOut());
+        assertTrue(labels.stream().anyMatch(label -> "Whole map".equals(label.getText())));
+        assertFalse(up.isVisible());
+    }
+
+    public void testTheZoomSurvivesBuildingTheMapAgain() {
+        final MapTab tab = tab(data("p.A.m()"), name -> pointer);
+        tab.counted(Map.of("p.A.m()", new CodeSpan("p", "/src/p/A.java", 30, 90, 4)));
+        final Disposable first = Disposer.newDisposable(parent);
+        final TreemapPanel panel = find(english(() -> tab.build(first)), TreemapPanel.class).get(0);
+        panel.setSize(600, 400);
+        panel.click(5, 5, 2);
+        assertEquals(2, panel.viewPath().size());
+        Disposer.dispose(first);
+
+        final TreemapPanel again = find(english(() -> tab.build(parent)), TreemapPanel.class).get(0);
+        assertEquals(2, again.viewPath().size());
+        assertEquals("p", again.view().name());
+    }
+
+    public void testAZoomedMapExportsWhatItShowsWithItsPlace() throws java.io.IOException {
+        final MapTab tab = tab(data("p.A.m()"), name -> pointer);
+        tab.counted(Map.of("p.A.m()", new CodeSpan("p", "/src/p/A.java", 30, 90, 4)));
+        final JComponent built = english(() -> tab.build(parent));
+        final TreemapPanel panel = find(built, TreemapPanel.class).get(0);
+        panel.setSize(600, 400);
+
+        final MapExport whole = (MapExport) tab.export();
+        assertNotNull(whole);
+        assertNull(whole.caption());
+        assertEquals("", whole.view().name());
+
+        panel.click(5, 5, 2);
+        final MapExport zoomed = (MapExport) tab.export();
+        assertEquals("p", zoomed.view().name());
+        assertEquals("Whole map › p", zoomed.caption());
+        assertTrue(zoomed.svg().contains("Whole map › p"));
+        assertTrue(zoomed.png().length > 0);
     }
 
     public void testAThemeChangeDoesNotCountAgain() {

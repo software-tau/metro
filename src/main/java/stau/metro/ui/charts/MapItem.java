@@ -7,5 +7,6 @@ import stau.metro.ui.results.ChartElement;
 ///
 /// @param shortName the name without its package, what the rectangle shows
 /// @param lines     its own lines: the weight of the rectangle
-record MapItem(@NotNull ChartElement element, @NotNull String shortName, int lines, @NotNull MapFill fill) {
+record MapItem(@NotNull ChartElement element, @NotNull String shortName, int lines, @NotNull MapFill fill)
+        implements MapNode {
 }
