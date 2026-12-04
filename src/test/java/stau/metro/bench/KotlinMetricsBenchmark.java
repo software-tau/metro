@@ -16,7 +16,6 @@ import org.jetbrains.annotations.NotNull;
 import stau.metro.catalog.CatalogTestSupport;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
-import stau.metro.profile.MetricsProfile;
 import stau.metro.run.MetricsResult;
 import stau.metro.run.MetricsRun;
 import stau.metro.run.MetricsRunner;
@@ -129,14 +128,14 @@ public class KotlinMetricsBenchmark extends LightJavaCodeInsightFixtureTestCase 
     private long run(List<Metric> metrics, MetricsRun run) {
         WriteAction.run(() -> PsiManager.getInstance(getProject()).dropPsiCaches());
         System.gc();
-        final MetricsProfile profile = BackgroundRun.enabledProfile("benchmark", metrics);
+        final List<Metric> enabled = MetricsRunner.enabledMetrics(BackgroundRun.enabledProfile("benchmark", metrics));
         final CompletableFuture<Long> future = new CompletableFuture<>();
         ApplicationManager.getApplication().executeOnPooledThread(() -> {
             try {
                 final long start = System.nanoTime();
                 ProgressManager.getInstance().runProcess(
                         () -> new MetricsRunner(getProject(), new AnalysisScope(getProject()))
-                                .calculateMetrics(profile, run),
+                                .calculateMetrics(enabled, run),
                         new EmptyProgressIndicator());
                 future.complete((System.nanoTime() - start) / 1_000_000);
             } catch (Throwable t) {
