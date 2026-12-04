@@ -4,6 +4,10 @@
 
 ### Added
 
+- Continuous integration on GitHub Actions: every push to `main` and every pull request builds, tests and verifies
+  the plugin for the 262 and 263 platform lines, and a `release/<version>` tag drafts a GitHub release with both
+  plugin ZIPs.
+
 ### Changed
 
 ### Fixed

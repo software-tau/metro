@@ -1,5 +1,7 @@
 # Stau Metro
 
+[![CI](https://github.com/software-tau/metro/actions/workflows/ci.yml/badge.svg)](https://github.com/software-tau/metro/actions/workflows/ci.yml)
+
 Stau Metro is an IntelliJ IDEA plugin that computes code complexity metrics and statistics for Java and Kotlin
 projects. Choose **Code | Calculate Metrics...** to measure the whole project or a chosen scope.
 
@@ -32,6 +34,14 @@ projects. Choose **Code | Calculate Metrics...** to measure the whole project or
 ./gradlew test                        # unit and platform tests
 ./gradlew runIde                      # sandbox IDE with the plugin installed
 ```
+
+`./gradlew verifyPlugin` checks the plugin against the recommended IDEs of the platform line (it downloads them).
+
+Continuous integration (GitHub Actions) runs `./gradlew buildPlugin test verifyPlugin -PplatformLine=<line>` for 262
+and 263 on every push to `main` and on every pull request, so a pull request shows one check per line, and uploads
+the plugin ZIPs (and, if a run fails, the test and verification reports) as artifacts. Pushing a tag `release/<version>`
+builds both ZIPs and attaches them to a draft GitHub release; it neither signs the plugin nor publishes it to
+JetBrains Marketplace.
 
 Other tasks:
 
