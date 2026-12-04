@@ -1,7 +1,8 @@
 package stau.metro.run;
 
-import com.intellij.psi.JavaRecursiveElementVisitor;
+import com.intellij.psi.JavaRecursiveElementWalkingVisitor;
 import com.intellij.psi.PsiClass;
+import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiJavaFile;
 import com.intellij.psi.PsiMethod;
@@ -83,7 +84,8 @@ public final class FileElements {
         }
         final List<PsiMethod> foundMethods = new ArrayList<>();
         final List<PsiClass> foundClasses = new ArrayList<>();
-        file.accept(new JavaRecursiveElementVisitor() {
+        // A walk without recursion: a field initializer may hold a chain of thousands of calls
+        file.accept(new JavaRecursiveElementWalkingVisitor() {
             @Override
             public void visitMethod(@NotNull PsiMethod method) {
                 // Not into the body: a method declared there is part of this one, and a class declared there is
@@ -91,10 +93,10 @@ public final class FileElements {
                 foundMethods.add(method);
             }
 
+            // After the classes inside it
             @Override
-            public void visitClass(@NotNull PsiClass aClass) {
-                super.visitClass(aClass);
-                if (aClass.getQualifiedName() != null) {
+            protected void elementFinished(@NotNull PsiElement element) {
+                if (element instanceof PsiClass aClass && aClass.getQualifiedName() != null) {
                     foundClasses.add(aClass);
                 }
             }

@@ -14,7 +14,7 @@ class CommentLinesOfCodeFileTypeCalculator extends RowCountAccumulator {
 
     @Override
     protected PsiElementVisitor createVisitor() {
-        return new PsiRecursiveElementVisitor() {
+        return new PsiRecursiveElementWalkingVisitor() {
 
             @Override
             public void visitFile(@NotNull PsiFile file) {

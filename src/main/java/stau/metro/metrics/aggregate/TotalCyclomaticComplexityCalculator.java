@@ -1,6 +1,6 @@
 package stau.metro.metrics.aggregate;
 
-import com.intellij.psi.JavaRecursiveElementVisitor;
+import com.intellij.psi.JavaRecursiveElementWalkingVisitor;
 import com.intellij.psi.PsiElementVisitor;
 import com.intellij.psi.PsiMethod;
 import org.jetbrains.annotations.NotNull;
@@ -21,7 +21,7 @@ public final class TotalCyclomaticComplexityCalculator extends RowCountAccumulat
 
     @Override
     protected PsiElementVisitor createVisitor() {
-        return new JavaRecursiveElementVisitor() {
+        return new JavaRecursiveElementWalkingVisitor() {
             @Override
             public void visitMethod(@NotNull PsiMethod method) {
                 if (MethodTraits.isAbstract(method)) {

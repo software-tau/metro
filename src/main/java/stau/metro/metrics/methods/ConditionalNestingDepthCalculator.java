@@ -16,27 +16,10 @@ class ConditionalNestingDepthCalculator implements MethodMeasure {
         if (MethodTraits.isAbstract(method)) {
             return;
         }
-        final Visitor visitor = new Visitor();
-        method.accept(visitor);
-        out.value(visitor.max);
+        out.value(Nesting.deepest(method, ConditionalNestingDepthCalculator::levels));
     }
 
-    private static final class Visitor extends JavaRecursiveElementVisitor {
-
-        private int depth = 0;
-        private int max = 0;
-
-        @Override
-        public void visitIfStatement(final @NotNull PsiIfStatement statement) {
-            final boolean nests = !ControlFlow.isElseIf(statement);
-            if (nests) {
-                depth++;
-                max = Math.max(max, depth);
-            }
-            super.visitIfStatement(statement);
-            if (nests) {
-                depth--;
-            }
-        }
+    private static int levels(final PsiElement element) {
+        return element instanceof PsiIfStatement statement && !ControlFlow.isElseIf(statement) ? 1 : 0;
     }
 }

@@ -4,7 +4,7 @@ import com.intellij.psi.PsiComment;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiElementVisitor;
 import com.intellij.psi.PsiFile;
-import com.intellij.psi.PsiRecursiveElementVisitor;
+import com.intellij.psi.PsiRecursiveElementWalkingVisitor;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.core.Metric;
 import stau.metro.metrics.psi.LineCounts;
@@ -21,7 +21,7 @@ public final class CommentLinesCalculator extends RowCountAccumulator {
 
     @Override
     protected PsiElementVisitor createVisitor() {
-        return new PsiRecursiveElementVisitor() {
+        return new PsiRecursiveElementWalkingVisitor() {
             @Override
             public void visitFile(@NotNull PsiFile file) {
                 counts.addRows(file);

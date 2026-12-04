@@ -24,7 +24,7 @@ class NumExpressionsCalculator implements MethodMeasure {
         out.value(visitor.expressions);
     }
 
-    private static final class Visitor extends JavaRecursiveElementVisitor {
+    private static final class Visitor extends JavaRecursiveElementWalkingVisitor {
 
         private int expressions = 0;
 

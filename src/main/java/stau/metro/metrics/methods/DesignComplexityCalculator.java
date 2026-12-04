@@ -3,6 +3,7 @@ package stau.metro.metrics.methods;
 import com.intellij.psi.*;
 import com.intellij.psi.util.PsiTreeUtil;
 import org.jetbrains.annotations.NotNull;
+import stau.metro.metrics.psi.PsiTreeWalk;
 
 /// A decision is reducible when its branch calls nothing: a method, a constructor (not of an array) or a method
 /// reference (not an array constructor). The condition does not count as part of the branch, except that the
@@ -46,89 +47,47 @@ class DesignComplexityCalculator extends AbstractComplexityCalculator {
     }
 
     // With `skipConditions`, the conditions of the `if` statements and loops inside the element are the business of
-    // those decisions, not of the branch that holds them
+    // those decisions, not of the branch that holds them. A walk without recursion, so that a deep tree (a chain of
+    // thousands of calls) does not overflow the stack; it stops at the first call.
     private static boolean calls(final PsiElement element, final boolean skipConditions) {
         if (element == null) {
             return false;
         }
         final boolean[] found = {false};
-        element.accept(new JavaRecursiveElementVisitor() {
-            private void walk(final PsiElement part) {
-                if (part != null && !found[0]) {
-                    part.accept(this);
-                }
-            }
-
+        PsiTreeWalk.walk(element, new PsiTreeWalk.Walker() {
             @Override
-            public void visitIfStatement(final @NotNull PsiIfStatement statement) {
-                if (skipConditions) {
-                    walk(statement.getThenBranch());
-                    walk(statement.getElseBranch());
-                } else {
-                    super.visitIfStatement(statement);
+            public boolean enter(final @NotNull PsiElement part) {
+                if (found[0] || skipConditions && part != element && isOutsideBranches(part)) {
+                    return false;
                 }
-            }
-
-            @Override
-            public void visitWhileStatement(final @NotNull PsiWhileStatement statement) {
-                if (skipConditions) {
-                    walk(statement.getBody());
-                } else {
-                    super.visitWhileStatement(statement);
+                switch (part) {
+                    case PsiMethodCallExpression ignored -> found[0] = true;
+                    case PsiNewExpression expression -> found[0] = !expression.isArrayCreation();
+                    case PsiMethodReferenceExpression expression -> found[0] = !isArrayConstructor(expression);
+                    default -> {
+                    }
                 }
-            }
-
-            @Override
-            public void visitDoWhileStatement(final @NotNull PsiDoWhileStatement statement) {
-                if (skipConditions) {
-                    walk(statement.getBody());
-                } else {
-                    super.visitDoWhileStatement(statement);
-                }
-            }
-
-            @Override
-            public void visitForStatement(final @NotNull PsiForStatement statement) {
-                if (skipConditions) {
-                    walk(statement.getBody());
-                } else {
-                    super.visitForStatement(statement);
-                }
-            }
-
-            @Override
-            public void visitForeachStatement(final @NotNull PsiForeachStatement statement) {
-                if (skipConditions) {
-                    walk(statement.getBody());
-                } else {
-                    super.visitForeachStatement(statement);
-                }
-            }
-
-            @Override
-            public void visitMethodCallExpression(final @NotNull PsiMethodCallExpression expression) {
-                found[0] = true;
-            }
-
-            @Override
-            public void visitNewExpression(final @NotNull PsiNewExpression expression) {
-                if (expression.isArrayCreation()) {
-                    super.visitNewExpression(expression);
-                } else {
-                    found[0] = true;
-                }
-            }
-
-            @Override
-            public void visitMethodReferenceExpression(final @NotNull PsiMethodReferenceExpression expression) {
-                if (expression.isConstructor() && expression.getQualifier() instanceof PsiTypeElement type
-                        && type.getType() instanceof PsiArrayType) {
-                    super.visitMethodReferenceExpression(expression);
-                } else {
-                    found[0] = true;
-                }
+                return !found[0];
             }
         });
         return found[0];
+    }
+
+    // A part of an if statement or a loop other than its branches or its body: its condition, say
+    private static boolean isOutsideBranches(final PsiElement part) {
+        return switch (part.getParent()) {
+            case PsiIfStatement statement -> part != statement.getThenBranch() && part != statement.getElseBranch();
+            case PsiWhileStatement statement -> part != statement.getBody();
+            case PsiDoWhileStatement statement -> part != statement.getBody();
+            case PsiForStatement statement -> part != statement.getBody();
+            case PsiForeachStatement statement -> part != statement.getBody();
+            case null, default -> false;
+        };
+    }
+
+    // The constructor of an array (`int[]::new`) calls nothing
+    private static boolean isArrayConstructor(final PsiMethodReferenceExpression expression) {
+        return expression.isConstructor() && expression.getQualifier() instanceof PsiTypeElement type
+                && type.getType() instanceof PsiArrayType;
     }
 }

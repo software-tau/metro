@@ -1,6 +1,6 @@
 package stau.metro.metrics.methods;
 
-import com.intellij.psi.JavaRecursiveElementVisitor;
+import com.intellij.psi.JavaRecursiveElementWalkingVisitor;
 import com.intellij.psi.PsiMethod;
 import com.intellij.psi.javadoc.PsiDocComment;
 import org.jetbrains.annotations.NotNull;
@@ -18,7 +18,7 @@ class JavadocLinesOfCodeMethodCalculator implements MethodMeasure {
         out.value(visitor.javadocLines);
     }
 
-    private static class Visitor extends JavaRecursiveElementVisitor {
+    private static class Visitor extends JavaRecursiveElementWalkingVisitor {
 
         private int javadocLines = 0;
 

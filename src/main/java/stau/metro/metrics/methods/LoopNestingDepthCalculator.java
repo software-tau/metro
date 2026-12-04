@@ -15,47 +15,12 @@ class LoopNestingDepthCalculator implements MethodMeasure {
         if (MethodTraits.isAbstract(method)) {
             return;
         }
-        final Visitor visitor = new Visitor();
-        method.accept(visitor);
-        out.value(visitor.max);
+        out.value(Nesting.deepest(method, LoopNestingDepthCalculator::levels));
     }
 
-    private static final class Visitor extends JavaRecursiveElementVisitor {
-
-        private int depth = 0;
-        private int max = 0;
-
-        @Override
-        public void visitForStatement(final @NotNull PsiForStatement statement) {
-            enter();
-            super.visitForStatement(statement);
-            depth--;
-        }
-
-        @Override
-        public void visitForeachStatement(final @NotNull PsiForeachStatement statement) {
-            enter();
-            super.visitForeachStatement(statement);
-            depth--;
-        }
-
-        @Override
-        public void visitWhileStatement(final @NotNull PsiWhileStatement statement) {
-            enter();
-            super.visitWhileStatement(statement);
-            depth--;
-        }
-
-        @Override
-        public void visitDoWhileStatement(final @NotNull PsiDoWhileStatement statement) {
-            enter();
-            super.visitDoWhileStatement(statement);
-            depth--;
-        }
-
-        private void enter() {
-            depth++;
-            max = Math.max(max, depth);
-        }
+    // A loop adds a level: for, for-each (without a pattern), while and do-while
+    private static int levels(final PsiElement element) {
+        return element instanceof PsiForStatement || element instanceof PsiForeachStatement
+                || element instanceof PsiWhileStatement || element instanceof PsiDoWhileStatement ? 1 : 0;
     }
 }

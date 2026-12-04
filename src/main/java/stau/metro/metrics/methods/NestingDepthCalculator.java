@@ -21,147 +21,51 @@ class NestingDepthCalculator implements MethodMeasure {
 
     /// The depth of the method; the quality criteria profiles leave out the levels of lambdas and local and anonymous classes (`withNestedCode` false).
     static int depthOf(final @NotNull PsiMethod method, final boolean withNestedCode) {
-        final Visitor visitor = new Visitor(withNestedCode);
-        method.accept(visitor);
-        return visitor.max;
+        return Nesting.deepest(method, element -> levels(element, withNestedCode));
     }
 
-    private static final class Visitor extends JavaRecursiveElementVisitor {
+    // The levels the element adds: one as a body of an if or a loop without braces (a block adds its own instead), and
+    // one if it has a level of its own, so that a switch as the body of a loop without braces adds two
+    private static int levels(final PsiElement element, final boolean withNestedCode) {
+        return (isBodyWithoutBlock(element) ? 1 : 0) + (hasOwnLevel(element, withNestedCode) ? 1 : 0);
+    }
 
-        private final boolean withNestedCode;
-        private int depth = 0;
-        private int max = 0;
-
-        Visitor(final boolean withNestedCode) {
-            this.withNestedCode = withNestedCode;
+    // A branch of an if (not an else if) or the body of a loop, that is not a block
+    private static boolean isBodyWithoutBlock(final PsiElement element) {
+        if (!(element instanceof PsiStatement) || element instanceof PsiBlockStatement) {
+            return false;
         }
+        return switch (element.getParent()) {
+            case PsiIfStatement statement -> element == statement.getThenBranch()
+                    || element == statement.getElseBranch() && !(element instanceof PsiIfStatement);
+            case PsiForStatement statement -> element == statement.getBody();
+            case PsiForeachStatement statement -> element == statement.getBody();
+            case PsiWhileStatement statement -> element == statement.getBody();
+            case PsiDoWhileStatement statement -> element == statement.getBody();
+            case null, default -> false;
+        };
+    }
 
-        private void enter() {
-            depth++;
-            max = Math.max(max, depth);
-        }
-
-        // The body of an if or a loop: a block adds its own level when visited, any other statement adds it here
-        private void visitBody(final PsiStatement body) {
-            if (body == null) {
-                return;
+    private static boolean hasOwnLevel(final PsiElement element, final boolean withNestedCode) {
+        return switch (element) {
+            // a block, except that of a case rule or a case group
+            case PsiBlockStatement statement -> {
+                final PsiElement parent = statement.getParent();
+                yield !(parent instanceof PsiSwitchLabeledRuleStatement
+                        || parent instanceof PsiCodeBlock && parent.getParent() instanceof PsiSwitchBlock);
             }
-            if (body instanceof PsiBlockStatement) {
-                body.accept(this);
-            } else {
-                enter();
-                body.accept(this);
-                depth--;
+            case PsiCodeBlock block -> {
+                final PsiElement parent = block.getParent();
+                yield parent instanceof PsiTryStatement || parent instanceof PsiCatchSection
+                        || parent instanceof PsiSynchronizedStatement
+                        || parent instanceof PsiClassInitializer && withNestedCode;
             }
-        }
-
-        private void visitChildrenWithBody(final PsiElement statement, final PsiStatement body) {
-            for (PsiElement child = statement.getFirstChild(); child != null; child = child.getNextSibling()) {
-                if (child == body) {
-                    visitBody(body);
-                } else {
-                    child.accept(this);
-                }
-            }
-        }
-
-        @Override
-        public void visitIfStatement(final @NotNull PsiIfStatement statement) {
-            final PsiStatement elseBranch = statement.getElseBranch();
-            for (PsiElement child = statement.getFirstChild(); child != null; child = child.getNextSibling()) {
-                if (child == statement.getThenBranch() || child == elseBranch && !(elseBranch instanceof PsiIfStatement)) {
-                    visitBody((PsiStatement) child);
-                } else {
-                    child.accept(this);
-                }
-            }
-        }
-
-        @Override
-        public void visitForStatement(final @NotNull PsiForStatement statement) {
-            visitChildrenWithBody(statement, statement.getBody());
-        }
-
-        @Override
-        public void visitForeachStatement(final @NotNull PsiForeachStatement statement) {
-            visitChildrenWithBody(statement, statement.getBody());
-        }
-
-        @Override
-        public void visitWhileStatement(final @NotNull PsiWhileStatement statement) {
-            visitChildrenWithBody(statement, statement.getBody());
-        }
-
-        @Override
-        public void visitDoWhileStatement(final @NotNull PsiDoWhileStatement statement) {
-            visitChildrenWithBody(statement, statement.getBody());
-        }
-
-        @Override
-        public void visitBlockStatement(final @NotNull PsiBlockStatement statement) {
-            final PsiElement parent = statement.getParent();
-            if (parent instanceof PsiSwitchLabeledRuleStatement
-                    || parent instanceof PsiCodeBlock && parent.getParent() instanceof PsiSwitchBlock) {
-                super.visitBlockStatement(statement);
-                return;
-            }
-            enter();
-            super.visitBlockStatement(statement);
-            depth--;
-        }
-
-        @Override
-        public void visitCodeBlock(final @NotNull PsiCodeBlock block) {
-            final PsiElement parent = block.getParent();
-            if (parent instanceof PsiTryStatement || parent instanceof PsiCatchSection
-                    || parent instanceof PsiSynchronizedStatement
-                    || parent instanceof PsiClassInitializer && withNestedCode) {
-                enter();
-                super.visitCodeBlock(block);
-                depth--;
-            } else {
-                super.visitCodeBlock(block);
-            }
-        }
-
-        @Override
-        public void visitSwitchStatement(final @NotNull PsiSwitchStatement statement) {
-            enter();
-            super.visitSwitchStatement(statement);
-            depth--;
-        }
-
-        @Override
-        public void visitSwitchExpression(final @NotNull PsiSwitchExpression expression) {
-            enter();
-            super.visitSwitchExpression(expression);
-            depth--;
-        }
-
-        @Override
-        public void visitLambdaExpression(final @NotNull PsiLambdaExpression expression) {
-            if (!withNestedCode) {
-                super.visitLambdaExpression(expression);
-                return;
-            }
-            enter();
-            super.visitLambdaExpression(expression);
-            depth--;
-        }
-
-        @Override
-        public void visitClass(final @NotNull PsiClass aClass) {
-            if (aClass instanceof PsiTypeParameter) {
-                super.visitClass(aClass);
-                return;
-            }
-            if (!withNestedCode) {
-                super.visitClass(aClass);
-                return;
-            }
-            enter();
-            super.visitClass(aClass);
-            depth--;
-        }
+            case PsiSwitchStatement ignored -> true;
+            case PsiSwitchExpression ignored -> true;
+            case PsiLambdaExpression ignored -> withNestedCode;
+            case PsiTypeParameter ignored -> false;
+            case PsiClass ignored -> withNestedCode;
+            default -> false;
+        };
     }
 }

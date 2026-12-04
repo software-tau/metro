@@ -20,7 +20,7 @@ class NumBranchStatementsCalculator implements MethodMeasure {
         out.value(visitor.branchStatements);
     }
 
-    private static class Visitor extends JavaRecursiveElementVisitor {
+    private static class Visitor extends JavaRecursiveElementWalkingVisitor {
 
         private int branchStatements = 0;
 

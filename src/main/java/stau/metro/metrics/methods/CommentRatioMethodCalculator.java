@@ -1,6 +1,6 @@
 package stau.metro.metrics.methods;
 
-import com.intellij.psi.JavaRecursiveElementVisitor;
+import com.intellij.psi.JavaRecursiveElementWalkingVisitor;
 import com.intellij.psi.PsiComment;
 import com.intellij.psi.PsiMethod;
 import org.jetbrains.annotations.NotNull;
@@ -23,7 +23,7 @@ class CommentRatioMethodCalculator implements MethodMeasure {
         }
     }
 
-    private static class Visitor extends JavaRecursiveElementVisitor {
+    private static class Visitor extends JavaRecursiveElementWalkingVisitor {
 
         private int commentLines = 0;
 

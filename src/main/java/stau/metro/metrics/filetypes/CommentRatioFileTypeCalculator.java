@@ -17,7 +17,7 @@ class CommentRatioFileTypeCalculator extends RowRatioAccumulator {
         return new Visitor();
     }
 
-    private class Visitor extends PsiRecursiveElementVisitor {
+    private class Visitor extends PsiRecursiveElementWalkingVisitor {
 
         @Override
         public void visitFile(@NotNull PsiFile file) {

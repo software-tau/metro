@@ -37,7 +37,7 @@ class MethodInheritanceFactorProjectCalculator extends VisitingAccumulator {
 
     @Override
     protected PsiElementVisitor createVisitor() {
-        return new JavaRecursiveElementVisitor() {
+        return new JavaRecursiveElementWalkingVisitor() {
             @Override
             public void visitClass(@NotNull PsiClass aClass) {
                 super.visitClass(aClass);

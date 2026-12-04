@@ -6,6 +6,7 @@ import com.intellij.psi.util.PsiTreeUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.metrics.psi.ControlFlow;
+import stau.metro.metrics.psi.PsiTreeWalk;
 
 /// SonarSource's cognitive complexity of a piece of code, usually the body of a method. It starts at 0:
 ///
@@ -41,14 +42,22 @@ public final class CognitiveComplexity {
         if (element == null) {
             return 0;
         }
-        final ComplexityVisitor visitor =
-                new ComplexityVisitor(PsiTreeUtil.getParentOfType(element, PsiMethod.class, false));
-        element.accept(visitor);
-        return visitor.complexity + (visitor.recursive ? 1 : 0);
+        final ComplexityWalker walker =
+                new ComplexityWalker(element, PsiTreeUtil.getParentOfType(element, PsiMethod.class, false));
+        PsiTreeWalk.walk(element, walker);
+        return walker.complexity + (walker.recursive ? 1 : 0);
     }
 
-    private static final class ComplexityVisitor extends JavaRecursiveElementVisitor {
+    // Not walked into: a child of a structure that is none of its parts (the parameter of a catch, a for-each or a
+    // lambda)
+    private static final int SKIPPED = -1;
 
+    // A walk without recursion, so that a deep tree (a chain of thousands of calls) does not overflow the stack. The
+    // nesting level and the methods of local and anonymous classes around the element are kept as the walk enters and
+    // leaves each element.
+    private static final class ComplexityWalker implements PsiTreeWalk.Walker {
+
+        private final PsiElement root;
         private final @Nullable PsiMethod method;
         private int complexity = 0;
         private int nesting = 0;
@@ -56,154 +65,127 @@ public final class CognitiveComplexity {
         // how many methods of local or anonymous classes enclose the element being visited
         private int innerMethods = 0;
 
-        ComplexityVisitor(final @Nullable PsiMethod method) {
+        ComplexityWalker(final PsiElement root, final @Nullable PsiMethod method) {
+            this.root = root;
             this.method = method;
         }
 
-        private void visit(final @Nullable PsiElement element) {
-            if (element != null) {
-                element.accept(this);
-            }
+        // The levels the element adds to itself and to everything under it, or SKIPPED; the root adds none, as it
+        // is not a part of a structure here
+        private int levels(final PsiElement element) {
+            return element == root ? 0 : partLevels(element.getParent(), element);
         }
 
-        private void visitNested(final @Nullable PsiElement element) {
-            nesting++;
-            visit(element);
-            nesting--;
+        @Override
+        public boolean enter(@NotNull PsiElement element) {
+            final int levels = levels(element);
+            if (levels == SKIPPED) {
+                return false;
+            }
+            nesting += levels;
+            innerMethods += innerMethod(element);
+            switch (element) {
+                case PsiIfStatement statement -> {
+                    // an else if adds 1, and its branches are at the level of the first if of the chain
+                    complexity += ControlFlow.isElseIf(statement) ? 1 : 1 + nesting;
+                    final PsiStatement elseBranch = statement.getElseBranch();
+                    if (elseBranch != null && !(elseBranch instanceof PsiIfStatement)) {
+                        complexity++;
+                    }
+                }
+                case PsiForStatement ignored -> structure();
+                case PsiForeachStatement ignored -> structure();
+                case PsiWhileStatement ignored -> structure();
+                case PsiDoWhileStatement ignored -> structure();
+                case PsiSwitchStatement ignored -> structure();
+                case PsiSwitchExpression ignored -> structure();
+                case PsiCatchSection ignored -> structure();
+                case PsiConditionalExpression ignored -> structure();
+                case PsiBreakStatement statement -> {
+                    if (statement.getLabelIdentifier() != null) {
+                        complexity++;
+                    }
+                }
+                case PsiContinueStatement statement -> {
+                    if (statement.getLabelIdentifier() != null) {
+                        complexity++;
+                    }
+                }
+                case PsiPolyadicExpression expression -> {
+                    // the operands that are chains themselves are part of the sequence of the outermost chain
+                    if (isLogicalChain(expression) && !isLogicalChain(expression.getParent())) {
+                        final IElementType[] previous = {null};
+                        complexity += countSequences(expression, previous);
+                    }
+                }
+                case PsiMethodCallExpression expression -> {
+                    if (!recursive && innerMethods == 0 && method != null
+                            && method.getName().equals(expression.getMethodExpression().getReferenceName())
+                            && method.equals(expression.resolveMethod())) {
+                        recursive = true;
+                    }
+                }
+                default -> {
+                }
+            }
+            return true;
+        }
+
+        @Override
+        public void leave(@NotNull PsiElement element) {
+            nesting -= levels(element);
+            innerMethods -= innerMethod(element);
         }
 
         private void structure() {
             complexity += 1 + nesting;
         }
 
-        @Override
-        public void visitIfStatement(@NotNull PsiIfStatement statement) {
-            // an else if adds 1, and its branches are at the level of the first if of the chain
-            complexity += ControlFlow.isElseIf(statement) ? 1 : 1 + nesting;
-            visitNested(statement.getCondition());
-            visitNested(statement.getThenBranch());
-            final PsiStatement elseBranch = statement.getElseBranch();
-            if (elseBranch instanceof PsiIfStatement) {
-                visit(elseBranch);
-            } else if (elseBranch != null) {
-                complexity++;
-                visitNested(elseBranch);
+        private int innerMethod(final PsiElement element) {
+            return element instanceof PsiMethod aMethod && !aMethod.equals(method) ? 1 : 0;
+        }
+    }
+
+    // The levels a child adds as a part of its parent: 1 inside the condition, header, selector, branches and bodies
+    // of a structure, the body of a lambda and anything in a method; 0 for an else if, the parts of a try and the
+    // child of anything else; SKIPPED for a child of a structure that is none of its parts
+    private static int partLevels(final PsiElement parent, final PsiElement child) {
+        return switch (parent) {
+            case PsiIfStatement statement -> {
+                if (child == statement.getElseBranch()) {
+                    yield child instanceof PsiIfStatement ? 0 : 1;
+                }
+                yield nestedIfPart(child, statement.getCondition(), statement.getThenBranch());
+            }
+            case PsiForStatement statement -> nestedIfPart(child, statement.getInitialization(),
+                    statement.getCondition(), statement.getUpdate(), statement.getBody());
+            case PsiForeachStatement statement ->
+                    nestedIfPart(child, statement.getIteratedValue(), statement.getBody());
+            case PsiWhileStatement statement -> nestedIfPart(child, statement.getCondition(), statement.getBody());
+            case PsiDoWhileStatement statement -> nestedIfPart(child, statement.getBody(), statement.getCondition());
+            case PsiSwitchStatement statement -> nestedIfPart(child, statement.getExpression(), statement.getBody());
+            case PsiSwitchExpression expression ->
+                    nestedIfPart(child, expression.getExpression(), expression.getBody());
+            case PsiTryStatement statement -> child == statement.getResourceList()
+                    || child == statement.getTryBlock() || child instanceof PsiCatchSection
+                    || child == statement.getFinallyBlock() ? 0 : SKIPPED;
+            case PsiCatchSection section -> nestedIfPart(child, section.getCatchBlock());
+            case PsiConditionalExpression expression -> nestedIfPart(child, expression.getCondition(),
+                    expression.getThenExpression(), expression.getElseExpression());
+            case PsiLambdaExpression expression -> nestedIfPart(child, expression.getBody());
+            case PsiMethod ignored -> 1;
+            case null, default -> 0;
+        };
+    }
+
+    // 1 if the child is one of the parts, SKIPPED otherwise
+    private static int nestedIfPart(final PsiElement child, final PsiElement... parts) {
+        for (final PsiElement part : parts) {
+            if (part != null && child == part) {
+                return 1;
             }
         }
-
-        @Override
-        public void visitForStatement(@NotNull PsiForStatement statement) {
-            structure();
-            visitNested(statement.getInitialization());
-            visitNested(statement.getCondition());
-            visitNested(statement.getUpdate());
-            visitNested(statement.getBody());
-        }
-
-        @Override
-        public void visitForeachStatement(@NotNull PsiForeachStatement statement) {
-            structure();
-            visitNested(statement.getIteratedValue());
-            visitNested(statement.getBody());
-        }
-
-        @Override
-        public void visitWhileStatement(@NotNull PsiWhileStatement statement) {
-            structure();
-            visitNested(statement.getCondition());
-            visitNested(statement.getBody());
-        }
-
-        @Override
-        public void visitDoWhileStatement(@NotNull PsiDoWhileStatement statement) {
-            structure();
-            visitNested(statement.getBody());
-            visitNested(statement.getCondition());
-        }
-
-        @Override
-        public void visitSwitchStatement(@NotNull PsiSwitchStatement statement) {
-            visitSwitch(statement);
-        }
-
-        @Override
-        public void visitSwitchExpression(@NotNull PsiSwitchExpression expression) {
-            visitSwitch(expression);
-        }
-
-        private void visitSwitch(final PsiSwitchBlock block) {
-            structure();
-            visitNested(block.getExpression());
-            visitNested(block.getBody());
-        }
-
-        @Override
-        public void visitTryStatement(@NotNull PsiTryStatement statement) {
-            visit(statement.getResourceList());
-            visit(statement.getTryBlock());
-            for (final PsiCatchSection section : statement.getCatchSections()) {
-                structure();
-                visitNested(section.getCatchBlock());
-            }
-            visit(statement.getFinallyBlock());
-        }
-
-        @Override
-        public void visitConditionalExpression(@NotNull PsiConditionalExpression expression) {
-            structure();
-            visitNested(expression.getCondition());
-            visitNested(expression.getThenExpression());
-            visitNested(expression.getElseExpression());
-        }
-
-        @Override
-        public void visitLambdaExpression(@NotNull PsiLambdaExpression expression) {
-            visitNested(expression.getBody());
-        }
-
-        @Override
-        public void visitMethod(@NotNull PsiMethod aMethod) {
-            final int inner = aMethod.equals(method) ? 0 : 1;
-            nesting++;
-            innerMethods += inner;
-            super.visitMethod(aMethod);
-            innerMethods -= inner;
-            nesting--;
-        }
-
-        @Override
-        public void visitBreakStatement(@NotNull PsiBreakStatement statement) {
-            if (statement.getLabelIdentifier() != null) {
-                complexity++;
-            }
-        }
-
-        @Override
-        public void visitContinueStatement(@NotNull PsiContinueStatement statement) {
-            if (statement.getLabelIdentifier() != null) {
-                complexity++;
-            }
-        }
-
-        @Override
-        public void visitPolyadicExpression(@NotNull PsiPolyadicExpression expression) {
-            // the operands that are chains themselves are part of the sequence of the outermost chain
-            if (isLogicalChain(expression) && !isLogicalChain(expression.getParent())) {
-                final IElementType[] previous = {null};
-                complexity += countSequences(expression, previous);
-            }
-            super.visitPolyadicExpression(expression);
-        }
-
-        @Override
-        public void visitMethodCallExpression(@NotNull PsiMethodCallExpression expression) {
-            if (!recursive && innerMethods == 0 && method != null
-                    && method.getName().equals(expression.getMethodExpression().getReferenceName())
-                    && method.equals(expression.resolveMethod())) {
-                recursive = true;
-            }
-            super.visitMethodCallExpression(expression);
-        }
+        return SKIPPED;
     }
 
     private static boolean isLogicalChain(final @Nullable PsiElement element) {

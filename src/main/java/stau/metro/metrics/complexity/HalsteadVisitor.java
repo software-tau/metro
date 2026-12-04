@@ -25,8 +25,9 @@ import java.util.Set;
 /// ([CodeText#withoutLayout]), so that `MAX + 1` and `MAX+1` are the same operand and reformatting the code does not
 /// change the measures.
 ///
-/// An instance is for one traversal.
-public class HalsteadVisitor extends JavaRecursiveElementVisitor {
+/// The walk uses no recursion, so a deep tree (a chain of thousands of calls) does not overflow the stack. An instance
+/// is for one traversal.
+public class HalsteadVisitor extends JavaRecursiveElementWalkingVisitor {
 
     private final Set<String> operators = new HashSet<>();
     private final Set<String> operands = new HashSet<>();

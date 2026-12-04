@@ -20,7 +20,7 @@ class NumMethodCallsCalculator implements MethodMeasure {
         out.value(visitor.calls);
     }
 
-    private static class Visitor extends JavaRecursiveElementVisitor {
+    private static class Visitor extends JavaRecursiveElementWalkingVisitor {
 
         private int calls = 0;
 

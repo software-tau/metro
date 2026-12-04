@@ -26,7 +26,7 @@ class ResponseForClassCalculator implements ClassMeasure {
         out.value(response.size());
     }
 
-    private static class Visitor extends JavaRecursiveElementVisitor {
+    private static class Visitor extends JavaRecursiveElementWalkingVisitor {
 
         private final PsiClass root;
         private final Set<PsiElement> response;

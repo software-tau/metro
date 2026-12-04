@@ -7,7 +7,7 @@ import org.jetbrains.annotations.NotNull;
  * Counts the control statements of what it visits: if, do, continue, break, for, foreach, switch label, switch
  * statement and expression, switch rule, yield, synchronized, try and while.
  */
-class ControlStatementCounter extends JavaRecursiveElementVisitor {
+class ControlStatementCounter extends JavaRecursiveElementWalkingVisitor {
 
     protected int controlStatements = 0;
 

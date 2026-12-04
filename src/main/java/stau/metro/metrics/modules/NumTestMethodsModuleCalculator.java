@@ -1,6 +1,6 @@
 package stau.metro.metrics.modules;
 
-import com.intellij.psi.JavaRecursiveElementVisitor;
+import com.intellij.psi.JavaRecursiveElementWalkingVisitor;
 import com.intellij.psi.PsiElementVisitor;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiMethod;
@@ -24,7 +24,7 @@ final class NumTestMethodsModuleCalculator extends RowCountAccumulator {
 
     @Override
     protected PsiElementVisitor createVisitor() {
-        return new JavaRecursiveElementVisitor() {
+        return new JavaRecursiveElementWalkingVisitor() {
             @Override
             public void visitMethod(@NotNull PsiMethod method) {
                 super.visitMethod(method);

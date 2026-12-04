@@ -1,6 +1,6 @@
 package stau.metro.metrics.packages;
 
-import com.intellij.psi.JavaRecursiveElementVisitor;
+import com.intellij.psi.JavaRecursiveElementWalkingVisitor;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiElementVisitor;
 import com.intellij.psi.PsiFile;
@@ -71,7 +71,7 @@ abstract class AbstractPackageCouplingCalculator extends VisitingAccumulator {
         }
     }
 
-    private class Visitor extends JavaRecursiveElementVisitor {
+    private class Visitor extends JavaRecursiveElementWalkingVisitor {
 
         @Override
         public void visitClass(@NotNull PsiClass aClass) {

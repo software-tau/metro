@@ -1,6 +1,6 @@
 package stau.metro.metrics.aggregate;
 
-import com.intellij.psi.JavaRecursiveElementVisitor;
+import com.intellij.psi.JavaRecursiveElementWalkingVisitor;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiDocCommentOwner;
 import com.intellij.psi.PsiElementVisitor;
@@ -47,7 +47,7 @@ public final class PercentJavadocedCalculator extends RowRatioAccumulator {
         return containingClass != null && !ClassTraits.isAnonymousOrLocal(containingClass);
     }
 
-    private class Visitor extends JavaRecursiveElementVisitor {
+    private class Visitor extends JavaRecursiveElementWalkingVisitor {
 
         @Override
         public void visitJavaFile(@NotNull PsiJavaFile file) {
