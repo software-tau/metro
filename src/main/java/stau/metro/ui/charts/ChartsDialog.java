@@ -4,8 +4,13 @@ import com.intellij.CommonBundle;
 import com.intellij.ide.ui.LafManagerListener;
 import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.diagnostic.Logger;
+import com.intellij.openapi.fileChooser.FileChooserFactory;
+import com.intellij.openapi.fileChooser.FileSaverDescriptor;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.DialogWrapper;
+import com.intellij.openapi.ui.Messages;
+import com.intellij.openapi.vfs.VirtualFileWrapper;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.psi.SmartPsiElementPointer;
 import com.intellij.ui.components.JBLabel;
@@ -22,10 +27,15 @@ import stau.metro.ui.results.ChartData;
 
 import javax.swing.*;
 import java.awt.*;
+import java.awt.event.ActionEvent;
+import java.io.IOException;
+import java.nio.file.Path;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
@@ -35,6 +45,7 @@ import java.util.function.Predicate;
  */
 public final class ChartsDialog extends DialogWrapper {
 
+    private static final Logger LOG = Logger.getInstance(ChartsDialog.class);
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
 
     private final ChartData data;
@@ -44,6 +55,12 @@ public final class ChartsDialog extends DialogWrapper {
     private final List<JPanel> holders = new ArrayList<>();
     private final JBTabbedPane tabbedPane = new JBTabbedPane();
     private final String contextLine;
+    private final Action exportAction = new DialogWrapperAction(MetroBundle.message("charts.export.action")) {
+        @Override
+        protected void doAction(ActionEvent e) {
+            exportChart();
+        }
+    };
 
     public ChartsDialog(@NotNull Project project, @NotNull ChartData data, @NotNull Predicate<String> navigator,
                         @NotNull Function<String, @Nullable SmartPsiElementPointer<?>> pointers) {
@@ -108,6 +125,8 @@ public final class ChartsDialog extends DialogWrapper {
         tabbedPane.setSelectedIndex(kinds.indexOf(ChartKind.initial(kinds)));
         buildSelected();
         tabbedPane.addChangeListener(event -> buildSelected());
+        tabbedPane.addChangeListener(e -> updateExportAction());
+        updateExportAction();
         final JBLabel context = new JBLabel(contextLine);
         context.setForeground(UIUtil.getContextHelpForeground());
         context.setBorder(JBUI.Borders.emptyTop(4));
@@ -159,6 +178,64 @@ public final class ChartsDialog extends DialogWrapper {
     }
 
     @Override
+    protected Action @NotNull [] createLeftSideActions() {
+        exportAction.putValue(Action.SHORT_DESCRIPTION, MetroBundle.message("charts.export.hint"));
+        return new Action[]{exportAction};
+    }
+
+    private @Nullable ChartTab selectedChartTab() {
+        final int index = tabbedPane.getSelectedIndex();
+        return index < 0 || index >= tabs.size() ? null : tabs.get(index);
+    }
+
+    private void updateExportAction() {
+        final ChartTab tab = selectedChartTab();
+        exportAction.setEnabled(tab != null && tab.exportable());
+    }
+
+    /**
+     * Writes the chart of the selected tab, as it is shown, to a PNG or SVG file that the user chooses.
+     */
+    private void exportChart() {
+        final ChartTab tab = selectedChartTab();
+        final ChartExport export = tab == null ? null : tab.export();
+        if (export == null) {
+            Messages.showInfoMessage(getContentPanel(), MetroBundle.message("charts.export.not.ready"),
+                    MetroBundle.message("charts.export.title"));
+            return;
+        }
+        final FileSaverDescriptor descriptor = new FileSaverDescriptor(MetroBundle.message("charts.export.title"),
+                MetroBundle.message("charts.export.hint"));
+        descriptor.withExtensionFilter(MetroBundle.message("charts.export.files"),
+                ChartExport.Format.PNG.extension(), ChartExport.Format.SVG.extension());
+        final VirtualFileWrapper target = FileChooserFactory.getInstance()
+                .createSaveFileDialog(descriptor, getContentPanel()).save((Path) null, defaultFileName(tab));
+        if (target == null) {
+            return;
+        }
+        final Path file = Path.of(ChartExport.Format.withExtension(target.getFile().getAbsolutePath()));
+        try {
+            export.write(file);
+        } catch (IOException e) {
+            LOG.warn("Stau Metro could not export the chart to " + file, e);
+            Messages.showErrorDialog(getContentPanel(), MetroBundle.message("charts.export.failed", file,
+                    Objects.toString(e.getMessage(), e.toString())), MetroBundle.message("charts.export.title"));
+        }
+    }
+
+    /**
+     * @return what the file is called until the user says otherwise: the abbreviation of the metric and the tab
+     */
+    static @NotNull String defaultFileName(@NotNull ChartData data, @NotNull ChartKind kind) {
+        final String name = data.metric().getAbbreviation() + '-' + kind.name().toLowerCase(Locale.ROOT);
+        return name.replaceAll("[^A-Za-z0-9._-]+", "_").replaceAll("^_|_(?=-)", "");
+    }
+
+    private @NotNull String defaultFileName(@NotNull ChartTab tab) {
+        return defaultFileName(data, tab.kind());
+    }
+
+    @Override
     @NonNls
     protected String getDimensionServiceKey() {
         return "StauMetro.ChartsDialog";
@@ -170,6 +247,14 @@ public final class ChartsDialog extends DialogWrapper {
             titles.add(tabbedPane.getTitleAt(i));
         }
         return titles;
+    }
+
+    boolean canExport() {
+        return exportAction.isEnabled();
+    }
+
+    void selectTab(int index) {
+        tabbedPane.setSelectedIndex(index);
     }
 
     int selectedTab() {

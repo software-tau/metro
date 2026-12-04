@@ -6,6 +6,7 @@ import com.intellij.util.ui.JBUI;
 import com.intellij.util.ui.UIUtil;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import javax.swing.*;
 import java.awt.*;
@@ -20,6 +21,21 @@ interface ChartTab {
     @NotNull ChartKind kind();
 
     @NotNull JComponent build(@NotNull Disposable parent);
+
+    /**
+     * @return whether the tab has a chart the dialog can write to a file: not a table, nor an empty chart
+     */
+    default boolean exportable() {
+        return false;
+    }
+
+    /**
+     * @return the chart of the tab as it is shown, for the dialog to write to a file; null when there is none yet:
+     * the tab is not {@link #exportable}, or its map is not counted
+     */
+    default @Nullable ChartExport export() {
+        return null;
+    }
 
     static @NotNull JComponent withSummary(@NotNull List<String> lines, @NotNull JComponent content) {
         final JPanel summary = new JPanel();

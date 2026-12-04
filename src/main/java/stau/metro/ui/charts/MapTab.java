@@ -165,6 +165,16 @@ final class MapTab implements ChartTab {
         return root != null;
     }
 
+    @Override
+    public boolean exportable() {
+        return !pointers.isEmpty();
+    }
+
+    @Override
+    public @Nullable ChartExport export() {
+        return root == null || root.allItems().isEmpty() ? null : new MapExport(data, root);
+    }
+
     @NotNull List<String> summary() {
         if (root == null) {
             return List.of();

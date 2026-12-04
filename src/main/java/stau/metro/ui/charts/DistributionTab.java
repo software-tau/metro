@@ -2,6 +2,7 @@ package stau.metro.ui.charts;
 
 import com.intellij.openapi.Disposable;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.i18n.NumberTexts;
 import stau.metro.ui.results.ChartData;
@@ -33,6 +34,16 @@ final class DistributionTab implements ChartTab {
             return ChartTab.message(MetroBundle.message("charts.empty"));
         }
         return ChartTab.withSummary(summary(), PlotRenderer.render(HistogramSpec.build(data, bins), parent));
+    }
+
+    @Override
+    public boolean exportable() {
+        return !bins.bins().isEmpty();
+    }
+
+    @Override
+    public @Nullable ChartExport export() {
+        return bins.bins().isEmpty() ? null : ChartExport.plot(HistogramSpec.build(data, bins));
     }
 
     @NotNull List<String> summary() {

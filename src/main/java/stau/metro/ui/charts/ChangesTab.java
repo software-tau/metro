@@ -6,6 +6,7 @@ import com.intellij.ui.ScrollPaneFactory;
 import com.intellij.ui.components.JBLabel;
 import com.intellij.util.ui.JBUI;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.i18n.NumberTexts;
 import stau.metro.thresholds.Severity;
@@ -48,6 +49,19 @@ final class ChangesTab implements ChartTab {
         splitter.setFirstComponent(PlotRenderer.render(ZoneChangeSpec.build(data, summary), parent));
         splitter.setSecondComponent(ranking);
         return ChartTab.withSummary(summary(), splitter);
+    }
+
+    @Override
+    public boolean exportable() {
+        return data.hasThresholds();
+    }
+
+    /**
+     * @return the zones before and now, when the metric has thresholds; the table of the ranking is not an image
+     */
+    @Override
+    public @Nullable ChartExport export() {
+        return data.hasThresholds() ? ChartExport.plot(ZoneChangeSpec.build(data, summary)) : null;
     }
 
     @NotNull List<String> summary() {

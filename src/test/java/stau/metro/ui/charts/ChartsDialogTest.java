@@ -117,6 +117,24 @@ public class ChartsDialogTest extends BasePlatformTestCase {
         }
     }
 
+    // The chart of a tab can be written to a file; a table cannot
+    public void testOnlyTheTabsWithAChartCanBeExported() {
+        final ChartData data = new ChartData(MethodMetrics.CYCLOMATIC_COMPLEXITY, Direction.HIGHER_IS_WORSE,
+                List.of(), false, List.of(element("a", 1.0, null), element("b", 4.0, null)));
+        final ChartsDialog dialog = open(data);
+        try {
+            final List<String> titles = dialog.tabTitles();
+            for (int i = 0; i < titles.size(); i++) {
+                dialog.selectTab(i);
+                // the map has no code to draw here: the pointers find nothing
+                assertEquals(titles.get(i), List.of("Distribution", "Cumulative").contains(titles.get(i)),
+                        dialog.canExport());
+            }
+        } finally {
+            Disposer.dispose(dialog.getDisposable());
+        }
+    }
+
     public void testThemeChangeLeavesUnselectedTabsUnbuilt() {
         final ChartsDialog dialog = open(new ChartData(MethodMetrics.CYCLOMATIC_COMPLEXITY, Direction.HIGHER_IS_WORSE,
                 List.of(), false, List.of(element("a", 1.0, null))));
@@ -128,6 +146,17 @@ public class ChartsDialogTest extends BasePlatformTestCase {
             assertFalse(dialog.isBuilt(0));
             dialog.select(0);
             assertTrue(dialog.isBuilt(0));
+        } finally {
+            Disposer.dispose(dialog.getDisposable());
+        }
+    }
+
+    public void testChangesWithoutThresholdsHasNoChartToExport() {
+        final ChartsDialog dialog = open(new ChartData(MethodMetrics.CYCLOMATIC_COMPLEXITY, Direction.HIGHER_IS_WORSE,
+                List.of(), true, List.of(element("a", 3.0, 1.0))));
+        try {
+            dialog.selectTab(dialog.tabTitles().indexOf("Changes"));
+            assertFalse(dialog.canExport());
         } finally {
             Disposer.dispose(dialog.getDisposable());
         }

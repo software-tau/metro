@@ -3,6 +3,7 @@ package stau.metro.ui.charts;
 import com.intellij.openapi.Disposable;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Nullable;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.i18n.NumberTexts;
 import stau.metro.ui.results.ChartData;
@@ -34,6 +35,16 @@ final class CumulativeTab implements ChartTab {
             return ChartTab.message(MetroBundle.message("charts.empty"));
         }
         return ChartTab.withSummary(summary(), PlotRenderer.render(EcdfSpec.build(data, ecdf), parent));
+    }
+
+    @Override
+    public boolean exportable() {
+        return ecdf != null;
+    }
+
+    @Override
+    public @Nullable ChartExport export() {
+        return ecdf == null ? null : ChartExport.plot(EcdfSpec.build(data, ecdf));
     }
 
     @NotNull List<String> summary() {

@@ -1,0 +1,195 @@
+package stau.metro.ui.charts;
+
+import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import stau.metro.catalog.Direction;
+import stau.metro.core.MetricLevel;
+import stau.metro.metrics.methods.MethodMetrics;
+import stau.metro.profile.Side;
+import stau.metro.profile.ThresholdLevel;
+import stau.metro.thresholds.Limit;
+import stau.metro.thresholds.Severity;
+import stau.metro.thresholds.Source;
+import stau.metro.ui.results.ChartData;
+import stau.metro.ui.results.ChartElement;
+
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import static stau.metro.thresholds.Severity.*;
+
+public class ChartExportTest extends BasePlatformTestCase {
+
+    private static final List<Limit> CC_LIMITS = List.of(
+            new Limit(Side.ABOVE, ThresholdLevel.WARNING, 10, Source.REFERENCE),
+            new Limit(Side.ABOVE, ThresholdLevel.ERROR, 20, Source.REFERENCE));
+
+    private static ChartElement now(String name, double value, Severity zone) {
+        return new ChartElement(name, value, null, zone, NONE);
+    }
+
+    private static ChartData complexity(boolean snapshot, List<ChartElement> elements) {
+        return new ChartData(MethodMetrics.CYCLOMATIC_COMPLEXITY, Direction.HIGHER_IS_WORSE, CC_LIMITS, snapshot,
+                elements);
+    }
+
+    private static ChartData sample() {
+        return complexity(false, List.of(now("p.A.a()", 4, OK), now("p.A.b()", 12, WARNING),
+                now("q.B.c()", 23, ERROR), now("q.B.d()", 5, OK)));
+    }
+
+    private static boolean isPng(byte[] bytes) {
+        return bytes.length > 8 && bytes[0] == (byte) 0x89 && bytes[1] == 'P' && bytes[2] == 'N' && bytes[3] == 'G';
+    }
+
+    public void testTheFormatIsTheOneOfTheExtension() {
+        assertEquals(ChartExport.Format.SVG, ChartExport.Format.of("report.svg"));
+        assertEquals(ChartExport.Format.SVG, ChartExport.Format.of("REPORT.SVG"));
+        assertEquals(ChartExport.Format.PNG, ChartExport.Format.of("report.png"));
+        assertEquals(ChartExport.Format.PNG, ChartExport.Format.of("report"));
+        assertEquals("report.png", ChartExport.Format.withExtension("report"));
+        assertEquals("report.svg", ChartExport.Format.withExtension("report.svg"));
+        assertEquals("report.Png", ChartExport.Format.withExtension("report.Png"));
+        assertEquals("report.txt.png", ChartExport.Format.withExtension("report.txt"));
+    }
+
+    public void testTheDefaultNameHasTheMetricAndTheTab() {
+        assertEquals("v_G-distribution", ChartsDialog.defaultFileName(sample(), ChartKind.DISTRIBUTION));
+        assertEquals("v_G-map", ChartsDialog.defaultFileName(sample(), ChartKind.MAP));
+    }
+
+    public void testADistributionIsWrittenAsSvgAndPng() throws IOException {
+        final ChartData data = sample();
+        final DistributionTab tab = new DistributionTab(data);
+
+        assertTrue(tab.exportable());
+        final ChartExport export = tab.export();
+        assertNotNull(export);
+        final String svg = export.svg();
+        assertTrue(svg, svg.contains("<svg"));
+        assertTrue(isPng(export.png()));
+    }
+
+    public void testACumulativeChartIsWrittenAsSvgAndPng() throws IOException {
+        final CumulativeTab tab = new CumulativeTab(sample());
+
+        final ChartExport export = tab.export();
+        assertNotNull(export);
+        assertTrue(export.svg().contains("<svg"));
+        assertTrue(isPng(export.png()));
+    }
+
+    public void testTheFileFormatFollowsTheExtension() throws IOException {
+        final ChartExport export = new DistributionTab(sample()).export();
+        final Path dir = Files.createTempDirectory("stau-metro-export");
+        try {
+            final Path svg = dir.resolve("chart.svg");
+            final Path png = dir.resolve("chart.png");
+            export.write(svg);
+            export.write(png);
+
+            assertTrue(Files.readString(svg, StandardCharsets.UTF_8).contains("<svg"));
+            assertTrue(isPng(Files.readAllBytes(png)));
+        } finally {
+            Files.deleteIfExists(dir.resolve("chart.svg"));
+            Files.deleteIfExists(dir.resolve("chart.png"));
+            Files.deleteIfExists(dir);
+        }
+    }
+
+    public void testASpecLetsPlotRejectsIsAnIoError() {
+        final Map<String, Object> spec = SpecSupport.plot(SpecSupport.list(SpecSupport.map("geom", "no_such_geom")),
+                SpecSupport.list());
+
+        assertThrows(IOException.class, () -> ChartExport.plot(spec).svg());
+        assertThrows(IOException.class, () -> ChartExport.plot(spec).png());
+    }
+
+    public void testATabWithoutAChartHasNothingToExport() {
+        final ChartData empty = complexity(false, List.of(new ChartElement("a", null, null, NONE, NONE)));
+        final ChartData withoutThresholds = new ChartData(MethodMetrics.LINES_OF_CODE, Direction.HIGHER_IS_WORSE,
+                List.of(), true, List.of(new ChartElement("a", 3.0, 1.0, NONE, NONE)));
+
+        assertFalse(new DistributionTab(empty).exportable());
+        assertNull(new DistributionTab(empty).export());
+        assertFalse(new CumulativeTab(empty).exportable());
+        assertNull(new CumulativeTab(empty).export());
+        assertFalse(new ChangesTab(withoutThresholds, name -> true).exportable());
+        assertNull(new ChangesTab(withoutThresholds, name -> true).export());
+        assertFalse(new ConcentrationTab(sample(), name -> true).exportable());
+        assertNull(new ConcentrationTab(sample(), name -> true).export());
+    }
+
+    public void testTheChangesChartOfAMetricWithThresholdsIsExported() throws IOException {
+        final ChartData data = complexity(true, List.of(
+                new ChartElement("a", 12.0, 4.0, WARNING, OK), new ChartElement("b", 3.0, 3.0, OK, OK)));
+        final ChangesTab tab = new ChangesTab(data, name -> true);
+
+        assertTrue(tab.exportable());
+        assertTrue(tab.export().svg().contains("<svg"));
+    }
+
+    private static MapGroup map(ChartData data) {
+        final Map<String, CodeSpan> spans = new HashMap<>();
+        spans.put("p.A.a()", new CodeSpan("p", "/src/p/A.java", 0, 100, 12));
+        spans.put("p.A.b()", new CodeSpan("p", "/src/p/A.java", 200, 300, 6));
+        spans.put("q.B.c()", new CodeSpan("q", "/src/q/B.java", 0, 100, 9));
+        spans.put("q.B.d()", new CodeSpan("q", "/src/q/B.java", 200, 300, 3));
+        return MapGroup.of(MetricLevel.METHOD, data.hasThresholds(), data.elements(), spans);
+    }
+
+    public void testTheMapSvgHasARectangleAndATextPerItemAndTheLegend() throws IOException {
+        final ChartData data = sample();
+        final MapExport export = new MapExport(data, map(data));
+
+        final String svg = export.svg();
+
+        assertTrue(svg.startsWith("<svg"));
+        assertTrue(svg, svg.contains("viewBox=\"0 0 1400 900\""));
+        assertEquals(4, svg.split("<title>", -1).length - 1);
+        assertTrue(svg, svg.contains(ChartTheme.hex(ChartTheme.color(MapFill.ERROR))));
+        assertTrue(svg, svg.contains(">p<"));            // the title of a package
+        assertTrue(svg, svg.contains(">A.java<"));      // and of a file
+    }
+
+    public void testTheMapSvgEscapesTheNames() throws IOException {
+        final ChartElement element = now("p.<T>&A.m()", 3, NONE);
+        final ChartData data = new ChartData(MethodMetrics.LINES_OF_CODE, Direction.HIGHER_IS_WORSE, List.of(), false,
+                List.of(element));
+        final Map<String, CodeSpan> spans = Map.of("p.<T>&A.m()", new CodeSpan("p", "/src/p/A.java", 0, 100, 12));
+        final MapGroup group = MapGroup.of(MetricLevel.METHOD, false, data.elements(), spans);
+
+        final String svg = new MapExport(data, group).svg();
+
+        assertFalse(svg, svg.contains("<T>"));
+        assertTrue(svg, svg.contains("&lt;T&gt;&amp;A.m()"));
+    }
+
+    public void testTheMapPngIsTheFullSizeImageOfTheMapAndItsLegend() throws IOException {
+        final ChartData data = sample();
+        final MapExport export = new MapExport(data, map(data));
+
+        final BufferedImage image = ImageIO.read(new ByteArrayInputStream(export.png()));
+
+        assertEquals(1400, image.getWidth());
+        assertEquals(900, image.getHeight());
+        final MapLayout.Cell cell = export.layout().cellOf("q.B.c()");
+        final int x = (int) (cell.x() + cell.width() * 0.75);
+        final int y = (int) (cell.y() + cell.height() * 0.75);
+        assertEquals(ChartTheme.color(MapFill.ERROR).getRGB() & 0xFFFFFF, image.getRGB(x, y) & 0xFFFFFF);
+    }
+
+    public void testAMapThatIsNotCountedHasNoExport() {
+        final MapTab tab = new MapTab(sample(), name -> true, name -> null);
+
+        assertFalse(tab.exportable());
+        assertNull(tab.export());
+    }
+}
