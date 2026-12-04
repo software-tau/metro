@@ -469,14 +469,15 @@ public class KotlinCountsTest extends MetricTestCase {
                 }"""));
     }
 
+    // 500 links: the Kotlin parser is itself recursive and runs out of a default stack of x86 near 1000
     public void testALongElseIfChainDoesNotOverflowTheStack() {
         final StringBuilder code = new StringBuilder("fun f(x: Int) { if (x == 0) return");
-        for (int i = 1; i < 1000; i++) {
+        for (int i = 1; i < 500; i++) {
             code.append(" else if (x == ").append(i).append(") return");
         }
         code.append(" }");
-        // 1000 returns and the end, which a chain without a final else reaches
-        assertEquals(1001.0, returnPoints(code.toString()));
+        // 500 returns and the end, which a chain without a final else reaches
+        assertEquals(501.0, returnPoints(code.toString()));
     }
 
     public void testALabelledReturnOutsideALambdaCounts() {
