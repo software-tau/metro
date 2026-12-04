@@ -13,6 +13,7 @@ public class StagingTest extends TestCase {
     private final StagedCount count = staging.count();
     private final StagedSet<String> set = staging.set();
     private final CountsByKey<String> counts = staging.counts();
+    private final MaximaByKey<String> maxima = staging.maxima();
 
     public void testAReadSeesTheStepInProgress() {
         count.add(3);
@@ -63,6 +64,32 @@ public class StagingTest extends TestCase {
         assertEquals(2, count.get());
         assertEquals(2, counts.get("k"));
         assertEquals(List.of("a", "b"), elements());
+    }
+
+    public void testAMaximumKeepsTheHighestValueOfTheStepInProgressAndOfTheCommitted() {
+        assertEquals(0, maxima.get("k"));
+        maxima.offer("k", 3);
+        maxima.offer("k", 2);
+        assertEquals(3, maxima.get("k"));
+        staging.commit();
+        maxima.offer("k", 1);
+        maxima.offer("other", 4);
+        assertEquals(3, maxima.get("k"));
+        maxima.offer("k", 7);
+        assertEquals(7, maxima.get("k"));
+        assertEquals(4, maxima.get("other"));
+    }
+
+    public void testARollbackDropsTheValuesOfTheStepInProgressOfAMaximum() {
+        maxima.offer("k", 3);
+        staging.commit();
+        maxima.offer("k", 9);
+        maxima.offer("other", 5);
+
+        staging.rollback();
+
+        assertEquals(3, maxima.get("k"));
+        assertEquals(0, maxima.get("other"));
     }
 
     public void testASetAddsAnElementOnceAndKeepsTheOrderOfTheFirstAdd() {

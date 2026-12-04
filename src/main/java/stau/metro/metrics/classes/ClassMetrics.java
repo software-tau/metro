@@ -32,6 +32,9 @@ public final class ClassMetrics {
     public static final MetricDefinition ADJUSTED_LEVEL_ORDER =
             dependencyMetric("class.adjusted-level-order", DependencyMap::calculateAdjustedLevelOrder);
 
+    public static final MetricDefinition AVERAGE_COGNITIVE_COMPLEXITY =
+            define("class.cognitive-avg", AVERAGE, m -> new AverageCognitiveComplexityClassCalculator());
+
     public static final MetricDefinition AVERAGE_OPERATION_COMPLEXITY =
             define("class.ocavg", AVERAGE, m -> new AverageOperationComplexityCalculator());
 
@@ -102,6 +105,9 @@ public final class ClassMetrics {
 
     public static final MetricDefinition LOOSE_CLASS_COHESION =
             define("class.lcc", RATIO, m -> new AttributeCohesionClassCalculator(AttributeUses::looseClassCohesion));
+
+    public static final MetricDefinition MAXIMUM_COGNITIVE_COMPLEXITY =
+            define("class.cognitive-max", NONE, m -> new MaximumCognitiveComplexityClassCalculator());
 
     public static final MetricDefinition MAXIMUM_OPERATION_COMPLEXITY =
             define("class.ocmax", NONE, m -> new MaximumOperationComplexityCalculator());
@@ -209,6 +215,9 @@ public final class ClassMetrics {
     public static final MetricDefinition TIGHT_CLASS_COHESION =
             define("class.tcc", RATIO, m -> new AttributeCohesionClassCalculator(AttributeUses::tightClassCohesion));
 
+    public static final MetricDefinition TOTAL_COGNITIVE_COMPLEXITY =
+            define("class.cognitive-total", SUM, m -> new TotalCognitiveComplexityClassCalculator());
+
     public static final MetricDefinition TODO_COMMENT_COUNT =
             define("class.todo-comments", SUM, m -> new TodoCommentCountTypeCalculator(ClassTraits::isMeasuredClass));
 
@@ -222,12 +231,13 @@ public final class ClassMetrics {
             define("class.wmc", SUM, m -> new WeightedMethodComplexityCalculator());
 
     public static final List<MetricDefinition> ALL = List.of(
-            ACCESS_TO_FOREIGN_DATA, ADJUSTED_LEVEL_ORDER, AVERAGE_OPERATION_COMPLEXITY, AVERAGE_OPERATION_PARAMETERS,
-            AVERAGE_OPERATION_SIZE, CLASS_SIZE_ATTRIBUTES, CLASS_SIZE_OPERATIONS, CLASS_SIZE_OPERATIONS_ATTRIBUTES,
-            COMMENT_LINES_OF_CODE, COMMENT_RATIO, COUPLING_BETWEEN_OBJECTS, COUPLING_BETWEEN_OBJECTS_WITH_TESTS,
-            DEPTH_OF_INHERITANCE, HALSTEAD_BUGS, HALSTEAD_DIFFICULTY, HALSTEAD_EFFORT, HALSTEAD_LENGTH,
-            HALSTEAD_VOCABULARY, HALSTEAD_VOLUME, JAVADOC_LINES_OF_CODE, LACK_OF_COHESION_HENDERSON_SELLERS,
-            LACK_OF_COHESION_OF_METHODS, LEVEL_ORDER, LINES_OF_CODE, LOOSE_CLASS_COHESION, MAXIMUM_OPERATION_COMPLEXITY,
+            ACCESS_TO_FOREIGN_DATA, ADJUSTED_LEVEL_ORDER, AVERAGE_COGNITIVE_COMPLEXITY, AVERAGE_OPERATION_COMPLEXITY,
+            AVERAGE_OPERATION_PARAMETERS, AVERAGE_OPERATION_SIZE, CLASS_SIZE_ATTRIBUTES, CLASS_SIZE_OPERATIONS,
+            CLASS_SIZE_OPERATIONS_ATTRIBUTES, COMMENT_LINES_OF_CODE, COMMENT_RATIO, COUPLING_BETWEEN_OBJECTS,
+            COUPLING_BETWEEN_OBJECTS_WITH_TESTS, DEPTH_OF_INHERITANCE, HALSTEAD_BUGS, HALSTEAD_DIFFICULTY,
+            HALSTEAD_EFFORT, HALSTEAD_LENGTH, HALSTEAD_VOCABULARY, HALSTEAD_VOLUME, JAVADOC_LINES_OF_CODE,
+            LACK_OF_COHESION_HENDERSON_SELLERS, LACK_OF_COHESION_OF_METHODS, LEVEL_ORDER, LINES_OF_CODE,
+            LOOSE_CLASS_COHESION, MAXIMUM_COGNITIVE_COMPLEXITY, MAXIMUM_OPERATION_COMPLEXITY,
             MAXIMUM_OPERATION_SIZE, MESSAGE_PASSING_COUPLING, NUM_ATTRIBUTES_ADDED, NUM_ATTRIBUTES_INHERITED,
             NUM_CHILDREN, NUM_COMMANDS, NUM_CONSTRUCTORS, NUM_CYCLIC_DEPENDENCIES, NUM_DEPENDENCIES, NUM_DEPENDENTS,
             NUM_DEPENDENTS_WITH_TESTS, NUM_INNER_CLASSES, NUM_INTERFACES_IMPLEMENTED, NUM_OPERATIONS_ADDED,
@@ -235,8 +245,8 @@ public final class ClassMetrics {
             NUM_QUERIES, NUM_STATEMENTS, NUM_SUBCLASSES, NUM_TEST_ASSERTS, NUM_TEST_METHODS,
             NUM_TRANSITIVE_DEPENDENCIES, NUM_TRANSITIVE_DEPENDENTS, NUM_TRANSITIVE_DEPENDENTS_WITH_TESTS,
             NUM_TYPE_PARAMETERS, PERCENT_FIELDS_JAVADOCED, PERCENT_METHODS_JAVADOCED, RESPONSE_FOR_CLASS,
-            SOURCE_LINES_OF_CODE, TIGHT_CLASS_COHESION, TODO_COMMENT_COUNT, TRUE_COMMENT_RATIO,
-            WEIGHTED_METHOD_COMPLEXITY, WEIGHT_OF_CLASS);
+            SOURCE_LINES_OF_CODE, TIGHT_CLASS_COHESION, TODO_COMMENT_COUNT, TOTAL_COGNITIVE_COMPLEXITY,
+            TRUE_COMMENT_RATIO, WEIGHTED_METHOD_COMPLEXITY, WEIGHT_OF_CLASS);
 
     private static MetricDefinition dependencyMetric(String id, ToIntBiFunction<DependencyMap, PsiClass> query) {
         return define(id, NONE, m -> new TypeDependencyCalculator(TypeKind.CLASS, query))

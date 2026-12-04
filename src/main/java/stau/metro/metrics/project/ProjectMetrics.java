@@ -6,6 +6,7 @@ import stau.metro.core.Metric;
 import stau.metro.core.MetricComputation;
 import stau.metro.core.MetricLevel;
 import stau.metro.core.MetricDefinition;
+import stau.metro.metrics.aggregate.AverageCognitiveComplexityCalculator;
 import stau.metro.metrics.aggregate.AverageCyclomaticComplexityCalculator;
 import stau.metro.metrics.aggregate.ClassCountCalculator;
 import stau.metro.metrics.aggregate.ClassKinds;
@@ -15,11 +16,13 @@ import stau.metro.metrics.aggregate.FileMeasure;
 import stau.metro.metrics.aggregate.FileMeasureCalculator;
 import stau.metro.metrics.aggregate.JavadocLinesCalculator;
 import stau.metro.metrics.aggregate.JavadocTarget;
+import stau.metro.metrics.aggregate.MaximumCognitiveComplexityCalculator;
 import stau.metro.metrics.aggregate.MethodCountCalculator;
 import stau.metro.metrics.aggregate.PercentJavadocedCalculator;
 import stau.metro.metrics.aggregate.Rows;
 import stau.metro.metrics.aggregate.TestAssertCountCalculator;
 import stau.metro.metrics.aggregate.TestRatioCalculator;
+import stau.metro.metrics.aggregate.TotalCognitiveComplexityCalculator;
 import stau.metro.metrics.aggregate.TotalCyclomaticComplexityCalculator;
 import stau.metro.metrics.aggregate.TrueCommentRatioCalculator;
 import stau.metro.metrics.dependency.DependencyMap;
@@ -31,6 +34,7 @@ import java.util.List;
 import java.util.function.Function;
 
 import static stau.metro.core.Aggregation.AVERAGE;
+import static stau.metro.core.Aggregation.NONE;
 import static stau.metro.core.Aggregation.RATIO;
 import static stau.metro.core.Aggregation.SUM;
 
@@ -104,6 +108,9 @@ public final class ProjectMetrics {
 
     public static final MetricDefinition ATTRIBUTE_INHERITANCE_FACTOR =
             define("project.aif", RATIO, AttributeInheritanceFactorProjectCalculator::new);
+
+    public static final MetricDefinition AVERAGE_COGNITIVE_COMPLEXITY =
+            define("project.cognitive-avg", AVERAGE, AverageCognitiveComplexityCalculator::new);
 
     public static final MetricDefinition AVERAGE_CYCLOMATIC_COMPLEXITY =
             define("project.cc-avg", AVERAGE, AverageCyclomaticComplexityCalculator::new);
@@ -195,6 +202,12 @@ public final class ProjectMetrics {
     public static final MetricDefinition POLYMORPHISM_FACTOR =
             define("project.pf", RATIO, PolymorphismFactorProjectCalculator::new);
 
+    public static final MetricDefinition MAXIMUM_COGNITIVE_COMPLEXITY =
+            define("project.cognitive-max", NONE, MaximumCognitiveComplexityCalculator::new);
+
+    public static final MetricDefinition TOTAL_COGNITIVE_COMPLEXITY =
+            define("project.cognitive-total", SUM, TotalCognitiveComplexityCalculator::new);
+
     public static final MetricDefinition TOTAL_CYCLOMATIC_COMPLEXITY =
             define("project.cc-total", SUM, TotalCyclomaticComplexityCalculator::new);
 
@@ -205,13 +218,13 @@ public final class ProjectMetrics {
             TODO_COMMENT_COUNT, TRUE_COMMENT_RATIO);
 
     public static final List<MetricDefinition> JAVA = List.of(
-            ATTRIBUTE_HIDING_FACTOR, ATTRIBUTE_INHERITANCE_FACTOR, AVERAGE_CYCLOMATIC_COMPLEXITY, COUPLING_FACTOR,
-            JAVADOC_LINES_OF_CODE, LINES_OF_JAVA, METHOD_HIDING_FACTOR, METHOD_INHERITANCE_FACTOR,
-            NUM_ABSTRACT_CLASSES, NUM_ANNOTATION_CLASSES, NUM_CLASSES, NUM_CONCRETE_CLASSES, NUM_ENUM_CLASSES,
+            ATTRIBUTE_HIDING_FACTOR, ATTRIBUTE_INHERITANCE_FACTOR, AVERAGE_COGNITIVE_COMPLEXITY,
+            AVERAGE_CYCLOMATIC_COMPLEXITY, COUPLING_FACTOR, JAVADOC_LINES_OF_CODE, LINES_OF_JAVA,
+            MAXIMUM_COGNITIVE_COMPLEXITY, METHOD_HIDING_FACTOR, METHOD_INHERITANCE_FACTOR, NUM_ABSTRACT_CLASSES, NUM_ANNOTATION_CLASSES, NUM_CLASSES, NUM_CONCRETE_CLASSES, NUM_ENUM_CLASSES,
             NUM_INTERFACES, NUM_JAVA_FILES, NUM_LEAF_CLASSES, NUM_METHODS, NUM_PACKAGES, NUM_PRODUCT_CLASSES,
             NUM_ROOT_CLASSES, NUM_TEST_ASSERTS, NUM_TEST_CASES, NUM_TEST_CLASSES, NUM_TEST_METHODS,
             NUM_TOP_LEVEL_CLASSES, NUM_TOP_LEVEL_INTERFACES, PERCENT_CLASSES_JAVADOCED, PERCENT_FIELDS_JAVADOCED,
-            PERCENT_METHODS_JAVADOCED, POLYMORPHISM_FACTOR, TOTAL_CYCLOMATIC_COMPLEXITY);
+            PERCENT_METHODS_JAVADOCED, POLYMORPHISM_FACTOR, TOTAL_COGNITIVE_COMPLEXITY, TOTAL_CYCLOMATIC_COMPLEXITY);
 
     private static MetricDefinition define(String id, Aggregation aggregation,
             Function<? super Metric, ? extends MetricComputation> factory) {

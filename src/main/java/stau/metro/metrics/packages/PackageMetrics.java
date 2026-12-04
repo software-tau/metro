@@ -5,6 +5,7 @@ import stau.metro.core.Metric;
 import stau.metro.core.MetricComputation;
 import stau.metro.core.MetricLevel;
 import stau.metro.core.MetricDefinition;
+import stau.metro.metrics.aggregate.AverageCognitiveComplexityCalculator;
 import stau.metro.metrics.aggregate.AverageCyclomaticComplexityCalculator;
 import stau.metro.metrics.aggregate.ClassCountCalculator;
 import stau.metro.metrics.aggregate.ClassKinds;
@@ -15,11 +16,13 @@ import stau.metro.metrics.aggregate.FileMeasure;
 import stau.metro.metrics.aggregate.FileMeasureCalculator;
 import stau.metro.metrics.aggregate.JavadocLinesCalculator;
 import stau.metro.metrics.aggregate.JavadocTarget;
+import stau.metro.metrics.aggregate.MaximumCognitiveComplexityCalculator;
 import stau.metro.metrics.aggregate.MethodCountCalculator;
 import stau.metro.metrics.aggregate.PercentJavadocedCalculator;
 import stau.metro.metrics.aggregate.Rows;
 import stau.metro.metrics.aggregate.TestAssertCountCalculator;
 import stau.metro.metrics.aggregate.TestRatioCalculator;
+import stau.metro.metrics.aggregate.TotalCognitiveComplexityCalculator;
 import stau.metro.metrics.aggregate.TotalCyclomaticComplexityCalculator;
 import stau.metro.metrics.aggregate.TrueCommentRatioCalculator;
 import stau.metro.metrics.dependency.ClassReferenceCache;
@@ -49,6 +52,9 @@ public final class PackageMetrics {
 
     public static final MetricDefinition AFFERENT_COUPLING =
             define("package.ca", NONE, AfferentCouplingCalculator::new).requiring(DependencyMap.INPUT);
+
+    public static final MetricDefinition AVERAGE_COGNITIVE_COMPLEXITY =
+            define("package.cognitive-avg", AVERAGE, AverageCognitiveComplexityCalculator::new);
 
     public static final MetricDefinition AVERAGE_CYCLOMATIC_COMPLEXITY =
             define("package.cc-avg", AVERAGE, AverageCyclomaticComplexityCalculator::new);
@@ -314,6 +320,12 @@ public final class PackageMetrics {
             define("package-recursive.todo-comments", SUM,
                 m -> new FileMeasureCalculator(m, FileMeasure.TODO_ITEMS, file -> true)).recursive();
 
+    public static final MetricDefinition MAXIMUM_COGNITIVE_COMPLEXITY =
+            define("package.cognitive-max", NONE, MaximumCognitiveComplexityCalculator::new);
+
+    public static final MetricDefinition TOTAL_COGNITIVE_COMPLEXITY =
+            define("package.cognitive-total", SUM, TotalCognitiveComplexityCalculator::new);
+
     public static final MetricDefinition TOTAL_CYCLOMATIC_COMPLEXITY =
             define("package.cc-total", SUM, TotalCyclomaticComplexityCalculator::new);
 
@@ -324,12 +336,12 @@ public final class PackageMetrics {
             define("package-recursive.true-comment-ratio", RATIO, TrueCommentRatioCalculator::new).recursive();
 
     public static final List<MetricDefinition> ALL = List.of(
-            ABSTRACTNESS, ADJUSTED_LEVEL_ORDER, AFFERENT_COUPLING, AVERAGE_CYCLOMATIC_COMPLEXITY,
-            COMMENT_LINES_OF_CODE, COMMENT_LINES_OF_CODE_RECURSIVE, COMMENT_RATIO, COMMENT_RATIO_RECURSIVE, DISTANCE,
+            ABSTRACTNESS, ADJUSTED_LEVEL_ORDER, AFFERENT_COUPLING, AVERAGE_COGNITIVE_COMPLEXITY,
+            AVERAGE_CYCLOMATIC_COMPLEXITY, COMMENT_LINES_OF_CODE, COMMENT_LINES_OF_CODE_RECURSIVE, COMMENT_RATIO, COMMENT_RATIO_RECURSIVE, DISTANCE,
             EFFERENT_COUPLING, ENCAPSULATION_RATIO, INSTABILITY, JAVADOC_LINES_OF_CODE,
             JAVADOC_LINES_OF_CODE_RECURSIVE, LEVEL_ORDER, LINES_OF_CODE, LINES_OF_CODE_RECURSIVE,
             LINES_OF_PRODUCT_CODE, LINES_OF_PRODUCT_CODE_RECURSIVE, LINES_OF_TEST_CODE, LINES_OF_TEST_CODE_RECURSIVE,
-            NUM_ABSTRACT_CLASSES, NUM_ABSTRACT_CLASSES_RECURSIVE, NUM_ANNOTATION_CLASSES,
+            MAXIMUM_COGNITIVE_COMPLEXITY, NUM_ABSTRACT_CLASSES, NUM_ABSTRACT_CLASSES_RECURSIVE, NUM_ANNOTATION_CLASSES,
             NUM_ANNOTATION_CLASSES_RECURSIVE, NUM_ANONYMOUS_CLASSES, NUM_CLASSES, NUM_CLASSES_RECURSIVE,
             NUM_CONCRETE_CLASSES, NUM_CONCRETE_CLASSES_RECURSIVE, NUM_CYCLIC_DEPENDENCIES, NUM_DEPENDENCY_PACKAGES,
             NUM_DEPENDENT_PACKAGES, NUM_ENUM_CLASSES, NUM_ENUM_CLASSES_RECURSIVE, NUM_INTERFACES,
@@ -344,7 +356,8 @@ public final class PackageMetrics {
             PERCENT_METHODS_JAVADOCED_RECURSIVE, SOURCE_LINES_OF_CODE, SOURCE_LINES_OF_CODE_PRODUCT,
             SOURCE_LINES_OF_CODE_PRODUCT_RECURSIVE, SOURCE_LINES_OF_CODE_RECURSIVE, SOURCE_LINES_OF_CODE_TEST,
             SOURCE_LINES_OF_CODE_TEST_RECURSIVE, TEST_RATIO, TODO_COMMENT_COUNT, TODO_COMMENT_COUNT_RECURSIVE,
-            TOTAL_CYCLOMATIC_COMPLEXITY, TRUE_COMMENT_RATIO, TRUE_COMMENT_RATIO_RECURSIVE);
+            TOTAL_COGNITIVE_COMPLEXITY, TOTAL_CYCLOMATIC_COMPLEXITY, TRUE_COMMENT_RATIO,
+            TRUE_COMMENT_RATIO_RECURSIVE);
 
     private static MetricDefinition define(String id, Aggregation aggregation,
             Function<? super Metric, ? extends MetricComputation> factory) {

@@ -10,7 +10,8 @@ public interface RowTally {
     /// Creates the rows of the element that do not exist yet.
     void addRows(@NotNull PsiElement element);
 
-    /// Adds to the rows of the element, created with [#addRows]; for a ratio metric, to their numerators.
+    /// Adds to the rows of the element, created with [#addRows]; for a ratio metric, to their numerators; for a
+    /// metric of the highest value, offers the amount, which a row keeps if it is higher than the one it has.
     void add(@NotNull PsiElement element, int amount);
 
     /// Adds to the denominators of the rows of the element, created with [#addRows]; only for a ratio metric, and

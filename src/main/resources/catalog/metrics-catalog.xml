@@ -221,11 +221,21 @@
   </concept>
 
   <!-- COMPLEXITY -->
+  <concept id="average-cognitive-complexity" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+    <metric id="package.cognitive-avg"/>
+    <metric id="module.cognitive-avg"/>
+    <metric id="project.cognitive-avg"/>
+    <ref title="SonarSource — Cognitive Complexity whitepaper" url="https://www.sonarsource.com/docs/CognitiveComplexity.pdf"/>
+  </concept>
   <concept id="average-cyclomatic-complexity" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
     <metric id="package.cc-avg"/>
     <metric id="module.cc-avg"/>
     <metric id="project.cc-avg"/>
     <ref title="Wikipedia — Cyclomatic complexity" url="https://en.wikipedia.org/wiki/Cyclomatic_complexity"/>
+  </concept>
+  <concept id="average-method-cognitive-complexity" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+    <metric id="class.cognitive-avg" warn="4" error="8"/>
+    <ref title="SonarSource — Cognitive Complexity whitepaper" url="https://www.sonarsource.com/docs/CognitiveComplexity.pdf"/>
   </concept>
   <concept id="average-operation-complexity" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
     <metric id="class.ocavg" warn="3.1" error="4.7"/>
@@ -292,6 +302,13 @@
   <concept id="loop-nesting-depth" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
     <metric id="method.loop-nesting-depth"/>
   </concept>
+  <concept id="maximum-cognitive-complexity" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+    <metric id="class.cognitive-max" warn="15" error="25"/>
+    <metric id="package.cognitive-max"/>
+    <metric id="module.cognitive-max"/>
+    <metric id="project.cognitive-max"/>
+    <ref title="SonarSource — Cognitive Complexity whitepaper" url="https://www.sonarsource.com/docs/CognitiveComplexity.pdf"/>
+  </concept>
   <concept id="maximum-operation-complexity" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
     <metric id="class.ocmax"/>
     <ref title="Wikipedia — Cyclomatic complexity" url="https://en.wikipedia.org/wiki/Cyclomatic_complexity"/>
@@ -340,11 +357,21 @@
   <concept id="qcp-reliability" aspect="COMPLEXITY" direction="NEUTRAL">
     <metric id="method.qcp-reliability"/>
   </concept>
+  <concept id="total-cognitive-complexity" aspect="COMPLEXITY" direction="NEUTRAL">
+    <metric id="package.cognitive-total"/>
+    <metric id="module.cognitive-total"/>
+    <metric id="project.cognitive-total"/>
+    <ref title="SonarSource — Cognitive Complexity whitepaper" url="https://www.sonarsource.com/docs/CognitiveComplexity.pdf"/>
+  </concept>
   <concept id="total-cyclomatic-complexity" aspect="COMPLEXITY" direction="NEUTRAL">
     <metric id="package.cc-total"/>
     <metric id="module.cc-total"/>
     <metric id="project.cc-total"/>
     <ref title="Wikipedia — Cyclomatic complexity" url="https://en.wikipedia.org/wiki/Cyclomatic_complexity"/>
+  </concept>
+  <concept id="total-method-cognitive-complexity" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+    <metric id="class.cognitive-total" warn="40" error="80"/>
+    <ref title="SonarSource — Cognitive Complexity whitepaper" url="https://www.sonarsource.com/docs/CognitiveComplexity.pdf"/>
   </concept>
   <concept id="weighted-method-complexity" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE" essential="true">
     <metric id="class.wmc" warn="31" error="47"/>

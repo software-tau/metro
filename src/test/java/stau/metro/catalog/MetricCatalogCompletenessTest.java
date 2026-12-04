@@ -24,6 +24,11 @@ public class MetricCatalogCompletenessTest extends BasePlatformTestCase {
             Map.entry("method.cognitive-complexity", Thresholds.of(15, 25)),
             Map.entry("class.wmc", Thresholds.of(31, 47)),
             Map.entry("class.ocavg", Thresholds.of(3.1, 4.7)),
+            // plugin defaults, with no published reference: the limits of method.cognitive-complexity for the
+            // highest value, and about ten methods of average 4 and 8 for the total
+            Map.entry("class.cognitive-max", Thresholds.of(15, 25)),
+            Map.entry("class.cognitive-avg", Thresholds.of(4, 8)),
+            Map.entry("class.cognitive-total", Thresholds.of(40, 80)),
             Map.entry("method.nbd", Thresholds.of(3, 5)),
             Map.entry("class.dit", Thresholds.of(5, 8)),
             Map.entry("class.cbo", Thresholds.of(13, 20)),

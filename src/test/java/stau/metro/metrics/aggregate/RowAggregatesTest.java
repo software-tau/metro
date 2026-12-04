@@ -63,6 +63,32 @@ public class RowAggregatesTest extends MetricTestCase {
         assertEquals(List.of("record a 0"), posts);
     }
 
+    public void testMaximaPostRowsCreatedWithTheHighestValueOrZero() {
+        final PsiClass a = addClass("package a; class A {}");
+        final PsiClass b = addClass("package b; class B {}");
+        addClass("package c; class C {}");
+        final RowMaxima maxima =
+                new RowMaxima(RowsOfTest.metric(MetricLevel.PACKAGE, Aggregation.NONE, false), new Staging());
+        maxima.addRows(a);
+        maxima.addRows(b);
+        maxima.offer(a, 2);
+        maxima.offer(a, 5);
+        maxima.offer(a, 3);
+        final List<String> posts = new ArrayList<>();
+        maxima.postAll(recording(posts));
+        // c has no row, and b one with nothing offered
+        assertSameElements(posts, List.of("record a 5", "record b 0"));
+    }
+
+    public void testMaximaProjectRowIsPostedWithZeroWhenNothingIsOffered() {
+        final RowMaxima maxima =
+                new RowMaxima(RowsOfTest.metric(MetricLevel.PROJECT, Aggregation.NONE, false), new Staging());
+        maxima.addProjectRow(getProject());
+        final List<String> posts = new ArrayList<>();
+        maxima.postAll(recording(posts));
+        assertEquals(List.of("record project 0"), posts);
+    }
+
     public void testRatioRowOfDenominatorOnlyIsPosted() {
         final PsiClass a = addClass("package a; class A {}");
         final PsiClass b = addClass("package b; class B {}");

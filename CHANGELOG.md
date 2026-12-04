@@ -80,6 +80,14 @@
   chain of methods, and the Lack of Cohesion of Methods of Henderson-Sellers (LCOM-HS), from 0 to 2. They take the
   methods and fields of LCOM, a call of a getter or of another method of the class uses what that method uses, and a
   class with fewer than two methods or without fields has an empty cell. TCC warns below 33%.
+- Total, average and maximum cognitive complexity of the methods, per class, package, module and project, in Java and
+  Kotlin (`cognitive-total`, `cognitive-avg` and `cognitive-max`, with the abbreviations CogCtotal, CogCavg and
+  CogCmax), so that classes and packages can be compared by how hard their methods are to read, as they could be by the
+  cyclomatic complexity. They count the same methods as the cyclomatic ones (the class ones as Weighted, Average and
+  Maximum method complexity, the others as the Total and Average cyclomatic complexity) and take the value of each
+  method row. They are in the full profile and in the Complexity profile, with help in English and Spanish. The classes
+  have default thresholds of this plugin, with no published reference: 40 and 80 for the total, 4 and 8 for the
+  average, and 15 and 25 for the maximum, the limits of the cognitive complexity of a method.
 
 ### Changed
 

@@ -53,7 +53,7 @@ public class CrossLevelConsistencyTest extends LightJavaCodeInsightFixtureTestCa
     // these count every file of a module or project, including those of a resource root, which belong to no package
     private static final Set<String> COUNT_RESOURCE_ROOT_FILES = Set.of("lines-of-code-aggregate",
             "source-lines-of-code-aggregate", "comment-lines-of-code", "comment-ratio", "true-comment-ratio");
-    private static final int EXPECTED_CONCEPTS = 43;
+    private static final int EXPECTED_CONCEPTS = 46;
     private static final LightProjectDescriptor TWO_MODULES = new ExtraModulesDescriptor(LIB);
 
     private final Map<String, Set<String>> packagesByModule = new HashMap<>();
@@ -289,6 +289,11 @@ public class CrossLevelConsistencyTest extends LightJavaCodeInsightFixtureTestCa
             return metrics().stream().allMatch(m -> m.getAggregation() == Aggregation.SUM);
         }
 
+        // the highest value of the rows below: no sum of them is defined, only the highest of them
+        boolean isHighest() {
+            return metrics().stream().allMatch(m -> m.getAggregation() == Aggregation.NONE);
+        }
+
         boolean isFraction() {
             return metrics().stream().allMatch(m -> m.getAggregation() == Aggregation.RATIO
                     || m.getAggregation() == Aggregation.AVERAGE);
@@ -307,7 +312,8 @@ public class CrossLevelConsistencyTest extends LightJavaCodeInsightFixtureTestCa
     // package metrics (abstractness, afferent/efferent coupling, instability, distance), the dependency, cycle and
     // level-order package metrics, num-anonymous-classes and num-lambdas (package only), the MOOD factors and
     // coupling-factor, num-packages, num-modules (project only) and every method, class and interface concept.
-    // Maxima and Score types never appear at two aggregate levels; if one does, the relation guard fails.
+    // Score types never appear at two aggregate levels; if one does, the relation guard fails. The maxima do (the
+    // highest cognitive complexity) and relate by taking the highest value of the rows below.
     private static List<Levels> multiLevelConcepts() {
         final Map<String, Metric> builtIn = new HashMap<>();
         for (Metric metric : CatalogTestSupport.builtInMetrics()) {
@@ -355,7 +361,7 @@ public class CrossLevelConsistencyTest extends LightJavaCodeInsightFixtureTestCa
         assertEquals(EXPECTED_CONCEPTS, concepts.size());
         final List<String> offenders = new ArrayList<>();
         for (Levels c : concepts) {
-            if (!c.isCount() && !c.isFraction() && !NUMERATOR_AT_MOST.contains(c.concept().id())) {
+            if (!c.isCount() && !c.isFraction() && !c.isHighest() && !NUMERATOR_AT_MOST.contains(c.concept().id())) {
                 offenders.add(c.concept().id() + " [" + c.names() + "]: no relation between its levels is defined"
                         + " here, add one to CrossLevelConsistencyTest");
             }
@@ -389,7 +395,7 @@ public class CrossLevelConsistencyTest extends LightJavaCodeInsightFixtureTestCa
 
     private void checkNotVacuous(MetricsRun run, Levels c, List<String> failures) {
         final Metric top = c.project() != null ? c.project() : c.module();
-        final double numerator = sum(run, top, key -> true, 0);
+        final double numerator = sum(run, c, top, key -> true, 0);
         if (!(numerator > 0)) {
             failures.add(c.concept().id() + " [" + top.getId() + "]: the fixture gives it a numerator of " + numerator
                     + ", so the relations of this concept prove nothing");
@@ -408,21 +414,21 @@ public class CrossLevelConsistencyTest extends LightJavaCodeInsightFixtureTestCa
             for (Module m : ModuleManager.getInstance(getProject()).getModules()) {
                 final Set<String> packages = packagesByModule.getOrDefault(m.getName(), Set.of());
                 compare(c, flat, module, what, "Σ package of " + m.getName(),
-                        sum(run, flat, packages::contains, part), "module " + m.getName(),
-                        sum(run, module, m.getName()::equals, part), atMost, failures);
+                        sum(run, c, flat, packages::contains, part), "module " + m.getName(),
+                        sum(run, c, module, m.getName()::equals, part), atMost, failures);
             }
         }
         if (flat != null && project != null && packagesCoverEveryFile) {
-            compare(c, flat, project, what, "Σ package", sum(run, flat, k -> true, part), "project",
-                    sum(run, project, k -> true, part), atMost, failures);
+            compare(c, flat, project, what, "Σ package", sum(run, c, flat, k -> true, part), "project",
+                    sum(run, c, project, k -> true, part), atMost, failures);
         }
         if (module != null && project != null) {
-            compare(c, module, project, what, "Σ module", sum(run, module, k -> true, part), "project",
-                    sum(run, project, k -> true, part), atMost, failures);
+            compare(c, module, project, what, "Σ module", sum(run, c, module, k -> true, part), "project",
+                    sum(run, c, project, k -> true, part), atMost, failures);
         }
         if (c.fileType() != null && project != null) {
-            compare(c, c.fileType(), project, what, "Σ file type", sum(run, c.fileType(), k -> true, part), "project",
-                    sum(run, project, k -> true, part), atMost, failures);
+            compare(c, c.fileType(), project, what, "Σ file type", sum(run, c, c.fileType(), k -> true, part), "project",
+                    sum(run, c, project, k -> true, part), atMost, failures);
         }
         if (c.recursive() != null && flat != null) {
             checkRecursive(run, c, part, what, failures);
@@ -451,8 +457,8 @@ public class CrossLevelConsistencyTest extends LightJavaCodeInsightFixtureTestCa
         for (String root : roots) {
             final Predicate<String> below = key -> key.equals(root) || (!root.isEmpty() && key.startsWith(root + "."));
             compare(c, c.flat(), c.recursive(), what, "Σ flat package at or below '" + root + "'",
-                    sum(run, c.flat(), below, part), "recursive package '" + root + "'",
-                    sum(run, c.recursive(), root::equals, part), false, failures);
+                    sum(run, c, c.flat(), below, part), "recursive package '" + root + "'",
+                    sum(run, c, c.recursive(), root::equals, part), false, failures);
         }
     }
 
@@ -466,8 +472,9 @@ public class CrossLevelConsistencyTest extends LightJavaCodeInsightFixtureTestCa
         }
     }
 
-    // a missing row counts as 0
-    private static double sum(MetricsRun run, Metric metric, Predicate<String> measured, int part) {
+    // a missing row counts as 0; the rows of a concept of the highest value are combined by taking the highest, those
+    // of any other by adding them up
+    private static double sum(MetricsRun run, Levels c, Metric metric, Predicate<String> measured, int part) {
         final MetricsResult result = run.getResults(metric.getLevel());
         double total = 0;
         for (String key : result.getMeasuredObjects()) {
@@ -476,7 +483,8 @@ public class CrossLevelConsistencyTest extends LightJavaCodeInsightFixtureTestCa
             }
             final MetricsResult.Fraction fraction = result.getFractionForMetric(metric, key);
             if (fraction != null) {
-                total += part == 0 ? fraction.numerator() : fraction.denominator();
+                final double value = part == 0 ? fraction.numerator() : fraction.denominator();
+                total = c.isHighest() ? Math.max(total, value) : total + value;
             }
         }
         return total;

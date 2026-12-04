@@ -60,6 +60,28 @@ final class KotlinContributions {
         }
     };
 
+    // As TotalCognitiveComplexityCalculator and MaximumCognitiveComplexityCalculator: the cognitive complexity of each
+    // method that is not abstract (the accumulator of the total adds it up, that of the maximum keeps the highest)
+    private static final RowContribution COGNITIVE_COMPLEXITY = (file, context, tally) -> {
+        for (final KtDeclaration method : KotlinRows.methods((KtFile) file)) {
+            if (!KotlinComputations.isAbstract(method)) {
+                tally.addRows(method);
+                tally.add(method, KotlinCognitiveComplexity.calculate(method));
+            }
+        }
+    };
+
+    // As AverageCognitiveComplexityCalculator: the same sum over the number of methods that are not abstract
+    private static final RowContribution AVERAGE_COGNITIVE_COMPLEXITY = (file, context, tally) -> {
+        for (final KtDeclaration method : KotlinRows.methods((KtFile) file)) {
+            if (!KotlinComputations.isAbstract(method)) {
+                tally.addRows(method);
+                tally.add(method, KotlinCognitiveComplexity.calculate(method));
+                tally.addDenominator(method, 1);
+            }
+        }
+    };
+
     // As ClassCountCalculator: every class, object and interface of the file, `object` expressions and local classes
     // included, counts for its package, module or project when the kind accepts it; the entries of an enum do not
     // (they are the enum constant bodies of Java). Every class gives its row, even when it adds nothing.
@@ -265,6 +287,12 @@ final class KotlinContributions {
                 ModuleMetrics.TOTAL_CYCLOMATIC_COMPLEXITY, ProjectMetrics.TOTAL_CYCLOMATIC_COMPLEXITY);
         register(AVERAGE_CYCLOMATIC_COMPLEXITY, PackageMetrics.AVERAGE_CYCLOMATIC_COMPLEXITY,
                 ModuleMetrics.AVERAGE_CYCLOMATIC_COMPLEXITY, ProjectMetrics.AVERAGE_CYCLOMATIC_COMPLEXITY);
+        register(COGNITIVE_COMPLEXITY, PackageMetrics.TOTAL_COGNITIVE_COMPLEXITY,
+                ModuleMetrics.TOTAL_COGNITIVE_COMPLEXITY, ProjectMetrics.TOTAL_COGNITIVE_COMPLEXITY);
+        register(AVERAGE_COGNITIVE_COMPLEXITY, PackageMetrics.AVERAGE_COGNITIVE_COMPLEXITY,
+                ModuleMetrics.AVERAGE_COGNITIVE_COMPLEXITY, ProjectMetrics.AVERAGE_COGNITIVE_COMPLEXITY);
+        register(COGNITIVE_COMPLEXITY, PackageMetrics.MAXIMUM_COGNITIVE_COMPLEXITY,
+                ModuleMetrics.MAXIMUM_COGNITIVE_COMPLEXITY, ProjectMetrics.MAXIMUM_COGNITIVE_COMPLEXITY);
         register(classCount(KotlinClassKinds.ALL), PackageMetrics.NUM_CLASSES, PackageMetrics.NUM_CLASSES_RECURSIVE,
                 ModuleMetrics.NUM_CLASSES, ProjectMetrics.NUM_CLASSES);
         register(classCount(KotlinClassKinds.ABSTRACT), PackageMetrics.NUM_ABSTRACT_CLASSES,

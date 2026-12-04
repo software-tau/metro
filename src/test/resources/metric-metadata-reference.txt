@@ -3,6 +3,9 @@ class.atfd	Class	NONE	false	Access to Foreign Data	ATFD	Acceso a datos ajenos	AT
 class.cbo	Class	NONE	true	Coupling Between Objects	CBO	Acoplamiento entre objetos	CBO	TypeDependencyCalculator
 class.cbo-with-tests	Class	NONE	true	Coupling Between Objects (with tests)	CBOTests	Acoplamiento entre objetos (con tests)	CBOTests	TypeDependencyCalculator
 class.cloc	Class	SUM	false	Comment Lines of Code	CLOC	Líneas de comentarios	CLOC	CommentLinesOfCodeTypeCalculator
+class.cognitive-avg	Class	AVERAGE	false	Average Cognitive Complexity	CogCavg	Complejidad cognitiva media	CogCavg	AverageCognitiveComplexityClassCalculator
+class.cognitive-max	Class	NONE	false	Maximum Cognitive Complexity	CogCmax	Complejidad cognitiva máxima	CogCmax	MaximumCognitiveComplexityClassCalculator
+class.cognitive-total	Class	SUM	false	Total Cognitive Complexity	CogCtotal	Complejidad cognitiva total	CogCtotal	TotalCognitiveComplexityClassCalculator
 class.commands	Class	SUM	false	Commands	Commands	Comandos	Commands	NumCommandsClassCalculator
 class.comment-ratio	Class	RATIO	false	Comment Ratio	CmtRatio	Proporción de comentarios	CmtRatio	CommentRatioTypeCalculator
 class.constructors	Class	SUM	false	Constructors	Ctors	Constructores	Ctors	NumConstructorsCalculator
@@ -145,6 +148,9 @@ module.cc-avg	Module	AVERAGE	false	Average Cyclomatic Complexity	CCavg	Complejid
 module.cc-total	Module	SUM	false	Total Cyclomatic Complexity	CCtotal	Complejidad ciclomática total	CCtotal	TotalCyclomaticComplexityCalculator
 module.classes	Module	SUM	false	Classes	Classes	Clases	Classes	ClassCountCalculator
 module.cloc	Module	SUM	false	Comment Lines of Code	CLOC	Líneas de comentarios	CLOC	CommentLinesCalculator
+module.cognitive-avg	Module	AVERAGE	false	Average Cognitive Complexity	CogCavg	Complejidad cognitiva media	CogCavg	AverageCognitiveComplexityCalculator
+module.cognitive-max	Module	NONE	false	Maximum Cognitive Complexity	CogCmax	Complejidad cognitiva máxima	CogCmax	MaximumCognitiveComplexityCalculator
+module.cognitive-total	Module	SUM	false	Total Cognitive Complexity	CogCtotal	Complejidad cognitiva total	CogCtotal	TotalCognitiveComplexityCalculator
 module.comment-ratio	Module	RATIO	false	Comment Ratio	CmtRatio	Proporción de comentarios	CmtRatio	CommentRatioCalculator
 module.concrete-classes	Module	SUM	false	Concrete Classes	ConcCls	Clases concretas	ConcCls	ClassCountCalculator
 module.encapsulation-ratio	Module	RATIO	false	Encapsulation Ratio	EncRatio	Proporción de encapsulación	EncRatio	EncapsulationRatioCalculator
@@ -231,6 +237,9 @@ package.cc-total	Package	SUM	false	Total Cyclomatic Complexity	CCtotal	Complejid
 package.ce	Package	NONE	true	Efferent Coupling	Ce	Acoplamiento eferente	Ce	EfferentCouplingCalculator
 package.classes	Package	SUM	false	Classes	Classes	Clases	Classes	ClassCountCalculator
 package.cloc	Package	SUM	false	Comment Lines of Code	CLOC	Líneas de comentarios	CLOC	CommentLinesCalculator
+package.cognitive-avg	Package	AVERAGE	false	Average Cognitive Complexity	CogCavg	Complejidad cognitiva media	CogCavg	AverageCognitiveComplexityCalculator
+package.cognitive-max	Package	NONE	false	Maximum Cognitive Complexity	CogCmax	Complejidad cognitiva máxima	CogCmax	MaximumCognitiveComplexityCalculator
+package.cognitive-total	Package	SUM	false	Total Cognitive Complexity	CogCtotal	Complejidad cognitiva total	CogCtotal	TotalCognitiveComplexityCalculator
 package.comment-ratio	Package	RATIO	false	Comment Ratio	CmtRatio	Proporción de comentarios	CmtRatio	CommentRatioCalculator
 package.concrete-classes	Package	SUM	false	Concrete Classes	ConcCls	Clases concretas	ConcCls	ClassCountCalculator
 package.cyclic-dependencies	Package	NONE	true	Cyclic Dependencies	CycDeps	Dependencias cíclicas	CycDeps	PackageDependencyCalculator
@@ -277,6 +286,9 @@ project.cc-total	Project	SUM	false	Total Cyclomatic Complexity	CCtotal	Complejid
 project.cf	Project	RATIO	true	Coupling Factor	CF	Factor de acoplamiento	CF	CouplingFactorProjectCalculator
 project.classes	Project	SUM	false	Classes	Classes	Clases	Classes	ClassCountCalculator
 project.cloc	Project	SUM	false	Comment Lines of Code	CLOC	Líneas de comentarios	CLOC	CommentLinesCalculator
+project.cognitive-avg	Project	AVERAGE	false	Average Cognitive Complexity	CogCavg	Complejidad cognitiva media	CogCavg	AverageCognitiveComplexityCalculator
+project.cognitive-max	Project	NONE	false	Maximum Cognitive Complexity	CogCmax	Complejidad cognitiva máxima	CogCmax	MaximumCognitiveComplexityCalculator
+project.cognitive-total	Project	SUM	false	Total Cognitive Complexity	CogCtotal	Complejidad cognitiva total	CogCtotal	TotalCognitiveComplexityCalculator
 project.comment-ratio	Project	RATIO	false	Comment Ratio	CmtRatio	Proporción de comentarios	CmtRatio	CommentRatioCalculator
 project.concrete-classes	Project	SUM	false	Concrete Classes	ConcCls	Clases concretas	ConcCls	ClassCountCalculator
 project.enum-classes	Project	SUM	false	Enum Classes	Enums	Clases enum	Enums	ClassCountCalculator

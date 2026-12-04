@@ -61,6 +61,7 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.function.ToDoubleFunction;
 import java.util.function.ToIntBiFunction;
+import java.util.function.ToIntFunction;
 
 /// The Kotlin computation of each covered method, class or interface metric, by metric id. Each is the twin of the
 /// Java computation of its metric and follows its definition, over the rows of [KotlinRows] with the keys of
@@ -158,11 +159,19 @@ final class KotlinComputations {
             Map.entry(MethodMetrics.CONTROL_DENSITY.getId(),
                     KotlinComputations::controlDensityMeasure),
             Map.entry(ClassMetrics.WEIGHTED_METHOD_COMPLEXITY.getId(),
-                    () -> classMeasure(KotlinComputations::isMeasuredClass, KotlinComputations::weightedComplexity)),
+                    () -> classMeasure(KotlinComputations::isMeasuredClass,
+                            aClass -> weightedComplexity(aClass, KotlinCyclomaticComplexity::calculateBranches))),
             Map.entry(ClassMetrics.AVERAGE_OPERATION_COMPLEXITY.getId(),
-                    () -> operationComplexityMeasure(true)),
+                    () -> operationComplexityMeasure(true, KotlinCyclomaticComplexity::calculateBranches)),
             Map.entry(ClassMetrics.MAXIMUM_OPERATION_COMPLEXITY.getId(),
-                    () -> operationComplexityMeasure(false)),
+                    () -> operationComplexityMeasure(false, KotlinCyclomaticComplexity::calculateBranches)),
+            Map.entry(ClassMetrics.TOTAL_COGNITIVE_COMPLEXITY.getId(),
+                    () -> classMeasure(KotlinComputations::isMeasuredClass,
+                            aClass -> weightedComplexity(aClass, KotlinCognitiveComplexity::calculate))),
+            Map.entry(ClassMetrics.AVERAGE_COGNITIVE_COMPLEXITY.getId(),
+                    () -> operationComplexityMeasure(true, KotlinCognitiveComplexity::calculate)),
+            Map.entry(ClassMetrics.MAXIMUM_COGNITIVE_COMPLEXITY.getId(),
+                    () -> operationComplexityMeasure(false, KotlinCognitiveComplexity::calculate)),
             Map.entry(MethodMetrics.NUM_STATEMENTS.getId(),
                     () -> codeMeasure(KotlinCounts::statements)),
             Map.entry(MethodMetrics.NUM_EXECUTABLE_STATEMENTS.getId(),
@@ -745,13 +754,15 @@ final class KotlinComputations {
         return assertions;
     }
 
-    // As WeightedMethodComplexityCalculator does for Java: the branches of the methods of the class that are not
-    // abstract, its `<init>` and the members of the object expressions of its initialization code included
-    private static double weightedComplexity(KtClassOrObject aClass) {
+    // As WeightedMethodComplexityCalculator does for Java (`class.wmc`, with the branches of the method, and
+    // `class.cognitive-total`, with its cognitive complexity): the sum of the complexity of the methods of the class
+    // that are not abstract, its `<init>` and the members of the object expressions of its initialization code
+    // included
+    private static double weightedComplexity(KtClassOrObject aClass, ToIntFunction<KtDeclaration> complexityOf) {
         int complexity = 0;
         for (final KtDeclaration method : KotlinRows.methodsOf(aClass)) {
             if (!isAbstract(method)) {
-                complexity += KotlinCyclomaticComplexity.calculateBranches(method);
+                complexity += complexityOf.applyAsInt(method);
             }
         }
         return complexity;
@@ -759,8 +770,10 @@ final class KotlinComputations {
 
     /// `class.ocavg` (`average`) or `class.ocmax`, as `AverageOperationComplexityCalculator` and
     /// `MaximumOperationComplexityCalculator` do for Java: over the branches of the methods of the class with a
-    /// body ([KotlinRows#methodsOf], `<init>` included); a class without any has no value.
-    private static @NotNull LanguageMeasure operationComplexityMeasure(boolean average) {
+    /// body ([KotlinRows#methodsOf], `<init>` included); a class without any has no value. With the cognitive
+    /// complexity of the method as `complexityOf`, they are `class.cognitive-avg` and `class.cognitive-max`.
+    private static @NotNull LanguageMeasure operationComplexityMeasure(boolean average,
+                                                                       ToIntFunction<KtDeclaration> complexityOf) {
         return (file, context, out) -> {
             for (final Map.Entry<KtClassOrObject, String> row : FileRows.of(file, context).classes().entrySet()) {
                 if (!isMeasuredClass(row.getKey())) {
@@ -771,9 +784,9 @@ final class KotlinComputations {
                 int numMethods = 0;
                 for (final KtDeclaration method : KotlinRows.methodsOf(row.getKey())) {
                     if (hasBody(method)) {
-                        final int branches = KotlinCyclomaticComplexity.calculateBranches(method);
-                        complexity += branches;
-                        maxComplexity = Math.max(maxComplexity, branches);
+                        final int methodComplexity = complexityOf.applyAsInt(method);
+                        complexity += methodComplexity;
+                        maxComplexity = Math.max(maxComplexity, methodComplexity);
                         numMethods++;
                     }
                 }
