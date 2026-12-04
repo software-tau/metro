@@ -1,12 +1,11 @@
 package stau.metro.metrics.kotlin;
 
 import com.intellij.psi.PsiFile;
-import org.jetbrains.kotlin.idea.base.platforms.KotlinPlatformUtils;
-import org.jetbrains.kotlin.platform.js.JsPlatforms;
 import org.jetbrains.kotlin.psi.KtFile;
 import stau.metro.metrics.classes.ClassMetrics;
 import stau.metro.metrics.interfaces.InterfaceMetrics;
 import stau.metro.metrics.methods.MethodMetrics;
+import stau.metro.testutil.KotlinPlatforms;
 import stau.metro.testutil.MetricTestCase;
 
 import java.util.List;
@@ -66,7 +65,7 @@ public class KotlinRowsTest extends MetricTestCase {
     public void testScriptsAndOtherPlatformsHaveNoRows() {
         final PsiFile script = myFixture.addFileToProject("build.gradle.kts", "fun f() {}\n");
         final PsiFile js = myFixture.addFileToProject("p/J.kt", "package p\nfun j() {}\n");
-        KotlinPlatformUtils.setForcedTargetPlatform((KtFile) js, JsPlatforms.INSTANCE.getDefaultJsPlatform());
+        KotlinPlatforms.declareJs(getModule());
         assertEquals(Map.of(), calculate(MethodMetrics.LINES_OF_CODE, List.of(script, js)));
     }
 

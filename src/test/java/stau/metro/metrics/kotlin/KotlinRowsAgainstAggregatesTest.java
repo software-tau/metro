@@ -1,15 +1,15 @@
 package stau.metro.metrics.kotlin;
 
 import com.intellij.psi.PsiFile;
-import org.jetbrains.kotlin.idea.base.platforms.KotlinPlatformUtils;
-import org.jetbrains.kotlin.platform.js.JsPlatforms;
-import org.jetbrains.kotlin.psi.KtFile;
+import com.intellij.testFramework.LightProjectDescriptor;
+import org.jetbrains.annotations.NotNull;
 import stau.metro.metrics.classes.ClassMetrics;
 import stau.metro.metrics.interfaces.InterfaceMetrics;
 import stau.metro.metrics.methods.MethodMetrics;
 import stau.metro.metrics.modules.ModuleMetrics;
 import stau.metro.metrics.packages.PackageMetrics;
 import stau.metro.metrics.project.ProjectMetrics;
+import stau.metro.testutil.KotlinPlatforms;
 import stau.metro.testutil.MetricTestCase;
 
 import java.util.ArrayList;
@@ -18,6 +18,11 @@ import java.util.Map;
 
 /// The package, module and project metrics add up the Kotlin rows with the Java ones: a mixed package has one row.
 public class KotlinRowsAgainstAggregatesTest extends MetricTestCase {
+
+    @Override
+    protected @NotNull LightProjectDescriptor getProjectDescriptor() {
+        return KotlinPlatforms.WITH_JS_MODULE;
+    }
 
     private List<PsiFile> files;
 
@@ -69,8 +74,7 @@ public class KotlinRowsAgainstAggregatesTest extends MetricTestCase {
     }
 
     public void testKotlinOfAnotherPlatformAddsNothing() {
-        final PsiFile js = myFixture.addFileToProject("p/J.kt", "package p\nfun j(a: Int) = if (a > 0) 1 else 2\n");
-        KotlinPlatformUtils.setForcedTargetPlatform((KtFile) js, JsPlatforms.INSTANCE.getDefaultJsPlatform());
+        final PsiFile js = KotlinPlatforms.addJsFile(myFixture, "p/J.kt", "package p\nfun j(a: Int) = if (a > 0) 1 else 2\n");
         final List<PsiFile> all = new ArrayList<>(files);
         all.add(js);
         assertEquals(Map.of("p", 5.0), calculate(PackageMetrics.TOTAL_CYCLOMATIC_COMPLEXITY, all));

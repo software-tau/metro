@@ -1,13 +1,11 @@
 package stau.metro.metrics.kotlin;
 
 import com.intellij.psi.PsiFile;
-import org.jetbrains.kotlin.idea.base.platforms.KotlinPlatformUtils;
-import org.jetbrains.kotlin.platform.js.JsPlatforms;
-import org.jetbrains.kotlin.psi.KtFile;
 import stau.metro.metrics.filetypes.FileTypeMetrics;
 import stau.metro.metrics.modules.ModuleMetrics;
 import stau.metro.metrics.packages.PackageMetrics;
 import stau.metro.metrics.project.ProjectMetrics;
+import stau.metro.testutil.KotlinPlatforms;
 import stau.metro.testutil.MetricTestCase;
 
 import java.util.List;
@@ -59,7 +57,7 @@ public class KotlinFileAggregatesTest extends MetricTestCase {
 
     public void testKotlinOfAnotherPlatformStillCountsItsComments() {
         final List<PsiFile> files = files();
-        KotlinPlatformUtils.setForcedTargetPlatform((KtFile) files.get(0), JsPlatforms.INSTANCE.getDefaultJsPlatform());
+        KotlinPlatforms.declareJs(getModule());
         assertEquals(19.0, calculate(PackageMetrics.COMMENT_LINES_OF_CODE, files).get("p"));
     }
 

@@ -53,6 +53,7 @@
   final `else` it replaces. Its `cc`, `ev`, `iv`, the class `wmc`, `ocavg` and `ocmax`, the package, module and
   project totals and averages, and the quality factors built on them drop by 1 for each such `when`; in the golden
   values, `label(Kinds)` goes from 3 to 2.
+- The platform of a Kotlin file comes from the Kotlin Analysis API, not from an internal helper of the Kotlin plugin.
 
 ### Fixed
 

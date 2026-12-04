@@ -1,15 +1,13 @@
 package stau.metro.metrics.kotlin;
 
 import com.intellij.psi.PsiFile;
-import org.jetbrains.kotlin.idea.base.platforms.KotlinPlatformUtils;
-import org.jetbrains.kotlin.platform.js.JsPlatforms;
-import org.jetbrains.kotlin.psi.KtFile;
 import stau.metro.metrics.classes.ClassMetrics;
 import stau.metro.metrics.interfaces.InterfaceMetrics;
 import stau.metro.metrics.methods.MethodMetrics;
 import stau.metro.metrics.modules.ModuleMetrics;
 import stau.metro.metrics.packages.PackageMetrics;
 import stau.metro.metrics.project.ProjectMetrics;
+import stau.metro.testutil.KotlinPlatforms;
 import stau.metro.testutil.MetricTestCase;
 
 import java.util.List;
@@ -103,7 +101,7 @@ public class KotlinDocLinesTest extends MetricTestCase {
 
     public void testKotlinOfAnotherPlatformGivesNoRow() {
         final List<PsiFile> files = documentation();
-        KotlinPlatformUtils.setForcedTargetPlatform((KtFile) files.get(0), JsPlatforms.INSTANCE.getDefaultJsPlatform());
+        KotlinPlatforms.declareJs(getModule());
         assertNull(calculate(PackageMetrics.JAVADOC_LINES_OF_CODE, files).get("p"));
     }
 

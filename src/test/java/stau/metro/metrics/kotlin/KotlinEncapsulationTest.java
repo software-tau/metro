@@ -1,11 +1,11 @@
 package stau.metro.metrics.kotlin;
 
 import com.intellij.psi.PsiFile;
-import org.jetbrains.kotlin.idea.base.platforms.KotlinPlatformUtils;
-import org.jetbrains.kotlin.platform.js.JsPlatforms;
-import org.jetbrains.kotlin.psi.KtFile;
+import com.intellij.testFramework.LightProjectDescriptor;
+import org.jetbrains.annotations.NotNull;
 import stau.metro.metrics.modules.ModuleMetrics;
 import stau.metro.metrics.packages.PackageMetrics;
+import stau.metro.testutil.KotlinPlatforms;
 import stau.metro.testutil.MetricTestCase;
 
 import java.util.ArrayList;
@@ -16,6 +16,11 @@ import java.util.Map;
 /// counts, and it is encapsulated if it is `private` or if no code of another package (or module) uses it. A Kotlin
 /// `import` names a class without using it, whether the class is of Kotlin or of Java.
 public class KotlinEncapsulationTest extends MetricTestCase {
+
+    @Override
+    protected @NotNull LightProjectDescriptor getProjectDescriptor() {
+        return KotlinPlatforms.WITH_JS_MODULE;
+    }
 
     private static final String MODULE = "light_idea_test_case";
 
@@ -94,8 +99,7 @@ public class KotlinEncapsulationTest extends MetricTestCase {
     // Kotlin of another platform has no rows: only the two Java classes are left, and JD is encapsulated
     public void testKotlinOfAnotherPlatformDoesNotCount() {
         final List<PsiFile> files = fixture();
-        KotlinPlatformUtils.setForcedTargetPlatform((KtFile) files.get(0),
-                JsPlatforms.INSTANCE.getDefaultJsPlatform());
+        files.set(0, KotlinPlatforms.addJsFile(myFixture, "m/D.kt", KOTLIN));
         assertEquals(Map.of("m", 0.5), calculate(PackageMetrics.ENCAPSULATION_RATIO, files));
     }
 }

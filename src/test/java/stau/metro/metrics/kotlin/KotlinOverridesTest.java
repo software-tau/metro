@@ -1,11 +1,9 @@
 package stau.metro.metrics.kotlin;
 
 import com.intellij.psi.PsiFile;
-import org.jetbrains.kotlin.platform.js.JsPlatforms;
-import org.jetbrains.kotlin.idea.base.platforms.KotlinPlatformUtils;
-import org.jetbrains.kotlin.psi.KtFile;
 import stau.metro.core.Metric;
 import stau.metro.metrics.methods.MethodMetrics;
+import stau.metro.testutil.KotlinPlatforms;
 import stau.metro.testutil.MetricTestCase;
 
 import java.util.ArrayList;
@@ -108,7 +106,7 @@ public class KotlinOverridesTest extends MetricTestCase {
         final PsiFile kotlin = myFixture.addFileToProject("js/K.kt", "package js\nclass KA : JA() { override fun m() {} }\n");
         final List<PsiFile> files = List.of(java, kotlin);
         assertEquals(1.0, calculate(MethodMetrics.NUM_OVERRIDES, files).get("js.JA.m"));
-        KotlinPlatformUtils.setForcedTargetPlatform((KtFile) kotlin, JsPlatforms.INSTANCE.getDefaultJsPlatform());
+        KotlinPlatforms.declareJs(getModule());
         assertEquals(0.0, calculate(MethodMetrics.NUM_OVERRIDES, files).get("js.JA.m"));
     }
 

@@ -4,14 +4,12 @@ import com.intellij.openapi.application.PathManager;
 import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.psi.PsiFile;
 import com.intellij.testFramework.PsiTestUtil;
-import org.jetbrains.kotlin.idea.base.platforms.KotlinPlatformUtils;
-import org.jetbrains.kotlin.platform.js.JsPlatforms;
-import org.jetbrains.kotlin.psi.KtFile;
 import stau.metro.core.Metric;
 import stau.metro.metrics.classes.ClassMetrics;
 import stau.metro.metrics.modules.ModuleMetrics;
 import stau.metro.metrics.packages.PackageMetrics;
 import stau.metro.metrics.project.ProjectMetrics;
+import stau.metro.testutil.KotlinPlatforms;
 import stau.metro.testutil.MetricTestCase;
 
 import java.io.File;
@@ -206,8 +204,7 @@ public class KotlinTestMetricsTest extends MetricTestCase {
         underTestRoot(() -> {
             final List<PsiFile> files = fixture();
             final double lines = calculate(PackageMetrics.LINES_OF_TEST_CODE, files).get("t");
-            KotlinPlatformUtils.setForcedTargetPlatform((KtFile) files.get(0),
-                    JsPlatforms.INSTANCE.getDefaultJsPlatform());
+            KotlinPlatforms.declareJs(getModule());
             assertEquals(Map.of("t", 1.0), calculate(PackageMetrics.NUM_TEST_METHODS, files));
             assertEquals(Map.of("t", 1.0), calculate(PackageMetrics.NUM_TEST_CASES, files));
             assertEquals(Map.of("t", lines), calculate(PackageMetrics.LINES_OF_TEST_CODE, files));

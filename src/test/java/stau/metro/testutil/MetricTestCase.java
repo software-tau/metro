@@ -39,6 +39,17 @@ public abstract class MetricTestCase extends LightJavaCodeInsightFixtureTestCase
         return JAVA_21;
     }
 
+    @Override
+    protected void tearDown() throws Exception {
+        try {
+            KotlinPlatforms.reset(getModule());
+        } catch (Throwable t) {
+            addSuppressedException(t);
+        } finally {
+            super.tearDown();
+        }
+    }
+
     protected Map<String, Double> calculate(Metric metric, String... javaSources) {
         return calculate(metric, addClasses(javaSources));
     }

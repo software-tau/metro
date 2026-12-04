@@ -1,15 +1,13 @@
 package stau.metro.metrics.kotlin;
 
 import com.intellij.psi.PsiFile;
-import org.jetbrains.kotlin.idea.base.platforms.KotlinPlatformUtils;
-import org.jetbrains.kotlin.platform.js.JsPlatforms;
-import org.jetbrains.kotlin.psi.KtFile;
 import stau.metro.core.MetricDefinition;
 import stau.metro.metrics.classes.ClassMetrics;
 import stau.metro.metrics.interfaces.InterfaceMetrics;
 import stau.metro.metrics.modules.ModuleMetrics;
 import stau.metro.metrics.packages.PackageMetrics;
 import stau.metro.metrics.project.ProjectMetrics;
+import stau.metro.testutil.KotlinPlatforms;
 import stau.metro.testutil.MetricTestCase;
 
 import java.util.List;
@@ -123,7 +121,7 @@ public class KotlinDocCoverageTest extends MetricTestCase {
 
     public void testKotlinOfAnotherPlatformGivesNoRow() {
         final List<PsiFile> files = documentation();
-        KotlinPlatformUtils.setForcedTargetPlatform((KtFile) files.get(0), JsPlatforms.INSTANCE.getDefaultJsPlatform());
+        KotlinPlatforms.declareJs(getModule());
         assertNull(calculate(PackageMetrics.PERCENT_CLASSES_JAVADOCED, files).get("p"));
         assertNull(calculate(PackageMetrics.PERCENT_METHODS_JAVADOCED, files).get("p"));
         assertNull(calculate(PackageMetrics.PERCENT_FIELDS_JAVADOCED, files).get("p"));

@@ -1,14 +1,12 @@
 package stau.metro.metrics.kotlin;
 
 import com.intellij.psi.PsiFile;
-import org.jetbrains.kotlin.idea.base.platforms.KotlinPlatformUtils;
-import org.jetbrains.kotlin.platform.js.JsPlatforms;
-import org.jetbrains.kotlin.psi.KtFile;
 import stau.metro.core.Metric;
 import stau.metro.metrics.classes.ClassMetrics;
 import stau.metro.metrics.modules.ModuleMetrics;
 import stau.metro.metrics.packages.PackageMetrics;
 import stau.metro.metrics.project.ProjectMetrics;
+import stau.metro.testutil.KotlinPlatforms;
 import stau.metro.testutil.MetricTestCase;
 
 import java.util.ArrayList;
@@ -357,7 +355,7 @@ public class KotlinClassStructureTest extends MetricTestCase {
     public void testScriptsAndOtherPlatformsAddNothing() {
         final PsiFile script = myFixture.addFileToProject("build.gradle.kts", "class S\nfun f() {}\nval l = { }\n");
         final PsiFile js = myFixture.addFileToProject("p/J.kt", "package p\nclass J { fun j() {} }\nval l = { }\n");
-        KotlinPlatformUtils.setForcedTargetPlatform((KtFile) js, JsPlatforms.INSTANCE.getDefaultJsPlatform());
+        KotlinPlatforms.declareJs(getModule());
         final PsiFile java = myFixture.addFileToProject("p/A.java", "package p; class A { void m() {} }");
         final List<PsiFile> all = new ArrayList<>(List.of(script, js, java));
         assertEquals(1.0, calculate(PackageMetrics.NUM_CLASSES, all).get("p"));

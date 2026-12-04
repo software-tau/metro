@@ -9,8 +9,9 @@ import com.intellij.psi.PsiMethod;
 import com.intellij.psi.util.PsiTreeUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.kotlin.analysis.api.projectStructure.KaModule;
+import org.jetbrains.kotlin.analysis.api.projectStructure.KaModuleProvider;
 import org.jetbrains.kotlin.idea.KotlinFileType;
-import org.jetbrains.kotlin.idea.base.facet.platform.TargetPlatformDetectorUtils;
 import org.jetbrains.kotlin.platform.jvm.JvmPlatformKt;
 import org.jetbrains.kotlin.psi.KtDeclaration;
 import org.jetbrains.kotlin.psi.KtElement;
@@ -39,7 +40,13 @@ public final class KotlinLanguageSupport implements LanguageSupport {
     @Override
     public boolean handles(@NotNull PsiFile file) {
         return file instanceof KtFile ktFile && !ktFile.isScript()
-                && JvmPlatformKt.isJvm(TargetPlatformDetectorUtils.getPlatform(ktFile));
+                && isJvm(ktFile);
+    }
+
+    /// Whether the Analysis API puts the file in a module of the JVM platform: the target platform of its `KaModule`.
+    private static boolean isJvm(@NotNull KtFile file) {
+        final KaModule module = KaModuleProvider.Companion.getModule(file.getProject(), file, null);
+        return JvmPlatformKt.isJvm(module.getTargetPlatform());
     }
 
     @Override

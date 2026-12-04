@@ -5,9 +5,6 @@ import com.intellij.openapi.project.Project;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.kotlin.idea.base.platforms.KotlinPlatformUtils;
-import org.jetbrains.kotlin.platform.js.JsPlatforms;
-import org.jetbrains.kotlin.psi.KtFile;
 import stau.metro.core.Metric;
 import stau.metro.core.ResultSink;
 import stau.metro.core.RunContext;
@@ -20,6 +17,7 @@ import stau.metro.metrics.packages.PackageMetrics;
 import stau.metro.metrics.project.ProjectMetrics;
 import stau.metro.run.FileElements;
 import stau.metro.run.MetricPass;
+import stau.metro.testutil.KotlinPlatforms;
 import stau.metro.testutil.MetricTestCase;
 
 import java.util.ArrayList;
@@ -155,7 +153,7 @@ public class KotlinProjectFactorsTest extends MetricTestCase {
         final List<PsiFile> files = List.of(java, kotlin);
         assertEquals("1/1", factor(ProjectMetrics.POLYMORPHISM_FACTOR, files));
         assertEquals("0/2", factor(ProjectMetrics.METHOD_HIDING_FACTOR, files));
-        KotlinPlatformUtils.setForcedTargetPlatform((KtFile) kotlin, JsPlatforms.INSTANCE.getDefaultJsPlatform());
+        KotlinPlatforms.declareJs(getModule());
         assertEquals("0/0", factor(ProjectMetrics.POLYMORPHISM_FACTOR, files));
         assertEquals("0/0", factor(ProjectMetrics.METHOD_HIDING_FACTOR, files));
     }

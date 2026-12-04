@@ -5,8 +5,6 @@ import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import com.intellij.testFramework.fixtures.CodeInsightTestFixture;
-import org.jetbrains.kotlin.idea.base.platforms.KotlinPlatformUtils;
-import org.jetbrains.kotlin.platform.js.JsPlatforms;
 import org.jetbrains.kotlin.psi.KtClassOrObject;
 import org.jetbrains.kotlin.psi.KtFile;
 import stau.metro.core.Metric;
@@ -18,6 +16,7 @@ import stau.metro.metrics.interfaces.InterfaceMetrics;
 import stau.metro.metrics.modules.ModuleMetrics;
 import stau.metro.metrics.packages.PackageMetrics;
 import stau.metro.metrics.project.ProjectMetrics;
+import stau.metro.testutil.KotlinPlatforms;
 import stau.metro.testutil.MetricTestCase;
 
 import java.util.ArrayList;
@@ -310,7 +309,7 @@ public class KotlinHierarchyTest extends MetricTestCase {
         final PsiFile kotlin = myFixture.addFileToProject("js/K.kt", "package js\nclass KA : JA() { override fun m() {} }\n");
         final List<PsiFile> files = List.of(java, kotlin);
         assertEquals(1.0, calculate(ClassMetrics.NUM_CHILDREN, files).get("js.JA"));
-        KotlinPlatformUtils.setForcedTargetPlatform((KtFile) kotlin, JsPlatforms.INSTANCE.getDefaultJsPlatform());
+        KotlinPlatforms.declareJs(getModule());
         assertEquals(0.0, calculate(ClassMetrics.NUM_CHILDREN, files).get("js.JA"));
     }
 
@@ -396,7 +395,7 @@ public class KotlinHierarchyTest extends MetricTestCase {
         final PsiFile kotlin = myFixture.addFileToProject("js/K.kt", "package js\nclass KA : JA() { override fun m() {} }\n");
         final List<PsiFile> files = List.of(java, kotlin);
         assertEquals(1.0, calculate(PackageMetrics.NUM_LEAF_CLASSES, files).get("js"));
-        KotlinPlatformUtils.setForcedTargetPlatform((KtFile) kotlin, JsPlatforms.INSTANCE.getDefaultJsPlatform());
+        KotlinPlatforms.declareJs(getModule());
         assertEquals(1.0, calculate(PackageMetrics.NUM_LEAF_CLASSES, files).get("js"));
     }
 
