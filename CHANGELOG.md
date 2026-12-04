@@ -42,6 +42,7 @@
   of one module, no longer share a row: each has its own, named after its module (and its source root when that is
   needed), as in `com.acme.Util [app]`, in the table, the snapshot and the export. Elements without a namesake keep
   their key, so older snapshots still compare.
+- In Kotlin, only an unqualified `field` inside an accessor counts as a backing field, not `node.field` nor a local variable or parameter called `field`.
 
 ## 0.1.1 - 2026-12-01
 

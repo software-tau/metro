@@ -21,6 +21,7 @@ import org.jetbrains.kotlin.psi.KtFile;
 import org.jetbrains.kotlin.psi.KtNamedFunction;
 import org.jetbrains.kotlin.psi.KtPrimaryConstructor;
 import org.jetbrains.kotlin.psi.KtProperty;
+import org.jetbrains.kotlin.psi.KtQualifiedExpression;
 import org.jetbrains.kotlin.psi.KtPropertyAccessor;
 import org.jetbrains.kotlin.psi.KtSecondaryConstructor;
 
@@ -80,8 +81,7 @@ final class KotlinMembers {
         accessor.acceptChildren(new PsiRecursiveElementWalkingVisitor() {
             @Override
             public void visitElement(@NotNull PsiElement element) {
-                if (element instanceof KtNameReferenceExpression reference
-                        && "field".equals(reference.getReferencedName())) {
+                if (element instanceof KtNameReferenceExpression reference && isBackingField(reference)) {
                     found[0] = true;
                     stopWalking();
                     return;
@@ -90,6 +90,20 @@ final class KotlinMembers {
             }
         });
         return found[0];
+    }
+
+    /// Whether the reference is the `field` identifier of an accessor: named `field`, not the selector of a
+    /// qualified expression (`node.field`) and not resolving to a parameter or a local variable of that name.
+    private static boolean isBackingField(KtNameReferenceExpression reference) {
+        if (!"field".equals(reference.getReferencedName())) {
+            return false;
+        }
+        if (reference.getParent() instanceof KtQualifiedExpression qualified
+                && qualified.getSelectorExpression() == reference) {
+            return false;
+        }
+        final PsiElement target = reference.getReference() == null ? null : reference.getReference().resolve();
+        return !(target instanceof KtParameter) && !(target instanceof KtProperty property && property.isLocal());
     }
 
     /// The attributes that the class declares: the `val` and `var` parameters of its primary constructor (not of an

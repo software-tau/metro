@@ -298,4 +298,37 @@ public class KotlinMembersTest extends MetricTestCase {
         }
         assertEquals(Map.of("getV", false, "getW", false, "setW", false, "getG", true), written);
     }
+
+    // Only an unqualified `field` of an accessor is the backing field: not the selector of another object, nor a
+    // local variable or a parameter that happens to be called `field`
+    public void testOnlyAnUnqualifiedFieldIsTheBackingField() {
+        final KtFile file = (KtFile) myFixture.addFileToProject("f/F.kt", """
+                package f
+                class Node { val field: Int = 1 }
+                class Wrapper(private val node: Node) {
+                    val value: Int get() = node.field
+                    val local: Int get() { val field = 1; return field }
+                    var param: Int
+                        get() = 1
+                        set(field) { println(field) }
+                    var real: Int = 0
+                        get() = field
+                        set(v) { field = v }
+                    val safe: Int? get() = node?.field
+                    val nested: Int get() = run { field }
+                }
+                """);
+        final Map<String, Boolean> actual = new TreeMap<>();
+        for (final KtDeclaration declaration : file.getDeclarations()) {
+            if (declaration instanceof KtClassOrObject aClass && "Wrapper".equals(aClass.getName())) {
+                for (final KtDeclaration member : aClass.getDeclarations()) {
+                    if (member instanceof KtProperty property) {
+                        actual.put(property.getName(), KotlinMembers.isStored(property));
+                    }
+                }
+            }
+        }
+        assertEquals(new TreeMap<>(Map.of("value", false, "local", false, "param", false, "real", true,
+                "safe", false, "nested", true)), actual);
+    }
 }
