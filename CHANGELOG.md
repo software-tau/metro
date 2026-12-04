@@ -78,6 +78,9 @@
 
 ### Changed
 
+- The dependency metrics build their map of dependencies faster: the package and the test condition of a class are
+  looked up once per class, and a dependency already registered is not worked out again for each reference. The
+  values do not change.
 - Test classes are no longer dependents of production code, as at package level already: the dependents, dependent
   packages, transitive dependents and coupling between objects (CBO) of a production class or interface leave them out,
   so these values go down for classes used from tests. Test classes keep their own dependencies, and their help says

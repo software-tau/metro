@@ -93,6 +93,9 @@ Other tasks:
   of Guava, Commons Math and Commons Collections; `-PbenchmarkJfr=<file>` also records a JFR session.
 - `./gradlew test -Pbenchmark=true --tests stau.metro.bench.ReachableCountBenchmark` times the transitive
   dependency counts over a synthetic graph of 20,000 classes, against the breadth-first walk they replaced.
+- `./gradlew test -Pbenchmark=true --tests stau.metro.bench.DependencyMapBuildBenchmark` times the build of the
+  dependency map over the same corpus and prints a digest of what it answers, to compare two versions; the report
+  goes to `build/benchmark`.
 - `tools/charts-off/run-without-charts.sh` starts the sandbox IDE with the Charts plugin disabled (see
   `tools/charts-off/README.md`).
 - `./gradlew test -Pbenchmark=true --tests stau.metro.bench.KotlinMetricsBenchmark` times the Kotlin side of a run

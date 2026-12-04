@@ -49,11 +49,14 @@ import java.util.function.Supplier;
 /// It is built once per run, as the run input [#INPUT], and then only queried. It holds the PSI classes and packages
 /// it found for the whole run (not a snapshot of their data), so a query reads PSI and belongs inside the read action
 /// of a computation, in the thread of the run. Not thread-safe. The answers of a query that the graphs compute
-/// (transitive counts, components, levels) are worked out the first time and kept.
+/// (transitive counts, components, levels) are worked out the first time and kept. While it is built, the package and
+/// the test condition of each class are looked up once and kept for the build, and a pair of classes that is already
+/// registered is left out before any look up: the same pair is met once per reference.
 ///
 /// While the build collects a file, what the file adds is kept apart and enters the map only once the file has been
 /// collected: a write action may interrupt the read action of the file, which then collects it again, and the
-/// classes of the interrupted attempt may be of PSI that the write changed.
+/// classes of the interrupted attempt may be of PSI that the write changed. What the attempt looked up of a class
+/// is kept apart in the same way.
 public class DependencyMap implements DependencySink {
 
     private static final Logger LOG = Logger.getInstance(DependencyMap.class);
@@ -84,12 +87,14 @@ public class DependencyMap implements DependencySink {
     private final Map<PsiClass, Set<PsiClass>> dependents = new HashMap<>();
     // The dependents of the class with the uses from test code of production code that `dependents` leaves out
     private final Map<PsiClass, Set<PsiClass>> dependentsWithTests = new HashMap<>();
-    private final Map<PsiClass, Boolean> testClasses = new HashMap<>();
+    // What the project index says of each class (its package and whether it is test code), asked once per class for
+    // the whole run: a dependency is registered once per pair of classes, but met once per reference
+    private final Map<PsiClass, ClassFacts> classFacts = new HashMap<>();
     private final Map<PsiClass, Set<PsiPackage>> packageDependents = new HashMap<>();
     private final Map<PsiPackage, Set<PsiPackage>> packageToPackageDependents = new HashMap<>();
-    // While the build collects a file, the insertions of that file, made once it has been collected; otherwise null,
-    // and an insertion is made at once
-    private List<Runnable> fileInsertions = null;
+    // While the build collects a file, what that file adds, made once it has been collected; otherwise null, and
+    // an insertion is made at once
+    private FileAttempt attempt = null;
     // The transitive counts are worked out on the components of these graphs, in one pass over them in reverse
     // topological order, so the members of a cycle share one count
     @SuppressWarnings("this-escape")
@@ -134,7 +139,7 @@ public class DependencyMap implements DependencySink {
                 collector.process(virtualFile);
             }
         } finally {
-            dependencyMap.fileInsertions = null;
+            dependencyMap.attempt = null;
             collector.warnIfSeveralFailures();
         }
         return dependencyMap;
@@ -176,8 +181,7 @@ public class DependencyMap implements DependencySink {
         // failure. The compiler of a language can overflow the stack on one file (an expression of thousands of
         // operands): for the file of a language support that is a failure of the file, and the map is kept.
         private void collectFile(VirtualFile virtualFile, boolean inLanguage, Runnable collection) {
-            final List<Runnable> insertions = new ArrayList<>();
-            dependencyMap.fileInsertions = insertions;
+            final FileAttempt fileAttempt = dependencyMap.beginFile();
             Throwable failure = null;
             try {
                 collection.run();
@@ -192,8 +196,7 @@ public class DependencyMap implements DependencySink {
             }
             final Throwable fileFailure = failure;
             ProgressManager.getInstance().executeNonCancelableSection(() -> {
-                dependencyMap.fileInsertions = null;
-                insertions.forEach(Runnable::run);
+                dependencyMap.endFile(fileAttempt);
                 if (fileFailure != null) {
                     logFailure(virtualFile, fileFailure);
                 }
@@ -249,6 +252,29 @@ public class DependencyMap implements DependencySink {
                         + " files; only the first failure was logged with its stack trace");
             }
         }
+    }
+
+    // The state of one attempt at a file: its insertions, and what it found out, kept apart like the insertions
+    private static final class FileAttempt {
+        final List<Runnable> insertions = new ArrayList<>();
+        final Map<PsiClass, ClassFacts> facts = new HashMap<>();
+        final Map<PsiClass, Set<PsiClass>> dependencies = new HashMap<>();
+    }
+
+    // What the project index says of a class: the package of its file (`null` for none) and whether it is test code
+    record ClassFacts(PsiPackage aPackage, boolean isTest) {
+    }
+
+    private FileAttempt beginFile() {
+        attempt = new FileAttempt();
+        return attempt;
+    }
+
+    // Makes the insertions of the attempt, which has completed, and keeps what it found out of the classes
+    private void endFile(FileAttempt completed) {
+        attempt = null;
+        completed.insertions.forEach(Runnable::run);
+        classFacts.putAll(completed.facts);
     }
 
     public Set<PsiClass> calculateDependents(PsiClass aClass) {
@@ -400,12 +426,22 @@ public class DependencyMap implements DependencySink {
         return (support == null) ? aClass : support.dependencyNodeOf(aClass);
     }
 
-    // Works out, reading PSI, what the dependency adds to the maps, and adds it
+    // Works out, reading PSI, what the dependency adds to the maps, and adds it. What a pair adds depends on the
+    // two classes alone, so a pair that is already registered, by an earlier reference of this file or by a file
+    // collected before, adds nothing and is left before any look up.
     private void addDependency(@NotNull PsiClass dependent, @NotNull PsiClass dependency) {
-        final PsiPackage dependentPackage = ElementLocation.packageOf(dependent);
-        final PsiPackage dependencyPackage = ElementLocation.packageOf(dependency);
-        final boolean dependentIsTest = isTest(dependent);
-        final boolean dependencyIsTest = isTest(dependency);
+        if (isRegistered(dependent, dependency)) {
+            return;
+        }
+        if (attempt != null) {
+            add(dependent, dependency, attempt.dependencies);
+        }
+        final ClassFacts dependentFacts = factsOf(dependent);
+        final ClassFacts dependencyFacts = factsOf(dependency);
+        final PsiPackage dependentPackage = dependentFacts.aPackage();
+        final PsiPackage dependencyPackage = dependencyFacts.aPackage();
+        final boolean dependentIsTest = dependentFacts.isTest();
+        final boolean dependencyIsTest = dependencyFacts.isTest();
         // a use from test code is no dependent of production code: a well tested class is not more coupled
         final boolean isDependent = !dependentIsTest || dependencyIsTest;
         // src/main and src/test share packages: as in Ca and Ce, a test class adds no package to package dependency
@@ -434,16 +470,45 @@ public class DependencyMap implements DependencySink {
 
     // At once, or once the file that the build is collecting has been collected
     private void insert(Runnable insertion) {
-        if (fileInsertions == null) {
+        if (attempt == null) {
             insertion.run();
         } else {
-            fileInsertions.add(insertion);
+            attempt.insertions.add(insertion);
         }
     }
 
-    // Whether the class is test code, looked up in the project index once per class
-    private boolean isTest(PsiClass aClass) {
-        return testClasses.computeIfAbsent(aClass, TestSources::isTest);
+    private boolean isRegistered(PsiClass dependent, PsiClass dependency) {
+        return contains(dependencies, dependent, dependency)
+                || (attempt != null && contains(attempt.dependencies, dependent, dependency));
+    }
+
+    private static boolean contains(Map<PsiClass, Set<PsiClass>> map, PsiClass dependent, PsiClass dependency) {
+        final Set<PsiClass> existing = map.get(dependent);
+        return existing != null && existing.contains(dependency);
+    }
+
+    // The facts of the class, looked up once per class: in the files of the run the same classes are met again and
+    // again. What an attempt at a file finds out is kept with the attempt, so that an attempt that a write action
+    // interrupts keeps nothing of PSI that the write may have changed.
+    private ClassFacts factsOf(PsiClass aClass) {
+        final ClassFacts known = classFacts.get(aClass);
+        if (known != null) {
+            return known;
+        }
+        if (attempt != null) {
+            final ClassFacts found = attempt.facts.get(aClass);
+            if (found != null) {
+                return found;
+            }
+        }
+        final ClassFacts looked = lookUpFacts(aClass);
+        (attempt == null ? classFacts : attempt.facts).put(aClass, looked);
+        return looked;
+    }
+
+    // Reads the project index. Apart so that a test can count the look ups.
+    ClassFacts lookUpFacts(PsiClass aClass) {
+        return new ClassFacts(ElementLocation.packageOf(aClass), TestSources.isTest(aClass));
     }
 
     private static <K, V> void add(K k, V v, Map<K, Set<V>> map) {
