@@ -6,6 +6,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.PropertyKey;
 
+import java.util.Locale;
 import java.util.ResourceBundle;
 
 /**
@@ -32,7 +33,17 @@ public final class MetricHelpBundle extends StauBundle {
      * @return the message, or null if the key does not exist
      */
     public static @Nullable @Nls String find(@NotNull @NonNls String key) {
-        final ResourceBundle bundle = INSTANCE.currentBundle();
+        return find(INSTANCE.currentBundle(), key);
+    }
+
+    /**
+     * {@link #find(String)} in the given language rather than in the language of the plugin.
+     */
+    public static @Nullable @Nls String find(@NotNull @NonNls String key, @NotNull Locale locale) {
+        return find(INSTANCE.bundle(locale), key);
+    }
+
+    private static @Nullable @Nls String find(@NotNull ResourceBundle bundle, @NotNull @NonNls String key) {
         return bundle.containsKey(key) ? bundle.getString(key) : null;
     }
 }

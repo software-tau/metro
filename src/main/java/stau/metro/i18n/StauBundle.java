@@ -5,6 +5,7 @@ import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.Locale;
 import java.util.ResourceBundle;
 
 /**
@@ -40,6 +41,13 @@ public abstract class StauBundle extends AbstractBundle {
      * @return the messages in the current {@link StauLocale}
      */
     protected final @NotNull ResourceBundle currentBundle() {
-        return ResourceBundle.getBundle(pathToBundle, StauLocale.current(), classLoader, NO_JVM_LOCALE_FALLBACK);
+        return bundle(StauLocale.current());
+    }
+
+    /**
+     * @return the messages in the given language, whatever the language of the plugin
+     */
+    protected final @NotNull ResourceBundle bundle(@NotNull Locale locale) {
+        return ResourceBundle.getBundle(pathToBundle, locale, classLoader, NO_JVM_LOCALE_FALLBACK);
     }
 }

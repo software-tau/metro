@@ -1,0 +1,4 @@
+<METRICS_PROFILE name="Sample gate">
+  <METRIC metricId="method.cc" enabled="true" warnAbove="2" errorAbove="4" />
+  <METRIC metricId="class.wmc" enabled="true" warnAbove="off" errorAbove="off" />
+</METRICS_PROFILE>

@@ -26,6 +26,9 @@
                 of the code sized by its lines and coloured by the metric.</li>
             <li>Export of the results to CSV, XML, JSON (for scripts) and HTML, all of them or only the rows shown or
                 only the Summary.</li>
+            <li>A headless command for continuous integration, <code>idea.sh stau-metro &lt;project&gt;</code>, that
+                writes the results to files and fails the build when values go beyond the thresholds or get worse
+                than a baseline snapshot.</li>
             <li>Help texts for every metric, available in English and Spanish.</li>
         </ul>
         <p>Works in IntelliJ IDEA, Android Studio and the other IDEs with Java support. The charts need the charts
@@ -62,6 +65,9 @@
                                  instance="stau.metro.settings.StauMetroConfigurable"
                                  id="stau.metro.settings"
                                  displayName="Stau Metro"/>
+        <!-- The headless command for continuous integration: idea.sh stau-metro <project> [options] (README, "Use in
+             CI"); the id is the name of the command -->
+        <appStarter id="stau-metro" implementation="stau.metro.cli.MetricsCommand"/>
         <toolWindow id="StauMetro"
                     factoryClass="stau.metro.ui.results.MetricsToolWindowFactory"
                     icon="/icons/metrics.svg"

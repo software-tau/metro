@@ -203,7 +203,8 @@ public class MetricsRunner {
 
     /// The body of the task, in the current thread, which must have a progress indicator (the task has one):
     /// the steps of a run as the class describes them, with the failure summary and the failed and partial metrics
-    /// set at the end even if the run is cancelled or fails. Public for the tests; [#execute] is the entry point.
+    /// set at the end even if the run is cancelled or fails. [#execute] is the entry point in the IDE; the headless
+    /// command ([stau.metro.cli.HeadlessRun]) and the tests call this under a progress indicator of their own.
     ///
     /// @param metrics the metrics to calculate, in order, as [#enabledMetrics] gives them
     /// @param run     where the values go

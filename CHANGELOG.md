@@ -12,6 +12,13 @@
   Rows That Exceed a Threshold** on, only those) or only the Summary. In CSV the Summary has a line, and in XML an
   element, for each metric of each hot spot beyond a threshold; the XML says in `content` when the file is not
   everything.
+- A headless command for continuous integration, `idea.sh stau-metro <project>` (`idea64.exe` on Windows), with the
+  JVM option `-Djava.awt.headless=true`: it opens the project (a Gradle or Maven build is imported, and the command
+  waits for the import and the indexing), calculates the metrics of an included profile, a user profile or a profile
+  file over the project, a module or a directory, writes CSV, XML, HTML or a snapshot, and exits with 0 when no value
+  fails, 1 when a value is beyond an error threshold (or a warning threshold, with `--fail-on-warnings`), 2 when a
+  value got worse than in a `--baseline` snapshot and 3 on a usage or execution error. Failed and partial metrics are
+  reported as the Summary reports them. The README has a section *Use in CI* with a GitHub Actions job.
 - Continuous integration on GitHub Actions: every push to `main` and every pull request builds, tests and verifies
   the plugin for the 262 and 263 platform lines, and a `release/<version>` tag drafts a GitHub release with both
   plugin ZIPs.

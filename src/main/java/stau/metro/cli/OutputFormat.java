@@ -1,0 +1,80 @@
+package stau.metro.cli;
+
+import org.jetbrains.annotations.NonNls;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import stau.metro.export.CSVExporter;
+import stau.metro.export.HtmlExporter;
+import stau.metro.export.XMLExporter;
+import stau.metro.profile.MetricsProfile;
+import stau.metro.run.MetricsRun;
+import stau.metro.run.SnapshotFile;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Locale;
+
+/// The files the headless command writes: the exports of the results tool window and the snapshot, each with the name
+/// that `--format` takes and the extensions that tell it from the file name.
+public enum OutputFormat {
+
+    /// The CSV export, with the default options: a comma, no byte order mark, and the line of metric ids.
+    CSV("csv", List.of("csv")),
+    XML("xml", List.of("xml")),
+    /// The self-contained HTML report, coloured by the thresholds of the profile.
+    HTML("html", List.of("html", "htm")),
+    /// A snapshot (`.met`), which a later run takes as its `--baseline`.
+    SNAPSHOT("snapshot", List.of("met"));
+
+    private final @NonNls String formatName;
+    private final List<String> extensions;
+
+    OutputFormat(@NonNls String formatName, List<String> extensions) {
+        this.formatName = formatName;
+        this.extensions = extensions;
+    }
+
+    /// The value of `--format` for this format.
+    public @NotNull @NonNls String formatName() {
+        return formatName;
+    }
+
+    /// @return the format with this name, in any case, or `null`
+    public static @Nullable OutputFormat named(@NotNull String name) {
+        for (OutputFormat format : values()) {
+            if (format.formatName.equalsIgnoreCase(name)) {
+                return format;
+            }
+        }
+        return null;
+    }
+
+    /// @return the format that the extension of the file name tells, in any case, or `null`
+    public static @Nullable OutputFormat forFileName(@NotNull String fileName) {
+        final int dot = fileName.lastIndexOf('.');
+        if (dot < 0 || dot < Math.max(fileName.lastIndexOf('/'), fileName.lastIndexOf('\\'))) {
+            return null;
+        }
+        final String extension = fileName.substring(dot + 1).toLowerCase(Locale.ROOT);
+        for (OutputFormat format : values()) {
+            if (format.extensions.contains(extension)) {
+                return format;
+            }
+        }
+        return null;
+    }
+
+    /// Writes the run to the file, through a temporary file beside it, as the export and snapshot actions do.
+    ///
+    /// @param profile the profile of the run: its thresholds colour the HTML report
+    public void write(@NotNull MetricsRun run, @NotNull MetricsProfile profile, @NotNull Path file) throws IOException {
+        final String fileName = file.toString();
+        switch (this) {
+            case CSV -> new CSVExporter(run).export(fileName);
+            case XML -> new XMLExporter(run).export(fileName);
+            case HTML -> new HtmlExporter(run, profile).export(fileName);
+            case SNAPSHOT -> SnapshotFile.write(run, fileName);
+        }
+    }
+}

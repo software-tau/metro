@@ -20,8 +20,8 @@ import java.util.stream.Stream;
 
 /**
  * Structural rules of the package layout, checked on the source tree (no libraries): the Kotlin integration and the
- * charts are isolated, the charts are optional content modules, the plugin descriptors only name classes that exist,
- * the forms are bound to their classes and the old packages are gone.
+ * charts are isolated, the charts are optional content modules, the headless command has no user interface, the plugin
+ * descriptors only name classes that exist, the forms are bound to their classes and the old packages are gone.
  */
 public class ArchitectureTest extends TestCase {
 
@@ -41,6 +41,7 @@ public class ArchitectureTest extends TestCase {
     private static final Set<String> CHARTS_MODULES = Set.of("stau.metro.charts.platform", "stau.metro.charts.plugin");
     private static final Path GIT_XML = RESOURCES.resolve("META-INF/stau.metro-git.xml");
     private static final String GIT_PACKAGE_DIR = "stau/metro/git/";
+    private static final String CLI_PACKAGE_DIR = "stau/metro/cli/";
     private static final Pattern DESCRIPTOR_CLASS = Pattern.compile(
             "(?<![\\w-])(?:implementation|instance|factoryClass|class|interface)=\"(stau\\.metro\\.[^\"]+)\"");
     private static final Pattern PACKAGE_DECLARATION = Pattern.compile("^package\\s+([\\w.]+)\\s*;", Pattern.MULTILINE);
@@ -176,6 +177,21 @@ public class ArchitectureTest extends TestCase {
         assertFalse("The main descriptor must not name Git classes", plugin.contains("stau.metro.git."));
         final String git = Files.readString(GIT_XML);
         assertTrue(git, git.contains("stau.metro.git.GitChangedFilesProvider"));
+    }
+
+    // The headless command runs without a user interface: it reuses the runner, the exports and the snapshots, never
+    // the tool window or the actions
+    public void testTheHeadlessCommandUsesNoUserInterface() throws IOException {
+        final List<String> offenders = new ArrayList<>();
+        final List<Path> sources = files(MAIN_JAVA.resolve(CLI_PACKAGE_DIR), ".java");
+        for (final Path file : sources) {
+            final String text = Files.readString(file, StandardCharsets.UTF_8);
+            for (final String forbidden : List.of("stau.metro.ui", "stau.metro.action", "javax.swing")) {
+                if (text.contains(forbidden)) offenders.add(MAIN_JAVA.relativize(file) + " uses " + forbidden);
+            }
+        }
+        assertFalse("No sources in " + CLI_PACKAGE_DIR, sources.isEmpty());
+        assertTrue("The headless command must not depend on the user interface: " + offenders, offenders.isEmpty());
     }
 
     public void testDescriptorClassesExist() throws Exception {

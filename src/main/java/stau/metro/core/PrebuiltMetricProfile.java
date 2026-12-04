@@ -71,6 +71,13 @@ public class PrebuiltMetricProfile {
         return name != null ? name : id;
     }
 
+    /// The name of the profile in the given language, whatever the language of the plugin: the id itself if the
+    /// bundle has no name for it.
+    public static @NotNull @Nls String nameFor(@NotNull @NonNls String id, @NotNull Locale locale) {
+        final String name = MetricHelpBundle.find("profile." + id + ".name", locale);
+        return name != null ? name : id;
+    }
+
     /// The position of the profile in [#DISPLAY_ORDER], or the size of the list for an unknown id or `null`.
     public static int displayRank(@Nullable String id) {
         final int index = id == null ? -1 : DISPLAY_ORDER.indexOf(id);

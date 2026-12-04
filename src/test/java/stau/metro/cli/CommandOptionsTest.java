@@ -1,0 +1,97 @@
+package stau.metro.cli;
+
+import junit.framework.TestCase;
+
+import java.util.List;
+
+public class CommandOptionsTest extends TestCase {
+
+    private static CommandOptions parse(String... args) {
+        return CommandOptions.parse(List.of(args));
+    }
+
+    // The message names what was wrong, in either language
+    private static void assertUsageError(String expectedInMessage, String... args) {
+        try {
+            parse(args);
+            fail("No usage error for " + List.of(args));
+        } catch (UsageException e) {
+            assertTrue(e.getMessage(), e.getMessage().contains(expectedInMessage));
+        }
+    }
+
+    public void testDefaults() {
+        final CommandOptions options = parse("project");
+
+        assertEquals("project", options.project());
+        assertEquals(CommandOptions.DEFAULT_PROFILE, options.profile());
+        assertEquals(CommandOptions.Scope.PROJECT, options.scope());
+        assertEquals(List.of(), options.outputs());
+        assertNull(options.baseline());
+        assertFalse(options.failOnWarnings());
+        assertFalse(options.help());
+    }
+
+    public void testEveryOptionInAnyOrder() {
+        final CommandOptions options = parse("--fail-on-warnings", "--profile", "complexity", "dir",
+                "--scope=module:app", "--output", "out/m.csv", "--output=out/m.met", "--baseline", "base.met");
+
+        assertEquals("dir", options.project());
+        assertEquals("complexity", options.profile());
+        assertEquals(new CommandOptions.Scope(CommandOptions.Scope.Kind.MODULE, "app"), options.scope());
+        assertEquals(List.of(new CommandOptions.Output("out/m.csv", OutputFormat.CSV),
+                new CommandOptions.Output("out/m.met", OutputFormat.SNAPSHOT)), options.outputs());
+        assertEquals("base.met", options.baseline());
+        assertTrue(options.failOnWarnings());
+    }
+
+    public void testScopes() {
+        assertEquals(CommandOptions.Scope.PROJECT, parse("p", "--scope", "project").scope());
+        assertEquals(new CommandOptions.Scope(CommandOptions.Scope.Kind.DIRECTORY, "src/main/java"),
+                parse("p", "--scope", "directory:src/main/java").scope());
+        // only the first colon separates: a Windows path keeps its drive
+        assertEquals(new CommandOptions.Scope(CommandOptions.Scope.Kind.DIRECTORY, "C:\\work\\src"),
+                parse("p", "--scope", "directory:C:\\work\\src").scope());
+        assertUsageError("package:a", "p", "--scope", "package:a");
+        assertUsageError("module:", "p", "--scope", "module:");
+        assertUsageError("everything", "p", "--scope", "everything");
+    }
+
+    public void testTheFormatOfAnOutput() {
+        assertEquals(OutputFormat.HTML, parse("p", "--output", "report.HTM").outputs().get(0).format());
+        assertEquals(OutputFormat.XML,
+                parse("p", "--output", "metrics.txt", "--format", "XML").outputs().get(0).format());
+        assertEquals(OutputFormat.SNAPSHOT,
+                parse("p", "--format=snapshot", "--output", "latest").outputs().get(0).format());
+        assertUsageError("metrics.txt", "p", "--output", "metrics.txt");
+        assertUsageError("pdf", "p", "--output", "m.csv", "--format", "pdf");
+        assertUsageError("--format", "p", "--output", "a.csv", "--output", "b.xml", "--format", "csv");
+        assertUsageError("--format", "p", "--format", "csv");
+    }
+
+    public void testHelpWinsOverEverythingElse() {
+        assertTrue(parse("--help").help());
+        assertTrue(parse("p", "--no-such-option", "-h").help());
+    }
+
+    public void testUsageErrors() {
+        assertUsageError("", new String[0]);
+        assertUsageError("--fail-on-warning", "p", "--fail-on-warning");
+        assertUsageError("-x", "p", "-x");
+        assertUsageError("other", "p", "other");
+        assertUsageError("--profile", "p", "--profile");
+        assertUsageError("--profile", "p", "--profile=");
+        // a value is never taken from the next option
+        assertUsageError("--profile", "p", "--profile", "--fail-on-warnings");
+        assertUsageError("--profile", "p", "--profile", "a", "--profile", "b");
+        assertUsageError("--baseline", "p", "--baseline", "a.met", "--baseline=b.met");
+        assertUsageError("--fail-on-warnings", "p", "--fail-on-warnings=true");
+    }
+
+    public void testOutputsKeepTheirOrderAndRepeat() {
+        final CommandOptions options = parse("p", "--output", "b.xml", "--output", "a.csv", "--output", "b.xml");
+
+        assertEquals(List.of("b.xml", "a.csv", "b.xml"),
+                options.outputs().stream().map(CommandOptions.Output::file).toList());
+    }
+}

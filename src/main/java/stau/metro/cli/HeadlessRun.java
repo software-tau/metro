@@ -1,0 +1,385 @@
+package stau.metro.cli;
+
+import com.intellij.analysis.AnalysisScope;
+import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.application.ModalityState;
+import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.diagnostic.ControlFlowException;
+import com.intellij.openapi.diagnostic.Logger;
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.module.ModuleManager;
+import com.intellij.openapi.progress.ProgressIndicator;
+import com.intellij.openapi.progress.ProgressManager;
+import com.intellij.openapi.project.Project;
+import com.intellij.openapi.roots.ProjectFileIndex;
+import com.intellij.openapi.vfs.LocalFileSystem;
+import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.psi.PsiDirectory;
+import com.intellij.psi.PsiManager;
+import org.jetbrains.annotations.Nls;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import stau.metro.core.Metric;
+import stau.metro.core.MetricLevel;
+import stau.metro.hotspots.HotSpotFinder;
+import stau.metro.hotspots.HotSpotReport;
+import stau.metro.hotspots.HotSpotTexts;
+import stau.metro.i18n.LevelNames;
+import stau.metro.i18n.MetroBundle;
+import stau.metro.i18n.NumberTexts;
+import stau.metro.profile.MetricsProfile;
+import stau.metro.profile.MetricsProfileRepository;
+import stau.metro.run.ElementNames;
+import stau.metro.run.MetricsRun;
+import stau.metro.run.MetricsRunner;
+import stau.metro.run.PluginVersion;
+import stau.metro.run.SnapshotFile;
+import stau.metro.run.SnapshotReading;
+
+import java.io.IOException;
+import java.io.PrintStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Collectors;
+
+/// The headless command as a whole, over the given output and error streams: it reads the arguments, opens the project,
+/// calculates the metrics of the profile over the scope with the [MetricsRunner] of Calculate Metrics, writes the
+/// outputs, judges the values with the [QualityGate] and closes the project. [MetricsCommand] runs it in the IDE
+/// started from the command line; the tests run it in theirs.
+///
+/// The report (what was measured, the failing values, the files written and the result) goes to the output stream;
+/// progress, warnings and errors to the error stream. Every output is written before the exit code is decided, so a
+/// build that fails still has its reports. Texts are in the language of the plugin.
+///
+/// To be run outside the EDT, which it waits for; not in a read action.
+public final class HeadlessRun {
+
+    private static final Logger LOG = Logger.getInstance(HeadlessRun.class);
+
+    /// The failing values listed at most; the rest are counted
+    static final int MAX_LISTED = 50;
+    // The ids of the metrics of a snapshot listed at most in a warning about what was left out of it
+    private static final int MAX_LISTED_IDS = 6;
+    // Of the lines listed under a heading
+    private static final String INDENT = "  ";
+    // The column where the description of an option starts in the usage
+    private static final int OPTION_WIDTH = 24;
+
+    private final PrintStream out;
+    private final PrintStream err;
+
+    /// @param out the report
+    /// @param err progress, warnings and errors
+    public HeadlessRun(@NotNull PrintStream out, @NotNull PrintStream err) {
+        this.out = out;
+        this.err = err;
+    }
+
+    /// Runs the command.
+    ///
+    /// @param args the arguments after the command name
+    /// @return the exit code, which the caller ends the process with
+    public @NotNull ExitCode run(@NotNull List<String> args) {
+        ApplicationManager.getApplication().assertIsNonDispatchThread();
+        final CommandOptions options;
+        try {
+            options = CommandOptions.parse(args);
+        } catch (UsageException e) {
+            err.println(e.getMessage());
+            err.println(MetroBundle.message("cli.error.see-help", CommandOptions.COMMAND));
+            return ExitCode.ERROR;
+        }
+        if (options.help()) {
+            out.println(usage());
+            return ExitCode.OK;
+        }
+        try {
+            return execute(options);
+        } catch (CommandException e) {
+            err.println(e.getMessage());
+        } catch (RuntimeException | Error e) {
+            if (e instanceof ControlFlowException || e instanceof CancellationException) {
+                LOG.warn("The headless metrics command was cancelled", e);
+            } else {
+                LOG.error("The headless metrics command failed", e);
+            }
+            err.println(MetroBundle.message("metrics.run.failed",
+                    Objects.toString(e.getMessage(), e.getClass().getSimpleName())));
+        }
+        err.println(result(ExitCode.ERROR));
+        return ExitCode.ERROR;
+    }
+
+    private @NotNull ExitCode execute(@NotNull CommandOptions options) {
+        final Path directory = Path.of(options.project()).toAbsolutePath().normalize();
+        if (!Files.isDirectory(directory)) {
+            throw new CommandException(MetroBundle.message("cli.error.not-a-directory", directory));
+        }
+        // What can fail without the project is checked before opening it, which takes long
+        final MetricsRun baseline = options.baseline() == null ? null : readBaseline(path(options.baseline()));
+        final AtomicReference<MetricsProfile> profileRef = new AtomicReference<>();
+        final AtomicReference<List<Metric>> metricsRef = new AtomicReference<>();
+        inEdt(() -> {
+            final MetricsProfile profile =
+                    ProfileArgument.resolve(options.profile(), MetricsProfileRepository.getInstance());
+            profileRef.set(profile);
+            // read where profiles are edited, as Calculate Metrics reads them
+            metricsRef.set(MetricsRunner.enabledMetrics(profile));
+        });
+        final MetricsProfile profile = profileRef.get();
+        final List<Metric> metrics = metricsRef.get();
+        if (metrics.isEmpty()) {
+            throw new CommandException(MetroBundle.message("profile.has.no.enabled.metrics", profile.getName()));
+        }
+        final ProgressIndicator indicator = new ConsoleProgress(err);
+        return ProgressManager.getInstance().runProcess(() -> {
+            err.println(MetroBundle.message("cli.progress.opening", directory));
+            final Project project = HeadlessProject.open(directory, err, indicator);
+            try {
+                return measure(project, directory, options, profile, metrics, baseline);
+            } finally {
+                HeadlessProject.close(project);
+            }
+        }, indicator);
+    }
+
+    private @NotNull ExitCode measure(@NotNull Project project, @NotNull Path directory,
+                                      @NotNull CommandOptions options, @NotNull MetricsProfile profile,
+                                      @NotNull List<Metric> metrics, @Nullable MetricsRun baseline) {
+        final AnalysisScope scope = scope(project, directory, options.scope());
+        final MetricsRun run = new MetricsRun();
+        err.println(MetroBundle.message("cli.progress.calculating", metrics.size(),
+                ReadAction.computeBlocking(scope::getDisplayName)));
+        new MetricsRunner(project, scope).calculateMetrics(metrics, run);
+        run.setOrigin(profile.getName(), scope);
+        if (baseline != null && !run.sameOriginAs(baseline)) {
+            err.println(MetroBundle.message("snapshot.other.origin",
+                    Objects.toString(baseline.getScopeName(), "?"), Objects.toString(baseline.getProjectName(), "?"),
+                    Objects.toString(run.getScopeName(), "?"), Objects.toString(run.getProjectName(), "?")));
+        }
+        // the failed and partial metrics, as the Summary lists them
+        HotSpotTexts.incompleteMetrics(run, baseline).forEach(err::println);
+        if (!run.hasResults()) {
+            throw new CommandException(MetroBundle.message("profile.metrics.got.no.values", profile.getName()));
+        }
+        final HotSpotReport report = HotSpotFinder.find(run, baseline, profile);
+        out.println(MetroBundle.message("cli.report.title", PluginVersion.get()));
+        out.println(MetroBundle.message("cli.report.project", Objects.toString(run.getProjectName(), "?")));
+        out.println(MetroBundle.message("cli.report.scope", Objects.toString(run.getScopeName(), "?")));
+        out.println(MetroBundle.message("cli.report.profile", profile.getName()));
+        out.println(MetroBundle.message("cli.report.measured", NumberTexts.formatCount(report.elementCount()),
+                NumberTexts.formatCount(Objects.requireNonNullElse(run.getCalculatedMetrics(), Set.of()).size())));
+        out.println(report.hasThresholds() && !report.hotSpots().isEmpty()
+                ? HotSpotTexts.globalLine(report) : HotSpotTexts.emptySummary(report));
+
+        final boolean written = writeOutputs(run, profile, options.outputs());
+        final QualityGate.Verdict verdict = QualityGate.judge(run, baseline, profile, options.failOnWarnings());
+        if (!verdict.notCompared().isEmpty()) {
+            err.println(MetroBundle.message("cli.warning.not-compared", names(verdict.notCompared())));
+        }
+        printFailures(run, verdict, baseline != null, options.failOnWarnings());
+        final ExitCode exitCode = written ? verdict.exitCode() : ExitCode.ERROR;
+        out.println(result(exitCode));
+        return exitCode;
+    }
+
+    // The scope the option names, in the project
+    private static @NotNull AnalysisScope scope(@NotNull Project project, @NotNull Path directory,
+                                                @NotNull CommandOptions.Scope scope) {
+        return switch (scope.kind()) {
+            case PROJECT -> new AnalysisScope(project);
+            case MODULE -> {
+                final String name = Objects.requireNonNull(scope.value());
+                final ModuleManager modules = ModuleManager.getInstance(project);
+                final Module module = ReadAction.computeBlocking(() -> modules.findModuleByName(name));
+                if (module == null) {
+                    final String names = ReadAction.computeBlocking(() -> Arrays.stream(modules.getModules())
+                            .map(Module::getName).sorted().collect(Collectors.joining(", ")));
+                    throw new CommandException(MetroBundle.message("cli.error.unknown-module", name, names));
+                }
+                yield new AnalysisScope(module);
+            }
+            case DIRECTORY -> {
+                final Path path = directory.resolve(Objects.requireNonNull(scope.value())).normalize();
+                final VirtualFile file = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(path);
+                final PsiDirectory psiDirectory = file == null || !file.isDirectory() ? null
+                        : ReadAction.computeBlocking(() -> ProjectFileIndex.getInstance(project).isInContent(file)
+                        ? PsiManager.getInstance(project).findDirectory(file) : null);
+                if (psiDirectory == null) {
+                    throw new CommandException(MetroBundle.message("cli.error.unknown-directory", path));
+                }
+                yield new AnalysisScope(psiDirectory);
+            }
+        };
+    }
+
+    // The snapshot to compare with, and a warning for each kind of entry left out of it, as the compare action gives
+    private @NotNull MetricsRun readBaseline(@NotNull Path file) {
+        if (!Files.isRegularFile(file)) {
+            throw new CommandException(MetroBundle.message("cli.error.baseline-missing", file));
+        }
+        final SnapshotReading reading = SnapshotFile.read(file.toFile());
+        final MetricsRun baseline = reading.run();
+        if (baseline == null) {
+            throw new CommandException(reading.failure() == SnapshotReading.Failure.UNSUPPORTED_FORMAT
+                    ? MetroBundle.message("snapshot.read.unsupported-format", file,
+                    Objects.toString(reading.format(), "?"), SnapshotFile.FORMAT)
+                    : MetroBundle.message("snapshot.read.failed", file));
+        }
+        if (!reading.unknownMetrics().isEmpty()) {
+            err.println(MetroBundle.message("snapshot.reading.unknown-metrics", idList(reading.unknownMetrics())));
+        }
+        if (reading.unidentifiedMetrics() > 0) {
+            err.println(MetroBundle.message("snapshot.reading.unidentified-metrics", reading.unidentifiedMetrics()));
+        }
+        if (!reading.discardedValues().isEmpty()) {
+            err.println(MetroBundle.message("snapshot.reading.discarded-values", idList(
+                    reading.discardedValues().entrySet().stream()
+                            .map(entry -> entry.getKey() + " (" + entry.getValue() + ")").toList())));
+        }
+        return baseline;
+    }
+
+    // The first few, then how many more
+    private static @NotNull String idList(@NotNull List<String> entries) {
+        final String shown = String.join(", ", entries.subList(0, Math.min(entries.size(), MAX_LISTED_IDS)));
+        return entries.size() <= MAX_LISTED_IDS ? shown
+                : shown + MetroBundle.message("snapshot.reading.and-more", entries.size() - MAX_LISTED_IDS);
+    }
+
+    /// @return whether every output was written; each failure is told on the error stream
+    private boolean writeOutputs(@NotNull MetricsRun run, @NotNull MetricsProfile profile,
+                                 @NotNull List<CommandOptions.Output> outputs) {
+        boolean written = true;
+        for (CommandOptions.Output output : outputs) {
+            final Path file = path(output.file());
+            try {
+                final Path parent = file.getParent();
+                if (parent != null) {
+                    Files.createDirectories(parent);
+                }
+                output.format().write(run, profile, file);
+                out.println(MetroBundle.message("cli.report.written", file));
+            } catch (IOException | RuntimeException e) {
+                LOG.warn("The headless metrics command could not write " + file, e);
+                final String reason = Objects.toString(e.getMessage(), e.toString());
+                err.println(output.format() == OutputFormat.SNAPSHOT
+                        ? MetroBundle.message("snapshot.save.failed", file, reason)
+                        : MetroBundle.message("export.failed", file, reason));
+                written = false;
+            }
+        }
+        return written;
+    }
+
+    private void printFailures(@NotNull MetricsRun run, @NotNull QualityGate.Verdict verdict, boolean withBaseline,
+                               boolean failOnWarnings) {
+        final List<QualityGate.Failure> failures = verdict.failures();
+        if (failures.isEmpty()) {
+            return;
+        }
+        final String count = NumberTexts.formatCount(failures.size());
+        out.println(withBaseline ? MetroBundle.message("cli.report.failures.baseline", count)
+                : failOnWarnings ? MetroBundle.message("cli.report.failures.warnings", count)
+                : MetroBundle.message("cli.report.failures.errors", count));
+        for (QualityGate.Failure failure : failures.subList(0, Math.min(failures.size(), MAX_LISTED))) {
+            out.println(INDENT + failureLine(run, failure, withBaseline));
+        }
+        if (failures.size() > MAX_LISTED) {
+            out.println(INDENT + MetroBundle.message("cli.report.failures.more",
+                    NumberTexts.formatCount(failures.size() - MAX_LISTED)));
+        }
+    }
+
+    /// One failing value: the element, its level, the crossing as the Summary words it and, with a baseline, how the
+    /// element was there.
+    static @NotNull @Nls String failureLine(@NotNull MetricsRun run, @NotNull QualityGate.Failure failure,
+                                            boolean withBaseline) {
+        final MetricLevel level = failure.level();
+        final String element = ElementNames.of(level, run.getResults(level), null, failure.element());
+        final String line = MetroBundle.message("cli.report.failure", element, LevelNames.shortName(level),
+                HotSpotTexts.crossing(failure.crossing()));
+        if (!withBaseline) {
+            return line;
+        }
+        final String before = switch (failure.baseline()) {
+            case NONE -> MetroBundle.message("cli.report.baseline.none");
+            case OK -> MetroBundle.message("cli.report.baseline.ok");
+            case WARNING -> MetroBundle.message("cli.report.baseline.warning");
+            case ERROR -> MetroBundle.message("cli.report.baseline.error");
+        };
+        return MetroBundle.message("cli.report.failure.with-baseline", line, before);
+    }
+
+    /// The text of `--help`: the options are not translated, their descriptions are.
+    static @NotNull @Nls String usage() {
+        final String command = CommandOptions.COMMAND;
+        return String.join("\n",
+                MetroBundle.message("cli.usage.synopsis", command),
+                "",
+                MetroBundle.message("cli.usage.description"),
+                "",
+                option("<project>", MetroBundle.message("cli.usage.project")),
+                option("--profile <profile>", MetroBundle.message("cli.usage.profile",
+                        CommandOptions.DEFAULT_PROFILE)),
+                option("--scope <scope>", MetroBundle.message("cli.usage.scope")),
+                option("--output <file>", MetroBundle.message("cli.usage.output")),
+                option("--format <format>", MetroBundle.message("cli.usage.format")),
+                option("--baseline <file.met>", MetroBundle.message("cli.usage.baseline")),
+                option("--fail-on-warnings", MetroBundle.message("cli.usage.fail-on-warnings")),
+                option("-h, --help", MetroBundle.message("cli.usage.help")),
+                "",
+                MetroBundle.message("cli.usage.exit-codes"),
+                exitCode(ExitCode.OK, MetroBundle.message("cli.usage.exit.0")),
+                exitCode(ExitCode.THRESHOLD_EXCEEDED, MetroBundle.message("cli.usage.exit.1")),
+                exitCode(ExitCode.WORSE_THAN_BASELINE, MetroBundle.message("cli.usage.exit.2")),
+                exitCode(ExitCode.ERROR, MetroBundle.message("cli.usage.exit.3")));
+    }
+
+    private static @NotNull String option(@NotNull String option, @NotNull String description) {
+        return INDENT + option + " ".repeat(Math.max(1, OPTION_WIDTH - option.length())) + description;
+    }
+
+    private static @NotNull String exitCode(@NotNull ExitCode exitCode, @NotNull String description) {
+        return INDENT + exitCode.code() + INDENT + description;
+    }
+
+    static @NotNull @Nls String result(@NotNull ExitCode exitCode) {
+        return switch (exitCode) {
+            case OK -> MetroBundle.message("cli.result.ok", exitCode.code());
+            case THRESHOLD_EXCEEDED -> MetroBundle.message("cli.result.thresholds", exitCode.code());
+            case WORSE_THAN_BASELINE -> MetroBundle.message("cli.result.worse", exitCode.code());
+            case ERROR -> MetroBundle.message("cli.result.error", exitCode.code());
+        };
+    }
+
+    private static @NotNull String names(@NotNull Collection<Metric> metrics) {
+        return metrics.stream().map(Metric::getDisplayName).sorted().collect(Collectors.joining(", "));
+    }
+
+    // Relative to the current directory of the process, as an export to a bare file name
+    private static @NotNull Path path(@NotNull String file) {
+        return Path.of(file).toAbsolutePath().normalize();
+    }
+
+    private static void inEdt(@NotNull Runnable action) {
+        final AtomicReference<RuntimeException> failure = new AtomicReference<>();
+        ApplicationManager.getApplication().invokeAndWait(() -> {
+            try {
+                action.run();
+            } catch (RuntimeException e) {
+                failure.set(e);
+            }
+        }, ModalityState.nonModal());
+        if (failure.get() != null) {
+            throw failure.get();
+        }
+    }
+}

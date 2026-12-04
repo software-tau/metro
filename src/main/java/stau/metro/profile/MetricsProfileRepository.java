@@ -426,6 +426,20 @@ public final class MetricsProfileRepository implements MetricRepository {
         return prebuiltProfiles.get(id);
     }
 
+    /// Reads a profile from a file in the form of the stored user profiles (`<name>.xml` in the `stau-metro-profiles`
+    /// directory of the IDE configuration), as a profile apart: it is neither stored in the repository nor selected.
+    /// It gets every metric that the file does not list, disabled; the settings of a metric whose provider is not
+    /// loaded are kept apart, as for a stored profile. For the headless command, which takes a profile file.
+    ///
+    /// @return the profile, or `null` if the file cannot be read or is not a profile
+    public @Nullable MetricsProfile readProfile(@NotNull File file) {
+        final MetricsProfile profile = MetricsProfileXml.read(file, this);
+        if (profile != null) {
+            complete(profile);
+        }
+        return profile;
+    }
+
     private void registerMetrics(MetricProvider provider) {
         for (Metric metric : provider.getMetrics()) {
             metrics.putIfAbsent(metric.getId(), metric);

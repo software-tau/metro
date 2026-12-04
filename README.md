@@ -42,6 +42,9 @@ the Stau Metro tool window) to measure the whole project or a chosen scope.
   meant for scripts: stable metric identifiers, plain numbers, the thresholds applied and the severity of each value,
   and nothing that depends on the language of the IDE. Its layout is described in
   [docs/json-export.md](docs/json-export.md).
+- A headless command for continuous integration, `idea.sh stau-metro`, that writes the results to files and fails the
+  build when values go beyond the thresholds of a profile or get worse than a baseline snapshot (see
+  [Use in CI](#use-in-ci)).
 - Keyboard shortcuts, the chord Ctrl+Alt+Shift+9 (Command+Option+Shift+9 on macOS) and then `C` to calculate, `R` to
   recalculate, `D` to recalculate and compare, `S` to compare with a snapshot, `E` to export and `L` to repeat the last
   calculation; they can be changed in **Settings | Keymap**, and every action is also found with Find Action.
@@ -74,6 +77,149 @@ here once it is approved.
   need the charts module of IntelliJ IDEA (the Charts plugin from 2026.3 on): without it everything else works and
   the column menu of the results has no Charts... item.
 - JDK 25 to build. Gradle downloads it through the foojay resolver when no local JDK matches.
+
+## Use in CI
+
+The plugin adds a command, `stau-metro`, that the launcher of the IDE runs instead of the IDE: it opens a project,
+calculates the metrics of a profile over it, writes them to files and ends with an exit code, so that a build can fail
+when the code goes beyond the thresholds.
+
+```sh
+idea.sh stau-metro <project> [options]                                   # Linux
+idea64.exe stau-metro <project> [options]                                # Windows
+"/Applications/IntelliJ IDEA.app/Contents/MacOS/idea" stau-metro <project> [options]   # macOS
+```
+
+It needs:
+
+- IntelliJ IDEA 2026.2 or later with the plugin installed, in its plugins directory.
+- The JVM option `-Djava.awt.headless=true`. The IDE starts headless by itself only for its own commands (`inspect`,
+  `format`...); without the option it starts with a user interface, which a CI agent without a display cannot show.
+  Set it with `JAVA_TOOL_OPTIONS=-Djava.awt.headless=true`, or add the line to the `.vmoptions` file of the IDE.
+- No IDE running with the same configuration directory. A CI agent has its own; on your machine close the IDE, or
+  point `IDEA_PROPERTIES` at an `idea.properties` file with other `idea.config.path`, `idea.system.path`,
+  `idea.plugins.path` and `idea.log.path` directories (the example below does this).
+
+| Option                  | Meaning                                                                                                  | Default              |
+|-------------------------|----------------------------------------------------------------------------------------------------------|----------------------|
+| `<project>`             | The project directory: an IntelliJ IDEA project, a Gradle build or a Maven project                      | required             |
+| `--profile <profile>`   | An included profile by id (`quick-health-check`, `complexity`, `lines-of-code`...) or by name, a user profile of the IDE configuration by name, or a profile file (`.xml`, or any path with a separator) | `quick-health-check` |
+| `--scope <scope>`       | `project`, `module:<name>` or `directory:<path>`, the path relative to the project directory            | `project`            |
+| `--output <file>`       | A file to write, repeatable; the extension gives the format: `.csv`, `.xml`, `.html` (or `.htm`), `.met` (a snapshot) | none          |
+| `--format <format>`     | `csv`, `xml`, `html` or `snapshot`, for a single `--output` whose extension is another one              | from the extension   |
+| `--baseline <file.met>` | A snapshot to compare with: only the values that got worse than in it fail                              | none                 |
+| `--fail-on-warnings`    | Values beyond a warning threshold fail too, not only those beyond an error threshold                    | off                  |
+| `-h`, `--help`          | Prints the usage                                                                                         |                      |
+
+An option takes its value as the next argument or after `=` (`--scope=module:app`). Relative paths of outputs, baselines
+and profile files are resolved against the current directory; when in doubt, give absolute ones. A profile file has
+the form of the profiles that the IDE stores in `<config>/stau-metro-profiles`: copy one you made in **Settings | Tools
+| Stau Metro**, or write one by hand:
+
+```xml
+<METRICS_PROFILE name="CI gate">
+  <METRIC metricId="method.cc" enabled="true" warnAbove="10" errorAbove="20" />
+  <METRIC metricId="class.wmc" enabled="true" />
+</METRICS_PROFILE>
+```
+
+A metric without its own thresholds takes those of the catalog, as in the IDE; the metrics a file leaves out are not
+calculated.
+
+| Exit code | Meaning                                                                                                    |
+|-----------|------------------------------------------------------------------------------------------------------------|
+| 0         | No value fails                                                                                             |
+| 1         | Without `--baseline`: a value is beyond an error threshold (with `--fail-on-warnings`, a warning threshold too) |
+| 2         | With `--baseline`: a value is beyond a threshold it was not beyond in the baseline                         |
+| 3         | A usage or execution error: a wrong argument; a project, profile, module, directory or baseline that cannot be found or read; a profile without enabled metrics; a run without values; an output that cannot be written |
+
+A baseline replaces the check of the thresholds alone, so that the gate can be adopted on code that already goes
+beyond them: a value that was already beyond a threshold in the baseline does not fail however much it grows, and one
+that goes beyond a higher threshold than it did there (from within the thresholds or from a warning to an error; to a
+warning too, with `--fail-on-warnings`) fails with 2. Both runs are judged with the thresholds of the profile of this
+run, elements are matched by their qualified names (a renamed or moved element is a new one), and a metric that the
+baseline has no values of is not compared; the command says which. Write the baseline with `--output baseline.met` on
+the main branch, or with **Save Snapshot...** in the results of the IDE.
+
+The command prints the scope, the profile, the global line of the Summary, the failing values worst first (at most 50)
+and the files written to the standard output; the progress, the warnings of the baseline and the metrics that failed
+or are partial (as the Summary shows them; they do not change the exit code) go to the standard error. Every output
+is written before the exit code is decided, so a failing build still has its reports.
+
+**Waiting for the import and the indexing.** The command opens the project as the platform's own `inspect` command
+does: it opens the directory (importing it when it has no `.idea`), waits for the startup activities of the project,
+lets the Gradle and Maven support of the IDE import the build and waits for every activity that configures the project
+to end. A Gradle build that is still not imported then, as in a fresh checkout without `.idea`, is imported by the
+command, which prints `Importing the Gradle build ...` and waits for it; a failed import ends the run with exit code 3.
+Last, the command waits for the indexing to end before it measures anything. Nothing has to be scripted around it; a
+Gradle or Maven build needs a JDK to import with (`JAVA_HOME`) and the network access the
+build needs for its dependencies. Keeping the `idea.system.path` directory between runs (in a cache) saves most of the
+indexing time. Closing the project stores its workspace (`.idea/workspace.xml`), and an imported build leaves the
+`.idea` directory that the import creates, as `inspect` does.
+
+A GitHub Actions job that measures the repository on every push and pull request, and keeps the reports:
+
+```yaml
+name: Code metrics
+
+on: [push, pull_request]
+
+jobs:
+  metrics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      IDEA_VERSION: "2026.2.3"
+      # The plugin ZIP for the IDE line, stau-metro-<version>-262.zip (2026.2) or -263.zip (2026.3 and later)
+      STAU_METRO_ZIP: https://example.com/stau-metro-0.1.1-262.zip
+    steps:
+      - uses: actions/checkout@v7
+
+      # The JDK that the Gradle or Maven import uses
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install IntelliJ IDEA and Stau Metro
+        run: |
+          curl -fsSL -o idea.tar.gz "https://download.jetbrains.com/idea/idea-${IDEA_VERSION}.tar.gz"
+          mkdir -p "$RUNNER_TEMP/idea" "$RUNNER_TEMP/ide/plugins"
+          tar -xzf idea.tar.gz -C "$RUNNER_TEMP/idea" --strip-components=1
+          curl -fsSL -o stau-metro.zip "$STAU_METRO_ZIP"
+          unzip -q stau-metro.zip -d "$RUNNER_TEMP/ide/plugins"
+          {
+            echo "idea.config.path=$RUNNER_TEMP/ide/config"
+            echo "idea.system.path=$RUNNER_TEMP/ide/system"
+            echo "idea.plugins.path=$RUNNER_TEMP/ide/plugins"
+            echo "idea.log.path=$RUNNER_TEMP/ide/log"
+          } > "$RUNNER_TEMP/idea.properties"
+
+      - name: Calculate the metrics
+        env:
+          IDEA_PROPERTIES: ${{ runner.temp }}/idea.properties
+          JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
+        run: |
+          "$RUNNER_TEMP/idea/bin/idea.sh" stau-metro "$GITHUB_WORKSPACE" \
+            --profile "$GITHUB_WORKSPACE/config/metrics-profile.xml" \
+            --baseline "$GITHUB_WORKSPACE/config/metrics-baseline.met" \
+            --output "$GITHUB_WORKSPACE/build/metrics/metrics.html" \
+            --output "$GITHUB_WORKSPACE/build/metrics/metrics.csv" \
+            --output "$GITHUB_WORKSPACE/build/metrics/metrics.met"
+
+      - name: Keep the reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: metrics
+          path: build/metrics/
+```
+
+Replace the URL of `STAU_METRO_ZIP` with the one of the ZIP you use (see [Installation](#installation)), and the
+profile and baseline paths with yours; without `--profile` the command uses `quick-health-check`, and without
+`--baseline` it fails on every value beyond an error threshold. To try the command from this repository, start the
+sandbox IDE with it: `JAVA_TOOL_OPTIONS=-Djava.awt.headless=true ./gradlew runIde --args="stau-metro <project> ..."`
+(Gradle then reports a non-zero exit code as a failed task).
 
 ## Building and testing
 

@@ -20,6 +20,10 @@ out/
 !tools/kotlin-off/demo/*.iml
 !tools/kotlin-off/demo/.idea/
 tools/kotlin-off/demo/.idea/workspace.xml
+# So is the sample project of the headless command test (stau.metro.cli.MetricsCommandTest)
+!src/test/resources/cli/sample/**/*.iml
+!src/test/resources/cli/sample/.idea/
+src/test/resources/cli/sample/.idea/workspace.xml
 
 # Local agent instructions (not versioned)
 CLAUDE.local.md

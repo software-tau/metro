@@ -1,0 +1,184 @@
+package stau.metro.cli;
+
+import org.jetbrains.annotations.NonNls;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import stau.metro.core.PrebuiltMetricProfile;
+import stau.metro.i18n.MetroBundle;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/// The arguments of the headless command, as [#parse] reads them from the command line (after the command name). Paths
+/// are kept as they were written: the command resolves them.
+///
+/// @param project        the project directory
+/// @param profile        what `--profile` names: an included profile by id or name, a user profile, or a profile file
+/// @param scope          what `--scope` names
+/// @param outputs        the files to write, in the order given
+/// @param baseline       the snapshot to compare with, or `null`
+/// @param failOnWarnings whether values beyond a warning threshold fail too
+/// @param help           whether the usage was asked for; the other values are then the defaults
+public record CommandOptions(@NotNull String project, @NotNull String profile, @NotNull Scope scope,
+                             @NotNull List<Output> outputs, @Nullable String baseline, boolean failOnWarnings,
+                             boolean help) {
+
+    /// The id of the command, as registered in `plugin.xml` and given to the IDE launcher.
+    public static final @NonNls String COMMAND = "stau-metro";
+    /// The profile without `--profile`.
+    public static final @NonNls String DEFAULT_PROFILE = PrebuiltMetricProfile.QUICK_HEALTH_CHECK;
+
+    @NonNls
+    private static final String PROFILE = "--profile";
+    @NonNls
+    private static final String SCOPE = "--scope";
+    @NonNls
+    private static final String OUTPUT = "--output";
+    @NonNls
+    private static final String FORMAT = "--format";
+    @NonNls
+    private static final String BASELINE = "--baseline";
+    @NonNls
+    private static final String FAIL_ON_WARNINGS = "--fail-on-warnings";
+
+    public CommandOptions {
+        outputs = List.copyOf(outputs);
+    }
+
+    /// A file to write and its format.
+    public record Output(@NotNull String file, @NotNull OutputFormat format) {
+    }
+
+    /// What `--scope` names: the whole project, a module by name, or a directory.
+    ///
+    /// @param value the name of the module or the path of the directory; `null` for the project
+    public record Scope(@NotNull Kind kind, @Nullable String value) {
+
+        public static final Scope PROJECT = new Scope(Kind.PROJECT, null);
+
+        public enum Kind {
+            PROJECT, MODULE, DIRECTORY
+        }
+
+        /// @throws UsageException if the text is not `project`, `module:<name>` or `directory:<path>`
+        static @NotNull Scope parse(@NotNull String text) {
+            if (text.equals("project")) {
+                return PROJECT;
+            }
+            final int colon = text.indexOf(':');
+            if (colon > 0 && colon < text.length() - 1) {
+                final String value = text.substring(colon + 1);
+                switch (text.substring(0, colon)) {
+                    case "module" -> {
+                        return new Scope(Kind.MODULE, value);
+                    }
+                    case "directory" -> {
+                        return new Scope(Kind.DIRECTORY, value);
+                    }
+                    default -> {
+                        // not a scope
+                    }
+                }
+            }
+            throw new UsageException(MetroBundle.message("cli.error.bad-scope", text));
+        }
+    }
+
+    /// Reads the arguments that follow the command name. An option takes its value as the next argument (unless that
+    /// is another option) or after `=`; options and the project directory go in any order. `-h` or `--help` anywhere asks for the usage, and nothing
+    /// else is checked.
+    ///
+    /// @throws UsageException if an option is unknown, lacks its value or is repeated, a value is not valid, the format
+    ///                        of an output cannot be told, or there is no project directory or more than one
+    public static @NotNull CommandOptions parse(@NotNull List<String> args) {
+        if (args.contains("-h") || args.contains("--help")) {
+            return new CommandOptions("", DEFAULT_PROFILE, Scope.PROJECT, List.of(), null, false, true);
+        }
+        String project = null;
+        String profile = null;
+        String scope = null;
+        String format = null;
+        String baseline = null;
+        boolean failOnWarnings = false;
+        final List<String> outputFiles = new ArrayList<>();
+        for (int i = 0; i < args.size(); i++) {
+            final String arg = args.get(i);
+            if (!arg.startsWith("-")) {
+                if (project != null) {
+                    throw new UsageException(MetroBundle.message("cli.error.extra-argument", arg));
+                }
+                project = arg;
+                continue;
+            }
+            final int equals = arg.indexOf('=');
+            final String name = equals < 0 ? arg : arg.substring(0, equals);
+            if (name.equals(FAIL_ON_WARNINGS)) {
+                if (equals >= 0) {
+                    throw new UsageException(MetroBundle.message("cli.error.no-value-taken", name));
+                }
+                failOnWarnings = true;
+                continue;
+            }
+            if (!List.of(PROFILE, SCOPE, OUTPUT, FORMAT, BASELINE).contains(name)) {
+                throw new UsageException(MetroBundle.message("cli.error.unknown-option", name));
+            }
+            final String value;
+            if (equals >= 0) {
+                value = arg.substring(equals + 1);
+            } else if (i + 1 < args.size() && !args.get(i + 1).startsWith("--")) {
+                value = args.get(++i);
+            } else {
+                value = "";
+            }
+            if (value.isEmpty()) {
+                throw new UsageException(MetroBundle.message("cli.error.missing-value", name));
+            }
+            switch (name) {
+                case PROFILE -> profile = once(name, profile, value);
+                case SCOPE -> scope = once(name, scope, value);
+                case OUTPUT -> outputFiles.add(value);
+                case FORMAT -> format = once(name, format, value);
+                case BASELINE -> baseline = once(name, baseline, value);
+                default -> throw new IllegalStateException(name);
+            }
+        }
+        if (project == null) {
+            throw new UsageException(MetroBundle.message("cli.error.no-project"));
+        }
+        return new CommandOptions(project, profile == null ? DEFAULT_PROFILE : profile,
+                scope == null ? Scope.PROJECT : Scope.parse(scope), outputs(outputFiles, format), baseline,
+                failOnWarnings, false);
+    }
+
+    // The value of an option that may be given once
+    private static @NotNull String once(@NotNull String name, @Nullable String previous, @NotNull String value) {
+        if (previous != null) {
+            throw new UsageException(MetroBundle.message("cli.error.repeated-option", name));
+        }
+        return value;
+    }
+
+    // Each file with the format of its extension; --format names the format of a single output whose extension is
+    // another one
+    private static @NotNull List<Output> outputs(@NotNull List<String> files, @Nullable String formatName) {
+        if (formatName != null) {
+            final OutputFormat format = OutputFormat.named(formatName);
+            if (format == null) {
+                throw new UsageException(MetroBundle.message("cli.error.bad-format", formatName));
+            }
+            if (files.size() != 1) {
+                throw new UsageException(MetroBundle.message("cli.error.format-needs-one-output"));
+            }
+            return List.of(new Output(files.get(0), format));
+        }
+        final List<Output> outputs = new ArrayList<>(files.size());
+        for (String file : files) {
+            final OutputFormat format = OutputFormat.forFileName(file);
+            if (format == null) {
+                throw new UsageException(MetroBundle.message("cli.error.unknown-extension", file));
+            }
+            outputs.add(new Output(file, format));
+        }
+        return outputs;
+    }
+}

@@ -1,0 +1,161 @@
+package stau.metro.cli;
+
+import junit.framework.TestCase;
+import stau.metro.core.Metric;
+import stau.metro.core.MetricLevel;
+import stau.metro.metrics.classes.ClassMetrics;
+import stau.metro.metrics.methods.MethodMetrics;
+import stau.metro.profile.MetricInstance;
+import stau.metro.profile.MetricsProfile;
+import stau.metro.run.MetricsRun;
+import stau.metro.testutil.TestMetric;
+import stau.metro.thresholds.Severity;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+
+public class QualityGateTest extends TestCase {
+
+    // Catalog thresholds (above): v(G) warning 10 / error 20; NBD warning 3 / error 5
+    private static final Metric CC = MethodMetrics.CYCLOMATIC_COMPLEXITY;
+    private static final Metric NESTING = MethodMetrics.NESTING_DEPTH;
+    private static final Metric OUTSIDE_CATALOG = TestMetric.outsideCatalog(MetricLevel.METHOD);
+
+    private static MetricsProfile profile(Metric... metrics) {
+        final List<MetricInstance> instances = new ArrayList<>();
+        for (Metric metric : metrics) {
+            instances.add(new MetricInstance(metric));
+        }
+        return new MetricsProfile("gate", instances);
+    }
+
+    private static void post(MetricsRun run, Metric metric, String element, double value) {
+        run.getResults(metric.getLevel()).postValue(metric, element, value);
+    }
+
+    private static List<String> failing(QualityGate.Verdict verdict) {
+        return verdict.failures().stream().map(QualityGate.Failure::element).toList();
+    }
+
+    public void testWithinTheThresholdsPasses() {
+        final MetricsRun run = new MetricsRun();
+        post(run, CC, "A.m()", 10);
+
+        final QualityGate.Verdict verdict = QualityGate.judge(run, null, profile(CC), true);
+
+        assertEquals(ExitCode.OK, verdict.exitCode());
+        assertEquals(List.of(), verdict.failures());
+    }
+
+    public void testWarningsFailOnlyWhenAskedTo() {
+        final MetricsRun run = new MetricsRun();
+        post(run, CC, "A.m()", 15);
+
+        assertEquals(ExitCode.OK, QualityGate.judge(run, null, profile(CC), false).exitCode());
+        final QualityGate.Verdict verdict = QualityGate.judge(run, null, profile(CC), true);
+        assertEquals(ExitCode.THRESHOLD_EXCEEDED, verdict.exitCode());
+        final QualityGate.Failure failure = verdict.failures().get(0);
+        assertEquals(MetricLevel.METHOD, failure.level());
+        assertEquals("A.m()", failure.element());
+        assertSame(CC, failure.crossing().metric());
+        assertEquals(Severity.WARNING, failure.crossing().severity());
+        assertEquals(Severity.NONE, failure.baseline());
+    }
+
+    public void testErrorsFailWorstFirst() {
+        final MetricsRun run = new MetricsRun();
+        post(run, CC, "A.small()", 21);
+        post(run, CC, "A.huge()", 40);
+        post(run, NESTING, "A.small()", 4);
+        post(run, CC, "A.warned()", 12);
+
+        final QualityGate.Verdict errors = QualityGate.judge(run, null, profile(CC, NESTING), false);
+        assertEquals(ExitCode.THRESHOLD_EXCEEDED, errors.exitCode());
+        assertEquals(List.of("A.huge()", "A.small()"), failing(errors));
+
+        final QualityGate.Verdict warnings = QualityGate.judge(run, null, profile(CC, NESTING), true);
+        // errors first, then the warnings by how far they go: NBD 4 is a third beyond 3, v(G) 12 a fifth beyond 10
+        assertEquals(List.of("A.huge()", "A.small()", "A.small()", "A.warned()"), failing(warnings));
+        assertSame(NESTING, warnings.failures().get(2).crossing().metric());
+    }
+
+    public void testOnlyTheMetricsWithThresholdsAreJudged() {
+        final MetricsRun run = new MetricsRun();
+        post(run, OUTSIDE_CATALOG, "A.m()", 1_000);
+        post(run, CC, "A.m()", 50);
+
+        // the metric of the run that the profile does not have, and the one without thresholds, are left out
+        final QualityGate.Verdict verdict = QualityGate.judge(run, null, profile(OUTSIDE_CATALOG), true);
+
+        assertEquals(ExitCode.OK, verdict.exitCode());
+    }
+
+    public void testABaselineAcceptsWhatWasAlreadyThere() {
+        final MetricsRun baseline = new MetricsRun();
+        post(baseline, CC, "A.warned()", 15);
+        post(baseline, CC, "A.failed()", 25);
+        final MetricsRun run = new MetricsRun();
+        post(run, CC, "A.warned()", 18);
+        post(run, CC, "A.failed()", 35);
+
+        final QualityGate.Verdict verdict = QualityGate.judge(run, baseline, profile(CC), true);
+
+        // the same severity, though the values grew
+        assertEquals(ExitCode.OK, verdict.exitCode());
+        assertEquals(Set.of(), verdict.notCompared());
+    }
+
+    public void testABaselineFailsWhatGotWorse() {
+        final MetricsRun baseline = new MetricsRun();
+        post(baseline, CC, "A.fine()", 5);
+        post(baseline, CC, "A.warned()", 15);
+        final MetricsRun run = new MetricsRun();
+        post(run, CC, "A.fine()", 12);
+        post(run, CC, "A.warned()", 22);
+        post(run, CC, "A.added()", 30);
+
+        final QualityGate.Verdict errors = QualityGate.judge(run, baseline, profile(CC), false);
+        assertEquals(ExitCode.WORSE_THAN_BASELINE, errors.exitCode());
+        // a new warning does not fail without --fail-on-warnings
+        assertEquals(List.of("A.added()", "A.warned()"), failing(errors));
+        assertEquals(Severity.NONE, errors.failures().get(0).baseline());
+        assertEquals(Severity.WARNING, errors.failures().get(1).baseline());
+
+        final QualityGate.Verdict warnings = QualityGate.judge(run, baseline, profile(CC), true);
+        assertEquals(List.of("A.added()", "A.warned()", "A.fine()"), failing(warnings));
+        assertEquals(Severity.OK, warnings.failures().get(2).baseline());
+    }
+
+    public void testAMetricTheBaselineDidNotMeasureIsNotCompared() {
+        final MetricsRun baseline = new MetricsRun();
+        post(baseline, CC, "A.m()", 5);
+        final MetricsRun run = new MetricsRun();
+        post(run, CC, "A.m()", 5);
+        post(run, NESTING, "A.m()", 9);
+        post(run, ClassMetrics.WEIGHTED_METHOD_COMPLEXITY, "A", 500);
+
+        final QualityGate.Verdict verdict =
+                QualityGate.judge(run, baseline, profile(CC, NESTING, ClassMetrics.WEIGHTED_METHOD_COMPLEXITY), true);
+
+        assertEquals(ExitCode.OK, verdict.exitCode());
+        assertEquals(Set.of(NESTING, ClassMetrics.WEIGHTED_METHOD_COMPLEXITY), verdict.notCompared());
+    }
+
+    public void testFailureLinesNameTheElementAndTheBaseline() {
+        final MetricsRun baseline = new MetricsRun();
+        post(baseline, CC, "A.m()", 15);
+        final MetricsRun run = new MetricsRun();
+        post(run, CC, "A.m()", 25);
+        final QualityGate.Failure failure = QualityGate.judge(run, baseline, profile(CC), false).failures().get(0);
+
+        final String alone = HeadlessRun.failureLine(run, failure, false);
+        final String compared = HeadlessRun.failureLine(run, failure, true);
+
+        assertTrue(alone, alone.contains("A.m()"));
+        assertTrue(alone, alone.contains("25"));
+        assertTrue(alone, alone.contains("20"));
+        assertTrue(compared, compared.startsWith(alone));
+        assertTrue(compared, compared.length() > alone.length());
+    }
+}
