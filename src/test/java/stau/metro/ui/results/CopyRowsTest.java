@@ -9,6 +9,7 @@ import com.intellij.openapi.ide.CopyPasteManager;
 import com.intellij.testFramework.TestActionEvent;
 import stau.metro.core.MetricLevel;
 import stau.metro.hotspots.HotSpotGroups;
+import stau.metro.hotspots.HotSpotTexts;
 import stau.metro.metrics.classes.ClassMetrics;
 import stau.metro.run.MetricsRun;
 import stau.metro.settings.MetricDisplaySpecification;
@@ -32,6 +33,7 @@ public class CopyRowsTest extends MetricsDisplayTestCase {
         run.getResults(MetricLevel.CLASS).postValue(ClassMetrics.PERCENT_METHODS_JAVADOCED, "C", 1.0);
         final MetricsDisplay display = new MetricsDisplay(getProject());
         display.setMetricsResults(new MetricDisplaySpecification(), run, selectedProfile());
+        ResultsUpdates.waitForShown();
         return display.getTable(MetricLevel.CLASS);
     }
 
