@@ -11,6 +11,7 @@ import stau.metro.i18n.MetroBundle;
 import stau.metro.ui.results.ChartData;
 import stau.metro.ui.results.ChartSource;
 import stau.metro.ui.results.ChartsProvider;
+import stau.metro.ui.results.EvolutionData;
 
 import javax.swing.*;
 import java.util.function.Function;
@@ -32,6 +33,11 @@ public final class ChartsDialogProvider implements ChartsProvider {
             @NotNull Project project, @NotNull ChartSource source, @NotNull Predicate<String> navigator,
             @NotNull Function<String, @Nullable SmartPsiElementPointer<?>> pointers) {
         return new ChartsDialog(project, source, navigator, pointers);
+    }
+
+    @Override
+    public @NotNull DialogWrapper createEvolutionDialog(@NotNull Project project, @NotNull EvolutionData data) {
+        return new EvolutionDialog(project, data);
     }
 
     @Override

@@ -21,9 +21,9 @@ import java.awt.*;
 
 /**
  * The menu of a column of a results table, from the header or a cell, with the mouse or with Show Context Menu on the
- * lead cell. Hide Column, the Columns submenu and Reset Layout change the layout of the table, which is saved. Charts...
- * and Learn More... need a metric column, and Charts... an IDE with charts
- * ({@link ChartsProvider}); the sort items, and Worst First, are on every column, so that the keyboard can sort too.
+ * lead cell. Hide Column, the Columns submenu and Reset Layout change the layout of the table, which is saved. Charts...,
+ * Evolution... and Learn More... need a metric column, and Charts... and Evolution... an IDE with charts
+ * ({@link ChartsProvider}), Evolution... also a run with a total, a mean or a selected row to follow; the sort items, and Worst First, are on every column, so that the keyboard can sort too.
  */
 final class ColumnMenu {
     private ColumnMenu() {
@@ -41,6 +41,10 @@ final class ColumnMenu {
             final ChartsProvider charts = ChartsProvider.getInstance();
             if (charts != null && ShowChartsAction.isAvailable(charts, model, modelColumn)) {
                 menu.add(new ShowChartsAction(project, table, charts));
+            }
+            if (charts != null && table instanceof ResultsTable results
+                    && ShowEvolutionAction.isAvailable(results, modelColumn)) {
+                menu.add(new ShowEvolutionAction(project, results, charts));
             }
             menu.add(new ShowExplanationAction(project, table));
             if (menu.getChildrenCount() > 0) {

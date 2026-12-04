@@ -44,6 +44,7 @@ public class MetricsRun implements ResultSink {
     private @Nullable String projectName = null;
     private @Nullable String scopeName = null;
     private @Nullable String scopeKey = null;
+    private @Nullable String profileKey = null;
     // the metrics whose calculation began, with or without values; null when unknown (snapshot, hand-built run)
     private @Nullable Set<Metric> calculatedMetrics = null;
     // the metrics that failed on some file, whose values may be partial
@@ -262,6 +263,32 @@ public class MetricsRun implements ResultSink {
         setTimestamp(new TimeStamp());
     }
 
+    /// Sets the profile, by its name and its key ([#profileKeyOf]), the scope and the time stamp (now) of a run that
+    /// has just finished.
+    public void setOrigin(@NotNull MetricsProfile profile, AnalysisScope scope) {
+        setOrigin(profile.getName(), scope);
+        setProfileKey(profileKeyOf(profile));
+    }
+
+    /// The stable identity of a profile, the same in any language of the plugin: `builtin:` and the id of a prebuilt
+    /// profile, whose name is translated, or `user:` and the name of a user profile. Written in snapshot files, so
+    /// it is a format.
+    @SuppressWarnings("HardCodedStringLiteral")
+    public static @NotNull String profileKeyOf(@NotNull MetricsProfile profile) {
+        final String prebuiltId = profile.getPrebuiltId();
+        return profile.isPrebuilt() && prebuiltId != null ? "builtin:" + prebuiltId : "user:" + profile.getName();
+    }
+
+    /// The stable identity of the profile of the run ([#profileKeyOf]); `null` when not known (a snapshot of before
+    /// the key, a run built by hand), when the profile is told by its name.
+    public @Nullable String getProfileKey() {
+        return profileKey;
+    }
+
+    public void setProfileKey(@Nullable String profileKey) {
+        this.profileKey = profileKey;
+    }
+
     /// The name of the project the run measured: that of its scope, or the one the snapshot names. `null` when not
     /// known (an old snapshot, a run built by hand).
     public @Nullable String getProjectName() {
@@ -311,6 +338,19 @@ public class MetricsRun implements ResultSink {
         final String otherKey = other.getScopeKey();
         return key != null && otherKey != null ? key.equals(otherKey)
                 : compatible(getScopeName(), other.getScopeName());
+    }
+
+    /// Whether this run and the other measured the same scope with the same profile, so that they are runs of one
+    /// series in the history of a project: by their keys when both runs have them, by their names when either does
+    /// not. Unlike [#sameOriginAs], an unknown name matches only an unknown name.
+    public boolean sameSeriesAs(@NotNull MetricsRun other) {
+        return same(getProfileKey(), other.getProfileKey(), getProfileName(), other.getProfileName())
+                && same(getScopeKey(), other.getScopeKey(), getScopeName(), other.getScopeName());
+    }
+
+    private static boolean same(@Nullable String key, @Nullable String otherKey, @Nullable String name,
+                                @Nullable String otherName) {
+        return key != null && otherKey != null ? key.equals(otherKey) : Objects.equals(name, otherName);
     }
 
     private static boolean compatible(@Nullable String a, @Nullable String b) {
@@ -366,6 +406,7 @@ public class MetricsRun implements ResultSink {
         out.projectName = projectName;
         out.scopeName = scopeName;
         out.scopeKey = scopeKey;
+        out.profileKey = profileKey;
         out.profileName = profileName;
         out.timestamp = timestamp;
         return out;

@@ -21,6 +21,7 @@ import stau.metro.thresholds.Severity;
 import stau.metro.ui.results.ChartData;
 import stau.metro.ui.results.ChartSource;
 import stau.metro.ui.results.ChartsProvider;
+import stau.metro.ui.results.EvolutionData;
 
 import javax.swing.*;
 import java.util.ArrayList;
@@ -53,6 +54,11 @@ public class ThresholdPreviewTest extends BasePlatformTestCase {
         public @NotNull JComponent createHistogram(@NotNull ChartData data, @NotNull Disposable parent) {
             histograms.add(data);
             return new JPanel();
+        }
+
+        @Override
+        public @NotNull DialogWrapper createEvolutionDialog(@NotNull Project project, @NotNull EvolutionData data) {
+            throw new UnsupportedOperationException();
         }
 
         ChartData last() {

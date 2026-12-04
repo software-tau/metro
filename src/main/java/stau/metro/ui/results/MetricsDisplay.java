@@ -110,6 +110,7 @@ public final class MetricsDisplay {
             final ResultsTable table = new ResultsTable();
             tables.put(level, table);
             setupTable(table, project);
+            table.setRunSource(() -> currentRun);
             final JScrollPane scrollPane = ScrollPaneFactory.createScrollPane(table, true);
             final ResultsFooter footer = new ResultsFooter(table);
             footers.put(level, footer);

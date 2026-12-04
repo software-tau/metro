@@ -1,0 +1,143 @@
+package stau.metro.ui.charts;
+
+import com.intellij.openapi.util.Disposer;
+import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import stau.metro.core.Metric;
+import stau.metro.i18n.StauLocale;
+import stau.metro.metrics.classes.ClassMetrics;
+import stau.metro.metrics.methods.MethodMetrics;
+import stau.metro.ui.results.EvolutionData;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+import static stau.metro.ui.charts.SpecLookup.scale;
+
+/// MTR-82: the chart of the evolution of a column, which lets-plot must be able to build on each platform line.
+@SuppressWarnings("unchecked")
+public class EvolutionSpecTest extends BasePlatformTestCase {
+
+    private static final Instant START = Instant.parse("2026-12-04T09:00:00Z");
+
+    /// One point per total, the last one the run shown; the mean is half the total
+    private static EvolutionData data(Metric metric, String element, Double... totals) {
+        final List<EvolutionData.Point> points = new ArrayList<>();
+        for (int i = 0; i < totals.length; i++) {
+            final Double total = totals[i];
+            points.add(new EvolutionData.Point(START.plusSeconds(3600L * i), "run " + (i + 1),
+                    i == totals.length - 1, total, total == null ? null : total / 2, total));
+        }
+        return new EvolutionData(metric, element, points);
+    }
+
+    private static List<Map<String, Object>> layers(Map<String, Object> spec) {
+        return (List<Map<String, Object>>) (List<?>) spec.get("layers");
+    }
+
+    private static List<Object> column(Map<String, Object> layer, String name) {
+        return (List<Object>) ((Map<String, Object>) layer.get("data")).get(name);
+    }
+
+    public void testThreeRunsAreThreePointsOnALine() {
+        final Map<String, Object> spec = EvolutionSpec.build(data(MethodMetrics.LINES_OF_CODE, null, 30.0, 40.0, 45.0),
+                EvolutionData.Series.TOTAL);
+
+        assertNull(PlotRenderer.validate(spec));
+        final List<Map<String, Object>> layers = layers(spec);
+        assertEquals("line", layers.get(0).get("geom"));
+        assertEquals(List.of(1.0, 2.0, 3.0), column(layers.get(1), "x"));
+        assertEquals(List.of(30.0, 40.0, 45.0), column(layers.get(1), "y"));
+        // the run shown is ringed
+        assertEquals(List.of(3.0), column(layers.get(2), "x"));
+        assertEquals(List.of(1.0, 2.0, 3.0), scale(spec, "x").get("breaks"));
+    }
+
+    public void testARunWithoutAValueLeavesAGap() {
+        final Map<String, Object> spec = EvolutionSpec.build(data(MethodMetrics.LINES_OF_CODE, null, 30.0, null, 45.0),
+                EvolutionData.Series.TOTAL);
+
+        assertNull(PlotRenderer.validate(spec));
+        assertEquals(List.of(1.0, 3.0), column(layers(spec).get(1), "x"));
+    }
+
+    public void testASingleRunOrAConstantValueStillHasAnAxis() {
+        for (EvolutionData data : List.of(data(MethodMetrics.LINES_OF_CODE, null, 30.0),
+                data(MethodMetrics.LINES_OF_CODE, null, 0.0, 0.0))) {
+            final Map<String, Object> spec = EvolutionSpec.build(data, EvolutionData.Series.TOTAL);
+            assertNull(PlotRenderer.validate(spec));
+            assertFalse(((List<Object>) scale(spec, "y").get("breaks")).isEmpty());
+        }
+    }
+
+    public void testALongHistoryHasOnlySomeRunsLabelled() {
+        final Double[] totals = new Double[40];
+        for (int i = 0; i < totals.length; i++) {
+            totals[i] = (double) i;
+        }
+        final Map<String, Object> spec = EvolutionSpec.build(data(MethodMetrics.LINES_OF_CODE, null, totals),
+                EvolutionData.Series.TOTAL);
+
+        assertNull(PlotRenderer.validate(spec));
+        final List<Object> breaks = (List<Object>) scale(spec, "x").get("breaks");
+        assertTrue(breaks.toString(), breaks.size() <= 8);
+        assertEquals(List.of(0.5, 40.5), scale(spec, "x").get("limits"));
+    }
+
+    public void testARatioIsInPercent() {
+        final Map<String, Object> spec = StauLocale.withOverride(Locale.ENGLISH, () -> EvolutionSpec.build(
+                data(ClassMetrics.PERCENT_METHODS_JAVADOCED, null, 0.25, 0.5), EvolutionData.Series.MEAN));
+
+        assertNull(PlotRenderer.validate(spec));
+        final List<Object> labels = (List<Object>) scale(spec, "y").get("labels");
+        assertTrue(labels.toString(), labels.stream().allMatch(label -> label.toString().endsWith("%")));
+    }
+
+    public void testTheSummarySaysTheChangeFromTheFirstRunToTheLast() {
+        final EvolutionData data = data(MethodMetrics.LINES_OF_CODE, null, 30.0, 40.0, 45.0);
+
+        assertEquals(List.of("Runs: 3", "From 30 (run 1) to 45 (run 3): +15"),
+                StauLocale.withOverride(Locale.ENGLISH, () -> EvolutionSpec.summary(data, EvolutionData.Series.TOTAL)));
+        assertEquals(List.of("Runs: 1",
+                        "Only these results so far: the next runs of this scope and profile add their points."),
+                StauLocale.withOverride(Locale.ENGLISH, () -> EvolutionSpec.summary(
+                        data(MethodMetrics.LINES_OF_CODE, null, 30.0), EvolutionData.Series.TOTAL)));
+    }
+
+    public void testTheSeriesAreNamedAfterTheMetric() {
+        final EvolutionData data = data(MethodMetrics.LINES_OF_CODE, "p.A.m()", 1.0);
+
+        StauLocale.withOverride(Locale.ENGLISH, () -> {
+            assertEquals("Total Lines of Code (LOC)", EvolutionSpec.seriesTitle(data, EvolutionData.Series.TOTAL));
+            assertEquals("Average Lines of Code (LOC)", EvolutionSpec.seriesTitle(data, EvolutionData.Series.MEAN));
+            assertEquals("Lines of Code (LOC) of p.A.m()",
+                    EvolutionSpec.seriesTitle(data, EvolutionData.Series.ELEMENT));
+            return null;
+        });
+    }
+
+    public void testTheDialogShowsTheElementFirstAndCanSwitchSeries() {
+        final EvolutionDialog dialog = StauLocale.withOverride(Locale.ENGLISH,
+                () -> new EvolutionDialog(getProject(), data(MethodMetrics.LINES_OF_CODE, "p.A.m()", 30.0, 40.0)));
+        try {
+            assertEquals("Evolution: Lines of Code (method)", dialog.getTitle());
+            assertEquals(EvolutionData.Series.ELEMENT, dialog.selectedSeries());
+            assertEquals(1, dialog.chartHolder().getComponentCount());
+        } finally {
+            Disposer.dispose(dialog.getDisposable());
+        }
+    }
+
+    public void testADialogWithoutValuesSaysSo() {
+        final EvolutionDialog dialog = StauLocale.withOverride(Locale.ENGLISH,
+                () -> new EvolutionDialog(getProject(), data(MethodMetrics.NESTING_DEPTH, null, (Double) null)));
+        try {
+            assertNull(dialog.selectedSeries());
+            assertEquals(List.of(), dialog.summaryLines());
+        } finally {
+            Disposer.dispose(dialog.getDisposable());
+        }
+    }
+}

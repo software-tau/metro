@@ -270,6 +270,32 @@ public class StauMetroConfigStateTest extends TestCase {
         assertEquals(CsvSeparator.COMMA, config.lastCsvOptions().separator());
     }
 
+    // MTR-82: every run is saved in the history by default, and the history keeps 20 runs
+    public void testTheHistoryIsOnWithTwentyRunsByDefaultAndItsOptionsAreSaved() throws Exception {
+        final StauMetroConfig config = newConfig();
+        assertTrue(config.isSaveHistory());
+        assertEquals(20, config.getHistoryLimit());
+
+        config.setSaveHistory(false);
+        config.setHistoryLimit(5);
+        final StauMetroConfig reloaded = newConfig();
+        reloaded.loadState(XmlSerializer.deserialize(JDOMUtil.load(xml(config.getState())), StauMetroConfig.class));
+        assertFalse(reloaded.isSaveHistory());
+        assertEquals(5, reloaded.getHistoryLimit());
+    }
+
+    // A hand-edited file may hold any number: the limit stays within what the settings accept
+    public void testTheHistoryLimitStaysInItsRange() throws Exception {
+        final StauMetroConfig saved = XmlSerializer.deserialize(JDOMUtil.load(
+                "<StauMetroConfig><option name=\"historyLimit\" value=\"0\" /></StauMetroConfig>"),
+                StauMetroConfig.class);
+        final StauMetroConfig config = newConfig();
+        config.loadState(saved);
+        assertEquals(StauMetroConfig.MIN_HISTORY_LIMIT, config.getHistoryLimit());
+        config.setHistoryLimit(100_000);
+        assertEquals(StauMetroConfig.MAX_HISTORY_LIMIT, config.getHistoryLimit());
+    }
+
     // The constructor is private: the configuration is an application service, but these tests need instances of
     // their own
     private static StauMetroConfig newConfig() throws ReflectiveOperationException {
@@ -283,7 +309,7 @@ public class StauMetroConfigStateTest extends TestCase {
     }
 
     // Serialized by the code of main at 046f75b, which returned the live state from getState, with the option
-    // includeGeneratedCode and selectedInProject added since
+    // includeGeneratedCode and selectedInProject added since, and the options of the history of the runs after the existing ones
     private static final String EXPECTED_XML = """
             <StauMetroConfig>
               <option name="selectedProfilePrebuilt" value="true" />
@@ -334,5 +360,7 @@ public class StauMetroConfigStateTest extends TestCase {
               <option name="csvSeparator" value="COMMA" />
               <option name="csvBom" value="false" />
               <option name="csvMetricIds" value="true" />
+              <option name="saveHistory" value="true" />
+              <option name="historyLimit" value="20" />
             </StauMetroConfig>""";
 }

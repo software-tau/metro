@@ -13,8 +13,13 @@ import stau.metro.profile.AtomicFileWrite;
 import stau.metro.profile.MetricRepository;
 import stau.metro.profile.MetricsProfileRepository;
 
+import javax.xml.stream.XMLInputFactory;
+import javax.xml.stream.XMLStreamConstants;
+import javax.xml.stream.XMLStreamException;
+import javax.xml.stream.XMLStreamReader;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
@@ -29,11 +34,13 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.function.UnaryOperator;
 import java.util.regex.Pattern;
 
 /// Writes a [MetricsRun] to a snapshot file (`.met`) and reads it back. The file is one `SNAPSHOT` element, with its
 /// `format` (an integer: [#FORMAT] in the files this version writes, and 1 in a file without it), the profile name,
-/// the time stamp, the plugin version and, when known, the project and the scope (`scope` is the name the IDE shows,
+/// when known the key of the profile (`profile_key`, see [MetricsRun#profileKeyOf]; a file without it is told by the
+/// profile name), the time stamp, the plugin version and, when known, the project and the scope (`scope` is the name the IDE shows,
 /// in its language, and `scope_key` the identity of the scope, which does not depend on the language and is what a
 /// comparison goes by; a file without the key is compared by the name); it has a `FAILED_METRIC` element
 /// per metric that failed in the run ([MetricsRun#getFailedMetrics]), a `PARTIAL_METRIC` per metric whose values may
@@ -69,6 +76,10 @@ public final class SnapshotFile {
         final StringBuilder xml = new StringBuilder("<?xml version='1.0' encoding='UTF-8'?>\n<SNAPSHOT");
         attribute(xml, "format", String.valueOf(FORMAT));
         attribute(xml, "profile", run.getProfileName() == null ? "" : run.getProfileName());
+        final String profileKey = run.getProfileKey();
+        if (profileKey != null) {
+            attribute(xml, "profile_key", profileKey);
+        }
         attribute(xml, "timestamp", run.getTimestamp().toString());
         attribute(xml, "version", PluginVersion.get());
         final String projectName = run.getProjectName();
@@ -169,11 +180,7 @@ public final class SnapshotFile {
             LOG.warn("Snapshot with an invalid time stamp '" + timestamp + "': " + file);
             return SnapshotReading.failed(SnapshotReading.Failure.UNREADABLE, null);
         }
-        final String profile = root.getAttributeValue("profile");
-        run.setProfileName(profile == null ? "" : profile);
-        run.setProjectName(root.getAttributeValue("project"));
-        run.setScopeName(root.getAttributeValue("scope"));
-        run.setScopeKey(root.getAttributeValue("scope_key"));
+        origin(run, root::getAttributeValue);
         final Set<String> unknown = new TreeSet<>();
         final Set<Metric> partial = new HashSet<>(knownMetrics(root, "PARTIAL_METRIC", metrics, unknown));
         run.setFailedMetrics(knownMetrics(root, "FAILED_METRIC", metrics, unknown));
@@ -198,6 +205,56 @@ public final class SnapshotFile {
         }
         run.setPartialMetrics(partial);
         return SnapshotReading.read(run, unknown, unidentified, discarded);
+    }
+
+    // The profile and the scope the root element names
+    @SuppressWarnings("HardCodedStringLiteral")
+    private static void origin(MetricsRun run, UnaryOperator<String> attributes) {
+        final String profile = attributes.apply("profile");
+        run.setProfileName(profile == null ? "" : profile);
+        run.setProfileKey(attributes.apply("profile_key"));
+        run.setProjectName(attributes.apply("project"));
+        run.setScopeName(attributes.apply("scope"));
+        run.setScopeKey(attributes.apply("scope_key"));
+    }
+
+    /// Reads only the root element of the snapshot in the file, not its values: a run with the time stamp, the
+    /// profile and the scope of the file and no values, to tell which runs a history holds without reading them
+    /// whole.
+    ///
+    /// @return `null` if the file cannot be read, is not a snapshot, or is of a format this version does not read
+    @SuppressWarnings("HardCodedStringLiteral")
+    public static @Nullable MetricsRun readHeader(@NotNull Path file) {
+        final XMLInputFactory factory = XMLInputFactory.newDefaultFactory();
+        factory.setProperty(XMLInputFactory.SUPPORT_DTD, false);
+        factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false);
+        try (InputStream in = Files.newInputStream(file)) {
+            final XMLStreamReader reader = factory.createXMLStreamReader(in);
+            try {
+                int event = reader.getEventType();
+                while (event != XMLStreamConstants.START_ELEMENT && reader.hasNext()) {
+                    event = reader.next();
+                }
+                if (event != XMLStreamConstants.START_ELEMENT || !"SNAPSHOT".equals(reader.getLocalName())) {
+                    return null;
+                }
+                final UnaryOperator<String> attributes = name -> reader.getAttributeValue(null, name);
+                final String format = attributes.apply("format");
+                final String timestamp = attributes.apply("timestamp");
+                if (format != null && !isSupported(format) || timestamp == null) {
+                    return null;
+                }
+                final MetricsRun run = new MetricsRun();
+                run.setTimestamp(new TimeStamp(timestamp));
+                origin(run, attributes);
+                return run;
+            } finally {
+                reader.close();
+            }
+        } catch (IOException | XMLStreamException | DateTimeParseException e) {
+            LOG.info("Cannot read the header of the snapshot " + file + ": " + e);
+            return null;
+        }
     }
 
     // An integer from 1 to FORMAT

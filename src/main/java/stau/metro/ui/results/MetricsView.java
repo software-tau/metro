@@ -33,7 +33,7 @@ import java.awt.*;
 import java.util.function.Predicate;
 
 /// The results of one run in a tab of the results tool window: the tables of [MetricsDisplay] and a toolbar to update,
-/// compare, snapshot, export and edit thresholds. The view follows its profile: when it is saved or reloaded
+/// compare (with a snapshot file or with the previous run of the history), snapshot, export and edit thresholds. The view follows its profile: when it is saved or reloaded
 /// elsewhere, the thresholds, and the metrics the profile still has, are shown again.
 public final class MetricsView {
 
@@ -61,6 +61,7 @@ public final class MetricsView {
     private UpdateMetricsViewAction updateAction;
     private UpdateWithDiffAction updateWithDiffAction;
     private DiffSnapshotAction diffSnapshotAction;
+    private CompareWithPreviousAction compareWithPreviousAction;
     private ExportAction exportAction;
 
     public MetricsView(@NotNull final Project project) {
@@ -75,6 +76,7 @@ public final class MetricsView {
         updateAction = new UpdateMetricsViewAction(this, project);
         updateWithDiffAction = new UpdateWithDiffAction(this, project);
         diffSnapshotAction = new DiffSnapshotAction(this, project);
+        compareWithPreviousAction = new CompareWithPreviousAction(this, project);
         exportAction = new ExportAction(this, project);
         group.add(updateAction);
         group.add(updateWithDiffAction);
@@ -86,6 +88,7 @@ public final class MetricsView {
         group.addSeparator();
         group.add(new CreateSnapshotAction(this, project));
         group.add(diffSnapshotAction);
+        group.add(compareWithPreviousAction);
         group.add(new RemoveDiffAction(this));
         group.addSeparator();
         group.add(exportAction);
@@ -135,6 +138,10 @@ public final class MetricsView {
         return diffSnapshotAction;
     }
 
+    AnAction compareWithPreviousAction() {
+        return compareWithPreviousAction;
+    }
+
     AnAction exportAction() {
         return exportAction;
     }
@@ -174,7 +181,7 @@ public final class MetricsView {
         refreshTitle();
     }
 
-    /// Compares the run shown with a snapshot read from a file.
+    /// Compares the run shown with a snapshot read from a file, or from the history.
     public void reloadAsDiff(@NotNull final MetricsRun snapshot) {
         display.overlayWithDiff(snapshot);
         refreshTitle();

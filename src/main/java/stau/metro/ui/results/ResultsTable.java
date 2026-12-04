@@ -9,6 +9,7 @@ import org.jetbrains.annotations.Nullable;
 import stau.metro.help.MetricHelpRenderer;
 import stau.metro.help.ThresholdTexts;
 import stau.metro.profile.MetricInstance;
+import stau.metro.run.MetricsRun;
 import stau.metro.thresholds.ThresholdResolver;
 
 import javax.swing.ListSelectionModel;
@@ -39,6 +40,8 @@ final class ResultsTable extends NavigatableTable {
     // The element of the lead row, selected last so that it stays the lead (what autoscroll and the keys move from)
     private @Nullable String leadObject = null;
     private boolean refreshing = false;
+    // The whole run the table shows a level of, for the evolution of a column; null when the table is not in a view
+    private Supplier<@Nullable MetricsRun> runSource = () -> null;
 
     ResultsTable() {
         getSelectionModel().addListSelectionListener(event -> {
@@ -49,6 +52,33 @@ final class ResultsTable extends NavigatableTable {
                 leadObject = lead >= 0 && isRowSelected(lead) ? model.getMeasuredObjectAtRow(lead) : null;
             }
         });
+    }
+
+    /**
+     * @param source the whole run the table shows a level of, as it is now
+     */
+    void setRunSource(@NotNull Supplier<@Nullable MetricsRun> source) {
+        runSource = source;
+    }
+
+    /**
+     * @return the whole run the table shows a level of; null when the table shows none
+     */
+    @Nullable MetricsRun run() {
+        return runSource.get();
+    }
+
+    /**
+     * @return the element of the lead row when it is selected, otherwise of the first selected row; null when no row
+     * of an element is selected
+     */
+    @Nullable String selectedElement() {
+        if (!(getModel() instanceof MetricTableModel model)) {
+            return null;
+        }
+        final int lead = getSelectionModel().getLeadSelectionIndex();
+        final String leadElement = lead >= 0 && isRowSelected(lead) ? model.getMeasuredObjectAtRow(lead) : null;
+        return leadElement != null ? leadElement : model.getMeasuredObjectAtRow(getSelectedRow());
     }
 
     /**

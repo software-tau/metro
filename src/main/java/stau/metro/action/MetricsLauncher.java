@@ -12,6 +12,7 @@ import stau.metro.profile.MetricsProfile;
 import stau.metro.profile.MetricsProfileRepository;
 import stau.metro.run.MetricsRun;
 import stau.metro.run.MetricsRunner;
+import stau.metro.run.RunHistory;
 import stau.metro.scope.ChangedFilesScope;
 import stau.metro.ui.results.MetricsView;
 
@@ -31,7 +32,9 @@ final class MetricsLauncher {
 
             @Override
             public void onFinish() {
-                run.setOrigin(profile.getName(), scope);
+                run.setOrigin(profile, scope);
+                // a run without values opens no tab, and has nothing to compare
+                RunHistory.getInstance(project).saveInBackground(run);
                 // getScope(): for a scope of changed files, the one with the files listed for this run
                 if (!run.hasResults() || isWithoutFiles(getScope())) {
                     tell(project, noResultsMessage(run, profile, getScope()));

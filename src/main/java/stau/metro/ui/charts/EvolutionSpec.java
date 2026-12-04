@@ -1,0 +1,169 @@
+package stau.metro.ui.charts;
+
+import org.jetbrains.annotations.Nls;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import stau.metro.i18n.MetroBundle;
+import stau.metro.i18n.NumberTexts;
+import stau.metro.i18n.StauLocale;
+import stau.metro.thresholds.Severity;
+import stau.metro.ui.results.EvolutionData;
+
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+import static stau.metro.ui.charts.SpecSupport.*;
+
+/**
+ * The evolution of a column over the runs of the history: one series ({@link EvolutionData.Series}) as a line with a
+ * point per run, the runs in their order on the x axis with their date, and the run the results show marked.
+ */
+final class EvolutionSpec {
+
+    private static final int Y_TICKS = 5;
+    private static final int MAX_X_LABELS = 8;
+    private static final String DATE_PATTERN = "d MMM HH:mm";
+
+    private EvolutionSpec() {
+    }
+
+    /**
+     * @return whether the series has a value to draw
+     */
+    static boolean hasValues(@NotNull EvolutionData data, @NotNull EvolutionData.Series series) {
+        return data.points().stream().anyMatch(point -> finite(point.of(series)));
+    }
+
+    /**
+     * @param series one of {@link EvolutionData#series()}
+     */
+    static @NotNull Map<String, Object> build(@NotNull EvolutionData data, @NotNull EvolutionData.Series series) {
+        final boolean percent = data.isRatio();
+        final List<Object> x = list();
+        final List<Object> y = list();
+        final List<Object> tip = list();
+        final List<Object> currentX = list();
+        final List<Object> currentY = list();
+        boolean integral = !percent;
+        double min = Double.POSITIVE_INFINITY;
+        double max = Double.NEGATIVE_INFINITY;
+        final List<EvolutionData.Point> points = data.points();
+        for (int i = 0; i < points.size(); i++) {
+            final EvolutionData.Point point = points.get(i);
+            final Double value = point.of(series);
+            if (!finite(value)) {
+                continue;
+            }
+            final double position = i + 1;
+            x.add(position);
+            y.add(value);
+            tip.add(MetroBundle.message(point.current() ? "evolution.tip.current" : "evolution.tip",
+                    point.label(), NumberTexts.format(value, percent)));
+            integral &= Binning.isWhole(value);
+            min = Math.min(min, value);
+            max = Math.max(max, value);
+            if (point.current()) {
+                currentX.add(position);
+                currentY.add(value);
+            }
+        }
+        final String color = ChartTheme.zoneHex(Severity.OK);
+        final List<Object> layers = list(
+                map("geom", "line", "data", map("x", x, "y", y), "mapping", map("x", "x", "y", "y"),
+                        "color", color, "size", 1.2, "tooltips", "none"),
+                map("geom", "point", "data", map("x", copy(x), "y", copy(y), "tip", tip),
+                        "mapping", map("x", "x", "y", "y"), "color", color, "size", 3.5,
+                        "tooltips", tipTooltips()));
+        if (!currentX.isEmpty()) {
+            // a ring around the point of the run shown
+            layers.add(map("geom", "point", "data", map("x", currentX, "y", currentY),
+                    "mapping", map("x", "x", "y", "y"), "shape", 1, "size", 7.0,
+                    "color", ChartTheme.foreground(), "tooltips", "none"));
+        }
+        return plot(layers, list(xScale(points), yScale(data, series, min, max, integral, percent)));
+    }
+
+    // The runs in their order, with their date; a long history has only some of them labelled
+    private static Map<String, Object> xScale(List<EvolutionData.Point> points) {
+        final DateTimeFormatter format = DateTimeFormatter.ofPattern(DATE_PATTERN, StauLocale.current())
+                .withZone(ZoneId.systemDefault());
+        final int every = Math.max(1, (int) Math.ceil(points.size() / (double) MAX_X_LABELS));
+        final List<Object> breaks = list();
+        final List<Object> labels = list();
+        for (int i = 0; i < points.size(); i += every) {
+            breaks.add((double) (i + 1));
+            labels.add(format.format(points.get(i).moment()));
+        }
+        return map("aesthetic", "x", "name", MetroBundle.message("evolution.axis.runs"), "breaks", breaks,
+                "labels", labels, "limits", list(0.5, points.size() + 0.5));
+    }
+
+    private static Map<String, Object> yScale(EvolutionData data, EvolutionData.Series series, double min, double max,
+                                              boolean integral, boolean percent) {
+        double lower = min;
+        double upper = max;
+        if (!(upper > lower)) {
+            // one value, or the same every time: a range around it, so that the axis has ticks
+            final double margin = percent ? 0.05 : Math.max(1.0, Math.abs(min) * 0.1);
+            lower = min >= 0 ? Math.max(0, min - margin) : min - margin;
+            upper = max + margin;
+        }
+        final Map<String, Object> scale = scale("y", seriesTitle(data, series),
+                AxisTicks.of(lower, upper, Y_TICKS, integral, percent));
+        if (!(max > min)) {
+            scale.put("limits", list(lower, upper));
+        }
+        return scale;
+    }
+
+    /**
+     * @return what the series is, for the axis and the selector of the dialog
+     */
+    static @NotNull @Nls String seriesTitle(@NotNull EvolutionData data, @NotNull EvolutionData.Series series) {
+        final String metric = ChartTexts.axisTitle(data.metric());
+        return switch (series) {
+            case ELEMENT -> MetroBundle.message("evolution.series.element", metric, String.valueOf(data.element()));
+            case TOTAL -> MetroBundle.message("evolution.series.total", metric);
+            case MEAN -> MetroBundle.message("evolution.series.mean", metric);
+        };
+    }
+
+    /**
+     * @return the sentences under the chart: how many runs it has, and the change from the first value to the last
+     */
+    static @NotNull List<String> summary(@NotNull EvolutionData data, @NotNull EvolutionData.Series series) {
+        final List<String> lines = new ArrayList<>(2);
+        lines.add(MetroBundle.message("evolution.runs", NumberTexts.formatCount(data.points().size())));
+        final EvolutionData.Point first = firstWithValue(data, series, false);
+        final EvolutionData.Point last = firstWithValue(data, series, true);
+        if (first != null && last != null && first != last) {
+            final boolean percent = data.isRatio();
+            final double from = first.of(series);
+            final double to = last.of(series);
+            lines.add(MetroBundle.message("evolution.change", NumberTexts.format(from, percent), first.label(),
+                    NumberTexts.format(to, percent), last.label(), NumberTexts.formatDelta(to - from, percent)));
+        } else if (data.points().size() < 2) {
+            lines.add(MetroBundle.message("evolution.single"));
+        }
+        return lines;
+    }
+
+    private static @Nullable EvolutionData.Point firstWithValue(EvolutionData data, EvolutionData.Series series,
+                                                                boolean fromTheEnd) {
+        final List<EvolutionData.Point> points = data.points();
+        for (int k = 0; k < points.size(); k++) {
+            final EvolutionData.Point point = points.get(fromTheEnd ? points.size() - 1 - k : k);
+            if (finite(point.of(series))) {
+                return point;
+            }
+        }
+        return null;
+    }
+
+    private static boolean finite(@Nullable Double value) {
+        return value != null && Double.isFinite(value);
+    }
+}

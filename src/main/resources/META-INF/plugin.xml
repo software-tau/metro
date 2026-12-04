@@ -24,6 +24,8 @@
                 per metric in your own profiles. Several prebuilt profiles are included.</li>
             <li>Charts: distribution, cumulative distribution, concentration, changes since a snapshot, and a map
                 of the code sized by its lines and coloured by the metric.</li>
+            <li>A history of the runs of each project, kept by the IDE outside the project: compare with the previous
+                run of the same scope and profile in one click, and chart the evolution of a metric over the runs.</li>
             <li>Export of the results to CSV, XML, JSON (for scripts) and HTML, all of them or only the rows shown or
                 only the Summary.</li>
             <li>A headless command for continuous integration, <code>idea.sh stau-metro &lt;project&gt;</code>, that
@@ -165,6 +167,10 @@
         <action id="StauMetro.CompareWithSnapshot"
                 class="stau.metro.ui.results.CompareWithSnapshotResultsAction">
             <keyboard-shortcut keymap="$default" first-keystroke="control alt shift 9" second-keystroke="S"/>
+        </action>
+        <action id="StauMetro.CompareWithPrevious"
+                class="stau.metro.ui.results.CompareWithPreviousResultsAction">
+            <keyboard-shortcut keymap="$default" first-keystroke="control alt shift 9" second-keystroke="P"/>
         </action>
         <action id="StauMetro.ExportResults"
                 class="stau.metro.ui.results.ExportResultsAction">

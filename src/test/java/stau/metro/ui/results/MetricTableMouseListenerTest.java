@@ -13,6 +13,7 @@ import stau.metro.profile.MetricsProfile;
 import stau.metro.profile.MetricsProfileRepository;
 import stau.metro.run.MetricsResult;
 import stau.metro.run.MetricsRun;
+import stau.metro.run.TimeStamp;
 import stau.metro.settings.MetricDisplaySpecification;
 
 import javax.swing.*;
@@ -129,6 +130,27 @@ public class MetricTableMouseListenerTest extends BasePlatformTestCase {
         assertEquals(List.of("Explain This Metric", "Sort Ascending", "Sort Descending", "Worst First", "Hide Column",
                 "Columns", "Reset Layout"), texts(menu));
         assertTrue(menu.getChildActionsOrStubs()[1] instanceof Separator);
+    }
+
+    // MTR-82: the evolution of a column needs the date of the run, to find it among the runs of the history
+    public void testMenuOfAMetricColumnOfADatedRunHasEvolution() {
+        final MetricsRun run = new MetricsRun();
+        run.setTimestamp(new TimeStamp());
+        run.getResults(MetricLevel.METHOD).postValue(MethodMetrics.LINES_OF_CODE, "A.m()", 3.0);
+        final MetricsDisplay display = new MetricsDisplay(getProject());
+        display.setMetricsResults(new MetricDisplaySpecification(), run, selectedProfile());
+        ResultsUpdates.waitForShown();
+        final JTable dated = display.getTable(MetricLevel.METHOD);
+        final MetricTableModel model = (MetricTableModel) dated.getModel();
+        final int column = dated.convertColumnIndexToView(model.getElementColumn() == 0 ? 1 : 0);
+
+        final DefaultActionGroup menu = ColumnMenu.create(getProject(), dated, column);
+
+        assertEquals(List.of("Charts...", "Evolution...", "Explain This Metric", "Sort Ascending", "Sort Descending",
+                "Worst First", "Hide Column", "Columns", "Reset Layout"), texts(menu));
+
+        ExtensionTestUtil.maskExtensions(ChartsProvider.EP_NAME, List.of(), getTestRootDisposable());
+        assertFalse(texts(ColumnMenu.create(getProject(), dated, column)).contains("Evolution..."));
     }
 
     public void testSortItemsSortByTheirColumn() {

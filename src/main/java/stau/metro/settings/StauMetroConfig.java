@@ -66,6 +66,17 @@ public final class StauMetroConfig implements PersistentStateComponent<StauMetro
 
     public boolean csvMetricIds = CsvOptions.DEFAULT.metricIds();
 
+    /// How many runs the history of a project keeps by default, and the range the settings accept.
+    public static final int DEFAULT_HISTORY_LIMIT = 20;
+    public static final int MIN_HISTORY_LIMIT = 1;
+    public static final int MAX_HISTORY_LIMIT = 500;
+
+    /// Whether every run is saved in the history of its project (see `stau.metro.run.RunHistory`). On by default.
+    public boolean saveHistory = true;
+
+    /// How many runs the history of a project keeps; the oldest go first.
+    public int historyLimit = DEFAULT_HISTORY_LIMIT;
+
     public static StauMetroConfig getInstance() {
         return ApplicationManager.getApplication().getService(StauMetroConfig.class);
     }
@@ -156,6 +167,36 @@ public final class StauMetroConfig implements PersistentStateComponent<StauMetro
         }
     }
 
+    public boolean isSaveHistory() {
+        synchronized (LOCK) {
+            return saveHistory;
+        }
+    }
+
+    public void setSaveHistory(boolean saveHistory) {
+        synchronized (LOCK) {
+            this.saveHistory = saveHistory;
+        }
+    }
+
+    /// The number of runs the history of a project keeps, within the range the settings accept.
+    public int getHistoryLimit() {
+        synchronized (LOCK) {
+            return clampHistoryLimit(historyLimit);
+        }
+    }
+
+    public void setHistoryLimit(int historyLimit) {
+        synchronized (LOCK) {
+            this.historyLimit = clampHistoryLimit(historyLimit);
+        }
+    }
+
+    // A hand-edited file may hold any number
+    private static int clampHistoryLimit(int limit) {
+        return Math.max(MIN_HISTORY_LIMIT, Math.min(MAX_HISTORY_LIMIT, limit));
+    }
+
     @NotNull
     public PluginLanguage getLanguage() {
         return language;
@@ -241,6 +282,8 @@ public final class StauMetroConfig implements PersistentStateComponent<StauMetro
         groupMetricsByAspect = state.groupMetricsByAspect;
         showOnlyWarnings = state.showOnlyWarnings;
         includeGeneratedCode = state.includeGeneratedCode;
+        saveHistory = state.saveHistory;
+        historyLimit = clampHistoryLimit(state.historyLimit);
         // a value this version does not know (a newer one, a hand-edited file) is deserialized as null
         language = state.language != null ? state.language : PluginLanguage.AUTO;
         // a separator this version does not know is deserialized as null too

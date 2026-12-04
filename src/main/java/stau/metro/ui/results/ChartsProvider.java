@@ -58,6 +58,12 @@ public interface ChartsProvider {
     @NotNull JComponent createHistogram(@NotNull ChartData data, @NotNull Disposable parent);
 
     /**
+     * @param data the values of a column over the runs of the history (see {@link EvolutionData})
+     * @return the non-modal dialog with the evolution of the column, not shown yet
+     */
+    @NotNull DialogWrapper createEvolutionDialog(@NotNull Project project, @NotNull EvolutionData data);
+
+    /**
      * @return the dialog with the charts of one metric, without others to switch to
      */
     default @NotNull DialogWrapper createDialog(@NotNull Project project, @NotNull ChartData data,

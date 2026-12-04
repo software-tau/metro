@@ -2,6 +2,7 @@ package stau.metro.settings;
 
 import com.intellij.openapi.options.SearchableConfigurable;
 import com.intellij.openapi.ui.ComboBox;
+import com.intellij.ui.JBIntSpinner;
 import com.intellij.ui.SimpleListCellRenderer;
 import com.intellij.ui.components.JBCheckBox;
 import com.intellij.ui.components.JBLabel;
@@ -25,6 +26,8 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
 
     private @Nullable ComboBox<PluginLanguage> languageCombo;
     private @Nullable JBCheckBox includeGeneratedCodeBox;
+    private @Nullable JBCheckBox saveHistoryBox;
+    private @Nullable JBIntSpinner historyLimitSpinner;
 
     @Override
     public @NotNull @NonNls String getId() {
@@ -48,12 +51,21 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
             }
         });
         includeGeneratedCodeBox = new JBCheckBox(MetroBundle.message("settings.include.generated.code"));
+        saveHistoryBox = new JBCheckBox(MetroBundle.message("settings.history.save"));
+        historyLimitSpinner = new JBIntSpinner(StauMetroConfig.DEFAULT_HISTORY_LIMIT,
+                StauMetroConfig.MIN_HISTORY_LIMIT, StauMetroConfig.MAX_HISTORY_LIMIT);
+        final JBIntSpinner limit = historyLimitSpinner;
+        saveHistoryBox.addItemListener(event -> limit.setEnabled(((JBCheckBox) event.getItem()).isSelected()));
         return FormBuilder.createFormBuilder()
                 .addLabeledComponent(MetroBundle.message("settings.language"), languageCombo)
                 .addComponentToRightColumn(new JBLabel(MetroBundle.message("settings.language.note"),
                         UIUtil.ComponentStyle.SMALL, UIUtil.FontColor.BRIGHTER))
                 .addComponent(includeGeneratedCodeBox)
                 .addComponent(new JBLabel(MetroBundle.message("settings.include.generated.code.note"),
+                        UIUtil.ComponentStyle.SMALL, UIUtil.FontColor.BRIGHTER))
+                .addComponent(saveHistoryBox)
+                .addLabeledComponent(MetroBundle.message("settings.history.limit"), historyLimitSpinner)
+                .addComponent(new JBLabel(MetroBundle.message("settings.history.note"),
                         UIUtil.ComponentStyle.SMALL, UIUtil.FontColor.BRIGHTER))
                 .addComponentFillVertically(new JPanel(), 0)
                 .getPanel();
@@ -72,7 +84,9 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
         final StauMetroConfig config = StauMetroConfig.getInstance();
         return (languageCombo != null && languageCombo.getItem() != config.getLanguage())
                 || (includeGeneratedCodeBox != null
-                && includeGeneratedCodeBox.isSelected() != config.isIncludeGeneratedCode());
+                && includeGeneratedCodeBox.isSelected() != config.isIncludeGeneratedCode())
+                || (saveHistoryBox != null && saveHistoryBox.isSelected() != config.isSaveHistory())
+                || (historyLimitSpinner != null && historyLimitSpinner.getNumber() != config.getHistoryLimit());
     }
 
     @Override
@@ -80,6 +94,12 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
         final StauMetroConfig config = StauMetroConfig.getInstance();
         if (includeGeneratedCodeBox != null) {
             config.setIncludeGeneratedCode(includeGeneratedCodeBox.isSelected());
+        }
+        if (saveHistoryBox != null) {
+            config.setSaveHistory(saveHistoryBox.isSelected());
+        }
+        if (historyLimitSpinner != null) {
+            config.setHistoryLimit(historyLimitSpinner.getNumber());
         }
         if (languageCombo != null) {
             final boolean changed = languageCombo.getItem() != config.getLanguage();
@@ -100,12 +120,21 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
         if (includeGeneratedCodeBox != null) {
             includeGeneratedCodeBox.setSelected(config.isIncludeGeneratedCode());
         }
+        if (saveHistoryBox != null) {
+            saveHistoryBox.setSelected(config.isSaveHistory());
+        }
+        if (historyLimitSpinner != null) {
+            historyLimitSpinner.setNumber(config.getHistoryLimit());
+            historyLimitSpinner.setEnabled(config.isSaveHistory());
+        }
     }
 
     @Override
     public void disposeUIResources() {
         languageCombo = null;
         includeGeneratedCodeBox = null;
+        saveHistoryBox = null;
+        historyLimitSpinner = null;
     }
 
     @TestOnly

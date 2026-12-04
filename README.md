@@ -37,6 +37,10 @@ the Stau Metro tool window) to measure the whole project or a chosen scope.
   profiles. Several prebuilt profiles are included.
 - Charts: distribution, cumulative distribution, concentration, changes since a snapshot, and a map of
   the code sized by its lines and coloured by the metric (IntelliJ IDEA only).
+- A history of the runs of each project, kept in the system directory of the IDE and not in the project (20 runs by
+  default, set in **Settings | Tools | Stau Metro**): **Compare with Previous Run** compares the results with the
+  latest earlier run of the same scope and profile, and **Evolution...** in the menu of a metric column charts its
+  total, its mean or the value of the selected row over those runs (IntelliJ IDEA only).
 - Export of the results to CSV, XML, JSON and a self-contained HTML report, all of them of everything, of only the
   rows the tables show (with the filter on, only those that exceed a threshold) or of only the Summary. The JSON is
   meant for scripts: stable metric identifiers, plain numbers, the thresholds applied and the severity of each value,
@@ -46,8 +50,9 @@ the Stau Metro tool window) to measure the whole project or a chosen scope.
   build when values go beyond the thresholds of a profile or get worse than a baseline snapshot (see
   [Use in CI](#use-in-ci)).
 - Keyboard shortcuts, the chord Ctrl+Alt+Shift+9 (Command+Option+Shift+9 on macOS) and then `C` to calculate, `R` to
-  recalculate, `D` to recalculate and compare, `S` to compare with a snapshot, `E` to export and `L` to repeat the last
-  calculation; they can be changed in **Settings | Keymap**, and every action is also found with Find Action.
+  recalculate, `D` to recalculate and compare, `S` to compare with a snapshot, `P` to compare with the previous run, `E`
+  to export and `L` to repeat the last calculation; they can be changed in **Settings | Keymap**, and every action is
+  also found with Find Action.
 - Help texts for every metric, in English and Spanish.
 
 ## Screenshots

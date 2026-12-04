@@ -540,4 +540,68 @@ public class SnapshotFileTest extends BasePlatformTestCase {
         assertEquals(Set.of(), read.getFailedMetrics());
         assertEquals(Set.of(), read.getPartialMetrics());
     }
+
+    // MTR-82: the key of the profile, which does not follow the language of the plugin, is kept beside its name
+    public void testASnapshotKeepsTheKeyOfItsProfile() throws Exception {
+        final MetricsRun run = new MetricsRun();
+        run.setProfileName("Revisión rápida");
+        run.setProfileKey("builtin:quick-health-check");
+        run.setTimestamp(new TimeStamp());
+        final File file = snapshotFile();
+
+        SnapshotFile.write(run, file.getPath());
+
+        assertEquals("builtin:quick-health-check", JDOMUtil.load(file.toPath()).getAttributeValue("profile_key"));
+        final MetricsRun read = SnapshotFile.read(file).run();
+        assertNotNull(read);
+        assertEquals("builtin:quick-health-check", read.getProfileKey());
+        assertEquals("Revisión rápida", read.getProfileName());
+    }
+
+    public void testASnapshotWithoutAProfileKeyHasNone() throws IOException {
+        final File file = snapshotFile();
+        Files.writeString(file.toPath(), "<SNAPSHOT profile=\"p\" timestamp=\"" + new TimeStamp() + "\"/>");
+
+        final MetricsRun read = SnapshotFile.read(file).run();
+
+        assertNotNull(read);
+        assertNull(read.getProfileKey());
+        final MetricsRun header = SnapshotFile.readHeader(file.toPath());
+        assertNotNull(header);
+        assertNull(header.getProfileKey());
+        assertEquals("p", header.getProfileName());
+    }
+
+    // The header is the root element only: the values are not read, and a broken value does not matter
+    public void testTheHeaderOfASnapshotHasItsOriginAndNoValues() throws IOException {
+        final File file = snapshotFile();
+        final TimeStamp timestamp = new TimeStamp();
+        Files.writeString(file.toPath(), "<?xml version='1.0' encoding='UTF-8'?>\n<SNAPSHOT format=\"1\" "
+                + "profile=\"a&lt;b\" profile_key=\"user:a&lt;b\" timestamp=\"" + timestamp + "\" project=\"demo\" "
+                + "scope=\"Module 'app'\" scope_key=\"module:app\">\n  <METRIC metric_id=\""
+                + MethodMetrics.CYCLOMATIC_COMPLEXITY.getId() + "\">\n    <VALUE measured=\"A.m(List<String>)\" "
+                + "numerator=\"1\" denominator=\"1\"/>\n  </METRIC>\n</SNAPSHOT>");
+
+        final MetricsRun header = SnapshotFile.readHeader(file.toPath());
+
+        assertNotNull(header);
+        assertEquals("a<b", header.getProfileName());
+        assertEquals("user:a<b", header.getProfileKey());
+        assertEquals(timestamp.toString(), header.getTimestamp().toString());
+        assertEquals("demo", header.getProjectName());
+        assertEquals("Module 'app'", header.getScopeName());
+        assertEquals("module:app", header.getScopeKey());
+        assertFalse(header.hasResults());
+    }
+
+    public void testNoHeaderIsReadFromWhatIsNotASnapshotOfAKnownFormat() throws IOException {
+        final File file = snapshotFile();
+        for (String text : List.of("not a snapshot", "<OTHER timestamp=\"" + new TimeStamp() + "\"/>",
+                "<SNAPSHOT format=\"2\" profile=\"p\" timestamp=\"" + new TimeStamp() + "\"/>",
+                "<SNAPSHOT profile=\"p\"/>", "<SNAPSHOT profile=\"p\" timestamp=\"yesterday\"/>", "")) {
+            Files.writeString(file.toPath(), text);
+            assertNull(text, SnapshotFile.readHeader(file.toPath()));
+        }
+        assertNull(SnapshotFile.readHeader(file.toPath().resolveSibling("missing.met")));
+    }
 }

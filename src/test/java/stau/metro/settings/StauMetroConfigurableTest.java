@@ -1,6 +1,7 @@
 package stau.metro.settings;
 
 import com.intellij.openapi.ui.ComboBox;
+import com.intellij.ui.JBIntSpinner;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 import com.intellij.util.ui.UIUtil;
 import stau.metro.i18n.MetroBundle;
@@ -74,6 +75,43 @@ public class StauMetroConfigurableTest extends BasePlatformTestCase {
         } finally {
             configurable.disposeUIResources();
             config.setIncludeGeneratedCode(savedGenerated);
+        }
+    }
+
+    // MTR-82: the options of the history of the runs
+    public void testTheHistoryOptionsAreApplied() {
+        final boolean savedHistory = config.isSaveHistory();
+        final int savedLimit = config.getHistoryLimit();
+        config.setLanguage(PluginLanguage.EN);
+        final StauMetroConfigurable configurable = new StauMetroConfigurable();
+        try {
+            config.setSaveHistory(true);
+            config.setHistoryLimit(20);
+            final JComponent panel = configurable.createComponent();
+            final JCheckBox box = UIUtil.findComponentsOfType(panel, JCheckBox.class).stream()
+                    .filter(candidate -> "Save every run in the history of the project".equals(candidate.getText()))
+                    .findFirst().orElseThrow();
+            final JBIntSpinner spinner = UIUtil.findComponentOfType(panel, JBIntSpinner.class);
+            assertNotNull(spinner);
+            configurable.reset();
+            assertTrue(box.isSelected());
+            assertEquals(20, spinner.getNumber());
+            assertTrue(spinner.isEnabled());
+            assertFalse(configurable.isModified());
+
+            spinner.setNumber(7);
+            assertTrue(configurable.isModified());
+            box.setSelected(false);
+            assertFalse(spinner.isEnabled());
+            configurable.apply();
+
+            assertFalse(config.isSaveHistory());
+            assertEquals(7, config.getHistoryLimit());
+            assertFalse(configurable.isModified());
+        } finally {
+            configurable.disposeUIResources();
+            config.setSaveHistory(savedHistory);
+            config.setHistoryLimit(savedLimit);
         }
     }
 

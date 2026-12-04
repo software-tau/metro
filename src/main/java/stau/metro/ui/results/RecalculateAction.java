@@ -9,6 +9,7 @@ import org.jetbrains.annotations.NotNull;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.run.MetricsRun;
 import stau.metro.run.MetricsRunner;
+import stau.metro.run.RunHistory;
 
 import javax.swing.*;
 import java.util.function.Supplier;
@@ -60,7 +61,8 @@ abstract class RecalculateAction extends AnAction {
 
             @Override
             public void onFinish() {
-                metricsRun.setOrigin(profile.getName(), scope);
+                metricsRun.setOrigin(profile, scope);
+                RunHistory.getInstance(project).saveInBackground(metricsRun);
                 show(metricsRun);
             }
         }.execute(profile, metricsRun);

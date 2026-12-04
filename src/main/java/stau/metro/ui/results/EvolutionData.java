@@ -1,0 +1,69 @@
+package stau.metro.ui.results;
+
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import stau.metro.core.Aggregation;
+import stau.metro.core.Metric;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.stream.Stream;
+
+/**
+ * The values of one column of the results over the runs of the history with the same scope and profile, and the run
+ * shown: what the results give to the evolution chart ({@link ChartsProvider#createEvolutionDialog}).
+ *
+ * @param metric  the metric of the column
+ * @param element the key of the element of the selected row, whose own value is followed; null when no row was
+ *                selected
+ * @param points  one per run, oldest first
+ */
+public record EvolutionData(@NotNull Metric metric, @Nullable String element, @NotNull List<Point> points) {
+
+    public EvolutionData {
+        points = List.copyOf(points);
+    }
+
+    /**
+     * What the chart follows: the value of the element of the selected row, or the total or the mean of the column,
+     * as its footer gives them.
+     */
+    public enum Series {
+        ELEMENT, TOTAL, MEAN
+    }
+
+    /**
+     * The values of one run; null where the run has none.
+     *
+     * @param moment  when the run was made
+     * @param label   the date of the run, as it is shown
+     * @param current whether it is the run the results show
+     * @param total   the total of the column (count metrics only)
+     * @param mean    the mean of the column (not for metrics without aggregation)
+     * @param value   the value of the element of the selected row
+     */
+    public record Point(@NotNull Instant moment, @NotNull String label, boolean current, @Nullable Double total,
+                        @Nullable Double mean, @Nullable Double value) {
+
+        public @Nullable Double of(@NotNull Series series) {
+            return switch (series) {
+                case ELEMENT -> value;
+                case TOTAL -> total;
+                case MEAN -> mean;
+            };
+        }
+    }
+
+    /**
+     * @return the series with at least one value, in the order of {@link Series}: the element first
+     */
+    public @NotNull List<Series> series() {
+        return Stream.of(Series.values())
+                .filter(series -> points.stream().anyMatch(point -> point.of(series) != null))
+                .toList();
+    }
+
+    public boolean isRatio() {
+        return metric.getAggregation() == Aggregation.RATIO;
+    }
+}

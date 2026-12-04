@@ -4,6 +4,14 @@
 
 ### Added
 
+- A history of the runs of each project: every run that finishes is saved as a snapshot in the system directory of
+  the IDE, never in the project, and the oldest are deleted beyond a limit. **Settings | Tools | Stau Metro** turns
+  it off and sets the limit (on, 20 runs, by default). **Compare with Previous Run** in the toolbar of the results
+  (the chord Ctrl+Alt+Shift+9 and then `P`, and Find Action) compares the results with the latest earlier run of the
+  same scope and profile, with no file to choose. **Evolution...** in the menu of a metric column charts the column
+  over those runs and the one shown: its total, its mean, or the value of the selected row. Like the other charts it
+  needs the charts module of IntelliJ IDEA. Snapshots now also keep a stable key of their profile, which earlier
+  versions ignore.
 - Export of the results to JSON, for scripts: a `format` member with the name and the version of the layout, the run
   (project, scope, profile, date, plugin version and the metrics that are partial or failed), every metric with its
   stable id, level and the thresholds applied, every value as a plain number with its severity, and the hot spots. It
