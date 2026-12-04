@@ -14,7 +14,9 @@ import java.util.Set;
 /// the Java ones: the cases of `CognitiveComplexityMetricTest` and `MethodMetricValuesTest` that have a Kotlin
 /// equivalent, translated, expect the same value. The cases built on something Kotlin does not have (the ternary
 /// operator, `case:` groups, `yield`, `for(;;)`, `synchronized`) are translated to the Kotlin form, and their value
-/// is the one the rules of the design give; each says so.
+/// is the one the rules of the design give; each says so. The values are computed off the EDT
+/// ([KotlinFixtures#inBackground]), as a run of the plugin is: the control density counts with the cyclomatic
+/// complexity, which asks the Analysis API whether a `when` without `else` is exhaustive.
 public class KotlinComplexityTest extends MetricTestCase {
 
     private int files;
@@ -22,7 +24,7 @@ public class KotlinComplexityTest extends MetricTestCase {
     // the code goes in a file K.kt of package p, in a directory of its own for each call
     private Map<String, Double> calculate(Metric metric, String code) {
         final PsiFile file = myFixture.addFileToProject("d" + (++files) + "/p/K.kt", "package p\n" + code + "\n");
-        return calculate(metric, List.of(file));
+        return KotlinFixtures.inBackground(() -> calculate(metric, List.of(file)));
     }
 
     private double single(Metric metric, String code) {
@@ -242,9 +244,42 @@ public class KotlinComplexityTest extends MetricTestCase {
         assertEquals(0.0, cognitive("fun f(xs: List<Int>) { xs.forEach { return } }"));
     }
 
-    public void testALabelledJumpAddsEvenInALambda() {
-        assertEquals(1.0, cognitive("fun f(xs: List<Int>) { xs.forEach { return@forEach } }"));
+    public void testALabelledBreakOrContinueAddsEvenInALambda() {
+        // while +1, break@outer +1
         assertEquals(2.0, cognitive("fun f(xs: List<Int>) { outer@ while (true) { xs.forEach { break@outer } } }"));
+        assertEquals(2.0, cognitive(
+                "fun f(xs: List<Int>) { outer@ while (true) { xs.forEach { continue@outer } } }"));
+    }
+
+    public void testALabelledReturnNeverAdds() {
+        assertEquals(0.0, cognitive("fun f(xs: List<Int>) { xs.forEach { return@forEach } }"));
+        assertEquals(0.0, cognitive("fun f(xs: List<Int>) { xs.forEach lit@{ return@lit } }"));
+        assertEquals(0.0, cognitive("fun f(): Int { return@f 1 }"));
+        assertEquals(0.0, cognitive("fun f(xs: List<Int>) = xs.map { x -> xs.forEach { return@map x }; x }"));
+    }
+
+    public void testReturnAtForEachCountsAsTheIfItReplaces() {
+        // the lambda nests: if +2, and nothing for the return@forEach that takes the place of a continue
+        final Map<String, Double> values = calculate(MethodMetrics.COGNITIVE_COMPLEXITY, """
+                fun skip(xs: List<Int>) = xs.forEach { if (it < 0) return@forEach; println(it) }
+                fun guard(xs: List<Int>) = xs.forEach { if (it >= 0) println(it) }
+                fun loop(xs: List<Int>) { for (x in xs) { if (x < 0) continue; println(x) } }""");
+        assertEquals(2.0, values.get("p.KKt.skip(List<Int>)"));
+        assertEquals(2.0, values.get("p.KKt.guard(List<Int>)"));
+        // for +1, if +2: the loop of Java, its continue adds nothing either
+        assertEquals(3.0, values.get("p.KKt.loop(List<Int>)"));
+    }
+
+    public void testAnExhaustiveWhenWithoutElseCountsAsOneWithElse() {
+        // a when is a switch: +1 once, with or without else; the chain of if is if +1, else if +1, else +1
+        final Map<String, Double> values = calculate(MethodMetrics.COGNITIVE_COMPLEXITY, """
+                enum class Color { RED, GREEN, BLUE }
+                fun exhaustive(c: Color) = when (c) { Color.RED -> 1; Color.GREEN -> 2; Color.BLUE -> 3 }
+                fun withElse(c: Color) = when (c) { Color.RED -> 1; Color.GREEN -> 2; else -> 3 }
+                fun chain(c: Color) = if (c == Color.RED) 1 else if (c == Color.GREEN) 2 else 3""");
+        assertEquals(1.0, values.get("p.KKt.exhaustive(Color)"));
+        assertEquals(1.0, values.get("p.KKt.withElse(Color)"));
+        assertEquals(3.0, values.get("p.KKt.chain(Color)"));
     }
 
     public void testTheRecursionRuleDoesNotResolve() {

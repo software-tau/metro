@@ -2242,7 +2242,7 @@ Method	method.cc	com.acme.core.Dog.sound()	1.0	1.0
 Method	method.cc	com.acme.core.Flow.flow(int, T)	7.0	1.0
 Method	method.cc	com.acme.core.Kind$1.weight()	1.0	1.0
 Method	method.cc	com.acme.core.Kind$2.weight()	1.0	1.0
-Method	method.cc	com.acme.core.KindsKt.label(Kinds)	3.0	1.0
+Method	method.cc	com.acme.core.KindsKt.label(Kinds)	2.0	1.0
 Method	method.cc	com.acme.core.Mammal.legs()	1.0	1.0
 Method	method.cc	com.acme.core.O.o()	1.0	1.0
 Method	method.cc	com.acme.core.ShapesKt.String.ext()	1.0	1.0
@@ -4298,7 +4298,7 @@ Method	method.qcp-correctness	com.acme.core.Dog.sound()	4.0	1.0
 Method	method.qcp-correctness	com.acme.core.Flow.flow(int, T)	46.0	1.0
 Method	method.qcp-correctness	com.acme.core.Kind$1.weight()	4.0	1.0
 Method	method.qcp-correctness	com.acme.core.Kind$2.weight()	4.0	1.0
-Method	method.qcp-correctness	com.acme.core.KindsKt.label(Kinds)	13.5	1.0
+Method	method.qcp-correctness	com.acme.core.KindsKt.label(Kinds)	11.5	1.0
 Method	method.qcp-correctness	com.acme.core.Mammal.legs()	4.0	1.0
 Method	method.qcp-correctness	com.acme.core.O.o()	2.0	1.0
 Method	method.qcp-correctness	com.acme.core.ShapesKt.String.ext()	4.0	1.0
@@ -4366,7 +4366,7 @@ Method	method.qcp-maintainability	com.acme.core.Dog.sound()	12.0	1.0
 Method	method.qcp-maintainability	com.acme.core.Flow.flow(int, T)	166.0	1.0
 Method	method.qcp-maintainability	com.acme.core.Kind$1.weight()	12.0	1.0
 Method	method.qcp-maintainability	com.acme.core.Kind$2.weight()	12.0	1.0
-Method	method.qcp-maintainability	com.acme.core.KindsKt.label(Kinds)	37.0	1.0
+Method	method.qcp-maintainability	com.acme.core.KindsKt.label(Kinds)	35.0	1.0
 Method	method.qcp-maintainability	com.acme.core.Mammal.legs()	12.0	1.0
 Method	method.qcp-maintainability	com.acme.core.O.o()	5.0	1.0
 Method	method.qcp-maintainability	com.acme.core.ShapesKt.String.ext()	12.0	1.0
@@ -4434,7 +4434,7 @@ Method	method.qcp-reliability	com.acme.core.Dog.sound()	7.0	1.0
 Method	method.qcp-reliability	com.acme.core.Flow.flow(int, T)	84.0	1.0
 Method	method.qcp-reliability	com.acme.core.Kind$1.weight()	7.0	1.0
 Method	method.qcp-reliability	com.acme.core.Kind$2.weight()	7.0	1.0
-Method	method.qcp-reliability	com.acme.core.KindsKt.label(Kinds)	25.0	1.0
+Method	method.qcp-reliability	com.acme.core.KindsKt.label(Kinds)	22.0	1.0
 Method	method.qcp-reliability	com.acme.core.Mammal.legs()	7.0	1.0
 Method	method.qcp-reliability	com.acme.core.O.o()	4.0	1.0
 Method	method.qcp-reliability	com.acme.core.ShapesKt.String.ext()	7.0	1.0
@@ -5252,9 +5252,9 @@ Module	module.abstract-classes	light_idea_test_case	4.0	1.0
 Module	module.annotation-interfaces	lib	1.0	1.0
 Module	module.annotation-interfaces	light_idea_test_case	3.0	1.0
 Module	module.cc-avg	lib	5.0	5.0
-Module	module.cc-avg	light_idea_test_case	74.0	63.0
+Module	module.cc-avg	light_idea_test_case	73.0	63.0
 Module	module.cc-total	lib	5.0	1.0
-Module	module.cc-total	light_idea_test_case	74.0	1.0
+Module	module.cc-total	light_idea_test_case	73.0	1.0
 Module	module.classes	lib	4.0	1.0
 Module	module.classes	light_idea_test_case	46.0	1.0
 Module	module.cloc	docs	2.0	1.0
@@ -5920,7 +5920,7 @@ Package	package.cc-avg		1.0	1.0
 Package	package.cc-avg	a	1.0	1.0
 Package	package.cc-avg	a.b	1.0	1.0
 Package	package.cc-avg	a.b.c	1.0	1.0
-Package	package.cc-avg	com.acme.core	40.0	30.0
+Package	package.cc-avg	com.acme.core	39.0	30.0
 Package	package.cc-avg	com.acme.doc	7.0	6.0
 Package	package.cc-avg	com.acme.lib	5.0	5.0
 Package	package.cc-avg	com.acme.sub	3.0	3.0
@@ -5929,7 +5929,7 @@ Package	package.cc-total		1.0	1.0
 Package	package.cc-total	a	1.0	1.0
 Package	package.cc-total	a.b	1.0	1.0
 Package	package.cc-total	a.b.c	1.0	1.0
-Package	package.cc-total	com.acme.core	40.0	1.0
+Package	package.cc-total	com.acme.core	39.0	1.0
 Package	package.cc-total	com.acme.doc	7.0	1.0
 Package	package.cc-total	com.acme.lib	5.0	1.0
 Package	package.cc-total	com.acme.sub	3.0	1.0
@@ -6421,8 +6421,8 @@ Project	project.abstract-classes	project	4.0	1.0
 Project	project.ahf	project	247.0	1400.0
 Project	project.aif	project	8.0	36.0
 Project	project.annotation-interfaces	project	4.0	1.0
-Project	project.cc-avg	project	79.0	68.0
-Project	project.cc-total	project	79.0	1.0
+Project	project.cc-avg	project	78.0	68.0
+Project	project.cc-total	project	78.0	1.0
 Project	project.cf	project	19.0	2550.0
 Project	project.classes	project	50.0	1.0
 Project	project.cloc	project	28.0	1.0

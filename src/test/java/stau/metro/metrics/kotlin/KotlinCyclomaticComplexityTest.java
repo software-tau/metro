@@ -11,7 +11,9 @@ import java.util.Map;
 
 /// The cyclomatic complexity of the Kotlin rows (`method.cc`, `ev`, `iv`, `class.wmc`, `ocavg`, `ocmax`), twins of
 /// the Java ones: the cases of `MethodMetricValuesTest` and `ClassMetricValuesTest` that have a Kotlin equivalent,
-/// translated, expect the same value.
+/// translated, expect the same value. The values are computed in a thread of the pool, off the EDT as a run of the
+/// plugin is ([KotlinFixtures#inBackground]): whether a `when` without `else` is exhaustive is asked to the Analysis
+/// API, which refuses the EDT.
 public class KotlinCyclomaticComplexityTest extends MetricTestCase {
 
     private int files;
@@ -19,7 +21,7 @@ public class KotlinCyclomaticComplexityTest extends MetricTestCase {
     // the code goes in a file K.kt of package p, in a directory of its own for each call
     private Map<String, Double> calculate(Metric metric, String code) {
         final PsiFile file = myFixture.addFileToProject("d" + (++files) + "/p/K.kt", "package p\n" + code + "\n");
-        return calculate(metric, List.of(file));
+        return KotlinFixtures.inBackground(() -> calculate(metric, List.of(file)));
     }
 
     private double cc(String code) {
@@ -38,6 +40,51 @@ public class KotlinCyclomaticComplexityTest extends MetricTestCase {
 
     public void testWhenEntriesButElse() {
         assertEquals(3.0, cc("fun f(a: Int) = when (a) { 1, 2 -> \"x\"; 3 -> \"y\"; else -> \"z\" }"));
+    }
+
+    public void testAnExhaustiveWhenWithoutElseCountsAsTheChainOfIfItReplaces() {
+        // the last entry is the else: 2 decisions, as the if and the else if of the chain
+        final Map<String, Double> values = calculate(MethodMetrics.CYCLOMATIC_COMPLEXITY, """
+                enum class Color { RED, GREEN, BLUE }
+                fun exhaustive(c: Color) = when (c) { Color.RED -> 1; Color.GREEN -> 2; Color.BLUE -> 3 }
+                fun withElse(c: Color) = when (c) { Color.RED -> 1; Color.GREEN -> 2; else -> 3 }
+                fun chain(c: Color) = if (c == Color.RED) 1 else if (c == Color.GREEN) 2 else 3
+                fun statement(c: Color) { when (c) { Color.RED -> println(1); Color.GREEN -> println(2); Color.BLUE -> { } } }
+                fun variable(c: () -> Color) = when (val v = c()) { Color.RED -> 1; Color.GREEN -> 2; Color.BLUE -> 3 }""");
+        assertEquals(3.0, values.get("p.KKt.exhaustive(Color)"));
+        assertEquals(3.0, values.get("p.KKt.withElse(Color)"));
+        assertEquals(3.0, values.get("p.KKt.chain(Color)"));
+        assertEquals(3.0, values.get("p.KKt.statement(Color)"));
+        assertEquals(3.0, values.get("p.KKt.variable(() -> Color)"));
+    }
+
+    public void testAnExhaustiveWhenOverASealedTypeOrABoolean() {
+        final Map<String, Double> values = calculate(MethodMetrics.CYCLOMATIC_COMPLEXITY, """
+                sealed interface Shape
+                class Square : Shape
+                class Circle : Shape
+                fun sealed(s: Shape) = when (s) { is Square -> 1; is Circle -> 2 }
+                fun sealedChain(s: Shape) = if (s is Square) 1 else 2
+                fun bool(b: Boolean) { when (b) { true -> println(1); false -> println(2) } }
+                fun boolChain(b: Boolean) { if (b) println(1) else println(2) }""");
+        assertEquals(2.0, values.get("p.KKt.sealed(Shape)"));
+        assertEquals(2.0, values.get("p.KKt.sealedChain(Shape)"));
+        assertEquals(2.0, values.get("p.KKt.bool(Boolean)"));
+        assertEquals(2.0, values.get("p.KKt.boolChain(Boolean)"));
+    }
+
+    public void testAWhenThatIsNotExhaustiveDecidesEveryEntry() {
+        // a statement over an Int, and a when without subject: their last entry may not run
+        assertEquals(3.0, cc("fun f(a: Int) { when (a) { 1 -> println(1); 2 -> println(2) } }"));
+        assertEquals(3.0, cc("fun f(a: Int) { when { a > 0 -> println(1); a < 0 -> println(2) } }"));
+    }
+
+    public void testTheLastEntryOfAnExhaustiveWhenIsNotADecisionOfEvOrIv() {
+        final Map<String, Double> values = calculate(MethodMetrics.ESSENTIAL_CYCLOMATIC_COMPLEXITY, """
+                fun f(b: Boolean): Int { when (b) { true -> return 1; false -> return 2 } }""");
+        assertEquals(2.0, values.get("p.KKt.f(Boolean)"));
+        assertEquals(Map.of("p.KKt.f(Boolean)", 2.0), calculate(MethodMetrics.DESIGN_COMPLEXITY,
+                "fun f(b: Boolean) { when (b) { true -> println(1); false -> println(2) } }"));
     }
 
     public void testWhenGuard() {

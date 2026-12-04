@@ -46,6 +46,13 @@
 - Leaf class checks stop at the first direct subclass instead of searching all inheritors.
 - The CSV header of a ratio metric ends in ` (fraction)`: its values are fractions (`0.25`), not percentages as in
   the tool window. The text is the same in every language of the plugin.
+- Kotlin cognitive complexity: a labelled `return` (`return@forEach`, the `continue` of a lambda) no longer adds 1;
+  a labelled `break@l` or `continue@l` still does.
+- Kotlin cyclomatic complexity: in an exhaustive `when` without `else` (over an enum, a sealed type or a `Boolean`)
+  the last entry takes the place of the `else` and is not a decision, so the `when` counts as the chain of `if` with a
+  final `else` it replaces. Its `cc`, `ev`, `iv`, the class `wmc`, `ocavg` and `ocmax`, the package, module and
+  project totals and averages, and the quality factors built on them drop by 1 for each such `when`; in the golden
+  values, `label(Kinds)` goes from 3 to 2.
 
 ### Fixed
 

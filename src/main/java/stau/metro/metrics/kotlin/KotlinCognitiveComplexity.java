@@ -21,7 +21,6 @@ import org.jetbrains.kotlin.psi.KtNamedFunction;
 import org.jetbrains.kotlin.psi.KtParameter;
 import org.jetbrains.kotlin.psi.KtPropertyAccessor;
 import org.jetbrains.kotlin.psi.KtQualifiedExpression;
-import org.jetbrains.kotlin.psi.KtReturnExpression;
 import org.jetbrains.kotlin.psi.KtSecondaryConstructor;
 import org.jetbrains.kotlin.psi.KtThisExpression;
 import org.jetbrains.kotlin.psi.KtWhenExpression;
@@ -39,8 +38,12 @@ import java.util.Deque;
 ///   is a single level. An `if` used as a value counts like any other;
 /// - each sequence of like logical operators adds 1: an expression of `&&` and `||` written without parentheses
 ///   counts each change of operator in reading order, and a parenthesized part is an expression of its own;
-/// - each labelled jump (`break@l`, `continue@l`, `return@l`) adds 1 wherever it is written, a lambda included; a jump
-///   without label never adds;
+/// - each labelled `break@l` and `continue@l` adds 1 wherever it is written, a lambda included; a jump without label
+///   never adds, and neither does a `return`, with or without label. `return@forEach` is how a lambda goes on with the
+///   next element, the `continue` of the loops that Kotlin writes as calls, and SonarSource's `continue` adds nothing;
+///   a labelled return ends only its own lambda or function, as a plain `return` does;
+/// - a `when` is a Java `switch`: it adds 1 plus the nesting level once, whatever its entries and whether or not it
+///   has an `else`, so that an exhaustive `when` without `else` counts as much as one with it;
 /// - `?:` and `?.` add nothing and do not nest;
 /// - a call of the function that contains the code (recursion) adds 1 once, see below.
 ///
@@ -131,7 +134,6 @@ final class KotlinCognitiveComplexity {
                 case KtCatchClause clause -> structure(clause);
                 case KtBreakExpression jump -> complexity += jump.getLabelName() != null ? 1 : 0;
                 case KtContinueExpression jump -> complexity += jump.getLabelName() != null ? 1 : 0;
-                case KtReturnExpression jump -> complexity += jump.getLabelName() != null ? 1 : 0;
                 case KtBinaryExpression expression -> {
                     if (isLogical(expression) && !(expression.getParent() instanceof KtBinaryExpression parent
                             && isLogical(parent))) {
