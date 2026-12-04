@@ -4,6 +4,14 @@
 
 ### Added
 
+- Export of the results to JSON, for scripts: a `format` member with the name and the version of the layout, the run
+  (project, scope, profile, date, plugin version and the metrics that are partial or failed), every metric with its
+  stable id, level and the thresholds applied, every value as a plain number with its severity, and the hot spots. It
+  does not depend on the language of the IDE. The layout is in `docs/json-export.md`.
+- The export asks what to write, in CSV, XML, HTML and JSON: everything, only the rows the tables show (with **Show Only
+  Rows That Exceed a Threshold** on, only those) or only the Summary. In CSV the Summary has a line, and in XML an
+  element, for each metric of each hot spot beyond a threshold; the XML says in `content` when the file is not
+  everything.
 - Continuous integration on GitHub Actions: every push to `main` and every pull request builds, tests and verifies
   the plugin for the 262 and 263 platform lines, and a `release/<version>` tag drafts a GitHub release with both
   plugin ZIPs.

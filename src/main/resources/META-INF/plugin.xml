@@ -24,7 +24,8 @@
                 per metric in your own profiles. Several prebuilt profiles are included.</li>
             <li>Charts: distribution, cumulative distribution, concentration, changes since a snapshot, and a map
                 of the code sized by its lines and coloured by the metric.</li>
-            <li>Export of the results to CSV and XML.</li>
+            <li>Export of the results to CSV, XML, JSON (for scripts) and HTML, all of them or only the rows shown or
+                only the Summary.</li>
             <li>Help texts for every metric, available in English and Spanish.</li>
         </ul>
         <p>Works in IntelliJ IDEA, Android Studio and the other IDEs with Java support. The charts need the charts

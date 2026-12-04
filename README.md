@@ -35,7 +35,11 @@ the Stau Metro tool window) to measure the whole project or a chosen scope.
   profiles. Several prebuilt profiles are included.
 - Charts: distribution, cumulative distribution, concentration, changes since a snapshot, and a map of
   the code sized by its lines and coloured by the metric (IntelliJ IDEA only).
-- Export of the results to CSV, XML and a self-contained HTML report.
+- Export of the results to CSV, XML, JSON and a self-contained HTML report, all of them of everything, of only the
+  rows the tables show (with the filter on, only those that exceed a threshold) or of only the Summary. The JSON is
+  meant for scripts: stable metric identifiers, plain numbers, the thresholds applied and the severity of each value,
+  and nothing that depends on the language of the IDE. Its layout is described in
+  [docs/json-export.md](docs/json-export.md).
 - Keyboard shortcuts, the chord Ctrl+Alt+Shift+9 (Command+Option+Shift+9 on macOS) and then `C` to calculate, `R` to
   recalculate, `D` to recalculate and compare, `S` to compare with a snapshot, `E` to export and `L` to repeat the last
   calculation; they can be changed in **Settings | Keymap**, and every action is also found with Find Action.

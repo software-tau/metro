@@ -2,14 +2,21 @@ package stau.metro.export;
 
 import com.intellij.openapi.util.text.StringUtil;
 import org.jetbrains.annotations.NonNls;
+import org.jetbrains.annotations.Nullable;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
+import stau.metro.hotspots.Crossing;
+import stau.metro.hotspots.HotSpot;
+import stau.metro.hotspots.HotSpotFinder;
+import stau.metro.hotspots.HotSpotReport;
+import stau.metro.profile.MetricsProfile;
 import stau.metro.run.MetricsResult;
 import stau.metro.run.MetricsRun;
 import stau.metro.run.PluginVersion;
 
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.util.Locale;
 import java.util.Objects;
 
 /// Writes a run as XML, after the XML declaration (UTF-8): a `METRICS` element with the profile, the time stamp, the
@@ -18,24 +25,59 @@ import java.util.Objects;
 /// of its level (`category`) and its abbreviation, which do not depend on the language of the IDE, and its display
 /// name (`name`), which does: it is there for compatibility and for people, and a script should read `id`. The
 /// abbreviation is repeated at every level, so only `id` and `category` together identify a metric.
+///
+/// An export of less than everything says so in the root with `content`: `shown-rows` (the same elements, only the
+/// rows the tables showed) or `summary`, which has, instead of the `METRIC` elements, a `HOTSPOT` for each element
+/// beyond a threshold, worst first (`category`, `measured` and the worst `severity`), with a `CROSSING` for each of
+/// its metrics: `id`, `abbreviation`, `value`, `severity` (`warning` or `error`), `side` (`above` or `below`) and
+/// `limit` of the threshold it crosses, in the units of the metric (a ratio is a fraction), and the relative
+/// `excess` over it, written as the `value` of a `VALUE` is.
 public class XMLExporter implements Exporter {
 
     private final MetricsRun run;
+    private final ExportContent content;
+    private final @Nullable MetricsProfile profile;
 
     public XMLExporter(final MetricsRun run) {
+        this(run, ExportContent.ALL, null);
+    }
+
+    /// @param run     for [ExportContent#SHOWN_ROWS], the run without the rows the tables hide
+    /// @param profile the profile the run was calculated with, which finds the hot spots of [ExportContent#SUMMARY];
+    ///                it may be `null` for the other contents
+    public XMLExporter(final MetricsRun run, final ExportContent content, final @Nullable MetricsProfile profile) {
         this.run = run;
+        this.content = content;
+        this.profile = profile;
+        if (content == ExportContent.SUMMARY && profile == null) {
+            throw new IllegalArgumentException("The Summary needs the profile of the run");
+        }
     }
 
     @Override
     public void export(@NonNls final PrintWriter writer) throws IOException {
-        final String profile = Objects.requireNonNull(run.getProfileName());
-        final StringBuilder root = new StringBuilder("<METRICS profile=\"" + escape(profile) + "\" timestamp=\""
+        final String profileName = Objects.requireNonNull(run.getProfileName());
+        final StringBuilder root = new StringBuilder("<METRICS profile=\"" + escape(profileName) + "\" timestamp=\""
                 + escape(Objects.requireNonNull(run.getTimestamp()).toString()) + "\" version=\""
                 + escape(PluginVersion.get()) + "\"");
         appendIfKnown(root, "project", run.getProjectName());
         appendIfKnown(root, "scope", run.getScopeName());
+        if (content != ExportContent.ALL) {
+            appendIfKnown(root, "content", content.exportName());
+        }
         writer.println("<?xml version=\"1.0\" encoding=\"UTF-8\"?>");
         writer.println(root.append('>'));
+        if (content == ExportContent.SUMMARY) {
+            hotSpots(writer);
+        } else {
+            metrics(writer);
+        }
+        writer.println("</METRICS>");
+        writer.flush();
+        Exporter.checkWritten(writer);
+    }
+
+    private void metrics(final PrintWriter writer) {
         for (MetricLevel level : MetricLevel.values()) {
             final MetricsResult results = run.getResults(level);
             final String[] measuredObjects = results.getMeasuredObjects();
@@ -54,9 +96,28 @@ public class XMLExporter implements Exporter {
                 writer.println("\t</METRIC>");
             }
         }
-        writer.println("</METRICS>");
-        writer.flush();
-        Exporter.checkWritten(writer);
+    }
+
+    private void hotSpots(final PrintWriter writer) {
+        final HotSpotReport report = HotSpotFinder.find(run, null, Objects.requireNonNull(profile));
+        for (HotSpot hotSpot : report.hotSpots()) {
+            writer.println("\t<HOTSPOT category=\"" + escape(hotSpot.level().exportName()) + "\" measured=\""
+                    + escape(hotSpot.element()) + "\" severity=\"" + lower(hotSpot.severity()) + "\">");
+            for (Crossing crossing : hotSpot.crossings()) {
+                final Metric metric = crossing.metric();
+                writer.println("\t\t<CROSSING id=\"" + escape(metric.getId()) + "\" abbreviation=\""
+                        + escape(metric.getAbbreviation()) + "\" value=\""
+                        + Double.toString(crossing.value()) + "\" severity=\""
+                        + lower(crossing.severity()) + "\" side=\"" + lower(crossing.limit().side())
+                        + "\" limit=\"" + Double.toString(crossing.limit().value()) + "\" excess=\""
+                        + Double.toString(crossing.excess()) + "\"/>");
+            }
+            writer.println("\t</HOTSPOT>");
+        }
+    }
+
+    private static String lower(final Enum<?> constant) {
+        return constant.name().toLowerCase(Locale.ROOT);
     }
 
     private static void appendIfKnown(final StringBuilder xml, @NonNls final String name, final String value) {

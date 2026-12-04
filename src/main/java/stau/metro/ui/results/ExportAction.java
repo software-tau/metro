@@ -11,14 +11,12 @@ import com.intellij.openapi.progress.Task;
 import com.intellij.openapi.project.DumbAwareAction;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.Messages;
-import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.vfs.VirtualFileWrapper;
-import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
-import stau.metro.export.CSVExporter;
-import stau.metro.export.Exporter;
-import stau.metro.export.HtmlExporter;
-import stau.metro.export.XMLExporter;
+import org.jetbrains.annotations.Nullable;
+import stau.metro.export.CsvOptions;
+import stau.metro.export.ExportContent;
+import stau.metro.export.ExportFormat;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.run.MetricsRun;
@@ -26,18 +24,12 @@ import stau.metro.settings.StauMetroConfig;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.Objects;
 
 class ExportAction extends DumbAwareAction {
 
     private static final Logger LOG = Logger.getInstance(ExportAction.class);
-    @NonNls
-    private static final String CSV = "csv";
-    @NonNls
-    private static final String XML = "xml";
-    @NonNls
-    private static final String HTML = "html";
-
     private final MetricsView view;
     private final Project project;
 
@@ -55,36 +47,36 @@ class ExportAction extends DumbAwareAction {
 
     @Override
     public void actionPerformed(@NotNull AnActionEvent event) {
-        final MetricsRun currentResults = view.getCurrentRun();
         final FileSaverDescriptor descriptor = new FileSaverDescriptor(
                 MetroBundle.message("ui.export.action"), MetroBundle.message("ui.export.hint"));
-        descriptor.withExtensionFilter(MetroBundle.message("export.files"), CSV, XML, HTML);
+        descriptor.withExtensionFilter(MetroBundle.message("export.files"),
+                Arrays.stream(ExportFormat.values()).map(ExportFormat::extension).toArray(String[]::new));
         final VirtualFileWrapper target =
                 FileChooserFactory.getInstance().createSaveFileDialog(descriptor, project).save((Path) null, null);
         if (target == null) {
             return;
         }
         final String fileName = withExportExtension(target.getFile().getAbsolutePath());
-        final Exporter exporter;
-        if (isCsv(fileName)) {
-            // The options are asked for after the file, once it is known to be a CSV; cancelling them cancels the export
-            final StauMetroConfig config = StauMetroConfig.getInstance();
-            final CsvExportDialog dialog = new CsvExportDialog(project, config.lastCsvOptions());
-            if (!dialog.showAndGet()) {
-                return;
-            }
-            config.rememberCsvOptions(dialog.options());
-            exporter = new CSVExporter(currentResults, dialog.options());
-        } else {
-            exporter = exporterFor(fileName, currentResults, view.getCurrentProfile());
+        final ExportFormat format = ExportFormat.of(fileName);
+        // The choices are asked for after the file, once its format is known; cancelling them cancels the export
+        final StauMetroConfig config = StauMetroConfig.getInstance();
+        final ExportDialog dialog = new ExportDialog(project, format, config.lastCsvOptions());
+        if (!dialog.showAndGet()) {
+            return;
         }
+        final ExportContent content = dialog.content();
+        final CsvOptions csvOptions = format == ExportFormat.CSV ? dialog.options() : config.lastCsvOptions();
+        if (format == ExportFormat.CSV) {
+            config.rememberCsvOptions(csvOptions);
+        }
+        final Request request = Request.of(view, format, content, csvOptions);
         new Task.Backgroundable(project, MetroBundle.message("export.progress")) {
             private IOException failure = null;
 
             @Override
             public void run(@NotNull ProgressIndicator indicator) {
                 try {
-                    exporter.export(fileName);
+                    request.writeTo(fileName);
                 } catch (IOException e) {
                     failure = e;
                 }
@@ -104,28 +96,34 @@ class ExportAction extends DumbAwareAction {
     }
 
     /**
-     * @return the exporter of the format the extension of the file names: XML, HTML, or CSV for any other
+     * What to write, taken from the view when the user confirms, in the EDT, so that the export, which runs in the
+     * background, does not see the view change meanwhile.
+     *
+     * @param profile    a copy of the profile of the results
+     * @param snapshot   the run the results are compared with, or null
+     * @param onlyWarnings whether the tables show only the rows that exceed a threshold
      */
-    static @NotNull Exporter exporterFor(@NotNull String fileName, @NotNull MetricsRun run,
-                                         @NotNull MetricsProfile profile) {
-        if (StringUtil.endsWithIgnoreCase(fileName, '.' + XML)) {
-            return new XMLExporter(run);
-        }
-        return StringUtil.endsWithIgnoreCase(fileName, '.' + HTML)
-                ? new HtmlExporter(run, profile) : new CSVExporter(run);
-    }
+    record Request(@NotNull MetricsRun run, @NotNull MetricsProfile profile, @Nullable MetricsRun snapshot,
+                   boolean onlyWarnings, @NotNull ExportFormat format, @NotNull ExportContent content,
+                   @NotNull CsvOptions csvOptions) {
 
-    private static boolean isCsv(@NotNull String fileName) {
-        return !StringUtil.endsWithIgnoreCase(fileName, '.' + XML)
-                && !StringUtil.endsWithIgnoreCase(fileName, '.' + HTML);
+        static @NotNull Request of(@NotNull MetricsView view, @NotNull ExportFormat format,
+                                   @NotNull ExportContent content, @NotNull CsvOptions csvOptions) {
+            return new Request(view.getCurrentRun(), new MetricsProfile(view.getCurrentProfile()),
+                    view.getSnapshotRun(), view.isShowOnlyWarnings(), format, content, csvOptions);
+        }
+
+        /** Picks the rows the tables show, if that is what is asked for, and writes the file */
+        void writeTo(@NotNull String fileName) throws IOException {
+            final MetricsRun toExport = content.runToExport(run, profile, snapshot, onlyWarnings);
+            format.exporter(toExport, profile, content, csvOptions).export(fileName);
+        }
     }
 
     /**
      * @return the file name with the extension of a supported format; CSV when it has none
      */
     static @NotNull String withExportExtension(@NotNull String fileName) {
-        return StringUtil.endsWithIgnoreCase(fileName, '.' + CSV) || StringUtil.endsWithIgnoreCase(fileName, '.' + XML)
-                || StringUtil.endsWithIgnoreCase(fileName, '.' + HTML)
-                ? fileName : fileName + '.' + CSV;
+        return ExportFormat.withExtension(fileName);
     }
 }

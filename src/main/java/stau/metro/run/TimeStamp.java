@@ -6,10 +6,11 @@ import stau.metro.i18n.StauLocale;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.time.temporal.ChronoUnit;
 import java.util.Locale;
 
 /// The moment a run was made. [#toString()] is the form kept in snapshot files, always in English; [#toDisplayString()]
-/// is the form shown to the user, in the language of the plugin.
+/// is the form shown to the user, in the language of the plugin, and [#toIsoString()] the one of JSON.
 public class TimeStamp {
 
     /// The form shown to the user, with the short name of the zone. Files written before the zone was kept in full
@@ -57,6 +58,12 @@ public class TimeStamp {
 
     public String toString() {
         return FILE_FORMAT.format(moment);
+    }
+
+    /// The form of the machine-readable exports: ISO 8601 with the offset, to the second, such as
+    /// `2026-12-04T10:15:30+01:00`. It does not depend on the language or on the locale.
+    public String toIsoString() {
+        return DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(moment.truncatedTo(ChronoUnit.SECONDS));
     }
 
     public String toDisplayString() {

@@ -27,6 +27,16 @@ public class TimeStampTest extends TestCase {
         assertEquals(file, new TimeStamp(file).toString());
     }
 
+    // The JSON export: ISO 8601 with the offset, to the second, in every language
+    public void testTheIsoFormIsTheSameInEveryLanguage() {
+        final ZonedDateTime moment = ZonedDateTime.of(2026, 12, 4, 10, 15, 30, 123_000_000, ZoneId.of("Europe/Madrid"));
+        final TimeStamp timestamp = new TimeStamp(moment);
+
+        assertEquals("2026-12-04T10:15:30+01:00", StauLocale.withOverride(Locale.ENGLISH, timestamp::toIsoString));
+        assertEquals("2026-12-04T10:15:30+01:00", StauLocale.withOverride(StauLocale.SPANISH, timestamp::toIsoString));
+        assertEquals("2026-07-04T10:15:30+02:00", new TimeStamp(moment.withMonth(7)).toIsoString());
+    }
+
     // The form of the files keeps the zone: a short name such as CET or PST is ambiguous
     public void testTheInstantAndTheZoneSurviveWritingAndReading() {
         for (String zone : List.of("Europe/Madrid", "America/Los_Angeles", "UTC")) {

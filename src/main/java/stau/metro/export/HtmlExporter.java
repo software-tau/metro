@@ -48,6 +48,9 @@ import java.util.function.Function;
 /// level: a cell beyond a threshold also has a marker and, for a screen reader, the word Warning or Error. The text is
 /// in the language of the plugin, with the values formatted as in the results tables; every text that is not markup
 /// (names of elements, project, profile, scope, metrics) is escaped.
+///
+/// A report of only the rows shown has the tables and not the Summary, and one of only the Summary has no tables; the
+/// header then says which it is.
 @NonNls
 public class HtmlExporter implements Exporter {
 
@@ -96,12 +99,23 @@ public class HtmlExporter implements Exporter {
 
     private final MetricsRun run;
     private final MetricsProfile profile;
+    private final ExportContent content;
     private PrintWriter out;
 
+    /// A report of everything.
+    ///
     /// @param profile the profile the run was calculated with: its thresholds colour the cells and pick the hot spots
     public HtmlExporter(final @NotNull MetricsRun run, final @NotNull MetricsProfile profile) {
+        this(run, profile, ExportContent.ALL);
+    }
+
+    /// @param run     for [ExportContent#SHOWN_ROWS], the run without the rows the tables hide
+    /// @param profile the profile the run was calculated with: its thresholds colour the cells and pick the hot spots
+    public HtmlExporter(final @NotNull MetricsRun run, final @NotNull MetricsProfile profile,
+                        final @NotNull ExportContent content) {
         this.run = run;
         this.profile = profile;
+        this.content = content;
     }
 
     /// Escapes a text for HTML, in content or in a quoted attribute: `&`, `<`, `>`, `"` and `'` become entities, and a
@@ -151,9 +165,11 @@ public class HtmlExporter implements Exporter {
             line("<body>");
             header(title, projectName, profileName, timestamp);
             final List<MetricLevel> levels = Arrays.stream(MetricLevel.values())
-                    .filter(level -> run.getResults(level).getMetrics().length > 0).toList();
+                    .filter(level -> content.hasTables() && run.getResults(level).getMetrics().length > 0).toList();
             navigation(levels);
-            summary();
+            if (content != ExportContent.SHOWN_ROWS) {
+                summary();
+            }
             for (MetricLevel level : levels) {
                 levelTable(level);
             }
@@ -186,6 +202,10 @@ public class HtmlExporter implements Exporter {
         meta("html.header.profile", profileName);
         meta("html.header.date", timestamp);
         meta("html.header.version", PluginVersion.get());
+        if (content != ExportContent.ALL) {
+            meta("html.header.content", MetroBundle.message(content == ExportContent.SUMMARY
+                    ? "html.content.summary" : "html.content.shown-rows"));
+        }
         line("</dl>");
         line("<p class=\"legend\">" + escape(MetroBundle.message("html.legend")) + " <span class=\"mark\" "
                 + "aria-hidden=\"true\">" + MARK_WARNING + "</span>" + escape(MetroBundle.message("summary.severity.warning"))
@@ -201,7 +221,9 @@ public class HtmlExporter implements Exporter {
     private void navigation(final List<MetricLevel> levels) {
         line("<nav aria-label=\"" + escape(MetroBundle.message("html.nav")) + "\">");
         line("<ul>");
-        line("<li><a href=\"#summary\">" + escape(MetroBundle.message("summary.tab")) + "</a></li>");
+        if (content != ExportContent.SHOWN_ROWS) {
+            line("<li><a href=\"#summary\">" + escape(MetroBundle.message("summary.tab")) + "</a></li>");
+        }
         for (MetricLevel level : levels) {
             line("<li><a href=\"#" + anchor(level) + "\">" + escape(LevelNames.longName(level)) + "</a></li>");
         }

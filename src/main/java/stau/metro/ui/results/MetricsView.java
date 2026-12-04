@@ -202,6 +202,11 @@ public final class MetricsView {
         return profile;
     }
 
+    /// The snapshot the results are compared with, or `null` when they are not.
+    @Nullable MetricsRun getSnapshotRun() {
+        return display.getSnapshotRun();
+    }
+
     boolean isCalculating() {
         return calculating;
     }
