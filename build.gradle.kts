@@ -184,7 +184,7 @@ val testsOnCommandLine = gradle.startParameter.taskRequests.any { request ->
     request.args.any { it == "--tests" || it.startsWith("--tests=") }
 }
 val benchmarkJfr = providers.gradleProperty("benchmarkJfr")
-val benchmarkCorpus by configurations.creating {
+val benchmarkCorpus = configurations.create("benchmarkCorpus") {
     isTransitive = false
 }
 dependencies {

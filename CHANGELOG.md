@@ -110,6 +110,7 @@
   threshold is labelled at the edge of the chart with an arrow.
 - The plugin loads in Android Studio, and in IntelliJ IDEA with the Charts plugin disabled: the charts are
   optional, and without the charts module of IntelliJ IDEA the Charts... item is not shown.
+- The build script no longer uses the `val name by creating` syntax that Gradle 10 removes.
 
 ## 0.1.1 - 2026-12-01
 
