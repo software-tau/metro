@@ -15,7 +15,6 @@ import stau.metro.profile.MetricsProfileRepository;
 
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
@@ -25,7 +24,6 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
-import java.util.Properties;
 import java.util.regex.Pattern;
 
 /// Writes a [MetricsRun] to a snapshot file (`.met`) and reads it back. The file is one `SNAPSHOT` element, with the
@@ -38,8 +36,6 @@ public final class SnapshotFile {
 
     private static final Logger LOG = Logger.getInstance(SnapshotFile.class);
 
-    @NonNls
-    private static final String VERSION_RESOURCE = "/stau/metro/plugin-version.properties";
     private static final Pattern ENTITY = Pattern.compile("&(#[0-9]+|#x[0-9a-fA-F]+|[A-Za-z][A-Za-z0-9]*);");
 
     private SnapshotFile() {
@@ -61,7 +57,7 @@ public final class SnapshotFile {
         final StringBuilder xml = new StringBuilder("<?xml version='1.0' encoding='UTF-8'?>\n<SNAPSHOT");
         attribute(xml, "profile", run.getProfileName() == null ? "" : run.getProfileName());
         attribute(xml, "timestamp", run.getTimestamp().toString());
-        attribute(xml, "version", pluginVersion());
+        attribute(xml, "version", PluginVersion.get());
         final String projectName = run.getProjectName();
         if (projectName != null) {
             attribute(xml, "project", projectName);
@@ -122,20 +118,6 @@ public final class SnapshotFile {
             }
         }
         xml.append('"');
-    }
-
-    /// The version of the plugin, or `unknown` when it cannot be read.
-    public static String pluginVersion() {
-        try (InputStream in = SnapshotFile.class.getResourceAsStream(VERSION_RESOURCE)) {
-            if (in != null) {
-                final Properties properties = new Properties();
-                properties.load(in);
-                return properties.getProperty("version", "unknown");
-            }
-        } catch (IOException e) {
-            LOG.warn("Cannot read the plugin version", e);
-        }
-        return "unknown";
     }
 
     /// @return the run in the file, or `null` if the file cannot be read or is not a snapshot

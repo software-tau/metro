@@ -21,7 +21,7 @@ the Stau Metro tool window) to measure the whole project or a chosen scope.
   profiles. Several prebuilt profiles are included.
 - Charts: distribution, cumulative distribution, concentration, changes since a snapshot, and a map of
   the code sized by its lines and coloured by the metric (IntelliJ IDEA only).
-- Export of the results to CSV and XML.
+- Export of the results to CSV, XML and a self-contained HTML report.
 - Keyboard shortcuts, the chord Ctrl+Alt+Shift+9 (Command+Option+Shift+9 on macOS) and then `C` to calculate, `R` to
   recalculate, `D` to recalculate and compare, `S` to compare with a snapshot and `E` to export; they can be changed in
   **Settings | Keymap**, and every action is also found with Find Action.

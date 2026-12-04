@@ -1,12 +1,8 @@
-package stau.metro.ui.results;
+package stau.metro.hotspots;
 
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 import stau.metro.core.MetricLevel;
 import stau.metro.core.MetricDefinition;
-import stau.metro.hotspots.Change;
-import stau.metro.hotspots.Crossing;
-import stau.metro.hotspots.HotSpot;
-import stau.metro.hotspots.HotSpotReport;
 import stau.metro.metrics.methods.MethodMetrics;
 import stau.metro.profile.Side;
 import stau.metro.profile.ThresholdLevel;

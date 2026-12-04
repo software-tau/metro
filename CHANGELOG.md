@@ -21,6 +21,10 @@
   remembered; by default the file is as before (comma, no BOM).
 - The CSV export has a second header line, which starts with `id`, with the stable identifier of each metric, for
   scripts. It can be turned off in the same dialog. The first header line is unchanged.
+- Export of the results to a self-contained HTML report, with the project, scope, profile, date and plugin version,
+  the Summary with the hot spots and a table per level whose cells are coloured by the thresholds. It loads nothing
+  from the network, follows the light or dark mode of the system and does not rely on colour alone: a cell with a
+  warning or an error also has a marker and a text for screen readers. It is in the language of the plugin.
 
 ### Changed
 

@@ -14,6 +14,7 @@ import org.jetbrains.annotations.Nullable;
 import stau.metro.core.MetricLevel;
 import stau.metro.hotspots.HotSpot;
 import stau.metro.hotspots.HotSpotGroup;
+import stau.metro.hotspots.HotSpotTexts;
 import stau.metro.hotspots.HotSpotGroups;
 import stau.metro.hotspots.HotSpotReport;
 import stau.metro.i18n.LevelNames;

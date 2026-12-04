@@ -6,7 +6,7 @@ import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
 import stau.metro.run.MetricsResult;
 import stau.metro.run.MetricsRun;
-import stau.metro.run.SnapshotFile;
+import stau.metro.run.PluginVersion;
 
 import java.io.IOException;
 import java.io.PrintWriter;
@@ -31,7 +31,7 @@ public class XMLExporter implements Exporter {
         final String profile = Objects.requireNonNull(run.getProfileName());
         final StringBuilder root = new StringBuilder("<METRICS profile=\"" + escape(profile) + "\" timestamp=\""
                 + escape(Objects.requireNonNull(run.getTimestamp()).toString()) + "\" version=\""
-                + escape(SnapshotFile.pluginVersion()) + "\"");
+                + escape(PluginVersion.get()) + "\"");
         appendIfKnown(root, "project", run.getProjectName());
         appendIfKnown(root, "scope", run.getScopeName());
         writer.println("<?xml version=\"1.0\" encoding=\"UTF-8\"?>");

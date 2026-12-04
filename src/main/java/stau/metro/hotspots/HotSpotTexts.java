@@ -1,4 +1,4 @@
-package stau.metro.ui.results;
+package stau.metro.hotspots;
 
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
@@ -6,11 +6,6 @@ import org.jetbrains.annotations.Nullable;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
 import stau.metro.help.ThresholdTexts;
-import stau.metro.hotspots.Change;
-import stau.metro.hotspots.Crossing;
-import stau.metro.hotspots.HotSpot;
-import stau.metro.hotspots.HotSpotGroup;
-import stau.metro.hotspots.HotSpotReport;
 import stau.metro.i18n.LevelNames;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.i18n.NumberTexts;
@@ -28,19 +23,19 @@ import java.util.stream.Collectors;
 /**
  * Texts of the Summary tab. Values and limits are formatted like the cells of the results table.
  */
-final class HotSpotTexts {
+public final class HotSpotTexts {
 
     private HotSpotTexts() {
     }
 
-    static @NotNull @Nls String explanation(@NotNull HotSpot hotSpot) {
+    public static @NotNull @Nls String explanation(@NotNull HotSpot hotSpot) {
         return hotSpot.crossings().stream().map(HotSpotTexts::crossing)
                 .reduce((first, second) -> MetroBundle.message("summary.joined", first, second))
                 .orElse("");
     }
 
     /** "methods beyond thresholds: 2 · in error: 1"; without the errors when there are none */
-    static @NotNull @Nls String methods(@NotNull List<HotSpot> methods) {
+    public static @NotNull @Nls String methods(@NotNull List<HotSpot> methods) {
         final String count = methodCount(methods);
         final long errors = methods.stream().filter(method -> method.severity() == Severity.ERROR).count();
         return errors == 0 ? count : MetroBundle.message("summary.joined", count,
@@ -48,7 +43,7 @@ final class HotSpotTexts {
     }
 
     /** The crossings of the element and, with methods, their count; for a context row, methods(…) alone */
-    static @NotNull @Nls String explanation(@NotNull HotSpotGroup group) {
+    public static @NotNull @Nls String explanation(@NotNull HotSpotGroup group) {
         final HotSpot hotSpot = group.hotSpot();
         if (hotSpot == null) {
             return methods(group.methods());
@@ -59,7 +54,7 @@ final class HotSpotTexts {
     }
 
     /** "p.Util, collapsed, methods beyond thresholds: 2" */
-    static @NotNull @Nls String groupName(@NotNull String name, boolean expanded, int methods) {
+    public static @NotNull @Nls String groupName(@NotNull String name, boolean expanded, int methods) {
         return MetroBundle.message(expanded ? "summary.group.expanded" : "summary.group.collapsed", name,
                 MetroBundle.message("summary.group.methods", NumberTexts.formatCount(methods)));
     }
@@ -68,7 +63,7 @@ final class HotSpotTexts {
         return MetroBundle.message("summary.group.methods", NumberTexts.formatCount(methods.size()));
     }
 
-    static @NotNull @Nls String crossing(@NotNull Crossing crossing) {
+    public static @NotNull @Nls String crossing(@NotNull Crossing crossing) {
         final Metric metric = crossing.metric();
         return MetroBundle.message(crossing.severity() == Severity.ERROR
                         ? "summary.crossing.error" : "summary.crossing.warning",
@@ -77,7 +72,7 @@ final class HotSpotTexts {
     }
 
     /** "+50%" above a limit, "-75%" below one; the plain distance for a limit of 0 ("+3"); "∞" for an infinite value */
-    static @NotNull @Nls String excess(@NotNull Crossing crossing) {
+    public static @NotNull @Nls String excess(@NotNull Crossing crossing) {
         final double excess = crossing.excess();
         if (Double.isInfinite(excess)) {
             return MetroBundle.message("summary.infinity");
@@ -86,7 +81,7 @@ final class HotSpotTexts {
         return sign + NumberTexts.format(Math.abs(excess), crossing.limit().value() != 0);
     }
 
-    static @NotNull @Nls String globalLine(@NotNull HotSpotReport report) {
+    public static @NotNull @Nls String globalLine(@NotNull HotSpotReport report) {
         final String hotSpots = NumberTexts.formatCount(report.hotSpots().size());
         final String elements = NumberTexts.formatCount(report.elementCount());
         final String errors = NumberTexts.formatCount(report.errorCount());
@@ -98,7 +93,7 @@ final class HotSpotTexts {
      * @return what the Summary says when it has no hot spots to list: none beyond the thresholds, no thresholds in
      * the profile, or thresholds whose metrics were not calculated or got no values
      */
-    static @NotNull @Nls String emptySummary(@NotNull HotSpotReport report) {
+    public static @NotNull @Nls String emptySummary(@NotNull HotSpotReport report) {
         if (report.hasThresholds()) {
             return noHotSpots(report);
         }
@@ -108,22 +103,22 @@ final class HotSpotTexts {
         return report.needsRecalculation() ? notCalculated(report) : notMeasured(report);
     }
 
-    static @NotNull @Nls String noHotSpots(@NotNull HotSpotReport report) {
+    public static @NotNull @Nls String noHotSpots(@NotNull HotSpotReport report) {
         final String elements = NumberTexts.formatCount(report.elementCount());
         final String line = MetroBundle.message("summary.no.hot.spots", elements);
         return withResolved(line, report, report.hasSnapshot() && report.resolvedCount() > 0);
     }
 
-    static @NotNull @Nls String noThresholds(@NotNull HotSpotReport report) {
+    public static @NotNull @Nls String noThresholds(@NotNull HotSpotReport report) {
         return MetroBundle.message("summary.no.thresholds");
     }
 
-    static @NotNull @Nls String notMeasured(@NotNull HotSpotReport report) {
+    public static @NotNull @Nls String notMeasured(@NotNull HotSpotReport report) {
         final String elements = NumberTexts.formatCount(report.elementCount());
         return MetroBundle.message("summary.not.measured", elements);
     }
 
-    static @NotNull @Nls String notCalculated(@NotNull HotSpotReport report) {
+    public static @NotNull @Nls String notCalculated(@NotNull HotSpotReport report) {
         final String elements = NumberTexts.formatCount(report.elementCount());
         return MetroBundle.message("summary.not.calculated", elements);
     }
@@ -139,7 +134,7 @@ final class HotSpotTexts {
      * The lines that name the metrics that failed or were partial in the run and, when one is compared, in the
      * snapshot: those of the run first, the failed before the partial. Empty when there are none.
      */
-    static @NotNull List<String> incompleteMetrics(@NotNull MetricsRun run, @Nullable MetricsRun snapshot) {
+    public static @NotNull List<String> incompleteMetrics(@NotNull MetricsRun run, @Nullable MetricsRun snapshot) {
         final List<String> lines = new ArrayList<>(4);
         addNames(lines, "summary.failed.metrics", run.getFailedMetrics());
         addNames(lines, "summary.partial.metrics", run.getPartialMetrics());
@@ -157,7 +152,7 @@ final class HotSpotTexts {
         }
     }
 
-    static @NotNull @Nls String change(@NotNull Change change) {
+    public static @NotNull @Nls String change(@NotNull Change change) {
         return switch (change) {
             case NONE -> "";
             case NEW -> MetroBundle.message("summary.change.new");
@@ -165,7 +160,7 @@ final class HotSpotTexts {
         };
     }
 
-    static @NotNull @Nls String level(@NotNull MetricLevel level) {
+    public static @NotNull @Nls String level(@NotNull MetricLevel level) {
         return LevelNames.shortName(level);
     }
 

@@ -17,8 +17,10 @@ import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.export.CSVExporter;
 import stau.metro.export.Exporter;
+import stau.metro.export.HtmlExporter;
 import stau.metro.export.XMLExporter;
 import stau.metro.i18n.MetroBundle;
+import stau.metro.profile.MetricsProfile;
 import stau.metro.run.MetricsRun;
 import stau.metro.settings.StauMetroConfig;
 
@@ -33,6 +35,8 @@ class ExportAction extends DumbAwareAction {
     private static final String CSV = "csv";
     @NonNls
     private static final String XML = "xml";
+    @NonNls
+    private static final String HTML = "html";
 
     private final MetricsView view;
     private final Project project;
@@ -54,7 +58,7 @@ class ExportAction extends DumbAwareAction {
         final MetricsRun currentResults = view.getCurrentRun();
         final FileSaverDescriptor descriptor = new FileSaverDescriptor(
                 MetroBundle.message("ui.export.action"), MetroBundle.message("ui.export.hint"));
-        descriptor.withExtensionFilter(MetroBundle.message("export.files"), CSV, XML);
+        descriptor.withExtensionFilter(MetroBundle.message("export.files"), CSV, XML, HTML);
         final VirtualFileWrapper target =
                 FileChooserFactory.getInstance().createSaveFileDialog(descriptor, project).save((Path) null, null);
         if (target == null) {
@@ -62,9 +66,7 @@ class ExportAction extends DumbAwareAction {
         }
         final String fileName = withExportExtension(target.getFile().getAbsolutePath());
         final Exporter exporter;
-        if (StringUtil.endsWithIgnoreCase(fileName, '.' + XML)) {
-            exporter = new XMLExporter(currentResults);
-        } else {
+        if (isCsv(fileName)) {
             // The options are asked for after the file, once it is known to be a CSV; cancelling them cancels the export
             final StauMetroConfig config = StauMetroConfig.getInstance();
             final CsvExportDialog dialog = new CsvExportDialog(project, config.lastCsvOptions());
@@ -73,6 +75,8 @@ class ExportAction extends DumbAwareAction {
             }
             config.rememberCsvOptions(dialog.options());
             exporter = new CSVExporter(currentResults, dialog.options());
+        } else {
+            exporter = exporterFor(fileName, currentResults, view.getCurrentProfile());
         }
         new Task.Backgroundable(project, MetroBundle.message("export.progress")) {
             private IOException failure = null;
@@ -100,10 +104,28 @@ class ExportAction extends DumbAwareAction {
     }
 
     /**
+     * @return the exporter of the format the extension of the file names: XML, HTML, or CSV for any other
+     */
+    static @NotNull Exporter exporterFor(@NotNull String fileName, @NotNull MetricsRun run,
+                                         @NotNull MetricsProfile profile) {
+        if (StringUtil.endsWithIgnoreCase(fileName, '.' + XML)) {
+            return new XMLExporter(run);
+        }
+        return StringUtil.endsWithIgnoreCase(fileName, '.' + HTML)
+                ? new HtmlExporter(run, profile) : new CSVExporter(run);
+    }
+
+    private static boolean isCsv(@NotNull String fileName) {
+        return !StringUtil.endsWithIgnoreCase(fileName, '.' + XML)
+                && !StringUtil.endsWithIgnoreCase(fileName, '.' + HTML);
+    }
+
+    /**
      * @return the file name with the extension of a supported format; CSV when it has none
      */
     static @NotNull String withExportExtension(@NotNull String fileName) {
         return StringUtil.endsWithIgnoreCase(fileName, '.' + CSV) || StringUtil.endsWithIgnoreCase(fileName, '.' + XML)
+                || StringUtil.endsWithIgnoreCase(fileName, '.' + HTML)
                 ? fileName : fileName + '.' + CSV;
     }
 }

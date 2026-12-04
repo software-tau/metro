@@ -1,6 +1,5 @@
 package stau.metro.ui.results;
 
-import com.intellij.openapi.fileTypes.FileType;
 import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.text.StringUtil;
 import org.jetbrains.annotations.NonNls;
@@ -17,6 +16,7 @@ import stau.metro.i18n.LevelNames;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.profile.MetricInstance;
 import stau.metro.profile.MetricsProfile;
+import stau.metro.run.ElementNames;
 import stau.metro.run.MetricsResult;
 import stau.metro.settings.MetricTableSpecification;
 import stau.metro.thresholds.Assessment;
@@ -264,14 +264,7 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
 
     @Override
     public String getElementText(int row, String value) {
-        if (level == MetricLevel.PROJECT) {
-            return MetroBundle.message("ui.element.project");
-        }
-        Object original = results.getOriginalForMeasuredObject(value);
-        if (original == null && snapshotResults != null) {
-            original = snapshotResults.getOriginalForMeasuredObject(value);
-        }
-        return original instanceof FileType fileType ? fileType.getDescription() : value;
+        return ElementNames.of(level, results, snapshotResults, value);
     }
 
     public MetricInstance getMetricForColumn(int column) {

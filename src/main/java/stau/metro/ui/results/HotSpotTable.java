@@ -19,6 +19,7 @@ import stau.metro.core.MetricLevel;
 import stau.metro.hotspots.Crossing;
 import stau.metro.hotspots.HotSpot;
 import stau.metro.hotspots.HotSpotGroup;
+import stau.metro.hotspots.HotSpotTexts;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.thresholds.Severity;
 
