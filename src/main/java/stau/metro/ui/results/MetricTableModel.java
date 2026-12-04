@@ -30,7 +30,9 @@ import java.util.*;
 
 /// The table of one level of results: a column for the element and one for each metric, and a row for each measured
 /// object, nothing else. When there are several, their Total and Average are offered for the footer of the table by
-/// [#hasSummaryRows()] and [#getSummaryValueAt]. With a snapshot, the values of the metrics are (current, snapshot)
+/// [#hasSummaryRows()] and [#getSummaryValueAt]. The rows may be only some of the elements of the run, as with "only
+/// warnings"; the Total and the Average are always those of the whole run of the level, its scope (see
+/// [#getScopeResults()]). With a snapshot, the values of the metrics are (current, snapshot)
 /// pairs and the rows are those of either run. The model sorts its own rows, so a view row is a model row.
 ///
 /// The order of the columns is the saved one, completed with the columns it lacks, by abbreviation.
@@ -50,6 +52,10 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
     private MetricsProfile profile;
     private MetricsResult results;
     private @Nullable MetricsResult snapshotResults = null;
+    // The whole run of the level, and the whole snapshot, when the rows above are only some of their elements; null
+    // when the rows are all of them
+    private @Nullable MetricsResult scopeResults = null;
+    private @Nullable MetricsResult snapshotScopeResults = null;
     // the ids of the columns, in order, and the metric instance of each metric column (null for the element)
     private List<String> columnIds = List.of();
     private List<@Nullable MetricInstance> instances = List.of();
@@ -61,7 +67,17 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
 
     MetricTableModel(@NotNull MetricsResult results, @NotNull MetricLevel level,
                      @NotNull MetricTableSpecification tableSpecification, @NotNull MetricsProfile profile) {
+        this(results, null, level, tableSpecification, profile);
+    }
+
+    /**
+     * @param scopeResults the whole run of the level when {@code results} are only some of its elements, or null
+     */
+    MetricTableModel(@NotNull MetricsResult results, @Nullable MetricsResult scopeResults,
+                     @NotNull MetricLevel level, @NotNull MetricTableSpecification tableSpecification,
+                     @NotNull MetricsProfile profile) {
         this.results = results;
+        this.scopeResults = scopeResults;
         this.level = level;
         this.tableSpecification = tableSpecification;
         this.profile = profile;
@@ -128,9 +144,24 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         return rows.size();
     }
 
-    /** @return whether there are a Total and an Average: with more than one element row */
+    /**
+     * @return whether there are a Total and an Average: with rows shown, and more than one element in the whole run
+     */
     boolean hasSummaryRows() {
-        return rows.size() > 1;
+        return !rows.isEmpty() && scopeElementCount() > 1;
+    }
+
+    // The elements of the whole run and of the whole snapshot, if any
+    private int scopeElementCount() {
+        if (scopeResults == null && snapshotScopeResults == null) {
+            return rows.size();
+        }
+        final Set<String> keys = new HashSet<>(Arrays.asList(getScopeResults().getMeasuredObjects()));
+        final MetricsResult snapshotScope = snapshotScopeResults != null ? snapshotScopeResults : snapshotResults;
+        if (snapshotScope != null) {
+            keys.addAll(Arrays.asList(snapshotScope.getMeasuredObjects()));
+        }
+        return keys.size();
     }
 
     int getRowOfMeasuredObject(@NotNull String measuredObject) {
@@ -168,12 +199,26 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         return instances.stream().filter(Objects::nonNull).toArray(MetricInstance[]::new);
     }
 
+    /** @return the results of the rows shown */
     public MetricsResult getResults() {
         return results;
     }
 
+    /**
+     * @return the results of the whole run of the level, which the rows shown may be only part of: what the Total and
+     * the Average are calculated on, and the range of values of a metric
+     */
+    @NotNull MetricsResult getScopeResults() {
+        return scopeResults != null ? scopeResults : results;
+    }
+
+    private @Nullable MetricsResult getSnapshotScopeResults() {
+        return snapshotScopeResults != null ? snapshotScopeResults : snapshotResults;
+    }
+
     public void setResults(MetricsResult newResults) {
         results = newResults;
+        scopeResults = null;
         icons = new ElementIcons(newResults, level);
         refresh();
     }
@@ -219,12 +264,14 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
             return MetroBundle.message(total ? "ui.table.row-total" : "ui.table.row-mean");
         }
         final Metric metric = instances.get(column).getMetric();
-        final Double current = total ? results.getTotalForMetric(metric) : results.getAverageForMetric(metric);
-        if (snapshotResults == null) {
+        final MetricsResult scope = getScopeResults();
+        final Double current = total ? scope.getTotalForMetric(metric) : scope.getAverageForMetric(metric);
+        final MetricsResult snapshotScope = getSnapshotScopeResults();
+        if (snapshotScope == null) {
             return current;
         }
         return Pair.create(current,
-                total ? snapshotResults.getTotalForMetric(metric) : snapshotResults.getAverageForMetric(metric));
+                total ? snapshotScope.getTotalForMetric(metric) : snapshotScope.getAverageForMetric(metric));
     }
 
     public boolean hasSnapshot() {
@@ -250,15 +297,30 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
 
     public void setSnapshotResults(@Nullable MetricsResult newSnapshotResults) {
         snapshotResults = newSnapshotResults;
+        snapshotScopeResults = null;
         snapshotIcons = newSnapshotResults == null ? null : new ElementIcons(newSnapshotResults, level);
         refresh();
     }
 
     public void setResults(MetricsResult newResults, @Nullable MetricsResult newSnapshotResults) {
+        setResults(newResults, newSnapshotResults, null, null);
+    }
+
+    /**
+     * Gives the rows to show and, when they are only some of the elements of the run, the whole run and the whole
+     * snapshot too.
+     *
+     * @param newScopeResults         the whole run of the level, or null if the rows are all of it
+     * @param newSnapshotScopeResults the whole snapshot of the level, or null if its rows are all of it
+     */
+    void setResults(@NotNull MetricsResult newResults, @Nullable MetricsResult newSnapshotResults,
+                    @Nullable MetricsResult newScopeResults, @Nullable MetricsResult newSnapshotScopeResults) {
         results = newResults;
         icons = new ElementIcons(newResults, level);
         snapshotResults = newSnapshotResults;
         snapshotIcons = newSnapshotResults == null ? null : new ElementIcons(newSnapshotResults, level);
+        scopeResults = newScopeResults;
+        snapshotScopeResults = newSnapshotScopeResults;
         refresh();
     }
 

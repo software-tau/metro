@@ -81,6 +81,11 @@ public final class ThresholdDialog extends DialogWrapper {
     }
 
     @TestOnly
+    public ThresholdTableModel metricsModel() {
+        return model;
+    }
+
+    @TestOnly
     ThresholdEditorPanel editor() {
         return editor;
     }

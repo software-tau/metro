@@ -60,6 +60,57 @@ public class MetricsViewOnlyWarningsTest extends MetricsViewTestCase {
         return run.getResults(MetricLevel.METHOD).getMeasuredObjects().length;
     }
 
+    private static int columnOf(MetricTableModel model, Metric metric) {
+        for (int column = 0; column < model.getColumnCount(); column++) {
+            if (model.getColumnId(column).equals(metric.getId())) {
+                return column;
+            }
+        }
+        throw new AssertionError("No column " + metric.getId());
+    }
+
+    // MTR-40: the Total and the Average of the footer are those of the whole run, not of the rows shown
+    public void testTheFooterTotalsTheWholeRunWithTheFilterOn() {
+        final MetricInstance cyclomatic = enabledCyclomatic(profile);
+        final MetricsView view = new MetricsView(getProject());
+        view.show(badAndOkRun(profile.getName(), cyclomatic.getMetric()), profile,
+                new AnalysisScope(getProject()), true);
+        assertEquals(1, shownMethods(view));
+
+        final MetricsDisplay display = view.getMetricsDisplay();
+        final MetricTableModel model = (MetricTableModel) display.getTable(MetricLevel.METHOD).getModel();
+        final int column = columnOf(model, cyclomatic.getMetric());
+        assertEquals(26.0, model.getSummaryValueAt(column, true));
+        assertEquals(13.0, model.getSummaryValueAt(column, false));
+        // the footer shows its two rows under the one row with a warning
+        final ResultsFooter footer = display.getFooter(MetricLevel.METHOD);
+        assertEquals(2, footer.getRowCount());
+        assertEquals(26.0, footer.getValueAt(ResultsFooter.TOTAL_ROW, column));
+        assertEquals(13.0, footer.getValueAt(ResultsFooter.AVERAGE_ROW, column));
+
+        // and it is the same with the filter off
+        view.setShowOnlyWarnings(false);
+        final MetricTableModel unfiltered = (MetricTableModel) display.getTable(MetricLevel.METHOD).getModel();
+        assertEquals(26.0, unfiltered.getSummaryValueAt(column, true));
+        assertEquals(13.0, unfiltered.getSummaryValueAt(column, false));
+    }
+
+    // MTR-40: with a comparison, the Total and the Average of both sides are those of the whole runs
+    public void testTheFooterTotalsTheWholeRunsOfAComparisonWithTheFilterOn() {
+        final MetricInstance cyclomatic = enabledCyclomatic(profile);
+        final MetricsView view = new MetricsView(getProject());
+        view.show(badAndOkRun(profile.getName(), cyclomatic.getMetric()), profile,
+                new AnalysisScope(getProject()), true);
+        view.updateWithDiff(badAndOkRun(profile.getName(), cyclomatic.getMetric()));
+
+        final MetricTableModel model = (MetricTableModel) view.getMetricsDisplay()
+                .getTable(MetricLevel.METHOD).getModel();
+        assertEquals(1, model.getRowCount());
+        final int column = columnOf(model, cyclomatic.getMetric());
+        assertEquals(Pair.create(26.0, 26.0), model.getSummaryValueAt(column, true));
+        assertEquals(Pair.create(13.0, 13.0), model.getSummaryValueAt(column, false));
+    }
+
     // U-02 (a): "only warnings" filters the rows shown, and a new threshold filters the whole run again
     public void testRefreshThresholdsFiltersTheWholeRunAgain() {
         final MetricInstance cyclomatic = enabledCyclomatic(profile);

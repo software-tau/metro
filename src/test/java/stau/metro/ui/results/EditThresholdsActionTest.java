@@ -4,11 +4,13 @@ import com.intellij.analysis.AnalysisScope;
 import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.ui.Messages;
 import com.intellij.openapi.ui.TestDialogManager;
+import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.openapi.wm.ToolWindowManager;
 import com.intellij.testFramework.TestActionEvent;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 import stau.metro.core.MetricLevel;
+import stau.metro.i18n.MetricValueFormat;
 import stau.metro.i18n.StauLocale;
 import stau.metro.metrics.methods.MethodMetrics;
 import stau.metro.profile.MetricInstance;
@@ -19,7 +21,9 @@ import stau.metro.profile.ThresholdLevel;
 import stau.metro.profile.ThresholdSetting;
 import stau.metro.run.MetricsRun;
 import stau.metro.run.TimeStamp;
+import stau.metro.ui.thresholds.ThresholdDialog;
 
+import javax.swing.table.TableModel;
 import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -127,6 +131,37 @@ public class EditThresholdsActionTest extends BasePlatformTestCase {
             assertSame(profile, repository.getProfileByName(profile.getName()));
         } finally {
             FileUtil.delete(blocker);
+        }
+    }
+
+    // MTR-40: the Minimum and the Maximum of the dialog are those of the whole run, not of the rows with a warning
+    public void testTheDialogOffersTheMinimumAndTheMaximumOfTheWholeRunWithTheFilterOn() {
+        final MetricInstance live = profile.getMetricInstance("method.cc");
+        live.setEnabled(true);
+        final MetricsRun run = new MetricsRun();
+        run.setProfileName(profile.getName());
+        run.setTimestamp(new TimeStamp());
+        run.getResults(MetricLevel.METHOD).postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "A.bad()", 25);
+        run.getResults(MetricLevel.METHOD).postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "A.ok()", 1);
+        final MetricsView view = new MetricsView(getProject());
+        view.show(run, profile, new AnalysisScope(getProject()), true);
+        final MetricTableModel model =
+                (MetricTableModel) view.getMetricsDisplay().getTable(MetricLevel.METHOD).getModel();
+        assertEquals(1, model.getRowCount());   // only the method over the threshold is shown
+
+        final EditThresholdsAction action = new EditThresholdsAction(view);
+        final List<MetricInstance> edited = new ArrayList<>();
+        for (MetricInstance instance : model.getMetricInstances()) {
+            edited.add(new MetricInstance(instance));
+        }
+        final ThresholdDialog dialog = action.createDialog(getProject(), profile, edited, model);
+        try {
+            final TableModel thresholds = dialog.metricsModel();
+            assertEquals(1, thresholds.getRowCount());
+            assertEquals(MetricValueFormat.format(MethodMetrics.CYCLOMATIC_COMPLEXITY, 1.0), thresholds.getValueAt(0, 2));
+            assertEquals(MetricValueFormat.format(MethodMetrics.CYCLOMATIC_COMPLEXITY, 25.0), thresholds.getValueAt(0, 3));
+        } finally {
+            Disposer.dispose(dialog.getDisposable());
         }
     }
 

@@ -150,6 +150,35 @@ public class MetricTableModelTest extends BasePlatformTestCase {
         assertFalse(model.hasSummaryRows());
     }
 
+    // MTR-40: the Total and the Average are those of the scope, the whole run, when the rows are only some of it
+    public void testTheSummaryIsOfTheScopeWhenTheRowsAreOnlySomeOfIt() {
+        final MetricsResult scope = new MetricsResult();
+        scope.postValue(MethodMetrics.LINES_OF_CODE, "A.a()", 3.0);
+        scope.postValue(MethodMetrics.LINES_OF_CODE, "A.b()", 5.0);
+        final MetricsResult shown = new MetricsResult();
+        shown.postValue(MethodMetrics.LINES_OF_CODE, "A.b()", 5.0);
+        final MetricTableModel model = new MetricTableModel(shown, scope, MetricLevel.METHOD,
+                new MetricTableSpecification(), selectedProfile());
+        int column = 0;
+        while (!"method.loc".equals(model.getColumnId(column))) {
+            column++;
+        }
+
+        assertEquals(1, model.getRowCount());
+        assertTrue(model.hasSummaryRows());
+        assertEquals(8.0, model.getSummaryValueAt(column, true));
+        assertEquals(4.0, model.getSummaryValueAt(column, false));
+        assertSame(shown, model.getResults());
+        assertSame(scope, model.getScopeResults());
+
+        model.setResults(new MetricsResult(), null, scope, null);   // no row shown: no footer
+        assertFalse(model.hasSummaryRows());
+
+        model.setResults(shown);   // rows and scope are the same again
+        assertSame(shown, model.getScopeResults());
+        assertFalse(model.hasSummaryRows());
+    }
+
     public void testElementIconsOfFileTypesAndModules() {
         final MetricsResult fileTypes = new MetricsResult();
         fileTypes.postValue(FileTypeMetrics.NUM_FILES, "JAVA", 3.0);

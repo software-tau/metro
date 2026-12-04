@@ -16,6 +16,8 @@
   `@Testable` count as tests in the test metrics.
 - The order and the widths of the columns of a results table are kept when the table shows fewer columns, for instance
   with the filter for warnings on.
+- With "only warnings" on, the Total and Average of the table footer and the Minimum and Maximum of the thresholds
+  editor are those of the whole run of the level, not of the rows shown.
 
 ## 0.1.1 - 2026-12-01
 

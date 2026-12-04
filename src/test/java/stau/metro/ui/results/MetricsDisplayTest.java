@@ -502,7 +502,7 @@ public class MetricsDisplayTest extends MetricsDisplayTestCase {
         assertEquals(1, tabOf(display, MetricLevel.METHOD));             // the tab stays
     }
 
-    public void testTheFooterAddsUpTheRowsShown() {
+    public void testTheFooterAddsUpTheWholeRunWhateverRowsAreShown() {
         final MetricsDisplay display = new MetricsDisplay(getProject());
         display.setMetricsResults(new MetricDisplaySpecification(), cyclomaticRun(23, 12, 4), selectedProfile());
         final ResultsFooter footer = display.getFooter(MetricLevel.METHOD);
@@ -512,8 +512,9 @@ public class MetricsDisplayTest extends MetricsDisplayTestCase {
 
         display.setShowOnlyWarnings(true);
         display.updateMetricsResults(cyclomaticRun(23, 12, 4));          // A.error() and A.warning() stay
-        assertEquals(35.0, footer.getValueAt(ResultsFooter.TOTAL_ROW, c));
-        assertEquals(17.5, footer.getValueAt(ResultsFooter.AVERAGE_ROW, c));
+        assertEquals(2, display.getTable(MetricLevel.METHOD).getRowCount());
+        assertEquals(39.0, footer.getValueAt(ResultsFooter.TOTAL_ROW, c));   // MTR-40: of the whole run still
+        assertEquals(13.0, footer.getValueAt(ResultsFooter.AVERAGE_ROW, c));
     }
 
     public void testANewCalculationGivesTheFooterTheNewModel() {

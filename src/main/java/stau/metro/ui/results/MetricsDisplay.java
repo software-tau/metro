@@ -105,8 +105,8 @@ public final class MetricsDisplay {
         final MetricsRun shownRun = shownRows(run, null);
         for (MetricLevel level : MetricLevel.values()) {
             final MetricTableSpecification tableSpecification = displaySpecification.getSpecification(level);
-            tables.get(level).setModel(new MetricTableModel(shownRun.getResults(level), level, tableSpecification,
-                    profile));
+            tables.get(level).setModel(new MetricTableModel(shownRun.getResults(level), run.getResults(level), level,
+                    tableSpecification, profile));
         }
         showLevelsWithRows();
         currentRun = run;
@@ -179,8 +179,10 @@ public final class MetricsDisplay {
         final MetricsRun shownRun = shownRows(run, snapshot);
         final MetricsRun shownSnapshot = snapshot == null ? null : shownRows(snapshot, run);
         for (MetricLevel level : MetricLevel.values()) {
+            // The footer and the thresholds dialog read the whole runs, not the rows with a warning
             modelOf(level).setResults(shownRun.getResults(level),
-                    shownSnapshot == null ? null : shownSnapshot.getResults(level));
+                    shownSnapshot == null ? null : shownSnapshot.getResults(level),
+                    run.getResults(level), snapshot == null ? null : snapshot.getResults(level));
         }
     }
 
