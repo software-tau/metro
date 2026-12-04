@@ -56,6 +56,25 @@ public class MapGroupTest extends TestCase {
         assertEquals(3, root.allItems().size());                // p.Gone is not in the map
     }
 
+    public void testFilesOfTheSameNameInDifferentRootsAreDifferentGroups() {
+        final Map<String, CodeSpan> spans = new HashMap<>();
+        spans.put("p.UtilsKt.main()", span("p", "/m/src/main/kotlin/p/Utils.kt", 10, 60, 4));
+        spans.put("p.UtilsKt.test()", span("p", "/m/src/test/kotlin/p/Utils.kt", 10, 60, 3));
+        spans.put("p.A.m()", span("p", "/m/src/main/kotlin/p/A.kt", 10, 60, 2));
+        final MapGroup root = MapGroup.of(MetricLevel.METHOD, false,
+                elements("p.UtilsKt.main()", "p.UtilsKt.test()", "p.A.m()"), spans);
+        final MapGroup p = root.groups().get(0);
+        assertEquals(List.of("Utils.kt", "Utils.kt", "A.kt"), names(p.groups()));
+        assertEquals(List.of("UtilsKt.main()"), shortNames(p.groups().get(0).items()));
+        assertEquals(List.of("UtilsKt.test()"), shortNames(p.groups().get(1).items()));
+        assertEquals(4, p.groups().get(0).lines());
+        assertEquals(3, p.groups().get(1).lines());
+        assertEquals("main/kotlin", p.groups().get(0).qualifier());
+        assertEquals("test/kotlin", p.groups().get(1).qualifier());
+        assertEquals("", p.groups().get(2).qualifier());
+        assertEquals("Utils.kt (main/kotlin)", MapTexts.groupTitle(p.groups().get(0)));
+    }
+
     public void testMethodsGroupByPackageAndFile() {
         final Map<String, CodeSpan> spans = new HashMap<>();
         spans.put("p.A.m()", span("p", "/src/p/A.java", 10, 60, 4));

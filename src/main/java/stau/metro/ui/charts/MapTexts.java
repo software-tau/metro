@@ -100,8 +100,9 @@ final class MapTexts {
                 AxisTicks.formatCount(warnings));
     }
 
-    /// @return the name of the group; a text for the default package
+    /// @return the name of the group, with its qualifier if it has one; a text for the default package
     static @NotNull @Nls String groupTitle(@NotNull MapGroup group) {
-        return group.name().isEmpty() ? MetroBundle.message("charts.map.default.package") : group.name();
+        final String name = group.name().isEmpty() ? MetroBundle.message("charts.map.default.package") : group.name();
+        return group.qualifier().isEmpty() ? name : name + " (" + group.qualifier() + ")";
     }
 }
