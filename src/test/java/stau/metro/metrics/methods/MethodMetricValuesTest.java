@@ -51,6 +51,39 @@ public class MethodMetricValuesTest extends MetricTestCase {
         assertEquals(3.0, values.get("A.n"));
     }
 
+    public void testHalsteadCountsAQualifiedNameAsOneOperand() {
+        // operators: int, return   operands: next.next.value (not also next.next and next)
+        final Map<String, Double> values = calculate(MethodMetrics.HALSTEAD_LENGTH,
+                """
+                class A {
+                    A next;
+                    int value;
+                    int m() { return next.next.value; }
+                }
+                """);
+        assertEquals(3.0, values.get("A.m"));
+    }
+
+    public void testHalsteadTellsOperandsApartByTheirTextWithoutLayout() {
+        // operators: int, =, return, +   operands: a, b, MAX+1, next.next.value (spaces, line breaks and comments
+        // aside, the two constants and the two qualified names are the same)
+        final Map<String, Double> values = calculate(MethodMetrics.HALSTEAD_VOCABULARY,
+                """
+                class A {
+                    static final int MAX = 1;
+                    A next;
+                    int value;
+                    int m() {
+                        int a = MAX + 1;
+                        int b = MAX+1;
+                        return next.next.value + next
+                                .next /* the same */ . value;
+                    }
+                }
+                """);
+        assertEquals(8.0, values.get("A.m"));
+    }
+
     public void testHalsteadVolumeOfEmptyVocabularyIsZero() {
         final Map<String, Double> values = calculate(MethodMetrics.HALSTEAD_VOLUME,
                 """

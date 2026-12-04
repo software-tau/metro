@@ -59,6 +59,10 @@
 - Enums and records count as root classes, as a class that only extends `Object` does, in Java and in Kotlin. In the
   golden values, `com.acme.core` goes from 14 to 17 root classes and `com.acme.tree` from 4 to 5, with their
   recursive packages, module and project.
+- Halstead counts a qualified name such as `a.b.c` as one operand instead of three (`a`, `a.b` and `a.b.c`), and tells
+  operands apart by their text without spaces, line breaks and comments, in Java and in Kotlin. In the golden values,
+  `a.b.Y.back(X)` (`return x.total;`) and its class lose the operand `x`, which changes their Halstead measures and
+  the quality criteria profiles of the method.
 
 ## 0.1.1 - 2026-12-01
 

@@ -14,7 +14,8 @@ import java.util.Map;
 /// `method.qcp-reliability`), the formulas of the Java calculators over the counts of the same row: the Halstead
 /// length and difficulty ([KotlinHalstead]), the branches of the cyclomatic complexity, the control, executable and
 /// branch statements, and the nesting depth without the level of nested code. The values are those of the prototype
-/// of the rule, run in 262 and 263, except those marked "by hand".
+/// of the rule, run in 262 and 263, except those marked "by hand" and those of the cases with a qualified name
+/// (`a.v`, `a.w`), worked out by hand when a qualified name became a single Halstead operand.
 public class KotlinQualityProfilesTest extends MetricTestCase {
 
     private static final String PRELUDE = """
@@ -62,7 +63,7 @@ public class KotlinQualityProfilesTest extends MetricTestCase {
     }
 
     public void testAVariableAndAQualifiedProperty() {
-        assertProfiles("fun m(a: A): Int { val y = a.v + 1; return y }", "h.HKt.m(A)", 7.125, 34, 15);
+        assertProfiles("fun m(a: A): Int { val y = a.v + 1; return y }", "h.HKt.m(A)", 22.0 / 3, 31, 14);
     }
 
     public void testAnIfAndAPrefix() {
@@ -75,7 +76,7 @@ public class KotlinQualityProfilesTest extends MetricTestCase {
     }
 
     public void testAssignments() {
-        assertProfiles("fun m(a: A): Int { a.w = 1; a.w += 2; return a.w++ }", "h.HKt.m(A)", 10.0, 44, 19);
+        assertProfiles("fun m(a: A): Int { a.w = 1; a.w += 2; return a.w++ }", "h.HKt.m(A)", 55.0 / 6, 35, 16);
     }
 
     // by hand: the lambdas add no level, so the depth is 1 (the `if`) and not 3
@@ -107,7 +108,7 @@ public class KotlinQualityProfilesTest extends MetricTestCase {
         final PsiFile java = myFixture.addFileToProject("hj/M.java", JAVA_TWIN);
         final Map<String, String> twins = Map.of("hj.M.m8", "h.HKt.m8(List<Int>)", "hj.M.m9", "h.HKt.m9(A)");
         final Map<String, double[]> expected = Map.of("hj.M.m8", new double[]{12, 39, 26},
-                "hj.M.m9", new double[]{10, 44, 19});
+                "hj.M.m9", new double[]{55.0 / 6, 35, 16});
         for (int i = 0; i < PROFILES.size(); i++) {
             for (final Map.Entry<String, String> twin : twins.entrySet()) {
                 final double javaValue = value(PROFILES.get(i), java, twin.getKey());

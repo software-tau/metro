@@ -34,6 +34,7 @@ import org.jetbrains.kotlin.psi.KtStringTemplateExpression;
 import org.jetbrains.kotlin.psi.KtSuperTypeCallEntry;
 import org.jetbrains.kotlin.psi.KtTypeReference;
 import org.jetbrains.kotlin.psi.KtValueArgumentName;
+import stau.metro.metrics.psi.CodeText;
 
 import java.util.HashSet;
 import java.util.List;
@@ -51,9 +52,11 @@ import java.util.function.Predicate;
 /// each creation of an object, as a single operator. Operands:
 /// each literal and each string template by its text, and what a template interpolates; each name that resolves to a
 /// variable, a parameter, a property, a Java field, an enum entry or a Java getter written as a property, by its
-/// text, or by that of the whole qualified expression whose selector it is; the name of a variable, property or
-/// parameter declared with a value; a binary or prefix operation that is a compile-time constant, by its text and
-/// without looking into it. Comments, annotations and types count for nothing.
+/// text, or by that of the whole qualified expression whose selector it is, the receiver of that expression being
+/// part of it when it is a name or a qualified name too (`a.b.c` is one operand, as for Java); the name of a variable,
+/// property or parameter declared with a value; a binary or prefix operation that is a compile-time constant, by its
+/// text and without looking into it. Comments, annotations and types count for nothing. The texts leave out the
+/// layout of the code ([CodeText#withoutLayout]), as for Java.
 final class KotlinHalstead {
 
     // the operator of every creation of an object, as `new` is one operator for Java
@@ -148,11 +151,11 @@ final class KotlinHalstead {
             if (element instanceof KtConstantExpression
                     || (element instanceof KtBinaryExpression || element instanceof KtPrefixExpression)
                     && constants.isConstant((KtExpression) element)) {
-                addOperand(element.getText());
+                addOperand(CodeText.withoutLayout(element));
                 return;
             }
             if (element instanceof KtStringTemplateExpression) {
-                addOperand(element.getText());
+                addOperand(CodeText.withoutLayout(element));
             }
             // a keyword that is the reference of an operation (`is`, `!in`, `as?`) counts as that operation
             if (element.getFirstChild() == null && element.getNode().getElementType() instanceof KtKeywordToken
@@ -226,19 +229,40 @@ final class KotlinHalstead {
             }
             final boolean selector = parent instanceof KtQualifiedExpression qualified
                     && qualified.getSelectorExpression() == name;
-            if (!selector && KotlinExpressions.Constants.isLocal(name)) {
-                addOperand(name.getText());
+            final PsiElement operand = selector ? parent : name;
+            if (isReceiverOfValue(operand)) {
                 return;
             }
+            if (!selector && KotlinExpressions.Constants.isLocal(name)) {
+                addOperand(CodeText.withoutLayout(name));
+                return;
+            }
+            if (isValue(name)) {
+                addOperand(CodeText.withoutLayout(operand));
+            }
+        }
+
+        // `a` in `a.b` and `a.b` in `a.b.c` when the name after the dot is a value: part of the operand `a.b.c`, as
+        // for Java. Resolves that name, which the walk resolves again when it gets there
+        private static boolean isReceiverOfValue(PsiElement expression) {
+            return expression.getParent() instanceof KtQualifiedExpression qualified
+                    && qualified.getReceiverExpression() == expression
+                    && qualified.getSelectorExpression() instanceof KtNameReferenceExpression next
+                    && isValue(next);
+        }
+
+        // whether the name resolves to a value: a variable, a parameter, a property, a Java field, an enum entry, a
+        // Java getter written as a property or the `it` of a lambda
+        private static boolean isValue(KtNameReferenceExpression name) {
             for (final PsiElement target : KotlinTargets.of(name)) {
                 if (target instanceof KtProperty || target instanceof KtParameter
                         || target instanceof KtDestructuringDeclarationEntry || target instanceof KtEnumEntry
                         || target instanceof PsiVariable || target instanceof PsiMethod
                         || target instanceof KtFunctionLiteral && "it".equals(name.getReferencedName())) {
-                    addOperand(selector ? parent.getText() : name.getText());
-                    return;
+                    return true;
                 }
             }
+            return false;
         }
 
         // half-written code may declare without a name

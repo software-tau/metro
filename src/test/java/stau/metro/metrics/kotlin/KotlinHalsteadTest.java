@@ -22,7 +22,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /// The Halstead metrics of the Kotlin rows (`method.halstead-*` and `class.halstead-*`), by the tables of "Halstead"
 /// of the design ([KotlinHalstead]). The values are those of the prototype of the rule, run in 262 and 263, except
-/// those marked "by hand"; the twin test computes the Java code of the same cases in the same test.
+/// those marked "by hand" and those of the cases with a qualified name (`a.v`, `s?.length`), worked out by hand when a
+/// qualified name became a single operand; the twin test computes the Java code of the same cases in the same test.
 public class KotlinHalsteadTest extends MetricTestCase {
 
     private static final String PRELUDE = """
@@ -45,7 +46,7 @@ public class KotlinHalsteadTest extends MetricTestCase {
                 boolean m5(Object o, String s) { return o instanceof A && s != null; }
                 void m8(java.util.List<Integer> xs) { for (int x : xs) { if (x == 1) continue; } }
                 int m9(A a) { a.w = 1; a.w += 2; return a.w++; }
-                int m10(String s) { return s.length(); }
+                int m10(A a) { return a.v; }
             }
             """;
 
@@ -92,7 +93,7 @@ public class KotlinHalsteadTest extends MetricTestCase {
     // ---- method rows: the table of the plan ----
 
     public void testAVariableWithAValueAndAQualifiedProperty() {
-        assertMethod("fun m(a: A): Int { val y = a.v + 1; return y }", "h.HKt.m(A)", 10, 9, 3.125);
+        assertMethod("fun m(a: A): Int { val y = a.v + 1; return y }", "h.HKt.m(A)", 9, 8, 10.0 / 3);
     }
 
     public void testACallIsToldApartByWhatItCalls() {
@@ -126,19 +127,19 @@ public class KotlinHalsteadTest extends MetricTestCase {
     }
 
     public void testAssignmentsAndAPostfix() {
-        assertMethod("fun m(a: A): Int { a.w = 1; a.w += 2; return a.w++ }", "h.HKt.m(A)", 13, 9, 5.0);
+        assertMethod("fun m(a: A): Int { a.w = 1; a.w += 2; return a.w++ }", "h.HKt.m(A)", 10, 8, 25.0 / 6);
     }
 
     public void testAPropertyOfAString() {
-        assertMethod("fun m(s: String): Int { return s.length }", "h.HKt.m(String)", 4, 4, 1.0);
+        assertMethod("fun m(s: String): Int { return s.length }", "h.HKt.m(String)", 3, 3, 1.0);
     }
 
     public void testAnExpressionBody() {
-        assertMethod("fun m(a: A) = a.v", "h.HKt.m(A)", 4, 4, 1.0);
+        assertMethod("fun m(a: A) = a.v", "h.HKt.m(A)", 3, 3, 1.0);
     }
 
     public void testAJavaGetterAFieldAndAConstant() {
-        assertMethod("fun m(j: JT) = j.name + j.f + JT.K", "h.HKt.m(JT)", 9, 7, 1.875);
+        assertMethod("fun m(j: JT) = j.name + j.f + JT.K", "h.HKt.m(JT)", 7, 6, 1.5);
     }
 
     public void testAnEnumEntry() {
@@ -146,7 +147,8 @@ public class KotlinHalsteadTest extends MetricTestCase {
     }
 
     public void testDefaultValuesASafeCallAndAnElvis() {
-        assertMethod("fun m(k: Int = 2, s: String? = null) = s?.length ?: k", "h.HKt.m(Int, String?)", 12, 8, 2.1);
+        // the receiver s of s?.length is part of that operand
+        assertMethod("fun m(k: Int = 2, s: String? = null) = s?.length ?: k", "h.HKt.m(Int, String?)", 11, 8, 1.8);
     }
 
     public void testADestructuring() {
@@ -290,8 +292,8 @@ public class KotlinHalsteadTest extends MetricTestCase {
 
     public void testVolumeEffortAndBugsComeFromTheFormulas() {
         final PsiFile file = add("fun m(a: A): Int { val y = a.v + 1; return y }");
-        final double volume = 10 * Math.log(9) / Math.log(2);
-        final double effort = 3.125 * volume;
+        final double volume = 9 * Math.log(8) / Math.log(2);
+        final double effort = 10.0 / 3 * volume;
         assertEquals(volume, value(MethodMetrics.HALSTEAD_VOLUME, file, "h.HKt.m(A)"), 1e-9);
         assertEquals(effort, value(MethodMetrics.HALSTEAD_EFFORT, file, "h.HKt.m(A)"), 1e-9);
         assertEquals(Math.pow(effort, 2.0 / 3.0) / 3000, value(MethodMetrics.HALSTEAD_BUGS, file, "h.HKt.m(A)"),
@@ -300,18 +302,21 @@ public class KotlinHalsteadTest extends MetricTestCase {
 
     // ---- the twin of Java, in the same test ----
 
+    // m9 and m10: a qualified name is one operand in both languages. (Kotlin's `s.length`, a property and so one
+    // operand, is no twin of Java's `s.length()`, a call of an operator on the operand `s`.)
+
     public void testTheTwinCasesGiveWhatJavaGives() {
         final PsiFile kotlin = add("""
                 fun m5(o: Any, s: String?): Boolean { return o is A && s != null }
                 fun m8(xs: List<Int>) { for (x in xs) { if (x == 1) continue } }
                 fun m9(a: A): Int { a.w = 1; a.w += 2; return a.w++ }
-                fun m10(s: String): Int { return s.length }
+                fun m10(a: A): Int { return a.v }
                 """);
         final PsiFile java = myFixture.addFileToProject("hj/M.java", JAVA_TWIN);
         final Map<String, String> twins = Map.of("hj.M.m5", "h.HKt.m5(Any, String?)",
-                "hj.M.m8", "h.HKt.m8(List<Int>)", "hj.M.m9", "h.HKt.m9(A)", "hj.M.m10", "h.HKt.m10(String)");
+                "hj.M.m8", "h.HKt.m8(List<Int>)", "hj.M.m9", "h.HKt.m9(A)", "hj.M.m10", "h.HKt.m10(A)");
         final Map<String, double[]> expected = Map.of("hj.M.m5", new double[]{8, 8}, "hj.M.m8", new double[]{9, 9},
-                "hj.M.m9", new double[]{13, 9}, "hj.M.m10", new double[]{4, 4});
+                "hj.M.m9", new double[]{10, 8}, "hj.M.m10", new double[]{3, 3});
         final List<Metric> metrics = List.of(MethodMetrics.HALSTEAD_LENGTH, MethodMetrics.HALSTEAD_VOCABULARY);
         for (int i = 0; i < metrics.size(); i++) {
             for (final Map.Entry<String, String> twin : twins.entrySet()) {

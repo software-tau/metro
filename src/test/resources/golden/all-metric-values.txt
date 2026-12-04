@@ -486,7 +486,7 @@ Class	class.dit	com.acme.tree.Stump	2.0	1.0
 Class	class.dit	com.acme.tree.Twig	2.0	1.0
 Class	class.halstead-bugs	Main	0.006240251469155711	1.0
 Class	class.halstead-bugs	a.X	0.010862528153285396	1.0
-Class	class.halstead-bugs	a.b.Y	0.0036469818385629123	1.0
+Class	class.halstead-bugs	a.b.Y	0.003063600184050184	1.0
 Class	class.halstead-bugs	a.b.c.Deep	0.0	1.0
 Class	class.halstead-bugs	com.acme.core.Animal	0.009284466818424913	1.0
 Class	class.halstead-bugs	com.acme.core.Box	0.013547795490724079	1.0
@@ -556,7 +556,7 @@ Class	class.halstead-difficulty	com.acme.tree.Stump	7.0	1.0
 Class	class.halstead-difficulty	com.acme.tree.Twig	2.5	1.0
 Class	class.halstead-effort	Main	80.99999999999999	1.0
 Class	class.halstead-effort	a.X	186.0279733136923	1.0
-Class	class.halstead-effort	a.b.Y	36.18947501009619	1.0
+Class	class.halstead-effort	a.b.Y	27.863137138648348	1.0
 Class	class.halstead-effort	a.b.c.Deep	0.0	1.0
 Class	class.halstead-effort	com.acme.core.Animal	147.0	1.0
 Class	class.halstead-effort	com.acme.core.Box	259.1103914012143	1.0
@@ -591,7 +591,7 @@ Class	class.halstead-effort	com.acme.tree.Stump	231.0	1.0
 Class	class.halstead-effort	com.acme.tree.Twig	63.1654857462961	1.0
 Class	class.halstead-length	Main	9.0	1.0
 Class	class.halstead-length	a.X	14.0	1.0
-Class	class.halstead-length	a.b.Y	7.0	1.0
+Class	class.halstead-length	a.b.Y	6.0	1.0
 Class	class.halstead-length	a.b.c.Deep	3.0	1.0
 Class	class.halstead-length	com.acme.core.Animal	14.0	1.0
 Class	class.halstead-length	com.acme.core.Box	13.0	1.0
@@ -626,7 +626,7 @@ Class	class.halstead-length	com.acme.tree.Stump	11.0	1.0
 Class	class.halstead-length	com.acme.tree.Twig	9.0	1.0
 Class	class.halstead-vocabulary	Main	8.0	1.0
 Class	class.halstead-vocabulary	a.X	10.0	1.0
-Class	class.halstead-vocabulary	a.b.Y	6.0	1.0
+Class	class.halstead-vocabulary	a.b.Y	5.0	1.0
 Class	class.halstead-vocabulary	a.b.c.Deep	3.0	1.0
 Class	class.halstead-vocabulary	com.acme.core.Animal	8.0	1.0
 Class	class.halstead-vocabulary	com.acme.core.Box	10.0	1.0
@@ -661,7 +661,7 @@ Class	class.halstead-vocabulary	com.acme.tree.Stump	8.0	1.0
 Class	class.halstead-vocabulary	com.acme.tree.Twig	7.0	1.0
 Class	class.halstead-volume	Main	26.999999999999996	1.0
 Class	class.halstead-volume	a.X	46.50699332842308	1.0
-Class	class.halstead-volume	a.b.Y	18.094737505048094	1.0
+Class	class.halstead-volume	a.b.Y	13.931568569324174	1.0
 Class	class.halstead-volume	a.b.c.Deep	4.754887502163468	1.0
 Class	class.halstead-volume	com.acme.core.Animal	42.0	1.0
 Class	class.halstead-volume	com.acme.core.Box	43.18506523353572	1.0
@@ -3080,7 +3080,7 @@ Method	method.expressions	com.acme.tree.Twig.size()	1.0	1.0
 Method	method.expressions	com.acme.tree.Twig.visit()	0.0	1.0
 Method	method.halstead-bugs	Main.main(String[])	0.004471319041702271	1.0
 Method	method.halstead-bugs	a.X.use(Y)	0.0057689982812296325	1.0
-Method	method.halstead-bugs	a.b.Y.back(X)	0.002239505320238735	1.0
+Method	method.halstead-bugs	a.b.Y.back(X)	0.0017471609294725976	1.0
 Method	method.halstead-bugs	a.b.c.Deep.only()	0.0	1.0
 Method	method.halstead-bugs	com.acme.core.Animal.age()	0.0017471609294725976	1.0
 Method	method.halstead-bugs	com.acme.core.Box.get()	9.425525573729414E-4	1.0
@@ -3216,7 +3216,7 @@ Method	method.halstead-difficulty	com.acme.tree.Twig.size()	1.5	1.0
 Method	method.halstead-difficulty	com.acme.tree.Twig.visit()	0.0	1.0
 Method	method.halstead-effort	Main.main(String[])	49.12871113600807	1.0
 Method	method.halstead-effort	a.X.use(Y)	72.0	1.0
-Method	method.halstead-effort	a.b.Y.back(X)	17.414460711655217	1.0
+Method	method.halstead-effort	a.b.Y.back(X)	12.0	1.0
 Method	method.halstead-effort	a.b.c.Deep.only()	0.0	1.0
 Method	method.halstead-effort	com.acme.core.Animal.age()	12.0	1.0
 Method	method.halstead-effort	com.acme.core.Box.get()	4.754887502163468	1.0
@@ -3284,7 +3284,7 @@ Method	method.halstead-effort	com.acme.tree.Twig.size()	12.0	1.0
 Method	method.halstead-effort	com.acme.tree.Twig.visit()	0.0	1.0
 Method	method.halstead-length	Main.main(String[])	7.0	1.0
 Method	method.halstead-length	a.X.use(Y)	8.0	1.0
-Method	method.halstead-length	a.b.Y.back(X)	5.0	1.0
+Method	method.halstead-length	a.b.Y.back(X)	4.0	1.0
 Method	method.halstead-length	a.b.c.Deep.only()	1.0	1.0
 Method	method.halstead-length	com.acme.core.Animal.age()	4.0	1.0
 Method	method.halstead-length	com.acme.core.Box.get()	3.0	1.0
@@ -3352,7 +3352,7 @@ Method	method.halstead-length	com.acme.tree.Twig.size()	4.0	1.0
 Method	method.halstead-length	com.acme.tree.Twig.visit()	2.0	1.0
 Method	method.halstead-vocabulary	Main.main(String[])	7.0	1.0
 Method	method.halstead-vocabulary	a.X.use(Y)	8.0	1.0
-Method	method.halstead-vocabulary	a.b.Y.back(X)	5.0	1.0
+Method	method.halstead-vocabulary	a.b.Y.back(X)	4.0	1.0
 Method	method.halstead-vocabulary	a.b.c.Deep.only()	1.0	1.0
 Method	method.halstead-vocabulary	com.acme.core.Animal.age()	4.0	1.0
 Method	method.halstead-vocabulary	com.acme.core.Box.get()	3.0	1.0
@@ -3420,7 +3420,7 @@ Method	method.halstead-vocabulary	com.acme.tree.Twig.size()	4.0	1.0
 Method	method.halstead-vocabulary	com.acme.tree.Twig.visit()	2.0	1.0
 Method	method.halstead-volume	Main.main(String[])	19.651484454403228	1.0
 Method	method.halstead-volume	a.X.use(Y)	24.0	1.0
-Method	method.halstead-volume	a.b.Y.back(X)	11.609640474436812	1.0
+Method	method.halstead-volume	a.b.Y.back(X)	8.0	1.0
 Method	method.halstead-volume	a.b.c.Deep.only()	0.0	1.0
 Method	method.halstead-volume	com.acme.core.Animal.age()	8.0	1.0
 Method	method.halstead-volume	com.acme.core.Box.get()	4.754887502163468	1.0
@@ -4340,7 +4340,7 @@ Method	method.qcp-correctness	com.acme.tree.Twig.size()	4.5	1.0
 Method	method.qcp-correctness	com.acme.tree.Twig.visit()	2.0	1.0
 Method	method.qcp-maintainability	Main.main(String[])	24.0	1.0
 Method	method.qcp-maintainability	a.X.use(Y)	27.0	1.0
-Method	method.qcp-maintainability	a.b.Y.back(X)	18.0	1.0
+Method	method.qcp-maintainability	a.b.Y.back(X)	15.0	1.0
 Method	method.qcp-maintainability	a.b.c.Deep.only()	5.0	1.0
 Method	method.qcp-maintainability	com.acme.core.Animal.age()	15.0	1.0
 Method	method.qcp-maintainability	com.acme.core.Box.get()	12.0	1.0
@@ -4408,7 +4408,7 @@ Method	method.qcp-maintainability	com.acme.tree.Twig.size()	15.0	1.0
 Method	method.qcp-maintainability	com.acme.tree.Twig.visit()	8.0	1.0
 Method	method.qcp-reliability	Main.main(String[])	11.0	1.0
 Method	method.qcp-reliability	a.X.use(Y)	12.0	1.0
-Method	method.qcp-reliability	a.b.Y.back(X)	9.0	1.0
+Method	method.qcp-reliability	a.b.Y.back(X)	8.0	1.0
 Method	method.qcp-reliability	a.b.c.Deep.only()	4.0	1.0
 Method	method.qcp-reliability	com.acme.core.Animal.age()	8.0	1.0
 Method	method.qcp-reliability	com.acme.core.Box.get()	7.0	1.0

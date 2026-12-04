@@ -2,6 +2,7 @@ package stau.metro.metrics.complexity;
 
 import com.intellij.psi.*;
 import org.jetbrains.annotations.NotNull;
+import stau.metro.metrics.psi.CodeText;
 import stau.metro.metrics.psi.ConstantExpressions;
 import stau.metro.metrics.psi.MethodSignatures;
 
@@ -15,9 +16,14 @@ import java.util.Set;
 /// arithmetic, relational, logical, assignment and unary operation, `?:`, and each call of a method that resolves,
 /// told apart by the method it calls (with short parameter types). Operands: each reference that resolves to a
 /// variable or field, by its text (so `this.item` and `item` are two operands), and each literal, `true`, `false`
-/// and `null` included, by its text. An expression the compiler evaluates as a constant is a
-/// single operand, by its text; a variable declared with an initializer adds the operator `=` and its name as an
-/// operand. The annotations, with their arguments, count for nothing.
+/// and `null` included, by its text. A qualified name that goes through variables, `a.b.c`, is one operand, the
+/// whole name: `a.b` and `a` are part of it and count for nothing. An expression the compiler evaluates as a
+/// constant is a single operand, by its text; a variable declared with an initializer adds the operator `=` and its
+/// name as an operand. The annotations, with their arguments, count for nothing.
+///
+/// The text of an operand leaves out the layout of the code, its spaces, line breaks and comments
+/// ([CodeText#withoutLayout]), so that `MAX + 1` and `MAX+1` are the same operand and reformatting the code does not
+/// change the measures.
 ///
 /// An instance is for one traversal.
 public class HalsteadVisitor extends JavaRecursiveElementVisitor {
@@ -42,16 +48,23 @@ public class HalsteadVisitor extends JavaRecursiveElementVisitor {
         if (!ConstantExpressions.isEvaluatedAtCompileTime(expression)) {
             return false;
         }
-        addOperand(expression.getText());
+        addOperand(CodeText.withoutLayout(expression));
         return true;
     }
 
     @Override
     public void visitReferenceExpression(@NotNull PsiReferenceExpression expression) {
-        if (expression.resolve() instanceof PsiVariable) {
-            addOperand(expression.getText());
+        if (expression.resolve() instanceof PsiVariable && !isQualifierOfVariable(expression)) {
+            addOperand(CodeText.withoutLayout(expression));
         }
         super.visitReferenceExpression(expression);
+    }
+
+    // `a.b` in `a.b.c` when c is a variable or field: part of the operand `a.b.c`
+    private static boolean isQualifierOfVariable(PsiReferenceExpression expression) {
+        return expression.getParent() instanceof PsiReferenceExpression parent
+                && parent.getQualifierExpression() == expression
+                && parent.resolve() instanceof PsiVariable;
     }
 
     @Override
