@@ -17,7 +17,10 @@ import java.util.TreeSet;
 public class GoldenNonZeroTest extends TestCase {
 
     // metrics that cannot have a non-zero value over the fixture of AllMetricValuesGoldenTest, each with its reason
-    private static final Set<String> EXCEPTIONS = Set.of();
+    private static final Set<String> EXCEPTIONS = Set.of(
+            // a scope function counts only when it resolves to the standard library (kotlin.let...), which the light
+            // fixture does not attach; KotlinIdiomsTest attaches it and covers the metric
+            "Method method.scope-function-depth");
 
     public void testEveryMetricHasANonZeroRow() throws IOException {
         final Map<String, Boolean> nonZero = new TreeMap<>();

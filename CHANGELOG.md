@@ -199,6 +199,14 @@
 - **Export...** in **Metrics Profiles...** writes the profile shown to an XML file with a format version, and
   **Import from File...** in the **Add** menu adds one to the IDE or to the project. The file of an IDE profile can be
   imported too; a file written by a newer version is refused with a message that says so.
+- Kotlin idiom metrics, in a new **Kotlin idioms** profile that exists only while the Kotlin plugin is enabled:
+  not-null assertions (`!!`), safe calls (`?.`) and elvis operators (`?:`) per method and class, the density of `!!`
+  per line of code, the nesting depth of the scope functions `let`, `run`, `with`, `apply` and `also` (those of the
+  standard library), lambdas per function and their nesting depth, `suspend` functions per class, interface,
+  package and module, extension functions per package and module, and the extensions each class or interface
+  receives. The class values include the row of the top-level functions and properties of a file (`p.UtilsKt`).
+  `!!` has reference thresholds: more than 1 in a method (warning) or 3 (error), and a density above 2 % or 5 % in a
+  class.
 
 ### Changed
 

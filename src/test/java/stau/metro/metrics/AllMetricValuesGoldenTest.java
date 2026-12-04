@@ -333,6 +333,18 @@ public class AllMetricValuesGoldenTest extends LightJavaCodeInsightFixtureTestCa
                 object Orchard { val trees = 3; fun count() = trees }
                 fun plant(n: Node) = n.size()
                 """);
+        // the Kotlin idioms, in a package of their own that uses nothing of the rest: null safety, suspend functions
+        // and extension functions of a class and an interface of the package (the scope functions need the standard
+        // library, which the fixture does not have)
+        VfsTestUtil.createFile(src, "com/acme/idioms/Idioms.kt", """
+                package com.acme.idioms
+                interface Source { suspend fun read(): String? }
+                class Reader(val source: Source?) {
+                    suspend fun first(): Int = source!!.read()?.length ?: 0
+                }
+                fun Reader.size(): Int = 1
+                fun Source?.name(): String = "source"
+                """);
         VfsTestUtil.createFile(src, "com/acme/tree/Stump.java", """
                 package com.acme.tree;
                 public class Stump extends Branch { public Stump() { super(0); } @Override public int size() { return 0; } }

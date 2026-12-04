@@ -18,6 +18,8 @@ class.dependent-packages	Class	NONE	true	Dependent Packages	DepPkgs	Paquetes dep
 class.dependents	Class	NONE	true	Dependents	Dependents	Dependientes	Dependents	TypeDependencyCalculator
 class.dependents-with-tests	Class	NONE	true	Dependents (with tests)	DependentsTests	Dependientes (con tests)	DependentsTests	TypeDependencyCalculator
 class.dit	Class	NONE	false	Depth of Inheritance Tree	DIT	Profundidad del árbol de herencia	DIT	DepthOfInheritanceCalculator
+class.elvis-operators	Class	SUM	false	Elvis Operators	?:	Operadores Elvis	?:	KotlinOnlyClassMeasure
+class.extensions-received	Class	SUM	false	Extensions Received	ExtRecv	Extensiones recibidas	ExtRecv	ExtensionsReceivedCalculator
 class.halstead-bugs	Class	NONE	false	Halstead Bugs	HalBugs	Errores de Halstead	HalBugs	HalsteadClassCalculator
 class.halstead-difficulty	Class	NONE	false	Halstead Difficulty	HalDiff	Dificultad de Halstead	HalDiff	HalsteadClassCalculator
 class.halstead-effort	Class	NONE	false	Halstead Effort	HalEff	Esfuerzo de Halstead	HalEff	HalsteadClassCalculator
@@ -44,6 +46,8 @@ class.noac	Class	SUM	false	Operations Added	NOAC	Operaciones añadidas	NOAC	NumO
 class.noc	Class	NONE	false	Number of Children	NOC	Número de hijos	NOC	NumberOfChildrenCalculator
 class.noic	Class	SUM	false	Operations Inherited	NOIC	Operaciones heredadas	NOIC	NumOperationsInheritedCalculator
 class.nooc	Class	SUM	false	Operations Overridden	NOOC	Operaciones redefinidas	NOOC	NumOperationsOverriddenCalculator
+class.not-null-assertion-density	Class	RATIO	false	Not-Null Assertion Density	!!Density	Densidad de aserciones de no nulo	!!Density	KotlinOnlyClassMeasure
+class.not-null-assertions	Class	SUM	false	Not-Null Assertions	!!	Aserciones de no nulo	!!	KotlinOnlyClassMeasure
 class.npath-max	Class	NONE	false	Maximum NPath Complexity	NPathMax	Complejidad NPath máxima	NPathMax	MaximumNPathComplexityCalculator
 class.ocavg	Class	AVERAGE	false	Average Method Complexity	OCavg	Complejidad media de los métodos	OCavg	AverageOperationComplexityCalculator
 class.ocmax	Class	NONE	false	Maximum Method Complexity	OCmax	Complejidad máxima de los métodos	OCmax	MaximumOperationComplexityCalculator
@@ -53,8 +57,10 @@ class.osmax	Class	NONE	false	Maximum Method Size	OSmax	Tamaño máximo de los m�
 class.package-dependencies	Class	NONE	true	Package Dependencies	PkgDeps	Dependencias de paquetes	PkgDeps	TypeDependencyCalculator
 class.queries	Class	SUM	false	Queries	Queries	Consultas	Queries	NumQueriesClassCalculator
 class.rfc	Class	NONE	false	Response for Class	RFC	Respuesta de la clase	RFC	ResponseForClassCalculator
+class.safe-calls	Class	SUM	false	Safe Calls	?.	Llamadas seguras	?.	KotlinOnlyClassMeasure
 class.statements	Class	SUM	false	Statements	Stmts	Sentencias	Stmts	NumStatementsClassCalculator
 class.subclasses	Class	NONE	false	Subclasses	Subclasses	Subclases	Subclasses	NumSubclassesCalculator
+class.suspend-functions	Class	SUM	false	Suspend Functions	SuspendFns	Funciones suspend	SuspendFns	KotlinOnlyClassMeasure
 class.tcc	Class	RATIO	false	Tight Class Cohesion	TCC	Cohesión estrecha de la clase	TCC	AttributeCohesionClassCalculator
 class.test-assertions	Class	SUM	false	Test Assertions	TestAsserts	Aserciones de test	TestAsserts	NumTestAssertsClassCalculator
 class.test-methods	Class	SUM	false	Test Methods	TestMethods	Métodos de test	TestMethods	NumTestMethodsClassCalculator
@@ -81,6 +87,7 @@ interface.cyclic-dependencies	Interface	NONE	true	Cyclic Dependencies	CycDeps	De
 interface.dependencies	Interface	NONE	true	Dependencies	Deps	Dependencias	Deps	TypeDependencyCalculator
 interface.dependent-packages	Interface	NONE	true	Dependent Packages	DepPkgs	Paquetes dependientes	DepPkgs	TypeDependencyCalculator
 interface.dependents	Interface	NONE	true	Dependents	Dependents	Dependientes	Dependents	TypeDependencyCalculator
+interface.extensions-received	Interface	SUM	false	Extensions Received	ExtRecv	Extensiones recibidas	ExtRecv	ExtensionsReceivedCalculator
 interface.implementations	Interface	NONE	false	Implementations	Impls	Implementaciones	Impls	NumImplementationsCalculator
 interface.isa	Interface	SUM	false	Interface Size (Attributes)	ISA	Tamaño de la interfaz (atributos)	ISA	InterfaceSizeAttributesCalculator
 interface.iso	Interface	SUM	false	Interface Size (Operations)	ISO	Tamaño de la interfaz (operaciones)	ISO	InterfaceSizeOperationsCalculator
@@ -94,6 +101,7 @@ interface.ncloc	Interface	SUM	false	Source Lines of Code	NCLOC	Líneas de códig
 interface.package-dependencies	Interface	NONE	true	Package Dependencies	PkgDeps	Dependencias de paquetes	PkgDeps	TypeDependencyCalculator
 interface.queries	Interface	SUM	false	Queries	Queries	Consultas	Queries	NumQueriesInterfaceCalculator
 interface.subinterfaces	Interface	NONE	false	Subinterfaces	Subifaces	Subinterfaces	Subifaces	NumSubinterfacesCalculator
+interface.suspend-functions	Interface	SUM	false	Suspend Functions	SuspendFns	Funciones suspend	SuspendFns	KotlinOnlyClassMeasure
 interface.todo-comments	Interface	SUM	false	TODO Comments	TODOs	Comentarios TODO	TODOs	TodoCommentCountTypeCalculator
 interface.transitive-dependencies	Interface	NONE	true	Transitive Dependencies	TransDeps	Dependencias transitivas	TransDeps	TypeDependencyCalculator
 interface.transitive-dependents	Interface	NONE	true	Transitive Dependents	TransDependents	Dependientes transitivos	TransDependents	TypeDependencyCalculator
@@ -109,6 +117,7 @@ method.comment-ratio	Method	RATIO	false	Comment Ratio	CmtRatio	Proporción de co
 method.conditional-nesting-depth	Method	NONE	false	Conditional Nesting Depth	CondDepth	Profundidad de anidamiento condicional	CondDepth	ConditionalNestingDepthCalculator
 method.control-density	Method	RATIO	false	Control Density	CtrlDens	Densidad de control	CtrlDens	ControlDensityCalculator
 method.control-statements	Method	SUM	false	Control Statements	CtrlStmts	Sentencias de control	CtrlStmts	NumControlStatementsCalculator
+method.elvis-operators	Method	SUM	false	Elvis Operators	?:	Operadores Elvis	?:	KotlinOnlyMethodMeasure
 method.ev	Method	SUM	false	Essential Cyclomatic Complexity	ev(G)	Complejidad ciclomática esencial	ev(G)	EssentialCyclomaticComplexityCalculator
 method.exceptions-caught	Method	NONE	false	Exceptions Caught	ExcCaught	Excepciones capturadas	ExcCaught	NumExceptionsCaughtCalculator
 method.exceptions-thrown	Method	NONE	false	Exceptions Thrown	ExcThrown	Excepciones lanzadas	ExcThrown	NumExceptionsThrownCalculator
@@ -123,6 +132,8 @@ method.halstead-volume	Method	NONE	false	Halstead Volume	HalVol	Volumen de Halst
 method.implementations	Method	NONE	false	Implementations	Impls	Implementaciones	Impls	NumImplementationsMethodCalculator
 method.iv	Method	SUM	false	Design Complexity	iv(G)	Complejidad de diseño	iv(G)	DesignComplexityCalculator
 method.jloc	Method	SUM	false	Javadoc Lines of Code	JLOC	Líneas de Javadoc	JLOC	JavadocLinesOfCodeMethodCalculator
+method.lambda-depth	Method	NONE	false	Lambda Nesting Depth	LambdaDepth	Profundidad de anidamiento de lambdas	LambdaDepth	KotlinOnlyMethodMeasure
+method.lambdas	Method	SUM	false	Lambdas	Lambdas	Lambdas	Lambdas	KotlinOnlyMethodMeasure
 method.loc	Method	SUM	false	Lines of Code	LOC	Líneas de código	LOC	LinesOfCodeMethodCalculator
 method.loop-nesting-depth	Method	NONE	false	Loop Nesting Depth	LoopDepth	Profundidad de anidamiento de bucles	LoopDepth	LoopNestingDepthCalculator
 method.loop-statements	Method	SUM	false	Loop Statements	Loops	Sentencias de bucle	Loops	NumLoopsCalculator
@@ -130,6 +141,8 @@ method.method-calls	Method	SUM	false	Method Calls	Calls	Llamadas a métodos	Call
 method.mi	Method	NONE	false	Maintainability Index	MI	Índice de mantenibilidad	MI	MaintainabilityIndexCalculator
 method.nbd	Method	NONE	false	Nested Block Depth	NBD	Profundidad de bloques anidados	NBD	NestingDepthCalculator
 method.ncloc	Method	SUM	false	Source Lines of Code	NCLOC	Líneas de código fuente	NCLOC	SourceLinesOfCodeMethodCalculator
+method.not-null-assertion-density	Method	RATIO	false	Not-Null Assertion Density	!!Density	Densidad de aserciones de no nulo	!!Density	KotlinOnlyMethodMeasure
+method.not-null-assertions	Method	SUM	false	Not-Null Assertions	!!	Aserciones de no nulo	!!	KotlinOnlyMethodMeasure
 method.npath	Method	NONE	false	NPath Complexity	NPath	Complejidad NPath	NPath	NPathComplexityCalculator
 method.null-checks	Method	SUM	false	Null Checks	NullChecks	Comprobaciones de null	NullChecks	NumNullChecksCalculator
 method.overrides	Method	NONE	false	Overriding Methods	Overrides	Métodos que lo redefinen	Overrides	NumOverridesMethodCalculator
@@ -139,6 +152,8 @@ method.qcp-maintainability	Method	NONE	false	QCP Maintainability	QCPmnt	Mantenib
 method.qcp-reliability	Method	NONE	false	QCP Reliability	QCPrel	Fiabilidad (QCP)	QCPrel	QCPReliabilityCalculator
 method.return-points	Method	NONE	false	Return Points	Returns	Puntos de retorno	Returns	NumReturnPointsCalculator
 method.rloc	Method	RATIO	false	Relative Lines of Code	RLOC	Líneas de código relativas	RLOC	RelativeLinesOfCodeCalculator
+method.safe-calls	Method	SUM	false	Safe Calls	?.	Llamadas seguras	?.	KotlinOnlyMethodMeasure
+method.scope-function-depth	Method	NONE	false	Scope Function Depth	ScopeDepth	Profundidad de funciones de ámbito	ScopeDepth	KotlinOnlyMethodMeasure
 method.statements	Method	SUM	false	Statements	Stmts	Sentencias	Stmts	NumStatementsCalculator
 method.times-called	Method	NONE	false	Times Called	Called	Veces llamado	Called	NumTimesCalledCalculator
 method.times-called-product	Method	NONE	false	Times Called (product code)	CalledProd	Veces llamado (código de producto)	CalledProd	NumTimesCalledProductCalculator
@@ -162,6 +177,7 @@ module.encapsulation-ratio	Module	RATIO	false	Encapsulation Ratio	EncRatio	Propo
 module.enum-classes	Module	SUM	false	Enum Classes	Enums	Clases enum	Enums	ClassCountCalculator
 module.exported-packages	Module	SUM	false	Exported Packages	ExpPkgs	Paquetes exportados	ExpPkgs	ModuleDescriptorCalculator
 module.exported-packages-ratio	Module	RATIO	false	Exported Packages Ratio	ExpPkgRatio	Proporción de paquetes exportados	ExpPkgRatio	ModuleDescriptorCalculator
+module.extension-functions	Module	SUM	false	Extension Functions	ExtFns	Funciones de extensión	ExtFns	KotlinOnlyRowCount
 module.files	Module	SUM	false	Files	Files	Ficheros	Files	FileMeasureCalculator
 module.html-files	Module	SUM	false	HTML Files	HtmlFiles	Ficheros HTML	HtmlFiles	FileMeasureCalculator
 module.html-lines	Module	SUM	false	Lines of HTML	HtmlLOC	Líneas de HTML	HtmlLOC	FileMeasureCalculator
@@ -190,6 +206,7 @@ module.requires-transitive	Module	SUM	false	Transitively Required Modules	ReqTra
 module.root-classes	Module	SUM	false	Root Classes	RootCls	Clases raíz	RootCls	ClassCountCalculator
 module.services-provided	Module	SUM	false	Services Provided	SvcProvided	Servicios provistos	SvcProvided	ModuleDescriptorCalculator
 module.services-used	Module	SUM	false	Services Used	SvcUsed	Servicios usados	SvcUsed	ModuleDescriptorCalculator
+module.suspend-functions	Module	SUM	false	Suspend Functions	SuspendFns	Funciones suspend	SuspendFns	KotlinOnlyRowCount
 module.test-assertions	Module	SUM	false	Test Assertions	TestAsserts	Aserciones de test	TestAsserts	TestAssertCountCalculator
 module.test-cases	Module	SUM	false	Test Cases	TestCases	Casos de test	TestCases	ClassCountCalculator
 module.test-classes	Module	SUM	false	Test Classes	TestCls	Clases de test	TestCls	ClassCountCalculator
@@ -252,6 +269,7 @@ package.d	Package	AVERAGE	true	Distance from the Main Sequence	D	Distancia a la 
 package.dependent-packages	Package	NONE	true	Dependent Packages	DepPkgs	Paquetes dependientes	DepPkgs	PackageDependencyCalculator
 package.encapsulation-ratio	Package	RATIO	false	Encapsulation Ratio	EncRatio	Proporción de encapsulación	EncRatio	EncapsulationRatioCalculator
 package.enum-classes	Package	SUM	false	Enum Classes	Enums	Clases enum	Enums	ClassCountCalculator
+package.extension-functions	Package	SUM	false	Extension Functions	ExtFns	Funciones de extensión	ExtFns	KotlinOnlyRowCount
 package.i	Package	AVERAGE	true	Instability	I	Inestabilidad	I	InstabilityCalculator
 package.interfaces	Package	SUM	false	Interfaces	Ifaces	Interfaces	Ifaces	ClassCountCalculator
 package.javadoc-class-coverage	Package	RATIO	false	Javadoc Class Coverage	JdocClsCov	Cobertura de Javadoc en clases	JdocClsCov	PercentJavadocedCalculator
@@ -271,6 +289,7 @@ package.ncloc-test	Package	SUM	false	Source Lines of Code (test code)	NCLOCtest	
 package.package-dependencies	Package	NONE	true	Package Dependencies	PkgDeps	Dependencias de paquetes	PkgDeps	PackageDependencyCalculator
 package.product-classes	Package	SUM	false	Classes (product code)	ProdCls	Clases (código de producto)	ProdCls	ClassCountCalculator
 package.root-classes	Package	SUM	false	Root Classes	RootCls	Clases raíz	RootCls	ClassCountCalculator
+package.suspend-functions	Package	SUM	false	Suspend Functions	SuspendFns	Funciones suspend	SuspendFns	KotlinOnlyRowCount
 package.test-assertions	Package	SUM	false	Test Assertions	TestAsserts	Aserciones de test	TestAsserts	TestAssertCountCalculator
 package.test-cases	Package	SUM	false	Test Cases	TestCases	Casos de test	TestCases	ClassCountCalculator
 package.test-classes	Package	SUM	false	Test Classes	TestCls	Clases de test	TestCls	ClassCountCalculator

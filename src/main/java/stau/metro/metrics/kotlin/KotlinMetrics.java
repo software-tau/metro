@@ -1,14 +1,31 @@
 package stau.metro.metrics.kotlin;
 
+import com.intellij.psi.JavaElementVisitor;
+import com.intellij.psi.PsiClass;
+import com.intellij.psi.PsiElementVisitor;
 import com.intellij.psi.PsiFile;
+import com.intellij.psi.PsiJavaFile;
+import com.intellij.psi.PsiMethod;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.kotlin.psi.KtFile;
+import stau.metro.core.ClassMeasure;
+import stau.metro.core.Measurement;
+import stau.metro.core.Metric;
+import stau.metro.core.MethodMeasure;
 import stau.metro.core.MetricLevel;
 import stau.metro.core.MetricDefinition;
+import stau.metro.core.RunContext;
 import stau.metro.metrics.aggregate.FileMeasure;
 import stau.metro.metrics.aggregate.FileMeasureCalculator;
+import stau.metro.metrics.aggregate.RowCountAccumulator;
+import stau.metro.metrics.psi.ClassTraits;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
 
+import static stau.metro.core.Aggregation.NONE;
+import static stau.metro.core.Aggregation.RATIO;
 import static stau.metro.core.Aggregation.SUM;
 import static stau.metro.core.MetricDefinition.define;
 
@@ -45,8 +62,142 @@ public final class KotlinMetrics {
                     m -> new FileMeasureCalculator(m, FileMeasure.LINES,
                             KotlinMetrics::isKotlinSourceFile));
 
-    public static final List<MetricDefinition> ALL = List.of(
-            NUM_KOTLIN_FILES_PROJECT, NUM_KOTLIN_FILES_MODULE, LINES_OF_KOTLIN_PROJECT, LINES_OF_KOTLIN_MODULE);
+    // ---- Kotlin idioms ([KotlinIdioms]): Java code gives them no value, but for the extensions that a Java class
+    // receives
+
+    public static final MetricDefinition METHOD_NOT_NULL_ASSERTIONS =
+            define("method.not-null-assertions", MetricLevel.METHOD, SUM, m -> new KotlinOnlyMethodMeasure());
+
+    public static final MetricDefinition CLASS_NOT_NULL_ASSERTIONS =
+            define("class.not-null-assertions", MetricLevel.CLASS, SUM, m -> new KotlinOnlyClassMeasure());
+
+    public static final MetricDefinition METHOD_NOT_NULL_ASSERTION_DENSITY =
+            define("method.not-null-assertion-density", MetricLevel.METHOD, RATIO, m -> new KotlinOnlyMethodMeasure());
+
+    public static final MetricDefinition CLASS_NOT_NULL_ASSERTION_DENSITY =
+            define("class.not-null-assertion-density", MetricLevel.CLASS, RATIO, m -> new KotlinOnlyClassMeasure());
+
+    public static final MetricDefinition METHOD_SAFE_CALLS =
+            define("method.safe-calls", MetricLevel.METHOD, SUM, m -> new KotlinOnlyMethodMeasure());
+
+    public static final MetricDefinition CLASS_SAFE_CALLS =
+            define("class.safe-calls", MetricLevel.CLASS, SUM, m -> new KotlinOnlyClassMeasure());
+
+    public static final MetricDefinition METHOD_ELVIS_OPERATORS =
+            define("method.elvis-operators", MetricLevel.METHOD, SUM, m -> new KotlinOnlyMethodMeasure());
+
+    public static final MetricDefinition CLASS_ELVIS_OPERATORS =
+            define("class.elvis-operators", MetricLevel.CLASS, SUM, m -> new KotlinOnlyClassMeasure());
+
+    public static final MetricDefinition METHOD_SCOPE_FUNCTION_DEPTH =
+            define("method.scope-function-depth", MetricLevel.METHOD, NONE, m -> new KotlinOnlyMethodMeasure());
+
+    public static final MetricDefinition METHOD_LAMBDAS =
+            define("method.lambdas", MetricLevel.METHOD, SUM, m -> new KotlinOnlyMethodMeasure());
+
+    public static final MetricDefinition METHOD_LAMBDA_DEPTH =
+            define("method.lambda-depth", MetricLevel.METHOD, NONE, m -> new KotlinOnlyMethodMeasure());
+
+    public static final MetricDefinition CLASS_SUSPEND_FUNCTIONS =
+            define("class.suspend-functions", MetricLevel.CLASS, SUM, m -> new KotlinOnlyClassMeasure());
+
+    public static final MetricDefinition INTERFACE_SUSPEND_FUNCTIONS =
+            define("interface.suspend-functions", MetricLevel.INTERFACE, SUM, m -> new KotlinOnlyClassMeasure());
+
+    public static final MetricDefinition PACKAGE_SUSPEND_FUNCTIONS =
+            define("package.suspend-functions", MetricLevel.PACKAGE, SUM, KotlinOnlyRowCount::new);
+
+    public static final MetricDefinition MODULE_SUSPEND_FUNCTIONS =
+            define("module.suspend-functions", MetricLevel.MODULE, SUM, KotlinOnlyRowCount::new);
+
+    public static final MetricDefinition PACKAGE_EXTENSION_FUNCTIONS =
+            define("package.extension-functions", MetricLevel.PACKAGE, SUM, KotlinOnlyRowCount::new);
+
+    public static final MetricDefinition MODULE_EXTENSION_FUNCTIONS =
+            define("module.extension-functions", MetricLevel.MODULE, SUM, KotlinOnlyRowCount::new);
+
+    public static final MetricDefinition CLASS_EXTENSIONS_RECEIVED =
+            define("class.extensions-received", MetricLevel.CLASS, SUM,
+                    m -> new ExtensionsReceivedCalculator(ClassTraits::isMeasuredClass))
+                    .requiring(KotlinExtensionReceivers.INPUT);
+
+    public static final MetricDefinition INTERFACE_EXTENSIONS_RECEIVED =
+            define("interface.extensions-received", MetricLevel.INTERFACE, SUM,
+                    m -> new ExtensionsReceivedCalculator(ClassTraits::isMeasuredInterface))
+                    .requiring(KotlinExtensionReceivers.INPUT);
+
+    /// The Kotlin idiom metrics, the prebuilt profile `kotlin-idioms`.
+    public static final List<MetricDefinition> IDIOMS = List.of(
+            METHOD_NOT_NULL_ASSERTIONS, CLASS_NOT_NULL_ASSERTIONS, METHOD_NOT_NULL_ASSERTION_DENSITY,
+            CLASS_NOT_NULL_ASSERTION_DENSITY, METHOD_SAFE_CALLS, CLASS_SAFE_CALLS, METHOD_ELVIS_OPERATORS,
+            CLASS_ELVIS_OPERATORS, METHOD_SCOPE_FUNCTION_DEPTH, METHOD_LAMBDAS, METHOD_LAMBDA_DEPTH,
+            CLASS_SUSPEND_FUNCTIONS, INTERFACE_SUSPEND_FUNCTIONS, PACKAGE_SUSPEND_FUNCTIONS, MODULE_SUSPEND_FUNCTIONS,
+            PACKAGE_EXTENSION_FUNCTIONS, MODULE_EXTENSION_FUNCTIONS, CLASS_EXTENSIONS_RECEIVED,
+            INTERFACE_EXTENSIONS_RECEIVED);
+
+    public static final List<MetricDefinition> ALL = all();
+
+    private static List<MetricDefinition> all() {
+        final List<MetricDefinition> all = new ArrayList<>(List.of(
+                NUM_KOTLIN_FILES_PROJECT, NUM_KOTLIN_FILES_MODULE, LINES_OF_KOTLIN_PROJECT, LINES_OF_KOTLIN_MODULE));
+        all.addAll(IDIOMS);
+        return List.copyOf(all);
+    }
+
+    /// The Java computation of a method metric of Kotlin only: a Java method has no value.
+    static final class KotlinOnlyMethodMeasure implements MethodMeasure {
+
+        @Override
+        public void measure(@NotNull PsiMethod method, @NotNull RunContext context, @NotNull Measurement out) {
+        }
+    }
+
+    /// The Java computation of a class or interface metric of Kotlin only: a Java class has no value.
+    static final class KotlinOnlyClassMeasure implements ClassMeasure {
+
+        @Override
+        public void measure(@NotNull PsiClass aClass, @NotNull RunContext context, @NotNull Measurement out) {
+        }
+    }
+
+    /// The Java computation of `class.extensions-received` and `interface.extensions-received`: the extension
+    /// functions of the Kotlin files of the run whose receiver is the Java class ([KotlinExtensionReceivers]).
+    static final class ExtensionsReceivedCalculator implements ClassMeasure {
+
+        private final Predicate<PsiClass> measured;
+
+        ExtensionsReceivedCalculator(Predicate<PsiClass> measured) {
+            this.measured = measured;
+        }
+
+        @Override
+        public void measure(@NotNull PsiClass aClass, @NotNull RunContext context, @NotNull Measurement out) {
+            if (measured.test(aClass)) {
+                out.value(context.get(KotlinExtensionReceivers.INPUT).extensionsOf(aClass));
+            }
+        }
+    }
+
+    /// The accumulator of a package or module metric of Kotlin only: a Kotlin file gives its rows through the
+    /// contribution of the metric ([KotlinContributions]); any other file gives none.
+    static final class KotlinOnlyRowCount extends RowCountAccumulator {
+
+        KotlinOnlyRowCount(Metric metric) {
+            super(metric);
+        }
+
+        @Override
+        protected boolean acceptsFile(@NotNull PsiFile file) {
+            return !(file instanceof PsiJavaFile);
+        }
+
+        @Override
+        protected PsiElementVisitor createVisitor() {
+            // a Java visitor visits no file of another language, and the Kotlin ones go to the contribution
+            return new JavaElementVisitor() {
+            };
+        }
+    }
 
     private KotlinMetrics() {
     }

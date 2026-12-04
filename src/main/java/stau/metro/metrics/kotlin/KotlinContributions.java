@@ -288,7 +288,7 @@ final class KotlinContributions {
     }
 
     // A function without a name that is not a declaration of the file or of a class: `fun(x: Int) { }`
-    private static boolean isAnonymousFunction(PsiElement element) {
+    static boolean isAnonymousFunction(PsiElement element) {
         return element instanceof KtNamedFunction function && function.getName() == null
                 && !isMember(function.getParent());
     }
@@ -362,6 +362,10 @@ final class KotlinContributions {
                 ModuleMetrics.NUM_TEST_ASSERTS, ProjectMetrics.NUM_TEST_ASSERTS);
         register(encapsulation(ClassReferenceCache::isUsedOutsideItsPackage), PackageMetrics.ENCAPSULATION_RATIO);
         register(encapsulation(ClassReferenceCache::isUsedOutsideItsModule), ModuleMetrics.ENCAPSULATION_RATIO);
+        register(KotlinIdioms.SUSPEND_FUNCTIONS, KotlinMetrics.PACKAGE_SUSPEND_FUNCTIONS,
+                KotlinMetrics.MODULE_SUSPEND_FUNCTIONS);
+        register(KotlinIdioms.EXTENSION_FUNCTIONS, KotlinMetrics.PACKAGE_EXTENSION_FUNCTIONS,
+                KotlinMetrics.MODULE_EXTENSION_FUNCTIONS);
         register(METHODS, PackageMetrics.NUM_METHODS, PackageMetrics.NUM_METHODS_RECURSIVE, ModuleMetrics.NUM_METHODS,
                 ProjectMetrics.NUM_METHODS);
     }

@@ -196,6 +196,16 @@ Class	class.dit	tr.Locals	0.0	1.0
 Class	class.dit	tr.Locals.Level1	0.0	1.0
 Class	class.dit	tr.Locals.Level1.Level2	0.0	1.0
 Class	class.dit	tr.Pair	0.0	1.0
+Class	class.extensions-received	tr.Base	0.0	1.0
+Class	class.extensions-received	tr.Fields	0.0	1.0
+Class	class.extensions-received	tr.Impl	0.0	1.0
+Class	class.extensions-received	tr.ImplTest	0.0	1.0
+Class	class.extensions-received	tr.Locals	0.0	1.0
+Class	class.extensions-received	tr.Locals.Level1	0.0	1.0
+Class	class.extensions-received	tr.Locals.Level1.Level2	0.0	1.0
+Class	class.extensions-received	tr.Op	0.0	1.0
+Class	class.extensions-received	tr.Pair	0.0	1.0
+Class	class.extensions-received	tr.Point	0.0	1.0
 Class	class.halstead-bugs	tr.Base	0.0	1.0
 Class	class.halstead-bugs	tr.Fields	0.09088895291192317	1.0
 Class	class.halstead-bugs	tr.Impl	0.012944074543408528	1.0
@@ -674,6 +684,8 @@ Interface	interface.dependent-packages	tr.Shape	1.0	1.0
 Interface	interface.dependent-packages	tr.Shape.Visitor	0.0	1.0
 Interface	interface.dependents	tr.Shape	1.0	1.0
 Interface	interface.dependents	tr.Shape.Visitor	0.0	1.0
+Interface	interface.extensions-received	tr.Shape	0.0	1.0
+Interface	interface.extensions-received	tr.Shape.Visitor	0.0	1.0
 Interface	interface.implementations	tr.Shape	0.0	1.0
 Interface	interface.implementations	tr.Shape.Visitor	0.0	1.0
 Interface	interface.isa	tr.Shape	1.0	1.0

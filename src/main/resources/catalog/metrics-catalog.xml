@@ -18,6 +18,17 @@
   <concept id="class-size-operations-attributes" aspect="SIZE" direction="NEUTRAL">
     <metric id="class.csoa"/>
   </concept>
+  <concept id="extension-functions" aspect="SIZE" direction="NEUTRAL">
+    <metric id="package.extension-functions"/>
+    <metric id="module.extension-functions"/>
+  </concept>
+  <concept id="extensions-received" aspect="SIZE" direction="NEUTRAL">
+    <metric id="class.extensions-received"/>
+    <metric id="interface.extensions-received"/>
+  </concept>
+  <concept id="function-lambdas" aspect="SIZE" direction="NEUTRAL">
+    <metric id="method.lambdas"/>
+  </concept>
   <concept id="interface-size-attributes" aspect="SIZE" direction="NEUTRAL">
     <metric id="interface.isa"/>
   </concept>
@@ -219,6 +230,13 @@
     <metric id="project.ncloc-product"/>
     <ref title="Wikipedia — Source lines of code" url="https://en.wikipedia.org/wiki/Source_lines_of_code"/>
   </concept>
+  <concept id="suspend-functions" aspect="SIZE" direction="NEUTRAL">
+    <metric id="class.suspend-functions"/>
+    <metric id="interface.suspend-functions"/>
+    <metric id="package.suspend-functions"/>
+    <metric id="module.suspend-functions"/>
+    <ref title="Kotlin — Coroutines basics" url="https://kotlinlang.org/docs/coroutines-basics.html"/>
+  </concept>
 
   <!-- COMPLEXITY -->
   <concept id="average-cognitive-complexity" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
@@ -270,6 +288,11 @@
     <ref title="McCabe, T.J. — A Complexity Measure (IEEE TSE, 1976)" url="https://ieeexplore.ieee.org/document/1702388"/>
     <ref title="McCabe, T.J. and Butler, C.W. — Design Complexity Measurement and Testing (Communications of the ACM, 1989)" url="https://doi.org/10.1145/76380.76382"/>
   </concept>
+  <concept id="elvis-operators" aspect="COMPLEXITY" direction="NEUTRAL">
+    <metric id="method.elvis-operators"/>
+    <metric id="class.elvis-operators"/>
+    <ref title="Kotlin — Null safety" url="https://kotlinlang.org/docs/null-safety.html"/>
+  </concept>
   <concept id="essential-cyclomatic-complexity" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
     <metric id="method.ev"/>
     <ref title="Wikipedia — Essential complexity" url="https://en.wikipedia.org/wiki/Cyclomatic_complexity#Essential_complexity"/>
@@ -304,6 +327,9 @@
     <metric id="class.halstead-volume"/>
     <ref title="Wikipedia — Halstead complexity measures" url="https://en.wikipedia.org/wiki/Halstead_complexity_measures"/>
   </concept>
+  <concept id="lambda-depth" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+    <metric id="method.lambda-depth"/>
+  </concept>
   <concept id="loop-nesting-depth" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
     <metric id="method.loop-nesting-depth"/>
   </concept>
@@ -334,6 +360,17 @@
   </concept>
   <concept id="nesting-depth" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE" essential="true">
     <metric id="method.nbd" warn="3" error="5"/>
+  </concept>
+  <concept id="not-null-assertion-density" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+    <metric id="method.not-null-assertion-density"/>
+    <metric id="class.not-null-assertion-density" warn="0.02" error="0.05"/>
+    <ref title="Kotlin — Null safety" url="https://kotlinlang.org/docs/null-safety.html"/>
+  </concept>
+  <concept id="not-null-assertions" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+    <metric id="method.not-null-assertions" warn="1" error="3"/>
+    <metric id="class.not-null-assertions"/>
+    <ref title="Kotlin — Null safety" url="https://kotlinlang.org/docs/null-safety.html"/>
+    <ref title="detekt — UnsafeCallOnNullableType" url="https://detekt.dev/docs/rules/potential-bugs/#unsafecallonnullabletype"/>
   </concept>
   <concept id="npath-complexity" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
     <metric id="method.npath" warn="200" error="1000"/>
@@ -379,6 +416,15 @@
   </concept>
   <concept id="qcp-reliability" aspect="COMPLEXITY" direction="NEUTRAL">
     <metric id="method.qcp-reliability"/>
+  </concept>
+  <concept id="safe-calls" aspect="COMPLEXITY" direction="NEUTRAL">
+    <metric id="method.safe-calls"/>
+    <metric id="class.safe-calls"/>
+    <ref title="Kotlin — Null safety" url="https://kotlinlang.org/docs/null-safety.html"/>
+  </concept>
+  <concept id="scope-function-depth" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+    <metric id="method.scope-function-depth"/>
+    <ref title="Kotlin — Scope functions" url="https://kotlinlang.org/docs/scope-functions.html"/>
   </concept>
   <concept id="total-cognitive-complexity" aspect="COMPLEXITY" direction="NEUTRAL">
     <metric id="package.cognitive-total"/>

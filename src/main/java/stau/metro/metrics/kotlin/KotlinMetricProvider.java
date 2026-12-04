@@ -19,6 +19,11 @@ public class KotlinMetricProvider implements MetricProvider {
                 KotlinMetrics.NUM_KOTLIN_FILES_PROJECT, KotlinMetrics.NUM_KOTLIN_FILES_MODULE);
     }
 
+    /// The Kotlin idioms: null-safety operators, scope functions, lambdas, `suspend` and extension functions.
+    private static PrebuiltMetricProfile createKotlinIdiomsProfile() {
+        return PrebuiltMetricProfile.of("kotlin-idioms", KotlinMetrics.IDIOMS.toArray(Metric[]::new));
+    }
+
     @NotNull
     @Override
     public List<Metric> getMetrics() {
@@ -28,6 +33,6 @@ public class KotlinMetricProvider implements MetricProvider {
     @NotNull
     @Override
     public List<PrebuiltMetricProfile> getPrebuiltProfiles() {
-        return List.of(createCodeSizeProfile(), createFileCountProfile());
+        return List.of(createCodeSizeProfile(), createFileCountProfile(), createKotlinIdiomsProfile());
     }
 }

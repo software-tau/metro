@@ -24,6 +24,9 @@ the Stau Metro tool window) to measure the whole project or a chosen scope.
   `actual` ones, has a row for each, named with its source set (`p.Platform [shared.commonMain]`). Java sees no classes
   for those files, so the metrics computed on those classes (coupling, inheritance, calls, tests...) have no value for
   them, as their help says.
+- Metrics of Kotlin idioms, in the **Kotlin idioms** profile while the Kotlin plugin is enabled: `!!`, `?.` and `?:`
+  per method and class, the density of `!!`, nested scope functions, lambdas and their nesting, `suspend` functions
+  and extension functions.
 - **Only files changed since** in the scope dialog limits the scope to the files changed since a branch or a commit
   (the main branch by default), plus the changes not yet committed, to review what you are changing before opening a
   pull request. It appears when the project uses Git and the Git plugin is enabled. The package, module and project

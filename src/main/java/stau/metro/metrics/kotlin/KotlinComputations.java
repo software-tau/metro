@@ -380,10 +380,11 @@ final class KotlinComputations {
     private KotlinComputations() {
     }
 
-    /// A new computation of the metric for one run, or `null` if the metric has no Kotlin computation.
+    /// A new computation of the metric for one run, or `null` if the metric has no Kotlin computation: a twin of a
+    /// Java computation, or one of the Kotlin idioms ([KotlinIdioms]).
     static @Nullable LanguageMeasure measure(@NotNull String metricId) {
         final Supplier<LanguageMeasure> measure = MEASURES.get(metricId);
-        return measure == null ? null : measure.get();
+        return measure == null ? KotlinIdioms.measure(metricId) : measure.get();
     }
 
     /// A new computation of the metric for one run: that of its id ([#measure(String)]), or, for a class or interface
@@ -1186,7 +1187,7 @@ final class KotlinComputations {
     }
 
     // As SourceLinesOfCodeTypeCalculator does for Java
-    private static double sourceLinesWithoutInnerClasses(KtClassOrObject aClass) {
+    static double sourceLinesWithoutInnerClasses(KtClassOrObject aClass) {
         final Set<KtClassOrObject> inner = Set.copyOf(KotlinRows.innerClassesWithRow(aClass));
         return linesWithoutInnerClasses(aClass) - LineCounts.countCommentOnlyLines(aClass, inner::contains);
     }

@@ -50,7 +50,10 @@ public class MetricCatalogCompletenessTest extends BasePlatformTestCase {
             Map.entry("class.mi-min", Thresholds.of(20, 10)),
             // NPath: Nejmeh's 200, and 1000 for action
             Map.entry("method.npath", Thresholds.of(200, 1000)),
-            Map.entry("class.npath-max", Thresholds.of(200, 1000)));
+            Map.entry("class.npath-max", Thresholds.of(200, 1000)),
+            // Kotlin idioms, this project's convention
+            Map.entry("method.not-null-assertions", Thresholds.of(1, 3)),
+            Map.entry("class.not-null-assertion-density", Thresholds.of(0.02, 0.05)));
 
     private static final Set<String> ESSENTIAL_METRICS = Set.of(
             "method.ncloc", "method.cc", "method.cognitive-complexity", "class.wmc",
