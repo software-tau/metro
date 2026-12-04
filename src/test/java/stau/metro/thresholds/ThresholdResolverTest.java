@@ -52,6 +52,155 @@ public class ThresholdResolverTest extends TestCase {
         assertEquals(Severity.OK, severity(instance, 11.0));
     }
 
+    private static MetricInstance cyclomaticWith(ThresholdLevel level, ThresholdSetting setting) {
+        final MetricInstance instance = cyclomatic();
+        instance.setThreshold(Side.ABOVE, level, setting);
+        return instance;
+    }
+
+    // The catalog has warning above 10 and error above 20 for cyclomatic complexity.
+    public void testOwnWarningAboveTheInheritedErrorDiscardsTheInheritedError() {
+        final MetricInstance instance = cyclomaticWith(ThresholdLevel.WARNING, new ThresholdSetting.Custom(50));
+
+        assertEquals(List.of(new Limit(Side.ABOVE, ThresholdLevel.WARNING, 50, Source.PROFILE)),
+                ThresholdResolver.effectiveLimits(instance));
+        assertEquals("between the inherited error and the own warning", Severity.OK, severity(instance, 35.0));
+        assertEquals(Severity.OK, severity(instance, 50.0));
+        assertEquals(Severity.WARNING, severity(instance, 51.0));
+    }
+
+    public void testOwnWarningEqualToTheInheritedErrorDiscardsTheInheritedError() {
+        final MetricInstance instance = cyclomaticWith(ThresholdLevel.WARNING, new ThresholdSetting.Custom(20));
+
+        assertEquals(List.of(new Limit(Side.ABOVE, ThresholdLevel.WARNING, 20, Source.PROFILE)),
+                ThresholdResolver.effectiveLimits(instance));
+    }
+
+    public void testOwnWarningBelowTheInheritedErrorKeepsTheInheritedError() {
+        final MetricInstance instance = cyclomaticWith(ThresholdLevel.WARNING, new ThresholdSetting.Custom(15));
+
+        assertEquals(List.of(new Limit(Side.ABOVE, ThresholdLevel.WARNING, 15, Source.PROFILE),
+                        new Limit(Side.ABOVE, ThresholdLevel.ERROR, 20, Source.REFERENCE)),
+                ThresholdResolver.effectiveLimits(instance));
+    }
+
+    public void testOwnErrorBelowTheInheritedWarningDiscardsTheInheritedWarning() {
+        final MetricInstance instance = cyclomaticWith(ThresholdLevel.ERROR, new ThresholdSetting.Custom(5));
+
+        assertEquals(List.of(new Limit(Side.ABOVE, ThresholdLevel.ERROR, 5, Source.PROFILE)),
+                ThresholdResolver.effectiveLimits(instance));
+        assertEquals("the own error is not preceded by the inherited warning", Severity.ERROR, severity(instance, 7.0));
+    }
+
+    public void testOwnErrorEqualToTheInheritedWarningDiscardsTheInheritedWarning() {
+        final MetricInstance instance = cyclomaticWith(ThresholdLevel.ERROR, new ThresholdSetting.Custom(10));
+
+        assertEquals(List.of(new Limit(Side.ABOVE, ThresholdLevel.ERROR, 10, Source.PROFILE)),
+                ThresholdResolver.effectiveLimits(instance));
+    }
+
+    public void testOwnErrorAboveTheInheritedWarningKeepsTheInheritedWarning() {
+        final MetricInstance instance = cyclomaticWith(ThresholdLevel.ERROR, new ThresholdSetting.Custom(15));
+
+        assertEquals(List.of(new Limit(Side.ABOVE, ThresholdLevel.WARNING, 10, Source.REFERENCE),
+                        new Limit(Side.ABOVE, ThresholdLevel.ERROR, 15, Source.PROFILE)),
+                ThresholdResolver.effectiveLimits(instance));
+    }
+
+    // The catalog has only a warning below 33 % for Weight of Class (a ratio, so its custom values are percentages).
+    public void testBelowOwnErrorAboveTheInheritedWarningDiscardsTheInheritedWarning() {
+        final MetricInstance instance = new MetricInstance(ClassMetrics.WEIGHT_OF_CLASS);
+        instance.setThreshold(Side.BELOW, ThresholdLevel.ERROR, new ThresholdSetting.Custom(40));
+
+        assertEquals(List.of(new Limit(Side.BELOW, ThresholdLevel.ERROR, 0.4, Source.PROFILE)),
+                ThresholdResolver.effectiveLimits(instance));
+        assertEquals("between the own error and the inherited warning", Severity.ERROR, severity(instance, 0.35));
+    }
+
+    public void testBelowOwnErrorEqualToTheInheritedWarningDiscardsTheInheritedWarning() {
+        final MetricInstance instance = new MetricInstance(ClassMetrics.WEIGHT_OF_CLASS);
+        instance.setThreshold(Side.BELOW, ThresholdLevel.ERROR, new ThresholdSetting.Custom(33));
+
+        assertEquals(List.of(new Limit(Side.BELOW, ThresholdLevel.ERROR, 0.33, Source.PROFILE)),
+                ThresholdResolver.effectiveLimits(instance));
+    }
+
+    public void testBelowOwnErrorBelowTheInheritedWarningKeepsTheInheritedWarning() {
+        final MetricInstance instance = new MetricInstance(ClassMetrics.WEIGHT_OF_CLASS);
+        instance.setThreshold(Side.BELOW, ThresholdLevel.ERROR, new ThresholdSetting.Custom(10));
+
+        assertEquals(List.of(new Limit(Side.BELOW, ThresholdLevel.WARNING, 0.33, Source.REFERENCE),
+                        new Limit(Side.BELOW, ThresholdLevel.ERROR, 0.1, Source.PROFILE)),
+                ThresholdResolver.effectiveLimits(instance));
+        assertEquals(Severity.WARNING, severity(instance, 0.2));
+    }
+
+    // The catalog has no error below, so the combinations that need one are checked on the rule itself.
+    private static Limit limit(Side side, ThresholdLevel level, double value, Source source) {
+        return new Limit(side, level, value, source);
+    }
+
+    public void testBelowOwnWarningBelowTheInheritedErrorDiscardsTheInheritedError() {
+        final Limit warning = limit(Side.BELOW, ThresholdLevel.WARNING, 20, Source.PROFILE);
+        assertEquals(List.of(warning), ThresholdResolver.withoutInvertedReferences(
+                List.of(warning, limit(Side.BELOW, ThresholdLevel.ERROR, 30, Source.REFERENCE))));
+        assertEquals(List.of(warning), ThresholdResolver.withoutInvertedReferences(
+                List.of(warning, limit(Side.BELOW, ThresholdLevel.ERROR, 20, Source.REFERENCE))));
+    }
+
+    public void testBelowOwnWarningAboveTheInheritedErrorKeepsTheInheritedError() {
+        final List<Limit> limits = List.of(limit(Side.BELOW, ThresholdLevel.WARNING, 20, Source.PROFILE),
+                limit(Side.BELOW, ThresholdLevel.ERROR, 10, Source.REFERENCE));
+        assertEquals(limits, ThresholdResolver.withoutInvertedReferences(limits));
+    }
+
+    public void testBelowOwnErrorAboveTheInheritedWarningDiscardsTheInheritedWarningInTheRule() {
+        final Limit error = limit(Side.BELOW, ThresholdLevel.ERROR, 40, Source.PROFILE);
+        assertEquals(List.of(error), ThresholdResolver.withoutInvertedReferences(
+                List.of(limit(Side.BELOW, ThresholdLevel.WARNING, 33, Source.REFERENCE), error)));
+    }
+
+    public void testInheritedLimitsOfTheCatalogAreNotJudgedAgainstEachOther() {
+        final List<Limit> limits = List.of(limit(Side.ABOVE, ThresholdLevel.WARNING, 50, Source.REFERENCE),
+                limit(Side.ABOVE, ThresholdLevel.ERROR, 30, Source.REFERENCE));
+        assertEquals(limits, ThresholdResolver.withoutInvertedReferences(limits));
+    }
+
+    public void testTwoOwnLimitsAreNeverDiscardedEvenIfTheyContradict() {
+        final MetricInstance instance = cyclomaticWith(ThresholdLevel.WARNING, new ThresholdSetting.Custom(50));
+        instance.setThreshold(Side.ABOVE, ThresholdLevel.ERROR, new ThresholdSetting.Custom(30));
+
+        assertEquals(List.of(new Limit(Side.ABOVE, ThresholdLevel.WARNING, 50, Source.PROFILE),
+                        new Limit(Side.ABOVE, ThresholdLevel.ERROR, 30, Source.PROFILE)),
+                ThresholdResolver.effectiveLimits(instance));
+    }
+
+    public void testDiscardedInheritedLimitDoesNotAffectTheOtherSide() {
+        final MetricInstance instance = cyclomaticWith(ThresholdLevel.WARNING, new ThresholdSetting.Custom(50));
+        instance.setThreshold(Side.BELOW, ThresholdLevel.WARNING, new ThresholdSetting.Custom(1));
+
+        assertEquals(List.of(new Limit(Side.ABOVE, ThresholdLevel.WARNING, 50, Source.PROFILE),
+                        new Limit(Side.BELOW, ThresholdLevel.WARNING, 1, Source.PROFILE)),
+                ThresholdResolver.effectiveLimits(instance));
+    }
+
+    public void testOwnWarningAboveAnErrorSwitchedOffChangesNothing() {
+        final MetricInstance instance = cyclomaticWith(ThresholdLevel.WARNING, new ThresholdSetting.Custom(50));
+        instance.setThreshold(Side.ABOVE, ThresholdLevel.ERROR, ThresholdSetting.OFF);
+
+        assertEquals(List.of(new Limit(Side.ABOVE, ThresholdLevel.WARNING, 50, Source.PROFILE)),
+                ThresholdResolver.effectiveLimits(instance));
+    }
+
+    public void testInheritedLimitComesBackWhenTheOwnOneIsNoLongerInverted() {
+        final MetricInstance instance = cyclomaticWith(ThresholdLevel.WARNING, new ThresholdSetting.Custom(50));
+        instance.setThreshold(Side.ABOVE, ThresholdLevel.WARNING, new ThresholdSetting.Custom(12));
+
+        assertEquals(List.of(new Limit(Side.ABOVE, ThresholdLevel.WARNING, 12, Source.PROFILE),
+                        new Limit(Side.ABOVE, ThresholdLevel.ERROR, 20, Source.REFERENCE)),
+                ThresholdResolver.effectiveLimits(instance));
+    }
+
     public void testOffDisablesReference() {
         final MetricInstance instance = cyclomatic();
         instance.setThreshold(Side.ABOVE, ThresholdLevel.ERROR, ThresholdSetting.OFF);
@@ -61,6 +210,7 @@ public class ThresholdResolverTest extends TestCase {
     public void testErrorWinsOverFartherWarning() {
         final MetricInstance instance = cyclomatic();
         instance.setThreshold(Side.ABOVE, ThresholdLevel.WARNING, new ThresholdSetting.Custom(25));
+        instance.setThreshold(Side.ABOVE, ThresholdLevel.ERROR, new ThresholdSetting.Custom(20));
         final Assessment assessment = ThresholdResolver.assess(instance, 22.0);
         assertEquals(Severity.ERROR, assessment.severity());
         assertEquals(ThresholdLevel.ERROR, assessment.crossed().level());

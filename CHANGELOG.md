@@ -213,6 +213,9 @@
 - In Kotlin, the receiver of an extension function and each context parameter count as parameters of the function.
 - A malformed value in a snapshot drops only that value, not the rest of its metric, and the metric is shown as
   partial.
+- A limit of your own that the catalog's other limit contradicts, such as a warning above 50 next to an inherited error
+  above 20, now discards the inherited one, instead of flagging the values in between as errors with no warning. The
+  threshold editor shows the discarded reference as not applied.
 
 ## 0.1.1 - 2026-12-01
 

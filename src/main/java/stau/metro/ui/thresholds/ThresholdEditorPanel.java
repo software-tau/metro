@@ -244,6 +244,7 @@ public final class ThresholdEditorPanel extends JPanel {
         if (instance != null) {
             changedInstances.add(instance);
         }
+        refreshInheritedValues();
         refreshIncoherence();
         onChange.run();
     }
@@ -254,11 +255,39 @@ public final class ThresholdEditorPanel extends JPanel {
         if (setting instanceof ThresholdSetting.Custom custom) {
             field.setText(ThresholdInput.formatNumber(custom.value()));
             field.setEnabled(editable);
+            field.setToolTipText(null);
         } else {
             final Double reference = referenceInUiUnits(slot);
+            final boolean discarded = setting instanceof ThresholdSetting.Inherit && reference != null
+                    && isReferenceDiscarded(slot);
             field.setText(setting instanceof ThresholdSetting.Off || instance == null ? ""
-                    : reference == null ? NO_VALUE : ThresholdInput.formatNumber(reference));
+                    : reference == null || discarded ? NO_VALUE : ThresholdInput.formatNumber(reference));
+            field.setToolTipText(discarded ? MetroBundle.message("threshold.editor.reference.discarded",
+                    ThresholdInput.formatNumber(reference)) : null);
             field.setEnabled(false);
+        }
+    }
+
+    // The reference of the catalog is dropped when it contradicts a limit set in the profile
+    private boolean isReferenceDiscarded(Slot slot) {
+        return instance != null && ThresholdResolver.effectiveLimits(instance).stream()
+                .noneMatch(limit -> limit.side() == slot.side() && limit.level() == slot.level());
+    }
+
+    // Setting one limit can discard the inherited one next to it, or bring it back
+    private void refreshInheritedValues() {
+        if (instance == null) {
+            return;
+        }
+        updating = true;
+        try {
+            for (Map.Entry<Slot, ComboBox<Mode>> entry : modes.entrySet()) {
+                if (entry.getValue().getSelectedItem() == Mode.REFERENCE) {
+                    showValue(entry.getKey(), ThresholdSetting.INHERIT);
+                }
+            }
+        } finally {
+            updating = false;
         }
     }
 

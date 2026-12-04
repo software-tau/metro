@@ -94,11 +94,59 @@ public class ThresholdEditorPanelTest extends BasePlatformTestCase {
     public void testWarnsWhenTheErrorComesFirst() {
         final MetricInstance instance = cyclomatic();
         instance.setThreshold(Side.ABOVE, ThresholdLevel.WARNING, new ThresholdSetting.Custom(25));
+        instance.setThreshold(Side.ABOVE, ThresholdLevel.ERROR, new ThresholdSetting.Custom(20));
         final ThresholdEditorPanel editor = editor(instance);
         assertTrue(editor.isIncoherenceShown());
 
-        editor.modeBox(Side.ABOVE, ThresholdLevel.WARNING).setSelectedItem(ThresholdEditorPanel.Mode.REFERENCE);
+        editor.modeBox(Side.ABOVE, ThresholdLevel.ERROR).setSelectedItem(ThresholdEditorPanel.Mode.REFERENCE);
         assertFalse(editor.isIncoherenceShown());
+    }
+
+    // MTR-59: the reference of cyclomatic complexity is above 10 (warning) and above 20 (error)
+    public void testInheritedErrorBelowAnOwnWarningIsShownAsNotApplied() {
+        final MetricInstance instance = cyclomatic();
+        final ThresholdEditorPanel editor = editor(instance);
+        assertEquals("20", editor.valueField(Side.ABOVE, ThresholdLevel.ERROR).getText());
+        assertNull(editor.valueField(Side.ABOVE, ThresholdLevel.ERROR).getToolTipText());
+
+        editor.modeBox(Side.ABOVE, ThresholdLevel.WARNING).setSelectedItem(ThresholdEditorPanel.Mode.CUSTOM);
+        editor.valueField(Side.ABOVE, ThresholdLevel.WARNING).setText("50");
+
+        assertEquals(ThresholdEditorPanel.Mode.REFERENCE,
+                editor.modeBox(Side.ABOVE, ThresholdLevel.ERROR).getSelectedItem());
+        assertEquals("—", editor.valueField(Side.ABOVE, ThresholdLevel.ERROR).getText());
+        assertEquals(MetroBundle.message("threshold.editor.reference.discarded", "20"),
+                editor.valueField(Side.ABOVE, ThresholdLevel.ERROR).getToolTipText());
+        assertFalse(editor.isIncoherenceShown());
+        assertNull(editor.validateThresholds());
+        assertEquals(new ThresholdSetting.Custom(50), instance.getThreshold(Side.ABOVE, ThresholdLevel.WARNING));
+        assertEquals(ThresholdSetting.INHERIT, instance.getThreshold(Side.ABOVE, ThresholdLevel.ERROR));
+
+        editor.valueField(Side.ABOVE, ThresholdLevel.WARNING).setText("15");
+        assertEquals("20", editor.valueField(Side.ABOVE, ThresholdLevel.ERROR).getText());
+        assertNull(editor.valueField(Side.ABOVE, ThresholdLevel.ERROR).getToolTipText());
+    }
+
+    public void testInheritedWarningAboveAnOwnErrorIsShownAsNotApplied() {
+        final ThresholdEditorPanel editor = editor(cyclomatic());
+
+        editor.modeBox(Side.ABOVE, ThresholdLevel.ERROR).setSelectedItem(ThresholdEditorPanel.Mode.CUSTOM);
+        editor.valueField(Side.ABOVE, ThresholdLevel.ERROR).setText("5");
+
+        assertEquals("—", editor.valueField(Side.ABOVE, ThresholdLevel.WARNING).getText());
+        assertNotNull(editor.valueField(Side.ABOVE, ThresholdLevel.WARNING).getToolTipText());
+        assertFalse(editor.isIncoherenceShown());
+    }
+
+    public void testNotAppliedReferenceIsShownWhenTheMetricIsShownAgain() {
+        final MetricInstance instance = cyclomatic();
+        instance.setThreshold(Side.ABOVE, ThresholdLevel.WARNING, new ThresholdSetting.Custom(50));
+        final ThresholdEditorPanel editor = editor(instance);
+
+        assertEquals("—", editor.valueField(Side.ABOVE, ThresholdLevel.ERROR).getText());
+        editor.setMetricInstance(cyclomatic(), true);
+        assertEquals("20", editor.valueField(Side.ABOVE, ThresholdLevel.ERROR).getText());
+        assertNull(editor.valueField(Side.ABOVE, ThresholdLevel.ERROR).getToolTipText());
     }
 
     // MTR-44: the reference of cyclomatic complexity is above 10 (warning) and above 20 (error)
@@ -133,11 +181,13 @@ public class ThresholdEditorPanelTest extends BasePlatformTestCase {
         final MetricInstance instance = cyclomatic();
         final ThresholdEditorPanel editor = editor(instance);
         editor.modeBox(Side.ABOVE, ThresholdLevel.WARNING).setSelectedItem(ThresholdEditorPanel.Mode.CUSTOM);
+        editor.modeBox(Side.ABOVE, ThresholdLevel.ERROR).setSelectedItem(ThresholdEditorPanel.Mode.CUSTOM);
         editor.valueField(Side.ABOVE, ThresholdLevel.WARNING).setText("25");
         assertEquals(MetroBundle.message("threshold.editor.incoherent.above"), editor.incoherenceText());
         assertEquals(MetroBundle.message("threshold.editor.incoherent.above"), editor.validateThresholds().message);
 
         editor.valueField(Side.ABOVE, ThresholdLevel.WARNING).setText("10");
+        editor.modeBox(Side.ABOVE, ThresholdLevel.ERROR).setSelectedItem(ThresholdEditorPanel.Mode.REFERENCE);
         editor.modeBox(Side.BELOW, ThresholdLevel.WARNING).setSelectedItem(ThresholdEditorPanel.Mode.CUSTOM);
         editor.modeBox(Side.BELOW, ThresholdLevel.ERROR).setSelectedItem(ThresholdEditorPanel.Mode.CUSTOM);
         editor.valueField(Side.BELOW, ThresholdLevel.WARNING).setText("3");

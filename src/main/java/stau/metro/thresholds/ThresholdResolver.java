@@ -24,6 +24,10 @@ public final class ThresholdResolver {
     private ThresholdResolver() {
     }
 
+    /**
+     * @return the limits that apply: those of the profile and the inherited ones of the catalog that do not contradict
+     * a limit the profile sets (see {@link #withoutInvertedReferences})
+     */
     public static @NotNull List<Limit> effectiveLimits(@NotNull MetricInstance instance) {
         final Metric metric = instance.getMetric();
         final List<Limit> limits = new ArrayList<>(4);
@@ -41,7 +45,36 @@ public final class ThresholdResolver {
                 }
             }
         }
-        return List.copyOf(limits);
+        return withoutInvertedReferences(limits);
+    }
+
+    /**
+     * On each side the error must be stricter than the warning, that is, beyond it in the direction of the side. When
+     * the user sets one of the two and the one inherited from the catalog is not in its place relative to it, the
+     * inherited one is dropped: the limit the user chose rules. Two limits of the same origin are left as they are:
+     * the catalog is coherent, and the contradictions of a profile are for its editor to refuse.
+     */
+    static @NotNull List<Limit> withoutInvertedReferences(@NotNull List<Limit> limits) {
+        final List<Limit> kept = new ArrayList<>(limits);
+        for (Side side : Side.values()) {
+            final Limit warning = find(limits, side, ThresholdLevel.WARNING);
+            final Limit error = find(limits, side, ThresholdLevel.ERROR);
+            if (warning == null || error == null || warning.source() == error.source()
+                    || side.isCrossedBy(error.value(), warning.value())) {
+                continue;
+            }
+            kept.remove(warning.source() == Source.REFERENCE ? warning : error);
+        }
+        return List.copyOf(kept);
+    }
+
+    private static @Nullable Limit find(List<Limit> limits, Side side, ThresholdLevel level) {
+        for (Limit limit : limits) {
+            if (limit.side() == side && limit.level() == level) {
+                return limit;
+            }
+        }
+        return null;
     }
 
     /**
