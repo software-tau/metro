@@ -5,6 +5,7 @@ import com.intellij.openapi.progress.ProcessCanceledException;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 import org.jetbrains.annotations.Nullable;
+import stau.metro.core.Metric;
 import stau.metro.profile.MetricsProfile;
 
 import java.util.ArrayList;
@@ -24,9 +25,9 @@ public class MetricsRunnerEndTest extends BasePlatformTestCase {
         final List<String> callbacks = new ArrayList<>();
         new MetricsRunner(getProject(), scope) {
             @Override
-            public void calculateMetrics(MetricsProfile profile, MetricsRun run) {
+            public void calculateMetrics(List<Metric> metrics, MetricsRun run) {
                 if (calculation == null) {
-                    super.calculateMetrics(profile, run);
+                    super.calculateMetrics(metrics, run);
                 } else {
                     calculation.run();
                 }

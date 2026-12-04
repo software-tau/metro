@@ -32,7 +32,6 @@ import stau.metro.core.ResultSink;
 import stau.metro.core.RunAccumulator;
 import stau.metro.core.RunContext;
 import stau.metro.core.RunInput;
-import stau.metro.profile.MetricsProfile;
 import stau.metro.profile.QuickHealthCheckProfile;
 import stau.metro.run.MetricsResult;
 import stau.metro.run.MetricsRun;
@@ -199,11 +198,11 @@ public class MetricsRunBenchmark extends LightJavaCodeInsightFixtureTestCase {
         System.gc();
         final List<Metric> recorded = new ArrayList<>(metrics);
         recorded.add(traversed);
-        final MetricsProfile profile = BackgroundRun.enabledProfile("benchmark", recorded);
+        final List<Metric> enabled = MetricsRunner.enabledMetrics(BackgroundRun.enabledProfile("benchmark", recorded));
         final boolean dumb = DumbService.isDumb(getProject());
         traversed.files.clear();
         final long millis = onPooledThread(() -> new MetricsRunner(getProject(), new AnalysisScope(getProject()))
-                .calculateMetrics(profile, run));
+                .calculateMetrics(enabled, run));
         checkTraversal(++runs, dumb);
         return millis;
     }

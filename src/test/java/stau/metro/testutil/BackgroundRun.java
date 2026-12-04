@@ -48,12 +48,14 @@ public final class BackgroundRun {
     public static Future<?> start(Project project, AnalysisScope scope, MetricsProfile profile, MetricsRun run,
                                   Consumer<ProgressIndicator> indicator) {
         final CompletableFuture<Object> future = new CompletableFuture<>();
+        // read in the calling thread, as MetricsRunner.execute does in the EDT
+        final List<Metric> metrics = MetricsRunner.enabledMetrics(profile);
         ApplicationManager.getApplication().executeOnPooledThread(() -> {
             try {
                 final ProgressIndicator progress = new EmptyProgressIndicator();
                 indicator.accept(progress);
                 ProgressManager.getInstance().runProcess(
-                        () -> new MetricsRunner(project, scope).calculateMetrics(profile, run),
+                        () -> new MetricsRunner(project, scope).calculateMetrics(metrics, run),
                         progress);
                 future.complete(null);
             } catch (Throwable t) {

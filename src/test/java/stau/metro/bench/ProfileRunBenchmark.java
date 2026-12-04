@@ -127,8 +127,9 @@ public class ProfileRunBenchmark extends LightJavaCodeInsightFixtureTestCase {
         System.gc();
         final long gcBefore = gcMillis();
         final long countBefore = gcCount();
+        final List<Metric> enabled = MetricsRunner.enabledMetrics(BackgroundRun.enabledProfile("profile", metrics));
         final long millis = onPooledThread(() -> new MetricsRunner(getProject(), new AnalysisScope(getProject()))
-                .calculateMetrics(BackgroundRun.enabledProfile("profile", metrics), new MetricsRun()));
+                .calculateMetrics(enabled, new MetricsRun()));
         line("Full run (%s): %d ms; GC %d ms in %d collections", name, millis, gcMillis() - gcBefore,
                 gcCount() - countBefore);
     }

@@ -42,7 +42,7 @@ import java.util.stream.Collectors;
 ///
 /// **A run**, in the thread of the task, with the progress indicator of the task:
 ///
-/// 1. For each enabled metric, in the order of the profile: its [MetricPass] is created and the inputs the metric
+/// 1. For each metric of the run, in the order of the profile: its [MetricPass] is created and the inputs the metric
 ///    declares ([Metric#getInputs]) are computed ([MetricPass#prepare]). This is done outside any read action, so
 ///    an input may wait for indexing. A metric that fails here is left out.
 /// 2. Each pass begins ([MetricPass#begin]) in its own smart-mode read action, which waits for indexing. A metric
@@ -53,6 +53,11 @@ import java.util.stream.Collectors;
 ///    accepts, every pass processes it
 ///    ([MetricPass#processFile]) in a blocking smart-mode read action, once.
 /// 4. Each pass ends ([MetricPass#end]) in a smart-mode read action.
+///
+/// **The profile.** The metrics of a run are the ones the profile had enabled when [#execute] was called: it reads
+/// them there, in the EDT, where profiles are edited, and hands the task an unmodifiable copy. The task never reads the
+/// profile, so editing it while a run is in progress (in the profiles dialog, or when a provider of metrics comes or
+/// goes) does not change what the run calculates.
 ///
 /// The run is one thread and none of its read actions yields to a write action: a write action that is waiting
 /// starts when the file, `begin` or `end` in progress is done. The values reach the [MetricsRun] while the run goes
@@ -112,7 +117,9 @@ public class MetricsRunner {
     /// If the scope is no longer valid, no task is queued: the user is warned, [#onEnd] is called at once in the
     /// calling thread and `run` is left untouched.
     ///
-    /// @param profile the metrics to calculate: only the enabled ones
+    /// To be called in the EDT, the thread of the profiles.
+    ///
+    /// @param profile the metrics to calculate: the ones enabled now, which the task gets as a copy
     /// @param run     where the values go; the view that shows it must wait for [#onFinish]
     public final void execute(MetricsProfile profile, MetricsRun run) {
         if (!isScopeValid()) {
@@ -121,11 +128,13 @@ public class MetricsRunner {
             onEnd();
             return;
         }
+        // Read here, in the thread where the profile is edited: the task only sees this copy
+        final List<Metric> metrics = enabledMetrics(profile);
         final Task.Backgroundable task = new Task.Backgroundable(project, MetroBundle.message("ui.progress.task-title"), true) {
 
             @Override
             public void run(@NotNull ProgressIndicator indicator) {
-                calculateMetrics(profile, run);
+                calculateMetrics(metrics, run);
             }
 
             @Override
@@ -159,14 +168,26 @@ public class MetricsRunner {
         task.queue();
     }
 
+    /// The metrics a run of the profile calculates: the enabled ones, in the order of the profile. An unmodifiable
+    /// copy, which later changes of the profile do not reach; to be taken in the thread that edits the profile (the
+    /// EDT), as [#execute] does.
+    public static List<Metric> enabledMetrics(MetricsProfile profile) {
+        return profile.getMetricInstances().stream()
+                .filter(MetricInstance::isEnabled)
+                .map(MetricInstance::getMetric)
+                .toList();
+    }
+
     /// The body of the task, in the current thread, which must have a progress indicator (the task has one):
     /// the steps of a run as the class describes them, with the failure summary and the failed and partial metrics
     /// set at the end even if the run is cancelled or fails. Public for the tests; [#execute] is the entry point.
     ///
+    /// @param metrics the metrics to calculate, in order, as [#enabledMetrics] gives them
+    /// @param run     where the values go
     /// @throws com.intellij.openapi.progress.ProcessCanceledException if the run is cancelled
-    public void calculateMetrics(MetricsProfile profile, MetricsRun run) {
+    public void calculateMetrics(List<Metric> metrics, MetricsRun run) {
         try {
-            runSteps(profile, run);
+            runSteps(List.copyOf(metrics), run);
         } finally {
             // the end of a run can post method values too
             run.forgetCurrentFile();
@@ -180,11 +201,10 @@ public class MetricsRunner {
         }
     }
 
-    private void runSteps(MetricsProfile profile, MetricsRun run) {
+    private void runSteps(List<Metric> metrics, MetricsRun run) {
         final ProgressIndicator indicator = ProgressManager.getInstance().getProgressIndicator();
         // new for each run: the inputs the computations share live as long as it
         final RunContext context = new SimpleRunContext(project, scope);
-        final List<MetricInstance> metrics = profile.getMetricInstances();
         indicator.setIndeterminate(false);
         indicator.setText(MetroBundle.message("ui.progress.preparing"));
         if (!isScopeValid()) {
@@ -207,16 +227,11 @@ public class MetricsRunner {
         endPasses(passes, run, indicator);
     }
 
-    // Step 1: the passes of the enabled metrics, with their declared inputs computed, outside any read action
-    private List<MetricPass> preparePasses(List<MetricInstance> metrics, RunContext context,
-                                           ProgressIndicator indicator) {
+    // Step 1: the passes of the metrics, with their declared inputs computed, outside any read action
+    private List<MetricPass> preparePasses(List<Metric> metrics, RunContext context, ProgressIndicator indicator) {
         final List<MetricPass> prepared = new ArrayList<>(metrics.size());
-        for (MetricInstance metricInstance : metrics) {
+        for (Metric metric : metrics) {
             indicator.checkCanceled();
-            if (!metricInstance.isEnabled()) {
-                continue;
-            }
-            final Metric metric = metricInstance.getMetric();
             // created and prepared in the same isolation: a computation or an input that fails leaves only this
             // metric out
             runIsolated(metric, null, () -> {
