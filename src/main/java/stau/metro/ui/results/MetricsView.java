@@ -294,24 +294,31 @@ public final class MetricsView {
 
     // The acceptances of the project, changed in another view or on disk
     private void subscribeToBaselineChanges(final Disposable parent) {
-        project.getMessageBus().connect(parent).subscribe(BaselineListener.TOPIC, () -> {
+        project.getMessageBus().connect(parent).subscribe(BaselineListener.TOPIC, () -> inEdt(() -> {
             if (!project.isDisposed()) {
                 baselineChanged();
             }
-        });
+        }));
     }
 
     private void subscribeToProfileChanges(final Disposable parent) {
         ApplicationManager.getApplication().getMessageBus().connect(parent)
-                .subscribe(MetricsProfileRepository.PROFILE_CHANGED, name -> {
-                    if (ApplicationManager.getApplication().isDispatchThread()) {
-                        profileChanged(name);
-                    } else {
-                        // dropped if the project closes before it runs
-                        ApplicationManager.getApplication().invokeLater(() -> profileChanged(name),
-                                project.getDisposed());
-                    }
-                });
+                .subscribe(MetricsProfileRepository.PROFILE_CHANGED, name -> inEdt(() -> profileChanged(name)));
+    }
+
+    /// Runs a notice of the message bus in the EDT, where the view is touched: a profile or the acceptances read
+    /// again from disk may be announced from a background thread. Later if it came from another thread, and then
+    /// dropped if the project closed or the view was released meanwhile.
+    private void inEdt(@NotNull Runnable notice) {
+        if (ApplicationManager.getApplication().isDispatchThread()) {
+            notice.run();
+        } else {
+            ApplicationManager.getApplication().invokeLater(() -> {
+                if (!released) {
+                    notice.run();
+                }
+            }, project.getDisposed());
+        }
     }
 
     // The profile of the results was saved or reloaded: its thresholds, and the metrics it has, are shown again

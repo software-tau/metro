@@ -319,6 +319,23 @@ the plugin ZIPs (and, if a run fails, the test and verification reports) as arti
 builds the plugin for both lines and attaches the ZIP built against 262, the one that serves 2026.2 and later, to a
 draft GitHub release; it neither signs the plugin nor publishes it to JetBrains Marketplace.
 
+### Before a release
+
+The tests and the Plugin Verifier do not catch everything that JetBrains Marketplace checks: a platform notice that
+reaches the plugin on a background thread and touches the UI only fails in a real IDE. Before tagging a release, for
+each platform line:
+
+1. Start the sandbox IDE: `./gradlew runIde`, then `./gradlew runIde -PplatformLine=263`.
+2. Open (import) a Gradle project with Java or Kotlin sources that the sandbox has not seen, and wait for the import
+   and the indexing to end. The Stau Metro tool window appears.
+3. Calculate the metrics, open the Summary and the charts, accept a hot spot, and edit a threshold of the profile.
+4. Check the IDE error log (the red icon in the status bar, or **Help | Show Log**): it must show no exception from
+   Stau Metro, in particular none that says a call was made outside the EDT.
+
+A message bus listener or other platform callback that touches the UI moves to the EDT itself when the notice may
+come from another thread, and has a test that sends the notice from a background thread (for instance
+`MetricsToolWindowFactoryTest.testRootsChangedOnABackgroundThreadUpdatesTheToolWindowOnTheEdt`).
+
 Other tasks:
 
 - `./gradlew test -Pbenchmark=true` runs only the benchmark (`stau.metro.bench.MetricsRunBenchmark`) on the sources

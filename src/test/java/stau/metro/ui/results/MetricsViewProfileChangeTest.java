@@ -66,6 +66,24 @@ public class MetricsViewProfileChangeTest extends MetricsViewTestCase {
         });
     }
 
+    // MTR-104: the project profiles read again from disk are announced from a background thread
+    public void testAProfileSavedOffTheEdtRefreshesTheViewOnTheEdt() {
+        final MetricInstance cyclomatic = enabledCyclomatic(profile);
+        english(() -> {
+            showViewOf(profile, cyclomatic);
+            final JComponent root = contentManager().getContents()[0].getComponent();
+
+            cyclomatic.setThreshold(Side.ABOVE, ThresholdLevel.WARNING, new ThresholdSetting.Custom(12));
+            ResultsUpdates.offTheEdt(() -> MetricsProfileRepository.persistProfile(profile));
+            assertTrue("Nothing changed off the EDT: " + headerTooltip(root, "v(G)"),
+                    headerTooltip(root, "v(G)").contains("Warning &gt; 10 · "));
+
+            ResultsUpdates.waitForNoticesShown();
+            assertTrue(headerTooltip(root, "v(G)"),
+                    headerTooltip(root, "v(G)").contains("Warning &gt; 12 (your profile)"));
+        });
+    }
+
     public void testAnotherProfileChangingDoesNotRefreshTheView() throws IOException {
         final MetricsProfile other = repository.createEmptyProfile(repository.generateNewProfileName("view other"));
         try {

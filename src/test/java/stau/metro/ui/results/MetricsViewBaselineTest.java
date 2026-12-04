@@ -8,6 +8,9 @@ import com.intellij.openapi.ui.TestDialogManager;
 import com.intellij.testFramework.TestActionEvent;
 import org.jdom.Element;
 import stau.metro.baseline.Acceptance;
+import stau.metro.baseline.Acceptances;
+import stau.metro.baseline.BaselineListener;
+import stau.metro.baseline.BaselineXml;
 import stau.metro.baseline.ProjectBaseline;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
@@ -132,6 +135,26 @@ public class MetricsViewBaselineTest extends MetricsViewTestCase {
             // Cancel accepts nothing
             TestDialogManager.setTestInputDialog(message -> null);
             perform(item(summaryMenu(view, 0), "Accept..."));
+            assertEquals(List.of("A.warn()"), hotSpots(view));
+        });
+    }
+
+    // MTR-104: the file read again from disk off the EDT, and a notice told there, reach the Summary in the EDT
+    public void testAcceptancesChangedOffTheEdtReachTheSummaryOnTheEdt() {
+        english(() -> {
+            final MetricsView view = show(run(Map.of("A.bad()", 25.0, "A.warn()", 12.0, "A.ok()", 1.0)), false);
+            assertEquals(List.of("A.bad()", "A.warn()"), hotSpots(view));
+            final Element file = BaselineXml.write(
+                    Acceptances.NONE.with(List.of(new Acceptance(cyclomatic, "A.bad()", 25.0, null))));
+
+            ResultsUpdates.offTheEdt(() -> {
+                ProjectBaseline.getInstance(getProject()).loadState(file);
+                // a publisher that does not move to the EDT itself
+                getProject().getMessageBus().syncPublisher(BaselineListener.TOPIC).baselineChanged();
+            });
+            assertEquals("Nothing changed off the EDT", List.of("A.bad()", "A.warn()"), hotSpots(view));
+
+            ResultsUpdates.waitForNoticesShown();
             assertEquals(List.of("A.warn()"), hotSpots(view));
         });
     }
