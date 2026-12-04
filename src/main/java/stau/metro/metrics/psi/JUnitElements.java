@@ -17,8 +17,15 @@ public final class JUnitElements {
     private static final String[] TEST_ANNOTATIONS = {
             "org.junit.Test",
             "org.junit.jupiter.api.Test",
+            "org.junit.jupiter.params.ParameterizedTest",
+            "org.junit.jupiter.api.RepeatedTest",
+            "org.junit.jupiter.api.TestFactory",
+            "org.junit.jupiter.api.TestTemplate",
             "org.testng.annotations.Test",
     };
+
+    // JUnit 5 composed annotations carry this one, directly or through another annotation
+    private static final String TESTABLE = "org.junit.platform.commons.annotation.Testable";
 
     private JUnitElements() {
     }
@@ -71,6 +78,25 @@ public final class JUnitElements {
     private static boolean hasTestAnnotation(PsiMethod method) {
         for (final String annotation : TEST_ANNOTATIONS) {
             if (method.hasAnnotation(annotation)) {
+                return true;
+            }
+        }
+        final Set<PsiClass> visited = new HashSet<>();
+        for (final PsiAnnotation annotation : method.getAnnotations()) {
+            if (isTestable(annotation.resolveAnnotationType(), visited)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// Whether the annotation type is meta-annotated with `@Testable`, directly or through other annotations.
+    private static boolean isTestable(PsiClass annotationType, Set<PsiClass> visited) {
+        if (annotationType == null || !visited.add(annotationType)) {
+            return false;
+        }
+        for (final PsiAnnotation meta : annotationType.getAnnotations()) {
+            if (TESTABLE.equals(meta.getQualifiedName()) || isTestable(meta.resolveAnnotationType(), visited)) {
                 return true;
             }
         }

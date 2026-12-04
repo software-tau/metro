@@ -8,6 +8,9 @@
 
 ### Fixed
 
+- JUnit 5 `@ParameterizedTest`, `@RepeatedTest`, `@TestFactory`, `@TestTemplate` and annotations marked with
+  `@Testable` count as tests in the test metrics.
+
 ## 0.1.1 - 2026-12-01
 
 ### Changed

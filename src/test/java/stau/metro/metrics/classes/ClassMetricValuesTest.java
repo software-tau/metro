@@ -182,6 +182,57 @@ public class ClassMetricValuesTest extends MetricTestCase {
         assertEquals(1.0, values.get("MyTest"));
     }
 
+    public void testParameterizedTestIsCounted() {
+        assertJUnit5AnnotationCounts("params.ParameterizedTest", ClassMetrics.NUM_TEST_METHODS);
+    }
+
+    public void testParameterizedTestAssertionsAreCounted() {
+        assertJUnit5AnnotationCounts("params.ParameterizedTest", ClassMetrics.NUM_TEST_ASSERTS);
+    }
+
+    public void testRepeatedTestIsCounted() {
+        assertJUnit5AnnotationCounts("api.RepeatedTest", ClassMetrics.NUM_TEST_METHODS);
+    }
+
+    public void testTestFactoryIsCounted() {
+        assertJUnit5AnnotationCounts("api.TestFactory", ClassMetrics.NUM_TEST_METHODS);
+    }
+
+    public void testTestTemplateIsCounted() {
+        assertJUnit5AnnotationCounts("api.TestTemplate", ClassMetrics.NUM_TEST_METHODS);
+    }
+
+    private void assertJUnit5AnnotationCounts(String annotation, stau.metro.core.Metric metric) {
+        final int dot = annotation.indexOf('.');
+        final Map<String, Double> values = calculate(metric,
+                "package org.junit.jupiter." + annotation.substring(0, dot) + ";\npublic @interface "
+                        + annotation.substring(dot + 1) + " {}\n",
+                """
+                class MyTest {
+                    @org.junit.jupiter.%s
+                    void works(int i) { assertEquals(i, i); }
+                }
+                """.formatted(annotation));
+        assertEquals(1.0, values.get("MyTest"));
+    }
+
+    public void testAnnotationMetaAnnotatedWithTestableIsCounted() {
+        final String[] stubs = {
+                "package org.junit.platform.commons.annotation;\npublic @interface Testable {}\n",
+                "package my;\n@org.junit.platform.commons.annotation.Testable\npublic @interface Direct {}\n",
+                "package my;\n@Direct\npublic @interface Indirect {}\n",
+        };
+        final String source = """
+                class MyTest {
+                    @my.Direct void a() {}
+                    @my.Indirect void b() {}
+                    void c() {}
+                }
+                """;
+        final Map<String, Double> values = calculate(ClassMetrics.NUM_TEST_METHODS, stubs[0], stubs[1], stubs[2], source);
+        assertEquals(2.0, values.get("MyTest"));
+    }
+
     public void testCommentsOfANamedNestedClassCountOnlyForIt() {
         final Map<String, Double> values = calculate(ClassMetrics.COMMENT_LINES_OF_CODE,
                 """
