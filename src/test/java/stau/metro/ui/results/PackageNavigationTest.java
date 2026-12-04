@@ -86,6 +86,7 @@ public class PackageNavigationTest extends LightJavaCodeInsightFixtureTestCase {
             packages.setElementForMeasuredObject("p", psiPackage);
             display = new MetricsDisplay(getProject());
             display.setMetricsResults(new MetricDisplaySpecification(), run, selectedProfile());
+            ResultsUpdates.waitForShown();
         });
     }
 

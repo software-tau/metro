@@ -1,0 +1,85 @@
+package stau.metro.ui.results;
+
+import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.diagnostic.RuntimeExceptionWithAttachments;
+import com.intellij.openapi.progress.util.ProgressIndicatorBase;
+import com.intellij.openapi.progress.ProcessCanceledException;
+import com.intellij.openapi.progress.ProgressIndicator;
+import com.intellij.openapi.progress.ProgressManager;
+import stau.metro.core.MetricLevel;
+import stau.metro.hotspots.HotSpot;
+import stau.metro.profile.MetricsProfile;
+import stau.metro.run.MetricsRun;
+
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+
+public class ResultsComputationTest extends MetricsDisplayTestCase {
+
+    private static ResultsComputation.Input input(MetricsRun run, MetricsRun snapshot, boolean onlyWarnings) {
+        return new ResultsComputation.Input(run, snapshot, new MetricsProfile(selectedProfile()), onlyWarnings,
+                Map.of(MetricLevel.METHOD, new MetricTableModel.Sort("@element", true)));
+    }
+
+    private static <T> T offTheEdt(Callable<T> computation) throws Exception {
+        return ApplicationManager.getApplication().executeOnPooledThread(computation).get(10, TimeUnit.SECONDS);
+    }
+
+    // What the tabs show is never worked out in the EDT, where the tests run
+    public void testTheComputationRefusesTheEdt() {
+        assertTrue(ApplicationManager.getApplication().isDispatchThread());
+
+        assertThrows(RuntimeExceptionWithAttachments.class,
+                () -> ResultsComputation.compute(input(cyclomaticRun(23, 12, 4), null, false)));
+    }
+
+    public void testOffTheEdtItFiltersSortsAndFindsTheHotSpots() throws Exception {
+        final ResultsComputation.Output output =
+                offTheEdt(() -> ResultsComputation.compute(input(cyclomaticRun(23, 12, 4), null, true)));
+
+        final MetricTableModel.Rows methods = output.rows().get(MetricLevel.METHOD);
+        assertEquals(List.of("A.error()", "A.warning()"), methods.order());   // only warnings, by name
+        assertEquals(new MetricTableModel.Sort("@element", true), methods.sort());
+        assertEquals(MetricTableModel.Sort.WORST_FIRST, output.rows().get(MetricLevel.CLASS).sort());
+        // The Summary looks at the whole run
+        assertEquals(List.of("A.error()", "A.warning()"),
+                output.report().hotSpots().stream().map(HotSpot::element).toList());
+        assertEquals(3, output.report().elementCount());
+        assertEquals(2, output.grouped().size());
+    }
+
+    public void testWithASnapshotBothSidesKeepTheRowsWithAWarningInEither() throws Exception {
+        final ResultsComputation.Output output = offTheEdt(() -> ResultsComputation.compute(
+                input(cyclomaticRun(2, 3, 4), cyclomaticRun(23, 3, 4), true)));
+
+        final MetricTableModel.Rows methods = output.rows().get(MetricLevel.METHOD);
+        assertEquals(List.of("A.error()"), methods.order());
+        assertNotNull(methods.snapshotResults());
+        assertEquals(1, methods.snapshotResults().getMeasuredObjects().length);
+        assertTrue(output.report().hasSnapshot());
+        assertEquals(1, output.report().resolvedCount());
+    }
+
+    // A computation whose update was cancelled stops instead of running to its end
+    public void testACancelledComputationStops() throws Exception {
+        final ProgressIndicator cancelled = new ProgressIndicatorBase();
+        cancelled.start();   // started, so that running the computation under it does not start it again
+        cancelled.cancel();
+
+        // In a thread of its own, without a context that would pass the cancellation on later
+        final FutureTask<ResultsComputation.Output> computation = new FutureTask<>(
+                () -> ProgressManager.getInstance().runProcess(
+                        () -> ResultsComputation.compute(input(cyclomaticRun(23, 12, 4), null, false)), cancelled));
+        new Thread(computation, "Stau Metro cancelled computation").start();
+        try {
+            computation.get(10, TimeUnit.SECONDS);
+            fail("A cancelled computation ran to its end");
+        } catch (ExecutionException e) {
+            assertInstanceOf(e.getCause(), ProcessCanceledException.class);
+        }
+    }
+}

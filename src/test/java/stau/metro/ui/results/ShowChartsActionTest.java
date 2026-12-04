@@ -94,6 +94,7 @@ public class ShowChartsActionTest extends BasePlatformTestCase {
         run.getResults(MetricLevel.METHOD).postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "A.a()", 1.0);
         final MetricsDisplay display = new MetricsDisplay(getProject());
         display.setMetricsResults(new MetricDisplaySpecification(), run, selectedProfile());
+        ResultsUpdates.waitForShown();
         return display;
     }
 

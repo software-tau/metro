@@ -52,6 +52,7 @@ public class TableColumnLayoutTest extends BasePlatformTestCase {
         display = new MetricsDisplay(getProject());
         specification = new MetricDisplaySpecification();
         display.setMetricsResults(specification, newRun(), selectedProfile());
+        ResultsUpdates.waitForShown();
         table = display.getTable(MetricLevel.METHOD);
         layout = display.getColumnLayout(MetricLevel.METHOD);
     }
@@ -95,6 +96,7 @@ public class TableColumnLayoutTest extends BasePlatformTestCase {
 
         final List<String> errors = loggedErrors(() -> {
             display.setMetricsResults(legacy, newRun(), selectedProfile());
+            ResultsUpdates.waitForShown();
             table = display.getTable(MetricLevel.METHOD);
             layout = display.getColumnLayout(MetricLevel.METHOD);
             PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
@@ -123,6 +125,7 @@ public class TableColumnLayoutTest extends BasePlatformTestCase {
         method.setColumnWidths(new ArrayList<>(List.of(300, 61)));
 
         display.setMetricsResults(partial, newRun(), selectedProfile());
+        ResultsUpdates.waitForShown();
         table = display.getTable(MetricLevel.METHOD);
         PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
 
@@ -175,6 +178,7 @@ public class TableColumnLayoutTest extends BasePlatformTestCase {
         }
         final MetricsDisplay other = new MetricsDisplay(getProject());
         other.setMetricsResults(new MetricDisplaySpecification(), run, selectedProfile());
+        ResultsUpdates.waitForShown();
         final JTable fileTable = other.getTable(MetricLevel.FILE_TYPE);
         final MetricTableModel model = (MetricTableModel) fileTable.getModel();
         return fileTable.getColumnModel().getColumn(fileTable.convertColumnIndexToView(model.getElementColumn()))
@@ -199,6 +203,7 @@ public class TableColumnLayoutTest extends BasePlatformTestCase {
         fileTypes.setOriginalForMeasuredObject("w", wide);
         final MetricsDisplay other = new MetricsDisplay(getProject());
         other.setMetricsResults(new MetricDisplaySpecification(), run, selectedProfile());
+        ResultsUpdates.waitForShown();
         final JTable fileTable = other.getTable(MetricLevel.FILE_TYPE);
         final MetricTableModel model = (MetricTableModel) fileTable.getModel();
         final int width = fileTable.getColumnModel().getColumn(fileTable.convertColumnIndexToView(
@@ -221,6 +226,7 @@ public class TableColumnLayoutTest extends BasePlatformTestCase {
         assertEquals(dropped, saved().getColumnOrder());
 
         display.updateMetricsResults(newRun());
+        ResultsUpdates.waitForShown();
         assertEquals(dropped, shown());
     }
 
@@ -231,6 +237,7 @@ public class TableColumnLayoutTest extends BasePlatformTestCase {
         stored.getSpecification(MetricLevel.METHOD).setColumns(order, List.of(300, 61, 62, 63, 64));
 
         display.setMetricsResults(stored, newRun(), selectedProfile());
+        ResultsUpdates.waitForShown();
         table = display.getTable(MetricLevel.METHOD);
 
         assertEquals(order, shown());
@@ -239,6 +246,7 @@ public class TableColumnLayoutTest extends BasePlatformTestCase {
 
     public void testAWidthChangedAfterAnUpdateIsSaved() {
         display.updateMetricsResults(newRun());
+        ResultsUpdates.waitForShown();
 
         column("method.nbd").setWidth(123);
         PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
@@ -252,6 +260,7 @@ public class TableColumnLayoutTest extends BasePlatformTestCase {
 
         table.getColumnModel().moveColumn(4, 1);
         display.updateMetricsResults(newRun());
+        ResultsUpdates.waitForShown();
 
         assertEquals(123, savedWidth("method.nbd"));
         assertEquals(123, column("method.nbd").getPreferredWidth());

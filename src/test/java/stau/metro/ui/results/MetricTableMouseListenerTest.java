@@ -44,6 +44,7 @@ public class MetricTableMouseListenerTest extends BasePlatformTestCase {
                 .setColumnOrder(new ArrayList<>(List.of("method.loc", "@element", "method.cc")));
         final MetricsDisplay display = new MetricsDisplay(getProject());
         display.setMetricsResults(specification, run, selectedProfile());
+        ResultsUpdates.waitForShown();
         table = display.getTable(MetricLevel.METHOD);
         assertTrue(((MetricTableModel) table.getModel()).isElementColumn(1));
     }

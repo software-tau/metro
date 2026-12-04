@@ -40,6 +40,9 @@ import java.util.*;
 /// The rows sort by the saved sort column; without one that is still a column, they are in the default order, worst
 /// first: by the worst severity of their current values (error, warning, then none), the largest excess over a
 /// threshold, the number of metrics beyond one, and the name.
+///
+/// The rows of a large run take a while to sort, so [MetricsDisplay] works them out off the EDT with [#rows] and gives
+/// them to the model in the EDT with [#show]; the columns, which are few, are made there.
 class MetricTableModel extends AbstractTableModel implements MetricRows {
 
     @NonNls
@@ -85,9 +88,89 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         rebuild();
     }
 
-    void setProfile(@NotNull MetricsProfile profile) {
+    /// How the rows of a table are sorted: by the column of an id, or worst first when the id is null
+    record Sort(@Nullable String columnId, boolean ascending) {
+        static final Sort WORST_FIRST = new Sort(null, true);
+
+        /// @return the sort a table specification asks for, read in the EDT for a sort off it
+        static @NotNull Sort of(@NotNull MetricTableSpecification specification) {
+            final String id = specification.getSortColumnId();
+            return id == null ? WORST_FIRST : new Sort(id, specification.isAscending());
+        }
+    }
+
+    /// The rows of a table worked out by [#rows], in any thread: the results and the snapshot results shown, and
+    /// their elements in the order of a sort.
+    ///
+    /// @param scopeResults         the whole run of the level when the results are only some of its elements, or null
+    /// @param snapshotScopeResults the whole snapshot of the level when its results are only some of its elements, or null
+    /// @param sort                 the sort the elements are in: worst first when the one asked for is not a column
+    record Rows(@NotNull MetricsResult results, @Nullable MetricsResult snapshotResults,
+                @Nullable MetricsResult scopeResults, @Nullable MetricsResult snapshotScopeResults,
+                @NotNull List<String> order, @NotNull Sort sort) {
+    }
+
+    /// A model with rows worked out by [#rows]; it sorts them again only if its specification asks for another sort.
+    MetricTableModel(@NotNull Rows rows, @NotNull MetricLevel level,
+                     @NotNull MetricTableSpecification tableSpecification, @NotNull MetricsProfile profile) {
+        this.level = level;
+        this.tableSpecification = tableSpecification;
         this.profile = profile;
-        refresh();
+        this.results = rows.results();
+        this.icons = new ElementIcons(results, level);
+        take(rows);
+    }
+
+    /// Works out, in any thread, the rows that a model with these results and this sort has.
+    ///
+    /// @param scopeResults         the whole run of the level when the results are only some of its elements, or null
+    /// @param snapshotScopeResults the whole snapshot of the level when its results are only some of its elements, or null
+    /// @param profile              what the metrics are shown with; nothing may change it meanwhile
+    static @NotNull Rows rows(@NotNull MetricsResult results, @Nullable MetricsResult snapshotResults,
+                              @Nullable MetricsResult scopeResults, @Nullable MetricsResult snapshotScopeResults,
+                              @NotNull MetricsProfile profile, @NotNull Sort sort) {
+        final List<MetricInstance> shown = new ArrayList<>();
+        for (Metric metric : metricsOf(results, snapshotResults)) {
+            final MetricInstance instance = profile.getMetricInstance(metric);
+            if (instance != null) {
+                shown.add(instance);
+            }
+        }
+        final String id = sort.columnId();
+        final boolean isColumn = ELEMENT_ID.equals(id)
+                || shown.stream().anyMatch(instance -> instance.getMetric().getId().equals(id));
+        final Sort applied = isColumn ? sort : Sort.WORST_FIRST;
+        final List<String> order = elementsOf(results, snapshotResults);
+        sort(order, results, shown, applied);
+        return new Rows(results, snapshotResults, scopeResults, snapshotScopeResults, List.copyOf(order), applied);
+    }
+
+    /// Shows rows worked out by [#rows] with a profile. They are sorted again only if the specification asks now for
+    /// another sort, for instance after a click on a header while they were worked out.
+    void show(@NotNull Rows rows, @NotNull MetricsProfile profile) {
+        this.profile = profile;
+        results = rows.results();
+        icons = new ElementIcons(results, level);
+        take(rows);
+        fireTableStructureChanged();
+    }
+
+    private void take(Rows rows) {
+        snapshotResults = rows.snapshotResults();
+        scopeResults = rows.scopeResults();
+        snapshotScopeResults = rows.snapshotScopeResults();
+        snapshotIcons = snapshotResults == null ? null : new ElementIcons(snapshotResults, level);
+        rebuildColumns();
+        if (currentSort().equals(rows.sort())) {
+            this.rows = new ArrayList<>(rows.order());
+        } else {
+            this.rows = elementsOf(results, snapshotResults);
+            sortRows();
+        }
+    }
+
+    private Sort currentSort() {
+        return sortColumn == NO_SORT_COLUMN ? Sort.WORST_FIRST : new Sort(getColumnId(sortColumn), ascending);
     }
 
     public void changeSort(int column, boolean ascending) {
@@ -332,12 +415,15 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
     }
 
     private void rebuild() {
-        final Set<Metric> metrics = new LinkedHashSet<>(Arrays.asList(results.getMetrics()));
-        if (snapshotResults != null) {
-            metrics.addAll(Arrays.asList(snapshotResults.getMetrics()));
-        }
+        rebuildColumns();
+        rows = elementsOf(results, snapshotResults);
+        sortRows();
+    }
+
+    // The columns, in the saved order, and the sort column, from the saved one
+    private void rebuildColumns() {
         final Map<String, MetricInstance> byId = new LinkedHashMap<>();
-        metrics.stream().sorted(new MetricAbbreviationComparator()).forEach(metric -> {
+        metricsOf(results, snapshotResults).stream().sorted(new MetricAbbreviationComparator()).forEach(metric -> {
             final MetricInstance instance = profile.getMetricInstance(metric);
             if (instance != null) {
                 byId.put(metric.getId(), instance);
@@ -352,14 +438,24 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
             ordered.add(byId.get(id));
         }
         instances = ordered;
+        resolveSort();
+    }
 
+    private static Set<Metric> metricsOf(MetricsResult results, @Nullable MetricsResult snapshotResults) {
+        final Set<Metric> metrics = new LinkedHashSet<>(Arrays.asList(results.getMetrics()));
+        if (snapshotResults != null) {
+            metrics.addAll(Arrays.asList(snapshotResults.getMetrics()));
+        }
+        return metrics;
+    }
+
+    // The elements of either results, unsorted
+    private static List<String> elementsOf(MetricsResult results, @Nullable MetricsResult snapshotResults) {
         final Set<String> keys = new LinkedHashSet<>(Arrays.asList(results.getMeasuredObjects()));
         if (snapshotResults != null) {
             keys.addAll(Arrays.asList(snapshotResults.getMeasuredObjects()));
         }
-        rows = new ArrayList<>(keys);
-        resolveSort();
-        sortRows();
+        return new ArrayList<>(keys);
     }
 
     // The saved column wins by its id; without one that is still a column, the rows are in the default order
@@ -375,26 +471,33 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         }
     }
 
-    // Missing values first when ascending; rows with the same value by name, in either direction
     private void sortRows() {
+        sort(rows, results, instances.stream().filter(Objects::nonNull).toList(), currentSort());
+    }
+
+    /// Sorts the elements by a sort that is a column, or worst first. Missing values go first when ascending; elements
+    /// with the same value go by name, in either direction.
+    ///
+    /// @param shown the metrics of the columns
+    private static void sort(List<String> elements, MetricsResult results, List<MetricInstance> shown, Sort sort) {
         final Comparator<String> byName = StringUtil::naturalCompare;
-        final Comparator<String> byColumn;
-        if (sortColumn == NO_SORT_COLUMN) {
-            rows.sort(worstFirst().thenComparing(byName));
+        final String id = sort.columnId();
+        if (id == null) {
+            elements.sort(worstFirst(elements, results, shown).thenComparing(byName));
             return;
         }
-        if (isElementColumn(sortColumn)) {
-            byColumn = ascending ? byName : byName.reversed();
-            rows.sort(byColumn);
+        if (ELEMENT_ID.equals(id)) {
+            elements.sort(sort.ascending() ? byName : byName.reversed());
             return;
         }
-        final Metric metric = instances.get(sortColumn).getMetric();
+        final Metric metric = shown.stream().map(MetricInstance::getMetric)
+                .filter(candidate -> candidate.getId().equals(id)).findFirst().orElseThrow();
         Comparator<String> byValue = Comparator.comparing(row -> results.getValueForMetric(metric, row),
                 Comparator.nullsFirst(Comparator.<Double>naturalOrder()));
-        if (!ascending) {
+        if (!sort.ascending()) {
             byValue = byValue.reversed();
         }
-        rows.sort(byValue.thenComparing(byName));
+        elements.sort(byValue.thenComparing(byName));
     }
 
     // How bad a row is by its current values: a row only in the snapshot has none
@@ -403,26 +506,24 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
     }
 
     // Worst first, from the problems of each row computed once per sort
-    private Comparator<String> worstFirst() {
+    private static Comparator<String> worstFirst(List<String> rows, MetricsResult results, List<MetricInstance> shown) {
         final List<Pair<Metric, List<Limit>>> withLimits = new ArrayList<>();
-        for (MetricInstance instance : instances) {
-            if (instance != null) {
-                final List<Limit> limits = ThresholdResolver.effectiveLimits(instance);
-                if (!limits.isEmpty()) {
-                    withLimits.add(Pair.create(instance.getMetric(), limits));
-                }
+        for (MetricInstance instance : shown) {
+            final List<Limit> limits = ThresholdResolver.effectiveLimits(instance);
+            if (!limits.isEmpty()) {
+                withLimits.add(Pair.create(instance.getMetric(), limits));
             }
         }
         final Map<String, Problems> problems = new HashMap<>(rows.size());
         for (String row : rows) {
-            problems.put(row, problems(row, withLimits));
+            problems.put(row, problems(results, row, withLimits));
         }
         return Comparator.<String>comparingInt(row -> problems.get(row).severity()).reversed()
                 .thenComparing(Comparator.<String>comparingDouble(row -> problems.get(row).maxExcess()).reversed())
                 .thenComparing(Comparator.<String>comparingInt(row -> problems.get(row).count()).reversed());
     }
 
-    private Problems problems(String row, List<Pair<Metric, List<Limit>>> withLimits) {
+    private static Problems problems(MetricsResult results, String row, List<Pair<Metric, List<Limit>>> withLimits) {
         int severity = 0;
         double maxExcess = 0;
         int count = 0;

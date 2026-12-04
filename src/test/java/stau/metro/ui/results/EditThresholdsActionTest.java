@@ -110,6 +110,7 @@ public class EditThresholdsActionTest extends BasePlatformTestCase {
             final MetricInstance live = profile.getMetricInstance("method.cc");
             live.setEnabled(true);
             MetricsProfileRepository.persistProfile(profile);
+            ResultsUpdates.waitForShown();
             final MetricsView view = showResultsOf(profile);
             final EditThresholdsAction action = new EditThresholdsAction(view);
             final MetricInstance edited = new MetricInstance(live);
@@ -124,6 +125,7 @@ public class EditThresholdsActionTest extends BasePlatformTestCase {
             }, getTestRootDisposable());
 
             action.applyEdits(getProject(), profile, List.of(edited));
+            ResultsUpdates.waitForShown();
 
             assertTrue(shown.toString(), shown.stream().anyMatch(message -> message.contains(profile.getName())));
             assertEquals(ThresholdSetting.INHERIT,
@@ -172,6 +174,7 @@ public class EditThresholdsActionTest extends BasePlatformTestCase {
         run.getResults(MetricLevel.METHOD).postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "A.m()", 25);
         final MetricsView view = new MetricsView(getProject());
         view.show(run, profile, new AnalysisScope(getProject()), false);
+        ResultsUpdates.waitForShown();
         return view;
     }
 }

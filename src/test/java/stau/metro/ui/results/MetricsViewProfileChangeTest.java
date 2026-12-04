@@ -55,9 +55,11 @@ public class MetricsViewProfileChangeTest extends MetricsViewTestCase {
             // An unsaved edit that the view shows, then discarded by reloading from disk
             cyclomatic.setThreshold(Side.ABOVE, ThresholdLevel.WARNING, new ThresholdSetting.Custom(15));
             view.refreshThresholds();
+            ResultsUpdates.waitForShown();
             assertTrue(headerTooltip(root, "v(G)"),
                     headerTooltip(root, "v(G)").contains("Warning &gt; 15 (your profile)"));
             repository.reloadProfileFromStorage(profile);
+            ResultsUpdates.waitForShown();
 
             assertTrue(headerTooltip(root, "v(G)"),
                     headerTooltip(root, "v(G)").contains("Warning &gt; 12 (your profile)"));
@@ -104,8 +106,10 @@ public class MetricsViewProfileChangeTest extends MetricsViewTestCase {
         final MetricsRun run = sampleRun();
         run.setProfileName(profile.getName());
         view.show(run, profile, new AnalysisScope(getProject()), false);
+        ResultsUpdates.waitForShown();
         assertTrue(view.isSubscribedToProfileChanges());
         view.show(run, profile, new AnalysisScope(getProject()), false);
+        ResultsUpdates.waitForShown();
         assertTrue(view.isSubscribedToProfileChanges());
         assertNotNull(cyclomatic);
     }
@@ -127,12 +131,14 @@ public class MetricsViewProfileChangeTest extends MetricsViewTestCase {
         final MetricsView view = new MetricsView(getProject());
         view.show(twoMetricRun(profile.getName(), cyclomatic.getMetric(), lines.getMetric()), profile,
                 new AnalysisScope(getProject()), false);
+        ResultsUpdates.waitForShown();
         final MetricTableModel model = (MetricTableModel) view.getMetricsDisplay()
                 .getTable(MetricLevel.METHOD).getModel();
         assertEquals(2, model.getMetricInstances().length);
 
         profile.removeMetricInstance(lines.getMetric().getId());
         MetricsProfileRepository.publishProfileChanged(profile.getName());
+        ResultsUpdates.waitForShown();
 
         assertEquals(List.of(cyclomatic.getMetric()), view.getCurrentRun().getMetrics());
         assertEquals(1, model.getMetricInstances().length);
@@ -150,10 +156,12 @@ public class MetricsViewProfileChangeTest extends MetricsViewTestCase {
         run.setCalculatedMetrics(List.of(lines.getMetric()));
         final MetricsView view = new MetricsView(getProject());
         view.show(run, profile, new AnalysisScope(getProject()), false);
+        ResultsUpdates.waitForShown();
 
         english(() -> {
             enabledCyclomatic(profile);
             MetricsProfileRepository.publishProfileChanged(profile.getName());
+            ResultsUpdates.waitForShown();
             final String message = view.getMetricsDisplay().getSummaryPanel().messageText();
             assertNotNull(message);
             assertTrue(message, message.startsWith("The metrics with thresholds were not calculated"));
@@ -178,6 +186,7 @@ public class MetricsViewProfileChangeTest extends MetricsViewTestCase {
         final MetricsView view = new MetricsView(closing);
         view.show(twoMetricRun(profile.getName(), cyclomatic.getMetric(), lines.getMetric()), profile,
                 new AnalysisScope(project), false);
+        ResultsUpdates.waitForShown();
 
         profile.removeMetricInstance(lines.getMetric().getId());
         ApplicationManager.getApplication()
@@ -197,12 +206,15 @@ public class MetricsViewProfileChangeTest extends MetricsViewTestCase {
         final MetricsView view = new MetricsView(getProject());
         view.show(twoMetricRun(profile.getName(), cyclomatic.getMetric(), lines.getMetric()), profile,
                 new AnalysisScope(getProject()), false);
+        ResultsUpdates.waitForShown();
         final MetricsRun snapshot = twoMetricRun(profile.getName(), cyclomatic.getMetric(), lines.getMetric());
         view.reloadAsDiff(snapshot);
+        ResultsUpdates.waitForShown();
         assertTrue(view.hasDiffOverlay());
 
         profile.removeMetricInstance(lines.getMetric().getId());
         MetricsProfileRepository.publishProfileChanged(profile.getName());
+        ResultsUpdates.waitForShown();
 
         assertTrue(view.hasDiffOverlay());
         assertEquals(List.of(cyclomatic.getMetric()), view.getCurrentRun().getMetrics());
@@ -222,11 +234,14 @@ public class MetricsViewProfileChangeTest extends MetricsViewTestCase {
         current.getResults(MetricLevel.METHOD).postValue(cyclomatic.getMetric(), "A.m()", 3.0);
         final MetricsView view = new MetricsView(getProject());
         view.show(current, profile, new AnalysisScope(getProject()), false);
+        ResultsUpdates.waitForShown();
         view.reloadAsDiff(twoMetricRun(profile.getName(), cyclomatic.getMetric(), lines.getMetric()));
+        ResultsUpdates.waitForShown();
         assertTrue(view.hasDiffOverlay());
 
         profile.removeMetricInstance(lines.getMetric().getId());
         MetricsProfileRepository.publishProfileChanged(profile.getName());
+        ResultsUpdates.waitForShown();
 
         assertTrue(view.hasDiffOverlay());
         final MetricsRun shownSnapshot = view.getMetricsDisplay().getSnapshotRun();

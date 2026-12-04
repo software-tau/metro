@@ -61,13 +61,14 @@ public abstract class MetricsViewTestCase extends BasePlatformTestCase {
         }
     }
 
-    // Usable inside the Runnable of english(Runnable)
+    // Usable inside the Runnable of english(Runnable); the views of the profile show it once this returns
     static void persist(MetricsProfile profile) {
         try {
             MetricsProfileRepository.persistProfile(profile);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+        ResultsUpdates.waitForShown();
     }
 
     static String headerTooltip(JComponent root, String columnName) {
@@ -92,6 +93,7 @@ public abstract class MetricsViewTestCase extends BasePlatformTestCase {
         run.getResults(MetricLevel.METHOD).postValue(cyclomatic.getMetric(), "A.m()", 11.0);
         final MetricsView view = new MetricsView(getProject());
         view.show(run, profile, new AnalysisScope(getProject()), false);
+        ResultsUpdates.waitForShown();
         return view;
     }
 

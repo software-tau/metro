@@ -28,16 +28,23 @@ public class MetricsDisplayTest extends MetricsDisplayTestCase {
     public void testRefreshAfterLanguageSwitchKeepsElementColumn() {
         final MetricsDisplay display = new MetricsDisplay(getProject());
         final MetricDisplaySpecification specification = new MetricDisplaySpecification();
-        english(() -> display.setMetricsResults(specification, methodRun(), selectedProfile()));
+        english(() -> {
+            display.setMetricsResults(specification, methodRun(), selectedProfile());
+            ResultsUpdates.waitForShown();
+        });
 
         spanish(() -> {
             display.updateMetricsResults(methodRun());
+            ResultsUpdates.waitForShown();
             assertElementColumnFirst(methodTable(display));
             display.overlayWithDiff(methodRun());
+            ResultsUpdates.waitForShown();
             assertElementColumnFirst(methodTable(display));
             display.removeDiffOverlay();
+            ResultsUpdates.waitForShown();
             assertElementColumnFirst(methodTable(display));
             display.updateMetricsResultsWithDiff(methodRun());
+            ResultsUpdates.waitForShown();
             assertElementColumnFirst(methodTable(display));
         });
     }
@@ -47,12 +54,14 @@ public class MetricsDisplayTest extends MetricsDisplayTestCase {
         final MetricDisplaySpecification specification = new MetricDisplaySpecification();
         english(() -> {
             display.setMetricsResults(specification, methodRun(), selectedProfile());
+            ResultsUpdates.waitForShown();
             assertEquals("Summary", display.getTabbedPane().getTitleAt(0));
             assertEquals("Method metrics", display.getTabbedPane().getTitleAt(1));
         });
 
         spanish(() -> {
             display.updateMetricsResults(methodRun());
+            ResultsUpdates.waitForShown();
             assertEquals("Resumen", display.getTabbedPane().getTitleAt(0));
             assertEquals("Métricas de método", display.getTabbedPane().getTitleAt(1));
         });
@@ -63,6 +72,7 @@ public class MetricsDisplayTest extends MetricsDisplayTestCase {
         english(() -> {
             final MetricsDisplay display = new MetricsDisplay(getProject());
             display.setMetricsResults(specification, methodRun(), selectedProfile());
+            ResultsUpdates.waitForShown();
             methodTable(display).getColumnModel().getColumn(0).setWidth(180);
             PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
         });
@@ -70,6 +80,7 @@ public class MetricsDisplayTest extends MetricsDisplayTestCase {
         spanish(() -> {
             final MetricsDisplay display = new MetricsDisplay(getProject());
             display.setMetricsResults(specification, methodRun(), selectedProfile());
+            ResultsUpdates.waitForShown();
             final JTable table = methodTable(display);
             assertElementColumnFirst(table);
             assertEquals(180, table.getColumnModel().getColumn(0).getPreferredWidth());
@@ -147,14 +158,17 @@ public class MetricsDisplayTest extends MetricsDisplayTestCase {
         final MetricDisplaySpecification specification = new MetricDisplaySpecification();
         english(() -> {
             display.setMetricsResults(specification, cyclomaticRun(23, 12, 4), selectedProfile());
+            ResultsUpdates.waitForShown();
             assertSame(display.getSummaryPanel().getComponent(), display.getTabbedPane().getComponentAt(0));
             assertEquals(2, display.getSummaryPanel().hotSpotTable().getRowCount());
 
             display.updateMetricsResults(cyclomaticRun(5, 4, 3));
+            ResultsUpdates.waitForShown();
             assertEquals("No value exceeds the thresholds · elements: 3", display.getSummaryPanel().messageText());
         });
         spanish(() -> {
             display.updateMetricsResults(cyclomaticRun(23, 12, 4));
+            ResultsUpdates.waitForShown();
             assertEquals("Resumen", display.getTabbedPane().getTitleAt(0));
             assertEquals("Elemento", display.getSummaryPanel().hotSpotTable().getColumnName(HotSpotTableModel.ELEMENT_COLUMN));
         });
@@ -209,23 +223,28 @@ public class MetricsDisplayTest extends MetricsDisplayTestCase {
         final MetricsDisplay display = new MetricsDisplay(getProject());
         final MetricDisplaySpecification specification = new MetricDisplaySpecification();
         display.setMetricsResults(specification, cyclomaticRun(23, 12, 4), selectedProfile());
+        ResultsUpdates.waitForShown();
         display.overlayWithDiff(cyclomaticRun(4, 4, 4));
+        ResultsUpdates.waitForShown();
 
         assertEquals(7, display.getSummaryPanel().hotSpotTable().getColumnCount());
 
         display.removeDiffOverlay();
+        ResultsUpdates.waitForShown();
         assertEquals(6, display.getSummaryPanel().hotSpotTable().getColumnCount());
     }
 
     public void testInitialTabDependsOnHotSpots() {
         final MetricsDisplay withProblems = new MetricsDisplay(getProject());
         withProblems.setMetricsResults(new MetricDisplaySpecification(), cyclomaticRun(23, 12, 4), selectedProfile());
+        ResultsUpdates.waitForShown();
         withProblems.getTabbedPane().setSelectedIndex(1);
         withProblems.selectInitialTab();
         assertTrue(withProblems.isSummarySelected());
 
         final MetricsDisplay healthy = new MetricsDisplay(getProject());
         healthy.setMetricsResults(new MetricDisplaySpecification(), methodRun(), selectedProfile());
+        ResultsUpdates.waitForShown();
         healthy.selectInitialTab();
         assertFalse(healthy.isSummarySelected());
         assertEquals(1, healthy.getTabbedPane().getSelectedIndex());
@@ -235,13 +254,16 @@ public class MetricsDisplayTest extends MetricsDisplayTestCase {
         final MetricsDisplay display = new MetricsDisplay(getProject());
         final MetricDisplaySpecification specification = new MetricDisplaySpecification();
         display.setMetricsResults(specification, methodAndClassRun(), selectedProfile());
+        ResultsUpdates.waitForShown();
         final Component classTab = display.tabOf(MetricLevel.CLASS);
         display.getTabbedPane().setSelectedComponent(classTab);
 
         display.overlayWithDiff(methodAndClassRun());
+        ResultsUpdates.waitForShown();
         assertSame(classTab, display.getTabbedPane().getSelectedComponent());
 
         display.removeDiffOverlay();
+        ResultsUpdates.waitForShown();
         assertSame(classTab, display.getTabbedPane().getSelectedComponent());
     }
 
@@ -249,13 +271,16 @@ public class MetricsDisplayTest extends MetricsDisplayTestCase {
         final MetricsDisplay display = new MetricsDisplay(getProject());
         final MetricDisplaySpecification specification = new MetricDisplaySpecification();
         display.setMetricsResults(specification, methodRun(), selectedProfile());
+        ResultsUpdates.waitForShown();
         final Component methodTab = display.tabOf(MetricLevel.METHOD);
         display.getTabbedPane().setSelectedComponent(methodTab);
 
         display.overlayWithDiff(methodRun());
+        ResultsUpdates.waitForShown();
         assertSame(methodTab, display.getTabbedPane().getSelectedComponent());
 
         display.removeDiffOverlay();
+        ResultsUpdates.waitForShown();
         assertSame(methodTab, display.getTabbedPane().getSelectedComponent());
     }
 
@@ -263,10 +288,12 @@ public class MetricsDisplayTest extends MetricsDisplayTestCase {
         final MetricsDisplay display = new MetricsDisplay(getProject());
         final MetricDisplaySpecification specification = new MetricDisplaySpecification();
         display.setMetricsResults(specification, methodAndClassRun(), selectedProfile());
+        ResultsUpdates.waitForShown();
         final Component classTab = display.tabOf(MetricLevel.CLASS);
         display.getTabbedPane().setSelectedComponent(classTab);
 
         display.updateMetricsResultsWithDiff(methodAndClassRun());
+        ResultsUpdates.waitForShown();
 
         assertSame(classTab, display.getTabbedPane().getSelectedComponent());
     }
@@ -276,7 +303,10 @@ public class MetricsDisplayTest extends MetricsDisplayTestCase {
         final MetricsRun run = cyclomaticRun(23, 12, 4);
         // no thresholds in the catalog: A is no hot spot
         run.getResults(MetricLevel.CLASS).postValue(ClassMetrics.PERCENT_METHODS_JAVADOCED, "A", 0.5);
-        english(() -> display.setMetricsResults(new MetricDisplaySpecification(), run, selectedProfile()));
+        english(() -> {
+            display.setMetricsResults(new MetricDisplaySpecification(), run, selectedProfile());
+            ResultsUpdates.waitForShown();
+        });
 
         final HotSpotTable table = display.getSummaryPanel().hotSpotTable();
         assertEquals(1, table.getRowCount());                                  // A, collapsed
@@ -291,6 +321,7 @@ public class MetricsDisplayTest extends MetricsDisplayTestCase {
     public void testShowInTableFromTheSummarySelectsTheRow() {
         final MetricsDisplay display = new MetricsDisplay(getProject());
         display.setMetricsResults(new MetricDisplaySpecification(), cyclomaticRun(23, 12, 4), selectedProfile());
+        ResultsUpdates.waitForShown();
 
         assertTrue(display.getSummaryPanel().hotSpotTable().showInTable(0));
 
@@ -305,6 +336,7 @@ public class MetricsDisplayTest extends MetricsDisplayTestCase {
     public void testEveryRowHasAnElementAndTheFooterDoesNotNavigate() {
         final MetricsDisplay display = new MetricsDisplay(getProject());
         display.setMetricsResults(new MetricDisplaySpecification(), cyclomaticRun(23, 12, 4), selectedProfile());
+        ResultsUpdates.waitForShown();
 
         final ResultsTable table = display.getTable(MetricLevel.METHOD);
         assertEquals(3, table.getRowCount());
@@ -322,9 +354,12 @@ public class MetricsDisplayTest extends MetricsDisplayTestCase {
                 .setColumnOrder(new ArrayList<>(List.of("class.javadoc-method-coverage", "@element")));
 
         display.setMetricsResults(specification, methodRun(), selectedProfile());
+        ResultsUpdates.waitForShown();
         display.overlayWithDiff(methodAndClassRun());
+        ResultsUpdates.waitForShown();
 
         display.updateMetricsResultsWithDiff(methodRun());
+        ResultsUpdates.waitForShown();
     }
 
     // U4: Update shows the tab of a level that was empty in the first calculation, in its usual place
@@ -335,9 +370,11 @@ public class MetricsDisplayTest extends MetricsDisplayTestCase {
         classesOnly.getResults(MetricLevel.CLASS)
                 .postValue(ClassMetrics.PERCENT_METHODS_JAVADOCED, "A", 0.5);
         display.setMetricsResults(specification, classesOnly, selectedProfile());
+        ResultsUpdates.waitForShown();
         assertEquals(-1, tabOf(display, MetricLevel.METHOD));
 
         display.updateMetricsResults(methodAndClassRun());
+        ResultsUpdates.waitForShown();
 
         assertEquals(1, tabOf(display, MetricLevel.METHOD));
         assertEquals(2, tabOf(display, MetricLevel.CLASS));
@@ -371,6 +408,7 @@ public class MetricsDisplayTest extends MetricsDisplayTestCase {
         final List<String> states = new ArrayList<>();
 
         display.setMetricsResults(specification, cyclomaticRun(23, 12, 4), selectedProfile());
+        ResultsUpdates.waitForShown();
         states.add(state("show", display));
 
         final MetricsRun snapshot = new MetricsRun();
@@ -379,9 +417,11 @@ public class MetricsDisplayTest extends MetricsDisplayTestCase {
         snapshotMethods.postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "A.gone()", 30.0);
         snapshotMethods.postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "A.fine()", 1.0);
         display.overlayWithDiff(snapshot);
+        ResultsUpdates.waitForShown();
         states.add(state("overlay", display));
 
         display.removeDiffOverlay();
+        ResultsUpdates.waitForShown();
         states.add(state("remove", display));
 
         final MetricsRun next = new MetricsRun();
@@ -391,12 +431,15 @@ public class MetricsDisplayTest extends MetricsDisplayTestCase {
         nextMethods.postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "A.new()", 1.0);
         nextMethods.postValue(MethodMetrics.LINES_OF_CODE, "A.locOnly()", 3.0);
         display.updateMetricsResultsWithDiff(next);
+        ResultsUpdates.waitForShown();
         states.add(state("updateWithDiff", display));
 
         display.retainMetrics(metric -> metric != MethodMetrics.LINES_OF_CODE);
+        ResultsUpdates.waitForShown();
         states.add(state("retain", display));
 
         display.updateMetricsResults(cyclomaticRun(23, 12, 4));
+        ResultsUpdates.waitForShown();
         states.add(state("update", display));
         return states;
     }
@@ -429,6 +472,7 @@ public class MetricsDisplayTest extends MetricsDisplayTestCase {
     public void testAStructureChangeOfTheModelKeepsTheRenderers() {
         final MetricsDisplay display = new MetricsDisplay(getProject());
         display.setMetricsResults(new MetricDisplaySpecification(), aspectsRun(), selectedProfile());
+        ResultsUpdates.waitForShown();
         final JTable table = display.getTable(MetricLevel.METHOD);
         final MetricTableModel model = (MetricTableModel) table.getModel();
 
@@ -446,8 +490,11 @@ public class MetricsDisplayTest extends MetricsDisplayTestCase {
                 .setColumnOrder(new ArrayList<>(List.of("class.javadoc-method-coverage", "@element")));
 
         display.setMetricsResults(specification, methodRun(), selectedProfile());
+        ResultsUpdates.waitForShown();
         display.overlayWithDiff(methodAndClassRun());
+        ResultsUpdates.waitForShown();
         display.removeDiffOverlay();
+        ResultsUpdates.waitForShown();
 
         assertEquals(-1, tabOf(display, MetricLevel.CLASS));
     }
@@ -455,8 +502,10 @@ public class MetricsDisplayTest extends MetricsDisplayTestCase {
     public void testATabThatAnUpdateLeftEmptyStaysEnabled() {
         final MetricsDisplay display = new MetricsDisplay(getProject());
         display.setMetricsResults(new MetricDisplaySpecification(), methodAndClassRun(), selectedProfile());
+        ResultsUpdates.waitForShown();
 
         display.updateMetricsResults(methodRun());   // no class results any more
+        ResultsUpdates.waitForShown();
 
         final JTabbedPane tabs = display.getTabbedPane();
         final int classTab = tabOf(display, MetricLevel.CLASS);
@@ -464,9 +513,11 @@ public class MetricsDisplayTest extends MetricsDisplayTestCase {
         assertNull(tabs.getToolTipTextAt(classTab));
     }
 
-    public void testTheResultsAreOnlyTheTabs() {
+    public void testTheResultsAreOnlyTheTabsUnderTheirLoadingState() {
         final MetricsDisplay display = new MetricsDisplay(getProject());
-        assertSame(display.getTabbedPane(), display.getComponent());
+        final JLayer<?> layer = assertInstanceOf(display.getComponent(), JLayer.class);
+        assertSame(display.getTabbedPane(), layer.getView());
+        assertSame(display.getUpdatingLayer(), layer.getUI());
     }
 
     // The view column of v(G) in the table of methods
@@ -487,16 +538,19 @@ public class MetricsDisplayTest extends MetricsDisplayTestCase {
         assertFalse(footer.getPane().isVisible());                       // before any results
 
         display.setMetricsResults(new MetricDisplaySpecification(), cyclomaticRun(23, 12, 4), selectedProfile());
+        ResultsUpdates.waitForShown();
         assertEquals(3, display.getTable(MetricLevel.METHOD).getRowCount());
         assertEquals(2, footer.getRowCount());
         assertTrue(footer.getPane().isVisible());
 
         display.updateMetricsResults(methodRun());                       // a single method
+        ResultsUpdates.waitForShown();
         assertEquals(1, display.getTable(MetricLevel.METHOD).getRowCount());
         assertFalse(footer.getPane().isVisible());
 
         display.setShowOnlyWarnings(true);
         display.updateMetricsResults(methodRun());                       // nothing beyond a threshold: no rows
+        ResultsUpdates.waitForShown();
         assertEquals(0, display.getTable(MetricLevel.METHOD).getRowCount());
         assertFalse(footer.getPane().isVisible());
         assertEquals(1, tabOf(display, MetricLevel.METHOD));             // the tab stays
@@ -505,6 +559,7 @@ public class MetricsDisplayTest extends MetricsDisplayTestCase {
     public void testTheFooterAddsUpTheWholeRunWhateverRowsAreShown() {
         final MetricsDisplay display = new MetricsDisplay(getProject());
         display.setMetricsResults(new MetricDisplaySpecification(), cyclomaticRun(23, 12, 4), selectedProfile());
+        ResultsUpdates.waitForShown();
         final ResultsFooter footer = display.getFooter(MetricLevel.METHOD);
         final int c = cyclomaticColumn(display);
         assertEquals(39.0, footer.getValueAt(ResultsFooter.TOTAL_ROW, c));
@@ -512,6 +567,7 @@ public class MetricsDisplayTest extends MetricsDisplayTestCase {
 
         display.setShowOnlyWarnings(true);
         display.updateMetricsResults(cyclomaticRun(23, 12, 4));          // A.error() and A.warning() stay
+        ResultsUpdates.waitForShown();
         assertEquals(2, display.getTable(MetricLevel.METHOD).getRowCount());
         assertEquals(39.0, footer.getValueAt(ResultsFooter.TOTAL_ROW, c));   // MTR-40: of the whole run still
         assertEquals(13.0, footer.getValueAt(ResultsFooter.AVERAGE_ROW, c));
@@ -520,7 +576,9 @@ public class MetricsDisplayTest extends MetricsDisplayTestCase {
     public void testANewCalculationGivesTheFooterTheNewModel() {
         final MetricsDisplay display = new MetricsDisplay(getProject());
         display.setMetricsResults(new MetricDisplaySpecification(), cyclomaticRun(23, 12, 4), selectedProfile());
+        ResultsUpdates.waitForShown();
         display.setMetricsResults(new MetricDisplaySpecification(), cyclomaticRun(2, 12, 30), selectedProfile());
+        ResultsUpdates.waitForShown();
         final ResultsFooter footer = display.getFooter(MetricLevel.METHOD);
 
         assertEquals(44.0, footer.getValueAt(ResultsFooter.TOTAL_ROW, cyclomaticColumn(display)));
@@ -530,6 +588,7 @@ public class MetricsDisplayTest extends MetricsDisplayTestCase {
     public void testSortingLeavesTheFooterAlone() {
         final MetricsDisplay display = new MetricsDisplay(getProject());
         display.setMetricsResults(new MetricDisplaySpecification(), cyclomaticRun(23, 12, 4), selectedProfile());
+        ResultsUpdates.waitForShown();
         final ResultsTable table = display.getTable(MetricLevel.METHOD);
         final ResultsFooter footer = display.getFooter(MetricLevel.METHOD);
         final int c = cyclomaticColumn(display);
@@ -546,6 +605,7 @@ public class MetricsDisplayTest extends MetricsDisplayTestCase {
     public void testTheTabOfALevelHoldsTheTableAndItsFooter() {
         final MetricsDisplay display = new MetricsDisplay(getProject());
         display.setMetricsResults(new MetricDisplaySpecification(), methodAndClassRun(), selectedProfile());
+        ResultsUpdates.waitForShown();
 
         final JComponent tab = display.tabOf(MetricLevel.CLASS);
         assertSame(tab, display.getTabbedPane().getComponentAt(2));
@@ -556,6 +616,7 @@ public class MetricsDisplayTest extends MetricsDisplayTestCase {
     public void testTheSelectedLevelIsTheOneOfTheSelectedTab() {
         final MetricsDisplay display = new MetricsDisplay(getProject());
         display.setMetricsResults(new MetricDisplaySpecification(), methodAndClassRun(), selectedProfile());
+        ResultsUpdates.waitForShown();
 
         display.getTabbedPane().setSelectedComponent(display.tabOf(MetricLevel.CLASS));
         assertEquals(MetricLevel.CLASS, display.getSelectedLevel());

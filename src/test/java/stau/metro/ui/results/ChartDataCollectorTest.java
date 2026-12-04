@@ -79,6 +79,7 @@ public class ChartDataCollectorTest extends BasePlatformTestCase {
             final MetricsDisplay display = new MetricsDisplay(getProject());
             display.setMetricsResults(new MetricDisplaySpecification(),
                     run(cc, "A.ok()", 4.0, "A.warning()", 12.0, "A.error()", 23.0), selectedProfile());
+            ResultsUpdates.waitForShown();
             final MetricTableModel model = (MetricTableModel) onlyTable(display).getModel();
 
             final ChartData data = ChartDataCollector.collect(model, columnOf(model, cc.getAbbreviation()));
@@ -103,6 +104,7 @@ public class ChartDataCollectorTest extends BasePlatformTestCase {
             final MetricsDisplay display = new MetricsDisplay(getProject());
             display.setMetricsResults(new MetricDisplaySpecification(), run(loc, "A.a()", 3.0, "A.b()", 40.0),
                     selectedProfile());
+            ResultsUpdates.waitForShown();
             final MetricTableModel model = (MetricTableModel) onlyTable(display).getModel();
 
             final ChartData data = ChartDataCollector.collect(model, columnOf(model, loc.getAbbreviation()));
@@ -118,7 +120,9 @@ public class ChartDataCollectorTest extends BasePlatformTestCase {
             final MetricsDisplay display = new MetricsDisplay(getProject());
             final MetricDisplaySpecification specification = new MetricDisplaySpecification();
             display.setMetricsResults(specification, run(cc, "A.kept()", 12.0, "A.new()", 30.0), selectedProfile());
+            ResultsUpdates.waitForShown();
             display.overlayWithDiff(run(cc, "A.kept()", 4.0, "A.gone()", 25.0));
+            ResultsUpdates.waitForShown();
             final MetricTableModel model = (MetricTableModel) onlyTable(display).getModel();
 
             final ChartData data = ChartDataCollector.collect(model, columnOf(model, cc.getAbbreviation()));
@@ -150,7 +154,9 @@ public class ChartDataCollectorTest extends BasePlatformTestCase {
             current.getResults(MetricLevel.METHOD).postValue(nbd, "A.a()", 4.0);
             final MetricsDisplay display = new MetricsDisplay(getProject());
             display.setMetricsResults(specification, current, selectedProfile());
+            ResultsUpdates.waitForShown();
             display.overlayWithDiff(run(cc, "A.a()", 4.0));
+            ResultsUpdates.waitForShown();
             MetricTableModel model = (MetricTableModel) onlyTable(display).getModel();
 
             assertTrue(ChartDataCollector.collect(model, columnOf(model, cc.getAbbreviation())).hasSnapshot());
@@ -164,7 +170,9 @@ public class ChartDataCollectorTest extends BasePlatformTestCase {
             snapshot.getResults(MetricLevel.METHOD).postValue(nbd, "A.a()", 2.0);
             final MetricsDisplay other = new MetricsDisplay(getProject());
             other.setMetricsResults(specification, run(cc, "A.a()", 12.0), selectedProfile());
+            ResultsUpdates.waitForShown();
             other.overlayWithDiff(snapshot);
+            ResultsUpdates.waitForShown();
             model = (MetricTableModel) onlyTable(other).getModel();
 
             final ChartData onlyBefore = ChartDataCollector.collect(model, columnOf(model, nbd.getAbbreviation()));
@@ -179,6 +187,7 @@ public class ChartDataCollectorTest extends BasePlatformTestCase {
             final MetricsDisplay display = new MetricsDisplay(getProject());
             display.setMetricsResults(new MetricDisplaySpecification(),
                     run(cc, "A.ok()", 3.0, "A.big()", 25.0, "A.inf()", Double.POSITIVE_INFINITY), selectedProfile());
+            ResultsUpdates.waitForShown();
             final MetricTableModel model = (MetricTableModel) onlyTable(display).getModel();
 
             final ChartData data = ChartDataCollector.collect(model, columnOf(model, cc.getAbbreviation()));
@@ -195,6 +204,7 @@ public class ChartDataCollectorTest extends BasePlatformTestCase {
         final MetricDefinition cloc = ProjectMetrics.COMMENT_LINES_OF_CODE;
         final MetricsDisplay display = new MetricsDisplay(getProject());
         display.setMetricsResults(new MetricDisplaySpecification(), run(cloc, "project", 1200.0), selectedProfile());
+        ResultsUpdates.waitForShown();
         final MetricTableModel model = (MetricTableModel) onlyTable(display).getModel();
 
         final ChartData data = ChartDataCollector.collect(model, columnOf(model, cloc.getAbbreviation()));

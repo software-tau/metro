@@ -69,8 +69,8 @@ final class SummaryPanel {
     private final Map<MetricLevel, LevelLink> links = new EnumMap<>(MetricLevel.class);
     private @Nullable MetricLevel chosenLevel = null;
     private List<HotSpot> hotSpots = List.of();
-    // The classes and interfaces of the run, by key: where the methods nest while no level is chosen
-    private Map<String, MetricLevel> types = Map.of();
+    // All the hot spots, with the methods under their class: what is shown while no level is chosen
+    private List<HotSpotGroup> grouped = List.of();
     private boolean snapshot = false;
     private final HotSpotTable hotSpotTable;
     private final JBLabel message = new JBLabel("", SwingConstants.CENTER);
@@ -124,20 +124,20 @@ final class SummaryPanel {
 
     /** @param types the classes and interfaces of the run, by key: where the methods nest while no level is chosen */
     void show(@NotNull HotSpotReport report, @NotNull Map<String, MetricLevel> types) {
-        show(report, types, List.of());
+        show(report, HotSpotGroups.group(report.hotSpots(), types), List.of());
     }
 
     /**
-     * @param types   the classes and interfaces of the run, by key: where the methods nest while no level is chosen
+     * @param grouped the hot spots of the report with the methods under their class, as {@link HotSpotGroups#group}
+     *                gives them with the classes and interfaces of the run; worked out beforehand, off the EDT
      * @param notices the lines that name the failed and partial metrics, in plain text; none hides the notice
      */
-    void show(@NotNull HotSpotReport report, @NotNull Map<String, MetricLevel> types,
-              @NotNull List<String> notices) {
+    void show(@NotNull HotSpotReport report, @NotNull List<HotSpotGroup> grouped, @NotNull List<String> notices) {
         // removeAll takes the focused component out of the hierarchy
         final Component focused = message.isFocusOwner() ? message
                 : hotSpotTable.isFocusOwner() ? hotSpotTable : null;
         hotSpots = report.hotSpots();
-        this.types = types;
+        this.grouped = grouped;
         snapshot = report.hasSnapshot();
         this.notices = List.copyOf(notices);
         root.removeAll();
@@ -267,7 +267,7 @@ final class SummaryPanel {
 
     // All the hot spots, with the methods under their class, or those of the chosen level, flat, in the same order
     private List<HotSpotGroup> shownGroups() {
-        return chosenLevel == null ? HotSpotGroups.group(hotSpots, types)
+        return chosenLevel == null ? grouped
                 : HotSpotGroups.group(hotSpots.stream().filter(hotSpot -> hotSpot.level() == chosenLevel).toList(),
                 Map.of());
     }

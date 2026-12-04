@@ -14,6 +14,7 @@ import stau.metro.run.MetricsRun;
 import stau.metro.settings.StauMetroConfig;
 import stau.metro.testutil.MetricTestCase;
 import stau.metro.ui.results.MetricsView;
+import stau.metro.ui.results.ResultsUpdates;
 import stau.metro.ui.results.ResultsToolWindow;
 
 import java.util.List;
@@ -123,6 +124,7 @@ public class ProjectMetricsActionTest extends MetricTestCase {
     private void analyze() {
         new ProjectMetricsAction().analyze(getProject(), new AnalysisScope(getProject()));
         PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+        ResultsUpdates.waitForShown();
     }
 
     private int contents() {

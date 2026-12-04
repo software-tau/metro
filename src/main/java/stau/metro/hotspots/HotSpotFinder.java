@@ -1,5 +1,6 @@
 package stau.metro.hotspots;
 
+import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.util.text.StringUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -141,6 +142,7 @@ public final class HotSpotFinder {
                     continue;
                 }
                 withThresholds.add(metric);
+                ProgressManager.checkCanceled();   // off the EDT, the results window may no longer want it
                 for (String element : elements) {
                     final Double value = results.getValueForMetric(metric, element);
                     final Assessment assessment = ThresholdResolver.assess(limits, value);

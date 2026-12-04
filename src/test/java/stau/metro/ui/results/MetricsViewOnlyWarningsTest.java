@@ -31,12 +31,15 @@ public class MetricsViewOnlyWarningsTest extends MetricsViewTestCase {
         final MetricsView view = new MetricsView(getProject());
         final JTable table = view.getMetricsDisplay().getTable(MetricLevel.METHOD);
         view.show(runs.get(), profile, new AnalysisScope(getProject()), true);
+        ResultsUpdates.waitForShown();
         assertEquals(1, table.getModel().getRowCount());
 
         view.update(runs.get());
+        ResultsUpdates.waitForShown();
         assertEquals(1, table.getModel().getRowCount());
 
         view.updateWithDiff(runs.get());
+        ResultsUpdates.waitForShown();
         assertEquals(1, table.getModel().getRowCount());
     }
 
@@ -117,10 +120,12 @@ public class MetricsViewOnlyWarningsTest extends MetricsViewTestCase {
         final MetricsView view = new MetricsView(getProject());
         view.show(badAndOkRun(profile.getName(), cyclomatic.getMetric()), profile,
                 new AnalysisScope(getProject()), true);
+        ResultsUpdates.waitForShown();
         assertEquals(1, shownMethods(view));
 
         cyclomatic.setThreshold(Side.ABOVE, ThresholdLevel.WARNING, new ThresholdSetting.Custom(0.5));
         view.refreshThresholds();
+        ResultsUpdates.waitForShown();
 
         assertEquals(2, shownMethods(view));
     }
@@ -133,6 +138,7 @@ public class MetricsViewOnlyWarningsTest extends MetricsViewTestCase {
         final MetricsView view = new MetricsView(getProject());
         view.show(badAndOkRun(profile.getName(), cyclomatic.getMetric()), profile,
                 new AnalysisScope(getProject()), true);
+        ResultsUpdates.waitForShown();
         assertEquals(0, shownMethods(view));
 
         cyclomatic.setThreshold(Side.ABOVE, ThresholdLevel.WARNING, new ThresholdSetting.Custom(0.5));
@@ -148,6 +154,7 @@ public class MetricsViewOnlyWarningsTest extends MetricsViewTestCase {
             final MetricsView view = new MetricsView(getProject());
             view.show(badAndOkRun(profile.getName(), cyclomatic.getMetric()), profile,
                     new AnalysisScope(getProject()), true);
+            ResultsUpdates.waitForShown();
             assertEquals(1, shownMethods(view));
 
             // CreateSnapshotAction and ExportAction write getCurrentRun()
@@ -163,11 +170,14 @@ public class MetricsViewOnlyWarningsTest extends MetricsViewTestCase {
         final MetricsView view = new MetricsView(getProject());
         view.show(badAndOkRun(profile.getName(), cyclomatic.getMetric()), profile,
                 new AnalysisScope(getProject()), true);
+        ResultsUpdates.waitForShown();
 
         view.update(badAndOkRun(profile.getName(), cyclomatic.getMetric()));
+        ResultsUpdates.waitForShown();
         assertEquals(2, runMethods(view.getCurrentRun()));
 
         view.updateWithDiff(badAndOkRun(profile.getName(), cyclomatic.getMetric()));
+        ResultsUpdates.waitForShown();
         assertEquals(2, runMethods(view.getCurrentRun()));
         final MetricsRun snapshot = view.getMetricsDisplay().getSnapshotRun();
         assertNotNull(snapshot);
@@ -210,14 +220,19 @@ public class MetricsViewOnlyWarningsTest extends MetricsViewTestCase {
 
         final MetricsView diffView = new MetricsView(getProject());
         diffView.show(runOf(profile.getName(), metric, 5, 15), profile, new AnalysisScope(getProject()), true);
+        ResultsUpdates.waitForShown();
         diffView.updateWithDiff(runOf(profile.getName(), metric, 12, 8));
+        ResultsUpdates.waitForShown();
         assertEquals(expected, shownPairs(diffView));
 
         final MetricsView overlayView = new MetricsView(getProject());
         overlayView.show(runOf(profile.getName(), metric, 12, 8), profile, new AnalysisScope(getProject()), true);
+        ResultsUpdates.waitForShown();
         overlayView.reloadAsDiff(runOf(profile.getName(), metric, 5, 15));
+        ResultsUpdates.waitForShown();
         assertEquals(expected, shownPairs(overlayView));
         overlayView.update(runOf(profile.getName(), metric, 12, 8));
+        ResultsUpdates.waitForShown();
         assertEquals(expected, shownPairs(overlayView));
     }
 
@@ -239,15 +254,18 @@ public class MetricsViewOnlyWarningsTest extends MetricsViewTestCase {
             final JTable table = view.getMetricsDisplay().getTable(MetricLevel.METHOD);
             view.show(badAndOkRun(profile.getName(), cyclomatic.getMetric()), profile,
                     new AnalysisScope(getProject()), false);
+            ResultsUpdates.waitForShown();
             assertEquals(2, table.getModel().getRowCount());   // two methods
 
             view.setShowOnlyWarnings(true);
+            ResultsUpdates.waitForShown();
             assertEquals(1, table.getModel().getRowCount());
             assertTrue(view.isShowOnlyWarnings());
             assertTrue(StauMetroConfig.getInstance().isShowOnlyWarnings());
             assertEquals(2, runMethods(view.getCurrentRun()));   // the whole run is kept
 
             view.setShowOnlyWarnings(false);
+            ResultsUpdates.waitForShown();
             assertEquals(2, table.getModel().getRowCount());
             assertFalse(view.isShowOnlyWarnings());
             assertFalse(StauMetroConfig.getInstance().isShowOnlyWarnings());
@@ -261,9 +279,12 @@ public class MetricsViewOnlyWarningsTest extends MetricsViewTestCase {
             final JTable table = view.getMetricsDisplay().getTable(MetricLevel.METHOD);
             view.show(badAndOkRun(profile.getName(), cyclomatic.getMetric()), profile,
                     new AnalysisScope(getProject()), false);
+            ResultsUpdates.waitForShown();
             view.updateWithDiff(badAndOkRun(profile.getName(), cyclomatic.getMetric()));
+            ResultsUpdates.waitForShown();
 
             view.setShowOnlyWarnings(true);
+            ResultsUpdates.waitForShown();
 
             assertTrue(view.hasDiffOverlay());
             assertEquals(1, table.getModel().getRowCount());
@@ -281,10 +302,12 @@ public class MetricsViewOnlyWarningsTest extends MetricsViewTestCase {
             final MetricsDisplay display = view.getMetricsDisplay();
             final JTable table = display.getTable(MetricLevel.METHOD);
             view.show(run, profile, new AnalysisScope(getProject()), false);
+            ResultsUpdates.waitForShown();
             final String message = display.getSummaryPanel().messageText();
             final String global = display.getSummaryPanel().globalLineText();
 
             view.setShowOnlyWarnings(true);
+            ResultsUpdates.waitForShown();
 
             assertEquals(0, table.getModel().getRowCount());
             assertTrue(MetricsDisplayTestCase.tabOf(display, MetricLevel.METHOD) >= 0);   // the tab stays
@@ -299,13 +322,17 @@ public class MetricsViewOnlyWarningsTest extends MetricsViewTestCase {
             final ToggleOnlyWarningsAction action = new ToggleOnlyWarningsAction(view);
             final AnActionEvent event = TestActionEvent.createTestEvent(action);
             view.setShowOnlyWarnings(false);
+            ResultsUpdates.waitForShown();
             assertFalse(action.isSelected(event));
             view.setShowOnlyWarnings(true);
+            ResultsUpdates.waitForShown();
             assertTrue(action.isSelected(event));
 
             action.setSelected(event, false);
+            ResultsUpdates.waitForShown();
             assertFalse(view.isShowOnlyWarnings());
             action.setSelected(event, true);
+            ResultsUpdates.waitForShown();
             assertTrue(view.isShowOnlyWarnings());
         });
     }

@@ -41,6 +41,7 @@ public class MetricsViewTest extends MetricsViewTestCase {
         final MetricsView view = StauLocale.withOverride(Locale.ENGLISH, () -> {
             final MetricsView created = new MetricsView(getProject());
             created.show(sampleRun(), new MetricsProfile("p", List.of()), scope, false);
+            ResultsUpdates.waitForShown();
             return created;
         });
         assertTrue(contentManager().getContents()[0].getDisplayName(),
@@ -48,6 +49,7 @@ public class MetricsViewTest extends MetricsViewTestCase {
 
         spanish(() -> {
             view.update(sampleRun());
+            ResultsUpdates.waitForShown();
         });
         assertTrue(contentManager().getContents()[0].getDisplayName(),
                 contentManager().getContents()[0].getDisplayName().startsWith("Perfil: p · "));
@@ -58,11 +60,14 @@ public class MetricsViewTest extends MetricsViewTestCase {
         english(() -> {
             final MetricsView view = new MetricsView(getProject());
             view.show(sampleRun(), new MetricsProfile("p", List.of()), new AnalysisScope(getProject()), false);
+            ResultsUpdates.waitForShown();
             final MetricsRun snapshot = sampleRun();
             snapshot.setTimestamp(new TimeStamp("Sat, 14 Nov 2026 12:00:00 UTC"));
             view.reloadAsDiff(snapshot);
+            ResultsUpdates.waitForShown();
 
             view.update(sampleRun());
+            ResultsUpdates.waitForShown();
 
             final String title = contentManager().getContents()[0].getDisplayName();
             assertTrue(title, title.contains(" · Snapshot from: Sat, 14 Nov 2026 ") && title.contains(" · Run at: "));
@@ -76,6 +81,7 @@ public class MetricsViewTest extends MetricsViewTestCase {
             run.setTimestamp(new TimeStamp("Sat, 14 Nov 2026 12:00:00 UTC"));
             new MetricsView(getProject()).show(run, new MetricsProfile("p", List.of()),
                     new AnalysisScope(getProject()), false);
+            ResultsUpdates.waitForShown();
             final String title = contentManager().getContents()[0].getDisplayName();
             assertTrue(title, title.contains(" · Ejecuci\u00f3n: s\u00e1b, 14 nov 2026 "));
         });
@@ -88,6 +94,7 @@ public class MetricsViewTest extends MetricsViewTestCase {
             run.record(ProjectMetrics.LINES_OF_CODE, getProject(), 10.0);
             final MetricsView view = new MetricsView(getProject());
             view.show(run, new MetricsProfile("p", List.of()), new AnalysisScope(getProject()), false);
+            ResultsUpdates.waitForShown();
             final MetricTableModel model = (MetricTableModel) view.getMetricsDisplay()
                     .getTable(MetricLevel.PROJECT).getModel();
 
@@ -115,6 +122,7 @@ public class MetricsViewTest extends MetricsViewTestCase {
     public void testUpdatesAreDisabledWhileTheViewIsCalculating() {
         final MetricsView view = new MetricsView(getProject());
         view.show(sampleRun(), new MetricsProfile("p", List.of()), new AnalysisScope(getProject()), false);
+        ResultsUpdates.waitForShown();
         final AnAction update = new UpdateMetricsViewAction(view, getProject());
         final AnAction updateWithDiff = new UpdateWithDiffAction(view, getProject());
         assertEquals(ActionUpdateThread.EDT, update.getActionUpdateThread());
@@ -137,6 +145,7 @@ public class MetricsViewTest extends MetricsViewTestCase {
         final MetricsRun earlier = sampleRun();
         earlier.setTimestamp(new TimeStamp("Sat, 14 Nov 2026 12:00:00 UTC"));
         view.show(earlier, new MetricsProfile("p", List.of()), new AnalysisScope(getProject()), false);
+        ResultsUpdates.waitForShown();
         final Content content = contentManager().getContents()[0];
         for (AnAction action : List.of(new UpdateMetricsViewAction(view, getProject()),
                 new UpdateWithDiffAction(view, getProject()))) {
@@ -150,6 +159,7 @@ public class MetricsViewTest extends MetricsViewTestCase {
             content.addPropertyChangeListener(listener);
             try {
                 action.actionPerformed(TestActionEvent.createTestEvent(action));
+                ResultsUpdates.waitForShown();
                 PlatformTestUtil.waitWithEventsDispatching("the run did not end", () -> !view.isCalculating(), 30);
             } finally {
                 content.removePropertyChangeListener(listener);
@@ -170,9 +180,11 @@ public class MetricsViewTest extends MetricsViewTestCase {
         };
         final MetricsView view = new MetricsView(getProject());
         view.show(sampleRun(), new MetricsProfile("p", List.of()), invalid, false);
+        ResultsUpdates.waitForShown();
         for (AnAction action : List.of(new UpdateMetricsViewAction(view, getProject()),
                 new UpdateWithDiffAction(view, getProject()))) {
             action.actionPerformed(TestActionEvent.createTestEvent(action));
+            ResultsUpdates.waitForShown();
             assertFalse(view.isCalculating());
             assertTrue(enabled(action));
         }
@@ -187,6 +199,7 @@ public class MetricsViewTest extends MetricsViewTestCase {
                 run.setProfileName(prebuilt.getName());
                 final MetricsView created = new MetricsView(getProject());
                 created.show(run, prebuilt, new AnalysisScope(getProject()), false);
+                ResultsUpdates.waitForShown();
                 return created;
             });
             final String englishName = StauLocale.withOverride(Locale.ENGLISH, prebuilt::getName);
@@ -222,6 +235,7 @@ public class MetricsViewTest extends MetricsViewTestCase {
             spanish(() -> {
                 cyclomatic.setThreshold(Side.ABOVE, ThresholdLevel.WARNING, new ThresholdSetting.Custom(12));
                 MetricsProfileRepository.publishProfileChanged(prebuilt.getName());
+                ResultsUpdates.waitForShown();
             });
             assertTrue(headerTooltip(root, "v(G)"), headerTooltip(root, "v(G)").contains("&gt; 12"));
         } finally {
@@ -242,11 +256,13 @@ public class MetricsViewTest extends MetricsViewTestCase {
         english(() -> {
             final MetricsView view = new MetricsView(getProject());
             view.show(run, profile, new AnalysisScope(getProject()), false);
+            ResultsUpdates.waitForShown();
             final JComponent root = contentManager().getContents()[0].getComponent();
             assertTrue(headerTooltip(root, "v(G)"), headerTooltip(root, "v(G)").contains("Warning &gt; 10 · "));
 
             cyclomatic.setThreshold(Side.ABOVE, ThresholdLevel.WARNING, new ThresholdSetting.Custom(12));
             view.refreshThresholds();
+            ResultsUpdates.waitForShown();
 
             assertTrue(headerTooltip(root, "v(G)"),
                     headerTooltip(root, "v(G)").contains("Warning &gt; 12 (your profile)"));
@@ -263,9 +279,11 @@ public class MetricsViewTest extends MetricsViewTestCase {
         english(() -> {
             final MetricsView view = new MetricsView(getProject());
             view.show(run, profile, new AnalysisScope(getProject()), false);
+            ResultsUpdates.waitForShown();
 
             repository.setSelectedProfile(Profiles.prebuilt("complexity"));
             view.refreshThresholds();
+            ResultsUpdates.waitForShown();
 
             final JComponent root = contentManager().getContents()[0].getComponent();
             assertTrue(headerTooltip(root, "v(G)"),
@@ -279,8 +297,10 @@ public class MetricsViewTest extends MetricsViewTestCase {
         run.setProfileName(profile.getName());
         final MetricsView view = new MetricsView(getProject());
         view.show(run, profile, new AnalysisScope(getProject()), false);
+        ResultsUpdates.waitForShown();
 
         repository.reloadProfileFromStorage(profile);
+        ResultsUpdates.waitForShown();
 
         final MetricsProfile reloaded = repository.getProfileByName(profile.getName());
         assertNotSame(profile, reloaded);

@@ -47,6 +47,7 @@ public class MetricCellRendererTest extends MetricsDisplayTestCase {
         final MetricsRun run = new MetricsRun();
         run.getResults(MetricLevel.METHOD).postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, name, 4.0);
         display.setMetricsResults(new MetricDisplaySpecification(), run, selectedProfile());
+        ResultsUpdates.waitForShown();
         return methodTable(display);
     }
 
@@ -102,6 +103,7 @@ public class MetricCellRendererTest extends MetricsDisplayTestCase {
         withComplexityProfile(() -> english(() -> {
             final MetricsDisplay display = new MetricsDisplay(getProject());
             display.setMetricsResults(new MetricDisplaySpecification(), cyclomaticRun(23, 12, 4), selectedProfile());
+            ResultsUpdates.waitForShown();
             final JTable table = methodTable(display);
             final int column = metricColumn(table);
 
@@ -127,11 +129,13 @@ public class MetricCellRendererTest extends MetricsDisplayTestCase {
             final MetricsDisplay display = new MetricsDisplay(getProject());
             final MetricDisplaySpecification specification = new MetricDisplaySpecification();
             display.setMetricsResults(specification, cyclomaticRun(23, 12, 4), selectedProfile());
+            ResultsUpdates.waitForShown();
             final MetricsRun previous = new MetricsRun();
             final MetricsResult methods = previous.getResults(MetricLevel.METHOD);
             methods.postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "A.error()", 5.0);
             methods.postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "A.gone()", 30.0);
             display.overlayWithDiff(previous);
+            ResultsUpdates.waitForShown();
             final JTable table = methodTable(display);
             final int column = metricColumn(table);
 
@@ -149,6 +153,7 @@ public class MetricCellRendererTest extends MetricsDisplayTestCase {
         withComplexityProfile(() -> english(() -> {
             final MetricsDisplay display = new MetricsDisplay(getProject());
             display.setMetricsResults(new MetricDisplaySpecification(), cyclomaticRun(23, 12, 4), selectedProfile());
+            ResultsUpdates.waitForShown();
             final JTable table = methodTable(display);
             final int column = metricColumn(table);
 
@@ -169,12 +174,14 @@ public class MetricCellRendererTest extends MetricsDisplayTestCase {
             final MetricsDisplay display = new MetricsDisplay(getProject());
             final MetricDisplaySpecification specification = new MetricDisplaySpecification();
             display.setMetricsResults(specification, cyclomaticRun(23, 12, 4), selectedProfile());
+            ResultsUpdates.waitForShown();
             final MetricsRun previous = new MetricsRun();
             final MetricsResult methods = previous.getResults(MetricLevel.METHOD);
             methods.postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "A.error()", 5.0);
             methods.postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "A.warning()", 12.0);
             methods.postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "A.gone()", 30.0);
             display.overlayWithDiff(previous);
+            ResultsUpdates.waitForShown();
             final JTable table = methodTable(display);
             final int column = metricColumn(table);
 
@@ -204,6 +211,7 @@ public class MetricCellRendererTest extends MetricsDisplayTestCase {
         english(() -> {
             final MetricsDisplay display = new MetricsDisplay(getProject());
             display.setMetricsResults(new MetricDisplaySpecification(), cyclomaticRun(23, 12, 4), selectedProfile());
+            ResultsUpdates.waitForShown();
             final JTable table = methodTable(display);
             final MetricTableModel model = (MetricTableModel) table.getModel();
             final int column = metricColumn(table);
@@ -222,6 +230,7 @@ public class MetricCellRendererTest extends MetricsDisplayTestCase {
             methods.postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "A.warning()", 12.0);
             methods.postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "A.gone()", 30.0);
             display.overlayWithDiff(previous);
+            ResultsUpdates.waitForShown();
             final EditorColorsScheme scheme = EditorColorsManager.getInstance().getGlobalScheme();
 
             assertEquals("23/5 bg=" + scheme.getColor(EditorColors.MODIFIED_LINES_COLOR),
@@ -281,9 +290,13 @@ public class MetricCellRendererTest extends MetricsDisplayTestCase {
         withComplexityProfile(() -> {
             final MetricsDisplay display = new MetricsDisplay(getProject());
             final MetricDisplaySpecification specification = new MetricDisplaySpecification();
-            english(() -> display.setMetricsResults(specification, cyclomaticRun(23, 12, 4), selectedProfile()));
+            english(() -> {
+                display.setMetricsResults(specification, cyclomaticRun(23, 12, 4), selectedProfile());
+                ResultsUpdates.waitForShown();
+            });
             spanish(() -> {
                 display.updateMetricsResults(cyclomaticRun(23, 12, 4));
+                ResultsUpdates.waitForShown();
                 final JTable table = methodTable(display);
                 final int column = metricColumn(table);
                 assertEquals("23 > error 20 · valor de referencia",

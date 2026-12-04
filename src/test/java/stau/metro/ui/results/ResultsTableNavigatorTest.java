@@ -35,6 +35,7 @@ public class ResultsTableNavigatorTest extends BasePlatformTestCase {
         methods.postValue(cc, "A.c()", 3.0);
         final MetricsDisplay display = new MetricsDisplay(getProject());
         display.setMetricsResults(new MetricDisplaySpecification(), run, selectedProfile());
+        ResultsUpdates.waitForShown();
         table = display.getTable(MetricLevel.METHOD);
         model = (MetricTableModel) table.getModel();
     }
@@ -78,6 +79,7 @@ public class ResultsTableNavigatorTest extends BasePlatformTestCase {
                 .postValue(ClassMetrics.PERCENT_METHODS_JAVADOCED, "A", 0.5);
         final MetricsDisplay display = new MetricsDisplay(getProject());
         display.setMetricsResults(new MetricDisplaySpecification(), run, selectedProfile());
+        ResultsUpdates.waitForShown();
         final JTabbedPane tabs = display.getTabbedPane();
         assertEquals(0, tabs.getSelectedIndex());
         final JTable classTable = display.getTable(MetricLevel.CLASS);

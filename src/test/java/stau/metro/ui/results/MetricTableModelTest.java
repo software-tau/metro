@@ -543,6 +543,51 @@ public class MetricTableModelTest extends BasePlatformTestCase {
         assertFalse(model.sortsAscendingFirst(columns.indexOf(outside.getId())));
     }
 
+    // The rows worked out apart, as the results window does off the EDT, are those the model sorts itself
+    public void testRowsWorkedOutApartAreInTheOrderOfTheModel() {
+        final MetricsResult results = fourSeverities();
+        final MetricsResult snapshot = cyclomatic("A.gone()", 40, "B.warning()", 12);
+        final MetricsProfile profile = Profiles.prebuilt("complexity");
+        final List<MetricTableModel.Sort> sorts = List.of(MetricTableModel.Sort.WORST_FIRST,
+                new MetricTableModel.Sort("@element", false), new MetricTableModel.Sort("method.cc", true),
+                new MetricTableModel.Sort("method.cc", false), new MetricTableModel.Sort("method.gone", false));
+        for (MetricTableModel.Sort sort : sorts) {
+            final MetricTableSpecification specification = new MetricTableSpecification();
+            specification.setSortColumnId(sort.columnId());
+            specification.setAscending(sort.ascending());
+            final MetricTableModel sortedByItself = complexityModel(specification, results);
+            sortedByItself.setSnapshotResults(snapshot);
+
+            final MetricTableModel.Rows rows = MetricTableModel.rows(results, snapshot, null, null, profile, sort);
+            final MetricTableModel shown = new MetricTableModel(rows, MetricLevel.METHOD, specification, profile);
+
+            assertEquals(sort.toString(), rows(sortedByItself), rows.order());
+            assertEquals(sort.toString(), rows(sortedByItself), rows(shown));
+            assertEquals(sort.toString(), sortedByItself.getSortColumn(), shown.getSortColumn());
+            assertTrue(shown.hasSnapshot());
+        }
+        // A sort by a column the results do not have is the default one
+        assertEquals(MetricTableModel.Sort.WORST_FIRST, MetricTableModel.rows(results, null, null, null, profile,
+                new MetricTableModel.Sort("method.gone", false)).sort());
+    }
+
+    // A click on a header while the rows were worked out: they are sorted again as it asked
+    public void testRowsWorkedOutForAnotherSortAreSortedAgain() {
+        final MetricTableSpecification specification = new MetricTableSpecification();
+        final MetricTableModel model = complexityModel(specification, cyclomatic("A.ok()", 4));
+        final MetricTableModel.Rows rows = MetricTableModel.rows(fourSeverities(), null, null, null,
+                Profiles.prebuilt("complexity"), MetricTableModel.Sort.of(specification));
+
+        assertEquals(List.of("D.worse()", "C.error()", "B.warning()", "A.ok()"), rows.order());   // worst first
+
+        model.changeSort(model.getElementColumn(), true);
+        model.show(rows, Profiles.prebuilt("complexity"));
+
+        assertEquals(List.of("A.ok()", "B.warning()", "C.error()", "D.worse()"), rows(model));
+        assertEquals(model.getElementColumn(), model.getSortColumn());
+        assertTrue(model.isAscending());
+    }
+
     private static int rowOf(MetricTableModel model, String element) {
         return rows(model).indexOf(element);
     }

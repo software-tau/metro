@@ -1,16 +1,22 @@
 package stau.metro.ui.results;
 
+import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.application.ModalityState;
+import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.diagnostic.ControlFlowException;
+import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.wm.IdeFocusManager;
 import com.intellij.pom.Navigatable;
 import com.intellij.ui.ScrollPaneFactory;
 import com.intellij.ui.TableSpeedSearch;
+import com.intellij.util.concurrency.AppExecutorUtil;
+import com.intellij.util.concurrency.ThreadingAssertions;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.concurrency.CancellablePromise;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
-import stau.metro.hotspots.HotSpotFinder;
-import stau.metro.hotspots.HotSpotGroups;
 import stau.metro.hotspots.HotSpotReport;
 import stau.metro.i18n.LevelNames;
 import stau.metro.i18n.MetroBundle;
@@ -24,17 +30,29 @@ import javax.swing.table.*;
 import java.awt.*;
 import java.util.*;
 import java.util.List;
+import java.util.concurrent.CancellationException;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
+/// The tabs of the results: the Summary and a table for each level.
+///
+/// What they show is worked out off the EDT ([ResultsComputation]): the rows kept by "only warnings", their sort and
+/// the hot spots. The methods that change the results change the state of the display at once, in the EDT, and ask
+/// for an update; meanwhile the tabs show the previous results under a loading state ([UpdatingLayer]). A newer update
+/// cancels the one in course, and only the last one is shown, in the EDT, where the Swing models take it.
 public final class MetricsDisplay {
 
+    private static final Logger LOG = Logger.getInstance(MetricsDisplay.class);
+
+    private final Project project;
     private final Map<MetricLevel, ResultsTable> tables = new EnumMap<>(MetricLevel.class);
     private final Map<MetricLevel, TableColumnLayout> layouts = new EnumMap<>(MetricLevel.class);
     private final Map<MetricLevel, ResultsFooter> footers = new EnumMap<>(MetricLevel.class);
     // The component of the tab of each level: the scroll pane of its table and, below it, its footer
     private final Map<MetricLevel, JComponent> tabs = new EnumMap<>(MetricLevel.class);
     private final JTabbedPane tabbedPane = new JTabbedPane();
+    private final UpdatingLayer updatingLayer = new UpdatingLayer();
+    private final JLayer<JComponent> layer = new JLayer<>(tabbedPane, updatingLayer);
     private final SummaryPanel summaryPanel = new SummaryPanel(this::locate, this::showInTable);
     private final ResultsAutoscroll autoscroll = new ResultsAutoscroll();
     // "Only warnings": the tables show the rows with a warning; the runs kept here, and the Summary, are whole
@@ -45,6 +63,28 @@ public final class MetricsDisplay {
     private @Nullable MetricsProfile profile = null;
     // The specification of the layouts: the one setMetricsResults was given
     private @Nullable MetricDisplaySpecification displaySpecification = null;
+
+    // The update being worked out off the EDT, null when the tabs show the state above
+    private @Nullable CancellablePromise<ResultsComputation.Output> pending = null;
+    // The number of updates asked for: only the last one is shown
+    private int requested = 0;
+    // What the next update shown does besides giving the tables their rows. An update cancelled by a newer one leaves
+    // it to that one: the flags add up until an update is shown.
+    private boolean newModels = false;
+    private TabChange tabChange = TabChange.NONE;
+    private boolean selectInitialTab = false;
+
+    /// What an update does to the level tabs; of two, the one later in this order does what the other does
+    private enum TabChange {
+        /// Nothing
+        NONE,
+        /// Retitles them and adds those of the levels that now have rows ([#insertTabsOfNewLevels])
+        ADD_NEW,
+        /// Shows only those with rows, in order, and keeps the tab selected ([#showLevelsWithRowsKeepingSelection])
+        KEEP_SELECTION,
+        /// Shows only those with rows, in order ([#showLevelsWithRows])
+        RESET
+    }
 
     // The order and the titles the tabs have until the first results arrive; setMetricsResults then gives them the long
     // names in the order of MetricLevel
@@ -58,6 +98,7 @@ public final class MetricsDisplay {
             Map.entry(MetricLevel.METHOD, "ui.tab.method"));
 
     public MetricsDisplay(@NotNull Project project) {
+        this.project = project;
         tabbedPane.add(MetroBundle.message("summary.tab"), summaryPanel.getComponent());
         for (Map.Entry<MetricLevel, String> initialTab : INITIAL_TABS) {
             final MetricLevel level = initialTab.getKey();
@@ -102,50 +143,39 @@ public final class MetricsDisplay {
                                   @NotNull MetricsProfile profile) {
         this.profile = profile;
         this.displaySpecification = displaySpecification;
-        final MetricsRun shownRun = shownRows(run, null);
-        for (MetricLevel level : MetricLevel.values()) {
-            final MetricTableSpecification tableSpecification = displaySpecification.getSpecification(level);
-            tables.get(level).setModel(new MetricTableModel(shownRun.getResults(level), run.getResults(level), level,
-                    tableSpecification, profile));
-        }
-        showLevelsWithRows();
         currentRun = run;
         snapshotRun = null;
-        refreshSummary();
+        newModels = true;
+        update(TabChange.RESET);
     }
 
     public void updateMetricsResults(MetricsRun run) {
         // The rows of a snapshot shown are filtered again too: the thresholds may have changed
-        showRuns(run, snapshotRun);
-        insertTabsOfNewLevels();
         currentRun = run;
-        refreshSummary();
+        update(TabChange.ADD_NEW);
     }
 
     public void updateMetricsResultsWithDiff(MetricsRun run) {
         if (currentRun == null) {
             return;
         }
-        showRuns(run, currentRun);
-        showLevelsWithRowsKeepingSelection();
         snapshotRun = currentRun;
         currentRun = run;
-        refreshSummary();
+        update(TabChange.KEEP_SELECTION);
     }
 
     public void overlayWithDiff(MetricsRun snapshot) {
         if (currentRun == null) {
             return;
         }
-        showRuns(currentRun, snapshot);
-        showLevelsWithRowsKeepingSelection();
         snapshotRun = snapshot;
-        refreshSummary();
+        update(TabChange.KEEP_SELECTION);
     }
 
     /**
      * Drops the metrics that do not satisfy {@code keep} from the current run and the snapshot, for instance those
-     * of a plugin unloaded without a restart. The column layouts follow at once (see {@link ResultsTable#setStructureListener}).
+     * of a plugin unloaded without a restart. The column layouts follow when the update is shown (see
+     * {@link ResultsTable#setStructureListener}).
      */
     public void retainMetrics(@NotNull Predicate<Metric> keep) {
         if (currentRun == null) {
@@ -155,8 +185,7 @@ public final class MetricsDisplay {
         if (snapshotRun != null) {
             snapshotRun = snapshotRun.withMetrics(keep);
         }
-        showRuns(currentRun, snapshotRun);
-        refreshSummary();
+        update(TabChange.NONE);
     }
 
     public void removeDiffOverlay() {
@@ -164,26 +193,108 @@ public final class MetricsDisplay {
             return;
         }
         // Without the snapshot, the rows with a warning only there leave the tables
-        showRuns(currentRun, null);
-        showLevelsWithRowsKeepingSelection();
         snapshotRun = null;
-        refreshSummary();
+        update(TabChange.KEEP_SELECTION);
     }
 
     private MetricTableModel modelOf(MetricLevel level) {
         return (MetricTableModel) tables.get(level).getModel();
     }
 
-    // Gives every table the rows of the run and of the snapshot shown with it, if any
-    private void showRuns(@NotNull MetricsRun run, @Nullable MetricsRun snapshot) {
-        final MetricsRun shownRun = shownRows(run, snapshot);
-        final MetricsRun shownSnapshot = snapshot == null ? null : shownRows(snapshot, run);
-        for (MetricLevel level : MetricLevel.values()) {
-            // The footer and the thresholds dialog read the whole runs, not the rows with a warning
-            modelOf(level).setResults(shownRun.getResults(level),
-                    shownSnapshot == null ? null : shownSnapshot.getResults(level),
-                    run.getResults(level), snapshot == null ? null : snapshot.getResults(level));
+    // Works out off the EDT what the tabs show of the state of now, cancelling the update in course, and shows it
+    private void update(@NotNull TabChange change) {
+        ThreadingAssertions.assertEventDispatchThread();
+        if (change.compareTo(tabChange) > 0) {
+            tabChange = change;
         }
+        final MetricDisplaySpecification specification = displaySpecification;
+        if (currentRun == null || profile == null || specification == null) {
+            return;
+        }
+        final Map<MetricLevel, MetricTableModel.Sort> sorts = new EnumMap<>(MetricLevel.class);
+        for (MetricLevel level : MetricLevel.values()) {
+            sorts.put(level, MetricTableModel.Sort.of(specification.getSpecification(level)));
+        }
+        // A copy of the profile: its thresholds may be edited in the EDT meanwhile
+        final ResultsComputation.Input input = new ResultsComputation.Input(currentRun, snapshotRun,
+                new MetricsProfile(profile), showOnlyWarnings, sorts);
+        if (pending != null) {
+            pending.cancel();
+        }
+        final int update = ++requested;
+        updatingLayer.setText(layer, MetroBundle.message("ui.results.updating"));
+        final ModalityState modality = ModalityState.defaultModalityState();
+        pending = ReadAction.nonBlocking(() -> ResultsComputation.compute(input))
+                .expireWhen(project::isDisposed)
+                .finishOnUiThread(modality, output -> {
+                    if (update == requested) {
+                        show(output);
+                    }
+                })
+                .submit(AppExecutorUtil.getAppExecutorService());
+        pending.onError(error -> ApplicationManager.getApplication().invokeLater(() -> {
+            if (update == requested) {
+                failed(error);
+            }
+        }, modality, project.getDisposed()));
+    }
+
+    // The update asked for last is ready: the Swing models take it
+    private void show(@NotNull ResultsComputation.Output output) {
+        ThreadingAssertions.assertEventDispatchThread();
+        pending = null;
+        updatingLayer.setText(layer, null);
+        final MetricDisplaySpecification specification = Objects.requireNonNull(displaySpecification);
+        final MetricsProfile shownProfile = Objects.requireNonNull(profile);
+        for (MetricLevel level : MetricLevel.values()) {
+            final MetricTableModel.Rows rows = output.rows().get(level);
+            if (newModels) {
+                tables.get(level).setModel(
+                        new MetricTableModel(rows, level, specification.getSpecification(level), shownProfile));
+            } else {
+                modelOf(level).show(rows, shownProfile);
+            }
+        }
+        newModels = false;
+        switch (tabChange) {
+            case RESET -> showLevelsWithRows();
+            case KEEP_SELECTION -> showLevelsWithRowsKeepingSelection();
+            case ADD_NEW -> insertTabsOfNewLevels();
+            case NONE -> {
+            }
+        }
+        tabChange = TabChange.NONE;
+        tabbedPane.setTitleAt(0, MetroBundle.message("summary.tab"));
+        summaryReport = output.report();
+        summaryPanel.show(output.report(), output.grouped(), output.notices());
+        if (selectInitialTab) {
+            selectInitialTab = false;
+            selectInitialTab();
+        }
+    }
+
+    // The update asked for last failed, a bug, or its project closed: the tabs keep what they show
+    private void failed(@NotNull Throwable error) {
+        pending = null;
+        updatingLayer.setText(layer, null);
+        if (!(error instanceof CancellationException) && !(error instanceof ControlFlowException)) {
+            LOG.error("Stau Metro could not update the results shown", error);
+        }
+    }
+
+    /// @return whether the tabs are waiting for an update worked out off the EDT
+    boolean isUpdating() {
+        return pending != null;
+    }
+
+    // For tests: the update in course, null if there is none
+    @Nullable CancellablePromise<ResultsComputation.Output> pendingUpdate() {
+        return pending;
+    }
+
+    // For tests
+    @NotNull UpdatingLayer getUpdatingLayer() {
+        return updatingLayer;
     }
 
     // Retitles the level tabs, as the plugin language may have changed since they were added, and adds those of the
@@ -219,23 +330,10 @@ public final class MetricsDisplay {
     }
 
     /**
-     * @param other the run {@code run} is compared with, or null: with "only warnings" both sides keep the rows with a
-     *              warning in either run
-     */
-    private @NotNull MetricsRun shownRows(@NotNull MetricsRun run, @Nullable MetricsRun other) {
-        return showOnlyWarnings && profile != null ? run.filterRowsWithoutWarnings(profile, other) : run;
-    }
-
-    /**
      * Changes the profile whose thresholds the next update uses, for instance after it was reloaded from disk.
      */
     public void setProfile(@NotNull MetricsProfile profile) {
         this.profile = profile;
-        for (JTable table : tables.values()) {
-            if (table.getModel() instanceof MetricTableModel model) {
-                model.setProfile(profile);
-            }
-        }
     }
 
     // Gives the level tabs with rows the place and long name of setMetricsResults (after the Summary, in the order
@@ -274,10 +372,10 @@ public final class MetricsDisplay {
     }
 
     /**
-     * @return the tabs of the results
+     * @return the tabs of the results, under their loading state
      */
     public @NotNull JComponent getComponent() {
-        return tabbedPane;
+        return layer;
     }
 
     // For tests: the table of a level, wherever its tab is
@@ -314,20 +412,15 @@ public final class MetricsDisplay {
         return null;
     }
 
-    private void refreshSummary() {
-        tabbedPane.setTitleAt(0, MetroBundle.message("summary.tab"));
-        if (currentRun == null || profile == null) {
-            return;
-        }
-        summaryReport = HotSpotFinder.find(currentRun, snapshotRun, profile);
-        summaryPanel.show(summaryReport, HotSpotGroups.typesOf(currentRun),
-                HotSpotTexts.incompleteMetrics(currentRun, snapshotRun));
-    }
-
     /**
-     * After a new calculation: the Summary if there are hot spots, otherwise the first level tab.
+     * After a new calculation: the Summary if there are hot spots, otherwise the first level tab. While an update is
+     * worked out, once it is shown.
      */
     void selectInitialTab() {
+        if (isUpdating()) {
+            selectInitialTab = true;
+            return;
+        }
         final boolean problems = summaryReport != null && !summaryReport.hotSpots().isEmpty();
         tabbedPane.setSelectedIndex(problems || tabbedPane.getTabCount() == 1 ? 0 : 1);
     }
