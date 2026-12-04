@@ -17,6 +17,9 @@
             <li>Measure only the files changed since a branch or a commit, plus the uncommitted changes (projects that
                 use Git), and Repeat Last Calculation to measure again without the dialog.</li>
             <li>A Summary tab with the hot spots: the elements that go beyond a threshold, worst first.</li>
+            <li>Metrics in the editor, without a run: hints above each method and class with its complexity, and
+                the inspection <i>Stau Metro: threshold exceeded</i>, which reports the values beyond the
+                thresholds of a profile.</li>
             <li>Reference thresholds from a metrics catalog, which you can inherit, customize or switch off
                 per metric in your own profiles. Several prebuilt profiles are included.</li>
             <li>Charts: distribution, cumulative distribution, concentration, changes since a snapshot, and a map
@@ -64,7 +67,52 @@
                     anchor="bottom"
                     canCloseContents="true"
                     doNotActivateOnStart="true"/>
+        <!-- Without a language: one entry for every language the editor measures (stau.metro.editor.EditorElements) -->
+        <localInspection shortName="StauMetroThreshold"
+                         implementationClass="stau.metro.editor.ThresholdInspection"
+                         bundle="messages.MetroBundle"
+                         key="inspection.threshold.display.name"
+                         groupKey="inspection.group.name"
+                         enabledByDefault="true"
+                         level="WARNING"
+                         hasStaticDescription="true"/>
+        <!-- The same options as the Kotlin provider in stau.metro-kotlin.xml, and as stau.metro.editor.HintOption -->
+        <codeInsight.declarativeInlayProvider language="JAVA"
+                                              providerId="stau.metro.java"
+                                              implementationClass="stau.metro.editor.MetricsInlayHintsProvider"
+                                              isEnabledByDefault="true"
+                                              group="OTHER_GROUP"
+                                              bundle="messages.MetroBundle"
+                                              nameKey="editor.hints.name"
+                                              descriptionKey="editor.hints.description">
+            <option optionId="method.cc" enabledByDefault="true" bundle="messages.MetroBundle"
+                    nameKey="editor.hints.option.method.cc"
+                    descriptionKey="editor.hints.option.method.cc.description"/>
+            <option optionId="method.cognitive-complexity" enabledByDefault="true" bundle="messages.MetroBundle"
+                    nameKey="editor.hints.option.method.cognitive-complexity"
+                    descriptionKey="editor.hints.option.method.cognitive-complexity.description"/>
+            <option optionId="method.nbd" enabledByDefault="false" bundle="messages.MetroBundle"
+                    nameKey="editor.hints.option.method.nbd"
+                    descriptionKey="editor.hints.option.method.nbd.description"/>
+            <option optionId="method.ncloc" enabledByDefault="false" bundle="messages.MetroBundle"
+                    nameKey="editor.hints.option.method.ncloc"
+                    descriptionKey="editor.hints.option.method.ncloc.description"/>
+            <option optionId="class.wmc" enabledByDefault="true" bundle="messages.MetroBundle"
+                    nameKey="editor.hints.option.class.wmc"
+                    descriptionKey="editor.hints.option.class.wmc.description"/>
+            <option optionId="class.ncloc" enabledByDefault="false" bundle="messages.MetroBundle"
+                    nameKey="editor.hints.option.class.ncloc"
+                    descriptionKey="editor.hints.option.class.ncloc.description"/>
+            <option optionId="only-beyond-thresholds" enabledByDefault="false" bundle="messages.MetroBundle"
+                    nameKey="editor.hints.option.only-beyond-thresholds"
+                    descriptionKey="editor.hints.option.only-beyond-thresholds.description"/>
+        </codeInsight.declarativeInlayProvider>
     </extensions>
+
+    <applicationListeners>
+        <listener class="stau.metro.editor.EditorRefresh" topic="stau.metro.profile.ProfileChangeListener"/>
+        <listener class="stau.metro.editor.EditorRefresh" topic="stau.metro.profile.ProfileSelectionListener"/>
+    </applicationListeners>
 
     <extensions defaultExtensionNs="org.jetbrains.kotlin">
         <supportsKotlinPluginMode supportsK2="true"/>

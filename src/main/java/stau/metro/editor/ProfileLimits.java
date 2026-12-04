@@ -1,0 +1,101 @@
+package stau.metro.editor;
+
+import org.jetbrains.annotations.NonNls;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import stau.metro.core.Metric;
+import stau.metro.profile.MetricInstance;
+import stau.metro.profile.MetricsProfile;
+import stau.metro.profile.MetricsProfileRepository;
+import stau.metro.thresholds.Assessment;
+import stau.metro.thresholds.Limit;
+import stau.metro.thresholds.ThresholdResolver;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+/// The thresholds of one profile as the editor reads them: a snapshot taken for one pass of the hints or of the
+/// inspection, so that the profile is read once and its limits are resolved ([ThresholdResolver]) once per metric.
+///
+/// A profile is named by a key, as the options of the inspection store it: [#LAST_USED] (the empty string) for the
+/// profile selected last, `prebuilt:<id>` for a prebuilt profile, or the name of a user profile (which cannot hold a
+/// `:`). A key that names no profile any more falls back to the last used one.
+final class ProfileLimits {
+
+    /// The key of the last used profile, the one Calculate Metrics selected last.
+    static final @NonNls String LAST_USED = "";
+
+    private static final @NonNls String PREBUILT_PREFIX = "prebuilt:";
+
+    private final @Nullable MetricsProfile profile;
+    // by metric id
+    private final Map<String, List<Limit>> limits = new ConcurrentHashMap<>();
+
+    private ProfileLimits(@Nullable MetricsProfile profile) {
+        this.profile = profile;
+    }
+
+    /// The thresholds of the profile the key names, or of the last used profile if it names none.
+    static @NotNull ProfileLimits of(@NotNull String key) {
+        return new ProfileLimits(find(key));
+    }
+
+    /// The thresholds of the profile.
+    static @NotNull ProfileLimits of(@Nullable MetricsProfile profile) {
+        return new ProfileLimits(profile);
+    }
+
+    /// The profile the key names, or the last used one if it names none; `null` only if there are no profiles.
+    static @Nullable MetricsProfile find(@NotNull String key) {
+        final MetricsProfileRepository repository = MetricsProfileRepository.getInstance();
+        MetricsProfile found = null;
+        if (key.startsWith(PREBUILT_PREFIX)) {
+            found = repository.getPrebuiltProfile(key.substring(PREBUILT_PREFIX.length()));
+        } else if (!key.equals(LAST_USED)) {
+            found = repository.getProfileByName(key);
+        }
+        return found != null ? found : repository.getSelectedProfile();
+    }
+
+    /// The key that names the profile.
+    static @NotNull String keyOf(@NotNull MetricsProfile profile) {
+        final String prebuiltId = profile.getPrebuiltId();
+        return prebuiltId != null ? PREBUILT_PREFIX + prebuiltId : profile.getName();
+    }
+
+    /// The name of the profile, in the language of the plugin for a prebuilt one; `null` if there is no profile.
+    @Nullable String profileName() {
+        return profile == null ? null : profile.getName();
+    }
+
+    /// The effective limits of the metric in the profile; none if the profile does not have the metric.
+    @NotNull List<Limit> limits(@NotNull Metric metric) {
+        return limits.computeIfAbsent(metric.getId(), id -> {
+            final MetricInstance instance = profile == null ? null : profile.getMetricInstance(id);
+            return instance == null ? List.of() : ThresholdResolver.effectiveLimits(instance);
+        });
+    }
+
+    /// How the value compares with the limits of the metric in the profile.
+    @NotNull Assessment assess(@NotNull Metric metric, double value) {
+        return ThresholdResolver.assess(limits(metric), value);
+    }
+
+    /// The [LocalMetrics] that the profile enables and that have some limit in it, in the order of [LocalMetrics#IDS]:
+    /// what the inspection checks.
+    @NotNull List<Metric> enabledLocalMetricsWithLimits() {
+        final List<Metric> metrics = new ArrayList<>();
+        if (profile == null) {
+            return metrics;
+        }
+        for (final String id : LocalMetrics.IDS) {
+            final MetricInstance instance = profile.getMetricInstance(id);
+            if (instance != null && instance.isEnabled() && !limits(instance.getMetric()).isEmpty()) {
+                metrics.add(instance.getMetric());
+            }
+        }
+        return metrics;
+    }
+}

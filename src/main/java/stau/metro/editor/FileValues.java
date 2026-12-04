@@ -1,0 +1,165 @@
+package stau.metro.editor;
+
+import com.intellij.analysis.AnalysisScope;
+import com.intellij.openapi.diagnostic.ControlFlowException;
+import com.intellij.openapi.diagnostic.Logger;
+import com.intellij.openapi.progress.ProgressManager;
+import com.intellij.openapi.util.Key;
+import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiFile;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.TestOnly;
+import stau.metro.core.Metric;
+import stau.metro.core.ResultSink;
+import stau.metro.core.RunContext;
+import stau.metro.core.SimpleRunContext;
+import stau.metro.run.FileElements;
+import stau.metro.run.MetricPass;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.ConcurrentHashMap;
+
+/// The values of the [LocalMetrics] for the rows of one version of a file: the methods and classes a run gives a
+/// value (Java), or the declarations of the rows of a [stau.metro.core.LanguageSupport] (Kotlin).
+///
+/// The values come from the computations of the metrics through a [MetricPass], as in a run, over the file alone:
+/// the editor shows the value a run gives. They are kept in the user data of the file with its modification stamp,
+/// so an edit of the file drops them and an edit elsewhere does not. Each metric is computed at most once per version
+/// of the file, the first time it is asked for; the hints and the inspection share it.
+///
+/// Thread-safe: the passes of the daemon ask from their own threads, each inside a read action. Two threads asking
+/// for the same metric at once may both compute it; the first result is kept.
+final class FileValues {
+
+    private static final Logger LOG = Logger.getInstance(FileValues.class);
+    private static final Key<FileValues> KEY = Key.create("stau.metro.editor.values");
+
+    private final PsiFile file;
+    private final long stamp;
+    // by metric id; each map has the value of each element, in document order for methods and with nested classes
+    // first for classes, and is unmodifiable
+    private final Map<String, Map<PsiElement, Double>> values = new ConcurrentHashMap<>();
+
+    private FileValues(PsiFile file, long stamp) {
+        this.file = file;
+        this.stamp = stamp;
+    }
+
+    /// The values of the current version of the file.
+    static @NotNull FileValues of(@NotNull PsiFile file) {
+        final long stamp = file.getModificationStamp();
+        final FileValues known = file.getUserData(KEY);
+        if (known != null && known.stamp == stamp) {
+            return known;
+        }
+        final FileValues fresh = new FileValues(file, stamp);
+        file.putUserData(KEY, fresh);
+        return fresh;
+    }
+
+    /// Forgets the values of the file, so that the next call to [#of] computes them again.
+    @TestOnly
+    static void drop(@NotNull PsiFile file) {
+        file.putUserData(KEY, null);
+    }
+
+    /// The value of each element for each of the metrics, computing those not computed yet for this version of the
+    /// file. A metric that is not local, or that has no value in the file, maps to an empty map.
+    ///
+    /// @return by metric, in the order of the collection; unmodifiable
+    @NotNull Map<Metric, Map<PsiElement, Double>> of(@NotNull Collection<? extends Metric> metrics) {
+        final List<Metric> missing = new ArrayList<>();
+        for (final Metric metric : metrics) {
+            if (LocalMetrics.isLocal(metric) && !values.containsKey(metric.getId()) && !missing.contains(metric)) {
+                missing.add(metric);
+            }
+        }
+        if (!missing.isEmpty()) {
+            compute(missing);
+        }
+        final Map<Metric, Map<PsiElement, Double>> result = new LinkedHashMap<>();
+        for (final Metric metric : metrics) {
+            result.put(metric, values.getOrDefault(metric.getId(), Map.of()));
+        }
+        return Collections.unmodifiableMap(result);
+    }
+
+    // The metrics of one batch share a context and the elements of the file, as the metrics of a run share them for
+    // a file; both are dropped with the batch
+    private void compute(List<Metric> metrics) {
+        final RunContext context = new SimpleRunContext(file.getProject(), new AnalysisScope(file));
+        final FileElements elements = FileElements.of(file);
+        for (final Metric metric : metrics) {
+            ProgressManager.checkCanceled();
+            values.putIfAbsent(metric.getId(), measure(metric, context, elements));
+        }
+    }
+
+    private Map<PsiElement, Double> measure(Metric metric, RunContext context, FileElements elements) {
+        final Sink sink = new Sink();
+        try {
+            final MetricPass pass = MetricPass.of(metric);
+            pass.prepare(context);
+            pass.begin(sink, context);
+            pass.processFile(file, elements);
+            pass.end();
+        } catch (RuntimeException | StackOverflowError | LinkageError e) {
+            if (e instanceof ControlFlowException || e instanceof CancellationException) {
+                throw e;
+            }
+            // the editor goes on without the metric for this version of the file; a run reports the failure
+            LOG.warn("Stau Metro could not compute " + metric.getId() + " for " + file.getName(), e);
+            return Map.of();
+        }
+        return Collections.unmodifiableMap(sink.values);
+    }
+
+    // The value of each element: a ratio of nothing has none, as in the results of a run
+    private static final class Sink implements ResultSink {
+
+        private final Map<PsiElement, Double> values = new LinkedHashMap<>();
+
+        @Override
+        public void record(@NotNull Metric metric, @NotNull Object element, double value) {
+            if (element instanceof PsiElement psi) {
+                values.put(psi, value);
+            }
+        }
+
+        @Override
+        public void record(@NotNull Metric metric, @NotNull Object element, double numerator, double denominator) {
+            if (denominator != 0.0) {
+                record(metric, element, numerator / denominator);
+            }
+        }
+
+        @Override
+        public void record(@NotNull Metric metric, @NotNull String key, @NotNull PsiElement element,
+                           double numerator, double denominator) {
+            if (denominator != 0.0) {
+                values.put(element, numerator / denominator);
+            }
+        }
+    }
+
+    /// The elements that have a value for at least one of the metrics, in the order of their offsets in the file.
+    static @NotNull List<PsiElement> rows(@NotNull Map<Metric, Map<PsiElement, Double>> values) {
+        final Map<PsiElement, Integer> offsets = new IdentityHashMap<>();
+        for (final Map<PsiElement, Double> byElement : values.values()) {
+            for (final PsiElement element : byElement.keySet()) {
+                offsets.computeIfAbsent(element, each -> each.getTextRange().getStartOffset());
+            }
+        }
+        final List<PsiElement> rows = new ArrayList<>(offsets.keySet());
+        rows.sort(Comparator.comparingInt(offsets::get));
+        return rows;
+    }
+}

@@ -25,7 +25,9 @@ import java.util.concurrent.ConcurrentHashMap;
 /// and go: the profiles gain the metrics of a provider that is loaded and keep the settings of one that is
 /// unloaded.
 ///
-/// The profiles are for the EDT; the metrics may be asked for from any thread.
+/// The profiles are for the EDT; the metrics may be asked for from any thread. The editor (`stau.metro.editor`)
+/// looks profiles up from the threads of highlighting, as a run reads its profile from its own thread: only the
+/// lookups [#getSelectedProfile], [#getProfileByName] and [#getPrebuiltProfile], never an iteration.
 @Service(Service.Level.APP)
 public final class MetricsProfileRepository implements MetricRepository {
 
@@ -34,13 +36,19 @@ public final class MetricsProfileRepository implements MetricRepository {
     public static final Topic<ProfileChangeListener> PROFILE_CHANGED =
             new Topic<>("Stau Metro profile changed", ProfileChangeListener.class);
 
+    /// Published on the application message bus with the profile that [#setSelectedProfile] selects, when it is not
+    /// the one selected before.
+    public static final Topic<ProfileSelectionListener> PROFILE_SELECTED =
+            new Topic<>("Stau Metro profile selected", ProfileSelectionListener.class);
+
     // by id
     private final Map<String, Metric> metrics = new ConcurrentHashMap<>();
     // by id
     private final Map<String, MetricsProfile> prebuiltProfiles = new LinkedHashMap<>();
     // by name
     private final Map<String, MetricsProfile> userProfiles = new LinkedHashMap<>();
-    private @Nullable MetricsProfile selected = null;
+    // volatile: the editor reads it from the threads of highlighting
+    private volatile @Nullable MetricsProfile selected = null;
 
     // The platform hands the service a scope that it cancels when it disposes the service: the listener of the
     // providers dies with it, so that unloading the plugin releases it. The listener goes on the point itself: the
@@ -155,13 +163,18 @@ public final class MetricsProfileRepository implements MetricRepository {
     }
 
     /// Selects the profile and remembers the choice in the settings: a prebuilt profile by its id, a user one by
-    /// its name.
+    /// its name. If it was not the selected profile, tells the listeners of [#PROFILE_SELECTED].
     public void setSelectedProfile(MetricsProfile profile) {
+        final MetricsProfile previous = selected;
         selected = profile;
         if (profile != null) {
             final StauMetroConfig config = StauMetroConfig.getInstance();
             config.setSelectedProfilePrebuilt(profile.isPrebuilt());
             config.setSelectedProfile(profile.isPrebuilt() ? profile.getPrebuiltId() : profile.getName());
+            if (profile != previous) {
+                ApplicationManager.getApplication().getMessageBus().syncPublisher(PROFILE_SELECTED)
+                        .profileSelected(profile);
+            }
         }
     }
 
@@ -273,6 +286,12 @@ public final class MetricsProfileRepository implements MetricRepository {
     /// @return the user profile with exactly this name, or `null`
     public MetricsProfile getProfileByName(String profileName) {
         return userProfiles.get(profileName);
+    }
+
+    /// @param id the id of a prebuilt profile, as in [PrebuiltMetricProfile]
+    /// @return the prebuilt profile with this id, or `null`
+    public @Nullable MetricsProfile getPrebuiltProfile(@NotNull String id) {
+        return prebuiltProfiles.get(id);
     }
 
     private void registerMetrics(MetricProvider provider) {

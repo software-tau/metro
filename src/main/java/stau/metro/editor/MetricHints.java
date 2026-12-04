@@ -1,0 +1,83 @@
+package stau.metro.editor;
+
+import com.intellij.openapi.progress.ProgressManager;
+import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiFile;
+import org.jetbrains.annotations.Nls;
+import org.jetbrains.annotations.NotNull;
+import stau.metro.core.Metric;
+import stau.metro.profile.MetricsProfileRepository;
+import stau.metro.thresholds.Assessment;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/// The hints of a file: one per element with a value for a metric of the enabled options, above its declaration
+/// ([EditorElements#hintOffset]), with the values in the order of the options and, for a value beyond a threshold of
+/// the profile, the threshold and its level. What [MetricsInlayHintsProvider] shows, apart from the platform.
+final class MetricHints {
+
+    /// The hint of an element.
+    ///
+    /// @param offset  where it hangs from: it goes above the line of the offset, indented as that line
+    /// @param text    `v(G) 12 > warning 10 · CogC 8`
+    /// @param tooltip the same with the full names of the metrics and the profile of the thresholds
+    record Hint(@NotNull PsiElement element, int offset, @NotNull @Nls String text, @NotNull @Nls String tooltip) {
+    }
+
+    private MetricHints() {
+    }
+
+    /// The hints of the file for the options, with the thresholds of the profile, in the order of their offsets.
+    static @NotNull List<Hint> collect(@NotNull PsiFile file, @NotNull Set<HintOption> options,
+                                       @NotNull ProfileLimits limits) {
+        final List<Metric> metrics = metricsOf(options);
+        if (metrics.isEmpty()) {
+            return List.of();
+        }
+        final boolean onlyBeyond = options.contains(HintOption.ONLY_BEYOND_THRESHOLDS);
+        final Map<Metric, Map<PsiElement, Double>> values = FileValues.of(file).of(metrics);
+        final List<Hint> hints = new ArrayList<>();
+        for (final PsiElement row : FileValues.rows(values)) {
+            ProgressManager.checkCanceled();
+            final List<String> parts = new ArrayList<>();
+            final List<String> tooltip = new ArrayList<>();
+            for (final Metric metric : metrics) {
+                final Double value = values.get(metric).get(row);
+                if (value == null) {
+                    continue;
+                }
+                final Assessment assessment = limits.assess(metric, value);
+                if (onlyBeyond && !assessment.severity().isProblem()) {
+                    continue;
+                }
+                parts.add(EditorTexts.hintPart(metric, value, assessment));
+                tooltip.add(EditorTexts.tooltipPart(metric, value, assessment));
+            }
+            if (!parts.isEmpty()) {
+                hints.add(new Hint(row, EditorElements.hintOffset(row), EditorTexts.hint(parts),
+                        EditorTexts.tooltip(tooltip, limits.profileName())));
+            }
+        }
+        return hints;
+    }
+
+    /// The metrics of the options, in the order of the options; a metric that no provider offers is left out.
+    static @NotNull List<Metric> metricsOf(@NotNull Set<HintOption> options) {
+        final MetricsProfileRepository repository = MetricsProfileRepository.getInstance();
+        final List<Metric> metrics = new ArrayList<>();
+        for (final HintOption option : HintOption.values()) {
+            if (options.contains(option)) {
+                for (final String id : option.metricIds()) {
+                    final Metric metric = repository.getMetric(id);
+                    if (metric != null) {
+                        metrics.add(metric);
+                    }
+                }
+            }
+        }
+        return metrics;
+    }
+}

@@ -23,6 +23,12 @@ the Stau Metro tool window) to measure the whole project or a chosen scope.
   Calculation** (the chord Ctrl+Alt+Shift+9 and then `L`, also in the toolbar of the results) calculates again with the
   last scope and profile, without the dialog.
 - A Summary tab with the hot spots: the elements that go beyond a threshold, worst first.
+- Metrics in the editor, without a run: hints above each method and class with its cyclomatic and cognitive
+  complexity or its weighted method complexity (others can be switched on, or all off, in
+  **Settings | Editor | Inlay Hints | Other**), and the inspection *Stau Metro: threshold exceeded*, which reports the
+  values beyond the thresholds of a profile in the editor and in **Code | Inspect Code**. Both use the last used
+  profile by default and only the metrics that an element's own code gives; the ones that need the rest of the
+  project (callers, inheritors, coupling, dependencies) stay with Calculate Metrics.
 - Reference thresholds from a metrics catalog, which you can inherit, customize or switch off per metric in your own
   profiles. Several prebuilt profiles are included.
 - Charts: distribution, cumulative distribution, concentration, changes since a snapshot, and a map of

@@ -1,0 +1,66 @@
+package stau.metro.editor;
+
+import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiFile;
+import stau.metro.core.Metric;
+import stau.metro.metrics.classes.ClassMetrics;
+import stau.metro.metrics.methods.MethodMetrics;
+import stau.metro.testutil.MetricTestCase;
+
+import java.util.List;
+import java.util.Map;
+
+/// Where the editor puts what it says about an element ([EditorElements]): the hint above the first line of the
+/// declaration after its doc comment, the problem on its name, or on its first word when it has no name (a Kotlin
+/// secondary constructor, an accessor, a companion object without a name).
+public class EditorElementsTest extends MetricTestCase {
+
+    private static final List<Metric> METRICS = List.of(MethodMetrics.CYCLOMATIC_COMPLEXITY,
+            ClassMetrics.WEIGHTED_METHOD_COMPLEXITY);
+
+    public void testJava() {
+        final PsiFile file = myFixture.configureByText("Shop.java", LocalMetricsTest.JAVA);
+        assertEquals(List.of(
+                "Shop @ public class Shop {",
+                "Shop @ public Shop(int stock) { this.stock = stock; }",
+                "take @ @Deprecated",
+                "Base @ abstract static class Base<T> {",
+                "run @ void run(List<T> out) { while (out.size() < 3) { out.add(make()); } }",
+                "describe @ String describe() {"), describe(file));
+    }
+
+    public void testKotlin() {
+        final PsiFile file = myFixture.configureByText("Shop.kt", LocalMetricsTest.KOTLIN);
+        assertEquals(List.of(
+                "Shop @ class Shop(private var stock: Int) {",
+                "constructor @ constructor() : this(0) {",
+                "take @ fun take(n: Int, partial: Boolean): Int {",
+                "get @ get() {",
+                "object @ companion object {",
+                "create @ fun create() = Shop(1)"), describe(file));
+    }
+
+    public void testMeasuredFiles() {
+        assertTrue(EditorElements.measures(myFixture.configureByText("A.java", "class A {}")));
+        assertTrue(EditorElements.measures(myFixture.configureByText("A.kt", "class A")));
+        assertFalse(EditorElements.measures(myFixture.configureByText("a.txt", "class A {}")));
+        assertFalse("a compiled class", EditorElements.measures(
+                myFixture.getJavaFacade().findClass("java.lang.String").getContainingFile()));
+    }
+
+    // For each element with a value, in the order of the file: "<anchor text> @ <line of the hint offset>"
+    private List<String> describe(PsiFile file) {
+        return EditorTestSupport.inBackground(() -> {
+            final Map<Metric, Map<PsiElement, Double>> values = FileValues.of(file).of(METRICS);
+            final String text = file.getText();
+            return FileValues.rows(values).stream()
+                    .map(element -> {
+                        final int offset = EditorElements.hintOffset(element);
+                        final int end = text.indexOf('\n', offset);
+                        return EditorElements.anchor(element).getText() + " @ "
+                                + text.substring(offset, end < 0 ? text.length() : end).trim();
+                    })
+                    .toList();
+        });
+    }
+}

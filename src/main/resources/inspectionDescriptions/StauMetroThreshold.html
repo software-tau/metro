@@ -1,0 +1,20 @@
+<html>
+<body>
+Reports methods, classes and interfaces with a metric value beyond a threshold of a Stau Metro profile.
+<!-- tooltip end -->
+<p>The thresholds are those of the profile chosen below: by default, the profile last used in
+<b>Code | Calculate Metrics...</b>. One problem is reported for each value beyond a threshold, on the name of the
+element, with the metric, the value and the threshold, for example:</p>
+<pre><code>Cyclomatic Complexity is 23: beyond the error threshold (&gt; 20)</code></pre>
+<p>Only the metrics that the profile enables and that have a threshold in it are checked, and only those computed
+from the code of the element itself, which are cheap enough to compute while you type: complexity, nesting, size,
+comments and documentation, statements, Halstead and the like. The metrics that need the rest of the project are left
+to <b>Calculate Metrics</b>: callers and overriding methods, the inheritance tree (depth of inheritance, children,
+inherited and overridden operations), the test metrics, coupling and dependencies, and every package, module and
+project metric.</p>
+<p>Java files are checked, and Kotlin (JVM) files when the Kotlin plugin is enabled. A problem is suppressed in the
+usual way, for example with <code>@SuppressWarnings("StauMetroThreshold")</code> in Java or
+<code>@Suppress("StauMetroThreshold")</code> in Kotlin.</p>
+<p>Use <b>Only error thresholds</b> to leave out the values that only go beyond a warning threshold.</p>
+</body>
+</html>

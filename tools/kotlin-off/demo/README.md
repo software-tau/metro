@@ -25,3 +25,6 @@ language support.
 3. Run Stau Metro on the project (calculate metrics) and check that the tool window shows values for `demo.Shapes`,
    `demo.Counter` and their methods, and that no error notification or `idea.log` entry about Stau/Kotlin appears
    (`runIde` prints the path of `idea.log` as `IDE logs: ...` when it starts).
+4. Open `demo.Shapes` in the editor: the metric hints show above the class and its methods, Settings > Editor >
+   Inlay Hints > Other > Java lists *Stau Metro metrics* (and no Kotlin entry for it), and Settings > Editor >
+   Inspections lists *Stau Metro: threshold exceeded*. Code > Inspect Code on the project runs it without errors.

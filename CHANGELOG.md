@@ -41,6 +41,13 @@
   exported packages, and their share of the packages of the module; opened packages and whether the module is `open`;
   and the services it uses and provides. A module without a `module-info.java` leaves the cells empty, and a module
   with one in the test sources too counts the production one.
+- Metric hints in the Java and Kotlin editors: above each method and class, its cyclomatic and cognitive complexity
+  or its weighted method complexity, and the threshold of the last used profile that a value goes beyond. Which
+  metrics show is chosen, or the hints switched off, in **Settings | Editor | Inlay Hints | Other**.
+- The inspection *Stau Metro: threshold exceeded* reports in the editor, the Problems tool window and
+  **Code | Inspect Code** the values beyond the thresholds of a profile (the last used one by default), and is
+  suppressed as any other inspection. Both work with the metrics an element's own code gives; the ones that need the
+  rest of the project stay with **Calculate Metrics**.
 
 ### Changed
 

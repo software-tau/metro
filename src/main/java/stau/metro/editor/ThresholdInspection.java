@@ -1,0 +1,148 @@
+package stau.metro.editor;
+
+import com.intellij.codeInspection.LocalInspectionTool;
+import com.intellij.codeInspection.ProblemsHolder;
+import com.intellij.codeInspection.options.OptDropdown;
+import com.intellij.codeInspection.options.OptPane;
+import com.intellij.openapi.progress.ProgressManager;
+import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiElementVisitor;
+import com.intellij.psi.PsiFile;
+import org.jetbrains.annotations.NonNls;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import stau.metro.core.Metric;
+import stau.metro.i18n.MetroBundle;
+import stau.metro.i18n.StauLocale;
+import stau.metro.profile.MetricsProfile;
+import stau.metro.profile.MetricsProfileRepository;
+import stau.metro.thresholds.Assessment;
+import stau.metro.thresholds.Severity;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/// Stau Metro: threshold exceeded. Reports each value of a [LocalMetrics] metric that goes beyond a threshold of a
+/// profile, on the name of its method, class or interface, so that it shows in the Problems tool window and in
+/// Code | Inspect Code. The metrics checked are the local ones that the profile enables and that have a threshold in
+/// it. One problem per crossing, at the severity of the inspection; the description says the level of the threshold.
+///
+/// Registered once, without a language: it is available for any file the editor measures
+/// ([EditorElements#measures]), Kotlin included when its support is loaded. A problem is suppressed with the mechanism
+/// of the language, under [#SHORT_NAME].
+public final class ThresholdInspection extends LocalInspectionTool {
+
+    /// The short name of the inspection, as in `plugin.xml` and in suppressions.
+    public static final @NonNls String SHORT_NAME = "StauMetroThreshold";
+
+    private static final @NonNls String DESCRIPTION = "/inspectionDescriptions/" + SHORT_NAME + ".html";
+    private static final @NonNls String SPANISH_DESCRIPTION = "/inspectionDescriptions/" + SHORT_NAME + "_es.html";
+
+    /// The profile whose thresholds are checked, as a key of [ProfileLimits]: by default the last used one.
+    public String profile = ProfileLimits.LAST_USED;
+
+    /// Whether only the error thresholds are checked, not the warning ones.
+    public boolean onlyErrors = false;
+
+    @Override
+    public @NotNull @NonNls String getShortName() {
+        return SHORT_NAME;
+    }
+
+    @Override
+    public boolean isAvailableForFile(@NotNull PsiFile file) {
+        return EditorElements.measures(file);
+    }
+
+    @Override
+    public @NotNull PsiElementVisitor buildVisitor(@NotNull ProblemsHolder holder, boolean isOnTheFly) {
+        final PsiFile file = holder.getFile();
+        if (!EditorElements.measures(file)) {
+            return PsiElementVisitor.EMPTY_VISITOR;
+        }
+        final ProfileLimits limits = ProfileLimits.of(profile);
+        final List<Metric> metrics = limits.enabledLocalMetricsWithLimits();
+        if (metrics.isEmpty()) {
+            return PsiElementVisitor.EMPTY_VISITOR;
+        }
+        final boolean errorsOnly = onlyErrors;
+        return new PsiElementVisitor() {
+
+            // the problems of the file by the element they mark, found when the first element is visited
+            private @Nullable Map<PsiElement, List<String>> problems = null;
+
+            @Override
+            public void visitElement(@NotNull PsiElement element) {
+                if (problems == null) {
+                    problems = problems(file, metrics, limits, errorsOnly);
+                }
+                final List<String> found = problems.get(element);
+                if (found != null) {
+                    for (final String description : found) {
+                        holder.registerProblem(element, description);
+                    }
+                }
+            }
+        };
+    }
+
+    /// The descriptions of the problems of the file, by the element each one marks ([EditorElements#anchor]): one per
+    /// value of the metrics beyond an error threshold, or beyond a warning one unless only errors count, in the order of
+    /// the metrics.
+    static @NotNull Map<PsiElement, List<String>> problems(@NotNull PsiFile file, @NotNull List<Metric> metrics,
+                                                           @NotNull ProfileLimits limits, boolean onlyErrors) {
+        final Map<PsiElement, List<String>> problems = new HashMap<>();
+        final Map<Metric, Map<PsiElement, Double>> values = FileValues.of(file).of(metrics);
+        for (final Metric metric : metrics) {
+            for (final Map.Entry<PsiElement, Double> value : values.get(metric).entrySet()) {
+                ProgressManager.checkCanceled();
+                final Assessment assessment = limits.assess(metric, value.getValue());
+                final Severity severity = assessment.severity();
+                if (assessment.crossed() != null
+                        && (severity == Severity.ERROR || severity == Severity.WARNING && !onlyErrors)) {
+                    problems.computeIfAbsent(EditorElements.anchor(value.getKey()), anchor -> new ArrayList<>())
+                            .add(EditorTexts.problem(metric, value.getValue(), assessment.crossed(), severity));
+                }
+            }
+        }
+        return problems;
+    }
+
+    /// The profile, among the last used one and every profile there is, and whether only errors count. A profile
+    /// chosen before and gone since stays in the list under its key, so that opening the options does not change the
+    /// choice.
+    @Override
+    public @NotNull OptPane getOptionsPane() {
+        final List<OptDropdown.Option> options = new ArrayList<>();
+        options.add(OptPane.option(ProfileLimits.LAST_USED,
+                MetroBundle.message("inspection.threshold.option.last-used")));
+        for (final MetricsProfile each : MetricsProfileRepository.getInstance().getProfiles()) {
+            options.add(OptPane.option(ProfileLimits.keyOf(each), each.getName()));
+        }
+        if (options.stream().noneMatch(option -> option.key().equals(profile))) {
+            options.add(OptPane.option(profile, profile));
+        }
+        return OptPane.pane(
+                OptPane.dropdown("profile", MetroBundle.message("inspection.threshold.option.profile"),
+                        options.toArray(new OptDropdown.Option[0])),
+                OptPane.checkbox("onlyErrors", MetroBundle.message("inspection.threshold.option.only-errors")));
+    }
+
+    /// The description in the language of the plugin, which may differ from the one of the IDE (`plugin.xml` has
+    /// `hasStaticDescription`).
+    @Override
+    public @Nullable String getStaticDescription() {
+        final String path = StauLocale.SPANISH.equals(StauLocale.current()) ? SPANISH_DESCRIPTION : DESCRIPTION;
+        try (InputStream in = ThresholdInspection.class.getResourceAsStream(path)) {
+            return in == null ? null : new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+}

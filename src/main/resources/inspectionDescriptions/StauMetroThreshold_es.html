@@ -1,0 +1,20 @@
+<html>
+<body>
+Señala los métodos, clases e interfaces con un valor de una métrica que rebasa un umbral de un perfil de Stau Metro.
+<!-- tooltip end -->
+<p>Los umbrales son los del perfil elegido abajo: por defecto, el último perfil usado en
+<b>Calcular métricas...</b> (menú Code). Se señala un problema por cada valor que rebasa un umbral, sobre el nombre del
+elemento, con la métrica, el valor y el umbral, por ejemplo:</p>
+<pre><code>Complejidad ciclomática vale 23: rebasa el umbral de error (&gt; 20)</code></pre>
+<p>Solo se comprueban las métricas que el perfil activa y que tienen un umbral en él, y solo las que se calculan con
+el código del propio elemento, que son lo bastante baratas para calcularlas mientras se escribe: complejidad,
+anidamiento, tamaño, comentarios y documentación, sentencias, Halstead y similares. Las métricas que necesitan el
+resto del proyecto se dejan para <b>Calcular métricas</b>: las llamadas y los métodos que sobrescriben, el árbol de
+herencia (profundidad de herencia, hijos, operaciones heredadas y sobrescritas), las métricas de pruebas, el
+acoplamiento y las dependencias, y todas las métricas de paquete, módulo y proyecto.</p>
+<p>Se comprueban los ficheros Java, y los de Kotlin (JVM) cuando el plugin de Kotlin está activo. Un problema se
+suprime de la forma habitual, por ejemplo con <code>@SuppressWarnings("StauMetroThreshold")</code> en Java o
+<code>@Suppress("StauMetroThreshold")</code> en Kotlin.</p>
+<p>Con <b>Solo los umbrales de error</b> se dejan fuera los valores que solo rebasan un umbral de aviso.</p>
+</body>
+</html>

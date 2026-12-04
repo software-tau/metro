@@ -12,6 +12,7 @@ import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.TestOnly;
+import stau.metro.editor.EditorRefresh;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.i18n.PluginLanguage;
 
@@ -81,7 +82,12 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
             config.setIncludeGeneratedCode(includeGeneratedCodeBox.isSelected());
         }
         if (languageCombo != null) {
+            final boolean changed = languageCombo.getItem() != config.getLanguage();
             config.setLanguage(languageCombo.getItem());
+            if (changed) {
+                // the hints and the problems in the editor are texts of the plugin
+                EditorRefresh.restartHighlighting();
+            }
         }
     }
 
