@@ -3,7 +3,8 @@
 [![CI](https://github.com/software-tau/metro/actions/workflows/ci.yml/badge.svg)](https://github.com/software-tau/metro/actions/workflows/ci.yml)
 
 Stau Metro is an IntelliJ IDEA plugin that computes code complexity metrics and statistics for Java and Kotlin
-projects. Choose **Code | Calculate Metrics...** to measure the whole project or a chosen scope.
+projects. Choose **Code | Calculate Metrics...** (also in the context menu of the Project view and in the Stau Metro
+tool window) to measure the whole project or a chosen scope.
 
 - Hundreds of metrics for methods, classes, interfaces, packages, modules and the project: size, complexity,
   coupling, cohesion, inheritance, documentation and more. Kotlin is measured by every metric that
@@ -21,6 +22,9 @@ projects. Choose **Code | Calculate Metrics...** to measure the whole project or
 - Charts: distribution, cumulative distribution, concentration, changes since a snapshot, and a map of
   the code sized by its lines and coloured by the metric.
 - Export of the results to CSV and XML.
+- Keyboard shortcuts, the chord Ctrl+Alt+Shift+9 (Command+Option+Shift+9 on macOS) and then `C` to calculate, `R` to
+  recalculate, `D` to recalculate and compare, `S` to compare with a snapshot and `E` to export; they can be changed in
+  **Settings | Keymap**, and every action is also found with Find Action.
 - Help texts for every metric, in English and Spanish.
 
 ## Requirements

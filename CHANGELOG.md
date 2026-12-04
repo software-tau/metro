@@ -9,6 +9,13 @@
   plugin ZIPs.
 - **Measure generated code** in **Settings | Tools | Stau Metro**, off by default, includes generated code in the
   metrics.
+- The Stau Metro tool window is there from the start in a project with Java or Kotlin sources, with an empty state
+  that says what the plugin does and links to **Calculate Metrics...**; it no longer waits for the first calculation.
+- **Calculate Metrics...** is also in the context menu of the Project view, over the files and folders to measure.
+- Keyboard shortcuts, in the default keymap and so in the macOS one: the chord Ctrl+Alt+Shift+9 (Command+Option+Shift+9
+  on macOS) followed by `C` to calculate, `R` to recalculate, `D` to recalculate and compare, `S` to compare with a
+  snapshot and `E` to export. No single Ctrl+Alt+Shift+letter was free in the keymaps of the IDE. Recalculate, compare
+  and export are also in Find Action, and work on the selected results tab.
 
 ### Changed
 

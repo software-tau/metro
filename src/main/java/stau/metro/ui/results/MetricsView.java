@@ -4,11 +4,13 @@ import com.intellij.analysis.AnalysisScope;
 import com.intellij.openapi.Disposable;
 import com.intellij.openapi.actionSystem.ActionManager;
 import com.intellij.openapi.actionSystem.ActionToolbar;
+import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.actionSystem.DefaultActionGroup;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Disposer;
+import com.intellij.openapi.util.Key;
 import com.intellij.openapi.wm.ToolWindow;
 import com.intellij.openapi.wm.ToolWindowManager;
 import com.intellij.ui.content.Content;
@@ -37,6 +39,9 @@ public final class MetricsView {
     @NonNls
     public static final String TOOL_WINDOW_ID = "StauMetro";
 
+    /// Marks the tab of the tool window that shows a view, so that the actions registered by id find it.
+    private static final Key<MetricsView> VIEW = Key.create("stau.metro.results.view");
+
     private final Project project;
     private final MetricsDisplay display;
     private final JPanel panel = new JPanel(new BorderLayout());
@@ -48,6 +53,10 @@ public final class MetricsView {
     private AnalysisScope scope = null;
     private MetricsProfile profile = null;
     private boolean calculating = false;
+    private UpdateMetricsViewAction updateAction;
+    private UpdateWithDiffAction updateWithDiffAction;
+    private DiffSnapshotAction diffSnapshotAction;
+    private ExportAction exportAction;
 
     public MetricsView(@NotNull final Project project) {
         this.project = project;
@@ -58,14 +67,18 @@ public final class MetricsView {
 
     private ActionToolbar createToolbar() {
         final DefaultActionGroup group = new DefaultActionGroup();
-        group.add(new UpdateMetricsViewAction(this, project));
-        group.add(new UpdateWithDiffAction(this, project));
+        updateAction = new UpdateMetricsViewAction(this, project);
+        updateWithDiffAction = new UpdateWithDiffAction(this, project);
+        diffSnapshotAction = new DiffSnapshotAction(this, project);
+        exportAction = new ExportAction(this, project);
+        group.add(updateAction);
+        group.add(updateWithDiffAction);
         group.addSeparator();
         group.add(new CreateSnapshotAction(this, project));
-        group.add(new DiffSnapshotAction(this, project));
+        group.add(diffSnapshotAction);
         group.add(new RemoveDiffAction(this));
         group.addSeparator();
-        group.add(new ExportAction(this, project));
+        group.add(exportAction);
         group.add(new EditThresholdsAction(this));
         group.add(new ToggleAutoscrollAction());
         group.add(new ToggleOnlyWarningsAction(this));
@@ -88,6 +101,31 @@ public final class MetricsView {
         display.setMetricsResults(StauMetroConfig.getInstance().getDisplaySpecification(profile), results, profile);
         display.selectInitialTab();
         showTab();
+    }
+
+    /// The view in the selected tab of the results tool window of the project, if the tab shows one.
+    static @Nullable MetricsView selectedIn(@NotNull final Project project) {
+        final ToolWindow toolWindow = ToolWindowManager.getInstance(project).getToolWindow(TOOL_WINDOW_ID);
+        final ContentManager contents = toolWindow == null ? null : toolWindow.getContentManagerIfCreated();
+        final Content selected = contents == null ? null : contents.getSelectedContent();
+        return selected == null ? null : selected.getUserData(VIEW);
+    }
+
+    // The toolbar actions, which the actions registered by id run for the selected view
+    AnAction updateAction() {
+        return updateAction;
+    }
+
+    AnAction updateWithDiffAction() {
+        return updateWithDiffAction;
+    }
+
+    AnAction diffSnapshotAction() {
+        return diffSnapshotAction;
+    }
+
+    AnAction exportAction() {
+        return exportAction;
     }
 
     public boolean isShowOnlyWarnings() {
@@ -188,6 +226,7 @@ public final class MetricsView {
             }
             content = ContentFactory.getInstance().createContent(panel, title(), false);
             content.setCloseable(true);
+            content.putUserData(VIEW, this);
             content.setDisposer(newLifetime());
             contents.addContent(content);
         } else if (released) {

@@ -7,7 +7,8 @@
 
     <description><![CDATA[
         <p>Stau Metro computes code complexity metrics and statistics for Java and Kotlin projects.
-        Choose <b>Calculate Metrics...</b> from the Code menu (next to Inspect Code and Code Cleanup) to measure the whole project or a chosen scope.</p>
+        Choose <b>Calculate Metrics...</b> from the Code menu (next to Inspect Code and Code Cleanup), from the context menu of
+        the Project view or from the Stau Metro tool window to measure the whole project or a chosen scope.</p>
         <ul>
             <li>Hundreds of metrics for methods, classes, interfaces, packages, modules and the project
                 (size, complexity, coupling, cohesion, inheritance, documentation and more).
@@ -58,13 +59,41 @@
         <metricProvider implementation="stau.metro.metrics.JavaMetricProvider"/>
     </extensions>
 
+    <!--
+        Keyboard shortcuts: the chord Ctrl+Alt+Shift+9 followed by a letter. On macOS it is Command+Option+Shift+9,
+        because that keymap turns the Control of $default into Command, which also makes it free there.
+        Almost every Ctrl+Alt+Shift+letter is taken in the default, macOS, XWin, GNOME and KDE keymaps or by a bundled
+        plugin, but this first stroke is free in all of them, so the chords shadow nothing.
+        ShortcutsTest checks it against the keymaps of the test classpath.
+    -->
     <actions>
         <group id="StauMetro.Actions">
             <action
                     id="StauMetro.CalculateMetrics"
-                    class="stau.metro.action.ProjectMetricsAction"/>
+                    class="stau.metro.action.ProjectMetricsAction">
+                <keyboard-shortcut keymap="$default" first-keystroke="control alt shift 9" second-keystroke="C"/>
+                <!-- Also in the context menu of the Project view, with Inspect Code, over the files and folders to measure -->
+                <add-to-group group-id="ProjectViewPopupMenu" anchor="after" relative-to-action="ReplaceInPath"/>
+            </action>
             <add-to-group group-id="InspectCodeGroup" anchor="last"/>
         </group>
+        <!-- Of the results tool window; each runs the toolbar action of the view in the selected tab -->
+        <action id="StauMetro.Recalculate"
+                class="stau.metro.ui.results.RecalculateResultsAction">
+            <keyboard-shortcut keymap="$default" first-keystroke="control alt shift 9" second-keystroke="R"/>
+        </action>
+        <action id="StauMetro.RecalculateAndCompare"
+                class="stau.metro.ui.results.RecalculateAndCompareResultsAction">
+            <keyboard-shortcut keymap="$default" first-keystroke="control alt shift 9" second-keystroke="D"/>
+        </action>
+        <action id="StauMetro.CompareWithSnapshot"
+                class="stau.metro.ui.results.CompareWithSnapshotResultsAction">
+            <keyboard-shortcut keymap="$default" first-keystroke="control alt shift 9" second-keystroke="S"/>
+        </action>
+        <action id="StauMetro.ExportResults"
+                class="stau.metro.ui.results.ExportResultsAction">
+            <keyboard-shortcut keymap="$default" first-keystroke="control alt shift 9" second-keystroke="E"/>
+        </action>
     </actions>
 
 </idea-plugin>
