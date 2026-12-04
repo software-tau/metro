@@ -75,6 +75,16 @@ public final class JUnitElements {
         return isTestCase(method.getContainingClass());
     }
 
+    /// Whether the qualified name is that of a JUnit 4, JUnit 5 or TestNG test annotation.
+    public static boolean isTestAnnotation(String qualifiedName) {
+        for (final String annotation : TEST_ANNOTATIONS) {
+            if (annotation.equals(qualifiedName)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static boolean hasTestAnnotation(PsiMethod method) {
         for (final String annotation : TEST_ANNOTATIONS) {
             if (method.hasAnnotation(annotation)) {

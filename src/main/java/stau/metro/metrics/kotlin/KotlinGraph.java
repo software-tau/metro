@@ -108,8 +108,8 @@ final class KotlinGraph {
     /// `getNavigationElement()` is the declaration; for an `<init>` row (the class, [KotlinRows#isInitRow]), the
     /// first constructor of the node of the class whose `getNavigationElement()` is its primary constructor if
     /// written, else the class (the constructor nobody wrote). `null` for an accessor and for a declaration without
-    /// one (a member of a value class, a function of an enum entry body or of an object expression, the `<init>` of
-    /// a class with only secondary constructors).
+    /// one (a function that the light classes leave out, see [KotlinHiddenFunctions]; a function of an enum entry body
+    /// or of an object expression; the `<init>` of a class with only secondary constructors).
     static @Nullable PsiMethod methodOf(@NotNull KtDeclaration method) {
         if (method instanceof KtPropertyAccessor) {
             return null;

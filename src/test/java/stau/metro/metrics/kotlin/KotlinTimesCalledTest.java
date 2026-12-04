@@ -45,7 +45,7 @@ public class KotlinTimesCalledTest extends MetricTestCase {
         assertEquals(values.toString(), 1.0, values.get("p.T.constructor()"));
         assertEquals(values.toString(), 1.0, values.get("p.E.f()"));
         assertEquals(values.toString(), 0.0, values.get("p.KKt.user(J, T)"));
-        assertNull(values.toString(), values.get("p.V.vf()"));               // no method that Java sees
+        assertEquals(values.toString(), 1.0, values.get("p.V.vf()"));        // Java does not see it: from Kotlin
         assertNull(values.toString(), values.get("p.T.w.get()"));            // an accessor
         assertNull(values.toString(), values.get("p.E.A.f()"));              // no method that Java sees
     }

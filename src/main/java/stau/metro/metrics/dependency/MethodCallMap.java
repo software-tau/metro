@@ -6,21 +6,25 @@ import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.*;
 import com.intellij.psi.search.GlobalSearchScope;
 import com.intellij.psi.search.PsiShortNamesCache;
+import com.intellij.psi.search.searches.ReferencesSearch;
 import com.intellij.psi.util.PsiTreeUtil;
 import stau.metro.core.LanguageSupport;
 import stau.metro.core.RunInput;
 import stau.metro.metrics.psi.TestSources;
 
 import com.intellij.util.Processor;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
 
 /// Counts the calls of each method, for the three Number of times called metrics (all, from tests, from production
 /// code). A call is a reference to the method from a code file of the project (documentation comments, imports and
@@ -46,9 +50,10 @@ public class MethodCallMap {
     private record Concurrent(Set<Long> all, Set<Long> test, Set<Long> product) {
     }
 
-    // the calls of each method with its ancestors', and the direct ones (just the references to the method itself)
-    private final Map<SmartPsiElementPointer<PsiMethod>, Calls> callsPerMethod = new HashMap<>(1024);
-    private final Map<SmartPsiElementPointer<PsiMethod>, Calls> directPerMethod = new HashMap<>(1024);
+    // the calls of each method with its ancestors', and the direct ones (just the references to the method itself);
+    // also those of the declarations that Java does not see as a method (#countCalls(PsiElement, Function))
+    private final Map<SmartPsiElementPointer<? extends PsiElement>, Calls> callsPerMethod = new HashMap<>(1024);
+    private final Map<SmartPsiElementPointer<? extends PsiElement>, Calls> directPerMethod = new HashMap<>(1024);
     // At most this many methods are searched together. A batch runs whole inside the read action of the file that asks
     // first, and an unbounded one (remove, toString, equals... ~400 methods in the benchmark corpus, with several such
     // names asked by one file) held it for seconds; a chunk of this size takes about a tenth of a second
@@ -71,6 +76,78 @@ public class MethodCallMap {
     /// production counts in the total only.
     public int countProductCalls(PsiMethod method) {
         return callsOf(method).product().size();
+    }
+
+    /// The distinct calls to a declaration of another language that Java does not see as a method (no `PsiMethod`
+    /// stands for it: a Kotlin function that the light classes leave out), directly or through the declarations it
+    /// overrides, as [#countCalls(PsiMethod)] does for a method. `supers` gives the declarations that one overrides
+    /// directly: a `PsiMethod`, whose calls are those of [#countCalls(PsiMethod)], or another declaration of the kind,
+    /// which is asked in turn; those outside the project are left out. The direct calls are the references that
+    /// `ReferencesSearch` finds for the declaration in the project.
+    public int countCalls(@NotNull PsiElement declaration,
+                          @NotNull Function<PsiElement, List<? extends PsiElement>> supers) {
+        return callsOf(declaration, supers).all().size();
+    }
+
+    /// The part of [#countCalls(PsiElement, Function)] that comes from test files.
+    public int countTestCalls(@NotNull PsiElement declaration,
+                              @NotNull Function<PsiElement, List<? extends PsiElement>> supers) {
+        return callsOf(declaration, supers).test().size();
+    }
+
+    /// The part of [#countCalls(PsiElement, Function)] that comes from production files.
+    public int countProductCalls(@NotNull PsiElement declaration,
+                                 @NotNull Function<PsiElement, List<? extends PsiElement>> supers) {
+        return callsOf(declaration, supers).product().size();
+    }
+
+    // The calls of a declaration that is no PsiMethod, with those of the declarations it overrides
+    private Calls callsOf(PsiElement declaration, Function<PsiElement, List<? extends PsiElement>> supers) {
+        if (declaration instanceof PsiMethod method) {
+            return callsOf(method);
+        }
+        final SmartPsiElementPointer<PsiElement> pointer =
+                SmartPointerManager.getInstance(declaration.getProject()).createSmartPsiElementPointer(declaration);
+        Calls calls = callsPerMethod.get(pointer);
+        if (calls == null) {
+            Calls direct = directPerMethod.get(pointer);
+            if (direct == null) {
+                direct = searchDeclarationCalls(declaration);
+                directPerMethod.put(pointer, direct);
+            }
+            calls = direct;
+            for (final PsiElement ancestor : supers.apply(declaration)) {
+                if (declaration.getManager().isInProject(ancestor)) {
+                    calls = merge(calls, callsOf(ancestor, supers));
+                }
+            }
+            callsPerMethod.put(pointer, calls);
+        }
+        return calls;
+    }
+
+    // The references to the declaration in the project; nothing is kept if the search is cancelled half way
+    private Calls searchDeclarationCalls(PsiElement declaration) {
+        final Set<Long> all = ConcurrentHashMap.newKeySet();
+        final Set<Long> test = ConcurrentHashMap.newKeySet();
+        final Set<Long> product = ConcurrentHashMap.newKeySet();
+        ReferencesSearch.search(declaration, GlobalSearchScope.projectScope(declaration.getProject())).forEach(
+                reference -> {
+                    ProgressManager.checkCanceled();
+                    countCall(reference, all, test, product);
+                    return true;
+                });
+        return new Calls(Set.copyOf(all), Set.copyOf(test), Set.copyOf(product));
+    }
+
+    private static Calls merge(Calls own, Calls ancestor) {
+        final Set<Long> all = new HashSet<>(own.all());
+        final Set<Long> test = new HashSet<>(own.test());
+        final Set<Long> product = new HashSet<>(own.product());
+        all.addAll(ancestor.all());
+        test.addAll(ancestor.test());
+        product.addAll(ancestor.product());
+        return new Calls(all, test, product);
     }
 
     private Calls callsOf(PsiMethod method) {

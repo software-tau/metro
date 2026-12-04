@@ -261,7 +261,7 @@ final class KotlinCounts {
 
     // A method row that is not a constructor: the rule of hasNoValue, plus a written type Unit with an
     // expression body, and the inferred type of an expression body without a written type
-    private static boolean isCommand(KtDeclaration method) {
+    static boolean isCommand(KtDeclaration method) {
         if (hasNoValue(method)) {
             return true;
         }
