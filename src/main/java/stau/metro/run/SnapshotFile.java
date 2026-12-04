@@ -33,7 +33,9 @@ import java.util.regex.Pattern;
 
 /// Writes a [MetricsRun] to a snapshot file (`.met`) and reads it back. The file is one `SNAPSHOT` element, with its
 /// `format` (an integer: [#FORMAT] in the files this version writes, and 1 in a file without it), the profile name,
-/// the time stamp, the plugin version and, when known, the project and the scope; it has a `FAILED_METRIC` element
+/// the time stamp, the plugin version and, when known, the project and the scope (`scope` is the name the IDE shows,
+/// in its language, and `scope_key` the identity of the scope, which does not depend on the language and is what a
+/// comparison goes by; a file without the key is compared by the name); it has a `FAILED_METRIC` element
 /// per metric that failed in the run ([MetricsRun#getFailedMetrics]), a `PARTIAL_METRIC` per metric whose values may
 /// be partial ([MetricsRun#getPartialMetrics]), and a `METRIC` element per metric with a value, which has a
 /// `VALUE` per measured object. The names of the elements and of the attributes are a format: files of earlier
@@ -76,6 +78,10 @@ public final class SnapshotFile {
         final String scopeName = run.getScopeName();
         if (scopeName != null) {
             attribute(xml, "scope", scopeName);
+        }
+        final String scopeKey = run.getScopeKey();
+        if (scopeKey != null) {
+            attribute(xml, "scope_key", scopeKey);
         }
         xml.append(">\n");
         metricIds(xml, "FAILED_METRIC", run.getFailedMetrics());
@@ -167,6 +173,7 @@ public final class SnapshotFile {
         run.setProfileName(profile == null ? "" : profile);
         run.setProjectName(root.getAttributeValue("project"));
         run.setScopeName(root.getAttributeValue("scope"));
+        run.setScopeKey(root.getAttributeValue("scope_key"));
         final Set<String> unknown = new TreeSet<>();
         final Set<Metric> partial = new HashSet<>(knownMetrics(root, "PARTIAL_METRIC", metrics, unknown));
         run.setFailedMetrics(knownMetrics(root, "FAILED_METRIC", metrics, unknown));

@@ -4,6 +4,7 @@ import com.intellij.analysis.AnalysisScope;
 import com.intellij.ide.highlighter.JavaFileType;
 import com.intellij.psi.PsiAnonymousClass;
 import com.intellij.psi.PsiClass;
+import com.intellij.psi.PsiDirectory;
 import com.intellij.psi.PsiJavaFile;
 import com.intellij.psi.PsiMethod;
 import com.intellij.psi.util.PsiTreeUtil;
@@ -196,5 +197,61 @@ public class MetricsRunTest extends BasePlatformTestCase {
         assertEquals(scope.getDisplayName(), run.withMetrics(m -> true).getScopeName());
         final MetricsRun snapshot = runOf("p", "s");
         assertEquals("s", snapshot.filterRowsWithoutWarnings(new MetricsProfile("p", List.of())).getScopeName());
+    }
+
+    // The platform translates the text of a scope: the same scope shows another text with the IDE in another language
+    private static AnalysisScope displayedAs(PsiDirectory directory, String text) {
+        return new AnalysisScope(directory) {
+            @Override
+            public String getDisplayName() {
+                return text;
+            }
+        };
+    }
+
+    private MetricsRun runOver(AnalysisScope scope) {
+        final MetricsRun run = new MetricsRun();
+        run.setProjectName(getProject().getName());
+        run.setScope(scope);
+        return run;
+    }
+
+    private PsiDirectory directoryOf(String path) {
+        return myFixture.addFileToProject(path, "class " + path.replaceAll("\\W", "_") + " { }")
+                .getContainingDirectory();
+    }
+
+    // MTR-36
+    public void testTheSameScopeInTwoLanguagesHasTheSameOrigin() {
+        final PsiDirectory directory = directoryOf("a/src/A.java");
+        final MetricsRun english = runOver(displayedAs(directory, "Directory 'a/src'"));
+        final MetricsRun spanish = runOver(displayedAs(directory, "Directorio 'a/src'"));
+
+        assertTrue(english.sameOriginAs(spanish));
+        assertTrue(spanish.sameOriginAs(english));
+    }
+
+    // MTR-36
+    public void testTwoDirectoriesWithTheSameDisplayedNameDoNotHaveTheSameOrigin() {
+        final MetricsRun first = runOver(displayedAs(directoryOf("a/src/A.java"), "Directory 'src'"));
+        final MetricsRun second = runOver(displayedAs(directoryOf("b/src/B.java"), "Directory 'src'"));
+
+        assertFalse(first.sameOriginAs(second));
+        assertFalse(second.sameOriginAs(first));
+    }
+
+    // MTR-36
+    public void testARunWithoutAScopeKeyIsComparedByTheDisplayedName() {
+        final PsiDirectory directory = directoryOf("a/src/A.java");
+        final MetricsRun run = runOver(displayedAs(directory, "Directory 'a/src'"));
+        final MetricsRun old = new MetricsRun();
+        old.setScopeName("Directory 'a/src'");
+        final MetricsRun oldInSpanish = new MetricsRun();
+        oldInSpanish.setScopeName("Directorio 'a/src'");
+
+        assertNull(old.getScopeKey());
+        assertTrue(run.sameOriginAs(old));
+        assertTrue(old.sameOriginAs(run));
+        assertFalse(run.sameOriginAs(oldInSpanish));
     }
 }

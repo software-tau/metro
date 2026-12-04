@@ -40,6 +40,11 @@ public final class ChangedFilesScope extends AnalysisScope {
         return reference;
     }
 
+    /// The scope the files must belong to, or `null` for the whole project.
+    public @Nullable AnalysisScope getWithin() {
+        return within;
+    }
+
     /// A scope of the same reference with the files that changed now, the ones that belong to the scope it is within.
     /// Runs the version control system, so not in the EDT.
     ///

@@ -16,6 +16,7 @@ import stau.metro.core.MetricLevel;
 import stau.metro.core.ResultSink;
 import stau.metro.metrics.psi.MethodSignatures;
 import stau.metro.profile.MetricsProfile;
+import stau.metro.scope.ScopeKey;
 
 import java.util.*;
 import java.util.function.Predicate;
@@ -32,7 +33,7 @@ import java.util.stream.Collectors;
 ///
 /// **Origin.** The project and the scope of a run come from its [AnalysisScope] once [#setOrigin] is called (done by
 /// the caller after the run, not by the runner); those of a snapshot come from its file, or are unknown (`null`) for
-/// an old one.
+/// an old one. The scope has a name, to show, and a key, to compare: see [#getScopeKey].
 public class MetricsRun implements ResultSink {
 
     private final Map<MetricLevel, MetricsResult> metricResults = new EnumMap<>(MetricLevel.class);
@@ -42,6 +43,7 @@ public class MetricsRun implements ResultSink {
     // the origin read from a snapshot; a run with a scope takes it from the scope
     private @Nullable String projectName = null;
     private @Nullable String scopeName = null;
+    private @Nullable String scopeKey = null;
     // the metrics whose calculation began, with or without values; null when unknown (snapshot, hand-built run)
     private @Nullable Set<Metric> calculatedMetrics = null;
     // the metrics that failed on some file, whose values may be partial
@@ -271,7 +273,8 @@ public class MetricsRun implements ResultSink {
     }
 
     /// The display name of the scope the run measured: that of its scope (asked in a read action), or the one the
-    /// snapshot names. `null` when not known.
+    /// snapshot names. `null` when not known. The platform translates it, so it is for showing: see [#getScopeKey] to
+    /// tell scopes apart.
     public @Nullable String getScopeName() {
         return scope != null ? ReadAction.computeBlocking(scope::getDisplayName) : scopeName;
     }
@@ -280,13 +283,34 @@ public class MetricsRun implements ResultSink {
         this.scopeName = scopeName;
     }
 
+    /// The stable identity of the scope the run measured, the same in any language of the IDE (see [ScopeKey]): that
+    /// of its scope (asked in a read action), or the one the snapshot names. `null` when not known: a snapshot of
+    /// before the key, or a scope of a kind that has none.
+    public @Nullable String getScopeKey() {
+        return scope != null ? ScopeKey.of(scope) : scopeKey;
+    }
+
+    public void setScopeKey(@Nullable String scopeKey) {
+        this.scopeKey = scopeKey;
+    }
+
     /// Whether this run and the other can be compared without surprises.
+    ///
+    /// The scopes are told apart by their key when both runs have one, and by their display name when either does
+    /// not (a snapshot of before the key), which is as reliable as the name: in another language of the IDE it
+    /// differs.
     ///
     /// @return `false` when both runs know their project or their scope and it differs; a comparison between them
     ///         then shows the elements outside either one as new or removed
     public boolean sameOriginAs(@NotNull MetricsRun other) {
-        return compatible(getProjectName(), other.getProjectName())
-                && compatible(getScopeName(), other.getScopeName());
+        return compatible(getProjectName(), other.getProjectName()) && sameScopeAs(other);
+    }
+
+    private boolean sameScopeAs(MetricsRun other) {
+        final String key = getScopeKey();
+        final String otherKey = other.getScopeKey();
+        return key != null && otherKey != null ? key.equals(otherKey)
+                : compatible(getScopeName(), other.getScopeName());
     }
 
     private static boolean compatible(@Nullable String a, @Nullable String b) {
@@ -341,6 +365,7 @@ public class MetricsRun implements ResultSink {
         out.scope = scope;
         out.projectName = projectName;
         out.scopeName = scopeName;
+        out.scopeKey = scopeKey;
         out.profileName = profileName;
         out.timestamp = timestamp;
         return out;

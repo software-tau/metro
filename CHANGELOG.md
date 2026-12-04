@@ -261,6 +261,13 @@
 - A limit of your own that the catalog's other limit contradicts, such as a warning above 50 next to an inherited error
   above 20, now discards the inherited one, instead of flagging the values in between as errors with no warning. The
   threshold editor shows the discarded reference as not applied.
+- Comparing with a snapshot tells whether it is of the same scope by an identity that does not depend on the
+  language of the IDE: the kind of scope and the path relative to the project, the module name or the name of the
+  named scope. Before, it compared the text the platform shows for the scope, so a snapshot saved with the IDE in
+  English warned of another scope when compared with the IDE in Spanish, and two directories with the same displayed
+  name went unwarned. The snapshot file keeps the identity in a new `scope_key` attribute, and the displayed name in
+  `scope` only to show it; a snapshot without the identity, saved by an earlier version, is compared by the name as
+  before. The format version stays 1: earlier versions skip the attribute.
 
 ## 0.1.1 - 2026-12-01
 

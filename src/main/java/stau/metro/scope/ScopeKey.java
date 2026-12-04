@@ -1,0 +1,113 @@
+package stau.metro.scope;
+
+import com.intellij.analysis.AnalysisScope;
+import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.module.Module;
+import com.intellij.openapi.project.Project;
+import com.intellij.openapi.project.ProjectUtil;
+import com.intellij.openapi.vfs.VfsUtilCore;
+import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiFileSystemItem;
+import com.intellij.psi.PsiPackage;
+import org.jetbrains.annotations.NonNls;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Set;
+
+/// The identity of a scope, as a text that does not depend on the language of the IDE. The name that
+/// [AnalysisScope#getDisplayName()] gives is translated by the platform, so it is fit to be shown but not to tell
+/// whether two runs measured the same scope: the same scope has a different name in another language, and two
+/// directories of different modules can have the same one.
+///
+/// The key is made of the kind of scope and what picks it, and it is written in snapshot files, so it is a format:
+/// it never changes for a scope once released.
+///
+/// | Scope | Key |
+/// |---|---|
+/// | the project | `project` |
+/// | a module | `module:` and its name |
+/// | several modules | `modules:` and their names, sorted |
+/// | a directory | `directory:` and its path relative to the project |
+/// | a file | `file:` and its path relative to the project |
+/// | a package | `package:` and its qualified name |
+/// | files | `files:` and a digest of their sorted paths, relative to the project |
+/// | the uncommitted files | `uncommitted` |
+/// | files changed since a reference | `changed:`, the reference, `:` and the key of the scope it is within |
+/// | a named scope | `custom:` and its name |
+///
+/// The name of a named scope is the one its user gave it, except for the scopes the IDE comes with, whose name is
+/// translated: their key follows the language, and a comparison involving it is no better than one by name. A
+/// path outside the project is its URL. The paths are those of the virtual file system, with `/` as the separator.
+public final class ScopeKey {
+
+    // AnalysisScope.PACKAGE is protected
+    private static final int PACKAGE = 5;
+
+    private ScopeKey() {
+    }
+
+    /// The key of the scope, or `null` when its kind has no stable key (an invalid scope, a kind this version does
+    /// not know): the scopes are then told apart by their name. Asked in a read action.
+    public static @Nullable String of(@NotNull AnalysisScope scope) {
+        return ReadAction.computeBlocking(() -> keyOf(scope));
+    }
+
+    @SuppressWarnings("HardCodedStringLiteral")
+    private static @Nullable String keyOf(AnalysisScope scope) {
+        if (scope instanceof ChangedFilesScope changed) {
+            final AnalysisScope within = changed.getWithin();
+            final String inner = within == null ? "project" : keyOf(within);
+            return inner == null ? null : "changed:" + changed.getReference() + ":" + inner;
+        }
+        final Module module = scope.getModule();
+        return switch (scope.getScopeType()) {
+            case AnalysisScope.PROJECT -> "project";
+            case AnalysisScope.MODULE -> module == null ? null : "module:" + module.getName();
+            case AnalysisScope.MODULES -> "modules:" + String.join(",",
+                    scope.getModules().stream().map(Module::getName).sorted().toList());
+            case AnalysisScope.DIRECTORY -> pathKey("directory:", scope.getProject(), scope.getElement());
+            case AnalysisScope.FILE -> pathKey("file:", scope.getProject(), scope.getElement());
+            case AnalysisScope.VIRTUAL_FILES -> filesKey(scope.getProject(), scope.getFiles());
+            case AnalysisScope.UNCOMMITTED_FILES -> "uncommitted";
+            case AnalysisScope.CUSTOM -> "custom:" + scope.toSearchScope().getDisplayName();
+            // the platform makes a package scope of a PsiPackage (see JavaAnalysisScope)
+            case PACKAGE -> scope.getElement() instanceof PsiPackage pack ? "package:" + pack.getQualifiedName() : null;
+            default -> null;
+        };
+    }
+
+    private static @Nullable String pathKey(@NonNls String prefix, Project project, @Nullable PsiElement element) {
+        final VirtualFile file = element instanceof PsiFileSystemItem item ? item.getVirtualFile() : null;
+        return file == null ? null : prefix + pathOf(project, file);
+    }
+
+    // Not the paths themselves, which can be thousands: the same files give the same digest
+    @SuppressWarnings("HardCodedStringLiteral")
+    private static String filesKey(Project project, Set<VirtualFile> files) {
+        final List<String> paths = files.stream().map(file -> pathOf(project, file)).sorted().toList();
+        try {
+            final MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            for (String path : paths) {
+                digest.update(path.getBytes(StandardCharsets.UTF_8));
+                digest.update((byte) '\n');
+            }
+            return "files:" + HexFormat.of().formatHex(digest.digest(), 0, 16);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is in every Java platform", e);
+        }
+    }
+
+    // Relative to the directory of the project, so that the same scope in another checkout of it has the same key
+    private static String pathOf(Project project, VirtualFile file) {
+        final VirtualFile base = ProjectUtil.guessProjectDir(project);
+        final String relative = base == null ? null : VfsUtilCore.getRelativePath(file, base, '/');
+        return relative != null ? relative : file.getUrl();
+    }
+}

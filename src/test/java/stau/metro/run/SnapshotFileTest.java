@@ -2,6 +2,7 @@ package stau.metro.run;
 
 import com.intellij.analysis.AnalysisScope;
 import com.intellij.openapi.util.JDOMUtil;
+import com.intellij.psi.PsiDirectory;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 import org.jdom.Element;
 import stau.metro.core.Metric;
@@ -408,6 +409,85 @@ public class SnapshotFileTest extends BasePlatformTestCase {
         assertEquals(getProject().getName(), read.getProjectName());
         assertEquals(scope.getDisplayName(), read.getScopeName());
         assertTrue(read.sameOriginAs(run));
+    }
+
+    // MTR-36: the name of the scope is for showing, the key is what a comparison goes by
+    public void testASnapshotKeepsTheScopeKeyAndTheDisplayedName() throws IOException {
+        final PsiDirectory directory = myFixture.addFileToProject("m1/src/A.java", "class A { }")
+                .getContainingDirectory();
+        final MetricsRun run = new MetricsRun();
+        run.setProfileName("p");
+        run.setTimestamp(new TimeStamp());
+        run.setScope(new AnalysisScope(directory) {
+            @Override
+            public String getDisplayName() {
+                return "Directory 'm1/src'";
+            }
+        });
+        final File file = snapshotFile();
+
+        SnapshotFile.write(run, file.getPath());
+        final MetricsRun read = SnapshotFile.read(file).run();
+
+        assertNotNull(read);
+        assertNotNull(run.getScopeKey());
+        assertEquals(run.getScopeKey(), read.getScopeKey());
+        assertEquals("Directory 'm1/src'", read.getScopeName());
+        assertTrue(Files.readString(file.toPath()).contains("scope_key=\"" + run.getScopeKey() + "\""));
+    }
+
+    // MTR-36: a snapshot saved with the IDE in English, compared with a run of the same scope with the IDE in Spanish
+    public void testASnapshotOfTheSameScopeInAnotherLanguageHasTheSameOrigin() throws IOException {
+        final PsiDirectory directory = myFixture.addFileToProject("m1/src/A.java", "class A { }")
+                .getContainingDirectory();
+        final MetricsRun saved = new MetricsRun();
+        saved.setProfileName("p");
+        saved.setTimestamp(new TimeStamp());
+        saved.setScope(new AnalysisScope(directory) {
+            @Override
+            public String getDisplayName() {
+                return "Directory 'm1/src'";
+            }
+        });
+        final MetricsRun current = new MetricsRun();
+        current.setScope(new AnalysisScope(directory) {
+            @Override
+            public String getDisplayName() {
+                return "Directorio 'm1/src'";
+            }
+        });
+        final File file = snapshotFile();
+
+        SnapshotFile.write(saved, file.getPath());
+        final MetricsRun read = SnapshotFile.read(file).run();
+
+        assertNotNull(read);
+        assertTrue(current.sameOriginAs(read));
+        assertTrue(read.sameOriginAs(current));
+    }
+
+    // MTR-36: a snapshot of before the key has only the name, and is compared by it as it was
+    public void testASnapshotWithoutAScopeKeyIsComparedByTheName() throws IOException {
+        final AnalysisScope scope = new AnalysisScope(getProject());
+        final MetricsRun current = new MetricsRun();
+        current.setScope(scope);
+        final File file = snapshotFile();
+        final String timestamp = new TimeStamp().toString();
+
+        Files.writeString(file.toPath(), "<SNAPSHOT format=\"1\" profile=\"p\" timestamp=\"" + timestamp
+                + "\" version=\"1\" project=\"" + getProject().getName() + "\" scope=\"" + scope.getDisplayName()
+                + "\">\n</SNAPSHOT>\n");
+        final MetricsRun same = SnapshotFile.read(file).run();
+        Files.writeString(file.toPath(), "<SNAPSHOT format=\"1\" profile=\"p\" timestamp=\"" + timestamp
+                + "\" version=\"1\" project=\"" + getProject().getName() + "\" scope=\"Directorio 'x'\">\n"
+                + "</SNAPSHOT>\n");
+        final MetricsRun other = SnapshotFile.read(file).run();
+
+        assertNotNull(same);
+        assertNotNull(other);
+        assertNull(same.getScopeKey());
+        assertTrue(current.sameOriginAs(same));
+        assertFalse(current.sameOriginAs(other));
     }
 
     public void testAnOldSnapshotHasNoProjectOrScope() throws IOException {
