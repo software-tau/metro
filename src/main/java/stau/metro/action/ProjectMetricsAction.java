@@ -35,6 +35,12 @@ public class ProjectMetricsAction extends BaseAnalysisAction {
         super(MetroBundle.messagePointer("ui.action.calculate-metrics"), MetroBundle.messagePointer("ui.element.project"));
     }
 
+    // The platform would build "Specify Calculate Metrics... Scope" from the text of the menu item, ellipsis included
+    @Override
+    protected String getDialogTitle() {
+        return MetroBundle.message("ui.scope.dialog-title");
+    }
+
     // The text and the description follow the language of the plugin, not the one of the IDE
     @Override
     public void update(@NotNull AnActionEvent event) {

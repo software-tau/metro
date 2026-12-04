@@ -121,6 +121,18 @@ public class ProjectMetricsActionTest extends MetricTestCase {
         });
     }
 
+    public void testTheScopeDialogTitleIsASentenceWithoutTheEllipsisOfTheMenu() {
+        StauLocale.withOverride(Locale.ENGLISH, () -> {
+            assertEquals("Specify Scope to Calculate Metrics", new ProjectMetricsAction().getDialogTitle());
+            return null;
+        });
+        StauLocale.withOverride(StauLocale.SPANISH, () -> {
+            assertEquals("Especificar el ámbito del cálculo de métricas",
+                    new ProjectMetricsAction().getDialogTitle());
+            return null;
+        });
+    }
+
     private void analyze() {
         new ProjectMetricsAction().analyze(getProject(), new AnalysisScope(getProject()));
         PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
