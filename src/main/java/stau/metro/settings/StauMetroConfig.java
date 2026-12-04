@@ -42,6 +42,10 @@ public final class StauMetroConfig implements PersistentStateComponent<StauMetro
 
     public boolean showOnlyWarnings = false;
 
+    /// Whether a run measures generated code too: the files under a source root marked as generated and the files
+    /// whose classes are annotated with `@Generated` (see `stau.metro.run.GeneratedCode`). Off by default.
+    public boolean includeGeneratedCode = false;
+
     public volatile PluginLanguage language = PluginLanguage.AUTO;
 
     public static StauMetroConfig getInstance() {
@@ -108,6 +112,18 @@ public final class StauMetroConfig implements PersistentStateComponent<StauMetro
         }
     }
 
+    public boolean isIncludeGeneratedCode() {
+        synchronized (LOCK) {
+            return includeGeneratedCode;
+        }
+    }
+
+    public void setIncludeGeneratedCode(boolean includeGeneratedCode) {
+        synchronized (LOCK) {
+            this.includeGeneratedCode = includeGeneratedCode;
+        }
+    }
+
     @NotNull
     public PluginLanguage getLanguage() {
         return language;
@@ -154,6 +170,7 @@ public final class StauMetroConfig implements PersistentStateComponent<StauMetro
         autoscroll = state.autoscroll;
         groupMetricsByAspect = state.groupMetricsByAspect;
         showOnlyWarnings = state.showOnlyWarnings;
+        includeGeneratedCode = state.includeGeneratedCode;
         // a value this version does not know (a newer one, a hand-edited file) is deserialized as null
         language = state.language != null ? state.language : PluginLanguage.AUTO;
         if (state != this) {

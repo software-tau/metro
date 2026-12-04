@@ -3,6 +3,7 @@ package stau.metro.settings;
 import com.intellij.openapi.options.SearchableConfigurable;
 import com.intellij.openapi.ui.ComboBox;
 import com.intellij.ui.SimpleListCellRenderer;
+import com.intellij.ui.components.JBCheckBox;
 import com.intellij.ui.components.JBLabel;
 import com.intellij.util.ui.FormBuilder;
 import com.intellij.util.ui.UIUtil;
@@ -22,6 +23,7 @@ import javax.swing.*;
 public final class StauMetroConfigurable implements SearchableConfigurable {
 
     private @Nullable ComboBox<PluginLanguage> languageCombo;
+    private @Nullable JBCheckBox includeGeneratedCodeBox;
 
     @Override
     public @NotNull @NonNls String getId() {
@@ -44,9 +46,13 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
                 setText(language == null ? "" : label(language));
             }
         });
+        includeGeneratedCodeBox = new JBCheckBox(MetroBundle.message("settings.include.generated.code"));
         return FormBuilder.createFormBuilder()
                 .addLabeledComponent(MetroBundle.message("settings.language"), languageCombo)
                 .addComponentToRightColumn(new JBLabel(MetroBundle.message("settings.language.note"),
+                        UIUtil.ComponentStyle.SMALL, UIUtil.FontColor.BRIGHTER))
+                .addComponent(includeGeneratedCodeBox)
+                .addComponent(new JBLabel(MetroBundle.message("settings.include.generated.code.note"),
                         UIUtil.ComponentStyle.SMALL, UIUtil.FontColor.BRIGHTER))
                 .addComponentFillVertically(new JPanel(), 0)
                 .getPanel();
@@ -62,27 +68,38 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
 
     @Override
     public boolean isModified() {
-        return languageCombo != null && languageCombo.getItem() != StauMetroConfig.getInstance().getLanguage();
+        final StauMetroConfig config = StauMetroConfig.getInstance();
+        return (languageCombo != null && languageCombo.getItem() != config.getLanguage())
+                || (includeGeneratedCodeBox != null
+                && includeGeneratedCodeBox.isSelected() != config.isIncludeGeneratedCode());
     }
 
     @Override
     public void apply() {
-        if (languageCombo == null) {
-            return;
+        final StauMetroConfig config = StauMetroConfig.getInstance();
+        if (includeGeneratedCodeBox != null) {
+            config.setIncludeGeneratedCode(includeGeneratedCodeBox.isSelected());
         }
-        StauMetroConfig.getInstance().setLanguage(languageCombo.getItem());
+        if (languageCombo != null) {
+            config.setLanguage(languageCombo.getItem());
+        }
     }
 
     @Override
     public void reset() {
+        final StauMetroConfig config = StauMetroConfig.getInstance();
         if (languageCombo != null) {
-            languageCombo.setItem(StauMetroConfig.getInstance().getLanguage());
+            languageCombo.setItem(config.getLanguage());
+        }
+        if (includeGeneratedCodeBox != null) {
+            includeGeneratedCodeBox.setSelected(config.isIncludeGeneratedCode());
         }
     }
 
     @Override
     public void disposeUIResources() {
         languageCombo = null;
+        includeGeneratedCodeBox = null;
     }
 
     @TestOnly

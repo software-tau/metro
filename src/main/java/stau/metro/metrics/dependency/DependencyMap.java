@@ -90,8 +90,9 @@ public class DependencyMap implements DependencySink {
     /// adds no file scan. It is the computation of [#INPUT], and runs without read access (it must not be called
     /// from inside a read action): it takes a smart-mode read action per Java file, waiting for indexing, and
     /// reports its progress to the indicator of the thread, if there is one. Only the files the main traversal would
-    /// visit ([TraversedFiles#isTraversable]) are collected: each Java file, and each other file that a
-    /// [LanguageSupport] handles, through that support. Another file is only read if a support
+    /// visit ([TraversedFiles#isTraversable], with [TraversedFiles#generatedFilesLeftOutByTheScope]) are collected:
+    /// each Java file, and each other file that a [LanguageSupport] handles, through that support. Another file is
+    /// only read if a support
     /// [may handle][LanguageSupport#mayHandle] its type, so without any support registered, or without the files of
     /// a supported language, no other file is read.
     ///
@@ -111,6 +112,11 @@ public class DependencyMap implements DependencySink {
         final FileCollector collector = new FileCollector(dependencyMap, context);
         try {
             context.getScope().accept(collector);
+            // the generated sources, which the scope does not list, when the settings include them
+            for (VirtualFile generated : SmartReadAction.compute(context.getProject(),
+                    () -> TraversedFiles.generatedFilesLeftOutByTheScope(context.getScope()))) {
+                collector.process(generated);
+            }
         } finally {
             collector.warnIfSeveralFailures();
         }
@@ -128,6 +134,7 @@ public class DependencyMap implements DependencySink {
         private final int allFilesCount;
         private int visited = 0;
         private int failures = 0;
+        private final Set<VirtualFile> collected = new HashSet<>();
 
         FileCollector(DependencyMap dependencyMap, RunContext context) {
             this.dependencyMap = dependencyMap;
@@ -138,11 +145,14 @@ public class DependencyMap implements DependencySink {
 
         @Override
         public boolean process(VirtualFile virtualFile) {
+            if (!collected.add(virtualFile)) {
+                return true; // a generated source that the scope listed too
+            }
             if (progressIndicator != null) {
                 progressIndicator.setText(
                         MetroBundle.message("building.dependency.structure.progress.string",
                                 virtualFile.getName()));
-                progressIndicator.setFraction((double) visited / (double) allFilesCount);
+                progressIndicator.setFraction(Math.min(1.0, (double) visited / (double) allFilesCount));
             }
             visited++;
             if (virtualFile.getFileType() == JavaFileType.INSTANCE) {

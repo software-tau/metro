@@ -48,8 +48,9 @@ import java.util.stream.Collectors;
 /// 2. Each pass begins ([MetricPass#begin]) in its own smart-mode read action, which waits for indexing. A metric
 ///    that fails here is left out too. The metrics that began are the ones the run calculated
 ///    ([MetricsRun#getCalculatedMetrics]); if there are none, the run ends here.
-/// 3. The scope is traversed: its files are listed first ([AnalysisScope#accept], which commits the documents), and
-///    then, for each file that [TraversedFiles#isTraversable] accepts, every pass processes it
+/// 3. The scope is traversed: its files are listed first ([AnalysisScope#accept], which commits the documents, and
+///    [TraversedFiles#generatedFilesLeftOutByTheScope]), and then, for each file that [TraversedFiles#isTraversable]
+///    accepts, every pass processes it
 ///    ([MetricPass#processFile]) in a blocking smart-mode read action, once.
 /// 4. Each pass ends ([MetricPass#end]) in a smart-mode read action.
 ///
@@ -254,12 +255,14 @@ public class MetricsRunner {
                 }
             });
             visitedFiles++;
-            indicator.setFraction((double) visitedFiles / (double) numFiles);
+            // the generated sources the scope does not count can take it past its count
+            indicator.setFraction(Math.min(1.0, (double) visitedFiles / (double) numFiles));
         }
     }
 
     // The files of the scope, only listed: the platform visits each file in a read action that it cancels and starts
-    // again when a write action comes, so a pass that had processed the file would see it twice
+    // again when a write action comes, so a pass that had processed the file would see it twice. The generated
+    // sources, which the scope does not list, are added when the settings include them; the traversal checks them
     private Set<VirtualFile> traversableFiles() {
         final Set<VirtualFile> files = new LinkedHashSet<>();
         scope.accept(new PsiElementVisitor() {
@@ -271,6 +274,7 @@ public class MetricsRunner {
                 }
             }
         });
+        files.addAll(SmartReadAction.compute(project, () -> TraversedFiles.generatedFilesLeftOutByTheScope(scope)));
         return files;
     }
 

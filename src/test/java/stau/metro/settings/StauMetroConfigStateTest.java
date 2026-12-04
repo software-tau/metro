@@ -61,6 +61,7 @@ public class StauMetroConfigStateTest extends TestCase {
         config.setAutoscroll(true);
         config.setGroupMetricsByAspect(false);
         config.setShowOnlyWarnings(true);
+        config.setIncludeGeneratedCode(true);
         config.setLanguage(PluginLanguage.ES);
         final MetricTableSpecification method =
                 config.getDisplaySpecification(new MetricsProfile("first", List.of())).getSpecification(MetricLevel.METHOD);
@@ -133,6 +134,18 @@ public class StauMetroConfigStateTest extends TestCase {
         assertEquals(PluginLanguage.AUTO, config.getLanguage());
     }
 
+    // A file saved before the option existed leaves generated code out, the default
+    public void testAFileWithoutTheGeneratedCodeOptionLeavesGeneratedCodeOut() throws Exception {
+        final StauMetroConfig saved = XmlSerializer.deserialize(JDOMUtil.load(
+                "<StauMetroConfig><option name=\"autoscroll\" value=\"true\" /></StauMetroConfig>"),
+                StauMetroConfig.class);
+        final StauMetroConfig config = newConfig();
+        config.setIncludeGeneratedCode(true);
+        config.loadState(saved);
+        assertFalse(config.isIncludeGeneratedCode());
+        assertTrue(config.isAutoscroll());
+    }
+
     // The constructor is private: the configuration is an application service, but these tests need instances of
     // their own
     private static StauMetroConfig newConfig() throws ReflectiveOperationException {
@@ -145,7 +158,8 @@ public class StauMetroConfigStateTest extends TestCase {
         return JDOMUtil.write(XmlSerializer.serialize(state));
     }
 
-    // Serialized by the code of main at 046f75b, which returned the live state from getState
+    // Serialized by the code of main at 046f75b, which returned the live state from getState, with the option
+    // includeGeneratedCode added since
     private static final String EXPECTED_XML = """
             <StauMetroConfig>
               <option name="selectedProfilePrebuilt" value="true" />
@@ -190,6 +204,7 @@ public class StauMetroConfigStateTest extends TestCase {
               <option name="autoscroll" value="true" />
               <option name="groupMetricsByAspect" value="false" />
               <option name="showOnlyWarnings" value="true" />
+              <option name="includeGeneratedCode" value="true" />
               <option name="language" value="ES" />
             </StauMetroConfig>""";
 }

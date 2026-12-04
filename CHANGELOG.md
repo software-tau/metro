@@ -7,6 +7,8 @@
 - Continuous integration on GitHub Actions: every push to `main` and every pull request builds, tests and verifies
   the plugin for the 262 and 263 platform lines, and a `release/<version>` tag drafts a GitHub release with both
   plugin ZIPs.
+- **Measure generated code** in **Settings | Tools | Stau Metro**, off by default, includes generated code in the
+  metrics.
 
 ### Changed
 
@@ -14,6 +16,10 @@
   packages, transitive dependents and coupling between objects (CBO) of a production class or interface leave them out,
   so these values go down for classes used from tests. Test classes keep their own dependencies, and their help says
   what is counted.
+- Generated code is left out of every metric: the files under source roots marked as generated (annotation
+  processor, protobuf, jOOQ or OpenAPI output) and the files whose top-level classes are all annotated with
+  `@Generated` (`javax.annotation.Generated`, `javax.annotation.processing.Generated`,
+  `jakarta.annotation.Generated`, or any other annotation named `Generated` whose retention is not `SOURCE`).
 
 ### Fixed
 

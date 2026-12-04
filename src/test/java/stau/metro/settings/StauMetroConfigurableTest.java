@@ -52,6 +52,31 @@ public class StauMetroConfigurableTest extends BasePlatformTestCase {
         }
     }
 
+    public void testTheGeneratedCodeOptionIsApplied() {
+        final boolean savedGenerated = config.isIncludeGeneratedCode();
+        config.setLanguage(PluginLanguage.EN);
+        final StauMetroConfigurable configurable = new StauMetroConfigurable();
+        try {
+            config.setIncludeGeneratedCode(false);
+            final JCheckBox box = UIUtil.findComponentOfType(configurable.createComponent(), JCheckBox.class);
+            assertNotNull(box);
+            assertEquals("Measure generated code", box.getText());
+            configurable.reset();
+            assertFalse(box.isSelected());
+            assertFalse(configurable.isModified());
+
+            box.setSelected(true);
+            assertTrue(configurable.isModified());
+            configurable.apply();
+
+            assertTrue(config.isIncludeGeneratedCode());
+            assertFalse(configurable.isModified());
+        } finally {
+            configurable.disposeUIResources();
+            config.setIncludeGeneratedCode(savedGenerated);
+        }
+    }
+
     public void testApplyChangesThePluginLanguageWithoutRestart() {
         config.setLanguage(PluginLanguage.EN);
         final StauMetroConfigurable configurable = new StauMetroConfigurable();
