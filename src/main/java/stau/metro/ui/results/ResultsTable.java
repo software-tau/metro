@@ -152,6 +152,19 @@ final class ResultsTable extends NavigatableTable {
     }
 
     @Override
+    protected @NotNull String cellText(int viewRow, int viewColumn) {
+        if (!(getModel() instanceof MetricTableModel model)) {
+            return super.cellText(viewRow, viewColumn);
+        }
+        final int modelColumn = convertColumnIndexToModel(viewColumn);
+        final Object value = getValueAt(viewRow, viewColumn);
+        if (model.isElementColumn(modelColumn)) {
+            return value instanceof String text ? model.getElementText(viewRow, text) : "";
+        }
+        return MetricCellRenderer.valueText(model.getMetricForColumn(modelColumn).getMetric(), value, false);
+    }
+
+    @Override
     protected @Nullable Supplier<@Nullable Navigatable> locate(int viewRow) {
         if (!(getModel() instanceof MetricTableModel model)) {
             return null;

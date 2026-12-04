@@ -25,6 +25,9 @@
   the Summary with the hot spots and a table per level whose cells are coloured by the thresholds. It loads nothing
   from the network, follows the light or dark mode of the system and does not rely on colour alone: a cell with a
   warning or an error also has a marker and a text for screen readers. It is in the language of the plugin.
+- Copy (Ctrl+C, Cmd+C or the context menu) puts the selected rows of a results table, and of the hot spots of the
+  Summary, in the clipboard, with their header row and the values as shown, separated by tabs for a spreadsheet, and as
+  an HTML table for documents.
 
 ### Changed
 

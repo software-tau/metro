@@ -1,5 +1,6 @@
 package stau.metro.ui.results;
 
+import com.intellij.openapi.actionSystem.DefaultActionGroup;
 import com.intellij.openapi.project.Project;
 import com.intellij.ui.PopupHandler;
 import java.awt.*;
@@ -40,6 +41,10 @@ class MetricTableMouseListener extends PopupHandler {
             table.setRowSelectionInterval(row, row);
         }
         table.setColumnSelectionInterval(column, column);
-        ColumnMenu.show(ColumnMenu.create(project, table, column), component, x, y);
+        final DefaultActionGroup menu = new DefaultActionGroup();
+        menu.add(CopyAction.create(table));
+        menu.addSeparator();
+        menu.addAll(ColumnMenu.create(project, table, column));
+        ColumnMenu.show(menu, component, x, y);
     }
 }

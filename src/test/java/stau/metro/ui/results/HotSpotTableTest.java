@@ -300,11 +300,11 @@ public class HotSpotTableTest extends BasePlatformTestCase {
             final AnAction[] items = table.menu(0, new Point(0, 0)).getChildActionsOrStubs();
             final List<AnAction> actions = Arrays.stream(items)
                     .filter(item -> item.getTemplatePresentation().getText() != null).toList();
-            assertEquals(List.of("Show in Table", "Expand All", "Collapse All"),
+            assertEquals(List.of("Show in Table", "Copy", "Expand All", "Collapse All"),
                     actions.stream().map(item -> item.getTemplatePresentation().getText()).toList());
-            actions.get(1).actionPerformed(TestActionEvent.createTestEvent(actions.get(1)));
-            assertEquals(7, table.getRowCount());
             actions.get(2).actionPerformed(TestActionEvent.createTestEvent(actions.get(2)));
+            assertEquals(7, table.getRowCount());
+            actions.get(3).actionPerformed(TestActionEvent.createTestEvent(actions.get(3)));
             assertEquals(3, table.getRowCount());
         });
     }

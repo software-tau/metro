@@ -705,8 +705,9 @@ public class SummaryPanelTest extends BasePlatformTestCase {
 
             // Showing the popup needs a visible invoker, so the menu is built and its action run directly
             final AnAction[] items = panel.hotSpotTable().menu(1, new Point(0, 0)).getChildActionsOrStubs();
-            assertEquals(1, items.length);
+            assertEquals(2, items.length);
             assertEquals("Show in Table", items[0].getTemplatePresentation().getText());
+            assertEquals("Copy", items[1].getTemplatePresentation().getText());
             items[0].actionPerformed(TestActionEvent.createTestEvent(items[0]));
 
             assertEquals(List.of("A.small()"), shown);

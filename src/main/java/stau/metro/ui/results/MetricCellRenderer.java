@@ -211,19 +211,7 @@ class MetricCellRenderer extends ColoredTableCellRenderer {
         if (!model.isSummaryRow(row)) {
             showSeverity(current);
         }
-        final Metric metric = metricInstance.getMetric();
-        final boolean average = model.isAverageRow(row);
-        final String text;
-        if (Objects.equals(current, previous)) {
-            text = MetricValueFormat.format(metric, current, average);
-        } else if (previous == null) {
-            text = NEW_MARK + MetricValueFormat.format(metric, current, average);
-        } else if (current == null) {
-            text = REMOVED_MARK + MetricValueFormat.format(metric, previous, average);
-        } else {
-            text = MetricValueFormat.format(metric, current, average) + '/'
-                    + MetricValueFormat.format(metric, previous, average);
-        }
+        final String text = comparisonText(metricInstance.getMetric(), current, previous, model.isAverageRow(row));
         final ColorKey changeColor = changeColor(current, previous);
         final Color background = changeColor == null ? null
                 : EditorColorsManager.getInstance().getGlobalScheme().getColor(changeColor);
@@ -256,6 +244,31 @@ class MetricCellRenderer extends ColoredTableCellRenderer {
     private static double linear(int channel) {
         final double c = channel / 255.0;
         return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+    }
+
+    /** @return the current and the previous value joined by "/", or the only one when they are equal */
+    static @NotNull String comparisonText(@NotNull Metric metric, @Nullable Double current, @Nullable Double previous,
+                                          boolean average) {
+        if (Objects.equals(current, previous)) {
+            return MetricValueFormat.format(metric, current, average);
+        }
+        if (previous == null) {
+            return NEW_MARK + MetricValueFormat.format(metric, current, average);
+        }
+        if (current == null) {
+            return REMOVED_MARK + MetricValueFormat.format(metric, previous, average);
+        }
+        return MetricValueFormat.format(metric, current, average) + '/'
+                + MetricValueFormat.format(metric, previous, average);
+    }
+
+    /** @return the text of the value of a metric cell, with or without a comparison; empty for no value */
+    static @NotNull String valueText(@NotNull Metric metric, @Nullable Object value, boolean average) {
+        if (value instanceof Pair<?, ?> pair) {
+            return comparisonText(metric, pair.getFirst() instanceof Double d ? d : null,
+                    pair.getSecond() instanceof Double d ? d : null, average);
+        }
+        return value instanceof Double current ? MetricValueFormat.format(metric, current, average) : "";
     }
 
     private static @Nullable ColorKey changeColor(@Nullable Double current, @Nullable Double previous) {

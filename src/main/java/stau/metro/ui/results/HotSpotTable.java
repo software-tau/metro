@@ -246,6 +246,7 @@ final class HotSpotTable extends NavigatableTable {
                 warnNotInTable(point);
             }
         }));
+        menu.add(CopyAction.create(this));
         if (model().isNested()) {
             final HotSpotTableModel model = model();
             menu.addSeparator();
@@ -263,6 +264,24 @@ final class HotSpotTable extends NavigatableTable {
                 .setFadeoutTime(BALLOON_FADEOUT_MS)
                 .createBalloon()
                 .show(new RelativePoint(this, point), Balloon.Position.above);
+    }
+
+    @Override
+    protected @NotNull String cellText(int viewRow, int viewColumn) {
+        final int column = convertColumnIndexToModel(viewColumn);
+        final Object value = getValueAt(viewRow, viewColumn);
+        return switch (column) {
+            case SEVERITY_COLUMN -> value instanceof Severity severity
+                    ? MetroBundle.message(severity == Severity.ERROR ? "summary.severity.error"
+                            : "summary.severity.warning")
+                    : "";
+            case EXCESS_COLUMN -> {
+                final HotSpot hotSpot = hotSpotAt(viewRow);
+                final Crossing crossing = hotSpot == null ? null : hotSpot.mostExceeded();
+                yield crossing == null ? "" : HotSpotTexts.excess(crossing);
+            }
+            default -> value == null ? "" : value.toString();
+        };
     }
 
     @Override

@@ -4,6 +4,7 @@ import com.intellij.ide.ui.UISettings;
 import com.intellij.ide.util.PsiNavigationSupport;
 import com.intellij.openapi.actionSystem.CommonDataKeys;
 import com.intellij.openapi.actionSystem.DataSink;
+import com.intellij.openapi.actionSystem.PlatformDataKeys;
 import com.intellij.openapi.actionSystem.UiDataProvider;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.fileEditor.OpenFileDescriptor;
@@ -38,6 +39,7 @@ abstract class NavigatableTable extends JBTable implements UiDataProvider {
     // Whether the selection is the one the table restored itself, after sorting or new rows, and not the user's
     private boolean selectionRestored = false;
     private boolean restoringSelection = false;
+    private final TableCopy.Provider copyProvider = new TableCopy.Provider(this);
 
     NavigatableTable() {
         getSelectionModel().addListSelectionListener(event -> selectionRestored = restoringSelection);
@@ -78,6 +80,19 @@ abstract class NavigatableTable extends JBTable implements UiDataProvider {
 
     /**
      * Called in the EDT.
+     * @return the text of a cell as the table shows it, which is what Copy puts in the clipboard
+     */
+    protected @NotNull String cellText(int viewRow, int viewColumn) {
+        return String.valueOf(getValueAt(viewRow, viewColumn));
+    }
+
+    /** Puts the selected rows in the clipboard, with the header row (see {@link TableCopy}) */
+    final void copySelection() {
+        TableCopy.copy(this);
+    }
+
+    /**
+     * Called in the EDT.
      * @return what finds the element of the row from any thread (it may resolve PSI), or null for a row without one
      */
     protected abstract @Nullable Supplier<@Nullable Navigatable> locate(int viewRow);
@@ -85,6 +100,7 @@ abstract class NavigatableTable extends JBTable implements UiDataProvider {
     // The rows are read here, in the EDT; the elements are resolved only when the data is asked for
     @Override
     public final void uiDataSnapshot(@NotNull DataSink sink) {
+        sink.set(PlatformDataKeys.COPY_PROVIDER, copyProvider);
         final List<Supplier<@Nullable Navigatable>> locators = selectedLocators();
         if (locators.isEmpty()) {
             return;
