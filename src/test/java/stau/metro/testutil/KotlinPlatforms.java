@@ -51,13 +51,7 @@ public final class KotlinPlatforms {
                         final Module js = createModule(project, FileUtil.getTempDirectory() + "/" + JS_MODULE + ".iml");
                         createContentEntry(js, createSourceRoot(js, JS_MODULE + "_src"));
                         declareJs(js);
-                        // The facet registers a Kotlin SDK in the table, and a light test fails on an SDK it leaves
-                        final ProjectJdkTable jdks = ProjectJdkTable.getInstance();
-                        for (Sdk sdk : jdks.getAllJdks()) {
-                            if (sdk.getSdkType() instanceof KotlinSdkType) {
-                                jdks.removeJdk(sdk);
-                            }
-                        }
+                        removeKotlinSdks();
                     });
                 }
             };
@@ -96,8 +90,9 @@ public final class KotlinPlatforms {
     }
 
     /// Takes the Kotlin facet off the module, which is of the JVM again, and what the test put in the module of the
-    /// JavaScript platform.
+    /// JavaScript platform, and removes the Kotlin SDKs ([#removeKotlinSdks]).
     static void reset(@NotNull Module module) {
+        WriteAction.runAndWait(KotlinPlatforms::removeKotlinSdks);
         final Project project = module.getProject();
         if (!module.isDisposed() && KotlinFacet.Companion.get(module) != null) {
             FacetUtilsKt.removeKotlinFacet(module, new IdeModifiableModelsProviderImpl(project), true);
@@ -110,6 +105,17 @@ public final class KotlinPlatforms {
                         ModuleRootManager.getInstance(js).getSourceRoots());
             } catch (IOException e) {
                 throw new UncheckedIOException(e);
+            }
+        }
+    }
+
+    // The facet registers a Kotlin SDK in the table, and so does the startup activity of the Kotlin plugin
+    // (CreateKotlinSdkActivity) when the project opens, at a time of its own; a light test fails on an SDK it leaves
+    private static void removeKotlinSdks() {
+        final ProjectJdkTable jdks = ProjectJdkTable.getInstance();
+        for (Sdk sdk : jdks.getAllJdks()) {
+            if (sdk.getSdkType() instanceof KotlinSdkType) {
+                jdks.removeJdk(sdk);
             }
         }
     }
