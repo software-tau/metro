@@ -9,6 +9,7 @@ import stau.metro.hotspots.HotSpotFinder;
 import stau.metro.hotspots.HotSpotGroup;
 import stau.metro.hotspots.HotSpotGroups;
 import stau.metro.hotspots.HotSpotReport;
+import stau.metro.hotspots.HotSpotTexts;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.run.MetricsRun;
 
