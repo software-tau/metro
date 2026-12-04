@@ -13,6 +13,7 @@ import com.intellij.openapi.ui.Messages;
 import com.intellij.openapi.vfs.VirtualFileWrapper;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.psi.SmartPsiElementPointer;
+import com.intellij.ui.components.JBCheckBox;
 import com.intellij.ui.components.JBLabel;
 import com.intellij.ui.components.JBTabbedPane;
 import com.intellij.util.ui.JBUI;
@@ -55,6 +56,7 @@ public final class ChartsDialog extends DialogWrapper {
     private final List<JPanel> holders = new ArrayList<>();
     private final JBTabbedPane tabbedPane = new JBTabbedPane();
     private final String contextLine;
+    private final JBCheckBox logScale = new JBCheckBox(MetroBundle.message("charts.scale.log"));
     private final Action exportAction = new DialogWrapperAction(MetroBundle.message("charts.export.action")) {
         @Override
         protected void doAction(ActionEvent e) {
@@ -125,12 +127,21 @@ public final class ChartsDialog extends DialogWrapper {
         tabbedPane.setSelectedIndex(kinds.indexOf(ChartKind.initial(kinds)));
         buildSelected();
         tabbedPane.addChangeListener(event -> buildSelected());
-        tabbedPane.addChangeListener(e -> updateExportAction());
+        tabbedPane.addChangeListener(e -> {
+            updateExportAction();
+            updateScaleControl();
+        });
         updateExportAction();
+        logScale.addActionListener(e -> rebuildScaled());
+        updateScaleControl();
         final JBLabel context = new JBLabel(contextLine);
         context.setForeground(UIUtil.getContextHelpForeground());
         context.setBorder(JBUI.Borders.emptyTop(4));
+        final JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        controls.add(logScale);
+        controls.setBorder(JBUI.Borders.emptyBottom(4));
         final JPanel panel = new JPanel(new BorderLayout());
+        panel.add(controls, BorderLayout.NORTH);
         panel.add(tabbedPane, BorderLayout.CENTER);
         panel.add(context, BorderLayout.SOUTH);
         panel.setPreferredSize(JBUI.size(760, 520));
@@ -154,7 +165,7 @@ public final class ChartsDialog extends DialogWrapper {
         contents.set(index, content);
         final JPanel holder = holders.get(index);
         holder.removeAll();
-        holder.add(tabs.get(index).build(content), BorderLayout.CENTER);
+        holder.add(tabs.get(index).build(content, scale()), BorderLayout.CENTER);
         holder.revalidate();
         holder.repaint();
     }
@@ -169,6 +180,38 @@ public final class ChartsDialog extends DialogWrapper {
             }
         }
         buildSelected();
+    }
+
+    /**
+     * @return the scale of the value axis: logarithmic when the user asked for it and the values allow it
+     */
+    private @NotNull ValueScale scale() {
+        return ValueScale.of(logScale.isSelected(), data);
+    }
+
+    // Only the tabs with a value axis change with the scale; the others, the map above all, keep what they counted
+    private void rebuildScaled() {
+        for (int i = 0; i < tabs.size(); i++) {
+            final Disposable content = contents.get(i);
+            if (tabs.get(i).usesValueScale() && content != null) {
+                contents.set(i, null);
+                Disposer.dispose(content);
+                holders.get(i).removeAll();
+            }
+        }
+        buildSelected();
+        updateExportAction();
+    }
+
+    /**
+     * The scale applies to the tabs with a value axis, and to values that are not negative and not a ratio.
+     */
+    private void updateScaleControl() {
+        final ChartTab tab = selectedChartTab();
+        final boolean applicable = ValueScale.applicable(data);
+        logScale.setEnabled(applicable && tab != null && tab.usesValueScale());
+        logScale.setToolTipText(MetroBundle.message(applicable
+                ? "charts.scale.log.hint" : "charts.scale.log.unavailable"));
     }
 
     @NotNull
@@ -198,7 +241,7 @@ public final class ChartsDialog extends DialogWrapper {
      */
     private void exportChart() {
         final ChartTab tab = selectedChartTab();
-        final ChartExport export = tab == null ? null : tab.export();
+        final ChartExport export = tab == null ? null : tab.export(scale());
         if (export == null) {
             Messages.showInfoMessage(getContentPanel(), MetroBundle.message("charts.export.not.ready"),
                     MetroBundle.message("charts.export.title"));
@@ -247,6 +290,20 @@ public final class ChartsDialog extends DialogWrapper {
             titles.add(tabbedPane.getTitleAt(i));
         }
         return titles;
+    }
+
+    boolean isLogScale() {
+        return scale().isLog();
+    }
+
+    /// Asks for the logarithmic scale as a click on its check box does
+    void setLogScale(boolean selected) {
+        logScale.setSelected(selected);
+        rebuildScaled();
+    }
+
+    boolean canChooseScale() {
+        return logScale.isEnabled();
     }
 
     boolean canExport() {

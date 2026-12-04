@@ -23,6 +23,28 @@ interface ChartTab {
     @NotNull JComponent build(@NotNull Disposable parent);
 
     /**
+     * @return whether the tab draws the values on an axis whose scale the dialog chooses, linear or logarithmic: the
+     * distribution and the cumulative distribution
+     */
+    default boolean usesValueScale() {
+        return false;
+    }
+
+    /**
+     * @param scale the scale of the value axis, which only a tab that {@link #usesValueScale() uses it} heeds
+     */
+    default @NotNull JComponent build(@NotNull Disposable parent, @NotNull ValueScale scale) {
+        return build(parent);
+    }
+
+    /**
+     * @param scale the scale of the value axis, as in {@link #build(Disposable, ValueScale)}
+     */
+    default @Nullable ChartExport export(@NotNull ValueScale scale) {
+        return export();
+    }
+
+    /**
      * @return whether the tab has a chart the dialog can write to a file: not a table, nor an empty chart
      */
     default boolean exportable() {

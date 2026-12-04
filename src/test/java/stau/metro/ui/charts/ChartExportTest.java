@@ -77,6 +77,16 @@ public class ChartExportTest extends BasePlatformTestCase {
         assertTrue(isPng(export.png()));
     }
 
+    public void testTheLogScaleIsInTheExportedChart() throws IOException {
+        final ChartData data = sample();
+        final String distribution = new DistributionTab(data).export(ValueScale.LOG).svg();
+        final String cumulative = new CumulativeTab(data).export(ValueScale.LOG).svg();
+
+        assertTrue(distribution, distribution.contains("log(1 + x)"));
+        assertTrue(cumulative, cumulative.contains("log(1 + x)"));
+        assertFalse(new DistributionTab(data).export().svg().contains("log(1 + x)"));
+    }
+
     public void testACumulativeChartIsWrittenAsSvgAndPng() throws IOException {
         final CumulativeTab tab = new CumulativeTab(sample());
 

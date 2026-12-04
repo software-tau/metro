@@ -30,15 +30,28 @@ final class HistogramSpec {
     }
 
     static @NotNull Map<String, Object> build(@NotNull ChartData data, @NotNull Binning.Result bins) {
-        return build(data, bins, false);
+        return build(data, bins, ValueScale.LINEAR, false);
+    }
+
+    static @NotNull Map<String, Object> build(@NotNull ChartData data, @NotNull Binning.Result bins,
+                                              boolean compact) {
+        return build(data, bins, ValueScale.LINEAR, compact);
+    }
+
+    static @NotNull Map<String, Object> build(@NotNull ChartData data, @NotNull Binning.Result bins,
+                                              @NotNull ValueScale valueScale) {
+        return build(data, bins, valueScale, false);
     }
 
     /**
+     * @param data  the data as they are, which give the texts
+     * @param bins  the bars of the data on the scale ({@link ValueScale#apply(ChartData)}): their edges are positions
+     * @param valueScale the scale of the axis
      * @param compact the small histogram of the threshold editor: no count above each bar and no legend, which the
      *                editor tells in its own words
      */
     static @NotNull Map<String, Object> build(@NotNull ChartData data, @NotNull Binning.Result bins,
-                                              boolean compact) {
+                                              @NotNull ValueScale valueScale, boolean compact) {
         final boolean percent = data.isRatio();
         final List<Object> xmin = list();
         final List<Object> xmax = list();
@@ -50,7 +63,7 @@ final class HistogramSpec {
         final List<Object> countY = list();
         final List<Object> countLabel = list();
         double top = 1;
-        final RangeLabels labels = new RangeLabels(data, bins);
+        final RangeLabels labels = new RangeLabels(data, bins, valueScale);
         for (Binning.Bin bin : bins.bins()) {
             double base = 0;
             for (Severity severity : STACK) {
@@ -85,11 +98,11 @@ final class HistogramSpec {
         // The axis follows the data: a limit far from it is shown at the edge, not by stretching the axis
         final double xMin = bins.min();
         final double xMax = bins.max();
-        layers.addAll(limitLines(data.limits(), limit -> Binning.linePosition(limit, bins),
+        layers.addAll(limitLines(data.limits(), limit -> Binning.linePosition(valueScale.apply(limit), bins),
                 limit -> ChartTexts.limit(limit, percent), xMin, xMax, top * LABEL_TOP, top * LABEL_STEP));
         return plot(layers, list(
-                scale("x", ChartTexts.axisTitle(data.metric()),
-                        AxisTicks.of(xMin, xMax, X_TICKS, bins.integral(), percent)),
+                scale("x", valueScale.axisTitle(data.metric()),
+                        valueScale.ticks(xMin, xMax, X_TICKS, bins.integral(), percent)),
                 countScale(ChartTexts.elements(data.metric().getLevel()), top * HEADROOM),
                 fill(presentZones(data), compact)));
     }
@@ -151,9 +164,11 @@ final class HistogramSpec {
         private final boolean closedAbove;
         private final double min;
         private final double max;
+        private final ValueScale valueScale;
 
-        RangeLabels(ChartData data, Binning.Result bins) {
+        RangeLabels(ChartData data, Binning.Result bins, ValueScale valueScale) {
             this.bins = bins;
+            this.valueScale = valueScale;
             percent = data.isRatio();
             closedAbove = Binning.closedAbove(data.limits());
             min = percent ? 0 : data.valued().stream().mapToDouble(ChartElement::current).min().orElse(0);
@@ -162,6 +177,9 @@ final class HistogramSpec {
         }
 
         String label(Binning.Bin bin) {
+            if (valueScale.isLog()) {
+                return logLabel(bin);
+            }
             final double width = bin.upper() - bin.lower();
             if (bins.unitBins()) {
                 return NumberTexts.format((bin.lower() + bin.upper()) / 2, percent);
@@ -184,6 +202,22 @@ final class HistogramSpec {
             return lower >= upper
                     ? NumberTexts.format(lower, percent, width)
                     : NumberTexts.format(lower, percent, width) + "–" + NumberTexts.format(upper, percent, width);
+        }
+
+        // The edges are positions of the axis: the range is of the values, from the real minimum to the maximum
+        private String logLabel(Binning.Bin bin) {
+            double lower = valueScale.value(bin.lower());
+            double upper = valueScale.value(bin.upper());
+            if (bin == bins.bins().get(0)) {
+                lower = Math.max(lower, min);
+            }
+            if (bin == bins.bins().get(bins.bins().size() - 1)) {
+                upper = Math.min(upper, max);
+            }
+            lower = Math.max(lower, 0);
+            return lower >= upper
+                    ? NumberTexts.format(lower, false)
+                    : NumberTexts.format(lower, false) + "–" + NumberTexts.format(upper, false);
         }
     }
 }

@@ -17,6 +17,7 @@ final class DistributionTab implements ChartTab {
 
     private final ChartData data;
     private final Binning.Result bins;
+    private @Nullable Binning.Result logBins;
 
     DistributionTab(@NotNull ChartData data) {
         this.data = data;
@@ -29,11 +30,34 @@ final class DistributionTab implements ChartTab {
     }
 
     @Override
+    public boolean usesValueScale() {
+        return true;
+    }
+
+    @Override
     public @NotNull JComponent build(@NotNull Disposable parent) {
+        return build(parent, ValueScale.LINEAR);
+    }
+
+    @Override
+    public @NotNull JComponent build(@NotNull Disposable parent, @NotNull ValueScale scale) {
         if (bins.bins().isEmpty()) {
             return ChartTab.message(MetroBundle.message("charts.empty"));
         }
-        return ChartTab.withSummary(summary(), PlotRenderer.render(HistogramSpec.build(data, bins), parent));
+        return ChartTab.withSummary(summary(),
+                PlotRenderer.render(HistogramSpec.build(data, binsOn(scale), scale), parent));
+    }
+
+    // The bars of the values, or of their positions on a logarithmic scale, which are never one per whole value
+    private @NotNull Binning.Result binsOn(@NotNull ValueScale scale) {
+        if (!scale.isLog()) {
+            return bins;
+        }
+        if (logBins == null) {
+            final ChartData positions = scale.apply(data);
+            logBins = Binning.of(positions.elements(), positions.limits(), data.isRatio(), true);
+        }
+        return logBins;
     }
 
     @Override
@@ -43,7 +67,12 @@ final class DistributionTab implements ChartTab {
 
     @Override
     public @Nullable ChartExport export() {
-        return bins.bins().isEmpty() ? null : ChartExport.plot(HistogramSpec.build(data, bins));
+        return export(ValueScale.LINEAR);
+    }
+
+    @Override
+    public @Nullable ChartExport export(@NotNull ValueScale scale) {
+        return bins.bins().isEmpty() ? null : ChartExport.plot(HistogramSpec.build(data, binsOn(scale), scale));
     }
 
     @NotNull List<String> summary() {

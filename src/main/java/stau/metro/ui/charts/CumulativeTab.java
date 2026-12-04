@@ -3,7 +3,6 @@ package stau.metro.ui.charts;
 import com.intellij.openapi.Disposable;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.jetbrains.annotations.Nullable;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.i18n.NumberTexts;
 import stau.metro.ui.results.ChartData;
@@ -18,6 +17,7 @@ final class CumulativeTab implements ChartTab {
 
     private final ChartData data;
     private final @Nullable Ecdf ecdf;
+    private @Nullable Ecdf logEcdf;
 
     CumulativeTab(@NotNull ChartData data) {
         this.data = data;
@@ -30,11 +30,33 @@ final class CumulativeTab implements ChartTab {
     }
 
     @Override
+    public boolean usesValueScale() {
+        return true;
+    }
+
+    @Override
     public @NotNull JComponent build(@NotNull Disposable parent) {
-        if (ecdf == null) {
+        return build(parent, ValueScale.LINEAR);
+    }
+
+    @Override
+    public @NotNull JComponent build(@NotNull Disposable parent, @NotNull ValueScale scale) {
+        final Ecdf shown = ecdfOn(scale);
+        if (shown == null) {
             return ChartTab.message(MetroBundle.message("charts.empty"));
         }
-        return ChartTab.withSummary(summary(), PlotRenderer.render(EcdfSpec.build(data, ecdf), parent));
+        return ChartTab.withSummary(summary(), PlotRenderer.render(EcdfSpec.build(data, shown, scale), parent));
+    }
+
+    // The distribution of the values, or of their positions on a logarithmic scale, which are as many and as ordered
+    private @Nullable Ecdf ecdfOn(@NotNull ValueScale scale) {
+        if (!scale.isLog()) {
+            return ecdf;
+        }
+        if (logEcdf == null) {
+            logEcdf = Ecdf.of(scale.apply(data).elements());
+        }
+        return logEcdf;
     }
 
     @Override
@@ -44,7 +66,13 @@ final class CumulativeTab implements ChartTab {
 
     @Override
     public @Nullable ChartExport export() {
-        return ecdf == null ? null : ChartExport.plot(EcdfSpec.build(data, ecdf));
+        return export(ValueScale.LINEAR);
+    }
+
+    @Override
+    public @Nullable ChartExport export(@NotNull ValueScale scale) {
+        final Ecdf shown = ecdfOn(scale);
+        return shown == null ? null : ChartExport.plot(EcdfSpec.build(data, shown, scale));
     }
 
     @NotNull List<String> summary() {

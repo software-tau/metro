@@ -162,6 +162,82 @@ public class ChartsDialogTest extends BasePlatformTestCase {
         }
     }
 
+    private static ChartData counts(Double... values) {
+        final List<ChartElement> elements = new java.util.ArrayList<>();
+        for (int i = 0; i < values.length; i++) {
+            elements.add(element("e" + i, values[i], null));
+        }
+        return new ChartData(MethodMetrics.LINES_OF_CODE, Direction.HIGHER_IS_WORSE, List.of(), false, elements);
+    }
+
+    // The logarithmic scale redraws the tabs that have a value axis, and only those: the map keeps what it counted
+    public void testTheLogScaleRedrawsTheTabsWithAValueAxis() {
+        final ChartsDialog dialog = open(counts(0.0, 3.0, 40.0, 900.0));
+        try {
+            final List<String> titles = dialog.tabTitles();
+            final JComponent distribution = dialog.tabContent(titles.indexOf("Distribution"));
+            final JComponent cumulative = dialog.tabContent(titles.indexOf("Cumulative"));
+            final JComponent concentration = dialog.tabContent(titles.indexOf("Concentration"));
+            final JComponent map = dialog.tabContent(titles.indexOf("Map"));
+            assertFalse(dialog.isLogScale());
+
+            dialog.setLogScale(true);
+
+            assertTrue(dialog.isLogScale());
+            assertNotSame(distribution, dialog.tabContent(titles.indexOf("Distribution")));
+            assertNotSame(cumulative, dialog.tabContent(titles.indexOf("Cumulative")));
+            assertSame(concentration, dialog.tabContent(titles.indexOf("Concentration")));
+            assertSame(map, dialog.tabContent(titles.indexOf("Map")));
+
+            dialog.setLogScale(false);
+
+            assertFalse(dialog.isLogScale());
+        } finally {
+            Disposer.dispose(dialog.getDisposable());
+        }
+    }
+
+    public void testTheLogScaleIsOnlyOfferedWhereItApplies() {
+        final ChartsDialog dialog = open(counts(0.0, 3.0, 40.0));
+        try {
+            final List<String> titles = dialog.tabTitles();
+            for (int i = 0; i < titles.size(); i++) {
+                dialog.selectTab(i);
+                assertEquals(titles.get(i), List.of("Distribution", "Cumulative").contains(titles.get(i)),
+                        dialog.canChooseScale());
+            }
+        } finally {
+            Disposer.dispose(dialog.getDisposable());
+        }
+    }
+
+    public void testNegativeValuesHaveNoLogScale() {
+        final ChartsDialog dialog = open(counts(-3.0, 3.0, 40.0));
+        try {
+            assertFalse(dialog.canChooseScale());
+
+            dialog.setLogScale(true);
+
+            assertFalse(dialog.isLogScale());
+        } finally {
+            Disposer.dispose(dialog.getDisposable());
+        }
+    }
+
+    public void testTheLogScaleSurvivesAThemeChange() {
+        final ChartsDialog dialog = open(counts(0.0, 3.0, 40.0));
+        try {
+            dialog.setLogScale(true);
+
+            ApplicationManager.getApplication().getMessageBus().syncPublisher(LafManagerListener.TOPIC)
+                    .lookAndFeelChanged(LafManager.getInstance());
+
+            assertTrue(dialog.isLogScale());
+        } finally {
+            Disposer.dispose(dialog.getDisposable());
+        }
+    }
+
     public void testRecursiveMetricOnlyHasChanges() {
         final ChartsDialog dialog = open(new ChartData(PackageMetrics.LINES_OF_CODE_RECURSIVE,
                 Direction.NEUTRAL, List.of(), true, List.of(element("p", 10.0, 8.0))));

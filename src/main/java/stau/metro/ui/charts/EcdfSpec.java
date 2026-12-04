@@ -28,6 +28,17 @@ final class EcdfSpec {
     }
 
     static @NotNull Map<String, Object> build(@NotNull ChartData data, @NotNull Ecdf ecdf) {
+        return build(data, ecdf, ValueScale.LINEAR);
+    }
+
+    /**
+     * @param data       the data as they are, which give the texts
+     * @param ecdf       the distribution of the data on the scale ({@link ValueScale#apply(ChartData)}): its values are
+     *                   positions
+     * @param valueScale the scale of the axis
+     */
+    static @NotNull Map<String, Object> build(@NotNull ChartData data, @NotNull Ecdf ecdf,
+                                              @NotNull ValueScale valueScale) {
         final boolean percent = data.isRatio();
         final List<Object> x = list();
         final List<Object> y = list();
@@ -36,7 +47,7 @@ final class EcdfSpec {
         boolean first = true;
         for (Ecdf.Point point : ecdf.points()) {
             final String pointTip = MetroBundle.message("charts.cumulative.tip",
-                    NumberTexts.format(point.percent() / 100, true), NumberTexts.format(point.value(), percent));
+                    NumberTexts.format(point.percent() / 100, true), NumberTexts.format(valueScale.value(point.value()), percent));
             if (first) {
                 // A single starting point at 0% so the step rises from 0 instead of a zero-length path.
                 x.add(point.value());
@@ -63,8 +74,8 @@ final class EcdfSpec {
                 "tooltips", tipTooltips()));
         // The labels hang below their y: the lowest must stay above the axis, whatever the number of limits
         final double labelTop = Math.max(LABEL_TOP, (data.limits().size() - 1) * LABEL_STEP + LABEL_BOTTOM);
-        layers.addAll(limitLines(data.limits(), Limit::value, limit -> label(ecdf, limit, percent), min,
-                xMax, labelTop, LABEL_STEP));
+        layers.addAll(limitLines(data.limits(), limit -> valueScale.position(limit.value()),
+                limit -> label(ecdf, valueScale.apply(limit), limit, percent), min, xMax, labelTop, LABEL_STEP));
         final List<Object> percentLabels = list();
         for (double value : PERCENT_BREAKS) {
             percentLabels.add(NumberTexts.format(value / 100, true));
@@ -73,16 +84,17 @@ final class EcdfSpec {
                 "name", MetroBundle.message("charts.axis.percent",
                         ChartTexts.elements(data.metric().getLevel())),
                 "limits", list(0.0, 100.0), "breaks", copy(PERCENT_BREAKS), "labels", percentLabels);
-        final Map<String, Object> xScale = scale("x", ChartTexts.axisTitle(data.metric()),
-                AxisTicks.of(min, xMax, X_TICKS, integral, percent));
+        final Map<String, Object> xScale = scale("x", valueScale.axisTitle(data.metric()),
+                valueScale.ticks(min, xMax, X_TICKS, integral, percent));
         if (constant) {
             xScale.put("limits", list(min, xMax)); // lets-plot would otherwise pick its own range around min
         }
         return plot(layers, list(xScale, yScale));
     }
 
-    private static String label(Ecdf ecdf, Limit limit, boolean percent) {
-        final String share = NumberTexts.format(ecdf.percentLeftOf(limit) / 100, true);
+    // the share is counted on the positions, with the limit at its own, and the value is the limit's
+    private static String label(Ecdf ecdf, Limit positioned, Limit limit, boolean percent) {
+        final String share = NumberTexts.format(ecdf.percentLeftOf(positioned) / 100, true);
         final String value = NumberTexts.format(limit.value(), percent);
         return limit.side() == Side.ABOVE
                 ? MetroBundle.message("charts.cumulative.limit.above", share, value)

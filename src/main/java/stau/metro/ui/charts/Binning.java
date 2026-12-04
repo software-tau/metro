@@ -64,13 +64,22 @@ public final class Binning {
      */
     public static @NotNull Result of(@NotNull List<ChartElement> elements, @NotNull List<Limit> limits,
                                     boolean ratio) {
+        return of(elements, limits, ratio, false);
+    }
+
+    /**
+     * @param continuous the values are positions on a scale, not counts: they are never integral, even if a few are
+     *                   whole numbers, so the bars never are one per value nor of integer widths
+     */
+    static @NotNull Result of(@NotNull List<ChartElement> elements, @NotNull List<Limit> limits, boolean ratio,
+                              boolean continuous) {
         final List<ChartElement> valued = elements.stream().filter(element -> element.current() != null).toList();
         if (valued.isEmpty()) {
             return new Result(List.of(), false, false);
         }
         double min = Double.POSITIVE_INFINITY;
         double max = Double.NEGATIVE_INFINITY;
-        boolean integral = !ratio;
+        boolean integral = !ratio && !continuous;
         for (ChartElement element : valued) {
             final double value = element.current();
             min = Math.min(min, value);
@@ -81,8 +90,8 @@ public final class Binning {
             return unitBins(valued, (long) Math.rint(min), (long) Math.rint(max));
         }
         double raw = max > min ? (max - min) / TARGET_BINS : Math.abs(max) / TARGET_BINS;
-        if (ratio && raw == 0) {
-            raw = 1.0 / TARGET_BINS; // every value is 0 %: bars of 5 points, not of 100
+        if ((ratio || continuous) && raw == 0) {
+            raw = 1.0 / TARGET_BINS; // every value is 0 % (or at 0): bars of 5 points, not of 100
         }
         final double width = AxisTicks.niceStep(raw, integral);
         final double anchor = anchor(limits, min, width);
