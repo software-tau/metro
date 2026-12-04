@@ -79,8 +79,10 @@ dependencies {
     }
 }
 
-// repositoryUrl is left unset: the remote is private
 changelog {
+    repositoryUrl = "https://github.com/software-tau/metro"
+    // The release tags are release/X.Y.Z, so the comparison links use that prefix
+    versionPrefix = "release/"
     groups = listOf("Added", "Changed", "Fixed")
     // patchChangelog names the released section after the base version, without the -262/-263 suffix
     version = baseVersion
