@@ -143,6 +143,8 @@ module.comment-ratio	Module	RATIO	false	Comment Ratio	CmtRatio	Proporción de co
 module.concrete-classes	Module	SUM	false	Concrete Classes	ConcCls	Clases concretas	ConcCls	ClassCountCalculator
 module.encapsulation-ratio	Module	RATIO	false	Encapsulation Ratio	EncRatio	Proporción de encapsulación	EncRatio	EncapsulationRatioCalculator
 module.enum-classes	Module	SUM	false	Enum Classes	Enums	Clases enum	Enums	ClassCountCalculator
+module.exported-packages	Module	SUM	false	Exported Packages	ExpPkgs	Paquetes exportados	ExpPkgs	ModuleDescriptorCalculator
+module.exported-packages-ratio	Module	RATIO	false	Exported Packages Ratio	ExpPkgRatio	Proporción de paquetes exportados	ExpPkgRatio	ModuleDescriptorCalculator
 module.files	Module	SUM	false	Files	Files	Ficheros	Files	FileMeasureCalculator
 module.html-files	Module	SUM	false	HTML Files	HtmlFiles	Ficheros HTML	HtmlFiles	FileMeasureCalculator
 module.html-lines	Module	SUM	false	Lines of HTML	HtmlLOC	Líneas de HTML	HtmlLOC	FileMeasureCalculator
@@ -163,8 +165,14 @@ module.methods	Module	SUM	false	Methods	Methods	Métodos	Methods	MethodCountCalc
 module.ncloc	Module	SUM	false	Source Lines of Code	NCLOC	Líneas de código fuente	NCLOC	FileMeasureCalculator
 module.ncloc-product	Module	SUM	false	Source Lines of Code (product code)	NCLOCprod	Líneas de código fuente (código de producto)	NCLOCprod	FileMeasureCalculator
 module.ncloc-test	Module	SUM	false	Source Lines of Code (test code)	NCLOCtest	Líneas de código fuente (código de test)	NCLOCtest	FileMeasureCalculator
+module.open	Module	SUM	false	Open Module	OpenModule	Módulo abierto	OpenModule	ModuleDescriptorCalculator
+module.opened-packages	Module	SUM	false	Opened Packages	OpenPkgs	Paquetes abiertos	OpenPkgs	ModuleDescriptorCalculator
 module.product-classes	Module	SUM	false	Classes (product code)	ProdCls	Clases (código de producto)	ProdCls	ClassCountCalculator
+module.requires	Module	SUM	false	Required Modules	Requires	Módulos requeridos	Requires	ModuleDescriptorCalculator
+module.requires-transitive	Module	SUM	false	Transitively Required Modules	ReqTransitive	Módulos requeridos de forma transitiva	ReqTransitive	ModuleDescriptorCalculator
 module.root-classes	Module	SUM	false	Root Classes	RootCls	Clases raíz	RootCls	ClassCountCalculator
+module.services-provided	Module	SUM	false	Services Provided	SvcProvided	Servicios provistos	SvcProvided	ModuleDescriptorCalculator
+module.services-used	Module	SUM	false	Services Used	SvcUsed	Servicios usados	SvcUsed	ModuleDescriptorCalculator
 module.test-assertions	Module	SUM	false	Test Assertions	TestAsserts	Aserciones de test	TestAsserts	TestAssertCountCalculator
 module.test-cases	Module	SUM	false	Test Cases	TestCases	Casos de test	TestCases	ClassCountCalculator
 module.test-classes	Module	SUM	false	Test Classes	TestCls	Clases de test	TestCls	ClassCountCalculator

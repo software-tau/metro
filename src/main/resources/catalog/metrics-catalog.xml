@@ -467,6 +467,19 @@
     <ref title="Chidamber, S.R. and Kemerer, C.F. — A Metrics Suite for Object Oriented Design (IEEE TSE, 1994)" url="https://doi.org/10.1109/32.295895"/>
   </concept>
 
+  <concept id="module-requires" aspect="COUPLING" direction="NEUTRAL">
+    <metric id="module.requires"/>
+  </concept>
+  <concept id="module-requires-transitive" aspect="COUPLING" direction="NEUTRAL">
+    <metric id="module.requires-transitive"/>
+  </concept>
+  <concept id="services-used" aspect="COUPLING" direction="NEUTRAL">
+    <metric id="module.services-used"/>
+  </concept>
+  <concept id="services-provided" aspect="COUPLING" direction="NEUTRAL">
+    <metric id="module.services-provided"/>
+  </concept>
+
   <!-- COHESION -->
   <concept id="lack-of-cohesion-of-methods" aspect="COHESION" direction="HIGHER_IS_WORSE" essential="true">
     <metric id="class.lcom" warn="1"/>
@@ -566,6 +579,19 @@
   <concept id="weight-of-class" aspect="ENCAPSULATION" direction="HIGHER_IS_BETTER">
     <metric id="class.woc" warn="0.33"/>
     <ref title="Lanza, M. and Marinescu, R. — Object-Oriented Metrics in Practice (Springer, 2006)" url="https://doi.org/10.1007/3-540-39538-5"/>
+  </concept>
+
+  <concept id="exported-packages" aspect="ENCAPSULATION" direction="NEUTRAL">
+    <metric id="module.exported-packages"/>
+  </concept>
+  <concept id="exported-packages-ratio" aspect="ENCAPSULATION" direction="NEUTRAL">
+    <metric id="module.exported-packages-ratio"/>
+  </concept>
+  <concept id="opened-packages" aspect="ENCAPSULATION" direction="NEUTRAL">
+    <metric id="module.opened-packages"/>
+  </concept>
+  <concept id="open-module" aspect="ENCAPSULATION" direction="NEUTRAL">
+    <metric id="module.open"/>
   </concept>
 
   <!-- DOCUMENTATION -->

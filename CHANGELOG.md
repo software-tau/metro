@@ -37,6 +37,10 @@
 - Access to Foreign Data (ATFD) of methods and classes, and Weight of Class (WOC), the metrics of Lanza and Marinescu
   for God Classes, Feature Envy and Data Classes, for Java and Kotlin, with their reference thresholds (ATFD of a
   class above 5, WOC below a third).
+- Module metrics for Java modules with a `module-info.java`: required modules, and those required transitively;
+  exported packages, and their share of the packages of the module; opened packages and whether the module is `open`;
+  and the services it uses and provides. A module without a `module-info.java` leaves the cells empty, and a module
+  with one in the test sources too counts the production one.
 
 ### Changed
 

@@ -178,6 +178,38 @@ public final class ModuleMetrics {
     public static final MetricDefinition TOTAL_CYCLOMATIC_COMPLEXITY =
             define("module.cc-total", SUM, TotalCyclomaticComplexityCalculator::new);
 
+    public static final MetricDefinition EXPORTED_PACKAGES =
+            define("module.exported-packages", SUM,
+                m -> new ModuleDescriptorCalculator(m, ModuleDescriptorCalculator.EXPORTED_PACKAGES, false));
+
+    public static final MetricDefinition EXPORTED_PACKAGES_RATIO =
+            define("module.exported-packages-ratio", RATIO,
+                m -> new ModuleDescriptorCalculator(m, ModuleDescriptorCalculator.EXPORTED_PACKAGES, true));
+
+    public static final MetricDefinition OPEN_MODULE =
+            define("module.open", SUM,
+                m -> new ModuleDescriptorCalculator(m, ModuleDescriptorCalculator.OPEN_MODULE, false));
+
+    public static final MetricDefinition OPENED_PACKAGES =
+            define("module.opened-packages", SUM,
+                m -> new ModuleDescriptorCalculator(m, ModuleDescriptorCalculator.OPENED_PACKAGES, false));
+
+    public static final MetricDefinition REQUIRES =
+            define("module.requires", SUM,
+                m -> new ModuleDescriptorCalculator(m, ModuleDescriptorCalculator.REQUIRES, false));
+
+    public static final MetricDefinition REQUIRES_TRANSITIVE =
+            define("module.requires-transitive", SUM,
+                m -> new ModuleDescriptorCalculator(m, ModuleDescriptorCalculator.REQUIRES_TRANSITIVE, false));
+
+    public static final MetricDefinition SERVICES_PROVIDED =
+            define("module.services-provided", SUM,
+                m -> new ModuleDescriptorCalculator(m, ModuleDescriptorCalculator.PROVIDES, false));
+
+    public static final MetricDefinition SERVICES_USED =
+            define("module.services-used", SUM,
+                m -> new ModuleDescriptorCalculator(m, ModuleDescriptorCalculator.USES, false));
+
     public static final List<MetricDefinition> GENERAL = List.of(
             COMMENT_LINES_OF_CODE, COMMENT_RATIO, LINES_OF_CODE, LINES_OF_HTML, LINES_OF_PRODUCT_CODE,
             LINES_OF_TEST_CODE, LINES_OF_XML, NUM_FILES, NUM_HTML_FILES, NUM_XML_FILES, SOURCE_LINES_OF_CODE,
@@ -185,12 +217,14 @@ public final class ModuleMetrics {
             TRUE_COMMENT_RATIO);
 
     public static final List<MetricDefinition> JAVA = List.of(
-            AVERAGE_CYCLOMATIC_COMPLEXITY, ENCAPSULATION_RATIO, JAVADOC_LINES_OF_CODE, LINES_OF_JAVA,
+            AVERAGE_CYCLOMATIC_COMPLEXITY, ENCAPSULATION_RATIO, EXPORTED_PACKAGES, EXPORTED_PACKAGES_RATIO,
+            JAVADOC_LINES_OF_CODE, LINES_OF_JAVA,
             NUM_ABSTRACT_CLASSES, NUM_ANNOTATION_CLASSES, NUM_CLASSES, NUM_CONCRETE_CLASSES, NUM_ENUM_CLASSES,
             NUM_INTERFACES, NUM_JAVA_FILES, NUM_LEAF_CLASSES, NUM_METHODS, NUM_PRODUCT_CLASSES, NUM_ROOT_CLASSES,
             NUM_TEST_ASSERTS, NUM_TEST_CASES, NUM_TEST_CLASSES, NUM_TEST_METHODS, NUM_TOP_LEVEL_CLASSES,
-            NUM_TOP_LEVEL_INTERFACES, PERCENT_CLASSES_JAVADOCED, PERCENT_FIELDS_JAVADOCED, PERCENT_METHODS_JAVADOCED,
-            TOTAL_CYCLOMATIC_COMPLEXITY);
+            NUM_TOP_LEVEL_INTERFACES, OPEN_MODULE, OPENED_PACKAGES, PERCENT_CLASSES_JAVADOCED,
+            PERCENT_FIELDS_JAVADOCED, PERCENT_METHODS_JAVADOCED, REQUIRES, REQUIRES_TRANSITIVE, SERVICES_PROVIDED,
+            SERVICES_USED, TOTAL_CYCLOMATIC_COMPLEXITY);
 
     private static MetricDefinition define(String id, Aggregation aggregation,
             Function<? super Metric, ? extends MetricComputation> factory) {
