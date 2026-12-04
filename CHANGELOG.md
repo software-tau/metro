@@ -83,6 +83,7 @@
 - Explain This Metric is in the column header menu also while comparing with a snapshot, as the header tooltip says.
 - Saving a profile through a symbolic link writes the linked file and keeps the link, instead of replacing it with a regular file.
 - Exporting to a file name without a directory writes to the current directory instead of failing.
+- The last bar of a ratio histogram shows a range that reaches the real maximum when the ratio exceeds 100%.
 
 ## 0.1.1 - 2026-12-01
 

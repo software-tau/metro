@@ -127,7 +127,7 @@ final class HistogramSpec {
 
     /**
      * The range each bar shows. The bars keep their edges, which are those of the counting; the text trims the first
-     * and the last to the real minimum and maximum (0 and 100 % for a ratio), and with whole numbers starts each range
+     * and the last to the real minimum and maximum (0 and the greater of 100 % and the data maximum for a ratio), and with whole numbers starts each range
      * after the edge that closes the previous one: "6–10", "11–15".
      */
     private static final class RangeLabels {
@@ -143,7 +143,8 @@ final class HistogramSpec {
             percent = data.isRatio();
             closedAbove = Binning.closedAbove(data.limits());
             min = percent ? 0 : data.valued().stream().mapToDouble(ChartElement::current).min().orElse(0);
-            max = percent ? 1 : data.valued().stream().mapToDouble(ChartElement::current).max().orElse(0);
+            final double dataMax = data.valued().stream().mapToDouble(ChartElement::current).max().orElse(0);
+            max = percent ? Math.max(1, dataMax) : dataMax;
         }
 
         String label(Binning.Bin bin) {

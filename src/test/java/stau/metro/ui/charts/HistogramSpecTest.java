@@ -137,6 +137,18 @@ public class HistogramSpecTest extends BasePlatformTestCase {
         assertEquals("95%–100%: 1", tips.get(tips.size() - 1));
     }
 
+    // U-07: a ratio can exceed 100 %, and then the last range reaches the real maximum
+    public void testTheLastRangeOfARatioAboveOneHundredPercentReachesTheMaximum() {
+        final ChartData data = new ChartData(ClassMetrics.PERCENT_METHODS_JAVADOCED, Direction.HIGHER_IS_BETTER,
+                List.of(), false, List.of(now(0.2, NONE), now(0.5, NONE), now(1, NONE), now(3, NONE)));
+
+        final List<Object> tips = tips(data);
+
+        final String last = tips.get(tips.size() - 1).toString();
+        assertTrue(last, last.contains("–"));
+        assertTrue(last, last.contains("300%"));
+    }
+
     public void testOneLabelledLinePerLimit() {
         final Map<String, Object> spec = english(() -> build(complexity(now(4, OK), now(12, WARNING),
                 now(23, ERROR))));
