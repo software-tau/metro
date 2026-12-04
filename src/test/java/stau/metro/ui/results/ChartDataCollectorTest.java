@@ -17,6 +17,7 @@ import stau.metro.thresholds.Severity;
 
 import javax.swing.*;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 public class ChartDataCollectorTest extends BasePlatformTestCase {
@@ -209,5 +210,81 @@ public class ChartDataCollectorTest extends BasePlatformTestCase {
 
         assertEquals(1, data.elements().size());
         assertEquals(1200.0, data.elements().get(0).current());
+    }
+
+    // The dialog switches between the metrics of the table: each has its own data, taken from the table it opened with
+    public void testTheSourceOffersTheMetricsOfTheTableAndTheDataOfEach() {
+        withComplexityProfile(() -> {
+            final MetricDefinition cc = MethodMetrics.CYCLOMATIC_COMPLEXITY;
+            final MetricDefinition nbd = MethodMetrics.NESTING_DEPTH;
+            final MetricsRun current = run(cc, "A.a()", 12.0, "A.b()", 3.0);
+            current.getResults(MetricLevel.METHOD).postValue(nbd, "A.a()", 4.0);
+            final MetricsDisplay display = new MetricsDisplay(getProject());
+            display.setMetricsResults(new MetricDisplaySpecification(), current, selectedProfile());
+            ResultsUpdates.waitForShown();
+            final MetricTableModel model = (MetricTableModel) onlyTable(display).getModel();
+
+            final ChartSource source = new TableChartSource(model, columnOf(model, nbd.getAbbreviation()),
+                    (metric, snapshot) -> true);
+
+            assertEquals(nbd, source.initial());
+            assertTrue(source.metrics().containsAll(List.of(cc, nbd)));
+            final ChartData ofCc = source.data(cc);
+            assertEquals(cc, ofCc.metric());
+            assertEquals(12.0, byName(ofCc).get("A.a()").current());
+            assertEquals(4.0, byName(source.data(nbd)).get("A.a()").current());
+            assertNull(byName(source.data(nbd)).get("A.b()").current());
+            assertSame(ofCc, source.data(cc));
+        });
+    }
+
+    public void testTheSourceOffersOnlyTheMetricsWithCharts() {
+        withComplexityProfile(() -> {
+            final MetricDefinition cc = MethodMetrics.CYCLOMATIC_COMPLEXITY;
+            final MetricDefinition nbd = MethodMetrics.NESTING_DEPTH;
+            final MetricsRun current = run(cc, "A.a()", 12.0);
+            current.getResults(MetricLevel.METHOD).postValue(nbd, "A.a()", 4.0);
+            final MetricsDisplay display = new MetricsDisplay(getProject());
+            display.setMetricsResults(new MetricDisplaySpecification(), current, selectedProfile());
+            ResultsUpdates.waitForShown();
+            final MetricTableModel model = (MetricTableModel) onlyTable(display).getModel();
+
+            final ChartSource source = new TableChartSource(model, columnOf(model, cc.getAbbreviation()),
+                    (metric, snapshot) -> metric.equals(cc));
+
+            assertEquals(List.of(cc), source.metrics());
+            assertThrows(IllegalArgumentException.class, () -> source.data(nbd));
+        });
+    }
+
+    // The table is updated while the dialog is open: the dialog keeps the moment it opened at
+    public void testTheSourceKeepsTheResultsOfTheMomentItWasMade() {
+        withComplexityProfile(() -> {
+            final MetricDefinition cc = MethodMetrics.CYCLOMATIC_COMPLEXITY;
+            final MetricsDisplay display = new MetricsDisplay(getProject());
+            display.setMetricsResults(new MetricDisplaySpecification(), run(cc, "A.a()", 12.0), selectedProfile());
+            ResultsUpdates.waitForShown();
+            final MetricTableModel model = (MetricTableModel) onlyTable(display).getModel();
+            final ChartSource source = new TableChartSource(model, columnOf(model, cc.getAbbreviation()),
+                    (metric, snapshot) -> true);
+
+            model.setResults(run(cc, "A.other()", 5.0).getResults(MetricLevel.METHOD));
+
+            final ChartData data = source.data(cc);
+            assertEquals(1, data.elements().size());
+            assertEquals("A.a()", data.elements().get(0).name());
+            assertEquals(12.0, data.elements().get(0).current());
+        });
+    }
+
+    public void testTheSourceOfOneChartDataOffersItsMetric() {
+        final ChartData data = new ChartData(MethodMetrics.CYCLOMATIC_COMPLEXITY, Direction.HIGHER_IS_WORSE,
+                List.of(), false, List.of());
+
+        final ChartSource source = ChartSource.of(data);
+
+        assertEquals(List.of(MethodMetrics.CYCLOMATIC_COMPLEXITY), source.metrics());
+        assertEquals(MethodMetrics.CYCLOMATIC_COMPLEXITY, source.initial());
+        assertSame(data, source.data(MethodMetrics.CYCLOMATIC_COMPLEXITY));
     }
 }

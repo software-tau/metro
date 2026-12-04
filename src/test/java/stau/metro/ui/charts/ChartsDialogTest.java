@@ -6,15 +6,18 @@ import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 import stau.metro.catalog.Direction;
+import stau.metro.core.Metric;
 import stau.metro.i18n.StauLocale;
 import stau.metro.metrics.methods.MethodMetrics;
 import stau.metro.metrics.packages.PackageMetrics;
 import stau.metro.thresholds.Severity;
 import stau.metro.ui.results.ChartData;
 import stau.metro.ui.results.ChartElement;
+import stau.metro.ui.results.ChartSource;
 
 import javax.swing.*;
 import java.time.LocalTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
@@ -233,6 +236,133 @@ public class ChartsDialogTest extends BasePlatformTestCase {
                     .lookAndFeelChanged(LafManager.getInstance());
 
             assertTrue(dialog.isLogScale());
+        } finally {
+            Disposer.dispose(dialog.getDisposable());
+        }
+    }
+
+    /// A table of methods with two metrics, the second with a snapshot: its data are made when it is asked for
+    private static final class TwoMetrics implements ChartSource {
+        final List<Metric> asked = new ArrayList<>();
+        final ChartData complexity = new ChartData(MethodMetrics.CYCLOMATIC_COMPLEXITY, Direction.HIGHER_IS_WORSE,
+                List.of(), false, List.of(element("a", 1.0, null), element("b", 4.0, null)));
+        final ChartData lines = new ChartData(MethodMetrics.LINES_OF_CODE, Direction.HIGHER_IS_WORSE, List.of(), true,
+                List.of(element("a", 10.0, 8.0), element("b", 40.0, null), element("c", null, null)));
+
+        @Override
+        public List<Metric> metrics() {
+            return List.of(MethodMetrics.CYCLOMATIC_COMPLEXITY, MethodMetrics.LINES_OF_CODE);
+        }
+
+        @Override
+        public Metric initial() {
+            return MethodMetrics.CYCLOMATIC_COMPLEXITY;
+        }
+
+        @Override
+        public ChartData data(Metric metric) {
+            asked.add(metric);
+            return metric == MethodMetrics.CYCLOMATIC_COMPLEXITY ? complexity : lines;
+        }
+    }
+
+    private ChartsDialog open(ChartSource source) {
+        return StauLocale.withOverride(Locale.ENGLISH,
+                () -> new ChartsDialog(getProject(), source, name -> true, name -> null, LocalTime.of(14, 32)));
+    }
+
+    public void testTheSelectorOffersTheMetricsOfTheTableAndStartsOnTheInitialOne() {
+        final TwoMetrics source = new TwoMetrics();
+        final ChartsDialog dialog = open(source);
+        try {
+            assertEquals(List.of(MethodMetrics.CYCLOMATIC_COMPLEXITY, MethodMetrics.LINES_OF_CODE),
+                    dialog.selectableMetrics());
+            assertEquals(MethodMetrics.CYCLOMATIC_COMPLEXITY, dialog.currentMetric());
+            assertTrue(dialog.isSelectorShown());
+            assertEquals(List.of(MethodMetrics.CYCLOMATIC_COMPLEXITY), source.asked);   // the others, when chosen
+        } finally {
+            Disposer.dispose(dialog.getDisposable());
+        }
+    }
+
+    public void testSwitchingMetricRebuildsTabsTitleAndContext() {
+        final ChartsDialog dialog = open(new TwoMetrics());
+        try {
+            assertEquals(List.of("Distribution", "Cumulative", "Concentration", "Map"), dialog.tabTitles());
+            assertEquals("Charts: Cyclomatic Complexity (method) · 14:32", dialog.getTitle());
+
+            dialog.selectMetric(MethodMetrics.LINES_OF_CODE);
+
+            assertEquals(MethodMetrics.LINES_OF_CODE, dialog.currentMetric());
+            // the second metric has a snapshot, which adds Changes, and opens on it
+            assertEquals(List.of("Distribution", "Cumulative", "Concentration", "Changes", "Map"), dialog.tabTitles());
+            assertEquals("Charts: Lines of Code (method) · 14:32", dialog.getTitle());
+            assertEquals("Elements in the table: 3 · without value: 1",
+                    StauLocale.withOverride(Locale.ENGLISH, dialog::contextLine));
+        } finally {
+            Disposer.dispose(dialog.getDisposable());
+        }
+    }
+
+    public void testSwitchingMetricKeepsTheTabWhenTheNewMetricHasIt() {
+        final ChartsDialog dialog = open(new TwoMetrics());
+        try {
+            dialog.selectTab(dialog.tabTitles().indexOf("Cumulative"));
+
+            dialog.selectMetric(MethodMetrics.LINES_OF_CODE);
+
+            assertEquals("Cumulative", dialog.tabTitles().get(dialog.selectedTab()));
+
+            dialog.selectTab(dialog.tabTitles().indexOf("Changes"));
+            dialog.selectMetric(MethodMetrics.CYCLOMATIC_COMPLEXITY);
+
+            // without a snapshot there is no Changes tab: it opens on the first, as a metric does
+            assertEquals("Distribution", dialog.tabTitles().get(dialog.selectedTab()));
+        } finally {
+            Disposer.dispose(dialog.getDisposable());
+        }
+    }
+
+    public void testTheExportAndTheScaleFollowTheMetric() {
+        final TwoMetrics source = new TwoMetrics();
+        final ChartsDialog dialog = open(source);
+        try {
+            dialog.setLogScale(true);
+            assertTrue(dialog.isLogScale());
+
+            dialog.selectMetric(MethodMetrics.LINES_OF_CODE);
+
+            assertTrue(dialog.isLogScale());             // the choice stays
+            assertTrue(dialog.canChooseScale());
+            assertTrue(dialog.canExport());
+        } finally {
+            Disposer.dispose(dialog.getDisposable());
+        }
+    }
+
+    public void testWithOneMetricThereIsNothingToSwitchTo() {
+        final ChartsDialog dialog = open(new ChartData(MethodMetrics.CYCLOMATIC_COMPLEXITY,
+                Direction.HIGHER_IS_WORSE, List.of(), false, List.of(element("a", 1.0, null))));
+        try {
+            assertEquals(List.of(MethodMetrics.CYCLOMATIC_COMPLEXITY), dialog.selectableMetrics());
+            assertFalse(dialog.isSelectorShown());
+        } finally {
+            Disposer.dispose(dialog.getDisposable());
+        }
+    }
+
+    public void testThemeChangeKeepsTheMetricSwitchedTo() {
+        final ChartsDialog dialog = open(new TwoMetrics());
+        try {
+            dialog.selectMetric(MethodMetrics.LINES_OF_CODE);
+            final JComponent before = dialog.tabContent(0);
+
+            ApplicationManager.getApplication().getMessageBus().syncPublisher(LafManagerListener.TOPIC)
+                    .lookAndFeelChanged(LafManager.getInstance());
+
+            assertNotSame(before, dialog.tabContent(0));
+            assertEquals(5, dialog.tabTitles().size());
+            assertEquals(MethodMetrics.LINES_OF_CODE, dialog.currentMetric());
         } finally {
             Disposer.dispose(dialog.getDisposable());
         }

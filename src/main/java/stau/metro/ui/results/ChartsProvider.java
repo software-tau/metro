@@ -15,7 +15,7 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 
 /**
- * The charts of a column of the results, the only way the results reach them. The charts need the charts module of
+ * The charts of the columns of the results, the only way the results reach them. The charts need the charts module of
  * the IDE, which not every IDE has: they are optional content modules of the plugin ({@code stau.metro.charts.*}),
  * whose classes the main class loader cannot see, and that register the one implementation when they load. Without
  * it the results have no Charts... item.
@@ -40,11 +40,12 @@ public interface ChartsProvider {
     boolean hasCharts(@NotNull Metric metric, boolean hasSnapshot);
 
     /**
+     * @param source    the columns of the results table, which the dialog lets the user switch between
      * @param navigator selects an element in the results table; false when the table no longer has it
      * @param pointers  what finds the code of an element, for the map
      * @return the non-modal dialog with the charts of the column, not shown yet
      */
-    @NotNull DialogWrapper createDialog(@NotNull Project project, @NotNull ChartData data,
+    @NotNull DialogWrapper createDialog(@NotNull Project project, @NotNull ChartSource source,
                                         @NotNull Predicate<String> navigator,
                                         @NotNull Function<String, @Nullable SmartPsiElementPointer<?>> pointers);
 
@@ -55,4 +56,13 @@ public interface ChartsProvider {
      * when there is nothing to draw
      */
     @NotNull JComponent createHistogram(@NotNull ChartData data, @NotNull Disposable parent);
+
+    /**
+     * @return the dialog with the charts of one metric, without others to switch to
+     */
+    default @NotNull DialogWrapper createDialog(@NotNull Project project, @NotNull ChartData data,
+                                                @NotNull Predicate<String> navigator,
+                                                @NotNull Function<String, @Nullable SmartPsiElementPointer<?>> pointers) {
+        return createDialog(project, ChartSource.of(data), navigator, pointers);
+    }
 }

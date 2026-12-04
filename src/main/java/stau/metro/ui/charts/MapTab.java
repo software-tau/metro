@@ -38,23 +38,21 @@ final class MapTab implements ChartTab {
 
     private final ChartData data;
     private final Predicate<String> navigator;
-    private final List<Map.Entry<String, SmartPsiElementPointer<?>>> pointers;
+    private final MapSpans shared;
     private @Nullable MapGroup root;
     private @Nullable String failure;
 
     /// Called in the EDT: asks for the pointer of every element at once
     MapTab(@NotNull ChartData data, @NotNull Predicate<String> navigator,
            @NotNull Function<String, @Nullable SmartPsiElementPointer<?>> pointers) {
+        this(data, navigator, new MapSpans(data.elements().stream().map(ChartElement::name).toList(), pointers));
+    }
+
+    /// @param shared the code of the elements, which other maps of the same elements may have counted already
+    MapTab(@NotNull ChartData data, @NotNull Predicate<String> navigator, @NotNull MapSpans shared) {
         this.data = data;
         this.navigator = navigator;
-        final Map<String, SmartPsiElementPointer<?>> found = new LinkedHashMap<>();
-        for (ChartElement element : data.elements()) {
-            final SmartPsiElementPointer<?> pointer = pointers.apply(element.name());
-            if (pointer != null) {
-                found.putIfAbsent(element.name(), pointer);
-            }
-        }
-        this.pointers = List.copyOf(found.entrySet());
+        this.shared = shared;
     }
 
     @Override
@@ -64,8 +62,11 @@ final class MapTab implements ChartTab {
 
     @Override
     public @NotNull JComponent build(@NotNull Disposable parent) {
-        if (pointers.isEmpty()) {
+        if (shared.pointers().isEmpty()) {
             return ChartTab.message(MetroBundle.message("charts.map.no.code"));
+        }
+        if (!isCounted() && shared.spans() != null) {
+            counted(shared.spans());
         }
         if (isCounted() || failure != null) {
             return map();
@@ -112,6 +113,9 @@ final class MapTab implements ChartTab {
     }
 
     private void startCounting(Disposable parent, ModalityState modality, Runnable whenDone) {
+        if (!isCounted() && shared.spans() != null) {
+            counted(shared.spans());
+        }
         if (isCounted()) {
             whenDone.run();
             return;
@@ -120,7 +124,7 @@ final class MapTab implements ChartTab {
         if (!Disposer.tryRegister(parent, () -> released.set(true))) {
             return;
         }
-        final List<Map.Entry<String, SmartPsiElementPointer<?>>> all = pointers;
+        final List<Map.Entry<String, SmartPsiElementPointer<?>>> all = shared.entries();
         AppExecutorUtil.getAppExecutorService().execute(() -> {
             try {
                 final Map<String, CodeSpan> spans = new HashMap<>();
@@ -157,6 +161,7 @@ final class MapTab implements ChartTab {
 
     /// Keeps what the count found: from now on build shows the map at once
     void counted(@NotNull Map<String, CodeSpan> spans) {
+        shared.counted(spans);
         root = MapGroup.of(data.metric().getLevel(), data.hasThresholds(), data.elements(), spans);
         failure = null;
     }
@@ -167,7 +172,7 @@ final class MapTab implements ChartTab {
 
     @Override
     public boolean exportable() {
-        return !pointers.isEmpty();
+        return !shared.pointers().isEmpty();
     }
 
     @Override

@@ -455,7 +455,29 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
     }
 
     public boolean hasSnapshotFor(@NotNull Metric metric) {
+        return hasSnapshotFor(results, snapshotResults, metric);
+    }
+
+    /**
+     * @return whether a metric has values in both the results and the snapshot, so that there is a change to show
+     */
+    static boolean hasSnapshotFor(@NotNull MetricsResult results, @Nullable MetricsResult snapshotResults,
+                                  @NotNull Metric metric) {
         return snapshotResults != null && hasValues(results, metric) && hasValues(snapshotResults, metric);
+    }
+
+    /** @return the elements of the rows shown, in their order now, whatever the table shows later */
+    @NotNull List<String> rowsNow() {
+        return List.copyOf(rows);
+    }
+
+    /** @return the snapshot the values are compared with, or null */
+    @Nullable MetricsResult snapshotResults() {
+        return snapshotResults;
+    }
+
+    @NotNull MetricLevel level() {
+        return level;
     }
 
     private static boolean hasValues(MetricsResult result, Metric metric) {

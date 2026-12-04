@@ -9,6 +9,7 @@ import org.jetbrains.annotations.Nullable;
 import stau.metro.core.Metric;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.ui.results.ChartData;
+import stau.metro.ui.results.ChartSource;
 import stau.metro.ui.results.ChartsProvider;
 
 import javax.swing.*;
@@ -28,9 +29,9 @@ public final class ChartsDialogProvider implements ChartsProvider {
 
     @Override
     public @NotNull DialogWrapper createDialog(
-            @NotNull Project project, @NotNull ChartData data, @NotNull Predicate<String> navigator,
+            @NotNull Project project, @NotNull ChartSource source, @NotNull Predicate<String> navigator,
             @NotNull Function<String, @Nullable SmartPsiElementPointer<?>> pointers) {
-        return new ChartsDialog(project, data, navigator, pointers);
+        return new ChartsDialog(project, source, navigator, pointers);
     }
 
     @Override

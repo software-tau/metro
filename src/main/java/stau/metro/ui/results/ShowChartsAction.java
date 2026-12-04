@@ -52,8 +52,8 @@ class ShowChartsAction extends DumbAwareAction {
     public void actionPerformed(@NotNull AnActionEvent e) {
         final MetricTableModel model = (MetricTableModel) table.getModel();
         final int modelColumn = table.convertColumnIndexToModel(table.getSelectedColumn());
-        final ChartData data = ChartDataCollector.collect(model, modelColumn);
-        final DialogWrapper dialog = charts.createDialog(project, data, element -> navigate(project, table, element),
+        final ChartSource source = new TableChartSource(model, modelColumn, charts::hasCharts);
+        final DialogWrapper dialog = charts.createDialog(project, source, element -> navigate(project, table, element),
                 pointersOf(model));
         closeWithResultsTab(project, table, dialog);
         dialog.show();

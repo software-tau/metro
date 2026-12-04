@@ -1,13 +1,15 @@
 package stau.metro.ui.results;
 
-import com.intellij.openapi.util.Pair;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.catalog.Direction;
 import stau.metro.catalog.MetricCatalog;
 import stau.metro.catalog.MetricConcept;
 import stau.metro.core.Metric;
+import stau.metro.core.MetricLevel;
 import stau.metro.profile.MetricInstance;
+import stau.metro.run.ElementNames;
+import stau.metro.run.MetricsResult;
 import stau.metro.thresholds.Limit;
 import stau.metro.thresholds.Severity;
 import stau.metro.thresholds.ThresholdResolver;
@@ -24,44 +26,43 @@ final class ChartDataCollector {
     }
 
     static @NotNull ChartData collect(@NotNull MetricTableModel model, int modelColumn) {
-        final MetricInstance instance = model.getMetricForColumn(modelColumn);
+        return collect(model.rowsNow(), model.getResults(), model.snapshotResults(), model.level(),
+                model.getMetricForColumn(modelColumn));
+    }
+
+    /**
+     * @param rows            the elements of the table, in its order
+     * @param snapshotResults the results the values are compared with, or null
+     * @param instance        the metric of the column, with the thresholds of the profile
+     */
+    static @NotNull ChartData collect(@NotNull List<String> rows, @NotNull MetricsResult results,
+                                      @Nullable MetricsResult snapshotResults, @NotNull MetricLevel level,
+                                      @NotNull MetricInstance instance) {
         final Metric metric = instance.getMetric();
         final MetricConcept concept = MetricCatalog.getInstance().conceptFor(metric);
         final Direction direction = concept == null ? Direction.NEUTRAL : concept.direction();
         final List<Limit> limits = ThresholdResolver.effectiveLimits(instance);
-        final int rows = model.getElementRowCount();
-        final int elementColumn = model.getElementColumn();
-        final List<ChartElement> elements = new ArrayList<>(rows);
+        final List<ChartElement> elements = new ArrayList<>(rows.size());
         int outOfScale = 0;
-        for (int row = 0; row < rows; row++) {
-            final String name = (String) model.getValueAt(row, elementColumn);
-            final Object value = model.getValueAt(row, modelColumn);
-            final Double current;
-            final Double previous;
-            final Object currentValue;
-            if (value instanceof Pair<?, ?> pair) {
-                currentValue = pair.getFirst();
-                current = finite(currentValue);
-                previous = finite(pair.getSecond());
-            } else {
-                currentValue = value;
-                current = finite(value);
-                previous = null;
-            }
-            if (currentValue instanceof Double number && Double.isInfinite(number)) {
+        for (String name : rows) {
+            final Double currentValue = results.getValueForMetric(metric, name);
+            final Double current = finite(currentValue);
+            final Double previous = snapshotResults == null ? null
+                    : finite(snapshotResults.getValueForMetric(metric, name));
+            if (currentValue != null && Double.isInfinite(currentValue)) {
                 outOfScale++;
             }
             // The text the table shows: the description of a file type, whose name only finds its row
-            final String shown = model.getElementText(row, name);
+            final String shown = ElementNames.of(level, results, snapshotResults, name);
             elements.add(new ChartElement(name, current, previous, zone(limits, current), zone(limits, previous),
                     shown.equals(name) ? null : shown));
         }
         return new ChartData(metric, direction, limits,
-                model.hasSnapshotFor(metric), List.copyOf(elements), outOfScale);
+                MetricTableModel.hasSnapshotFor(results, snapshotResults, metric), List.copyOf(elements), outOfScale);
     }
 
-    private static @Nullable Double finite(@Nullable Object value) {
-        return value instanceof Double number && Double.isFinite(number) ? number : null;
+    private static @Nullable Double finite(@Nullable Double value) {
+        return value != null && Double.isFinite(value) ? value : null;
     }
 
     private static @NotNull Severity zone(@NotNull List<Limit> limits, @Nullable Double value) {

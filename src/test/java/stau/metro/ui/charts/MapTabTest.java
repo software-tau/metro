@@ -131,6 +131,21 @@ public class MapTabTest extends BasePlatformTestCase {
         }
     }
 
+    // The maps of the metrics of one dialog have the same elements and code: the lines are counted for the first only
+    public void testMapsOfTheSameElementsShareTheCount() {
+        final MapSpans shared = new MapSpans(List.of("p.A.m()"), name -> pointer);
+        final MapTab first = new MapTab(data("p.A.m()"), name -> true, shared);
+        final MapTab second = new MapTab(data("p.A.m()"), name -> true, shared);
+        assertFalse(second.isCounted());
+
+        first.counted(Map.of("p.A.m()", new CodeSpan("p", "/src/p/A.java", 30, 90, 4)));
+        final JComponent built = english(() -> second.build(parent));
+
+        assertTrue(second.isCounted());
+        assertEquals(1, find(built, TreemapPanel.class).size());
+        assertFalse(english(() -> saysCounting(built)));
+    }
+
     public void testCountingReadsTheLinesOffTheEdt() {
         final MapTab tab = tab(data("p.A.m()", "p.A.gone()"), name -> "p.A.m()".equals(name) ? pointer : null);
         tab.startCounting(parent, () -> { });
