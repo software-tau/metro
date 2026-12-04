@@ -47,12 +47,9 @@ final class EcdfSpec {
             tip.add(pointTip);
             integral &= Binning.isWhole(point.value());
         }
-        double min = ecdf.quantile(0);
-        double max = ecdf.max();
-        for (Limit limit : data.limits()) {
-            min = Math.min(min, limit.value());
-            max = Math.max(max, limit.value());
-        }
+        // The axis follows the data: a limit far from it is shown at the edge, not by stretching the axis
+        final double min = ecdf.quantile(0);
+        final double max = ecdf.max();
         // A constant series (every value equal, no limit elsewhere) gets a range one unit wide: one tick would hide
         // the axis
         final boolean constant = !(max > min);

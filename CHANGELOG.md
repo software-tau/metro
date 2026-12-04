@@ -98,6 +98,8 @@
 - Sorting a table with many selected rows no longer freezes the IDE: the selection is restored in linear time.
 - The progress bar of a calculation counts only the files it visits, so it reaches 100%; listing the files, preparing
   and collecting the results show their own text, and the scope is traversed once instead of three times.
+- The histogram and the cumulative distribution no longer stretch their axis to a threshold far from the data; such a
+  threshold is labelled at the edge of the chart with an arrow.
 
 ## 0.1.1 - 2026-12-01
 

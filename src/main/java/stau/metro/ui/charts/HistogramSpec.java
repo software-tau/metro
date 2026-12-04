@@ -2,7 +2,6 @@ package stau.metro.ui.charts;
 
 import org.jetbrains.annotations.NotNull;
 import stau.metro.i18n.MetroBundle;
-import stau.metro.thresholds.Limit;
 import stau.metro.thresholds.Severity;
 
 import java.util.EnumSet;
@@ -69,12 +68,9 @@ final class HistogramSpec {
                         "color", ChartTheme.background(), "size", 0.5,
                         "tooltips", tipTooltips()),
                 counts(map("x", countX, "y", countY, "label", countLabel), top * COUNT_GAP));
-        double xMin = bins.min();
-        double xMax = bins.max();
-        for (Limit limit : data.limits()) {
-            xMin = Math.min(xMin, Binning.linePosition(limit, bins));
-            xMax = Math.max(xMax, Binning.linePosition(limit, bins));
-        }
+        // The axis follows the data: a limit far from it is shown at the edge, not by stretching the axis
+        final double xMin = bins.min();
+        final double xMax = bins.max();
         layers.addAll(limitLines(data.limits(), limit -> Binning.linePosition(limit, bins),
                 limit -> ChartTexts.limit(limit, percent), xMin, xMax, top * LABEL_TOP, top * LABEL_STEP));
         return plot(layers, list(

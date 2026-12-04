@@ -186,4 +186,30 @@ public class EcdfSpecTest extends BasePlatformTestCase {
         }
         assertNull(PlotRenderer.validate(spec));
     }
+
+    // MTR-61: a limit far from the data does not stretch the axis; its label sits at the edge with an arrow
+    public void testFarLimitDoesNotStretchTheAxisAndIsLabelledAtTheEdge() {
+        final Limit error = new Limit(Side.ABOVE, ThresholdLevel.ERROR, 1000, Source.REFERENCE);
+        final Map<String, Object> spec = english(() -> build(data(MethodMetrics.CYCLOMATIC_COMPLEXITY,
+                List.of(error), 1, 5, 12, 25, 40)));
+
+        final List<Object> breaks = (List<Object>) scale(spec, "x").get("breaks");
+        assertTrue(breaks.toString(), (Double) breaks.get(breaks.size() - 1) <= 40);
+        for (Object layer : (List<Object>) spec.get("layers")) {
+            assertFalse("vline".equals(((Map<String, Object>) layer).get("geom")));
+        }
+        final Map<String, Object> text = layer(spec, "text");
+        assertEquals(40.0, text.get("x"));
+        assertEquals("right", text.get("hjust"));
+        assertEquals("100% ≤ 1,000 →", text.get("label"));
+        assertNull(PlotRenderer.validate(spec));
+    }
+
+    public void testLimitInsideTheRangeIsDrawnAsBefore() {
+        final Limit warning = new Limit(Side.ABOVE, ThresholdLevel.WARNING, 12, Source.REFERENCE);
+        final Map<String, Object> spec = english(() -> build(data(MethodMetrics.CYCLOMATIC_COMPLEXITY,
+                List.of(warning), 1, 5, 12, 25, 40)));
+
+        assertEquals(12.0, layer(spec, "vline").get("xintercept"));
+    }
 }

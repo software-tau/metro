@@ -1,6 +1,7 @@
 package stau.metro.ui.charts;
 
 import org.jetbrains.annotations.NotNull;
+import stau.metro.i18n.MetroBundle;
 import stau.metro.thresholds.Limit;
 
 import java.util.ArrayList;
@@ -24,6 +25,7 @@ final class SpecSupport {
     private static final int Y_TICKS = 5;
     private static final double RIGHT_SIDE = 0.7;
     private static final double LABEL_GAP = 0.01;
+    private static final double RANGE_MARGIN = 0.05;
 
     private SpecSupport() {
     }
@@ -76,7 +78,9 @@ final class SpecSupport {
 
     /**
      * @return for each limit, warnings first, a dashed vertical line in its colour and its label near the top; labels
-     * of lines on the right side of the plot go to the left of the line so that they are not clipped
+     * of lines on the right side of the plot go to the left of the line so that they are not clipped. {@code xMin} and
+     * {@code xMax} are the range of the data: a limit beyond it, by more than a small margin, gets no line (the axis
+     * is not stretched to it) but its label at the edge of the plot, with an arrow towards it
      */
     static @NotNull List<Object> limitLines(@NotNull List<Limit> limits, @NotNull ToDoubleFunction<Limit> position,
                                             @NotNull Function<Limit, String> label, double xMin, double xMax,
@@ -86,12 +90,22 @@ final class SpecSupport {
         final List<Limit> ordered = limits.stream().sorted(Comparator.comparing(Limit::level)).toList();
         for (int i = 0; i < ordered.size(); i++) {
             final Limit limit = ordered.get(i);
-            final double x = position.applyAsDouble(limit);
+            final double at = position.applyAsDouble(limit);
+            final double margin = (xMax - xMin) * RANGE_MARGIN;
+            final boolean beyondRight = at > xMax + margin;
+            final boolean beyondLeft = at < xMin - margin;
+            final boolean beyond = beyondRight || beyondLeft;
+            final double x = beyondRight ? xMax : beyondLeft ? xMin : at;
+            final String text = beyondRight ? MetroBundle.message("charts.limit.beyond.right", label.apply(limit))
+                    : beyondLeft ? MetroBundle.message("charts.limit.beyond.left", label.apply(limit))
+                    : label.apply(limit);
             final String color = ChartTheme.hex(ChartTheme.limitColor(limit));
             final boolean right = x > xMin + RIGHT_SIDE * (xMax - xMin);
-            layers.add(map("geom", "vline", "xintercept", x, "linetype", "dashed", "color", color, "size", 1.0,
-                    "tooltips", "none"));
-            layers.add(map("geom", "text", "x", x, "y", labelTop - i * labelStep, "label", label.apply(limit),
+            if (!beyond) {
+                layers.add(map("geom", "vline", "xintercept", x, "linetype", "dashed", "color", color, "size", 1.0,
+                        "tooltips", "none"));
+            }
+            layers.add(map("geom", "text", "x", x, "y", labelTop - i * labelStep, "label", text,
                     "hjust", right ? "right" : "left", "vjust", "top", "nudge_x", right ? -gap : gap,
                     "color", color, "size", LIMIT_TEXT_SIZE, "family", ChartTheme.fontFamily(), "tooltips", "none"));
         }

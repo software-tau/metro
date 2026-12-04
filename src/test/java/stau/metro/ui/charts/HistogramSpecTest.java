@@ -234,4 +234,45 @@ public class HistogramSpecTest extends BasePlatformTestCase {
         assertEquals(0.8, layers(spec, "vline").get(0).get("xintercept"));
         assertEquals(List.of("0%", "20%", "40%", "60%", "80%", "100%"), scale(spec, "x").get("labels"));
     }
+
+    // MTR-61: a limit far from the data does not stretch the axis; its label sits at the edge with an arrow
+    public void testFarLimitDoesNotStretchTheAxisAndIsLabelledAtTheEdge() {
+        final Limit error = new Limit(Side.ABOVE, ThresholdLevel.ERROR, 1000, Source.REFERENCE);
+        final ChartData data = new ChartData(MethodMetrics.CYCLOMATIC_COMPLEXITY, Direction.HIGHER_IS_WORSE,
+                List.of(error), false, List.of(now(1, OK), now(5, OK), now(12, OK), now(40, OK)));
+        final Binning.Result bins = Binning.of(data.elements(), data.limits(), false);
+
+        final Map<String, Object> spec = english(() -> HistogramSpec.build(data, bins));
+
+        final List<Object> breaks = (List<Object>) scale(spec, "x").get("breaks");
+        assertTrue(breaks.toString(), (Double) breaks.get(breaks.size() - 1) <= bins.max());
+        assertTrue(layers(spec, "vline").isEmpty());
+        final Map<String, Object> label = layers(spec, "text").get(1);
+        assertEquals(bins.max(), label.get("x"));
+        assertEquals("right", label.get("hjust"));
+        assertTrue((String) label.get("label"), ((String) label.get("label")).endsWith("1,000 (reference) →"));
+        assertNull(PlotRenderer.validate(spec));
+    }
+
+    public void testFarLimitBelowTheDataPointsLeft() {
+        final Limit below = new Limit(Side.BELOW, ThresholdLevel.ERROR, -500, Source.REFERENCE);
+        final ChartData data = new ChartData(MethodMetrics.CYCLOMATIC_COMPLEXITY, Direction.HIGHER_IS_WORSE,
+                List.of(below), false, List.of(now(1, OK), now(5, OK), now(12, OK), now(40, OK)));
+        final Binning.Result bins = Binning.of(data.elements(), data.limits(), false);
+
+        final Map<String, Object> spec = english(() -> HistogramSpec.build(data, bins));
+
+        assertTrue(layers(spec, "vline").isEmpty());
+        final Map<String, Object> label = layers(spec, "text").get(1);
+        assertEquals(bins.min(), label.get("x"));
+        assertEquals("left", label.get("hjust"));
+        assertTrue((String) label.get("label"), ((String) label.get("label")).startsWith("← "));
+    }
+
+    public void testLimitsInsideTheRangeKeepTheirLines() {
+        final Map<String, Object> spec = english(() -> build(complexity(now(1, OK), now(12, WARNING),
+                now(25, ERROR))));
+
+        assertEquals(2, layers(spec, "vline").size());
+    }
 }
