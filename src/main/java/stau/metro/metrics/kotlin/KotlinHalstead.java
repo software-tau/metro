@@ -30,9 +30,11 @@ import org.jetbrains.kotlin.psi.KtParameter;
 import org.jetbrains.kotlin.psi.KtPrefixExpression;
 import org.jetbrains.kotlin.psi.KtProperty;
 import org.jetbrains.kotlin.psi.KtQualifiedExpression;
+import org.jetbrains.kotlin.psi.KtSafeQualifiedExpression;
 import org.jetbrains.kotlin.psi.KtStringTemplateExpression;
 import org.jetbrains.kotlin.psi.KtSuperTypeCallEntry;
 import org.jetbrains.kotlin.psi.KtTypeReference;
+import org.jetbrains.kotlin.psi.KtValueArgument;
 import org.jetbrains.kotlin.psi.KtValueArgumentName;
 import stau.metro.metrics.psi.CodeText;
 
@@ -46,8 +48,9 @@ import java.util.function.Predicate;
 /// checks for cancellation at each element it resolves.
 ///
 /// Operators: every keyword (modifiers and the contextual ones in their place included), every written operator,
-/// told apart by its text; the `=` of a declaration with a value and of an expression body; each call that resolves
-/// to a function, told apart by the declaration it calls; each `this(...)` and `super(...)` of a secondary
+/// told apart by its text, the safe call `?.` and the spread `*` of an argument (not the multiplication, which has
+/// its own text and counts apart); the `=` of a declaration with a value and of an expression body; each call that
+/// resolves to a function, told apart by the declaration it calls; each `this(...)` and `super(...)` of a secondary
 /// constructor and each supertype call with arguments of a class header, told apart by the constructor it calls;
 /// each creation of an object, as a single operator. Operands:
 /// each literal and each string template by its text, and what a template interpolates; each name that resolves to a
@@ -61,6 +64,8 @@ final class KotlinHalstead {
 
     // the operator of every creation of an object, as `new` is one operator for Java
     private static final Object CREATION = new Object();
+    // the `*` that spreads an argument, told apart from the `*` that multiplies
+    private static final Object SPREAD = new Object();
 
     private KotlinHalstead() {
     }
@@ -170,6 +175,11 @@ final class KotlinHalstead {
                 }
             } else if (element instanceof KtNameReferenceExpression name) {
                 addOperandIfValue(name);
+            }
+            if (element instanceof KtSafeQualifiedExpression) {
+                addOperator("?.");
+            } else if (element instanceof KtValueArgument argument && argument.getSpreadElement() != null) {
+                addOperator(SPREAD);
             }
             addDeclaredValue(element);
             if (element instanceof KtCallExpression || isConstructorCall(element)) {

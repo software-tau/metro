@@ -148,7 +148,7 @@ public class KotlinHalsteadTest extends MetricTestCase {
 
     public void testDefaultValuesASafeCallAndAnElvis() {
         // the receiver s of s?.length is part of that operand
-        assertMethod("fun m(k: Int = 2, s: String? = null) = s?.length ?: k", "h.HKt.m(Int, String?)", 11, 8, 1.8);
+        assertMethod("fun m(k: Int = 2, s: String? = null) = s?.length ?: k", "h.HKt.m(Int, String?)", 12, 9, 2.4);
     }
 
     public void testADestructuring() {
@@ -223,6 +223,71 @@ public class KotlinHalsteadTest extends MetricTestCase {
     public void testTheInvokeOfAVariableWithTheStandardLibrary() {
         KotlinFixtures.addStdlib(getModule(), getTestRootDisposable());
         assertMethod("fun m(b: () -> Unit) { b() }", "h.HKt.m(() -> Unit)", 2, 2);
+    }
+
+    // ---- the safe call and the spread operator, and the operand of a qualified expression (MTR-29; by hand) ----
+
+    public void testASafeCallIsAnOperator() {
+        // fun, =, ?.; s?.length
+        assertMethod("fun m(s: String?) = s?.length", "h.HKt.m(String?)", 4, 4);
+    }
+
+    public void testASafeCallAndAPlainCallAreTwoOperators() {
+        // fun, =, ?. and the call of twice; a and 1
+        assertMethod("fun m(a: A?) = a?.twice(1)", "h.HKt.m(A?)", 6, 6);
+    }
+
+    public void testTheSpreadOfAnArgumentIsAnOperator() {
+        // fun, the call of g and the spread; xs
+        assertMethod("fun g(vararg x: Int) {}\nfun m(xs: IntArray) { g(*xs) }", "h.HKt.m(IntArray)", 4, 4);
+    }
+
+    public void testTheSpreadIsNotTheMultiplication() {
+        // fun, =, +, the call of g, the spread and the multiplication; xs, a, 2
+        assertMethod("fun g(vararg x: Int) = 0\nfun m(xs: IntArray, a: Int) = g(*xs) + a * 2", "h.HKt.m(IntArray, Int)",
+                9, 9);
+    }
+
+    public void testAChainDoesNotDependOnItsLayout() {
+        // fun, = and +; c.n.n twice, the same chain in a line and in three
+        final PsiFile file = add("class N(val n: N)\n"
+                + "fun oneLine(c: N) = c.n.n + c.n.n\n"
+                + "fun split(c: N) = c.n.n + c\n    .n\n    .n\n");
+        for (final String key : List.of("h.HKt.oneLine(N)", "h.HKt.split(N)")) {
+            assertEquals(key, 5, value(MethodMetrics.HALSTEAD_LENGTH, file, key), 1e-9);
+            assertEquals(key, 4, value(MethodMetrics.HALSTEAD_VOCABULARY, file, key), 1e-9);
+        }
+    }
+
+    public void testAChainDoesNotDependOnItsComments() {
+        assertMethod("class N(val n: N)\nfun m(c: N) = c.n.n + c /* a */ . /* b */ n // c\n    .n", "h.HKt.m(N)", 5, 4);
+    }
+
+    public void testTheSameCodeInTwoLayoutsHasTheSameValues() {
+        KotlinFixtures.addStdlib(getModule(), getTestRootDisposable());
+        final PsiFile file = add("""
+                class Item(val ok: Boolean, val id: Int)
+                fun oneLine(items: List<Item>) = items.filter { it.ok }.map { it.id }
+                fun threeLines(items: List<Item>) = items
+                    .filter { it.ok }
+                    .map { it.id }
+                fun safeOneLine(a: A?) = a?.v ?: a?.v
+                fun safeSplit(a: A?) = a
+                    ?.v
+                    ?: a
+                        ?.v
+                """);
+        final List<Metric> metrics = List.of(MethodMetrics.HALSTEAD_LENGTH, MethodMetrics.HALSTEAD_VOCABULARY,
+                MethodMetrics.HALSTEAD_DIFFICULTY, MethodMetrics.HALSTEAD_VOLUME, MethodMetrics.HALSTEAD_EFFORT,
+                MethodMetrics.HALSTEAD_BUGS);
+        final Map<String, String> twins = Map.of("h.HKt.threeLines(List<Item>)", "h.HKt.oneLine(List<Item>)",
+                "h.HKt.safeSplit(A?)", "h.HKt.safeOneLine(A?)");
+        for (final Metric metric : metrics) {
+            for (final Map.Entry<String, String> twin : twins.entrySet()) {
+                assertEquals(metric.getId() + " of " + twin.getKey(), value(metric, file, twin.getValue()),
+                        value(metric, file, twin.getKey()), 1e-9);
+            }
+        }
     }
 
     // ---- the constructor calls that create nothing (M1 of the review of batch 3; by hand) ----
