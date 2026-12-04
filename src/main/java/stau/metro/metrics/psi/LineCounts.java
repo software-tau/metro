@@ -100,9 +100,9 @@ public final class LineCounts {
                     line = mark(textOf(e), line, codeLines);
                 } else if (e instanceof PsiComment) {
                     // A whole comment, including the children of a doc comment
-                    line = mark(textOf(e), line, commentLines);
+                    line = mark(e.getFirstChild() == null ? leafText(e) : textOf(e), line, commentLines);
                 } else if (e.getFirstChild() == null) {
-                    line = mark(textOf(e), line, e instanceof PsiWhiteSpace ? null : codeLines);
+                    line = mark(leafText(e), line, e instanceof PsiWhiteSpace ? null : codeLines);
                 } else {
                     super.visitElement(e);
                 }
@@ -110,6 +110,13 @@ public final class LineCounts {
         });
         commentLines.andNot(codeLines);
         return commentLines.cardinality();
+    }
+
+    // The text of a leaf from its node: textOf finds the file and the offset of the leaf by walking up the tree, which
+    // for every leaf of a deep tree (a chain of thousands of calls) makes the count quadratic
+    private static CharSequence leafText(PsiElement leaf) {
+        final ASTNode node = leaf.getNode();
+        return node != null ? node.getChars() : textOf(leaf);
     }
 
     // Marks each line from `line` on that has a non-whitespace char; returns the line the text ends on (PSI text uses '\n')
