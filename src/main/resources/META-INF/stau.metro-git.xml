@@ -1,0 +1,5 @@
+<idea-plugin>
+    <extensions defaultExtensionNs="stau.metro">
+        <changedFilesProvider implementation="stau.metro.git.GitChangedFilesProvider"/>
+    </extensions>
+</idea-plugin>

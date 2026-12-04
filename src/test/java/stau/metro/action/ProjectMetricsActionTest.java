@@ -66,13 +66,13 @@ public class ProjectMetricsActionTest extends MetricTestCase {
             final MetricsRun nothingCalculated = new MetricsRun();
             nothingCalculated.setCalculatedMetrics(List.of());
             assertEquals("Profile '" + profile.getName() + "' has no enabled metrics",
-                    ProjectMetricsAction.noResultsMessage(nothingCalculated, profile));
+                    MetricsLauncher.noResultsMessage(nothingCalculated, profile, new AnalysisScope(getProject())));
 
             final MetricsRun noValues = new MetricsRun();
             noValues.setCalculatedMetrics(List.of(MethodMetrics.LINES_OF_CODE));
             assertEquals("None of the metrics of profile '" + profile.getName()
                             + "' got values in the analyzed scope",
-                    ProjectMetricsAction.noResultsMessage(noValues, profile));
+                    MetricsLauncher.noResultsMessage(noValues, profile, new AnalysisScope(getProject())));
             return null;
         });
     }

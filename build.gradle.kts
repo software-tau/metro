@@ -72,6 +72,7 @@ dependencies {
 
         bundledPlugin("com.intellij.java")
         bundledPlugin("org.jetbrains.kotlin")
+        bundledPlugin("Git4Idea")
         // The charts module, to compile and test the charts: a platform module in 2026.2, a plugin from 2026.3 on
         if (platformLine == "262") {
             bundledModule("intellij.charts")

@@ -1,0 +1,296 @@
+package stau.metro.git;
+
+import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.util.io.FileUtil;
+import com.intellij.openapi.vcs.ProjectLevelVcsManager;
+import com.intellij.openapi.vcs.VcsDirectoryMapping;
+import com.intellij.openapi.vfs.LocalFileSystem;
+import com.intellij.openapi.vfs.VfsUtilCore;
+import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import stau.metro.i18n.StauLocale;
+import stau.metro.scope.ChangedFilesException;
+import stau.metro.scope.ChangedFilesProvider;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.TreeSet;
+import java.util.concurrent.Callable;
+import java.util.concurrent.TimeUnit;
+
+/// The list of the files changed with respect to a reference, over repositories created with the `git` command.
+public class GitChangedFilesProviderTest extends BasePlatformTestCase {
+
+    private final GitChangedFilesProvider provider = new GitChangedFilesProvider();
+    private File dir;
+    private VirtualFile root;
+
+    @Override
+    protected void setUp() throws Exception {
+        super.setUp();
+        dir = FileUtil.createTempDirectory("stau-metro-changed", null, true);
+    }
+
+    @Override
+    protected void tearDown() throws Exception {
+        try {
+            ProjectLevelVcsManager.getInstance(getProject()).setDirectoryMappings(List.of());
+            FileUtil.delete(dir);
+        } finally {
+            super.tearDown();
+        }
+    }
+
+    // main has A, B, C; feature forks from it and changes B (committed), adds D (committed), deletes C (committed),
+    // changes A (not staged), adds G (staged), adds E and two files with unusual names (not tracked), adds an ignored
+    // file; main then gets H, which feature does not have
+    private void repositoryWithAFeatureBranch() throws Exception {
+        git("init", "-q", "-b", "main");
+        write(".gitignore", "ignored/\n");
+        write("src/A.java", "class A {}\n");
+        write("src/B.java", "class B {}\n");
+        write("src/C.java", "class C {}\n");
+        git("add", ".");
+        git("commit", "-q", "-m", "first");
+        git("checkout", "-q", "-b", "feature");
+        write("src/B.java", "class B { int b; }\n");
+        write("src/D.java", "class D {}\n");
+        git("rm", "-q", "src/C.java");
+        git("add", ".");
+        git("commit", "-q", "-m", "work on the branch");
+        git("checkout", "-q", "main");
+        write("src/H.java", "class H {}\n");
+        git("add", ".");
+        git("commit", "-q", "-m", "work on main");
+        git("checkout", "-q", "feature");
+        write("src/A.java", "class A { int a; }\n");
+        write("src/G.java", "class G {}\n");
+        git("add", "src/G.java");
+        write("src/E.java", "class E {}\n");
+        write("src/my file.java", "class MyFile {}\n");
+        write("src/señal.java", "class Senal {}\n");
+        write("ignored/F.java", "class F {}\n");
+        root = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(dir.toPath());
+        assertNotNull(root);
+    }
+
+    public void testListsWhatChangedOnTheBranchAndWhatIsNotCommitted() throws Exception {
+        repositoryWithAFeatureBranch();
+
+        assertEquals(List.of("src/A.java", "src/B.java", "src/D.java", "src/E.java", "src/G.java",
+                        "src/my file.java", "src/señal.java"),
+                changedSince("main"));
+    }
+
+    public void testWhatChangedOnTheReferenceAfterTheForkIsNotListed() throws Exception {
+        repositoryWithAFeatureBranch();
+
+        assertFalse(changedSince("main").contains("src/H.java"));
+    }
+
+    public void testDeletedAndIgnoredFilesAreNotListed() throws Exception {
+        repositoryWithAFeatureBranch();
+
+        final List<String> changed = changedSince("main");
+
+        assertFalse(changed.toString(), changed.contains("src/C.java"));
+        assertFalse(changed.toString(), changed.contains("ignored/F.java"));
+    }
+
+    public void testAnyRevisionIsAReference() throws Exception {
+        repositoryWithAFeatureBranch();
+        // main has the commit of the fork and one more: main~1 is the fork, and so is feature~1
+        final String fork = git("rev-parse", "main~1").trim();
+
+        assertEquals(changedSince("main"), changedSince(fork));
+        assertEquals(changedSince("main"), changedSince("feature~1"));
+    }
+
+    public void testReferenceAheadOfTheBranchListsOnlyUncommittedFiles() throws Exception {
+        repositoryWithAFeatureBranch();
+
+        // the tip of feature: everything committed there is not new
+        assertEquals(List.of("src/A.java", "src/E.java", "src/G.java", "src/my file.java", "src/señal.java"),
+                changedSince("feature"));
+    }
+
+    public void testAReferenceThatDoesNotExistIsReportedToTheUser() throws Exception {
+        repositoryWithAFeatureBranch();
+
+        assertEquals("'no-such-branch' is not a branch or commit of the repository",
+                expectFailure(Locale.ENGLISH, "no-such-branch").getMessage());
+    }
+
+    public void testTheFailureIsReportedInThePluginLanguage() throws Exception {
+        repositoryWithAFeatureBranch();
+
+        assertEquals("\u00abno-such-branch\u00bb no es una rama ni un commit del repositorio",
+                expectFailure(StauLocale.SPANISH, "no-such-branch").getMessage());
+    }
+
+    public void testAReferenceThatLooksLikeAnOptionIsRefused() throws Exception {
+        repositoryWithAFeatureBranch();
+        final String option = "--output=" + new File(dir, "leak.txt");
+
+        final ChangedFilesException failure = expectFailure(Locale.ENGLISH, option);
+
+        assertEquals("'" + option + "' is not a valid branch or commit", failure.getMessage());
+        assertFalse(new File(dir, "leak.txt").exists());
+    }
+
+    public void testARepositoryWithoutCommitsListsItsFiles() throws Exception {
+        git("init", "-q", "-b", "main");
+        write("A.java", "class A {}\n");
+        root = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(dir.toPath());
+
+        final var paths = inBackground(() -> GitChangedFiles.changedPaths(getProject(), root, null));
+
+        assertEquals(List.of("A.java"), List.copyOf(paths));
+    }
+
+    public void testAReferenceKnownToOneRepositoryOnlyIsEnough() throws Exception {
+        repositoryWithAFeatureBranch();
+        final File other = FileUtil.createTempDirectory("stau-metro-other", null, true);
+        try {
+            final VirtualFile otherRoot = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(other.toPath());
+            run(other, "init", "-q", "-b", "trunk");
+            Files.writeString(other.toPath().resolve("O.java"), "class O {}\n", StandardCharsets.UTF_8);
+            assertNotNull(otherRoot);
+
+            final List<VirtualFile> files = inBackground(
+                    () -> GitChangedFilesProvider.changedFiles(getProject(), List.of(root, otherRoot), "main"));
+
+            final var relative = new TreeSet<String>();
+            for (VirtualFile file : files) {
+                relative.add(file.getName());
+            }
+            // the second repository has no main: only what it has not committed
+            assertTrue(relative.toString(), relative.containsAll(List.of("B.java", "D.java", "O.java")));
+        } finally {
+            FileUtil.delete(other);
+        }
+    }
+
+    // The optional descriptor of the Git plugin registers the provider, in both platform lines
+    public void testTheGitPluginRegistersTheProvider() {
+        assertTrue(ChangedFilesProvider.EP_NAME.getExtensionList().stream()
+                .anyMatch(registered -> registered instanceof GitChangedFilesProvider));
+    }
+
+    public void testAProjectWithoutGitOffersNothing() {
+        assertFalse(provider.isAvailable(getProject()));
+        assertEquals(List.of(), provider.suggestedReferences(getProject()));
+    }
+
+    public void testAProjectWithAGitRepositoryOffersItsBranchesWithTheMainOneFirst() throws Exception {
+        repositoryWithAFeatureBranch();
+        git("add", ".");
+        git("commit", "-q", "-m", "everything");
+        git("branch", "zeta");
+        ProjectLevelVcsManager.getInstance(getProject()).setDirectoryMappings(
+                List.of(new VcsDirectoryMapping(root.getPath(), "Git")));
+        waitForRepositories();
+
+        assertTrue(provider.isAvailable(getProject()));
+        assertEquals(List.of("main", "feature", "zeta"), provider.suggestedReferences(getProject()));
+    }
+
+    public void testTheProviderListsTheFilesOfTheRepositoriesOfTheProject() throws Exception {
+        repositoryWithAFeatureBranch();
+        ProjectLevelVcsManager.getInstance(getProject()).setDirectoryMappings(
+                List.of(new VcsDirectoryMapping(root.getPath(), "Git")));
+        waitForRepositories();
+
+        final List<VirtualFile> files = inBackground(() -> provider.changedFiles(getProject(), "main"));
+
+        final var names = new TreeSet<String>();
+        files.forEach(file -> names.add(file.getName()));
+        assertEquals(new TreeSet<>(List.of("A.java", "B.java", "D.java", "E.java", "G.java", "my file.java",
+                "señal.java")), names);
+    }
+
+    private void waitForRepositories() throws Exception {
+        final long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+        while (!provider.isAvailable(getProject()) && System.nanoTime() < deadline) {
+            com.intellij.testFramework.PlatformTestUtil.dispatchAllEventsInIdeEventQueue();
+            Thread.sleep(50);
+        }
+        assertTrue("The Git repository was not registered", provider.isAvailable(getProject()));
+    }
+
+    private List<String> changedSince(String reference) throws Exception {
+        final List<VirtualFile> files = inBackground(
+                () -> GitChangedFilesProvider.changedFiles(getProject(), List.of(root), reference));
+        final var paths = new TreeSet<String>();
+        for (VirtualFile file : files) {
+            paths.add(VfsUtilCore.getRelativePath(file, root));
+        }
+        return List.copyOf(paths);
+    }
+
+    private ChangedFilesException expectFailure(Locale locale, String reference) {
+        return StauLocale.withOverride(locale, () -> {
+            try {
+                changedSince(reference);
+            } catch (ChangedFilesException expected) {
+                return expected;
+            } catch (Exception e) {
+                throw new AssertionError(e);
+            }
+            throw new AssertionError("Expected a failure for " + reference);
+        });
+    }
+
+    // Git runs in a pooled thread, as the run of the metrics does: not in the EDT of the test. A failure comes back
+    // as the result: a pooled thread that fails has the platform log the error, which fails the test in its own way
+    private static <T> T inBackground(Callable<T> job) throws Exception {
+        final Callable<Object[]> outcome = () -> {
+            try {
+                return new Object[]{job.call(), null};
+            } catch (Throwable failure) {
+                return new Object[]{null, failure};
+            }
+        };
+        final Object[] result = ApplicationManager.getApplication().executeOnPooledThread(outcome)
+                .get(60, TimeUnit.SECONDS);
+        if (result[1] instanceof Exception failure) {
+            throw failure;
+        }
+        if (result[1] instanceof Error failure) {
+            throw failure;
+        }
+        @SuppressWarnings("unchecked") final T value = (T) result[0];
+        return value;
+    }
+
+    private void write(String relativePath, String text) throws IOException {
+        final Path file = dir.toPath().resolve(relativePath);
+        Files.createDirectories(file.getParent());
+        Files.writeString(file, text, StandardCharsets.UTF_8);
+    }
+
+    private String git(String... arguments) throws Exception {
+        return run(dir, arguments);
+    }
+
+    private static String run(File directory, String... arguments) throws Exception {
+        final var command = new java.util.ArrayList<String>(List.of("git", "-c", "user.name=Test", "-c",
+                "user.email=test@example.com", "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false"));
+        command.addAll(List.of(arguments));
+        final ProcessBuilder builder = new ProcessBuilder(command).directory(directory).redirectErrorStream(true);
+        final Map<String, String> environment = builder.environment();
+        environment.put("GIT_CONFIG_NOSYSTEM", "1");
+        environment.put("GIT_CONFIG_GLOBAL", "/dev/null");
+        final Process process = builder.start();
+        final String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        assertTrue("git " + List.of(arguments) + " timed out", process.waitFor(60, TimeUnit.SECONDS));
+        assertEquals("git " + List.of(arguments) + ": " + output, 0, process.exitValue());
+        return output;
+    }
+}

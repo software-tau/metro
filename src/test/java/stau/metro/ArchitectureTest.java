@@ -39,6 +39,8 @@ public class ArchitectureTest extends TestCase {
     private static final Path KOTLIN_XML = RESOURCES.resolve("META-INF/stau.metro-kotlin.xml");
     // One for each place the charts module of the IDE has been: a platform module, then a module of a plugin
     private static final Set<String> CHARTS_MODULES = Set.of("stau.metro.charts.platform", "stau.metro.charts.plugin");
+    private static final Path GIT_XML = RESOURCES.resolve("META-INF/stau.metro-git.xml");
+    private static final String GIT_PACKAGE_DIR = "stau/metro/git/";
     private static final Pattern DESCRIPTOR_CLASS = Pattern.compile(
             "(?<![\\w-])(?:implementation|instance|factoryClass|class|interface)=\"(stau\\.metro\\.[^\"]+)\"");
     private static final Pattern PACKAGE_DECLARATION = Pattern.compile("^package\\s+([\\w.]+)\\s*;", Pattern.MULTILINE);
@@ -152,10 +154,34 @@ public class ArchitectureTest extends TestCase {
         return problems;
     }
 
+    // The Git plugin is an optional dependency: a class outside its package that used it would fail to load, and with
+    // it the plugin, when the Git plugin is disabled
+    public void testOnlyGitPackageTouchesGit() throws IOException {
+        final List<String> offenders = new ArrayList<>();
+        for (final Path file : files(MAIN_JAVA, ".java")) {
+            final String path = MAIN_JAVA.relativize(file).toString().replace('\\', '/');
+            if (path.startsWith(GIT_PACKAGE_DIR)) continue;
+            final String text = Files.readString(file, StandardCharsets.UTF_8);
+            if (text.contains("git4idea") || text.contains("stau.metro.git")) {
+                offenders.add(path);
+            }
+        }
+        assertTrue("Only stau.metro.git may use the Git plugin: " + offenders, offenders.isEmpty());
+    }
+
+    public void testTheGitPluginIsAnOptionalDependency() throws IOException {
+        final String plugin = Files.readString(PLUGIN_XML);
+        assertTrue(plugin, plugin.contains(
+                "<depends optional=\"true\" config-file=\"stau.metro-git.xml\">Git4Idea</depends>"));
+        assertFalse("The main descriptor must not name Git classes", plugin.contains("stau.metro.git."));
+        final String git = Files.readString(GIT_XML);
+        assertTrue(git, git.contains("stau.metro.git.GitChangedFilesProvider"));
+    }
+
     public void testDescriptorClassesExist() throws Exception {
         final List<String> missing = new ArrayList<>();
         int found = 0;
-        final List<Path> descriptors = new ArrayList<>(List.of(PLUGIN_XML, KOTLIN_XML));
+        final List<Path> descriptors = new ArrayList<>(List.of(PLUGIN_XML, KOTLIN_XML, GIT_XML));
         for (final String module : CHARTS_MODULES) {
             descriptors.add(RESOURCES.resolve(module + ".xml"));
         }

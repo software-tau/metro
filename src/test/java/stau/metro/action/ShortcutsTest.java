@@ -27,7 +27,8 @@ public class ShortcutsTest extends BasePlatformTestCase {
             "StauMetro.Recalculate", 'R',
             "StauMetro.RecalculateAndCompare", 'D',
             "StauMetro.CompareWithSnapshot", 'S',
-            "StauMetro.ExportResults", 'E');
+            "StauMetro.ExportResults", 'E',
+            "StauMetro.RepeatLastCalculation", 'L');
 
     public void testCalculateRecalculateCompareAndExportHaveAShortcutInTheDefaultKeymap() {
         final Keymap keymap = KeymapManagerEx.getInstanceEx().getKeymap("$default");

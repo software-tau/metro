@@ -16,6 +16,12 @@ the Stau Metro tool window) to measure the whole project or a chosen scope.
   `p.C.twice.get()` for the accessor of `val twice`, `p.C.<init>(Int)` for the initialization of `class C(val x: Int)`
   (its primary constructor, `init` blocks and property initializers and delegates) and `p.C$1.run()` for a member of
   the first object expression of that initialization.
+- **Only files changed since** in the scope dialog limits the scope to the files changed since a branch or a commit
+  (the main branch by default), plus the changes not yet committed, to review what you are changing before opening a
+  pull request. It appears when the project uses Git and the Git plugin is enabled. The package, module and project
+  metrics of such a run cover only those files, which the name of the results tab says. **Code | Repeat Last
+  Calculation** (the chord Ctrl+Alt+Shift+9 and then `L`, also in the toolbar of the results) calculates again with the
+  last scope and profile, without the dialog.
 - A Summary tab with the hot spots: the elements that go beyond a threshold, worst first.
 - Reference thresholds from a metrics catalog, which you can inherit, customize or switch off per metric in your own
   profiles. Several prebuilt profiles are included.
@@ -23,8 +29,8 @@ the Stau Metro tool window) to measure the whole project or a chosen scope.
   the code sized by its lines and coloured by the metric (IntelliJ IDEA only).
 - Export of the results to CSV, XML and a self-contained HTML report.
 - Keyboard shortcuts, the chord Ctrl+Alt+Shift+9 (Command+Option+Shift+9 on macOS) and then `C` to calculate, `R` to
-  recalculate, `D` to recalculate and compare, `S` to compare with a snapshot and `E` to export; they can be changed in
-  **Settings | Keymap**, and every action is also found with Find Action.
+  recalculate, `D` to recalculate and compare, `S` to compare with a snapshot, `E` to export and `L` to repeat the last
+  calculation; they can be changed in **Settings | Keymap**, and every action is also found with Find Action.
 - Help texts for every metric, in English and Spanish.
 
 ## Requirements

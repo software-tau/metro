@@ -25,6 +25,7 @@ import stau.metro.i18n.MetroBundle;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.profile.MetricsProfileRepository;
 import stau.metro.run.MetricsRun;
+import stau.metro.scope.ChangedFilesScope;
 import stau.metro.settings.StauMetroConfig;
 
 import javax.swing.*;
@@ -41,6 +42,10 @@ public final class MetricsView {
 
     /// Marks the tab of the tool window that shows a view, so that the actions registered by id find it.
     private static final Key<MetricsView> VIEW = Key.create("stau.metro.results.view");
+
+    // The id of the action registered in plugin.xml
+    @NonNls
+    private static final String REPEAT_LAST_CALCULATION_ID = "StauMetro.RepeatLastCalculation";
 
     private final Project project;
     private final MetricsDisplay display;
@@ -73,6 +78,11 @@ public final class MetricsView {
         exportAction = new ExportAction(this, project);
         group.add(updateAction);
         group.add(updateWithDiffAction);
+        // the action of the Code menu, with no dialog: it opens the results of the last calculation in a new tab
+        final AnAction repeatLast = ActionManager.getInstance().getAction(REPEAT_LAST_CALCULATION_ID);
+        if (repeatLast != null) {
+            group.add(repeatLast);
+        }
         group.addSeparator();
         group.add(new CreateSnapshotAction(this, project));
         group.add(diffSnapshotAction);
@@ -294,6 +304,9 @@ public final class MetricsView {
     private void refreshTitle() {
         if (content != null) {
             content.setDisplayName(title());
+            // the aggregates of a scope of changed files are partial: said in the tooltip of the tab, where the title
+            // has no room for it
+            content.setDescription(scope instanceof ChangedFilesScope changed ? changed.getCoverageNotice() : null);
         }
     }
 

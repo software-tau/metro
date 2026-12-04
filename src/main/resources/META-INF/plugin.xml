@@ -14,6 +14,8 @@
                 (size, complexity, coupling, cohesion, inheritance, documentation and more).
                 Kotlin (JVM only, without <code>.kts</code> scripts) is measured by every metric that applies
                 to it, for methods, classes, interfaces, packages, modules and the project.</li>
+            <li>Measure only the files changed since a branch or a commit, plus the uncommitted changes (projects that
+                use Git), and Repeat Last Calculation to measure again without the dialog.</li>
             <li>A Summary tab with the hot spots: the elements that go beyond a threshold, worst first.</li>
             <li>Reference thresholds from a metrics catalog, which you can inherit, customize or switch off
                 per metric in your own profiles. Several prebuilt profiles are included.</li>
@@ -31,6 +33,11 @@
 
     <depends>com.intellij.java</depends>
     <depends optional="true" config-file="stau.metro-kotlin.xml">org.jetbrains.kotlin</depends>
+    <!-- "Only files changed since" in the scope dialog: without the Git plugin the option does not appear -->
+    <depends optional="true" config-file="stau.metro-git.xml">Git4Idea</depends>
+    <!-- From 2026.3 on the version control types that the Git plugin extends are in a plugin of their own; the
+         descriptor is empty, the dependency makes them visible to the classes of the Git descriptor -->
+    <depends optional="true" config-file="stau.metro-vcs.xml">com.intellij.platform.vcs</depends>
 
     <!-- The charts (package stau.metro.ui.charts) are optional content modules, loaded only with the charts module of
          the IDE: the platform module intellij.charts in 2026.2, the module intellij.charts.shared of the Charts plugin
@@ -39,11 +46,11 @@
         <module name="stau.metro.charts.platform"/>
         <module name="stau.metro.charts.plugin"/>
     </content>
-
     <extensionPoints>
         <extensionPoint name="metricProvider" interface="stau.metro.core.MetricProvider" dynamic="true"/>
         <extensionPoint name="languageSupport" interface="stau.metro.core.LanguageSupport" dynamic="true"/>
         <extensionPoint name="chartsProvider" interface="stau.metro.ui.results.ChartsProvider" dynamic="true"/>
+        <extensionPoint name="changedFilesProvider" interface="stau.metro.scope.ChangedFilesProvider" dynamic="true"/>
     </extensionPoints>
 
     <extensions defaultExtensionNs="com.intellij">
@@ -83,6 +90,11 @@
                 <keyboard-shortcut keymap="$default" first-keystroke="control alt shift 9" second-keystroke="C"/>
                 <!-- Also in the context menu of the Project view, with Inspect Code, over the files and folders to measure -->
                 <add-to-group group-id="ProjectViewPopupMenu" anchor="after" relative-to-action="ReplaceInPath"/>
+            </action>
+            <action
+                    id="StauMetro.RepeatLastCalculation"
+                    class="stau.metro.action.RepeatLastCalculationAction">
+                <keyboard-shortcut keymap="$default" first-keystroke="control alt shift 9" second-keystroke="L"/>
             </action>
             <add-to-group group-id="InspectCodeGroup" anchor="last"/>
         </group>

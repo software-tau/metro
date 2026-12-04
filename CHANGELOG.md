@@ -28,6 +28,12 @@
 - Copy (Ctrl+C, Cmd+C or the context menu) puts the selected rows of a results table, and of the hot spots of the
   Summary, in the clipboard, with their header row and the values as shown, separated by tabs for a spreadsheet, and as
   an HTML table for documents.
+- **Only files changed since** in the scope dialog of **Code | Calculate Metrics...** limits the scope to the files
+  changed since a branch or a commit (the main branch by default), plus the changes not yet committed. It appears only
+  in projects that use Git; the Git plugin is an optional dependency. The package, module and project metrics of such
+  a run cover only those files, and the name and the tooltip of the results tab say so.
+- **Code | Repeat Last Calculation** (the chord Ctrl+Alt+Shift+9 and then `L`, also in the toolbar of the
+  results) calculates again with the scope and the profile of the last calculation, without the dialog.
 
 ### Changed
 

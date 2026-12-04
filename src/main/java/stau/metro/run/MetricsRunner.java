@@ -25,6 +25,8 @@ import stau.metro.core.SimpleRunContext;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.profile.MetricInstance;
 import stau.metro.profile.MetricsProfile;
+import stau.metro.scope.ChangedFilesException;
+import stau.metro.scope.ChangedFilesScope;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -94,6 +96,9 @@ import java.util.stream.Collectors;
 /// failure while the read action is being cancelled is taken as that cancellation. Any other `Error` (out of memory,
 /// say) is not isolated either: it ends the run, which is reported to the user as failed.
 ///
+/// A scope that lists its files when a run starts ([ChangedFilesScope]) is listed again at the start of each run, in
+/// the thread of the task. A failure to list them, a reference that does not exist, fails the run with a message.
+///
 /// A runner serves one [#execute]: the state of the run is cleared at its end, but a scope found invalid is
 /// remembered. Not thread-safe; the callbacks run in the EDT.
 public class MetricsRunner {
@@ -105,7 +110,8 @@ public class MetricsRunner {
     private static final String TOOL_WINDOW_ID = "StauMetro";
 
     private final Project project;
-    private final AnalysisScope scope;
+    // The scope given, until a run replaces it with the files it listed for a scope that lists them when it starts
+    private volatile AnalysisScope scope;
     // failures of each metric in the current run, by metric id
     private final Map<String, Integer> failures = new LinkedHashMap<>();
     // the metrics that failed on some file in the current run: their values may lack that file
@@ -170,7 +176,10 @@ public class MetricsRunner {
 
             @Override
             public void onThrowable(@NotNull Throwable error) {
-                super.onThrowable(error);
+                // A reference that does not exist is the user's to fix, not an error of the plugin to report
+                if (!(error instanceof ChangedFilesException)) {
+                    super.onThrowable(error);
+                }
                 notifyUser(MessageType.ERROR, runFailedMessage(error));
             }
 
@@ -217,12 +226,19 @@ public class MetricsRunner {
 
     private void runSteps(List<Metric> metrics, MetricsRun run) {
         final ProgressIndicator indicator = ProgressManager.getInstance().getProgressIndicator();
-        // new for each run: the inputs the computations share live as long as it
-        final RunContext context = new SimpleRunContext(project, scope);
         // the phases whose length is unknown show their text and no fraction; the traversal is the only one that
         // advances the bar
         indicator.setIndeterminate(true);
         indicator.setText(MetroBundle.message("ui.progress.listing-files"));
+        if (scope instanceof ChangedFilesScope changed) {
+            // the files changed now, not the ones of the previous run of this scope
+            indicator.setText(MetroBundle.message("ui.progress.listing-changed-files", changed.getReference()));
+            scope = changed.resolve();
+            indicator.checkCanceled();
+            indicator.setText(MetroBundle.message("ui.progress.listing-files"));
+        }
+        // new for each run: the inputs the computations share live as long as it
+        final RunContext context = new SimpleRunContext(project, scope);
         if (!isScopeValid()) {
             // A run without results, as if cancelled: the view keeps what it shows
             scopeLost = true;
@@ -499,6 +515,7 @@ public class MetricsRunner {
         return project;
     }
 
+    /// The scope the runner was given; during a run over a scope of changed files, the one with the files it listed.
     public final AnalysisScope getScope() {
         return scope;
     }

@@ -1,0 +1,4 @@
+<!-- Loaded only where the version control types are in a plugin of their own (2026.3 and later): it makes them visible
+     to the classes of stau.metro-git.xml -->
+<idea-plugin>
+</idea-plugin>
