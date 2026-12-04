@@ -346,8 +346,7 @@ public class MetricsRun implements ResultSink {
         return out;
     }
 
-    /// Whether some value of an enabled metric of the profile is beyond a threshold. Every metric of the run must be
-    /// in the profile (checked by an assertion).
+    /// Whether some value of an enabled metric of the profile is beyond a threshold.
     public boolean hasWarnings(@NotNull MetricsProfile profile) {
         return metricResults.values().stream().anyMatch(result -> result.hasWarnings(profile));
     }
