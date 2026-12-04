@@ -73,6 +73,10 @@ final class MetricTree extends Tree {
         new DoubleClickListener() {
             @Override
             protected boolean onDoubleClick(@NotNull MouseEvent event) {
+                // The click handler has already acted on each click that landed on the checkbox
+                if (isOnCheckbox(event.getPoint())) {
+                    return false;
+                }
                 toggleLeafAt(event.getPoint());
                 return true;
             }
@@ -249,24 +253,29 @@ final class MetricTree extends Tree {
     protected void processMouseEvent(MouseEvent e) {
         if (e.getID() == MouseEvent.MOUSE_CLICKED && isProfileEditable()) {
             final int row = getRowForLocation(e.getX(), e.getY());
-            if (row >= 0) {
-                final Rectangle rowBounds = getRowBounds(row);
-                final ProfileTreeCellRenderer renderer = (ProfileTreeCellRenderer) getCellRenderer();
-                renderer.setBounds(rowBounds);
-                final Rectangle checkBounds = renderer.checkBox.getBounds();
-                checkBounds.setLocation(rowBounds.getLocation());
-
-                if (checkBounds.contains(e.getPoint())) {
-                    toggleNodes((MetricTreeNode) getPathForRow(row).getLastPathComponent());
-                    e.consume();
-                    setSelectionRow(row);
-                }
+            if (isOnCheckbox(e.getPoint())) {
+                toggleNodes((MetricTreeNode) getPathForRow(row).getLastPathComponent());
+                e.consume();
+                setSelectionRow(row);
             }
         }
 
         if (!e.isConsumed()) {
             super.processMouseEvent(e);
         }
+    }
+
+    private boolean isOnCheckbox(Point point) {
+        final int row = getRowForLocation(point.x, point.y);
+        if (row < 0) {
+            return false;
+        }
+        final Rectangle rowBounds = getRowBounds(row);
+        final ProfileTreeCellRenderer renderer = (ProfileTreeCellRenderer) getCellRenderer();
+        renderer.setBounds(rowBounds);
+        final Rectangle checkBounds = renderer.checkBox.getBounds();
+        checkBounds.setLocation(rowBounds.getLocation());
+        return checkBounds.contains(point);
     }
 
     @TestOnly

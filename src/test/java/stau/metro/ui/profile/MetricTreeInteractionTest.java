@@ -116,6 +116,66 @@ public class MetricTreeInteractionTest extends ConfigurationDialogTestCase {
                 false, MouseEvent.BUTTON1));
     }
 
+    // The events Swing sends for one click of the given count: pressed, released, clicked. Both clicks of a double
+    // click carry the same time stamp, so the multi-click interval of the platform cannot split them.
+    // The double click listener compares screen positions and only accepts a release inside the component, so the
+    // tree gets its size and the row is scrolled into view before the clicks: a scroll in between would move it.
+    private void layOutForClicksAt(JTree tree, TreePath path) {
+        tree.setSize(tree.getPreferredSize());
+        tree.scrollPathToVisible(path);
+    }
+
+    private void sendClick(JTree tree, long when, int x, int y, int clickCount) {
+        for (int id : new int[]{MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_RELEASED, MouseEvent.MOUSE_CLICKED}) {
+            tree.dispatchEvent(new MouseEvent(tree, id, when, MouseEvent.BUTTON1_DOWN_MASK, x, y, clickCount,
+                    false, MouseEvent.BUTTON1));
+        }
+    }
+
+    public void testADoubleClickOnTheCheckboxLeavesTheMetricAsItWas() {
+        dialog.profilesDropdown().setSelectedItem(copy);
+        selectMetric(CYCLOMATIC);
+        final TreePath path = selectedPath();
+        final MetricTreeNode node = (MetricTreeNode) path.getLastPathComponent();
+        final boolean before = node.enabled;
+        final JTree tree = dialog.metricsTree();
+        final Rectangle bounds = tree.getRowBounds(tree.getRowForPath(path));
+        final Component renderer = tree.getCellRenderer().getTreeCellRendererComponent(
+                tree, node, false, false, true, tree.getRowForPath(path), false);
+        renderer.setBounds(bounds);
+        renderer.doLayout();
+        final JCheckBox checkbox = UIUtil.findComponentOfType((JComponent) renderer, JCheckBox.class);
+        assertNotNull(checkbox);
+        final int x = bounds.x + checkbox.getWidth() / 2;
+        final int y = bounds.y + checkbox.getHeight() / 2;
+
+        layOutForClicksAt(tree, path);
+        final long when = System.currentTimeMillis();
+        sendClick(tree, when, x, y, 1);
+        sendClick(tree, when, x, y, 2);
+
+        assertEquals(before, node.enabled);
+    }
+
+    public void testADoubleClickOutsideTheCheckboxTogglesTheMetricOnce() {
+        dialog.profilesDropdown().setSelectedItem(copy);
+        selectMetric(CYCLOMATIC);
+        final TreePath path = selectedPath();
+        final MetricTreeNode node = (MetricTreeNode) path.getLastPathComponent();
+        final boolean before = node.enabled;
+        final JTree tree = dialog.metricsTree();
+        final Rectangle bounds = tree.getRowBounds(tree.getRowForPath(path));
+        final int x = bounds.x + bounds.width - 5;
+        final int y = bounds.y + bounds.height / 2;
+
+        layOutForClicksAt(tree, path);
+        final long when = System.currentTimeMillis();
+        sendClick(tree, when, x, y, 1);
+        sendClick(tree, when, x, y, 2);
+
+        assertEquals(!before, node.enabled);
+    }
+
     public void testAClickOnTheCheckboxTogglesTheMetric() {
         dialog.profilesDropdown().setSelectedItem(copy);
         selectMetric(CYCLOMATIC);
