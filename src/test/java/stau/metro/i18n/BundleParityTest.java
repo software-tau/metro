@@ -56,6 +56,37 @@ public class BundleParityTest extends BasePlatformTestCase {
         }
     }
 
+    public void testSpanishBundlesAvoidForbiddenTerms() {
+        final List<Pattern> forbidden = List.of(
+                Pattern.compile("archivo", Pattern.CASE_INSENSITIVE),
+                Pattern.compile("librer[ií]a", Pattern.CASE_INSENSITIVE),
+                Pattern.compile("\\bun API\\b"));
+        for (String bundle : BUNDLES) {
+            final Properties spanish = BundleFiles.properties(bundle, "es");
+            for (String key : spanish.stringPropertyNames()) {
+                for (Pattern term : forbidden) {
+                    assertFalse(bundle + ": " + key + " uses forbidden term " + term.pattern(),
+                            term.matcher(spanish.getProperty(key)).find());
+                }
+            }
+        }
+    }
+
+    public void testConcentrationSummaryUsesSingularForOneElement() {
+        StauLocale.withOverride(StauLocale.SPANISH, () -> {
+            assertEquals("1 de 200 (0,5%) suma el 50% del total; 3 (1,5%) suman el 80%",
+                    MetroBundle.message("charts.concentration.summary", "1", "200", "0,5%", "3", "1,5%", 1, 3));
+            return null;
+        });
+        StauLocale.withOverride(Locale.ENGLISH, () -> {
+            assertEquals("1 of 200 (0.5%) adds up to 50% of the total; 1 (0.5%) adds up to 80%",
+                    MetroBundle.message("charts.concentration.summary", "1", "200", "0.5%", "1", "0.5%", 1, 1));
+            assertEquals("2 of 200 (1%) add up to 50% of the total; 5 (2.5%) add up to 80%",
+                    MetroBundle.message("charts.concentration.summary", "2", "200", "1%", "5", "2.5%", 2, 5));
+            return null;
+        });
+    }
+
     public void testAbbreviationsAreNotTranslated() {
         final Properties english = BundleFiles.properties("MetricNamesBundle", null);
         final Properties spanish = BundleFiles.properties("MetricNamesBundle", "es");

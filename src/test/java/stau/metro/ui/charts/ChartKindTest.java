@@ -57,7 +57,7 @@ public class ChartKindTest extends BasePlatformTestCase {
 
     public void testTitlesAreTranslated() {
         assertEquals("Distribution", StauLocale.withOverride(Locale.ENGLISH, DISTRIBUTION::title));
-        assertEquals("Reparto", StauLocale.withOverride(StauLocale.SPANISH, DISTRIBUTION::title));
+        assertEquals("Distribución", StauLocale.withOverride(StauLocale.SPANISH, DISTRIBUTION::title));
         assertEquals("Cambios", StauLocale.withOverride(StauLocale.SPANISH, CHANGES::title));
         assertEquals("Map", StauLocale.withOverride(Locale.ENGLISH, MAP::title));
         assertEquals("Mapa", StauLocale.withOverride(StauLocale.SPANISH, MAP::title));

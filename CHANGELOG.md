@@ -92,6 +92,7 @@
   rejected.
 - In a comparison, the cells of a new element start with `+` and those of a removed one with `−`, and their text
   has contrast on the change colour, so they no longer differ only by colour.
+- Spanish texts use "fichero", "biblioteca" and "una API" consistently, the chart tabs agree in gender, and the concentration summary uses the singular verb for one element.
 
 ## 0.1.1 - 2026-12-01
 

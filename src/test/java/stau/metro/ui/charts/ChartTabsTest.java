@@ -67,7 +67,7 @@ public class ChartTabsTest extends BasePlatformTestCase {
         final ChartData data = complexity(List.of(now("a", 50, ERROR), now("b", 30, ERROR), now("c", 10, OK),
                 now("d", 10, OK), now("e", 0, OK)), false);
 
-        assertEquals(List.of("1 of 5 (20%) add up to 50% of the total; 2 (40%) add up to 80%",
+        assertEquals(List.of("1 of 5 (20%) adds up to 50% of the total; 2 (40%) add up to 80%",
                 "With value 0: 1"), english(() -> new ConcentrationTab(data, name -> true).summary()));
     }
 

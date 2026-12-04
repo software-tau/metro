@@ -63,7 +63,7 @@ final class ConcentrationTab implements ChartTab {
         final List<String> lines = new ArrayList<>(2);
         lines.add(MetroBundle.message("charts.concentration.summary", AxisTicks.formatCount(half),
                 AxisTicks.formatCount(valued), AxisTicks.format((double) half / valued, true),
-                AxisTicks.formatCount(most), AxisTicks.format((double) most / valued, true)));
+                AxisTicks.formatCount(most), AxisTicks.format((double) most / valued, true), half, most));
         if (concentration.zeroCount() > 0) {
             lines.add(MetroBundle.message("charts.concentration.zeros",
                     AxisTicks.formatCount(concentration.zeroCount())));
