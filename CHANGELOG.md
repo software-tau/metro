@@ -85,6 +85,11 @@
 - Exporting to a file name without a directory writes to the current directory instead of failing.
 - The last bar of a ratio histogram shows a range that reaches the real maximum when the ratio exceeds 100%.
 - The method map no longer merges files of the same name from different source roots or modules into one box.
+- The threshold editor refuses combinations that flag every value, such as a warning above 10 with an error below 20,
+  and an error that is not stricter than the warning on either side. OK stays disabled, with a message that says which
+  one it is.
+- The threshold editor reads `.` and `,` as decimal separators in both languages; grouping separators are still
+  rejected.
 
 ## 0.1.1 - 2026-12-01
 

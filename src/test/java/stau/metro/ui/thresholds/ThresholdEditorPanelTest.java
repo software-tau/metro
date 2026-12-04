@@ -101,6 +101,93 @@ public class ThresholdEditorPanelTest extends BasePlatformTestCase {
         assertFalse(editor.isIncoherenceShown());
     }
 
+    // MTR-44: the reference of cyclomatic complexity is above 10 (warning) and above 20 (error)
+    public void testErrorBelowAndWarningAboveThatOverlapBlockAndSayWhy() {
+        for (Locale locale : new Locale[]{Locale.ENGLISH, StauLocale.SPANISH}) {
+            StauLocale.withOverride(locale, () -> {
+                final MetricInstance instance = cyclomatic();
+                final ThresholdEditorPanel editor = editor(instance);
+                assertNull(editor.validateThresholds());
+
+                editor.modeBox(Side.BELOW, ThresholdLevel.ERROR).setSelectedItem(ThresholdEditorPanel.Mode.CUSTOM);
+                editor.valueField(Side.BELOW, ThresholdLevel.ERROR).setText("20");
+
+                assertTrue(editor.isIncoherenceShown());
+                final String message = MetroBundle.message("threshold.editor.incoherent.overlap");
+                assertEquals(message, editor.incoherenceText());
+                final ValidationInfo info = editor.validateThresholds();
+                assertNotNull(locale.toString(), info);
+                assertEquals(message, info.message);
+                assertEquals(locale.equals(Locale.ENGLISH) ? "Every value would be flagged"
+                        : "Todo valor quedaría marcado", message.substring(0, message.indexOf(':')));
+
+                editor.valueField(Side.BELOW, ThresholdLevel.ERROR).setText("5");
+                assertFalse(editor.isIncoherenceShown());
+                assertNull(editor.validateThresholds());
+                return null;
+            });
+        }
+    }
+
+    public void testEachKindOfIncoherenceHasItsOwnMessage() {
+        final MetricInstance instance = cyclomatic();
+        final ThresholdEditorPanel editor = editor(instance);
+        editor.modeBox(Side.ABOVE, ThresholdLevel.WARNING).setSelectedItem(ThresholdEditorPanel.Mode.CUSTOM);
+        editor.valueField(Side.ABOVE, ThresholdLevel.WARNING).setText("25");
+        assertEquals(MetroBundle.message("threshold.editor.incoherent.above"), editor.incoherenceText());
+        assertEquals(MetroBundle.message("threshold.editor.incoherent.above"), editor.validateThresholds().message);
+
+        editor.valueField(Side.ABOVE, ThresholdLevel.WARNING).setText("10");
+        editor.modeBox(Side.BELOW, ThresholdLevel.WARNING).setSelectedItem(ThresholdEditorPanel.Mode.CUSTOM);
+        editor.modeBox(Side.BELOW, ThresholdLevel.ERROR).setSelectedItem(ThresholdEditorPanel.Mode.CUSTOM);
+        editor.valueField(Side.BELOW, ThresholdLevel.WARNING).setText("3");
+        editor.valueField(Side.BELOW, ThresholdLevel.ERROR).setText("4");
+        assertEquals(MetroBundle.message("threshold.editor.incoherent.below"), editor.incoherenceText());
+        assertEquals(MetroBundle.message("threshold.editor.incoherent.below"), editor.validateThresholds().message);
+    }
+
+    public void testIncoherenceOfAnotherMetricStillBlocksUnlessItIsDisabled() {
+        final MetricInstance cyclomatic = cyclomatic();
+        final ThresholdEditorPanel editor = editor(cyclomatic);
+        editor.modeBox(Side.BELOW, ThresholdLevel.ERROR).setSelectedItem(ThresholdEditorPanel.Mode.CUSTOM);
+        editor.valueField(Side.BELOW, ThresholdLevel.ERROR).setText("20");
+        final MetricInstance cognitive = new MetricInstance(MethodMetrics.COGNITIVE_COMPLEXITY);
+        cognitive.setEnabled(true);
+
+        editor.setMetricInstance(cognitive, true);
+
+        assertFalse(editor.isIncoherenceShown());
+        final ValidationInfo info = editor.validateThresholds(instance -> null);
+        assertNotNull(info);
+        assertTrue(info.message, info.message.contains(cyclomatic.getMetric().getAbbreviation()));
+        final ValidationInfo inProfile = editor.validateThresholds(instance -> "Mine");
+        assertNotNull(inProfile);
+        assertTrue(inProfile.message, inProfile.message.contains("Mine"));
+
+        cyclomatic.setEnabled(false);
+        assertNull(editor.validateThresholds());
+
+        cyclomatic.setEnabled(true);
+        assertNotNull(editor.validateThresholds());
+        editor.discardInvalidValues(List.of(cyclomatic));
+        assertNull(editor.validateThresholds());
+    }
+
+    public void testFixingTheIncoherenceOfAnotherMetricClearsTheBlock() {
+        final MetricInstance cyclomatic = cyclomatic();
+        final ThresholdEditorPanel editor = editor(cyclomatic);
+        editor.modeBox(Side.BELOW, ThresholdLevel.ERROR).setSelectedItem(ThresholdEditorPanel.Mode.CUSTOM);
+        editor.valueField(Side.BELOW, ThresholdLevel.ERROR).setText("20");
+        editor.setMetricInstance(new MetricInstance(MethodMetrics.COGNITIVE_COMPLEXITY), true);
+        assertNotNull(editor.validateThresholds());
+
+        editor.setMetricInstance(cyclomatic, true);
+        editor.valueField(Side.BELOW, ThresholdLevel.ERROR).setText("2");
+        editor.setMetricInstance(new MetricInstance(MethodMetrics.COGNITIVE_COMPLEXITY), true);
+
+        assertNull(editor.validateThresholds());
+    }
+
     public void testSwitchingMetricDoesNotWriteIntoTheNewOne() {
         final MetricInstance first = cyclomatic();
         final MetricInstance second = new MetricInstance(MethodMetrics.COGNITIVE_COMPLEXITY);
@@ -162,10 +249,15 @@ public class ThresholdEditorPanelTest extends BasePlatformTestCase {
             assertNull(editor.validateThresholds());
             assertEquals(new ThresholdSetting.Custom(12.5), instance.getThreshold(Side.ABOVE, ThresholdLevel.WARNING));
 
+            // MTR-44: a value pasted from the English side is read as well
+            editor.valueField(Side.ABOVE, ThresholdLevel.WARNING).setText("3.5");
+            assertNull(editor.validateThresholds());
+            assertEquals(new ThresholdSetting.Custom(3.5), instance.getThreshold(Side.ABOVE, ThresholdLevel.WARNING));
+
             // "1.000" is how the table shows a thousand, not 1
             editor.valueField(Side.ABOVE, ThresholdLevel.WARNING).setText("1.000");
             assertNotNull(editor.validateThresholds());
-            assertEquals(new ThresholdSetting.Custom(12.5), instance.getThreshold(Side.ABOVE, ThresholdLevel.WARNING));
+            assertEquals(new ThresholdSetting.Custom(3.5), instance.getThreshold(Side.ABOVE, ThresholdLevel.WARNING));
 
             editor.valueField(Side.ABOVE, ThresholdLevel.WARNING).setText("12,5");
             editor.setMetricInstance(instance, true);
@@ -176,7 +268,12 @@ public class ThresholdEditorPanelTest extends BasePlatformTestCase {
             final MetricInstance instance = cyclomatic();
             final ThresholdEditorPanel editor = customAboveWarning(instance);
 
+            // MTR-44: the separator of the other language is understood too
             editor.valueField(Side.ABOVE, ThresholdLevel.WARNING).setText("12,5");
+            assertNull(editor.validateThresholds());
+            assertEquals(new ThresholdSetting.Custom(12.5), instance.getThreshold(Side.ABOVE, ThresholdLevel.WARNING));
+            // "1,000" is how English writes a thousand, not 1
+            editor.valueField(Side.ABOVE, ThresholdLevel.WARNING).setText("1,000");
             assertNotNull(editor.validateThresholds());
             editor.valueField(Side.ABOVE, ThresholdLevel.WARNING).setText("12.5");
             assertNull(editor.validateThresholds());
@@ -324,6 +421,24 @@ public class ThresholdEditorPanelTest extends BasePlatformTestCase {
         editor.valueField(Side.ABOVE, ThresholdLevel.WARNING).setText("12");
 
         assertNull(editor.validateThresholds());
+    }
+
+    public void testThresholdDialogBlocksIncoherentThresholds() {
+        final ThresholdDialog dialog = new ThresholdDialog(getProject(), "p", List.of(cyclomatic()),
+                new MetricsResult());
+        try {
+            final ThresholdEditorPanel editor = dialog.editor();
+            editor.modeBox(Side.BELOW, ThresholdLevel.ERROR).setSelectedItem(ThresholdEditorPanel.Mode.CUSTOM);
+            editor.valueField(Side.BELOW, ThresholdLevel.ERROR).setText("20");
+            final ValidationInfo info = dialog.doValidate();
+            assertNotNull(info);
+            assertEquals(MetroBundle.message("threshold.editor.incoherent.overlap"), info.message);
+
+            editor.valueField(Side.BELOW, ThresholdLevel.ERROR).setText("5");
+            assertNull(dialog.doValidate());
+        } finally {
+            Disposer.dispose(dialog.getDisposable());
+        }
     }
 
     public void testThresholdDialogValidatesTheEditor() {

@@ -12,9 +12,8 @@ import stau.metro.thresholds.Limit;
 
 import java.math.BigDecimal;
 import java.text.DecimalFormatSymbols;
-import java.text.NumberFormat;
-import java.text.ParsePosition;
 import java.util.List;
+import java.util.regex.Pattern;
 
 /// What the threshold editor accepts as a value: reading and writing the numbers in the language of the plugin, which
 /// values a metric allows, and whether a warning and an error contradict each other. It has no Swing, so it can be tested
@@ -24,17 +23,29 @@ final class ThresholdInput {
     private ThresholdInput() {
     }
 
-    /** Reads the whole text with the number format of the plugin language, without grouping separators. */
+    // An optional minus sign, then digits with at most one separator, which is either a dot or a comma
+    private static final Pattern NUMBER = Pattern.compile("-?(\\d+([.,]\\d*)?|[.,]\\d+)");
+    // A separator followed by exactly three digits, after one to three digits that do not start with a zero
+    private static final Pattern LOOKS_GROUPED = Pattern.compile("-?[1-9]\\d{0,2}[.,]\\d{3}");
+
+    /**
+     * Reads the whole text as a number. Both the dot and the comma are decimal separators in every language, so that a
+     * value pasted from the other one is understood. Grouping separators are not accepted: a text with two separators
+     * is rejected, and so is one that the plugin language would write as a thousand ({@code 1.000} in Spanish,
+     * {@code 1,000} in English), because it could be read either way.
+     */
     static @Nullable Double parse(String text) {
         final String trimmed = text.trim();
-        final NumberFormat format = NumberFormat.getNumberInstance(StauLocale.current());
-        format.setGroupingUsed(false);
-        final ParsePosition position = new ParsePosition(0);
-        final Number number = trimmed.isEmpty() ? null : format.parse(trimmed, position);
-        if (number == null || position.getIndex() != trimmed.length() || !Double.isFinite(number.doubleValue())) {
+        if (!NUMBER.matcher(trimmed).matches() || isGrouped(trimmed)) {
             return null;
         }
-        return number.doubleValue();
+        final double number = Double.parseDouble(trimmed.replace(',', '.'));
+        return Double.isFinite(number) ? number : null;
+    }
+
+    private static boolean isGrouped(String text) {
+        final char grouping = DecimalFormatSymbols.getInstance(StauLocale.current()).getGroupingSeparator();
+        return LOOKS_GROUPED.matcher(text).matches() && text.indexOf(grouping) >= 0;
     }
 
     // Neither a count nor a ratio can be negative; a ratio may exceed 100 % (True comment ratio)
@@ -83,15 +94,29 @@ final class ThresholdInput {
         return null;
     }
 
-    /// Whether, on some side, the warning is not before the error: the error would come first or together with it.
-    static boolean isIncoherent(List<Limit> limits) {
+    /**
+     * The first way in which the limits contradict each other, or null. On each side the error must be stricter than the
+     * warning; and no limit above may be lower than a limit below, since then every value is flagged (a value equal to
+     * both is not).
+     */
+    static @Nullable Incoherence incoherence(List<Limit> limits) {
         for (Side side : Side.values()) {
             final Double warning = limitValue(limits, side, ThresholdLevel.WARNING);
             final Double error = limitValue(limits, side, ThresholdLevel.ERROR);
             if (warning != null && error != null && (side == Side.ABOVE ? error <= warning : error >= warning)) {
-                return true;
+                return side == Side.ABOVE ? Incoherence.ABOVE_ERROR_NOT_ABOVE_WARNING
+                        : Incoherence.BELOW_ERROR_NOT_BELOW_WARNING;
             }
         }
-        return false;
+        double lowestAbove = Double.POSITIVE_INFINITY;
+        double highestBelow = Double.NEGATIVE_INFINITY;
+        for (Limit limit : limits) {
+            if (limit.side() == Side.ABOVE) {
+                lowestAbove = Math.min(lowestAbove, limit.value());
+            } else {
+                highestBelow = Math.max(highestBelow, limit.value());
+            }
+        }
+        return highestBelow > lowestAbove ? Incoherence.EVERY_VALUE_FLAGGED : null;
     }
 }

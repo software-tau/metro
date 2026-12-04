@@ -27,10 +27,12 @@ import javax.swing.event.DocumentEvent;
 import java.awt.*;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 
 /**
@@ -73,6 +75,8 @@ public final class ThresholdEditorPanel extends JPanel {
     private final JBLabel incoherence = new JBLabel();
     // Custom texts that do not parse, per metric: they keep blocking OK and Apply after another metric is shown
     private final Map<MetricInstance, Map<Slot, String>> invalidTexts = new IdentityHashMap<>();
+    // Metrics whose thresholds were changed here: if they end up contradicting themselves they block OK and Apply too
+    private final Set<MetricInstance> changedInstances = Collections.newSetFromMap(new IdentityHashMap<>());
     private @Nullable MetricInstance instance;
     private boolean editable;
     private boolean updating;
@@ -101,7 +105,6 @@ public final class ThresholdEditorPanel extends JPanel {
         constraints.gridx = 0;
         constraints.gridwidth = 3;
         incoherence.setIcon(AllIcons.General.Warning);
-        incoherence.setText(MetroBundle.message("threshold.editor.error.before.warning"));
         incoherence.setVisible(false);
         add(incoherence, constraints);
         setMetricInstance(null, false);
@@ -234,9 +237,13 @@ public final class ThresholdEditorPanel extends JPanel {
     /** Forgets the invalid texts of metrics whose profile is no longer edited. */
     public void discardInvalidValues(@NotNull Collection<MetricInstance> metrics) {
         metrics.forEach(invalidTexts::remove);
+        metrics.forEach(changedInstances::remove);
     }
 
     private void changed() {
+        if (instance != null) {
+            changedInstances.add(instance);
+        }
         refreshIncoherence();
         onChange.run();
     }
@@ -269,8 +276,15 @@ public final class ThresholdEditorPanel extends JPanel {
     }
 
     private void refreshIncoherence() {
-        incoherence.setVisible(instance != null
-                && ThresholdInput.isIncoherent(ThresholdResolver.effectiveLimits(instance)));
+        final Incoherence found = incoherenceOf(instance);
+        incoherence.setText(found == null ? "" : found.message());
+        incoherence.setVisible(found != null);
+    }
+
+    // A disabled metric has no effect, so its thresholds cannot contradict anything
+    private static @Nullable Incoherence incoherenceOf(@Nullable MetricInstance metric) {
+        return metric == null || !metric.isEnabled() ? null
+                : ThresholdInput.incoherence(ThresholdResolver.effectiveLimits(metric));
     }
 
     private static Mode modeOf(ThresholdSetting setting) {
@@ -302,6 +316,10 @@ public final class ThresholdEditorPanel extends JPanel {
                 }
             }
         }
+        final Incoherence shown = incoherenceOf(instance);
+        if (shown != null) {
+            return new ValidationInfo(shown.message(), this);
+        }
         for (Map.Entry<MetricInstance, Map<Slot, String>> entry : invalidTexts.entrySet()) {
             // The text of a disabled metric is kept, but it has no effect and does not block
             if (entry.getKey() != instance && entry.getKey().isEnabled() && !entry.getValue().isEmpty()) {
@@ -310,6 +328,17 @@ public final class ThresholdEditorPanel extends JPanel {
                 return new ValidationInfo(profileName == null
                         ? MetroBundle.message("threshold.invalid.other.metric", abbreviation)
                         : MetroBundle.message("threshold.invalid.other.profile", abbreviation, profileName), this);
+            }
+        }
+        for (MetricInstance other : changedInstances) {
+            final Incoherence found = other == instance ? null : incoherenceOf(other);
+            if (found != null) {
+                final String profileName = otherProfileName.apply(other);
+                final String abbreviation = other.getMetric().getAbbreviation();
+                return new ValidationInfo(profileName == null
+                        ? MetroBundle.message("threshold.incoherent.other.metric", abbreviation, found.message())
+                        : MetroBundle.message("threshold.incoherent.other.profile", abbreviation, profileName,
+                        found.message()), this);
             }
         }
         return null;
@@ -328,6 +357,11 @@ public final class ThresholdEditorPanel extends JPanel {
     @TestOnly
     boolean isIncoherenceShown() {
         return incoherence.isVisible();
+    }
+
+    @TestOnly
+    String incoherenceText() {
+        return incoherence.getText();
     }
 
     @TestOnly

@@ -20,11 +20,54 @@ public class ThresholdInputTest extends BasePlatformTestCase {
             assertEquals(12.5, ThresholdInput.parse("  12.5 "), 0.0);
             assertEquals(-3.0, ThresholdInput.parse("-3"), 0.0);
             assertNull(ThresholdInput.parse("1,000"));
+            assertEquals(1.0, ThresholdInput.parse("1.000"), 0.0);
             return null;
         });
         StauLocale.withOverride(StauLocale.SPANISH, () -> {
             assertEquals(12.5, ThresholdInput.parse("12,5"), 0.0);
             assertNull(ThresholdInput.parse("1.000"));
+            return null;
+        });
+    }
+
+    public void testParseAcceptsBothDecimalSeparatorsInBothLanguages() {
+        for (Locale locale : new Locale[]{Locale.ENGLISH, StauLocale.SPANISH}) {
+            StauLocale.withOverride(locale, () -> {
+                assertEquals(locale.toString(), 3.5, ThresholdInput.parse("3.5"), 0.0);
+                assertEquals(locale.toString(), 3.5, ThresholdInput.parse("3,5"), 0.0);
+                assertEquals(locale.toString(), -3.5, ThresholdInput.parse("-3,5"), 0.0);
+                assertEquals(locale.toString(), 0.5, ThresholdInput.parse(".5"), 0.0);
+                assertEquals(locale.toString(), 3.0, ThresholdInput.parse("3."), 0.0);
+                assertEquals(locale.toString(), 12.25, ThresholdInput.parse("12,25"), 0.0);
+                // A leading zero cannot start a group, so there is no doubt
+                assertEquals(locale.toString(), 0.125, ThresholdInput.parse("0.125"), 0.0);
+                assertEquals(locale.toString(), 0.125, ThresholdInput.parse("0,125"), 0.0);
+                // More than three digits before the separator cannot be a group either
+                assertEquals(locale.toString(), 1234.567, ThresholdInput.parse("1234,567"), 0.0);
+                return null;
+            });
+        }
+    }
+
+    public void testParseRejectsGroupingSeparatorsAndAmbiguousTexts() {
+        for (Locale locale : new Locale[]{Locale.ENGLISH, StauLocale.SPANISH}) {
+            StauLocale.withOverride(locale, () -> {
+                for (String text : new String[]{"1,000.5", "1.000,5", "1.000.000", "1,000,000", "1.2.3", "1,2,3",
+                        "1,,5", "-", ",", "."}) {
+                    assertNull(locale + " " + text, ThresholdInput.parse(text));
+                }
+                return null;
+            });
+        }
+        // The grouping separator of each language followed by three digits reads as a thousand, not as a decimal
+        StauLocale.withOverride(Locale.ENGLISH, () -> {
+            assertNull(ThresholdInput.parse("12,345"));
+            assertEquals(12.345, ThresholdInput.parse("12.345"), 0.0);
+            return null;
+        });
+        StauLocale.withOverride(StauLocale.SPANISH, () -> {
+            assertNull(ThresholdInput.parse("12.345"));
+            assertEquals(12.345, ThresholdInput.parse("12,345"), 0.0);
             return null;
         });
     }
@@ -98,27 +141,75 @@ public class ThresholdInputTest extends BasePlatformTestCase {
         });
     }
 
+    private static Incoherence incoherence(Limit... limits) {
+        return ThresholdInput.incoherence(List.of(limits));
+    }
+
     public void testWarningThatIsNotBeforeTheErrorIsIncoherent() {
-        assertFalse(ThresholdInput.isIncoherent(List.of(limit(Side.ABOVE, ThresholdLevel.WARNING, 10),
-                limit(Side.ABOVE, ThresholdLevel.ERROR, 20))));
-        assertTrue(ThresholdInput.isIncoherent(List.of(limit(Side.ABOVE, ThresholdLevel.WARNING, 20),
-                limit(Side.ABOVE, ThresholdLevel.ERROR, 10))));
-        assertTrue("warning equal to error", ThresholdInput.isIncoherent(List.of(
-                limit(Side.ABOVE, ThresholdLevel.WARNING, 10), limit(Side.ABOVE, ThresholdLevel.ERROR, 10))));
-        assertFalse(ThresholdInput.isIncoherent(List.of(limit(Side.BELOW, ThresholdLevel.WARNING, 50),
-                limit(Side.BELOW, ThresholdLevel.ERROR, 20))));
-        assertTrue(ThresholdInput.isIncoherent(List.of(limit(Side.BELOW, ThresholdLevel.WARNING, 20),
-                limit(Side.BELOW, ThresholdLevel.ERROR, 50))));
-        assertTrue("equal below", ThresholdInput.isIncoherent(List.of(
-                limit(Side.BELOW, ThresholdLevel.WARNING, 20), limit(Side.BELOW, ThresholdLevel.ERROR, 20))));
+        assertNull(incoherence(limit(Side.ABOVE, ThresholdLevel.WARNING, 10),
+                limit(Side.ABOVE, ThresholdLevel.ERROR, 20)));
+        assertEquals(Incoherence.ABOVE_ERROR_NOT_ABOVE_WARNING, incoherence(
+                limit(Side.ABOVE, ThresholdLevel.WARNING, 20), limit(Side.ABOVE, ThresholdLevel.ERROR, 10)));
+        assertEquals("warning equal to error", Incoherence.ABOVE_ERROR_NOT_ABOVE_WARNING, incoherence(
+                limit(Side.ABOVE, ThresholdLevel.WARNING, 10), limit(Side.ABOVE, ThresholdLevel.ERROR, 10)));
+        assertNull(incoherence(limit(Side.BELOW, ThresholdLevel.WARNING, 50),
+                limit(Side.BELOW, ThresholdLevel.ERROR, 20)));
+        assertEquals(Incoherence.BELOW_ERROR_NOT_BELOW_WARNING, incoherence(
+                limit(Side.BELOW, ThresholdLevel.WARNING, 20), limit(Side.BELOW, ThresholdLevel.ERROR, 50)));
+        assertEquals("equal below", Incoherence.BELOW_ERROR_NOT_BELOW_WARNING, incoherence(
+                limit(Side.BELOW, ThresholdLevel.WARNING, 20), limit(Side.BELOW, ThresholdLevel.ERROR, 20)));
     }
 
     public void testIncoherenceNeedsBothLevelsOnTheSameSide() {
-        assertFalse(ThresholdInput.isIncoherent(List.of()));
-        assertFalse(ThresholdInput.isIncoherent(List.of(limit(Side.ABOVE, ThresholdLevel.WARNING, 20))));
-        assertFalse(ThresholdInput.isIncoherent(List.of(limit(Side.ABOVE, ThresholdLevel.ERROR, 10))));
-        assertFalse("different sides", ThresholdInput.isIncoherent(List.of(
-                limit(Side.ABOVE, ThresholdLevel.WARNING, 20), limit(Side.BELOW, ThresholdLevel.ERROR, 10))));
+        assertNull(ThresholdInput.incoherence(List.of()));
+        assertNull(incoherence(limit(Side.ABOVE, ThresholdLevel.WARNING, 20)));
+        assertNull(incoherence(limit(Side.ABOVE, ThresholdLevel.ERROR, 10)));
+        assertNull("different sides, apart", incoherence(
+                limit(Side.ABOVE, ThresholdLevel.WARNING, 20), limit(Side.BELOW, ThresholdLevel.ERROR, 10)));
+    }
+
+    // MTR-44: a limit above and a limit below that overlap flag every value, whatever their levels
+    public void testAboveAndBelowLimitsThatOverlapFlagEveryValue() {
+        assertEquals("warning above 10, error below 20", Incoherence.EVERY_VALUE_FLAGGED, incoherence(
+                limit(Side.ABOVE, ThresholdLevel.WARNING, 10), limit(Side.BELOW, ThresholdLevel.ERROR, 20)));
+        assertEquals("error above 10, warning below 20", Incoherence.EVERY_VALUE_FLAGGED, incoherence(
+                limit(Side.ABOVE, ThresholdLevel.ERROR, 10), limit(Side.BELOW, ThresholdLevel.WARNING, 20)));
+        assertEquals("warning on both sides", Incoherence.EVERY_VALUE_FLAGGED, incoherence(
+                limit(Side.ABOVE, ThresholdLevel.WARNING, 10), limit(Side.BELOW, ThresholdLevel.WARNING, 20)));
+        assertEquals("error on both sides", Incoherence.EVERY_VALUE_FLAGGED, incoherence(
+                limit(Side.ABOVE, ThresholdLevel.ERROR, 10), limit(Side.BELOW, ThresholdLevel.ERROR, 20)));
+        // Only the closest limits matter
+        assertEquals(Incoherence.EVERY_VALUE_FLAGGED, incoherence(
+                limit(Side.ABOVE, ThresholdLevel.WARNING, 50), limit(Side.ABOVE, ThresholdLevel.ERROR, 100),
+                limit(Side.BELOW, ThresholdLevel.WARNING, 60), limit(Side.BELOW, ThresholdLevel.ERROR, 5)));
+    }
+
+    public void testAboveAndBelowLimitsThatLeaveARangeUnflaggedAreCoherent() {
+        assertNull(incoherence(limit(Side.ABOVE, ThresholdLevel.WARNING, 20), limit(Side.BELOW, ThresholdLevel.ERROR, 10)));
+        assertNull("they touch: the value itself is not flagged", incoherence(
+                limit(Side.ABOVE, ThresholdLevel.WARNING, 10), limit(Side.BELOW, ThresholdLevel.ERROR, 10)));
+        assertNull(incoherence(
+                limit(Side.ABOVE, ThresholdLevel.WARNING, 50), limit(Side.ABOVE, ThresholdLevel.ERROR, 100),
+                limit(Side.BELOW, ThresholdLevel.WARNING, 20), limit(Side.BELOW, ThresholdLevel.ERROR, 5)));
+    }
+
+    public void testEachIncoherenceHasAMessageInBothLanguages() {
+        for (Incoherence incoherence : Incoherence.values()) {
+            for (Locale locale : new Locale[]{Locale.ENGLISH, StauLocale.SPANISH}) {
+                StauLocale.withOverride(locale, () -> {
+                    assertFalse(incoherence.message(), incoherence.message().isBlank());
+                    return null;
+                });
+            }
+        }
+        StauLocale.withOverride(Locale.ENGLISH, () -> {
+            assertTrue(Incoherence.EVERY_VALUE_FLAGGED.message().contains("Every value"));
+            return null;
+        });
+        StauLocale.withOverride(StauLocale.SPANISH, () -> {
+            assertTrue(Incoherence.EVERY_VALUE_FLAGGED.message().contains("Todo valor"));
+            return null;
+        });
     }
 
     private static Limit limit(Side side, ThresholdLevel level, double value) {

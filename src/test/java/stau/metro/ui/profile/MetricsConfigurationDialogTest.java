@@ -367,6 +367,27 @@ public class MetricsConfigurationDialogTest extends ConfigurationDialogTestCase 
         assertFalse(dialog.isApplyEnabled());
     }
 
+    // MTR-44: an error below and a warning above that overlap flag every value, so they block Apply (and OK)
+    public void testApplyIsRefusedWhileTheThresholdsContradictEachOther() {
+        dialog.profilesDropdown().setSelectedItem(copy);
+        selectMetric(CYCLOMATIC);
+        ThresholdEditorAccess.selectMode(dialog.thresholdEditor(), Side.BELOW, ThresholdLevel.ERROR, "CUSTOM");
+        final JTextField field =
+                ThresholdEditorAccess.valueField(dialog.thresholdEditor(), Side.BELOW, ThresholdLevel.ERROR);
+        field.setText("1000");
+
+        final ValidationInfo validation = dialog.doValidate();
+        assertNotNull(validation);
+        assertEquals(MetroBundle.message("threshold.editor.incoherent.overlap"), validation.message);
+        dialog.clickApply();
+        assertTrue(dialog.isApplyEnabled());
+
+        field.setText("0");
+        assertNull(dialog.doValidate());
+        dialog.clickApply();
+        assertFalse(dialog.isApplyEnabled());
+    }
+
     private void typeAnInvalidCustomThresholdInTheCopy() {
         dialog.profilesDropdown().setSelectedItem(copy);
         selectMetric(CYCLOMATIC);
