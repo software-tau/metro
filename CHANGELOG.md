@@ -355,6 +355,9 @@
   name went unwarned. The snapshot file keeps the identity in a new `scope_key` attribute, and the displayed name in
   `scope` only to show it; a snapshot without the identity, saved by an earlier version, is compared by the name as
   before. The format version stays 1: earlier versions skip the attribute.
+- When the roots of a project change on a background thread, as IntelliJ IDEA 2026.2 announces them, the results tool
+  window updates whether it is available on the event dispatch thread, so the IDE no longer reports threading
+  errors from it.
 
 ## [0.1.1] - 2026-12-01
 

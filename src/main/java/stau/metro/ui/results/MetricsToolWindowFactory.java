@@ -1,5 +1,6 @@
 package stau.metro.ui.results;
 
+import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.module.Module;
 import com.intellij.openapi.module.ModuleManager;
@@ -48,9 +49,21 @@ public final class MetricsToolWindowFactory implements ToolWindowFactory, DumbAw
                 .subscribe(ModuleRootListener.TOPIC, new ModuleRootListener() {
                     @Override
                     public void rootsChanged(@NotNull ModuleRootEvent event) {
-                        refreshAvailability(toolWindow);
+                        rootsChangedIn(toolWindow);
                     }
                 });
+    }
+
+    /// The workspace model may announce changed roots from a background thread, and the tool window is touched on
+    /// the EDT only.
+    static void rootsChangedIn(@NotNull ToolWindow toolWindow) {
+        if (ApplicationManager.getApplication().isDispatchThread()) {
+            refreshAvailability(toolWindow);
+        } else {
+            // dropped if the project closes before it runs
+            ApplicationManager.getApplication().invokeLater(() -> refreshAvailability(toolWindow),
+                    toolWindow.getProject().getDisposed());
+        }
     }
 
     @Override

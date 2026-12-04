@@ -1,10 +1,12 @@
 package stau.metro.ui.results;
 
 import com.intellij.icons.AllIcons;
+import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.roots.ModuleRootModificationUtil;
 import com.intellij.openapi.wm.RegisterToolWindowTask;
 import com.intellij.openapi.wm.ToolWindow;
 import com.intellij.openapi.wm.ToolWindowManager;
+import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 import com.intellij.ui.content.Content;
 import com.intellij.ui.content.ContentFactory;
@@ -13,7 +15,11 @@ import stau.metro.i18n.MetroBundle;
 import stau.metro.i18n.StauLocale;
 
 import javax.swing.*;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.TimeUnit;
 
 public class MetricsToolWindowFactoryTest extends BasePlatformTestCase {
 
@@ -50,6 +56,30 @@ public class MetricsToolWindowFactoryTest extends BasePlatformTestCase {
             restoreSourceFolders(removed);
         }
         assertTrue(new MetricsToolWindowFactory().shouldBeAvailable(getProject()));
+    }
+
+    public void testRootsChangedOnABackgroundThreadUpdatesTheToolWindowOnTheEdt() throws Exception {
+        // The headless tool window keeps no availability, so the threads of its changes are watched instead
+        final List<Boolean> onEdt = new CopyOnWriteArrayList<>();
+        final ToolWindow watched = (ToolWindow) Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[]{ToolWindow.class}, (proxy, method, args) -> {
+                    if (method.getName().equals("setAvailable")) {
+                        onEdt.add(ApplicationManager.getApplication().isDispatchThread());
+                    }
+                    try {
+                        return method.invoke(toolWindow, args);
+                    } catch (InvocationTargetException e) {
+                        throw e.getCause();
+                    }
+                });
+
+        // As the workspace model does in 2026.2: off the EDT, where the tool window must not be touched
+        ApplicationManager.getApplication()
+                .executeOnPooledThread(() -> MetricsToolWindowFactory.rootsChangedIn(watched))
+                .get(10, TimeUnit.SECONDS);
+        assertEquals("Nothing changed off the EDT", List.of(), onEdt);
+        PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+        assertEquals("Refreshed on the EDT", List.of(true), onEdt);
     }
 
     public void testTheToolWindowStartsWithTheEmptyStateThatOffersToCalculate() {
