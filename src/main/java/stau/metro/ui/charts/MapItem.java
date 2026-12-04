@@ -1,6 +1,7 @@
 package stau.metro.ui.charts;
 
 import org.jetbrains.annotations.NotNull;
+import stau.metro.ui.results.ChartElement;
 
 /// One rectangle of the map.
 ///

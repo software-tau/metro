@@ -7,8 +7,11 @@ import stau.metro.core.Metric;
 import stau.metro.help.ThresholdTexts;
 import stau.metro.i18n.MetricValueFormat;
 import stau.metro.i18n.MetroBundle;
+import stau.metro.i18n.NumberTexts;
 import stau.metro.thresholds.Severity;
 import stau.metro.thresholds.ThresholdResolver;
+import stau.metro.ui.results.ChartData;
+import stau.metro.ui.results.ChartElement;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -42,7 +45,7 @@ final class MapTexts {
                 lines.add(assessment);
             }
         }
-        lines.add(MetroBundle.message("charts.map.tip.lines", AxisTicks.formatCount(item.lines())));
+        lines.add(MetroBundle.message("charts.map.tip.lines", NumberTexts.formatCount(item.lines())));
         return List.copyOf(lines);
     }
 
@@ -76,9 +79,9 @@ final class MapTexts {
     static @NotNull List<String> summary(@NotNull ChartData data, @NotNull MapGroup root, int missing) {
         final List<String> lines = new ArrayList<>(3);
         lines.add(MetroBundle.message("charts.map.summary", ChartTexts.elements(data.metric().getLevel()),
-                AxisTicks.formatCount(root.allItems().size()), AxisTicks.formatCount(root.lines())));
+                NumberTexts.formatCount(root.allItems().size()), NumberTexts.formatCount(root.lines())));
         if (missing > 0) {
-            lines.add(MetroBundle.message("charts.map.missing", AxisTicks.formatCount(missing)));
+            lines.add(MetroBundle.message("charts.map.missing", NumberTexts.formatCount(missing)));
         }
         lines.add(MetroBundle.message("charts.map.hint"));
         return List.copyOf(lines);
@@ -90,14 +93,14 @@ final class MapTexts {
 
     static @NotNull @Nls String accessibleDescription(@NotNull ChartData data, @NotNull MapGroup root) {
         final List<MapItem> items = root.allItems();
-        final String count = AxisTicks.formatCount(items.size());
+        final String count = NumberTexts.formatCount(items.size());
         if (!data.hasThresholds()) {
             return MetroBundle.message("charts.map.accessible.plain", count);
         }
         final long errors = items.stream().filter(item -> item.fill() == MapFill.ERROR).count();
         final long warnings = items.stream().filter(item -> item.fill() == MapFill.WARNING).count();
-        return MetroBundle.message("charts.map.accessible.zones", count, AxisTicks.formatCount(errors),
-                AxisTicks.formatCount(warnings));
+        return MetroBundle.message("charts.map.accessible.zones", count, NumberTexts.formatCount(errors),
+                NumberTexts.formatCount(warnings));
     }
 
     /// @return the name of the group, with its qualifier if it has one; a text for the default package

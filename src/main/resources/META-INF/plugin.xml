@@ -1,4 +1,4 @@
-<idea-plugin xmlns:xi="http://www.w3.org/2001/XInclude">
+<idea-plugin>
     <id>stau.metro</id>
 
     <name>Stau Metro</name>
@@ -22,19 +22,28 @@
             <li>Export of the results to CSV and XML.</li>
             <li>Help texts for every metric, available in English and Spanish.</li>
         </ul>
-        <p>Requires IntelliJ IDEA (the charts module is not available in other IDEs).</p>
+        <p>Works in IntelliJ IDEA, Android Studio and the other IDEs with Java support. The charts need the charts
+        module of IntelliJ IDEA: in other IDEs, or with the Charts plugin disabled, everything else works and the
+        Charts... item is not shown.</p>
     ]]></description>
 
     <resource-bundle>messages.MetroBundle</resource-bundle>
 
     <depends>com.intellij.java</depends>
     <depends optional="true" config-file="stau.metro-kotlin.xml">org.jetbrains.kotlin</depends>
-    <!-- The charts dependency differs per platform line: src/main/resources-262 or -263 (build.gradle.kts) -->
-    <xi:include href="/META-INF/stau.metro-charts.xml" xpointer="xpointer(/idea-plugin/*)"/>
+
+    <!-- The charts (package stau.metro.ui.charts) are optional content modules, loaded only with the charts module of
+         the IDE: the platform module intellij.charts in 2026.2, the module intellij.charts.shared of the Charts plugin
+         from 2026.3 on. At most one of them loads; with neither, the plugin works without charts. -->
+    <content>
+        <module name="stau.metro.charts.platform"/>
+        <module name="stau.metro.charts.plugin"/>
+    </content>
 
     <extensionPoints>
         <extensionPoint name="metricProvider" interface="stau.metro.core.MetricProvider" dynamic="true"/>
         <extensionPoint name="languageSupport" interface="stau.metro.core.LanguageSupport" dynamic="true"/>
+        <extensionPoint name="chartsProvider" interface="stau.metro.ui.results.ChartsProvider" dynamic="true"/>
     </extensionPoints>
 
     <extensions defaultExtensionNs="com.intellij">

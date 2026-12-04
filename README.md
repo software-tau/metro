@@ -2,9 +2,9 @@
 
 [![CI](https://github.com/software-tau/metro/actions/workflows/ci.yml/badge.svg)](https://github.com/software-tau/metro/actions/workflows/ci.yml)
 
-Stau Metro is an IntelliJ IDEA plugin that computes code complexity metrics and statistics for Java and Kotlin
-projects. Choose **Code | Calculate Metrics...** (also in the context menu of the Project view and in the Stau Metro
-tool window) to measure the whole project or a chosen scope.
+Stau Metro is a plugin for IntelliJ IDEA and Android Studio that computes code complexity metrics and statistics
+for Java and Kotlin projects. Choose **Code | Calculate Metrics...** (also in the context menu of the Project view and in
+the Stau Metro tool window) to measure the whole project or a chosen scope.
 
 - Hundreds of metrics for methods, classes, interfaces, packages, modules and the project: size, complexity,
   coupling, cohesion, inheritance, documentation and more. Kotlin is measured by every metric that
@@ -20,7 +20,7 @@ tool window) to measure the whole project or a chosen scope.
 - Reference thresholds from a metrics catalog, which you can inherit, customize or switch off per metric in your own
   profiles. Several prebuilt profiles are included.
 - Charts: distribution, cumulative distribution, concentration, changes since a snapshot, and a map of
-  the code sized by its lines and coloured by the metric.
+  the code sized by its lines and coloured by the metric (IntelliJ IDEA only).
 - Export of the results to CSV and XML.
 - Keyboard shortcuts, the chord Ctrl+Alt+Shift+9 (Command+Option+Shift+9 on macOS) and then `C` to calculate, `R` to
   recalculate, `D` to recalculate and compare, `S` to compare with a snapshot and `E` to export; they can be changed in
@@ -29,15 +29,18 @@ tool window) to measure the whole project or a chosen scope.
 
 ## Requirements
 
-- IntelliJ IDEA 2026.2 or later (the charts module is not available in other IDEs).
+- IntelliJ IDEA 2026.2 or later, or another IDE with Java support from 2026.2 on, such as Android Studio. The charts
+  need the charts module of IntelliJ IDEA (the Charts plugin from 2026.3 on): without it everything else works and
+  the column menu of the results has no Charts... item.
 - JDK 25 to build. Gradle downloads it through the foojay resolver when no local JDK matches.
 
 ## Building and testing
 
 ```sh
-./gradlew buildPlugin                 # plugin for the 2026.2 line (262)
-./gradlew buildPlugin -PplatformLine=263   # plugin for 2026.3 and later
+./gradlew buildPlugin                 # plugin for 2026.2 and later, built against 2026.2 (262)
+./gradlew buildPlugin -PplatformLine=263   # the same plugin, built and tested against 2026.3
 ./gradlew test                        # unit and platform tests
+./gradlew verifyPlugin                # Plugin Verifier on IntelliJ IDEA and Android Studio from 2026.2 on
 ./gradlew runIde                      # sandbox IDE with the plugin installed
 ```
 
@@ -55,6 +58,8 @@ Other tasks:
   of Guava, Commons Math and Commons Collections; `-PbenchmarkJfr=<file>` also records a JFR session.
 - `./gradlew test -Pbenchmark=true --tests stau.metro.bench.ReachableCountBenchmark` times the transitive
   dependency counts over a synthetic graph of 20,000 classes, against the breadth-first walk they replaced.
+- `tools/charts-off/run-without-charts.sh` starts the sandbox IDE with the Charts plugin disabled (see
+  `tools/charts-off/README.md`).
 
 ## License
 

@@ -14,8 +14,6 @@ import stau.metro.run.MetricsRun;
 import stau.metro.settings.MetricDisplaySpecification;
 import stau.metro.testutil.Profiles;
 import stau.metro.thresholds.Severity;
-import stau.metro.ui.charts.ChartData;
-import stau.metro.ui.charts.ChartElement;
 
 import javax.swing.*;
 import java.util.HashMap;

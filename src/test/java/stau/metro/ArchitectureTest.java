@@ -1,21 +1,27 @@
 package stau.metro;
 
 import junit.framework.TestCase;
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.Node;
+import org.w3c.dom.NodeList;
 
+import javax.xml.parsers.DocumentBuilderFactory;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
- * Structural rules of the package layout, checked on the source tree (no libraries): the Kotlin integration is
- * isolated, the plugin descriptors only name classes that exist, the forms are bound to their classes and the old
- * packages are gone.
+ * Structural rules of the package layout, checked on the source tree (no libraries): the Kotlin integration and the
+ * charts are isolated, the charts are optional content modules, the plugin descriptors only name classes that exist,
+ * the forms are bound to their classes and the old packages are gone.
  */
 public class ArchitectureTest extends TestCase {
 
@@ -23,10 +29,21 @@ public class ArchitectureTest extends TestCase {
     private static final Path TEST_JAVA = Path.of("src/test/java");
     private static final Path ROOT = Path.of("stau/metro");
     private static final String KOTLIN_PACKAGE_DIR = "stau/metro/metrics/kotlin/";
+    private static final String CHARTS_PACKAGE = "stau.metro.ui.charts";
+    private static final String CHARTS_PACKAGE_DIR = "stau/metro/ui/charts/";
+    // The charts module of the IDE and lets-plot, which it bundles
+    private static final List<String> CHARTS_LIBRARIES = List.of("com.intellij.charts", "org.jetbrains.letsPlot");
+    private static final String CHARTS_LIBRARY_USER = CHARTS_PACKAGE_DIR + "PlotRenderer.java";
+    private static final Path RESOURCES = Path.of("src/main/resources");
+    private static final Path PLUGIN_XML = RESOURCES.resolve("META-INF/plugin.xml");
+    private static final Path KOTLIN_XML = RESOURCES.resolve("META-INF/stau.metro-kotlin.xml");
+    // One for each place the charts module of the IDE has been: a platform module, then a module of a plugin
+    private static final Set<String> CHARTS_MODULES = Set.of("stau.metro.charts.platform", "stau.metro.charts.plugin");
     private static final Pattern DESCRIPTOR_CLASS = Pattern.compile(
             "(?<![\\w-])(?:implementation|instance|factoryClass|class|interface)=\"(stau\\.metro\\.[^\"]+)\"");
     private static final Pattern PACKAGE_DECLARATION = Pattern.compile("^package\\s+([\\w.]+)\\s*;", Pattern.MULTILINE);
     private static final Pattern BIND_TO_CLASS = Pattern.compile("bind-to-class=\"([^\"]+)\"");
+    private static final Pattern XINCLUDE = Pattern.compile("<(\\w+:)?include\\b");
 
     public void testOnlyKotlinPackageTouchesKotlin() throws IOException {
         final List<String> offenders = new ArrayList<>();
@@ -41,12 +58,109 @@ public class ArchitectureTest extends TestCase {
         assertTrue("Only stau.metro.metrics.kotlin may use the Kotlin plugin: " + offenders, offenders.isEmpty());
     }
 
+    // Without the charts module of the IDE the main class loader must never need a class of the charts
+    public void testOnlyTheChartsPackageTouchesTheCharts() throws IOException {
+        final List<String> offenders = new ArrayList<>();
+        for (final Path file : files(MAIN_JAVA, ".java")) {
+            final String path = MAIN_JAVA.relativize(file).toString().replace('\\', '/');
+            final String text = Files.readString(file, StandardCharsets.UTF_8);
+            final boolean charts = path.startsWith(CHARTS_PACKAGE_DIR);
+            if (!charts && text.contains(CHARTS_PACKAGE)) {
+                offenders.add(path + " uses " + CHARTS_PACKAGE);
+            }
+            for (final String library : CHARTS_LIBRARIES) {
+                if (text.contains(library) && !path.equals(CHARTS_LIBRARY_USER)) {
+                    offenders.add(path + " uses " + library);
+                }
+            }
+        }
+        assertTrue("Only " + CHARTS_PACKAGE + " may use the charts, and only PlotRenderer the charts module and "
+                + "lets-plot: " + offenders, offenders.isEmpty());
+    }
+
+    // The plugin itself does not depend on the charts: they are optional content modules, and the descriptors that
+    // always load name none of their classes
+    public void testTheChartsAreOptionalContentModules() throws Exception {
+        final Element plugin = parse(PLUGIN_XML);
+        final List<String> problems = new ArrayList<>();
+        for (final Element depends : children(plugin, "depends")) {
+            if (depends.getTextContent().contains("charts")) {
+                problems.add("plugin.xml depends on " + depends.getTextContent());
+            }
+        }
+        for (final Element dependencies : children(plugin, "dependencies")) {
+            if (hasAttributeContaining(dependencies, "charts")) {
+                problems.add("plugin.xml has a dependency on the charts");
+            }
+        }
+        if (XINCLUDE.matcher(Files.readString(PLUGIN_XML, StandardCharsets.UTF_8)).find()) {
+            problems.add("plugin.xml includes another descriptor");
+        }
+        final List<String> modules = new ArrayList<>();
+        for (final Element content : children(plugin, "content")) {
+            for (final Element module : children(content, "module")) {
+                final String name = module.getAttribute("name");
+                modules.add(name);
+                final String loading = module.getAttribute("loading");
+                if (!loading.isEmpty() && !loading.equals("optional")) {
+                    problems.add(name + " is loaded " + loading);
+                }
+                problems.addAll(chartsModuleProblems(name));
+            }
+        }
+        for (final Path descriptor : List.of(PLUGIN_XML, KOTLIN_XML)) {
+            final Matcher matcher = DESCRIPTOR_CLASS.matcher(Files.readString(descriptor, StandardCharsets.UTF_8));
+            while (matcher.find()) {
+                if (matcher.group(1).startsWith(CHARTS_PACKAGE + ".")) {
+                    problems.add(descriptor + " names " + matcher.group(1));
+                }
+            }
+        }
+        assertEquals(CHARTS_MODULES, Set.copyOf(modules));
+        assertEquals("a content module declared twice", CHARTS_MODULES.size(), modules.size());
+        assertTrue("The charts must be optional content modules: " + problems, problems.isEmpty());
+    }
+
+    // The descriptor of a charts module: the charts package, a dependency on the charts module of the IDE, and only
+    // classes of the charts
+    private static List<String> chartsModuleProblems(final String name) throws Exception {
+        final Path file = RESOURCES.resolve(name + ".xml");
+        if (!Files.exists(file)) return List.of("no descriptor " + file);
+        final List<String> problems = new ArrayList<>();
+        final Element module = parse(file);
+        if (!CHARTS_PACKAGE.equals(module.getAttribute("package"))) {
+            problems.add(name + " is not the charts package");
+        }
+        final List<String> dependencies = new ArrayList<>();
+        for (final Element element : children(module, "dependencies")) {
+            for (final Element dependency : children(element, "module")) {
+                dependencies.add(dependency.getAttribute("name"));
+            }
+            if (!children(element, "plugin").isEmpty()) {
+                problems.add(name + " depends on a plugin");
+            }
+        }
+        if (dependencies.size() != 1 || !dependencies.get(0).startsWith("intellij.charts")) {
+            problems.add(name + " depends on " + dependencies + ", not on one charts module");
+        }
+        final Matcher matcher = DESCRIPTOR_CLASS.matcher(Files.readString(file, StandardCharsets.UTF_8));
+        while (matcher.find()) {
+            if (!matcher.group(1).startsWith(CHARTS_PACKAGE + ".")) {
+                problems.add(name + " names " + matcher.group(1));
+            }
+        }
+        return problems;
+    }
+
     public void testDescriptorClassesExist() throws Exception {
         final List<String> missing = new ArrayList<>();
         int found = 0;
-        for (final String descriptor : List.of("src/main/resources/META-INF/plugin.xml",
-                "src/main/resources/META-INF/stau.metro-kotlin.xml")) {
-            final Matcher matcher = DESCRIPTOR_CLASS.matcher(Files.readString(Path.of(descriptor)));
+        final List<Path> descriptors = new ArrayList<>(List.of(PLUGIN_XML, KOTLIN_XML));
+        for (final String module : CHARTS_MODULES) {
+            descriptors.add(RESOURCES.resolve(module + ".xml"));
+        }
+        for (final Path descriptor : descriptors) {
+            final Matcher matcher = DESCRIPTOR_CLASS.matcher(Files.readString(descriptor));
             while (matcher.find()) {
                 found++;
                 try {
@@ -94,6 +208,31 @@ public class ArchitectureTest extends TestCase {
             }
         }
         assertTrue("Legacy or badly named packages: " + problems, problems.isEmpty());
+    }
+
+    private static Element parse(final Path descriptor) throws Exception {
+        final Document document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(descriptor.toFile());
+        return document.getDocumentElement();
+    }
+
+    private static List<Element> children(final Element parent, final String name) {
+        final List<Element> children = new ArrayList<>();
+        final NodeList nodes = parent.getChildNodes();
+        for (int i = 0; i < nodes.getLength(); i++) {
+            if (nodes.item(i) instanceof Element child && child.getTagName().equals(name)) children.add(child);
+        }
+        return children;
+    }
+
+    private static boolean hasAttributeContaining(final Element element, final String text) {
+        final NodeList nodes = element.getElementsByTagName("*");
+        for (int i = 0; i < nodes.getLength(); i++) {
+            final Node node = nodes.item(i);
+            for (int a = 0; a < node.getAttributes().getLength(); a++) {
+                if (node.getAttributes().item(a).getNodeValue().contains(text)) return true;
+            }
+        }
+        return false;
     }
 
     private static List<Path> files(final Path base, final String extension) throws IOException {

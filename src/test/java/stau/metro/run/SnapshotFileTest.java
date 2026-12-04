@@ -110,7 +110,7 @@ public class SnapshotFileTest extends BasePlatformTestCase {
 
         SnapshotFile.write(run, file.getPath());
 
-        // build.gradle.kts passes the project version (e.g. 1.0-SNAPSHOT-262) to the tests
+        // build.gradle.kts passes the project version (e.g. 0.1.1) to the tests
         assertEquals(System.getProperty("stau.plugin.version"),
                 JDOMUtil.load(file.toPath()).getAttributeValue("version"));
     }

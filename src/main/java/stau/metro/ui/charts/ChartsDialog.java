@@ -17,6 +17,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.i18n.LevelNames;
 import stau.metro.i18n.MetroBundle;
+import stau.metro.i18n.NumberTexts;
+import stau.metro.ui.results.ChartData;
 
 import javax.swing.*;
 import java.awt.*;
@@ -81,15 +83,15 @@ public final class ChartsDialog extends DialogWrapper {
     }
 
     private String createContextLine() {
-        final String total = AxisTicks.formatCount(data.elements().size());
+        final String total = NumberTexts.formatCount(data.elements().size());
         final int missing = data.missingCount();
         final String line = missing == 0
                 ? MetroBundle.message("charts.context", total)
-                : MetroBundle.message("charts.context.missing", total, AxisTicks.formatCount(missing));
+                : MetroBundle.message("charts.context.missing", total, NumberTexts.formatCount(missing));
         return data.outOfScale() == 0
                 ? line
                 : MetroBundle.message("charts.context.out.of.scale", line,
-                AxisTicks.formatCount(data.outOfScale()));
+                NumberTexts.formatCount(data.outOfScale()));
     }
 
     @Override

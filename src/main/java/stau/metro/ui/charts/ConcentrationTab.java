@@ -4,6 +4,8 @@ import com.intellij.openapi.Disposable;
 import com.intellij.ui.ScrollPaneFactory;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.i18n.MetroBundle;
+import stau.metro.i18n.NumberTexts;
+import stau.metro.ui.results.ChartData;
 
 import javax.swing.*;
 import java.util.ArrayList;
@@ -37,14 +39,14 @@ final class ConcentrationTab implements ChartTab {
             return ChartTab.message(concentration.valuedCount() == 0
                     ? MetroBundle.message("charts.empty")
                     : MetroBundle.message("charts.concentration.all.zero",
-                            AxisTicks.formatCount(concentration.valuedCount())));
+                            NumberTexts.formatCount(concentration.valuedCount())));
         }
         final List<RankingRow> rows = new ArrayList<>(concentration.rows().size());
         final Map<String, String> shown = data.shownNames();
         for (Concentration.Row row : concentration.rows()) {
             rows.add(new RankingRow(row.name(), shown.getOrDefault(row.name(), row.name()), row.value(), row.zone(),
-                    List.of(AxisTicks.format(row.value(), false),
-                    AxisTicks.format(row.share(), true), AxisTicks.format(row.cumulative(), true))));
+                    List.of(NumberTexts.format(row.value(), false),
+                    NumberTexts.format(row.share(), true), NumberTexts.format(row.cumulative(), true))));
         }
         final RankingTable table = new RankingTable(ChartTexts.elements(data.metric().getLevel()),
                 List.of(MetroBundle.message("charts.column.value"),
@@ -61,12 +63,12 @@ final class ConcentrationTab implements ChartTab {
         final int half = concentration.elementsFor(0.5);
         final int most = concentration.elementsFor(0.8);
         final List<String> lines = new ArrayList<>(2);
-        lines.add(MetroBundle.message("charts.concentration.summary", AxisTicks.formatCount(half),
-                AxisTicks.formatCount(valued), AxisTicks.format((double) half / valued, true),
-                AxisTicks.formatCount(most), AxisTicks.format((double) most / valued, true), half, most));
+        lines.add(MetroBundle.message("charts.concentration.summary", NumberTexts.formatCount(half),
+                NumberTexts.formatCount(valued), NumberTexts.format((double) half / valued, true),
+                NumberTexts.formatCount(most), NumberTexts.format((double) most / valued, true), half, most));
         if (concentration.zeroCount() > 0) {
             lines.add(MetroBundle.message("charts.concentration.zeros",
-                    AxisTicks.formatCount(concentration.zeroCount())));
+                    NumberTexts.formatCount(concentration.zeroCount())));
         }
         return lines;
     }

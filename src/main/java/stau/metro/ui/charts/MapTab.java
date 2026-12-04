@@ -12,6 +12,8 @@ import com.intellij.util.concurrency.AppExecutorUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.i18n.MetroBundle;
+import stau.metro.ui.results.ChartData;
+import stau.metro.ui.results.ChartElement;
 
 import javax.swing.*;
 import java.awt.*;

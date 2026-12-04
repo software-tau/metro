@@ -3,6 +3,8 @@ package stau.metro.ui.charts;
 import com.intellij.openapi.Disposable;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.i18n.MetroBundle;
+import stau.metro.i18n.NumberTexts;
+import stau.metro.ui.results.ChartData;
 
 import javax.swing.*;
 import java.util.List;
@@ -35,13 +37,13 @@ final class DistributionTab implements ChartTab {
 
     @NotNull List<String> summary() {
         final String elements = ChartTexts.elements(data.metric().getLevel());
-        final String count = AxisTicks.formatCount(data.valued().size());
+        final String count = NumberTexts.formatCount(data.valued().size());
         if (!data.hasThresholds()) {
             return List.of(MetroBundle.message("charts.distribution.summary", elements, count));
         }
-        final ZoneCounts zones = data.currentZones();
+        final ZoneCounts zones = ZoneCounts.current(data);
         return List.of(MetroBundle.message("charts.distribution.summary.zones", elements, count,
-                AxisTicks.formatCount(zones.ok()), AxisTicks.formatCount(zones.warning()),
-                AxisTicks.formatCount(zones.error())));
+                NumberTexts.formatCount(zones.ok()), NumberTexts.formatCount(zones.warning()),
+                NumberTexts.formatCount(zones.error())));
     }
 }

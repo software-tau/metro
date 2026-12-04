@@ -18,27 +18,29 @@ import org.jetbrains.annotations.Nullable;
 import stau.metro.core.Metric;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.run.MetricsResult;
-import stau.metro.ui.charts.ChartData;
-import stau.metro.ui.charts.ChartKind;
-import stau.metro.ui.charts.ChartsDialog;
 
 import javax.swing.*;
 import java.util.function.Function;
 
+/**
+ * Opens the charts of the selected column, through the {@link ChartsProvider} of the IDE.
+ */
 class ShowChartsAction extends DumbAwareAction {
 
     private final Project project;
     private final JTable table;
+    private final ChartsProvider charts;
 
-    ShowChartsAction(Project project, JTable table) {
+    ShowChartsAction(@NotNull Project project, @NotNull JTable table, @NotNull ChartsProvider charts) {
         super(MetroBundle.message("charts.action"));
         this.project = project;
         this.table = table;
+        this.charts = charts;
     }
 
-    static boolean isAvailable(@NotNull MetricTableModel model, int modelColumn) {
+    static boolean isAvailable(@NotNull ChartsProvider charts, @NotNull MetricTableModel model, int modelColumn) {
         final Metric metric = model.getMetricForColumn(modelColumn).getMetric();
-        return !ChartKind.available(metric, model.hasSnapshotFor(metric)).isEmpty();
+        return charts.hasCharts(metric, model.hasSnapshotFor(metric));
     }
 
     @Override
@@ -51,7 +53,7 @@ class ShowChartsAction extends DumbAwareAction {
         final MetricTableModel model = (MetricTableModel) table.getModel();
         final int modelColumn = table.convertColumnIndexToModel(table.getSelectedColumn());
         final ChartData data = ChartDataCollector.collect(model, modelColumn);
-        final ChartsDialog dialog = new ChartsDialog(project, data, element -> navigate(project, table, element),
+        final DialogWrapper dialog = charts.createDialog(project, data, element -> navigate(project, table, element),
                 pointersOf(model));
         closeWithResultsTab(project, table, dialog);
         dialog.show();
@@ -85,7 +87,7 @@ class ShowChartsAction extends DumbAwareAction {
     /**
      * Closes the dialog when the results tab of its table is closed: its elements are no longer anywhere.
      */
-    static void closeWithResultsTab(@NotNull Project project, @NotNull JTable table, @NotNull ChartsDialog dialog) {
+    static void closeWithResultsTab(@NotNull Project project, @NotNull JTable table, @NotNull DialogWrapper dialog) {
         final ToolWindow toolWindow = resultsToolWindow(project);
         final Content content = toolWindow == null ? null : resultsTabOf(toolWindow, table);
         if (content == null) {

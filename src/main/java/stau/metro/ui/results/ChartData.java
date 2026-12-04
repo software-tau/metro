@@ -1,4 +1,4 @@
-package stau.metro.ui.charts;
+package stau.metro.ui.results;
 
 import org.jetbrains.annotations.NotNull;
 import stau.metro.catalog.Direction;
@@ -11,7 +11,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Snapshot of one column of the results table, taken when the charts dialog opens.
+ * Snapshot of one column of the results table, taken when the charts dialog opens: what the results give to the
+ * charts ({@link ChartsProvider}).
  *
  * @param direction  {@link Direction#NEUTRAL} for metrics without a concept in the catalog
  * @param limits     effective thresholds of the metric in the selected profile; empty when it has none
@@ -53,9 +54,5 @@ public record ChartData(@NotNull Metric metric, @NotNull Direction direction, @N
 
     public int missingCount() {
         return elements.size() - valued().size() - outOfScale;
-    }
-
-    public @NotNull ZoneCounts currentZones() {
-        return ZoneCounts.of(valued().stream().map(ChartElement::currentZone).toList());
     }
 }

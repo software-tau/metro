@@ -15,8 +15,8 @@ import java.awt.*;
 
 /**
  * The menu of a column of a results table, from the header or a cell, with the mouse or with Show Context Menu on the
- * lead cell. Charts... and Learn More... need a metric column; the sort items, and Worst First, are on every column,
- * so that the keyboard can sort too.
+ * lead cell. Charts... and Learn More... need a metric column, and Charts... an IDE with charts
+ * ({@link ChartsProvider}); the sort items, and Worst First, are on every column, so that the keyboard can sort too.
  */
 final class ColumnMenu {
     private ColumnMenu() {
@@ -31,8 +31,9 @@ final class ColumnMenu {
         final int modelColumn = table.convertColumnIndexToModel(viewColumn);
         final DefaultActionGroup menu = new DefaultActionGroup();
         if (!model.isElementColumn(modelColumn)) {
-            if (ShowChartsAction.isAvailable(model, modelColumn)) {
-                menu.add(new ShowChartsAction(project, table));
+            final ChartsProvider charts = ChartsProvider.getInstance();
+            if (charts != null && ShowChartsAction.isAvailable(charts, model, modelColumn)) {
+                menu.add(new ShowChartsAction(project, table, charts));
             }
             menu.add(new ShowExplanationAction(project, table));
             if (menu.getChildrenCount() > 0) {

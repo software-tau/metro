@@ -40,8 +40,6 @@ public class AxisTicksTest extends TestCase {
         final AxisTicks.Ticks ticks = in(Locale.ENGLISH, () -> AxisTicks.of(0, 1, 2, false, true));
 
         assertEquals(List.of("0%", "50%", "100%"), ticks.labels());
-        assertEquals("12.5%", in(Locale.ENGLISH, () -> AxisTicks.format(0.125, true)));
-        assertEquals("12,5%", in(StauLocale.SPANISH, () -> AxisTicks.format(0.125, true)));
     }
 
     public void testTicksUseEnoughDigitsForTheStep() {
@@ -58,15 +56,5 @@ public class AxisTicksTest extends TestCase {
 
     public void testSingleValue() {
         assertEquals(List.of(7.0), in(Locale.ENGLISH, () -> AxisTicks.of(7, 7, 8, true, false)).values());
-    }
-
-    public void testGroupingAndDeltas() {
-        assertEquals("12,345", in(Locale.ENGLISH, () -> AxisTicks.format(12345, false)));
-        assertEquals("12.345", in(StauLocale.SPANISH, () -> AxisTicks.format(12345, false)));
-        assertEquals("+3", in(Locale.ENGLISH, () -> AxisTicks.formatDelta(3, false)));
-        assertEquals("-2.5", in(Locale.ENGLISH, () -> AxisTicks.formatDelta(-2.5, false)));
-        assertEquals("-2,5", in(StauLocale.SPANISH, () -> AxisTicks.formatDelta(-2.5, false)));
-        assertEquals("+5 pp", in(Locale.ENGLISH, () -> AxisTicks.formatDelta(0.05, true)));
-        assertEquals("0", in(Locale.ENGLISH, () -> AxisTicks.formatDelta(0, false)));
     }
 }

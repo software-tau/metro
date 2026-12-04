@@ -8,6 +8,8 @@ import stau.metro.profile.Side;
 import stau.metro.profile.ThresholdLevel;
 import stau.metro.thresholds.Limit;
 import stau.metro.thresholds.Source;
+import stau.metro.ui.results.ChartData;
+import stau.metro.ui.results.ChartElement;
 
 import java.util.List;
 import java.util.Locale;

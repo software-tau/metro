@@ -4,6 +4,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.profile.Side;
 import stau.metro.thresholds.Limit;
+import stau.metro.ui.results.ChartElement;
 
 import java.util.ArrayList;
 import java.util.List;

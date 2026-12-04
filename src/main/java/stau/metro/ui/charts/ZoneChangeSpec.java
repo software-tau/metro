@@ -2,7 +2,9 @@ package stau.metro.ui.charts;
 
 import org.jetbrains.annotations.NotNull;
 import stau.metro.i18n.MetroBundle;
+import stau.metro.i18n.NumberTexts;
 import stau.metro.thresholds.Severity;
+import stau.metro.ui.results.ChartData;
 
 import java.util.List;
 import java.util.Map;
@@ -48,9 +50,9 @@ final class ZoneChangeSpec {
                 zone.add(severity.name());
                 periodKey.add(period.key());
                 count.add(value);
-                label.add(AxisTicks.formatCount(value));
+                label.add(NumberTexts.formatCount(value));
                 tip.add(MetroBundle.message("charts.changes.tip", ChartTexts.zone(severity), period.text(),
-                        AxisTicks.formatCount(value)));
+                        NumberTexts.formatCount(value)));
                 top = Math.max(top, value);
             }
         }

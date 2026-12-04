@@ -13,9 +13,9 @@ import stau.metro.hotspots.HotSpotGroup;
 import stau.metro.hotspots.HotSpotReport;
 import stau.metro.i18n.LevelNames;
 import stau.metro.i18n.MetroBundle;
+import stau.metro.i18n.NumberTexts;
 import stau.metro.profile.Side;
 import stau.metro.thresholds.Severity;
-import stau.metro.ui.charts.AxisTicks;
 import stau.metro.i18n.MetricValueFormat;
 import stau.metro.run.MetricsRun;
 
@@ -44,7 +44,7 @@ final class HotSpotTexts {
         final String count = methodCount(methods);
         final long errors = methods.stream().filter(method -> method.severity() == Severity.ERROR).count();
         return errors == 0 ? count : MetroBundle.message("summary.joined", count,
-                MetroBundle.message("summary.group.errors", AxisTicks.formatCount(errors)));
+                MetroBundle.message("summary.group.errors", NumberTexts.formatCount(errors)));
     }
 
     /** The crossings of the element and, with methods, their count; for a context row, methods(…) alone */
@@ -61,11 +61,11 @@ final class HotSpotTexts {
     /** "p.Util, collapsed, methods beyond thresholds: 2" */
     static @NotNull @Nls String groupName(@NotNull String name, boolean expanded, int methods) {
         return MetroBundle.message(expanded ? "summary.group.expanded" : "summary.group.collapsed", name,
-                MetroBundle.message("summary.group.methods", AxisTicks.formatCount(methods)));
+                MetroBundle.message("summary.group.methods", NumberTexts.formatCount(methods)));
     }
 
     private static String methodCount(List<HotSpot> methods) {
-        return MetroBundle.message("summary.group.methods", AxisTicks.formatCount(methods.size()));
+        return MetroBundle.message("summary.group.methods", NumberTexts.formatCount(methods.size()));
     }
 
     static @NotNull @Nls String crossing(@NotNull Crossing crossing) {
@@ -83,13 +83,13 @@ final class HotSpotTexts {
             return MetroBundle.message("summary.infinity");
         }
         final String sign = crossing.limit().side() == Side.ABOVE ? "+" : "-";
-        return sign + AxisTicks.format(Math.abs(excess), crossing.limit().value() != 0);
+        return sign + NumberTexts.format(Math.abs(excess), crossing.limit().value() != 0);
     }
 
     static @NotNull @Nls String globalLine(@NotNull HotSpotReport report) {
-        final String hotSpots = AxisTicks.formatCount(report.hotSpots().size());
-        final String elements = AxisTicks.formatCount(report.elementCount());
-        final String errors = AxisTicks.formatCount(report.errorCount());
+        final String hotSpots = NumberTexts.formatCount(report.hotSpots().size());
+        final String elements = NumberTexts.formatCount(report.elementCount());
+        final String errors = NumberTexts.formatCount(report.errorCount());
         final String line = MetroBundle.message("summary.global", hotSpots, elements, errors);
         return withResolved(line, report, report.hasSnapshot());
     }
@@ -109,7 +109,7 @@ final class HotSpotTexts {
     }
 
     static @NotNull @Nls String noHotSpots(@NotNull HotSpotReport report) {
-        final String elements = AxisTicks.formatCount(report.elementCount());
+        final String elements = NumberTexts.formatCount(report.elementCount());
         final String line = MetroBundle.message("summary.no.hot.spots", elements);
         return withResolved(line, report, report.hasSnapshot() && report.resolvedCount() > 0);
     }
@@ -119,19 +119,19 @@ final class HotSpotTexts {
     }
 
     static @NotNull @Nls String notMeasured(@NotNull HotSpotReport report) {
-        final String elements = AxisTicks.formatCount(report.elementCount());
+        final String elements = NumberTexts.formatCount(report.elementCount());
         return MetroBundle.message("summary.not.measured", elements);
     }
 
     static @NotNull @Nls String notCalculated(@NotNull HotSpotReport report) {
-        final String elements = AxisTicks.formatCount(report.elementCount());
+        final String elements = NumberTexts.formatCount(report.elementCount());
         return MetroBundle.message("summary.not.calculated", elements);
     }
 
     private static String withResolved(String line, HotSpotReport report, boolean show) {
         return show
                 ? MetroBundle.message("summary.joined", line, MetroBundle.message(
-                "summary.resolved", AxisTicks.formatCount(report.resolvedCount())))
+                "summary.resolved", NumberTexts.formatCount(report.resolvedCount())))
                 : line;
     }
 

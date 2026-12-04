@@ -3,6 +3,7 @@ package stau.metro.ui.results;
 import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.actionSystem.DefaultActionGroup;
 import com.intellij.openapi.actionSystem.Separator;
+import com.intellij.testFramework.ExtensionTestUtil;
 import com.intellij.testFramework.TestActionEvent;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 import com.intellij.util.ui.JBUI;
@@ -116,6 +117,16 @@ public class MetricTableMouseListenerTest extends BasePlatformTestCase {
         final DefaultActionGroup menu = ColumnMenu.create(getProject(), table, 0);
         assertEquals(List.of("Charts...", "Explain This Metric", "Sort Ascending", "Sort Descending", "Worst First"),
                 texts(menu));
+    }
+
+    // In an IDE without the charts module (Android Studio, or the Charts plugin disabled) no charts provider loads
+    public void testMenuOfAMetricColumnWithoutCharts() {
+        ExtensionTestUtil.maskExtensions(ChartsProvider.EP_NAME, List.of(), getTestRootDisposable());
+
+        final DefaultActionGroup menu = ColumnMenu.create(getProject(), table, 0);
+
+        assertEquals(List.of("Explain This Metric", "Sort Ascending", "Sort Descending", "Worst First"), texts(menu));
+        assertTrue(menu.getChildActionsOrStubs()[1] instanceof Separator);
     }
 
     public void testSortItemsSortByTheirColumn() {

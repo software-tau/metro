@@ -2,6 +2,7 @@ package stau.metro.ui.charts;
 
 import junit.framework.TestCase;
 import stau.metro.thresholds.Severity;
+import stau.metro.ui.results.ChartElement;
 
 import java.util.List;
 import java.util.Map;

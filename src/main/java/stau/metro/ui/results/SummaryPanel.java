@@ -18,7 +18,7 @@ import stau.metro.hotspots.HotSpotGroups;
 import stau.metro.hotspots.HotSpotReport;
 import stau.metro.i18n.LevelNames;
 import stau.metro.i18n.MetroBundle;
-import stau.metro.ui.charts.AxisTicks;
+import stau.metro.i18n.NumberTexts;
 
 import javax.accessibility.AccessibleContext;
 import javax.accessibility.AccessibleRole;
@@ -183,7 +183,7 @@ final class SummaryPanel {
             entry.getValue().setVisible(count != null);
             if (count != null) {
                 entry.getValue().setText(MetroBundle.message("summary.level.count",
-                        LevelNames.pluralName(entry.getKey()), AxisTicks.formatCount(count)));
+                        LevelNames.pluralName(entry.getKey()), NumberTexts.formatCount(count)));
             }
         }
         levelLinks.setVisible(counts.size() >= 2);

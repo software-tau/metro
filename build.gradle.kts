@@ -1,5 +1,7 @@
 import org.jetbrains.changelog.Changelog
+import org.jetbrains.intellij.platform.gradle.IntelliJPlatformType
 import org.jetbrains.intellij.platform.gradle.TestFrameworkType
+import org.jetbrains.intellij.platform.gradle.models.ProductRelease
 import org.jetbrains.intellij.platform.gradle.tasks.VerifyPluginTask
 
 plugins {
@@ -8,15 +10,16 @@ plugins {
     id("org.jetbrains.changelog") version "2.5.0"
 }
 
-// ./gradlew ... -PplatformLine=263 builds, tests and verifies the plugin for IntelliJ IDEA 2026.3 and later. The charts
-// module moved: a platform module (intellij.charts) in 262, a module of the com.intellij.platform.charts plugin in 263
+// One plugin for IntelliJ IDEA 2026.2 and later, and the other IDEs with Java support: the charts are optional content
+// modules (src/main/resources/stau.metro.charts.*.xml), one for each place the charts module of the IDE has been.
+// ./gradlew ... -PplatformLine=263 builds and tests the same plugin against IntelliJ IDEA 2026.3; the artifact to
+// publish is the default one, built against 2026.2, the lowest line it supports
 val platformLine = providers.gradleProperty("platformLine").getOrElse("262")
 require(platformLine == "262" || platformLine == "263") { "platformLine must be 262 or 263, not $platformLine" }
 
 group = "stau.metro"
-// One artifact per platform line, 0.1.0-262 and 0.1.0-263: Marketplace does not accept the same version twice
 val baseVersion = "0.1.1"
-version = "$baseVersion-$platformLine"
+version = baseVersion
 
 repositories {
     mavenCentral()
@@ -41,8 +44,6 @@ val pluginVersionResources = tasks.register("pluginVersionResources") {
 
 sourceSets {
     main {
-        // META-INF/stau.metro-charts.xml: the dependency on the charts module of this platform line
-        resources.srcDir("src/main/resources-$platformLine")
         resources.srcDir(pluginVersionResources)
     }
 }
@@ -71,6 +72,7 @@ dependencies {
 
         bundledPlugin("com.intellij.java")
         bundledPlugin("org.jetbrains.kotlin")
+        // The charts module, to compile and test the charts: a platform module in 2026.2, a plugin from 2026.3 on
         if (platformLine == "262") {
             bundledModule("intellij.charts")
         } else {
@@ -84,7 +86,7 @@ changelog {
     // The release tags are release/X.Y.Z, so the comparison links use that prefix
     versionPrefix = "release/"
     groups = listOf("Added", "Changed", "Fixed")
-    // patchChangelog names the released section after the base version, without the -262/-263 suffix
+    // patchChangelog names the released section after the plugin version, the same for every platform line
     version = baseVersion
 }
 
@@ -100,13 +102,8 @@ intellijPlatform {
             )
         }
         ideaVersion {
-            sinceBuild = platformLine
-            // 262 ends where the charts module moved; the 263 build has no upper bound
-            if (platformLine == "262") {
-                untilBuild = "262.*"
-            } else {
-                untilBuild = provider { null }
-            }
+            sinceBuild = "262"
+            untilBuild = provider { null }
         }
     }
 
@@ -136,7 +133,14 @@ intellijPlatform {
             VerifyPluginTask.FailureLevel.NOT_DYNAMIC,
         )
         ides {
+            // The latest IntelliJ IDEA of each line from 2026.2 on
             recommended()
+            // The latest Android Studio of each line from 2026.2 on, which has no charts module: the plugin must load
+            // there without its charts
+            select {
+                types = listOf(IntelliJPlatformType.AndroidStudio)
+                channels = listOf(ProductRelease.Channel.RELEASE, ProductRelease.Channel.PATCH)
+            }
         }
     }
 }

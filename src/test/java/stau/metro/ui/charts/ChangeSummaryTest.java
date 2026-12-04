@@ -3,6 +3,7 @@ package stau.metro.ui.charts;
 import junit.framework.TestCase;
 import stau.metro.catalog.Direction;
 import stau.metro.thresholds.Severity;
+import stau.metro.ui.results.ChartElement;
 
 import java.util.List;
 

@@ -2,7 +2,10 @@ package stau.metro.ui.charts;
 
 import org.jetbrains.annotations.NotNull;
 import stau.metro.i18n.MetroBundle;
+import stau.metro.i18n.NumberTexts;
 import stau.metro.thresholds.Severity;
+import stau.metro.ui.results.ChartData;
+import stau.metro.ui.results.ChartElement;
 
 import java.util.EnumSet;
 import java.util.List;
@@ -57,7 +60,7 @@ final class HistogramSpec {
             if (bin.total() > 0) {
                 countX.add((bin.lower() + bin.upper()) / 2);
                 countY.add((double) bin.total());
-                countLabel.add(AxisTicks.formatCount(bin.total()));
+                countLabel.add(NumberTexts.formatCount(bin.total()));
             }
             top = Math.max(top, bin.total());
         }
@@ -114,11 +117,11 @@ final class HistogramSpec {
     }
 
     private static String tip(String range, Severity zone, int count, int binTotal) {
-        final String total = AxisTicks.formatCount(binTotal);
+        final String total = NumberTexts.formatCount(binTotal);
         return zone == Severity.NONE
                 ? MetroBundle.message("charts.histogram.tip", range, total)
                 : MetroBundle.message("charts.histogram.tip.zone", range, total, ChartTexts.zone(zone),
-                AxisTicks.formatCount(count));
+                NumberTexts.formatCount(count));
     }
 
     /**
@@ -146,7 +149,7 @@ final class HistogramSpec {
         String label(Binning.Bin bin) {
             final double width = bin.upper() - bin.lower();
             if (bins.unitBins()) {
-                return AxisTicks.format((bin.lower() + bin.upper()) / 2, percent);
+                return NumberTexts.format((bin.lower() + bin.upper()) / 2, percent);
             }
             double lower = bin.lower();
             double upper = bin.upper();
@@ -164,8 +167,8 @@ final class HistogramSpec {
                 upper = Math.min(upper, max);
             }
             return lower >= upper
-                    ? AxisTicks.format(lower, percent, width)
-                    : AxisTicks.format(lower, percent, width) + "–" + AxisTicks.format(upper, percent, width);
+                    ? NumberTexts.format(lower, percent, width)
+                    : NumberTexts.format(lower, percent, width) + "–" + NumberTexts.format(upper, percent, width);
         }
     }
 }

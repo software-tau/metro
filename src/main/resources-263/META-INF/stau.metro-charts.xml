@@ -1,4 +1,0 @@
-<!-- Included by plugin.xml in the 263+ build: the charts are a module of the Charts plugin -->
-<idea-plugin>
-    <depends>com.intellij.platform.charts</depends>
-</idea-plugin>

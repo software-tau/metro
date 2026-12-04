@@ -5,6 +5,7 @@ import org.jetbrains.annotations.NotNull;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
 import stau.metro.i18n.MetroBundle;
+import stau.metro.i18n.NumberTexts;
 import stau.metro.profile.ThresholdLevel;
 import stau.metro.thresholds.Limit;
 import stau.metro.thresholds.Severity;
@@ -62,6 +63,6 @@ public final class ChartTexts {
                 ? MetroBundle.message("charts.source.reference")
                 : MetroBundle.message("charts.source.profile");
         return MetroBundle.message("charts.limit", level, limit.side().operator(),
-                AxisTicks.format(limit.value(), percent, limit.value()), source);
+                NumberTexts.format(limit.value(), percent, limit.value()), source);
     }
 }

@@ -2,6 +2,8 @@ package stau.metro.ui.charts;
 
 import org.jetbrains.annotations.NotNull;
 import stau.metro.thresholds.Severity;
+import stau.metro.ui.results.ChartData;
+import stau.metro.ui.results.ChartElement;
 
 import java.util.Collection;
 import java.util.List;
@@ -27,6 +29,13 @@ public record ZoneCounts(int ok, int warning, int error) {
             }
         }
         return new ZoneCounts(ok, warning, error);
+    }
+
+    /**
+     * @return the zones of the current values of the elements that have one
+     */
+    public static @NotNull ZoneCounts current(@NotNull ChartData data) {
+        return of(data.valued().stream().map(ChartElement::currentZone).toList());
     }
 
     public int get(@NotNull Severity zone) {

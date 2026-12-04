@@ -10,6 +10,8 @@ import stau.metro.i18n.StauLocale;
 import stau.metro.metrics.methods.MethodMetrics;
 import stau.metro.metrics.packages.PackageMetrics;
 import stau.metro.thresholds.Severity;
+import stau.metro.ui.results.ChartData;
+import stau.metro.ui.results.ChartElement;
 
 import javax.swing.*;
 import java.time.LocalTime;

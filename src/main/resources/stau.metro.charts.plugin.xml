@@ -1,0 +1,13 @@
+<!-- The charts in IntelliJ IDEA 2026.3 and later, where they are the module intellij.charts.shared of the Charts plugin
+     (com.intellij.platform.charts). A content module of plugin.xml, optional: without that module, or with the Charts
+     plugin disabled, it does not load. Same package and extensions as stau.metro.charts.platform.xml, which never
+     loads in the same IDE. -->
+<idea-plugin package="stau.metro.ui.charts">
+    <dependencies>
+        <module name="intellij.charts.shared"/>
+    </dependencies>
+
+    <extensions defaultExtensionNs="stau.metro">
+        <chartsProvider implementation="stau.metro.ui.charts.ChartsDialogProvider"/>
+    </extensions>
+</idea-plugin>

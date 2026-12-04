@@ -37,6 +37,7 @@
   the plugin, so read `id`.
 - The help of Cognitive Complexity explains the two differences with SonarQube (conditions count as nested and
   recursion counts once per method) and says that Sonar's limits cannot be carried over as they are.
+- One plugin for IntelliJ IDEA 2026.2 and later, instead of one for each version line.
 
 ### Fixed
 
@@ -107,6 +108,8 @@
   and collecting the results show their own text, and the scope is traversed once instead of three times.
 - The histogram and the cumulative distribution no longer stretch their axis to a threshold far from the data; such a
   threshold is labelled at the edge of the chart with an arrow.
+- The plugin loads in Android Studio, and in IntelliJ IDEA with the Charts plugin disabled: the charts are
+  optional, and without the charts module of IntelliJ IDEA the Charts... item is not shown.
 
 ## 0.1.1 - 2026-12-01
 

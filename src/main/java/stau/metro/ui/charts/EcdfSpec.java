@@ -2,9 +2,11 @@ package stau.metro.ui.charts;
 
 import org.jetbrains.annotations.NotNull;
 import stau.metro.i18n.MetroBundle;
+import stau.metro.i18n.NumberTexts;
 import stau.metro.profile.Side;
 import stau.metro.thresholds.Limit;
 import stau.metro.thresholds.Severity;
+import stau.metro.ui.results.ChartData;
 
 import java.util.List;
 import java.util.Map;
@@ -34,7 +36,7 @@ final class EcdfSpec {
         boolean first = true;
         for (Ecdf.Point point : ecdf.points()) {
             final String pointTip = MetroBundle.message("charts.cumulative.tip",
-                    AxisTicks.format(point.percent() / 100, true), AxisTicks.format(point.value(), percent));
+                    NumberTexts.format(point.percent() / 100, true), NumberTexts.format(point.value(), percent));
             if (first) {
                 // A single starting point at 0% so the step rises from 0 instead of a zero-length path.
                 x.add(point.value());
@@ -65,7 +67,7 @@ final class EcdfSpec {
                 xMax, labelTop, LABEL_STEP));
         final List<Object> percentLabels = list();
         for (double value : PERCENT_BREAKS) {
-            percentLabels.add(AxisTicks.format(value / 100, true));
+            percentLabels.add(NumberTexts.format(value / 100, true));
         }
         final Map<String, Object> yScale = map("aesthetic", "y",
                 "name", MetroBundle.message("charts.axis.percent",
@@ -80,8 +82,8 @@ final class EcdfSpec {
     }
 
     private static String label(Ecdf ecdf, Limit limit, boolean percent) {
-        final String share = AxisTicks.format(ecdf.percentLeftOf(limit) / 100, true);
-        final String value = AxisTicks.format(limit.value(), percent);
+        final String share = NumberTexts.format(ecdf.percentLeftOf(limit) / 100, true);
+        final String value = NumberTexts.format(limit.value(), percent);
         return limit.side() == Side.ABOVE
                 ? MetroBundle.message("charts.cumulative.limit.above", share, value)
                 : MetroBundle.message("charts.cumulative.limit.below", share, value);

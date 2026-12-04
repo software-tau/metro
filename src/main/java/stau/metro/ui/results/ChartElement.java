@@ -1,4 +1,4 @@
-package stau.metro.ui.charts;
+package stau.metro.ui.results;
 
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;

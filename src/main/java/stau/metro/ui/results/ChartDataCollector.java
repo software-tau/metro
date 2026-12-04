@@ -11,8 +11,6 @@ import stau.metro.profile.MetricInstance;
 import stau.metro.thresholds.Limit;
 import stau.metro.thresholds.Severity;
 import stau.metro.thresholds.ThresholdResolver;
-import stau.metro.ui.charts.ChartData;
-import stau.metro.ui.charts.ChartElement;
 
 import java.util.ArrayList;
 import java.util.List;

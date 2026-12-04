@@ -23,6 +23,13 @@ import java.util.Map;
 /**
  * The only class that touches {@code intellij.charts} and lets-plot: turns a spec into a Swing component. When
  * lets-plot rejects the spec, the tab shows the reason instead of the chart and the log gets the details.
+ * <p>
+ * {@code ChartPage.createPlot} takes a processed spec, and lets-plot offers no stable API to process a raw one:
+ * {@code MonolithicCommon}, {@code PlotConfig}, {@code DoubleVector} and {@code SizingPolicy} are implementation
+ * classes of lets-plot, which the IDE may update with any release. Their use stays here, in the optional charts
+ * module, so a change can break the charts but never the rest of the plugin: an incompatible lets-plot (a
+ * {@link LinkageError}) is reported like a rejected spec, {@code verifyPlugin} flags it as a compatibility problem,
+ * and the tests have lets-plot build every kind of plot of the charts on each platform line.
  */
 public final class PlotRenderer {
 
@@ -45,7 +52,7 @@ public final class PlotRenderer {
             final ChartPlotPanel panel = page.createPlot(processed);
             Disposer.register(parent, panel::dispose);
             return panel;
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | LinkageError e) {
             return failed(e.toString(), e);
         }
     }
@@ -64,7 +71,7 @@ public final class PlotRenderer {
             final Object result = MonolithicCommon.INSTANCE.buildPlotsFromProcessedSpecs(processed,
                     new DoubleVector(CHECK_WIDTH, CHECK_HEIGHT), SizingPolicy.Companion.fixed(CHECK_WIDTH, CHECK_HEIGHT));
             return result instanceof MonolithicCommon.PlotsBuildResult.Error error ? error.getError() : null;
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | LinkageError e) {
             return e.toString();
         }
     }

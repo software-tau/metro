@@ -4,6 +4,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.catalog.Direction;
 import stau.metro.thresholds.Severity;
+import stau.metro.ui.results.ChartElement;
 
 import java.util.ArrayList;
 import java.util.Arrays;

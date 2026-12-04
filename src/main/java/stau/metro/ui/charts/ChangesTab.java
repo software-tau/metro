@@ -7,7 +7,9 @@ import com.intellij.ui.components.JBLabel;
 import com.intellij.util.ui.JBUI;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.i18n.MetroBundle;
+import stau.metro.i18n.NumberTexts;
 import stau.metro.thresholds.Severity;
+import stau.metro.ui.results.ChartData;
 
 import javax.swing.*;
 import java.awt.*;
@@ -51,8 +53,8 @@ final class ChangesTab implements ChartTab {
     @NotNull List<String> summary() {
         final List<String> lines = new ArrayList<>(3);
         lines.add(MetroBundle.message("charts.changes.summary",
-                ChartTexts.elements(data.metric().getLevel()), AxisTicks.formatCount(summary.total()),
-                AxisTicks.formatCount(summary.added()), AxisTicks.formatCount(summary.removed())));
+                ChartTexts.elements(data.metric().getLevel()), NumberTexts.formatCount(summary.total()),
+                NumberTexts.formatCount(summary.added()), NumberTexts.formatCount(summary.removed())));
         if (data.hasThresholds()) {
             final List<String> zones = new ArrayList<>(ZoneCounts.ZONES.size());
             for (Severity zone : ZoneCounts.ZONES) {
@@ -60,25 +62,25 @@ final class ChangesTab implements ChartTab {
                 final int after = summary.after().get(zone);
                 zones.add(before == after
                         ? MetroBundle.message("charts.changes.zone", ChartTexts.zone(zone),
-                        AxisTicks.formatCount(before), AxisTicks.formatCount(after))
+                        NumberTexts.formatCount(before), NumberTexts.formatCount(after))
                         : MetroBundle.message("charts.changes.zone.delta", ChartTexts.zone(zone),
-                        AxisTicks.formatCount(before), AxisTicks.formatCount(after),
-                        AxisTicks.formatDelta(after - before, false)));
+                        NumberTexts.formatCount(before), NumberTexts.formatCount(after),
+                        NumberTexts.formatDelta(after - before, false)));
             }
             lines.add(String.join(" · ", zones));
             final ZoneCounts added = summary.addedZones();
             if (added.warning() + added.error() > 0) {
                 lines.add(MetroBundle.message("charts.changes.added.zones",
-                        AxisTicks.formatCount(added.error()), AxisTicks.formatCount(added.warning())));
+                        NumberTexts.formatCount(added.error()), NumberTexts.formatCount(added.warning())));
             }
         } else if (summary.statsBefore() != null && summary.statsAfter() != null) {
             final boolean percent = data.isRatio();
             final ChangeSummary.Stats before = summary.statsBefore();
             final ChangeSummary.Stats after = summary.statsAfter();
             lines.add(MetroBundle.message("charts.changes.stats",
-                    AxisTicks.format(before.mean(), percent), AxisTicks.format(after.mean(), percent),
-                    AxisTicks.format(before.median(), percent), AxisTicks.format(after.median(), percent),
-                    AxisTicks.format(before.max(), percent), AxisTicks.format(after.max(), percent)));
+                    NumberTexts.format(before.mean(), percent), NumberTexts.format(after.mean(), percent),
+                    NumberTexts.format(before.median(), percent), NumberTexts.format(after.median(), percent),
+                    NumberTexts.format(before.max(), percent), NumberTexts.format(after.max(), percent)));
         }
         return lines;
     }
@@ -102,8 +104,8 @@ final class ChangesTab implements ChartTab {
                     && row.zoneBefore() != Severity.NONE && row.zoneAfter() != Severity.NONE;
             rows.add(new RankingRow(row.name(), shown.getOrDefault(row.name(), row.name()), row.delta(),
                     row.zoneAfter(), List.of(
-                    AxisTicks.format(row.before(), percent), AxisTicks.format(row.after(), percent),
-                    AxisTicks.formatDelta(row.delta(), percent),
+                    NumberTexts.format(row.before(), percent), NumberTexts.format(row.after(), percent),
+                    NumberTexts.formatDelta(row.delta(), percent),
                     zoneChanged ? ChartTexts.zoneChange(row.zoneBefore(), row.zoneAfter()) : "")));
         }
         final RankingTable table = new RankingTable(ChartTexts.elements(data.metric().getLevel()),

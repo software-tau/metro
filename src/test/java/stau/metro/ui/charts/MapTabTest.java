@@ -10,6 +10,8 @@ import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 import stau.metro.catalog.Direction;
 import stau.metro.metrics.methods.MethodMetrics;
 import stau.metro.thresholds.Severity;
+import stau.metro.ui.results.ChartData;
+import stau.metro.ui.results.ChartElement;
 
 import javax.swing.*;
 import java.awt.*;

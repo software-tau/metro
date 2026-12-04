@@ -1,6 +1,7 @@
 package stau.metro.ui.results;
 
 import com.intellij.ide.highlighter.JavaFileType;
+import com.intellij.openapi.ui.DialogWrapper;
 import com.intellij.openapi.wm.ToolWindow;
 import com.intellij.openapi.wm.ToolWindowManager;
 import com.intellij.psi.PsiJavaFile;
@@ -18,8 +19,6 @@ import stau.metro.run.MetricsResult;
 import stau.metro.run.MetricsRun;
 import stau.metro.settings.MetricDisplaySpecification;
 import stau.metro.settings.MetricTableSpecification;
-import stau.metro.ui.charts.ChartData;
-import stau.metro.ui.charts.ChartsDialog;
 
 import javax.swing.*;
 import java.util.function.Function;
@@ -29,6 +28,13 @@ public class ShowChartsActionTest extends BasePlatformTestCase {
     // The profile the results are shown with
     private static MetricsProfile selectedProfile() {
         return MetricsProfileRepository.getInstance().getSelectedProfile();
+    }
+
+    // The charts module of the IDE of the tests: loaded
+    private static ChartsProvider charts() {
+        final ChartsProvider charts = ChartsProvider.getInstance();
+        assertNotNull("no charts in the IDE of the tests", charts);
+        return charts;
     }
 
     public void testThePointersAreThoseOfTheResultsShownWhenTheDialogOpens() {
@@ -52,7 +58,7 @@ public class ShowChartsActionTest extends BasePlatformTestCase {
         final MetricTableModel model =
                 new MetricTableModel(results, MetricLevel.METHOD, new MetricTableSpecification(), selectedProfile());
 
-        assertTrue(ShowChartsAction.isAvailable(model, model.getElementColumn() == 0 ? 1 : 0));
+        assertTrue(ShowChartsAction.isAvailable(charts(), model, model.getElementColumn() == 0 ? 1 : 0));
     }
 
     public void testRecursiveMetricNeedsASnapshot() {
@@ -63,9 +69,9 @@ public class ShowChartsActionTest extends BasePlatformTestCase {
                         selectedProfile());
         final int column = model.getElementColumn() == 0 ? 1 : 0;
 
-        assertFalse(ShowChartsAction.isAvailable(model, column));
+        assertFalse(ShowChartsAction.isAvailable(charts(), model, column));
         model.setSnapshotResults(results);
-        assertTrue(ShowChartsAction.isAvailable(model, column));
+        assertTrue(ShowChartsAction.isAvailable(charts(), model, column));
     }
 
     public void testRecursiveMetricMissingFromTheSnapshotHasNoCharts() {
@@ -86,7 +92,7 @@ public class ShowChartsActionTest extends BasePlatformTestCase {
         }
 
         assertTrue(column >= 0);
-        assertFalse(ShowChartsAction.isAvailable(model, column));
+        assertFalse(ShowChartsAction.isAvailable(charts(), model, column));
     }
 
     private MetricsDisplay displayWithAMethod() {
@@ -141,7 +147,7 @@ public class ShowChartsActionTest extends BasePlatformTestCase {
         toolWindow.getContentManager().addContent(content);
         final JTable table = display.getTable(MetricLevel.METHOD);
         final MetricTableModel model = (MetricTableModel) table.getModel();
-        final ChartsDialog dialog = new ChartsDialog(getProject(),
+        final DialogWrapper dialog = charts().createDialog(getProject(),
                 ChartDataCollector.collect(model, model.getElementColumn() == 0 ? 1 : 0), element -> true,
                 element -> null);
 
