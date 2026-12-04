@@ -7,7 +7,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.core.Aggregation;
 import stau.metro.core.Metric;
-import stau.metro.profile.MetricInstance;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.thresholds.Limit;
 import stau.metro.thresholds.ThresholdResolver;
@@ -271,7 +270,7 @@ public class MetricsResult {
         return originals.get(measuredObject);
     }
 
-    /// Whether some value of an enabled metric of the profile is beyond one of its thresholds.
+    /// Whether some value of a metric of the run is beyond one of its thresholds.
     public boolean hasWarnings(MetricsProfile profile) {
         final Map<Metric, List<Limit>> limits = limitsOf(profile);
         for (String key : keys.keySet()) {
@@ -315,10 +314,7 @@ public class MetricsResult {
     private Map<Metric, List<Limit>> limitsOf(MetricsProfile profile) {
         final Map<Metric, List<Limit>> limits = new HashMap<>();
         for (Metric metric : values.keySet()) {
-            final MetricInstance instance = profile.getMetricInstance(metric);
-            if (instance != null && instance.isEnabled()) {
-                limits.put(metric, ThresholdResolver.effectiveLimits(instance));
-            }
+            limits.put(metric, ThresholdResolver.warningLimits(profile.getMetricInstance(metric)));
         }
         return limits;
     }

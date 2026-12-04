@@ -44,11 +44,22 @@ public final class ThresholdResolver {
         return List.copyOf(limits);
     }
 
+    /**
+     * The one rule deciding whether a value counts as a warning: the limits of a metric as it was calculated in a
+     * run, whether or not the profile has it enabled now (a run is a snapshot; disabling a metric afterwards does not
+     * change it). The warnings filter, the hot spots and the cell painting all go through it.
+     *
+     * @return the effective limits of the instance, none when there is no instance
+     */
+    public static @NotNull List<Limit> warningLimits(@Nullable MetricInstance instance) {
+        return instance == null ? List.of() : effectiveLimits(instance);
+    }
+
     public static @NotNull Assessment assess(@NotNull MetricInstance instance, @Nullable Double value) {
         if (value == null || value.isNaN()) {
             return Assessment.NONE;
         }
-        return assess(effectiveLimits(instance), value);
+        return assess(warningLimits(instance), value);
     }
 
     /**

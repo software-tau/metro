@@ -123,14 +123,17 @@ public class MetricsResultTest extends BasePlatformTestCase {
         assertFalse(result.hasWarnings(profile(instance(loc, 5.0, null), instance(cc, null, null))));
     }
 
-    public void testDisabledMetricDoesNotRaiseWarning() {
+    public void testMetricDisabledAfterTheRunStillRaisesWarning() {
         final MetricDefinition loc = MethodMetrics.LINES_OF_CODE;
         final MetricsResult result = new MetricsResult();
         result.postValue(loc, "x", 10.0);
         final MetricInstance disabled = instance(loc, null, 5.0);
         disabled.setEnabled(false);
+        final MetricsProfile profile = profile(disabled);
 
-        assertFalse(result.hasWarnings(profile(disabled)));
+        // the run is a snapshot: disabling the metric afterwards does not change what it measured
+        assertTrue(result.hasWarnings(profile));
+        assertEquals(1, result.filterRowsWithoutWarnings(profile).getMeasuredObjects().length);
     }
 
     public void testRatioThresholdsArePercentages() {

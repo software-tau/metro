@@ -71,6 +71,8 @@
   changes.
 - Halstead metrics of Kotlin code count the safe call `?.` and the spread `*` of an argument as operators, as they
   already counted `!!` and `?:`. The Halstead values of Kotlin code that uses `?.` or a spread change.
+- The warnings filter now counts a metric disabled in the profile after the run, like the Summary tab and the cell
+  painting do, so the three agree.
 
 ## 0.1.1 - 2026-12-01
 

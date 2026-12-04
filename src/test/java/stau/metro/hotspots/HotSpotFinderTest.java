@@ -196,6 +196,18 @@ public class HotSpotFinderTest extends TestCase {
         assertTrue(report.profileHasThresholds());
     }
 
+    public void testAMetricDisabledAfterTheRunKeepsItsHotSpots() {
+        final MetricsRun run = new MetricsRun();
+        post(run, CC, "A.m()", 25);
+        final MetricsProfile profile = enabledProfile(CC);
+        profile.getMetricInstance(CC).setEnabled(false);
+
+        final HotSpotReport report = HotSpotFinder.find(run, null, profile);
+
+        assertEquals(List.of("A.m()"), order(report));
+        assertTrue(report.hasThresholds());
+    }
+
     public void testAMetricEnabledAfterTheRunNeedsARecalculation() {
         final MetricsRun run = new MetricsRun();
         post(run, LOC, "A.a()", 500);

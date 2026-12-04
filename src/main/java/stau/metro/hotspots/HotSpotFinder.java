@@ -5,7 +5,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
-import stau.metro.profile.MetricInstance;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.run.MetricsResult;
 import stau.metro.run.MetricsRun;
@@ -137,11 +136,7 @@ public final class HotSpotFinder {
             final MetricsResult results = run.getResults(level);
             final String[] elements = results.getMeasuredObjects();
             for (Metric metric : results.getMetrics()) {
-                final MetricInstance instance = profile.getMetricInstance(metric);
-                if (instance == null) {
-                    continue;
-                }
-                final List<Limit> limits = ThresholdResolver.effectiveLimits(instance);
+                final List<Limit> limits = ThresholdResolver.warningLimits(profile.getMetricInstance(metric));
                 if (limits.isEmpty()) {
                     continue;
                 }
