@@ -78,7 +78,8 @@ public final class LineCounts {
 
     /**
      * Like {@link #countCommentOnlyLines(PsiElement)}, but the subtrees for which {@code skipSubtree} holds are not
-     * inspected: their lines are skipped without marking anything.
+     * inspected. Their non-blank lines count as code lines, so that a comment outside the subtree that sits on its
+     * first or last line (after the closing brace of a nested class, say) is not a comment-only line.
      */
     public static int countCommentOnlyLines(@Nullable PsiElement element, @Nullable Predicate<PsiElement> skipSubtree) {
         if (element == null || element instanceof PsiCompiledElement) {
@@ -92,7 +93,7 @@ public final class LineCounts {
             @Override
             public void visitElement(@NotNull PsiElement e) {
                 if (e != element && skipSubtree != null && skipSubtree.test(e)) {
-                    line = mark(textOf(e), line, null);
+                    line = mark(textOf(e), line, codeLines);
                 } else if (e instanceof PsiComment) {
                     // A whole comment, including the children of a doc comment
                     line = mark(textOf(e), line, commentLines);

@@ -8,6 +8,7 @@ import stau.metro.testutil.MetricTestCase;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 
 public class LineCountsTest extends MetricTestCase {
 
@@ -33,6 +34,52 @@ public class LineCountsTest extends MetricTestCase {
 
         assertEquals(0, LineCounts.countCommentOnlyLines(file));
         assertEquals(3.0, calculate(ClassMetrics.SOURCE_LINES_OF_CODE, List.of(file)).get("A"), 1e-9);
+    }
+
+    public void testLineCommentAfterTheClosingOfAnInnerClassIsNotCommentOnly() {
+        final PsiFile file = myFixture.addClass("class Outer {\n    class Inner {\n    } // end Inner\n}\n")
+                .getContainingFile();
+
+        assertEquals(2.0, calculate(ClassMetrics.SOURCE_LINES_OF_CODE, List.of(file)).get("Outer"), 1e-9);
+        assertEquals(0.0, calculate(ClassMetrics.TRUE_COMMENT_RATIO, List.of(file)).get("Outer"), 1e-9);
+    }
+
+    // A doc comment after the closing brace is not bound to the nested class by the parser, so it belongs to the
+    // outer class even though it sits on the last line of the nested one.
+    public void testDocCommentAfterTheClosingOfAnInnerClassIsNotCommentOnly() {
+        final PsiFile file = myFixture.addClass("class Outer {\n    class Inner {\n    } /** end Inner */\n}\n")
+                .getContainingFile();
+
+        assertEquals(2.0, calculate(ClassMetrics.SOURCE_LINES_OF_CODE, List.of(file)).get("Outer"), 1e-9);
+        assertEquals(0.0, calculate(ClassMetrics.TRUE_COMMENT_RATIO, List.of(file)).get("Outer"), 1e-9);
+    }
+
+    // A comment that starts after the code of the previous member ends on the opening line of the nested class.
+    public void testCommentEndingOnTheOpeningLineOfAnInnerClassIsNotCommentOnly() {
+        final PsiFile file = myFixture.addClass(
+                "class Outer {\n    int a; /* x\n    y */ class Inner {\n    }\n}\n").getContainingFile();
+
+        assertEquals(3.0, calculate(ClassMetrics.SOURCE_LINES_OF_CODE, List.of(file)).get("Outer"), 1e-9);
+        assertEquals(0.0, calculate(ClassMetrics.TRUE_COMMENT_RATIO, List.of(file)).get("Outer"), 1e-9);
+    }
+
+    public void testCommentOnTheLineOfSeveralInnerClassesIsNotCommentOnly() {
+        final PsiFile file = myFixture.addClass(
+                "class Outer {\n    class A {} /** a */ class B {} /** b */\n    int x;\n}\n").getContainingFile();
+        final PsiClass outer = ((PsiJavaFile) file).getClasses()[0];
+        final Set<PsiClass> inner = Set.of(outer.getInnerClasses());
+
+        assertEquals(2, inner.size());
+        assertEquals(0, LineCounts.countCommentOnlyLines(outer, inner::contains));
+        assertEquals(0.0, calculate(ClassMetrics.TRUE_COMMENT_RATIO, List.of(file)).get("Outer"), 1e-9);
+    }
+
+    public void testCommentOnItsOwnLineNextToAnInnerClassStaysCommentOnly() {
+        final PsiFile file = myFixture.addClass(
+                "class Outer {\n    class Inner {\n    } /** end Inner */\n    // note\n}\n").getContainingFile();
+
+        assertEquals(2.0, calculate(ClassMetrics.SOURCE_LINES_OF_CODE, List.of(file)).get("Outer"), 1e-9);
+        assertEquals(0.5, calculate(ClassMetrics.TRUE_COMMENT_RATIO, List.of(file)).get("Outer"), 1e-9);
     }
 
     public void testProjectLevelUsesTheSamePhysicalLines() {
