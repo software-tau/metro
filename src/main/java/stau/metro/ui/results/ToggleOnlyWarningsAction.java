@@ -1,6 +1,7 @@
 package stau.metro.ui.results;
 
 import com.intellij.icons.AllIcons;
+import com.intellij.openapi.actionSystem.ActionUpdateThread;
 import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.project.DumbAwareToggleAction;
 import org.jetbrains.annotations.NotNull;
@@ -12,10 +13,22 @@ class ToggleOnlyWarningsAction extends DumbAwareToggleAction {
     private final MetricsView view;
 
     ToggleOnlyWarningsAction(@NotNull final MetricsView view) {
-        super(MetroBundle.message("ui.only-exceeding.action"),
-                MetroBundle.message("ui.only-exceeding.hint"),
-                AllIcons.General.Filter);
+        super();
+        getTemplatePresentation().setIcon(AllIcons.General.Filter);
         this.view = view;
+    }
+
+    // The texts follow the language of the plugin, which can change while the view stays open
+    @Override
+    public void update(@NotNull final AnActionEvent event) {
+        super.update(event);
+        event.getPresentation().setText(MetroBundle.message("ui.only-exceeding.action"));
+        event.getPresentation().setDescription(MetroBundle.message("ui.only-exceeding.hint"));
+    }
+
+    @Override
+    public @NotNull ActionUpdateThread getActionUpdateThread() {
+        return ActionUpdateThread.EDT;
     }
 
     @Override

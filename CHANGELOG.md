@@ -75,6 +75,9 @@
   painting do, so the three agree.
 - A user profile named like a prebuilt one (`complexity`, `mood`) no longer shares its table layout, so deleting it
   does not reset the layout of the prebuilt profile. Saved layouts are migrated.
+- The toolbar buttons that follow the selection in the editor and show only the rows that exceed a threshold now
+  follow a change of the plugin language in an open results tab, and every action of the plugin declares its update
+  thread, so the IDE log no longer reports plugin errors for them.
 
 ## 0.1.1 - 2026-12-01
 

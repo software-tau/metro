@@ -3,6 +3,7 @@ package stau.metro.action;
 import com.intellij.analysis.AnalysisScope;
 import com.intellij.analysis.BaseAnalysisAction;
 import com.intellij.analysis.BaseAnalysisActionDialog;
+import com.intellij.openapi.actionSystem.ActionUpdateThread;
 import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.actionSystem.Presentation;
 import com.intellij.openapi.project.Project;
@@ -41,6 +42,11 @@ public class ProjectMetricsAction extends BaseAnalysisAction {
         final Presentation presentation = event.getPresentation();
         presentation.setText(MetroBundle.message("action.StauMetro.CalculateMetrics.text"));
         presentation.setDescription(MetroBundle.message("action.StauMetro.CalculateMetrics.description"));
+    }
+
+    @Override
+    public @NotNull ActionUpdateThread getActionUpdateThread() {
+        return ActionUpdateThread.EDT;
     }
 
     @Override

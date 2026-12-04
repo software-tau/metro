@@ -1,5 +1,6 @@
 package stau.metro.ui.results;
 
+import com.intellij.openapi.actionSystem.ActionUpdateThread;
 import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.project.DumbAwareAction;
 import com.intellij.openapi.project.Project;
@@ -19,6 +20,11 @@ class ShowExplanationAction extends DumbAwareAction {
         super(MetroBundle.message("ui.explanation.open-action"));
         this.project = project;
         this.table = table;
+    }
+
+    @Override
+    public @NotNull ActionUpdateThread getActionUpdateThread() {
+        return ActionUpdateThread.EDT;
     }
 
     @Override

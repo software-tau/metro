@@ -1,6 +1,7 @@
 package stau.metro.ui.results;
 
 import com.intellij.icons.AllIcons;
+import com.intellij.openapi.actionSystem.ActionUpdateThread;
 import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.fileChooser.FileChooser;
 import com.intellij.openapi.fileChooser.FileChooserDescriptor;
@@ -33,6 +34,11 @@ class DiffSnapshotAction extends DumbAwareAction {
                 MetroBundle.messagePointer("ui.snapshot.compare-hint"), AllIcons.Actions.Diff);
         this.view = view;
         this.project = project;
+    }
+
+    @Override
+    public @NotNull ActionUpdateThread getActionUpdateThread() {
+        return ActionUpdateThread.EDT;
     }
 
     @Override

@@ -1,6 +1,7 @@
 package stau.metro.ui.results;
 
 import com.intellij.icons.AllIcons;
+import com.intellij.openapi.actionSystem.ActionUpdateThread;
 import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.fileChooser.FileChooserFactory;
@@ -36,6 +37,11 @@ class CreateSnapshotAction extends DumbAwareAction {
                 MetroBundle.messagePointer("ui.snapshot.save-hint"), AllIcons.Actions.Dump);
         this.view = view;
         this.project = project;
+    }
+
+    @Override
+    public @NotNull ActionUpdateThread getActionUpdateThread() {
+        return ActionUpdateThread.EDT;
     }
 
     @Override

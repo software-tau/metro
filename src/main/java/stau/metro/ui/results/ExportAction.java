@@ -1,6 +1,7 @@
 package stau.metro.ui.results;
 
 import com.intellij.icons.AllIcons;
+import com.intellij.openapi.actionSystem.ActionUpdateThread;
 import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.fileChooser.FileChooserFactory;
@@ -40,6 +41,11 @@ class ExportAction extends DumbAwareAction {
                 MetroBundle.messagePointer("ui.export.hint"), AllIcons.ToolbarDecorator.Export);
         this.view = view;
         this.project = project;
+    }
+
+    @Override
+    public @NotNull ActionUpdateThread getActionUpdateThread() {
+        return ActionUpdateThread.EDT;
     }
 
     @Override

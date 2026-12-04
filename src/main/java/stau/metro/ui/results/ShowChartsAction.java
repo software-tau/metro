@@ -1,5 +1,6 @@
 package stau.metro.ui.results;
 
+import com.intellij.openapi.actionSystem.ActionUpdateThread;
 import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.project.DumbAwareAction;
 import com.intellij.openapi.project.Project;
@@ -38,6 +39,11 @@ class ShowChartsAction extends DumbAwareAction {
     static boolean isAvailable(@NotNull MetricTableModel model, int modelColumn) {
         final Metric metric = model.getMetricForColumn(modelColumn).getMetric();
         return !ChartKind.available(metric, model.hasSnapshotFor(metric)).isEmpty();
+    }
+
+    @Override
+    public @NotNull ActionUpdateThread getActionUpdateThread() {
+        return ActionUpdateThread.EDT;
     }
 
     @Override
