@@ -5,12 +5,13 @@ import org.jetbrains.annotations.NotNull;
 import stau.metro.core.Measurement;
 import stau.metro.core.MethodMeasure;
 import stau.metro.core.RunContext;
+import stau.metro.metrics.complexity.FileHalstead;
 import stau.metro.metrics.complexity.HalsteadVisitor;
 import stau.metro.metrics.psi.MethodTraits;
 
 import java.util.function.ToDoubleFunction;
 
-/** The Halstead measure that {@code measure} reads from each non-abstract method. */
+/** The Halstead measure that {@code measure} reads from each non-abstract method, from the counts shared per file. */
 final class HalsteadMethodCalculator implements MethodMeasure {
 
     private final ToDoubleFunction<HalsteadVisitor> measure;
@@ -24,8 +25,6 @@ final class HalsteadMethodCalculator implements MethodMeasure {
         if (MethodTraits.isAbstract(method)) {
             return;
         }
-        final HalsteadVisitor visitor = new HalsteadVisitor();
-        method.accept(visitor);
-        out.value(measure.applyAsDouble(visitor));
+        out.value(measure.applyAsDouble(FileHalstead.ofMethod(method, context)));
     }
 }

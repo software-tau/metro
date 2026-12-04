@@ -3,6 +3,7 @@ package stau.metro.metrics.methods;
 import com.intellij.psi.*;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.metrics.complexity.CyclomaticComplexity;
+import stau.metro.metrics.complexity.FileHalstead;
 import stau.metro.metrics.complexity.HalsteadVisitor;
 import stau.metro.core.RunContext;
 import stau.metro.metrics.psi.ControlFlow;
@@ -14,12 +15,12 @@ record QCPCounts(int halsteadLength, double halsteadDifficulty, int cyclomaticCo
 
     /// The counts of the method, worked out once per method for the three profiles.
     static QCPCounts of(final @NotNull PsiMethod method, final @NotNull RunContext context) {
-        return context.get(CurrentFileCache.INPUT).methodValue(method, QCPCounts.class, QCPCounts::of);
+        return context.get(CurrentFileCache.INPUT).methodValue(method, QCPCounts.class,
+                m -> countsOf(m, FileHalstead.ofMethod(m, context)));
     }
 
-    static QCPCounts of(final @NotNull PsiMethod method) {
-        final HalsteadVisitor halstead = new HalsteadVisitor();
-        method.accept(halstead);
+    // the Halstead counts of the method come from the traversal that the Halstead measures share
+    private static QCPCounts countsOf(final @NotNull PsiMethod method, final @NotNull HalsteadVisitor halstead) {
         final ControlStatementCounter control = new ControlStatementCounter();
         method.accept(control);
         final BranchCounter branches = new BranchCounter();

@@ -151,6 +151,31 @@ public class CurrentFileCacheTest extends MetricTestCase {
         assertEquals(java.util.List.of("a", "b", "c", "a"), calls);
     }
 
+    public void testClassValueIsComputedOncePerClassAndFileVisit() {
+        final PsiFile first = myFixture.addClass("class F {\n    class G {}\n}\n").getContainingFile();
+        final PsiFile second = myFixture.addClass("class H {}\n").getContainingFile();
+        final PsiClass outer = ((PsiJavaFile) first).getClasses()[0];
+        final PsiClass inner = outer.getInnerClasses()[0];
+        final PsiClass other = ((PsiJavaFile) second).getClasses()[0];
+        final CurrentFileCache cache = newCache();
+        final java.util.List<String> calls = new java.util.ArrayList<>();
+        final java.util.function.Function<PsiClass, Object[]> compute = c -> {
+            calls.add(c.getName());
+            return new Object[0];
+        };
+
+        final Object[] f = cache.classValue(outer, Object[].class, compute);
+        assertSame(f, cache.classValue(outer, Object[].class, compute));
+        cache.classValue(inner, Object[].class, compute);
+        assertEquals(java.util.List.of("F", "G"), calls);
+        // another type is another value of the same class
+        assertEquals("x", cache.classValue(outer, String.class, c -> "x"));
+        // a different file drops them; coming back computes again
+        cache.classValue(other, Object[].class, compute);
+        assertNotSame(f, cache.classValue(outer, Object[].class, compute));
+        assertEquals(java.util.List.of("F", "G", "H", "F"), calls);
+    }
+
     public void testOneInstancePerContext() {
         final RunContext context = new SimpleRunContext(getProject(), new AnalysisScope(getProject()));
 

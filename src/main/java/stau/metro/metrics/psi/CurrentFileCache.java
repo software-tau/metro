@@ -18,11 +18,12 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
-/// Values that several metrics need about the file in progress (whether it has TODO items and the lines that only
-/// hold comments), computed once per file instead of once per metric and element. A run visits the files one after
-/// another and every metric within each, so only the data of the current file is kept: when a different file is asked
-/// about, all of it is dropped (and asking again about the earlier one computes it again), so that no PSI of earlier
-/// files stays reachable. The file in progress is the one of the last question.
+/// Values that several metrics need about the file in progress (whether it has TODO items, the lines that only hold
+/// comments and the Halstead counts of its methods and classes), computed once per file instead of once per metric
+/// and element. A run visits the files one after another and every metric within each, so only the data of the
+/// current file is kept: when a different file is asked about, all of it is dropped (and asking again about the
+/// earlier one computes it again), so that no PSI of earlier files stays reachable. The file in progress is the one
+/// of the last question.
 ///
 /// Every question reads PSI and the TODO index, so it comes from inside the read action of a computation, in smart
 /// mode, in the thread of the run. Not thread-safe: the calculators of a run work in a single thread.
@@ -36,6 +37,7 @@ public final class CurrentFileCache {
     private final Map<PsiClass, Integer> classCommentLines = new HashMap<>();
     private final Map<PsiMethod, Integer> methodCommentLines = new HashMap<>();
     private final Map<Class<?>, Map<PsiMethod, Object>> methodValues = new HashMap<>();
+    private final Map<Class<?>, Map<PsiClass, Object>> classValues = new HashMap<>();
     private PsiFile currentFile = null;
     private Integer todoItemsInFile = null;
     private int[] todoStarts = null;
@@ -136,6 +138,14 @@ public final class CurrentFileCache {
         return type.cast(methodValues.computeIfAbsent(type, t -> new HashMap<>()).computeIfAbsent(method, compute::apply));
     }
 
+    /// A value of the class that several metrics need (the Halstead counts of its code, say), computed by `compute`
+    /// the first time and kept while the class's file is in progress. The values are told apart by their type, so one
+    /// type holds one kind of value.
+    public <T> T classValue(@NotNull PsiClass aClass, @NotNull Class<T> type, @NotNull Function<PsiClass, T> compute) {
+        enter(aClass.getContainingFile());
+        return type.cast(classValues.computeIfAbsent(type, t -> new HashMap<>()).computeIfAbsent(aClass, compute::apply));
+    }
+
     // The start offsets of the items of the file, sorted; asked once per file (the file has items)
     private int[] todoStarts(PsiFile file) {
         enter(file);
@@ -174,6 +184,7 @@ public final class CurrentFileCache {
             classCommentLines.clear();
             methodCommentLines.clear();
             methodValues.clear();
+            classValues.clear();
         }
     }
 }
