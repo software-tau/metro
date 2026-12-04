@@ -5,9 +5,11 @@ import com.intellij.psi.SmartPointerManager;
 import com.intellij.psi.SmartPsiElementPointer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import stau.metro.baseline.Acceptances;
 import stau.metro.core.Aggregation;
 import stau.metro.core.Metric;
 import stau.metro.profile.MetricsProfile;
+import stau.metro.thresholds.Assessment;
 import stau.metro.thresholds.Limit;
 import stau.metro.thresholds.ThresholdResolver;
 
@@ -16,6 +18,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.TreeMap;
 import java.util.function.Predicate;
 
@@ -281,7 +284,7 @@ public class MetricsResult {
     public boolean hasWarnings(MetricsProfile profile) {
         final Map<Metric, List<Limit>> limits = limitsOf(profile);
         for (String key : keys.keySet()) {
-            if (rowHasWarning(limits, key, null)) {
+            if (rowHasWarning(limits, key, null, Acceptances.NONE)) {
                 return true;
             }
         }
@@ -298,11 +301,18 @@ public class MetricsResult {
 
     /// A copy with only the rows that have a warning here or, for the same metric, in `other`.
     public MetricsResult filterRowsWithoutWarnings(MetricsProfile profile, @Nullable MetricsResult other) {
+        return filterRowsWithoutWarnings(profile, other, Acceptances.NONE);
+    }
+
+    /// A copy with only the rows that have a warning here or, for the same metric, in `other`, leaving out the
+    /// warnings that an acceptance covers ([Acceptances#covers]) in either.
+    public MetricsResult filterRowsWithoutWarnings(MetricsProfile profile, @Nullable MetricsResult other,
+                                                   @NotNull Acceptances acceptances) {
         // the limits of each metric are resolved once, not once per row
         final Map<Metric, List<Limit>> limits = limitsOf(profile);
         final MetricsResult filtered = new MetricsResult();
         for (String key : keys.keySet()) {
-            if (rowHasWarning(limits, key, other)) {
+            if (rowHasWarning(limits, key, other, acceptances)) {
                 copyRowTo(filtered, key, metric -> true);
             }
         }
@@ -326,19 +336,25 @@ public class MetricsResult {
         return limits;
     }
 
-    private boolean rowHasWarning(Map<Metric, List<Limit>> limits, String key, @Nullable MetricsResult other) {
+    private boolean rowHasWarning(Map<Metric, List<Limit>> limits, String key, @Nullable MetricsResult other,
+                                  Acceptances acceptances) {
         for (Map.Entry<Metric, List<Limit>> entry : limits.entrySet()) {
             final Metric metric = entry.getKey();
-            if (isProblem(entry.getValue(), getValueForMetric(metric, key))
-                    || other != null && isProblem(entry.getValue(), other.getValueForMetric(metric, key))) {
+            if (isProblem(entry.getValue(), metric, key, getValueForMetric(metric, key), acceptances)
+                    || other != null
+                    && isProblem(entry.getValue(), metric, key, other.getValueForMetric(metric, key), acceptances)) {
                 return true;
             }
         }
         return false;
     }
 
-    private static boolean isProblem(List<Limit> limits, @Nullable Double value) {
-        return ThresholdResolver.assess(limits, value).severity().isProblem();
+    // Beyond a threshold and not covered by an acceptance
+    private static boolean isProblem(List<Limit> limits, Metric metric, String key, @Nullable Double value,
+                                     Acceptances acceptances) {
+        final Assessment assessment = ThresholdResolver.assess(limits, value);
+        return assessment.severity().isProblem() && (acceptances.isEmpty()
+                || !acceptances.covers(metric, key, value, Objects.requireNonNull(assessment.crossed())));
     }
 
     // Copies the row, with the values of the metrics that pass the test, if it has any

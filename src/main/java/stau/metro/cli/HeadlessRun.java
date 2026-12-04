@@ -19,6 +19,8 @@ import com.intellij.psi.PsiManager;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import stau.metro.baseline.Acceptances;
+import stau.metro.baseline.ProjectBaseline;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
 import stau.metro.hotspots.HotSpotFinder;
@@ -169,7 +171,9 @@ public final class HeadlessRun {
         if (!run.hasResults()) {
             throw new CommandException(MetroBundle.message("profile.metrics.got.no.values", profile.getName()));
         }
-        final HotSpotReport report = HotSpotFinder.find(run, baseline, profile);
+        // the acceptances of .idea/stau-metro-baseline.xml, as the Summary of the IDE hides them
+        final Acceptances acceptances = ProjectBaseline.acceptancesOf(project);
+        final HotSpotReport report = HotSpotFinder.find(run, baseline, profile, acceptances, false);
         out.println(MetroBundle.message("cli.report.title", PluginVersion.get()));
         out.println(MetroBundle.message("cli.report.project", Objects.toString(run.getProjectName(), "?")));
         out.println(MetroBundle.message("cli.report.scope", Objects.toString(run.getScopeName(), "?")));
@@ -180,7 +184,12 @@ public final class HeadlessRun {
                 ? HotSpotTexts.globalLine(report) : HotSpotTexts.emptySummary(report));
 
         final boolean written = writeOutputs(run, profile, options.outputs());
-        final QualityGate.Verdict verdict = QualityGate.judge(run, baseline, profile, options.failOnWarnings());
+        final QualityGate.Verdict verdict =
+                QualityGate.judge(run, baseline, profile, options.failOnWarnings(), acceptances);
+        if (verdict.accepted() > 0) {
+            out.println(MetroBundle.message("cli.report.accepted", NumberTexts.formatCount(verdict.accepted()),
+                    ProjectBaseline.FILE_NAME));
+        }
         if (!verdict.notCompared().isEmpty()) {
             err.println(MetroBundle.message("cli.warning.not-compared", names(verdict.notCompared())));
         }

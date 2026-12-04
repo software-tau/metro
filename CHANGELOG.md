@@ -12,6 +12,17 @@
   over those runs and the one shown: its total, its mean, or the value of the selected row. Like the other charts it
   needs the charts module of IntelliJ IDEA. Snapshots now also keep a stable key of their profile, which earlier
   versions ignore.
+- Accepted hot spots and a baseline, so that on an existing project the Summary shows only what is new or worse.
+  **Accept...** in the context menu of a hot spot of the Summary, or of a cell of a results table (the value of its
+  column, or every value of the row on the name column), accepts the values beyond a threshold as they are, with an
+  optional reason; **Remove Acceptance** undoes it. **Create Baseline from This Run** in the toolbar of the results
+  accepts every value beyond a threshold of the run and drops the acceptances of the elements it measured that are
+  within the thresholds now. The Summary and **Show Only Rows That Exceed a Threshold** hide what is accepted, and say
+  how many; **Show Accepted Hot Spots** shows it again, marked as accepted. A value worse than accepted (above it for an
+  "above" threshold, below it for a "below" one) is a hot spot again, and its explanation gives the value accepted.
+  The acceptances are stored in `.idea/stau-metro-baseline.xml`, sorted by element and metric, to be shared through
+  version control, and the headless command respects them. An element is matched by the key of its row, so a renamed
+  or moved one shows up again. The cells of the tables and the exports are unchanged.
 - Export of the results to JSON, for scripts: a `format` member with the name and the version of the layout, the run
   (project, scope, profile, date, plugin version and the metrics that are partial or failed), every metric with its
   stable id, level and the thresholds applied, every value as a plain number with its severity, and the hot spots. It

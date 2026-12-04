@@ -4,6 +4,8 @@ import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.util.text.StringUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import stau.metro.baseline.Acceptance;
+import stau.metro.baseline.Acceptances;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
 import stau.metro.profile.MetricsProfile;
@@ -16,6 +18,7 @@ import stau.metro.thresholds.ThresholdResolver;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -26,7 +29,8 @@ import java.util.function.Predicate;
 
 /**
  * Finds the elements beyond a threshold in a metrics run, with the same rule and profile as the icons of the results
- * table, and compares them with a snapshot.
+ * table, and compares them with a snapshot. The values covered by an acceptance of the project are left out, or
+ * marked, as the caller asks.
  */
 public final class HotSpotFinder {
 
@@ -48,8 +52,23 @@ public final class HotSpotFinder {
     private HotSpotFinder() {
     }
 
+    /** The hot spots of the run, without acceptances: every value beyond a threshold counts */
     public static @NotNull HotSpotReport find(@NotNull MetricsRun current, @Nullable MetricsRun previous,
                                               @NotNull MetricsProfile profile) {
+        return find(current, previous, profile, Acceptances.NONE, false);
+    }
+
+    /**
+     * The hot spots of the run, compared with the previous one if any.
+     *
+     * @param acceptances  the acceptances of the project: a value they cover ({@link Acceptances#covers}) is left out
+     *                     of its hot spot, and a hot spot left without values out of the report, unless
+     *                     {@code showAccepted}
+     * @param showAccepted whether the hot spots keep what is accepted, which they mark ({@link HotSpot#isAccepted})
+     */
+    public static @NotNull HotSpotReport find(@NotNull MetricsRun current, @Nullable MetricsRun previous,
+                                              @NotNull MetricsProfile profile, @NotNull Acceptances acceptances,
+                                              boolean showAccepted) {
         final Collected collectedNow = collect(current, profile);
         final Map<Key, List<Crossing>> now = collectedNow.crossings();
         final Set<Metric> withThresholds = collectedNow.withThresholds();
@@ -60,14 +79,28 @@ public final class HotSpotFinder {
         // A snapshot can come from another profile: only the metrics with values in both runs are compared
         final Set<Metric> compared = new HashSet<>(withThresholds);
         compared.retainAll(withThresholdsBefore);
-        final Map<Key, List<Crossing>> comparedNow = restrict(now, compared);
         final Map<Key, List<Crossing>> comparedBefore = restrict(before, compared);
         final List<HotSpot> hotSpots = new ArrayList<>(now.size());
+        int accepted = 0;
         for (Map.Entry<Key, List<Crossing>> entry : now.entrySet()) {
-            final List<Crossing> crossings = entry.getValue().stream().sorted(WORST_FIRST).toList();
-            final Change change = previous == null
-                    ? Change.NONE : change(comparedNow.get(entry.getKey()), comparedBefore.get(entry.getKey()));
-            hotSpots.add(new HotSpot(entry.getKey().level(), entry.getKey().element(), crossings, change));
+            final Key key = entry.getKey();
+            final Map<Metric, Acceptance> found = acceptancesOf(acceptances, key.element(), entry.getValue());
+            if (!found.isEmpty() && entry.getValue().stream().allMatch(crossing -> covered(found, crossing))) {
+                accepted++;
+            }
+            final List<Crossing> kept = showAccepted ? entry.getValue()
+                    : entry.getValue().stream().filter(crossing -> !covered(found, crossing)).toList();
+            if (kept.isEmpty()) {
+                continue;
+            }
+            final List<Crossing> crossings = kept.stream().sorted(WORST_FIRST).toList();
+            final List<Crossing> keptCompared =
+                    kept.stream().filter(crossing -> compared.contains(crossing.metric())).toList();
+            final Change change = previous == null ? Change.NONE
+                    : change(keptCompared.isEmpty() ? null : keptCompared, comparedBefore.get(key));
+            final Map<Metric, Acceptance> ofKept = new HashMap<>(found);
+            ofKept.keySet().retainAll(kept.stream().map(Crossing::metric).toList());
+            hotSpots.add(new HotSpot(key.level(), key.element(), crossings, change, ofKept));
         }
         hotSpots.sort(HOT_SPOT_ORDER);
         final int resolved = countResolved(comparedBefore, now);
@@ -78,7 +111,28 @@ public final class HotSpotFinder {
         final boolean needsRecalculation = calculated != null
                 && hasEnabledThresholds(profile, calculated);
         return new HotSpotReport(List.copyOf(hotSpots), elementCount, hasThresholds, profileHasThresholds,
-                needsRecalculation, previous != null, resolved);
+                needsRecalculation, previous != null, resolved, accepted, showAccepted);
+    }
+
+    // The acceptances of the metrics of the crossings of an element, by metric
+    private static Map<Metric, Acceptance> acceptancesOf(Acceptances acceptances, String element,
+                                                         List<Crossing> crossings) {
+        if (acceptances.isEmpty()) {
+            return Map.of();
+        }
+        final Map<Metric, Acceptance> found = new HashMap<>();
+        for (Crossing crossing : crossings) {
+            final Acceptance acceptance = acceptances.get(crossing.metric(), element);
+            if (acceptance != null) {
+                found.put(crossing.metric(), acceptance);
+            }
+        }
+        return found;
+    }
+
+    private static boolean covered(Map<Metric, Acceptance> found, Crossing crossing) {
+        final Acceptance acceptance = found.get(crossing.metric());
+        return acceptance != null && Acceptances.covers(acceptance, crossing.value(), crossing.limit());
     }
 
     // The elements with crossings in the snapshot that are not listed now (an element still listed is not resolved)

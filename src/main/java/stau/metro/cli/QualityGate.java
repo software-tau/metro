@@ -3,6 +3,7 @@ package stau.metro.cli;
 import com.intellij.openapi.util.text.StringUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import stau.metro.baseline.Acceptances;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
 import stau.metro.hotspots.Crossing;
@@ -34,6 +35,10 @@ import java.util.Set;
 /// [ExitCode#WORSE_THAN_BASELINE]. Both runs are judged with the thresholds of this profile; an element is matched by
 /// its level and key, so a renamed or moved one is new. A metric with no value in the baseline (added since, or failed
 /// there) is not compared, as the Summary does not compare it, and none of its values fails.
+///
+/// **Acceptances.** A value covered by an acceptance of the project ([Acceptances#covers], the file
+/// `.idea/stau-metro-baseline.xml`) does not fail, with or without a baseline snapshot, and is counted as accepted; a
+/// value worse than accepted is judged as any other.
 public final class QualityGate {
 
     // worst first: severity, excess, then by level, element and metric for a stable order
@@ -65,8 +70,9 @@ public final class QualityGate {
     /// @param notCompared the metrics with thresholds that the baseline has no value of, so they were not judged; empty
     ///                    without a baseline
     /// @param exitCode    [ExitCode#OK] when nothing fails
+    /// @param accepted    the values that would fail and do not because an acceptance covers them
     public record Verdict(@NotNull List<Failure> failures, @NotNull Set<Metric> notCompared,
-                          @NotNull ExitCode exitCode) {
+                          @NotNull ExitCode exitCode, int accepted) {
 
         public Verdict {
             failures = List.copyOf(failures);
@@ -80,6 +86,14 @@ public final class QualityGate {
     /// @param failOnWarnings whether a value beyond a warning threshold fails, not only one beyond an error threshold
     public static @NotNull Verdict judge(@NotNull MetricsRun run, @Nullable MetricsRun baseline,
                                          @NotNull MetricsProfile profile, boolean failOnWarnings) {
+        return judge(run, baseline, profile, failOnWarnings, Acceptances.NONE);
+    }
+
+    /// @param acceptances the acceptances of the project: a value they cover does not fail
+    public static @NotNull Verdict judge(@NotNull MetricsRun run, @Nullable MetricsRun baseline,
+                                         @NotNull MetricsProfile profile, boolean failOnWarnings,
+                                         @NotNull Acceptances acceptances) {
+        int accepted = 0;
         final Severity failing = failOnWarnings ? Severity.WARNING : Severity.ERROR;
         final List<Failure> failures = new ArrayList<>();
         final Set<Metric> notCompared = new LinkedHashSet<>();
@@ -109,6 +123,10 @@ public final class QualityGate {
                     }
                     final Limit crossed = Objects.requireNonNull(now.crossed());
                     final double v = Objects.requireNonNull(value);
+                    if (acceptances.covers(metric, element, v, crossed)) {
+                        accepted++;
+                        continue;
+                    }
                     failures.add(new Failure(level, element,
                             new Crossing(metric, v, crossed, now.severity(), Crossing.excess(v, crossed)), then));
                 }
@@ -117,6 +135,6 @@ public final class QualityGate {
         failures.sort(WORST_FIRST);
         final ExitCode exitCode = failures.isEmpty() ? ExitCode.OK
                 : baseline == null ? ExitCode.THRESHOLD_EXCEEDED : ExitCode.WORSE_THAN_BASELINE;
-        return new Verdict(failures, notCompared, exitCode);
+        return new Verdict(failures, notCompared, exitCode, accepted);
     }
 }

@@ -127,6 +127,29 @@ public class MetricsCommandTest extends BasePlatformTestCase {
         assertTrue(worse.out(), worse.out().contains(HeadlessRun.result(ExitCode.WORSE_THAN_BASELINE)));
     }
 
+    // MTR-89: the values the baseline of the project accepts (.idea/stau-metro-baseline.xml) do not fail
+    public void testRespectsTheAcceptancesOfTheProject() throws IOException {
+        Files.writeString(project.resolve(".idea/stau-metro-baseline.xml"), """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <project version="4">
+                  <component name="StauMetroBaseline" formatVersion="1">
+                    <accepted element="demo.app.Branchy.grade(int)" metric="method.cc" value="3" reason="Known" />
+                  </component>
+                </project>
+                """);
+
+        final Result accepted = command(project.toString(), "--profile", profile(), "--fail-on-warnings");
+        assertEquals(accepted.toString(), ExitCode.OK, accepted.exitCode());
+        assertTrue(accepted.out(), accepted.out().contains("stau-metro-baseline.xml"));
+        assertFalse(accepted.out(), accepted.out().contains("grade"));
+
+        // a new method beyond the error threshold fails all the same
+        Files.writeString(project.resolve("app/src/demo/app/Tangled.java"), TANGLED);
+        final Result worse = command(project.toString(), "--profile", profile());
+        assertEquals(worse.toString(), ExitCode.THRESHOLD_EXCEEDED, worse.exitCode());
+        assertTrue(worse.out(), worse.out().contains("knot"));
+    }
+
     public void testModuleScope() {
         final Result core = command(project.toString(), "--profile", profile(), "--scope", "module:core",
                 "--fail-on-warnings");

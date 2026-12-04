@@ -1,6 +1,8 @@
 package stau.metro.cli;
 
 import junit.framework.TestCase;
+import stau.metro.baseline.Acceptance;
+import stau.metro.baseline.Acceptances;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
 import stau.metro.metrics.classes.ClassMetrics;
@@ -157,5 +159,41 @@ public class QualityGateTest extends TestCase {
         assertTrue(alone, alone.contains("20"));
         assertTrue(compared, compared.startsWith(alone));
         assertTrue(compared, compared.length() > alone.length());
+    }
+
+    // MTR-89: a value the baseline of the project accepts does not fail; one worse than accepted does
+    public void testAcceptedValuesDoNotFail() {
+        final MetricsRun run = new MetricsRun();
+        post(run, CC, "A.accepted()", 25);
+        post(run, CC, "A.worse()", 30);
+        post(run, CC, "A.warning()", 12);
+        final Acceptances acceptances = Acceptances.of(List.of(
+                new Acceptance(CC, "A.accepted()", 25, null),
+                new Acceptance(CC, "A.worse()", 25, null),
+                new Acceptance(CC, "A.warning()", 12, null)));
+
+        final QualityGate.Verdict verdict = QualityGate.judge(run, null, profile(CC), true, acceptances);
+
+        assertEquals(ExitCode.THRESHOLD_EXCEEDED, verdict.exitCode());
+        assertEquals(List.of("A.worse()"), failing(verdict));
+        assertEquals(2, verdict.accepted());
+
+        final MetricsRun fixed = new MetricsRun();
+        post(fixed, CC, "A.accepted()", 25);
+        final QualityGate.Verdict passing = QualityGate.judge(fixed, null, profile(CC), true, acceptances);
+        assertEquals(ExitCode.OK, passing.exitCode());
+        assertEquals(1, passing.accepted());
+    }
+
+    // With a baseline snapshot too, an acceptance excuses what the snapshot does not
+    public void testAcceptancesApplyWithABaselineSnapshot() {
+        final MetricsRun before = new MetricsRun();
+        post(before, CC, "A.m()", 3);
+        final MetricsRun now = new MetricsRun();
+        post(now, CC, "A.m()", 25);
+        final Acceptances acceptances = Acceptances.of(List.of(new Acceptance(CC, "A.m()", 25, null)));
+
+        assertEquals(ExitCode.WORSE_THAN_BASELINE, QualityGate.judge(now, before, profile(CC), false).exitCode());
+        assertEquals(ExitCode.OK, QualityGate.judge(now, before, profile(CC), false, acceptances).exitCode());
     }
 }

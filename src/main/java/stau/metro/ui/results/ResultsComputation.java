@@ -4,6 +4,7 @@ import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.util.concurrency.ThreadingAssertions;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import stau.metro.baseline.Acceptances;
 import stau.metro.core.MetricLevel;
 import stau.metro.hotspots.HotSpotFinder;
 import stau.metro.hotspots.HotSpotGroup;
@@ -31,8 +32,17 @@ final class ResultsComputation {
     /// @param profile      a copy of the profile of the results, which the EDT may change meanwhile
     /// @param onlyWarnings whether the tables keep only the rows with a warning in either run
     /// @param sorts        the sort of the table of each level
+    /// @param acceptances  the acceptances of the project, which the Summary and "only warnings" leave out
+    /// @param showAccepted whether they show what is accepted all the same, the Summary marking it
     record Input(@NotNull MetricsRun run, @Nullable MetricsRun snapshot, @NotNull MetricsProfile profile,
-                 boolean onlyWarnings, @NotNull Map<MetricLevel, MetricTableModel.Sort> sorts) {
+                 boolean onlyWarnings, @NotNull Map<MetricLevel, MetricTableModel.Sort> sorts,
+                 @NotNull Acceptances acceptances, boolean showAccepted) {
+
+        /// Without acceptances
+        Input(@NotNull MetricsRun run, @Nullable MetricsRun snapshot, @NotNull MetricsProfile profile,
+              boolean onlyWarnings, @NotNull Map<MetricLevel, MetricTableModel.Sort> sorts) {
+            this(run, snapshot, profile, onlyWarnings, sorts, Acceptances.NONE, false);
+        }
     }
 
     /// @param rows    the rows of the table of each level
@@ -49,11 +59,13 @@ final class ResultsComputation {
         ThreadingAssertions.assertBackgroundThread();
         final MetricsRun run = input.run();
         final MetricsRun snapshot = input.snapshot();
-        // With "only warnings" both sides keep the rows with a warning in either run
-        final MetricsRun shownRun = input.onlyWarnings() ? run.filterRowsWithoutWarnings(input.profile(), snapshot) : run;
+        // With "only warnings" both sides keep the rows with a warning in either run that is not accepted
+        final Acceptances hidden = input.showAccepted() ? Acceptances.NONE : input.acceptances();
+        final MetricsRun shownRun = input.onlyWarnings()
+                ? run.filterRowsWithoutWarnings(input.profile(), snapshot, hidden) : run;
         ProgressManager.checkCanceled();
         final MetricsRun shownSnapshot = snapshot == null ? null
-                : input.onlyWarnings() ? snapshot.filterRowsWithoutWarnings(input.profile(), run) : snapshot;
+                : input.onlyWarnings() ? snapshot.filterRowsWithoutWarnings(input.profile(), run, hidden) : snapshot;
         final Map<MetricLevel, MetricTableModel.Rows> rows = new EnumMap<>(MetricLevel.class);
         for (MetricLevel level : MetricLevel.values()) {
             ProgressManager.checkCanceled();
@@ -64,7 +76,8 @@ final class ResultsComputation {
                     input.sorts().getOrDefault(level, MetricTableModel.Sort.WORST_FIRST)));
         }
         // The Summary looks at the whole runs
-        final HotSpotReport report = HotSpotFinder.find(run, snapshot, input.profile());
+        final HotSpotReport report =
+                HotSpotFinder.find(run, snapshot, input.profile(), input.acceptances(), input.showAccepted());
         ProgressManager.checkCanceled();
         return new Output(rows, report, HotSpotGroups.group(report.hotSpots(), HotSpotGroups.typesOf(run)),
                 HotSpotTexts.incompleteMetrics(run, snapshot));

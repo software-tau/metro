@@ -57,14 +57,22 @@ final class HotSpotTable extends NavigatableTable {
 
     private final BiFunction<MetricLevel, String, @Nullable Supplier<@Nullable Navigatable>> locate;
     private final BiPredicate<MetricLevel, String> showInTable;
+    private final @Nullable AcceptanceActions acceptances;
     // The last press was on an arrow and the button is still down
     private boolean arrowPressed = false;
 
     /** @param locate finds, in the EDT, what opens the element of a level from any thread; null when it has none */
     HotSpotTable(@NotNull BiFunction<MetricLevel, String, @Nullable Supplier<@Nullable Navigatable>> locate,
                  @NotNull BiPredicate<MetricLevel, String> showInTable) {
+        this(locate, showInTable, null);
+    }
+
+    /** @param acceptances Accept... and Remove Acceptance of the menu of a hot spot; null for none */
+    HotSpotTable(@NotNull BiFunction<MetricLevel, String, @Nullable Supplier<@Nullable Navigatable>> locate,
+                 @NotNull BiPredicate<MetricLevel, String> showInTable, @Nullable AcceptanceActions acceptances) {
         this.locate = locate;
         this.showInTable = showInTable;
+        this.acceptances = acceptances;
         setShowGrid(false);
         setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         TableSpeedSearch.installOn(this);
@@ -247,6 +255,13 @@ final class HotSpotTable extends NavigatableTable {
             }
         }));
         menu.add(CopyAction.create(this));
+        final HotSpot hotSpot = hotSpotAt(viewRow);
+        if (acceptances != null && acceptances.isAvailable() && hotSpot != null) {
+            // the values of the element beyond a threshold that the Summary shows
+            menu.addSeparator();
+            menu.addAll(acceptances.items((String) model().getValueAt(viewRow, ELEMENT_COLUMN), hotSpot.element(), hotSpot.crossings(),
+                    hotSpot.crossings().stream().map(Crossing::metric).toList()));
+        }
         if (model().isNested()) {
             final HotSpotTableModel model = model();
             menu.addSeparator();

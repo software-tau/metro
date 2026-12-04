@@ -1,6 +1,8 @@
 package stau.metro.hotspots;
 
 import junit.framework.TestCase;
+import stau.metro.baseline.Acceptance;
+import stau.metro.baseline.Acceptances;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
 import stau.metro.metrics.classes.ClassMetrics;
@@ -352,5 +354,111 @@ public class HotSpotFinderTest extends TestCase {
                 new MetricsProfile("test", List.of(new MetricInstance(CC), outside)));
 
         assertEquals(Severity.ERROR, spot(report, "A.c()").severity());
+    }
+
+    private static Acceptances accepted(Acceptance... acceptances) {
+        return Acceptances.of(List.of(acceptances));
+    }
+
+    // MTR-89: the Summary hides what the baseline of the project accepts, and shows it again once it gets worse
+    public void testAcceptedHotSpotsAreLeftOutAndCounted() {
+        final MetricsRun run = new MetricsRun();
+        post(run, CC, "A.known()", 25);
+        post(run, CC, "A.new()", 22);
+        final Acceptances acceptances = accepted(new Acceptance(CC, "A.known()", 25, "legacy"));
+
+        final HotSpotReport report = HotSpotFinder.find(run, null, profile(CC), acceptances, false);
+
+        assertEquals(List.of("A.new()"), order(report));
+        assertEquals(1, report.acceptedCount());
+        assertFalse(report.acceptedShown());
+        assertTrue(report.hidesAccepted());
+        assertTrue(spot(report, "A.new()").acceptances().isEmpty());
+    }
+
+    public void testAValueWorseThanAcceptedIsAHotSpotAgain() {
+        final MetricsRun run = new MetricsRun();
+        post(run, CC, "A.known()", 26);
+        final Acceptances acceptances = accepted(new Acceptance(CC, "A.known()", 25, null));
+
+        final HotSpotReport report = HotSpotFinder.find(run, null, profile(CC), acceptances, false);
+
+        final HotSpot hotSpot = spot(report, "A.known()");
+        assertEquals(0, report.acceptedCount());
+        assertFalse(hotSpot.isAccepted());
+        assertFalse(hotSpot.isAccepted(hotSpot.crossings().get(0)));
+        // the acceptance stays with it, so that it can be removed or the value accepted again
+        assertEquals(25.0, hotSpot.acceptanceOf(hotSpot.crossings().get(0)).value());
+    }
+
+    public void testABetterValueStaysAccepted() {
+        final MetricsRun run = new MetricsRun();
+        post(run, CC, "A.known()", 21);
+
+        final HotSpotReport report = HotSpotFinder.find(run, null, profile(CC),
+                accepted(new Acceptance(CC, "A.known()", 25, null)), false);
+
+        assertEquals(List.of(), report.hotSpots());
+        assertEquals(1, report.acceptedCount());
+    }
+
+    // An element with an accepted metric and another one beyond a threshold lists only the other one
+    public void testAPartlyAcceptedHotSpotListsTheRest() {
+        final MetricsRun run = new MetricsRun();
+        post(run, CC, "A.m()", 25);
+        post(run, NESTING, "A.m()", 4);
+
+        final HotSpotReport report = HotSpotFinder.find(run, null, profile(CC, NESTING),
+                accepted(new Acceptance(CC, "A.m()", 25, null)), false);
+
+        final HotSpot hotSpot = spot(report, "A.m()");
+        assertEquals(List.of(NESTING), hotSpot.crossings().stream().map(Crossing::metric).toList());
+        assertEquals(Severity.WARNING, hotSpot.severity());
+        assertEquals(0, report.acceptedCount());
+    }
+
+    public void testShownAcceptedHotSpotsAreMarked() {
+        final MetricsRun run = new MetricsRun();
+        post(run, CC, "A.m()", 25);
+        post(run, NESTING, "A.m()", 4);
+        post(run, CC, "B.m()", 22);
+        final Acceptances acceptances =
+                accepted(new Acceptance(CC, "A.m()", 25, null), new Acceptance(NESTING, "A.m()", 4, null));
+
+        final HotSpotReport report = HotSpotFinder.find(run, null, profile(CC, NESTING), acceptances, true);
+
+        assertEquals(List.of("A.m()", "B.m()"), order(report));
+        assertTrue(spot(report, "A.m()").isAccepted());
+        assertEquals(2, spot(report, "A.m()").count());
+        assertFalse(spot(report, "B.m()").isAccepted());
+        assertEquals(1, report.acceptedCount());
+        assertTrue(report.acceptedShown());
+        assertFalse(report.hidesAccepted());
+    }
+
+    public void testAnAcceptanceOfAnotherElementOrMetricDoesNotCount() {
+        final MetricsRun run = new MetricsRun();
+        post(run, CC, "A.m()", 25);
+
+        final HotSpotReport report = HotSpotFinder.find(run, null, profile(CC, NESTING),
+                accepted(new Acceptance(NESTING, "A.m()", 9, null), new Acceptance(CC, "A.n()", 99, null)), false);
+
+        assertEquals(List.of("A.m()"), order(report));
+        assertTrue(spot(report, "A.m()").acceptances().isEmpty());
+    }
+
+    // Compared with a snapshot, the change of a hot spot is judged on what it shows
+    public void testTheChangeIgnoresWhatIsAccepted() {
+        final MetricsRun before = new MetricsRun();
+        post(before, CC, "A.m()", 12);
+        post(before, NESTING, "A.m()", 4);
+        final MetricsRun now = new MetricsRun();
+        post(now, CC, "A.m()", 25);     // error now, but accepted
+        post(now, NESTING, "A.m()", 4);
+
+        final HotSpotReport report = HotSpotFinder.find(now, before, profile(CC, NESTING),
+                accepted(new Acceptance(CC, "A.m()", 25, null)), false);
+
+        assertEquals(Change.NONE, spot(report, "A.m()").change());
     }
 }

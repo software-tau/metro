@@ -79,7 +79,13 @@ final class SummaryPanel {
     /** @param locate finds, in the EDT, what opens the element of a level from any thread; null when it has none */
     SummaryPanel(@NotNull BiFunction<MetricLevel, String, @Nullable Supplier<@Nullable Navigatable>> locate,
                  @NotNull BiPredicate<MetricLevel, String> showInTable) {
-        hotSpotTable = new HotSpotTable(locate, showInTable);
+        this(locate, showInTable, null);
+    }
+
+    /** @param acceptances Accept... and Remove Acceptance of the menu of a hot spot; null for none */
+    SummaryPanel(@NotNull BiFunction<MetricLevel, String, @Nullable Supplier<@Nullable Navigatable>> locate,
+                 @NotNull BiPredicate<MetricLevel, String> showInTable, @Nullable AcceptanceActions acceptances) {
+        hotSpotTable = new HotSpotTable(locate, showInTable, acceptances);
         message.setForeground(UIUtil.getContextHelpForeground());
         message.setFocusable(true);   // so that Tab and screen readers reach it when it is all the Summary shows
         message.setBorder(MESSAGE_BORDER);

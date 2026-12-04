@@ -17,6 +17,8 @@
             <li>Measure only the files changed since a branch or a commit, plus the uncommitted changes (projects that
                 use Git), and Repeat Last Calculation to measure again without the dialog.</li>
             <li>A Summary tab with the hot spots: the elements that go beyond a threshold, worst first.</li>
+            <li>Accepted hot spots and a baseline, shared with the project in <code>.idea/stau-metro-baseline.xml</code>:
+                the Summary shows only what is new or got worse.</li>
             <li>Metrics in the editor, without a run: hints above each method and class with its complexity, and
                 the inspection <i>Stau Metro: threshold exceeded</i>, which reports the values beyond the
                 thresholds of a profile.</li>

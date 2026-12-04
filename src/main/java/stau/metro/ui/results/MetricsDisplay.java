@@ -58,10 +58,14 @@ public final class MetricsDisplay {
     private final JTabbedPane tabbedPane = new JTabbedPane();
     private final UpdatingLayer updatingLayer = new UpdatingLayer();
     private final JLayer<JComponent> layer = new JLayer<>(tabbedPane, updatingLayer);
-    private final SummaryPanel summaryPanel = new SummaryPanel(this::locate, this::showInTable);
+    // Accept... and Remove Acceptance of the Summary and of the cells
+    private final AcceptanceActions acceptanceActions;
+    private final SummaryPanel summaryPanel;
     private final ResultsAutoscroll autoscroll = new ResultsAutoscroll();
     // "Only warnings": the tables show the rows with a warning; the runs kept here, and the Summary, are whole
     private boolean showOnlyWarnings = false;
+    // Whether the Summary and "only warnings" show what the acceptances of the project cover
+    private boolean showAccepted = false;
     private @Nullable MetricsRun currentRun = null;
     private @Nullable MetricsRun snapshotRun = null;
     private @Nullable HotSpotReport summaryReport = null;
@@ -104,6 +108,8 @@ public final class MetricsDisplay {
 
     public MetricsDisplay(@NotNull Project project) {
         this.project = project;
+        acceptanceActions = new AcceptanceActions(project);
+        summaryPanel = new SummaryPanel(this::locate, this::showInTable, acceptanceActions);
         tabbedPane.add(MetroBundle.message("summary.tab"), summaryPanel.getComponent());
         for (Map.Entry<MetricLevel, String> initialTab : INITIAL_TABS) {
             final MetricLevel level = initialTab.getKey();
@@ -161,7 +167,7 @@ public final class MetricsDisplay {
     private void setupTable(ResultsTable table, Project project) {
         TableSpeedSearch.installOn(table, table::speedSearchText);
         table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
-        table.addMouseListener(new MetricTableMouseListener(project, table));
+        table.addMouseListener(new MetricTableMouseListener(project, table, acceptanceActions));
         autoscroll.install(table);   // one handler for every table: its alarm keeps only the last one
         final JTableHeader tableHeader = table.getTableHeader();
         tableHeader.addMouseListener(new MetricTableHeaderMouseListener(project, table));
@@ -248,7 +254,7 @@ public final class MetricsDisplay {
         }
         // A copy of the profile: its thresholds may be edited in the EDT meanwhile
         final ResultsComputation.Input input = new ResultsComputation.Input(currentRun, snapshotRun,
-                new MetricsProfile(profile), showOnlyWarnings, sorts);
+                new MetricsProfile(profile), showOnlyWarnings, sorts, acceptanceActions.acceptances(), showAccepted);
         if (pending != null) {
             pending.cancel();
         }
@@ -362,6 +368,25 @@ public final class MetricsDisplay {
 
     boolean isShowOnlyWarnings() {
         return showOnlyWarnings;
+    }
+
+    /**
+     * Whether the Summary and "only warnings" show the values that the acceptances of the project cover; takes effect
+     * on the next update.
+     */
+    void setShowAccepted(boolean showAccepted) {
+        this.showAccepted = showAccepted;
+    }
+
+    boolean isShowAccepted() {
+        return showAccepted;
+    }
+
+    /** The acceptances of the project changed: the Summary and "only warnings" follow them */
+    void baselineChanged() {
+        if (currentRun != null) {
+            update(TabChange.ADD_NEW);
+        }
     }
 
     /**

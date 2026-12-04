@@ -11,6 +11,7 @@ import com.intellij.psi.PsiMethod;
 import com.intellij.psi.PsiPackage;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import stau.metro.baseline.Acceptances;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
 import stau.metro.core.ResultSink;
@@ -368,6 +369,13 @@ public class MetricsRun implements ResultSink {
     ///
     /// @param other the run it is compared with, or `null` if there is none
     public MetricsRun filterRowsWithoutWarnings(@NotNull MetricsProfile profile, @Nullable MetricsRun other) {
+        return filterRowsWithoutWarnings(profile, other, Acceptances.NONE);
+    }
+
+    /// The copy of [#filterRowsWithoutWarnings(MetricsProfile, MetricsRun)] without the warnings an acceptance covers
+    /// ([Acceptances#covers]), in this run or in `other`: a row whose every warning is accepted is left out.
+    public MetricsRun filterRowsWithoutWarnings(@NotNull MetricsProfile profile, @Nullable MetricsRun other,
+                                                @NotNull Acceptances acceptances) {
         final MetricsRun out = emptyCopy();
         out.calculatedMetrics = calculatedMetrics;
         out.partialMetrics = partialMetrics;
@@ -377,7 +385,7 @@ public class MetricsRun implements ResultSink {
         for (MetricLevel level : levels) {
             final MetricsResult results = getResults(level);
             final MetricsResult filteredResults = results.filterRowsWithoutWarnings(profile,
-                    other == null ? null : other.getResults(level));
+                    other == null ? null : other.getResults(level), acceptances);
             out.setResults(level, filteredResults);
         }
 

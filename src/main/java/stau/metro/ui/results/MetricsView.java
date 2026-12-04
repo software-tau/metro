@@ -19,6 +19,7 @@ import com.intellij.ui.content.ContentManager;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import stau.metro.baseline.BaselineListener;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
 import stau.metro.i18n.MetroBundle;
@@ -90,11 +91,13 @@ public final class MetricsView {
         group.add(diffSnapshotAction);
         group.add(compareWithPreviousAction);
         group.add(new RemoveDiffAction(this));
+        group.add(new CreateBaselineAction(this, project));
         group.addSeparator();
         group.add(exportAction);
         group.add(new EditThresholdsAction(this));
         group.add(new ToggleAutoscrollAction());
         group.add(new ToggleOnlyWarningsAction(this));
+        group.add(new ToggleShowAcceptedAction(this));
         group.add(new ColumnsAction(this));
         final ActionToolbar toolbar = ActionManager.getInstance().createActionToolbar(TOOL_WINDOW_ID, group, false);
         toolbar.setTargetComponent(display.getComponent());
@@ -157,6 +160,22 @@ public final class MetricsView {
         if (currentRun != null) {
             display.updateMetricsResults(currentRun);
         }
+    }
+
+    /// Whether the Summary and "only warnings" show the values that the acceptances of the project cover.
+    public boolean isShowAccepted() {
+        return display.isShowAccepted();
+    }
+
+    /// Shows or hides again what the acceptances of the project cover, without calculating again.
+    public void setShowAccepted(final boolean showAccepted) {
+        display.setShowAccepted(showAccepted);
+        baselineChanged();
+    }
+
+    /// The acceptances of the project changed: the Summary and "only warnings" follow them.
+    void baselineChanged() {
+        display.baselineChanged();
     }
 
     public void update(@NotNull final MetricsRun results) {
@@ -269,7 +288,17 @@ public final class MetricsView {
         released = false;
         Disposer.register(newLifetime, () -> released = true);
         subscribeToProfileChanges(newLifetime);
+        subscribeToBaselineChanges(newLifetime);
         return newLifetime;
+    }
+
+    // The acceptances of the project, changed in another view or on disk
+    private void subscribeToBaselineChanges(final Disposable parent) {
+        project.getMessageBus().connect(parent).subscribe(BaselineListener.TOPIC, () -> {
+            if (!project.isDisposed()) {
+                baselineChanged();
+            }
+        });
     }
 
     private void subscribeToProfileChanges(final Disposable parent) {

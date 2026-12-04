@@ -25,6 +25,15 @@ the Stau Metro tool window) to measure the whole project or a chosen scope.
   Calculation** (the chord Ctrl+Alt+Shift+9 and then `L`, also in the toolbar of the results) calculates again with the
   last scope and profile, without the dialog.
 - A Summary tab with the hot spots: the elements that go beyond a threshold, worst first.
+- Accepted hot spots and a baseline, so that on an existing project the Summary shows only what is new: **Accept...**
+  in the context menu of a hot spot of the Summary or of a cell of a table accepts its values as they are, with an
+  optional reason, and **Create Baseline from This Run** in the toolbar of the results accepts every value beyond a
+  threshold of the run. The Summary and **Show Only Rows That Exceed a Threshold** hide what is accepted (**Show
+  Accepted Hot Spots** shows it again, marked), until a value gets worse than accepted: then it is a hot spot again.
+  **Remove Acceptance** undoes it. The acceptances are kept in `.idea/stau-metro-baseline.xml`, sorted and readable, to
+  be shared through version control; the headless command respects them. An acceptance names the element by the key of
+  its row, so a renamed or moved element, or one whose signature changes, no longer matches it and shows up again;
+  the old entry stays in the file until a new baseline replaces it.
 - Metrics in the editor, without a run: hints above each method and class with its cyclomatic and cognitive
   complexity or its weighted method complexity (others can be switched on, or all off, in
   **Settings | Editor | Inlay Hints | Other**), and the inspection *Stau Metro: threshold exceeded*, which reports the
@@ -145,6 +154,12 @@ warning too, with `--fail-on-warnings`) fails with 2. Both runs are judged with 
 run, elements are matched by their qualified names (a renamed or moved element is a new one), and a metric that the
 baseline has no values of is not compared; the command says which. Write the baseline with `--output baseline.met` on
 the main branch, or with **Save Snapshot...** in the results of the IDE.
+
+The command also reads the accepted hot spots of the project, `.idea/stau-metro-baseline.xml` (written by **Accept...**
+and **Create Baseline from This Run** in the IDE), with or without `--baseline`: a value covered by an acceptance does
+not fail and is not counted as a hot spot, and the report says how many values were accepted. A value worse than the
+one accepted is judged as any other. Unlike a `--baseline` snapshot, which travels with the CI job, the file is part of
+the project and is reviewed in its pull requests.
 
 The command prints the scope, the profile, the global line of the Summary, the failing values worst first (at most 50)
 and the files written to the standard output; the progress, the warnings of the baseline and the metrics that failed

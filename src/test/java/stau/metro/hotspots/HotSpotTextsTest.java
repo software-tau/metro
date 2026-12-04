@@ -1,6 +1,7 @@
 package stau.metro.hotspots;
 
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import stau.metro.baseline.Acceptance;
 import stau.metro.core.MetricLevel;
 import stau.metro.core.MetricDefinition;
 import stau.metro.metrics.methods.MethodMetrics;
@@ -15,6 +16,7 @@ import static stau.metro.testutil.Languages.english;
 import static stau.metro.testutil.Languages.spanish;
 
 import java.util.List;
+import java.util.Map;
 
 public class HotSpotTextsTest extends BasePlatformTestCase {
 
@@ -134,5 +136,43 @@ public class HotSpotTextsTest extends BasePlatformTestCase {
                 english(() -> HotSpotTexts.notMeasured(all)));
         assertEquals("Ninguna métrica con umbrales obtuvo valores en el ámbito analizado · elementos: 850",
                 spanish(() -> HotSpotTexts.notMeasured(all)));
+    }
+
+    // MTR-89: an accepted crossing says so, with its reason; one worse than accepted says what was accepted
+    public void testAcceptedCrossings() {
+        final HotSpot plain = hotSpot();
+        final HotSpot accepted = new HotSpot(MetricLevel.METHOD, "A.m()", plain.crossings(), Change.NONE, Map.of(
+                CC, new Acceptance(CC, "A.m()", 23, "Generated parser"),
+                NESTING, new Acceptance(NESTING, "A.m()", 3.5, null)));
+        final HotSpot worse = new HotSpot(MetricLevel.METHOD, "A.m()", plain.crossings(), Change.NONE,
+                Map.of(CC, new Acceptance(CC, "A.m()", 21, null)));
+
+        assertEquals("v(G) 23 > error 20 (accepted: Generated parser) · NBD 4 > warning 3 (accepted at 3.50)",
+                english(() -> HotSpotTexts.explanation(accepted)));
+        assertEquals("v(G) 23 > error 20 (aceptado: Generated parser) · NBD 4 > aviso 3 (aceptado en 3,50)",
+                spanish(() -> HotSpotTexts.explanation(accepted)));
+        assertEquals("v(G) 23 > error 20 (accepted at 21) · NBD 4 > warning 3",
+                english(() -> HotSpotTexts.explanation(worse)));
+        final HotSpot withoutReason = new HotSpot(MetricLevel.METHOD, "A.m()", List.of(plain.crossings().get(0)),
+                Change.NONE, Map.of(CC, new Acceptance(CC, "A.m()", 30, null)));
+        assertEquals("v(G) 23 > error 20 (accepted)", english(() -> HotSpotTexts.explanation(withoutReason)));
+        assertEquals("v(G) 23 > error 20 (aceptado)", spanish(() -> HotSpotTexts.explanation(withoutReason)));
+    }
+
+    public void testTheAcceptedHotSpotsAreCounted() {
+        final HotSpotReport hidden = new HotSpotReport(List.of(hotSpot()), 850, true, true, false, false, 0, 12,
+                false);
+        final HotSpotReport shown = new HotSpotReport(List.of(hotSpot()), 850, true, true, false, false, 0, 12,
+                true);
+        final HotSpotReport allHidden = new HotSpotReport(List.of(), 850, true, true, false, false, 0, 12, false);
+
+        assertEquals("Elements with problems: 1 of 850 · in error: 1 · accepted, hidden: 12",
+                english(() -> HotSpotTexts.globalLine(hidden)));
+        assertEquals("Elementos con problemas: 1 de 850 · en error: 1 · aceptados: 12",
+                spanish(() -> HotSpotTexts.globalLine(shown)));
+        assertEquals("No hot spots besides the accepted ones · elements: 850 · accepted, hidden: 12",
+                english(() -> HotSpotTexts.noHotSpots(allHidden)));
+        assertEquals("No hay puntos calientes aparte de los aceptados · elementos: 850 · aceptados, ocultos: 12",
+                spanish(() -> HotSpotTexts.emptySummary(allHidden)));
     }
 }

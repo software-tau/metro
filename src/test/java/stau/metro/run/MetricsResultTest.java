@@ -3,6 +3,8 @@ package stau.metro.run;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiJavaFile;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import stau.metro.baseline.Acceptance;
+import stau.metro.baseline.Acceptances;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricDefinition;
 import stau.metro.metrics.classes.ClassMetrics;
@@ -227,5 +229,34 @@ public class MetricsResultTest extends BasePlatformTestCase {
                 result.getValuesByElement(MethodMetrics.CYCLOMATIC_COMPLEXITY));
         assertTrue(result.getValuesByElement(ClassMetrics.PERCENT_METHODS_JAVADOCED).isEmpty());
         assertTrue(result.getValuesByElement(MethodMetrics.NUM_PARAMETERS).isEmpty());
+    }
+
+    // MTR-89: "only warnings" leaves out a row whose every warning is accepted, and keeps one that got worse
+    public void testAcceptedWarningsAreFilteredOut() {
+        final MetricDefinition cc = MethodMetrics.CYCLOMATIC_COMPLEXITY;
+        final MetricDefinition loc = MethodMetrics.LINES_OF_CODE;
+        final MetricsResult result = new MetricsResult();
+        result.postValue(cc, "accepted", 12.0);
+        result.postValue(cc, "worse", 15.0);
+        result.postValue(cc, "partly", 12.0);
+        result.postValue(loc, "partly", 10.0);
+        result.postValue(cc, "new", 11.0);
+        final MetricsProfile profile = profile(instance(cc, null, null), instance(loc, null, 5.0));
+        final Acceptances acceptances = Acceptances.of(List.of(
+                new Acceptance(cc, "accepted", 12.0, null),
+                new Acceptance(cc, "worse", 14.0, null),
+                new Acceptance(cc, "partly", 12.0, null)));
+
+        assertEquals(List.of("new", "partly", "worse"),
+                List.of(result.filterRowsWithoutWarnings(profile, null, acceptances).getMeasuredObjects()));
+        assertEquals(4, result.filterRowsWithoutWarnings(profile, null, Acceptances.NONE).getMeasuredObjects().length);
+
+        // a warning of the snapshot compared with is judged the same way
+        final MetricsResult snapshot = new MetricsResult();
+        snapshot.postValue(cc, "accepted", 12.0);
+        final MetricsResult now = new MetricsResult();
+        now.postValue(cc, "accepted", 3.0);
+        assertEquals(0, now.filterRowsWithoutWarnings(profile, snapshot, acceptances).getMeasuredObjects().length);
+        assertEquals(1, now.filterRowsWithoutWarnings(profile, snapshot).getMeasuredObjects().length);
     }
 }

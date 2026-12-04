@@ -1,18 +1,35 @@
 package stau.metro.hotspots;
 
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import stau.metro.baseline.Acceptance;
+import stau.metro.baseline.Acceptances;
+import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
 import stau.metro.thresholds.Severity;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * An element with at least one metric beyond a threshold.
  *
- * @param crossings worst first
+ * @param crossings   worst first
+ * @param acceptances the acceptances of the project for the metrics of the crossings, by metric, whether they cover
+ *                    the value or it got worse
  */
 public record HotSpot(@NotNull MetricLevel level, @NotNull String element, @NotNull List<Crossing> crossings,
-                      @NotNull Change change) {
+                      @NotNull Change change, @NotNull Map<Metric, Acceptance> acceptances) {
+
+    public HotSpot {
+        acceptances = Map.copyOf(acceptances);
+    }
+
+    /** A hot spot without acceptances */
+    public HotSpot(@NotNull MetricLevel level, @NotNull String element, @NotNull List<Crossing> crossings,
+                   @NotNull Change change) {
+        this(level, element, crossings, change, Map.of());
+    }
 
     public @NotNull Severity severity() {
         return crossings.get(0).severity();
@@ -35,5 +52,21 @@ public record HotSpot(@NotNull MetricLevel level, @NotNull String element, @NotN
             }
         }
         return most;
+    }
+
+    /** @return the acceptance of the metric of a crossing, whether it covers the value or not; null if it has none */
+    public @Nullable Acceptance acceptanceOf(@NotNull Crossing crossing) {
+        return acceptances.get(crossing.metric());
+    }
+
+    /** @return whether an acceptance covers the value of the crossing ({@link Acceptances#covers}) */
+    public boolean isAccepted(@NotNull Crossing crossing) {
+        final Acceptance acceptance = acceptanceOf(crossing);
+        return acceptance != null && Acceptances.covers(acceptance, crossing.value(), crossing.limit());
+    }
+
+    /** @return whether acceptances cover every crossing */
+    public boolean isAccepted() {
+        return crossings.stream().allMatch(this::isAccepted);
     }
 }
