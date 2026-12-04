@@ -70,6 +70,12 @@
 - **Reset Layout** forgets, for the tab and the profile, the sort, the order and widths of the columns and the hidden
   columns, and goes back to the default ones.
 
+- Three class metrics that count the test classes that the dependents, transitive dependents and coupling between
+  objects (CBO) of a production class leave out: Dependents (with tests), Transitive Dependents (with tests) and
+  Coupling Between Objects (with tests), for Java and Kotlin classes. They give both views at once, with and without
+  tests; the difference is the number of test classes that use the class. For a test class they give the same value
+  as the base metric, and the CBO variant has no warning or error limits.
+
 ### Changed
 
 - Test classes are no longer dependents of production code, as at package level already: the dependents, dependent

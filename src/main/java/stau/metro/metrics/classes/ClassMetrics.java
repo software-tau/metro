@@ -59,6 +59,10 @@ public final class ClassMetrics {
     public static final MetricDefinition COUPLING_BETWEEN_OBJECTS =
             dependencyMetric("class.cbo", TypeDependencyCalculator::coupling);
 
+    /// [#COUPLING_BETWEEN_OBJECTS] counting the test classes that use the class
+    public static final MetricDefinition COUPLING_BETWEEN_OBJECTS_WITH_TESTS =
+            dependencyMetric("class.cbo-with-tests", TypeDependencyCalculator::couplingWithTests);
+
     public static final MetricDefinition DEPTH_OF_INHERITANCE =
             define("class.dit", NONE, m -> new DepthOfInheritanceCalculator());
 
@@ -127,6 +131,11 @@ public final class ClassMetrics {
     public static final MetricDefinition NUM_DEPENDENTS =
             dependencyMetric("class.dependents", (map, aType) -> map.calculateDependents(aType).size());
 
+    /// [#NUM_DEPENDENTS] counting the test classes that use the class
+    public static final MetricDefinition NUM_DEPENDENTS_WITH_TESTS =
+            dependencyMetric("class.dependents-with-tests",
+                    (map, aType) -> map.calculateDependentsWithTests(aType).size());
+
     public static final MetricDefinition NUM_INNER_CLASSES =
             define("class.inner-classes", NONE, m -> new NumInnerClassesCalculator());
 
@@ -170,6 +179,11 @@ public final class ClassMetrics {
     public static final MetricDefinition NUM_TRANSITIVE_DEPENDENTS =
             dependencyMetric("class.transitive-dependents", DependencyMap::calculateTransitiveDependents);
 
+    /// [#NUM_TRANSITIVE_DEPENDENTS] counting the test classes that use the class, and the classes that use those
+    public static final MetricDefinition NUM_TRANSITIVE_DEPENDENTS_WITH_TESTS =
+            dependencyMetric("class.transitive-dependents-with-tests",
+                    DependencyMap::calculateTransitiveDependentsWithTests);
+
     public static final MetricDefinition NUM_TYPE_PARAMETERS =
             define("class.type-parameters", NONE, m -> new NumTypeParametersTypeCalculator(ClassTraits::isMeasuredClass));
 
@@ -200,15 +214,16 @@ public final class ClassMetrics {
     public static final List<MetricDefinition> ALL = List.of(
             ACCESS_TO_FOREIGN_DATA, ADJUSTED_LEVEL_ORDER, AVERAGE_OPERATION_COMPLEXITY, AVERAGE_OPERATION_PARAMETERS,
             AVERAGE_OPERATION_SIZE, CLASS_SIZE_ATTRIBUTES, CLASS_SIZE_OPERATIONS_ATTRIBUTES, CLASS_SIZE_OPERATIONS,
-            COMMENT_LINES_OF_CODE, COMMENT_RATIO, COUPLING_BETWEEN_OBJECTS, DEPTH_OF_INHERITANCE, HALSTEAD_BUGS,
-            HALSTEAD_DIFFICULTY, HALSTEAD_EFFORT, HALSTEAD_LENGTH, HALSTEAD_VOCABULARY, HALSTEAD_VOLUME,
-            JAVADOC_LINES_OF_CODE, LACK_OF_COHESION_OF_METHODS, LEVEL_ORDER, LINES_OF_CODE,
-            MAXIMUM_OPERATION_COMPLEXITY, MAXIMUM_OPERATION_SIZE, MESSAGE_PASSING_COUPLING, NUM_ATTRIBUTES_ADDED,
-            NUM_ATTRIBUTES_INHERITED, NUM_CHILDREN, NUM_COMMANDS, NUM_CONSTRUCTORS, NUM_CYCLIC_DEPENDENCIES,
-            NUM_DEPENDENCIES, NUM_DEPENDENTS, NUM_INNER_CLASSES, NUM_INTERFACES_IMPLEMENTED, NUM_OPERATIONS_ADDED,
-            NUM_OPERATIONS_INHERITED, NUM_OPERATIONS_OVERRIDDEN, NUM_PACKAGE_DEPENDENCIES, NUM_PACKAGE_DEPENDENTS,
-            NUM_QUERIES, NUM_STATEMENTS, NUM_SUBCLASSES, NUM_TEST_ASSERTS, NUM_TEST_METHODS,
-            NUM_TRANSITIVE_DEPENDENCIES, NUM_TRANSITIVE_DEPENDENTS, NUM_TYPE_PARAMETERS, PERCENT_FIELDS_JAVADOCED,
+            COMMENT_LINES_OF_CODE, COMMENT_RATIO, COUPLING_BETWEEN_OBJECTS, COUPLING_BETWEEN_OBJECTS_WITH_TESTS,
+            DEPTH_OF_INHERITANCE, HALSTEAD_BUGS, HALSTEAD_DIFFICULTY, HALSTEAD_EFFORT, HALSTEAD_LENGTH,
+            HALSTEAD_VOCABULARY, HALSTEAD_VOLUME, JAVADOC_LINES_OF_CODE, LACK_OF_COHESION_OF_METHODS, LEVEL_ORDER,
+            LINES_OF_CODE, MAXIMUM_OPERATION_COMPLEXITY, MAXIMUM_OPERATION_SIZE, MESSAGE_PASSING_COUPLING,
+            NUM_ATTRIBUTES_ADDED, NUM_ATTRIBUTES_INHERITED, NUM_CHILDREN, NUM_COMMANDS, NUM_CONSTRUCTORS,
+            NUM_CYCLIC_DEPENDENCIES, NUM_DEPENDENCIES, NUM_DEPENDENTS, NUM_DEPENDENTS_WITH_TESTS, NUM_INNER_CLASSES,
+            NUM_INTERFACES_IMPLEMENTED, NUM_OPERATIONS_ADDED, NUM_OPERATIONS_INHERITED, NUM_OPERATIONS_OVERRIDDEN,
+            NUM_PACKAGE_DEPENDENCIES, NUM_PACKAGE_DEPENDENTS, NUM_QUERIES, NUM_STATEMENTS, NUM_SUBCLASSES,
+            NUM_TEST_ASSERTS, NUM_TEST_METHODS, NUM_TRANSITIVE_DEPENDENCIES, NUM_TRANSITIVE_DEPENDENTS,
+            NUM_TRANSITIVE_DEPENDENTS_WITH_TESTS, NUM_TYPE_PARAMETERS, PERCENT_FIELDS_JAVADOCED,
             PERCENT_METHODS_JAVADOCED, RESPONSE_FOR_CLASS, SOURCE_LINES_OF_CODE, TODO_COMMENT_COUNT, TRUE_COMMENT_RATIO,
             WEIGHT_OF_CLASS, WEIGHTED_METHOD_COMPLEXITY);
 

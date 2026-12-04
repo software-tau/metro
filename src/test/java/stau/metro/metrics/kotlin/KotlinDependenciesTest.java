@@ -255,6 +255,44 @@ public class KotlinDependenciesTest extends MetricTestCase {
                 new String[]{"f.Foo", "f.Foo.Companion"}, new double[]{2, 2});
     }
 
+    // ---------------------------------------------------------------- the variants that count the test classes
+
+    public void testKotlinWithTestsVariantsCountTheTestClassesThatUseAProductionClass() {
+        underTestRoot(() -> {
+            final List<PsiFile> files = new ArrayList<>(List.of(
+                    myFixture.addFileToProject("f/Foo.kt", FOO),
+                    myFixture.addFileToProject("f/Bar.kt", "package f\nclass Bar { val foo: Foo? = null }\n"),
+                    myFixture.addFileToProject("tests/f/FooTest.kt", "package f\nclass FooTest { val foo: Foo? = null }\n"),
+                    myFixture.addFileToProject("tests/g/FooIT.java", "package g; public class FooIT { f.Foo foo; }")));
+
+            assertValues(calculate(ClassMetrics.NUM_DEPENDENTS, files), new String[]{"f.Foo"}, new double[]{1});
+            assertValues(calculate(ClassMetrics.NUM_DEPENDENTS_WITH_TESTS, files), new String[]{"f.Foo"},
+                    new double[]{3});
+            assertValues(calculate(ClassMetrics.COUPLING_BETWEEN_OBJECTS, files), new String[]{"f.Foo"},
+                    new double[]{1});
+            assertValues(calculate(ClassMetrics.COUPLING_BETWEEN_OBJECTS_WITH_TESTS, files),
+                    new String[]{"f.Foo", "f.FooTest", "g.FooIT"}, new double[]{3, 1, 1});
+            assertValues(calculate(ClassMetrics.NUM_TRANSITIVE_DEPENDENTS, files), new String[]{"f.Foo"},
+                    new double[]{1});
+            assertValues(calculate(ClassMetrics.NUM_TRANSITIVE_DEPENDENTS_WITH_TESTS, files),
+                    new String[]{"f.Foo"}, new double[]{3});
+        });
+    }
+
+    // the use of a member of the companion from a test counts for the class, as for the base metrics
+    public void testKotlinWithTestsVariantsTakeTheUsesOfACompanionFromTestsForItsClass() {
+        underTestRoot(() -> {
+            final List<PsiFile> files = new ArrayList<>(List.of(
+                    myFixture.addFileToProject("f/Foo.kt", FOO),
+                    myFixture.addFileToProject("tests/f/FooTest.kt", "package f\nclass FooTest { fun m() = Foo.create() }\n")));
+
+            assertValues(calculate(ClassMetrics.NUM_DEPENDENTS, files),
+                    new String[]{"f.Foo", "f.Foo.Companion"}, new double[]{0, 0});
+            assertValues(calculate(ClassMetrics.NUM_DEPENDENTS_WITH_TESTS, files),
+                    new String[]{"f.Foo", "f.Foo.Companion"}, new double[]{1, 1});
+        });
+    }
+
     public void testTheValuesOfAClassWithACompanionAreThoseOfItsJavaTwin() {
         final List<PsiFile> files = new ArrayList<>(List.of(myFixture.addFileToProject("f/Foo.kt", FOO),
                 myFixture.addFileToProject("f/J.java", """
@@ -332,7 +370,7 @@ public class KotlinDependenciesTest extends MetricTestCase {
                 "package qj; public final class KKt { public static void top() { Object k = O.k; } }"));
 
         final List<MetricDefinition> classMetrics = mapMetrics(ClassMetrics.ALL);
-        assertEquals(10, classMetrics.size());
+        assertEquals(13, classMetrics.size());
         for (final MetricDefinition metric : classMetrics) {
             final Map<String, Double> values = calculate(metric, files);
             for (final String name : new String[]{"K", "O", "Impl"}) {

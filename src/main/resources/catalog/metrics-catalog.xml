@@ -373,6 +373,10 @@
     <ref title="Wikipedia — Coupling (computer programming)" url="https://en.wikipedia.org/wiki/Coupling_(computer_programming)"/>
     <ref title="Chidamber, S.R. and Kemerer, C.F. — A Metrics Suite for Object Oriented Design (IEEE TSE, 1994)" url="https://doi.org/10.1109/32.295895"/>
   </concept>
+  <concept id="coupling-between-objects-with-tests" aspect="COUPLING" direction="NEUTRAL">
+    <metric id="class.cbo-with-tests"/>
+    <ref title="Wikipedia — Coupling (computer programming)" url="https://en.wikipedia.org/wiki/Coupling_(computer_programming)"/>
+  </concept>
   <concept id="coupling-between-objects-interface" aspect="COUPLING" direction="NEUTRAL">
     <metric id="interface.cbo"/>
     <ref title="Wikipedia — Coupling (computer programming)" url="https://en.wikipedia.org/wiki/Coupling_(computer_programming)"/>
@@ -425,6 +429,10 @@
     <metric id="interface.dependents"/>
     <ref title="Wikipedia — Coupling (computer programming)" url="https://en.wikipedia.org/wiki/Coupling_(computer_programming)"/>
   </concept>
+  <concept id="num-dependents-with-tests" aspect="COUPLING" direction="NEUTRAL">
+    <metric id="class.dependents-with-tests"/>
+    <ref title="Wikipedia — Coupling (computer programming)" url="https://en.wikipedia.org/wiki/Coupling_(computer_programming)"/>
+  </concept>
   <concept id="num-method-calls" aspect="COUPLING" direction="NEUTRAL">
     <metric id="method.method-calls"/>
   </concept>
@@ -460,6 +468,10 @@
   <concept id="num-transitive-dependents" aspect="COUPLING" direction="NEUTRAL">
     <metric id="class.transitive-dependents"/>
     <metric id="interface.transitive-dependents"/>
+    <ref title="Wikipedia — Coupling (computer programming)" url="https://en.wikipedia.org/wiki/Coupling_(computer_programming)"/>
+  </concept>
+  <concept id="num-transitive-dependents-with-tests" aspect="COUPLING" direction="NEUTRAL">
+    <metric id="class.transitive-dependents-with-tests"/>
     <ref title="Wikipedia — Coupling (computer programming)" url="https://en.wikipedia.org/wiki/Coupling_(computer_programming)"/>
   </concept>
   <concept id="response-for-class" aspect="COUPLING" direction="HIGHER_IS_WORSE" essential="true">

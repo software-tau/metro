@@ -1,6 +1,7 @@
 class.adjusted-level-order	Class	NONE	true	Adjusted Level Order	AdjLvlOrd	Orden de nivel ajustado	AdjLvlOrd	TypeDependencyCalculator
 class.atfd	Class	NONE	false	Access to Foreign Data	ATFD	Acceso a datos ajenos	ATFD	AccessToForeignDataClassCalculator
 class.cbo	Class	NONE	true	Coupling Between Objects	CBO	Acoplamiento entre objetos	CBO	TypeDependencyCalculator
+class.cbo-with-tests	Class	NONE	true	Coupling Between Objects (with tests)	CBOTests	Acoplamiento entre objetos (con tests)	CBOTests	TypeDependencyCalculator
 class.cloc	Class	SUM	false	Comment Lines of Code	CLOC	Líneas de comentarios	CLOC	CommentLinesOfCodeTypeCalculator
 class.commands	Class	SUM	false	Commands	Commands	Comandos	Commands	NumCommandsClassCalculator
 class.comment-ratio	Class	RATIO	false	Comment Ratio	CmtRatio	Proporción de comentarios	CmtRatio	CommentRatioTypeCalculator
@@ -12,6 +13,7 @@ class.cyclic-dependencies	Class	NONE	true	Cyclic Dependencies	CycDeps	Dependenci
 class.dependencies	Class	NONE	true	Dependencies	Deps	Dependencias	Deps	TypeDependencyCalculator
 class.dependent-packages	Class	NONE	true	Dependent Packages	DepPkgs	Paquetes dependientes	DepPkgs	TypeDependencyCalculator
 class.dependents	Class	NONE	true	Dependents	Dependents	Dependientes	Dependents	TypeDependencyCalculator
+class.dependents-with-tests	Class	NONE	true	Dependents (with tests)	DependentsTests	Dependientes (con tests)	DependentsTests	TypeDependencyCalculator
 class.dit	Class	NONE	false	Depth of Inheritance Tree	DIT	Profundidad del árbol de herencia	DIT	DepthOfInheritanceCalculator
 class.halstead-bugs	Class	NONE	false	Halstead Bugs	HalBugs	Errores de Halstead	HalBugs	HalsteadClassCalculator
 class.halstead-difficulty	Class	NONE	false	Halstead Difficulty	HalDiff	Dificultad de Halstead	HalDiff	HalsteadClassCalculator
@@ -50,6 +52,7 @@ class.test-methods	Class	SUM	false	Test Methods	TestMethods	Métodos de test	Tes
 class.todo-comments	Class	SUM	false	TODO Comments	TODOs	Comentarios TODO	TODOs	TodoCommentCountTypeCalculator
 class.transitive-dependencies	Class	NONE	true	Transitive Dependencies	TransDeps	Dependencias transitivas	TransDeps	TypeDependencyCalculator
 class.transitive-dependents	Class	NONE	true	Transitive Dependents	TransDependents	Dependientes transitivos	TransDependents	TypeDependencyCalculator
+class.transitive-dependents-with-tests	Class	NONE	true	Transitive Dependents (with tests)	TransDependentsTests	Dependientes transitivos (con tests)	TransDependentsTests	TypeDependencyCalculator
 class.true-comment-ratio	Class	RATIO	false	True Comment Ratio	TrueCmtRatio	Proporción real de comentarios	TrueCmtRatio	TrueCommentRatioTypeCalculator
 class.type-parameters	Class	NONE	false	Type Parameters	TypeParams	Parámetros de tipo	TypeParams	NumTypeParametersTypeCalculator
 class.wmc	Class	SUM	false	Weighted Method Complexity	WMC	Complejidad ponderada de los métodos	WMC	WeightedMethodComplexityCalculator

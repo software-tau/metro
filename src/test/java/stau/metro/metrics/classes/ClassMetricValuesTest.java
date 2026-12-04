@@ -759,6 +759,95 @@ public class ClassMetricValuesTest extends MetricTestCase {
         });
     }
 
+    public void testWithTestsVariantsCountTheTestClassesThatUseAProductionClass() {
+        underTestRoot(() -> {
+            final List<PsiFile> files = fooAndItsTests();
+
+            assertEquals(2.0, calculate(ClassMetrics.NUM_DEPENDENTS_WITH_TESTS, files).get("p.Foo"));
+            assertEquals(2.0, calculate(ClassMetrics.COUPLING_BETWEEN_OBJECTS_WITH_TESTS, files).get("p.Foo"));
+            assertEquals(2.0, calculate(ClassMetrics.NUM_TRANSITIVE_DEPENDENTS_WITH_TESTS, files).get("p.Foo"));
+            // the base metrics of the same run leave them out
+            assertEquals(0.0, calculate(ClassMetrics.NUM_DEPENDENTS, files).get("p.Foo"));
+            assertEquals(0.0, calculate(ClassMetrics.COUPLING_BETWEEN_OBJECTS, files).get("p.Foo"));
+            assertEquals(0.0, calculate(ClassMetrics.NUM_TRANSITIVE_DEPENDENTS, files).get("p.Foo"));
+        });
+    }
+
+    // p.Foo is used by the production class p.Bar and by the test p.FooTest: the two views differ by 1
+    public void testWithTestsVariantsDifferFromTheBaseMetricsByTheTestClasses() {
+        underTestRoot(() -> {
+            final List<PsiFile> files = new ArrayList<>(addClasses(
+                    "package p; public class Foo {}",
+                    "package p; public class Bar { Foo foo; }"));
+            files.add(myFixture.addFileToProject("tests/p/FooTest.java", "package p; public class FooTest { Foo foo; }"));
+
+            assertEquals(1.0, calculate(ClassMetrics.COUPLING_BETWEEN_OBJECTS, files).get("p.Foo"));
+            assertEquals(2.0, calculate(ClassMetrics.COUPLING_BETWEEN_OBJECTS_WITH_TESTS, files).get("p.Foo"));
+            assertEquals(1.0, calculate(ClassMetrics.NUM_DEPENDENTS, files).get("p.Foo"));
+            assertEquals(2.0, calculate(ClassMetrics.NUM_DEPENDENTS_WITH_TESTS, files).get("p.Foo"));
+            assertEquals(1.0, calculate(ClassMetrics.NUM_TRANSITIVE_DEPENDENTS, files).get("p.Foo"));
+            assertEquals(2.0, calculate(ClassMetrics.NUM_TRANSITIVE_DEPENDENTS_WITH_TESTS, files).get("p.Foo"));
+        });
+    }
+
+    public void testWithTestsVariantsAreTheBaseMetricsWithoutTests() {
+        final List<PsiFile> files = addClasses(
+                "package p; public class Foo {}",
+                "package p; public class Bar { Foo foo; }",
+                "package p; public class Baz { Bar bar; }");
+
+        assertEquals(calculate(ClassMetrics.COUPLING_BETWEEN_OBJECTS, files),
+                calculate(ClassMetrics.COUPLING_BETWEEN_OBJECTS_WITH_TESTS, files));
+        assertEquals(calculate(ClassMetrics.NUM_DEPENDENTS, files),
+                calculate(ClassMetrics.NUM_DEPENDENTS_WITH_TESTS, files));
+        assertEquals(calculate(ClassMetrics.NUM_TRANSITIVE_DEPENDENTS, files),
+                calculate(ClassMetrics.NUM_TRANSITIVE_DEPENDENTS_WITH_TESTS, files));
+        assertEquals(2.0, calculate(ClassMetrics.NUM_TRANSITIVE_DEPENDENTS_WITH_TESTS, files).get("p.Foo"));
+    }
+
+    // The same classes as testTransitiveDependentsAndCyclesLeaveOutTestClasses: the test classes are in the chains
+    public void testWithTestsTransitiveDependentsFollowTheTestClasses() {
+        underTestRoot(() -> {
+            final List<PsiFile> files = new ArrayList<>(addClasses(
+                    "package p; public class Foo {}",
+                    "package p; public class Bar { Foo foo; }"));
+            files.add(myFixture.addFileToProject("tests/p/BarTest.java",
+                    "package p; public class BarTest { Bar bar; Helper helper; }"));
+            files.add(myFixture.addFileToProject("tests/p/Helper.java",
+                    "package p; public class Helper { Foo foo; BarTest test; }"));
+
+            final Map<String, Double> transitive = calculate(ClassMetrics.NUM_TRANSITIVE_DEPENDENTS_WITH_TESTS, files);
+            // Bar, Helper and, through them, BarTest
+            assertEquals(3.0, transitive.get("p.Foo"));
+            assertEquals(2.0, transitive.get("p.Bar"));
+            // a test class used by test classes counts as in the base metric: the two tests use each other
+            assertEquals(1.0, transitive.get("p.BarTest"));
+            assertEquals(1.0, transitive.get("p.Helper"));
+            final Map<String, Double> dependents = calculate(ClassMetrics.NUM_DEPENDENTS_WITH_TESTS, files);
+            assertEquals(2.0, dependents.get("p.Foo"));
+            assertEquals(1.0, dependents.get("p.Bar"));
+            assertEquals(1.0, dependents.get("p.Helper"));
+            // a test class keeps its own dependencies in both views
+            assertEquals(calculate(ClassMetrics.COUPLING_BETWEEN_OBJECTS, files).get("p.BarTest"),
+                    calculate(ClassMetrics.COUPLING_BETWEEN_OBJECTS_WITH_TESTS, files).get("p.BarTest"));
+            assertEquals(2.0, calculate(ClassMetrics.COUPLING_BETWEEN_OBJECTS_WITH_TESTS, files).get("p.BarTest"));
+        });
+    }
+
+    // a class that only its tests use is no dependent of anything in production, and is used in the other view
+    public void testWithTestsVariantsOfAClassOnlyItsTestsUse() {
+        underTestRoot(() -> {
+            final List<PsiFile> files = fooAndItsTests();
+
+            final Map<String, Double> coupling = calculate(ClassMetrics.COUPLING_BETWEEN_OBJECTS_WITH_TESTS, files);
+            assertEquals(1.0, coupling.get("p.FooTest"));
+            assertEquals(1.0, coupling.get("q.FooIT"));
+            final Map<String, Double> dependents = calculate(ClassMetrics.NUM_DEPENDENTS_WITH_TESTS, files);
+            assertEquals(0.0, dependents.get("p.FooTest"));
+            assertEquals(0.0, dependents.get("q.FooIT"));
+        });
+    }
+
     public void testNumInterfacesImplementedFollowsSuperclassesAndSuperinterfaces() {
         final Map<String, Double> values = calculate(ClassMetrics.NUM_INTERFACES_IMPLEMENTED,
                 "interface I {}",

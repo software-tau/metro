@@ -49,6 +49,16 @@ public final class TypeDependencyCalculator implements ClassMeasure {
         return union.size();
     }
 
+    /**
+     * The classes a type depends on or that depend on it, each counted once, those of test code included as
+     * dependents of production code.
+     */
+    public static int couplingWithTests(DependencyMap map, PsiClass aClass) {
+        final Set<PsiClass> union = new HashSet<>(map.calculateDependencies(aClass));
+        union.addAll(map.calculateDependentsWithTests(aClass));
+        return union.size();
+    }
+
     @Override
     public void measure(@NotNull PsiClass aClass, @NotNull RunContext context, @NotNull Measurement out) {
         if (kind.filter.test(aClass)) {

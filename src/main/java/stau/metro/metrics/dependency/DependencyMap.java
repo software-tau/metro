@@ -42,7 +42,9 @@ import java.util.function.Supplier;
 /// a use of a production class from a test class is one of the test class's dependencies, and adds nothing to the
 /// dependents of the production class, nor to its dependent packages, its transitive dependents or its coupling. A use
 /// of a test class from another test class counts both ways. Between packages, which src/main and src/test share, a
-/// test class adds no dependency at all.
+/// test class adds no dependency at all. The map also keeps the dependents with the uses from test code that those
+/// rules leave out ([#calculateDependentsWithTests], [#calculateTransitiveDependentsWithTests]), for the variants of
+/// the metrics that count tests.
 ///
 /// It is built once per run, as the run input [#INPUT], and then only queried. It holds the PSI classes and packages
 /// it found for the whole run (not a snapshot of their data), so a query reads PSI and belongs inside the read action
@@ -80,6 +82,8 @@ public class DependencyMap implements DependencySink {
             new ComponentGraph<>(this::calculatePackageToPackageDependencies);
 
     private final Map<PsiClass, Set<PsiClass>> dependents = new HashMap<>();
+    // The dependents of the class with the uses from test code of production code that `dependents` leaves out
+    private final Map<PsiClass, Set<PsiClass>> dependentsWithTests = new HashMap<>();
     private final Map<PsiClass, Boolean> testClasses = new HashMap<>();
     private final Map<PsiClass, Set<PsiPackage>> packageDependents = new HashMap<>();
     private final Map<PsiPackage, Set<PsiPackage>> packageToPackageDependents = new HashMap<>();
@@ -92,6 +96,9 @@ public class DependencyMap implements DependencySink {
     private final ComponentGraph<PsiClass> dependencyComponents = new ComponentGraph<>(this::calculateDependencies);
     @SuppressWarnings("this-escape")
     private final ComponentGraph<PsiClass> dependentComponents = new ComponentGraph<>(this::calculateDependents);
+    @SuppressWarnings("this-escape")
+    private final ComponentGraph<PsiClass> dependentWithTestsComponents =
+            new ComponentGraph<>(this::calculateDependentsWithTests);
     @SuppressWarnings("this-escape")
     private final ComponentGraph<PsiPackage> packageDependentComponents =
             new ComponentGraph<>(this::calculatePackageToPackageDependents);
@@ -248,6 +255,12 @@ public class DependencyMap implements DependencySink {
         return targetsOf(dependents, aClass);
     }
 
+    /// The classes that depend on the class, those of test code included: [#calculateDependents] without the rule that
+    /// a test class is no dependent of production code.
+    public Set<PsiClass> calculateDependentsWithTests(PsiClass aClass) {
+        return targetsOf(dependentsWithTests, aClass);
+    }
+
     public Set<PsiPackage> calculatePackageDependents(PsiClass aClass) {
         return targetsOf(packageDependents, aClass);
     }
@@ -259,6 +272,12 @@ public class DependencyMap implements DependencySink {
     /// Number of other classes that depend on the class, directly or through a chain of dependencies.
     public int calculateTransitiveDependents(PsiClass aClass) {
         return dependentComponents.reachableCount(aClass);
+    }
+
+    /// Number of other classes that depend on the class, directly or through a chain of dependencies, test classes
+    /// included: [#calculateTransitiveDependents] over [#calculateDependentsWithTests].
+    public int calculateTransitiveDependentsWithTests(PsiClass aClass) {
+        return dependentWithTestsComponents.reachableCount(aClass);
     }
 
     /// Number of other packages that depend on the package, directly or through a chain of dependencies.
@@ -398,6 +417,7 @@ public class DependencyMap implements DependencySink {
             if (dependencyPackage != null) {
                 add(dependent, dependencyPackage, packageDependencies);
             }
+            add(dependency, dependent, dependentsWithTests);
             if (!isDependent) {
                 return;
             }
