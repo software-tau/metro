@@ -6,6 +6,8 @@ import com.intellij.openapi.util.JDOMUtil;
 import com.intellij.util.xmlb.XmlSerializer;
 import junit.framework.TestCase;
 import stau.metro.core.MetricLevel;
+import stau.metro.export.CsvOptions;
+import stau.metro.export.CsvSeparator;
 import stau.metro.i18n.PluginLanguage;
 import stau.metro.profile.MetricsProfile;
 import java.lang.reflect.Constructor;
@@ -53,7 +55,8 @@ public class StauMetroConfigStateTest extends TestCase {
                 state.getDisplaySpecification(first).getSpecification(MetricLevel.METHOD));
     }
 
-    // The file saved by earlier builds must still be read, and the platform rewrites it only when it changes
+    // The file saved by earlier builds must still be read, and the platform rewrites it only when it changes. The
+    // options of the CSV export come after the existing ones, and a file without them loads with their defaults.
     public void testTheSavedXmlDoesNotChange() throws ReflectiveOperationException {
         final StauMetroConfig config = newConfig();
         config.setSelectedProfile("first");
@@ -208,6 +211,43 @@ public class StauMetroConfigStateTest extends TestCase {
         assertTrue(config.isAutoscroll());
     }
 
+    // The export dialog offers again what the last export used, and today's behavior is the default
+    public void testTheCsvOptionsAreRememberedAndDefaultToTodaysExport() throws Exception {
+        final StauMetroConfig config = newConfig();
+        assertEquals(CsvOptions.DEFAULT, config.lastCsvOptions());
+        assertEquals(new CsvOptions(CsvSeparator.COMMA, false, true), config.lastCsvOptions());
+
+        final CsvOptions chosen = new CsvOptions(CsvSeparator.SEMICOLON, true, false);
+        config.rememberCsvOptions(chosen);
+        final String saved = xml(config.getState());
+        assertEquals(chosen, config.getState().lastCsvOptions());
+
+        final StauMetroConfig reloaded = newConfig();
+        reloaded.loadState(XmlSerializer.deserialize(JDOMUtil.load(saved), StauMetroConfig.class));
+        assertEquals(chosen, reloaded.lastCsvOptions());
+    }
+
+    // A file saved before the options existed
+    public void testAFileWithoutCsvOptionsLoadsTheDefaults() throws Exception {
+        final StauMetroConfig saved = XmlSerializer.deserialize(JDOMUtil.load(
+                "<StauMetroConfig><option name=\"language\" value=\"ES\" /></StauMetroConfig>"),
+                StauMetroConfig.class);
+        final StauMetroConfig config = newConfig();
+        config.rememberCsvOptions(new CsvOptions(CsvSeparator.TAB, true, false));
+        config.loadState(saved);
+        assertEquals(CsvOptions.DEFAULT, config.lastCsvOptions());
+    }
+
+    public void testAnUnknownCsvSeparatorLoadsAsAComma() throws Exception {
+        final StauMetroConfig saved = XmlSerializer.deserialize(JDOMUtil.load(
+                "<StauMetroConfig><option name=\"csvSeparator\" value=\"PIPE\" /></StauMetroConfig>"),
+                StauMetroConfig.class);
+        final StauMetroConfig config = newConfig();
+        config.rememberCsvOptions(new CsvOptions(CsvSeparator.TAB, false, true));
+        config.loadState(saved);
+        assertEquals(CsvSeparator.COMMA, config.lastCsvOptions().separator());
+    }
+
     // The constructor is private: the configuration is an application service, but these tests need instances of
     // their own
     private static StauMetroConfig newConfig() throws ReflectiveOperationException {
@@ -268,5 +308,8 @@ public class StauMetroConfigStateTest extends TestCase {
               <option name="showOnlyWarnings" value="true" />
               <option name="includeGeneratedCode" value="true" />
               <option name="language" value="ES" />
+              <option name="csvSeparator" value="COMMA" />
+              <option name="csvBom" value="false" />
+              <option name="csvMetricIds" value="true" />
             </StauMetroConfig>""";
 }

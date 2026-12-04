@@ -20,6 +20,7 @@ import stau.metro.export.Exporter;
 import stau.metro.export.XMLExporter;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.run.MetricsRun;
+import stau.metro.settings.StauMetroConfig;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -60,9 +61,19 @@ class ExportAction extends DumbAwareAction {
             return;
         }
         final String fileName = withExportExtension(target.getFile().getAbsolutePath());
-        final Exporter exporter = StringUtil.endsWithIgnoreCase(fileName, '.' + XML)
-                ? new XMLExporter(currentResults)
-                : new CSVExporter(currentResults);
+        final Exporter exporter;
+        if (StringUtil.endsWithIgnoreCase(fileName, '.' + XML)) {
+            exporter = new XMLExporter(currentResults);
+        } else {
+            // The options are asked for after the file, once it is known to be a CSV; cancelling them cancels the export
+            final StauMetroConfig config = StauMetroConfig.getInstance();
+            final CsvExportDialog dialog = new CsvExportDialog(project, config.lastCsvOptions());
+            if (!dialog.showAndGet()) {
+                return;
+            }
+            config.rememberCsvOptions(dialog.options());
+            exporter = new CSVExporter(currentResults, dialog.options());
+        }
         new Task.Backgroundable(project, MetroBundle.message("export.progress")) {
             private IOException failure = null;
 

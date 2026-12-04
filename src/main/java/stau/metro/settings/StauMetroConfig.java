@@ -8,6 +8,8 @@ import com.intellij.openapi.components.State;
 import com.intellij.openapi.components.Storage;
 import com.intellij.util.xmlb.annotations.XMap;
 import org.jetbrains.annotations.NotNull;
+import stau.metro.export.CsvOptions;
+import stau.metro.export.CsvSeparator;
 import stau.metro.i18n.PluginLanguage;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.profile.MetricsProfileRepository;
@@ -52,6 +54,12 @@ public final class StauMetroConfig implements PersistentStateComponent<StauMetro
     public boolean includeGeneratedCode = false;
 
     public volatile PluginLanguage language = PluginLanguage.AUTO;
+
+    public CsvSeparator csvSeparator = CsvOptions.DEFAULT.separator();
+
+    public boolean csvBom = CsvOptions.DEFAULT.bom();
+
+    public boolean csvMetricIds = CsvOptions.DEFAULT.metricIds();
 
     public static StauMetroConfig getInstance() {
         return ApplicationManager.getApplication().getService(StauMetroConfig.class);
@@ -140,6 +148,23 @@ public final class StauMetroConfig implements PersistentStateComponent<StauMetro
         }
     }
 
+    /// The choices of the last CSV export, which the next one offers again.
+    @NotNull
+    public CsvOptions lastCsvOptions() {
+        synchronized (LOCK) {
+            return new CsvOptions(csvSeparator != null ? csvSeparator : CsvOptions.DEFAULT.separator(), csvBom,
+                    csvMetricIds);
+        }
+    }
+
+    public void rememberCsvOptions(@NotNull CsvOptions options) {
+        synchronized (LOCK) {
+            csvSeparator = options.separator();
+            csvBom = options.bom();
+            csvMetricIds = options.metricIds();
+        }
+    }
+
     /// The layout of the profile. A layout saved under the old key, the bare name or id, is moved to the new key the
     /// first time it is read; a user profile with the name of a prebuilt one is told apart through the repository.
     public MetricDisplaySpecification getDisplaySpecification(MetricsProfile profile) {
@@ -196,6 +221,10 @@ public final class StauMetroConfig implements PersistentStateComponent<StauMetro
         includeGeneratedCode = state.includeGeneratedCode;
         // a value this version does not know (a newer one, a hand-edited file) is deserialized as null
         language = state.language != null ? state.language : PluginLanguage.AUTO;
+        // a separator this version does not know is deserialized as null too
+        csvSeparator = state.csvSeparator != null ? state.csvSeparator : CsvOptions.DEFAULT.separator();
+        csvBom = state.csvBom;
+        csvMetricIds = state.csvMetricIds;
         if (state != this) {
             displaySpecifications.clear();
             state.displaySpecifications.forEach((name, layout) -> displaySpecifications.put(name, layout.copy()));

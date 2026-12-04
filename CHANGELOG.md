@@ -16,6 +16,11 @@
   on macOS) followed by `C` to calculate, `R` to recalculate, `D` to recalculate and compare, `S` to compare with a
   snapshot and `E` to export. No single Ctrl+Alt+Shift+letter was free in the keymaps of the IDE. Recalculate, compare
   and export are also in Find Action, and work on the selected results tab.
+- The CSV export asks for a separator (comma, semicolon or tab) and offers "Add BOM for Excel", so that Excel with a
+  regional setting that lists with semicolons opens the file in columns and with the accents right. The choices are
+  remembered; by default the file is as before (comma, no BOM).
+- The CSV export has a second header line, which starts with `id`, with the stable identifier of each metric, for
+  scripts. It can be turned off in the same dialog. The first header line is unchanged.
 
 ### Changed
 
@@ -39,6 +44,8 @@
   recursion counts once per method) and says that Sonar's limits cannot be carried over as they are.
 - One plugin for IntelliJ IDEA 2026.2 and later, instead of one for each version line.
 - Leaf class checks stop at the first direct subclass instead of searching all inheritors.
+- The CSV header of a ratio metric ends in ` (fraction)`: its values are fractions (`0.25`), not percentages as in
+  the tool window. The text is the same in every language of the plugin.
 
 ### Fixed
 

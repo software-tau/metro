@@ -13,6 +13,7 @@ import stau.metro.run.MetricsResult;
 import stau.metro.run.MetricsRun;
 import stau.metro.run.TimeStamp;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.PrintWriter;
@@ -154,6 +155,138 @@ public class ExportersTest extends BasePlatformTestCase {
         assertTrue(root, root.contains(" project=\"proj\""));
         assertTrue(root, root.contains(" scope=\"whole project\""));
         assertTrue(root, root.matches(".* version=\"[^\"]+\".*"));
+    }
+
+    private static MetricsRun runWithARatio() {
+        final MetricsRun run = new MetricsRun();
+        run.setProfileName("p");
+        run.setTimestamp(new TimeStamp());
+        final MetricsResult classes = run.getResults(MetricLevel.CLASS);
+        classes.postValue(ClassMetrics.PERCENT_METHODS_JAVADOCED, "a.B", 1.0, 4.0);
+        classes.postValue(ClassMetrics.AVERAGE_OPERATION_PARAMETERS, "a.B", 2.5);
+        return run;
+    }
+
+    private static String export(MetricsRun run, CsvOptions options) {
+        return exportUnchecked(new CSVExporter(run, options));
+    }
+
+    private static List<String> lines(String text) {
+        return text.lines().toList();
+    }
+
+    public void testTheHeaderOfARatioSaysItIsAFraction() {
+        final List<String> lines = lines(export(runWithARatio(), CsvOptions.DEFAULT));
+
+        final String ratio = ClassMetrics.PERCENT_METHODS_JAVADOCED.getAbbreviation();
+        final String average = ClassMetrics.AVERAGE_OPERATION_PARAMETERS.getAbbreviation();
+        final String header = lines.get(1);
+        assertTrue(header, header.contains("," + CSVExporter.escape(ratio + " (fraction)")));
+        assertFalse(header, header.contains(average + " (fraction)"));
+        // the value is the fraction, 0.25, and not the 25% of the tool window
+        assertTrue(lines.toString(), lines.get(3).contains("0.25"));
+    }
+
+    public void testTheDefaultOptionsAreACommaNoBomAndTheIds() {
+        assertEquals(new CsvOptions(CsvSeparator.COMMA, false, true), CsvOptions.DEFAULT);
+        assertEquals(export(runWithARatio(), CsvOptions.DEFAULT), exportUnchecked(new CSVExporter(runWithARatio())));
+    }
+
+    // The second header line holds the ids; the first line and the data lines are as before
+    public void testTheIdsLineGoesUnderTheHeaderAndCanBeTurnedOff() {
+        final MetricsRun run = runWithARatio();
+        final List<String> lines = lines(export(run, new CsvOptions(CsvSeparator.COMMA, false, true)));
+        final List<String> plain = lines(export(run, new CsvOptions(CsvSeparator.COMMA, false, false)));
+
+        assertEquals(plain.size() + 1, lines.size());
+        assertEquals(plain.get(0), lines.get(0));
+        assertEquals(plain.get(1), lines.get(1));
+        assertEquals("id," + ClassMetrics.PERCENT_METHODS_JAVADOCED.getId() + ","
+                + ClassMetrics.AVERAGE_OPERATION_PARAMETERS.getId(), lines.get(2));
+        assertEquals(plain.subList(2, plain.size()), lines.subList(3, lines.size()));
+        assertFalse(plain.toString(), plain.toString().contains(ClassMetrics.AVERAGE_OPERATION_PARAMETERS.getId()));
+    }
+
+    public void testASemicolonSeparatesFieldsAndAFieldWithOneIsQuoted() {
+        final MetricsRun run = run("mine; really");
+        run.getResults(MetricLevel.CLASS).postValue(STRANGE_METRIC, "a.C;D", 3.0);
+
+        final List<String> lines = lines(export(run, new CsvOptions(CsvSeparator.SEMICOLON, false, true)));
+
+        assertTrue(lines.get(0), lines.get(0).startsWith("\"mine; really\";"));
+        assertEquals("Class;S<W>", lines.get(1));
+        assertEquals("id;Strange", lines.get(2));
+        assertTrue(lines.toString(), lines.contains("\"a.C;D\";3"));
+        assertTrue(lines.toString(), lines.contains("a.B;1"));
+    }
+
+    public void testOnlyTheSeparatorInUseForcesQuotes() {
+        assertEquals("a,b", CSVExporter.escape("a,b", ';'));
+        assertEquals("\"a;b\"", CSVExporter.escape("a;b", ';'));
+        assertEquals("\"a\"\"b\"", CSVExporter.escape("a\"b", ';'));
+        assertEquals("'=1,2", CSVExporter.escape("=1,2", ';'));
+        assertEquals("\"'=1;2\"", CSVExporter.escape("=1;2", ';'));
+    }
+
+    public void testATabSeparatesFieldsAndAFieldWithATabIsQuoted() {
+        final MetricsRun run = run("p");
+        run.getResults(MetricLevel.CLASS).postValue(STRANGE_METRIC, "a\tD", 3.0);
+
+        final List<String> lines = lines(export(run, new CsvOptions(CsvSeparator.TAB, false, true)));
+
+        assertEquals("Class\tS<W>", lines.get(1));
+        assertEquals("id\tStrange", lines.get(2));
+        assertTrue(lines.toString(), lines.contains("\"a\tD\"\t3"));
+        assertEquals("\"a\tb\"", CSVExporter.escape("a\tb", '\t'));
+        // a leading tab is also a formula guard
+        assertEquals("\"'\ta\"", CSVExporter.escape("\ta", '\t'));
+    }
+
+    public void testTheByteOrderMarkIsOptionalAndGoesFirst() throws IOException {
+        final MetricsRun run = run("p");
+        final byte[] without = exportBytes(run, new CsvOptions(CsvSeparator.COMMA, false, false));
+        final byte[] with = exportBytes(run, new CsvOptions(CsvSeparator.COMMA, true, false));
+
+        assertEquals('p', without[0]);
+        assertEquals(without.length + 3, with.length);
+        assertEquals((byte) 0xEF, with[0]);
+        assertEquals((byte) 0xBB, with[1]);
+        assertEquals((byte) 0xBF, with[2]);
+        assertEquals("p,", new String(with, 3, 2, StandardCharsets.UTF_8));
+    }
+
+    private static byte[] exportBytes(MetricsRun run, CsvOptions options) throws IOException {
+        final ByteArrayOutputStream out = new ByteArrayOutputStream();
+        Exporter.export(new CSVExporter(run, options), out);
+        return out.toByteArray();
+    }
+
+    public void testAFileWithTheBomKeepsTheAccents() throws IOException {
+        final Path target = Files.createTempFile("export", ".csv");
+        try {
+            new CSVExporter(run("perfil ñ"), new CsvOptions(CsvSeparator.SEMICOLON, true, true))
+                    .export(target.toString());
+            final byte[] bytes = Files.readAllBytes(target);
+            assertEquals((byte) 0xEF, bytes[0]);
+            assertTrue(new String(bytes, 3, bytes.length - 3, StandardCharsets.UTF_8).startsWith("perfil ñ;"));
+        } finally {
+            Files.delete(target);
+        }
+    }
+
+    public void testEveryOptionGivesTheSameTextInEveryLanguage() {
+        final MetricsRun run = runWithARatio();
+        for (CsvSeparator separator : CsvSeparator.values()) {
+            for (boolean bom : new boolean[]{false, true}) {
+                for (boolean ids : new boolean[]{false, true}) {
+                    final CsvOptions options = new CsvOptions(separator, bom, ids);
+                    final String english = StauLocale.withOverride(Locale.ENGLISH, () -> export(run, options));
+                    final String spanish = StauLocale.withOverride(StauLocale.SPANISH, () -> export(run, options));
+                    assertEquals(options.toString(), english, spanish);
+                    assertTrue(options.toString(), english.contains(" (fraction)"));
+                }
+            }
+        }
     }
 
     // A Kotlin method row is filed under a key written as in Kotlin, with brackets, commas and arrows
