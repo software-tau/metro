@@ -22,13 +22,18 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
 import java.util.Properties;
 import java.util.regex.Pattern;
 
 /// Writes a [MetricsRun] to a snapshot file (`.met`) and reads it back. The file is one `SNAPSHOT` element, with the
-/// profile name, the time stamp, the plugin version and, when known, the project and the scope; it has a `METRIC`
-/// element per metric with a value, which has a `VALUE` per measured object. The names of the elements and of the
-/// attributes are a format: files of earlier versions must keep reading.
+/// profile name, the time stamp, the plugin version and, when known, the project and the scope; it has a
+/// `FAILED_METRIC` element per metric that failed in the run ([MetricsRun#getFailedMetrics]), a `PARTIAL_METRIC` per
+/// metric whose values may be partial ([MetricsRun#getPartialMetrics]), and a `METRIC` element per metric with a
+/// value, which has a `VALUE` per measured object. The names of the elements and of the attributes are a format:
+/// files of earlier versions must keep reading, and earlier versions skip the elements they do not know.
 public final class SnapshotFile {
 
     private static final Logger LOG = Logger.getInstance(SnapshotFile.class);
@@ -66,6 +71,8 @@ public final class SnapshotFile {
             attribute(xml, "scope", scopeName);
         }
         xml.append(">\n");
+        metricIds(xml, "FAILED_METRIC", run.getFailedMetrics());
+        metricIds(xml, "PARTIAL_METRIC", run.getPartialMetrics());
         for (MetricLevel level : MetricLevel.values()) {
             final MetricsResult results = run.getResults(level);
             final String[] measuredObjects = results.getMeasuredObjects();
@@ -88,6 +95,16 @@ public final class SnapshotFile {
         }
         xml.append("</SNAPSHOT>");
         return xml.toString().getBytes(StandardCharsets.UTF_8);
+    }
+
+    // One empty element per metric, by id, in the order of the ids
+    @SuppressWarnings("HardCodedStringLiteral")
+    private static void metricIds(StringBuilder xml, @NonNls String element, Collection<Metric> metrics) {
+        metrics.stream().map(Metric::getId).sorted().forEach(id -> {
+            xml.append("  <").append(element);
+            attribute(xml, "metric_id", id);
+            xml.append("/>\n");
+        });
     }
 
     private static void attribute(StringBuilder xml, @NonNls String name, String value) {
@@ -152,6 +169,8 @@ public final class SnapshotFile {
         run.setProfileName(profile == null ? "" : profile);
         run.setProjectName(root.getAttributeValue("project"));
         run.setScopeName(root.getAttributeValue("scope"));
+        run.setFailedMetrics(knownMetrics(root, "FAILED_METRIC", metrics));
+        run.setPartialMetrics(knownMetrics(root, "PARTIAL_METRIC", metrics));
         for (Element metricElement : root.getChildren("METRIC")) {
             final String metricId = metricElement.getAttributeValue("metric_id");
             final Metric metric = metricId == null ? null : metrics.getMetric(metricId);
@@ -160,6 +179,20 @@ public final class SnapshotFile {
             }
         }
         return run;
+    }
+
+    // The metrics the elements name that the repository knows
+    @SuppressWarnings("HardCodedStringLiteral")
+    private static List<Metric> knownMetrics(Element root, String element, MetricRepository metrics) {
+        final List<Metric> known = new ArrayList<>();
+        for (Element child : root.getChildren(element)) {
+            final String metricId = child.getAttributeValue("metric_id");
+            final Metric metric = metricId == null ? null : metrics.getMetric(metricId);
+            if (metric != null) {
+                known.add(metric);
+            }
+        }
+        return known;
     }
 
     @SuppressWarnings("HardCodedStringLiteral")

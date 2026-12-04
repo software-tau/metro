@@ -17,6 +17,7 @@ import java.io.OutputStream;
 import java.nio.file.Files;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 public class SnapshotFileTest extends BasePlatformTestCase {
 
@@ -275,5 +276,44 @@ public class SnapshotFileTest extends BasePlatformTestCase {
         assertNotNull(read);
         assertNull(read.getProjectName());
         assertNull(read.getScopeName());
+    }
+
+    // R-01: a snapshot says which metrics failed or were partial in its run, so that a comparison with it can tell
+    public void testASnapshotKeepsTheFailedAndThePartialMetrics() throws Exception {
+        final Metric ratio = registeredRatio();
+        final Metric cc = MetricsProfileRepository.getInstance().getMetric(MethodMetrics.CYCLOMATIC_COMPLEXITY.getId());
+        final Metric loc = MetricsProfileRepository.getInstance().getMetric(MethodMetrics.LINES_OF_CODE.getId());
+        final MetricsRun run = new MetricsRun();
+        run.setProfileName("p");
+        run.setTimestamp(new TimeStamp());
+        run.getResults(MetricLevel.CLASS).postValue(ratio, "A", 3.0, 5.0);
+        run.setFailedMetrics(List.of(cc));
+        run.setPartialMetrics(List.of(ratio, loc));
+        final File file = snapshotFile();
+
+        SnapshotFile.write(run, file.getPath());
+        final MetricsRun read = SnapshotFile.read(file);
+
+        assertNotNull(read);
+        assertEquals(Set.of(cc), read.getFailedMetrics());
+        assertEquals(Set.of(ratio, loc), read.getPartialMetrics());
+        final Element root = JDOMUtil.load(file.toPath());
+        assertEquals(List.of(cc.getId()), root.getChildren("FAILED_METRIC").stream()
+                .map(element -> element.getAttributeValue("metric_id")).toList());
+        assertEquals(2, root.getChildren("PARTIAL_METRIC").size());
+        assertEquals(1, root.getChildren("METRIC").size());
+    }
+
+    public void testASnapshotWithoutFailuresOrOfAnUnknownMetricHasNone() throws IOException {
+        final File file = snapshotFile();
+        Files.writeString(file.toPath(),
+                "<SNAPSHOT profile=\"p\" timestamp=\"" + new TimeStamp() + "\" version=\"1\">\n"
+                + "<FAILED_METRIC metric_id=\"no.such.Metric\"/>\n<PARTIAL_METRIC/>\n</SNAPSHOT>\n");
+
+        final MetricsRun read = SnapshotFile.read(file);
+
+        assertNotNull(read);
+        assertEquals(Set.of(), read.getFailedMetrics());
+        assertEquals(Set.of(), read.getPartialMetrics());
     }
 }

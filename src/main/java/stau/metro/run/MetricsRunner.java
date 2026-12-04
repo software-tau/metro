@@ -66,8 +66,10 @@ import java.util.stream.Collectors;
 /// `LinkageError` drops only that metric, for the rest of the file or of the run. The first failure of a metric in
 /// the run is logged as an error, with its stack trace and the file; the others only at debug level, and one warning
 /// per metric that failed more than once closes the run. A metric that fails on a file stays in the run and is
-/// reported as partial ([MetricsRun#getPartialMetrics]) and the user is warned by a balloon when the run completes;
-/// one that fails in `prepare`, `begin` or `end` is not partial. A `ControlFlowException` (which includes
+/// reported as partial ([MetricsRun#getPartialMetrics]). One that fails in `prepare`, `begin` or `end` is reported as
+/// failed ([MetricsRun#getFailedMetrics]), not partial, and has no values: those an `end` posted before it failed are
+/// dropped, rather than shown as if they were all. The user is warned by a balloon, naming the failed and the partial
+/// metrics, when the run completes. A `ControlFlowException` (which includes
 /// `ProcessCanceledException`) or a `CancellationException` is not a failure of the metric: it is rethrown, and a
 /// `ProcessCanceledException` ends the run as cancelled. Any other `Error` (out of memory, say) is not isolated
 /// either: it ends the run, which is reported to the user as failed.
@@ -88,6 +90,8 @@ public class MetricsRunner {
     private final Map<String, Integer> failures = new LinkedHashMap<>();
     // the metrics that failed on some file in the current run: their values may lack that file
     private final Set<Metric> failedOnFile = new LinkedHashSet<>();
+    // the metrics that failed in prepare, begin or end in the current run: they have no values
+    private final Set<Metric> failedInRun = new LinkedHashSet<>();
     // set when the scope stopped being valid inside the task: the run is cancelled and the user told why
     private volatile boolean scopeLost = false;
 
@@ -101,8 +105,8 @@ public class MetricsRunner {
 
     /// Queues the background task that calculates the metrics of the profile into `run`, and returns without
     /// waiting for it. The callbacks run when the task ends: [#onFinish] if it succeeded, followed by a warning if
-    /// some metric is partial, [#onCancel] if it was cancelled, a balloon with the error if it failed, and in all cases
-    /// [#onEnd].
+    /// some metric failed or is partial, [#onCancel] if it was cancelled, a balloon with the error if it failed, and
+    /// in all cases [#onEnd].
     ///
     /// If the scope is no longer valid, no task is queued: the user is warned, [#onEnd] is called at once in the
     /// calling thread and `run` is left untouched.
@@ -126,8 +130,9 @@ public class MetricsRunner {
             @Override
             public void onSuccess() {
                 onFinish();
-                if (!run.getPartialMetrics().isEmpty()) {
-                    notifyUser(MessageType.WARNING, partialResultsMessage(run.getPartialMetrics()));
+                final String incomplete = incompleteResultsMessage(run.getFailedMetrics(), run.getPartialMetrics());
+                if (incomplete != null) {
+                    notifyUser(MessageType.WARNING, incomplete);
                 }
             }
 
@@ -154,8 +159,8 @@ public class MetricsRunner {
     }
 
     /// The body of the task, in the current thread, which must have a progress indicator (the task has one):
-    /// the steps of a run as the class describes them, with the failure summary and the partial metrics set at
-    /// the end even if the run is cancelled or fails. Public for the tests; [#execute] is the entry point.
+    /// the steps of a run as the class describes them, with the failure summary and the failed and partial metrics
+    /// set at the end even if the run is cancelled or fails. Public for the tests; [#execute] is the entry point.
     ///
     /// @throws com.intellij.openapi.progress.ProcessCanceledException if the run is cancelled
     public void calculateMetrics(MetricsProfile profile, MetricsRun run) {
@@ -164,8 +169,12 @@ public class MetricsRunner {
         } finally {
             // the end of a run can post method values too
             run.forgetCurrentFile();
+            // a metric that failed on a file and then in end has no values left: it is failed, not partial
+            failedOnFile.removeAll(failedInRun);
             run.setPartialMetrics(failedOnFile);
+            run.setFailedMetrics(failedInRun);
             failedOnFile.clear();
+            failedInRun.clear();
             logFailureSummary();
         }
     }
@@ -194,7 +203,7 @@ public class MetricsRunner {
         }
         traverse(passes, run, indicator, numFiles);
         indicator.setText(MetroBundle.message("ui.progress.collecting-results"));
-        endPasses(passes, indicator);
+        endPasses(passes, run, indicator);
     }
 
     // Step 1: the passes of the enabled metrics, with their declared inputs computed, outside any read action
@@ -279,11 +288,15 @@ public class MetricsRunner {
         }
     }
 
-    // Step 4: each pass ends in a smart-mode read action
-    private void endPasses(List<MetricPass> passes, ProgressIndicator indicator) {
+    // Step 4: each pass ends in a smart-mode read action; the values a pass posted before it failed are dropped, so
+    // that a truncated set (some packages out of all, say) is not shown as complete
+    private void endPasses(List<MetricPass> passes, MetricsRun run, ProgressIndicator indicator) {
         for (MetricPass pass : passes) {
             indicator.checkCanceled();
-            SmartReadAction.compute(project, () -> runIsolated(pass, null, pass::end));
+            final boolean ended = SmartReadAction.compute(project, () -> runIsolated(pass, null, pass::end));
+            if (!ended) {
+                run.discardValues(pass.metric());
+            }
         }
     }
 
@@ -305,6 +318,8 @@ public class MetricsRunner {
             }
             if (file != null) {
                 failedOnFile.add(metric);
+            } else {
+                failedInRun.add(metric);
             }
             final VirtualFile virtualFile = file == null ? null : file.getVirtualFile();
             final String message = "Metric " + metric.getId() + " failed"
@@ -335,9 +350,22 @@ public class MetricsRunner {
                 Objects.toString(error.getMessage(), error.getClass().getSimpleName())));
     }
 
-    static @Nls String partialResultsMessage(Collection<Metric> metrics) {
-        final String names = metrics.stream().map(Metric::getDisplayName).sorted().collect(Collectors.joining(", "));
-        return MetroBundle.message("metrics.partial.results", names);
+    /// The warning of a run with failed or partial metrics, a line for each kind; `null` if it has none. The balloon
+    /// reads HTML: the names of the metrics are escaped.
+    static @Nullable @Nls String incompleteResultsMessage(Collection<Metric> failed, Collection<Metric> partial) {
+        final List<String> lines = new ArrayList<>(2);
+        if (!failed.isEmpty()) {
+            lines.add(MetroBundle.message("metrics.failed.results", escapedNames(failed)));
+        }
+        if (!partial.isEmpty()) {
+            lines.add(MetroBundle.message("metrics.partial.results", escapedNames(partial)));
+        }
+        return lines.isEmpty() ? null : String.join("<br>", lines);
+    }
+
+    private static String escapedNames(Collection<Metric> metrics) {
+        return StringUtil.escapeXmlEntities(
+                metrics.stream().map(Metric::getDisplayName).sorted().collect(Collectors.joining(", ")));
     }
 
     private boolean isScopeValid() {
@@ -351,7 +379,8 @@ public class MetricsRunner {
         ToolWindowManager.getInstance(project).notifyByBalloon(TOOL_WINDOW_ID, type, message);
     }
 
-    /// Called in the EDT when the run completed (also with no values or with partial metrics): `run` is final.
+    /// Called in the EDT when the run completed (also with no values or with failed or partial metrics): `run` is
+    /// final.
     public void onFinish() {
     }
 

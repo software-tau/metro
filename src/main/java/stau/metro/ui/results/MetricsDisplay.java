@@ -318,7 +318,8 @@ public final class MetricsDisplay {
             return;
         }
         summaryReport = HotSpotFinder.find(currentRun, snapshotRun, profile);
-        summaryPanel.show(summaryReport, HotSpotGroups.typesOf(currentRun));
+        summaryPanel.show(summaryReport, HotSpotGroups.typesOf(currentRun),
+                HotSpotTexts.incompleteMetrics(currentRun, snapshotRun));
     }
 
     /**

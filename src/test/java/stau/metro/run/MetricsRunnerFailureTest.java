@@ -1,8 +1,16 @@
 package stau.metro.run;
 
 import com.intellij.analysis.AnalysisScope;
+import com.intellij.psi.PsiClass;
+import com.intellij.psi.PsiFile;
+import com.intellij.psi.PsiJavaFile;
 import com.intellij.util.ExceptionUtil;
+import org.jetbrains.annotations.NotNull;
 import stau.metro.core.MethodMeasure;
+import stau.metro.core.Metric;
+import stau.metro.core.ResultSink;
+import stau.metro.core.RunAccumulator;
+import stau.metro.core.RunContext;
 import stau.metro.core.MetricLevel;
 import stau.metro.core.RunInput;
 import stau.metro.i18n.StauLocale;
@@ -90,7 +98,129 @@ public class MetricsRunnerFailureTest extends MetricsRunnerTestCase {
         assertEquals(Set.of(onFile, overflows), run[0].getPartialMetrics());
         assertEquals("Some metrics failed on some files, so their values may be partial: FailsOnFile, Overflows",
                 StauLocale.withOverride(Locale.ENGLISH,
-                        () -> MetricsRunner.partialResultsMessage(List.of(overflows, onFile))));
+                        () -> MetricsRunner.incompleteResultsMessage(List.of(), List.of(overflows, onFile))));
+    }
+
+    // R-01: a metric that fails in end after posting some of its values is failed, and those values are dropped
+    public void testAMetricThatFailsInEndIsFailedAndLosesTheValuesItPosted() {
+        myFixture.addClass("class A {}");
+        myFixture.addClass("class B {}");
+        myFixture.addClass("class C {}");
+        final TestMetric postsThenFails = postsThenFails("PostsThenFails", 2);
+        final TestMetric postsAll = postsThenFails("PostsAll", -1);
+        final ProbeMetric onFile = new ProbeMetric("FailsOnFile", Step.FILE);
+        myFixture.addClass("class Bad {}");
+        final MetricsRun[] run = new MetricsRun[1];
+
+        final List<String> errors = loggedErrors(() -> run[0] =
+                calculateInBackground(profile(postsThenFails, postsAll, onFile), new AnalysisScope(getProject())));
+
+        assertEquals(Set.of(postsThenFails), run[0].getFailedMetrics());
+        assertEquals(Set.of(onFile), run[0].getPartialMetrics());
+        for (String measured : List.of("A", "B", "C", "Bad")) {
+            assertNull(measured, value(run[0], MetricLevel.CLASS, postsThenFails, measured));
+            assertEquals(measured, 1.0, value(run[0], MetricLevel.CLASS, postsAll, measured));
+        }
+        assertFalse(List.of(run[0].getResults(MetricLevel.CLASS).getMetrics()).contains(postsThenFails));
+        assertTrue(run[0].getCalculatedMetrics().contains(postsThenFails));
+        assertEquals(errors.toString(), 2, errors.size());
+        assertEquals(1, errors.stream().filter(e -> e.contains("PostsThenFails")).count());
+    }
+
+    public void testAMetricThatFailsInPrepareOrBeginIsFailed() {
+        myFixture.addClass("class A {}");
+        final ProbeMetric counter = new ProbeMetric("Counter", Step.NONE);
+        final ProbeMetric inPrepare = new ProbeMetric("FailsInPrepare", Step.PREPARE);
+        final ProbeMetric inBegin = new ProbeMetric("FailsInBegin", Step.BEGIN);
+        final ProbeMetric inEnd = new ProbeMetric("FailsInEnd", Step.END);
+        final MetricsRun[] run = new MetricsRun[1];
+
+        loggedErrors(() -> run[0] = calculateInBackground(profile(counter, inPrepare, inBegin, inEnd),
+                new AnalysisScope(getProject())));
+
+        assertEquals(Set.of(inPrepare, inBegin, inEnd), run[0].getFailedMetrics());
+        assertEquals(Set.of(), run[0].getPartialMetrics());
+    }
+
+    // A metric that fails on a file and then in end is failed, not partial: it has no values left
+    public void testAMetricThatFailsOnAFileAndInEndIsOnlyFailed() {
+        myFixture.addClass("class A {}");
+        myFixture.addClass("class B {}");
+        myFixture.addClass("class Bad {}");
+        final TestMetric both = new TestMetric("FailsOnFileAndInEnd", "FailsOnFileAndInEnd", "FailsOnFileAndInEnd",
+                MetricLevel.CLASS);
+        both.computation(() -> new PostsThenFails(both, 1) {
+            @Override
+            public void processFile(@NotNull PsiFile file) {
+                if (file.getName().startsWith("Bad")) {
+                    throw new IllegalStateException("probe");
+                }
+                super.processFile(file);
+            }
+        });
+        final MetricsRun[] run = new MetricsRun[1];
+
+        loggedErrors(() -> run[0] = calculateInBackground(profile(both), new AnalysisScope(getProject())));
+
+        assertEquals(Set.of(both), run[0].getFailedMetrics());
+        assertEquals(Set.of(), run[0].getPartialMetrics());
+    }
+
+    public void testTheMessageOfAnIncompleteRunNamesTheFailedAndThePartialMetrics() {
+        final TestMetric failed = new TestMetric("Failed", "Lines <of> code", "LOC", MetricLevel.CLASS);
+        final TestMetric partial = new TestMetric("Partial", "Partial & more", "P", MetricLevel.CLASS);
+        final TestMetric other = new TestMetric("Other", "Another", "O", MetricLevel.CLASS);
+        assertEquals("Some metrics failed, so they have no values: Another, Lines &lt;of&gt; code",
+                StauLocale.withOverride(Locale.ENGLISH,
+                        () -> MetricsRunner.incompleteResultsMessage(List.of(failed, other), List.of())));
+        assertEquals("Some metrics failed, so they have no values: Lines &lt;of&gt; code<br>"
+                        + "Some metrics failed on some files, so their values may be partial: Partial &amp; more",
+                StauLocale.withOverride(Locale.ENGLISH,
+                        () -> MetricsRunner.incompleteResultsMessage(List.of(failed), List.of(partial))));
+        assertEquals("Algunas métricas fallaron, así que no tienen valores: Lines &lt;of&gt; code",
+                StauLocale.withOverride(StauLocale.SPANISH,
+                        () -> MetricsRunner.incompleteResultsMessage(List.of(failed), List.of())));
+        assertNull(MetricsRunner.incompleteResultsMessage(List.of(), List.of()));
+    }
+
+    private static TestMetric postsThenFails(String id, int posted) {
+        final TestMetric metric = new TestMetric(id, id, id, MetricLevel.CLASS);
+        return metric.computation(() -> new PostsThenFails(metric, posted));
+    }
+
+    // A class accumulator that, in finish, posts 1 for the first `posted` classes it saw and then throws; with a
+    // negative count it posts them all and does not throw
+    private static class PostsThenFails implements RunAccumulator {
+
+        private final Metric metric;
+        private final int posted;
+        private final List<PsiClass> classes = new ArrayList<>();
+
+        PostsThenFails(Metric metric, int posted) {
+            this.metric = metric;
+            this.posted = posted;
+        }
+
+        @Override
+        public void start(@NotNull RunContext context) {
+        }
+
+        @Override
+        public void processFile(@NotNull PsiFile file) {
+            if (file instanceof PsiJavaFile javaFile) {
+                classes.addAll(List.of(javaFile.getClasses()));
+            }
+        }
+
+        @Override
+        public void finish(@NotNull ResultSink sink) {
+            for (int i = 0; i < classes.size(); i++) {
+                if (i == posted) {
+                    throw new IllegalStateException("probe");
+                }
+                sink.record(metric, classes.get(i), 1);
+            }
+        }
     }
 
     // R2-5: the balloon reads HTML, so the text of the exception is escaped

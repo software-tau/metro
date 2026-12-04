@@ -160,6 +160,51 @@ public class MetricsDisplayTest extends MetricsDisplayTestCase {
         });
     }
 
+    // R-01: the Summary names the metrics that failed or were partial, in the run and in the snapshot compared
+    public void testTheSummaryNamesTheFailedAndThePartialMetrics() {
+        final MetricsDisplay display = new MetricsDisplay(getProject());
+        final MetricDisplaySpecification specification = new MetricDisplaySpecification();
+        final MetricsRun run = cyclomaticRun(23, 12, 4);
+        run.setFailedMetrics(List.of(ClassMetrics.PERCENT_METHODS_JAVADOCED));
+        run.setPartialMetrics(List.of(MethodMetrics.LINES_OF_CODE));
+        english(() -> {
+            display.setMetricsResults(specification, run, selectedProfile());
+            assertEquals(List.of(
+                    "Metrics that failed in this run, without values: "
+                            + ClassMetrics.PERCENT_METHODS_JAVADOCED.getDisplayName(),
+                    "Metrics that failed on some files in this run, with values that may be partial: "
+                            + MethodMetrics.LINES_OF_CODE.getDisplayName()),
+                    display.getSummaryPanel().noticeLines());
+            assertEquals(2, display.getSummaryPanel().hotSpotTable().getRowCount());
+
+            final MetricsRun snapshot = cyclomaticRun(4, 4, 4);
+            snapshot.setFailedMetrics(List.of(MethodMetrics.CYCLOMATIC_COMPLEXITY));
+            display.overlayWithDiff(snapshot);
+            assertEquals("Metrics that failed in the snapshot, without values in it: "
+                            + MethodMetrics.CYCLOMATIC_COMPLEXITY.getDisplayName(),
+                    display.getSummaryPanel().noticeLines().get(2));
+
+            display.removeDiffOverlay();
+            assertEquals(2, display.getSummaryPanel().noticeLines().size());
+
+            // without hot spots, above the message
+            final MetricsRun healthy = cyclomaticRun(5, 4, 3);
+            healthy.setFailedMetrics(List.of(ClassMetrics.PERCENT_METHODS_JAVADOCED));
+            display.updateMetricsResults(healthy);
+            assertEquals(1, display.getSummaryPanel().noticeLines().size());
+            assertEquals("No value exceeds the thresholds · elements: 3", display.getSummaryPanel().messageText());
+        });
+        spanish(() -> {
+            display.updateMetricsResults(run);
+            assertEquals("Métricas que fallaron en esta ejecución, sin valores: "
+                            + ClassMetrics.PERCENT_METHODS_JAVADOCED.getDisplayName(),
+                    display.getSummaryPanel().noticeLines().getFirst());
+        });
+
+        display.updateMetricsResults(cyclomaticRun(23, 12, 4));
+        assertEquals(List.of(), display.getSummaryPanel().noticeLines());
+    }
+
     public void testSnapshotAddsTheChangeColumn() {
         final MetricsDisplay display = new MetricsDisplay(getProject());
         final MetricDisplaySpecification specification = new MetricDisplaySpecification();

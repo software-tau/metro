@@ -44,8 +44,10 @@ public class MetricsRun implements ResultSink {
     private @Nullable String scopeName = null;
     // the metrics whose calculation began, with or without values; null when unknown (snapshot, hand-built run)
     private @Nullable Set<Metric> calculatedMetrics = null;
-    // the metrics that failed on some file, whose values may be partial; kept in memory only
+    // the metrics that failed on some file, whose values may be partial
     private Set<Metric> partialMetrics = Set.of();
+    // the metrics that failed in a step of the whole run (prepare, begin or end), which have no values
+    private Set<Metric> failedMetrics = Set.of();
     // the signatures of the methods of the file in progress, computed once for all their metrics; only that file is kept
     private @Nullable PsiFile signatureFile = null;
     private final Map<PsiMethod, String> signatures = new HashMap<>();
@@ -162,8 +164,9 @@ public class MetricsRun implements ResultSink {
         calculatedMetrics = Set.copyOf(metrics);
     }
 
-    /// The metrics that failed on some file of this run: their values were posted without that file. Empty (never
-    /// `null`) if none did, and for a snapshot. Kept in memory only.
+    /// The metrics that failed on some file of this run: their values were posted without that file. A metric that
+    /// failed as well in a step of the whole run is failed ([#getFailedMetrics]), not partial. Empty (never `null`)
+    /// if none did; a snapshot has those of the run it was taken from, or none if its file is older than this record.
     ///
     /// @return an unmodifiable set
     public @NotNull Set<Metric> getPartialMetrics() {
@@ -172,6 +175,26 @@ public class MetricsRun implements ResultSink {
 
     public void setPartialMetrics(@NotNull Collection<Metric> metrics) {
         partialMetrics = Set.copyOf(metrics);
+    }
+
+    /// The metrics that failed in a step of the whole run (preparing its inputs, beginning or ending): they have no
+    /// values, since those of a metric that failed while it posted them ([MetricPass#end]) are dropped
+    /// ([#discardValues]) rather than shown as complete. Empty (never `null`) if none did; a snapshot has those of
+    /// the run it was taken from, or none if its file is older than this record.
+    ///
+    /// @return an unmodifiable set
+    public @NotNull Set<Metric> getFailedMetrics() {
+        return failedMetrics;
+    }
+
+    public void setFailedMetrics(@NotNull Collection<Metric> metrics) {
+        failedMetrics = Set.copyOf(metrics);
+    }
+
+    /// Drops every value of the metric, and the rows left without values.
+    public void discardValues(@NotNull Metric metric) {
+        final MetricLevel level = metric.getLevel();
+        setResults(level, getResults(level).withMetrics(other -> !other.equals(metric)));
     }
 
     public String getProfileName() {
@@ -240,13 +263,15 @@ public class MetricsRun implements ResultSink {
 
     /// A copy with only the rows that have a warning in this run or in `other`, the run it is compared with (see
     /// [MetricsResult#filterRowsWithoutWarnings(MetricsProfile, MetricsResult)]); it keeps the origin, the profile
-    /// name, the time stamp and the calculated and partial metrics. Every metric of the run must be in the profile.
+    /// name, the time stamp and the calculated, partial and failed metrics. Every metric of the run must be in the
+    /// profile.
     ///
     /// @param other the run it is compared with, or `null` if there is none
     public MetricsRun filterRowsWithoutWarnings(@NotNull MetricsProfile profile, @Nullable MetricsRun other) {
         final MetricsRun out = emptyCopy();
         out.calculatedMetrics = calculatedMetrics;
         out.partialMetrics = partialMetrics;
+        out.failedMetrics = failedMetrics;
 
         final Set<MetricLevel> levels = metricResults.keySet();
         for (MetricLevel level : levels) {
@@ -260,13 +285,14 @@ public class MetricsRun implements ResultSink {
     }
 
     /// A copy with only the metrics that satisfy `keep` and the elements they measure: an element measured only by
-    /// metrics left out is dropped. It keeps the origin, the profile name and the time stamp; the calculated and the
-    /// partial metrics are filtered with `keep` too.
+    /// metrics left out is dropped. It keeps the origin, the profile name and the time stamp; the calculated, the
+    /// partial and the failed metrics are filtered with `keep` too.
     public @NotNull MetricsRun withMetrics(@NotNull Predicate<Metric> keep) {
         final MetricsRun out = emptyCopy();
         out.calculatedMetrics = calculatedMetrics == null ? null
                 : calculatedMetrics.stream().filter(keep).collect(Collectors.toUnmodifiableSet());
         out.partialMetrics = partialMetrics.stream().filter(keep).collect(Collectors.toUnmodifiableSet());
+        out.failedMetrics = failedMetrics.stream().filter(keep).collect(Collectors.toUnmodifiableSet());
         for (Map.Entry<MetricLevel, MetricsResult> entry : metricResults.entrySet()) {
             out.setResults(entry.getKey(), entry.getValue().withMetrics(keep));
         }

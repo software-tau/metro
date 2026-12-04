@@ -2,6 +2,7 @@ package stau.metro.ui.results;
 
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
 import stau.metro.help.ThresholdTexts;
@@ -16,8 +17,12 @@ import stau.metro.profile.Side;
 import stau.metro.thresholds.Severity;
 import stau.metro.ui.charts.AxisTicks;
 import stau.metro.i18n.MetricValueFormat;
+import stau.metro.run.MetricsRun;
 
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
+import java.util.stream.Collectors;
 
 
 /**
@@ -128,6 +133,28 @@ final class HotSpotTexts {
                 ? MetroBundle.message("summary.joined", line, MetroBundle.message(
                 "summary.resolved", AxisTicks.formatCount(report.resolvedCount())))
                 : line;
+    }
+
+    /**
+     * The lines that name the metrics that failed or were partial in the run and, when one is compared, in the
+     * snapshot: those of the run first, the failed before the partial. Empty when there are none.
+     */
+    static @NotNull List<String> incompleteMetrics(@NotNull MetricsRun run, @Nullable MetricsRun snapshot) {
+        final List<String> lines = new ArrayList<>(4);
+        addNames(lines, "summary.failed.metrics", run.getFailedMetrics());
+        addNames(lines, "summary.partial.metrics", run.getPartialMetrics());
+        if (snapshot != null) {
+            addNames(lines, "summary.snapshot.failed.metrics", snapshot.getFailedMetrics());
+            addNames(lines, "summary.snapshot.partial.metrics", snapshot.getPartialMetrics());
+        }
+        return lines;
+    }
+
+    private static void addNames(List<String> lines, String key, Collection<Metric> metrics) {
+        if (!metrics.isEmpty()) {
+            lines.add(MetroBundle.message(key,
+                    metrics.stream().map(Metric::getDisplayName).sorted().collect(Collectors.joining(", "))));
+        }
     }
 
     static @NotNull @Nls String change(@NotNull Change change) {

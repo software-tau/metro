@@ -1,5 +1,7 @@
 package stau.metro.ui.results;
 
+import com.intellij.icons.AllIcons;
+import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.wm.IdeFocusManager;
 import com.intellij.pom.Navigatable;
 import com.intellij.ui.ScrollPaneFactory;
@@ -38,9 +40,11 @@ import java.util.Set;
 import java.util.function.BiFunction;
 import java.util.function.BiPredicate;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 /**
- * The Summary tab of the results window: the global line, then one row per element beyond a threshold, worst first.
+ * The Summary tab of the results window: a notice naming the metrics that failed or were partial, if any, the global
+ * line, then one row per element beyond a threshold, worst first.
  * While no level is chosen, the methods beyond a threshold are folded under their class, which is listed without a
  * severity of its own when it goes beyond no threshold; the class of a method is told by the keys of the classes and
  * interfaces of the run. With a level chosen the list is flat. When the hot spots are of two levels or more, links
@@ -53,6 +57,10 @@ final class SummaryPanel {
     static final Border MESSAGE_BORDER = JBUI.Borders.empty(1);
 
     private final JPanel root = new JPanel(new BorderLayout());
+    // The notice of the failed and partial metrics above what the Summary shows
+    private final JPanel north = new JPanel(new BorderLayout());
+    private final JBLabel notice = new JBLabel(AllIcons.General.Warning);
+    private List<String> notices = List.of();
     private final JBLabel globalLine = new JBLabel();
     // The global line and, to its right, the level links
     private final JPanel top = new JPanel(new BorderLayout());
@@ -85,6 +93,8 @@ final class SummaryPanel {
                 message.setBorder(MESSAGE_BORDER);
             }
         });
+        notice.setBorder(JBUI.Borders.empty(8, 8, 0, 8));
+        notice.setVerticalTextPosition(SwingConstants.TOP);
         globalLine.setBorder(JBUI.Borders.empty(8, 8, 4, 8));
         allLink = new LevelLink(MetroBundle.message("summary.level.all"), (ActionListener) e -> choose(null));
         levelLinks.add(allLink);
@@ -114,13 +124,29 @@ final class SummaryPanel {
 
     /** @param types the classes and interfaces of the run, by key: where the methods nest while no level is chosen */
     void show(@NotNull HotSpotReport report, @NotNull Map<String, MetricLevel> types) {
+        show(report, types, List.of());
+    }
+
+    /**
+     * @param types   the classes and interfaces of the run, by key: where the methods nest while no level is chosen
+     * @param notices the lines that name the failed and partial metrics, in plain text; none hides the notice
+     */
+    void show(@NotNull HotSpotReport report, @NotNull Map<String, MetricLevel> types,
+              @NotNull List<String> notices) {
         // removeAll takes the focused component out of the hierarchy
         final Component focused = message.isFocusOwner() ? message
                 : hotSpotTable.isFocusOwner() ? hotSpotTable : null;
         hotSpots = report.hotSpots();
         this.types = types;
         snapshot = report.hasSnapshot();
+        this.notices = List.copyOf(notices);
         root.removeAll();
+        north.removeAll();
+        if (!notices.isEmpty()) {
+            notice.setText(notices.stream().map(StringUtil::escapeXmlEntities)
+                    .collect(Collectors.joining("<br>", "<html>", "</html>")));
+            north.add(notice, BorderLayout.NORTH);
+        }
         if (!report.hasThresholds() || hotSpots.isEmpty()) {
             message.setText(HotSpotTexts.emptySummary(report));
             chosenLevel = null;   // no hot spots left in it
@@ -128,9 +154,12 @@ final class SummaryPanel {
         } else {
             globalLine.setText(HotSpotTexts.globalLine(report));
             updateLevelLinks();
-            root.add(top, BorderLayout.NORTH);
+            north.add(top, BorderLayout.CENTER);
             hotSpotTable.show(shownGroups(), snapshot);
             root.add(ScrollPaneFactory.createScrollPane(hotSpotTable), BorderLayout.CENTER);
+        }
+        if (north.getComponentCount() > 0) {
+            root.add(north, BorderLayout.NORTH);
         }
         root.revalidate();
         root.repaint();
@@ -283,6 +312,11 @@ final class SummaryPanel {
 
     @NotNull String globalLineText() {
         return globalLine.getText();
+    }
+
+    /** The lines of the notice of failed and partial metrics, in plain text; empty when it is not shown */
+    @NotNull List<String> noticeLines() {
+        return notice.getParent() == north && north.getParent() == root ? notices : List.of();
     }
 
     @Nullable String messageText() {
