@@ -7,6 +7,7 @@ import com.intellij.psi.PsiRecursiveElementWalkingVisitor;
 import com.intellij.psi.PsiWhiteSpace;
 import com.intellij.psi.util.PsiTreeUtil;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.kotlin.fileClasses.JvmFileClassUtil;
 import org.jetbrains.kotlin.psi.KtCallableDeclaration;
 import org.jetbrains.kotlin.psi.KtClassBody;
 import org.jetbrains.kotlin.psi.KtClassOrObject;
@@ -32,6 +33,10 @@ import java.util.StringJoiner;
 /// they do not depend on what the project resolves:
 ///
 /// - a class: its qualified name (`p.C`, `p.C.Companion`);
+/// - the file class row of a file ([KotlinRows#hasFileClassRow]): the qualified name of the class that Java sees for
+///   its top-level functions and properties, `p.UtilsKt` for `p/Utils.kt`, or the name that `@file:JvmName` gives it
+///   (`p.Strings`). The files of a `@file:JvmMultifileClass` share that name: each gives its own row, of its own
+///   top-level declarations, and the run tells them apart as it does any two declarations with one key (see below);
 /// - a method: its container, the class or `<package>.<file class>` (`p.KKt` for `p/K.kt`), then
 ///   `[receiver.]name(types)` for a function, `constructor(types)` for a secondary constructor,
 ///   `[receiver.]property.get()` or `.set()` for an accessor and `<init>(types)` for the `<init>` row of a class, with
@@ -40,8 +45,10 @@ import java.util.StringJoiner;
 ///   a local class ([KotlinRows.Unnamed]) is that of the code that holds it (the class, the enum entry or the file
 ///   class), `$` and its number, then the name of a local class: `p.C$1`, `p.C$2Local`.
 ///
-/// `@file:JvmName`, `suspend`, `@JvmName`, `@JvmOverloads` and `@JvmStatic` change nothing. Names lose their
-/// backticks. Two method rows of a file with the same key get `#2`, `#3`... in document order.
+/// For a method, `@file:JvmName`, `suspend`, `@JvmName`, `@JvmOverloads` and `@JvmStatic` change nothing: the
+/// functions of `p/Utils.kt` are `p.UtilsKt.f()` even if its file class row is `p.Strings`, so that the files of a
+/// multifile class keep their own keys. Names lose their backticks. Two method rows of a file with the same key get
+/// `#2`, `#3`... in document order.
 ///
 /// A key names no module or source root, so two files with the same package and name (`p/Extensions.kt` in two
 /// modules, `p/Platform.kt` in two source sets) give their namesake declarations the same key. The run tells them
@@ -63,6 +70,13 @@ final class KotlinKeys {
             parent = owner.getParent();
         }
         return qualified(aClass.getContainingKtFile(), key.toString());
+    }
+
+    /// The key of the file class row of the file: the qualified name of its facade class, read from the file without
+    /// resolving anything (`JvmFileClassUtil.getFileClassInfoNoResolve`), which applies `@file:JvmName` and
+    /// `@file:JvmMultifileClass`.
+    static @NotNull String ofFileClass(@NotNull KtFile file) {
+        return JvmFileClassUtil.getFileClassInfoNoResolve(file).getFacadeClassFqName().asString();
     }
 
     /// The key of each method row of the file, in document order, with `#2`, `#3`... on a clash.

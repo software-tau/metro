@@ -52,6 +52,9 @@ import java.util.Map;
 ///
 ///   What is declared inside a function, an accessor or a secondary constructor (local functions, lambdas, anonymous
 ///   functions and objects, local classes) belongs to that row.
+/// - A **file class row** ([#hasFileClassRow]) for a file with a top-level function or property: the class that Java
+///   sees for them (`p.UtilsKt`), whose declaration is the file itself. Its methods are the method rows of the file
+///   that no class row holds ([#fileClassMethodsOf]).
 ///
 /// The walk goes through the declarations of the file and of the class bodies, and through their initialization code
 /// to find the object expressions and local classes, never into the code of a function; it uses a stack, and walking
@@ -161,6 +164,51 @@ final class KotlinRows {
             methods.add(aClass);
         }
         for (final KtDeclaration declaration : aClass.getDeclarations()) {
+            addMethodRows(declaration, methods);
+        }
+        return methods;
+    }
+
+    /// Whether the file has a file class row: it declares a top-level function or property, so that Java sees a class
+    /// for them (`p.UtilsKt`, or the name of `@file:JvmName`). The same test gives the file class its node of the
+    /// dependency graph ([KotlinGraph#nodes]).
+    static boolean hasFileClassRow(@NotNull KtFile file) {
+        return !topLevelCode(file).isEmpty();
+    }
+
+    /// The top-level functions and properties of the file, in document order: the code of its file class.
+    static @NotNull List<KtDeclaration> topLevelCode(@NotNull KtFile file) {
+        final List<KtDeclaration> code = new ArrayList<>();
+        for (final KtDeclaration declaration : file.getDeclarations()) {
+            if (declaration instanceof KtNamedFunction || declaration instanceof KtProperty) {
+                code.add(declaration);
+            }
+        }
+        return code;
+    }
+
+    /// The declarations with a method row whose code is that of the file class, in document order: those it declares
+    /// ([#declaredFileClassMethodsOf]) and the members of the object expressions and local classes of the
+    /// initializers and delegates of the top-level properties. What the `class.wmc` of the file class and the like add
+    /// up, as [#methodsOf] for a class.
+    static @NotNull List<KtDeclaration> fileClassMethodsOf(@NotNull KtFile file) {
+        final List<KtDeclaration> methods = new ArrayList<>();
+        final Map<KtClassOrObject, Unnamed> unnamed = new HashMap<>();
+        final Container container = new Container(file, file.getDeclarations().iterator(), false);
+        while (container.declarations.hasNext()) {
+            final KtDeclaration declaration = container.declarations.next();
+            if (!(declaration instanceof KtClassOrObject)) {
+                addRows(declaration, container, methods, unnamed);
+            }
+        }
+        return methods;
+    }
+
+    /// The method rows that the file class declares, in document order: the top-level functions and the accessors
+    /// with a body of the top-level properties.
+    static @NotNull List<KtDeclaration> declaredFileClassMethodsOf(@NotNull KtFile file) {
+        final List<KtDeclaration> methods = new ArrayList<>();
+        for (final KtDeclaration declaration : topLevelCode(file)) {
             addMethodRows(declaration, methods);
         }
         return methods;

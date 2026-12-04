@@ -52,6 +52,19 @@ public class MetricsInlayHintsProviderTest extends DeclarativeInlayHintsProvider
                 """, defaults());
     }
 
+    // The file class of the top-level functions has a class row in a run, whose element is the file: no hint for it
+    public void testKotlinTopLevelFunctionsHaveTheirHintsButTheFileClassHasNone() {
+        doTest("Utils.kt", """
+                package p
+
+                /*<# block [v(G) 1 · CogC 0] #>*/
+                fun simple() = 1
+
+                /*<# block [v(G) 2 · CogC 2] #>*/
+                fun twice(x: Int) = if (x > 0) 2 else 0
+                """, defaults());
+    }
+
     public void testOptionsChooseTheMetrics() {
         final Map<String, Boolean> options = defaults();
         options.replaceAll((id, enabled) -> false);

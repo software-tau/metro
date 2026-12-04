@@ -57,7 +57,8 @@ public class KotlinRowsTest extends MetricTestCase {
     }
 
     public void testClassAndInterfaceRows() {
-        assertEquals(Set.of("p.C.Companion", "p.C.Nested", "p.C.Single", "p.C", "p.E", "p.O"),
+        // and the file class, for its top-level functions and properties
+        assertEquals(Set.of("p.C.Companion", "p.C.Nested", "p.C.Single", "p.C", "p.E", "p.O", "p.KKt"),
                 calculate(ClassMetrics.LINES_OF_CODE, List.of(file)).keySet());
         assertEquals(Set.of("p.I"), calculate(InterfaceMetrics.LINES_OF_CODE, List.of(file)).keySet());
     }
@@ -86,7 +87,7 @@ public class KotlinRowsTest extends MetricTestCase {
                 "package p\nclass D { fun a() = 1 }\nfun b() { when (x) { } }\nfun broken(");
         final Map<String, Double> values = calculate(MethodMetrics.LINES_OF_CODE, List.of(broken));
         assertTrue(values.toString(), values.keySet().containsAll(Set.of("p.D.a()", "p.BKt.b()")));
-        assertEquals(Set.of("p.D"), calculate(ClassMetrics.LINES_OF_CODE, List.of(broken)).keySet());
+        assertEquals(Set.of("p.D", "p.BKt"), calculate(ClassMetrics.LINES_OF_CODE, List.of(broken)).keySet());
     }
 
     public void testANamelessClassHasNoRowAndNeitherDoItsFunctions() {

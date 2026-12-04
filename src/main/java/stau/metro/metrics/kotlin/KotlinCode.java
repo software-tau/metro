@@ -11,6 +11,7 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.kotlin.kdoc.psi.api.KDoc;
 import org.jetbrains.kotlin.psi.KtClassOrObject;
 import org.jetbrains.kotlin.psi.KtElement;
+import org.jetbrains.kotlin.psi.KtFile;
 import org.jetbrains.kotlin.psi.KtProperty;
 import stau.metro.metrics.psi.CurrentFileCache;
 import stau.metro.metrics.psi.LineCounts;
@@ -31,6 +32,9 @@ import java.util.Set;
 ///   classes inside it ([KotlinRows#isMemberMethod]) have rows of their own, and the code leaves them out
 ///   ([#skips]); the rest of those classes, as the lambdas and local functions, is part of it.
 ///
+/// The code of the file class row ([#ofFileClass]) is made of pieces too, its top-level functions and properties,
+/// whole; nothing in it is skipped. Only its lines are asked for.
+///
 /// A walk of the code visits each of its [#roots] with [#accept] and does not enter an element that [#skips]
 /// accepts. The walks up the tree from an element of the code stop at a boundary ([#isBoundary]), which is no code
 /// that nests: the declaration of a function, or each piece of the initialization (the property, for its initializer
@@ -41,19 +45,24 @@ final class KotlinCode {
     private final List<PsiElement> roots;
     private final Set<PsiElement> boundaries;
     private final boolean initialization;
+    // whether the code is made of several roots, whose lines are counted together: that of an `<init>` row or of the
+    // file class
+    private final boolean pieces;
 
-    private KotlinCode(PsiElement row, List<PsiElement> roots, Set<PsiElement> boundaries, boolean initialization) {
+    private KotlinCode(PsiElement row, List<PsiElement> roots, Set<PsiElement> boundaries, boolean initialization,
+                       boolean pieces) {
         this.row = row;
         this.roots = roots;
         this.boundaries = boundaries;
         this.initialization = initialization;
+        this.pieces = pieces;
     }
 
     /// The code of the method row: the initialization of its class for an `<init>` row (a `KtClassOrObject`), the
     /// element itself for any other.
     static @NotNull KotlinCode of(@NotNull PsiElement row) {
         if (!KotlinRows.isInitRow(row)) {
-            return new KotlinCode(row, List.of(row), Set.of(row), false);
+            return new KotlinCode(row, List.of(row), Set.of(row), false, false);
         }
         final List<PsiElement> roots = new ArrayList<>();
         final Set<PsiElement> boundaries = new HashSet<>();
@@ -66,7 +75,14 @@ final class KotlinCode {
                 roots.add(piece);
             }
         }
-        return new KotlinCode(row, List.copyOf(roots), boundaries, true);
+        return new KotlinCode(row, List.copyOf(roots), boundaries, true, true);
+    }
+
+    /// The code of the file class row of the file ([KotlinRows#hasFileClassRow]): its top-level functions and
+    /// properties ([KotlinRows#topLevelCode]), whole, KDoc included.
+    static @NotNull KotlinCode ofFileClass(@NotNull KtFile file) {
+        final List<PsiElement> roots = List.copyOf(KotlinRows.topLevelCode(file));
+        return new KotlinCode(file, roots, Set.copyOf(roots), false, true);
     }
 
     private static void addRoot(List<PsiElement> roots, @Nullable PsiElement root) {
@@ -106,9 +122,9 @@ final class KotlinCode {
     }
 
     /// The non-blank lines of the code, comments included: [LineCounts#countLines(PsiElement)] of the declaration,
-    /// or, for the initialization, the lines with something of its roots, each counted once.
+    /// or, for the initialization and the file class, the lines with something of its roots, each counted once.
     int lines() {
-        if (!initialization) {
+        if (!pieces) {
             return LineCounts.countLines(row);
         }
         final Lines lines = lineMarks();
@@ -119,7 +135,7 @@ final class KotlinCode {
 
     /// The lines that hold only comments, as [LineCounts#countCommentOnlyLines(PsiElement)].
     int commentOnlyLines() {
-        if (!initialization) {
+        if (!pieces) {
             return LineCounts.countCommentOnlyLines(row);
         }
         final Lines lines = lineMarks();
@@ -130,17 +146,17 @@ final class KotlinCode {
 
     /// The lines of the comments of the code, as [LineCounts#countCommentLines(PsiElement)]: each comment adds its own.
     int commentLines() {
-        return initialization ? lineMarks().commentLines : LineCounts.countCommentLines(row);
+        return pieces ? lineMarks().commentLines : LineCounts.countCommentLines(row);
     }
 
     /// The lines of the KDoc comments of the code, as [KotlinComments#docLines].
     int docLines() {
-        return initialization ? lineMarks().docLines : KotlinComments.docLines(row);
+        return pieces ? lineMarks().docLines : KotlinComments.docLines(row);
     }
 
     /// The TODO items of the code.
     int todoItems(@NotNull CurrentFileCache cache) {
-        if (!initialization) {
+        if (!pieces) {
             return cache.todoItemsCount(row);
         }
         final int[] count = {0};

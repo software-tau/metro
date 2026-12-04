@@ -82,8 +82,10 @@ public class KotlinRowsAgainstAggregatesTest extends MetricTestCase {
 
     public void testClassAndInterfaceRowsAreTheClassesThatAreNeitherAnonymousNorAnnotations() {
         final List<PsiFile> file = List.of(myFixture.addFileToProject("q/K.kt", KotlinRowsTest.SOURCE.replace("package p", "package q")));
-        final int rows = calculate(ClassMetrics.LINES_OF_CODE, file).size()
+        // the file class has a row, but the package does not count it as a class
+        final int rows = calculate(ClassMetrics.LINES_OF_CODE, file).size() - 1
                 + calculate(InterfaceMetrics.LINES_OF_CODE, file).size();
+        assertTrue(calculate(ClassMetrics.LINES_OF_CODE, file).containsKey("q.KKt"));
         final double classes = calculate(PackageMetrics.NUM_CLASSES, file).get("q");
         final double anonymous = calculate(PackageMetrics.NUM_ANONYMOUS_CLASSES, file).get("q");
         final double annotations = calculate(PackageMetrics.NUM_ANNOTATION_CLASSES, file).get("q");

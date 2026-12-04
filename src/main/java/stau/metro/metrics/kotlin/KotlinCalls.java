@@ -5,6 +5,7 @@ import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiRecursiveElementWalkingVisitor;
 import com.intellij.psi.util.PsiTreeUtil;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.kotlin.lexer.KtTokens;
 import org.jetbrains.kotlin.psi.KtAnnotationEntry;
 import org.jetbrains.kotlin.psi.KtBinaryExpression;
@@ -15,6 +16,7 @@ import org.jetbrains.kotlin.psi.KtClassOrObject;
 import org.jetbrains.kotlin.psi.KtConstructorDelegationCall;
 import org.jetbrains.kotlin.psi.KtDeclaration;
 import org.jetbrains.kotlin.psi.KtEnumEntry;
+import org.jetbrains.kotlin.psi.KtFile;
 import org.jetbrains.kotlin.psi.KtObjectLiteralExpression;
 import org.jetbrains.kotlin.psi.KtPrimaryConstructor;
 import org.jetbrains.kotlin.psi.KtSuperTypeCallEntry;
@@ -114,7 +116,26 @@ final class KotlinCalls {
             final KtPrimaryConstructor primary = aClass.getPrimaryConstructor();
             response.add(KotlinRows.isInitRow(method) && primary != null ? primary : method);
         }
-        aClass.accept(new PsiRecursiveElementWalkingVisitor() {
+        addResponse(response, aClass, aClass);
+        return response.size();
+    }
+
+    /// `class.rfc` of the file class row ([KotlinRows#hasFileClassRow]): its method rows
+    /// ([KotlinRows#declaredFileClassMethodsOf]) and the distinct targets of the calls of its code, the top-level
+    /// functions and properties, by the rules of [#responseOf(KtClassOrObject)]: not the code of the classes of the
+    /// file, nor that of the local classes and object expressions of the top-level code.
+    static int responseOf(@NotNull KtFile file) {
+        final Set<PsiElement> response = new HashSet<>(KotlinRows.declaredFileClassMethodsOf(file));
+        for (final KtDeclaration code : KotlinRows.topLevelCode(file)) {
+            addResponse(response, code, null);
+        }
+        return response.size();
+    }
+
+    // Adds the targets of the calls of the code to the response; `aClass`, the class whose code it is, if any, is
+    // walked and its enum entries' arguments too, but no other class
+    private static void addResponse(Set<PsiElement> response, PsiElement code, @Nullable KtClassOrObject aClass) {
+        code.accept(new PsiRecursiveElementWalkingVisitor() {
             @Override
             public void visitElement(@NotNull PsiElement element) {
                 if (element instanceof KtObjectLiteralExpression object) {
@@ -139,7 +160,6 @@ final class KotlinCalls {
                 super.visitElement(element);
             }
         });
-        return response.size();
     }
 
     // The targets that are not an interface, as Java never adds one (that of a SAM constructor, `Runnable { }`)

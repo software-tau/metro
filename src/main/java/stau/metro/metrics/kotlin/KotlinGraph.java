@@ -19,7 +19,6 @@ import org.jetbrains.kotlin.psi.KtClassOrObject;
 import org.jetbrains.kotlin.psi.KtDeclaration;
 import org.jetbrains.kotlin.psi.KtElement;
 import org.jetbrains.kotlin.psi.KtFile;
-import org.jetbrains.kotlin.psi.KtNamedFunction;
 import org.jetbrains.kotlin.psi.KtObjectDeclaration;
 import org.jetbrains.kotlin.psi.KtProperty;
 import org.jetbrains.kotlin.psi.KtPropertyAccessor;
@@ -217,7 +216,7 @@ final class KotlinGraph {
             final PsiElement declaration = aClass.getNavigationElement();
             if (declaration instanceof KtFile) {
                 // the file class: of a multifile class, its declaration may be another of its files
-                if (hasTopLevelCode(file)) {
+                if (KotlinRows.hasFileClassRow(file)) {
                     nodes.putIfAbsent(file, aClass);
                 }
             } else if (declaration instanceof KtClassOrObject row && rows.contains(row)) {
@@ -226,14 +225,5 @@ final class KotlinGraph {
             }
         }
         return nodes;
-    }
-
-    private static boolean hasTopLevelCode(KtFile file) {
-        for (final KtDeclaration declaration : file.getDeclarations()) {
-            if (declaration instanceof KtNamedFunction || declaration instanceof KtProperty) {
-                return true;
-            }
-        }
-        return false;
     }
 }

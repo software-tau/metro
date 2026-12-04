@@ -30,6 +30,7 @@ import org.jetbrains.kotlin.psi.KtWhenEntry;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiMethod;
 import stau.metro.core.ClassMeasure;
+import stau.metro.core.KeyedMeasurement;
 import stau.metro.core.LanguageMeasure;
 import stau.metro.core.Measurement;
 import stau.metro.core.Metric;
@@ -340,6 +341,42 @@ final class KotlinComputations {
     private static final Set<String> OVERRIDING_METRICS = Set.of(MethodMetrics.NUM_OVERRIDES.getId(),
             MethodMetrics.NUM_IMPLEMENTATIONS.getId());
 
+    /// The class metrics that the file class row has a value of ([KotlinRows#hasFileClassRow]), apart from those of
+    /// the dependency map, by metric id: the complexity of its methods, its response, its operations and its lines.
+    /// The other class metrics (the hierarchy, the attributes, the cohesion, the comments, Halstead...) leave it
+    /// empty: it has no supertypes, no instances and no declaration of its own.
+    private static final Map<String, FileClassValue> FILE_CLASS_MEASURES = Map.ofEntries(
+            Map.entry(ClassMetrics.WEIGHTED_METHOD_COMPLEXITY.getId(), (file, key, out) ->
+                    out.value(key, file, weightedComplexity(KotlinRows.fileClassMethodsOf(file),
+                            KotlinCyclomaticComplexity::calculateBranches))),
+            Map.entry(ClassMetrics.AVERAGE_OPERATION_COMPLEXITY.getId(), (file, key, out) ->
+                    operationComplexity(KotlinRows.fileClassMethodsOf(file), key, file, true,
+                            KotlinCyclomaticComplexity::calculateBranches, out)),
+            Map.entry(ClassMetrics.MAXIMUM_OPERATION_COMPLEXITY.getId(), (file, key, out) ->
+                    operationComplexity(KotlinRows.fileClassMethodsOf(file), key, file, false,
+                            KotlinCyclomaticComplexity::calculateBranches, out)),
+            Map.entry(ClassMetrics.RESPONSE_FOR_CLASS.getId(), (file, key, out) ->
+                    out.value(key, file, KotlinCalls.responseOf(file))),
+            // every function and accessor of the file class is static and none is a constructor: the operations it
+            // declares are all it has, and those that are not abstract are all added
+            Map.entry(ClassMetrics.CLASS_SIZE_OPERATIONS.getId(), (file, key, out) ->
+                    out.value(key, file, KotlinRows.declaredFileClassMethodsOf(file).size())),
+            Map.entry(ClassMetrics.NUM_OPERATIONS_ADDED.getId(), (file, key, out) ->
+                    out.value(key, file, KotlinRows.declaredFileClassMethodsOf(file).stream()
+                            .filter(method -> !isAbstract(method)).count())),
+            Map.entry(ClassMetrics.LINES_OF_CODE.getId(), (file, key, out) ->
+                    out.value(key, file, KotlinCode.ofFileClass(file).lines())),
+            Map.entry(ClassMetrics.SOURCE_LINES_OF_CODE.getId(), (file, key, out) -> {
+                final KotlinCode code = KotlinCode.ofFileClass(file);
+                out.value(key, file, code.lines() - code.commentOnlyLines());
+            }));
+
+    /// What a class metric gives the file class row of a file, reported with its key and the file.
+    @FunctionalInterface
+    private interface FileClassValue {
+        void measure(@NotNull KtFile file, @NotNull String key, @NotNull KeyedMeasurement out);
+    }
+
     private KotlinComputations() {
     }
 
@@ -354,8 +391,22 @@ final class KotlinComputations {
     /// the hierarchy ([#HIERARCHY_METRICS]) or of the operations ([#OPERATION_METRICS]), the Java computation applied
     /// to the nodes of the class rows ([#graphMeasure]); for one of the operations, that computation plus the functions
     /// that Java does not see ([#operationMeasure]); `null` if there is none. A companion object is part of its
-    /// class in the dependency map, so its row takes the values of the map of its class.
+    /// class in the dependency map, so its row takes the values of the map of its class. For a class metric that the
+    /// file class row has ([#fileClassMeasure]), the measure gives that row its value too, after the class rows.
     static @Nullable LanguageMeasure measure(@NotNull Metric metric) {
+        final LanguageMeasure rows = rowMeasure(metric);
+        final LanguageMeasure fileClass = fileClassMeasure(metric);
+        if (fileClass == null || rows == null) {
+            return fileClass == null ? rows : fileClass;
+        }
+        return (file, context, out) -> {
+            rows.measure(file, context, out);
+            fileClass.measure(file, context, out);
+        };
+    }
+
+    /// The measure of the metric for the rows of the classes and methods of the file, without the file class row.
+    private static @Nullable LanguageMeasure rowMeasure(@NotNull Metric metric) {
         final LanguageMeasure own = measure(metric.getId());
         if (own != null) {
             return own;
@@ -382,6 +433,47 @@ final class KotlinComputations {
             return rowMethodMeasure(metric.getId(), java);
         }
         return null;
+    }
+
+    /// The measure of the file class row of each file that has one, for a class metric: that of
+    /// [#FILE_CLASS_MEASURES], or, for a metric of the dependency map, the Java computation applied to the node of the
+    /// file class ([KotlinGraph#nodes]), as for a class row; `null` for any other metric. The files of a
+    /// `@file:JvmMultifileClass` share that node, so each of their rows has the dependencies of the whole class.
+    private static @Nullable LanguageMeasure fileClassMeasure(@NotNull Metric metric) {
+        if (metric.getLevel() != MetricLevel.CLASS) {
+            return null;
+        }
+        final FileClassValue own = FILE_CLASS_MEASURES.get(metric.getId());
+        if (own != null) {
+            return (file, context, out) -> {
+                final String key = FileRows.of(file, context).fileClass();
+                if (key != null) {
+                    own.measure((KtFile) file, key, out);
+                }
+            };
+        }
+        if (!metric.getInputs().contains(DependencyMap.INPUT)
+                || !(metric.createComputation() instanceof ClassMeasure java)) {
+            return null;
+        }
+        return (file, context, out) -> {
+            final String key = FileRows.of(file, context).fileClass();
+            final PsiClass node = key == null ? null : KotlinGraph.nodes((KtFile) file).get(file);
+            if (node == null) {
+                return;
+            }
+            java.measure(node, context, new Measurement() {
+                @Override
+                public void value(double value) {
+                    out.value(key, file, value);
+                }
+
+                @Override
+                public void ratio(double numerator, double denominator) {
+                    out.ratio(key, file, numerator, denominator);
+                }
+            });
+        };
     }
 
     /// A measure that applies the Java computation of a metric to the node of the class that `measured` gives for
@@ -770,8 +862,14 @@ final class KotlinComputations {
     // that are not abstract, its `<init>` and the members of the object expressions of its initialization code
     // included
     private static double weightedComplexity(KtClassOrObject aClass, ToIntFunction<KtDeclaration> complexityOf) {
+        return weightedComplexity(KotlinRows.methodsOf(aClass), complexityOf);
+    }
+
+    // The same over the methods of a class or of the file class
+    private static double weightedComplexity(List<KtDeclaration> methods,
+                                             ToIntFunction<KtDeclaration> complexityOf) {
         int complexity = 0;
-        for (final KtDeclaration method : KotlinRows.methodsOf(aClass)) {
+        for (final KtDeclaration method : methods) {
             if (!isAbstract(method)) {
                 complexity += complexityOf.applyAsInt(method);
             }
@@ -787,26 +885,9 @@ final class KotlinComputations {
                                                                        ToIntFunction<KtDeclaration> complexityOf) {
         return (file, context, out) -> {
             for (final Map.Entry<KtClassOrObject, String> row : FileRows.of(file, context).classes().entrySet()) {
-                if (!isMeasuredClass(row.getKey())) {
-                    continue;
-                }
-                int complexity = 0;
-                int maxComplexity = 0;
-                int numMethods = 0;
-                for (final KtDeclaration method : KotlinRows.methodsOf(row.getKey())) {
-                    if (hasBody(method)) {
-                        final int methodComplexity = complexityOf.applyAsInt(method);
-                        complexity += methodComplexity;
-                        maxComplexity = Math.max(maxComplexity, methodComplexity);
-                        numMethods++;
-                    }
-                }
-                if (numMethods != 0) {
-                    if (average) {
-                        out.ratio(row.getValue(), row.getKey(), complexity, numMethods);
-                    } else {
-                        out.value(row.getValue(), row.getKey(), maxComplexity);
-                    }
+                if (isMeasuredClass(row.getKey())) {
+                    operationComplexity(KotlinRows.methodsOf(row.getKey()), row.getValue(), row.getKey(), average,
+                                        complexityOf, out);
                 }
             }
         };
@@ -868,6 +949,31 @@ final class KotlinComputations {
                 }
             }
         };
+    }
+
+    // Reports the average or the maximum of the branches of the methods with a body of a class or of the file class,
+    // nothing if none has a body
+    private static void operationComplexity(List<KtDeclaration> methods, String key, PsiElement element,
+                                            boolean average, ToIntFunction<KtDeclaration> complexityOf,
+                                            KeyedMeasurement out) {
+        int complexity = 0;
+        int maxComplexity = 0;
+        int numMethods = 0;
+        for (final KtDeclaration method : methods) {
+            if (hasBody(method)) {
+                final int branches = complexityOf.applyAsInt(method);
+                complexity += branches;
+                maxComplexity = Math.max(maxComplexity, branches);
+                numMethods++;
+            }
+        }
+        if (numMethods != 0) {
+            if (average) {
+                out.ratio(key, element, complexity, numMethods);
+            } else {
+                out.value(key, element, maxComplexity);
+            }
+        }
     }
 
     /// `class.statements`, as `NumStatementsClassCalculator` does for Java: the statements of the code of the class
@@ -1097,6 +1203,8 @@ final class KotlinComputations {
         private @Nullable Map<KtDeclaration, String> methods = null;
         private @Nullable Map<KtClassOrObject, String> classes = null;
         private @Nullable List<KtClassOrObject> allClasses = null;
+        private boolean fileClassKnown = false;
+        private @Nullable String fileClass = null;
 
         private FileRows() {
         }
@@ -1128,6 +1236,16 @@ final class KotlinComputations {
             return classes;
         }
 
+        /// The key of the file class row of the file ([KotlinKeys#ofFileClass]), or `null` if it has none
+        /// ([KotlinRows#hasFileClassRow]).
+        @Nullable String fileClass() {
+            if (!fileClassKnown) {
+                fileClass = KotlinRows.hasFileClassRow(file) ? KotlinKeys.ofFileClass(file) : null;
+                fileClassKnown = true;
+            }
+            return fileClass;
+        }
+
         /// Every class, object and interface of the file, wherever it is (`object` expressions and local classes
         /// included), in document order; enum entries are left out. Unlike [#classes()] it is not the rows: it is
         /// what the class counts walk the file for.
@@ -1154,6 +1272,8 @@ final class KotlinComputations {
                 methods = null;
                 classes = null;
                 allClasses = null;
+                fileClassKnown = false;
+                fileClass = null;
             }
         }
     }

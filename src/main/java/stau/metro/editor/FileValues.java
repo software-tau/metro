@@ -141,10 +141,12 @@ final class FileValues {
             }
         }
 
+        // A row of the whole file (the file class of Kotlin, whose element is the file) has no declaration to hang a
+        // hint or a problem from: the editor leaves it out
         @Override
         public void record(@NotNull Metric metric, @NotNull String key, @NotNull PsiElement element,
                            double numerator, double denominator) {
-            if (denominator != 0.0) {
+            if (denominator != 0.0 && !(element instanceof PsiFile)) {
                 values.put(element, numerator / denominator);
             }
         }

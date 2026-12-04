@@ -15,7 +15,9 @@ the Stau Metro tool window) to measure the whole project or a chosen scope.
   `p.KKt.String.ext(Int)` for `fun String.ext(n: Int)`, `p.C.constructor(String)` for a secondary constructor,
   `p.C.twice.get()` for the accessor of `val twice`, `p.C.<init>(Int)` for the initialization of `class C(val x: Int)`
   (its primary constructor, `init` blocks and property initializers and delegates) and `p.C$1.run()` for a member of
-  the first object expression of that initialization.
+  the first object expression of that initialization. The top-level functions and properties of `p/K.kt` also have a
+  class row, `p.KKt` (or the name given by `@file:JvmName`), with their complexity, response, operations, lines and
+  coupling.
 - **Only files changed since** in the scope dialog limits the scope to the files changed since a branch or a commit
   (the main branch by default), plus the changes not yet committed, to review what you are changing before opening a
   pull request. It appears when the project uses Git and the Git plugin is enabled. The package, module and project

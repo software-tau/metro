@@ -182,6 +182,57 @@ public class KotlinSameKeyTest extends LightJavaCodeInsightFixtureTestCase {
         assertEquals(1.0, methods.getValueForMetric(MethodMetrics.LINES_OF_CODE, lib));
     }
 
+    // The file class row of a file in two modules is qualified as any class row
+    public void testSameFileClassInTwoModulesHasARowPerModule() {
+        final KtFile app = addAppFile("p/Extensions.kt", "package p\n\nfun platformName(): String = \"app\"\n");
+        final KtFile lib = addFile(libSrc, "p/Extensions.kt", """
+                package p
+
+                fun platformName(): String {
+                    return "lib"
+                }
+
+                fun onlyInLib() { }
+                """);
+
+        final MetricsResult classes = calculate().getResults(MetricLevel.CLASS);
+
+        final String appClass = "p.ExtensionsKt [" + APP + "]";
+        final String libClass = "p.ExtensionsKt [" + LIB + "]";
+        assertEquals(List.of(libClass, appClass), List.of(classes.getMeasuredObjects()));
+        assertEquals(1.0, classes.getValueForMetric(ClassMetrics.NUM_OPERATIONS_ADDED, appClass));
+        assertEquals(2.0, classes.getValueForMetric(ClassMetrics.NUM_OPERATIONS_ADDED, libClass));
+        assertEquals(1.0, classes.getValueForMetric(ClassMetrics.LINES_OF_CODE, appClass));
+        assertEquals(4.0, classes.getValueForMetric(ClassMetrics.LINES_OF_CODE, libClass));
+        assertNotNull(classes.getValueForMetric(ClassMetrics.NUM_DEPENDENCIES, appClass));
+        assertSame(app, element(classes, appClass));
+        assertSame(lib, element(classes, libClass));
+    }
+
+    // The files of a multifile class share its name: each has a row of its own declarations, which the file tells
+    // apart, and the dependencies of the whole class, which Java sees as one
+    public void testTheFilesOfAMultifileClassHaveARowEach() {
+        final String header = "@file:JvmName(\"Multi\")\n@file:JvmMultifileClass\npackage m\n\n";
+        final KtFile first = addAppFile("m/First.kt", header + "fun one() = m.Used()\n\nclass Used\n");
+        final KtFile second = addAppFile("m/Second.kt", header + "fun two() {}\n\nfun three() {}\n");
+
+        final MetricsResult classes = calculate().getResults(MetricLevel.CLASS);
+
+        final String firstClass = "m.Multi [" + APP + ", src, m/First.kt]";
+        final String secondClass = "m.Multi [" + APP + ", src, m/Second.kt]";
+        assertEquals(List.of(firstClass, secondClass, "m.Used"), List.of(classes.getMeasuredObjects()));
+        assertEquals(1.0, classes.getValueForMetric(ClassMetrics.NUM_OPERATIONS_ADDED, firstClass));
+        assertEquals(2.0, classes.getValueForMetric(ClassMetrics.NUM_OPERATIONS_ADDED, secondClass));
+        assertEquals(1.0, classes.getValueForMetric(ClassMetrics.NUM_DEPENDENCIES, firstClass));
+        assertEquals(1.0, classes.getValueForMetric(ClassMetrics.NUM_DEPENDENCIES, secondClass));
+        assertSame(first, element(classes, firstClass));
+        assertSame(second, element(classes, secondClass));
+
+        // their functions keep the keys of their own files
+        assertEquals(List.of("m.FirstKt.one()", "m.SecondKt.three()", "m.SecondKt.two()"),
+                List.of(calculate().getResults(MetricLevel.METHOD).getMeasuredObjects()));
+    }
+
     private static KtNamedFunction function(KtFile file, String name) {
         for (final var declaration : file.getDeclarations()) {
             if (declaration instanceof KtNamedFunction function && name.equals(function.getName())) {

@@ -129,6 +129,16 @@
   element in the results table; Escape comes out of a group (and closes the dialog from the whole map). A double click
   on the title of a package or file zooms into it, and a breadcrumb with a link says where the map is zoomed in. A
   screen reader reads the rectangle the focus is on.
+- The top-level functions and properties of a Kotlin file have a row in the classes tab, that of the class Java sees
+  for them: `p.UtilsKt` for `p/Utils.kt`, or the name given by `@file:JvmName`. It has the weighted method complexity
+  and the average and maximum operation complexity of those functions and of the accessors written for those
+  properties, the response for class, the operations (`cso`, `noac`), the lines (`loc`, `ncloc`) and every metric of
+  the dependency map: coupling between objects, dependencies, dependents, cycles and level order. The metrics that do
+  not apply to it, such as those of inheritance and LCOM, leave it empty. The files of a `@file:JvmMultifileClass`
+  each have a row, of their own declarations, named after the class and told apart by their file. A file without
+  top-level functions or properties has none. The package, module and project values do not change: those functions
+  already counted there, and the class counts do not count the file class. The editor hints and inspection leave this
+  row out.
 
 ### Changed
 
