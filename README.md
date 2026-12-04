@@ -60,6 +60,9 @@ Other tasks:
   dependency counts over a synthetic graph of 20,000 classes, against the breadth-first walk they replaced.
 - `tools/charts-off/run-without-charts.sh` starts the sandbox IDE with the Charts plugin disabled (see
   `tools/charts-off/README.md`).
+- `./gradlew test -Pbenchmark=true --tests stau.metro.bench.KotlinMetricsBenchmark` times the Kotlin side of a run
+  (full profile, dependency map and class counts) over a generated corpus of Kotlin files; the report and the value
+  digests go to `build/benchmark`.
 
 ## License
 

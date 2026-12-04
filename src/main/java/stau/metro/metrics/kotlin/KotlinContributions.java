@@ -10,7 +10,6 @@ import org.jetbrains.kotlin.lexer.KtTokens;
 import org.jetbrains.kotlin.psi.KtClassBody;
 import org.jetbrains.kotlin.psi.KtClassOrObject;
 import org.jetbrains.kotlin.psi.KtDeclaration;
-import org.jetbrains.kotlin.psi.KtEnumEntry;
 import org.jetbrains.kotlin.psi.KtFile;
 import org.jetbrains.kotlin.psi.KtLambdaExpression;
 import org.jetbrains.kotlin.psi.KtNamedFunction;
@@ -70,18 +69,16 @@ final class KotlinContributions {
 
     // The same, for the kinds that need the context of the run (the inheritors)
     private static RowContribution classCount(BiPredicate<KtClassOrObject, RunContext> kind) {
-        return (file, context, tally) -> file.accept(new PsiRecursiveElementWalkingVisitor() {
-            @Override
-            public void visitElement(@NotNull PsiElement element) {
-                if (element instanceof KtClassOrObject aClass && !(aClass instanceof KtEnumEntry)) {
-                    tally.addRows(aClass);
-                    if (kind.test(aClass, context)) {
-                        tally.add(aClass, 1);
-                    }
+        // the classes of the file are found once per file and run, in the cache of the file in progress, and not once
+        // per metric: about fifty metrics count classes
+        return (file, context, tally) -> {
+            for (final KtClassOrObject aClass : KotlinComputations.FileRows.of(file, context).allClasses()) {
+                tally.addRows(aClass);
+                if (kind.test(aClass, context)) {
+                    tally.add(aClass, 1);
                 }
-                super.visitElement(element);
             }
-        });
+        };
     }
 
     // As MethodCountCalculator: every Kotlin file gives its package, module or project a row, and every method that

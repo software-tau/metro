@@ -177,7 +177,7 @@ tasks.test {
 // profile over a fixed corpus: the sources of three open source libraries pinned by version (1,964 Java files), one
 // module each. The plain test task leaves the benchmark out. -PbenchmarkJfr=<file> also records a JFR session.
 // The other classes of stau.metro.bench run only when named with --tests, e.g.
-// ./gradlew test -Pbenchmark=true --tests stau.metro.bench.ProfileRunBenchmark
+// ./gradlew test -Pbenchmark=true --tests stau.metro.bench.ProfileRunBenchmark (or KotlinMetricsBenchmark, for Kotlin)
 val benchmark = providers.gradleProperty("benchmark").map(String::toBoolean).getOrElse(false)
 // a build script filter and --tests must both match, so the default narrows to MetricsRunBenchmark only without --tests
 val testsOnCommandLine = gradle.startParameter.taskRequests.any { request ->

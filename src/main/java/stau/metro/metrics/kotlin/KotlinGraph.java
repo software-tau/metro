@@ -196,7 +196,7 @@ final class KotlinGraph {
         type.accept(new PsiRecursiveElementWalkingVisitor() {
             @Override
             public void visitElement(@NotNull PsiElement element) {
-                if (element instanceof KtElement) {
+                if (KotlinTargets.canHaveReferences(element)) {
                     for (final PsiElement target : KotlinTargets.of(element)) {
                         classes.addAll(classesOf(target, aliases));
                     }

@@ -17,6 +17,7 @@ import org.jetbrains.kotlin.psi.KtCatchClause;
 import org.jetbrains.kotlin.psi.KtClassOrObject;
 import org.jetbrains.kotlin.psi.KtContinueExpression;
 import org.jetbrains.kotlin.psi.KtDeclaration;
+import org.jetbrains.kotlin.psi.KtEnumEntry;
 import org.jetbrains.kotlin.psi.KtFile;
 import org.jetbrains.kotlin.psi.KtIfExpression;
 import org.jetbrains.kotlin.psi.KtLambdaExpression;
@@ -46,6 +47,7 @@ import stau.metro.metrics.psi.CurrentFileCache;
 import stau.metro.metrics.psi.FileInProgress;
 import stau.metro.metrics.psi.LineCounts;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -953,6 +955,7 @@ final class KotlinComputations {
         private @Nullable KtFile file = null;
         private @Nullable Map<KtDeclaration, String> methods = null;
         private @Nullable Map<KtClassOrObject, String> classes = null;
+        private @Nullable List<KtClassOrObject> allClasses = null;
 
         private FileRows() {
         }
@@ -984,11 +987,32 @@ final class KotlinComputations {
             return classes;
         }
 
+        /// Every class, object and interface of the file, wherever it is (`object` expressions and local classes
+        /// included), in document order; enum entries are left out. Unlike [#classes()] it is not the rows: it is
+        /// what the class counts walk the file for.
+        @NotNull List<KtClassOrObject> allClasses() {
+            if (allClasses == null) {
+                final List<KtClassOrObject> found = new ArrayList<>();
+                file.accept(new PsiRecursiveElementWalkingVisitor() {
+                    @Override
+                    public void visitElement(@NotNull PsiElement element) {
+                        if (element instanceof KtClassOrObject aClass && !(aClass instanceof KtEnumEntry)) {
+                            found.add(aClass);
+                        }
+                        super.visitElement(element);
+                    }
+                });
+                allClasses = found;
+            }
+            return allClasses;
+        }
+
         private void enter(KtFile file) {
             if (inProgress.enter(file)) {
                 this.file = file;
                 methods = null;
                 classes = null;
+                allClasses = null;
             }
         }
     }

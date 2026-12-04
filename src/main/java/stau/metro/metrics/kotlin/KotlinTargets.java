@@ -9,14 +9,22 @@ import com.intellij.psi.ResolveResult;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.kotlin.idea.references.KtReference;
+import org.jetbrains.kotlin.psi.KtArrayAccessExpression;
 import org.jetbrains.kotlin.psi.KtBinaryExpression;
 import org.jetbrains.kotlin.psi.KtCallExpression;
 import org.jetbrains.kotlin.psi.KtClassOrObject;
 import org.jetbrains.kotlin.psi.KtConstructor;
+import org.jetbrains.kotlin.psi.KtCollectionLiteralExpression;
 import org.jetbrains.kotlin.psi.KtConstructorDelegationCall;
+import org.jetbrains.kotlin.psi.KtDestructuringDeclarationEntry;
+import org.jetbrains.kotlin.psi.KtForExpression;
 import org.jetbrains.kotlin.psi.KtNamedFunction;
 import org.jetbrains.kotlin.psi.KtObjectDeclaration;
+import org.jetbrains.kotlin.psi.KtPropertyDelegate;
+import org.jetbrains.kotlin.psi.KtReferenceExpression;
+import org.jetbrains.kotlin.psi.KtSimpleNameExpression;
 import org.jetbrains.kotlin.psi.KtSuperTypeCallEntry;
+import org.jetbrains.kotlin.psi.KtValueArgument;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -30,6 +38,25 @@ import java.util.Set;
 final class KotlinTargets {
 
     private KotlinTargets() {
+    }
+
+    /// Whether the element is of a kind that can have a Kotlin reference, so that asking `getReferences()` of any
+    /// other is a waste (the literals, the keywords, the white space, the blocks, the type references, which hold
+    /// their name as a [KtSimpleNameExpression] child). These are the kinds the Kotlin PSI reference providers answer
+    /// for (`org.jetbrains.kotlin.psiReferenceProvider`): a name (simple, operator, label, constructor delegation),
+    /// a call (its `invoke`), a `for` loop (`iterator`, `hasNext`, `next`), a property delegate (`getValue`...), a
+    /// destructuring entry (`componentN`), an index access (`get`, `set`), a collection literal and an argument of
+    /// an annotation (the default parameter `value`). KDoc names are not here: the KDoc is never walked.
+    static boolean canHaveReferences(@NotNull PsiElement element) {
+        return element instanceof KtReferenceExpression
+                || element instanceof KtSimpleNameExpression
+                || element instanceof KtCallExpression
+                || element instanceof KtForExpression
+                || element instanceof KtPropertyDelegate
+                || element instanceof KtDestructuringDeclarationEntry
+                || element instanceof KtArrayAccessExpression
+                || element instanceof KtCollectionLiteralExpression
+                || element instanceof KtValueArgument;
     }
 
     /// Every target of every `KtReference` of the element (`multiResolve(false)`), in order and without repeats;

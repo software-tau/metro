@@ -6,7 +6,6 @@ import com.intellij.psi.PsiRecursiveElementWalkingVisitor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.kotlin.kdoc.psi.api.KDoc;
 import org.jetbrains.kotlin.psi.KtDeclaration;
-import org.jetbrains.kotlin.psi.KtElement;
 import org.jetbrains.kotlin.psi.KtFile;
 import org.jetbrains.kotlin.psi.KtTypeAlias;
 import stau.metro.core.DependencySink;
@@ -28,7 +27,8 @@ final class KotlinDependencyCollector {
     }
 
     /// Adds every node of the file and, for every Kotlin reference of its code outside KDoc, imports and the
-    /// package line, the use of the classes of its targets by the node the reference lies in.
+    /// package line, the use of the classes of its targets by the node the reference lies in. References are asked
+    /// only of the kinds of node that can have one ([KotlinTargets#canHaveReferences]).
     static void collect(@NotNull KtFile file, @NotNull DependencySink sink) {
         KotlinGraph.nodes(file).values().forEach(sink::addNamedClass);
         final PsiRecursiveElementWalkingVisitor visitor = new PsiRecursiveElementWalkingVisitor() {
@@ -37,7 +37,7 @@ final class KotlinDependencyCollector {
                 if (element instanceof KDoc) {
                     return;
                 }
-                if (element instanceof KtElement) {
+                if (KotlinTargets.canHaveReferences(element)) {
                     addUses(element, sink);
                 }
                 super.visitElement(element);
