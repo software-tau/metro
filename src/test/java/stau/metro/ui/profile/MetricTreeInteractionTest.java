@@ -119,7 +119,8 @@ public class MetricTreeInteractionTest extends ConfigurationDialogTestCase {
     // The events Swing sends for one click of the given count: pressed, released, clicked. Both clicks of a double
     // click carry the same time stamp, so the multi-click interval of the platform cannot split them.
     // The double click listener compares screen positions and only accepts a release inside the component, so the
-    // tree gets its size and the row is scrolled into view before the clicks: a scroll in between would move it.
+    // tree gets its size and the row is scrolled into view before the point of the clicks is measured: the size
+    // depends on the fonts of the platform, and a point measured before it can fall outside the tree.
     private void layOutForClicksAt(JTree tree, TreePath path) {
         tree.setSize(tree.getPreferredSize());
         tree.scrollPathToVisible(path);
@@ -139,6 +140,7 @@ public class MetricTreeInteractionTest extends ConfigurationDialogTestCase {
         final MetricTreeNode node = (MetricTreeNode) path.getLastPathComponent();
         final boolean before = node.enabled;
         final JTree tree = dialog.metricsTree();
+        layOutForClicksAt(tree, path);
         final Rectangle bounds = tree.getRowBounds(tree.getRowForPath(path));
         final Component renderer = tree.getCellRenderer().getTreeCellRendererComponent(
                 tree, node, false, false, true, tree.getRowForPath(path), false);
@@ -149,7 +151,6 @@ public class MetricTreeInteractionTest extends ConfigurationDialogTestCase {
         final int x = bounds.x + checkbox.getWidth() / 2;
         final int y = bounds.y + checkbox.getHeight() / 2;
 
-        layOutForClicksAt(tree, path);
         final long when = System.currentTimeMillis();
         sendClick(tree, when, x, y, 1);
         sendClick(tree, when, x, y, 2);
@@ -164,11 +165,11 @@ public class MetricTreeInteractionTest extends ConfigurationDialogTestCase {
         final MetricTreeNode node = (MetricTreeNode) path.getLastPathComponent();
         final boolean before = node.enabled;
         final JTree tree = dialog.metricsTree();
+        layOutForClicksAt(tree, path);
         final Rectangle bounds = tree.getRowBounds(tree.getRowForPath(path));
         final int x = bounds.x + bounds.width - 5;
         final int y = bounds.y + bounds.height / 2;
 
-        layOutForClicksAt(tree, path);
         final long when = System.currentTimeMillis();
         sendClick(tree, when, x, y, 1);
         sendClick(tree, when, x, y, 2);
