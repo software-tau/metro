@@ -125,18 +125,27 @@ final class MetricTree extends Tree {
         }
     }
 
-    /** Puts the instances of the profile now shown in the leaves, which keep their place. */
+    /**
+     * Puts the instances of the profile now shown in the leaves, which keep their place. A metric the profile does
+     * not have (one saved by an older version, or a Kotlin metric with the Kotlin plugin off) is a metric disabled in
+     * that profile: its leaf is unchecked and keeps the instance it had.
+     */
     void rebindToProfile() {
         final MetricsProfile shown = profile.get();
-        assert shown != null;
+        if (shown == null) {
+            return;
+        }
         for (MetricTreeNode group : groups()) {
             for (int j = 0; j < group.getChildCount(); j++) {
                 final MetricTreeNode metricNode = (MetricTreeNode) group.getChildAt(j);
                 final MetricInstance current = (MetricInstance) metricNode.getUserObject();
                 final MetricInstance rebound = shown.getMetricInstance(current.getMetric());
-                assert rebound != null : current;
-                metricNode.setUserObject(rebound);
-                metricNode.enabled = rebound.isEnabled();
+                if (rebound == null) {
+                    metricNode.enabled = false;
+                } else {
+                    metricNode.setUserObject(rebound);
+                    metricNode.enabled = rebound.isEnabled();
+                }
             }
         }
         enableGroupNodes();

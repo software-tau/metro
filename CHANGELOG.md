@@ -113,6 +113,8 @@
   optional, and without the charts module of IntelliJ IDEA the Charts... item is not shown.
 - The build script no longer uses the `val name by creating` syntax that Gradle 10 removes.
 - The measurement of the element column's width releases the graphics context it uses.
+- The profile editor shows a metric that the selected profile does not have as unchecked, instead of relying on an
+  assertion that is off in production.
 
 ## 0.1.1 - 2026-12-01
 
