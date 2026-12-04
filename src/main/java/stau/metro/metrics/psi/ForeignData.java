@@ -1,6 +1,5 @@
 package stau.metro.metrics.psi;
 
-import com.intellij.psi.JavaRecursiveElementVisitor;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiEnumConstant;
@@ -89,7 +88,7 @@ public final class ForeignData {
         }
         final Set<PsiElement> keys = new HashSet<>();
         final PsiClass row = measured;
-        method.accept(new JavaRecursiveElementVisitor() {
+        method.accept(new JavaWalkingVisitor() {
             @Override
             public void visitReferenceExpression(@NotNull PsiReferenceExpression expression) {
                 super.visitReferenceExpression(expression);
