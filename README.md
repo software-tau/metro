@@ -39,6 +39,27 @@ the Stau Metro tool window) to measure the whole project or a chosen scope.
   calculation; they can be changed in **Settings | Keymap**, and every action is also found with Find Action.
 - Help texts for every metric, in English and Spanish.
 
+## Screenshots
+
+<!-- Add the images to docs/images/ and reference them here, for example:
+![Results table](docs/images/results-table.png)
+![Summary tab](docs/images/summary.png)
+![Code map](docs/images/code-map.png)
+-->
+
+Screenshots of the results table, the Summary tab and the code map will be added here.
+
+## Installation
+
+From disk:
+
+1. Download the plugin ZIP from <https://metro.stau.me>.
+2. In IntelliJ IDEA open **Settings | Plugins**, click the gear icon and choose **Install Plugin from Disk...**.
+3. Select the ZIP and restart the IDE.
+
+Use the build for your IDE line: 2026.2 (262) or 2026.3 and later (263). The Marketplace listing will be linked
+here once it is approved.
+
 ## Requirements
 
 - IntelliJ IDEA 2026.2 or later, or another IDE with Java support from 2026.2 on, such as Android Studio. The charts

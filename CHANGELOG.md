@@ -56,6 +56,8 @@
   `verifyNoInteractions` (also `InOrder.verify` and BDDMockito's `then`) count as assertions; a chain of `assertThat` of
   AssertJ, Truth or Hamcrest is one assertion. The methods recognised by qualified name are listed in one class,
   `TestCalls`, and the help of the test metrics says what counts.
+- An installation section and a screenshots placeholder in the README, a contribution guide, issue and pull request
+  templates, and `docs/plans/`.
 
 ### Changed
 
