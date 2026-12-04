@@ -49,6 +49,8 @@ Other tasks:
 
 - `./gradlew test -Pbenchmark=true` runs only the benchmark (`stau.metro.bench.MetricsRunBenchmark`) on the sources
   of Guava, Commons Math and Commons Collections; `-PbenchmarkJfr=<file>` also records a JFR session.
+- `./gradlew test -Pbenchmark=true --tests stau.metro.bench.ReachableCountBenchmark` times the transitive
+  dependency counts over a synthetic graph of 20,000 classes, against the breadth-first walk they replaced.
 
 ## License
 

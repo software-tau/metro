@@ -80,7 +80,8 @@ public class DependencyMap implements DependencySink {
     private final Map<PsiClass, Boolean> testClasses = new HashMap<>();
     private final Map<PsiClass, Set<PsiPackage>> packageDependents = new HashMap<>();
     private final Map<PsiPackage, Set<PsiPackage>> packageToPackageDependents = new HashMap<>();
-    // The transitive counts are worked out on the components of these graphs, so a cycle is walked once
+    // The transitive counts are worked out on the components of these graphs, in one pass over them in reverse
+    // topological order, so the members of a cycle share one count
     @SuppressWarnings("this-escape")
     private final ComponentGraph<PsiClass> dependencyComponents = new ComponentGraph<>(this::calculateDependencies);
     @SuppressWarnings("this-escape")

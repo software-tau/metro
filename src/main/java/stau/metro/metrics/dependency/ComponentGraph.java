@@ -3,12 +3,14 @@ package stau.metro.metrics.dependency;
 import com.intellij.openapi.progress.ProgressManager;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.IdentityHashMap;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
@@ -28,17 +30,48 @@ final class ComponentGraph<T> {
     private record Frame<T>(T element, Iterator<T> successors) {
     }
 
+    /**
+     * A component as found, with what the reachable counts need: its position in the order found, the components
+     * its members depend on, the first of the consecutive bits that stand for its members, and once worked out the
+     * elements reachable from it, one bit each.
+     */
+    private static final class Found<T> {
+
+        final Component<T> component;
+        final int position;
+        final List<Found<T>> successors;
+        final int firstBit;
+        BitSet reachable;
+        int reachableCount;
+
+        Found(Component<T> component, int position, List<Found<T>> successors, int firstBit) {
+            this.component = component;
+            this.position = position;
+            this.successors = successors;
+            this.firstBit = firstBit;
+        }
+    }
+
     private final Function<T, Set<T>> successors;
-    private final Map<T, Component<T>> components = new HashMap<>();
-    // by identity: a component is a record, whose equals would compare the member sets
-    private final Map<Component<T>, Integer> reachableCounts = new IdentityHashMap<>();
+    private final Map<T, Found<T>> components = new HashMap<>();
+    // Tarjan's algorithm finds a component after every component it depends on, in this call and in the earlier
+    // ones, so in this order the successors of a component come before it (reverse topological order)
+    private final List<Found<T>> foundOrder = new ArrayList<>();
+    // elements of the components found so far: the members of the next one get the bits from here on
+    private int bitsUsed = 0;
+    // the components at the positions below this one have their reachable elements worked out
+    private int closedComponents = 0;
 
     ComponentGraph(Function<T, Set<T>> successors) {
         this.successors = successors;
     }
 
     Component<T> component(T element) {
-        final Component<T> out = components.get(element);
+        return found(element).component;
+    }
+
+    private Found<T> found(T element) {
+        final Found<T> out = components.get(element);
         if (out != null) {
             return out;
         }
@@ -48,38 +81,32 @@ final class ComponentGraph<T> {
 
     /**
      * Number of other elements reachable from the element, following its successors any number of steps. Worked out
-     * on the components, breadth first, once per component: the members of a cycle share the count, and nothing but
-     * the count is kept.
+     * on the components, in the order found: the elements reachable from a component are its members and those
+     * reachable from each component it depends on, which come earlier, a bit set per component. Every component
+     * found up to the one of the element is worked out at once, in O(V·E/64) bit operations at worst for V elements
+     * and E edges between components, and the members of a cycle share the count.
+     * <p>
+     * The bit sets are kept for the components found later: the set of a component holds a bit for each element
+     * found up to it, so for V elements they take V²/16 bytes in all at worst (25 MB for 20,000 elements).
      */
     int reachableCount(T element) {
-        final Component<T> start = component(element);
-        final Integer cached = reachableCounts.get(start);
-        if (cached != null) {
-            return cached;
-        }
-        // every component reachable from start was found with it
-        final Set<Component<T>> visited = Collections.newSetFromMap(new IdentityHashMap<>());
-        final Deque<Component<T>> pending = new ArrayDeque<>();
-        visited.add(start);
-        pending.add(start);
-        int count = 0;
-        while (!pending.isEmpty()) {
+        final Found<T> start = found(element);
+        while (closedComponents <= start.position) {
             ProgressManager.checkCanceled();
-            final Component<T> component = pending.poll();
-            count += component.members().size();
-            for (final T member : component.members()) {
-                for (final T successor : successors.apply(member)) {
-                    final Component<T> successorComponent = components.get(successor);
-                    if (visited.add(successorComponent)) {
-                        pending.add(successorComponent);
-                    }
-                }
+            final Found<T> component = foundOrder.get(closedComponents);
+            final int endBit = component.firstBit + component.component.members().size();
+            // every bit of a successor is below those of the component, so the set never grows
+            final BitSet reachable = new BitSet(endBit);
+            reachable.set(component.firstBit, endBit);
+            for (final Found<T> successor : component.successors) {
+                reachable.or(successor.reachable);
             }
+            component.reachable = reachable;
+            // the element itself is not counted
+            component.reachableCount = reachable.cardinality() - 1;
+            closedComponents++;
         }
-        // the element itself is not counted
-        final int out = count - 1;
-        reachableCounts.put(start, out);
-        return out;
+        return start.reachableCount;
     }
 
     private void findComponentsFrom(T start) {
@@ -135,21 +162,27 @@ final class ComponentGraph<T> {
             member = stack.pop();
             members.add(member);
         } while (!member.equals(root));
-        int levelOrder = 0;
-        int adjustedLevelOrder = 0;
+        final Set<Found<T>> dependencyComponents = new HashSet<>();
         for (final T element : members) {
             for (final T dependency : successors.apply(element)) {
                 if (!members.contains(dependency)) {
-                    final Component<T> dependencyComponent = components.get(dependency);
-                    levelOrder = Math.max(levelOrder, dependencyComponent.levelOrder());
-                    adjustedLevelOrder = Math.max(adjustedLevelOrder, dependencyComponent.adjustedLevelOrder());
+                    dependencyComponents.add(components.get(dependency));
                 }
             }
         }
+        int levelOrder = 0;
+        int adjustedLevelOrder = 0;
+        for (final Found<T> dependencyComponent : dependencyComponents) {
+            levelOrder = Math.max(levelOrder, dependencyComponent.component.levelOrder());
+            adjustedLevelOrder = Math.max(adjustedLevelOrder, dependencyComponent.component.adjustedLevelOrder());
+        }
         final Component<T> component = new Component<>(Collections.unmodifiableSet(members), levelOrder + 1,
                 adjustedLevelOrder + members.size());
+        final Found<T> found = new Found<>(component, foundOrder.size(), List.copyOf(dependencyComponents), bitsUsed);
+        foundOrder.add(found);
+        bitsUsed += members.size();
         for (final T element : members) {
-            components.put(element, component);
+            components.put(element, found);
         }
     }
 }

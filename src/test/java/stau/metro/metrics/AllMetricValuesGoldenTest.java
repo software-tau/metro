@@ -12,6 +12,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.jps.model.java.JavaResourceRootType;
 import stau.metro.catalog.CatalogTestSupport;
 import stau.metro.core.Metric;
+import stau.metro.metrics.dependency.TransitiveCountCheck;
 import stau.metro.testutil.ExtraModulesDescriptor;
 import stau.metro.testutil.GoldenFiles;
 import stau.metro.testutil.GoldenRun;
@@ -397,5 +398,17 @@ public class AllMetricValuesGoldenTest extends LightJavaCodeInsightFixtureTestCa
                 .sorted(Comparator.comparing(Metric::getId))
                 .toList();
         GoldenFiles.check("all-metric-values.txt", GoldenRun.lines(GoldenRun.calculateAll(getProject(), metrics)));
+    }
+
+    // the transitive counts, worked out by propagating bit sets over the components, against a breadth-first walk
+    // per component, the algorithm they replaced, for every class and package of the fixture
+    public void testTransitiveCountsMatchTheBreadthFirstWalk() {
+        addFixture();
+
+        final TransitiveCountCheck.Result result = TransitiveCountCheck.compare(getProject());
+
+        assertEquals(List.of(), result.mismatches());
+        assertTrue("classes: " + result.classes(), result.classes() >= 30);
+        assertTrue("packages: " + result.packages(), result.packages() >= 10);
     }
 }

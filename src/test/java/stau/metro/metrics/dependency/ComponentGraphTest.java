@@ -2,10 +2,14 @@ package stau.metro.metrics.dependency;
 
 import junit.framework.TestCase;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -133,6 +137,92 @@ public class ComponentGraphTest extends TestCase {
         for (int i = 0; i < size; i++) {
             assertEquals(size - 1, graph.reachableCount(i));
         }
-        assertTrue("successor calls: " + successorCalls.get(), successorCalls.get() <= 3 * size);
+        // once to find the components and once to link each one to those it depends on
+        assertTrue("successor calls: " + successorCalls.get(), successorCalls.get() <= 2 * size);
+    }
+
+    // a chain whose every element reaches all the elements after it
+    public void testReachableCountOfALongChain() {
+        final int length = 10_000;
+        final ComponentGraph<Integer> graph = new ComponentGraph<>(n -> n + 1 < length ? Set.of(n + 1) : Set.of());
+
+        for (int i = 0; i < length; i++) {
+            assertEquals(length - 1 - i, graph.reachableCount(i));
+        }
+    }
+
+    // components found by a later search depend on those found earlier, whose counts are already worked out
+    public void testReachableCountAfterLaterSearches() {
+        threeElementCycle();
+        edge("top", "a");
+        edge("other", "d");
+        edge("above", "top");
+        edge("above", "other");
+        final ComponentGraph<String> graph = graph();
+
+        assertEquals(0, graph.reachableCount("d"));
+        assertEquals(3, graph.reachableCount("b"));
+        assertEquals(1, graph.reachableCount("other"));
+        assertEquals(6, graph.reachableCount("above"));
+        assertEquals(4, graph.reachableCount("top"));
+    }
+
+    // the bit set propagation against the breadth-first walk it replaced, over random graphs with cycles, the
+    // elements queried in a random order after a random search for components, so that Tarjan's algorithm starts
+    // from different elements
+    public void testReachableCountMatchesTheBreadthFirstWalkOnRandomGraphs() {
+        final Random random = new Random(51);
+        for (int round = 0; round < 300; round++) {
+            final int size = 1 + random.nextInt(round < 200 ? 40 : 400);
+            final List<Set<Integer>> successors = randomGraph(random, size);
+            final ComponentGraph<Integer> graph = new ComponentGraph<>(successors::get);
+            final ReachableCounts.BreadthFirstWalk<Integer> walk =
+                    new ReachableCounts.BreadthFirstWalk<>(successors::get);
+            final List<Integer> order = new ArrayList<>();
+            for (int i = 0; i < size; i++) {
+                order.add(i);
+            }
+            Collections.shuffle(order, random);
+            for (final Integer element : order.subList(0, random.nextInt(size + 1))) {
+                graph.component(element);
+            }
+            Collections.shuffle(order, random);
+            for (final Integer element : order) {
+                assertEquals("round " + round + ", element " + element + " of " + successors,
+                        walk.reachableCount(element), graph.reachableCount(element));
+            }
+        }
+    }
+
+    public void testReachableCountsOfLargerRandomGraphsMatchTheBreadthFirstWalk() {
+        final Random random = new Random(1_000);
+        for (int round = 0; round < 20; round++) {
+            final List<Set<Integer>> successors = randomGraph(random, 2_000);
+
+            assertTrue("round " + round, Arrays.equals(ReachableCounts.breadthFirst(successors),
+                    ReachableCounts.bitSets(successors)));
+        }
+    }
+
+    // Mostly forward edges, so that elements reach many others without one cycle swallowing the graph; some backward
+    // ones, which make cycles, and some to the element itself; elements without successors. The density and the
+    // share of backward edges change from graph to graph.
+    private static List<Set<Integer>> randomGraph(Random random, int size) {
+        final double meanDegree = random.nextDouble() * 4;
+        final double backward = random.nextDouble() * 0.3;
+        final List<Set<Integer>> successors = new ArrayList<>();
+        for (int i = 0; i < size; i++) {
+            final Set<Integer> out = new LinkedHashSet<>();
+            final long degree = Math.round(random.nextDouble() * 2 * meanDegree);
+            for (int e = 0; e < degree; e++) {
+                if (i == size - 1 || random.nextDouble() < backward) {
+                    out.add(random.nextInt(i + 1));
+                } else {
+                    out.add(i + 1 + random.nextInt(size - i - 1));
+                }
+            }
+            successors.add(out);
+        }
+        return successors;
     }
 }
