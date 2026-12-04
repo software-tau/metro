@@ -136,21 +136,27 @@ final class TableColumnLayout implements TableColumnModelListener, PropertyChang
 
     private int measuredElementWidth(MetricTableModel model, int elementColumn) {
         final Graphics graphics = table.getGraphics();
-        final FontMetrics fontMetrics = table.getFontMetrics(table.getFont());
-        final int rowCount = Math.min(model.getRowCount(), MEASURED_ROWS);
-        int widest = JBUI.scale(MIN_ELEMENT_WIDTH);
-        for (int row = 0; row < rowCount; row++) {
-            final String key = (String) model.getValueAt(row, elementColumn);
-            // The text the cell renders, as MetricCellRenderer shows it
-            final String name = key == null ? null : model.getElementText(row, key);
-            if (name != null && !name.isEmpty()) {
-                final Rectangle2D stringBounds = fontMetrics.getStringBounds(name, graphics);
-                final Icon icon = model.getElementIcon(row);
-                final int iconWidth = icon == null ? 0 : icon.getIconWidth();
-                widest = Math.max(widest, (int) stringBounds.getWidth() + iconWidth);
+        try {
+            final FontMetrics fontMetrics = table.getFontMetrics(table.getFont());
+            final int rowCount = Math.min(model.getRowCount(), MEASURED_ROWS);
+            int widest = JBUI.scale(MIN_ELEMENT_WIDTH);
+            for (int row = 0; row < rowCount; row++) {
+                final String key = (String) model.getValueAt(row, elementColumn);
+                // The text the cell renders, as MetricCellRenderer shows it
+                final String name = key == null ? null : model.getElementText(row, key);
+                if (name != null && !name.isEmpty()) {
+                    final Rectangle2D stringBounds = fontMetrics.getStringBounds(name, graphics);
+                    final Icon icon = model.getElementIcon(row);
+                    final int iconWidth = icon == null ? 0 : icon.getIconWidth();
+                    widest = Math.max(widest, (int) stringBounds.getWidth() + iconWidth);
+                }
+            }
+            return Math.min(JBUI.scale(MAX_ELEMENT_WIDTH), widest + JBUI.scale(ELEMENT_PADDING));
+        } finally {
+            if (graphics != null) {
+                graphics.dispose();
             }
         }
-        return Math.min(JBUI.scale(MAX_ELEMENT_WIDTH), widest + JBUI.scale(ELEMENT_PADDING));
     }
 
     private MetricTableModel model() {
