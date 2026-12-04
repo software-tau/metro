@@ -8,6 +8,8 @@ import org.jetbrains.annotations.Nullable;
 import stau.metro.metrics.psi.ControlFlow;
 import stau.metro.metrics.psi.PsiTreeWalk;
 
+import java.util.Arrays;
+
 /// SonarSource's cognitive complexity of a piece of code, usually the body of a method. It starts at 0:
 ///
 /// - each `if`, loop, `switch` (statement or expression), `catch` and `?:` adds 1 plus the nesting level, which grows
@@ -64,6 +66,9 @@ public final class CognitiveComplexity {
         private boolean recursive = false;
         // how many methods of local or anonymous classes enclose the element being visited
         private int innerMethods = 0;
+        // the levels of the elements the walk went into and has not left yet, so as not to work them out again
+        private int[] openLevels = new int[64];
+        private int open = 0;
 
         ComplexityWalker(final PsiElement root, final @Nullable PsiMethod method) {
             this.root = root;
@@ -78,10 +83,18 @@ public final class CognitiveComplexity {
 
         @Override
         public boolean enter(@NotNull PsiElement element) {
+            // a token, a space or a comment adds nothing and holds no code
+            if (element instanceof PsiJavaToken || element instanceof PsiWhiteSpace || element instanceof PsiComment) {
+                return false;
+            }
             final int levels = levels(element);
             if (levels == SKIPPED) {
                 return false;
             }
+            if (open == openLevels.length) {
+                openLevels = Arrays.copyOf(openLevels, open * 2);
+            }
+            openLevels[open++] = levels;
             nesting += levels;
             innerMethods += innerMethod(element);
             switch (element) {
@@ -133,7 +146,7 @@ public final class CognitiveComplexity {
 
         @Override
         public void leave(@NotNull PsiElement element) {
-            nesting -= levels(element);
+            nesting -= openLevels[--open];
             innerMethods -= innerMethod(element);
         }
 

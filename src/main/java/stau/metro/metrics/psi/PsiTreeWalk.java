@@ -13,8 +13,8 @@ import java.util.Deque;
 /// without either is a `JavaRecursiveElementWalkingVisitor`.
 ///
 /// The children of an element are those of `getFirstChild` and `getNextSibling`, as in `acceptChildren`. The walk
-/// checks for cancellation at each element, runs on the thread and inside the read action of the caller, and does not
-/// catch anything: what the [Walker] throws reaches the caller.
+/// checks for cancellation at each element it goes into, runs on the thread and inside the read action of the caller,
+/// and does not catch anything: what the [Walker] throws reaches the caller.
 public final class PsiTreeWalk {
 
     private PsiTreeWalk() {
@@ -51,9 +51,9 @@ public final class PsiTreeWalk {
                 next = done == root ? null : done.getNextSibling();
                 continue;
             }
-            ProgressManager.checkCanceled();
             final PsiElement element = next;
             if (walker.enter(element)) {
+                ProgressManager.checkCanceled();
                 open.push(element);
                 next = element.getFirstChild();
             } else {
