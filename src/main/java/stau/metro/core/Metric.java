@@ -2,6 +2,8 @@ package stau.metro.core;
 
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
 import java.util.List;
 
 public interface Metric {
@@ -32,5 +34,12 @@ public interface Metric {
     @NotNull
     default List<RunInput<?>> getInputs() {
         return List.of();
+    }
+
+    /// The value at which the computation of the metric saturates, or `null` if it has none: a value equal to it
+    /// stands for that value or more, and the interface shows it as such (`>10⁹`).
+    @Nullable
+    default Double getSaturation() {
+        return null;
     }
 }

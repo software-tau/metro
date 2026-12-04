@@ -6,6 +6,7 @@ import stau.metro.core.MetricComputation;
 import stau.metro.core.MetricLevel;
 import stau.metro.core.MetricDefinition;
 import stau.metro.metrics.complexity.HalsteadVisitor;
+import stau.metro.metrics.complexity.PathCount;
 
 import java.util.List;
 import java.util.function.Function;
@@ -75,8 +76,14 @@ public final class MethodMetrics {
     public static final MetricDefinition LOOP_NESTING_DEPTH =
             define("method.loop-nesting-depth", NONE, m -> new LoopNestingDepthCalculator());
 
+    public static final MetricDefinition MAINTAINABILITY_INDEX =
+            define("method.mi", NONE, m -> new MaintainabilityIndexCalculator());
+
     public static final MetricDefinition NESTING_DEPTH =
             define("method.nbd", NONE, m -> new NestingDepthCalculator());
+
+    public static final MetricDefinition NPATH_COMPLEXITY =
+            define("method.npath", NONE, m -> new NPathComplexityCalculator()).saturatingAt(PathCount.CAP);
 
     public static final MetricDefinition NUM_ASSERTS =
             define("method.assert-statements", SUM, m -> new NumAssertsCalculator());
@@ -164,12 +171,13 @@ public final class MethodMetrics {
             CONDITIONAL_NESTING_DEPTH, CONTROL_DENSITY, CYCLOMATIC_COMPLEXITY, DESIGN_COMPLEXITY,
             ESSENTIAL_CYCLOMATIC_COMPLEXITY, HALSTEAD_BUGS, HALSTEAD_DIFFICULTY, HALSTEAD_EFFORT, HALSTEAD_LENGTH,
             HALSTEAD_VOCABULARY, HALSTEAD_VOLUME, JAVADOC_LINES_OF_CODE, LINES_OF_CODE, LOOP_NESTING_DEPTH,
-            NESTING_DEPTH, NUM_ASSERTS, NUM_BRANCH_STATEMENTS, NUM_CONTROL_STATEMENTS, NUM_EXCEPTIONS_CAUGHT,
-            NUM_EXCEPTIONS_THROWN, NUM_EXECUTABLE_STATEMENTS, NUM_EXPRESSIONS, NUM_IMPLEMENTATIONS, NUM_LOOPS,
-            NUM_METHOD_CALLS, NUM_NULL_CHECKS, NUM_OVERRIDES, NUM_PARAMETERS, NUM_RETURN_POINTS, NUM_STATEMENTS,
-            NUM_TIMES_CALLED, NUM_TIMES_CALLED_PRODUCT, NUM_TIMES_CALLED_TEST, NUM_TYPE_CAST_EXPRESSIONS,
-            NUM_TYPE_PARAMETERS, QCP_CORRECTNESS, QCP_MAINTAINABILITY, QCP_RELIABILITY, RELATIVE_LINES_OF_CODE,
-            SOURCE_LINES_OF_CODE, TODO_COMMENT_COUNT, TRUE_COMMENT_RATIO);
+            MAINTAINABILITY_INDEX, NESTING_DEPTH, NPATH_COMPLEXITY, NUM_ASSERTS, NUM_BRANCH_STATEMENTS,
+            NUM_CONTROL_STATEMENTS, NUM_EXCEPTIONS_CAUGHT, NUM_EXCEPTIONS_THROWN, NUM_EXECUTABLE_STATEMENTS,
+            NUM_EXPRESSIONS, NUM_IMPLEMENTATIONS, NUM_LOOPS, NUM_METHOD_CALLS, NUM_NULL_CHECKS, NUM_OVERRIDES,
+            NUM_PARAMETERS, NUM_RETURN_POINTS, NUM_STATEMENTS, NUM_TIMES_CALLED, NUM_TIMES_CALLED_PRODUCT,
+            NUM_TIMES_CALLED_TEST, NUM_TYPE_CAST_EXPRESSIONS, NUM_TYPE_PARAMETERS, QCP_CORRECTNESS,
+            QCP_MAINTAINABILITY, QCP_RELIABILITY, RELATIVE_LINES_OF_CODE, SOURCE_LINES_OF_CODE, TODO_COMMENT_COUNT,
+            TRUE_COMMENT_RATIO);
 
     private static MetricDefinition define(String id, Aggregation aggregation,
             Function<? super Metric, ? extends MetricComputation> factory) {

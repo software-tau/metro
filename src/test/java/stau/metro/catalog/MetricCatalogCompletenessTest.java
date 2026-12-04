@@ -43,13 +43,20 @@ public class MetricCatalogCompletenessTest extends BasePlatformTestCase {
             Map.entry("class.atfd", Thresholds.warnOnly(5)),
             Map.entry("class.woc", Thresholds.warnOnly(0.33)),
             // Lanza and Marinescu's "one third" of TCC in the detection of God Classes
-            Map.entry("class.tcc", Thresholds.warnOnly(0.33)));
+            Map.entry("class.tcc", Thresholds.warnOnly(0.33)),
+            // maintainability index: the bands of Visual Studio (below 20 and below 10)
+            Map.entry("method.mi", Thresholds.of(20, 10)),
+            Map.entry("class.mi-avg", Thresholds.of(20, 10)),
+            Map.entry("class.mi-min", Thresholds.of(20, 10)),
+            // NPath: Nejmeh's 200, and 1000 for action
+            Map.entry("method.npath", Thresholds.of(200, 1000)),
+            Map.entry("class.npath-max", Thresholds.of(200, 1000)));
 
     private static final Set<String> ESSENTIAL_METRICS = Set.of(
             "method.ncloc", "method.cc", "method.cognitive-complexity", "class.wmc",
             "method.nbd", "method.parameters", "class.cbo", "class.lcom",
             "class.dit", "class.rfc", "class.javadoc-method-coverage", "project.test-ratio",
-            "package.d", "package.cyclic-dependencies");
+            "package.d", "package.cyclic-dependencies", "method.mi");
 
     private final MetricCatalog catalog = MetricCatalog.getInstance();
 

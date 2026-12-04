@@ -34,6 +34,8 @@ class.lcom	Class	NONE	false	Lack of Cohesion of Methods	LCOM	Falta de cohesión 
 class.lcom-hs	Class	NONE	false	Lack of Cohesion of Methods (Henderson-Sellers)	LCOM-HS	Falta de cohesión de los métodos (Henderson-Sellers)	LCOM-HS	AttributeCohesionClassCalculator
 class.level-order	Class	NONE	true	Level Order	LvlOrd	Orden de nivel	LvlOrd	TypeDependencyCalculator
 class.loc	Class	SUM	false	Lines of Code	LOC	Líneas de código	LOC	LinesOfCodeTypeCalculator
+class.mi-avg	Class	AVERAGE	false	Average Maintainability Index	MIavg	Índice de mantenibilidad medio	MIavg	MaintainabilityIndexClassCalculator
+class.mi-min	Class	NONE	false	Minimum Maintainability Index	MImin	Índice de mantenibilidad mínimo	MImin	MaintainabilityIndexClassCalculator
 class.mpc	Class	NONE	false	Message Passing Coupling	MPC	Acoplamiento por paso de mensajes	MPC	MessagePassingCouplingClassCalculator
 class.naac	Class	SUM	false	Attributes Added	NAAC	Atributos añadidos	NAAC	NumAttributesAddedCalculator
 class.naic	Class	SUM	false	Attributes Inherited	NAIC	Atributos heredados	NAIC	NumAttributesInheritedCalculator
@@ -42,6 +44,7 @@ class.noac	Class	SUM	false	Operations Added	NOAC	Operaciones añadidas	NOAC	NumO
 class.noc	Class	NONE	false	Number of Children	NOC	Número de hijos	NOC	NumberOfChildrenCalculator
 class.noic	Class	SUM	false	Operations Inherited	NOIC	Operaciones heredadas	NOIC	NumOperationsInheritedCalculator
 class.nooc	Class	SUM	false	Operations Overridden	NOOC	Operaciones redefinidas	NOOC	NumOperationsOverriddenCalculator
+class.npath-max	Class	NONE	false	Maximum NPath Complexity	NPathMax	Complejidad NPath máxima	NPathMax	MaximumNPathComplexityCalculator
 class.ocavg	Class	AVERAGE	false	Average Method Complexity	OCavg	Complejidad media de los métodos	OCavg	AverageOperationComplexityCalculator
 class.ocmax	Class	NONE	false	Maximum Method Complexity	OCmax	Complejidad máxima de los métodos	OCmax	MaximumOperationComplexityCalculator
 class.opavg	Class	AVERAGE	false	Average Method Parameters	OPavg	Media de parámetros por método	OPavg	AverageOperationParametersCalculator
@@ -124,8 +127,10 @@ method.loc	Method	SUM	false	Lines of Code	LOC	Líneas de código	LOC	LinesOfCode
 method.loop-nesting-depth	Method	NONE	false	Loop Nesting Depth	LoopDepth	Profundidad de anidamiento de bucles	LoopDepth	LoopNestingDepthCalculator
 method.loop-statements	Method	SUM	false	Loop Statements	Loops	Sentencias de bucle	Loops	NumLoopsCalculator
 method.method-calls	Method	SUM	false	Method Calls	Calls	Llamadas a métodos	Calls	NumMethodCallsCalculator
+method.mi	Method	NONE	false	Maintainability Index	MI	Índice de mantenibilidad	MI	MaintainabilityIndexCalculator
 method.nbd	Method	NONE	false	Nested Block Depth	NBD	Profundidad de bloques anidados	NBD	NestingDepthCalculator
 method.ncloc	Method	SUM	false	Source Lines of Code	NCLOC	Líneas de código fuente	NCLOC	SourceLinesOfCodeMethodCalculator
+method.npath	Method	NONE	false	NPath Complexity	NPath	Complejidad NPath	NPath	NPathComplexityCalculator
 method.null-checks	Method	SUM	false	Null Checks	NullChecks	Comprobaciones de null	NullChecks	NumNullChecksCalculator
 method.overrides	Method	NONE	false	Overriding Methods	Overrides	Métodos que lo redefinen	Overrides	NumOverridesMethodCalculator
 method.parameters	Method	NONE	false	Parameters	Params	Parámetros	Params	NumParametersCalculator

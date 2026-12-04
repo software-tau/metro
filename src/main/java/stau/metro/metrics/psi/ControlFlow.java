@@ -128,6 +128,14 @@ public final class ControlFlow {
         return last instanceof PsiSwitchLabelStatement || mayCompleteNormally(last);
     }
 
+    /// Whether the `switch` statement covers every value of its selector: it has a `default` label, or it is an
+    /// enhanced one (patterns, `null`, or a selector of another type than the legacy ones), which the compiler requires
+    /// to be exhaustive. A statement without body is not.
+    public static boolean isExhaustive(@NotNull PsiSwitchStatement switchStatement) {
+        final PsiCodeBlock body = switchStatement.getBody();
+        return body != null && isExhaustive(switchStatement, body.getStatements());
+    }
+
     // A switch with a default label, or an enhanced one (patterns, null, or a selector of another type than the
     // legacy ones), which the compiler requires to be exhaustive
     private static boolean isExhaustive(PsiSwitchStatement switchStatement, PsiStatement[] statements) {

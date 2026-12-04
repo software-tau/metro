@@ -2,6 +2,7 @@ package stau.metro.core;
 
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import stau.metro.i18n.MetricNamesBundle;
 
 import java.util.ArrayList;
@@ -9,12 +10,12 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
 
-/// A metric declared as data: its id, level, aggregation, recursive flag and the factory of its
+/// A metric declared as data: its id, level, aggregation, recursive flag, saturation and the factory of its
 /// computation. It is the only [Metric] implementation in the plugin.
 ///
-/// A definition is immutable: [#requiring] and [#recursive] return a modified copy, so a constant is declared in one
-/// expression, for example `define(...).requiring(DependencyMap.INPUT).recursive()`. Two definitions are equal when
-/// their ids are equal, whatever else differs. The display name and the abbreviation are read from
+/// A definition is immutable: [#requiring], [#recursive] and [#saturatingAt] return a modified copy, so a constant is
+/// declared in one expression, for example `define(...).requiring(DependencyMap.INPUT).recursive()`. Two definitions
+/// are equal when their ids are equal, whatever else differs. The display name and the abbreviation are read from
 /// `MetricNamesBundle` at each call, so they follow the language of the plugin.
 public final class MetricDefinition implements Metric {
 
@@ -24,16 +25,18 @@ public final class MetricDefinition implements Metric {
     private final boolean recursive;
     private final Function<? super Metric, ? extends MetricComputation> computationFactory;
     private final List<RunInput<?>> inputs;
+    private final @Nullable Double saturation;
 
     private MetricDefinition(String id, MetricLevel level, Aggregation aggregation, boolean recursive,
                              Function<? super Metric, ? extends MetricComputation> computationFactory,
-                             List<RunInput<?>> inputs) {
+                             List<RunInput<?>> inputs, @Nullable Double saturation) {
         this.id = Objects.requireNonNull(id);
         this.level = Objects.requireNonNull(level);
         this.aggregation = Objects.requireNonNull(aggregation);
         this.recursive = recursive;
         this.computationFactory = Objects.requireNonNull(computationFactory);
         this.inputs = List.copyOf(inputs);
+        this.saturation = saturation;
     }
 
     /// Declares a metric with no inputs and not recursive.
@@ -44,7 +47,7 @@ public final class MetricDefinition implements Metric {
     public static MetricDefinition define(
             @NonNls @NotNull String id, @NotNull MetricLevel level, @NotNull Aggregation aggregation,
             @NotNull Function<? super Metric, ? extends MetricComputation> computationFactory) {
-        return new MetricDefinition(id, level, aggregation, false, computationFactory, List.of());
+        return new MetricDefinition(id, level, aggregation, false, computationFactory, List.of(), null);
     }
 
     /// A copy of this definition that also declares these inputs (see [Metric#getInputs()]): the runner computes them
@@ -58,7 +61,7 @@ public final class MetricDefinition implements Metric {
                 all.add(input);
             }
         }
-        return new MetricDefinition(id, level, aggregation, recursive, computationFactory, all);
+        return new MetricDefinition(id, level, aggregation, recursive, computationFactory, all, saturation);
     }
 
     /// A copy of this definition whose [#isRecursive()] is true.
@@ -69,7 +72,18 @@ public final class MetricDefinition implements Metric {
         if (level != MetricLevel.PACKAGE || aggregation != Aggregation.SUM && aggregation != Aggregation.RATIO) {
             throw new IllegalStateException(id + " cannot be recursive: only package sums and ratios can");
         }
-        return new MetricDefinition(id, level, aggregation, true, computationFactory, inputs);
+        return new MetricDefinition(id, level, aggregation, true, computationFactory, inputs, saturation);
+    }
+
+    /// A copy of this definition whose computation saturates at the value (see [Metric#getSaturation()]).
+    ///
+    /// @throws IllegalStateException if this is not a metric without aggregation ([Aggregation#NONE]), the only kind
+    ///                               whose values are never added up
+    public MetricDefinition saturatingAt(double value) {
+        if (aggregation != Aggregation.NONE) {
+            throw new IllegalStateException(id + " cannot saturate: only metrics without aggregation can");
+        }
+        return new MetricDefinition(id, level, aggregation, recursive, computationFactory, inputs, value);
     }
 
     @NonNls
@@ -118,6 +132,12 @@ public final class MetricDefinition implements Metric {
     @Override
     public List<RunInput<?>> getInputs() {
         return inputs;
+    }
+
+    @Nullable
+    @Override
+    public Double getSaturation() {
+        return saturation;
     }
 
     @Override

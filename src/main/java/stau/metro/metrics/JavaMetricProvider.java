@@ -59,16 +59,18 @@ public class JavaMetricProvider implements MetricProvider {
                 ClassMetrics.AVERAGE_COGNITIVE_COMPLEXITY, ModuleMetrics.AVERAGE_COGNITIVE_COMPLEXITY,
                 PackageMetrics.AVERAGE_COGNITIVE_COMPLEXITY, ProjectMetrics.AVERAGE_COGNITIVE_COMPLEXITY,
                 ModuleMetrics.AVERAGE_CYCLOMATIC_COMPLEXITY, PackageMetrics.AVERAGE_CYCLOMATIC_COMPLEXITY,
-                ProjectMetrics.AVERAGE_CYCLOMATIC_COMPLEXITY, ClassMetrics.AVERAGE_OPERATION_COMPLEXITY,
-                MethodMetrics.COGNITIVE_COMPLEXITY, MethodMetrics.CYCLOMATIC_COMPLEXITY,
-                MethodMetrics.DESIGN_COMPLEXITY, MethodMetrics.ESSENTIAL_CYCLOMATIC_COMPLEXITY,
+                ProjectMetrics.AVERAGE_CYCLOMATIC_COMPLEXITY, ClassMetrics.AVERAGE_MAINTAINABILITY_INDEX,
+                ClassMetrics.AVERAGE_OPERATION_COMPLEXITY, MethodMetrics.COGNITIVE_COMPLEXITY,
+                MethodMetrics.CYCLOMATIC_COMPLEXITY, MethodMetrics.DESIGN_COMPLEXITY,
+                MethodMetrics.ESSENTIAL_CYCLOMATIC_COMPLEXITY, MethodMetrics.MAINTAINABILITY_INDEX,
                 ClassMetrics.MAXIMUM_COGNITIVE_COMPLEXITY, ModuleMetrics.MAXIMUM_COGNITIVE_COMPLEXITY,
                 PackageMetrics.MAXIMUM_COGNITIVE_COMPLEXITY, ProjectMetrics.MAXIMUM_COGNITIVE_COMPLEXITY,
-                ClassMetrics.MAXIMUM_OPERATION_COMPLEXITY, ClassMetrics.TOTAL_COGNITIVE_COMPLEXITY,
-                ModuleMetrics.TOTAL_COGNITIVE_COMPLEXITY, PackageMetrics.TOTAL_COGNITIVE_COMPLEXITY,
-                ProjectMetrics.TOTAL_COGNITIVE_COMPLEXITY, ModuleMetrics.TOTAL_CYCLOMATIC_COMPLEXITY,
-                PackageMetrics.TOTAL_CYCLOMATIC_COMPLEXITY, ProjectMetrics.TOTAL_CYCLOMATIC_COMPLEXITY,
-                ClassMetrics.WEIGHTED_METHOD_COMPLEXITY);
+                ClassMetrics.MAXIMUM_NPATH_COMPLEXITY, ClassMetrics.MAXIMUM_OPERATION_COMPLEXITY,
+                ClassMetrics.MINIMUM_MAINTAINABILITY_INDEX, MethodMetrics.NPATH_COMPLEXITY,
+                ClassMetrics.TOTAL_COGNITIVE_COMPLEXITY, ModuleMetrics.TOTAL_COGNITIVE_COMPLEXITY,
+                PackageMetrics.TOTAL_COGNITIVE_COMPLEXITY, ProjectMetrics.TOTAL_COGNITIVE_COMPLEXITY,
+                ModuleMetrics.TOTAL_CYCLOMATIC_COMPLEXITY, PackageMetrics.TOTAL_CYCLOMATIC_COMPLEXITY,
+                ProjectMetrics.TOTAL_CYCLOMATIC_COMPLEXITY, ClassMetrics.WEIGHTED_METHOD_COMPLEXITY);
     }
 
     private static PrebuiltMetricProfile createDependencyProfile() {

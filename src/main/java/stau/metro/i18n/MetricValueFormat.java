@@ -8,6 +8,9 @@ import java.util.Locale;
 /// Formats metric values for the user interface, in the locale of the plugin.
 public final class MetricValueFormat {
 
+    // the digits 0 to 9 in superscript
+    private static final String SUPERSCRIPT_DIGITS = "\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079";
+
     private MetricValueFormat() {
     }
 
@@ -16,7 +19,8 @@ public final class MetricValueFormat {
     }
 
     /// The value as the results table shows it: an integer for a sum, or for an integer value of a metric without
-    /// aggregation; two decimals otherwise; a ratio as a percentage.
+    /// aggregation; two decimals otherwise; a ratio as a percentage. The value at which a metric saturates
+    /// ([Metric#getSaturation()]), or above it, is shown as more than it: `>10⁹`.
     ///
     /// @param average two decimals even for a sum or an integer value: for an average over the elements (the summary
     ///                rows), and for a threshold with decimals (`ThresholdTexts.formatLimit`)
@@ -29,6 +33,10 @@ public final class MetricValueFormat {
             // the NaN and infinity symbols of the locale, without the integer, decimal or percent treatment
             return NumberFormat.getNumberInstance(locale).format(value);
         }
+        final Double saturation = metric.getSaturation();
+        if (saturation != null && value >= saturation) {
+            return '>' + saturationText(saturation, locale);
+        }
         return switch (metric.getAggregation()) {
             case SUM -> average
                     ? twoDecimals(locale).format(value.doubleValue())
@@ -39,6 +47,25 @@ public final class MetricValueFormat {
             case AVERAGE -> twoDecimals(locale).format(value);
             case RATIO -> twoDecimals(locale).format(value * 100.0) + '%';
         };
+    }
+
+    /// A power of ten as `10` with the exponent in superscript (`10⁹`), any other value as an integer of the locale.
+    static String saturationText(double saturation, Locale locale) {
+        final long whole = (long) saturation;
+        int exponent = 0;
+        long power = 1;
+        while (power < whole && power <= Long.MAX_VALUE / 10) {
+            power *= 10;
+            exponent++;
+        }
+        if (whole != saturation || power != whole || exponent < 2) {
+            return NumberFormat.getIntegerInstance(locale).format(whole);
+        }
+        final StringBuilder text = new StringBuilder("10");
+        for (final char digit : Integer.toString(exponent).toCharArray()) {
+            text.append(SUPERSCRIPT_DIGITS.charAt(digit - '0'));
+        }
+        return text.toString();
     }
 
     private static NumberFormat twoDecimals(Locale locale) {

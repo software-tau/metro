@@ -340,6 +340,26 @@ Class	class.loc	tr.Locals.Level1.Level2	7.0	1.0
 Class	class.loc	tr.Op	19.0	1.0
 Class	class.loc	tr.Pair	9.0	1.0
 Class	class.loc	tr.Point	8.0	1.0
+Class	class.mi-avg	tr.Base	85.84296454242453	1.0
+Class	class.mi-avg	tr.Fields	73.42850197645537	1.0
+Class	class.mi-avg	tr.Impl	282.8285919282297	3.0
+Class	class.mi-avg	tr.ImplTest	190.16730313082184	2.0
+Class	class.mi-avg	tr.Locals	51.641597395508384	1.0
+Class	class.mi-avg	tr.Locals.Level1	88.5574946685516	1.0
+Class	class.mi-avg	tr.Locals.Level1.Level2	85.84296454242453	1.0
+Class	class.mi-avg	tr.Op	184.6651761266683	2.0
+Class	class.mi-avg	tr.Pair	175.14390221468796	2.0
+Class	class.mi-avg	tr.Point	167.22929030573428	2.0
+Class	class.mi-min	tr.Base	85.84296454242453	1.0
+Class	class.mi-min	tr.Fields	73.42850197645537	1.0
+Class	class.mi-min	tr.Impl	91.52886172685359	1.0
+Class	class.mi-min	tr.ImplTest	92.40962204246611	1.0
+Class	class.mi-min	tr.Locals	51.641597395508384	1.0
+Class	class.mi-min	tr.Locals.Level1	88.5574946685516	1.0
+Class	class.mi-min	tr.Locals.Level1.Level2	85.84296454242453	1.0
+Class	class.mi-min	tr.Op	89.54102395807513	1.0
+Class	class.mi-min	tr.Pair	77.38622112633225	1.0
+Class	class.mi-min	tr.Point	76.9334218900868	1.0
 Class	class.mpc	tr.Base	2.0	1.0
 Class	class.mpc	tr.Fields	7.0	1.0
 Class	class.mpc	tr.Impl	1.0	1.0
@@ -419,6 +439,16 @@ Class	class.nooc	tr.Locals.Level1.Level2	0.0	1.0
 Class	class.nooc	tr.Op	0.0	1.0
 Class	class.nooc	tr.Pair	0.0	1.0
 Class	class.nooc	tr.Point	0.0	1.0
+Class	class.npath-max	tr.Base	1.0	1.0
+Class	class.npath-max	tr.Fields	1.0	1.0
+Class	class.npath-max	tr.Impl	1.0	1.0
+Class	class.npath-max	tr.ImplTest	1.0	1.0
+Class	class.npath-max	tr.Locals	8.0	1.0
+Class	class.npath-max	tr.Locals.Level1	1.0	1.0
+Class	class.npath-max	tr.Locals.Level1.Level2	1.0	1.0
+Class	class.npath-max	tr.Op	2.0	1.0
+Class	class.npath-max	tr.Pair	2.0	1.0
+Class	class.npath-max	tr.Point	2.0	1.0
 Class	class.ocavg	tr.Base	1.0	1.0
 Class	class.ocavg	tr.Fields	1.0	1.0
 Class	class.ocavg	tr.Impl	3.0	3.0
@@ -1457,6 +1487,33 @@ Method	method.method-calls	tr.Point.norm()	1.0	1.0
 Method	method.method-calls	tr.Shape.half()	2.0	1.0
 Method	method.method-calls	tr.Shape.helper(double)	0.0	1.0
 Method	method.method-calls	tr.Shape.unit()	0.0	1.0
+Method	method.mi	tr.Base.describe()	85.84296454242453	1.0
+Method	method.mi	tr.Fields$1.run()	74.48016411204792	1.0
+Method	method.mi	tr.Fields$1.total()	95.12415216859318	1.0
+Method	method.mi	tr.Fields$2.run()	95.12415216859318	1.0
+Method	method.mi	tr.Fields$3.run()	93.54204911302038	1.0
+Method	method.mi	tr.Fields$4.run()	93.54204911302038	1.0
+Method	method.mi	tr.Fields.use()	73.42850197645537	1.0
+Method	method.mi	tr.Impl.describe()	91.52886172685359	1.0
+Method	method.mi	tr.Impl.label()	97.75768108835572	1.0
+Method	method.mi	tr.Impl.size()	93.54204911302038	1.0
+Method	method.mi	tr.ImplTest.assertEquals(String, String)	97.75768108835572	1.0
+Method	method.mi	tr.ImplTest.describes()	92.40962204246611	1.0
+Method	method.mi	tr.Locals.Level1.Level2.twice()	85.84296454242453	1.0
+Method	method.mi	tr.Locals.Level1.get()	88.5574946685516	1.0
+Method	method.mi	tr.Locals.run(int)	51.641597395508384	1.0
+Method	method.mi	tr.Op$1.apply(int, int)	91.3864316153139	1.0
+Method	method.mi	tr.Op$2.apply(int, int)	71.2015177710994	1.0
+Method	method.mi	tr.Op$2.neutral()	95.12415216859318	1.0
+Method	method.mi	tr.Op.neutral()	95.12415216859318	1.0
+Method	method.mi	tr.Op.of(char)	89.54102395807513	1.0
+Method	method.mi	tr.Pair.first()	97.75768108835572	1.0
+Method	method.mi	tr.Pair.pick(List<R>, int)	77.38622112633225	1.0
+Method	method.mi	tr.Point.Point(int, int)	76.9334218900868	1.0
+Method	method.mi	tr.Point.norm()	90.29586841564748	1.0
+Method	method.mi	tr.Shape.half()	92.40962204246611	1.0
+Method	method.mi	tr.Shape.helper(double)	91.0600994256245	1.0
+Method	method.mi	tr.Shape.unit()	95.12415216859318	1.0
 Method	method.nbd	tr.Base.describe()	0.0	1.0
 Method	method.nbd	tr.Fields$1.run()	1.0	1.0
 Method	method.nbd	tr.Fields$1.total()	0.0	1.0
@@ -1519,6 +1576,33 @@ Method	method.ncloc	tr.Shape.size()	1.0	1.0
 Method	method.ncloc	tr.Shape.unit()	1.0	1.0
 Method	method.ncloc	tr.Tag.level()	1.0	1.0
 Method	method.ncloc	tr.Tag.name()	1.0	1.0
+Method	method.npath	tr.Base.describe()	1.0	1.0
+Method	method.npath	tr.Fields$1.run()	2.0	1.0
+Method	method.npath	tr.Fields$1.total()	1.0	1.0
+Method	method.npath	tr.Fields$2.run()	1.0	1.0
+Method	method.npath	tr.Fields$3.run()	1.0	1.0
+Method	method.npath	tr.Fields$4.run()	1.0	1.0
+Method	method.npath	tr.Fields.use()	1.0	1.0
+Method	method.npath	tr.Impl.describe()	1.0	1.0
+Method	method.npath	tr.Impl.label()	1.0	1.0
+Method	method.npath	tr.Impl.size()	1.0	1.0
+Method	method.npath	tr.ImplTest.assertEquals(String, String)	1.0	1.0
+Method	method.npath	tr.ImplTest.describes()	1.0	1.0
+Method	method.npath	tr.Locals.Level1.Level2.twice()	1.0	1.0
+Method	method.npath	tr.Locals.Level1.get()	1.0	1.0
+Method	method.npath	tr.Locals.run(int)	8.0	1.0
+Method	method.npath	tr.Op$1.apply(int, int)	1.0	1.0
+Method	method.npath	tr.Op$2.apply(int, int)	2.0	1.0
+Method	method.npath	tr.Op$2.neutral()	1.0	1.0
+Method	method.npath	tr.Op.neutral()	1.0	1.0
+Method	method.npath	tr.Op.of(char)	2.0	1.0
+Method	method.npath	tr.Pair.first()	1.0	1.0
+Method	method.npath	tr.Pair.pick(List<R>, int)	2.0	1.0
+Method	method.npath	tr.Point.Point(int, int)	2.0	1.0
+Method	method.npath	tr.Point.norm()	1.0	1.0
+Method	method.npath	tr.Shape.half()	1.0	1.0
+Method	method.npath	tr.Shape.helper(double)	1.0	1.0
+Method	method.npath	tr.Shape.unit()	1.0	1.0
 Method	method.null-checks	tr.Base.describe()	0.0	1.0
 Method	method.null-checks	tr.Fields$1.run()	0.0	1.0
 Method	method.null-checks	tr.Fields$1.total()	0.0	1.0

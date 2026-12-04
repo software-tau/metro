@@ -39,6 +39,7 @@ import stau.metro.core.RunContext;
 import stau.metro.core.RunInput;
 import stau.metro.metrics.classes.AttributeUses;
 import stau.metro.metrics.classes.ClassMetrics;
+import stau.metro.metrics.complexity.MaintainabilityIndex;
 import stau.metro.metrics.dependency.DependencyMap;
 import stau.metro.metrics.dependency.InheritorMap;
 import stau.metro.metrics.dependency.MethodCallMap;
@@ -303,7 +304,17 @@ final class KotlinComputations {
             Map.entry(ClassMetrics.LOOSE_CLASS_COHESION.getId(),
                     () -> cohesionMeasure(AttributeUses::looseClassCohesion)),
             Map.entry(ClassMetrics.LACK_OF_COHESION_HENDERSON_SELLERS.getId(),
-                    () -> cohesionMeasure(AttributeUses::lackOfCohesionHendersonSellers)));
+                    () -> cohesionMeasure(AttributeUses::lackOfCohesionHendersonSellers)),
+            Map.entry(MethodMetrics.MAINTAINABILITY_INDEX.getId(),
+                    () -> methodComplexityMeasure(FileComplexity::maintainability)),
+            Map.entry(MethodMetrics.NPATH_COMPLEXITY.getId(),
+                    () -> methodComplexityMeasure(FileComplexity::paths)),
+            Map.entry(ClassMetrics.AVERAGE_MAINTAINABILITY_INDEX.getId(),
+                    () -> classComplexityMeasure(FileComplexity::maintainability, Aggregate.AVERAGE)),
+            Map.entry(ClassMetrics.MINIMUM_MAINTAINABILITY_INDEX.getId(),
+                    () -> classComplexityMeasure(FileComplexity::maintainability, Aggregate.MINIMUM)),
+            Map.entry(ClassMetrics.MAXIMUM_NPATH_COMPLEXITY.getId(),
+                    () -> classComplexityMeasure(FileComplexity::paths, Aggregate.MAXIMUM)));
 
     /// The metrics of the hierarchy, which have no input of the dependency map but ask `InheritorMap`: the Java
     /// computation applied to the node of each row ([#graphMeasure]).
@@ -801,6 +812,64 @@ final class KotlinComputations {
         };
     }
 
+    /// What a measure of the complexity of a method row reads from the values of its file.
+    @FunctionalInterface
+    private interface ComplexityValue {
+        double of(@NotNull FileComplexity complexity, @NotNull KtDeclaration method);
+    }
+
+    /// How a class row sums up the values of its methods.
+    private enum Aggregate { AVERAGE, MINIMUM, MAXIMUM }
+
+    /// `method.mi` or `method.npath`, as `MaintainabilityIndexCalculator` and `NPathComplexityCalculator` do for
+    /// Java: the value of every method row that is not abstract, computed once per file ([FileComplexity]).
+    private static @NotNull LanguageMeasure methodComplexityMeasure(@NotNull ComplexityValue value) {
+        return (file, context, out) -> {
+            final FileComplexity complexity = FileComplexity.of(file, context);
+            for (final Map.Entry<KtDeclaration, String> row : FileRows.of(file, context).methods().entrySet()) {
+                if (!isAbstract(row.getKey())) {
+                    out.value(row.getValue(), row.getKey(), value.of(complexity, row.getKey()));
+                }
+            }
+        };
+    }
+
+    /// `class.mi-avg`, `class.mi-min` or `class.npath-max`, as `MaintainabilityIndexClassCalculator` and
+    /// `MaximumNPathComplexityCalculator` do for Java: over the values of the methods of the class with a body
+    /// ([KotlinRows#methodsOf], `<init>` included), the methods of `class.ocavg`; a class without any has no value.
+    private static @NotNull LanguageMeasure classComplexityMeasure(@NotNull ComplexityValue value,
+                                                                   @NotNull Aggregate aggregate) {
+        return (file, context, out) -> {
+            final FileComplexity complexity = FileComplexity.of(file, context);
+            for (final Map.Entry<KtClassOrObject, String> row : FileRows.of(file, context).classes().entrySet()) {
+                if (!isMeasuredClass(row.getKey())) {
+                    continue;
+                }
+                double sum = 0;
+                double minimum = Double.POSITIVE_INFINITY;
+                double maximum = Double.NEGATIVE_INFINITY;
+                int methods = 0;
+                for (final KtDeclaration method : KotlinRows.methodsOf(row.getKey())) {
+                    if (hasBody(method)) {
+                        final double methodValue = value.of(complexity, method);
+                        sum += methodValue;
+                        minimum = Math.min(minimum, methodValue);
+                        maximum = Math.max(maximum, methodValue);
+                        methods++;
+                    }
+                }
+                if (methods == 0) {
+                    continue;
+                }
+                switch (aggregate) {
+                    case AVERAGE -> out.ratio(row.getValue(), row.getKey(), sum, methods);
+                    case MINIMUM -> out.value(row.getValue(), row.getKey(), minimum);
+                    case MAXIMUM -> out.value(row.getValue(), row.getKey(), maximum);
+                }
+            }
+        };
+    }
+
     /// `class.statements`, as `NumStatementsClassCalculator` does for Java: the statements of the code of the class
     /// itself, not that of its nested classes with a row.
     private static @NotNull LanguageMeasure classStatementsMeasure() {
@@ -1119,6 +1188,47 @@ final class KotlinComputations {
         /// Those of a class row of the file.
         @NotNull KotlinHalstead.Counts ofClass(@NotNull KtClassOrObject aClass) {
             return classes.computeIfAbsent(aClass, KotlinHalstead::ofClass);
+        }
+    }
+
+    /// The maintainability index and the NPath complexity of the method rows of the file in progress, computed once per
+    /// file and run for the method metric and the class metrics that read them. Only the file in progress is kept,
+    /// as [FileHalstead] does.
+    static final class FileComplexity {
+
+        static final RunInput<FileComplexity> INPUT =
+                RunInput.of("KotlinFileComplexity", context -> new FileComplexity());
+
+        private final FileInProgress inProgress = new FileInProgress();
+        private final Map<KtDeclaration, Double> maintainability = new HashMap<>();
+        private final Map<KtDeclaration, Long> paths = new HashMap<>();
+        private @Nullable FileHalstead halstead = null;
+
+        private FileComplexity() {
+        }
+
+        /// The values of the file, from the context of the run.
+        static @NotNull FileComplexity of(@NotNull PsiFile file, @NotNull RunContext context) {
+            final FileComplexity complexity = context.get(INPUT);
+            if (complexity.inProgress.enter(file)) {
+                complexity.maintainability.clear();
+                complexity.paths.clear();
+            }
+            complexity.halstead = FileHalstead.of(file, context);
+            return complexity;
+        }
+
+        /// The maintainability index of a method row of the file, as `MaintainabilityIndex.ofMethod` for Java: from
+        /// its Halstead volume ([FileHalstead]), its cyclomatic complexity with every decision and its lines, as
+        /// `method.halstead-volume`, `method.cc` and `method.loc` give them.
+        double maintainability(@NotNull KtDeclaration method) {
+            return maintainability.computeIfAbsent(method, m -> MaintainabilityIndex.of(
+                    halstead.ofMethod(m).volume(), KotlinCyclomaticComplexity.calculate(m), KotlinCode.of(m).lines()));
+        }
+
+        /// The NPath complexity of a method row of the file ([KotlinNPathComplexity]).
+        double paths(@NotNull KtDeclaration method) {
+            return paths.computeIfAbsent(method, KotlinNPathComplexity::calculate);
         }
     }
 

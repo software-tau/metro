@@ -29,7 +29,7 @@ public class QuickHealthCheckProfileTest extends BasePlatformTestCase {
                 }
             }
         }
-        assertEquals(25, expected.size());
+        assertEquals(26, expected.size());
         assertEquals(expected, actual);
     }
 }

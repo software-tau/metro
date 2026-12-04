@@ -7,6 +7,7 @@ import stau.metro.core.MetricComputation;
 import stau.metro.core.MetricLevel;
 import stau.metro.core.MetricDefinition;
 import stau.metro.metrics.complexity.HalsteadVisitor;
+import stau.metro.metrics.complexity.PathCount;
 import stau.metro.metrics.dependency.DependencyMap;
 import stau.metro.metrics.dependency.TypeDependencyCalculator;
 import stau.metro.metrics.dependency.TypeDependencyCalculator.TypeKind;
@@ -34,6 +35,9 @@ public final class ClassMetrics {
 
     public static final MetricDefinition AVERAGE_COGNITIVE_COMPLEXITY =
             define("class.cognitive-avg", AVERAGE, m -> new AverageCognitiveComplexityClassCalculator());
+
+    public static final MetricDefinition AVERAGE_MAINTAINABILITY_INDEX =
+            define("class.mi-avg", AVERAGE, m -> new MaintainabilityIndexClassCalculator(true));
 
     public static final MetricDefinition AVERAGE_OPERATION_COMPLEXITY =
             define("class.ocavg", AVERAGE, m -> new AverageOperationComplexityCalculator());
@@ -109,6 +113,10 @@ public final class ClassMetrics {
     public static final MetricDefinition MAXIMUM_COGNITIVE_COMPLEXITY =
             define("class.cognitive-max", NONE, m -> new MaximumCognitiveComplexityClassCalculator());
 
+    public static final MetricDefinition MAXIMUM_NPATH_COMPLEXITY =
+            define("class.npath-max", NONE, m -> new MaximumNPathComplexityCalculator())
+                    .saturatingAt(PathCount.CAP);
+
     public static final MetricDefinition MAXIMUM_OPERATION_COMPLEXITY =
             define("class.ocmax", NONE, m -> new MaximumOperationComplexityCalculator());
 
@@ -117,6 +125,9 @@ public final class ClassMetrics {
 
     public static final MetricDefinition MESSAGE_PASSING_COUPLING =
             define("class.mpc", NONE, m -> new MessagePassingCouplingClassCalculator());
+
+    public static final MetricDefinition MINIMUM_MAINTAINABILITY_INDEX =
+            define("class.mi-min", NONE, m -> new MaintainabilityIndexClassCalculator(false));
 
     public static final MetricDefinition NUM_ATTRIBUTES_ADDED =
             define("class.naac", SUM, m -> new NumAttributesAddedCalculator());
@@ -231,14 +242,15 @@ public final class ClassMetrics {
             define("class.wmc", SUM, m -> new WeightedMethodComplexityCalculator());
 
     public static final List<MetricDefinition> ALL = List.of(
-            ACCESS_TO_FOREIGN_DATA, ADJUSTED_LEVEL_ORDER, AVERAGE_COGNITIVE_COMPLEXITY, AVERAGE_OPERATION_COMPLEXITY,
-            AVERAGE_OPERATION_PARAMETERS, AVERAGE_OPERATION_SIZE, CLASS_SIZE_ATTRIBUTES, CLASS_SIZE_OPERATIONS,
-            CLASS_SIZE_OPERATIONS_ATTRIBUTES, COMMENT_LINES_OF_CODE, COMMENT_RATIO, COUPLING_BETWEEN_OBJECTS,
-            COUPLING_BETWEEN_OBJECTS_WITH_TESTS, DEPTH_OF_INHERITANCE, HALSTEAD_BUGS, HALSTEAD_DIFFICULTY,
-            HALSTEAD_EFFORT, HALSTEAD_LENGTH, HALSTEAD_VOCABULARY, HALSTEAD_VOLUME, JAVADOC_LINES_OF_CODE,
-            LACK_OF_COHESION_HENDERSON_SELLERS, LACK_OF_COHESION_OF_METHODS, LEVEL_ORDER, LINES_OF_CODE,
-            LOOSE_CLASS_COHESION, MAXIMUM_COGNITIVE_COMPLEXITY, MAXIMUM_OPERATION_COMPLEXITY,
-            MAXIMUM_OPERATION_SIZE, MESSAGE_PASSING_COUPLING, NUM_ATTRIBUTES_ADDED, NUM_ATTRIBUTES_INHERITED,
+            ACCESS_TO_FOREIGN_DATA, ADJUSTED_LEVEL_ORDER, AVERAGE_COGNITIVE_COMPLEXITY, AVERAGE_MAINTAINABILITY_INDEX,
+            AVERAGE_OPERATION_COMPLEXITY, AVERAGE_OPERATION_PARAMETERS, AVERAGE_OPERATION_SIZE, CLASS_SIZE_ATTRIBUTES,
+            CLASS_SIZE_OPERATIONS, CLASS_SIZE_OPERATIONS_ATTRIBUTES, COMMENT_LINES_OF_CODE, COMMENT_RATIO,
+            COUPLING_BETWEEN_OBJECTS, COUPLING_BETWEEN_OBJECTS_WITH_TESTS, DEPTH_OF_INHERITANCE, HALSTEAD_BUGS,
+            HALSTEAD_DIFFICULTY, HALSTEAD_EFFORT, HALSTEAD_LENGTH, HALSTEAD_VOCABULARY, HALSTEAD_VOLUME,
+            JAVADOC_LINES_OF_CODE, LACK_OF_COHESION_HENDERSON_SELLERS, LACK_OF_COHESION_OF_METHODS, LEVEL_ORDER,
+            LINES_OF_CODE, LOOSE_CLASS_COHESION, MAXIMUM_COGNITIVE_COMPLEXITY, MAXIMUM_NPATH_COMPLEXITY,
+            MAXIMUM_OPERATION_COMPLEXITY, MAXIMUM_OPERATION_SIZE, MESSAGE_PASSING_COUPLING,
+            MINIMUM_MAINTAINABILITY_INDEX, NUM_ATTRIBUTES_ADDED, NUM_ATTRIBUTES_INHERITED,
             NUM_CHILDREN, NUM_COMMANDS, NUM_CONSTRUCTORS, NUM_CYCLIC_DEPENDENCIES, NUM_DEPENDENCIES, NUM_DEPENDENTS,
             NUM_DEPENDENTS_WITH_TESTS, NUM_INNER_CLASSES, NUM_INTERFACES_IMPLEMENTED, NUM_OPERATIONS_ADDED,
             NUM_OPERATIONS_INHERITED, NUM_OPERATIONS_OVERRIDDEN, NUM_PACKAGE_DEPENDENCIES, NUM_PACKAGE_DEPENDENTS,

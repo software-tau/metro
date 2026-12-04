@@ -29,7 +29,7 @@ public final class LocalMetrics {
     /// nesting, size, comments, statements, then the rest.
     public static final List<String> IDS = List.of(
             // methods
-            "method.cc", "method.ev", "method.iv", "method.cognitive-complexity",
+            "method.cc", "method.ev", "method.iv", "method.cognitive-complexity", "method.npath",
             "method.nbd", "method.conditional-nesting-depth", "method.loop-nesting-depth", "method.control-density",
             "method.loc", "method.ncloc", "method.cloc", "method.jloc", "method.rloc",
             "method.comment-ratio", "method.true-comment-ratio", "method.todo-comments",
@@ -40,9 +40,9 @@ public final class LocalMetrics {
             "method.type-parameters",
             "method.halstead-length", "method.halstead-vocabulary", "method.halstead-volume",
             "method.halstead-difficulty", "method.halstead-effort", "method.halstead-bugs",
-            "method.qcp-correctness", "method.qcp-maintainability", "method.qcp-reliability",
+            "method.qcp-correctness", "method.qcp-maintainability", "method.qcp-reliability", "method.mi",
             // classes
-            "class.wmc", "class.ocavg", "class.ocmax", "class.osavg", "class.osmax", "class.opavg",
+            "class.wmc", "class.ocavg", "class.ocmax", "class.npath-max", "class.osavg", "class.osmax", "class.opavg",
             "class.loc", "class.ncloc", "class.cloc", "class.jloc",
             "class.comment-ratio", "class.true-comment-ratio", "class.todo-comments",
             "class.statements", "class.constructors", "class.inner-classes", "class.type-parameters",
@@ -50,6 +50,7 @@ public final class LocalMetrics {
             "class.javadoc-field-coverage", "class.javadoc-method-coverage",
             "class.halstead-length", "class.halstead-vocabulary", "class.halstead-volume",
             "class.halstead-difficulty", "class.halstead-effort", "class.halstead-bugs",
+            "class.mi-avg", "class.mi-min",
             // interfaces
             "interface.loc", "interface.ncloc", "interface.cloc", "interface.jloc",
             "interface.comment-ratio", "interface.true-comment-ratio", "interface.todo-comments",

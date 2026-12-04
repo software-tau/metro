@@ -237,6 +237,11 @@
     <metric id="class.cognitive-avg" warn="4" error="8"/>
     <ref title="SonarSource — Cognitive Complexity whitepaper" url="https://www.sonarsource.com/docs/CognitiveComplexity.pdf"/>
   </concept>
+  <concept id="average-maintainability-index" aspect="COMPLEXITY" direction="HIGHER_IS_BETTER">
+    <metric id="class.mi-avg" warn="20" error="10"/>
+    <ref title="Coleman, D., Ash, D., Lowther, B. and Oman, P. — Using Metrics to Evaluate Software System Maintainability (IEEE Computer, 1994)" url="https://doi.org/10.1109/2.303623"/>
+    <ref title="Microsoft Learn — Code metrics: Maintainability index range and meaning" url="https://learn.microsoft.com/en-us/visualstudio/code-quality/code-metrics-maintainability-index-range-and-meaning"/>
+  </concept>
   <concept id="average-operation-complexity" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
     <metric id="class.ocavg" warn="3.1" error="4.7"/>
     <ref title="Wikipedia — Cyclomatic complexity" url="https://en.wikipedia.org/wiki/Cyclomatic_complexity"/>
@@ -309,12 +314,30 @@
     <metric id="project.cognitive-max"/>
     <ref title="SonarSource — Cognitive Complexity whitepaper" url="https://www.sonarsource.com/docs/CognitiveComplexity.pdf"/>
   </concept>
+  <concept id="maintainability-index" aspect="COMPLEXITY" direction="HIGHER_IS_BETTER" essential="true">
+    <metric id="method.mi" warn="20" error="10"/>
+    <ref title="Coleman, D., Ash, D., Lowther, B. and Oman, P. — Using Metrics to Evaluate Software System Maintainability (IEEE Computer, 1994)" url="https://doi.org/10.1109/2.303623"/>
+    <ref title="Microsoft Learn — Code metrics: Maintainability index range and meaning" url="https://learn.microsoft.com/en-us/visualstudio/code-quality/code-metrics-maintainability-index-range-and-meaning"/>
+  </concept>
+  <concept id="maximum-npath-complexity" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+    <metric id="class.npath-max" warn="200" error="1000"/>
+    <ref title="Nejmeh, B.A. — NPATH: A Measure of Execution Path Complexity and Its Applications (Communications of the ACM, 1988)" url="https://doi.org/10.1145/42372.42379"/>
+  </concept>
   <concept id="maximum-operation-complexity" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
     <metric id="class.ocmax"/>
     <ref title="Wikipedia — Cyclomatic complexity" url="https://en.wikipedia.org/wiki/Cyclomatic_complexity"/>
   </concept>
+  <concept id="minimum-maintainability-index" aspect="COMPLEXITY" direction="HIGHER_IS_BETTER">
+    <metric id="class.mi-min" warn="20" error="10"/>
+    <ref title="Coleman, D., Ash, D., Lowther, B. and Oman, P. — Using Metrics to Evaluate Software System Maintainability (IEEE Computer, 1994)" url="https://doi.org/10.1109/2.303623"/>
+    <ref title="Microsoft Learn — Code metrics: Maintainability index range and meaning" url="https://learn.microsoft.com/en-us/visualstudio/code-quality/code-metrics-maintainability-index-range-and-meaning"/>
+  </concept>
   <concept id="nesting-depth" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE" essential="true">
     <metric id="method.nbd" warn="3" error="5"/>
+  </concept>
+  <concept id="npath-complexity" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+    <metric id="method.npath" warn="200" error="1000"/>
+    <ref title="Nejmeh, B.A. — NPATH: A Measure of Execution Path Complexity and Its Applications (Communications of the ACM, 1988)" url="https://doi.org/10.1145/42372.42379"/>
   </concept>
   <concept id="num-asserts" aspect="COMPLEXITY" direction="NEUTRAL">
     <metric id="method.assert-statements"/>

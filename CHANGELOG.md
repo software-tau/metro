@@ -56,6 +56,12 @@
   **Code | Inspect Code** the values beyond the thresholds of a profile (the last used one by default), and is
   suppressed as any other inspection. Both work with the metrics an element's own code gives; the ones that need the
   rest of the project stay with **Calculate Metrics**.
+- Maintainability Index (MI) of methods, normalized from 0 to 100 from the Halstead volume, the cyclomatic complexity
+  and the lines of code, with its mean and its minimum per class; and NPath complexity (Nejmeh), the number of acyclic
+  execution paths of a method, with its maximum per class, which saturates at 10⁹ and shows as >10⁹. Both for Java and
+  Kotlin, where `when`, `?:`, `?.` and the lambdas of `let` or `also` have rules of their own, explained in the help.
+  Their reference thresholds are MI below 20 (warning) and 10 (error), and NPath above 200 and 1000. They are in the
+  Complexity profile and the editor inspection, and the method MI is in the Quick health check.
 - Test metrics of modern suites, in Java and Kotlin: the classes annotated with JUnit 5 `@Nested` are part of their
   outer test class, so an outer class with only nested tests is a test case, a nested class is not a test case of its
   own, and the test methods and assertions of a class include those of its nested classes (each nested class keeps its
