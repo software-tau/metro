@@ -130,7 +130,7 @@ public class EcdfSpecTest extends BasePlatformTestCase {
         final Limit warning = new Limit(Side.ABOVE, ThresholdLevel.WARNING, 7, Source.REFERENCE);
         final ChartData data = data(MethodMetrics.CYCLOMATIC_COMPLEXITY, List.of(warning), 1, 2, 3, 4, 5, 6, 7, 8, 9, 10);
 
-        assertEquals(7.0, layer(english(() -> build(data)), "vline").get("xintercept"));
+        assertEquals(7.0, layer(english(() -> build(data)), "segment").get("x"));
         assertTrue(labels(english(() -> build(data))).contains("70% ≤ 7"));
         assertTrue(labels(StauLocale.withOverride(StauLocale.SPANISH, () -> build(data))).contains("el 70% ≤ 7"));
     }
@@ -198,7 +198,7 @@ public class EcdfSpecTest extends BasePlatformTestCase {
         final List<Object> breaks = (List<Object>) scale(spec, "x").get("breaks");
         assertTrue(breaks.toString(), (Double) breaks.get(breaks.size() - 1) <= 40);
         for (Object layer : (List<Object>) spec.get("layers")) {
-            assertFalse("vline".equals(((Map<String, Object>) layer).get("geom")));
+            assertFalse("segment".equals(((Map<String, Object>) layer).get("geom")));
         }
         final Map<String, Object> text = layer(spec, "text");
         assertEquals(40.0, text.get("x"));
@@ -212,6 +212,6 @@ public class EcdfSpecTest extends BasePlatformTestCase {
         final Map<String, Object> spec = english(() -> build(data(MethodMetrics.CYCLOMATIC_COMPLEXITY,
                 List.of(warning), 1, 5, 12, 25, 40)));
 
-        assertEquals(12.0, layer(spec, "vline").get("xintercept"));
+        assertEquals(12.0, layer(spec, "segment").get("x"));
     }
 }

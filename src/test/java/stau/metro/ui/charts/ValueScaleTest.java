@@ -18,6 +18,8 @@ import stau.metro.ui.results.ChartElement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import static stau.metro.testutil.Languages.english;
 import static stau.metro.testutil.Languages.spanish;
@@ -186,11 +188,13 @@ public class ValueScaleTest extends BasePlatformTestCase {
         assertTrue(labels.toString(), labels.contains("100"));
         final List<Object> vlines = new ArrayList<>();
         for (Object layer : (List<Object>) spec.get("layers")) {
-            if ("vline".equals(((Map<String, Object>) layer).get("geom"))) {
-                vlines.add(((Map<String, Object>) layer).get("xintercept"));
+            if ("segment".equals(((Map<String, Object>) layer).get("geom"))) {
+                vlines.add(((Map<String, Object>) layer).get("x"));
             }
         }
-        assertEquals(List.of(Math.log10(100.0), Math.log10(1000.0)), vlines);
+        // The rows of the labels decide the order of the lines (MTR-7), not their values
+        assertEquals(List.of(Math.log10(100.0), Math.log10(1000.0)), vlines.stream().map(Double.class::cast).sorted()
+                .toList());
     }
 
     public void testTheTooltipRangesOfTheLogBarsAreValues() {
@@ -258,7 +262,9 @@ public class ValueScaleTest extends BasePlatformTestCase {
             }
         }
         // 3 of 4 values are ≤ 99, the warning limit; all of them are ≤ 999, the error limit
-        assertEquals(List.of("75% ≤ 99", "100% ≤ 999"), labels.stream().map(Object::toString)
-                .map(label -> label.replace(" →", "")).toList());
+        // In the rows chosen so that no line crosses a label (MTR-7)
+        assertEquals(Set.of("75% ≤ 99", "100% ≤ 999"), labels.stream().map(Object::toString)
+                .map(label -> label.replace(" →", "")).collect(Collectors.toSet()));
+        assertEquals(2, labels.size());
     }
 }

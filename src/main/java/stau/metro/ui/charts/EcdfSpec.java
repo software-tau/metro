@@ -75,7 +75,7 @@ final class EcdfSpec {
         // The labels hang below their y: the lowest must stay above the axis, whatever the number of limits
         final double labelTop = Math.max(LABEL_TOP, (data.limits().size() - 1) * LABEL_STEP + LABEL_BOTTOM);
         layers.addAll(limitLines(data.limits(), limit -> valueScale.position(limit.value()),
-                limit -> label(ecdf, valueScale.apply(limit), limit, percent), min, xMax, labelTop, LABEL_STEP));
+                limit -> label(ecdf, valueScale.apply(limit), limit, percent), min, xMax, labelTop, LABEL_STEP, 100));
         final List<Object> percentLabels = list();
         for (double value : PERCENT_BREAKS) {
             percentLabels.add(NumberTexts.format(value / 100, true));

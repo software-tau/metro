@@ -99,7 +99,7 @@ final class HistogramSpec {
         final double xMin = bins.min();
         final double xMax = bins.max();
         layers.addAll(limitLines(data.limits(), limit -> Binning.linePosition(valueScale.apply(limit), bins),
-                limit -> ChartTexts.limit(limit, percent), xMin, xMax, top * LABEL_TOP, top * LABEL_STEP));
+                limit -> ChartTexts.limit(limit, percent), xMin, xMax, top * LABEL_TOP, top * LABEL_STEP, Double.NaN));
         return plot(layers, list(
                 scale("x", valueScale.axisTitle(data.metric()),
                         valueScale.ticks(xMin, xMax, X_TICKS, bins.integral(), percent)),

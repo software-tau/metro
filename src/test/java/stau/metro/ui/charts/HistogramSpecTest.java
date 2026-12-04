@@ -87,9 +87,9 @@ public class HistogramSpecTest extends BasePlatformTestCase {
 
         assertEquals(1, layers(full, "text").stream().filter(layer -> layer.get("data") != null).count());
         assertEquals(0, layers(compact, "text").stream().filter(layer -> layer.get("data") != null).count());
-        assertEquals(layers(full, "vline").stream().map(layer -> layer.get("xintercept")).toList(),
-                layers(compact, "vline").stream().map(layer -> layer.get("xintercept")).toList());
-        assertEquals(2, layers(compact, "vline").size());
+        assertEquals(layers(full, "segment").stream().map(layer -> layer.get("x")).toList(),
+                layers(compact, "segment").stream().map(layer -> layer.get("x")).toList());
+        assertEquals(2, layers(compact, "segment").size());
         assertEquals("none", SpecLookup.scale(compact, "fill").get("guide"));
         assertNull(SpecLookup.scale(full, "fill").get("guide"));
         assertNull(PlotRenderer.validate(compact));
@@ -173,10 +173,10 @@ public class HistogramSpecTest extends BasePlatformTestCase {
         final Map<String, Object> spec = english(() -> build(complexity(now(4, OK), now(12, WARNING),
                 now(23, ERROR))));
 
-        final List<Map<String, Object>> lines = layers(spec, "vline");
+        final List<Map<String, Object>> lines = layers(spec, "segment");
         assertEquals(2, lines.size());
-        assertEquals(10.5, lines.get(0).get("xintercept"));
-        assertEquals(20.5, lines.get(1).get("xintercept"));
+        assertEquals(10.5, lines.get(0).get("x"));
+        assertEquals(20.5, lines.get(1).get("x"));
         final List<Object> labels = layers(spec, "text").stream().map(layer -> layer.get("label")).toList();
         assertTrue(labels.toString(), labels.contains("Warning > 10 (reference)"));
         assertTrue(labels.toString(), labels.contains("Error > 20 (reference)"));
@@ -189,7 +189,7 @@ public class HistogramSpecTest extends BasePlatformTestCase {
 
         final Map<String, Object> spec = english(() -> build(data));
 
-        assertEquals(0.2, layers(spec, "vline").get(0).get("xintercept"));
+        assertEquals(0.2, layers(spec, "segment").get(0).get("x"));
         final List<Object> labels = layers(spec, "text").stream().map(layer -> layer.get("label")).toList();
         assertTrue(labels.toString(), labels.contains("Warning < 20% (profile)"));
         assertTrue(((List<Object>) scale(spec, "x").get("labels")).stream().allMatch(l -> l.toString().endsWith("%")));
@@ -210,7 +210,7 @@ public class HistogramSpecTest extends BasePlatformTestCase {
 
         final Map<String, Object> spec = english(() -> build(data));
 
-        assertTrue(layers(spec, "vline").isEmpty());
+        assertTrue(layers(spec, "segment").isEmpty());
         assertEquals("none", scale(spec, "fill").get("guide"));
     }
 
@@ -251,7 +251,7 @@ public class HistogramSpecTest extends BasePlatformTestCase {
 
         final Map<String, Object> spec = english(() -> build(data));
 
-        assertEquals(0.8, layers(spec, "vline").get(0).get("xintercept"));
+        assertEquals(0.8, layers(spec, "segment").get(0).get("x"));
         assertEquals(List.of("0%", "20%", "40%", "60%", "80%", "100%"), scale(spec, "x").get("labels"));
     }
 
@@ -266,7 +266,7 @@ public class HistogramSpecTest extends BasePlatformTestCase {
 
         final List<Object> breaks = (List<Object>) scale(spec, "x").get("breaks");
         assertTrue(breaks.toString(), (Double) breaks.get(breaks.size() - 1) <= bins.max());
-        assertTrue(layers(spec, "vline").isEmpty());
+        assertTrue(layers(spec, "segment").isEmpty());
         final Map<String, Object> label = layers(spec, "text").get(1);
         assertEquals(bins.max(), label.get("x"));
         assertEquals("right", label.get("hjust"));
@@ -282,7 +282,7 @@ public class HistogramSpecTest extends BasePlatformTestCase {
 
         final Map<String, Object> spec = english(() -> HistogramSpec.build(data, bins));
 
-        assertTrue(layers(spec, "vline").isEmpty());
+        assertTrue(layers(spec, "segment").isEmpty());
         final Map<String, Object> label = layers(spec, "text").get(1);
         assertEquals(bins.min(), label.get("x"));
         assertEquals("left", label.get("hjust"));
@@ -293,6 +293,6 @@ public class HistogramSpecTest extends BasePlatformTestCase {
         final Map<String, Object> spec = english(() -> build(complexity(now(1, OK), now(12, WARNING),
                 now(25, ERROR))));
 
-        assertEquals(2, layers(spec, "vline").size());
+        assertEquals(2, layers(spec, "segment").size());
     }
 }
