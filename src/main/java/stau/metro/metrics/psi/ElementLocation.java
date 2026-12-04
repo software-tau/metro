@@ -4,6 +4,7 @@ import com.intellij.openapi.fileTypes.FileType;
 import com.intellij.openapi.module.Module;
 import com.intellij.openapi.module.ModuleUtilCore;
 import com.intellij.psi.*;
+import com.intellij.psi.impl.file.PsiPackageImpl;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -50,10 +51,11 @@ public final class ElementLocation {
         }
         final List<PsiPackage> packages = new ArrayList<>();
         packages.add(aPackage);
-        for (PsiPackage parent = aPackage.getParentPackage();
-             parent != null && !parent.getQualifiedName().isEmpty();
-             parent = parent.getParentPackage()) {
-            packages.add(parent);
+        // by name, since a declared package that matches no directory may have ancestors that match none either
+        String name = aPackage.getQualifiedName();
+        for (int dot = name.lastIndexOf('.'); dot > 0; dot = name.lastIndexOf('.')) {
+            name = name.substring(0, dot);
+            packages.add(packageNamed(aPackage.getManager(), name));
         }
         return packages.toArray(PsiPackage.EMPTY_ARRAY);
     }
@@ -78,10 +80,17 @@ public final class ElementLocation {
             return null;
         }
         if (file instanceof PsiClassOwner owner) {
-            return JavaPsiFacade.getInstance(file.getProject()).findPackage(owner.getPackageName());
+            return packageNamed(file.getManager(), owner.getPackageName());
         }
         final PsiDirectory directory = file.getContainingDirectory();
         return directory == null ? null : JavaDirectoryService.getInstance().getPackageInSources(directory);
+    }
+
+    // The package of that name; when no directory has it (a file may declare a package other than the one of its
+    // directory) a package that holds just what is declared in it
+    private static PsiPackage packageNamed(PsiManager manager, String name) {
+        final PsiPackage found = JavaPsiFacade.getInstance(manager.getProject()).findPackage(name);
+        return found != null ? found : new PsiPackageImpl(manager, name);
     }
 
     // The file of the element if it has a virtual file, else the one of its navigation element; null for an element
