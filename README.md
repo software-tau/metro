@@ -6,6 +6,9 @@ Stau Metro is a plugin for IntelliJ IDEA and Android Studio that computes code c
 for Java and Kotlin projects. Choose **Code | Calculate Metrics...** (also in the context menu of the Project view and in
 the Stau Metro tool window) to measure the whole project or a chosen scope.
 
+The user help, in English and Spanish, is at [metro.stau.me](https://metro.stau.me/en/). Bugs and requests go to the
+[issues](https://github.com/software-tau/metro/issues) of this repository.
+
 - Hundreds of metrics for methods, classes, interfaces, packages, modules and the project: size, complexity,
   coupling, cohesion, inheritance, documentation and more. Kotlin is measured by every metric that
   applies to it, for methods, classes, interfaces, packages, modules and the project.
@@ -89,14 +92,16 @@ Screenshots of the results table, the Summary tab and the code map will be added
 
 ## Installation
 
+From [JetBrains Marketplace](https://plugins.jetbrains.com/plugin/36548-stau-metro): in **Settings | Plugins**,
+search for Stau Metro in the **Marketplace** tab and click **Install**.
+
 From disk:
 
-1. Download the plugin ZIP from <https://metro.stau.me>.
+1. Download the plugin ZIP from <https://metro.stau.me/en/start/installation>.
 2. In IntelliJ IDEA open **Settings | Plugins**, click the gear icon and choose **Install Plugin from Disk...**.
 3. Select the ZIP and restart the IDE.
 
-Use the build for your IDE line: 2026.2 (262) or 2026.3 and later (263). The Marketplace listing will be linked
-here once it is approved.
+Use the build for your IDE line: 2026.2 (262) or 2026.3 and later (263).
 
 ## Requirements
 
