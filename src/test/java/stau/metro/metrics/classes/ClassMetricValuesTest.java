@@ -16,6 +16,7 @@ import com.intellij.psi.augment.PsiAugmentProvider;
 import com.intellij.psi.impl.light.LightMethodBuilder;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import stau.metro.metrics.interfaces.InterfaceMetrics;
 import stau.metro.metrics.methods.MethodMetrics;
 import stau.metro.metrics.psi.ClassMembers;
 import stau.metro.metrics.psi.ClassTraits;
@@ -679,6 +680,82 @@ public class ClassMetricValuesTest extends MetricTestCase {
         // A uses B and is used by B, which is one class: 1; the same for B
         assertEquals(1.0, values.get("A"));
         assertEquals(1.0, values.get("B"));
+    }
+
+    // p.Foo is production code; p.FooTest and q.FooIT, under a test root, only use it
+    private List<PsiFile> fooAndItsTests() {
+        final List<PsiFile> files = new ArrayList<>(addClasses("package p; public class Foo {}"));
+        files.add(myFixture.addFileToProject("tests/p/FooTest.java", "package p; public class FooTest { Foo foo; }"));
+        files.add(myFixture.addFileToProject("tests/q/FooIT.java", "package q; public class FooIT { p.Foo foo; }"));
+        return files;
+    }
+
+    public void testTestClassesAreNotDependentsOfProductionClasses() {
+        underTestRoot(() -> {
+            final List<PsiFile> files = fooAndItsTests();
+
+            assertEquals(0.0, calculate(ClassMetrics.NUM_DEPENDENTS, files).get("p.Foo"));
+            assertEquals(0.0, calculate(ClassMetrics.COUPLING_BETWEEN_OBJECTS, files).get("p.Foo"));
+            assertEquals(0.0, calculate(ClassMetrics.NUM_TRANSITIVE_DEPENDENTS, files).get("p.Foo"));
+            assertEquals(0.0, calculate(ClassMetrics.NUM_PACKAGE_DEPENDENTS, files).get("p.Foo"));
+        });
+    }
+
+    public void testTestClassesKeepTheirOwnDependencies() {
+        underTestRoot(() -> {
+            final List<PsiFile> files = fooAndItsTests();
+
+            final Map<String, Double> dependencies = calculate(ClassMetrics.NUM_DEPENDENCIES, files);
+            assertEquals(1.0, dependencies.get("p.FooTest"));
+            assertEquals(1.0, dependencies.get("q.FooIT"));
+            final Map<String, Double> coupling = calculate(ClassMetrics.COUPLING_BETWEEN_OBJECTS, files);
+            assertEquals(1.0, coupling.get("p.FooTest"));
+            assertEquals(1.0, coupling.get("q.FooIT"));
+            assertEquals(1.0, calculate(ClassMetrics.NUM_TRANSITIVE_DEPENDENCIES, files).get("q.FooIT"));
+            assertEquals(1.0, calculate(ClassMetrics.NUM_PACKAGE_DEPENDENCIES, files).get("q.FooIT"));
+        });
+    }
+
+    // p.Bar uses p.Foo; a test of Bar uses Bar and a shared test helper, which uses Foo
+    public void testTransitiveDependentsAndCyclesLeaveOutTestClasses() {
+        underTestRoot(() -> {
+            final List<PsiFile> files = new ArrayList<>(addClasses(
+                    "package p; public class Foo {}",
+                    "package p; public class Bar { Foo foo; }"));
+            files.add(myFixture.addFileToProject("tests/p/BarTest.java",
+                    "package p; public class BarTest { Bar bar; Helper helper; }"));
+            files.add(myFixture.addFileToProject("tests/p/Helper.java",
+                    "package p; public class Helper { Foo foo; BarTest test; }"));
+
+            final Map<String, Double> transitiveDependents = calculate(ClassMetrics.NUM_TRANSITIVE_DEPENDENTS, files);
+            assertEquals(1.0, transitiveDependents.get("p.Foo"));
+            assertEquals(0.0, transitiveDependents.get("p.Bar"));
+            // test code depending on test code still counts
+            assertEquals(1.0, transitiveDependents.get("p.BarTest"));
+            assertEquals(1.0, calculate(ClassMetrics.NUM_DEPENDENTS, files).get("p.Helper"));
+            assertEquals(3.0, calculate(ClassMetrics.NUM_TRANSITIVE_DEPENDENCIES, files).get("p.BarTest"));
+            // the two tests form a cycle of their own; the production classes are in none
+            final Map<String, Double> cycles = calculate(ClassMetrics.NUM_CYCLIC_DEPENDENCIES, files);
+            assertEquals(0.0, cycles.get("p.Foo"));
+            assertEquals(0.0, cycles.get("p.Bar"));
+            assertEquals(1.0, cycles.get("p.BarTest"));
+            assertEquals(1.0, cycles.get("p.Helper"));
+            final Map<String, Double> levels = calculate(ClassMetrics.LEVEL_ORDER, files);
+            assertEquals(levels.get("p.Bar") + 1, levels.get("p.BarTest"));
+        });
+    }
+
+    public void testInterfaceDependentsLeaveOutTestImplementations() {
+        underTestRoot(() -> {
+            final List<PsiFile> files = new ArrayList<>(addClasses(
+                    "package p; public interface Port {}",
+                    "package p; public class Adapter implements Port {}"));
+            files.add(myFixture.addFileToProject("tests/p/FakePort.java",
+                    "package p; public class FakePort implements Port {}"));
+
+            assertEquals(1.0, calculate(InterfaceMetrics.NUM_DEPENDENTS, files).get("p.Port"));
+            assertEquals(1.0, calculate(InterfaceMetrics.COUPLING_BETWEEN_OBJECTS, files).get("p.Port"));
+        });
     }
 
     public void testNumInterfacesImplementedFollowsSuperclassesAndSuperinterfaces() {

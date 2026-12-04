@@ -388,6 +388,24 @@ public class PackageMetricValuesTest extends MetricTestCase {
         });
     }
 
+    // p.Foo is production code; p.FooTest and q.FooIT, under a test root, only use it: as at class level, they add
+    // no dependent to the package of Foo, and keep nothing at package level of their own
+    public void testTestClassesAreNotDependentsOfProductionPackages() {
+        underTestRoot(() -> {
+            final List<PsiFile> files = new ArrayList<>(addClasses("package p; public class Foo {}"));
+            files.add(myFixture.addFileToProject("tests/p/FooTest.java",
+                    "package p; public class FooTest { Foo foo; }"));
+            files.add(myFixture.addFileToProject("tests/q/FooIT.java",
+                    "package q; public class FooIT { p.Foo foo; }"));
+
+            assertEquals(0.0, calculate(PackageMetrics.AFFERENT_COUPLING, files).get("p"));
+            assertEquals(0.0, calculate(PackageMetrics.NUM_DEPENDENT_PACKAGES, files).get("p"));
+            assertEquals(0.0, calculate(PackageMetrics.NUM_TRANSITIVE_DEPENDENT_PACKAGES, files).get("p"));
+            assertEquals(0.0, calculate(PackageMetrics.NUM_DEPENDENCY_PACKAGES, files).get("q"));
+            assertEquals(0.0, calculate(PackageMetrics.NUM_CYCLIC_DEPENDENCIES, files).get("p"));
+        });
+    }
+
     // a.Service uses b.Model; a test in package b, under a test root, uses a.Service
     public void testPackageDependenciesLeaveOutTestClasses() {
         underTestRoot(() -> {

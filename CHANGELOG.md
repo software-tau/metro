@@ -10,6 +10,11 @@
 
 ### Changed
 
+- Test classes are no longer dependents of production code, as at package level already: the dependents, dependent
+  packages, transitive dependents and coupling between objects (CBO) of a production class or interface leave them out,
+  so these values go down for classes used from tests. Test classes keep their own dependencies, and their help says
+  what is counted.
+
 ### Fixed
 
 - JUnit 5 `@ParameterizedTest`, `@RepeatedTest`, `@TestFactory`, `@TestTemplate` and annotations marked with

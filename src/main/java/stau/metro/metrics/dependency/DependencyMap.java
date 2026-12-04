@@ -38,6 +38,12 @@ import java.util.function.Supplier;
 /// of the files of the scope are analysed ([#isAnalysed]); their dependencies may be any source class. Other files add
 /// nothing.
 ///
+/// Test code (a class under a test source root) keeps its own dependencies, but is not a dependent of production code:
+/// a use of a production class from a test class is one of the test class's dependencies, and adds nothing to the
+/// dependents of the production class, nor to its dependent packages, its transitive dependents or its coupling. A use
+/// of a test class from another test class counts both ways. Between packages, which src/main and src/test share, a
+/// test class adds no dependency at all.
+///
 /// It is built once per run, as the run input [#INPUT], and then only queried. It holds the PSI classes and packages
 /// it found for the whole run (not a snapshot of their data), so a query reads PSI and belongs inside the read action
 /// of a computation, in the thread of the run. Not thread-safe. The answers of a query that the graphs compute
@@ -68,6 +74,7 @@ public class DependencyMap implements DependencySink {
             new ComponentGraph<>(this::calculatePackageToPackageDependencies);
 
     private final Map<PsiClass, Set<PsiClass>> dependents = new HashMap<>();
+    private final Map<PsiClass, Boolean> testClasses = new HashMap<>();
     private final Map<PsiClass, Set<PsiPackage>> packageDependents = new HashMap<>();
     private final Map<PsiPackage, Set<PsiPackage>> packageToPackageDependents = new HashMap<>();
     // The transitive counts are worked out on the components of these graphs, so a cycle is walked once
@@ -328,15 +335,22 @@ public class DependencyMap implements DependencySink {
     }
 
     private void addDependency(@NotNull PsiClass dependent, @NotNull PsiClass dependency) {
-        add(dependent, dependency, dependencies);
-        add(dependency, dependent, dependents);
-
+        final PsiPackage dependentPackage = ElementLocation.packageOf(dependent);
         final PsiPackage dependencyPackage = ElementLocation.packageOf(dependency);
+        final boolean dependentIsTest = isTest(dependent);
+        final boolean dependencyIsTest = isTest(dependency);
+
+        // every class keeps its own dependencies, a test class included
+        add(dependent, dependency, dependencies);
         if (dependencyPackage != null) {
             add(dependent, dependencyPackage, packageDependencies);
         }
 
-        final PsiPackage dependentPackage = ElementLocation.packageOf(dependent);
+        // a use from test code is no dependent of production code: a well tested class is not more coupled
+        if (dependentIsTest && !dependencyIsTest) {
+            return;
+        }
+        add(dependency, dependent, dependents);
         if (dependentPackage != null) {
             add(dependency, dependentPackage, packageDependents);
         }
@@ -345,11 +359,16 @@ public class DependencyMap implements DependencySink {
             return;
         }
         // src/main and src/test share packages: as in Ca and Ce, a test class adds no package to package dependency
-        if (TestSources.isTest(dependent) || TestSources.isTest(dependency)) {
+        if (dependentIsTest || dependencyIsTest) {
             return;
         }
         add(dependentPackage, dependencyPackage, packageToPackageDependencies);
         add(dependencyPackage, dependentPackage, packageToPackageDependents);
+    }
+
+    // Whether the class is test code, looked up in the project index once per class
+    private boolean isTest(PsiClass aClass) {
+        return testClasses.computeIfAbsent(aClass, TestSources::isTest);
     }
 
     private static <K, V> void add(K k, V v, Map<K, Set<V>> map) {

@@ -43,7 +43,7 @@ Class	class.cbo	com.acme.core.C	2.0	1.0
 Class	class.cbo	com.acme.core.C.Companion	1.0	1.0
 Class	class.cbo	com.acme.core.C.Nested	0.0	1.0
 Class	class.cbo	com.acme.core.C.Single	0.0	1.0
-Class	class.cbo	com.acme.core.Calc	4.0	1.0
+Class	class.cbo	com.acme.core.Calc	3.0	1.0
 Class	class.cbo	com.acme.core.Calc.Inner	0.0	1.0
 Class	class.cbo	com.acme.core.CalcTest	2.0	1.0
 Class	class.cbo	com.acme.core.Dog	4.0	1.0
@@ -56,7 +56,7 @@ Class	class.cbo	com.acme.core.O	0.0	1.0
 Class	class.cbo	com.acme.doc.Documented	1.0	1.0
 Class	class.cbo	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.cbo	com.acme.doc.DocumentedTest	1.0	1.0
-Class	class.cbo	com.acme.lib.Util	2.0	1.0
+Class	class.cbo	com.acme.lib.Util	1.0	1.0
 Class	class.cbo	com.acme.lib.UtilTest	2.0	1.0
 Class	class.cbo	com.acme.spec.Template	0.0	1.0
 Class	class.cbo	com.acme.sub.Link	2.0	1.0
@@ -393,7 +393,7 @@ Class	class.dependent-packages	com.acme.core.C	2.0	1.0
 Class	class.dependent-packages	com.acme.core.C.Companion	0.0	1.0
 Class	class.dependent-packages	com.acme.core.C.Nested	0.0	1.0
 Class	class.dependent-packages	com.acme.core.C.Single	0.0	1.0
-Class	class.dependent-packages	com.acme.core.Calc	3.0	1.0
+Class	class.dependent-packages	com.acme.core.Calc	2.0	1.0
 Class	class.dependent-packages	com.acme.core.Calc.Inner	0.0	1.0
 Class	class.dependent-packages	com.acme.core.CalcTest	0.0	1.0
 Class	class.dependent-packages	com.acme.core.Dog	0.0	1.0
@@ -428,7 +428,7 @@ Class	class.dependents	com.acme.core.C	2.0	1.0
 Class	class.dependents	com.acme.core.C.Companion	0.0	1.0
 Class	class.dependents	com.acme.core.C.Nested	0.0	1.0
 Class	class.dependents	com.acme.core.C.Single	0.0	1.0
-Class	class.dependents	com.acme.core.Calc	4.0	1.0
+Class	class.dependents	com.acme.core.Calc	3.0	1.0
 Class	class.dependents	com.acme.core.Calc.Inner	0.0	1.0
 Class	class.dependents	com.acme.core.CalcTest	0.0	1.0
 Class	class.dependents	com.acme.core.Dog	0.0	1.0
@@ -441,7 +441,7 @@ Class	class.dependents	com.acme.core.O	0.0	1.0
 Class	class.dependents	com.acme.doc.Documented	1.0	1.0
 Class	class.dependents	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.dependents	com.acme.doc.DocumentedTest	0.0	1.0
-Class	class.dependents	com.acme.lib.Util	2.0	1.0
+Class	class.dependents	com.acme.lib.Util	1.0	1.0
 Class	class.dependents	com.acme.lib.UtilTest	0.0	1.0
 Class	class.dependents	com.acme.spec.Template	0.0	1.0
 Class	class.dependents	com.acme.sub.Link	0.0	1.0
@@ -1718,7 +1718,7 @@ Class	class.transitive-dependents	com.acme.core.C	2.0	1.0
 Class	class.transitive-dependents	com.acme.core.C.Companion	0.0	1.0
 Class	class.transitive-dependents	com.acme.core.C.Nested	0.0	1.0
 Class	class.transitive-dependents	com.acme.core.C.Single	0.0	1.0
-Class	class.transitive-dependents	com.acme.core.Calc	4.0	1.0
+Class	class.transitive-dependents	com.acme.core.Calc	3.0	1.0
 Class	class.transitive-dependents	com.acme.core.Calc.Inner	0.0	1.0
 Class	class.transitive-dependents	com.acme.core.CalcTest	0.0	1.0
 Class	class.transitive-dependents	com.acme.core.Dog	0.0	1.0
@@ -1731,7 +1731,7 @@ Class	class.transitive-dependents	com.acme.core.O	0.0	1.0
 Class	class.transitive-dependents	com.acme.doc.Documented	1.0	1.0
 Class	class.transitive-dependents	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.transitive-dependents	com.acme.doc.DocumentedTest	0.0	1.0
-Class	class.transitive-dependents	com.acme.lib.Util	2.0	1.0
+Class	class.transitive-dependents	com.acme.lib.Util	1.0	1.0
 Class	class.transitive-dependents	com.acme.lib.UtilTest	0.0	1.0
 Class	class.transitive-dependents	com.acme.spec.Template	0.0	1.0
 Class	class.transitive-dependents	com.acme.sub.Link	0.0	1.0
@@ -2060,7 +2060,7 @@ Interface	interface.transitive-dependencies	com.acme.tree.Node	0.0	1.0
 Interface	interface.transitive-dependents	com.acme.core.Config	0.0	1.0
 Interface	interface.transitive-dependents	com.acme.core.I	0.0	1.0
 Interface	interface.transitive-dependents	com.acme.core.Shape	2.0	1.0
-Interface	interface.transitive-dependents	com.acme.lib.Plugin	2.0	1.0
+Interface	interface.transitive-dependents	com.acme.lib.Plugin	1.0	1.0
 Interface	interface.transitive-dependents	com.acme.spec.Contract	0.0	1.0
 Interface	interface.transitive-dependents	com.acme.sub.Round	0.0	1.0
 Interface	interface.transitive-dependents	com.acme.tree.Node	7.0	1.0
