@@ -1,0 +1,155 @@
+package stau.metro.metrics.psi;
+
+import com.intellij.psi.CommonClassNames;
+import com.intellij.psi.PsiAssignmentExpression;
+import com.intellij.psi.PsiClass;
+import com.intellij.psi.PsiCodeBlock;
+import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiExpression;
+import com.intellij.psi.PsiExpressionStatement;
+import com.intellij.psi.PsiField;
+import com.intellij.psi.PsiMethod;
+import com.intellij.psi.PsiModifier;
+import com.intellij.psi.PsiParameter;
+import com.intellij.psi.PsiRecordComponent;
+import com.intellij.psi.PsiReferenceExpression;
+import com.intellij.psi.PsiReturnStatement;
+import com.intellij.psi.PsiStatement;
+import com.intellij.psi.PsiThisExpression;
+import com.intellij.psi.PsiType;
+import com.intellij.psi.PsiTypes;
+import com.intellij.psi.JavaTokenType;
+import com.intellij.psi.util.InheritanceUtil;
+import com.intellij.psi.util.JavaPsiRecordUtil;
+import com.intellij.psi.util.PsiUtil;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+/// The getters and setters of a Java class that the metrics of Lanza and Marinescu (`method.atfd`, `class.atfd`,
+/// `class.woc`) recognize: a method that follows the naming convention and whose body does nothing but read or write
+/// one field.
+///
+/// - A **getter** is named `getX` (or `isX`, returning `boolean` or `Boolean`), has no parameters, returns a value
+///   and its body is the single statement `return f;` or `return this.f;`.
+/// - A **setter** is named `setX`, has one parameter, returns `void` and its body is the single statement `f = p;`
+///   or `this.f = p;`, with `p` its parameter.
+/// - The accessor of a **record** component, written or implicit, is a getter whatever its name, if written with the
+///   body `return x;` or `return this.x;`.
+/// - A method of a **compiled** class (no source to read) is an accessor by the convention alone, when its class or a
+///   superclass declares a field with the name of the property (`getFirstName` and `firstName`).
+///
+/// `f` is a field of the class of the method or of one of its superclasses. An abstract method, a method with any
+/// other body and a constructor are never accessors.
+public final class Accessors {
+
+    private Accessors() {
+    }
+
+    /// Whether the method is a getter or a setter by the rules above.
+    public static boolean isAccessor(@NotNull PsiMethod method) {
+        return fieldOf(method) != null;
+    }
+
+    /// The field that the method reads or writes, if it is a getter or a setter by the rules above; `null` otherwise.
+    public static @Nullable PsiField fieldOf(@NotNull PsiMethod method) {
+        final PsiClass owner = method.getContainingClass();
+        if (method.isConstructor() || owner == null) {
+            return null;
+        }
+        final PsiRecordComponent component = JavaPsiRecordUtil.getRecordComponentForAccessor(method);
+        if (component != null) {
+            final PsiField field = JavaPsiRecordUtil.getFieldForComponent(component);
+            final PsiCodeBlock body = method.getBody();
+            return body == null || field != null && field.equals(returnedField(owner, body)) ? field : null;
+        }
+        final String name = method.getName();
+        final boolean getter = isGetterSignature(method, name);
+        final boolean setter = !getter && isSetterSignature(method, name);
+        if (!getter && !setter) {
+            return null;
+        }
+        final PsiCodeBlock body = method.getBody();
+        if (body == null) {
+            if (!ClassTraits.isCompiled(method) || method.hasModifierProperty(PsiModifier.ABSTRACT)) {
+                return null;
+            }
+            final PsiField field = owner.findFieldByName(propertyName(name), true);
+            return field != null && field.hasModifierProperty(PsiModifier.STATIC)
+                    == method.hasModifierProperty(PsiModifier.STATIC) ? field : null;
+        }
+        return getter ? returnedField(owner, body) : assignedField(owner, method, body);
+    }
+
+    private static boolean isGetterSignature(PsiMethod method, String name) {
+        if (!method.getParameterList().isEmpty()) {
+            return false;
+        }
+        final PsiType type = method.getReturnType();
+        if (type == null || PsiTypes.voidType().equals(type)) {
+            return false;
+        }
+        return isProperty(name, "get") || isProperty(name, "is")
+                && (PsiTypes.booleanType().equals(type) || type.equalsToText(CommonClassNames.JAVA_LANG_BOOLEAN));
+    }
+
+    private static boolean isSetterSignature(PsiMethod method, String name) {
+        return method.getParameterList().getParametersCount() == 1
+                && PsiTypes.voidType().equals(method.getReturnType()) && isProperty(name, "set");
+    }
+
+    // `getName` is a property, `getaway` and `get` are not
+    private static boolean isProperty(String name, String prefix) {
+        return name.length() > prefix.length() && name.startsWith(prefix)
+                && Character.isUpperCase(name.charAt(prefix.length()));
+    }
+
+    // The name of the property, as the JavaBeans convention decapitalizes it: `getFirstName` is `firstName`, but
+    // `getURL` is `URL`
+    private static String propertyName(String accessor) {
+        final String property = accessor.substring(accessor.startsWith("is") ? 2 : 3);
+        if (property.length() > 1 && Character.isUpperCase(property.charAt(1))) {
+            return property;
+        }
+        return Character.toLowerCase(property.charAt(0)) + property.substring(1);
+    }
+
+    // `return f;` or `return this.f;`, the only statement of the body
+    private static @Nullable PsiField returnedField(PsiClass owner, PsiCodeBlock body) {
+        final PsiStatement[] statements = body.getStatements();
+        if (statements.length != 1 || !(statements[0] instanceof PsiReturnStatement statement)) {
+            return null;
+        }
+        return fieldOfClass(owner, statement.getReturnValue());
+    }
+
+    // `f = p;` or `this.f = p;`, the only statement of the body, with `p` the parameter of the method
+    private static @Nullable PsiField assignedField(PsiClass owner, PsiMethod method, PsiCodeBlock body) {
+        final PsiStatement[] statements = body.getStatements();
+        if (statements.length != 1 || !(statements[0] instanceof PsiExpressionStatement statement)
+                || !(statement.getExpression() instanceof PsiAssignmentExpression assignment)
+                || assignment.getOperationTokenType() != JavaTokenType.EQ) {
+            return null;
+        }
+        final PsiParameter parameter = method.getParameterList().getParameter(0);
+        if (!(PsiUtil.skipParenthesizedExprDown(assignment.getRExpression()) instanceof PsiReferenceExpression value)
+                || value.getQualifierExpression() != null || parameter == null
+                || !parameter.equals(value.resolve())) {
+            return null;
+        }
+        return fieldOfClass(owner, assignment.getLExpression());
+    }
+
+    // The field that the expression names, if it is `f` or `this.f` and `f` is of the class or of a superclass
+    private static @Nullable PsiField fieldOfClass(PsiClass owner, @Nullable PsiExpression expression) {
+        if (!(PsiUtil.skipParenthesizedExprDown(expression) instanceof PsiReferenceExpression reference)) {
+            return null;
+        }
+        final PsiExpression qualifier = reference.getQualifierExpression();
+        if (qualifier != null && !(qualifier instanceof PsiThisExpression self && self.getQualifier() == null)) {
+            return null;
+        }
+        final PsiElement target = reference.resolve();
+        return target instanceof PsiField field && field.getContainingClass() != null
+                && InheritanceUtil.isInheritorOrSelf(owner, field.getContainingClass(), true) ? field : null;
+    }
+}

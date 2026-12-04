@@ -10,6 +10,8 @@ import com.intellij.psi.PsiRecursiveElementWalkingVisitor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.kotlin.lexer.KtTokens;
+import org.jetbrains.kotlin.psi.KtAnnotated;
+import org.jetbrains.kotlin.psi.KtAnnotationEntry;
 import org.jetbrains.kotlin.psi.KtClass;
 import org.jetbrains.kotlin.psi.KtClassOrObject;
 import org.jetbrains.kotlin.psi.KtDeclaration;
@@ -18,6 +20,7 @@ import org.jetbrains.kotlin.psi.KtNameReferenceExpression;
 import org.jetbrains.kotlin.psi.KtParameter;
 import org.jetbrains.kotlin.psi.KtElement;
 import org.jetbrains.kotlin.psi.KtFile;
+import org.jetbrains.kotlin.psi.KtModifierListOwner;
 import org.jetbrains.kotlin.psi.KtNamedFunction;
 import org.jetbrains.kotlin.psi.KtPrimaryConstructor;
 import org.jetbrains.kotlin.psi.KtProperty;
@@ -127,6 +130,61 @@ final class KotlinMembers {
             }
         }
         return attributes;
+    }
+
+    /// The public members of a class for `class.woc`, and how many of them are functional.
+    record Weight(int functional, int members) {
+    }
+
+    /// `class.woc`, as `WeightOfClassCalculator` does for Java, with the members that Java sees of the class: a public
+    /// property is its getter, and also its setter if it is a `var` whose setter is public; a `const val` or a
+    /// `@JvmField` property is one public field. The accessors of a property with state ([#isStored]) are data, those
+    /// of a computed, abstract or extension property are functional, as a getter with any other body is for Java. A
+    /// public named function is functional. A `val` or `var` parameter of the primary constructor is a property;
+    /// constructors, enum entries and what the compiler generates (`copy`, `componentN`...) are not members. Public is
+    /// without a visibility modifier or `public`: `internal` is not.
+    static @NotNull Weight weight(@NotNull KtClassOrObject aClass) {
+        int members = 0;
+        int functional = 0;
+        for (final KtParameter parameter : aClass.getPrimaryConstructorParameters()) {
+            if (parameter.hasValOrVar() && !aClass.isAnnotation() && isPublic(parameter)) {
+                members += isJvmField(parameter) || !parameter.isMutable() ? 1 : 2;
+            }
+        }
+        for (final KtDeclaration declaration : aClass.getDeclarations()) {
+            if (declaration instanceof KtProperty property && isPublic(property)) {
+                if (property.hasModifier(KtTokens.CONST_KEYWORD) || isJvmField(property)) {
+                    members++;
+                    continue;
+                }
+                final KtPropertyAccessor setter = property.getSetter();
+                final int accessors = property.isVar() && (setter == null || isPublic(setter)) ? 2 : 1;
+                members += accessors;
+                if (!isStored(property)) {
+                    functional += accessors;
+                }
+            } else if (declaration instanceof KtNamedFunction function && function.getName() != null
+                    && isPublic(function)) {
+                members++;
+                functional++;
+            }
+        }
+        return new Weight(functional, members);
+    }
+
+    private static boolean isPublic(KtModifierListOwner declaration) {
+        return !declaration.hasModifier(KtTokens.PRIVATE_KEYWORD)
+                && !declaration.hasModifier(KtTokens.PROTECTED_KEYWORD)
+                && !declaration.hasModifier(KtTokens.INTERNAL_KEYWORD);
+    }
+
+    private static boolean isJvmField(KtAnnotated declaration) {
+        for (final KtAnnotationEntry annotation : declaration.getAnnotationEntries()) {
+            if (annotation.getShortName() != null && "JvmField".equals(annotation.getShortName().asString())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /// For a method that Java sees of a class of a Kotlin source file, whether it is an operation, by the table

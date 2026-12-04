@@ -34,6 +34,9 @@
   a run cover only those files, and the name and the tooltip of the results tab say so.
 - **Code | Repeat Last Calculation** (the chord Ctrl+Alt+Shift+9 and then `L`, also in the toolbar of the
   results) calculates again with the scope and the profile of the last calculation, without the dialog.
+- Access to Foreign Data (ATFD) of methods and classes, and Weight of Class (WOC), the metrics of Lanza and Marinescu
+  for God Classes, Feature Envy and Data Classes, for Java and Kotlin, with their reference thresholds (ATFD of a
+  class above 5, WOC below a third).
 
 ### Changed
 

@@ -280,7 +280,13 @@ final class KotlinComputations {
             // a companion object is part of its class: its row takes the value of the class
             Map.entry(ClassMetrics.LACK_OF_COHESION_OF_METHODS.getId(),
                     () -> classMeasure(aClass -> isMeasuredClass(KotlinGraph.ownerOf(aClass)),
-                            aClass -> KotlinCohesion.lcom(KotlinGraph.ownerOf(aClass)))));
+                            aClass -> KotlinCohesion.lcom(KotlinGraph.ownerOf(aClass)))),
+            Map.entry(MethodMetrics.ACCESS_TO_FOREIGN_DATA.getId(),
+                    () -> codeMeasure(KotlinForeignData::ofMethod)),
+            Map.entry(ClassMetrics.ACCESS_TO_FOREIGN_DATA.getId(),
+                    () -> classMeasure(KotlinComputations::isMeasuredClass, KotlinForeignData::ofClass)),
+            Map.entry(ClassMetrics.WEIGHT_OF_CLASS.getId(),
+                    KotlinComputations::weightOfClassMeasure));
 
     /// The metrics of the hierarchy, which have no input of the dependency map but ask `InheritorMap`: the Java
     /// computation applied to the node of each row ([#graphMeasure]).
@@ -895,6 +901,19 @@ final class KotlinComputations {
                     final List<KtDeclaration> declarations = documentable.apply(row.getKey());
                     out.ratio(row.getValue(), row.getKey(),
                             declarations.stream().filter(KotlinComments::isDocumented).count(), declarations.size());
+                }
+            }
+        };
+    }
+
+    /// `class.woc`, as `WeightOfClassCalculator` does for Java ([KotlinMembers#weight]): the functional public members
+    /// over the public members; 0 over 0 for a class without public members.
+    private static @NotNull LanguageMeasure weightOfClassMeasure() {
+        return (file, context, out) -> {
+            for (final Map.Entry<KtClassOrObject, String> row : FileRows.of(file, context).classes().entrySet()) {
+                if (isMeasuredClass(row.getKey())) {
+                    final KotlinMembers.Weight weight = KotlinMembers.weight(row.getKey());
+                    out.ratio(row.getValue(), row.getKey(), weight.functional(), weight.members());
                 }
             }
         };

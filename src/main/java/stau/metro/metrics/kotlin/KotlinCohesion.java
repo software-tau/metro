@@ -122,8 +122,9 @@ final class KotlinCohesion {
         return targets;
     }
 
-    // A selector (`this.v`, `x.o`) is a member, whatever the locals in scope are called
-    private static boolean isLocal(KtNameReferenceExpression name) {
+    /// Whether the name is that of a parameter or a local variable in scope, read from the tree: a selector (`this.v`,
+    /// `x.o`) is a member, whatever the locals in scope are called.
+    static boolean isLocal(KtNameReferenceExpression name) {
         return !(name.getParent() instanceof KtQualifiedExpression qualified
                 && qualified.getSelectorExpression() == name) && KotlinExpressions.Constants.isLocal(name);
     }

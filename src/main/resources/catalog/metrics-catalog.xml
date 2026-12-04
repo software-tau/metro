@@ -353,6 +353,11 @@
   </concept>
 
   <!-- COUPLING -->
+  <concept id="access-to-foreign-data" aspect="COUPLING" direction="HIGHER_IS_WORSE">
+    <metric id="method.atfd"/>
+    <metric id="class.atfd" warn="5"/>
+    <ref title="Lanza, M. and Marinescu, R. — Object-Oriented Metrics in Practice (Springer, 2006)" url="https://doi.org/10.1007/3-540-39538-5"/>
+  </concept>
   <concept id="adjusted-level-order" aspect="COUPLING" direction="NEUTRAL">
     <metric id="class.adjusted-level-order"/>
     <metric id="interface.adjusted-level-order"/>
@@ -557,6 +562,10 @@
     <metric id="project.mhf"/>
     <ref title="Brito e Abreu, F. and Melo, W. — Evaluating the Impact of Object-Oriented Design on Software Quality (METRICS 1996)" url="https://doi.org/10.1109/METRIC.1996.492446"/>
     <ref title="Harrison, R., Counsell, S.J. and Nithi, R.V. — An Evaluation of the MOOD Set of Object-Oriented Software Metrics (IEEE TSE, 1998)" url="https://doi.org/10.1109/32.689404"/>
+  </concept>
+  <concept id="weight-of-class" aspect="ENCAPSULATION" direction="HIGHER_IS_BETTER">
+    <metric id="class.woc" warn="0.33"/>
+    <ref title="Lanza, M. and Marinescu, R. — Object-Oriented Metrics in Practice (Springer, 2006)" url="https://doi.org/10.1007/3-540-39538-5"/>
   </concept>
 
   <!-- DOCUMENTATION -->

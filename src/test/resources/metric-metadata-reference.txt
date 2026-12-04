@@ -1,4 +1,5 @@
 class.adjusted-level-order	Class	NONE	true	Adjusted Level Order	AdjLvlOrd	Orden de nivel ajustado	AdjLvlOrd	TypeDependencyCalculator
+class.atfd	Class	NONE	false	Access to Foreign Data	ATFD	Acceso a datos ajenos	ATFD	AccessToForeignDataClassCalculator
 class.cbo	Class	NONE	true	Coupling Between Objects	CBO	Acoplamiento entre objetos	CBO	TypeDependencyCalculator
 class.cloc	Class	SUM	false	Comment Lines of Code	CLOC	Líneas de comentarios	CLOC	CommentLinesOfCodeTypeCalculator
 class.commands	Class	SUM	false	Commands	Commands	Comandos	Commands	NumCommandsClassCalculator
@@ -52,6 +53,7 @@ class.transitive-dependents	Class	NONE	true	Transitive Dependents	TransDependent
 class.true-comment-ratio	Class	RATIO	false	True Comment Ratio	TrueCmtRatio	Proporción real de comentarios	TrueCmtRatio	TrueCommentRatioTypeCalculator
 class.type-parameters	Class	NONE	false	Type Parameters	TypeParams	Parámetros de tipo	TypeParams	NumTypeParametersTypeCalculator
 class.wmc	Class	SUM	false	Weighted Method Complexity	WMC	Complejidad ponderada de los métodos	WMC	WeightedMethodComplexityCalculator
+class.woc	Class	RATIO	false	Weight of Class	WOC	Peso de la clase	WOC	WeightOfClassCalculator
 filetype.cloc	FileType	SUM	false	Comment Lines of Code	CLOC	Líneas de comentarios	CLOC	CommentLinesOfCodeFileTypeCalculator
 filetype.comment-ratio	FileType	RATIO	false	Comment Ratio	CmtRatio	Proporción de comentarios	CmtRatio	CommentRatioFileTypeCalculator
 filetype.files	FileType	SUM	false	Files	Files	Ficheros	Files	NumFilesFileTypeCalculator
@@ -86,6 +88,7 @@ interface.transitive-dependents	Interface	NONE	true	Transitive Dependents	TransD
 interface.true-comment-ratio	Interface	RATIO	false	True Comment Ratio	TrueCmtRatio	Proporción real de comentarios	TrueCmtRatio	TrueCommentRatioTypeCalculator
 interface.type-parameters	Interface	NONE	false	Type Parameters	TypeParams	Parámetros de tipo	TypeParams	NumTypeParametersTypeCalculator
 method.assert-statements	Method	SUM	false	Assert Statements	Asserts	Sentencias assert	Asserts	NumAssertsCalculator
+method.atfd	Method	NONE	false	Access to Foreign Data	ATFD	Acceso a datos ajenos	ATFD	AccessToForeignDataMethodCalculator
 method.branch-statements	Method	SUM	false	Branch Statements	BranchStmts	Sentencias de salto	BranchStmts	NumBranchStatementsCalculator
 method.cc	Method	SUM	false	Cyclomatic Complexity	v(G)	Complejidad ciclomática	v(G)	CyclomaticComplexityCalculator
 method.cloc	Method	SUM	false	Comment Lines of Code	CLOC	Líneas de comentarios	CLOC	CommentLinesOfCodeMethodCalculator

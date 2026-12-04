@@ -8,6 +8,16 @@ Class	class.adjusted-level-order	tr.Locals.Level1.Level2	1.0	1.0
 Class	class.adjusted-level-order	tr.Op	1.0	1.0
 Class	class.adjusted-level-order	tr.Pair	1.0	1.0
 Class	class.adjusted-level-order	tr.Point	1.0	1.0
+Class	class.atfd	tr.Base	0.0	1.0
+Class	class.atfd	tr.Fields	0.0	1.0
+Class	class.atfd	tr.Impl	0.0	1.0
+Class	class.atfd	tr.ImplTest	0.0	1.0
+Class	class.atfd	tr.Locals	0.0	1.0
+Class	class.atfd	tr.Locals.Level1	0.0	1.0
+Class	class.atfd	tr.Locals.Level1.Level2	0.0	1.0
+Class	class.atfd	tr.Op	0.0	1.0
+Class	class.atfd	tr.Pair	0.0	1.0
+Class	class.atfd	tr.Point	0.0	1.0
 Class	class.cbo	tr.Base	1.0	1.0
 Class	class.cbo	tr.Fields	0.0	1.0
 Class	class.cbo	tr.Impl	2.0	1.0
@@ -534,6 +544,16 @@ Class	class.wmc	tr.Locals.Level1.Level2	1.0	1.0
 Class	class.wmc	tr.Op	3.0	1.0
 Class	class.wmc	tr.Pair	3.0	1.0
 Class	class.wmc	tr.Point	3.0	1.0
+Class	class.woc	tr.Base	1.0	1.0
+Class	class.woc	tr.Fields	0.0	0.0
+Class	class.woc	tr.Impl	1.0	1.0
+Class	class.woc	tr.ImplTest	0.0	0.0
+Class	class.woc	tr.Locals	0.0	0.0
+Class	class.woc	tr.Locals.Level1	0.0	0.0
+Class	class.woc	tr.Locals.Level1.Level2	0.0	0.0
+Class	class.woc	tr.Op	0.0	0.0
+Class	class.woc	tr.Pair	0.0	0.0
+Class	class.woc	tr.Point	0.0	2.0
 FileType	filetype.cloc	JAVA	26.0	1.0
 FileType	filetype.comment-ratio	JAVA	26.0	162.0
 FileType	filetype.files	JAVA	11.0	1.0
@@ -621,6 +641,33 @@ Method	method.assert-statements	tr.Point.norm()	0.0	1.0
 Method	method.assert-statements	tr.Shape.half()	0.0	1.0
 Method	method.assert-statements	tr.Shape.helper(double)	0.0	1.0
 Method	method.assert-statements	tr.Shape.unit()	0.0	1.0
+Method	method.atfd	tr.Base.describe()	0.0	1.0
+Method	method.atfd	tr.Fields$1.run()	0.0	1.0
+Method	method.atfd	tr.Fields$1.total()	0.0	1.0
+Method	method.atfd	tr.Fields$2.run()	0.0	1.0
+Method	method.atfd	tr.Fields$3.run()	0.0	1.0
+Method	method.atfd	tr.Fields$4.run()	0.0	1.0
+Method	method.atfd	tr.Fields.use()	0.0	1.0
+Method	method.atfd	tr.Impl.describe()	0.0	1.0
+Method	method.atfd	tr.Impl.label()	0.0	1.0
+Method	method.atfd	tr.Impl.size()	0.0	1.0
+Method	method.atfd	tr.ImplTest.assertEquals(String, String)	0.0	1.0
+Method	method.atfd	tr.ImplTest.describes()	0.0	1.0
+Method	method.atfd	tr.Locals.Level1.Level2.twice()	0.0	1.0
+Method	method.atfd	tr.Locals.Level1.get()	0.0	1.0
+Method	method.atfd	tr.Locals.run(int)	0.0	1.0
+Method	method.atfd	tr.Op$1.apply(int, int)	0.0	1.0
+Method	method.atfd	tr.Op$2.apply(int, int)	0.0	1.0
+Method	method.atfd	tr.Op$2.neutral()	0.0	1.0
+Method	method.atfd	tr.Op.neutral()	0.0	1.0
+Method	method.atfd	tr.Op.of(char)	0.0	1.0
+Method	method.atfd	tr.Pair.first()	0.0	1.0
+Method	method.atfd	tr.Pair.pick(List<R>, int)	0.0	1.0
+Method	method.atfd	tr.Point.Point(int, int)	0.0	1.0
+Method	method.atfd	tr.Point.norm()	0.0	1.0
+Method	method.atfd	tr.Shape.half()	0.0	1.0
+Method	method.atfd	tr.Shape.helper(double)	0.0	1.0
+Method	method.atfd	tr.Shape.unit()	0.0	1.0
 Method	method.branch-statements	tr.Base.describe()	0.0	1.0
 Method	method.branch-statements	tr.Fields$1.run()	0.0	1.0
 Method	method.branch-statements	tr.Fields$1.total()	0.0	1.0
