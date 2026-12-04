@@ -167,20 +167,25 @@ public class KotlinCommentsTest extends MetricTestCase {
         assertEquals(1.0, calculate(MethodMetrics.COMMENT_LINES_OF_CODE, files).get("pk.C.N.g()"));
     }
 
-    public void testATodoInAClassIsAlsoInTheClassThatContainsIt() {
+    // as for Java, a TODO counts in the innermost class with a row that holds it, not in the classes around it
+    public void testATodoCountsOnlyInTheClassThatHoldsIt() {
         final List<PsiFile> files = List.of(myFixture.addFileToProject("p/K.kt", """
                 package p
                 class Outer {
+                    fun g() {
+                        val o = object { /* TODO in an object expression */ }
+                    }
                     class In {
                         fun f() {
                             // TODO x
                         }
+                        annotation class Note(val v: Int = 1 /* TODO in an annotation class, which has no value */)
                     }
                 }
                 """));
         final Map<String, Double> classes = calculate(ClassMetrics.TODO_COMMENT_COUNT, files);
         assertEquals(1.0, classes.get("p.Outer"));
-        assertEquals(1.0, classes.get("p.Outer.In"));
+        assertEquals(2.0, classes.get("p.Outer.In"));
         assertEquals(1.0, calculate(MethodMetrics.TODO_COMMENT_COUNT, files).get("p.Outer.In.f()"));
     }
 

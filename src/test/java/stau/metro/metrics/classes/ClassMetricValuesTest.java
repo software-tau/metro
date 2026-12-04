@@ -1101,4 +1101,27 @@ public class ClassMetricValuesTest extends MetricTestCase {
             WriteAction.runAndWait(() -> outside.getParent().delete(this));
         }
     }
+
+    // each TODO counts in the innermost class with a row that holds it, so the rows add up to the file
+    public void testATodoCountsOnlyInTheClassThatHoldsIt() {
+        final List<PsiFile> files = addClasses("""
+                class Outer {
+                    // TODO in the class
+                    void m() {
+                        // TODO in a method
+                        new Object() { void f() { /* TODO in an anonymous class */ } };
+                        class Local { /* TODO in a local class */ }
+                    }
+                    static class Inner {
+                        // TODO in a nested class
+                        @interface Note { /* TODO in an annotation type, which has no row */ }
+                    }
+                    interface Port { /* TODO in a nested interface */ }
+                }
+                """);
+
+        assertEquals(Map.of("Outer", 4.0, "Outer.Inner", 2.0), calculate(ClassMetrics.TODO_COMMENT_COUNT, files));
+        assertEquals(Map.of("Outer.Port", 1.0),
+                calculate(InterfaceMetrics.TODO_COMMENT_COUNT, files));
+    }
 }

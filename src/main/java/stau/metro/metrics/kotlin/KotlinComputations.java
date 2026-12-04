@@ -898,13 +898,17 @@ final class KotlinComputations {
     }
 
     /// `class.todo-comments` and `interface.todo-comments`, as `TodoCommentCountTypeCalculator` does for Java: the TODO
-    /// items inside the declaration of the class, those of its nested classes included.
+    /// items inside the declaration of the class that no nested class or interface with a value holds. Those of an
+    /// `object` expression, a local class or an annotation class count in the class that holds them.
     private static @NotNull LanguageMeasure classTodoMeasure(@NotNull Predicate<KtClassOrObject> measured) {
         return (file, context, out) -> {
             final CurrentFileCache cache = context.get(CurrentFileCache.INPUT);
-            for (final Map.Entry<KtClassOrObject, String> row : FileRows.of(file, context).classes().entrySet()) {
+            final Map<KtClassOrObject, String> rows = FileRows.of(file, context).classes();
+            final Predicate<PsiElement> hasRow = element -> element instanceof KtClassOrObject aClass
+                    && rows.containsKey(aClass) && (isMeasuredClass(aClass) || isMeasuredInterface(aClass));
+            for (final Map.Entry<KtClassOrObject, String> row : rows.entrySet()) {
                 if (measured.test(row.getKey())) {
-                    out.value(row.getValue(), row.getKey(), cache.todoItemsCount(row.getKey()));
+                    out.value(row.getValue(), row.getKey(), cache.ownTodoItemsCount(row.getKey(), hasRow));
                 }
             }
         };

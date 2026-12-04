@@ -27,6 +27,12 @@ public final class ClassTraits {
         return !(aClass.isInterface() || isUnnamed(aClass));
     }
 
+    /// Whether the class has a row of the class or of the interface metrics: it is not unnamed (see [#isUnnamed]) and
+    /// not an annotation type.
+    public static boolean hasRow(PsiClass aClass) {
+        return !isUnnamed(aClass) && !aClass.isAnnotationType();
+    }
+
     /// An interface of the interface metrics: annotation types are not counted.
     public static boolean isMeasuredInterface(PsiClass aClass) {
         return aClass.isInterface() && !aClass.isAnnotationType();

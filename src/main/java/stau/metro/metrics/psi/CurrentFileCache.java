@@ -16,6 +16,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 /// Values that several metrics need about the file in progress (whether it has TODO items and the lines that only
 /// hold comments), computed once per file instead of once per metric and element. A run visits the files one after
@@ -65,16 +66,42 @@ public final class CurrentFileCache {
         if (!hasTodoItems(file)) {
             return 0;
         }
-        if (todoStarts == null) {
-            final TodoItem[] items = todoSearchHelper.findTodoItems(file);
-            Arrays.sort(items, (a, b) -> Integer.compare(a.getTextRange().getStartOffset(), b.getTextRange().getStartOffset()));
-            todoStarts = new int[items.length];
-            for (int i = 0; i < items.length; i++) {
-                todoStarts[i] = items[i].getTextRange().getStartOffset();
+        final TextRange range = element.getTextRange();
+        return countStartingIn(todoStarts(file), range.getStartOffset(), range.getEndOffset());
+    }
+
+    /// The TODO items of the element that are its own: those inside its text range that no element inside it with a
+    /// row of its own holds (`hasRow` tells those elements; a nested class, say). Each item is owned by the innermost
+    /// element with a row around it, so that the rows of one kind add every item once. 0 without asking when the
+    /// file has none.
+    public int ownTodoItemsCount(@NotNull PsiElement element, @NotNull Predicate<PsiElement> hasRow) {
+        final PsiFile file = element.getContainingFile();
+        if (!hasTodoItems(file)) {
+            return 0;
+        }
+        final int[] starts = todoStarts(file);
+        final TextRange range = element.getTextRange();
+        int count = 0;
+        final int end = lowerBound(starts, range.getEndOffset());
+        for (int i = lowerBound(starts, range.getStartOffset()); i < end; i++) {
+            if (isOwner(element, file.findElementAt(starts[i]), hasRow)) {
+                count++;
             }
         }
-        final TextRange range = element.getTextRange();
-        return countStartingIn(range.getStartOffset(), range.getEndOffset());
+        return count;
+    }
+
+    // whether the element is the innermost element with a row around the leaf, the element counting as one
+    private static boolean isOwner(PsiElement element, PsiElement leaf, Predicate<PsiElement> hasRow) {
+        for (PsiElement e = leaf; e != null && !(e instanceof PsiFile); e = e.getParent()) {
+            if (e == element) {
+                return true;
+            }
+            if (hasRow.test(e)) {
+                return false;
+            }
+        }
+        return false;
     }
 
     /// [LineCounts#countCommentOnlyLines(PsiElement)] of the file, computed once.
@@ -109,9 +136,23 @@ public final class CurrentFileCache {
         return type.cast(methodValues.computeIfAbsent(type, t -> new HashMap<>()).computeIfAbsent(method, compute::apply));
     }
 
-    // items that start in [start, end); todoStarts is sorted
-    private int countStartingIn(int start, int end) {
-        return lowerBound(todoStarts, end) - lowerBound(todoStarts, start);
+    // The start offsets of the items of the file, sorted; asked once per file (the file has items)
+    private int[] todoStarts(PsiFile file) {
+        enter(file);
+        if (todoStarts == null) {
+            final TodoItem[] items = todoSearchHelper.findTodoItems(file);
+            Arrays.sort(items, (a, b) -> Integer.compare(a.getTextRange().getStartOffset(), b.getTextRange().getStartOffset()));
+            todoStarts = new int[items.length];
+            for (int i = 0; i < items.length; i++) {
+                todoStarts[i] = items[i].getTextRange().getStartOffset();
+            }
+        }
+        return todoStarts;
+    }
+
+    // items that start in [start, end); starts is sorted
+    private static int countStartingIn(int[] starts, int start, int end) {
+        return lowerBound(starts, end) - lowerBound(starts, start);
     }
 
     private static int lowerBound(int[] sorted, int value) {

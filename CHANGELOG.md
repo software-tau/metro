@@ -48,6 +48,9 @@
   needed), as in `com.acme.Util [app]`, in the table, the snapshot and the export. Elements without a namesake keep
   their key, so older snapshots still compare.
 - In Kotlin, only an unqualified `field` inside an accessor counts as a backing field, not `node.field` nor a local variable or parameter called `field`.
+- TODO comments of a class or interface count only in the innermost class or interface with a row that holds them,
+  so a TODO of a nested class no longer counts again in the class around it, in Java and in Kotlin. In the golden
+  values, `tr.Locals` goes from 1 to 0: its TODO is in `Level1`.
 
 ## 0.1.1 - 2026-12-01
 

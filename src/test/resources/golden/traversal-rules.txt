@@ -478,7 +478,7 @@ Class	class.todo-comments	tr.Base	0.0	1.0
 Class	class.todo-comments	tr.Fields	1.0	1.0
 Class	class.todo-comments	tr.Impl	0.0	1.0
 Class	class.todo-comments	tr.ImplTest	0.0	1.0
-Class	class.todo-comments	tr.Locals	1.0	1.0
+Class	class.todo-comments	tr.Locals	0.0	1.0
 Class	class.todo-comments	tr.Locals.Level1	1.0	1.0
 Class	class.todo-comments	tr.Locals.Level1.Level2	0.0	1.0
 Class	class.todo-comments	tr.Op	1.0	1.0
