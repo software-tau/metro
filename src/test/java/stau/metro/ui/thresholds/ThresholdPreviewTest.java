@@ -19,6 +19,7 @@ import stau.metro.run.MetricsResult;
 import stau.metro.thresholds.Limit;
 import stau.metro.thresholds.Severity;
 import stau.metro.ui.results.ChartData;
+import stau.metro.ui.results.ChartSource;
 import stau.metro.ui.results.ChartsProvider;
 
 import javax.swing.*;
@@ -42,7 +43,7 @@ public class ThresholdPreviewTest extends BasePlatformTestCase {
         }
 
         @Override
-        public @NotNull DialogWrapper createDialog(@NotNull Project project, @NotNull ChartData data,
+        public @NotNull DialogWrapper createDialog(@NotNull Project project, @NotNull ChartSource source,
                                                    @NotNull Predicate<String> navigator,
                                                    @NotNull Function<String, @Nullable SmartPsiElementPointer<?>> pointers) {
             throw new UnsupportedOperationException();

@@ -178,19 +178,33 @@ public class ChartsDialogTest extends BasePlatformTestCase {
         final ChartsDialog dialog = open(counts(0.0, 3.0, 40.0, 900.0));
         try {
             final List<String> titles = dialog.tabTitles();
-            final JComponent distribution = dialog.tabContent(titles.indexOf("Distribution"));
-            final JComponent cumulative = dialog.tabContent(titles.indexOf("Cumulative"));
-            final JComponent concentration = dialog.tabContent(titles.indexOf("Concentration"));
-            final JComponent map = dialog.tabContent(titles.indexOf("Map"));
+            final int distributionTab = titles.indexOf("Distribution");
+            final int cumulativeTab = titles.indexOf("Cumulative");
+            final int concentrationTab = titles.indexOf("Concentration");
+            final int mapTab = titles.indexOf("Map");
+            // the tabs are built when selected
+            for (int i = 0; i < titles.size(); i++) {
+                dialog.select(i);
+            }
+            dialog.select(distributionTab);
+            final JComponent distribution = dialog.tabContent(distributionTab);
+            final JComponent cumulative = dialog.tabContent(cumulativeTab);
+            final JComponent concentration = dialog.tabContent(concentrationTab);
+            final JComponent map = dialog.tabContent(mapTab);
             assertFalse(dialog.isLogScale());
 
             dialog.setLogScale(true);
 
             assertTrue(dialog.isLogScale());
-            assertNotSame(distribution, dialog.tabContent(titles.indexOf("Distribution")));
-            assertNotSame(cumulative, dialog.tabContent(titles.indexOf("Cumulative")));
-            assertSame(concentration, dialog.tabContent(titles.indexOf("Concentration")));
-            assertSame(map, dialog.tabContent(titles.indexOf("Map")));
+            assertNotSame(distribution, dialog.tabContent(distributionTab));
+            // the tabs with a value axis that are not shown are built again when selected
+            assertFalse(dialog.isBuilt(cumulativeTab));
+            assertTrue(dialog.isBuilt(concentrationTab));
+            assertTrue(dialog.isBuilt(mapTab));
+            dialog.select(cumulativeTab);
+            assertNotSame(cumulative, dialog.tabContent(cumulativeTab));
+            assertSame(concentration, dialog.tabContent(concentrationTab));
+            assertSame(map, dialog.tabContent(mapTab));
 
             dialog.setLogScale(false);
 
