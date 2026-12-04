@@ -5325,7 +5325,7 @@ Module	module.ncloc-test	light_idea_test_case	17.0	1.0
 Module	module.product-classes	lib	2.0	1.0
 Module	module.product-classes	light_idea_test_case	43.0	1.0
 Module	module.root-classes	lib	2.0	1.0
-Module	module.root-classes	light_idea_test_case	27.0	1.0
+Module	module.root-classes	light_idea_test_case	31.0	1.0
 Module	module.test-assertions	lib	1.0	1.0
 Module	module.test-assertions	light_idea_test_case	4.0	1.0
 Module	module.test-cases	lib	1.0	1.0
@@ -5702,14 +5702,14 @@ Package	package-recursive.root-classes		1.0	1.0
 Package	package-recursive.root-classes	a	3.0	1.0
 Package	package-recursive.root-classes	a.b	2.0	1.0
 Package	package-recursive.root-classes	a.b.c	1.0	1.0
-Package	package-recursive.root-classes	com	25.0	1.0
-Package	package-recursive.root-classes	com.acme	25.0	1.0
-Package	package-recursive.root-classes	com.acme.core	14.0	1.0
+Package	package-recursive.root-classes	com	29.0	1.0
+Package	package-recursive.root-classes	com.acme	29.0	1.0
+Package	package-recursive.root-classes	com.acme.core	17.0	1.0
 Package	package-recursive.root-classes	com.acme.doc	3.0	1.0
 Package	package-recursive.root-classes	com.acme.lib	2.0	1.0
 Package	package-recursive.root-classes	com.acme.spec	1.0	1.0
 Package	package-recursive.root-classes	com.acme.sub	1.0	1.0
-Package	package-recursive.root-classes	com.acme.tree	4.0	1.0
+Package	package-recursive.root-classes	com.acme.tree	5.0	1.0
 Package	package-recursive.root-classes	org	0.0	1.0
 Package	package-recursive.root-classes	org.junit	0.0	1.0
 Package	package-recursive.root-classes	org.junit.jupiter	0.0	1.0
@@ -6268,12 +6268,12 @@ Package	package.root-classes		1.0	1.0
 Package	package.root-classes	a	1.0	1.0
 Package	package.root-classes	a.b	1.0	1.0
 Package	package.root-classes	a.b.c	1.0	1.0
-Package	package.root-classes	com.acme.core	14.0	1.0
+Package	package.root-classes	com.acme.core	17.0	1.0
 Package	package.root-classes	com.acme.doc	3.0	1.0
 Package	package.root-classes	com.acme.lib	2.0	1.0
 Package	package.root-classes	com.acme.spec	1.0	1.0
 Package	package.root-classes	com.acme.sub	1.0	1.0
-Package	package.root-classes	com.acme.tree	4.0	1.0
+Package	package.root-classes	com.acme.tree	5.0	1.0
 Package	package.root-classes	org.junit	0.0	1.0
 Package	package.root-classes	org.junit.jupiter.api	0.0	1.0
 Package	package.test-assertions		0.0	1.0
@@ -6455,7 +6455,7 @@ Project	project.ncloc-test	project	24.0	1.0
 Project	project.packages	project	11.0	1.0
 Project	project.pf	project	15.0	29.0
 Project	project.product-classes	project	45.0	1.0
-Project	project.root-classes	project	29.0	1.0
+Project	project.root-classes	project	33.0	1.0
 Project	project.test-assertions	project	5.0	1.0
 Project	project.test-cases	project	3.0	1.0
 Project	project.test-classes	project	5.0	1.0

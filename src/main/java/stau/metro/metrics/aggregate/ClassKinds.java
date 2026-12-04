@@ -39,9 +39,14 @@ public final class ClassKinds {
         return !aClass.isInterface() && !aClass.isEnum() && !aClass.hasModifierProperty(PsiModifier.ABSTRACT);
     }
 
+    // A class that extends no class of the project: without a superclass or with java.lang.Object only. An enum or a
+    // record extends java.lang.Enum or java.lang.Record and cannot extend anything else, so it is a root too
     private static boolean isRoot(PsiClass aClass) {
         if (aClass.isInterface()) {
             return false;
+        }
+        if (aClass.isEnum() || aClass.isRecord()) {
+            return true;
         }
         final PsiClass superClass = aClass.getSuperClass();
         return superClass == null || "java.lang.Object".equals(superClass.getQualifiedName());

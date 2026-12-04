@@ -56,6 +56,9 @@
   declared in a function) is part of that method, as for the average and total cyclomatic complexity. In the golden
   values, `com.acme.core` goes from 43 to 38 methods and the traversal fixture `tr` from 41 to 35, with their
   recursive packages, module and project.
+- Enums and records count as root classes, as a class that only extends `Object` does, in Java and in Kotlin. In the
+  golden values, `com.acme.core` goes from 14 to 17 root classes and `com.acme.tree` from 4 to 5, with their
+  recursive packages, module and project.
 
 ## 0.1.1 - 2026-12-01
 

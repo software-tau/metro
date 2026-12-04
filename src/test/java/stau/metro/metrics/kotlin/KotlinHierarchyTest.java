@@ -358,12 +358,13 @@ public class KotlinHierarchyTest extends MetricTestCase {
             assertEquals(metric.getId(), of("h", 17, "o", 1), calculate(metric, files));
         }
         for (final Metric metric : List.of(PackageMetrics.NUM_ROOT_CLASSES, PackageMetrics.NUM_ROOT_CLASSES_RECURSIVE)) {
-            assertEquals(metric.getId(), of("h", 11, "o", 0), calculate(metric, files));
+            // E, an enum, is a root
+            assertEquals(metric.getId(), of("h", 12, "o", 0), calculate(metric, files));
         }
         assertEquals(18.0, calculate(ModuleMetrics.NUM_LEAF_CLASSES, files).get(MODULE));
         assertEquals(18.0, calculate(ProjectMetrics.NUM_LEAF_CLASSES, files).get("project"));
-        assertEquals(11.0, calculate(ModuleMetrics.NUM_ROOT_CLASSES, files).get(MODULE));
-        assertEquals(11.0, calculate(ProjectMetrics.NUM_ROOT_CLASSES, files).get("project"));
+        assertEquals(12.0, calculate(ModuleMetrics.NUM_ROOT_CLASSES, files).get(MODULE));
+        assertEquals(12.0, calculate(ProjectMetrics.NUM_ROOT_CLASSES, files).get("project"));
     }
 
     public void testRootAndLeafClassesOfTheTwinFixture() {
@@ -372,12 +373,21 @@ public class KotlinHierarchyTest extends MetricTestCase {
             assertEquals(metric.getId(), of("tk", 3, "tj", 3), calculate(metric, files));
         }
         for (final Metric metric : List.of(PackageMetrics.NUM_ROOT_CLASSES, PackageMetrics.NUM_ROOT_CLASSES_RECURSIVE)) {
-            assertEquals(metric.getId(), of("tk", 2, "tj", 2), calculate(metric, files));
+            // with Color, an enum
+            assertEquals(metric.getId(), of("tk", 3, "tj", 3), calculate(metric, files));
         }
         assertEquals(6.0, calculate(ModuleMetrics.NUM_LEAF_CLASSES, files).get(MODULE));
         assertEquals(6.0, calculate(ProjectMetrics.NUM_LEAF_CLASSES, files).get("project"));
-        assertEquals(4.0, calculate(ModuleMetrics.NUM_ROOT_CLASSES, files).get(MODULE));
-        assertEquals(4.0, calculate(ProjectMetrics.NUM_ROOT_CLASSES, files).get("project"));
+        assertEquals(6.0, calculate(ModuleMetrics.NUM_ROOT_CLASSES, files).get(MODULE));
+        assertEquals(6.0, calculate(ProjectMetrics.NUM_ROOT_CLASSES, files).get("project"));
+    }
+
+    // as for Java, an enum class extends no class of the project, so it is a root; its entries are not counted
+    public void testAnEnumClassIsARootClass() {
+        final List<PsiFile> files = List.of(myFixture.addFileToProject("r/K.kt",
+                "package r\nenum class E { A, B { }; open fun f() = 0 }\ndata class D(val x: Int)\nopen class C\n"
+                        + "class S : C()\ninterface I\n"));
+        assertEquals(3.0, calculate(PackageMetrics.NUM_ROOT_CLASSES, files).get("r"));
     }
 
     // A Kotlin class of another platform is no heir: JA is a leaf again

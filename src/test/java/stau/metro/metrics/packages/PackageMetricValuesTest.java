@@ -606,4 +606,18 @@ public class PackageMetricValuesTest extends MetricTestCase {
                 calculate(ModuleMetrics.TOTAL_CYCLOMATIC_COMPLEXITY, files).get(module)
                         / calculate(ModuleMetrics.NUM_METHODS, files).get(module), 1e-9);
     }
+
+    // An enum or a record extends no class of the project, as a class that only extends Object
+    public void testEnumsAndRecordsAreRootClasses() {
+        final List<PsiFile> files = addClasses(
+                "package p; public enum E { A { }, B }",
+                "package p; public record R(int x) { }",
+                "package p; public class C { }",
+                "package p; public class D extends C { }",
+                "package p; public interface I { }");
+
+        assertEquals(3.0, calculate(PackageMetrics.NUM_ROOT_CLASSES, files).get("p"));
+        assertEquals(3.0, calculate(ModuleMetrics.NUM_ROOT_CLASSES, files).get(getModule().getName()));
+        assertEquals(3.0, calculate(ProjectMetrics.NUM_ROOT_CLASSES, files).get("project"));
+    }
 }
