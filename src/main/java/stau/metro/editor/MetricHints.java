@@ -6,6 +6,7 @@ import com.intellij.psi.PsiFile;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.core.Metric;
+import stau.metro.core.MetricLevel;
 import stau.metro.profile.MetricsProfileRepository;
 import stau.metro.thresholds.Assessment;
 
@@ -44,9 +45,11 @@ final class MetricHints {
             ProgressManager.checkCanceled();
             final List<String> parts = new ArrayList<>();
             final List<String> tooltip = new ArrayList<>();
+            final boolean isClass = hasClassValue(values, row);
             for (final Metric metric : metrics) {
                 final Double value = values.get(metric).get(row);
-                if (value == null) {
+                // the <init> row of a Kotlin class is the class itself: its method values are not those of the class
+                if (value == null || isClass && metric.getLevel() == MetricLevel.METHOD) {
                     continue;
                 }
                 final Assessment assessment = limits.assess(metric, value);
@@ -62,6 +65,15 @@ final class MetricHints {
             }
         }
         return hints;
+    }
+
+    private static boolean hasClassValue(Map<Metric, Map<PsiElement, Double>> values, PsiElement row) {
+        for (final Map.Entry<Metric, Map<PsiElement, Double>> entry : values.entrySet()) {
+            if (entry.getKey().getLevel() == MetricLevel.CLASS && entry.getValue().containsKey(row)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /// The metrics of the options, in the order of the options; a metric that no provider offers is left out.

@@ -73,22 +73,23 @@ public class MetricsInlayHintsProviderTest extends DeclarativeInlayHintsProvider
     }
 
     public void testJavaPreviewShowsHints() {
-        assertPreview(JavaLanguage.INSTANCE, "stau.metro.java", "preview.java");
+        assertPreview(JavaLanguage.INSTANCE, "stau.metro.java", "preview.java", 4);
     }
 
     public void testKotlinPreviewShowsHints() {
-        assertPreview(KotlinLanguage.INSTANCE, "stau.metro.kotlin", "preview.kt");
+        assertPreview(KotlinLanguage.INSTANCE, "stau.metro.kotlin", "preview.kt", 5);
     }
 
     // The preview of Settings | Editor | Inlay Hints shows the hints of the default options: the platform passes the
     // options to the preview, unlike doTestPreview of the test case, which passes none. WMC adds up the branches of the
-    // methods, without the operands of `&&` and `||`, as a run does
-    private void assertPreview(Language language, String providerId, String fileName) {
+    // methods, without the operands of `&&` and `||`, as a run does, and in Kotlin the <init> row of the class, which
+    // adds 1
+    private void assertPreview(Language language, String providerId, String fileName, int wmc) {
         final MetricsInlayHintsProvider provider = new MetricsInlayHintsProvider();
         final String preview = DeclarativeHintsPreviewProvider.INSTANCE.getPreview(language, providerId, provider);
         assertNotNull(providerId + " has a preview", preview);
         final String withHints = preview
-                .replaceFirst("(?m)^(class Inventory)", "/*<# block [WMC 4] #>*/\n$1")
+                .replaceFirst("(?m)^(class Inventory)", "/*<# block [WMC " + wmc + "] #>*/\n$1")
                 .replaceFirst("(?m)^([ \\t]*)((int|fun) reserve)", "$1/*<# block [v(G) 5 · CogC 5] #>*/\n$1$2");
         assertFalse(withHints, withHints.equals(preview));
         doTest(fileName, withHints, defaults());
