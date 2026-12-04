@@ -17,9 +17,12 @@ import static stau.metro.core.MetricDefinition.define;
  */
 public final class KotlinMetrics {
 
-    /** Scripts (.kts, such as build.gradle.kts) are not Kotlin sources. */
+    /**
+     * A Kotlin file; a script (.kts, such as build.gradle.kts) only when the settings measure it
+     * ({@link KotlinFiles#isMeasuredScript}).
+     */
     private static boolean isKotlinSourceFile(PsiFile file) {
-        return file instanceof KtFile ktFile && !ktFile.isScript();
+        return file instanceof KtFile ktFile && (!ktFile.isScript() || KotlinFiles.isMeasuredScript(ktFile));
     }
 
     public static final MetricDefinition NUM_KOTLIN_FILES_PROJECT =

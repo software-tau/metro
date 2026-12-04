@@ -56,7 +56,8 @@ public class StauMetroConfigStateTest extends TestCase {
     }
 
     // The file saved by earlier builds must still be read, and the platform rewrites it only when it changes. The
-    // options of the CSV export come after the existing ones, and a file without them loads with their defaults.
+    // options of the CSV export and then the Kotlin ones come after the existing ones, and a file without them loads
+    // with their defaults.
     public void testTheSavedXmlDoesNotChange() throws ReflectiveOperationException {
         final StauMetroConfig config = newConfig();
         config.setSelectedProfile("first");
@@ -66,6 +67,9 @@ public class StauMetroConfigStateTest extends TestCase {
         config.setShowOnlyWarnings(true);
         config.setIncludeGeneratedCode(true);
         config.setLanguage(PluginLanguage.ES);
+        config.setMeasureKotlinScripts(true);
+        config.setMeasureGradleScripts(false);
+        config.setMeasureOtherKotlinPlatforms(true);
         final MetricTableSpecification method =
                 config.getDisplaySpecification(new MetricsProfile("first", List.of())).getSpecification(MetricLevel.METHOD);
         method.setSortColumn(2);
@@ -233,6 +237,36 @@ public class StauMetroConfigStateTest extends TestCase {
         assertTrue(config.isAutoscroll());
     }
 
+    // A file saved before the Kotlin options existed measures what it measured: no scripts, no other platforms
+    public void testAFileWithoutTheKotlinOptionsMeasuresNeitherScriptsNorOtherPlatforms() throws Exception {
+        final StauMetroConfig saved = XmlSerializer.deserialize(JDOMUtil.load(
+                "<StauMetroConfig><option name=\"includeGeneratedCode\" value=\"true\" /></StauMetroConfig>"),
+                StauMetroConfig.class);
+        final StauMetroConfig config = newConfig();
+        config.setMeasureKotlinScripts(true);
+        config.setMeasureGradleScripts(true);
+        config.setMeasureOtherKotlinPlatforms(true);
+        config.loadState(saved);
+        assertFalse(config.isMeasureKotlinScripts());
+        assertFalse(config.isMeasureGradleScripts());
+        assertFalse(config.isMeasureOtherKotlinPlatforms());
+        assertTrue(config.isIncludeGeneratedCode());
+    }
+
+    public void testTheKotlinOptionsAreOffByDefaultAndSurviveASave() throws Exception {
+        final StauMetroConfig config = newConfig();
+        assertFalse(config.isMeasureKotlinScripts());
+        assertFalse(config.isMeasureGradleScripts());
+        assertFalse(config.isMeasureOtherKotlinPlatforms());
+        config.setMeasureGradleScripts(true);
+        config.setMeasureOtherKotlinPlatforms(true);
+        final StauMetroConfig reloaded = newConfig();
+        reloaded.loadState(XmlSerializer.deserialize(JDOMUtil.load(xml(config.getState())), StauMetroConfig.class));
+        assertFalse(reloaded.isMeasureKotlinScripts());
+        assertTrue(reloaded.isMeasureGradleScripts());
+        assertTrue(reloaded.isMeasureOtherKotlinPlatforms());
+    }
+
     // The export dialog offers again what the last export used, and today's behavior is the default
     public void testTheCsvOptionsAreRememberedAndDefaultToTodaysExport() throws Exception {
         final StauMetroConfig config = newConfig();
@@ -308,8 +342,8 @@ public class StauMetroConfigStateTest extends TestCase {
         return JDOMUtil.write(XmlSerializer.serialize(state));
     }
 
-    // Serialized by the code of main at 046f75b, which returned the live state from getState, with the option
-    // includeGeneratedCode and selectedInProject added since, and the options of the history of the runs after the existing ones
+    // Serialized by the code of main at 046f75b, which returned the live state from getState, with the options added
+    // since (includeGeneratedCode, the CSV export, the Kotlin ones and those of the history of the runs, after the existing ones)
     private static final String EXPECTED_XML = """
             <StauMetroConfig>
               <option name="selectedProfilePrebuilt" value="true" />
@@ -362,5 +396,8 @@ public class StauMetroConfigStateTest extends TestCase {
               <option name="csvMetricIds" value="true" />
               <option name="saveHistory" value="true" />
               <option name="historyLimit" value="20" />
+              <option name="measureKotlinScripts" value="true" />
+              <option name="measureGradleScripts" value="false" />
+              <option name="measureOtherKotlinPlatforms" value="true" />
             </StauMetroConfig>""";
 }

@@ -9,6 +9,7 @@ import stau.metro.i18n.PluginLanguage;
 import stau.metro.core.PrebuiltMetricProfile;
 
 import javax.swing.*;
+import java.util.List;
 import java.util.Map;
 
 public class StauMetroConfigurableTest extends BasePlatformTestCase {
@@ -112,6 +113,66 @@ public class StauMetroConfigurableTest extends BasePlatformTestCase {
             configurable.disposeUIResources();
             config.setSaveHistory(savedHistory);
             config.setHistoryLimit(savedLimit);
+        }
+    }
+
+    private static JCheckBox box(List<JCheckBox> boxes, String text) {
+        for (JCheckBox box : boxes) {
+            if (text.equals(box.getText())) {
+                return box;
+            }
+        }
+        throw new AssertionError("No check box " + text + " in " + boxes.stream().map(JCheckBox::getText).toList());
+    }
+
+    // The three Kotlin options, off by default; the Gradle scripts can be chosen only with the scripts
+    public void testTheKotlinOptionsAreApplied() {
+        final boolean savedScripts = config.isMeasureKotlinScripts();
+        final boolean savedGradle = config.isMeasureGradleScripts();
+        final boolean savedPlatforms = config.isMeasureOtherKotlinPlatforms();
+        config.setLanguage(PluginLanguage.EN);
+        final StauMetroConfigurable configurable = new StauMetroConfigurable();
+        try {
+            config.setMeasureKotlinScripts(false);
+            config.setMeasureGradleScripts(false);
+            config.setMeasureOtherKotlinPlatforms(false);
+            final List<JCheckBox> boxes = UIUtil.findComponentsOfType(configurable.createComponent(), JCheckBox.class);
+            final JCheckBox scripts = box(boxes, "Measure Kotlin scripts (.kts)");
+            final JCheckBox gradle = box(boxes, "Include Gradle scripts (.gradle.kts)");
+            final JCheckBox platforms = box(boxes, "Measure Kotlin of other platforms (common, JS, Wasm, native)");
+            configurable.reset();
+            assertFalse(scripts.isSelected());
+            assertFalse(gradle.isSelected());
+            assertFalse(gradle.isEnabled());
+            assertFalse(platforms.isSelected());
+            assertFalse(configurable.isModified());
+
+            scripts.setSelected(true);
+            assertTrue(gradle.isEnabled());
+            assertTrue(configurable.isModified());
+            gradle.setSelected(true);
+            platforms.setSelected(true);
+            configurable.apply();
+            assertTrue(config.isMeasureKotlinScripts());
+            assertTrue(config.isMeasureGradleScripts());
+            assertTrue(config.isMeasureOtherKotlinPlatforms());
+            assertFalse(configurable.isModified());
+
+            scripts.setSelected(false);
+            assertFalse(gradle.isEnabled());
+            configurable.apply();
+            assertFalse(config.isMeasureKotlinScripts());
+            assertTrue(config.isMeasureOtherKotlinPlatforms());
+
+            configurable.reset();
+            assertFalse(scripts.isSelected());
+            assertTrue(gradle.isSelected());
+            assertFalse(gradle.isEnabled());
+        } finally {
+            configurable.disposeUIResources();
+            config.setMeasureKotlinScripts(savedScripts);
+            config.setMeasureGradleScripts(savedGradle);
+            config.setMeasureOtherKotlinPlatforms(savedPlatforms);
         }
     }
 

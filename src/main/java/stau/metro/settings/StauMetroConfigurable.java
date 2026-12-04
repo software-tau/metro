@@ -4,9 +4,11 @@ import com.intellij.openapi.options.SearchableConfigurable;
 import com.intellij.openapi.ui.ComboBox;
 import com.intellij.ui.JBIntSpinner;
 import com.intellij.ui.SimpleListCellRenderer;
+import com.intellij.ui.TitledSeparator;
 import com.intellij.ui.components.JBCheckBox;
 import com.intellij.ui.components.JBLabel;
 import com.intellij.util.ui.FormBuilder;
+import com.intellij.util.ui.JBUI;
 import com.intellij.util.ui.UIUtil;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NonNls;
@@ -18,6 +20,7 @@ import stau.metro.i18n.MetroBundle;
 import stau.metro.i18n.PluginLanguage;
 
 import javax.swing.*;
+import java.awt.BorderLayout;
 
 /**
  * Settings | Tools | Stau Metro.
@@ -28,6 +31,9 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
     private @Nullable JBCheckBox includeGeneratedCodeBox;
     private @Nullable JBCheckBox saveHistoryBox;
     private @Nullable JBIntSpinner historyLimitSpinner;
+    private @Nullable JBCheckBox kotlinScriptsBox;
+    private @Nullable JBCheckBox gradleScriptsBox;
+    private @Nullable JBCheckBox otherKotlinPlatformsBox;
 
     @Override
     public @NotNull @NonNls String getId() {
@@ -56,6 +62,17 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
                 StauMetroConfig.MIN_HISTORY_LIMIT, StauMetroConfig.MAX_HISTORY_LIMIT);
         final JBIntSpinner limit = historyLimitSpinner;
         saveHistoryBox.addItemListener(event -> limit.setEnabled(((JBCheckBox) event.getItem()).isSelected()));
+        kotlinScriptsBox = new JBCheckBox(MetroBundle.message("settings.measure.kotlin.scripts"));
+        gradleScriptsBox = new JBCheckBox(MetroBundle.message("settings.measure.gradle.scripts"));
+        otherKotlinPlatformsBox = new JBCheckBox(MetroBundle.message("settings.measure.other.kotlin.platforms"));
+        // the Gradle scripts are scripts: without them, the option does nothing
+        final JBCheckBox scripts = kotlinScriptsBox;
+        final JBCheckBox gradle = gradleScriptsBox;
+        scripts.addItemListener(event -> gradle.setEnabled(scripts.isSelected()));
+        gradle.setEnabled(false);
+        final JPanel indentedGradle = new JPanel(new BorderLayout());
+        indentedGradle.setBorder(JBUI.Borders.emptyLeft(UIUtil.getCheckBoxTextHorizontalOffset(scripts)));
+        indentedGradle.add(gradle, BorderLayout.CENTER);
         return FormBuilder.createFormBuilder()
                 .addLabeledComponent(MetroBundle.message("settings.language"), languageCombo)
                 .addComponentToRightColumn(new JBLabel(MetroBundle.message("settings.language.note"),
@@ -66,6 +83,12 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
                 .addComponent(saveHistoryBox)
                 .addLabeledComponent(MetroBundle.message("settings.history.limit"), historyLimitSpinner)
                 .addComponent(new JBLabel(MetroBundle.message("settings.history.note"),
+                        UIUtil.ComponentStyle.SMALL, UIUtil.FontColor.BRIGHTER))
+                .addComponent(new TitledSeparator(MetroBundle.message("settings.kotlin")))
+                .addComponent(kotlinScriptsBox)
+                .addComponent(indentedGradle)
+                .addComponent(otherKotlinPlatformsBox)
+                .addComponent(new JBLabel(MetroBundle.message("settings.measure.kotlin.note"),
                         UIUtil.ComponentStyle.SMALL, UIUtil.FontColor.BRIGHTER))
                 .addComponentFillVertically(new JPanel(), 0)
                 .getPanel();
@@ -86,7 +109,15 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
                 || (includeGeneratedCodeBox != null
                 && includeGeneratedCodeBox.isSelected() != config.isIncludeGeneratedCode())
                 || (saveHistoryBox != null && saveHistoryBox.isSelected() != config.isSaveHistory())
-                || (historyLimitSpinner != null && historyLimitSpinner.getNumber() != config.getHistoryLimit());
+                || (historyLimitSpinner != null && historyLimitSpinner.getNumber() != config.getHistoryLimit())
+                || isKotlinModified(config);
+    }
+
+    private boolean isKotlinModified(StauMetroConfig config) {
+        return kotlinScriptsBox != null && kotlinScriptsBox.isSelected() != config.isMeasureKotlinScripts()
+                || gradleScriptsBox != null && gradleScriptsBox.isSelected() != config.isMeasureGradleScripts()
+                || otherKotlinPlatformsBox != null
+                && otherKotlinPlatformsBox.isSelected() != config.isMeasureOtherKotlinPlatforms();
     }
 
     @Override
@@ -101,13 +132,24 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
         if (historyLimitSpinner != null) {
             config.setHistoryLimit(historyLimitSpinner.getNumber());
         }
+        boolean restart = isKotlinModified(config);
+        if (kotlinScriptsBox != null) {
+            config.setMeasureKotlinScripts(kotlinScriptsBox.isSelected());
+        }
+        if (gradleScriptsBox != null) {
+            config.setMeasureGradleScripts(gradleScriptsBox.isSelected());
+        }
+        if (otherKotlinPlatformsBox != null) {
+            config.setMeasureOtherKotlinPlatforms(otherKotlinPlatformsBox.isSelected());
+        }
         if (languageCombo != null) {
-            final boolean changed = languageCombo.getItem() != config.getLanguage();
+            // the hints and the problems in the editor are texts of the plugin
+            restart |= languageCombo.getItem() != config.getLanguage();
             config.setLanguage(languageCombo.getItem());
-            if (changed) {
-                // the hints and the problems in the editor are texts of the plugin
-                EditorRefresh.restartHighlighting();
-            }
+        }
+        if (restart) {
+            // and the Kotlin files that the editor measures follow the options of Kotlin
+            EditorRefresh.restartHighlighting();
         }
     }
 
@@ -127,6 +169,16 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
             historyLimitSpinner.setNumber(config.getHistoryLimit());
             historyLimitSpinner.setEnabled(config.isSaveHistory());
         }
+        if (kotlinScriptsBox != null) {
+            kotlinScriptsBox.setSelected(config.isMeasureKotlinScripts());
+        }
+        if (gradleScriptsBox != null) {
+            gradleScriptsBox.setSelected(config.isMeasureGradleScripts());
+            gradleScriptsBox.setEnabled(config.isMeasureKotlinScripts());
+        }
+        if (otherKotlinPlatformsBox != null) {
+            otherKotlinPlatformsBox.setSelected(config.isMeasureOtherKotlinPlatforms());
+        }
     }
 
     @Override
@@ -135,6 +187,9 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
         includeGeneratedCodeBox = null;
         saveHistoryBox = null;
         historyLimitSpinner = null;
+        kotlinScriptsBox = null;
+        gradleScriptsBox = null;
+        otherKotlinPlatformsBox = null;
     }
 
     @TestOnly

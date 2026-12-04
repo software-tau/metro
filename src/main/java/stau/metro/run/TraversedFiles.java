@@ -15,6 +15,7 @@ import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiManager;
 import com.intellij.psi.search.SearchScope;
 import org.jetbrains.annotations.NotNull;
+import stau.metro.core.LanguageSupport;
 import stau.metro.settings.StauMetroConfig;
 
 import java.util.ArrayList;
@@ -29,18 +30,24 @@ import java.util.Set;
 /// each call). [AnalysisScope#accept] already leaves out the files the platform takes for generated sources (those
 /// under a generated source root, mostly), so a traversal that should include them lists them apart, with
 /// [#generatedFilesLeftOutByTheScope].
+///
+/// [AnalysisScope#accept] also leaves out the files that the IDE does not analyse in batch ([ProblemHighlightFilter]);
+/// a language support may still measure some of them ([LanguageSupport#measuresUnanalysed]: a Kotlin script without
+/// a script configuration, when the settings measure scripts), which [#list] adds
+/// ([LanguageSupport#unanalysedFiles]).
 public final class TraversedFiles {
 
     private TraversedFiles() {
     }
 
     /// The files that a run over the scope visits: those of the scope that [#isTraversable] accepts, plus the generated
-    /// sources that [#generatedFilesLeftOutByTheScope] adds and [#isTraversable] accepts, each once and in the order of
-    /// the scope. It traverses the scope, which commits the documents and parses each file, so a run calls it once
-    /// and shares the list. The files are only listed, not processed: the platform visits each file in a read action
-    /// that it cancels and starts again when a write action comes, so a pass that had processed the file would see it
-    /// twice. It takes its own read actions, so it must not be called inside one, and it checks for cancellation at
-    /// each file.
+    /// sources that [#generatedFilesLeftOutByTheScope] adds and the files that the language supports measure although
+    /// the IDE does not analyse them ([LanguageSupport#unanalysedFiles]), if [#isTraversable] accepts them, each once
+    /// and in the order of the scope. It traverses the scope, which commits the documents and parses each file, so a
+    /// run calls it once and shares the list. The files are only listed, not processed: the platform visits each file
+    /// in a read action that it cancels and starts again when a write action comes, so a pass that had processed the
+    /// file would see it twice. It takes its own read actions, so it must not be called inside one, and it checks for
+    /// cancellation at each file.
     ///
     /// @param scope the scope of the run
     public static @NotNull List<VirtualFile> list(@NotNull AnalysisScope scope) {
@@ -62,7 +69,24 @@ public final class TraversedFiles {
                 files.add(generated);
             }
         }
+        for (VirtualFile unanalysed : SmartReadAction.compute(project, () -> unanalysedFiles(scope))) {
+            ProgressManager.checkCanceled();
+            if (!files.contains(unanalysed)
+                    && SmartReadAction.compute(project, () -> isTraversableFile(project, unanalysed))) {
+                files.add(unanalysed);
+            }
+        }
         return new ArrayList<>(files);
+    }
+
+    // The files of the scope that a language support measures although the IDE does not analyse them
+    private static List<VirtualFile> unanalysedFiles(AnalysisScope scope) {
+        final Set<VirtualFile> files = new LinkedHashSet<>();
+        final SearchScope searchScope = searchScopeOf(scope);
+        for (LanguageSupport support : LanguageSupport.EXTENSION_POINT_NAME.getExtensionList()) {
+            files.addAll(support.unanalysedFiles(scope.getProject(), searchScope));
+        }
+        return List.copyOf(files);
     }
 
     private static boolean isTraversableFile(@NotNull Project project, @NotNull VirtualFile virtualFile) {
@@ -72,7 +96,8 @@ public final class TraversedFiles {
 
     /// Whether the main traversal of a run visits this file, leaving its scope aside: a source file (not compiled,
     /// not binary), in the content of the project and not excluded, accepted by [ProblemHighlightFilter] (so not a
-    /// Java file outside the Java source roots, such as one under a resource root), and not generated code
+    /// Java file outside the Java source roots, such as one under a resource root) or measured by a language support
+    /// although the IDE does not analyse it ([LanguageSupport#measuresUnanalysed]), and not generated code
     /// ([GeneratedCode#isGenerated]) unless the settings include it. A file without a virtual file (an in-memory one)
     /// is not traversable.
     ///
@@ -87,8 +112,17 @@ public final class TraversedFiles {
         }
         final ProjectFileIndex fileIndex = ProjectFileIndex.getInstance(file.getProject());
         return !fileIndex.isExcluded(virtualFile) && fileIndex.isInContent(virtualFile)
-                && ProblemHighlightFilter.shouldProcessFileInBatch(file)
+                && (ProblemHighlightFilter.shouldProcessFileInBatch(file) || isMeasuredUnanalysed(file))
                 && (includesGeneratedCode() || !GeneratedCode.isGenerated(file));
+    }
+
+    private static boolean isMeasuredUnanalysed(PsiFile file) {
+        for (LanguageSupport support : LanguageSupport.EXTENSION_POINT_NAME.getExtensionList()) {
+            if (support.measuresUnanalysed(file)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /// The files of the scope under the source roots that the platform takes for generated, which

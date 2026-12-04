@@ -9,6 +9,7 @@ import stau.metro.catalog.MetricCatalog;
 import stau.metro.catalog.MetricConcept;
 import stau.metro.catalog.MetricTypeTexts;
 import stau.metro.catalog.Reference;
+import stau.metro.core.LanguageSupport;
 import stau.metro.core.Metric;
 import stau.metro.i18n.LevelNames;
 import stau.metro.i18n.MetricHelpBundle;
@@ -74,6 +75,7 @@ public final class MetricHelpRenderer {
             html.append("<p><i>").append(concept.summary()).append("</i></p>");
         }
         appendSection(html, "help.section.what", concept.description());
+        appendLanguageNotes(html, metric);
         appendSection(html, "help.section.why", concept.purpose());
         appendSection(html, "help.section.interpret", concept.interpretation());
         final String thresholds = ThresholdTexts.directionAndThresholds(metric, concept,
@@ -141,6 +143,17 @@ public final class MetricHelpRenderer {
                 .sorted()
                 .map(LevelNames::shortName)
                 .toList();
+    }
+
+    // What the language supports say of the metric (the Kotlin files without the classes that Java sees), after what
+    // it measures
+    private static void appendLanguageNotes(StringBuilder html, Metric metric) {
+        for (LanguageSupport support : LanguageSupport.EXTENSION_POINT_NAME.getExtensionList()) {
+            final String note = support.helpNote(metric);
+            if (note != null) {
+                html.append("<p>").append(note).append("</p>");
+            }
+        }
     }
 
     private static void appendLine(StringBuilder html, @Nullable String bundleText) {

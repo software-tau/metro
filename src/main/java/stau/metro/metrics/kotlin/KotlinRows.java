@@ -6,6 +6,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.kotlin.lexer.KtTokens;
 import org.jetbrains.kotlin.psi.KtAnonymousInitializer;
+import org.jetbrains.kotlin.psi.KtBlockExpression;
 import org.jetbrains.kotlin.psi.KtClass;
 import org.jetbrains.kotlin.psi.KtClassBody;
 import org.jetbrains.kotlin.psi.KtClassOrObject;
@@ -19,6 +20,8 @@ import org.jetbrains.kotlin.psi.KtObjectDeclaration;
 import org.jetbrains.kotlin.psi.KtPrimaryConstructor;
 import org.jetbrains.kotlin.psi.KtProperty;
 import org.jetbrains.kotlin.psi.KtPropertyAccessor;
+import org.jetbrains.kotlin.psi.KtScript;
+import org.jetbrains.kotlin.psi.KtScriptInitializer;
 import org.jetbrains.kotlin.psi.KtSecondaryConstructor;
 import org.jetbrains.kotlin.psi.KtSuperTypeCallEntry;
 import org.jetbrains.kotlin.psi.KtSuperTypeListEntry;
@@ -56,6 +59,11 @@ import java.util.Map;
 ///   sees for them (`p.UtilsKt`), whose declaration is the file itself. Its methods are the method rows of the file
 ///   that no class row holds ([#fileClassMethodsOf]).
 ///
+/// A script (`.kts`) is a file whose top-level declarations are those of its body ([#declarationsOf]): its functions,
+/// properties and classes, and its statements, which are the code of the class that Java sees for the script
+/// (`Build_gradle`), as the top-level functions and properties are; so a script with any of them has the file class
+/// row, and its classes are nested in that class (see `docs/plans/2026-12-04-kotlin-multiplatform.md`).
+///
 /// The walk goes through the declarations of the file and of the class bodies, and through their initialization code
 /// to find the object expressions and local classes, never into the code of a function; it uses a stack, and walking
 /// visitors for the initialization code, instead of recursion. A class declared in the body of an enum entry is like
@@ -91,7 +99,7 @@ final class KotlinRows {
         final Map<KtClassOrObject, Unnamed> unnamed = new HashMap<>();
         // the declarations of the file, of the classes with a row and of their enum entries, the innermost on top
         final Deque<Container> stack = new ArrayDeque<>();
-        stack.push(new Container(file, file.getDeclarations().iterator(), false));
+        stack.push(new Container(file, declarationsOf(file).iterator(), false));
         while (!stack.isEmpty()) {
             final Container container = stack.peek();
             if (!container.declarations.hasNext()) {
@@ -119,7 +127,7 @@ final class KotlinRows {
         // a class is added when its iterator is popped, after the classes nested in it
         final Deque<Iterator<KtDeclaration>> stack = new ArrayDeque<>();
         final Deque<KtClassOrObject> owners = new ArrayDeque<>();
-        stack.push(file.getDeclarations().iterator());
+        stack.push(declarationsOf(file).iterator());
         while (!stack.isEmpty()) {
             final Iterator<KtDeclaration> declarations = stack.peek();
             if (!declarations.hasNext()) {
@@ -170,21 +178,36 @@ final class KotlinRows {
     }
 
     /// Whether the file has a file class row: it declares a top-level function or property, so that Java sees a class
-    /// for them (`p.UtilsKt`, or the name of `@file:JvmName`). The same test gives the file class its node of the
-    /// dependency graph ([KotlinGraph#nodes]).
+    /// for them (`p.UtilsKt`, or the name of `@file:JvmName`); a script, also a statement. The same test gives the
+    /// file class its node of the dependency graph ([KotlinGraph#nodes]).
     static boolean hasFileClassRow(@NotNull KtFile file) {
         return !topLevelCode(file).isEmpty();
     }
 
-    /// The top-level functions and properties of the file, in document order: the code of its file class.
+    /// The top-level functions and properties of the file, and the statements of a script, in document order: the
+    /// code of its file class.
     static @NotNull List<KtDeclaration> topLevelCode(@NotNull KtFile file) {
         final List<KtDeclaration> code = new ArrayList<>();
-        for (final KtDeclaration declaration : file.getDeclarations()) {
-            if (declaration instanceof KtNamedFunction || declaration instanceof KtProperty) {
+        for (final KtDeclaration declaration : declarationsOf(file)) {
+            if (declaration instanceof KtNamedFunction || declaration instanceof KtProperty
+                    || declaration instanceof KtScriptInitializer) {
                 code.add(declaration);
             }
         }
         return code;
+    }
+
+    /// The top-level declarations of the file, in document order: those of the file, or, for a script, those of its
+    /// body, the statements included (each a `KtScriptInitializer`).
+    static @NotNull List<KtDeclaration> declarationsOf(@NotNull KtFile file) {
+        final KtScript script = file.getScript();
+        return script == null ? file.getDeclarations() : script.getDeclarations();
+    }
+
+    /// Whether the element holds the top-level declarations of a file: the file, or the body of a script.
+    static boolean isTopLevelContainer(@Nullable PsiElement element) {
+        return element instanceof KtFile
+                || element instanceof KtBlockExpression && element.getParent() instanceof KtScript;
     }
 
     /// The declarations with a method row whose code is that of the file class, in document order: those it declares
@@ -194,7 +217,7 @@ final class KotlinRows {
     static @NotNull List<KtDeclaration> fileClassMethodsOf(@NotNull KtFile file) {
         final List<KtDeclaration> methods = new ArrayList<>();
         final Map<KtClassOrObject, Unnamed> unnamed = new HashMap<>();
-        final Container container = new Container(file, file.getDeclarations().iterator(), false);
+        final Container container = new Container(file, declarationsOf(file).iterator(), false);
         while (container.declarations.hasNext()) {
             final KtDeclaration declaration = container.declarations.next();
             if (!(declaration instanceof KtClassOrObject)) {

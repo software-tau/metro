@@ -77,6 +77,18 @@ public final class StauMetroConfig implements PersistentStateComponent<StauMetro
     /// How many runs the history of a project keeps; the oldest go first.
     public int historyLimit = DEFAULT_HISTORY_LIMIT;
 
+    /// Whether a run measures Kotlin scripts (`.kts`) too, but for the Gradle ones, which [#measureGradleScripts]
+    /// adds. Off by default. Saved after the older options, so that a file saved before keeps its order.
+    public boolean measureKotlinScripts = false;
+
+    /// Whether, with [#measureKotlinScripts] on, a run also measures the Gradle scripts (`*.gradle.kts`, such as
+    /// `build.gradle.kts` and `settings.gradle.kts`). Off by default, and nothing without the scripts.
+    public boolean measureGradleScripts = false;
+
+    /// Whether a run measures the Kotlin of the modules of platforms other than the JVM too: the `commonMain`,
+    /// `jsMain`, `wasmJsMain`, `iosMain`, `nativeMain`... source sets of a multiplatform project. Off by default.
+    public boolean measureOtherKotlinPlatforms = false;
+
     public static StauMetroConfig getInstance() {
         return ApplicationManager.getApplication().getService(StauMetroConfig.class);
     }
@@ -197,6 +209,43 @@ public final class StauMetroConfig implements PersistentStateComponent<StauMetro
         return Math.max(MIN_HISTORY_LIMIT, Math.min(MAX_HISTORY_LIMIT, limit));
     }
 
+    public boolean isMeasureKotlinScripts() {
+        synchronized (LOCK) {
+            return measureKotlinScripts;
+        }
+    }
+
+    public void setMeasureKotlinScripts(boolean measureKotlinScripts) {
+        synchronized (LOCK) {
+            this.measureKotlinScripts = measureKotlinScripts;
+        }
+    }
+
+    /// The option as saved: a run measures the Gradle scripts only if [#isMeasureKotlinScripts] too.
+    public boolean isMeasureGradleScripts() {
+        synchronized (LOCK) {
+            return measureGradleScripts;
+        }
+    }
+
+    public void setMeasureGradleScripts(boolean measureGradleScripts) {
+        synchronized (LOCK) {
+            this.measureGradleScripts = measureGradleScripts;
+        }
+    }
+
+    public boolean isMeasureOtherKotlinPlatforms() {
+        synchronized (LOCK) {
+            return measureOtherKotlinPlatforms;
+        }
+    }
+
+    public void setMeasureOtherKotlinPlatforms(boolean measureOtherKotlinPlatforms) {
+        synchronized (LOCK) {
+            this.measureOtherKotlinPlatforms = measureOtherKotlinPlatforms;
+        }
+    }
+
     @NotNull
     public PluginLanguage getLanguage() {
         return language;
@@ -290,6 +339,9 @@ public final class StauMetroConfig implements PersistentStateComponent<StauMetro
         csvSeparator = state.csvSeparator != null ? state.csvSeparator : CsvOptions.DEFAULT.separator();
         csvBom = state.csvBom;
         csvMetricIds = state.csvMetricIds;
+        measureKotlinScripts = state.measureKotlinScripts;
+        measureGradleScripts = state.measureGradleScripts;
+        measureOtherKotlinPlatforms = state.measureOtherKotlinPlatforms;
         if (state != this) {
             displaySpecifications.clear();
             state.displaySpecifications.forEach((name, layout) -> displaySpecifications.put(name, layout.copy()));

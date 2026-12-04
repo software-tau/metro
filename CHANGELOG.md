@@ -53,6 +53,19 @@
   plugin ZIPs.
 - **Measure generated code** in **Settings | Tools | Stau Metro**, off by default, includes generated code in the
   metrics.
+- **Measure Kotlin scripts (.kts)**, **Include Gradle scripts (.gradle.kts)** and **Measure Kotlin of other platforms
+  (common, JS, Wasm, native)** in **Settings | Tools | Stau Metro**, all off by default; with them off a run is as
+  before. With them a run also measures the Kotlin scripts, the Gradle ones only when asked, and the Kotlin of the
+  source sets of a multiplatform project other than the JVM (`commonMain`, `jsMain`, `wasmJsMain`, `iosMain`,
+  `nativeMain`...). A script is measured as the class that Java sees for it (`p.Tool` for `p/tool.kts`, `Build_gradle`
+  for `build.gradle.kts`): its functions, properties and statements make its class row, and its classes are nested in
+  it (`Build_gradle.C`). A declaration of several source sets, such as an `expect` class and its `actual` ones, has a
+  row for each, named with its source set (`p.Platform [shared.commonMain]`). Java sees no classes for those files, so
+  the metrics computed on those classes (coupling and dependencies, inheritance, operations, times called, access to
+  foreign data, tests, abstractness, the MOOD factors...) have no value for them and add nothing to the packages, the
+  modules and the project, as the help of each says. A script is measured even when the IDE has no configuration for it
+  (a Gradle script before the sync), but then what it refers to may not resolve, and the metrics that follow the
+  references (calls, response...) count less. The Kotlin file and line counts count a script when it is measured.
 - The Stau Metro tool window is there from the start in a project with Java or Kotlin sources, with an empty state
   that says what the plugin does and links to **Calculate Metrics...**; it no longer waits for the first calculation.
 - **Calculate Metrics...** is also in the context menu of the Project view, over the files and folders to measure.

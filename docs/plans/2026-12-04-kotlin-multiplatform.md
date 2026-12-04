@@ -91,12 +91,16 @@ Two `build.gradle.kts` of two modules have the same key and are qualified with t
 
 ## Tests
 
-- `KotlinFilesTest`: which files are measured with each option, and which have the Java view.
-- `KotlinScriptsTest`: the rows, keys and values of a `.kts` and a `.gradle.kts`, the facade row, and the traversal of a
-  script that the IDE does not analyse.
-- `KotlinMultiplatformTest`: a simulated multiplatform project (`shared.commonMain` common, `shared.jvmMain` JVM,
-  `shared.iosMain` native); with the option off nothing of the other platforms has a row; with it on `commonMain` and
-  `iosMain` rows are told apart from `jvmMain` by their source set; the same code in a JVM and a common module gives
-  the same values for every metric that does not need the Java view and none for every metric that does, without
+- `KotlinLanguageSupportTest`: which files are measured with each option, which have the Java view, which scripts are
+  listed for the traversal, and which metrics get the note in their help.
+- `KotlinScriptsTest`: the rows, keys and values of a `.kts` and a `.gradle.kts`, the file class row, the Kotlin file
+  counts, the traversal of a script that the IDE does not analyse, and a run of every metric over scripts without
+  failures and without values of the Java view for them.
+- `KotlinMultiplatformTest`: a simulated multiplatform project (`shared.commonMain` common, `shared.iosMain` native and
+  the test module, of the JVM, as `shared.jvmMain`); with the option off nothing of the other platforms has a row;
+  with it on the `commonMain` and `iosMain` rows are told apart from those of the JVM by their source set; the same
+  code in a JVM and a common module gives the same values for every metric that does not need the Java view and none
+  for every metric that does (but the zero of the project and module rows, which exist whatever they hold), without
   failures.
-- Settings: the state with the new options and the configurable.
+- Settings: the state with the new options (`StauMetroConfigStateTest`) and the configurable, with the Gradle option
+  enabled only with the scripts (`StauMetroConfigurableTest`); the help note (`MetricHelpRendererTest`).

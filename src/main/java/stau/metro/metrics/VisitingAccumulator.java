@@ -27,7 +27,7 @@ import java.util.Optional;
 ///
 /// An accumulator with rows ([#tally] is not `null`) hands a file of a [LanguageSupport] that has a [RowContribution]
 /// for its metric to that contribution instead of its visitor; without one, the file goes to the visitor as above, or,
-/// for a Java visitor, to [#processSupportFile].
+/// for a Java visitor, to [#processSupportFile] if Java sees its classes ([LanguageSupport#hasJavaView]).
 ///
 /// **State.** Whatever a subclass gathers across the files of the run lives in parts created from [#staging] (a
 /// [StagedCount], a [StagedSet], a [CountsByKey]), never in plain fields, so that a step that a write action
@@ -61,7 +61,8 @@ public abstract class VisitingAccumulator implements RunAccumulator {
 
     /// Visits the file with the visitor of the accumulator, if [#acceptsFile] accepts it and the visitor can visit
     /// it: a Java visitor visits only Java files. A file of a language support with a contribution for the metric
-    /// goes to that contribution instead, if the accumulator has rows ([#tally]).
+    /// goes to that contribution instead, if the accumulator has rows ([#tally]); one without, to
+    /// [#processSupportFile] for a Java visitor, unless Java does not see its classes.
     @Override
     public final void processFile(@NotNull PsiFile file) {
         if (!acceptsFile(file)) {
@@ -79,7 +80,9 @@ public abstract class VisitingAccumulator implements RunAccumulator {
                 }
             }
             if (visitor() instanceof JavaElementVisitor) {
-                processSupportFile(file, support);
+                if (support.hasJavaView(file)) {
+                    processSupportFile(file, support);
+                }
                 return;
             }
         }
@@ -92,7 +95,9 @@ public abstract class VisitingAccumulator implements RunAccumulator {
 
     /// Called instead of the visitor for a file that a language support handles and that has no row contribution for
     /// the metric; nothing by default. `support` is the one that handles the file. Only an accumulator with a Java
-    /// visitor gets it: that visitor would not visit the file, while any other visitor still visits it as before.
+    /// visitor gets it: that visitor would not visit the file, while any other visitor still visits it as before. A
+    /// file whose classes Java does not see ([LanguageSupport#hasJavaView]) never gets here: what a Java accumulator
+    /// does with a file of another language is to take the classes of its graph.
     protected void processSupportFile(@NotNull PsiFile file, @NotNull LanguageSupport support) {
     }
 

@@ -20,6 +20,7 @@ import org.jetbrains.kotlin.psi.KtObjectDeclaration;
 import org.jetbrains.kotlin.psi.KtParameter;
 import org.jetbrains.kotlin.psi.KtProperty;
 import org.jetbrains.kotlin.psi.KtPropertyAccessor;
+import org.jetbrains.kotlin.psi.KtScript;
 import org.jetbrains.kotlin.psi.KtStringTemplateExpression;
 import org.jetbrains.kotlin.psi.KtTypeReference;
 
@@ -50,6 +51,10 @@ import java.util.StringJoiner;
 /// multifile class keep their own keys. Names lose their backticks. Two method rows of a file with the same key get
 /// `#2`, `#3`... in document order.
 ///
+/// A script (`.kts`) has the keys of the class that Java sees for it, named after the file (`KtScript.getFqName()`:
+/// `Build_gradle` for `build.gradle.kts`, `p.Tool` for `p/tool.kts`): its file class row is `p.Tool`, its functions
+/// `p.Tool.f()` and its classes, nested in that class, `p.Tool.C`.
+///
 /// A key names no module or source root, so two files with the same package and name (`p/Extensions.kt` in two
 /// modules, `p/Platform.kt` in two source sets) give their namesake declarations the same key. The run tells them
 /// apart, as it does for Java: it files each under the key qualified with where it is declared
@@ -60,8 +65,9 @@ final class KotlinKeys {
     private KotlinKeys() {
     }
 
-    /// The qualified name of the class: its package and the names of the classes that contain it. A companion object
-    /// without a name is `Companion`, an enum entry is named after the entry.
+    /// The qualified name of the class: its package and the names of the classes that contain it, and of the script
+    /// whose body declares the outermost one, if any. A companion object without a name is `Companion`, an enum entry
+    /// is named after the entry.
     static @NotNull String ofClass(@NotNull KtClassOrObject aClass) {
         final StringBuilder key = new StringBuilder(name(aClass));
         PsiElement parent = aClass.getParent();
@@ -69,13 +75,20 @@ final class KotlinKeys {
             key.insert(0, name(owner) + '.');
             parent = owner.getParent();
         }
+        if (parent != null && parent.getParent() instanceof KtScript script && KotlinRows.isTopLevelContainer(parent)) {
+            return script.getFqName().asString() + '.' + key;
+        }
         return qualified(aClass.getContainingKtFile(), key.toString());
     }
 
     /// The key of the file class row of the file: the qualified name of its facade class, read from the file without
     /// resolving anything (`JvmFileClassUtil.getFileClassInfoNoResolve`), which applies `@file:JvmName` and
-    /// `@file:JvmMultifileClass`.
+    /// `@file:JvmMultifileClass`; for a script, the name of its class.
     static @NotNull String ofFileClass(@NotNull KtFile file) {
+        final KtScript script = file.getScript();
+        if (script != null) {
+            return script.getFqName().asString();
+        }
         return JvmFileClassUtil.getFileClassInfoNoResolve(file).getFacadeClassFqName().asString();
     }
 
@@ -210,8 +223,9 @@ final class KotlinKeys {
         return text.toString();
     }
 
-    // The key of the class whose body declares it, or the file class for a declaration of the file; for a member of
-    // an object expression or a local class, the key of the code that holds it with its number
+    // The key of the class whose body declares it, or the file class for a declaration of the file (of the body of a
+    // script); for a member of an object expression or a local class, the key of the code that holds it with its
+    // number
     private static String containerOf(KtDeclaration declaration, Map<KtClassOrObject, KotlinRows.Unnamed> unnamed) {
         if (declaration.getParent() instanceof KtClassBody body && body.getParent() instanceof KtClassOrObject owner) {
             final KotlinRows.Unnamed number = unnamed.get(owner);
@@ -226,8 +240,10 @@ final class KotlinKeys {
         return fileClassKey(declaration.getContainingKtFile());
     }
 
+    // That of the file class without `@file:JvmName`; the class of a script
     private static String fileClassKey(KtFile file) {
-        return qualified(file, fileClass(file));
+        final KtScript script = file.getScript();
+        return script != null ? script.getFqName().asString() : qualified(file, fileClass(file));
     }
 
     // `p/my-utils.kt` gives `My_utilsKt`: without `.kt`, the first letter in upper case, every character that is not

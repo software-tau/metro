@@ -250,7 +250,7 @@ final class KotlinContributions {
         for (final KtClassOrObject aClass : KotlinRows.classes(file)) {
             methods.addAll(KotlinComments.documentableMethods(aClass));
         }
-        for (final KtDeclaration declaration : file.getDeclarations()) {
+        for (final KtDeclaration declaration : KotlinRows.declarationsOf(file)) {
             if (declaration instanceof KtNamedFunction function && function.getName() != null) {
                 methods.add(declaration);
             }
@@ -264,7 +264,7 @@ final class KotlinContributions {
         for (final KtClassOrObject aClass : KotlinRows.classes(file)) {
             fields.addAll(KotlinComments.documentableFields(aClass));
         }
-        for (final KtDeclaration declaration : file.getDeclarations()) {
+        for (final KtDeclaration declaration : KotlinRows.declarationsOf(file)) {
             if (declaration instanceof KtProperty) {
                 fields.add(declaration);
             }
@@ -272,8 +272,8 @@ final class KotlinContributions {
         return fields;
     }
 
-    // A method of the kind of the rows (see KotlinRows#isMethodKind) declared in the file or in the body of a class,
-    // object or enum entry; not a local function
+    // A method of the kind of the rows (see KotlinRows#isMethodKind) declared in the file (in the body of a script) or
+    // in the body of a class, object or enum entry; not a local function
     private static boolean isMethod(PsiElement element) {
         return switch (element) {
             case KtNamedFunction function -> isMember(function.getParent());
@@ -284,7 +284,7 @@ final class KotlinContributions {
     }
 
     private static boolean isMember(PsiElement container) {
-        return container instanceof KtFile || container instanceof KtClassBody;
+        return KotlinRows.isTopLevelContainer(container) || container instanceof KtClassBody;
     }
 
     // A function without a name that is not a declaration of the file or of a class: `fun(x: Int) { }`

@@ -1,18 +1,20 @@
 package stau.metro.metrics.kotlin;
 
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiMember;
 import com.intellij.psi.PsiMethod;
+import com.intellij.psi.search.FilenameIndex;
+import com.intellij.psi.search.GlobalSearchScope;
+import com.intellij.psi.search.LocalSearchScope;
+import com.intellij.psi.search.SearchScope;
 import com.intellij.psi.util.PsiTreeUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.jetbrains.kotlin.analysis.api.projectStructure.KaModule;
-import org.jetbrains.kotlin.analysis.api.projectStructure.KaModuleProvider;
 import org.jetbrains.kotlin.idea.KotlinFileType;
-import org.jetbrains.kotlin.platform.jvm.JvmPlatformKt;
 import org.jetbrains.kotlin.psi.KtDeclaration;
 import org.jetbrains.kotlin.psi.KtElement;
 import org.jetbrains.kotlin.psi.KtFile;
@@ -22,16 +24,25 @@ import stau.metro.core.LanguageMeasure;
 import stau.metro.core.LanguageSupport;
 import stau.metro.core.Metric;
 import stau.metro.core.RowContribution;
+import stau.metro.i18n.MetricHelpBundle;
+import stau.metro.settings.StauMetroConfig;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 
-/// The Kotlin of the JVM: a `KtFile` that is not a script and whose platform is the JVM. Code of another platform
-/// (common, JS, native) has no rows, since every platform of a multiplatform project has its own `actual class C`
-/// with the same key. Two files of the JVM may still declare the same key (the same file in two modules, or in two
-/// JVM source sets of a multiplatform project): the run gives each declaration a row of its own, qualified with its
-/// module and, when that is not enough, its source root ([stau.metro.run.RowKeys]).
+/// Kotlin: a `KtFile` that is not a script and whose platform is the JVM, and, when the settings ask for them, the
+/// scripts and the files of the other platforms of a multiplatform project ([KotlinFiles]). Two files may declare the
+/// same key (the same file in two modules, the `expect class C` of `commonMain` and the `actual class C` of `jvmMain`
+/// and `iosMain`): the run gives each declaration a row of its own, qualified with its module (the source set, in a
+/// project imported from Gradle) and, when that is not enough, its source root ([stau.metro.run.RowKeys]).
+///
+/// Only the files of the JVM that are not scripts have the classes that Java sees ([#hasJavaView]); the metrics
+/// computed on them ([KotlinJavaView]) leave the others out.
 public final class KotlinLanguageSupport implements LanguageSupport {
+
+    /// The extension of a Kotlin script.
+    private static final String SCRIPT_EXTENSION = "kts";
 
     /// A file of the Kotlin file type: any other file is no `KtFile`.
     @Override
@@ -39,31 +50,76 @@ public final class KotlinLanguageSupport implements LanguageSupport {
         return file.getFileType() == KotlinFileType.INSTANCE;
     }
 
+    /// A Kotlin file that the run measures ([KotlinFiles#isMeasured]): of the JVM, or a script or a file of another
+    /// platform that the settings include.
     @Override
     public boolean handles(@NotNull PsiFile file) {
-        return file instanceof KtFile ktFile && !ktFile.isScript()
-                && isJvm(ktFile);
+        return KotlinFiles.isMeasured(file);
     }
 
-    /// Whether the Analysis API puts the file in a module of the JVM platform: the target platform of its `KaModule`.
-    private static boolean isJvm(@NotNull KtFile file) {
-        final KaModule module = KaModuleProvider.Companion.getModule(file.getProject(), file, null);
-        return JvmPlatformKt.isJvm(module.getTargetPlatform());
-    }
-
+    /// The Kotlin computation of the metric; for one that needs the classes that Java sees ([KotlinJavaView#needs]),
+    /// only for the files that have them.
     @Override
     public @Nullable LanguageMeasure measure(@NotNull Metric metric) {
-        return KotlinComputations.measure(metric);
+        final LanguageMeasure measure = KotlinComputations.measure(metric);
+        return measure != null && KotlinJavaView.needs(metric) ? KotlinJavaView.measureWithJavaView(measure) : measure;
     }
 
+    /// The Kotlin contribution of the metric; for one that needs the classes that Java sees ([KotlinJavaView#needs]),
+    /// only for the files that have them.
     @Override
     public @Nullable RowContribution rowContribution(@NotNull Metric metric) {
-        return KotlinContributions.contribution(metric.getId());
+        final RowContribution contribution = KotlinContributions.contribution(metric.getId());
+        return contribution != null && KotlinJavaView.needs(metric)
+                ? KotlinJavaView.contributionWithJavaView(contribution) : contribution;
     }
 
+    /// A file without the classes that Java sees has no node, so nothing to collect: its references are not resolved.
     @Override
     public void collectDependencies(@NotNull PsiFile file, @NotNull DependencySink sink) {
-        KotlinDependencyCollector.collect((KtFile) file, sink);
+        if (KotlinFiles.hasJavaView(file)) {
+            KotlinDependencyCollector.collect((KtFile) file, sink);
+        }
+    }
+
+    /// A Kotlin source file of the JVM ([KotlinFiles#hasJavaView]); not a script nor a file of another platform.
+    @Override
+    public boolean hasJavaView(@NotNull PsiFile file) {
+        return KotlinFiles.hasJavaView(file);
+    }
+
+    /// For a metric that needs the classes that Java sees ([KotlinJavaView#needs]): that it has no value for the
+    /// scripts and the files of other platforms.
+    @Override
+    public @Nullable String helpNote(@NotNull Metric metric) {
+        return KotlinJavaView.needs(metric) ? MetricHelpBundle.message("help.kotlin.java-view") : null;
+    }
+
+    /// The `.kts` files of the scope, from the index of file names, when the settings measure scripts: those without a
+    /// script configuration are not analysed by the IDE.
+    @Override
+    public @NotNull Collection<VirtualFile> unanalysedFiles(@NotNull Project project, @NotNull SearchScope scope) {
+        if (!StauMetroConfig.getInstance().isMeasureKotlinScripts()) {
+            return List.of();
+        }
+        if (scope instanceof GlobalSearchScope global) {
+            return FilenameIndex.getAllFilesByExt(project, SCRIPT_EXTENSION, global);
+        }
+        final List<VirtualFile> files = new ArrayList<>();
+        if (scope instanceof LocalSearchScope local) {
+            for (final VirtualFile file : local.getVirtualFiles()) {
+                if (SCRIPT_EXTENSION.equals(file.getExtension())) {
+                    files.add(file);
+                }
+            }
+        }
+        return files;
+    }
+
+    /// A script that the settings measure ([KotlinFiles#isMeasuredScript]), with a script configuration or not.
+    @Override
+    public boolean measuresUnanalysed(@NotNull PsiFile file) {
+        return file instanceof KtFile ktFile && ktFile.isScript() && KotlinFiles.isMeasuredScript(ktFile);
     }
 
     /// A companion object is part of the class that declares it ([KotlinGraph#dependencyNodeOf]).

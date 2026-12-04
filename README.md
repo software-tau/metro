@@ -9,15 +9,21 @@ the Stau Metro tool window) to measure the whole project or a chosen scope.
 - Hundreds of metrics for methods, classes, interfaces, packages, modules and the project: size, complexity,
   coupling, cohesion, inheritance, documentation and more. Kotlin is measured by every metric that
   applies to it, for methods, classes, interfaces, packages, modules and the project.
-  Only Kotlin for the JVM is measured, and `.kts` scripts have no rows: a file of another platform adds nothing to
-  the results, although its lines and the file counts still count. The row of a Kotlin declaration is named as it is
-  written in Kotlin, for example `p.KKt.f()` for `fun f()` in `p/K.kt` and `p.C.m(Int)` for a member,
+  By default only Kotlin for the JVM is measured: a `.kts` script or a file of another platform adds nothing to the
+  results, although the lines and the file counts of the other platforms still count. The row of a Kotlin declaration
+  is named as it is written in Kotlin, for example `p.KKt.f()` for `fun f()` in `p/K.kt` and `p.C.m(Int)` for a member,
   `p.KKt.String.ext(Int)` for `fun String.ext(n: Int)`, `p.C.constructor(String)` for a secondary constructor,
   `p.C.twice.get()` for the accessor of `val twice`, `p.C.<init>(Int)` for the initialization of `class C(val x: Int)`
   (its primary constructor, `init` blocks and property initializers and delegates) and `p.C$1.run()` for a member of
   the first object expression of that initialization. The top-level functions and properties of `p/K.kt` also have a
   class row, `p.KKt` (or the name given by `@file:JvmName`), with their complexity, response, operations, lines and
-  coupling.
+  coupling. **Settings | Tools | Stau Metro** can also measure the Kotlin scripts (`.kts`, and apart the Gradle ones,
+  `.gradle.kts`) and the Kotlin of the other platforms of a multiplatform project (`commonMain`, `jsMain`,
+  `iosMain`...). A script is measured as the class that Java sees for it, `p.Tool` for `p/tool.kts` and
+  `Build_gradle` for `build.gradle.kts`, and a declaration of several source sets, such as an `expect` class and its
+  `actual` ones, has a row for each, named with its source set (`p.Platform [shared.commonMain]`). Java sees no classes
+  for those files, so the metrics computed on those classes (coupling, inheritance, calls, tests...) have no value for
+  them, as their help says.
 - **Only files changed since** in the scope dialog limits the scope to the files changed since a branch or a commit
   (the main branch by default), plus the changes not yet committed, to review what you are changing before opening a
   pull request. It appears when the project uses Git and the Git plugin is enabled. The package, module and project

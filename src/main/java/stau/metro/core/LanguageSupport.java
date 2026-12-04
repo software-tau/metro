@@ -1,6 +1,7 @@
 package stau.metro.core;
 
 import com.intellij.openapi.extensions.ExtensionPointName;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiElement;
@@ -8,9 +9,11 @@ import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiJavaFile;
 import com.intellij.psi.PsiMember;
 import com.intellij.psi.PsiMethod;
+import com.intellij.psi.search.SearchScope;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Collection;
 import java.util.List;
 
 /// What a language other than Java gives a run. Implementations are registered at `stau.metro.languageSupport`.
@@ -95,5 +98,33 @@ public interface LanguageSupport {
     /// its getter, or its field if it has no getter; `null` (the default) for a class of any other language.
     default @Nullable List<PsiMember> attributes(@NotNull PsiClass aClass) {
         return null;
+    }
+
+    /// Whether Java sees the classes of a file that this support handles, so that they are in the dependency graph
+    /// ([#graphClasses]) and the computations that Java does on the classes of the graph take them; `true` by
+    /// default. A file without them (a Kotlin script, a Kotlin file of a platform other than the JVM) still gets its
+    /// rows and contributions from the support, but the accumulators with a Java visitor leave it out
+    /// ([stau.metro.metrics.VisitingAccumulator]), and so does the dependency map.
+    default boolean hasJavaView(@NotNull PsiFile file) {
+        return true;
+    }
+
+    /// A note for the help of the metric about the files of this language, as trusted HTML of the help bundle in the
+    /// language of the plugin; `null` (the default) if there is nothing to say.
+    default @Nullable String helpNote(@NotNull Metric metric) {
+        return null;
+    }
+
+    /// The files of the search scope that this support measures although the IDE does not analyse them in batch
+    /// ([com.intellij.codeInsight.daemon.ProblemHighlightFilter], which `AnalysisScope` follows), for the main
+    /// traversal to add them: Kotlin scripts without a script configuration, say. Only listed: [#measuresUnanalysed]
+    /// says which are measured. None by default. Called inside a read action.
+    default @NotNull Collection<VirtualFile> unanalysedFiles(@NotNull Project project, @NotNull SearchScope scope) {
+        return List.of();
+    }
+
+    /// Whether this support measures the file although the IDE does not analyse it in batch; `false` by default.
+    default boolean measuresUnanalysed(@NotNull PsiFile file) {
+        return false;
     }
 }

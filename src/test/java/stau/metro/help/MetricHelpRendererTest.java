@@ -14,6 +14,7 @@ import stau.metro.i18n.LevelNames;
 import stau.metro.i18n.MetricHelpBundle;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.i18n.StauLocale;
+import stau.metro.metrics.classes.ClassMetrics;
 import stau.metro.metrics.methods.MethodMetrics;
 import stau.metro.profile.MetricInstance;
 import stau.metro.profile.MetricsProfile;
@@ -105,6 +106,24 @@ public class MetricHelpRendererTest extends BasePlatformTestCase {
             assertEquals("", MetricHelpRenderer.searchableText(UNKNOWN_METRIC));
             return null;
         });
+    }
+
+    // With the Kotlin plugin, the help of a metric computed on the classes that Java sees says that the Kotlin scripts
+    // and the Kotlin of other platforms have no value for it, after what it measures
+    public void testTheHelpOfAMetricOfTheJavaViewHasTheNoteOfKotlin() {
+        english(() -> {
+            final String note = MetricHelpBundle.message("help.kotlin.java-view");
+            final String coupling = MetricHelpRenderer.explanation(ClassMetrics.COUPLING_BETWEEN_OBJECTS);
+            assertTrue(coupling, coupling.contains("<p>" + note + "</p>"));
+            assertTrue(coupling, coupling.indexOf(note)
+                    < coupling.indexOf(MetricHelpBundle.message("help.section.why")));
+            final String lines = MetricHelpRenderer.explanation(MethodMetrics.LINES_OF_CODE);
+            assertFalse(lines, lines.contains(note));
+            return null;
+        });
+        final String spanish = StauLocale.withOverride(StauLocale.SPANISH,
+                () -> MetricHelpRenderer.explanation(ClassMetrics.COUPLING_BETWEEN_OBJECTS));
+        assertTrue(spanish, spanish.contains("no tienen valor en esta métrica"));
     }
 
     public void testSpanishExplanationUsesSpanishTexts() {
