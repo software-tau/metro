@@ -29,6 +29,8 @@ the Stau Metro tool window) to measure the whole project or a chosen scope.
   values beyond the thresholds of a profile in the editor and in **Code | Inspect Code**. Both use the last used
   profile by default and only the metrics that an element's own code gives; the ones that need the rest of the
   project (callers, inheritors, coupling, dependencies) stay with Calculate Metrics.
+- A filter by name on every results table, and columns you can hide or show, with a Reset Layout to go back to the
+  default table.
 - Reference thresholds from a metrics catalog, which you can inherit, customize or switch off per metric in your own
   profiles. Several prebuilt profiles are included.
 - Charts: distribution, cumulative distribution, concentration, changes since a snapshot, and a map of

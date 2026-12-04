@@ -92,6 +92,7 @@ public final class MetricsView {
         group.add(new EditThresholdsAction(this));
         group.add(new ToggleAutoscrollAction());
         group.add(new ToggleOnlyWarningsAction(this));
+        group.add(new ColumnsAction(this));
         final ActionToolbar toolbar = ActionManager.getInstance().createActionToolbar(TOOL_WINDOW_ID, group, false);
         toolbar.setTargetComponent(display.getComponent());
         return toolbar;

@@ -60,6 +60,15 @@
   templates, and `docs/plans/`.
 - Snapshot files carry a `format` attribute (now 1). A file without it reads as format 1, and a file of a newer
   format is rejected with a message that says so.
+- Each results tab has a filter field above its table: type part of a name, in any case, or the initials of its camel
+  humps (`os` finds `OrderService`), and only the rows that match stay. It combines with **Show Only Rows That Exceed a
+  Threshold**, the Total and Average rows still cover the whole run, and what is typed stays across recalculations.
+- Metric columns can be hidden and shown without touching the profile: **Hide Column** and a **Columns** submenu in the
+  menu of a column, and a **Columns** button in the toolbar, which also has **Reset Layout**. The hidden columns are
+  saved with the layout of the table of that profile, survive recalculating, and do not change the profile, its
+  thresholds or the exports.
+- **Reset Layout** forgets, for the tab and the profile, the sort, the order and widths of the columns and the hidden
+  columns, and goes back to the default ones.
 
 ### Changed
 

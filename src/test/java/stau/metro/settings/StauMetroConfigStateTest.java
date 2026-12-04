@@ -189,6 +189,28 @@ public class StauMetroConfigStateTest extends TestCase {
         return xml.append("</layout></StauMetroConfig>").toString();
     }
 
+    // The hidden columns are saved with the layout of the table of a profile, and a layout that hides none saves as before
+    public void testHiddenColumnsAreSavedWithTheLayoutOfTheTable() throws Exception {
+        final StauMetroConfig config = newConfig();
+        final MetricsProfile profile = new MetricsProfile("first", List.of());
+        final MetricTableSpecification table =
+                config.getDisplaySpecification(profile).getSpecification(MetricLevel.METHOD);
+        assertFalse(xml(config), xml(config).contains("hidden_column"));
+
+        table.setHiddenColumns(List.of("method.loc", "method.nbd"));
+        final String saved = xml(config);
+
+        assertTrue(saved, saved.contains("<hidden_column>method.loc</hidden_column>"));
+        final StauMetroConfig loaded = XmlSerializer.deserialize(JDOMUtil.load(saved), StauMetroConfig.class);
+        assertEquals(List.of("method.loc", "method.nbd"), loaded.getDisplaySpecification(profile, name -> true)
+                .getSpecification(MetricLevel.METHOD).getHiddenColumns());
+        assertEquals(saved, xml(config.getState()));
+
+        table.reset();
+        assertEquals(List.of(), table.getHiddenColumns());
+        assertFalse(xml(config), xml(config).contains("hidden_column"));
+    }
+
     // A language the plugin does not know (a newer version, a hand-edited file) loads as null: it falls back to AUTO
     public void testAnUnknownLanguageLoadsAsAuto() throws Exception {
         final StauMetroConfig saved = XmlSerializer.deserialize(JDOMUtil.load(

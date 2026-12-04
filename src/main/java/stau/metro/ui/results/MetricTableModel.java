@@ -27,6 +27,7 @@ import stau.metro.thresholds.ThresholdResolver;
 import javax.swing.*;
 import javax.swing.table.AbstractTableModel;
 import java.util.*;
+import java.util.function.Predicate;
 
 /// The table of one level of results: a column for the element and one for each metric, and a row for each measured
 /// object, nothing else. When there are several, their Total and Average are offered for the footer of the table by
@@ -35,7 +36,13 @@ import java.util.*;
 /// [#getScopeResults()]). With a snapshot, the values of the metrics are (current, snapshot)
 /// pairs and the rows are those of either run. The model sorts its own rows, so a view row is a model row.
 ///
-/// The order of the columns is the saved one, completed with the columns it lacks, by abbreviation.
+/// The order of the columns is the saved one, completed with the columns it lacks, by abbreviation. The metric columns
+/// the saved layout hides are not columns of the model; they stay in [#getMetricInstances()], for the column selector
+/// and the thresholds, and in the order and the sort the rows have.
+///
+/// A name filter ([#setNameFilter]) keeps only the rows whose element text matches it, in the order the rows are in. It
+/// is a view of the rows: the Total and the Average, and the results, are those of the whole run, as with "only
+/// warnings".
 ///
 /// The rows sort by the saved sort column; without one that is still a column, they are in the default order, worst
 /// first: by the worst severity of their current values (error, warning, then none), the largest excess over a
@@ -62,7 +69,12 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
     // the ids of the columns, in order, and the metric instance of each metric column (null for the element)
     private List<String> columnIds = List.of();
     private List<@Nullable MetricInstance> instances = List.of();
+    // Every row of the results, in order, and those of them that match the name filter
+    private List<String> allRows = List.of();
     private List<String> rows = List.of();
+    private String nameFilter = "";
+    // The metrics of the results that the profile has, in the order of the columns, whether they are shown or not
+    private List<MetricInstance> available = List.of();
     private ElementIcons icons;
     private @Nullable ElementIcons snapshotIcons = null;
     private int sortColumn = NO_SORT_COLUMN;
@@ -92,10 +104,12 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
     record Sort(@Nullable String columnId, boolean ascending) {
         static final Sort WORST_FIRST = new Sort(null, true);
 
-        /// @return the sort a table specification asks for, read in the EDT for a sort off it
+        /// @return the sort a table specification asks for, read in the EDT for a sort off it; worst first when it sorts
+        ///         by a column that is hidden
         static @NotNull Sort of(@NotNull MetricTableSpecification specification) {
             final String id = specification.getSortColumnId();
-            return id == null ? WORST_FIRST : new Sort(id, specification.isAscending());
+            return id == null || specification.getHiddenColumns().contains(id)
+                    ? WORST_FIRST : new Sort(id, specification.isAscending());
         }
     }
 
@@ -155,18 +169,96 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         fireTableStructureChanged();
     }
 
-    private void take(Rows rows) {
-        snapshotResults = rows.snapshotResults();
-        scopeResults = rows.scopeResults();
-        snapshotScopeResults = rows.snapshotScopeResults();
+    private void take(Rows computed) {
+        snapshotResults = computed.snapshotResults();
+        scopeResults = computed.scopeResults();
+        snapshotScopeResults = computed.snapshotScopeResults();
         snapshotIcons = snapshotResults == null ? null : new ElementIcons(snapshotResults, level);
         rebuildColumns();
-        if (currentSort().equals(rows.sort())) {
-            this.rows = new ArrayList<>(rows.order());
+        if (currentSort().equals(computed.sort())) {
+            allRows = new ArrayList<>(computed.order());
+            applyNameFilter();
         } else {
-            this.rows = elementsOf(results, snapshotResults);
+            allRows = elementsOf(results, snapshotResults);
             sortRows();
         }
+    }
+
+    /// Keeps only the rows whose element text matches the text: a part of it, in any case, or the initials of its
+    /// camel humps as the platform matches them. The sort of the rows stays as it is. Nothing is filtered by an empty
+    /// text.
+    void setNameFilter(@NotNull String text) {
+        final String trimmed = text.trim();
+        if (trimmed.equals(nameFilter)) {
+            return;
+        }
+        nameFilter = trimmed;
+        applyNameFilter();
+        fireTableDataChanged();
+    }
+
+    /// @return whether the element is a row of the results that the name filter leaves out
+    boolean isHiddenByNameFilter(@NotNull String element) {
+        return !nameFilter.isEmpty() && !rows.contains(element) && allRows.contains(element);
+    }
+
+    @NotNull String getNameFilter() {
+        return nameFilter;
+    }
+
+    // The rows to show: those of allRows that match the name filter, in their order
+    private void applyNameFilter() {
+        if (nameFilter.isEmpty()) {
+            rows = allRows;
+            return;
+        }
+        final Predicate<String> matches = NameFilter.of(nameFilter);
+        final List<String> matching = new ArrayList<>();
+        for (String key : allRows) {
+            if (matches.test(ElementNames.of(level, results, snapshotResults, key))) {
+                matching.add(key);
+            }
+        }
+        rows = matching;
+    }
+
+    /// @return whether the metric column of an id is hidden by the layout of the table
+    boolean isColumnHidden(@NotNull String id) {
+        return tableSpecification.getHiddenColumns().contains(id);
+    }
+
+    /// Hides or shows the column of a metric and saves it in the layout of the table. The element column is always
+    /// shown. If the rows were sorted by a column that is now hidden they go back to the default order, and sort by
+    /// it again when it is shown.
+    void setColumnHidden(@NotNull String id, boolean hidden) {
+        if (ELEMENT_ID.equals(id) || isColumnHidden(id) == hidden) {
+            return;
+        }
+        final List<String> hiddenColumns = new ArrayList<>(tableSpecification.getHiddenColumns());
+        if (hidden) {
+            hiddenColumns.add(id);
+        } else {
+            hiddenColumns.remove(id);
+        }
+        tableSpecification.setHiddenColumns(hiddenColumns);
+        columnsChanged();
+    }
+
+    /// Forgets what the layout of the table saves: the sort, the order and the widths of the columns, and the hidden
+    /// ones. The name filter is not part of it.
+    void resetLayout() {
+        tableSpecification.reset();
+        columnsChanged();
+    }
+
+    // The saved layout changed: the table gets its columns again, and the rows are sorted again if the sort changed
+    private void columnsChanged() {
+        final Sort before = currentSort();
+        rebuildColumns();
+        if (!currentSort().equals(before)) {
+            sortRows();
+        }
+        fireTableStructureChanged();
     }
 
     private Sort currentSort() {
@@ -223,6 +315,13 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         return row >= 0 && row < rows.size() ? rows.get(row) : null;
     }
 
+    /// @return whether the results have any element, whatever the name filter leaves of them: a tab with no rows is
+    ///         taken out of the results, and one whose filter leaves none must stay, with its field
+    boolean hasRows() {
+        return !allRows.isEmpty();
+    }
+
+    /// @return the rows of the table that the name filter leaves
     int getElementRowCount() {
         return rows.size();
     }
@@ -237,7 +336,7 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
     // The elements of the whole run and of the whole snapshot, if any
     private int scopeElementCount() {
         if (scopeResults == null && snapshotScopeResults == null) {
-            return rows.size();
+            return allRows.size();
         }
         final Set<String> keys = new HashSet<>(Arrays.asList(getScopeResults().getMeasuredObjects()));
         final MetricsResult snapshotScope = snapshotScopeResults != null ? snapshotScopeResults : snapshotResults;
@@ -271,8 +370,9 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         return instances.get(column);
     }
 
+    /// @return the metrics of the table, in the order of the columns, also those whose column is hidden
     public MetricInstance[] getMetricInstances() {
-        return instances.stream().filter(Objects::nonNull).toArray(MetricInstance[]::new);
+        return available.toArray(MetricInstance[]::new);
     }
 
     /** @return the results of the rows shown */
@@ -409,7 +509,7 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
 
     private void rebuild() {
         rebuildColumns();
-        rows = elementsOf(results, snapshotResults);
+        allRows = elementsOf(results, snapshotResults);
         sortRows();
     }
 
@@ -425,12 +525,24 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         final List<String> known = new ArrayList<>(byId.size() + 1);
         known.add(ELEMENT_ID);
         known.addAll(byId.keySet());
-        columnIds = ColumnOrder.complete(tableSpecification.getColumnOrder(), known);
-        final List<@Nullable MetricInstance> ordered = new ArrayList<>(columnIds.size());
-        for (String id : columnIds) {
-            ordered.add(byId.get(id));
+        final List<String> everyColumn = ColumnOrder.complete(tableSpecification.getColumnOrder(), known);
+        final Set<String> hidden = new HashSet<>(tableSpecification.getHiddenColumns());
+        final List<String> shown = new ArrayList<>(everyColumn.size());
+        final List<@Nullable MetricInstance> shownInstances = new ArrayList<>(everyColumn.size());
+        final List<MetricInstance> every = new ArrayList<>(everyColumn.size());
+        for (String id : everyColumn) {
+            final MetricInstance instance = byId.get(id);
+            if (instance != null) {
+                every.add(instance);
+            }
+            if (instance == null || !hidden.contains(id)) {
+                shown.add(id);
+                shownInstances.add(instance);
+            }
         }
-        instances = ordered;
+        columnIds = shown;
+        instances = shownInstances;
+        available = every;
         resolveSort();
     }
 
@@ -464,8 +576,10 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         }
     }
 
+    // The order of the rows does not depend on the columns that are hidden: worst first looks at every metric
     private void sortRows() {
-        sort(rows, results, instances.stream().filter(Objects::nonNull).toList(), currentSort());
+        sort(allRows, results, available, currentSort());
+        applyNameFilter();
     }
 
     /// Sorts the elements by a sort that is a column, or worst first. Missing values go first when ascending; elements

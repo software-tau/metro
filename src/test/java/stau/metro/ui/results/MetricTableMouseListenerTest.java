@@ -94,15 +94,16 @@ public class MetricTableMouseListenerTest extends BasePlatformTestCase {
 
     public void testMenuOfTheMovedElementColumnOnlySorts() {
         final DefaultActionGroup menu = ColumnMenu.create(getProject(), table, 1);
-        assertEquals(List.of("Sort Ascending", "Sort Descending", "Worst First"), texts(menu));
+        assertEquals(List.of("Sort Ascending", "Sort Descending", "Worst First", "Columns", "Reset Layout"),
+                texts(menu));
     }
 
     public void testMenuOfAMetricColumn() {
         final DefaultActionGroup menu = ColumnMenu.create(getProject(), table, 0);
-        assertEquals(List.of("Charts...", "Explain This Metric", "Sort Ascending", "Sort Descending", "Worst First"),
-                texts(menu));
+        assertEquals(List.of("Charts...", "Explain This Metric", "Sort Ascending", "Sort Descending", "Worst First",
+                "Hide Column", "Columns", "Reset Layout"), texts(menu));
         final AnAction[] items = menu.getChildActionsOrStubs();
-        assertEquals(6, items.length);
+        assertEquals(10, items.length);
         assertEquals("Explain This Metric", items[1].getTemplatePresentation().getText());
         assertTrue(items[2] instanceof Separator);
     }
@@ -115,8 +116,8 @@ public class MetricTableMouseListenerTest extends BasePlatformTestCase {
         model.setSnapshotResults(previous);
         assertTrue(model.hasSnapshot());
         final DefaultActionGroup menu = ColumnMenu.create(getProject(), table, 0);
-        assertEquals(List.of("Charts...", "Explain This Metric", "Sort Ascending", "Sort Descending", "Worst First"),
-                texts(menu));
+        assertEquals(List.of("Charts...", "Explain This Metric", "Sort Ascending", "Sort Descending", "Worst First",
+                "Hide Column", "Columns", "Reset Layout"), texts(menu));
     }
 
     // In an IDE without the charts module (Android Studio, or the Charts plugin disabled) no charts provider loads
@@ -125,7 +126,8 @@ public class MetricTableMouseListenerTest extends BasePlatformTestCase {
 
         final DefaultActionGroup menu = ColumnMenu.create(getProject(), table, 0);
 
-        assertEquals(List.of("Explain This Metric", "Sort Ascending", "Sort Descending", "Worst First"), texts(menu));
+        assertEquals(List.of("Explain This Metric", "Sort Ascending", "Sort Descending", "Worst First", "Hide Column",
+                "Columns", "Reset Layout"), texts(menu));
         assertTrue(menu.getChildActionsOrStubs()[1] instanceof Separator);
     }
 

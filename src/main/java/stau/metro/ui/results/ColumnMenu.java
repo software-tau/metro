@@ -5,17 +5,24 @@ import com.intellij.openapi.actionSystem.ActionManager;
 import com.intellij.openapi.actionSystem.ActionPlaces;
 import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.actionSystem.DefaultActionGroup;
+import com.intellij.openapi.actionSystem.ActionUpdateThread;
+import com.intellij.openapi.actionSystem.AnActionEvent;
+import com.intellij.openapi.actionSystem.KeepPopupOnPerform;
 import com.intellij.openapi.project.DumbAwareAction;
+import com.intellij.openapi.project.DumbAwareToggleAction;
 import com.intellij.openapi.project.Project;
 import org.jetbrains.annotations.NotNull;
+import stau.metro.core.Metric;
 import stau.metro.i18n.MetroBundle;
+import stau.metro.profile.MetricInstance;
 
 import javax.swing.*;
 import java.awt.*;
 
 /**
  * The menu of a column of a results table, from the header or a cell, with the mouse or with Show Context Menu on the
- * lead cell. Charts... and Learn More... need a metric column, and Charts... an IDE with charts
+ * lead cell. Hide Column, the Columns submenu and Reset Layout change the layout of the table, which is saved. Charts...
+ * and Learn More... need a metric column, and Charts... an IDE with charts
  * ({@link ChartsProvider}); the sort items, and Worst First, are on every column, so that the keyboard can sort too.
  */
 final class ColumnMenu {
@@ -43,7 +50,72 @@ final class ColumnMenu {
         menu.add(sortAction("column.sort.ascending", table, viewColumn, true));
         menu.add(sortAction("column.sort.descending", table, viewColumn, false));
         menu.add(DumbAwareAction.create(MetroBundle.message("column.sort.worst.first"), e -> sortWorstFirst(table)));
+        menu.addSeparator();
+        if (!model.isElementColumn(modelColumn)) {
+            final String id = model.getColumnId(modelColumn);
+            menu.add(DumbAwareAction.create(MetroBundle.message("column.hide"), e -> model.setColumnHidden(id, true)));
+        }
+        final DefaultActionGroup columns = columns(table, false);
+        columns.setPopup(true);
+        columns.getTemplatePresentation().setText(MetroBundle.message("column.columns"));
+        menu.add(columns);
+        menu.add(resetLayoutAction(table));
         return menu;
+    }
+
+    /**
+     * The items that show or hide the column of each metric of the table, hidden or not, in the order of the columns
+     *
+     * @param withReset whether Reset Layout follows them
+     */
+    static @NotNull DefaultActionGroup columns(@NotNull JTable table, boolean withReset) {
+        final MetricTableModel model = (MetricTableModel) table.getModel();
+        final DefaultActionGroup group = new DefaultActionGroup();
+        for (MetricInstance instance : model.getMetricInstances()) {
+            group.add(new ToggleColumnAction(model, instance.getMetric()));
+        }
+        if (withReset) {
+            group.addSeparator();
+            group.add(resetLayoutAction(table));
+        }
+        return group;
+    }
+
+    /** Forgets the sort, the order and widths of the columns and the hidden columns saved for the table */
+    private static AnAction resetLayoutAction(@NotNull JTable table) {
+        return DumbAwareAction.create(MetroBundle.message("column.reset-layout"),
+                e -> ((MetricTableModel) table.getModel()).resetLayout());
+    }
+
+    // A check box item of a metric: whether its column is shown. The menu stays open to show or hide several.
+    private static final class ToggleColumnAction extends DumbAwareToggleAction {
+
+        private final MetricTableModel model;
+        private final String id;
+
+        ToggleColumnAction(@NotNull MetricTableModel model, @NotNull Metric metric) {
+            super();
+            this.model = model;
+            this.id = metric.getId();
+            // The names of metrics are not mnemonics
+            getTemplatePresentation().setText(metric.getDisplayName() + " (" + metric.getAbbreviation() + ")", false);
+            getTemplatePresentation().setKeepPopupOnPerform(KeepPopupOnPerform.Always);
+        }
+
+        @Override
+        public @NotNull ActionUpdateThread getActionUpdateThread() {
+            return ActionUpdateThread.EDT;
+        }
+
+        @Override
+        public boolean isSelected(@NotNull AnActionEvent e) {
+            return !model.isColumnHidden(id);
+        }
+
+        @Override
+        public void setSelected(@NotNull AnActionEvent e, boolean state) {
+            model.setColumnHidden(id, !state);
+        }
     }
 
     /**

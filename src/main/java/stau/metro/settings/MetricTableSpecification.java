@@ -1,6 +1,7 @@
 package stau.metro.settings;
 
 import com.intellij.util.xmlb.annotations.Attribute;
+import com.intellij.util.xmlb.annotations.Property;
 import com.intellij.util.xmlb.annotations.Tag;
 import com.intellij.util.xmlb.annotations.XCollection;
 import org.jetbrains.annotations.Nullable;
@@ -26,6 +27,11 @@ public final class MetricTableSpecification {
 
     @XCollection(propertyElementName = "column_widths", elementName = "w", valueAttributeName = "", style = XCollection.Style.v2)
     private List<Integer> columnWidths = new ArrayList<>();
+
+    // Without a tag around the items, so that a table that hides nothing is saved as before
+    @Property(surroundWithTag = false)
+    @XCollection(elementName = "hidden_column", valueAttributeName = "", style = XCollection.Style.v2)
+    private List<String> hiddenColumns = new ArrayList<>();
 
     public int getSortColumn() {
         synchronized (StauMetroConfig.LOCK) {
@@ -88,6 +94,33 @@ public final class MetricTableSpecification {
         }
     }
 
+    /// The ids of the metric columns the table does not show. They are part of the layout of the table, not of the
+    /// profile: the metrics are still calculated, thresholded and exported.
+    public List<String> getHiddenColumns() {
+        synchronized (StauMetroConfig.LOCK) {
+            return Collections.unmodifiableList(hiddenColumns);
+        }
+    }
+
+    public void setHiddenColumns(List<String> hiddenColumns) {
+        synchronized (StauMetroConfig.LOCK) {
+            this.hiddenColumns = new ArrayList<>(hiddenColumns);
+        }
+    }
+
+    /// Goes back to the default layout at once: the rows in the default order, the columns in the default order and
+    /// width, and none of them hidden.
+    public void reset() {
+        synchronized (StauMetroConfig.LOCK) {
+            sortColumn = 0;
+            ascending = true;
+            sortColumnId = null;
+            columnOrder = new ArrayList<>();
+            columnWidths = new ArrayList<>();
+            hiddenColumns = new ArrayList<>();
+        }
+    }
+
     /// Sets the sort column, its id and the direction at once, so that a save never sees only some of them.
     public void setSort(int sortColumn, @Nullable String sortColumnId, boolean ascending) {
         synchronized (StauMetroConfig.LOCK) {
@@ -114,6 +147,7 @@ public final class MetricTableSpecification {
             copy.sortColumnId = sortColumnId;
             copy.columnOrder = new ArrayList<>(columnOrder);
             copy.columnWidths = new ArrayList<>(columnWidths);
+            copy.hiddenColumns = new ArrayList<>(hiddenColumns);
             return copy;
         }
     }

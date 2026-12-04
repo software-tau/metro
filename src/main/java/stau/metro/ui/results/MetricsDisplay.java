@@ -8,7 +8,9 @@ import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.wm.IdeFocusManager;
 import com.intellij.pom.Navigatable;
+import com.intellij.ui.DocumentAdapter;
 import com.intellij.ui.ScrollPaneFactory;
+import com.intellij.ui.SearchTextField;
 import com.intellij.ui.TableSpeedSearch;
 import com.intellij.util.concurrency.AppExecutorUtil;
 import com.intellij.util.concurrency.ThreadingAssertions;
@@ -26,6 +28,7 @@ import stau.metro.settings.MetricDisplaySpecification;
 import stau.metro.settings.MetricTableSpecification;
 
 import javax.swing.*;
+import javax.swing.event.DocumentEvent;
 import javax.swing.table.*;
 import java.awt.*;
 import java.util.*;
@@ -48,6 +51,8 @@ public final class MetricsDisplay {
     private final Map<MetricLevel, ResultsTable> tables = new EnumMap<>(MetricLevel.class);
     private final Map<MetricLevel, TableColumnLayout> layouts = new EnumMap<>(MetricLevel.class);
     private final Map<MetricLevel, ResultsFooter> footers = new EnumMap<>(MetricLevel.class);
+    // The field above the table of each level, whose text keeps only the rows with a name that matches it
+    private final Map<MetricLevel, SearchTextField> filterFields = new EnumMap<>(MetricLevel.class);
     // The component of the tab of each level: the scroll pane of its table and, below it, its footer
     private final Map<MetricLevel, JComponent> tabs = new EnumMap<>(MetricLevel.class);
     private final JTabbedPane tabbedPane = new JTabbedPane();
@@ -110,6 +115,7 @@ public final class MetricsDisplay {
             footers.put(level, footer);
             footer.follow(scrollPane);
             final JPanel tab = new JPanel(new BorderLayout());
+            tab.add(createFilterField(level), BorderLayout.NORTH);
             tab.add(scrollPane, BorderLayout.CENTER);
             tab.add(footer.getPane(), BorderLayout.SOUTH);
             tabs.put(level, tab);
@@ -125,6 +131,30 @@ public final class MetricsDisplay {
                 footer.refresh();
             });
         }
+    }
+
+    // The field of the filter by name of a level: the rows follow what is typed, which is kept when new results come
+    private SearchTextField createFilterField(MetricLevel level) {
+        final SearchTextField field = new SearchTextField(false);
+        field.addDocumentListener(new DocumentAdapter() {
+            @Override
+            protected void textChanged(@NotNull DocumentEvent event) {
+                if (tables.get(level).getModel() instanceof MetricTableModel model) {
+                    model.setNameFilter(field.getText());
+                }
+            }
+        });
+        filterFields.put(level, field);
+        retextFilterField(field);
+        return field;
+    }
+
+    // In the language of the plugin, which may change while the results are open
+    private static void retextFilterField(SearchTextField field) {
+        final String text = MetroBundle.message("ui.filter.placeholder");
+        field.getTextEditor().getEmptyText().setText(text);
+        field.getTextEditor().getAccessibleContext().setAccessibleName(text);
+        field.getTextEditor().setToolTipText(MetroBundle.message("ui.filter.hint"));
     }
 
     private void setupTable(ResultsTable table, Project project) {
@@ -248,9 +278,13 @@ public final class MetricsDisplay {
         final MetricsProfile shownProfile = Objects.requireNonNull(profile);
         for (MetricLevel level : MetricLevel.values()) {
             final MetricTableModel.Rows rows = output.rows().get(level);
+            retextFilterField(filterFields.get(level));
             if (newModels) {
-                tables.get(level).setModel(
-                        new MetricTableModel(rows, level, specification.getSpecification(level), shownProfile));
+                final MetricTableModel model =
+                        new MetricTableModel(rows, level, specification.getSpecification(level), shownProfile);
+                // The text typed stays across a new calculation
+                model.setNameFilter(filterFields.get(level).getText());
+                tables.get(level).setModel(model);
             } else {
                 modelOf(level).show(rows, shownProfile);
             }
@@ -308,7 +342,7 @@ public final class MetricsDisplay {
             if (tabIndex != -1) {
                 tabbedPane.setTitleAt(tabIndex, longName);
                 levelTabs++;
-            } else if (modelOf(level).getRowCount() > 0) {
+            } else if (modelOf(level).hasRows()) {
                 // A level that had no rows before: its tab goes where setMetricsResults puts it, after the Summary
                 // and the tabs of the levels before it. A tab left empty is kept.
                 tabbedPane.insertTab(longName, null, tab, null, 1 + levelTabs);
@@ -342,7 +376,7 @@ public final class MetricsDisplay {
     private void showLevelsWithRows() {
         for (MetricLevel level : MetricLevel.values()) {
             final Container tab = tabOf(level);
-            if (tables.get(level).getModel().getRowCount() == 0) {
+            if (!modelOf(level).hasRows()) {
                 tabbedPane.remove(tab);
             } else {
                 tabbedPane.add(tab, LevelNames.longName(level));
@@ -386,6 +420,11 @@ public final class MetricsDisplay {
     // For tests
     @NotNull ResultsFooter getFooter(@NotNull MetricLevel level) {
         return footers.get(level);
+    }
+
+    // For tests: the filter field of the tab of a level
+    @NotNull SearchTextField getFilterField(@NotNull MetricLevel level) {
+        return filterFields.get(level);
     }
 
     // For tests
@@ -441,6 +480,10 @@ public final class MetricsDisplay {
 
     private boolean showInTable(@NotNull MetricLevel level, @NotNull String element) {
         final ResultsTable table = tables.get(level);
+        // The text of the filter may hide the element the Summary points at: it is cleared to show it
+        if (modelOf(level).isHiddenByNameFilter(element)) {
+            filterFields.get(level).setText("");
+        }
         if (!ResultsTableNavigator.selectAndReveal(table, element)) {
             return false;
         }
