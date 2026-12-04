@@ -105,6 +105,18 @@ public class MetricTableMouseListenerTest extends BasePlatformTestCase {
         assertTrue(items[2] instanceof Separator);
     }
 
+    public void testMenuOfAMetricColumnWithASnapshotStillExplainsTheMetric() {
+        final MetricsResult previous = new MetricsResult();
+        previous.postValue(MethodMetrics.LINES_OF_CODE, "A.m()", 2.0);
+        previous.postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "A.m()", 1.0);
+        final MetricTableModel model = (MetricTableModel) table.getModel();
+        model.setSnapshotResults(previous);
+        assertTrue(model.hasSnapshot());
+        final DefaultActionGroup menu = ColumnMenu.create(getProject(), table, 0);
+        assertEquals(List.of("Charts...", "Explain This Metric", "Sort Ascending", "Sort Descending", "Worst First"),
+                texts(menu));
+    }
+
     public void testSortItemsSortByTheirColumn() {
         final MetricTableModel model = (MetricTableModel) table.getModel();
         table.setColumnSelectionInterval(2, 2);

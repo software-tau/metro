@@ -34,9 +34,7 @@ final class ColumnMenu {
             if (ShowChartsAction.isAvailable(model, modelColumn)) {
                 menu.add(new ShowChartsAction(project, table));
             }
-            if (!model.hasSnapshot()) {
-                menu.add(new ShowExplanationAction(project, table));
-            }
+            menu.add(new ShowExplanationAction(project, table));
             if (menu.getChildrenCount() > 0) {
                 menu.addSeparator();
             }

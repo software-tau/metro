@@ -80,6 +80,7 @@
   thread, so the IDE log no longer reports plugin errors for them.
 - The warning shown when comparing with a snapshot of another origin escapes the scope and project names read from
   the file, so a name such as `R&D` or one with markup shows as written.
+- Explain This Metric is in the column header menu also while comparing with a snapshot, as the header tooltip says.
 
 ## 0.1.1 - 2026-12-01
 
