@@ -45,7 +45,8 @@ import java.util.Deque;
 /// - a call of the function that contains the code (recursion) adds 1 once, see below.
 ///
 /// The whole declaration is measured, the default values of its parameters included; the declaration itself does not
-/// nest. Nothing is resolved and the walks use no recursion.
+/// nest. The code of an `<init>` row is the initialization of its class ([KotlinCode]), whose pieces do not nest
+/// either. Nothing is resolved and the walks use no recursion.
 ///
 /// **Recursion** is what is written as a call to the function itself, not a resolved one: a call expression whose
 /// callee is a simple name equal to the name of the function, with no receiver or with `this.` (not `super.`, a safe
@@ -62,18 +63,19 @@ final class KotlinCognitiveComplexity {
 
     /// The cognitive complexity of the declaration; a declaration without a body gives 0.
     static int calculate(@NotNull KtDeclaration declaration) {
-        final ComplexityVisitor visitor = new ComplexityVisitor(declaration);
-        declaration.accept(visitor);
+        final KotlinCode code = KotlinCode.of(declaration);
+        final ComplexityVisitor visitor = new ComplexityVisitor(code);
+        code.accept(visitor);
         return visitor.complexity + (declaration instanceof KtNamedFunction function && isRecursive(function) ? 1 : 0);
     }
 
     private static final class ComplexityVisitor extends PsiRecursiveElementWalkingVisitor {
 
-        private final KtDeclaration declaration;
+        private final KotlinCode code;
         private int complexity = 0;
 
-        ComplexityVisitor(KtDeclaration declaration) {
-            this.declaration = declaration;
+        ComplexityVisitor(KotlinCode code) {
+            this.code = code;
         }
 
         // 1 plus the nesting level
@@ -81,12 +83,12 @@ final class KotlinCognitiveComplexity {
             complexity += 1 + nesting(element);
         }
 
-        // How many structures, lambdas and functions enclose the element inside the declaration; an `else if` is at
+        // How many structures, lambdas and functions enclose the element inside the code; an `else if` is at
         // the level of the `if` that starts its chain, so that one does not enclose it.
         private int nesting(PsiElement element) {
             int level = 0;
             PsiElement child = element;
-            for (PsiElement parent = element.getParent(); parent != null && parent != declaration;
+            for (PsiElement parent = element.getParent(); parent != null && !code.isBoundary(parent);
                  child = parent, parent = parent.getParent()) {
                 if (nests(parent, child)) {
                     level++;
@@ -112,6 +114,9 @@ final class KotlinCognitiveComplexity {
 
         @Override
         public void visitElement(@NotNull PsiElement element) {
+            if (code.skips(element)) {
+                return;
+            }
             switch (element) {
                 case KtIfExpression expression -> {
                     // an else if adds 1, and its branches are at the level of the first if of the chain

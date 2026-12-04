@@ -90,7 +90,8 @@ public class KotlinKeysTest extends MetricTestCase {
     }
 
     public void testValueClassMember() {
-        assertEquals(List.of("p.V.f()"), keysOf("@JvmInline value class V(val x: Int) { fun f() = x }"));
+        assertEquals(List.of("p.V.<init>(Int)", "p.V.f()"),
+                keysOf("@JvmInline value class V(val x: Int) { fun f() = x }"));
     }
 
     public void testMultifileClassPrivateFunctionsKeepTheirFileClass() {

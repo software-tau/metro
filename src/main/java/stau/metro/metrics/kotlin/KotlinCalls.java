@@ -47,13 +47,18 @@ final class KotlinCalls {
         return call && PsiTreeUtil.getParentOfType(element, KtAnnotationEntry.class) == null;
     }
 
-    /// `method.method-calls`: the calls of the code of the method row, lambdas, local functions and object
-    /// expressions included; an object expression is one call and its supertype constructor call is not another.
+    /// `method.method-calls`: the calls of the code of the method row ([KotlinCode]), lambdas, local functions and
+    /// object expressions included; an object expression is one call and its supertype constructor call is not
+    /// another.
     static int inMethod(@NotNull KtDeclaration method) {
         final int[] count = {0};
-        method.accept(new PsiRecursiveElementWalkingVisitor() {
+        final KotlinCode code = KotlinCode.of(method);
+        code.accept(new PsiRecursiveElementWalkingVisitor() {
             @Override
             public void visitElement(@NotNull PsiElement element) {
+                if (code.skips(element)) {
+                    return;
+                }
                 if (element instanceof KtObjectLiteralExpression) {
                     count[0]++;
                 } else if (isCall(element) && !isOfObjectExpression(element)) {
@@ -91,7 +96,8 @@ final class KotlinCalls {
         return count[0];
     }
 
-    /// `class.rfc`: the method rows of the class, its primary constructor if written, and the distinct targets
+    /// `class.rfc`: the method rows that the class declares ([KotlinRows#declaredMethodsOf]), its `<init>` row taken
+    /// as its primary constructor if written and as the class otherwise, and the distinct targets
     /// ([KotlinTargets#called]) of the calls of its own code: not that of its local classes, object expressions,
     /// enum entry bodies or nested classes; that of its lambdas, local functions and enum entry arguments, yes.
     ///
@@ -102,10 +108,11 @@ final class KotlinCalls {
     /// not; an interface it implements (no call) adds nothing. An interface is never in the response: a SAM
     /// constructor (`Runnable { }`) is a call, but it adds nothing, as a lambda of Java.
     static int responseOf(@NotNull KtClassOrObject aClass) {
-        final Set<PsiElement> response = new HashSet<>(KotlinRows.methodsOf(aClass));
-        final KtPrimaryConstructor primary = aClass.getPrimaryConstructor();
-        if (primary != null) {
-            response.add(primary);
+        final Set<PsiElement> response = new HashSet<>();
+        for (final KtDeclaration method : KotlinRows.declaredMethodsOf(aClass)) {
+            // what a call of the constructor resolves to, so that it is not counted twice
+            final KtPrimaryConstructor primary = aClass.getPrimaryConstructor();
+            response.add(KotlinRows.isInitRow(method) && primary != null ? primary : method);
         }
         aClass.accept(new PsiRecursiveElementWalkingVisitor() {
             @Override

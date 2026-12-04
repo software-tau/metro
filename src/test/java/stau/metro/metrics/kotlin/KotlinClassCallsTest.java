@@ -179,7 +179,8 @@ public class KotlinClassCallsTest extends MetricTestCase {
     }
 
     public void testTheSupertypeCallIsACall() {
-        assertResponse(1, "p.B", "open class A(x: Int)\nclass B : A(1)");
+        // the constructor of A, called from the initialization of B, which is a method of B (`<init>`)
+        assertResponse(2, "p.B", "open class A(x: Int)\nclass B : A(1)");
     }
 
     public void testJavaTargets() {

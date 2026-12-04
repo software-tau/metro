@@ -74,28 +74,30 @@ final class KotlinExpressions {
     private KotlinExpressions() {
     }
 
-    /// The expressions of the declaration of the method row, default values of parameters included.
+    /// The expressions of the code of the method row ([KotlinCode]): its declaration, default values of parameters
+    /// included, or the initialization of the class for an `<init>` row.
     static int count(@NotNull KtDeclaration method) {
-        final Counter counter = new Counter(method);
-        method.accept(counter);
+        final KotlinCode code = KotlinCode.of(method);
+        final Counter counter = new Counter(code);
+        code.accept(counter);
         return counter.expressions;
     }
 
     private static final class Counter extends PsiRecursiveElementWalkingVisitor {
 
-        private final KtDeclaration root;
+        private final KotlinCode code;
         // the walk visits an expression after the check of the one that contains it, so each is decided once
         private final Constants constants = new Constants();
         private int expressions = 0;
 
-        private Counter(KtDeclaration root) {
-            this.root = root;
+        private Counter(KotlinCode code) {
+            this.code = code;
         }
 
         @Override
         public void visitElement(@NotNull PsiElement element) {
             if (element instanceof KtAnnotationEntry || element instanceof KtTypeReference
-                    || element instanceof KtTypeConstraintList) {
+                    || element instanceof KtTypeConstraintList || code.skips(element)) {
                 return;
             }
             if (counts(element)) {
@@ -128,7 +130,7 @@ final class KotlinExpressions {
                 case KtObjectLiteralExpression ignored -> true;
                 case KtDoubleColonExpression ignored -> true;
                 case KtCollectionLiteralExpression ignored -> true;
-                case KtNamedFunction function -> function != root && function.getName() == null;
+                case KtNamedFunction function -> !code.isBoundary(function) && function.getName() == null;
                 case KtIfExpression ignored -> isUsedAsValue(element);
                 case KtWhenExpression ignored -> isUsedAsValue(element);
                 case KtTryExpression ignored -> isUsedAsValue(element);

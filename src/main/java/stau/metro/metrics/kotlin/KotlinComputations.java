@@ -63,7 +63,7 @@ final class KotlinComputations {
 
     private static final Map<String, Supplier<LanguageMeasure>> MEASURES = Map.ofEntries(
             Map.entry(MethodMetrics.LINES_OF_CODE.getId(),
-                    () -> methodMeasure(LineCounts::countLines)),
+                    () -> methodMeasure(method -> KotlinCode.of(method).lines())),
             Map.entry(ClassMetrics.LINES_OF_CODE.getId(),
                     () -> classMeasure(KotlinComputations::isMeasuredClass,
                             KotlinComputations::linesWithoutInnerClasses)),
@@ -71,8 +71,10 @@ final class KotlinComputations {
                     () -> classMeasure(KotlinComputations::isMeasuredInterface,
                             KotlinComputations::linesWithoutInnerClasses)),
             Map.entry(MethodMetrics.SOURCE_LINES_OF_CODE.getId(),
-                    () -> methodMeasure(method -> LineCounts.countLines(method)
-                            - LineCounts.countCommentOnlyLines(method))),
+                    () -> methodMeasure(method -> {
+                        final KotlinCode code = KotlinCode.of(method);
+                        return code.lines() - code.commentOnlyLines();
+                    })),
             Map.entry(ClassMetrics.SOURCE_LINES_OF_CODE.getId(),
                     () -> classMeasure(KotlinComputations::isMeasuredClass,
                             KotlinComputations::sourceLinesWithoutInnerClasses)),
@@ -82,7 +84,7 @@ final class KotlinComputations {
             Map.entry(MethodMetrics.RELATIVE_LINES_OF_CODE.getId(),
                     KotlinComputations::relativeLinesMeasure),
             Map.entry(MethodMetrics.COMMENT_LINES_OF_CODE.getId(),
-                    () -> methodMeasure(LineCounts::countCommentLines)),
+                    () -> methodMeasure(method -> KotlinCode.of(method).commentLines())),
             Map.entry(MethodMetrics.COMMENT_RATIO.getId(),
                     KotlinComputations::methodCommentRatioMeasure),
             Map.entry(MethodMetrics.TRUE_COMMENT_RATIO.getId(),
@@ -92,7 +94,7 @@ final class KotlinComputations {
                         final CurrentFileCache cache = context.get(CurrentFileCache.INPUT);
                         for (final Map.Entry<KtDeclaration, String> row : FileRows.of(file, context).methods()
                                 .entrySet()) {
-                            out.value(row.getValue(), row.getKey(), cache.todoItemsCount(row.getKey()));
+                            out.value(row.getValue(), row.getKey(), KotlinCode.of(row.getKey()).todoItems(cache));
                         }
                     }),
             Map.entry(ClassMetrics.COMMENT_LINES_OF_CODE.getId(),
@@ -112,7 +114,7 @@ final class KotlinComputations {
             Map.entry(InterfaceMetrics.TODO_COMMENT_COUNT.getId(),
                     () -> classTodoMeasure(KotlinComputations::isMeasuredInterface)),
             Map.entry(MethodMetrics.JAVADOC_LINES_OF_CODE.getId(),
-                    () -> methodMeasure(KotlinComments::docLines)),
+                    () -> methodMeasure(method -> KotlinCode.of(method).docLines())),
             Map.entry(ClassMetrics.JAVADOC_LINES_OF_CODE.getId(),
                     () -> classMeasure(KotlinComputations::isMeasuredClass, KotlinComments::ownDocLines)),
             Map.entry(InterfaceMetrics.JAVADOC_LINES_OF_CODE.getId(),
@@ -546,7 +548,7 @@ final class KotlinComputations {
     // As NumTestMethodsClassCalculator does for Java: the methods of the class that are test methods
     private static double testMethods(KtClassOrObject aClass) {
         int tests = 0;
-        for (final KtDeclaration method : KotlinRows.methodsOf(aClass)) {
+        for (final KtDeclaration method : KotlinRows.declaredMethodsOf(aClass)) {
             if (KotlinTests.isTestMethod(method)) {
                 tests++;
             }
@@ -557,7 +559,7 @@ final class KotlinComputations {
     // As NumTestAssertsClassCalculator does for Java: the assertion calls of the test methods of the class
     private static double testAssertions(KtClassOrObject aClass) {
         int assertions = 0;
-        for (final KtDeclaration method : KotlinRows.methodsOf(aClass)) {
+        for (final KtDeclaration method : KotlinRows.declaredMethodsOf(aClass)) {
             if (KotlinTests.isTestMethod(method)) {
                 assertions += KotlinTests.assertions(method);
             }
@@ -566,7 +568,7 @@ final class KotlinComputations {
     }
 
     // As WeightedMethodComplexityCalculator does for Java: the branches of the methods of the class that are not
-    // abstract
+    // abstract, its `<init>` and the members of the object expressions of its initialization code included
     private static double weightedComplexity(KtClassOrObject aClass) {
         int complexity = 0;
         for (final KtDeclaration method : KotlinRows.methodsOf(aClass)) {
@@ -579,7 +581,7 @@ final class KotlinComputations {
 
     /// `class.ocavg` (`average`) or `class.ocmax`, as `AverageOperationComplexityCalculator` and
     /// `MaximumOperationComplexityCalculator` do for Java: over the branches of the methods of the class with a
-    /// body; a class without any has no value.
+    /// body ([KotlinRows#methodsOf], `<init>` included); a class without any has no value.
     private static @NotNull LanguageMeasure operationComplexityMeasure(boolean average) {
         return (file, context, out) -> {
             for (final Map.Entry<KtClassOrObject, String> row : FileRows.of(file, context).classes().entrySet()) {
@@ -644,13 +646,14 @@ final class KotlinComputations {
         };
     }
 
-    /// `class.opavg`, as `AverageOperationParametersCalculator` does for Java: the parameters of the functions of the
-    /// class over their number, those without a body included.
+    /// `class.opavg`, as `AverageOperationParametersCalculator` does for Java: the parameters of the methods of the
+    /// class over their number, those without a body and `<init>` (with the parameters of the primary constructor)
+    /// included.
     private static @NotNull LanguageMeasure operationParametersMeasure() {
         return (file, context, out) -> {
             for (final Map.Entry<KtClassOrObject, String> row : FileRows.of(file, context).classes().entrySet()) {
                 if (isMeasuredClass(row.getKey())) {
-                    final List<KtDeclaration> methods = KotlinRows.methodsOf(row.getKey());
+                    final List<KtDeclaration> methods = KotlinRows.declaredMethodsOf(row.getKey());
                     int parameters = 0;
                     for (final KtDeclaration method : methods) {
                         parameters += KotlinCounts.parameters(method);
@@ -679,15 +682,16 @@ final class KotlinComputations {
     }
 
     /// `method.rloc`, as `RelativeLinesOfCodeCalculator` does for Java: the lines of the method over those of its
-    /// class; a function that is not in a class has no value.
+    /// class (the class itself for `<init>`); a function that is not in a class has no value.
     private static @NotNull LanguageMeasure relativeLinesMeasure() {
         return (file, context, out) -> {
             // the lines of each class, counted once per class and not per method
             final Map<KtClassOrObject, Integer> classLines = new HashMap<>();
             for (final Map.Entry<KtDeclaration, String> row : FileRows.of(file, context).methods().entrySet()) {
-                final KtClassOrObject owner = PsiTreeUtil.getParentOfType(row.getKey(), KtClassOrObject.class, true);
+                final KtClassOrObject owner = KotlinRows.isInitRow(row.getKey()) ? (KtClassOrObject) row.getKey()
+                        : PsiTreeUtil.getParentOfType(row.getKey(), KtClassOrObject.class, true);
                 if (owner != null) {
-                    out.ratio(row.getValue(), row.getKey(), LineCounts.countLines(row.getKey()),
+                    out.ratio(row.getValue(), row.getKey(), KotlinCode.of(row.getKey()).lines(),
                             classLines.computeIfAbsent(owner, KotlinComputations::linesWithoutInnerClasses));
                 }
             }
@@ -695,28 +699,29 @@ final class KotlinComputations {
     }
 
     /// `method.comment-ratio`, as `CommentRatioMethodCalculator` does for Java: the lines of the comments of the
-    /// declaration over its lines; 0 if it has none.
+    /// code of the row ([KotlinCode]) over its lines; 0 if it has none.
     private static @NotNull LanguageMeasure methodCommentRatioMeasure() {
         return (file, context, out) -> {
             for (final Map.Entry<KtDeclaration, String> row : FileRows.of(file, context).methods().entrySet()) {
-                final int lines = LineCounts.countLines(row.getKey());
+                final KotlinCode code = KotlinCode.of(row.getKey());
+                final int lines = code.lines();
                 if (lines == 0) {
                     out.value(row.getValue(), row.getKey(), 0);
                 } else {
-                    out.ratio(row.getValue(), row.getKey(), LineCounts.countCommentLines(row.getKey()), lines);
+                    out.ratio(row.getValue(), row.getKey(), code.commentLines(), lines);
                 }
             }
         };
     }
 
     /// `method.true-comment-ratio`, as `TrueCommentRatioMethodCalculator` does for Java: the lines that only hold
-    /// comments over the other lines of the declaration.
+    /// comments over the other lines of the code of the row ([KotlinCode]).
     private static @NotNull LanguageMeasure methodTrueCommentRatioMeasure() {
         return (file, context, out) -> {
             for (final Map.Entry<KtDeclaration, String> row : FileRows.of(file, context).methods().entrySet()) {
-                final int commentLines = LineCounts.countCommentOnlyLines(row.getKey());
-                out.ratio(row.getValue(), row.getKey(), commentLines,
-                        LineCounts.countLines(row.getKey()) - commentLines);
+                final KotlinCode code = KotlinCode.of(row.getKey());
+                final int commentLines = code.commentOnlyLines();
+                out.ratio(row.getValue(), row.getKey(), commentLines, code.lines() - commentLines);
             }
         };
     }

@@ -105,14 +105,15 @@ public class KotlinMembersTest extends MetricTestCase {
         // a physical method is not asked
         assertNull(KotlinMembers.isWritten(myFixture.findClass("h.JRoot").findMethodsByName("jr", false)[0]));
 
-        // the methods of each node that count are the method rows of its class, its primary constructor if written
-        // and the accessors of its abstract properties (one for a val, two for a var); except in the value class,
-        // whose constructor and functions Java does not see
+        // the methods of each node that count are the method rows that its class declares but `<init>`, its primary
+        // constructor if written and the accessors of its abstract properties (one for a val, two for a var); except
+        // in the value class, whose constructor and functions Java does not see
         final Map<PsiElement, PsiClass> nodes = KotlinGraph.nodes(file);
         for (final KtClassOrObject aClass : KotlinRows.classes(file)) {
             final PsiClass node = nodes.get(aClass);
             assertNotNull(aClass.getName(), node);
-            int expectedCount = KotlinRows.methodsOf(aClass).size()
+            int expectedCount = (int) KotlinRows.declaredMethodsOf(aClass).stream()
+                    .filter(method -> !KotlinRows.isInitRow(method)).count()
                     + (aClass.getPrimaryConstructor() != null ? 1 : 0);
             for (final KtDeclaration declaration : aClass.getDeclarations()) {
                 if (declaration instanceof KtProperty property && KotlinMembers.isAbstractProperty(property)) {

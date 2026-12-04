@@ -1256,7 +1256,7 @@ Class	class.ocavg	a.b.Y	1.0	1.0
 Class	class.ocavg	a.b.c.Deep	1.0	1.0
 Class	class.ocavg	com.acme.core.Animal	1.0	1.0
 Class	class.ocavg	com.acme.core.Box	2.0	2.0
-Class	class.ocavg	com.acme.core.C	3.0	3.0
+Class	class.ocavg	com.acme.core.C	4.0	4.0
 Class	class.ocavg	com.acme.core.C.Companion	1.0	1.0
 Class	class.ocavg	com.acme.core.Calc	4.0	2.0
 Class	class.ocavg	com.acme.core.Calc.Inner	1.0	1.0
@@ -1265,19 +1265,19 @@ Class	class.ocavg	com.acme.core.Dog	5.0	5.0
 Class	class.ocavg	com.acme.core.Flow	6.0	1.0
 Class	class.ocavg	com.acme.core.Mammal	1.0	1.0
 Class	class.ocavg	com.acme.core.O	1.0	1.0
-Class	class.ocavg	com.acme.doc.Documented	3.0	2.0
+Class	class.ocavg	com.acme.doc.Documented	4.0	3.0
 Class	class.ocavg	com.acme.doc.DocumentedTest	2.0	2.0
 Class	class.ocavg	com.acme.lib.Util	3.0	3.0
 Class	class.ocavg	com.acme.lib.UtilTest	2.0	2.0
-Class	class.ocavg	com.acme.sub.Link	1.0	1.0
-Class	class.ocavg	com.acme.tree.Branch	2.0	2.0
+Class	class.ocavg	com.acme.sub.Link	2.0	2.0
+Class	class.ocavg	com.acme.tree.Branch	3.0	3.0
 Class	class.ocavg	com.acme.tree.Branch.Companion	1.0	1.0
-Class	class.ocavg	com.acme.tree.Fruit	2.0	2.0
-Class	class.ocavg	com.acme.tree.Orchard	1.0	1.0
-Class	class.ocavg	com.acme.tree.Season	1.0	1.0
+Class	class.ocavg	com.acme.tree.Fruit	3.0	3.0
+Class	class.ocavg	com.acme.tree.Orchard	2.0	2.0
+Class	class.ocavg	com.acme.tree.Season	2.0	2.0
 Class	class.ocavg	com.acme.tree.Sprout	1.0	1.0
 Class	class.ocavg	com.acme.tree.Stump	2.0	2.0
-Class	class.ocavg	com.acme.tree.Twig	2.0	2.0
+Class	class.ocavg	com.acme.tree.Twig	3.0	3.0
 Class	class.ocmax	Main	1.0	1.0
 Class	class.ocmax	a.X	1.0	1.0
 Class	class.ocmax	a.b.Y	1.0	1.0
@@ -1312,7 +1312,7 @@ Class	class.opavg	a.b.Y	1.0	1.0
 Class	class.opavg	a.b.c.Deep	0.0	1.0
 Class	class.opavg	com.acme.core.Animal	0.0	3.0
 Class	class.opavg	com.acme.core.Box	1.0	2.0
-Class	class.opavg	com.acme.core.C	0.0	3.0
+Class	class.opavg	com.acme.core.C	1.0	4.0
 Class	class.opavg	com.acme.core.C.Companion	0.0	1.0
 Class	class.opavg	com.acme.core.C.Nested	0.0	0.0
 Class	class.opavg	com.acme.core.C.Single	0.0	0.0
@@ -1326,28 +1326,28 @@ Class	class.opavg	com.acme.core.Kind	0.0	1.0
 Class	class.opavg	com.acme.core.Kinds	0.0	0.0
 Class	class.opavg	com.acme.core.Mammal	0.0	1.0
 Class	class.opavg	com.acme.core.O	0.0	1.0
-Class	class.opavg	com.acme.doc.Documented	1.0	2.0
+Class	class.opavg	com.acme.doc.Documented	3.0	3.0
 Class	class.opavg	com.acme.doc.Documented.Hidden	0.0	0.0
 Class	class.opavg	com.acme.doc.DocumentedTest	2.0	2.0
 Class	class.opavg	com.acme.lib.Util	4.0	3.0
 Class	class.opavg	com.acme.lib.UtilTest	1.0	2.0
 Class	class.opavg	com.acme.spec.Template	0.0	2.0
-Class	class.opavg	com.acme.sub.Link	0.0	1.0
-Class	class.opavg	com.acme.tree.Branch	0.0	2.0
+Class	class.opavg	com.acme.sub.Link	1.0	2.0
+Class	class.opavg	com.acme.tree.Branch	1.0	3.0
 Class	class.opavg	com.acme.tree.Branch.Companion	0.0	1.0
-Class	class.opavg	com.acme.tree.Fruit	0.0	2.0
-Class	class.opavg	com.acme.tree.Orchard	0.0	1.0
-Class	class.opavg	com.acme.tree.Season	0.0	1.0
+Class	class.opavg	com.acme.tree.Fruit	2.0	3.0
+Class	class.opavg	com.acme.tree.Orchard	0.0	2.0
+Class	class.opavg	com.acme.tree.Season	1.0	2.0
 Class	class.opavg	com.acme.tree.Sprout	0.0	1.0
 Class	class.opavg	com.acme.tree.Stump	0.0	2.0
-Class	class.opavg	com.acme.tree.Twig	0.0	2.0
+Class	class.opavg	com.acme.tree.Twig	0.0	3.0
 Class	class.osavg	Main	1.0	1.0
 Class	class.osavg	a.X	1.0	1.0
 Class	class.osavg	a.b.Y	1.0	1.0
 Class	class.osavg	a.b.c.Deep	0.0	1.0
 Class	class.osavg	com.acme.core.Animal	1.0	1.0
 Class	class.osavg	com.acme.core.Box	2.0	2.0
-Class	class.osavg	com.acme.core.C	4.0	3.0
+Class	class.osavg	com.acme.core.C	5.0	4.0
 Class	class.osavg	com.acme.core.C.Companion	1.0	1.0
 Class	class.osavg	com.acme.core.Calc	12.0	2.0
 Class	class.osavg	com.acme.core.Calc.Inner	1.0	1.0
@@ -1356,19 +1356,19 @@ Class	class.osavg	com.acme.core.Dog	5.0	5.0
 Class	class.osavg	com.acme.core.Flow	15.0	1.0
 Class	class.osavg	com.acme.core.Mammal	1.0	1.0
 Class	class.osavg	com.acme.core.O	0.0	1.0
-Class	class.osavg	com.acme.doc.Documented	4.0	2.0
+Class	class.osavg	com.acme.doc.Documented	4.0	3.0
 Class	class.osavg	com.acme.doc.DocumentedTest	1.0	2.0
 Class	class.osavg	com.acme.lib.Util	1.0	3.0
 Class	class.osavg	com.acme.lib.UtilTest	1.0	2.0
-Class	class.osavg	com.acme.sub.Link	1.0	1.0
-Class	class.osavg	com.acme.tree.Branch	2.0	2.0
+Class	class.osavg	com.acme.sub.Link	1.0	2.0
+Class	class.osavg	com.acme.tree.Branch	2.0	3.0
 Class	class.osavg	com.acme.tree.Branch.Companion	1.0	1.0
-Class	class.osavg	com.acme.tree.Fruit	2.0	2.0
-Class	class.osavg	com.acme.tree.Orchard	1.0	1.0
-Class	class.osavg	com.acme.tree.Season	1.0	1.0
+Class	class.osavg	com.acme.tree.Fruit	2.0	3.0
+Class	class.osavg	com.acme.tree.Orchard	1.0	2.0
+Class	class.osavg	com.acme.tree.Season	1.0	2.0
 Class	class.osavg	com.acme.tree.Sprout	0.0	1.0
 Class	class.osavg	com.acme.tree.Stump	2.0	2.0
-Class	class.osavg	com.acme.tree.Twig	1.0	2.0
+Class	class.osavg	com.acme.tree.Twig	1.0	3.0
 Class	class.osmax	Main	1.0	1.0
 Class	class.osmax	a.X	1.0	1.0
 Class	class.osmax	a.b.Y	1.0	1.0
@@ -1497,11 +1497,11 @@ Class	class.rfc	com.acme.sub.Link	4.0	1.0
 Class	class.rfc	com.acme.tree.Branch	3.0	1.0
 Class	class.rfc	com.acme.tree.Branch.Companion	2.0	1.0
 Class	class.rfc	com.acme.tree.Fruit	3.0	1.0
-Class	class.rfc	com.acme.tree.Orchard	1.0	1.0
+Class	class.rfc	com.acme.tree.Orchard	2.0	1.0
 Class	class.rfc	com.acme.tree.Season	2.0	1.0
 Class	class.rfc	com.acme.tree.Sprout	1.0	1.0
 Class	class.rfc	com.acme.tree.Stump	3.0	1.0
-Class	class.rfc	com.acme.tree.Twig	3.0	1.0
+Class	class.rfc	com.acme.tree.Twig	4.0	1.0
 Class	class.statements	Main	1.0	1.0
 Class	class.statements	a.X	1.0	1.0
 Class	class.statements	a.b.Y	1.0	1.0
@@ -1819,7 +1819,7 @@ Class	class.wmc	a.b.Y	1.0	1.0
 Class	class.wmc	a.b.c.Deep	1.0	1.0
 Class	class.wmc	com.acme.core.Animal	1.0	1.0
 Class	class.wmc	com.acme.core.Box	2.0	1.0
-Class	class.wmc	com.acme.core.C	3.0	1.0
+Class	class.wmc	com.acme.core.C	4.0	1.0
 Class	class.wmc	com.acme.core.C.Companion	1.0	1.0
 Class	class.wmc	com.acme.core.C.Nested	0.0	1.0
 Class	class.wmc	com.acme.core.C.Single	0.0	1.0
@@ -1833,21 +1833,21 @@ Class	class.wmc	com.acme.core.Kind	0.0	1.0
 Class	class.wmc	com.acme.core.Kinds	0.0	1.0
 Class	class.wmc	com.acme.core.Mammal	1.0	1.0
 Class	class.wmc	com.acme.core.O	1.0	1.0
-Class	class.wmc	com.acme.doc.Documented	3.0	1.0
+Class	class.wmc	com.acme.doc.Documented	4.0	1.0
 Class	class.wmc	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.wmc	com.acme.doc.DocumentedTest	2.0	1.0
 Class	class.wmc	com.acme.lib.Util	3.0	1.0
 Class	class.wmc	com.acme.lib.UtilTest	2.0	1.0
 Class	class.wmc	com.acme.spec.Template	0.0	1.0
-Class	class.wmc	com.acme.sub.Link	1.0	1.0
-Class	class.wmc	com.acme.tree.Branch	2.0	1.0
+Class	class.wmc	com.acme.sub.Link	2.0	1.0
+Class	class.wmc	com.acme.tree.Branch	3.0	1.0
 Class	class.wmc	com.acme.tree.Branch.Companion	1.0	1.0
-Class	class.wmc	com.acme.tree.Fruit	2.0	1.0
-Class	class.wmc	com.acme.tree.Orchard	1.0	1.0
-Class	class.wmc	com.acme.tree.Season	1.0	1.0
+Class	class.wmc	com.acme.tree.Fruit	3.0	1.0
+Class	class.wmc	com.acme.tree.Orchard	2.0	1.0
+Class	class.wmc	com.acme.tree.Season	2.0	1.0
 Class	class.wmc	com.acme.tree.Sprout	1.0	1.0
 Class	class.wmc	com.acme.tree.Stump	2.0	1.0
-Class	class.wmc	com.acme.tree.Twig	2.0	1.0
+Class	class.wmc	com.acme.tree.Twig	3.0	1.0
 FileType	filetype.cloc	HTML	0.0	1.0
 FileType	filetype.cloc	JAVA	12.0	1.0
 FileType	filetype.cloc	Kotlin	10.0	1.0
@@ -2085,6 +2085,7 @@ Method	method.assert-statements	a.b.c.Deep.only()	0.0	1.0
 Method	method.assert-statements	com.acme.core.Animal.age()	0.0	1.0
 Method	method.assert-statements	com.acme.core.Box.get()	0.0	1.0
 Method	method.assert-statements	com.acme.core.Box.set(T)	0.0	1.0
+Method	method.assert-statements	com.acme.core.C.<init>(Int)	0.0	1.0
 Method	method.assert-statements	com.acme.core.C.Companion.make()	0.0	1.0
 Method	method.assert-statements	com.acme.core.C.constructor()	0.0	1.0
 Method	method.assert-statements	com.acme.core.C.m()	0.0	1.0
@@ -2111,6 +2112,7 @@ Method	method.assert-statements	com.acme.core.O.o()	0.0	1.0
 Method	method.assert-statements	com.acme.core.ShapesKt.String.ext()	0.0	1.0
 Method	method.assert-statements	com.acme.core.ShapesKt.hidden()	0.0	1.0
 Method	method.assert-statements	com.acme.core.ShapesKt.top(Int)	0.0	1.0
+Method	method.assert-statements	com.acme.doc.Documented.<init>(Int, Int)	0.0	1.0
 Method	method.assert-statements	com.acme.doc.Documented.bare()	0.0	1.0
 Method	method.assert-statements	com.acme.doc.Documented.twice(Int)	1.0	1.0
 Method	method.assert-statements	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
@@ -2121,21 +2123,27 @@ Method	method.assert-statements	com.acme.lib.Util.clamp(double, double, double)	
 Method	method.assert-statements	com.acme.lib.Util.register(Plugin)	0.0	1.0
 Method	method.assert-statements	com.acme.lib.UtilTest.assertClamped(double)	0.0	1.0
 Method	method.assert-statements	com.acme.lib.UtilTest.clamps()	0.0	1.0
+Method	method.assert-statements	com.acme.sub.Link.<init>(Calc)	0.0	1.0
 Method	method.assert-statements	com.acme.sub.Link.both()	0.0	1.0
 Method	method.assert-statements	com.acme.sub.LinksKt.useCalc()	0.0	1.0
+Method	method.assert-statements	com.acme.tree.Branch.<init>(Int)	0.0	1.0
 Method	method.assert-statements	com.acme.tree.Branch.Companion.empty()	0.0	1.0
 Method	method.assert-statements	com.acme.tree.Branch.label.get()	0.0	1.0
 Method	method.assert-statements	com.acme.tree.Branch.visit()	0.0	1.0
+Method	method.assert-statements	com.acme.tree.Fruit.<init>(String, Boolean)	0.0	1.0
 Method	method.assert-statements	com.acme.tree.Fruit.label.get()	0.0	1.0
 Method	method.assert-statements	com.acme.tree.Fruit.size()	0.0	1.0
 Method	method.assert-statements	com.acme.tree.Node.describe()	0.0	1.0
+Method	method.assert-statements	com.acme.tree.Orchard.<init>()	0.0	1.0
 Method	method.assert-statements	com.acme.tree.Orchard.count()	0.0	1.0
+Method	method.assert-statements	com.acme.tree.Season.<init>(Boolean)	0.0	1.0
 Method	method.assert-statements	com.acme.tree.Season.WINTER.rain()	0.0	1.0
 Method	method.assert-statements	com.acme.tree.Season.rain()	0.0	1.0
 Method	method.assert-statements	com.acme.tree.Sprout.visit()	0.0	1.0
 Method	method.assert-statements	com.acme.tree.Stump.Stump()	0.0	1.0
 Method	method.assert-statements	com.acme.tree.Stump.size()	0.0	1.0
 Method	method.assert-statements	com.acme.tree.TreeKt.plant(Node)	0.0	1.0
+Method	method.assert-statements	com.acme.tree.Twig.<init>()	0.0	1.0
 Method	method.assert-statements	com.acme.tree.Twig.size()	0.0	1.0
 Method	method.assert-statements	com.acme.tree.Twig.visit()	0.0	1.0
 Method	method.branch-statements	Main.main(String[])	0.0	1.0
@@ -2145,6 +2153,7 @@ Method	method.branch-statements	a.b.c.Deep.only()	0.0	1.0
 Method	method.branch-statements	com.acme.core.Animal.age()	0.0	1.0
 Method	method.branch-statements	com.acme.core.Box.get()	0.0	1.0
 Method	method.branch-statements	com.acme.core.Box.set(T)	0.0	1.0
+Method	method.branch-statements	com.acme.core.C.<init>(Int)	0.0	1.0
 Method	method.branch-statements	com.acme.core.C.Companion.make()	0.0	1.0
 Method	method.branch-statements	com.acme.core.C.constructor()	0.0	1.0
 Method	method.branch-statements	com.acme.core.C.m()	0.0	1.0
@@ -2171,6 +2180,7 @@ Method	method.branch-statements	com.acme.core.O.o()	0.0	1.0
 Method	method.branch-statements	com.acme.core.ShapesKt.String.ext()	0.0	1.0
 Method	method.branch-statements	com.acme.core.ShapesKt.hidden()	0.0	1.0
 Method	method.branch-statements	com.acme.core.ShapesKt.top(Int)	0.0	1.0
+Method	method.branch-statements	com.acme.doc.Documented.<init>(Int, Int)	0.0	1.0
 Method	method.branch-statements	com.acme.doc.Documented.bare()	0.0	1.0
 Method	method.branch-statements	com.acme.doc.Documented.twice(Int)	0.0	1.0
 Method	method.branch-statements	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
@@ -2181,21 +2191,27 @@ Method	method.branch-statements	com.acme.lib.Util.clamp(double, double, double)	
 Method	method.branch-statements	com.acme.lib.Util.register(Plugin)	0.0	1.0
 Method	method.branch-statements	com.acme.lib.UtilTest.assertClamped(double)	0.0	1.0
 Method	method.branch-statements	com.acme.lib.UtilTest.clamps()	0.0	1.0
+Method	method.branch-statements	com.acme.sub.Link.<init>(Calc)	0.0	1.0
 Method	method.branch-statements	com.acme.sub.Link.both()	0.0	1.0
 Method	method.branch-statements	com.acme.sub.LinksKt.useCalc()	0.0	1.0
+Method	method.branch-statements	com.acme.tree.Branch.<init>(Int)	0.0	1.0
 Method	method.branch-statements	com.acme.tree.Branch.Companion.empty()	0.0	1.0
 Method	method.branch-statements	com.acme.tree.Branch.label.get()	0.0	1.0
 Method	method.branch-statements	com.acme.tree.Branch.visit()	0.0	1.0
+Method	method.branch-statements	com.acme.tree.Fruit.<init>(String, Boolean)	0.0	1.0
 Method	method.branch-statements	com.acme.tree.Fruit.label.get()	0.0	1.0
 Method	method.branch-statements	com.acme.tree.Fruit.size()	0.0	1.0
 Method	method.branch-statements	com.acme.tree.Node.describe()	0.0	1.0
+Method	method.branch-statements	com.acme.tree.Orchard.<init>()	0.0	1.0
 Method	method.branch-statements	com.acme.tree.Orchard.count()	0.0	1.0
+Method	method.branch-statements	com.acme.tree.Season.<init>(Boolean)	0.0	1.0
 Method	method.branch-statements	com.acme.tree.Season.WINTER.rain()	0.0	1.0
 Method	method.branch-statements	com.acme.tree.Season.rain()	0.0	1.0
 Method	method.branch-statements	com.acme.tree.Sprout.visit()	0.0	1.0
 Method	method.branch-statements	com.acme.tree.Stump.Stump()	0.0	1.0
 Method	method.branch-statements	com.acme.tree.Stump.size()	0.0	1.0
 Method	method.branch-statements	com.acme.tree.TreeKt.plant(Node)	0.0	1.0
+Method	method.branch-statements	com.acme.tree.Twig.<init>()	0.0	1.0
 Method	method.branch-statements	com.acme.tree.Twig.size()	0.0	1.0
 Method	method.branch-statements	com.acme.tree.Twig.visit()	0.0	1.0
 Method	method.cc	Main.main(String[])	1.0	1.0
@@ -2205,6 +2221,7 @@ Method	method.cc	a.b.c.Deep.only()	1.0	1.0
 Method	method.cc	com.acme.core.Animal.age()	1.0	1.0
 Method	method.cc	com.acme.core.Box.get()	1.0	1.0
 Method	method.cc	com.acme.core.Box.set(T)	1.0	1.0
+Method	method.cc	com.acme.core.C.<init>(Int)	1.0	1.0
 Method	method.cc	com.acme.core.C.Companion.make()	1.0	1.0
 Method	method.cc	com.acme.core.C.constructor()	1.0	1.0
 Method	method.cc	com.acme.core.C.m()	1.0	1.0
@@ -2231,6 +2248,7 @@ Method	method.cc	com.acme.core.O.o()	1.0	1.0
 Method	method.cc	com.acme.core.ShapesKt.String.ext()	1.0	1.0
 Method	method.cc	com.acme.core.ShapesKt.hidden()	1.0	1.0
 Method	method.cc	com.acme.core.ShapesKt.top(Int)	1.0	1.0
+Method	method.cc	com.acme.doc.Documented.<init>(Int, Int)	1.0	1.0
 Method	method.cc	com.acme.doc.Documented.bare()	1.0	1.0
 Method	method.cc	com.acme.doc.Documented.twice(Int)	2.0	1.0
 Method	method.cc	com.acme.doc.DocumentedKt.documentedTop()	1.0	1.0
@@ -2241,21 +2259,27 @@ Method	method.cc	com.acme.lib.Util.clamp(double, double, double)	1.0	1.0
 Method	method.cc	com.acme.lib.Util.register(Plugin)	1.0	1.0
 Method	method.cc	com.acme.lib.UtilTest.assertClamped(double)	1.0	1.0
 Method	method.cc	com.acme.lib.UtilTest.clamps()	1.0	1.0
+Method	method.cc	com.acme.sub.Link.<init>(Calc)	1.0	1.0
 Method	method.cc	com.acme.sub.Link.both()	1.0	1.0
 Method	method.cc	com.acme.sub.LinksKt.useCalc()	1.0	1.0
+Method	method.cc	com.acme.tree.Branch.<init>(Int)	1.0	1.0
 Method	method.cc	com.acme.tree.Branch.Companion.empty()	1.0	1.0
 Method	method.cc	com.acme.tree.Branch.label.get()	1.0	1.0
 Method	method.cc	com.acme.tree.Branch.visit()	1.0	1.0
+Method	method.cc	com.acme.tree.Fruit.<init>(String, Boolean)	1.0	1.0
 Method	method.cc	com.acme.tree.Fruit.label.get()	1.0	1.0
 Method	method.cc	com.acme.tree.Fruit.size()	1.0	1.0
 Method	method.cc	com.acme.tree.Node.describe()	1.0	1.0
+Method	method.cc	com.acme.tree.Orchard.<init>()	1.0	1.0
 Method	method.cc	com.acme.tree.Orchard.count()	1.0	1.0
+Method	method.cc	com.acme.tree.Season.<init>(Boolean)	1.0	1.0
 Method	method.cc	com.acme.tree.Season.WINTER.rain()	1.0	1.0
 Method	method.cc	com.acme.tree.Season.rain()	1.0	1.0
 Method	method.cc	com.acme.tree.Sprout.visit()	1.0	1.0
 Method	method.cc	com.acme.tree.Stump.Stump()	1.0	1.0
 Method	method.cc	com.acme.tree.Stump.size()	1.0	1.0
 Method	method.cc	com.acme.tree.TreeKt.plant(Node)	1.0	1.0
+Method	method.cc	com.acme.tree.Twig.<init>()	1.0	1.0
 Method	method.cc	com.acme.tree.Twig.size()	1.0	1.0
 Method	method.cc	com.acme.tree.Twig.visit()	1.0	1.0
 Method	method.cloc	Main.main(String[])	0.0	1.0
@@ -2267,6 +2291,7 @@ Method	method.cloc	com.acme.core.Animal.legs()	0.0	1.0
 Method	method.cloc	com.acme.core.Animal.sound()	0.0	1.0
 Method	method.cloc	com.acme.core.Box.get()	0.0	1.0
 Method	method.cloc	com.acme.core.Box.set(T)	0.0	1.0
+Method	method.cloc	com.acme.core.C.<init>(Int)	0.0	1.0
 Method	method.cloc	com.acme.core.C.Companion.make()	0.0	1.0
 Method	method.cloc	com.acme.core.C.constructor()	0.0	1.0
 Method	method.cloc	com.acme.core.C.m()	0.0	1.0
@@ -2300,6 +2325,7 @@ Method	method.cloc	com.acme.core.Shape.perimeter()	0.0	1.0
 Method	method.cloc	com.acme.core.ShapesKt.String.ext()	0.0	1.0
 Method	method.cloc	com.acme.core.ShapesKt.hidden()	0.0	1.0
 Method	method.cloc	com.acme.core.ShapesKt.top(Int)	0.0	1.0
+Method	method.cloc	com.acme.doc.Documented.<init>(Int, Int)	0.0	1.0
 Method	method.cloc	com.acme.doc.Documented.bare()	0.0	1.0
 Method	method.cloc	com.acme.doc.Documented.twice(Int)	1.0	1.0
 Method	method.cloc	com.acme.doc.DocumentedKt.documentedTop()	1.0	1.0
@@ -2315,23 +2341,29 @@ Method	method.cloc	com.acme.spec.Contract.sign()	0.0	1.0
 Method	method.cloc	com.acme.spec.Contract.version()	0.0	1.0
 Method	method.cloc	com.acme.spec.Template.fill()	0.0	1.0
 Method	method.cloc	com.acme.spec.Template.size()	0.0	1.0
+Method	method.cloc	com.acme.sub.Link.<init>(Calc)	0.0	1.0
 Method	method.cloc	com.acme.sub.Link.both()	0.0	1.0
 Method	method.cloc	com.acme.sub.LinksKt.useCalc()	0.0	1.0
 Method	method.cloc	com.acme.sub.Round.radius()	0.0	1.0
+Method	method.cloc	com.acme.tree.Branch.<init>(Int)	0.0	1.0
 Method	method.cloc	com.acme.tree.Branch.Companion.empty()	0.0	1.0
 Method	method.cloc	com.acme.tree.Branch.label.get()	0.0	1.0
 Method	method.cloc	com.acme.tree.Branch.visit()	0.0	1.0
+Method	method.cloc	com.acme.tree.Fruit.<init>(String, Boolean)	0.0	1.0
 Method	method.cloc	com.acme.tree.Fruit.label.get()	0.0	1.0
 Method	method.cloc	com.acme.tree.Fruit.size()	0.0	1.0
 Method	method.cloc	com.acme.tree.Node.describe()	0.0	1.0
 Method	method.cloc	com.acme.tree.Node.size()	0.0	1.0
+Method	method.cloc	com.acme.tree.Orchard.<init>()	0.0	1.0
 Method	method.cloc	com.acme.tree.Orchard.count()	0.0	1.0
+Method	method.cloc	com.acme.tree.Season.<init>(Boolean)	0.0	1.0
 Method	method.cloc	com.acme.tree.Season.WINTER.rain()	0.0	1.0
 Method	method.cloc	com.acme.tree.Season.rain()	0.0	1.0
 Method	method.cloc	com.acme.tree.Sprout.visit()	0.0	1.0
 Method	method.cloc	com.acme.tree.Stump.Stump()	0.0	1.0
 Method	method.cloc	com.acme.tree.Stump.size()	0.0	1.0
 Method	method.cloc	com.acme.tree.TreeKt.plant(Node)	0.0	1.0
+Method	method.cloc	com.acme.tree.Twig.<init>()	0.0	1.0
 Method	method.cloc	com.acme.tree.Twig.size()	0.0	1.0
 Method	method.cloc	com.acme.tree.Twig.visit()	0.0	1.0
 Method	method.cognitive-complexity	Main.main(String[])	0.0	1.0
@@ -2341,6 +2373,7 @@ Method	method.cognitive-complexity	a.b.c.Deep.only()	0.0	1.0
 Method	method.cognitive-complexity	com.acme.core.Animal.age()	0.0	1.0
 Method	method.cognitive-complexity	com.acme.core.Box.get()	0.0	1.0
 Method	method.cognitive-complexity	com.acme.core.Box.set(T)	0.0	1.0
+Method	method.cognitive-complexity	com.acme.core.C.<init>(Int)	0.0	1.0
 Method	method.cognitive-complexity	com.acme.core.C.Companion.make()	0.0	1.0
 Method	method.cognitive-complexity	com.acme.core.C.constructor()	0.0	1.0
 Method	method.cognitive-complexity	com.acme.core.C.m()	0.0	1.0
@@ -2367,6 +2400,7 @@ Method	method.cognitive-complexity	com.acme.core.O.o()	0.0	1.0
 Method	method.cognitive-complexity	com.acme.core.ShapesKt.String.ext()	0.0	1.0
 Method	method.cognitive-complexity	com.acme.core.ShapesKt.hidden()	0.0	1.0
 Method	method.cognitive-complexity	com.acme.core.ShapesKt.top(Int)	0.0	1.0
+Method	method.cognitive-complexity	com.acme.doc.Documented.<init>(Int, Int)	0.0	1.0
 Method	method.cognitive-complexity	com.acme.doc.Documented.bare()	0.0	1.0
 Method	method.cognitive-complexity	com.acme.doc.Documented.twice(Int)	2.0	1.0
 Method	method.cognitive-complexity	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
@@ -2377,21 +2411,27 @@ Method	method.cognitive-complexity	com.acme.lib.Util.clamp(double, double, doubl
 Method	method.cognitive-complexity	com.acme.lib.Util.register(Plugin)	0.0	1.0
 Method	method.cognitive-complexity	com.acme.lib.UtilTest.assertClamped(double)	0.0	1.0
 Method	method.cognitive-complexity	com.acme.lib.UtilTest.clamps()	0.0	1.0
+Method	method.cognitive-complexity	com.acme.sub.Link.<init>(Calc)	0.0	1.0
 Method	method.cognitive-complexity	com.acme.sub.Link.both()	0.0	1.0
 Method	method.cognitive-complexity	com.acme.sub.LinksKt.useCalc()	0.0	1.0
+Method	method.cognitive-complexity	com.acme.tree.Branch.<init>(Int)	0.0	1.0
 Method	method.cognitive-complexity	com.acme.tree.Branch.Companion.empty()	0.0	1.0
 Method	method.cognitive-complexity	com.acme.tree.Branch.label.get()	0.0	1.0
 Method	method.cognitive-complexity	com.acme.tree.Branch.visit()	0.0	1.0
+Method	method.cognitive-complexity	com.acme.tree.Fruit.<init>(String, Boolean)	0.0	1.0
 Method	method.cognitive-complexity	com.acme.tree.Fruit.label.get()	0.0	1.0
 Method	method.cognitive-complexity	com.acme.tree.Fruit.size()	0.0	1.0
 Method	method.cognitive-complexity	com.acme.tree.Node.describe()	0.0	1.0
+Method	method.cognitive-complexity	com.acme.tree.Orchard.<init>()	0.0	1.0
 Method	method.cognitive-complexity	com.acme.tree.Orchard.count()	0.0	1.0
+Method	method.cognitive-complexity	com.acme.tree.Season.<init>(Boolean)	0.0	1.0
 Method	method.cognitive-complexity	com.acme.tree.Season.WINTER.rain()	0.0	1.0
 Method	method.cognitive-complexity	com.acme.tree.Season.rain()	0.0	1.0
 Method	method.cognitive-complexity	com.acme.tree.Sprout.visit()	0.0	1.0
 Method	method.cognitive-complexity	com.acme.tree.Stump.Stump()	0.0	1.0
 Method	method.cognitive-complexity	com.acme.tree.Stump.size()	0.0	1.0
 Method	method.cognitive-complexity	com.acme.tree.TreeKt.plant(Node)	0.0	1.0
+Method	method.cognitive-complexity	com.acme.tree.Twig.<init>()	0.0	1.0
 Method	method.cognitive-complexity	com.acme.tree.Twig.size()	0.0	1.0
 Method	method.cognitive-complexity	com.acme.tree.Twig.visit()	0.0	1.0
 Method	method.comment-ratio	Main.main(String[])	0.0	3.0
@@ -2403,6 +2443,7 @@ Method	method.comment-ratio	com.acme.core.Animal.legs()	0.0	1.0
 Method	method.comment-ratio	com.acme.core.Animal.sound()	0.0	1.0
 Method	method.comment-ratio	com.acme.core.Box.get()	0.0	1.0
 Method	method.comment-ratio	com.acme.core.Box.set(T)	0.0	1.0
+Method	method.comment-ratio	com.acme.core.C.<init>(Int)	0.0	3.0
 Method	method.comment-ratio	com.acme.core.C.Companion.make()	0.0	1.0
 Method	method.comment-ratio	com.acme.core.C.constructor()	0.0	1.0
 Method	method.comment-ratio	com.acme.core.C.m()	0.0	1.0
@@ -2436,6 +2477,7 @@ Method	method.comment-ratio	com.acme.core.Shape.perimeter()	0.0	1.0
 Method	method.comment-ratio	com.acme.core.ShapesKt.String.ext()	0.0	1.0
 Method	method.comment-ratio	com.acme.core.ShapesKt.hidden()	0.0	1.0
 Method	method.comment-ratio	com.acme.core.ShapesKt.top(Int)	0.0	1.0
+Method	method.comment-ratio	com.acme.doc.Documented.<init>(Int, Int)	0.0	2.0
 Method	method.comment-ratio	com.acme.doc.Documented.bare()	0.0	1.0
 Method	method.comment-ratio	com.acme.doc.Documented.twice(Int)	1.0	3.0
 Method	method.comment-ratio	com.acme.doc.DocumentedKt.documentedTop()	1.0	2.0
@@ -2451,23 +2493,29 @@ Method	method.comment-ratio	com.acme.spec.Contract.sign()	0.0	1.0
 Method	method.comment-ratio	com.acme.spec.Contract.version()	0.0	1.0
 Method	method.comment-ratio	com.acme.spec.Template.fill()	0.0	1.0
 Method	method.comment-ratio	com.acme.spec.Template.size()	0.0	1.0
+Method	method.comment-ratio	com.acme.sub.Link.<init>(Calc)	0.0	1.0
 Method	method.comment-ratio	com.acme.sub.Link.both()	0.0	1.0
 Method	method.comment-ratio	com.acme.sub.LinksKt.useCalc()	0.0	1.0
 Method	method.comment-ratio	com.acme.sub.Round.radius()	0.0	1.0
+Method	method.comment-ratio	com.acme.tree.Branch.<init>(Int)	0.0	2.0
 Method	method.comment-ratio	com.acme.tree.Branch.Companion.empty()	0.0	1.0
 Method	method.comment-ratio	com.acme.tree.Branch.label.get()	0.0	1.0
 Method	method.comment-ratio	com.acme.tree.Branch.visit()	0.0	1.0
+Method	method.comment-ratio	com.acme.tree.Fruit.<init>(String, Boolean)	0.0	1.0
 Method	method.comment-ratio	com.acme.tree.Fruit.label.get()	0.0	1.0
 Method	method.comment-ratio	com.acme.tree.Fruit.size()	0.0	1.0
 Method	method.comment-ratio	com.acme.tree.Node.describe()	0.0	1.0
 Method	method.comment-ratio	com.acme.tree.Node.size()	0.0	1.0
+Method	method.comment-ratio	com.acme.tree.Orchard.<init>()	0.0	1.0
 Method	method.comment-ratio	com.acme.tree.Orchard.count()	0.0	1.0
+Method	method.comment-ratio	com.acme.tree.Season.<init>(Boolean)	0.0	1.0
 Method	method.comment-ratio	com.acme.tree.Season.WINTER.rain()	0.0	1.0
 Method	method.comment-ratio	com.acme.tree.Season.rain()	0.0	1.0
 Method	method.comment-ratio	com.acme.tree.Sprout.visit()	0.0	1.0
 Method	method.comment-ratio	com.acme.tree.Stump.Stump()	0.0	1.0
 Method	method.comment-ratio	com.acme.tree.Stump.size()	0.0	1.0
 Method	method.comment-ratio	com.acme.tree.TreeKt.plant(Node)	0.0	1.0
+Method	method.comment-ratio	com.acme.tree.Twig.<init>()	0.0	1.0
 Method	method.comment-ratio	com.acme.tree.Twig.size()	0.0	1.0
 Method	method.comment-ratio	com.acme.tree.Twig.visit()	0.0	1.0
 Method	method.conditional-nesting-depth	Main.main(String[])	0.0	1.0
@@ -2477,6 +2525,7 @@ Method	method.conditional-nesting-depth	a.b.c.Deep.only()	0.0	1.0
 Method	method.conditional-nesting-depth	com.acme.core.Animal.age()	0.0	1.0
 Method	method.conditional-nesting-depth	com.acme.core.Box.get()	0.0	1.0
 Method	method.conditional-nesting-depth	com.acme.core.Box.set(T)	0.0	1.0
+Method	method.conditional-nesting-depth	com.acme.core.C.<init>(Int)	0.0	1.0
 Method	method.conditional-nesting-depth	com.acme.core.C.Companion.make()	0.0	1.0
 Method	method.conditional-nesting-depth	com.acme.core.C.constructor()	0.0	1.0
 Method	method.conditional-nesting-depth	com.acme.core.C.m()	0.0	1.0
@@ -2503,6 +2552,7 @@ Method	method.conditional-nesting-depth	com.acme.core.O.o()	0.0	1.0
 Method	method.conditional-nesting-depth	com.acme.core.ShapesKt.String.ext()	0.0	1.0
 Method	method.conditional-nesting-depth	com.acme.core.ShapesKt.hidden()	0.0	1.0
 Method	method.conditional-nesting-depth	com.acme.core.ShapesKt.top(Int)	0.0	1.0
+Method	method.conditional-nesting-depth	com.acme.doc.Documented.<init>(Int, Int)	0.0	1.0
 Method	method.conditional-nesting-depth	com.acme.doc.Documented.bare()	0.0	1.0
 Method	method.conditional-nesting-depth	com.acme.doc.Documented.twice(Int)	1.0	1.0
 Method	method.conditional-nesting-depth	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
@@ -2513,21 +2563,27 @@ Method	method.conditional-nesting-depth	com.acme.lib.Util.clamp(double, double, 
 Method	method.conditional-nesting-depth	com.acme.lib.Util.register(Plugin)	0.0	1.0
 Method	method.conditional-nesting-depth	com.acme.lib.UtilTest.assertClamped(double)	0.0	1.0
 Method	method.conditional-nesting-depth	com.acme.lib.UtilTest.clamps()	0.0	1.0
+Method	method.conditional-nesting-depth	com.acme.sub.Link.<init>(Calc)	0.0	1.0
 Method	method.conditional-nesting-depth	com.acme.sub.Link.both()	0.0	1.0
 Method	method.conditional-nesting-depth	com.acme.sub.LinksKt.useCalc()	0.0	1.0
+Method	method.conditional-nesting-depth	com.acme.tree.Branch.<init>(Int)	0.0	1.0
 Method	method.conditional-nesting-depth	com.acme.tree.Branch.Companion.empty()	0.0	1.0
 Method	method.conditional-nesting-depth	com.acme.tree.Branch.label.get()	0.0	1.0
 Method	method.conditional-nesting-depth	com.acme.tree.Branch.visit()	0.0	1.0
+Method	method.conditional-nesting-depth	com.acme.tree.Fruit.<init>(String, Boolean)	0.0	1.0
 Method	method.conditional-nesting-depth	com.acme.tree.Fruit.label.get()	0.0	1.0
 Method	method.conditional-nesting-depth	com.acme.tree.Fruit.size()	0.0	1.0
 Method	method.conditional-nesting-depth	com.acme.tree.Node.describe()	0.0	1.0
+Method	method.conditional-nesting-depth	com.acme.tree.Orchard.<init>()	0.0	1.0
 Method	method.conditional-nesting-depth	com.acme.tree.Orchard.count()	0.0	1.0
+Method	method.conditional-nesting-depth	com.acme.tree.Season.<init>(Boolean)	0.0	1.0
 Method	method.conditional-nesting-depth	com.acme.tree.Season.WINTER.rain()	0.0	1.0
 Method	method.conditional-nesting-depth	com.acme.tree.Season.rain()	0.0	1.0
 Method	method.conditional-nesting-depth	com.acme.tree.Sprout.visit()	0.0	1.0
 Method	method.conditional-nesting-depth	com.acme.tree.Stump.Stump()	0.0	1.0
 Method	method.conditional-nesting-depth	com.acme.tree.Stump.size()	0.0	1.0
 Method	method.conditional-nesting-depth	com.acme.tree.TreeKt.plant(Node)	0.0	1.0
+Method	method.conditional-nesting-depth	com.acme.tree.Twig.<init>()	0.0	1.0
 Method	method.conditional-nesting-depth	com.acme.tree.Twig.size()	0.0	1.0
 Method	method.conditional-nesting-depth	com.acme.tree.Twig.visit()	0.0	1.0
 Method	method.control-density	Main.main(String[])	0.0	1.0
@@ -2537,6 +2593,7 @@ Method	method.control-density	a.b.c.Deep.only()	0.0	1.0
 Method	method.control-density	com.acme.core.Animal.age()	0.0	1.0
 Method	method.control-density	com.acme.core.Box.get()	0.0	1.0
 Method	method.control-density	com.acme.core.Box.set(T)	0.0	1.0
+Method	method.control-density	com.acme.core.C.<init>(Int)	0.0	1.0
 Method	method.control-density	com.acme.core.C.Companion.make()	0.0	1.0
 Method	method.control-density	com.acme.core.C.constructor()	0.0	1.0
 Method	method.control-density	com.acme.core.C.m()	0.0	3.0
@@ -2563,6 +2620,7 @@ Method	method.control-density	com.acme.core.O.o()	0.0	1.0
 Method	method.control-density	com.acme.core.ShapesKt.String.ext()	0.0	1.0
 Method	method.control-density	com.acme.core.ShapesKt.hidden()	0.0	1.0
 Method	method.control-density	com.acme.core.ShapesKt.top(Int)	0.0	1.0
+Method	method.control-density	com.acme.doc.Documented.<init>(Int, Int)	0.0	1.0
 Method	method.control-density	com.acme.doc.Documented.bare()	0.0	1.0
 Method	method.control-density	com.acme.doc.Documented.twice(Int)	1.0	5.0
 Method	method.control-density	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
@@ -2573,21 +2631,27 @@ Method	method.control-density	com.acme.lib.Util.clamp(double, double, double)	0.
 Method	method.control-density	com.acme.lib.Util.register(Plugin)	0.0	1.0
 Method	method.control-density	com.acme.lib.UtilTest.assertClamped(double)	0.0	1.0
 Method	method.control-density	com.acme.lib.UtilTest.clamps()	0.0	1.0
+Method	method.control-density	com.acme.sub.Link.<init>(Calc)	0.0	1.0
 Method	method.control-density	com.acme.sub.Link.both()	0.0	1.0
 Method	method.control-density	com.acme.sub.LinksKt.useCalc()	0.0	1.0
+Method	method.control-density	com.acme.tree.Branch.<init>(Int)	0.0	1.0
 Method	method.control-density	com.acme.tree.Branch.Companion.empty()	0.0	1.0
 Method	method.control-density	com.acme.tree.Branch.label.get()	0.0	1.0
 Method	method.control-density	com.acme.tree.Branch.visit()	0.0	1.0
+Method	method.control-density	com.acme.tree.Fruit.<init>(String, Boolean)	0.0	1.0
 Method	method.control-density	com.acme.tree.Fruit.label.get()	0.0	1.0
 Method	method.control-density	com.acme.tree.Fruit.size()	0.0	1.0
 Method	method.control-density	com.acme.tree.Node.describe()	0.0	1.0
+Method	method.control-density	com.acme.tree.Orchard.<init>()	0.0	1.0
 Method	method.control-density	com.acme.tree.Orchard.count()	0.0	1.0
+Method	method.control-density	com.acme.tree.Season.<init>(Boolean)	0.0	1.0
 Method	method.control-density	com.acme.tree.Season.WINTER.rain()	0.0	1.0
 Method	method.control-density	com.acme.tree.Season.rain()	0.0	1.0
 Method	method.control-density	com.acme.tree.Sprout.visit()	0.0	1.0
 Method	method.control-density	com.acme.tree.Stump.Stump()	0.0	1.0
 Method	method.control-density	com.acme.tree.Stump.size()	0.0	1.0
 Method	method.control-density	com.acme.tree.TreeKt.plant(Node)	0.0	1.0
+Method	method.control-density	com.acme.tree.Twig.<init>()	0.0	1.0
 Method	method.control-density	com.acme.tree.Twig.size()	0.0	1.0
 Method	method.control-density	com.acme.tree.Twig.visit()	0.0	1.0
 Method	method.control-statements	Main.main(String[])	0.0	1.0
@@ -2597,6 +2661,7 @@ Method	method.control-statements	a.b.c.Deep.only()	0.0	1.0
 Method	method.control-statements	com.acme.core.Animal.age()	0.0	1.0
 Method	method.control-statements	com.acme.core.Box.get()	0.0	1.0
 Method	method.control-statements	com.acme.core.Box.set(T)	0.0	1.0
+Method	method.control-statements	com.acme.core.C.<init>(Int)	0.0	1.0
 Method	method.control-statements	com.acme.core.C.Companion.make()	0.0	1.0
 Method	method.control-statements	com.acme.core.C.constructor()	0.0	1.0
 Method	method.control-statements	com.acme.core.C.m()	0.0	1.0
@@ -2623,6 +2688,7 @@ Method	method.control-statements	com.acme.core.O.o()	0.0	1.0
 Method	method.control-statements	com.acme.core.ShapesKt.String.ext()	0.0	1.0
 Method	method.control-statements	com.acme.core.ShapesKt.hidden()	0.0	1.0
 Method	method.control-statements	com.acme.core.ShapesKt.top(Int)	0.0	1.0
+Method	method.control-statements	com.acme.doc.Documented.<init>(Int, Int)	0.0	1.0
 Method	method.control-statements	com.acme.doc.Documented.bare()	0.0	1.0
 Method	method.control-statements	com.acme.doc.Documented.twice(Int)	1.0	1.0
 Method	method.control-statements	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
@@ -2633,21 +2699,27 @@ Method	method.control-statements	com.acme.lib.Util.clamp(double, double, double)
 Method	method.control-statements	com.acme.lib.Util.register(Plugin)	0.0	1.0
 Method	method.control-statements	com.acme.lib.UtilTest.assertClamped(double)	0.0	1.0
 Method	method.control-statements	com.acme.lib.UtilTest.clamps()	0.0	1.0
+Method	method.control-statements	com.acme.sub.Link.<init>(Calc)	0.0	1.0
 Method	method.control-statements	com.acme.sub.Link.both()	0.0	1.0
 Method	method.control-statements	com.acme.sub.LinksKt.useCalc()	0.0	1.0
+Method	method.control-statements	com.acme.tree.Branch.<init>(Int)	0.0	1.0
 Method	method.control-statements	com.acme.tree.Branch.Companion.empty()	0.0	1.0
 Method	method.control-statements	com.acme.tree.Branch.label.get()	0.0	1.0
 Method	method.control-statements	com.acme.tree.Branch.visit()	0.0	1.0
+Method	method.control-statements	com.acme.tree.Fruit.<init>(String, Boolean)	0.0	1.0
 Method	method.control-statements	com.acme.tree.Fruit.label.get()	0.0	1.0
 Method	method.control-statements	com.acme.tree.Fruit.size()	0.0	1.0
 Method	method.control-statements	com.acme.tree.Node.describe()	0.0	1.0
+Method	method.control-statements	com.acme.tree.Orchard.<init>()	0.0	1.0
 Method	method.control-statements	com.acme.tree.Orchard.count()	0.0	1.0
+Method	method.control-statements	com.acme.tree.Season.<init>(Boolean)	0.0	1.0
 Method	method.control-statements	com.acme.tree.Season.WINTER.rain()	0.0	1.0
 Method	method.control-statements	com.acme.tree.Season.rain()	0.0	1.0
 Method	method.control-statements	com.acme.tree.Sprout.visit()	0.0	1.0
 Method	method.control-statements	com.acme.tree.Stump.Stump()	0.0	1.0
 Method	method.control-statements	com.acme.tree.Stump.size()	0.0	1.0
 Method	method.control-statements	com.acme.tree.TreeKt.plant(Node)	0.0	1.0
+Method	method.control-statements	com.acme.tree.Twig.<init>()	0.0	1.0
 Method	method.control-statements	com.acme.tree.Twig.size()	0.0	1.0
 Method	method.control-statements	com.acme.tree.Twig.visit()	0.0	1.0
 Method	method.ev	Main.main(String[])	1.0	1.0
@@ -2657,6 +2729,7 @@ Method	method.ev	a.b.c.Deep.only()	1.0	1.0
 Method	method.ev	com.acme.core.Animal.age()	1.0	1.0
 Method	method.ev	com.acme.core.Box.get()	1.0	1.0
 Method	method.ev	com.acme.core.Box.set(T)	1.0	1.0
+Method	method.ev	com.acme.core.C.<init>(Int)	1.0	1.0
 Method	method.ev	com.acme.core.C.Companion.make()	1.0	1.0
 Method	method.ev	com.acme.core.C.constructor()	1.0	1.0
 Method	method.ev	com.acme.core.C.m()	1.0	1.0
@@ -2683,6 +2756,7 @@ Method	method.ev	com.acme.core.O.o()	1.0	1.0
 Method	method.ev	com.acme.core.ShapesKt.String.ext()	1.0	1.0
 Method	method.ev	com.acme.core.ShapesKt.hidden()	1.0	1.0
 Method	method.ev	com.acme.core.ShapesKt.top(Int)	1.0	1.0
+Method	method.ev	com.acme.doc.Documented.<init>(Int, Int)	1.0	1.0
 Method	method.ev	com.acme.doc.Documented.bare()	1.0	1.0
 Method	method.ev	com.acme.doc.Documented.twice(Int)	2.0	1.0
 Method	method.ev	com.acme.doc.DocumentedKt.documentedTop()	1.0	1.0
@@ -2693,21 +2767,27 @@ Method	method.ev	com.acme.lib.Util.clamp(double, double, double)	1.0	1.0
 Method	method.ev	com.acme.lib.Util.register(Plugin)	1.0	1.0
 Method	method.ev	com.acme.lib.UtilTest.assertClamped(double)	1.0	1.0
 Method	method.ev	com.acme.lib.UtilTest.clamps()	1.0	1.0
+Method	method.ev	com.acme.sub.Link.<init>(Calc)	1.0	1.0
 Method	method.ev	com.acme.sub.Link.both()	1.0	1.0
 Method	method.ev	com.acme.sub.LinksKt.useCalc()	1.0	1.0
+Method	method.ev	com.acme.tree.Branch.<init>(Int)	1.0	1.0
 Method	method.ev	com.acme.tree.Branch.Companion.empty()	1.0	1.0
 Method	method.ev	com.acme.tree.Branch.label.get()	1.0	1.0
 Method	method.ev	com.acme.tree.Branch.visit()	1.0	1.0
+Method	method.ev	com.acme.tree.Fruit.<init>(String, Boolean)	1.0	1.0
 Method	method.ev	com.acme.tree.Fruit.label.get()	1.0	1.0
 Method	method.ev	com.acme.tree.Fruit.size()	1.0	1.0
 Method	method.ev	com.acme.tree.Node.describe()	1.0	1.0
+Method	method.ev	com.acme.tree.Orchard.<init>()	1.0	1.0
 Method	method.ev	com.acme.tree.Orchard.count()	1.0	1.0
+Method	method.ev	com.acme.tree.Season.<init>(Boolean)	1.0	1.0
 Method	method.ev	com.acme.tree.Season.WINTER.rain()	1.0	1.0
 Method	method.ev	com.acme.tree.Season.rain()	1.0	1.0
 Method	method.ev	com.acme.tree.Sprout.visit()	1.0	1.0
 Method	method.ev	com.acme.tree.Stump.Stump()	1.0	1.0
 Method	method.ev	com.acme.tree.Stump.size()	1.0	1.0
 Method	method.ev	com.acme.tree.TreeKt.plant(Node)	1.0	1.0
+Method	method.ev	com.acme.tree.Twig.<init>()	1.0	1.0
 Method	method.ev	com.acme.tree.Twig.size()	1.0	1.0
 Method	method.ev	com.acme.tree.Twig.visit()	1.0	1.0
 Method	method.exceptions-caught	Main.main(String[])	0.0	1.0
@@ -2717,6 +2797,7 @@ Method	method.exceptions-caught	a.b.c.Deep.only()	0.0	1.0
 Method	method.exceptions-caught	com.acme.core.Animal.age()	0.0	1.0
 Method	method.exceptions-caught	com.acme.core.Box.get()	0.0	1.0
 Method	method.exceptions-caught	com.acme.core.Box.set(T)	0.0	1.0
+Method	method.exceptions-caught	com.acme.core.C.<init>(Int)	0.0	1.0
 Method	method.exceptions-caught	com.acme.core.C.Companion.make()	0.0	1.0
 Method	method.exceptions-caught	com.acme.core.C.constructor()	0.0	1.0
 Method	method.exceptions-caught	com.acme.core.C.m()	0.0	1.0
@@ -2743,6 +2824,7 @@ Method	method.exceptions-caught	com.acme.core.O.o()	0.0	1.0
 Method	method.exceptions-caught	com.acme.core.ShapesKt.String.ext()	0.0	1.0
 Method	method.exceptions-caught	com.acme.core.ShapesKt.hidden()	0.0	1.0
 Method	method.exceptions-caught	com.acme.core.ShapesKt.top(Int)	0.0	1.0
+Method	method.exceptions-caught	com.acme.doc.Documented.<init>(Int, Int)	0.0	1.0
 Method	method.exceptions-caught	com.acme.doc.Documented.bare()	0.0	1.0
 Method	method.exceptions-caught	com.acme.doc.Documented.twice(Int)	0.0	1.0
 Method	method.exceptions-caught	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
@@ -2753,21 +2835,27 @@ Method	method.exceptions-caught	com.acme.lib.Util.clamp(double, double, double)	
 Method	method.exceptions-caught	com.acme.lib.Util.register(Plugin)	0.0	1.0
 Method	method.exceptions-caught	com.acme.lib.UtilTest.assertClamped(double)	0.0	1.0
 Method	method.exceptions-caught	com.acme.lib.UtilTest.clamps()	0.0	1.0
+Method	method.exceptions-caught	com.acme.sub.Link.<init>(Calc)	0.0	1.0
 Method	method.exceptions-caught	com.acme.sub.Link.both()	0.0	1.0
 Method	method.exceptions-caught	com.acme.sub.LinksKt.useCalc()	0.0	1.0
+Method	method.exceptions-caught	com.acme.tree.Branch.<init>(Int)	0.0	1.0
 Method	method.exceptions-caught	com.acme.tree.Branch.Companion.empty()	0.0	1.0
 Method	method.exceptions-caught	com.acme.tree.Branch.label.get()	0.0	1.0
 Method	method.exceptions-caught	com.acme.tree.Branch.visit()	0.0	1.0
+Method	method.exceptions-caught	com.acme.tree.Fruit.<init>(String, Boolean)	0.0	1.0
 Method	method.exceptions-caught	com.acme.tree.Fruit.label.get()	0.0	1.0
 Method	method.exceptions-caught	com.acme.tree.Fruit.size()	0.0	1.0
 Method	method.exceptions-caught	com.acme.tree.Node.describe()	0.0	1.0
+Method	method.exceptions-caught	com.acme.tree.Orchard.<init>()	0.0	1.0
 Method	method.exceptions-caught	com.acme.tree.Orchard.count()	0.0	1.0
+Method	method.exceptions-caught	com.acme.tree.Season.<init>(Boolean)	0.0	1.0
 Method	method.exceptions-caught	com.acme.tree.Season.WINTER.rain()	0.0	1.0
 Method	method.exceptions-caught	com.acme.tree.Season.rain()	0.0	1.0
 Method	method.exceptions-caught	com.acme.tree.Sprout.visit()	0.0	1.0
 Method	method.exceptions-caught	com.acme.tree.Stump.Stump()	0.0	1.0
 Method	method.exceptions-caught	com.acme.tree.Stump.size()	0.0	1.0
 Method	method.exceptions-caught	com.acme.tree.TreeKt.plant(Node)	0.0	1.0
+Method	method.exceptions-caught	com.acme.tree.Twig.<init>()	0.0	1.0
 Method	method.exceptions-caught	com.acme.tree.Twig.size()	0.0	1.0
 Method	method.exceptions-caught	com.acme.tree.Twig.visit()	0.0	1.0
 Method	method.exceptions-thrown	Main.main(String[])	0.0	1.0
@@ -2779,6 +2867,7 @@ Method	method.exceptions-thrown	com.acme.core.Animal.legs()	0.0	1.0
 Method	method.exceptions-thrown	com.acme.core.Animal.sound()	0.0	1.0
 Method	method.exceptions-thrown	com.acme.core.Box.get()	0.0	1.0
 Method	method.exceptions-thrown	com.acme.core.Box.set(T)	0.0	1.0
+Method	method.exceptions-thrown	com.acme.core.C.<init>(Int)	0.0	1.0
 Method	method.exceptions-thrown	com.acme.core.C.Companion.make()	0.0	1.0
 Method	method.exceptions-thrown	com.acme.core.C.constructor()	0.0	1.0
 Method	method.exceptions-thrown	com.acme.core.C.m()	0.0	1.0
@@ -2812,6 +2901,7 @@ Method	method.exceptions-thrown	com.acme.core.Shape.perimeter()	0.0	1.0
 Method	method.exceptions-thrown	com.acme.core.ShapesKt.String.ext()	0.0	1.0
 Method	method.exceptions-thrown	com.acme.core.ShapesKt.hidden()	0.0	1.0
 Method	method.exceptions-thrown	com.acme.core.ShapesKt.top(Int)	0.0	1.0
+Method	method.exceptions-thrown	com.acme.doc.Documented.<init>(Int, Int)	0.0	1.0
 Method	method.exceptions-thrown	com.acme.doc.Documented.bare()	0.0	1.0
 Method	method.exceptions-thrown	com.acme.doc.Documented.twice(Int)	1.0	1.0
 Method	method.exceptions-thrown	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
@@ -2827,23 +2917,29 @@ Method	method.exceptions-thrown	com.acme.spec.Contract.sign()	0.0	1.0
 Method	method.exceptions-thrown	com.acme.spec.Contract.version()	0.0	1.0
 Method	method.exceptions-thrown	com.acme.spec.Template.fill()	0.0	1.0
 Method	method.exceptions-thrown	com.acme.spec.Template.size()	0.0	1.0
+Method	method.exceptions-thrown	com.acme.sub.Link.<init>(Calc)	0.0	1.0
 Method	method.exceptions-thrown	com.acme.sub.Link.both()	0.0	1.0
 Method	method.exceptions-thrown	com.acme.sub.LinksKt.useCalc()	0.0	1.0
 Method	method.exceptions-thrown	com.acme.sub.Round.radius()	0.0	1.0
+Method	method.exceptions-thrown	com.acme.tree.Branch.<init>(Int)	0.0	1.0
 Method	method.exceptions-thrown	com.acme.tree.Branch.Companion.empty()	0.0	1.0
 Method	method.exceptions-thrown	com.acme.tree.Branch.label.get()	0.0	1.0
 Method	method.exceptions-thrown	com.acme.tree.Branch.visit()	0.0	1.0
+Method	method.exceptions-thrown	com.acme.tree.Fruit.<init>(String, Boolean)	0.0	1.0
 Method	method.exceptions-thrown	com.acme.tree.Fruit.label.get()	0.0	1.0
 Method	method.exceptions-thrown	com.acme.tree.Fruit.size()	0.0	1.0
 Method	method.exceptions-thrown	com.acme.tree.Node.describe()	0.0	1.0
 Method	method.exceptions-thrown	com.acme.tree.Node.size()	0.0	1.0
+Method	method.exceptions-thrown	com.acme.tree.Orchard.<init>()	0.0	1.0
 Method	method.exceptions-thrown	com.acme.tree.Orchard.count()	0.0	1.0
+Method	method.exceptions-thrown	com.acme.tree.Season.<init>(Boolean)	0.0	1.0
 Method	method.exceptions-thrown	com.acme.tree.Season.WINTER.rain()	0.0	1.0
 Method	method.exceptions-thrown	com.acme.tree.Season.rain()	0.0	1.0
 Method	method.exceptions-thrown	com.acme.tree.Sprout.visit()	0.0	1.0
 Method	method.exceptions-thrown	com.acme.tree.Stump.Stump()	0.0	1.0
 Method	method.exceptions-thrown	com.acme.tree.Stump.size()	0.0	1.0
 Method	method.exceptions-thrown	com.acme.tree.TreeKt.plant(Node)	0.0	1.0
+Method	method.exceptions-thrown	com.acme.tree.Twig.<init>()	0.0	1.0
 Method	method.exceptions-thrown	com.acme.tree.Twig.size()	0.0	1.0
 Method	method.exceptions-thrown	com.acme.tree.Twig.visit()	0.0	1.0
 Method	method.executable-statements	Main.main(String[])	1.0	1.0
@@ -2853,6 +2949,7 @@ Method	method.executable-statements	a.b.c.Deep.only()	0.0	1.0
 Method	method.executable-statements	com.acme.core.Animal.age()	1.0	1.0
 Method	method.executable-statements	com.acme.core.Box.get()	1.0	1.0
 Method	method.executable-statements	com.acme.core.Box.set(T)	1.0	1.0
+Method	method.executable-statements	com.acme.core.C.<init>(Int)	1.0	1.0
 Method	method.executable-statements	com.acme.core.C.Companion.make()	1.0	1.0
 Method	method.executable-statements	com.acme.core.C.constructor()	0.0	1.0
 Method	method.executable-statements	com.acme.core.C.m()	3.0	1.0
@@ -2879,6 +2976,7 @@ Method	method.executable-statements	com.acme.core.O.o()	0.0	1.0
 Method	method.executable-statements	com.acme.core.ShapesKt.String.ext()	1.0	1.0
 Method	method.executable-statements	com.acme.core.ShapesKt.hidden()	0.0	1.0
 Method	method.executable-statements	com.acme.core.ShapesKt.top(Int)	1.0	1.0
+Method	method.executable-statements	com.acme.doc.Documented.<init>(Int, Int)	0.0	1.0
 Method	method.executable-statements	com.acme.doc.Documented.bare()	0.0	1.0
 Method	method.executable-statements	com.acme.doc.Documented.twice(Int)	4.0	1.0
 Method	method.executable-statements	com.acme.doc.DocumentedKt.documentedTop()	1.0	1.0
@@ -2889,21 +2987,27 @@ Method	method.executable-statements	com.acme.lib.Util.clamp(double, double, doub
 Method	method.executable-statements	com.acme.lib.Util.register(Plugin)	0.0	1.0
 Method	method.executable-statements	com.acme.lib.UtilTest.assertClamped(double)	0.0	1.0
 Method	method.executable-statements	com.acme.lib.UtilTest.clamps()	1.0	1.0
+Method	method.executable-statements	com.acme.sub.Link.<init>(Calc)	0.0	1.0
 Method	method.executable-statements	com.acme.sub.Link.both()	1.0	1.0
 Method	method.executable-statements	com.acme.sub.LinksKt.useCalc()	1.0	1.0
+Method	method.executable-statements	com.acme.tree.Branch.<init>(Int)	0.0	1.0
 Method	method.executable-statements	com.acme.tree.Branch.Companion.empty()	1.0	1.0
 Method	method.executable-statements	com.acme.tree.Branch.label.get()	1.0	1.0
 Method	method.executable-statements	com.acme.tree.Branch.visit()	1.0	1.0
+Method	method.executable-statements	com.acme.tree.Fruit.<init>(String, Boolean)	0.0	1.0
 Method	method.executable-statements	com.acme.tree.Fruit.label.get()	1.0	1.0
 Method	method.executable-statements	com.acme.tree.Fruit.size()	1.0	1.0
 Method	method.executable-statements	com.acme.tree.Node.describe()	1.0	1.0
+Method	method.executable-statements	com.acme.tree.Orchard.<init>()	0.0	1.0
 Method	method.executable-statements	com.acme.tree.Orchard.count()	1.0	1.0
+Method	method.executable-statements	com.acme.tree.Season.<init>(Boolean)	0.0	1.0
 Method	method.executable-statements	com.acme.tree.Season.WINTER.rain()	1.0	1.0
 Method	method.executable-statements	com.acme.tree.Season.rain()	1.0	1.0
 Method	method.executable-statements	com.acme.tree.Sprout.visit()	0.0	1.0
 Method	method.executable-statements	com.acme.tree.Stump.Stump()	1.0	1.0
 Method	method.executable-statements	com.acme.tree.Stump.size()	1.0	1.0
 Method	method.executable-statements	com.acme.tree.TreeKt.plant(Node)	1.0	1.0
+Method	method.executable-statements	com.acme.tree.Twig.<init>()	0.0	1.0
 Method	method.executable-statements	com.acme.tree.Twig.size()	1.0	1.0
 Method	method.executable-statements	com.acme.tree.Twig.visit()	0.0	1.0
 Method	method.expressions	Main.main(String[])	4.0	1.0
@@ -2913,6 +3017,7 @@ Method	method.expressions	a.b.c.Deep.only()	0.0	1.0
 Method	method.expressions	com.acme.core.Animal.age()	1.0	1.0
 Method	method.expressions	com.acme.core.Box.get()	1.0	1.0
 Method	method.expressions	com.acme.core.Box.set(T)	4.0	1.0
+Method	method.expressions	com.acme.core.C.<init>(Int)	3.0	1.0
 Method	method.expressions	com.acme.core.C.Companion.make()	1.0	1.0
 Method	method.expressions	com.acme.core.C.constructor()	2.0	1.0
 Method	method.expressions	com.acme.core.C.m()	5.0	1.0
@@ -2939,6 +3044,7 @@ Method	method.expressions	com.acme.core.O.o()	0.0	1.0
 Method	method.expressions	com.acme.core.ShapesKt.String.ext()	1.0	1.0
 Method	method.expressions	com.acme.core.ShapesKt.hidden()	0.0	1.0
 Method	method.expressions	com.acme.core.ShapesKt.top(Int)	1.0	1.0
+Method	method.expressions	com.acme.doc.Documented.<init>(Int, Int)	1.0	1.0
 Method	method.expressions	com.acme.doc.Documented.bare()	0.0	1.0
 Method	method.expressions	com.acme.doc.Documented.twice(Int)	12.0	1.0
 Method	method.expressions	com.acme.doc.DocumentedKt.documentedTop()	5.0	1.0
@@ -2949,21 +3055,27 @@ Method	method.expressions	com.acme.lib.Util.clamp(double, double, double)	5.0	1.
 Method	method.expressions	com.acme.lib.Util.register(Plugin)	0.0	1.0
 Method	method.expressions	com.acme.lib.UtilTest.assertClamped(double)	0.0	1.0
 Method	method.expressions	com.acme.lib.UtilTest.clamps()	5.0	1.0
+Method	method.expressions	com.acme.sub.Link.<init>(Calc)	0.0	1.0
 Method	method.expressions	com.acme.sub.Link.both()	2.0	1.0
 Method	method.expressions	com.acme.sub.LinksKt.useCalc()	2.0	1.0
+Method	method.expressions	com.acme.tree.Branch.<init>(Int)	1.0	1.0
 Method	method.expressions	com.acme.tree.Branch.Companion.empty()	1.0	1.0
 Method	method.expressions	com.acme.tree.Branch.label.get()	1.0	1.0
 Method	method.expressions	com.acme.tree.Branch.visit()	2.0	1.0
+Method	method.expressions	com.acme.tree.Fruit.<init>(String, Boolean)	1.0	1.0
 Method	method.expressions	com.acme.tree.Fruit.label.get()	1.0	1.0
 Method	method.expressions	com.acme.tree.Fruit.size()	1.0	1.0
 Method	method.expressions	com.acme.tree.Node.describe()	1.0	1.0
+Method	method.expressions	com.acme.tree.Orchard.<init>()	1.0	1.0
 Method	method.expressions	com.acme.tree.Orchard.count()	1.0	1.0
+Method	method.expressions	com.acme.tree.Season.<init>(Boolean)	0.0	1.0
 Method	method.expressions	com.acme.tree.Season.WINTER.rain()	1.0	1.0
 Method	method.expressions	com.acme.tree.Season.rain()	1.0	1.0
 Method	method.expressions	com.acme.tree.Sprout.visit()	0.0	1.0
 Method	method.expressions	com.acme.tree.Stump.Stump()	2.0	1.0
 Method	method.expressions	com.acme.tree.Stump.size()	1.0	1.0
 Method	method.expressions	com.acme.tree.TreeKt.plant(Node)	2.0	1.0
+Method	method.expressions	com.acme.tree.Twig.<init>()	1.0	1.0
 Method	method.expressions	com.acme.tree.Twig.size()	1.0	1.0
 Method	method.expressions	com.acme.tree.Twig.visit()	0.0	1.0
 Method	method.halstead-bugs	Main.main(String[])	0.004471319041702271	1.0
@@ -2973,6 +3085,7 @@ Method	method.halstead-bugs	a.b.c.Deep.only()	0.0	1.0
 Method	method.halstead-bugs	com.acme.core.Animal.age()	0.0017471609294725976	1.0
 Method	method.halstead-bugs	com.acme.core.Box.get()	9.425525573729414E-4	1.0
 Method	method.halstead-bugs	com.acme.core.Box.set(T)	0.003290806962640765	1.0
+Method	method.halstead-bugs	com.acme.core.C.<init>(Int)	0.0013333333333333333	1.0
 Method	method.halstead-bugs	com.acme.core.C.Companion.make()	0.0	1.0
 Method	method.halstead-bugs	com.acme.core.C.constructor()	0.0017471609294725976	1.0
 Method	method.halstead-bugs	com.acme.core.C.m()	0.00528687008762814	1.0
@@ -2999,6 +3112,7 @@ Method	method.halstead-bugs	com.acme.core.O.o()	0.0	1.0
 Method	method.halstead-bugs	com.acme.core.ShapesKt.String.ext()	9.425525573729414E-4	1.0
 Method	method.halstead-bugs	com.acme.core.ShapesKt.hidden()	0.0	1.0
 Method	method.halstead-bugs	com.acme.core.ShapesKt.top(Int)	9.425525573729414E-4	1.0
+Method	method.halstead-bugs	com.acme.doc.Documented.<init>(Int, Int)	4.367902323681494E-4	1.0
 Method	method.halstead-bugs	com.acme.doc.Documented.bare()	0.0	1.0
 Method	method.halstead-bugs	com.acme.doc.Documented.twice(Int)	0.015680629605321274	1.0
 Method	method.halstead-bugs	com.acme.doc.DocumentedKt.documentedTop()	0.0038532659414573967	1.0
@@ -3009,21 +3123,27 @@ Method	method.halstead-bugs	com.acme.lib.Util.clamp(double, double, double)	0.00
 Method	method.halstead-bugs	com.acme.lib.Util.register(Plugin)	0.0	1.0
 Method	method.halstead-bugs	com.acme.lib.UtilTest.assertClamped(double)	0.0	1.0
 Method	method.halstead-bugs	com.acme.lib.UtilTest.clamps()	0.0038532659414573967	1.0
+Method	method.halstead-bugs	com.acme.sub.Link.<init>(Calc)	0.0	1.0
 Method	method.halstead-bugs	com.acme.sub.Link.both()	0.0	1.0
 Method	method.halstead-bugs	com.acme.sub.LinksKt.useCalc()	0.0017471609294725976	1.0
+Method	method.halstead-bugs	com.acme.tree.Branch.<init>(Int)	3.333333333333333E-4	1.0
 Method	method.halstead-bugs	com.acme.tree.Branch.Companion.empty()	0.0	1.0
 Method	method.halstead-bugs	com.acme.tree.Branch.label.get()	9.425525573729414E-4	1.0
 Method	method.halstead-bugs	com.acme.tree.Branch.visit()	0.0017471609294725976	1.0
+Method	method.halstead-bugs	com.acme.tree.Fruit.<init>(String, Boolean)	0.002239505320238735	1.0
 Method	method.halstead-bugs	com.acme.tree.Fruit.label.get()	9.425525573729414E-4	1.0
 Method	method.halstead-bugs	com.acme.tree.Fruit.size()	0.0017471609294725976	1.0
 Method	method.halstead-bugs	com.acme.tree.Node.describe()	9.425525573729414E-4	1.0
+Method	method.halstead-bugs	com.acme.tree.Orchard.<init>()	0.0	1.0
 Method	method.halstead-bugs	com.acme.tree.Orchard.count()	9.425525573729414E-4	1.0
+Method	method.halstead-bugs	com.acme.tree.Season.<init>(Boolean)	0.0	1.0
 Method	method.halstead-bugs	com.acme.tree.Season.WINTER.rain()	0.0017471609294725976	1.0
 Method	method.halstead-bugs	com.acme.tree.Season.rain()	0.0017471609294725976	1.0
 Method	method.halstead-bugs	com.acme.tree.Sprout.visit()	0.0	1.0
 Method	method.halstead-bugs	com.acme.tree.Stump.Stump()	0.0017471609294725976	1.0
 Method	method.halstead-bugs	com.acme.tree.Stump.size()	0.0017471609294725976	1.0
 Method	method.halstead-bugs	com.acme.tree.TreeKt.plant(Node)	0.0017471609294725976	1.0
+Method	method.halstead-bugs	com.acme.tree.Twig.<init>()	3.333333333333333E-4	1.0
 Method	method.halstead-bugs	com.acme.tree.Twig.size()	0.0017471609294725976	1.0
 Method	method.halstead-bugs	com.acme.tree.Twig.visit()	0.0	1.0
 Method	method.halstead-difficulty	Main.main(String[])	2.5	1.0
@@ -3033,6 +3153,7 @@ Method	method.halstead-difficulty	a.b.c.Deep.only()	0.0	1.0
 Method	method.halstead-difficulty	com.acme.core.Animal.age()	1.5	1.0
 Method	method.halstead-difficulty	com.acme.core.Box.get()	1.0	1.0
 Method	method.halstead-difficulty	com.acme.core.Box.set(T)	2.0	1.0
+Method	method.halstead-difficulty	com.acme.core.C.<init>(Int)	1.0	1.0
 Method	method.halstead-difficulty	com.acme.core.C.Companion.make()	0.0	1.0
 Method	method.halstead-difficulty	com.acme.core.C.constructor()	1.5	1.0
 Method	method.halstead-difficulty	com.acme.core.C.m()	2.5	1.0
@@ -3059,6 +3180,7 @@ Method	method.halstead-difficulty	com.acme.core.O.o()	0.0	1.0
 Method	method.halstead-difficulty	com.acme.core.ShapesKt.String.ext()	1.0	1.0
 Method	method.halstead-difficulty	com.acme.core.ShapesKt.hidden()	0.0	1.0
 Method	method.halstead-difficulty	com.acme.core.ShapesKt.top(Int)	1.0	1.0
+Method	method.halstead-difficulty	com.acme.doc.Documented.<init>(Int, Int)	0.5	1.0
 Method	method.halstead-difficulty	com.acme.doc.Documented.bare()	0.0	1.0
 Method	method.halstead-difficulty	com.acme.doc.Documented.twice(Int)	6.0	1.0
 Method	method.halstead-difficulty	com.acme.doc.DocumentedKt.documentedTop()	2.0	1.0
@@ -3069,21 +3191,27 @@ Method	method.halstead-difficulty	com.acme.lib.Util.clamp(double, double, double
 Method	method.halstead-difficulty	com.acme.lib.Util.register(Plugin)	0.0	1.0
 Method	method.halstead-difficulty	com.acme.lib.UtilTest.assertClamped(double)	0.0	1.0
 Method	method.halstead-difficulty	com.acme.lib.UtilTest.clamps()	2.0	1.0
+Method	method.halstead-difficulty	com.acme.sub.Link.<init>(Calc)	0.0	1.0
 Method	method.halstead-difficulty	com.acme.sub.Link.both()	0.0	1.0
 Method	method.halstead-difficulty	com.acme.sub.LinksKt.useCalc()	1.5	1.0
+Method	method.halstead-difficulty	com.acme.tree.Branch.<init>(Int)	0.5	1.0
 Method	method.halstead-difficulty	com.acme.tree.Branch.Companion.empty()	0.0	1.0
 Method	method.halstead-difficulty	com.acme.tree.Branch.label.get()	1.0	1.0
 Method	method.halstead-difficulty	com.acme.tree.Branch.visit()	1.5	1.0
+Method	method.halstead-difficulty	com.acme.tree.Fruit.<init>(String, Boolean)	1.5	1.0
 Method	method.halstead-difficulty	com.acme.tree.Fruit.label.get()	1.0	1.0
 Method	method.halstead-difficulty	com.acme.tree.Fruit.size()	1.5	1.0
 Method	method.halstead-difficulty	com.acme.tree.Node.describe()	1.0	1.0
+Method	method.halstead-difficulty	com.acme.tree.Orchard.<init>()	0.0	1.0
 Method	method.halstead-difficulty	com.acme.tree.Orchard.count()	1.0	1.0
+Method	method.halstead-difficulty	com.acme.tree.Season.<init>(Boolean)	0.0	1.0
 Method	method.halstead-difficulty	com.acme.tree.Season.WINTER.rain()	1.5	1.0
 Method	method.halstead-difficulty	com.acme.tree.Season.rain()	1.5	1.0
 Method	method.halstead-difficulty	com.acme.tree.Sprout.visit()	0.0	1.0
 Method	method.halstead-difficulty	com.acme.tree.Stump.Stump()	1.5	1.0
 Method	method.halstead-difficulty	com.acme.tree.Stump.size()	1.5	1.0
 Method	method.halstead-difficulty	com.acme.tree.TreeKt.plant(Node)	1.5	1.0
+Method	method.halstead-difficulty	com.acme.tree.Twig.<init>()	0.5	1.0
 Method	method.halstead-difficulty	com.acme.tree.Twig.size()	1.5	1.0
 Method	method.halstead-difficulty	com.acme.tree.Twig.visit()	0.0	1.0
 Method	method.halstead-effort	Main.main(String[])	49.12871113600807	1.0
@@ -3093,6 +3221,7 @@ Method	method.halstead-effort	a.b.c.Deep.only()	0.0	1.0
 Method	method.halstead-effort	com.acme.core.Animal.age()	12.0	1.0
 Method	method.halstead-effort	com.acme.core.Box.get()	4.754887502163468	1.0
 Method	method.halstead-effort	com.acme.core.Box.set(T)	31.019550008653876	1.0
+Method	method.halstead-effort	com.acme.core.C.<init>(Int)	8.0	1.0
 Method	method.halstead-effort	com.acme.core.C.Companion.make()	0.0	1.0
 Method	method.halstead-effort	com.acme.core.C.constructor()	12.0	1.0
 Method	method.halstead-effort	com.acme.core.C.m()	63.1654857462961	1.0
@@ -3119,6 +3248,7 @@ Method	method.halstead-effort	com.acme.core.O.o()	0.0	1.0
 Method	method.halstead-effort	com.acme.core.ShapesKt.String.ext()	4.754887502163468	1.0
 Method	method.halstead-effort	com.acme.core.ShapesKt.hidden()	0.0	1.0
 Method	method.halstead-effort	com.acme.core.ShapesKt.top(Int)	4.754887502163468	1.0
+Method	method.halstead-effort	com.acme.doc.Documented.<init>(Int, Int)	1.5	1.0
 Method	method.halstead-effort	com.acme.doc.Documented.bare()	0.0	1.0
 Method	method.halstead-effort	com.acme.doc.Documented.twice(Int)	322.6466250649041	1.0
 Method	method.halstead-effort	com.acme.doc.DocumentedKt.documentedTop()	39.302968908806456	1.0
@@ -3129,21 +3259,27 @@ Method	method.halstead-effort	com.acme.lib.Util.clamp(double, double, double)	11
 Method	method.halstead-effort	com.acme.lib.Util.register(Plugin)	0.0	1.0
 Method	method.halstead-effort	com.acme.lib.UtilTest.assertClamped(double)	0.0	1.0
 Method	method.halstead-effort	com.acme.lib.UtilTest.clamps()	39.302968908806456	1.0
+Method	method.halstead-effort	com.acme.sub.Link.<init>(Calc)	0.0	1.0
 Method	method.halstead-effort	com.acme.sub.Link.both()	0.0	1.0
 Method	method.halstead-effort	com.acme.sub.LinksKt.useCalc()	12.0	1.0
+Method	method.halstead-effort	com.acme.tree.Branch.<init>(Int)	1.0	1.0
 Method	method.halstead-effort	com.acme.tree.Branch.Companion.empty()	0.0	1.0
 Method	method.halstead-effort	com.acme.tree.Branch.label.get()	4.754887502163468	1.0
 Method	method.halstead-effort	com.acme.tree.Branch.visit()	12.0	1.0
+Method	method.halstead-effort	com.acme.tree.Fruit.<init>(String, Boolean)	17.414460711655217	1.0
 Method	method.halstead-effort	com.acme.tree.Fruit.label.get()	4.754887502163468	1.0
 Method	method.halstead-effort	com.acme.tree.Fruit.size()	12.0	1.0
 Method	method.halstead-effort	com.acme.tree.Node.describe()	4.754887502163468	1.0
+Method	method.halstead-effort	com.acme.tree.Orchard.<init>()	0.0	1.0
 Method	method.halstead-effort	com.acme.tree.Orchard.count()	4.754887502163468	1.0
+Method	method.halstead-effort	com.acme.tree.Season.<init>(Boolean)	0.0	1.0
 Method	method.halstead-effort	com.acme.tree.Season.WINTER.rain()	12.0	1.0
 Method	method.halstead-effort	com.acme.tree.Season.rain()	12.0	1.0
 Method	method.halstead-effort	com.acme.tree.Sprout.visit()	0.0	1.0
 Method	method.halstead-effort	com.acme.tree.Stump.Stump()	12.0	1.0
 Method	method.halstead-effort	com.acme.tree.Stump.size()	12.0	1.0
 Method	method.halstead-effort	com.acme.tree.TreeKt.plant(Node)	12.0	1.0
+Method	method.halstead-effort	com.acme.tree.Twig.<init>()	1.0	1.0
 Method	method.halstead-effort	com.acme.tree.Twig.size()	12.0	1.0
 Method	method.halstead-effort	com.acme.tree.Twig.visit()	0.0	1.0
 Method	method.halstead-length	Main.main(String[])	7.0	1.0
@@ -3153,6 +3289,7 @@ Method	method.halstead-length	a.b.c.Deep.only()	1.0	1.0
 Method	method.halstead-length	com.acme.core.Animal.age()	4.0	1.0
 Method	method.halstead-length	com.acme.core.Box.get()	3.0	1.0
 Method	method.halstead-length	com.acme.core.Box.set(T)	6.0	1.0
+Method	method.halstead-length	com.acme.core.C.<init>(Int)	4.0	1.0
 Method	method.halstead-length	com.acme.core.C.Companion.make()	3.0	1.0
 Method	method.halstead-length	com.acme.core.C.constructor()	4.0	1.0
 Method	method.halstead-length	com.acme.core.C.m()	9.0	1.0
@@ -3179,6 +3316,7 @@ Method	method.halstead-length	com.acme.core.O.o()	1.0	1.0
 Method	method.halstead-length	com.acme.core.ShapesKt.String.ext()	3.0	1.0
 Method	method.halstead-length	com.acme.core.ShapesKt.hidden()	2.0	1.0
 Method	method.halstead-length	com.acme.core.ShapesKt.top(Int)	3.0	1.0
+Method	method.halstead-length	com.acme.doc.Documented.<init>(Int, Int)	3.0	1.0
 Method	method.halstead-length	com.acme.doc.Documented.bare()	1.0	1.0
 Method	method.halstead-length	com.acme.doc.Documented.twice(Int)	15.0	1.0
 Method	method.halstead-length	com.acme.doc.DocumentedKt.documentedTop()	7.0	1.0
@@ -3189,21 +3327,27 @@ Method	method.halstead-length	com.acme.lib.Util.clamp(double, double, double)	12
 Method	method.halstead-length	com.acme.lib.Util.register(Plugin)	3.0	1.0
 Method	method.halstead-length	com.acme.lib.UtilTest.assertClamped(double)	3.0	1.0
 Method	method.halstead-length	com.acme.lib.UtilTest.clamps()	7.0	1.0
+Method	method.halstead-length	com.acme.sub.Link.<init>(Calc)	1.0	1.0
 Method	method.halstead-length	com.acme.sub.Link.both()	4.0	1.0
 Method	method.halstead-length	com.acme.sub.LinksKt.useCalc()	4.0	1.0
+Method	method.halstead-length	com.acme.tree.Branch.<init>(Int)	2.0	1.0
 Method	method.halstead-length	com.acme.tree.Branch.Companion.empty()	3.0	1.0
 Method	method.halstead-length	com.acme.tree.Branch.label.get()	3.0	1.0
 Method	method.halstead-length	com.acme.tree.Branch.visit()	4.0	1.0
+Method	method.halstead-length	com.acme.tree.Fruit.<init>(String, Boolean)	5.0	1.0
 Method	method.halstead-length	com.acme.tree.Fruit.label.get()	3.0	1.0
 Method	method.halstead-length	com.acme.tree.Fruit.size()	4.0	1.0
 Method	method.halstead-length	com.acme.tree.Node.describe()	3.0	1.0
+Method	method.halstead-length	com.acme.tree.Orchard.<init>()	1.0	1.0
 Method	method.halstead-length	com.acme.tree.Orchard.count()	3.0	1.0
+Method	method.halstead-length	com.acme.tree.Season.<init>(Boolean)	1.0	1.0
 Method	method.halstead-length	com.acme.tree.Season.WINTER.rain()	4.0	1.0
 Method	method.halstead-length	com.acme.tree.Season.rain()	4.0	1.0
 Method	method.halstead-length	com.acme.tree.Sprout.visit()	2.0	1.0
 Method	method.halstead-length	com.acme.tree.Stump.Stump()	4.0	1.0
 Method	method.halstead-length	com.acme.tree.Stump.size()	4.0	1.0
 Method	method.halstead-length	com.acme.tree.TreeKt.plant(Node)	4.0	1.0
+Method	method.halstead-length	com.acme.tree.Twig.<init>()	2.0	1.0
 Method	method.halstead-length	com.acme.tree.Twig.size()	4.0	1.0
 Method	method.halstead-length	com.acme.tree.Twig.visit()	2.0	1.0
 Method	method.halstead-vocabulary	Main.main(String[])	7.0	1.0
@@ -3213,6 +3357,7 @@ Method	method.halstead-vocabulary	a.b.c.Deep.only()	1.0	1.0
 Method	method.halstead-vocabulary	com.acme.core.Animal.age()	4.0	1.0
 Method	method.halstead-vocabulary	com.acme.core.Box.get()	3.0	1.0
 Method	method.halstead-vocabulary	com.acme.core.Box.set(T)	6.0	1.0
+Method	method.halstead-vocabulary	com.acme.core.C.<init>(Int)	4.0	1.0
 Method	method.halstead-vocabulary	com.acme.core.C.Companion.make()	3.0	1.0
 Method	method.halstead-vocabulary	com.acme.core.C.constructor()	4.0	1.0
 Method	method.halstead-vocabulary	com.acme.core.C.m()	7.0	1.0
@@ -3239,6 +3384,7 @@ Method	method.halstead-vocabulary	com.acme.core.O.o()	1.0	1.0
 Method	method.halstead-vocabulary	com.acme.core.ShapesKt.String.ext()	3.0	1.0
 Method	method.halstead-vocabulary	com.acme.core.ShapesKt.hidden()	2.0	1.0
 Method	method.halstead-vocabulary	com.acme.core.ShapesKt.top(Int)	3.0	1.0
+Method	method.halstead-vocabulary	com.acme.doc.Documented.<init>(Int, Int)	2.0	1.0
 Method	method.halstead-vocabulary	com.acme.doc.Documented.bare()	1.0	1.0
 Method	method.halstead-vocabulary	com.acme.doc.Documented.twice(Int)	12.0	1.0
 Method	method.halstead-vocabulary	com.acme.doc.DocumentedKt.documentedTop()	7.0	1.0
@@ -3249,21 +3395,27 @@ Method	method.halstead-vocabulary	com.acme.lib.Util.clamp(double, double, double
 Method	method.halstead-vocabulary	com.acme.lib.Util.register(Plugin)	3.0	1.0
 Method	method.halstead-vocabulary	com.acme.lib.UtilTest.assertClamped(double)	3.0	1.0
 Method	method.halstead-vocabulary	com.acme.lib.UtilTest.clamps()	7.0	1.0
+Method	method.halstead-vocabulary	com.acme.sub.Link.<init>(Calc)	1.0	1.0
 Method	method.halstead-vocabulary	com.acme.sub.Link.both()	4.0	1.0
 Method	method.halstead-vocabulary	com.acme.sub.LinksKt.useCalc()	4.0	1.0
+Method	method.halstead-vocabulary	com.acme.tree.Branch.<init>(Int)	2.0	1.0
 Method	method.halstead-vocabulary	com.acme.tree.Branch.Companion.empty()	3.0	1.0
 Method	method.halstead-vocabulary	com.acme.tree.Branch.label.get()	3.0	1.0
 Method	method.halstead-vocabulary	com.acme.tree.Branch.visit()	4.0	1.0
+Method	method.halstead-vocabulary	com.acme.tree.Fruit.<init>(String, Boolean)	5.0	1.0
 Method	method.halstead-vocabulary	com.acme.tree.Fruit.label.get()	3.0	1.0
 Method	method.halstead-vocabulary	com.acme.tree.Fruit.size()	4.0	1.0
 Method	method.halstead-vocabulary	com.acme.tree.Node.describe()	3.0	1.0
+Method	method.halstead-vocabulary	com.acme.tree.Orchard.<init>()	1.0	1.0
 Method	method.halstead-vocabulary	com.acme.tree.Orchard.count()	3.0	1.0
+Method	method.halstead-vocabulary	com.acme.tree.Season.<init>(Boolean)	1.0	1.0
 Method	method.halstead-vocabulary	com.acme.tree.Season.WINTER.rain()	4.0	1.0
 Method	method.halstead-vocabulary	com.acme.tree.Season.rain()	4.0	1.0
 Method	method.halstead-vocabulary	com.acme.tree.Sprout.visit()	2.0	1.0
 Method	method.halstead-vocabulary	com.acme.tree.Stump.Stump()	4.0	1.0
 Method	method.halstead-vocabulary	com.acme.tree.Stump.size()	4.0	1.0
 Method	method.halstead-vocabulary	com.acme.tree.TreeKt.plant(Node)	4.0	1.0
+Method	method.halstead-vocabulary	com.acme.tree.Twig.<init>()	2.0	1.0
 Method	method.halstead-vocabulary	com.acme.tree.Twig.size()	4.0	1.0
 Method	method.halstead-vocabulary	com.acme.tree.Twig.visit()	2.0	1.0
 Method	method.halstead-volume	Main.main(String[])	19.651484454403228	1.0
@@ -3273,6 +3425,7 @@ Method	method.halstead-volume	a.b.c.Deep.only()	0.0	1.0
 Method	method.halstead-volume	com.acme.core.Animal.age()	8.0	1.0
 Method	method.halstead-volume	com.acme.core.Box.get()	4.754887502163468	1.0
 Method	method.halstead-volume	com.acme.core.Box.set(T)	15.509775004326938	1.0
+Method	method.halstead-volume	com.acme.core.C.<init>(Int)	8.0	1.0
 Method	method.halstead-volume	com.acme.core.C.Companion.make()	4.754887502163468	1.0
 Method	method.halstead-volume	com.acme.core.C.constructor()	8.0	1.0
 Method	method.halstead-volume	com.acme.core.C.m()	25.26619429851844	1.0
@@ -3299,6 +3452,7 @@ Method	method.halstead-volume	com.acme.core.O.o()	0.0	1.0
 Method	method.halstead-volume	com.acme.core.ShapesKt.String.ext()	4.754887502163468	1.0
 Method	method.halstead-volume	com.acme.core.ShapesKt.hidden()	2.0	1.0
 Method	method.halstead-volume	com.acme.core.ShapesKt.top(Int)	4.754887502163468	1.0
+Method	method.halstead-volume	com.acme.doc.Documented.<init>(Int, Int)	3.0	1.0
 Method	method.halstead-volume	com.acme.doc.Documented.bare()	0.0	1.0
 Method	method.halstead-volume	com.acme.doc.Documented.twice(Int)	53.77443751081734	1.0
 Method	method.halstead-volume	com.acme.doc.DocumentedKt.documentedTop()	19.651484454403228	1.0
@@ -3309,21 +3463,27 @@ Method	method.halstead-volume	com.acme.lib.Util.clamp(double, double, double)	38
 Method	method.halstead-volume	com.acme.lib.Util.register(Plugin)	4.754887502163468	1.0
 Method	method.halstead-volume	com.acme.lib.UtilTest.assertClamped(double)	4.754887502163468	1.0
 Method	method.halstead-volume	com.acme.lib.UtilTest.clamps()	19.651484454403228	1.0
+Method	method.halstead-volume	com.acme.sub.Link.<init>(Calc)	0.0	1.0
 Method	method.halstead-volume	com.acme.sub.Link.both()	8.0	1.0
 Method	method.halstead-volume	com.acme.sub.LinksKt.useCalc()	8.0	1.0
+Method	method.halstead-volume	com.acme.tree.Branch.<init>(Int)	2.0	1.0
 Method	method.halstead-volume	com.acme.tree.Branch.Companion.empty()	4.754887502163468	1.0
 Method	method.halstead-volume	com.acme.tree.Branch.label.get()	4.754887502163468	1.0
 Method	method.halstead-volume	com.acme.tree.Branch.visit()	8.0	1.0
+Method	method.halstead-volume	com.acme.tree.Fruit.<init>(String, Boolean)	11.609640474436812	1.0
 Method	method.halstead-volume	com.acme.tree.Fruit.label.get()	4.754887502163468	1.0
 Method	method.halstead-volume	com.acme.tree.Fruit.size()	8.0	1.0
 Method	method.halstead-volume	com.acme.tree.Node.describe()	4.754887502163468	1.0
+Method	method.halstead-volume	com.acme.tree.Orchard.<init>()	0.0	1.0
 Method	method.halstead-volume	com.acme.tree.Orchard.count()	4.754887502163468	1.0
+Method	method.halstead-volume	com.acme.tree.Season.<init>(Boolean)	0.0	1.0
 Method	method.halstead-volume	com.acme.tree.Season.WINTER.rain()	8.0	1.0
 Method	method.halstead-volume	com.acme.tree.Season.rain()	8.0	1.0
 Method	method.halstead-volume	com.acme.tree.Sprout.visit()	2.0	1.0
 Method	method.halstead-volume	com.acme.tree.Stump.Stump()	8.0	1.0
 Method	method.halstead-volume	com.acme.tree.Stump.size()	8.0	1.0
 Method	method.halstead-volume	com.acme.tree.TreeKt.plant(Node)	8.0	1.0
+Method	method.halstead-volume	com.acme.tree.Twig.<init>()	2.0	1.0
 Method	method.halstead-volume	com.acme.tree.Twig.size()	8.0	1.0
 Method	method.halstead-volume	com.acme.tree.Twig.visit()	2.0	1.0
 Method	method.implementations	com.acme.core.Animal.legs()	1.0	1.0
@@ -3349,6 +3509,7 @@ Method	method.iv	a.b.c.Deep.only()	1.0	1.0
 Method	method.iv	com.acme.core.Animal.age()	1.0	1.0
 Method	method.iv	com.acme.core.Box.get()	1.0	1.0
 Method	method.iv	com.acme.core.Box.set(T)	1.0	1.0
+Method	method.iv	com.acme.core.C.<init>(Int)	1.0	1.0
 Method	method.iv	com.acme.core.C.Companion.make()	1.0	1.0
 Method	method.iv	com.acme.core.C.constructor()	1.0	1.0
 Method	method.iv	com.acme.core.C.m()	1.0	1.0
@@ -3375,6 +3536,7 @@ Method	method.iv	com.acme.core.O.o()	1.0	1.0
 Method	method.iv	com.acme.core.ShapesKt.String.ext()	1.0	1.0
 Method	method.iv	com.acme.core.ShapesKt.hidden()	1.0	1.0
 Method	method.iv	com.acme.core.ShapesKt.top(Int)	1.0	1.0
+Method	method.iv	com.acme.doc.Documented.<init>(Int, Int)	1.0	1.0
 Method	method.iv	com.acme.doc.Documented.bare()	1.0	1.0
 Method	method.iv	com.acme.doc.Documented.twice(Int)	2.0	1.0
 Method	method.iv	com.acme.doc.DocumentedKt.documentedTop()	1.0	1.0
@@ -3385,21 +3547,27 @@ Method	method.iv	com.acme.lib.Util.clamp(double, double, double)	1.0	1.0
 Method	method.iv	com.acme.lib.Util.register(Plugin)	1.0	1.0
 Method	method.iv	com.acme.lib.UtilTest.assertClamped(double)	1.0	1.0
 Method	method.iv	com.acme.lib.UtilTest.clamps()	1.0	1.0
+Method	method.iv	com.acme.sub.Link.<init>(Calc)	1.0	1.0
 Method	method.iv	com.acme.sub.Link.both()	1.0	1.0
 Method	method.iv	com.acme.sub.LinksKt.useCalc()	1.0	1.0
+Method	method.iv	com.acme.tree.Branch.<init>(Int)	1.0	1.0
 Method	method.iv	com.acme.tree.Branch.Companion.empty()	1.0	1.0
 Method	method.iv	com.acme.tree.Branch.label.get()	1.0	1.0
 Method	method.iv	com.acme.tree.Branch.visit()	1.0	1.0
+Method	method.iv	com.acme.tree.Fruit.<init>(String, Boolean)	1.0	1.0
 Method	method.iv	com.acme.tree.Fruit.label.get()	1.0	1.0
 Method	method.iv	com.acme.tree.Fruit.size()	1.0	1.0
 Method	method.iv	com.acme.tree.Node.describe()	1.0	1.0
+Method	method.iv	com.acme.tree.Orchard.<init>()	1.0	1.0
 Method	method.iv	com.acme.tree.Orchard.count()	1.0	1.0
+Method	method.iv	com.acme.tree.Season.<init>(Boolean)	1.0	1.0
 Method	method.iv	com.acme.tree.Season.WINTER.rain()	1.0	1.0
 Method	method.iv	com.acme.tree.Season.rain()	1.0	1.0
 Method	method.iv	com.acme.tree.Sprout.visit()	1.0	1.0
 Method	method.iv	com.acme.tree.Stump.Stump()	1.0	1.0
 Method	method.iv	com.acme.tree.Stump.size()	1.0	1.0
 Method	method.iv	com.acme.tree.TreeKt.plant(Node)	1.0	1.0
+Method	method.iv	com.acme.tree.Twig.<init>()	1.0	1.0
 Method	method.iv	com.acme.tree.Twig.size()	1.0	1.0
 Method	method.iv	com.acme.tree.Twig.visit()	1.0	1.0
 Method	method.jloc	Main.main(String[])	0.0	1.0
@@ -3411,6 +3579,7 @@ Method	method.jloc	com.acme.core.Animal.legs()	0.0	1.0
 Method	method.jloc	com.acme.core.Animal.sound()	0.0	1.0
 Method	method.jloc	com.acme.core.Box.get()	0.0	1.0
 Method	method.jloc	com.acme.core.Box.set(T)	0.0	1.0
+Method	method.jloc	com.acme.core.C.<init>(Int)	0.0	1.0
 Method	method.jloc	com.acme.core.C.Companion.make()	0.0	1.0
 Method	method.jloc	com.acme.core.C.constructor()	0.0	1.0
 Method	method.jloc	com.acme.core.C.m()	0.0	1.0
@@ -3444,6 +3613,7 @@ Method	method.jloc	com.acme.core.Shape.perimeter()	0.0	1.0
 Method	method.jloc	com.acme.core.ShapesKt.String.ext()	0.0	1.0
 Method	method.jloc	com.acme.core.ShapesKt.hidden()	0.0	1.0
 Method	method.jloc	com.acme.core.ShapesKt.top(Int)	0.0	1.0
+Method	method.jloc	com.acme.doc.Documented.<init>(Int, Int)	0.0	1.0
 Method	method.jloc	com.acme.doc.Documented.bare()	0.0	1.0
 Method	method.jloc	com.acme.doc.Documented.twice(Int)	1.0	1.0
 Method	method.jloc	com.acme.doc.DocumentedKt.documentedTop()	1.0	1.0
@@ -3459,23 +3629,29 @@ Method	method.jloc	com.acme.spec.Contract.sign()	0.0	1.0
 Method	method.jloc	com.acme.spec.Contract.version()	0.0	1.0
 Method	method.jloc	com.acme.spec.Template.fill()	0.0	1.0
 Method	method.jloc	com.acme.spec.Template.size()	0.0	1.0
+Method	method.jloc	com.acme.sub.Link.<init>(Calc)	0.0	1.0
 Method	method.jloc	com.acme.sub.Link.both()	0.0	1.0
 Method	method.jloc	com.acme.sub.LinksKt.useCalc()	0.0	1.0
 Method	method.jloc	com.acme.sub.Round.radius()	0.0	1.0
+Method	method.jloc	com.acme.tree.Branch.<init>(Int)	0.0	1.0
 Method	method.jloc	com.acme.tree.Branch.Companion.empty()	0.0	1.0
 Method	method.jloc	com.acme.tree.Branch.label.get()	0.0	1.0
 Method	method.jloc	com.acme.tree.Branch.visit()	0.0	1.0
+Method	method.jloc	com.acme.tree.Fruit.<init>(String, Boolean)	0.0	1.0
 Method	method.jloc	com.acme.tree.Fruit.label.get()	0.0	1.0
 Method	method.jloc	com.acme.tree.Fruit.size()	0.0	1.0
 Method	method.jloc	com.acme.tree.Node.describe()	0.0	1.0
 Method	method.jloc	com.acme.tree.Node.size()	0.0	1.0
+Method	method.jloc	com.acme.tree.Orchard.<init>()	0.0	1.0
 Method	method.jloc	com.acme.tree.Orchard.count()	0.0	1.0
+Method	method.jloc	com.acme.tree.Season.<init>(Boolean)	0.0	1.0
 Method	method.jloc	com.acme.tree.Season.WINTER.rain()	0.0	1.0
 Method	method.jloc	com.acme.tree.Season.rain()	0.0	1.0
 Method	method.jloc	com.acme.tree.Sprout.visit()	0.0	1.0
 Method	method.jloc	com.acme.tree.Stump.Stump()	0.0	1.0
 Method	method.jloc	com.acme.tree.Stump.size()	0.0	1.0
 Method	method.jloc	com.acme.tree.TreeKt.plant(Node)	0.0	1.0
+Method	method.jloc	com.acme.tree.Twig.<init>()	0.0	1.0
 Method	method.jloc	com.acme.tree.Twig.size()	0.0	1.0
 Method	method.jloc	com.acme.tree.Twig.visit()	0.0	1.0
 Method	method.loc	Main.main(String[])	3.0	1.0
@@ -3487,6 +3663,7 @@ Method	method.loc	com.acme.core.Animal.legs()	1.0	1.0
 Method	method.loc	com.acme.core.Animal.sound()	1.0	1.0
 Method	method.loc	com.acme.core.Box.get()	1.0	1.0
 Method	method.loc	com.acme.core.Box.set(T)	1.0	1.0
+Method	method.loc	com.acme.core.C.<init>(Int)	3.0	1.0
 Method	method.loc	com.acme.core.C.Companion.make()	1.0	1.0
 Method	method.loc	com.acme.core.C.constructor()	1.0	1.0
 Method	method.loc	com.acme.core.C.m()	1.0	1.0
@@ -3520,6 +3697,7 @@ Method	method.loc	com.acme.core.Shape.perimeter()	1.0	1.0
 Method	method.loc	com.acme.core.ShapesKt.String.ext()	1.0	1.0
 Method	method.loc	com.acme.core.ShapesKt.hidden()	1.0	1.0
 Method	method.loc	com.acme.core.ShapesKt.top(Int)	1.0	1.0
+Method	method.loc	com.acme.doc.Documented.<init>(Int, Int)	2.0	1.0
 Method	method.loc	com.acme.doc.Documented.bare()	1.0	1.0
 Method	method.loc	com.acme.doc.Documented.twice(Int)	3.0	1.0
 Method	method.loc	com.acme.doc.DocumentedKt.documentedTop()	2.0	1.0
@@ -3535,23 +3713,29 @@ Method	method.loc	com.acme.spec.Contract.sign()	1.0	1.0
 Method	method.loc	com.acme.spec.Contract.version()	1.0	1.0
 Method	method.loc	com.acme.spec.Template.fill()	1.0	1.0
 Method	method.loc	com.acme.spec.Template.size()	1.0	1.0
+Method	method.loc	com.acme.sub.Link.<init>(Calc)	1.0	1.0
 Method	method.loc	com.acme.sub.Link.both()	1.0	1.0
 Method	method.loc	com.acme.sub.LinksKt.useCalc()	1.0	1.0
 Method	method.loc	com.acme.sub.Round.radius()	1.0	1.0
+Method	method.loc	com.acme.tree.Branch.<init>(Int)	2.0	1.0
 Method	method.loc	com.acme.tree.Branch.Companion.empty()	1.0	1.0
 Method	method.loc	com.acme.tree.Branch.label.get()	1.0	1.0
 Method	method.loc	com.acme.tree.Branch.visit()	1.0	1.0
+Method	method.loc	com.acme.tree.Fruit.<init>(String, Boolean)	1.0	1.0
 Method	method.loc	com.acme.tree.Fruit.label.get()	1.0	1.0
 Method	method.loc	com.acme.tree.Fruit.size()	1.0	1.0
 Method	method.loc	com.acme.tree.Node.describe()	1.0	1.0
 Method	method.loc	com.acme.tree.Node.size()	1.0	1.0
+Method	method.loc	com.acme.tree.Orchard.<init>()	1.0	1.0
 Method	method.loc	com.acme.tree.Orchard.count()	1.0	1.0
+Method	method.loc	com.acme.tree.Season.<init>(Boolean)	1.0	1.0
 Method	method.loc	com.acme.tree.Season.WINTER.rain()	1.0	1.0
 Method	method.loc	com.acme.tree.Season.rain()	1.0	1.0
 Method	method.loc	com.acme.tree.Sprout.visit()	1.0	1.0
 Method	method.loc	com.acme.tree.Stump.Stump()	1.0	1.0
 Method	method.loc	com.acme.tree.Stump.size()	1.0	1.0
 Method	method.loc	com.acme.tree.TreeKt.plant(Node)	1.0	1.0
+Method	method.loc	com.acme.tree.Twig.<init>()	1.0	1.0
 Method	method.loc	com.acme.tree.Twig.size()	1.0	1.0
 Method	method.loc	com.acme.tree.Twig.visit()	1.0	1.0
 Method	method.loop-nesting-depth	Main.main(String[])	0.0	1.0
@@ -3561,6 +3745,7 @@ Method	method.loop-nesting-depth	a.b.c.Deep.only()	0.0	1.0
 Method	method.loop-nesting-depth	com.acme.core.Animal.age()	0.0	1.0
 Method	method.loop-nesting-depth	com.acme.core.Box.get()	0.0	1.0
 Method	method.loop-nesting-depth	com.acme.core.Box.set(T)	0.0	1.0
+Method	method.loop-nesting-depth	com.acme.core.C.<init>(Int)	0.0	1.0
 Method	method.loop-nesting-depth	com.acme.core.C.Companion.make()	0.0	1.0
 Method	method.loop-nesting-depth	com.acme.core.C.constructor()	0.0	1.0
 Method	method.loop-nesting-depth	com.acme.core.C.m()	0.0	1.0
@@ -3587,6 +3772,7 @@ Method	method.loop-nesting-depth	com.acme.core.O.o()	0.0	1.0
 Method	method.loop-nesting-depth	com.acme.core.ShapesKt.String.ext()	0.0	1.0
 Method	method.loop-nesting-depth	com.acme.core.ShapesKt.hidden()	0.0	1.0
 Method	method.loop-nesting-depth	com.acme.core.ShapesKt.top(Int)	0.0	1.0
+Method	method.loop-nesting-depth	com.acme.doc.Documented.<init>(Int, Int)	0.0	1.0
 Method	method.loop-nesting-depth	com.acme.doc.Documented.bare()	0.0	1.0
 Method	method.loop-nesting-depth	com.acme.doc.Documented.twice(Int)	0.0	1.0
 Method	method.loop-nesting-depth	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
@@ -3597,21 +3783,27 @@ Method	method.loop-nesting-depth	com.acme.lib.Util.clamp(double, double, double)
 Method	method.loop-nesting-depth	com.acme.lib.Util.register(Plugin)	0.0	1.0
 Method	method.loop-nesting-depth	com.acme.lib.UtilTest.assertClamped(double)	0.0	1.0
 Method	method.loop-nesting-depth	com.acme.lib.UtilTest.clamps()	0.0	1.0
+Method	method.loop-nesting-depth	com.acme.sub.Link.<init>(Calc)	0.0	1.0
 Method	method.loop-nesting-depth	com.acme.sub.Link.both()	0.0	1.0
 Method	method.loop-nesting-depth	com.acme.sub.LinksKt.useCalc()	0.0	1.0
+Method	method.loop-nesting-depth	com.acme.tree.Branch.<init>(Int)	0.0	1.0
 Method	method.loop-nesting-depth	com.acme.tree.Branch.Companion.empty()	0.0	1.0
 Method	method.loop-nesting-depth	com.acme.tree.Branch.label.get()	0.0	1.0
 Method	method.loop-nesting-depth	com.acme.tree.Branch.visit()	0.0	1.0
+Method	method.loop-nesting-depth	com.acme.tree.Fruit.<init>(String, Boolean)	0.0	1.0
 Method	method.loop-nesting-depth	com.acme.tree.Fruit.label.get()	0.0	1.0
 Method	method.loop-nesting-depth	com.acme.tree.Fruit.size()	0.0	1.0
 Method	method.loop-nesting-depth	com.acme.tree.Node.describe()	0.0	1.0
+Method	method.loop-nesting-depth	com.acme.tree.Orchard.<init>()	0.0	1.0
 Method	method.loop-nesting-depth	com.acme.tree.Orchard.count()	0.0	1.0
+Method	method.loop-nesting-depth	com.acme.tree.Season.<init>(Boolean)	0.0	1.0
 Method	method.loop-nesting-depth	com.acme.tree.Season.WINTER.rain()	0.0	1.0
 Method	method.loop-nesting-depth	com.acme.tree.Season.rain()	0.0	1.0
 Method	method.loop-nesting-depth	com.acme.tree.Sprout.visit()	0.0	1.0
 Method	method.loop-nesting-depth	com.acme.tree.Stump.Stump()	0.0	1.0
 Method	method.loop-nesting-depth	com.acme.tree.Stump.size()	0.0	1.0
 Method	method.loop-nesting-depth	com.acme.tree.TreeKt.plant(Node)	0.0	1.0
+Method	method.loop-nesting-depth	com.acme.tree.Twig.<init>()	0.0	1.0
 Method	method.loop-nesting-depth	com.acme.tree.Twig.size()	0.0	1.0
 Method	method.loop-nesting-depth	com.acme.tree.Twig.visit()	0.0	1.0
 Method	method.loop-statements	Main.main(String[])	0.0	1.0
@@ -3621,6 +3813,7 @@ Method	method.loop-statements	a.b.c.Deep.only()	0.0	1.0
 Method	method.loop-statements	com.acme.core.Animal.age()	0.0	1.0
 Method	method.loop-statements	com.acme.core.Box.get()	0.0	1.0
 Method	method.loop-statements	com.acme.core.Box.set(T)	0.0	1.0
+Method	method.loop-statements	com.acme.core.C.<init>(Int)	0.0	1.0
 Method	method.loop-statements	com.acme.core.C.Companion.make()	0.0	1.0
 Method	method.loop-statements	com.acme.core.C.constructor()	0.0	1.0
 Method	method.loop-statements	com.acme.core.C.m()	0.0	1.0
@@ -3647,6 +3840,7 @@ Method	method.loop-statements	com.acme.core.O.o()	0.0	1.0
 Method	method.loop-statements	com.acme.core.ShapesKt.String.ext()	0.0	1.0
 Method	method.loop-statements	com.acme.core.ShapesKt.hidden()	0.0	1.0
 Method	method.loop-statements	com.acme.core.ShapesKt.top(Int)	0.0	1.0
+Method	method.loop-statements	com.acme.doc.Documented.<init>(Int, Int)	0.0	1.0
 Method	method.loop-statements	com.acme.doc.Documented.bare()	0.0	1.0
 Method	method.loop-statements	com.acme.doc.Documented.twice(Int)	0.0	1.0
 Method	method.loop-statements	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
@@ -3657,21 +3851,27 @@ Method	method.loop-statements	com.acme.lib.Util.clamp(double, double, double)	0.
 Method	method.loop-statements	com.acme.lib.Util.register(Plugin)	0.0	1.0
 Method	method.loop-statements	com.acme.lib.UtilTest.assertClamped(double)	0.0	1.0
 Method	method.loop-statements	com.acme.lib.UtilTest.clamps()	0.0	1.0
+Method	method.loop-statements	com.acme.sub.Link.<init>(Calc)	0.0	1.0
 Method	method.loop-statements	com.acme.sub.Link.both()	0.0	1.0
 Method	method.loop-statements	com.acme.sub.LinksKt.useCalc()	0.0	1.0
+Method	method.loop-statements	com.acme.tree.Branch.<init>(Int)	0.0	1.0
 Method	method.loop-statements	com.acme.tree.Branch.Companion.empty()	0.0	1.0
 Method	method.loop-statements	com.acme.tree.Branch.label.get()	0.0	1.0
 Method	method.loop-statements	com.acme.tree.Branch.visit()	0.0	1.0
+Method	method.loop-statements	com.acme.tree.Fruit.<init>(String, Boolean)	0.0	1.0
 Method	method.loop-statements	com.acme.tree.Fruit.label.get()	0.0	1.0
 Method	method.loop-statements	com.acme.tree.Fruit.size()	0.0	1.0
 Method	method.loop-statements	com.acme.tree.Node.describe()	0.0	1.0
+Method	method.loop-statements	com.acme.tree.Orchard.<init>()	0.0	1.0
 Method	method.loop-statements	com.acme.tree.Orchard.count()	0.0	1.0
+Method	method.loop-statements	com.acme.tree.Season.<init>(Boolean)	0.0	1.0
 Method	method.loop-statements	com.acme.tree.Season.WINTER.rain()	0.0	1.0
 Method	method.loop-statements	com.acme.tree.Season.rain()	0.0	1.0
 Method	method.loop-statements	com.acme.tree.Sprout.visit()	0.0	1.0
 Method	method.loop-statements	com.acme.tree.Stump.Stump()	0.0	1.0
 Method	method.loop-statements	com.acme.tree.Stump.size()	0.0	1.0
 Method	method.loop-statements	com.acme.tree.TreeKt.plant(Node)	0.0	1.0
+Method	method.loop-statements	com.acme.tree.Twig.<init>()	0.0	1.0
 Method	method.loop-statements	com.acme.tree.Twig.size()	0.0	1.0
 Method	method.loop-statements	com.acme.tree.Twig.visit()	0.0	1.0
 Method	method.method-calls	Main.main(String[])	2.0	1.0
@@ -3681,6 +3881,7 @@ Method	method.method-calls	a.b.c.Deep.only()	0.0	1.0
 Method	method.method-calls	com.acme.core.Animal.age()	0.0	1.0
 Method	method.method-calls	com.acme.core.Box.get()	0.0	1.0
 Method	method.method-calls	com.acme.core.Box.set(T)	0.0	1.0
+Method	method.method-calls	com.acme.core.C.<init>(Int)	1.0	1.0
 Method	method.method-calls	com.acme.core.C.Companion.make()	1.0	1.0
 Method	method.method-calls	com.acme.core.C.constructor()	1.0	1.0
 Method	method.method-calls	com.acme.core.C.m()	3.0	1.0
@@ -3707,6 +3908,7 @@ Method	method.method-calls	com.acme.core.O.o()	0.0	1.0
 Method	method.method-calls	com.acme.core.ShapesKt.String.ext()	0.0	1.0
 Method	method.method-calls	com.acme.core.ShapesKt.hidden()	0.0	1.0
 Method	method.method-calls	com.acme.core.ShapesKt.top(Int)	0.0	1.0
+Method	method.method-calls	com.acme.doc.Documented.<init>(Int, Int)	0.0	1.0
 Method	method.method-calls	com.acme.doc.Documented.bare()	0.0	1.0
 Method	method.method-calls	com.acme.doc.Documented.twice(Int)	2.0	1.0
 Method	method.method-calls	com.acme.doc.DocumentedKt.documentedTop()	2.0	1.0
@@ -3717,21 +3919,27 @@ Method	method.method-calls	com.acme.lib.Util.clamp(double, double, double)	2.0	1
 Method	method.method-calls	com.acme.lib.Util.register(Plugin)	0.0	1.0
 Method	method.method-calls	com.acme.lib.UtilTest.assertClamped(double)	0.0	1.0
 Method	method.method-calls	com.acme.lib.UtilTest.clamps()	2.0	1.0
+Method	method.method-calls	com.acme.sub.Link.<init>(Calc)	0.0	1.0
 Method	method.method-calls	com.acme.sub.Link.both()	2.0	1.0
 Method	method.method-calls	com.acme.sub.LinksKt.useCalc()	1.0	1.0
+Method	method.method-calls	com.acme.tree.Branch.<init>(Int)	0.0	1.0
 Method	method.method-calls	com.acme.tree.Branch.Companion.empty()	1.0	1.0
 Method	method.method-calls	com.acme.tree.Branch.label.get()	0.0	1.0
 Method	method.method-calls	com.acme.tree.Branch.visit()	0.0	1.0
+Method	method.method-calls	com.acme.tree.Fruit.<init>(String, Boolean)	0.0	1.0
 Method	method.method-calls	com.acme.tree.Fruit.label.get()	0.0	1.0
 Method	method.method-calls	com.acme.tree.Fruit.size()	0.0	1.0
 Method	method.method-calls	com.acme.tree.Node.describe()	0.0	1.0
+Method	method.method-calls	com.acme.tree.Orchard.<init>()	0.0	1.0
 Method	method.method-calls	com.acme.tree.Orchard.count()	0.0	1.0
+Method	method.method-calls	com.acme.tree.Season.<init>(Boolean)	0.0	1.0
 Method	method.method-calls	com.acme.tree.Season.WINTER.rain()	0.0	1.0
 Method	method.method-calls	com.acme.tree.Season.rain()	0.0	1.0
 Method	method.method-calls	com.acme.tree.Sprout.visit()	0.0	1.0
 Method	method.method-calls	com.acme.tree.Stump.Stump()	1.0	1.0
 Method	method.method-calls	com.acme.tree.Stump.size()	0.0	1.0
 Method	method.method-calls	com.acme.tree.TreeKt.plant(Node)	1.0	1.0
+Method	method.method-calls	com.acme.tree.Twig.<init>()	1.0	1.0
 Method	method.method-calls	com.acme.tree.Twig.size()	0.0	1.0
 Method	method.method-calls	com.acme.tree.Twig.visit()	0.0	1.0
 Method	method.nbd	Main.main(String[])	0.0	1.0
@@ -3741,6 +3949,7 @@ Method	method.nbd	a.b.c.Deep.only()	0.0	1.0
 Method	method.nbd	com.acme.core.Animal.age()	0.0	1.0
 Method	method.nbd	com.acme.core.Box.get()	0.0	1.0
 Method	method.nbd	com.acme.core.Box.set(T)	0.0	1.0
+Method	method.nbd	com.acme.core.C.<init>(Int)	0.0	1.0
 Method	method.nbd	com.acme.core.C.Companion.make()	0.0	1.0
 Method	method.nbd	com.acme.core.C.constructor()	0.0	1.0
 Method	method.nbd	com.acme.core.C.m()	1.0	1.0
@@ -3767,6 +3976,7 @@ Method	method.nbd	com.acme.core.O.o()	0.0	1.0
 Method	method.nbd	com.acme.core.ShapesKt.String.ext()	0.0	1.0
 Method	method.nbd	com.acme.core.ShapesKt.hidden()	0.0	1.0
 Method	method.nbd	com.acme.core.ShapesKt.top(Int)	0.0	1.0
+Method	method.nbd	com.acme.doc.Documented.<init>(Int, Int)	0.0	1.0
 Method	method.nbd	com.acme.doc.Documented.bare()	0.0	1.0
 Method	method.nbd	com.acme.doc.Documented.twice(Int)	1.0	1.0
 Method	method.nbd	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
@@ -3777,21 +3987,27 @@ Method	method.nbd	com.acme.lib.Util.clamp(double, double, double)	0.0	1.0
 Method	method.nbd	com.acme.lib.Util.register(Plugin)	0.0	1.0
 Method	method.nbd	com.acme.lib.UtilTest.assertClamped(double)	0.0	1.0
 Method	method.nbd	com.acme.lib.UtilTest.clamps()	0.0	1.0
+Method	method.nbd	com.acme.sub.Link.<init>(Calc)	0.0	1.0
 Method	method.nbd	com.acme.sub.Link.both()	0.0	1.0
 Method	method.nbd	com.acme.sub.LinksKt.useCalc()	0.0	1.0
+Method	method.nbd	com.acme.tree.Branch.<init>(Int)	0.0	1.0
 Method	method.nbd	com.acme.tree.Branch.Companion.empty()	0.0	1.0
 Method	method.nbd	com.acme.tree.Branch.label.get()	0.0	1.0
 Method	method.nbd	com.acme.tree.Branch.visit()	0.0	1.0
+Method	method.nbd	com.acme.tree.Fruit.<init>(String, Boolean)	0.0	1.0
 Method	method.nbd	com.acme.tree.Fruit.label.get()	0.0	1.0
 Method	method.nbd	com.acme.tree.Fruit.size()	0.0	1.0
 Method	method.nbd	com.acme.tree.Node.describe()	0.0	1.0
+Method	method.nbd	com.acme.tree.Orchard.<init>()	0.0	1.0
 Method	method.nbd	com.acme.tree.Orchard.count()	0.0	1.0
+Method	method.nbd	com.acme.tree.Season.<init>(Boolean)	0.0	1.0
 Method	method.nbd	com.acme.tree.Season.WINTER.rain()	0.0	1.0
 Method	method.nbd	com.acme.tree.Season.rain()	0.0	1.0
 Method	method.nbd	com.acme.tree.Sprout.visit()	0.0	1.0
 Method	method.nbd	com.acme.tree.Stump.Stump()	0.0	1.0
 Method	method.nbd	com.acme.tree.Stump.size()	0.0	1.0
 Method	method.nbd	com.acme.tree.TreeKt.plant(Node)	0.0	1.0
+Method	method.nbd	com.acme.tree.Twig.<init>()	0.0	1.0
 Method	method.nbd	com.acme.tree.Twig.size()	0.0	1.0
 Method	method.nbd	com.acme.tree.Twig.visit()	0.0	1.0
 Method	method.ncloc	Main.main(String[])	3.0	1.0
@@ -3803,6 +4019,7 @@ Method	method.ncloc	com.acme.core.Animal.legs()	1.0	1.0
 Method	method.ncloc	com.acme.core.Animal.sound()	1.0	1.0
 Method	method.ncloc	com.acme.core.Box.get()	1.0	1.0
 Method	method.ncloc	com.acme.core.Box.set(T)	1.0	1.0
+Method	method.ncloc	com.acme.core.C.<init>(Int)	3.0	1.0
 Method	method.ncloc	com.acme.core.C.Companion.make()	1.0	1.0
 Method	method.ncloc	com.acme.core.C.constructor()	1.0	1.0
 Method	method.ncloc	com.acme.core.C.m()	1.0	1.0
@@ -3836,6 +4053,7 @@ Method	method.ncloc	com.acme.core.Shape.perimeter()	1.0	1.0
 Method	method.ncloc	com.acme.core.ShapesKt.String.ext()	1.0	1.0
 Method	method.ncloc	com.acme.core.ShapesKt.hidden()	1.0	1.0
 Method	method.ncloc	com.acme.core.ShapesKt.top(Int)	1.0	1.0
+Method	method.ncloc	com.acme.doc.Documented.<init>(Int, Int)	2.0	1.0
 Method	method.ncloc	com.acme.doc.Documented.bare()	1.0	1.0
 Method	method.ncloc	com.acme.doc.Documented.twice(Int)	2.0	1.0
 Method	method.ncloc	com.acme.doc.DocumentedKt.documentedTop()	1.0	1.0
@@ -3851,23 +4069,29 @@ Method	method.ncloc	com.acme.spec.Contract.sign()	1.0	1.0
 Method	method.ncloc	com.acme.spec.Contract.version()	1.0	1.0
 Method	method.ncloc	com.acme.spec.Template.fill()	1.0	1.0
 Method	method.ncloc	com.acme.spec.Template.size()	1.0	1.0
+Method	method.ncloc	com.acme.sub.Link.<init>(Calc)	1.0	1.0
 Method	method.ncloc	com.acme.sub.Link.both()	1.0	1.0
 Method	method.ncloc	com.acme.sub.LinksKt.useCalc()	1.0	1.0
 Method	method.ncloc	com.acme.sub.Round.radius()	1.0	1.0
+Method	method.ncloc	com.acme.tree.Branch.<init>(Int)	2.0	1.0
 Method	method.ncloc	com.acme.tree.Branch.Companion.empty()	1.0	1.0
 Method	method.ncloc	com.acme.tree.Branch.label.get()	1.0	1.0
 Method	method.ncloc	com.acme.tree.Branch.visit()	1.0	1.0
+Method	method.ncloc	com.acme.tree.Fruit.<init>(String, Boolean)	1.0	1.0
 Method	method.ncloc	com.acme.tree.Fruit.label.get()	1.0	1.0
 Method	method.ncloc	com.acme.tree.Fruit.size()	1.0	1.0
 Method	method.ncloc	com.acme.tree.Node.describe()	1.0	1.0
 Method	method.ncloc	com.acme.tree.Node.size()	1.0	1.0
+Method	method.ncloc	com.acme.tree.Orchard.<init>()	1.0	1.0
 Method	method.ncloc	com.acme.tree.Orchard.count()	1.0	1.0
+Method	method.ncloc	com.acme.tree.Season.<init>(Boolean)	1.0	1.0
 Method	method.ncloc	com.acme.tree.Season.WINTER.rain()	1.0	1.0
 Method	method.ncloc	com.acme.tree.Season.rain()	1.0	1.0
 Method	method.ncloc	com.acme.tree.Sprout.visit()	1.0	1.0
 Method	method.ncloc	com.acme.tree.Stump.Stump()	1.0	1.0
 Method	method.ncloc	com.acme.tree.Stump.size()	1.0	1.0
 Method	method.ncloc	com.acme.tree.TreeKt.plant(Node)	1.0	1.0
+Method	method.ncloc	com.acme.tree.Twig.<init>()	1.0	1.0
 Method	method.ncloc	com.acme.tree.Twig.size()	1.0	1.0
 Method	method.ncloc	com.acme.tree.Twig.visit()	1.0	1.0
 Method	method.null-checks	Main.main(String[])	0.0	1.0
@@ -3877,6 +4101,7 @@ Method	method.null-checks	a.b.c.Deep.only()	0.0	1.0
 Method	method.null-checks	com.acme.core.Animal.age()	0.0	1.0
 Method	method.null-checks	com.acme.core.Box.get()	0.0	1.0
 Method	method.null-checks	com.acme.core.Box.set(T)	0.0	1.0
+Method	method.null-checks	com.acme.core.C.<init>(Int)	0.0	1.0
 Method	method.null-checks	com.acme.core.C.Companion.make()	0.0	1.0
 Method	method.null-checks	com.acme.core.C.constructor()	0.0	1.0
 Method	method.null-checks	com.acme.core.C.m()	0.0	1.0
@@ -3903,6 +4128,7 @@ Method	method.null-checks	com.acme.core.O.o()	0.0	1.0
 Method	method.null-checks	com.acme.core.ShapesKt.String.ext()	0.0	1.0
 Method	method.null-checks	com.acme.core.ShapesKt.hidden()	0.0	1.0
 Method	method.null-checks	com.acme.core.ShapesKt.top(Int)	0.0	1.0
+Method	method.null-checks	com.acme.doc.Documented.<init>(Int, Int)	0.0	1.0
 Method	method.null-checks	com.acme.doc.Documented.bare()	0.0	1.0
 Method	method.null-checks	com.acme.doc.Documented.twice(Int)	0.0	1.0
 Method	method.null-checks	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
@@ -3913,21 +4139,27 @@ Method	method.null-checks	com.acme.lib.Util.clamp(double, double, double)	0.0	1.
 Method	method.null-checks	com.acme.lib.Util.register(Plugin)	0.0	1.0
 Method	method.null-checks	com.acme.lib.UtilTest.assertClamped(double)	0.0	1.0
 Method	method.null-checks	com.acme.lib.UtilTest.clamps()	0.0	1.0
+Method	method.null-checks	com.acme.sub.Link.<init>(Calc)	0.0	1.0
 Method	method.null-checks	com.acme.sub.Link.both()	0.0	1.0
 Method	method.null-checks	com.acme.sub.LinksKt.useCalc()	0.0	1.0
+Method	method.null-checks	com.acme.tree.Branch.<init>(Int)	0.0	1.0
 Method	method.null-checks	com.acme.tree.Branch.Companion.empty()	0.0	1.0
 Method	method.null-checks	com.acme.tree.Branch.label.get()	0.0	1.0
 Method	method.null-checks	com.acme.tree.Branch.visit()	0.0	1.0
+Method	method.null-checks	com.acme.tree.Fruit.<init>(String, Boolean)	0.0	1.0
 Method	method.null-checks	com.acme.tree.Fruit.label.get()	0.0	1.0
 Method	method.null-checks	com.acme.tree.Fruit.size()	0.0	1.0
 Method	method.null-checks	com.acme.tree.Node.describe()	0.0	1.0
+Method	method.null-checks	com.acme.tree.Orchard.<init>()	0.0	1.0
 Method	method.null-checks	com.acme.tree.Orchard.count()	0.0	1.0
+Method	method.null-checks	com.acme.tree.Season.<init>(Boolean)	0.0	1.0
 Method	method.null-checks	com.acme.tree.Season.WINTER.rain()	0.0	1.0
 Method	method.null-checks	com.acme.tree.Season.rain()	0.0	1.0
 Method	method.null-checks	com.acme.tree.Sprout.visit()	0.0	1.0
 Method	method.null-checks	com.acme.tree.Stump.Stump()	0.0	1.0
 Method	method.null-checks	com.acme.tree.Stump.size()	0.0	1.0
 Method	method.null-checks	com.acme.tree.TreeKt.plant(Node)	0.0	1.0
+Method	method.null-checks	com.acme.tree.Twig.<init>()	0.0	1.0
 Method	method.null-checks	com.acme.tree.Twig.size()	0.0	1.0
 Method	method.null-checks	com.acme.tree.Twig.visit()	0.0	1.0
 Method	method.overrides	a.X.use(Y)	0.0	1.0
@@ -3963,6 +4195,7 @@ Method	method.parameters	com.acme.core.Animal.legs()	0.0	1.0
 Method	method.parameters	com.acme.core.Animal.sound()	0.0	1.0
 Method	method.parameters	com.acme.core.Box.get()	0.0	1.0
 Method	method.parameters	com.acme.core.Box.set(T)	1.0	1.0
+Method	method.parameters	com.acme.core.C.<init>(Int)	1.0	1.0
 Method	method.parameters	com.acme.core.C.Companion.make()	0.0	1.0
 Method	method.parameters	com.acme.core.C.constructor()	0.0	1.0
 Method	method.parameters	com.acme.core.C.m()	0.0	1.0
@@ -3996,6 +4229,7 @@ Method	method.parameters	com.acme.core.Shape.perimeter()	0.0	1.0
 Method	method.parameters	com.acme.core.ShapesKt.String.ext()	0.0	1.0
 Method	method.parameters	com.acme.core.ShapesKt.hidden()	0.0	1.0
 Method	method.parameters	com.acme.core.ShapesKt.top(Int)	1.0	1.0
+Method	method.parameters	com.acme.doc.Documented.<init>(Int, Int)	2.0	1.0
 Method	method.parameters	com.acme.doc.Documented.bare()	0.0	1.0
 Method	method.parameters	com.acme.doc.Documented.twice(Int)	1.0	1.0
 Method	method.parameters	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
@@ -4011,23 +4245,29 @@ Method	method.parameters	com.acme.spec.Contract.sign()	0.0	1.0
 Method	method.parameters	com.acme.spec.Contract.version()	0.0	1.0
 Method	method.parameters	com.acme.spec.Template.fill()	0.0	1.0
 Method	method.parameters	com.acme.spec.Template.size()	0.0	1.0
+Method	method.parameters	com.acme.sub.Link.<init>(Calc)	1.0	1.0
 Method	method.parameters	com.acme.sub.Link.both()	0.0	1.0
 Method	method.parameters	com.acme.sub.LinksKt.useCalc()	0.0	1.0
 Method	method.parameters	com.acme.sub.Round.radius()	0.0	1.0
+Method	method.parameters	com.acme.tree.Branch.<init>(Int)	1.0	1.0
 Method	method.parameters	com.acme.tree.Branch.Companion.empty()	0.0	1.0
 Method	method.parameters	com.acme.tree.Branch.label.get()	0.0	1.0
 Method	method.parameters	com.acme.tree.Branch.visit()	0.0	1.0
+Method	method.parameters	com.acme.tree.Fruit.<init>(String, Boolean)	2.0	1.0
 Method	method.parameters	com.acme.tree.Fruit.label.get()	0.0	1.0
 Method	method.parameters	com.acme.tree.Fruit.size()	0.0	1.0
 Method	method.parameters	com.acme.tree.Node.describe()	0.0	1.0
 Method	method.parameters	com.acme.tree.Node.size()	0.0	1.0
+Method	method.parameters	com.acme.tree.Orchard.<init>()	0.0	1.0
 Method	method.parameters	com.acme.tree.Orchard.count()	0.0	1.0
+Method	method.parameters	com.acme.tree.Season.<init>(Boolean)	1.0	1.0
 Method	method.parameters	com.acme.tree.Season.WINTER.rain()	0.0	1.0
 Method	method.parameters	com.acme.tree.Season.rain()	0.0	1.0
 Method	method.parameters	com.acme.tree.Sprout.visit()	0.0	1.0
 Method	method.parameters	com.acme.tree.Stump.Stump()	0.0	1.0
 Method	method.parameters	com.acme.tree.Stump.size()	0.0	1.0
 Method	method.parameters	com.acme.tree.TreeKt.plant(Node)	1.0	1.0
+Method	method.parameters	com.acme.tree.Twig.<init>()	0.0	1.0
 Method	method.parameters	com.acme.tree.Twig.size()	0.0	1.0
 Method	method.parameters	com.acme.tree.Twig.visit()	0.0	1.0
 Method	method.qcp-correctness	Main.main(String[])	5.5	1.0
@@ -4037,6 +4277,7 @@ Method	method.qcp-correctness	a.b.c.Deep.only()	2.0	1.0
 Method	method.qcp-correctness	com.acme.core.Animal.age()	4.5	1.0
 Method	method.qcp-correctness	com.acme.core.Box.get()	4.0	1.0
 Method	method.qcp-correctness	com.acme.core.Box.set(T)	5.0	1.0
+Method	method.qcp-correctness	com.acme.core.C.<init>(Int)	4.0	1.0
 Method	method.qcp-correctness	com.acme.core.C.Companion.make()	3.0	1.0
 Method	method.qcp-correctness	com.acme.core.C.constructor()	3.5	1.0
 Method	method.qcp-correctness	com.acme.core.C.m()	7.5	1.0
@@ -4063,6 +4304,7 @@ Method	method.qcp-correctness	com.acme.core.O.o()	2.0	1.0
 Method	method.qcp-correctness	com.acme.core.ShapesKt.String.ext()	4.0	1.0
 Method	method.qcp-correctness	com.acme.core.ShapesKt.hidden()	2.0	1.0
 Method	method.qcp-correctness	com.acme.core.ShapesKt.top(Int)	4.0	1.0
+Method	method.qcp-correctness	com.acme.doc.Documented.<init>(Int, Int)	2.5	1.0
 Method	method.qcp-correctness	com.acme.doc.Documented.bare()	2.0	1.0
 Method	method.qcp-correctness	com.acme.doc.Documented.twice(Int)	15.0	1.0
 Method	method.qcp-correctness	com.acme.doc.DocumentedKt.documentedTop()	5.0	1.0
@@ -4073,21 +4315,27 @@ Method	method.qcp-correctness	com.acme.lib.Util.clamp(double, double, double)	6.
 Method	method.qcp-correctness	com.acme.lib.Util.register(Plugin)	2.0	1.0
 Method	method.qcp-correctness	com.acme.lib.UtilTest.assertClamped(double)	2.0	1.0
 Method	method.qcp-correctness	com.acme.lib.UtilTest.clamps()	5.0	1.0
+Method	method.qcp-correctness	com.acme.sub.Link.<init>(Calc)	2.0	1.0
 Method	method.qcp-correctness	com.acme.sub.Link.both()	3.0	1.0
 Method	method.qcp-correctness	com.acme.sub.LinksKt.useCalc()	4.5	1.0
+Method	method.qcp-correctness	com.acme.tree.Branch.<init>(Int)	2.5	1.0
 Method	method.qcp-correctness	com.acme.tree.Branch.Companion.empty()	3.0	1.0
 Method	method.qcp-correctness	com.acme.tree.Branch.label.get()	4.0	1.0
 Method	method.qcp-correctness	com.acme.tree.Branch.visit()	4.5	1.0
+Method	method.qcp-correctness	com.acme.tree.Fruit.<init>(String, Boolean)	3.5	1.0
 Method	method.qcp-correctness	com.acme.tree.Fruit.label.get()	4.0	1.0
 Method	method.qcp-correctness	com.acme.tree.Fruit.size()	4.5	1.0
 Method	method.qcp-correctness	com.acme.tree.Node.describe()	4.0	1.0
+Method	method.qcp-correctness	com.acme.tree.Orchard.<init>()	2.0	1.0
 Method	method.qcp-correctness	com.acme.tree.Orchard.count()	4.0	1.0
+Method	method.qcp-correctness	com.acme.tree.Season.<init>(Boolean)	2.0	1.0
 Method	method.qcp-correctness	com.acme.tree.Season.WINTER.rain()	4.5	1.0
 Method	method.qcp-correctness	com.acme.tree.Season.rain()	4.5	1.0
 Method	method.qcp-correctness	com.acme.tree.Sprout.visit()	2.0	1.0
 Method	method.qcp-correctness	com.acme.tree.Stump.Stump()	4.5	1.0
 Method	method.qcp-correctness	com.acme.tree.Stump.size()	4.5	1.0
 Method	method.qcp-correctness	com.acme.tree.TreeKt.plant(Node)	4.5	1.0
+Method	method.qcp-correctness	com.acme.tree.Twig.<init>()	2.5	1.0
 Method	method.qcp-correctness	com.acme.tree.Twig.size()	4.5	1.0
 Method	method.qcp-correctness	com.acme.tree.Twig.visit()	2.0	1.0
 Method	method.qcp-maintainability	Main.main(String[])	24.0	1.0
@@ -4097,6 +4345,7 @@ Method	method.qcp-maintainability	a.b.c.Deep.only()	5.0	1.0
 Method	method.qcp-maintainability	com.acme.core.Animal.age()	15.0	1.0
 Method	method.qcp-maintainability	com.acme.core.Box.get()	12.0	1.0
 Method	method.qcp-maintainability	com.acme.core.Box.set(T)	21.0	1.0
+Method	method.qcp-maintainability	com.acme.core.C.<init>(Int)	15.0	1.0
 Method	method.qcp-maintainability	com.acme.core.C.Companion.make()	12.0	1.0
 Method	method.qcp-maintainability	com.acme.core.C.constructor()	14.0	1.0
 Method	method.qcp-maintainability	com.acme.core.C.m()	32.0	1.0
@@ -4123,6 +4372,7 @@ Method	method.qcp-maintainability	com.acme.core.O.o()	5.0	1.0
 Method	method.qcp-maintainability	com.acme.core.ShapesKt.String.ext()	12.0	1.0
 Method	method.qcp-maintainability	com.acme.core.ShapesKt.hidden()	8.0	1.0
 Method	method.qcp-maintainability	com.acme.core.ShapesKt.top(Int)	12.0	1.0
+Method	method.qcp-maintainability	com.acme.doc.Documented.<init>(Int, Int)	11.0	1.0
 Method	method.qcp-maintainability	com.acme.doc.Documented.bare()	5.0	1.0
 Method	method.qcp-maintainability	com.acme.doc.Documented.twice(Int)	55.0	1.0
 Method	method.qcp-maintainability	com.acme.doc.DocumentedKt.documentedTop()	24.0	1.0
@@ -4133,21 +4383,27 @@ Method	method.qcp-maintainability	com.acme.lib.Util.clamp(double, double, double
 Method	method.qcp-maintainability	com.acme.lib.Util.register(Plugin)	11.0	1.0
 Method	method.qcp-maintainability	com.acme.lib.UtilTest.assertClamped(double)	11.0	1.0
 Method	method.qcp-maintainability	com.acme.lib.UtilTest.clamps()	24.0	1.0
+Method	method.qcp-maintainability	com.acme.sub.Link.<init>(Calc)	5.0	1.0
 Method	method.qcp-maintainability	com.acme.sub.Link.both()	15.0	1.0
 Method	method.qcp-maintainability	com.acme.sub.LinksKt.useCalc()	15.0	1.0
+Method	method.qcp-maintainability	com.acme.tree.Branch.<init>(Int)	8.0	1.0
 Method	method.qcp-maintainability	com.acme.tree.Branch.Companion.empty()	12.0	1.0
 Method	method.qcp-maintainability	com.acme.tree.Branch.label.get()	12.0	1.0
 Method	method.qcp-maintainability	com.acme.tree.Branch.visit()	15.0	1.0
+Method	method.qcp-maintainability	com.acme.tree.Fruit.<init>(String, Boolean)	17.0	1.0
 Method	method.qcp-maintainability	com.acme.tree.Fruit.label.get()	12.0	1.0
 Method	method.qcp-maintainability	com.acme.tree.Fruit.size()	15.0	1.0
 Method	method.qcp-maintainability	com.acme.tree.Node.describe()	12.0	1.0
+Method	method.qcp-maintainability	com.acme.tree.Orchard.<init>()	5.0	1.0
 Method	method.qcp-maintainability	com.acme.tree.Orchard.count()	12.0	1.0
+Method	method.qcp-maintainability	com.acme.tree.Season.<init>(Boolean)	5.0	1.0
 Method	method.qcp-maintainability	com.acme.tree.Season.WINTER.rain()	15.0	1.0
 Method	method.qcp-maintainability	com.acme.tree.Season.rain()	15.0	1.0
 Method	method.qcp-maintainability	com.acme.tree.Sprout.visit()	8.0	1.0
 Method	method.qcp-maintainability	com.acme.tree.Stump.Stump()	15.0	1.0
 Method	method.qcp-maintainability	com.acme.tree.Stump.size()	15.0	1.0
 Method	method.qcp-maintainability	com.acme.tree.TreeKt.plant(Node)	15.0	1.0
+Method	method.qcp-maintainability	com.acme.tree.Twig.<init>()	8.0	1.0
 Method	method.qcp-maintainability	com.acme.tree.Twig.size()	15.0	1.0
 Method	method.qcp-maintainability	com.acme.tree.Twig.visit()	8.0	1.0
 Method	method.qcp-reliability	Main.main(String[])	11.0	1.0
@@ -4157,6 +4413,7 @@ Method	method.qcp-reliability	a.b.c.Deep.only()	4.0	1.0
 Method	method.qcp-reliability	com.acme.core.Animal.age()	8.0	1.0
 Method	method.qcp-reliability	com.acme.core.Box.get()	7.0	1.0
 Method	method.qcp-reliability	com.acme.core.Box.set(T)	10.0	1.0
+Method	method.qcp-reliability	com.acme.core.C.<init>(Int)	8.0	1.0
 Method	method.qcp-reliability	com.acme.core.C.Companion.make()	7.0	1.0
 Method	method.qcp-reliability	com.acme.core.C.constructor()	7.0	1.0
 Method	method.qcp-reliability	com.acme.core.C.m()	15.0	1.0
@@ -4183,6 +4440,7 @@ Method	method.qcp-reliability	com.acme.core.O.o()	4.0	1.0
 Method	method.qcp-reliability	com.acme.core.ShapesKt.String.ext()	7.0	1.0
 Method	method.qcp-reliability	com.acme.core.ShapesKt.hidden()	5.0	1.0
 Method	method.qcp-reliability	com.acme.core.ShapesKt.top(Int)	7.0	1.0
+Method	method.qcp-reliability	com.acme.doc.Documented.<init>(Int, Int)	6.0	1.0
 Method	method.qcp-reliability	com.acme.doc.Documented.bare()	4.0	1.0
 Method	method.qcp-reliability	com.acme.doc.Documented.twice(Int)	28.0	1.0
 Method	method.qcp-reliability	com.acme.doc.DocumentedKt.documentedTop()	11.0	1.0
@@ -4193,21 +4451,27 @@ Method	method.qcp-reliability	com.acme.lib.Util.clamp(double, double, double)	16
 Method	method.qcp-reliability	com.acme.lib.Util.register(Plugin)	6.0	1.0
 Method	method.qcp-reliability	com.acme.lib.UtilTest.assertClamped(double)	6.0	1.0
 Method	method.qcp-reliability	com.acme.lib.UtilTest.clamps()	11.0	1.0
+Method	method.qcp-reliability	com.acme.sub.Link.<init>(Calc)	4.0	1.0
 Method	method.qcp-reliability	com.acme.sub.Link.both()	8.0	1.0
 Method	method.qcp-reliability	com.acme.sub.LinksKt.useCalc()	8.0	1.0
+Method	method.qcp-reliability	com.acme.tree.Branch.<init>(Int)	5.0	1.0
 Method	method.qcp-reliability	com.acme.tree.Branch.Companion.empty()	7.0	1.0
 Method	method.qcp-reliability	com.acme.tree.Branch.label.get()	7.0	1.0
 Method	method.qcp-reliability	com.acme.tree.Branch.visit()	8.0	1.0
+Method	method.qcp-reliability	com.acme.tree.Fruit.<init>(String, Boolean)	8.0	1.0
 Method	method.qcp-reliability	com.acme.tree.Fruit.label.get()	7.0	1.0
 Method	method.qcp-reliability	com.acme.tree.Fruit.size()	8.0	1.0
 Method	method.qcp-reliability	com.acme.tree.Node.describe()	7.0	1.0
+Method	method.qcp-reliability	com.acme.tree.Orchard.<init>()	4.0	1.0
 Method	method.qcp-reliability	com.acme.tree.Orchard.count()	7.0	1.0
+Method	method.qcp-reliability	com.acme.tree.Season.<init>(Boolean)	4.0	1.0
 Method	method.qcp-reliability	com.acme.tree.Season.WINTER.rain()	8.0	1.0
 Method	method.qcp-reliability	com.acme.tree.Season.rain()	8.0	1.0
 Method	method.qcp-reliability	com.acme.tree.Sprout.visit()	5.0	1.0
 Method	method.qcp-reliability	com.acme.tree.Stump.Stump()	8.0	1.0
 Method	method.qcp-reliability	com.acme.tree.Stump.size()	8.0	1.0
 Method	method.qcp-reliability	com.acme.tree.TreeKt.plant(Node)	8.0	1.0
+Method	method.qcp-reliability	com.acme.tree.Twig.<init>()	5.0	1.0
 Method	method.qcp-reliability	com.acme.tree.Twig.size()	8.0	1.0
 Method	method.qcp-reliability	com.acme.tree.Twig.visit()	5.0	1.0
 Method	method.return-points	Main.main(String[])	1.0	1.0
@@ -4217,6 +4481,7 @@ Method	method.return-points	a.b.c.Deep.only()	1.0	1.0
 Method	method.return-points	com.acme.core.Animal.age()	1.0	1.0
 Method	method.return-points	com.acme.core.Box.get()	1.0	1.0
 Method	method.return-points	com.acme.core.Box.set(T)	1.0	1.0
+Method	method.return-points	com.acme.core.C.<init>(Int)	1.0	1.0
 Method	method.return-points	com.acme.core.C.Companion.make()	1.0	1.0
 Method	method.return-points	com.acme.core.C.constructor()	1.0	1.0
 Method	method.return-points	com.acme.core.C.m()	1.0	1.0
@@ -4243,6 +4508,7 @@ Method	method.return-points	com.acme.core.O.o()	1.0	1.0
 Method	method.return-points	com.acme.core.ShapesKt.String.ext()	1.0	1.0
 Method	method.return-points	com.acme.core.ShapesKt.hidden()	1.0	1.0
 Method	method.return-points	com.acme.core.ShapesKt.top(Int)	1.0	1.0
+Method	method.return-points	com.acme.doc.Documented.<init>(Int, Int)	1.0	1.0
 Method	method.return-points	com.acme.doc.Documented.bare()	1.0	1.0
 Method	method.return-points	com.acme.doc.Documented.twice(Int)	1.0	1.0
 Method	method.return-points	com.acme.doc.DocumentedKt.documentedTop()	1.0	1.0
@@ -4253,21 +4519,27 @@ Method	method.return-points	com.acme.lib.Util.clamp(double, double, double)	1.0	
 Method	method.return-points	com.acme.lib.Util.register(Plugin)	1.0	1.0
 Method	method.return-points	com.acme.lib.UtilTest.assertClamped(double)	1.0	1.0
 Method	method.return-points	com.acme.lib.UtilTest.clamps()	1.0	1.0
+Method	method.return-points	com.acme.sub.Link.<init>(Calc)	1.0	1.0
 Method	method.return-points	com.acme.sub.Link.both()	1.0	1.0
 Method	method.return-points	com.acme.sub.LinksKt.useCalc()	1.0	1.0
+Method	method.return-points	com.acme.tree.Branch.<init>(Int)	1.0	1.0
 Method	method.return-points	com.acme.tree.Branch.Companion.empty()	1.0	1.0
 Method	method.return-points	com.acme.tree.Branch.label.get()	1.0	1.0
 Method	method.return-points	com.acme.tree.Branch.visit()	1.0	1.0
+Method	method.return-points	com.acme.tree.Fruit.<init>(String, Boolean)	1.0	1.0
 Method	method.return-points	com.acme.tree.Fruit.label.get()	1.0	1.0
 Method	method.return-points	com.acme.tree.Fruit.size()	1.0	1.0
 Method	method.return-points	com.acme.tree.Node.describe()	1.0	1.0
+Method	method.return-points	com.acme.tree.Orchard.<init>()	1.0	1.0
 Method	method.return-points	com.acme.tree.Orchard.count()	1.0	1.0
+Method	method.return-points	com.acme.tree.Season.<init>(Boolean)	1.0	1.0
 Method	method.return-points	com.acme.tree.Season.WINTER.rain()	1.0	1.0
 Method	method.return-points	com.acme.tree.Season.rain()	1.0	1.0
 Method	method.return-points	com.acme.tree.Sprout.visit()	1.0	1.0
 Method	method.return-points	com.acme.tree.Stump.Stump()	1.0	1.0
 Method	method.return-points	com.acme.tree.Stump.size()	1.0	1.0
 Method	method.return-points	com.acme.tree.TreeKt.plant(Node)	1.0	1.0
+Method	method.return-points	com.acme.tree.Twig.<init>()	1.0	1.0
 Method	method.return-points	com.acme.tree.Twig.size()	1.0	1.0
 Method	method.return-points	com.acme.tree.Twig.visit()	1.0	1.0
 Method	method.rloc	Main.main(String[])	3.0	5.0
@@ -4279,6 +4551,7 @@ Method	method.rloc	com.acme.core.Animal.legs()	1.0	9.0
 Method	method.rloc	com.acme.core.Animal.sound()	1.0	9.0
 Method	method.rloc	com.acme.core.Box.get()	1.0	5.0
 Method	method.rloc	com.acme.core.Box.set(T)	1.0	5.0
+Method	method.rloc	com.acme.core.C.<init>(Int)	3.0	7.0
 Method	method.rloc	com.acme.core.C.Companion.make()	1.0	1.0
 Method	method.rloc	com.acme.core.C.constructor()	1.0	7.0
 Method	method.rloc	com.acme.core.C.m()	1.0	7.0
@@ -4308,6 +4581,7 @@ Method	method.rloc	com.acme.core.O.o()	1.0	1.0
 Method	method.rloc	com.acme.core.Shape.area()	2.0	7.0
 Method	method.rloc	com.acme.core.Shape.kind()	1.0	7.0
 Method	method.rloc	com.acme.core.Shape.perimeter()	1.0	7.0
+Method	method.rloc	com.acme.doc.Documented.<init>(Int, Int)	2.0	12.0
 Method	method.rloc	com.acme.doc.Documented.bare()	1.0	12.0
 Method	method.rloc	com.acme.doc.Documented.twice(Int)	3.0	12.0
 Method	method.rloc	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	1.0	4.0
@@ -4322,21 +4596,27 @@ Method	method.rloc	com.acme.spec.Contract.sign()	1.0	1.0
 Method	method.rloc	com.acme.spec.Contract.version()	1.0	1.0
 Method	method.rloc	com.acme.spec.Template.fill()	1.0	1.0
 Method	method.rloc	com.acme.spec.Template.size()	1.0	1.0
+Method	method.rloc	com.acme.sub.Link.<init>(Calc)	1.0	1.0
 Method	method.rloc	com.acme.sub.Link.both()	1.0	1.0
 Method	method.rloc	com.acme.sub.Round.radius()	1.0	1.0
+Method	method.rloc	com.acme.tree.Branch.<init>(Int)	2.0	5.0
 Method	method.rloc	com.acme.tree.Branch.Companion.empty()	1.0	1.0
 Method	method.rloc	com.acme.tree.Branch.label.get()	1.0	5.0
 Method	method.rloc	com.acme.tree.Branch.visit()	1.0	5.0
+Method	method.rloc	com.acme.tree.Fruit.<init>(String, Boolean)	1.0	4.0
 Method	method.rloc	com.acme.tree.Fruit.label.get()	1.0	4.0
 Method	method.rloc	com.acme.tree.Fruit.size()	1.0	4.0
 Method	method.rloc	com.acme.tree.Node.describe()	1.0	1.0
 Method	method.rloc	com.acme.tree.Node.size()	1.0	1.0
+Method	method.rloc	com.acme.tree.Orchard.<init>()	1.0	1.0
 Method	method.rloc	com.acme.tree.Orchard.count()	1.0	1.0
+Method	method.rloc	com.acme.tree.Season.<init>(Boolean)	1.0	1.0
 Method	method.rloc	com.acme.tree.Season.WINTER.rain()	1.0	1.0
 Method	method.rloc	com.acme.tree.Season.rain()	1.0	1.0
 Method	method.rloc	com.acme.tree.Sprout.visit()	1.0	1.0
 Method	method.rloc	com.acme.tree.Stump.Stump()	1.0	1.0
 Method	method.rloc	com.acme.tree.Stump.size()	1.0	1.0
+Method	method.rloc	com.acme.tree.Twig.<init>()	1.0	1.0
 Method	method.rloc	com.acme.tree.Twig.size()	1.0	1.0
 Method	method.rloc	com.acme.tree.Twig.visit()	1.0	1.0
 Method	method.statements	Main.main(String[])	1.0	1.0
@@ -4346,6 +4626,7 @@ Method	method.statements	a.b.c.Deep.only()	0.0	1.0
 Method	method.statements	com.acme.core.Animal.age()	1.0	1.0
 Method	method.statements	com.acme.core.Box.get()	1.0	1.0
 Method	method.statements	com.acme.core.Box.set(T)	1.0	1.0
+Method	method.statements	com.acme.core.C.<init>(Int)	1.0	1.0
 Method	method.statements	com.acme.core.C.Companion.make()	1.0	1.0
 Method	method.statements	com.acme.core.C.constructor()	0.0	1.0
 Method	method.statements	com.acme.core.C.m()	3.0	1.0
@@ -4372,6 +4653,7 @@ Method	method.statements	com.acme.core.O.o()	0.0	1.0
 Method	method.statements	com.acme.core.ShapesKt.String.ext()	1.0	1.0
 Method	method.statements	com.acme.core.ShapesKt.hidden()	0.0	1.0
 Method	method.statements	com.acme.core.ShapesKt.top(Int)	1.0	1.0
+Method	method.statements	com.acme.doc.Documented.<init>(Int, Int)	0.0	1.0
 Method	method.statements	com.acme.doc.Documented.bare()	0.0	1.0
 Method	method.statements	com.acme.doc.Documented.twice(Int)	4.0	1.0
 Method	method.statements	com.acme.doc.DocumentedKt.documentedTop()	1.0	1.0
@@ -4382,21 +4664,27 @@ Method	method.statements	com.acme.lib.Util.clamp(double, double, double)	1.0	1.0
 Method	method.statements	com.acme.lib.Util.register(Plugin)	0.0	1.0
 Method	method.statements	com.acme.lib.UtilTest.assertClamped(double)	0.0	1.0
 Method	method.statements	com.acme.lib.UtilTest.clamps()	1.0	1.0
+Method	method.statements	com.acme.sub.Link.<init>(Calc)	0.0	1.0
 Method	method.statements	com.acme.sub.Link.both()	1.0	1.0
 Method	method.statements	com.acme.sub.LinksKt.useCalc()	1.0	1.0
+Method	method.statements	com.acme.tree.Branch.<init>(Int)	0.0	1.0
 Method	method.statements	com.acme.tree.Branch.Companion.empty()	1.0	1.0
 Method	method.statements	com.acme.tree.Branch.label.get()	1.0	1.0
 Method	method.statements	com.acme.tree.Branch.visit()	1.0	1.0
+Method	method.statements	com.acme.tree.Fruit.<init>(String, Boolean)	0.0	1.0
 Method	method.statements	com.acme.tree.Fruit.label.get()	1.0	1.0
 Method	method.statements	com.acme.tree.Fruit.size()	1.0	1.0
 Method	method.statements	com.acme.tree.Node.describe()	1.0	1.0
+Method	method.statements	com.acme.tree.Orchard.<init>()	0.0	1.0
 Method	method.statements	com.acme.tree.Orchard.count()	1.0	1.0
+Method	method.statements	com.acme.tree.Season.<init>(Boolean)	0.0	1.0
 Method	method.statements	com.acme.tree.Season.WINTER.rain()	1.0	1.0
 Method	method.statements	com.acme.tree.Season.rain()	1.0	1.0
 Method	method.statements	com.acme.tree.Sprout.visit()	0.0	1.0
 Method	method.statements	com.acme.tree.Stump.Stump()	1.0	1.0
 Method	method.statements	com.acme.tree.Stump.size()	1.0	1.0
 Method	method.statements	com.acme.tree.TreeKt.plant(Node)	1.0	1.0
+Method	method.statements	com.acme.tree.Twig.<init>()	0.0	1.0
 Method	method.statements	com.acme.tree.Twig.size()	1.0	1.0
 Method	method.statements	com.acme.tree.Twig.visit()	0.0	1.0
 Method	method.times-called	Main.main(String[])	0.0	1.0
@@ -4408,6 +4696,7 @@ Method	method.times-called	com.acme.core.Animal.legs()	0.0	1.0
 Method	method.times-called	com.acme.core.Animal.sound()	0.0	1.0
 Method	method.times-called	com.acme.core.Box.get()	0.0	1.0
 Method	method.times-called	com.acme.core.Box.set(T)	0.0	1.0
+Method	method.times-called	com.acme.core.C.<init>(Int)	0.0	1.0
 Method	method.times-called	com.acme.core.C.Companion.make()	0.0	1.0
 Method	method.times-called	com.acme.core.C.constructor()	2.0	1.0
 Method	method.times-called	com.acme.core.C.m()	1.0	1.0
@@ -4440,6 +4729,7 @@ Method	method.times-called	com.acme.core.Shape.perimeter()	0.0	1.0
 Method	method.times-called	com.acme.core.ShapesKt.String.ext()	0.0	1.0
 Method	method.times-called	com.acme.core.ShapesKt.hidden()	0.0	1.0
 Method	method.times-called	com.acme.core.ShapesKt.top(Int)	0.0	1.0
+Method	method.times-called	com.acme.doc.Documented.<init>(Int, Int)	1.0	1.0
 Method	method.times-called	com.acme.doc.Documented.bare()	0.0	1.0
 Method	method.times-called	com.acme.doc.Documented.twice(Int)	1.0	1.0
 Method	method.times-called	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
@@ -4455,20 +4745,26 @@ Method	method.times-called	com.acme.spec.Contract.sign()	0.0	1.0
 Method	method.times-called	com.acme.spec.Contract.version()	0.0	1.0
 Method	method.times-called	com.acme.spec.Template.fill()	0.0	1.0
 Method	method.times-called	com.acme.spec.Template.size()	0.0	1.0
+Method	method.times-called	com.acme.sub.Link.<init>(Calc)	0.0	1.0
 Method	method.times-called	com.acme.sub.Link.both()	0.0	1.0
 Method	method.times-called	com.acme.sub.LinksKt.useCalc()	0.0	1.0
 Method	method.times-called	com.acme.sub.Round.radius()	0.0	1.0
+Method	method.times-called	com.acme.tree.Branch.<init>(Int)	2.0	1.0
 Method	method.times-called	com.acme.tree.Branch.Companion.empty()	0.0	1.0
 Method	method.times-called	com.acme.tree.Branch.visit()	0.0	1.0
+Method	method.times-called	com.acme.tree.Fruit.<init>(String, Boolean)	0.0	1.0
 Method	method.times-called	com.acme.tree.Fruit.size()	1.0	1.0
 Method	method.times-called	com.acme.tree.Node.describe()	0.0	1.0
 Method	method.times-called	com.acme.tree.Node.size()	1.0	1.0
+Method	method.times-called	com.acme.tree.Orchard.<init>()	0.0	1.0
 Method	method.times-called	com.acme.tree.Orchard.count()	0.0	1.0
+Method	method.times-called	com.acme.tree.Season.<init>(Boolean)	0.0	1.0
 Method	method.times-called	com.acme.tree.Season.rain()	0.0	1.0
 Method	method.times-called	com.acme.tree.Sprout.visit()	0.0	1.0
 Method	method.times-called	com.acme.tree.Stump.Stump()	0.0	1.0
 Method	method.times-called	com.acme.tree.Stump.size()	1.0	1.0
 Method	method.times-called	com.acme.tree.TreeKt.plant(Node)	0.0	1.0
+Method	method.times-called	com.acme.tree.Twig.<init>()	1.0	1.0
 Method	method.times-called	com.acme.tree.Twig.size()	1.0	1.0
 Method	method.times-called	com.acme.tree.Twig.visit()	0.0	1.0
 Method	method.times-called-product	Main.main(String[])	0.0	1.0
@@ -4480,6 +4776,7 @@ Method	method.times-called-product	com.acme.core.Animal.legs()	0.0	1.0
 Method	method.times-called-product	com.acme.core.Animal.sound()	0.0	1.0
 Method	method.times-called-product	com.acme.core.Box.get()	0.0	1.0
 Method	method.times-called-product	com.acme.core.Box.set(T)	0.0	1.0
+Method	method.times-called-product	com.acme.core.C.<init>(Int)	0.0	1.0
 Method	method.times-called-product	com.acme.core.C.Companion.make()	0.0	1.0
 Method	method.times-called-product	com.acme.core.C.constructor()	2.0	1.0
 Method	method.times-called-product	com.acme.core.C.m()	1.0	1.0
@@ -4512,6 +4809,7 @@ Method	method.times-called-product	com.acme.core.Shape.perimeter()	0.0	1.0
 Method	method.times-called-product	com.acme.core.ShapesKt.String.ext()	0.0	1.0
 Method	method.times-called-product	com.acme.core.ShapesKt.hidden()	0.0	1.0
 Method	method.times-called-product	com.acme.core.ShapesKt.top(Int)	0.0	1.0
+Method	method.times-called-product	com.acme.doc.Documented.<init>(Int, Int)	1.0	1.0
 Method	method.times-called-product	com.acme.doc.Documented.bare()	0.0	1.0
 Method	method.times-called-product	com.acme.doc.Documented.twice(Int)	1.0	1.0
 Method	method.times-called-product	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
@@ -4527,20 +4825,26 @@ Method	method.times-called-product	com.acme.spec.Contract.sign()	0.0	1.0
 Method	method.times-called-product	com.acme.spec.Contract.version()	0.0	1.0
 Method	method.times-called-product	com.acme.spec.Template.fill()	0.0	1.0
 Method	method.times-called-product	com.acme.spec.Template.size()	0.0	1.0
+Method	method.times-called-product	com.acme.sub.Link.<init>(Calc)	0.0	1.0
 Method	method.times-called-product	com.acme.sub.Link.both()	0.0	1.0
 Method	method.times-called-product	com.acme.sub.LinksKt.useCalc()	0.0	1.0
 Method	method.times-called-product	com.acme.sub.Round.radius()	0.0	1.0
+Method	method.times-called-product	com.acme.tree.Branch.<init>(Int)	2.0	1.0
 Method	method.times-called-product	com.acme.tree.Branch.Companion.empty()	0.0	1.0
 Method	method.times-called-product	com.acme.tree.Branch.visit()	0.0	1.0
+Method	method.times-called-product	com.acme.tree.Fruit.<init>(String, Boolean)	0.0	1.0
 Method	method.times-called-product	com.acme.tree.Fruit.size()	1.0	1.0
 Method	method.times-called-product	com.acme.tree.Node.describe()	0.0	1.0
 Method	method.times-called-product	com.acme.tree.Node.size()	1.0	1.0
+Method	method.times-called-product	com.acme.tree.Orchard.<init>()	0.0	1.0
 Method	method.times-called-product	com.acme.tree.Orchard.count()	0.0	1.0
+Method	method.times-called-product	com.acme.tree.Season.<init>(Boolean)	0.0	1.0
 Method	method.times-called-product	com.acme.tree.Season.rain()	0.0	1.0
 Method	method.times-called-product	com.acme.tree.Sprout.visit()	0.0	1.0
 Method	method.times-called-product	com.acme.tree.Stump.Stump()	0.0	1.0
 Method	method.times-called-product	com.acme.tree.Stump.size()	1.0	1.0
 Method	method.times-called-product	com.acme.tree.TreeKt.plant(Node)	0.0	1.0
+Method	method.times-called-product	com.acme.tree.Twig.<init>()	1.0	1.0
 Method	method.times-called-product	com.acme.tree.Twig.size()	1.0	1.0
 Method	method.times-called-product	com.acme.tree.Twig.visit()	0.0	1.0
 Method	method.times-called-test	Main.main(String[])	0.0	1.0
@@ -4552,6 +4856,7 @@ Method	method.times-called-test	com.acme.core.Animal.legs()	0.0	1.0
 Method	method.times-called-test	com.acme.core.Animal.sound()	0.0	1.0
 Method	method.times-called-test	com.acme.core.Box.get()	0.0	1.0
 Method	method.times-called-test	com.acme.core.Box.set(T)	0.0	1.0
+Method	method.times-called-test	com.acme.core.C.<init>(Int)	0.0	1.0
 Method	method.times-called-test	com.acme.core.C.Companion.make()	0.0	1.0
 Method	method.times-called-test	com.acme.core.C.constructor()	0.0	1.0
 Method	method.times-called-test	com.acme.core.C.m()	0.0	1.0
@@ -4584,6 +4889,7 @@ Method	method.times-called-test	com.acme.core.Shape.perimeter()	0.0	1.0
 Method	method.times-called-test	com.acme.core.ShapesKt.String.ext()	0.0	1.0
 Method	method.times-called-test	com.acme.core.ShapesKt.hidden()	0.0	1.0
 Method	method.times-called-test	com.acme.core.ShapesKt.top(Int)	0.0	1.0
+Method	method.times-called-test	com.acme.doc.Documented.<init>(Int, Int)	0.0	1.0
 Method	method.times-called-test	com.acme.doc.Documented.bare()	0.0	1.0
 Method	method.times-called-test	com.acme.doc.Documented.twice(Int)	0.0	1.0
 Method	method.times-called-test	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
@@ -4599,20 +4905,26 @@ Method	method.times-called-test	com.acme.spec.Contract.sign()	0.0	1.0
 Method	method.times-called-test	com.acme.spec.Contract.version()	0.0	1.0
 Method	method.times-called-test	com.acme.spec.Template.fill()	0.0	1.0
 Method	method.times-called-test	com.acme.spec.Template.size()	0.0	1.0
+Method	method.times-called-test	com.acme.sub.Link.<init>(Calc)	0.0	1.0
 Method	method.times-called-test	com.acme.sub.Link.both()	0.0	1.0
 Method	method.times-called-test	com.acme.sub.LinksKt.useCalc()	0.0	1.0
 Method	method.times-called-test	com.acme.sub.Round.radius()	0.0	1.0
+Method	method.times-called-test	com.acme.tree.Branch.<init>(Int)	0.0	1.0
 Method	method.times-called-test	com.acme.tree.Branch.Companion.empty()	0.0	1.0
 Method	method.times-called-test	com.acme.tree.Branch.visit()	0.0	1.0
+Method	method.times-called-test	com.acme.tree.Fruit.<init>(String, Boolean)	0.0	1.0
 Method	method.times-called-test	com.acme.tree.Fruit.size()	0.0	1.0
 Method	method.times-called-test	com.acme.tree.Node.describe()	0.0	1.0
 Method	method.times-called-test	com.acme.tree.Node.size()	0.0	1.0
+Method	method.times-called-test	com.acme.tree.Orchard.<init>()	0.0	1.0
 Method	method.times-called-test	com.acme.tree.Orchard.count()	0.0	1.0
+Method	method.times-called-test	com.acme.tree.Season.<init>(Boolean)	0.0	1.0
 Method	method.times-called-test	com.acme.tree.Season.rain()	0.0	1.0
 Method	method.times-called-test	com.acme.tree.Sprout.visit()	0.0	1.0
 Method	method.times-called-test	com.acme.tree.Stump.Stump()	0.0	1.0
 Method	method.times-called-test	com.acme.tree.Stump.size()	0.0	1.0
 Method	method.times-called-test	com.acme.tree.TreeKt.plant(Node)	0.0	1.0
+Method	method.times-called-test	com.acme.tree.Twig.<init>()	0.0	1.0
 Method	method.times-called-test	com.acme.tree.Twig.size()	0.0	1.0
 Method	method.times-called-test	com.acme.tree.Twig.visit()	0.0	1.0
 Method	method.todo-comments	Main.main(String[])	0.0	1.0
@@ -4624,6 +4936,7 @@ Method	method.todo-comments	com.acme.core.Animal.legs()	0.0	1.0
 Method	method.todo-comments	com.acme.core.Animal.sound()	0.0	1.0
 Method	method.todo-comments	com.acme.core.Box.get()	0.0	1.0
 Method	method.todo-comments	com.acme.core.Box.set(T)	0.0	1.0
+Method	method.todo-comments	com.acme.core.C.<init>(Int)	0.0	1.0
 Method	method.todo-comments	com.acme.core.C.Companion.make()	0.0	1.0
 Method	method.todo-comments	com.acme.core.C.constructor()	0.0	1.0
 Method	method.todo-comments	com.acme.core.C.m()	0.0	1.0
@@ -4657,6 +4970,7 @@ Method	method.todo-comments	com.acme.core.Shape.perimeter()	0.0	1.0
 Method	method.todo-comments	com.acme.core.ShapesKt.String.ext()	0.0	1.0
 Method	method.todo-comments	com.acme.core.ShapesKt.hidden()	0.0	1.0
 Method	method.todo-comments	com.acme.core.ShapesKt.top(Int)	0.0	1.0
+Method	method.todo-comments	com.acme.doc.Documented.<init>(Int, Int)	0.0	1.0
 Method	method.todo-comments	com.acme.doc.Documented.bare()	0.0	1.0
 Method	method.todo-comments	com.acme.doc.Documented.twice(Int)	0.0	1.0
 Method	method.todo-comments	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
@@ -4672,23 +4986,29 @@ Method	method.todo-comments	com.acme.spec.Contract.sign()	0.0	1.0
 Method	method.todo-comments	com.acme.spec.Contract.version()	0.0	1.0
 Method	method.todo-comments	com.acme.spec.Template.fill()	0.0	1.0
 Method	method.todo-comments	com.acme.spec.Template.size()	0.0	1.0
+Method	method.todo-comments	com.acme.sub.Link.<init>(Calc)	0.0	1.0
 Method	method.todo-comments	com.acme.sub.Link.both()	0.0	1.0
 Method	method.todo-comments	com.acme.sub.LinksKt.useCalc()	0.0	1.0
 Method	method.todo-comments	com.acme.sub.Round.radius()	0.0	1.0
+Method	method.todo-comments	com.acme.tree.Branch.<init>(Int)	0.0	1.0
 Method	method.todo-comments	com.acme.tree.Branch.Companion.empty()	0.0	1.0
 Method	method.todo-comments	com.acme.tree.Branch.label.get()	0.0	1.0
 Method	method.todo-comments	com.acme.tree.Branch.visit()	0.0	1.0
+Method	method.todo-comments	com.acme.tree.Fruit.<init>(String, Boolean)	0.0	1.0
 Method	method.todo-comments	com.acme.tree.Fruit.label.get()	0.0	1.0
 Method	method.todo-comments	com.acme.tree.Fruit.size()	0.0	1.0
 Method	method.todo-comments	com.acme.tree.Node.describe()	0.0	1.0
 Method	method.todo-comments	com.acme.tree.Node.size()	0.0	1.0
+Method	method.todo-comments	com.acme.tree.Orchard.<init>()	0.0	1.0
 Method	method.todo-comments	com.acme.tree.Orchard.count()	0.0	1.0
+Method	method.todo-comments	com.acme.tree.Season.<init>(Boolean)	0.0	1.0
 Method	method.todo-comments	com.acme.tree.Season.WINTER.rain()	0.0	1.0
 Method	method.todo-comments	com.acme.tree.Season.rain()	0.0	1.0
 Method	method.todo-comments	com.acme.tree.Sprout.visit()	0.0	1.0
 Method	method.todo-comments	com.acme.tree.Stump.Stump()	0.0	1.0
 Method	method.todo-comments	com.acme.tree.Stump.size()	0.0	1.0
 Method	method.todo-comments	com.acme.tree.TreeKt.plant(Node)	0.0	1.0
+Method	method.todo-comments	com.acme.tree.Twig.<init>()	0.0	1.0
 Method	method.todo-comments	com.acme.tree.Twig.size()	0.0	1.0
 Method	method.todo-comments	com.acme.tree.Twig.visit()	0.0	1.0
 Method	method.true-comment-ratio	Main.main(String[])	0.0	3.0
@@ -4700,6 +5020,7 @@ Method	method.true-comment-ratio	com.acme.core.Animal.legs()	0.0	1.0
 Method	method.true-comment-ratio	com.acme.core.Animal.sound()	0.0	1.0
 Method	method.true-comment-ratio	com.acme.core.Box.get()	0.0	1.0
 Method	method.true-comment-ratio	com.acme.core.Box.set(T)	0.0	1.0
+Method	method.true-comment-ratio	com.acme.core.C.<init>(Int)	0.0	3.0
 Method	method.true-comment-ratio	com.acme.core.C.Companion.make()	0.0	1.0
 Method	method.true-comment-ratio	com.acme.core.C.constructor()	0.0	1.0
 Method	method.true-comment-ratio	com.acme.core.C.m()	0.0	1.0
@@ -4733,6 +5054,7 @@ Method	method.true-comment-ratio	com.acme.core.Shape.perimeter()	0.0	1.0
 Method	method.true-comment-ratio	com.acme.core.ShapesKt.String.ext()	0.0	1.0
 Method	method.true-comment-ratio	com.acme.core.ShapesKt.hidden()	0.0	1.0
 Method	method.true-comment-ratio	com.acme.core.ShapesKt.top(Int)	0.0	1.0
+Method	method.true-comment-ratio	com.acme.doc.Documented.<init>(Int, Int)	0.0	2.0
 Method	method.true-comment-ratio	com.acme.doc.Documented.bare()	0.0	1.0
 Method	method.true-comment-ratio	com.acme.doc.Documented.twice(Int)	1.0	2.0
 Method	method.true-comment-ratio	com.acme.doc.DocumentedKt.documentedTop()	1.0	1.0
@@ -4748,23 +5070,29 @@ Method	method.true-comment-ratio	com.acme.spec.Contract.sign()	0.0	1.0
 Method	method.true-comment-ratio	com.acme.spec.Contract.version()	0.0	1.0
 Method	method.true-comment-ratio	com.acme.spec.Template.fill()	0.0	1.0
 Method	method.true-comment-ratio	com.acme.spec.Template.size()	0.0	1.0
+Method	method.true-comment-ratio	com.acme.sub.Link.<init>(Calc)	0.0	1.0
 Method	method.true-comment-ratio	com.acme.sub.Link.both()	0.0	1.0
 Method	method.true-comment-ratio	com.acme.sub.LinksKt.useCalc()	0.0	1.0
 Method	method.true-comment-ratio	com.acme.sub.Round.radius()	0.0	1.0
+Method	method.true-comment-ratio	com.acme.tree.Branch.<init>(Int)	0.0	2.0
 Method	method.true-comment-ratio	com.acme.tree.Branch.Companion.empty()	0.0	1.0
 Method	method.true-comment-ratio	com.acme.tree.Branch.label.get()	0.0	1.0
 Method	method.true-comment-ratio	com.acme.tree.Branch.visit()	0.0	1.0
+Method	method.true-comment-ratio	com.acme.tree.Fruit.<init>(String, Boolean)	0.0	1.0
 Method	method.true-comment-ratio	com.acme.tree.Fruit.label.get()	0.0	1.0
 Method	method.true-comment-ratio	com.acme.tree.Fruit.size()	0.0	1.0
 Method	method.true-comment-ratio	com.acme.tree.Node.describe()	0.0	1.0
 Method	method.true-comment-ratio	com.acme.tree.Node.size()	0.0	1.0
+Method	method.true-comment-ratio	com.acme.tree.Orchard.<init>()	0.0	1.0
 Method	method.true-comment-ratio	com.acme.tree.Orchard.count()	0.0	1.0
+Method	method.true-comment-ratio	com.acme.tree.Season.<init>(Boolean)	0.0	1.0
 Method	method.true-comment-ratio	com.acme.tree.Season.WINTER.rain()	0.0	1.0
 Method	method.true-comment-ratio	com.acme.tree.Season.rain()	0.0	1.0
 Method	method.true-comment-ratio	com.acme.tree.Sprout.visit()	0.0	1.0
 Method	method.true-comment-ratio	com.acme.tree.Stump.Stump()	0.0	1.0
 Method	method.true-comment-ratio	com.acme.tree.Stump.size()	0.0	1.0
 Method	method.true-comment-ratio	com.acme.tree.TreeKt.plant(Node)	0.0	1.0
+Method	method.true-comment-ratio	com.acme.tree.Twig.<init>()	0.0	1.0
 Method	method.true-comment-ratio	com.acme.tree.Twig.size()	0.0	1.0
 Method	method.true-comment-ratio	com.acme.tree.Twig.visit()	0.0	1.0
 Method	method.type-casts	Main.main(String[])	0.0	1.0
@@ -4774,6 +5102,7 @@ Method	method.type-casts	a.b.c.Deep.only()	0.0	1.0
 Method	method.type-casts	com.acme.core.Animal.age()	0.0	1.0
 Method	method.type-casts	com.acme.core.Box.get()	0.0	1.0
 Method	method.type-casts	com.acme.core.Box.set(T)	0.0	1.0
+Method	method.type-casts	com.acme.core.C.<init>(Int)	0.0	1.0
 Method	method.type-casts	com.acme.core.C.Companion.make()	0.0	1.0
 Method	method.type-casts	com.acme.core.C.constructor()	0.0	1.0
 Method	method.type-casts	com.acme.core.C.m()	0.0	1.0
@@ -4800,6 +5129,7 @@ Method	method.type-casts	com.acme.core.O.o()	0.0	1.0
 Method	method.type-casts	com.acme.core.ShapesKt.String.ext()	0.0	1.0
 Method	method.type-casts	com.acme.core.ShapesKt.hidden()	0.0	1.0
 Method	method.type-casts	com.acme.core.ShapesKt.top(Int)	0.0	1.0
+Method	method.type-casts	com.acme.doc.Documented.<init>(Int, Int)	0.0	1.0
 Method	method.type-casts	com.acme.doc.Documented.bare()	0.0	1.0
 Method	method.type-casts	com.acme.doc.Documented.twice(Int)	0.0	1.0
 Method	method.type-casts	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
@@ -4810,21 +5140,27 @@ Method	method.type-casts	com.acme.lib.Util.clamp(double, double, double)	0.0	1.0
 Method	method.type-casts	com.acme.lib.Util.register(Plugin)	0.0	1.0
 Method	method.type-casts	com.acme.lib.UtilTest.assertClamped(double)	0.0	1.0
 Method	method.type-casts	com.acme.lib.UtilTest.clamps()	0.0	1.0
+Method	method.type-casts	com.acme.sub.Link.<init>(Calc)	0.0	1.0
 Method	method.type-casts	com.acme.sub.Link.both()	0.0	1.0
 Method	method.type-casts	com.acme.sub.LinksKt.useCalc()	0.0	1.0
+Method	method.type-casts	com.acme.tree.Branch.<init>(Int)	0.0	1.0
 Method	method.type-casts	com.acme.tree.Branch.Companion.empty()	0.0	1.0
 Method	method.type-casts	com.acme.tree.Branch.label.get()	0.0	1.0
 Method	method.type-casts	com.acme.tree.Branch.visit()	0.0	1.0
+Method	method.type-casts	com.acme.tree.Fruit.<init>(String, Boolean)	0.0	1.0
 Method	method.type-casts	com.acme.tree.Fruit.label.get()	0.0	1.0
 Method	method.type-casts	com.acme.tree.Fruit.size()	0.0	1.0
 Method	method.type-casts	com.acme.tree.Node.describe()	0.0	1.0
+Method	method.type-casts	com.acme.tree.Orchard.<init>()	0.0	1.0
 Method	method.type-casts	com.acme.tree.Orchard.count()	0.0	1.0
+Method	method.type-casts	com.acme.tree.Season.<init>(Boolean)	0.0	1.0
 Method	method.type-casts	com.acme.tree.Season.WINTER.rain()	0.0	1.0
 Method	method.type-casts	com.acme.tree.Season.rain()	0.0	1.0
 Method	method.type-casts	com.acme.tree.Sprout.visit()	0.0	1.0
 Method	method.type-casts	com.acme.tree.Stump.Stump()	0.0	1.0
 Method	method.type-casts	com.acme.tree.Stump.size()	0.0	1.0
 Method	method.type-casts	com.acme.tree.TreeKt.plant(Node)	0.0	1.0
+Method	method.type-casts	com.acme.tree.Twig.<init>()	0.0	1.0
 Method	method.type-casts	com.acme.tree.Twig.size()	0.0	1.0
 Method	method.type-casts	com.acme.tree.Twig.visit()	0.0	1.0
 Method	method.type-parameters	Main.main(String[])	0.0	1.0
@@ -4836,6 +5172,7 @@ Method	method.type-parameters	com.acme.core.Animal.legs()	0.0	1.0
 Method	method.type-parameters	com.acme.core.Animal.sound()	0.0	1.0
 Method	method.type-parameters	com.acme.core.Box.get()	0.0	1.0
 Method	method.type-parameters	com.acme.core.Box.set(T)	0.0	1.0
+Method	method.type-parameters	com.acme.core.C.<init>(Int)	0.0	1.0
 Method	method.type-parameters	com.acme.core.C.Companion.make()	0.0	1.0
 Method	method.type-parameters	com.acme.core.C.constructor()	0.0	1.0
 Method	method.type-parameters	com.acme.core.C.m()	0.0	1.0
@@ -4869,6 +5206,7 @@ Method	method.type-parameters	com.acme.core.Shape.perimeter()	0.0	1.0
 Method	method.type-parameters	com.acme.core.ShapesKt.String.ext()	0.0	1.0
 Method	method.type-parameters	com.acme.core.ShapesKt.hidden()	0.0	1.0
 Method	method.type-parameters	com.acme.core.ShapesKt.top(Int)	0.0	1.0
+Method	method.type-parameters	com.acme.doc.Documented.<init>(Int, Int)	0.0	1.0
 Method	method.type-parameters	com.acme.doc.Documented.bare()	0.0	1.0
 Method	method.type-parameters	com.acme.doc.Documented.twice(Int)	0.0	1.0
 Method	method.type-parameters	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
@@ -4884,23 +5222,29 @@ Method	method.type-parameters	com.acme.spec.Contract.sign()	0.0	1.0
 Method	method.type-parameters	com.acme.spec.Contract.version()	0.0	1.0
 Method	method.type-parameters	com.acme.spec.Template.fill()	0.0	1.0
 Method	method.type-parameters	com.acme.spec.Template.size()	0.0	1.0
+Method	method.type-parameters	com.acme.sub.Link.<init>(Calc)	0.0	1.0
 Method	method.type-parameters	com.acme.sub.Link.both()	0.0	1.0
 Method	method.type-parameters	com.acme.sub.LinksKt.useCalc()	0.0	1.0
 Method	method.type-parameters	com.acme.sub.Round.radius()	0.0	1.0
+Method	method.type-parameters	com.acme.tree.Branch.<init>(Int)	0.0	1.0
 Method	method.type-parameters	com.acme.tree.Branch.Companion.empty()	0.0	1.0
 Method	method.type-parameters	com.acme.tree.Branch.label.get()	0.0	1.0
 Method	method.type-parameters	com.acme.tree.Branch.visit()	0.0	1.0
+Method	method.type-parameters	com.acme.tree.Fruit.<init>(String, Boolean)	0.0	1.0
 Method	method.type-parameters	com.acme.tree.Fruit.label.get()	0.0	1.0
 Method	method.type-parameters	com.acme.tree.Fruit.size()	0.0	1.0
 Method	method.type-parameters	com.acme.tree.Node.describe()	0.0	1.0
 Method	method.type-parameters	com.acme.tree.Node.size()	0.0	1.0
+Method	method.type-parameters	com.acme.tree.Orchard.<init>()	0.0	1.0
 Method	method.type-parameters	com.acme.tree.Orchard.count()	0.0	1.0
+Method	method.type-parameters	com.acme.tree.Season.<init>(Boolean)	0.0	1.0
 Method	method.type-parameters	com.acme.tree.Season.WINTER.rain()	0.0	1.0
 Method	method.type-parameters	com.acme.tree.Season.rain()	0.0	1.0
 Method	method.type-parameters	com.acme.tree.Sprout.visit()	0.0	1.0
 Method	method.type-parameters	com.acme.tree.Stump.Stump()	0.0	1.0
 Method	method.type-parameters	com.acme.tree.Stump.size()	0.0	1.0
 Method	method.type-parameters	com.acme.tree.TreeKt.plant(Node)	0.0	1.0
+Method	method.type-parameters	com.acme.tree.Twig.<init>()	0.0	1.0
 Method	method.type-parameters	com.acme.tree.Twig.size()	0.0	1.0
 Method	method.type-parameters	com.acme.tree.Twig.visit()	0.0	1.0
 Module	module.abstract-classes	lib	0.0	1.0
@@ -4908,9 +5252,9 @@ Module	module.abstract-classes	light_idea_test_case	4.0	1.0
 Module	module.annotation-interfaces	lib	1.0	1.0
 Module	module.annotation-interfaces	light_idea_test_case	3.0	1.0
 Module	module.cc-avg	lib	5.0	5.0
-Module	module.cc-avg	light_idea_test_case	66.0	55.0
+Module	module.cc-avg	light_idea_test_case	74.0	63.0
 Module	module.cc-total	lib	5.0	1.0
-Module	module.cc-total	light_idea_test_case	66.0	1.0
+Module	module.cc-total	light_idea_test_case	74.0	1.0
 Module	module.classes	lib	4.0	1.0
 Module	module.classes	light_idea_test_case	46.0	1.0
 Module	module.cloc	docs	2.0	1.0
@@ -4968,7 +5312,7 @@ Module	module.loc-test	docs	0.0	1.0
 Module	module.loc-test	lib	7.0	1.0
 Module	module.loc-test	light_idea_test_case	17.0	1.0
 Module	module.methods	lib	6.0	1.0
-Module	module.methods	light_idea_test_case	75.0	1.0
+Module	module.methods	light_idea_test_case	83.0	1.0
 Module	module.ncloc	docs	3.0	1.0
 Module	module.ncloc	lib	15.0	1.0
 Module	module.ncloc	light_idea_test_case	189.0	1.0
@@ -5272,14 +5616,14 @@ Package	package-recursive.methods		1.0	1.0
 Package	package-recursive.methods	a	3.0	1.0
 Package	package-recursive.methods	a.b	2.0	1.0
 Package	package-recursive.methods	a.b.c	1.0	1.0
-Package	package-recursive.methods	com	77.0	1.0
-Package	package-recursive.methods	com.acme	77.0	1.0
-Package	package-recursive.methods	com.acme.core	43.0	1.0
-Package	package-recursive.methods	com.acme.doc	5.0	1.0
+Package	package-recursive.methods	com	85.0	1.0
+Package	package-recursive.methods	com.acme	85.0	1.0
+Package	package-recursive.methods	com.acme.core	44.0	1.0
+Package	package-recursive.methods	com.acme.doc	6.0	1.0
 Package	package-recursive.methods	com.acme.lib	6.0	1.0
 Package	package-recursive.methods	com.acme.spec	4.0	1.0
-Package	package-recursive.methods	com.acme.sub	3.0	1.0
-Package	package-recursive.methods	com.acme.tree	16.0	1.0
+Package	package-recursive.methods	com.acme.sub	4.0	1.0
+Package	package-recursive.methods	com.acme.tree	21.0	1.0
 Package	package-recursive.methods	org	0.0	1.0
 Package	package-recursive.methods	org.junit	0.0	1.0
 Package	package-recursive.methods	org.junit.jupiter	0.0	1.0
@@ -5576,20 +5920,20 @@ Package	package.cc-avg		1.0	1.0
 Package	package.cc-avg	a	1.0	1.0
 Package	package.cc-avg	a.b	1.0	1.0
 Package	package.cc-avg	a.b.c	1.0	1.0
-Package	package.cc-avg	com.acme.core	39.0	29.0
-Package	package.cc-avg	com.acme.doc	6.0	5.0
+Package	package.cc-avg	com.acme.core	40.0	30.0
+Package	package.cc-avg	com.acme.doc	7.0	6.0
 Package	package.cc-avg	com.acme.lib	5.0	5.0
-Package	package.cc-avg	com.acme.sub	2.0	2.0
-Package	package.cc-avg	com.acme.tree	15.0	15.0
+Package	package.cc-avg	com.acme.sub	3.0	3.0
+Package	package.cc-avg	com.acme.tree	20.0	20.0
 Package	package.cc-total		1.0	1.0
 Package	package.cc-total	a	1.0	1.0
 Package	package.cc-total	a.b	1.0	1.0
 Package	package.cc-total	a.b.c	1.0	1.0
-Package	package.cc-total	com.acme.core	39.0	1.0
-Package	package.cc-total	com.acme.doc	6.0	1.0
+Package	package.cc-total	com.acme.core	40.0	1.0
+Package	package.cc-total	com.acme.doc	7.0	1.0
 Package	package.cc-total	com.acme.lib	5.0	1.0
-Package	package.cc-total	com.acme.sub	2.0	1.0
-Package	package.cc-total	com.acme.tree	15.0	1.0
+Package	package.cc-total	com.acme.sub	3.0	1.0
+Package	package.cc-total	com.acme.tree	20.0	1.0
 Package	package.ce		1.0	1.0
 Package	package.ce	a	1.0	1.0
 Package	package.ce	a.b	1.0	1.0
@@ -5846,12 +6190,12 @@ Package	package.methods		1.0	1.0
 Package	package.methods	a	1.0	1.0
 Package	package.methods	a.b	1.0	1.0
 Package	package.methods	a.b.c	1.0	1.0
-Package	package.methods	com.acme.core	43.0	1.0
-Package	package.methods	com.acme.doc	5.0	1.0
+Package	package.methods	com.acme.core	44.0	1.0
+Package	package.methods	com.acme.doc	6.0	1.0
 Package	package.methods	com.acme.lib	6.0	1.0
 Package	package.methods	com.acme.spec	4.0	1.0
-Package	package.methods	com.acme.sub	3.0	1.0
-Package	package.methods	com.acme.tree	16.0	1.0
+Package	package.methods	com.acme.sub	4.0	1.0
+Package	package.methods	com.acme.tree	21.0	1.0
 Package	package.methods	org.junit	0.0	1.0
 Package	package.methods	org.junit.jupiter.api	0.0	1.0
 Package	package.ncloc		8.0	1.0
@@ -6077,8 +6421,8 @@ Project	project.abstract-classes	project	4.0	1.0
 Project	project.ahf	project	247.0	1400.0
 Project	project.aif	project	8.0	36.0
 Project	project.annotation-interfaces	project	4.0	1.0
-Project	project.cc-avg	project	71.0	60.0
-Project	project.cc-total	project	71.0	1.0
+Project	project.cc-avg	project	79.0	68.0
+Project	project.cc-total	project	79.0	1.0
 Project	project.cf	project	21.0	2550.0
 Project	project.classes	project	50.0	1.0
 Project	project.cloc	project	28.0	1.0
@@ -6101,7 +6445,7 @@ Project	project.leaf-classes	project	34.0	1.0
 Project	project.loc	project	241.0	1.0
 Project	project.loc-product	project	212.0	1.0
 Project	project.loc-test	project	24.0	1.0
-Project	project.methods	project	81.0	1.0
+Project	project.methods	project	89.0	1.0
 Project	project.mhf	project	702.0	4000.0
 Project	project.mif	project	17.0	97.0
 Project	project.modules	project	3.0	1.0

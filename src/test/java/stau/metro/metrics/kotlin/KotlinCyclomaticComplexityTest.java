@@ -70,7 +70,7 @@ public class KotlinCyclomaticComplexityTest extends MetricTestCase {
     }
 
     public void testAccessor() {
-        assertEquals(Map.of("p.C.pos.get()", 2.0), calculate(MethodMetrics.CYCLOMATIC_COMPLEXITY,
+        assertEquals(Map.of("p.C.<init>(Int)", 1.0, "p.C.pos.get()", 2.0), calculate(MethodMetrics.CYCLOMATIC_COMPLEXITY,
                 "class C(val x: Int) { val pos: Boolean get() = if (x > 0) true else false }"));
     }
 
@@ -209,7 +209,7 @@ public class KotlinCyclomaticComplexityTest extends MetricTestCase {
                 fun create(b: Boolean): Any? { if (b && ready()) { return StringBuilder() }; return null }
             }""";
 
-    private static final Map<String, Double> MODERN_CYCLOMATIC = Map.of(
+    private static final Map<String, Double> MODERN_CYCLOMATIC = Map.of("p.Modern.Point.<init>(Int, Int)", 1.0,
             "p.Modern.Point.sum()", 1.0, "p.Modern.Op.TIMES.apply(Int, Int)", 2.0, "p.Modern.run()", 3.0,
             "p.Modern.ready()", 1.0, "p.Modern.step()", 1.0, "p.Modern.arrow(Int)", 3.0,
             "p.Modern.expression(Int)", 3.0, "p.Modern.unbraced(Boolean, Boolean)", 4.0,
@@ -220,7 +220,7 @@ public class KotlinCyclomaticComplexityTest extends MetricTestCase {
     }
 
     public void testModernDesignComplexity() {
-        assertEquals(Map.of(
+        assertEquals(Map.of("p.Modern.Point.<init>(Int, Int)", 1.0,
                 "p.Modern.Point.sum()", 1.0, "p.Modern.Op.TIMES.apply(Int, Int)", 1.0, "p.Modern.run()", 3.0,
                 "p.Modern.ready()", 1.0, "p.Modern.step()", 1.0, "p.Modern.arrow(Int)", 3.0,
                 "p.Modern.expression(Int)", 2.0, "p.Modern.unbraced(Boolean, Boolean)", 4.0,
@@ -314,8 +314,8 @@ public class KotlinCyclomaticComplexityTest extends MetricTestCase {
     }
 
     public void testASecondaryConstructorWithoutBody() {
-        assertEquals(Map.of("p.C.constructor()", 1.0), calculate(MethodMetrics.CYCLOMATIC_COMPLEXITY,
-                "class C(val x: Int) { constructor() : this(1) }"));
+        assertEquals(Map.of("p.C.<init>(Int)", 1.0, "p.C.constructor()", 1.0),
+                calculate(MethodMetrics.CYCLOMATIC_COMPLEXITY, "class C(val x: Int) { constructor() : this(1) }"));
     }
 
     // ---- class.wmc, ocavg and ocmax, from ClassMetricValuesTest ----
@@ -353,12 +353,14 @@ public class KotlinCyclomaticComplexityTest extends MetricTestCase {
                 myFixture.addFileToProject("p/E.kt", "package p\nenum class E { A; fun m(b: Boolean) { if (b) {} } }\n"),
                 myFixture.addFileToProject("p/R.kt",
                         "package p\ndata class R(val x: Int, val y: Int) { fun sum(b: Boolean) = if (b) x else y }\n"));
+        // the written primary constructor of the data class is a method (<init>), which the record of Java leaves
+        // implicit
         final Map<String, Double> wmc = calculate(ClassMetrics.WEIGHTED_METHOD_COMPLEXITY, files);
         assertEquals(2.0, wmc.get("p.E"));
-        assertEquals(2.0, wmc.get("p.R"));
+        assertEquals(3.0, wmc.get("p.R"));
         final Map<String, Double> average = calculate(ClassMetrics.AVERAGE_OPERATION_COMPLEXITY, files);
         assertEquals(2.0, average.get("p.E"));
-        assertEquals(2.0, average.get("p.R"));
+        assertEquals(1.5, average.get("p.R"));
         assertEquals(2.0, calculate(ClassMetrics.MAXIMUM_OPERATION_COMPLEXITY, files).get("p.R"));
     }
 

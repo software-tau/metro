@@ -52,8 +52,8 @@ public class KotlinRowsTest extends MetricTestCase {
     }
 
     public void testMethodRows() {
-        assertEquals(Set.of("p.KKt.top(Int)", "p.KKt.String.ext()", "p.KKt.hidden()", "p.C.constructor()",
-                        "p.C.twice.get()", "p.C.m()", "p.C.Companion.make()", "p.I.i()", "p.O.o()"),
+        assertEquals(Set.of("p.KKt.top(Int)", "p.KKt.String.ext()", "p.KKt.hidden()", "p.C.<init>(Int)",
+                        "p.C.constructor()", "p.C.twice.get()", "p.C.m()", "p.C.Companion.make()", "p.I.i()", "p.O.o()"),
                 calculate(MethodMetrics.LINES_OF_CODE, List.of(file)).keySet());
     }
 
@@ -78,7 +78,7 @@ public class KotlinRowsTest extends MetricTestCase {
     public void testMethodsOfAClassAreItsOwn() {
         final KtFile ktFile = (KtFile) file;
         final var c = KotlinRows.classes(ktFile).get(3);
-        assertEquals(List.of("p.C.constructor()", "p.C.twice.get()", "p.C.m()"),
+        assertEquals(List.of("p.C.<init>(Int)", "p.C.constructor()", "p.C.twice.get()", "p.C.m()"),
                 KotlinRows.methodsOf(c).stream().map(KotlinKeys.ofMethods(ktFile)::get).toList());
     }
 

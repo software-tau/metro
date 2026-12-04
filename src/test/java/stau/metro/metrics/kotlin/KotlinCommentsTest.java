@@ -76,8 +76,11 @@ public class KotlinCommentsTest extends MetricTestCase {
     }
 
     public void testMethodCommentLines() {
-        assertEquals(Map.of("p.C.f()", 2.0, "p.C.y.get()", 0.0, "p.C.constructor()", 0.0, "p.C.undocumented()", 0.0,
-                        "p.C.N.g()", 1.0, "p.E.paint()", 0.0, "p.I.m()", 0.0, "p.KKt.top()", 2.0),
+        // the <init> of C has the KDoc of its primary constructor; the comments around the initializer of x are not
+        // in it
+        assertEquals(Map.of("p.C.<init>(Int, Int, Int)", 1.0, "p.C.f()", 2.0, "p.C.y.get()", 0.0,
+                        "p.C.constructor()", 0.0, "p.C.undocumented()", 0.0, "p.C.N.g()", 1.0, "p.D.<init>(Int, Int)", 0.0,
+                        "p.E.paint()", 0.0, "p.I.m()", 0.0, "p.KKt.top()", 2.0),
                 calculate(MethodMetrics.COMMENT_LINES_OF_CODE, documentation()));
     }
 
@@ -101,7 +104,7 @@ public class KotlinCommentsTest extends MetricTestCase {
     public void testMethodTodoComments() {
         final Map<String, Double> values = calculate(MethodMetrics.TODO_COMMENT_COUNT, documentation());
         assertEquals(1.0, values.get("p.KKt.top()"));
-        assertEquals(8, values.size());
+        assertEquals(10, values.size());
         values.remove("p.KKt.top()");
         values.values().forEach(value -> assertEquals(0.0, value));
     }

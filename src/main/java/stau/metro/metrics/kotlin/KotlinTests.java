@@ -20,8 +20,11 @@ final class KotlinTests {
     }
 
     /// Whether the method row is a test method: `JUnitElements.isTestMethod` of the method that Java sees
-    /// ([KotlinGraph#methodOf]); `false` for a row without one.
+    /// ([KotlinGraph#methodOf]); `false` for a row without one and for an `<init>` row, a constructor.
     static boolean isTestMethod(@NotNull KtDeclaration method) {
+        if (KotlinRows.isInitRow(method)) {
+            return false;
+        }
         final PsiMethod java = KotlinGraph.methodOf(method);
         return java != null && JUnitElements.isTestMethod(java);
     }
@@ -33,12 +36,12 @@ final class KotlinTests {
         return node != null && JUnitElements.isTestCase(node);
     }
 
-    /// The assertion calls of the code of a method row: the `KtCallExpression`s whose callee is a simple name that
-    /// starts with `assert` or is `fail`, those of its lambdas and local functions included, not those inside an
-    /// object expression or a local class.
+    /// The assertion calls of the code of a method row ([KotlinCode]): the `KtCallExpression`s whose callee is a
+    /// simple name that starts with `assert` or is `fail`, those of its lambdas and local functions included, not
+    /// those inside an object expression or a local class.
     static int assertions(@NotNull KtDeclaration method) {
         final int[] count = {0};
-        method.accept(new PsiRecursiveElementWalkingVisitor() {
+        KotlinCode.of(method).accept(new PsiRecursiveElementWalkingVisitor() {
             @Override
             public void visitElement(@NotNull PsiElement element) {
                 if (element instanceof KtClassOrObject) {

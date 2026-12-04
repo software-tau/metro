@@ -25,6 +25,12 @@
   editor are those of the whole run of the level, not of the rows shown.
 - A file whose `package` statement does not match its directory counts in the package it declares, so package rows add up to the module row.
 - The `permits` list of a sealed class or interface counts as a dependency, so sealed hierarchies show their cycles.
+- Kotlin code outside functions is measured. The initialization of a class or object (its primary constructor, the
+  supertype calls of its header, its `init` blocks and the initializers and delegates of its properties, such as
+  `by lazy { }`) is a method row, `<init>`, as a Java constructor is, and the members of the object expressions and
+  local classes written there have rows of their own, as in Java (`p.Screen$1.changed(String?)`). For Kotlin this
+  changes the method values, `class.wmc`, `ocavg`, `ocmax`, `osavg`, `osmax`, `opavg` and `rfc`, and the method count
+  and the total and average cyclomatic complexity of packages, modules and the project.
 
 ## 0.1.1 - 2026-12-01
 

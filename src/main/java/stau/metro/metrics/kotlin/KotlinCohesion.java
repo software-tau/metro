@@ -76,10 +76,11 @@ final class KotlinCohesion {
         return clusters;
     }
 
-    // The method rows of the class that are a function or an accessor, are not boilerplate and have code
+    // The method rows that the class declares that are a function or an accessor, are not boilerplate and have code;
+    // not `<init>`, as constructors are left out, nor the members of its object expressions
     private static List<KtDeclarationWithBody> methods(KtClassOrObject aClass) {
         final List<KtDeclarationWithBody> methods = new ArrayList<>();
-        for (final KtDeclaration declaration : KotlinRows.methodsOf(aClass)) {
+        for (final KtDeclaration declaration : KotlinRows.declaredMethodsOf(aClass)) {
             if ((declaration instanceof KtNamedFunction function && !BOILERPLATE.contains(function.getName())
                     || declaration instanceof KtPropertyAccessor) && hasCode((KtDeclarationWithBody) declaration)) {
                 methods.add((KtDeclarationWithBody) declaration);

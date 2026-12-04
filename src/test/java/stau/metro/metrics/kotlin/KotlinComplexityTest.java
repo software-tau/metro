@@ -359,7 +359,7 @@ public class KotlinComplexityTest extends MetricTestCase {
             }""";
 
     public void testModernNestingDepth() {
-        assertEquals(Map.of(
+        assertEquals(Map.of("p.Modern.Point.<init>(Int, Int)", 0.0,
                 "p.Modern.Point.sum()", 0.0, "p.Modern.Op.TIMES.apply(Int, Int)", 1.0, "p.Modern.run()", 2.0,
                 "p.Modern.ready()", 0.0, "p.Modern.step()", 0.0, "p.Modern.arrow(Int)", 2.0,
                 "p.Modern.expression(Int)", 1.0, "p.Modern.unbraced(Boolean, Boolean)", 3.0,

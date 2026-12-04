@@ -596,7 +596,8 @@ public class KotlinCountsTest extends MetricTestCase {
     }
 
     // From testOperationSizeCountsOnlyTheStatementsOfMethods: the static initializer is the companion's
-    public void testOperationSizeCountsOnlyTheStatementsOfFunctions() {
+    // The init block of the companion is the code of its <init>, not of R
+    public void testOperationSizeCountsTheInitializationOfTheCompanionInTheCompanion() {
         final String code = """
                 class R {
                     companion object {
@@ -607,7 +608,7 @@ public class KotlinCountsTest extends MetricTestCase {
                 }""";
         assertEquals(1.0, calculate(ClassMetrics.AVERAGE_OPERATION_SIZE, code).get("p.R"));
         assertEquals(1.0, calculate(ClassMetrics.MAXIMUM_OPERATION_SIZE, code).get("p.R"));
-        assertFalse(calculate(ClassMetrics.MAXIMUM_OPERATION_SIZE, code).containsKey("p.R.Companion"));
+        assertEquals(4.0, calculate(ClassMetrics.MAXIMUM_OPERATION_SIZE, code).get("p.R.Companion"));
     }
 
     // From testOperationSizeHasNoValueWithoutAMethodWithABody
@@ -617,8 +618,9 @@ public class KotlinCountsTest extends MetricTestCase {
         assertFalse(calculate(ClassMetrics.MAXIMUM_OPERATION_SIZE, code).containsKey("p.N"));
     }
 
-    // From testOperationSizeLeavesOutTheMethodsOfAnonymousClassesOfFields
-    public void testOperationSizeLeavesOutTheFunctionsOfObjectExpressionsOfProperties() {
+    // Unlike testOperationSizeLeavesOutTheMethodsOfAnonymousClassesOfFields: the functions of an object expression of
+    // the initialization of a class are operations of the class, as <init> is; the initializer is no statement
+    public void testOperationSizeTakesInTheFunctionsOfObjectExpressionsOfProperties() {
         final String code = """
                 class F {
                     val r = object : Runnable { override fun run() { a(); b(); c() } }
@@ -628,8 +630,8 @@ public class KotlinCountsTest extends MetricTestCase {
                     fun c() {}
                     fun x() {}
                 }""";
-        assertEquals(Map.of("p.F", 0.2), calculate(ClassMetrics.AVERAGE_OPERATION_SIZE, code));
-        assertEquals(Map.of("p.F", 1.0), calculate(ClassMetrics.MAXIMUM_OPERATION_SIZE, code));
+        assertEquals(Map.of("p.F", 4.0 / 7.0), calculate(ClassMetrics.AVERAGE_OPERATION_SIZE, code));
+        assertEquals(Map.of("p.F", 3.0), calculate(ClassMetrics.MAXIMUM_OPERATION_SIZE, code));
     }
 
     // From testOperationSizeLeavesOutTheBodiesOfEnumConstants

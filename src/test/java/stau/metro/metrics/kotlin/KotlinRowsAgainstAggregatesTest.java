@@ -86,9 +86,9 @@ public class KotlinRowsAgainstAggregatesTest extends MetricTestCase {
         assertEquals(classes - anonymous - annotations, (double) rows);
     }
 
-    public void testMethodRowsAreTheMethodsButTheMembersOfObjectExpressionsAndLocalClasses() {
+    public void testMethodRowsAreTheMethodsButTheMembersOfObjectExpressionsAndLocalClassesOfFunctions() {
         final List<PsiFile> file = List.of(myFixture.addFileToProject("q/K.kt", KotlinRowsTest.SOURCE.replace("package p", "package q")));
-        // run() of the object expression is the only member of an anonymous class
+        // run() of the object expression of m() is the only member of an anonymous class; <init> is a row and a method
         assertEquals(calculate(MethodMetrics.LINES_OF_CODE, file).size() + 1.0,
                 calculate(PackageMetrics.NUM_METHODS, file).get("q"));
     }
@@ -120,8 +120,8 @@ public class KotlinRowsAgainstAggregatesTest extends MetricTestCase {
                 val topProperty: Int get() = 2
                 """));
         final Map<String, Double> rows = calculate(MethodMetrics.LINES_OF_CODE, file);
-        assertEquals(rows.toString(), java.util.Set.of("q.C.constructor()", "q.C.d.get()", "q.C.e.get()",
-                "q.C.e.set()", "q.C.m()", "q.C.E.A.inEntry()", "q.C.Companion.c()", "q.MKt.top()",
+        assertEquals(rows.toString(), java.util.Set.of("q.C.<init>(Int)", "q.C.constructor()", "q.C.d.get()",
+                "q.C.e.get()", "q.C.e.set()", "q.C.m()", "q.C.E.A.inEntry()", "q.C.Companion.c()", "q.MKt.top()",
                 "q.MKt.topProperty.get()"), rows.keySet());
         // the rows, and inObject, inLocal and the accessor of x
         assertEquals(rows.size() + 3.0, calculate(PackageMetrics.NUM_METHODS, file).get("q"));

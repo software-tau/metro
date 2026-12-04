@@ -25,8 +25,9 @@ public class KotlinDocLinesTest extends MetricTestCase {
     }
 
     public void testMethodDocLines() {
-        assertEquals(Map.of("p.C.f()", 1.0, "p.C.y.get()", 0.0, "p.C.constructor()", 0.0, "p.C.undocumented()", 0.0,
-                        "p.C.N.g()", 1.0, "p.E.paint()", 0.0, "p.I.m()", 0.0, "p.KKt.top()", 1.0),
+        assertEquals(Map.of("p.C.<init>(Int, Int, Int)", 1.0, "p.C.f()", 1.0, "p.C.y.get()", 0.0,
+                        "p.C.constructor()", 0.0, "p.C.undocumented()", 0.0, "p.C.N.g()", 1.0, "p.D.<init>(Int, Int)", 0.0,
+                        "p.E.paint()", 0.0, "p.I.m()", 0.0, "p.KKt.top()", 1.0),
                 calculate(MethodMetrics.JAVADOC_LINES_OF_CODE, documentation()));
     }
 

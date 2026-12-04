@@ -38,6 +38,7 @@ import org.jetbrains.kotlin.psi.KtValueArgumentName;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /// Halstead's operators and operands of Kotlin code, by the tables of "Halstead" of the design, and the six
 /// measures, with the formulas of `HalsteadVisitor`. Resolves with [KotlinTargets]; the walk uses no recursion and
@@ -102,26 +103,26 @@ final class KotlinHalstead {
         }
     }
 
-    /// Those of the declaration of a method row.
+    /// Those of the code of a method row ([KotlinCode]): its declaration, or the initialization of the class for an
+    /// `<init>` row.
     static @NotNull Counts ofMethod(@NotNull KtDeclaration method) {
-        return walk(method, Set.of());
+        final KotlinCode code = KotlinCode.of(method);
+        final Walk walk = new Walk(code::skips);
+        code.accept(walk);
+        return walk.counts();
     }
 
     /// Those of the code of the class itself: with its local classes, object expressions and enum entries, without
     /// its nested classes with a row.
     static @NotNull Counts ofClass(@NotNull KtClassOrObject aClass) {
-        return walk(aClass, Set.copyOf(KotlinRows.innerClassesWithRow(aClass)));
-    }
-
-    private static Counts walk(PsiElement root, Set<KtClassOrObject> skipped) {
-        final Walk walk = new Walk(skipped);
-        root.accept(walk);
-        return new Counts(walk.operatorCount, walk.operators.size(), walk.operandCount, walk.operands.size());
+        final Walk walk = new Walk(Set.copyOf(KotlinRows.innerClassesWithRow(aClass))::contains);
+        aClass.accept(walk);
+        return walk.counts();
     }
 
     private static final class Walk extends PsiRecursiveElementWalkingVisitor {
 
-        private final Set<KtClassOrObject> skipped;
+        private final Predicate<PsiElement> skipped;
         // the walk visits an operation after the check of the one that contains it, so each is decided once
         private final KotlinExpressions.Constants constants = new KotlinExpressions.Constants();
         private final Set<Object> operators = new HashSet<>();
@@ -129,14 +130,18 @@ final class KotlinHalstead {
         private int operatorCount = 0;
         private int operandCount = 0;
 
-        private Walk(Set<KtClassOrObject> skipped) {
+        private Walk(Predicate<PsiElement> skipped) {
             this.skipped = skipped;
+        }
+
+        private Counts counts() {
+            return new Counts(operatorCount, operators.size(), operandCount, operands.size());
         }
 
         @Override
         public void visitElement(@NotNull PsiElement element) {
             if (element instanceof PsiComment || element instanceof KtAnnotationEntry
-                    || element instanceof KtTypeReference || skipped.contains(element)) {
+                    || element instanceof KtTypeReference || skipped.test(element)) {
                 return;
             }
             // a literal (`null`, `true` and `false` are keywords inside it) and a constant operation are one operand

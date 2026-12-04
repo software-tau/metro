@@ -74,14 +74,27 @@ final class KotlinGraph {
     }
 
     /// The method that Java sees for a function or a secondary constructor: the first method of its node whose
-    /// `getNavigationElement()` is the declaration; `null` for an accessor and for a declaration without one (a
-    /// member of a value class, a function of an enum entry body).
+    /// `getNavigationElement()` is the declaration; for an `<init>` row (the class, [KotlinRows#isInitRow]), the
+    /// first constructor of the node of the class whose `getNavigationElement()` is its primary constructor if
+    /// written, else the class (the constructor nobody wrote). `null` for an accessor and for a declaration without
+    /// one (a member of a value class, a function of an enum entry body or of an object expression, the `<init>` of
+    /// a class with only secondary constructors).
     static @Nullable PsiMethod methodOf(@NotNull KtDeclaration method) {
         if (method instanceof KtPropertyAccessor) {
             return null;
         }
         final PsiClass node = nodeOf(method);
         if (node == null) {
+            return null;
+        }
+        if (method instanceof KtClassOrObject aClass) {
+            final PsiElement declaration = aClass.getPrimaryConstructor() != null
+                    ? aClass.getPrimaryConstructor() : aClass;
+            for (final PsiMethod candidate : node.getConstructors()) {
+                if (candidate.getNavigationElement() == declaration) {
+                    return candidate;
+                }
+            }
             return null;
         }
         for (final PsiMethod candidate : node.getMethods()) {
@@ -92,7 +105,7 @@ final class KotlinGraph {
         return null;
     }
 
-    /// The method that Java sees for a method row: that of [#methodOf] for a function or a secondary constructor;
+    /// The method that Java sees for a method row: that of [#methodOf] for a function, a constructor or an `<init>` row;
     /// for an accessor with a body, the method of the node of its property whose `getNavigationElement()` is the
     /// property (or the accessor) and that returns `void` if and only if the accessor is the setter. `null` for a
     /// row without one (a member of a value class, a function of an enum entry body).

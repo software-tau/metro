@@ -11,8 +11,10 @@ projects. Choose **Code | Calculate Metrics...** to measure the whole project or
   Only Kotlin for the JVM is measured, and `.kts` scripts have no rows: a file of another platform adds nothing to
   the results, although its lines and the file counts still count. The row of a Kotlin declaration is named as it is
   written in Kotlin, for example `p.KKt.f()` for `fun f()` in `p/K.kt` and `p.C.m(Int)` for a member,
-  `p.KKt.String.ext(Int)` for `fun String.ext(n: Int)`, `p.C.constructor(String)` for a secondary constructor and
-  `p.C.twice.get()` for the accessor of `val twice`.
+  `p.KKt.String.ext(Int)` for `fun String.ext(n: Int)`, `p.C.constructor(String)` for a secondary constructor,
+  `p.C.twice.get()` for the accessor of `val twice`, `p.C.<init>(Int)` for the initialization of `class C(val x: Int)`
+  (its primary constructor, `init` blocks and property initializers and delegates) and `p.C$1.run()` for a member of
+  the first object expression of that initialization.
 - A Summary tab with the hot spots: the elements that go beyond a threshold, worst first.
 - Reference thresholds from a metrics catalog, which you can inherit, customize or switch off per metric in your own
   profiles. Several prebuilt profiles are included.

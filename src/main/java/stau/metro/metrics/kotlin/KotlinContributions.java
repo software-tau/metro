@@ -85,8 +85,9 @@ final class KotlinContributions {
     }
 
     // As MethodCountCalculator: every Kotlin file gives its package, module or project a row, and every method counts:
-    // the method rows and also the member functions of `object` expressions and of local classes, as the methods of
-    // an anonymous or a local class are methods in Java. Local functions are not methods.
+    // the method rows, the `<init>` ones included (the constructor that Java counts), and also the member functions of
+    // `object` expressions and of local classes, as the methods of an anonymous or a local class are methods in Java.
+    // Local functions are not methods.
     private static final RowContribution METHODS = (file, context, tally) -> {
         tally.addRows(file);
         file.accept(new PsiRecursiveElementWalkingVisitor() {
@@ -98,6 +99,11 @@ final class KotlinContributions {
                 super.visitElement(element);
             }
         });
+        for (final KtClassOrObject aClass : KotlinRows.classes((KtFile) file)) {
+            if (KotlinRows.hasInitRow(aClass)) {
+                tally.add(aClass, 1);
+            }
+        }
     };
 
     // As NumLambdasPackageCalculator: every lambda and anonymous function of the file, wherever it is

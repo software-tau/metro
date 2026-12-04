@@ -24,6 +24,7 @@ import org.jetbrains.kotlin.psi.KtTypeReference;
 
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.StringJoiner;
 
@@ -32,9 +33,12 @@ import java.util.StringJoiner;
 ///
 /// - a class: its qualified name (`p.C`, `p.C.Companion`);
 /// - a method: its container, the class or `<package>.<file class>` (`p.KKt` for `p/K.kt`), then
-///   `[receiver.]name(types)` for a function, `constructor(types)` for a secondary constructor and
-///   `[receiver.]property.get()` or `.set()` for an accessor. The types are those written, with `vararg ` in front if
-///   the parameter has it, and the whitespace rule of the design (see `typeText`).
+///   `[receiver.]name(types)` for a function, `constructor(types)` for a secondary constructor,
+///   `[receiver.]property.get()` or `.set()` for an accessor and `<init>(types)` for the `<init>` row of a class, with
+///   the types of its primary constructor. The types are those written, with `vararg ` in front if the parameter has
+///   it, and the whitespace rule of the design (see `typeText`). The container of a member of an object expression or
+///   a local class ([KotlinRows.Unnamed]) is that of the code that holds it (the class, the enum entry or the file
+///   class), `$` and its number, then the name of a local class: `p.C$1`, `p.C$2Local`.
 ///
 /// `@file:JvmName`, `suspend`, `@JvmName`, `@JvmOverloads` and `@JvmStatic` change nothing. Names lose their
 /// backticks. Two method rows of a file with the same key get `#2`, `#3`... in document order.
@@ -59,8 +63,9 @@ final class KotlinKeys {
     static @NotNull Map<KtDeclaration, String> ofMethods(@NotNull KtFile file) {
         final Map<KtDeclaration, String> keys = new LinkedHashMap<>();
         final Map<String, Integer> seen = new HashMap<>();
-        for (final KtDeclaration method : KotlinRows.methods(file)) {
-            final String key = ofMethod(method);
+        final KotlinRows.MethodRows rows = KotlinRows.methodRows(file);
+        for (final KtDeclaration method : rows.methods()) {
+            final String key = ofMethod(method, rows.unnamed());
             final int count = seen.merge(key, 1, Integer::sum);
             keys.put(method, count == 1 ? key : key + '#' + count);
         }
@@ -161,28 +166,48 @@ final class KotlinKeys {
         return false;
     }
 
-    private static String ofMethod(KtDeclaration method) {
+    private static String ofMethod(KtDeclaration method, Map<KtClassOrObject, KotlinRows.Unnamed> unnamed) {
+        if (method instanceof KtClassOrObject aClass) {
+            return ofClass(aClass) + ".<init>" + parameters(aClass.getPrimaryConstructorParameters());
+        }
         if (method instanceof KtPropertyAccessor accessor) {
             final KtProperty property = accessor.getProperty();
-            return containerOf(property) + '.' + receiver(property) + name(property)
+            return containerOf(property, unnamed) + '.' + receiver(property) + name(property)
                     + (accessor.isGetter() ? ".get()" : ".set()");
         }
         final String name = method instanceof KtNamedFunction function ? receiver(function) + name(function)
                 : "constructor";
-        final StringJoiner parameters = new StringJoiner(", ", "(", ")");
-        for (final KtParameter parameter : ((KtCallableDeclaration) method).getValueParameters()) {
-            final KtTypeReference type = parameter.getTypeReference();
-            parameters.add((parameter.isVarArg() ? "vararg " : "") + (type == null ? "" : typeText(type)));
-        }
-        return containerOf(method) + '.' + name + parameters;
+        return containerOf(method, unnamed) + '.' + name
+                + parameters(((KtCallableDeclaration) method).getValueParameters());
     }
 
-    // The key of the class whose body declares it, or the file class for a declaration of the file
-    private static String containerOf(KtDeclaration declaration) {
-        if (declaration.getParent() instanceof KtClassBody body && body.getParent() instanceof KtClassOrObject owner) {
-            return ofClass(owner);
+    private static String parameters(List<KtParameter> parameters) {
+        final StringJoiner text = new StringJoiner(", ", "(", ")");
+        for (final KtParameter parameter : parameters) {
+            final KtTypeReference type = parameter.getTypeReference();
+            text.add((parameter.isVarArg() ? "vararg " : "") + (type == null ? "" : typeText(type)));
         }
-        return qualified(declaration.getContainingKtFile(), fileClass(declaration.getContainingKtFile()));
+        return text.toString();
+    }
+
+    // The key of the class whose body declares it, or the file class for a declaration of the file; for a member of
+    // an object expression or a local class, the key of the code that holds it with its number
+    private static String containerOf(KtDeclaration declaration, Map<KtClassOrObject, KotlinRows.Unnamed> unnamed) {
+        if (declaration.getParent() instanceof KtClassBody body && body.getParent() instanceof KtClassOrObject owner) {
+            final KotlinRows.Unnamed number = unnamed.get(owner);
+            if (number == null) {
+                return ofClass(owner);
+            }
+            final String container = number.container() instanceof KtClassOrObject aClass ? ofClass(aClass)
+                    : fileClassKey(owner.getContainingKtFile());
+            final String name = owner.getName();
+            return container + '$' + number.number() + (name == null ? "" : name);
+        }
+        return fileClassKey(declaration.getContainingKtFile());
+    }
+
+    private static String fileClassKey(KtFile file) {
+        return qualified(file, fileClass(file));
     }
 
     // `p/my-utils.kt` gives `My_utilsKt`: without `.kt`, the first letter in upper case, every character that is not

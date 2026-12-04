@@ -9,6 +9,7 @@ import org.jetbrains.kotlin.lexer.KtTokens;
 import org.jetbrains.kotlin.psi.KtBinaryExpression;
 import org.jetbrains.kotlin.psi.KtBinaryExpressionWithTypeRHS;
 import org.jetbrains.kotlin.psi.KtAnnotationEntry;
+import org.jetbrains.kotlin.psi.KtAnonymousInitializer;
 import org.jetbrains.kotlin.psi.KtBlockExpression;
 import org.jetbrains.kotlin.psi.KtBreakExpression;
 import org.jetbrains.kotlin.psi.KtCallExpression;
@@ -43,6 +44,9 @@ import java.util.function.Predicate;
 /// class ones (`NumStatementsClass`, the operation sizes, `NumTypeParametersType`). The statements are those of
 /// [KotlinControlFlow]. Everything is read from the tree and the walks use no recursion.
 ///
+/// The code of a method row is that of [KotlinCode]: for an `<init>` row, the initialization of its class, without
+/// the members of its object expressions and local classes.
+///
 /// A function without a body (`external`, or abstract) has nothing in it to count: the code counts are 0 for it, as
 /// for a `native` method of Java. Whether an abstract function has a value is for the measure to decide.
 final class KotlinCounts {
@@ -52,17 +56,17 @@ final class KotlinCounts {
 
     /// Every statement of the function, those of its lambdas and local and anonymous classes included.
     static int statements(@NotNull KtDeclaration method) {
-        return KotlinControlFlow.counts(method, element -> false).statements();
+        return KotlinControlFlow.counts(KotlinCode.of(method)).statements();
     }
 
     /// The statements that are not control statements.
     static int executableStatements(@NotNull KtDeclaration method) {
-        return KotlinControlFlow.counts(method, element -> false).executable();
+        return KotlinControlFlow.counts(KotlinCode.of(method)).executable();
     }
 
     /// The control statements of the function, those of its lambdas and local and anonymous classes included.
     static int controlStatements(@NotNull KtDeclaration method) {
-        return KotlinControlFlow.counts(method, element -> false).controls();
+        return KotlinControlFlow.counts(KotlinCode.of(method)).controls();
     }
 
     /// The `break` and `continue` of the function.
@@ -94,9 +98,13 @@ final class KotlinCounts {
     /// The distinct types that the `catch` clauses of the function catch, as written (the whitespace aside).
     static int exceptionsCaught(@NotNull KtDeclaration method) {
         final Set<String> types = new HashSet<>();
-        method.accept(new PsiRecursiveElementWalkingVisitor() {
+        final KotlinCode code = KotlinCode.of(method);
+        code.accept(new PsiRecursiveElementWalkingVisitor() {
             @Override
             public void visitElement(@NotNull PsiElement element) {
+                if (code.skips(element)) {
+                    return;
+                }
                 if (element instanceof KtCatchClause clause && clause.getCatchParameter() != null) {
                     final KtTypeReference type = clause.getCatchParameter().getTypeReference();
                     if (type != null) {
@@ -121,10 +129,15 @@ final class KotlinCounts {
     }
 
     /// The class literals (`X::class`) written in the arguments of the `@Throws` annotations of the declaration,
-    /// whatever the way the annotation is named (`Throws`, `kotlin.jvm.Throws`).
+    /// whatever the way the annotation is named (`Throws`, `kotlin.jvm.Throws`); for an `<init>` row, those of its
+    /// primary constructor.
     static int exceptionsThrown(@NotNull KtDeclaration method) {
+        final KtDeclaration annotated = method instanceof KtClassOrObject aClass ? aClass.getPrimaryConstructor() : method;
+        if (annotated == null) {
+            return 0;
+        }
         final int[] count = {0};
-        for (final KtAnnotationEntry entry : method.getAnnotationEntries()) {
+        for (final KtAnnotationEntry entry : annotated.getAnnotationEntries()) {
             if (!"Throws".equals(entry.getShortName() == null ? null : entry.getShortName().asString())) {
                 continue;
             }
@@ -141,8 +154,12 @@ final class KotlinCounts {
         return count[0];
     }
 
-    /// The value parameters of the function; the receiver of an extension is not one.
+    /// The value parameters of the function; the receiver of an extension is not one. Those of the primary constructor
+    /// for an `<init>` row.
     static int parameters(@NotNull KtDeclaration method) {
+        if (method instanceof KtClassOrObject aClass) {
+            return aClass.getPrimaryConstructorParameters().size();
+        }
         return ((KtDeclarationWithBody) method).getValueParameters().size();
     }
 
@@ -160,6 +177,9 @@ final class KotlinCounts {
     /// the end of a function without a value if the code can reach it. An `external` function is the `native` method of
     /// Kotlin: with no body, its end is reached.
     static int returnPoints(@NotNull KtDeclaration method) {
+        if (method instanceof KtClassOrObject aClass) {
+            return initializationReturnPoints(aClass);
+        }
         final KtExpression body = ((KtDeclarationWithBody) method).getBodyExpression();
         int points = 0;
         if (body != null) {
@@ -175,6 +195,21 @@ final class KotlinCounts {
         return points;
     }
 
+    // An `<init>` row has no value, as a constructor: the `return` of its code by the rule of its lambdas (an `init` block
+    // cannot return, but a lambda in it can), plus its end if every `init` block can complete
+    private static int initializationReturnPoints(KtClassOrObject aClass) {
+        int points = 0;
+        boolean completes = true;
+        for (final PsiElement root : KotlinCode.of(aClass).roots()) {
+            points += returns(aClass, root);
+            if (root instanceof KtAnonymousInitializer initializer
+                    && initializer.getBody() instanceof KtBlockExpression block) {
+                completes &= KotlinControlFlow.blockMayCompleteNormally(block);
+            }
+        }
+        return completes ? points + 1 : points;
+    }
+
     /// The statements of the code of the class itself: its functions, initializers and lambdas, and those of its local
     /// and anonymous classes, but not the code of its classes that have a row of their own.
     static int statements(@NotNull KtClassOrObject aClass, @NotNull Set<KtClassOrObject> rows) {
@@ -182,7 +217,7 @@ final class KotlinCounts {
                 && rows.contains(element)).statements();
     }
 
-    /// The statements of each function with a body of the class, in source order.
+    /// The statements of each method row of the class with a body ([KotlinRows#methodsOf]), in source order.
     static @NotNull List<Integer> operationSizes(@NotNull KtClassOrObject aClass) {
         final List<Integer> sizes = new ArrayList<>();
         for (final KtDeclaration method : KotlinRows.methodsOf(aClass)) {
@@ -193,13 +228,14 @@ final class KotlinCounts {
         return sizes;
     }
 
-    /// The method rows of the class that are commands, as `void` methods are for Java: a `set`, and a function whose
-    /// written type is `Unit`, or that has no written type and a block body or none, or an expression body whose
-    /// inferred type is `Unit` ([KotlinTypes#returnsUnit]). A secondary constructor is neither a command nor a query.
+    /// The method rows that the class declares that are commands, as `void` methods are for Java: a `set`, and a
+    /// function whose written type is `Unit`, or that has no written type and a block body or none, or an expression
+    /// body whose inferred type is `Unit` ([KotlinTypes#returnsUnit]). A secondary constructor and the `<init>` row
+    /// are neither commands nor queries, as constructors.
     static int commands(@NotNull KtClassOrObject aClass) {
         int commands = 0;
-        for (final KtDeclaration method : KotlinRows.methodsOf(aClass)) {
-            if (!(method instanceof KtSecondaryConstructor) && isCommand(method)) {
+        for (final KtDeclaration method : KotlinRows.declaredMethodsOf(aClass)) {
+            if (!isConstructor(method) && isCommand(method)) {
                 commands++;
             }
         }
@@ -210,15 +246,20 @@ final class KotlinCounts {
     /// expression body without a written type whose type cannot be inferred.
     static int queries(@NotNull KtClassOrObject aClass) {
         int queries = 0;
-        for (final KtDeclaration method : KotlinRows.methodsOf(aClass)) {
-            if (!(method instanceof KtSecondaryConstructor) && !isCommand(method)) {
+        for (final KtDeclaration method : KotlinRows.declaredMethodsOf(aClass)) {
+            if (!isConstructor(method) && !isCommand(method)) {
                 queries++;
             }
         }
         return queries;
     }
 
-    // A method row that is not a secondary constructor: the rule of hasNoValue, plus a written type Unit with an
+    // A secondary constructor or an `<init>` row
+    private static boolean isConstructor(KtDeclaration method) {
+        return method instanceof KtSecondaryConstructor || KotlinRows.isInitRow(method);
+    }
+
+    // A method row that is not a constructor: the rule of hasNoValue, plus a written type Unit with an
     // expression body, and the inferred type of an expression body without a written type
     private static boolean isCommand(KtDeclaration method) {
         if (hasNoValue(method)) {
@@ -234,12 +275,16 @@ final class KotlinCounts {
         return function.hasBody() && !function.hasBlockBody() && KotlinTypes.returnsUnit(function);
     }
 
-    // The elements under the declaration that the predicate accepts
+    // The elements of the code of the method row that the predicate accepts
     private static int count(KtDeclaration method, Predicate<PsiElement> counted) {
         final int[] count = {0};
-        method.accept(new PsiRecursiveElementWalkingVisitor() {
+        final KotlinCode code = KotlinCode.of(method);
+        code.accept(new PsiRecursiveElementWalkingVisitor() {
             @Override
             public void visitElement(@NotNull PsiElement element) {
+                if (code.skips(element)) {
+                    return;
+                }
                 if (counted.test(element)) {
                     count[0]++;
                 }
@@ -263,7 +308,7 @@ final class KotlinCounts {
     // The returns by the rule of "Saltos y lambdas" of the design, measured from the function: local and anonymous
     // functions, classes and object expressions are another function; inside a lambda only a `return` without a label
     // counts (it leaves the function), not `return@label`; outside one, every `return` does.
-    private static int returns(KtDeclaration method, KtExpression body) {
+    private static int returns(KtDeclaration method, PsiElement body) {
         final int[] returns = {0};
         body.accept(new PsiRecursiveElementWalkingVisitor() {
             @Override

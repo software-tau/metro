@@ -39,8 +39,9 @@ import java.util.function.Predicate;
 
 /// The control flow of a piece of Kotlin code that the nesting and density metrics ask, the twin of `ControlFlow`,
 /// `NestingDepthCalculator`, `ConditionalNestingDepthCalculator`, `LoopNestingDepthCalculator` and
-/// `ControlDensityCalculator` for Java ("Otras equivalencias" of the design). Everything is read from the tree and the
-/// walks use no recursion.
+/// `ControlDensityCalculator` for Java ("Otras equivalencias" of the design). The code of a declaration is that of
+/// [KotlinCode]: for an `<init>` row, the initialization of its class, whose pieces add no level, as the body of a
+/// function adds none. Everything is read from the tree and the walks use no recursion.
 final class KotlinControlFlow {
 
     private KotlinControlFlow() {
@@ -59,24 +60,27 @@ final class KotlinControlFlow {
     /// adds none). The block of a `when` entry, the body of the declaration and the functions of a local class add
     /// none. A function without a body has depth 0.
     static int nestingDepth(@NotNull KtDeclaration declaration) {
-        return maxDepth(declaration, element -> isLevel(element, declaration, true));
+        final KotlinCode code = KotlinCode.of(declaration);
+        return maxDepth(code, element -> isLevel(element, code, true));
     }
 
     /// The nesting depth that the quality criteria profiles use, as `NestingDepthCalculator.depthOf(method, false)`
     /// for Java: that of [#nestingDepth] without the level of a lambda, of a local or anonymous function, of a local
     /// class or object expression and of its `init` blocks; the levels inside them still count.
     static int nestingDepthWithoutNestedCode(@NotNull KtDeclaration declaration) {
-        return maxDepth(declaration, element -> isLevel(element, declaration, false));
+        final KotlinCode code = KotlinCode.of(declaration);
+        return maxDepth(code, element -> isLevel(element, code, false));
     }
 
     /// The deepest chain of `if` expressions, one inside the other; an `else if` stays at the level of its chain.
     static int conditionalNestingDepth(@NotNull KtDeclaration declaration) {
-        return maxDepth(declaration, element -> element instanceof KtIfExpression expression && !isElseIf(expression));
+        return maxDepth(KotlinCode.of(declaration),
+                element -> element instanceof KtIfExpression expression && !isElseIf(expression));
     }
 
     /// The deepest chain of loops, one inside the other.
     static int loopNestingDepth(@NotNull KtDeclaration declaration) {
-        return maxDepth(declaration, element -> element instanceof KtLoopExpression);
+        return maxDepth(KotlinCode.of(declaration), element -> element instanceof KtLoopExpression);
     }
 
     /// The control statements of a declaration and the statements they are measured against.
@@ -96,7 +100,7 @@ final class KotlinControlFlow {
     ///   value, an expression body) adds 1 to the statements, as a Java switch expression does, so that the density
     ///   never exceeds 1.
     static @NotNull Density density(@NotNull KtDeclaration declaration) {
-        final Counts counts = counts(declaration, element -> false);
+        final Counts counts = counts(KotlinCode.of(declaration));
         return new Density(counts.controls(), counts.statements() + counts.outside());
     }
 
@@ -119,15 +123,25 @@ final class KotlinControlFlow {
         return new Counts(visitor.statements, visitor.controls, visitor.outside);
     }
 
+    /// The statements and control statements of the code of a method row.
+    static @NotNull Counts counts(@NotNull KotlinCode code) {
+        final DensityVisitor visitor = new DensityVisitor(code::skips);
+        code.accept(visitor);
+        return new Counts(visitor.statements, visitor.controls, visitor.outside);
+    }
+
     // The deepest nesting of the elements that the predicate accepts, each counted with those that enclose it
-    private static int maxDepth(KtDeclaration declaration, Predicate<PsiElement> counts) {
+    private static int maxDepth(KotlinCode code, Predicate<PsiElement> counts) {
         final int[] max = {0};
-        declaration.accept(new PsiRecursiveElementWalkingVisitor() {
+        code.accept(new PsiRecursiveElementWalkingVisitor() {
             @Override
             public void visitElement(@NotNull PsiElement element) {
-                if (element != declaration && counts.test(element)) {
+                if (code.skips(element)) {
+                    return;
+                }
+                if (!code.isBoundary(element) && counts.test(element)) {
                     int depth = 1;
-                    for (PsiElement parent = element.getParent(); parent != null && parent != declaration;
+                    for (PsiElement parent = element.getParent(); parent != null && !code.isBoundary(parent);
                          parent = parent.getParent()) {
                         if (counts.test(parent)) {
                             depth++;
@@ -143,8 +157,8 @@ final class KotlinControlFlow {
 
     // `nestedCode`: whether a lambda, a local or anonymous function, a local class or object expression and its `init`
     // blocks add a level
-    private static boolean isLevel(PsiElement element, PsiElement declaration, boolean nestedCode) {
-        if (element == declaration) {
+    private static boolean isLevel(PsiElement element, KotlinCode code, boolean nestedCode) {
+        if (code.isBoundary(element)) {
             return false;
         }
         if (element instanceof KtWhenExpression) {
@@ -165,7 +179,9 @@ final class KotlinControlFlow {
             case KtTryExpression expression -> element == expression.getTryBlock();
             case KtCatchClause clause -> element == clause.getCatchBody();
             case KtFinallySection section -> element == section.getFinalExpression();
-            case KtClassInitializer initializer -> nestedCode && element == initializer.getBody();
+            // the init block of a local class or object expression, not one of the initialization of the row
+            case KtClassInitializer initializer -> nestedCode && element == initializer.getBody()
+                    && !code.isBoundary(initializer);
             case null, default -> false;
         };
     }

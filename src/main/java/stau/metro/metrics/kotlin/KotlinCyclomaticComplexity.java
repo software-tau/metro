@@ -21,8 +21,9 @@ import java.util.function.Predicate;
 /// loops (`for`, `while`, `do`), each `?:`, each entry of a `when` that is not the `else` one (whatever its number of
 /// conditions), each guard of a `when` entry, each `catch` and each operand after the first of a chain of `&&` or of
 /// `||`. `?.`, `!!`, `finally` and calls such as `forEach { }` are not decisions. Everything inside the element
-/// counts, the code of lambdas, local functions and object expressions included. Nothing is resolved; the walk uses
-/// no recursion.
+/// counts, the code of lambdas, local functions and object expressions included. The element is a method row, whose
+/// code is that of [KotlinCode] (the initialization of the class, for an `<init>` row), or any other piece of code.
+/// Nothing is resolved; the walk uses no recursion.
 final class KotlinCyclomaticComplexity {
 
     private KotlinCyclomaticComplexity() {
@@ -86,8 +87,9 @@ final class KotlinCyclomaticComplexity {
         if (element == null) {
             return 1;
         }
-        final DecisionVisitor visitor = new DecisionVisitor(withChainsAndCatches, filter);
-        element.accept(visitor);
+        final KotlinCode code = KotlinCode.of(element);
+        final DecisionVisitor visitor = new DecisionVisitor(withChainsAndCatches, filter, code);
+        code.accept(visitor);
         return 1 + visitor.decisions;
     }
 
@@ -95,11 +97,13 @@ final class KotlinCyclomaticComplexity {
 
         private final boolean withChainsAndCatches;
         private final @Nullable Predicate<PsiElement> filter;
+        private final KotlinCode code;
         private int decisions = 0;
 
-        DecisionVisitor(boolean withChainsAndCatches, @Nullable Predicate<PsiElement> filter) {
+        DecisionVisitor(boolean withChainsAndCatches, @Nullable Predicate<PsiElement> filter, KotlinCode code) {
             this.withChainsAndCatches = withChainsAndCatches;
             this.filter = filter;
+            this.code = code;
         }
 
         private void decide(PsiElement decision, int count) {
@@ -110,6 +114,9 @@ final class KotlinCyclomaticComplexity {
 
         @Override
         public void visitElement(@NotNull PsiElement element) {
+            if (code.skips(element)) {
+                return;
+            }
             switch (element) {
                 case KtIfExpression expression -> decide(expression, 1);
                 case KtLoopExpression loop -> decide(loop, 1);
