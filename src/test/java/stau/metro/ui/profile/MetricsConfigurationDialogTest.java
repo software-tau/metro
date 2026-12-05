@@ -7,6 +7,7 @@ import com.intellij.openapi.ui.ValidationInfo;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.io.FileUtil;
 import stau.metro.i18n.MetroBundle;
+import stau.metro.i18n.StauLocale;
 import stau.metro.profile.MetricInstance;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.profile.MetricsProfileRepository;
@@ -28,6 +29,8 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Enumeration;
 import java.util.List;
+import java.util.Locale;
+import java.util.stream.Stream;
 
 public class MetricsConfigurationDialogTest extends ConfigurationDialogTestCase {
 
@@ -51,9 +54,26 @@ public class MetricsConfigurationDialogTest extends ConfigurationDialogTestCase 
         assertTrue(toggled.isEmpty());
     }
 
-    // D-04: the dialog has a single title, the one it shows
+    // D-04: the dialog has a single title, the one it shows. MTR-110: without the ellipsis of the button that opens it
     public void testDialogTitleIsMetricsProfiles() {
-        assertEquals(MetroBundle.message("ui.profile.manage"), dialog.getTitle());
+        assertEquals(MetroBundle.message("ui.profile.manage.title"), dialog.getTitle());
+        assertFalse(dialog.getTitle(), dialog.getTitle().endsWith("..."));
+        assertEquals(MetroBundle.message("ui.profile.manage"), dialog.getTitle() + "...");
+    }
+
+    // MTR-110: the popup is as wide as its widest item, and a longer header of a section is cut with an ellipsis
+    public void testTheHeadersOfTheAddMenuAreNoLongerThanItsItems() {
+        for (final Locale locale : List.of(Locale.ENGLISH, StauLocale.SPANISH)) {
+            StauLocale.withOverride(locale, () -> {
+                final int widest = Stream.of("ui.profile.add-duplicate", "ui.profile.add-blank", "ui.profile.import")
+                        .mapToInt(key -> MetroBundle.message(key).length()).max().orElseThrow();
+                for (final String key : List.of("ui.profile.add.section.ide", "ui.profile.add.section.project")) {
+                    final String header = MetroBundle.message(key);
+                    assertTrue(header, header.length() <= widest);
+                }
+                return null;
+            });
+        }
     }
 
     public void testTheDialogOpensOnTheSelectedProfile() {

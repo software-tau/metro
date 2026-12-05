@@ -14,6 +14,9 @@
 - The series of **Evolution...** are named **Sum of** and **Mean of** the metric (**Suma de** and **Promedio de** in
   Spanish). They were **Total** and **Average** followed by the name of the metric, which repeated the word for a
   metric such as Total Cognitive Complexity.
+- The dialog of the profiles is titled **Metrics Profiles**, without the ellipsis of the button that opens it, and
+  the headers of its **Add** menu, **IDE (Only for You)** and **Project (Shared in .idea)**, are short enough to be
+  read whole.
 
 ## [0.1.2] - 2026-12-05
 

@@ -110,7 +110,7 @@ public final class MetricsConfigurationDialog extends DialogWrapper {
         this.project = project;
         this.repository = repository;
         session = new ProfileEditSession(repository, project);
-        setTitle(MetroBundle.message("ui.profile.manage"));
+        setTitle(MetroBundle.message("ui.profile.manage.title"));
         init();
     }
 
@@ -327,7 +327,7 @@ public final class MetricsConfigurationDialog extends DialogWrapper {
         final ProfileEditSession.SaveFailure failure = session.saveModified();
         if (failure != null) {
             Messages.showErrorDialog(project, saveFailureMessage(failure.profile().getName(), failure.cause()),
-                    MetroBundle.message("ui.profile.manage"));
+                    MetroBundle.message("ui.profile.manage.title"));
             updateButtons();
             return false;
         }
