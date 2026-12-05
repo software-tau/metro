@@ -23,6 +23,10 @@ final class HistogramSpec {
     private static final double HEADROOM = 1.2;
     private static final double LABEL_TOP = 1.18;
     private static final double LABEL_STEP = 0.08;
+    // The small histogram of the threshold editor is about 120 px of plot for the same size of text, some 18 px a row:
+    // its labels start at this share of the height of the plot and take this share each, and the bars end under them
+    private static final double COMPACT_LABEL_TOP = 0.98;
+    private static final double COMPACT_LABEL_STEP = 0.15;
     private static final double COUNT_GAP = 0.01;
     private static final int X_TICKS = 8;
 
@@ -98,13 +102,27 @@ final class HistogramSpec {
         // The axis follows the data: a limit far from it is shown at the edge, not by stretching the axis
         final double xMin = bins.min();
         final double xMax = bins.max();
+        // The rows of the labels are a share of the count axis. In the big chart the share that suits its height; in
+        // the small one a row would be half the height of its text, with the labels one over another (MTR-106), so
+        // the axis is stretched until the rows are as tall as the text, above the tallest bar
+        final double height = compact ? compactHeight(top, data.limits().size()) : top * HEADROOM;
+        final double labelTop = compact ? height * COMPACT_LABEL_TOP : top * LABEL_TOP;
+        final double labelStep = compact ? height * COMPACT_LABEL_STEP : top * LABEL_STEP;
         layers.addAll(limitLines(data.limits(), limit -> Binning.linePosition(valueScale.apply(limit), bins),
-                limit -> ChartTexts.limit(limit, percent), xMin, xMax, top * LABEL_TOP, top * LABEL_STEP, Double.NaN));
+                limit -> ChartTexts.limit(limit, percent), xMin, xMax, labelTop, labelStep, Double.NaN));
         return plot(layers, list(
                 scale("x", valueScale.axisTitle(data.metric()),
                         valueScale.ticks(xMin, xMax, X_TICKS, bins.integral(), percent)),
-                countScale(ChartTexts.elements(data.metric().getLevel()), top * HEADROOM),
+                countScale(ChartTexts.elements(data.metric().getLevel()), height),
                 fill(presentZones(data), compact)));
+    }
+
+    /**
+     * @return the top of the count axis of the small histogram: the tallest bar ends under the last row of labels,
+     * with no less room above it than in the big chart
+     */
+    static double compactHeight(double top, int labels) {
+        return Math.max(top * HEADROOM, top / (COMPACT_LABEL_TOP - labels * COMPACT_LABEL_STEP));
     }
 
     private static Set<Severity> presentZones(ChartData data) {
