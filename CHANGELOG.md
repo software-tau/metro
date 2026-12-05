@@ -22,6 +22,9 @@
   "Nothing to show" with the plugin in Spanish and the IDE in English.
 - The notes under the options of **Settings | Tools | Stau Metro** are wrapped. Each was a single line, and the
   longest made the page wider than the dialog, with a horizontal scroll bar and their end out of sight.
+- On macOS, **Export Results...** writes `report.sarif` or `report.json` when that is the name typed: the save
+  panel adds `.csv` to it, and the file was written as `report.sarif.csv`, in CSV, without a word. The save dialog
+  now opens in the directory of the project and offers a name after it, such as `my-project-metrics.csv`.
 
 ## [0.1.2] - 2026-12-05
 

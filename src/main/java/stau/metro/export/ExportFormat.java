@@ -66,12 +66,17 @@ public enum ExportFormat {
 
     /// @return the file name with the extension of a supported format; CSV when it has none
     public static @NotNull String withExtension(@NotNull String fileName) {
+        return hasExtension(fileName) ? fileName : fileName + '.' + CSV.extension;
+    }
+
+    /// @return whether the file name has the extension of a supported format, without regard to case
+    public static boolean hasExtension(@NotNull String fileName) {
         for (ExportFormat format : values()) {
             if (format.isExtensionOf(fileName)) {
-                return fileName;
+                return true;
             }
         }
-        return fileName + '.' + CSV.extension;
+        return false;
     }
 
     /// The extensions for the filter of the save dialog, which looks at the last one only: `json` for `.sonar.json`.

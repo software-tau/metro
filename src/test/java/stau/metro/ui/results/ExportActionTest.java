@@ -32,6 +32,28 @@ public class ExportActionTest extends TestCase {
         assertEquals("/tmp/metrics.txt.csv", ExportAction.withExportExtension("/tmp/metrics.txt"));
     }
 
+    /// MTR-109: the native save panel of macOS adds `.csv`, the first extension of its filter, to a name that
+    /// already has the extension of another format
+    public void testDropsTheCsvExtensionAddedToANameOfAnotherFormat() {
+        assertEquals("/tmp/x.sarif", ExportAction.withExportExtension("/tmp/x.sarif.csv"));
+        assertEquals("/tmp/x.json", ExportAction.withExportExtension("/tmp/x.json.csv"));
+        assertEquals("/tmp/x.sonar.json", ExportAction.withExportExtension("/tmp/x.sonar.json.csv"));
+        assertEquals("/tmp/x.XML", ExportAction.withExportExtension("/tmp/x.XML.csv"));
+        assertEquals("/tmp/x.csv", ExportAction.withExportExtension("/tmp/x.csv.csv"));
+        assertEquals(ExportFormat.SARIF, ExportFormat.of(ExportAction.withExportExtension("/tmp/x.sarif.csv")));
+        assertEquals(ExportFormat.JSON, ExportFormat.of(ExportAction.withExportExtension("/tmp/x.json.csv")));
+        // a name that only looks like it: no other format before the .csv
+        assertEquals("/tmp/x.txt.csv", ExportAction.withExportExtension("/tmp/x.txt.csv"));
+        assertEquals("/tmp/sarif.csv", ExportAction.withExportExtension("/tmp/sarif.csv"));
+    }
+
+    public void testTheSaveDialogIsOfferedANameAfterTheProject() {
+        assertEquals("commons-collections-metrics.csv", ExportAction.suggestedFileName("commons-collections"));
+        assertEquals("metrics.csv", ExportAction.suggestedFileName(""));
+        assertEquals(ExportFormat.CSV, ExportFormat.of(ExportAction.suggestedFileName("a.b")));
+        assertFalse(ExportAction.suggestedFileName("a/b:c").contains("/"));
+    }
+
     // The platform's save dialog matches extensions without case
     public void testKeepsASupportedExtensionWrittenInAnotherCase() {
         assertEquals("/tmp/metrics.XML", ExportAction.withExportExtension("/tmp/metrics.XML"));

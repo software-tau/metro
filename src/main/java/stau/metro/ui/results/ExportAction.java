@@ -11,6 +11,8 @@ import com.intellij.openapi.progress.Task;
 import com.intellij.openapi.project.DumbAwareAction;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.Messages;
+import com.intellij.openapi.util.io.FileUtil;
+import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.vfs.VirtualFileWrapper;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -25,6 +27,7 @@ import stau.metro.run.MetricsRun;
 import stau.metro.settings.StauMetroConfig;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Objects;
 
@@ -51,12 +54,20 @@ class ExportAction extends DumbAwareAction {
         final FileSaverDescriptor descriptor = new FileSaverDescriptor(
                 MetroBundle.message("ui.export.action"), MetroBundle.message("ui.export.hint"));
         descriptor.withExtensionFilter(MetroBundle.message("export.files"), ExportFormat.filterExtensions());
-        final VirtualFileWrapper target =
-                FileChooserFactory.getInstance().createSaveFileDialog(descriptor, project).save((Path) null, null);
+        final String basePath = project.getBasePath();
+        final VirtualFileWrapper target = FileChooserFactory.getInstance().createSaveFileDialog(descriptor, project)
+                .save(basePath == null ? null : Path.of(basePath), suggestedFileName(project.getName()));
         if (target == null) {
             return;
         }
-        final String fileName = withExportExtension(target.getFile().getAbsolutePath());
+        final String chosen = target.getFile().getAbsolutePath();
+        final String fileName = withExportExtension(chosen);
+        // The save dialog asked about replacing the file it was given, not the one the name was corrected to
+        if (!fileName.equals(chosen) && Files.exists(Path.of(fileName)) && Messages.showYesNoDialog(project,
+                MetroBundle.message("ui.export.replace", fileName), MetroBundle.message("ui.export.replace.title"),
+                Messages.getWarningIcon()) != Messages.YES) {
+            return;
+        }
         // The choices are asked for after the file, once its format is known; cancelling them cancels the export. For
         // a JSON file the dialog also asks which JSON: the export of the results or the SonarQube issues
         final StauMetroConfig config = StauMetroConfig.getInstance();
@@ -128,6 +139,27 @@ class ExportAction extends DumbAwareAction {
      * @return the file name with the extension of a supported format; CSV when it has none
      */
     static @NotNull String withExportExtension(@NotNull String fileName) {
-        return ExportFormat.withExtension(fileName);
+        return ExportFormat.withExtension(withoutAddedExtension(fileName));
+    }
+
+    // The native save panel of macOS adds the first extension of the filter, `.csv`, to a name that ends in another:
+    // `report.sarif` comes back as `report.sarif.csv`, which would be written as CSV without a word (MTR-109)
+    private static @NotNull String withoutAddedExtension(@NotNull String fileName) {
+        final String added = '.' + ExportFormat.CSV.extension();
+        if (StringUtil.endsWithIgnoreCase(fileName, added)) {
+            final String typed = fileName.substring(0, fileName.length() - added.length());
+            if (ExportFormat.hasExtension(typed)) {
+                return typed;
+            }
+        }
+        return fileName;
+    }
+
+    /**
+     * @return the name the save dialog offers, after the project: `my-project-metrics.csv`
+     */
+    static @NotNull String suggestedFileName(@NotNull String projectName) {
+        final String name = FileUtil.sanitizeFileName(projectName, false);
+        return (name.isEmpty() ? "" : name + '-') + "metrics." + ExportFormat.CSV.extension();
     }
 }
