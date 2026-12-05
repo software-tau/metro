@@ -169,6 +169,53 @@ public class HistogramSpecTest extends BasePlatformTestCase {
         assertTrue(last, last.contains("300%"));
     }
 
+    /// MTR-106: the small histogram is about 120 px of plot and a label about 18 px: at the step of the big chart, 8%
+    /// of the tallest bar, each label was drawn over the next
+    public void testTheLabelsOfTheCompactHistogramAreARowOfTextApart() {
+        final List<Limit> four = List.of(
+                new Limit(Side.BELOW, ThresholdLevel.ERROR, 2, Source.PROFILE),
+                new Limit(Side.BELOW, ThresholdLevel.WARNING, 4, Source.PROFILE),
+                new Limit(Side.ABOVE, ThresholdLevel.WARNING, 10, Source.REFERENCE),
+                new Limit(Side.ABOVE, ThresholdLevel.ERROR, 20, Source.REFERENCE));
+        for (final List<Limit> limits : List.of(CC_LIMITS, four)) {
+            final ChartData data = new ChartData(MethodMetrics.CYCLOMATIC_COMPLEXITY, Direction.HIGHER_IS_WORSE,
+                    limits, false, List.of(now(5, OK), now(5, OK), now(5, OK), now(12, WARNING), now(25, ERROR)));
+            final Map<String, Object> compact = english(() -> HistogramSpec.build(data,
+                    Binning.of(data.elements(), data.limits(), data.isRatio()), true));
+
+            final double height = ((List<Double>) scale(compact, "y").get("limits")).get(1);
+            final List<Double> rows = layers(compact, "text").stream()
+                    .map(layer -> ((Number) layer.get("y")).doubleValue()).sorted().toList();
+            assertEquals(limits.size(), rows.size());
+            for (int row = 1; row < rows.size(); row++) {
+                final double apart = (rows.get(row) - rows.get(row - 1)) / height;
+                assertTrue(limits.size() + " limits: " + apart, apart >= 0.149);
+            }
+            // every label is inside the plot, and the lowest ends above the tallest bar, three elements
+            assertTrue(rows.get(rows.size() - 1) <= height);
+            final double lowestEnd = rows.get(0) - 0.15 * height;
+            assertTrue(limits.size() + " limits: " + lowestEnd, lowestEnd >= 3 - 1e-9);
+            // a line ends at the row of its label; a limit beyond the data has a label and no line
+            final List<Double> lineEnds = layers(compact, "segment").stream()
+                    .map(layer -> ((Number) layer.get("yend")).doubleValue()).toList();
+            assertFalse(lineEnds.isEmpty());
+            assertTrue(rows + " " + lineEnds, rows.containsAll(lineEnds));
+            assertNull(PlotRenderer.validate(compact));
+        }
+    }
+
+    public void testTheBigHistogramKeepsItsRows() {
+        final ChartData data = complexity(now(5, OK), now(5, OK), now(12, WARNING), now(25, ERROR));
+        final Map<String, Object> full = english(() -> build(data));
+
+        assertEquals(List.of(0.0, 2.4), scale(full, "y").get("limits"));
+        final List<Double> rows = layers(full, "text").stream().filter(layer -> layer.get("data") == null)
+                .map(layer -> ((Number) layer.get("y")).doubleValue()).sorted().toList();
+        assertEquals(2, rows.size());
+        assertEquals(2 * 1.18, rows.get(1), 1e-9);
+        assertEquals(2 * 0.08, rows.get(1) - rows.get(0), 1e-9);
+    }
+
     public void testOneLabelledLinePerLimit() {
         final Map<String, Object> spec = english(() -> build(complexity(now(4, OK), now(12, WARNING),
                 now(23, ERROR))));

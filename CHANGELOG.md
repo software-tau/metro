@@ -25,6 +25,8 @@
 - On macOS, **Export Results...** writes `report.sarif` or `report.json` when that is the name typed: the save
   panel adds `.csv` to it, and the file was written as `report.sarif.csv`, in CSV, without a word. The save dialog
   now opens in the directory of the project and offers a name after it, such as `my-project-metrics.csv`.
+- In the small histogram of the threshold editor the labels of the thresholds are a row of text apart, above the
+  tallest bar. They were drawn one over another, and over the lines.
 
 ## [0.1.2] - 2026-12-05
 
