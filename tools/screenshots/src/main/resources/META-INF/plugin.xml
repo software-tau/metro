@@ -1,0 +1,16 @@
+<!-- Takes the screenshots of the user help in the sandbox IDE of ./gradlew runIdeScreenshots (tools/screenshots/README.md).
+     Never part of the Stau Metro plugin: a jar of its own that only that task puts in its sandbox. -->
+<idea-plugin>
+    <id>stau.metro.screenshots</id>
+    <name>Stau Metro Screenshots</name>
+    <vendor>Stau</vendor>
+    <description>Takes the screenshots of the Stau Metro user help. For the build of Stau Metro only.</description>
+
+    <depends>com.intellij.modules.platform</depends>
+    <depends>com.intellij.java</depends>
+    <depends>stau.metro</depends>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <postStartupActivity implementation="stau.metro.screenshots.ScreenshotsActivity"/>
+    </extensions>
+</idea-plugin>
