@@ -18,6 +18,7 @@ import com.intellij.openapi.fileEditor.FileDocumentManager;
 import com.intellij.openapi.options.ShowSettingsUtil;
 import com.intellij.openapi.project.DumbService;
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.project.ProjectUtil;
 import com.intellij.openapi.projectRoots.JavaSdk;
 import com.intellij.openapi.projectRoots.ProjectJdkTable;
 import com.intellij.openapi.projectRoots.Sdk;
@@ -25,6 +26,8 @@ import com.intellij.openapi.roots.ProjectRootManager;
 import com.intellij.openapi.ui.DialogWrapper;
 import com.intellij.openapi.util.Key;
 import com.intellij.openapi.ui.DialogWrapperDialog;
+import com.intellij.openapi.vfs.VfsUtil;
+import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.wm.ToolWindow;
 import com.intellij.openapi.wm.ToolWindowManager;
 import com.intellij.openapi.wm.WindowManager;
@@ -189,6 +192,13 @@ final class ScreenshotSession {
             }
             ProjectRootManager.getInstance(project).setProjectSdk(jdk);
         });
+        // The comparison changes the code, and the IDE saves it on exit; ./gradlew screenshotsProject then lays out
+        // the original sources again. Without reading them from disk now, the IDE keeps the changed ones it remembers
+        // and, when the comparison changes them, asks in a dialog which to keep, and the run hangs
+        final VirtualFile projectDir = ProjectUtil.guessProjectDir(project);
+        if (projectDir != null) {
+            VfsUtil.markDirtyAndRefresh(false, true, true, projectDir);
+        }
         final JFrame frame = frame();
         frame.setExtendedState(Frame.NORMAL);
         frame.setSize(1200, 780);

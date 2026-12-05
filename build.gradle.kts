@@ -284,6 +284,8 @@ intellijPlatformTesting {
                         "-Didea.trust.all.projects=true",
                         "-Duser.language=en",
                         "-Duser.country=US",
+                        // No "IDE error occurred" balloon over the shots: the errors stay in idea.log
+                        "-Didea.fatal.error.notification=disabled",
                     )
                 })
             }
