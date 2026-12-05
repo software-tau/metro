@@ -225,6 +225,72 @@ tasks.test {
     }
 }
 
+// ./gradlew runIdeScreenshots takes the screenshots of the user help (tools/screenshots/README.md): a sandbox IDE of its
+// own, with the screenshots plugin next to Stau Metro, opens the sources of Commons Collections 4.5.0 (the benchmark
+// corpus), takes every shot into build/screenshots and closes. -PscreenshotsOnly=a,b takes only some. The screenshots
+// plugin is its own source set and jar: it never goes into the plugin ZIP.
+val screenshots: SourceSet = sourceSets.create("screenshots") {
+    java.srcDir("tools/screenshots/src/main/java")
+    // No resources: the IntelliJ Platform plugin puts the patched plugin.xml of Stau Metro in every processed
+    // resources directory, so the jar takes the descriptor of the screenshots plugin from its sources
+    resources.setSrcDirs(emptyList<Any>())
+    // The classpath the plugin compiles against, the IDE included, and the plugin itself
+    compileClasspath += sourceSets.main.get().output + sourceSets.main.get().compileClasspath
+}
+val screenshotsJar = tasks.register<Jar>("screenshotsJar") {
+    archiveBaseName = "stau-metro-screenshots"
+    destinationDirectory = layout.buildDirectory.dir("screenshots/plugin")
+    from(screenshots.output.classesDirs)
+    from("tools/screenshots/src/main/resources")
+}
+// The project the shots are taken on, laid out again on every run, so a shot that changes its code (the comparison)
+// starts from the same sources
+val screenshotsProjectDir = layout.buildDirectory.dir("screenshots/commons-collections4")
+val screenshotsProject = tasks.register<Sync>("screenshotsProject") {
+    dependsOn(unpackBenchmarkCorpus)
+    from(layout.buildDirectory.dir("benchmark-corpus/commons-collections4")) {
+        into("src/main/java")
+    }
+    from("tools/screenshots/project/idea") {
+        into(".idea")
+    }
+    from("tools/screenshots/project/module.xml") {
+        rename { "commons-collections4.iml" }
+    }
+    into(screenshotsProjectDir)
+}
+val screenshotsOnly = providers.gradleProperty("screenshotsOnly").orElse("")
+val screenshotsOut = layout.buildDirectory.dir("screenshots")
+intellijPlatformTesting {
+    runIde {
+        register("runIdeScreenshots") {
+            prepareSandboxTask {
+                from(screenshotsJar) {
+                    into("stau-metro-screenshots/lib")
+                }
+            }
+            task {
+                dependsOn(screenshotsProject)
+                // Locals, so that the providers do not capture the build script (configuration cache)
+                val projectDir = screenshotsProjectDir.map { it.asFile.absolutePath }
+                val outDir = screenshotsOut.map { it.asFile.absolutePath }
+                val only = screenshotsOnly
+                argumentProviders.add(CommandLineArgumentProvider { listOf(projectDir.get()) })
+                jvmArgumentProviders.add(CommandLineArgumentProvider {
+                    listOf(
+                        "-Dstau.metro.screenshots.out=${outDir.get()}",
+                        "-Dstau.metro.screenshots.only=${only.get()}",
+                        // No Trust Project dialog, and an English IDE whatever the system language
+                        "-Didea.trust.all.projects=true",
+                        "-Duser.language=en",
+                        "-Duser.country=US",
+                    )
+                })
+            }
+        }
+    }
+}
+
 tasks.withType<JavaCompile> {
     options.encoding = "UTF-8"
     options.compilerArgs.add("-Xlint:all,-serial")
