@@ -14,6 +14,7 @@ import com.intellij.openapi.application.ModalityState;
 import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.diagnostic.Logger;
+import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.fileEditor.FileDocumentManager;
 import com.intellij.openapi.options.ShowSettingsUtil;
 import com.intellij.openapi.project.DumbService;
@@ -65,7 +66,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -192,9 +195,9 @@ final class ScreenshotSession {
             }
             ProjectRootManager.getInstance(project).setProjectSdk(jdk);
         });
-        // The comparison changes the code, and the IDE saves it on exit; ./gradlew screenshotsProject then lays out
-        // the original sources again. Without reading them from disk now, the IDE keeps the changed ones it remembers
-        // and, when the comparison changes them, asks in a dialog which to keep, and the run hangs
+        // The comparison changes the code and puts it back; if a run stopped in between, ./gradlew
+        // screenshotsProject has laid out the original sources again, and the IDE would keep the changed ones it
+        // remembers and ask in a dialog which to keep when the comparison changes them, and the run would hang
         final VirtualFile projectDir = ProjectUtil.guessProjectDir(project);
         if (projectDir != null) {
             VfsUtil.markDirtyAndRefresh(false, true, true, projectDir);
@@ -272,8 +275,8 @@ final class ScreenshotSession {
         toolWindow().getContentManager().removeAllContents(true);
         calculate(quickHealthCheck(), () -> {
             LOG.info("Screenshots: comparison, changing the code");
-            // A write-safe context, which a Swing timer is not
-            ApplicationManager.getApplication().invokeLater(this::changeCode, ModalityState.nonModal());
+            // A write-safe context, which a Swing timer is not, once the indexes are ready
+            DumbService.getInstance(project).smartInvokeLater(this::changeCode, ModalityState.nonModal());
             later(4000, () -> poll("the indexing", () -> DumbService.isDumb(project) ? null : Boolean.TRUE, i -> {
                 // What Recalculate and Compare does: a new run of the same profile and scope, compared with the
                 // one shown
@@ -297,12 +300,19 @@ final class ScreenshotSession {
                         finished = true;
                         run.setOrigin(profile, scope);
                         view.updateWithDiff(run);
-                        waitForResults(() -> toolWindowTab(classTab(), "comparison", done));
+                        waitForResults(() -> toolWindowTab(classTab(), "comparison",
+                                () -> ApplicationManager.getApplication().invokeLater(() -> {
+                                    restoreCode();
+                                    done.run();
+                                }, ModalityState.nonModal())));
                     }
                 }.execute(profile, run);
             }));
         });
     }
+
+    // The text of the files the comparison changes, as they were before
+    private final Map<Document, String> originals = new LinkedHashMap<>();
 
     private void changeCode() {
         WriteCommandAction.runWriteCommandAction(project, () -> {
@@ -312,6 +322,13 @@ final class ScreenshotSession {
             final PsiClass collections = psi.findClass("org.apache.commons.collections4.CollectionUtils", scope);
             if (iterators == null || collections == null) {
                 throw new IllegalStateException("IteratorUtils or CollectionUtils is not in the project");
+            }
+            for (PsiClass changed : List.of(iterators, collections)) {
+                final Document document =
+                        PsiDocumentManager.getInstance(project).getDocument(changed.getContainingFile());
+                if (document != null) {
+                    originals.put(document, document.getText());
+                }
             }
             // Coupled to three more classes of the project, and without Javadoc
             iterators.add(psi.getElementFactory().createMethodFromText("""
@@ -344,6 +361,14 @@ final class ScreenshotSession {
                         return new org.apache.commons.collections4.bidimap.DualHashBidiMap<>(map).inverseBidiMap();
                     }""", collections));
         });
+        PsiDocumentManager.getInstance(project).commitAllDocuments();
+        FileDocumentManager.getInstance().saveAllDocuments();
+    }
+
+    // The files back as they were, on disk too, so that the next run finds what the IDE remembers of them
+    private void restoreCode() {
+        WriteCommandAction.runWriteCommandAction(project, () -> originals.forEach(Document::setText));
+        originals.clear();
         PsiDocumentManager.getInstance(project).commitAllDocuments();
         FileDocumentManager.getInstance().saveAllDocuments();
     }
