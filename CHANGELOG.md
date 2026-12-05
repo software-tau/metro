@@ -11,6 +11,9 @@
 - In a comparison, a cell that changed has the background of the added, modified or deleted lines of the editor
   colour scheme, over the whole cell. The colour was set on the text only, where it was never painted, so the
   changes showed only by their `n/m`, `+` and `−`. A selected cell keeps the colours of the selection.
+- The series of **Evolution...** are named **Sum of** and **Mean of** the metric (**Suma de** and **Promedio de** in
+  Spanish). They were **Total** and **Average** followed by the name of the metric, which repeated the word for a
+  metric such as Total Cognitive Complexity.
 
 ## [0.1.2] - 2026-12-05
 
