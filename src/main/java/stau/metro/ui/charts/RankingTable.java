@@ -11,6 +11,7 @@ import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.i18n.MetroBundle;
+import stau.metro.ui.EmptyTexts;
 
 import javax.swing.*;
 import javax.swing.table.AbstractTableModel;
@@ -38,6 +39,7 @@ public final class RankingTable extends JBTable {
     public RankingTable(@NotNull @Nls String elementHeader, @NotNull List<String> textHeaders,
                         @NotNull List<RankingRow> rows, @NotNull Predicate<String> navigator) {
         super(new Model(elementHeader, textHeaders, rows));
+        EmptyTexts.install(this);
         this.rows = rows;
         this.navigator = navigator;
         final double scale = rows.stream().mapToDouble(row -> Math.abs(row.bar())).max().orElse(0);

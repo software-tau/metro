@@ -17,6 +17,7 @@ import stau.metro.i18n.MetroBundle;
 import stau.metro.profile.MetricInstance;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.settings.StauMetroConfig;
+import stau.metro.ui.EmptyTexts;
 
 import javax.swing.*;
 import javax.swing.tree.DefaultMutableTreeNode;
@@ -54,6 +55,7 @@ final class MetricTree extends Tree {
     MetricTree(Supplier<@Nullable MetricsProfile> profile, ToggleListener listener) {
         this.profile = profile;
         this.listener = listener;
+        EmptyTexts.install(this);
         rebuild("", null);
         setCellRenderer(new ProfileTreeCellRenderer());
         setRootVisible(false);

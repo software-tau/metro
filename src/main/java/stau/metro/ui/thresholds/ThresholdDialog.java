@@ -16,6 +16,7 @@ import org.jetbrains.annotations.TestOnly;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.profile.MetricInstance;
 import stau.metro.run.MetricsResult;
+import stau.metro.ui.EmptyTexts;
 import javax.swing.*;
 import javax.swing.event.DocumentEvent;
 import java.awt.*;
@@ -76,6 +77,7 @@ public final class ThresholdDialog extends DialogWrapper {
         // The preview counts on the whole run, whatever rows the table that opened this dialog shows
         editor = new ThresholdEditorPanel(this::thresholdsChanged, result, getDisposable());
         table = new JBTable(model);
+        EmptyTexts.install(table);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         table.getSelectionModel().addListSelectionListener(event -> {
             if (!event.getValueIsAdjusting()) {

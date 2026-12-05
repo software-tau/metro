@@ -17,6 +17,9 @@
 - The dialog of the profiles is titled **Metrics Profiles**, without the ellipsis of the button that opens it, and
   the headers of its **Add** menu, **IDE (Only for You)** and **Project (Shared in .idea)**, are short enough to be
   read whole.
+- With the plugin in one language and the IDE in another, the scope section of the **Calculate Metrics...** dialog
+  and the text of an empty table or tree are whole in the language of the plugin: they were "Proyecto Scope" and
+  "Nothing to show" with the plugin in Spanish and the IDE in English.
 
 ## [0.1.2] - 2026-12-05
 
