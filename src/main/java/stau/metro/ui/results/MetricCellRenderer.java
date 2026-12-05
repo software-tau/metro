@@ -216,9 +216,16 @@ class MetricCellRenderer extends ColoredTableCellRenderer {
         final Color background = changeColor == null ? null
                 : EditorColorsManager.getInstance().getGlobalScheme().getColor(changeColor);
         final int style = model.isTotalRow(row) ? SimpleTextAttributes.STYLE_BOLD : -1;
+        // A selected cell keeps the colours of the selection
+        final Color shown = selected ? null : background;
         final SimpleTextAttributes attributes =
                 SimpleTextAttributes.REGULAR_ATTRIBUTES.derive(style,
-                        background == null ? null : readableOn(background), background, null);
+                        shown == null ? null : readableOn(shown), shown, null);
+        // The background of the whole cell: the renderer is not opaque, and SimpleColoredComponent paints the
+        // background of a fragment only for an opaque one
+        if (shown != null) {
+            setBackground(shown);
+        }
         appendFragmentsForSpeedSearch(table, text, attributes, selected, this);
     }
 

@@ -17,6 +17,9 @@ import stau.metro.testutil.Profiles;
 
 import javax.swing.*;
 import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.Rectangle;
+import java.awt.image.BufferedImage;
 
 import static stau.metro.testutil.Languages.english;
 import static stau.metro.testutil.Languages.spanish;
@@ -272,6 +275,59 @@ public class MetricCellRendererTest extends MetricsDisplayTestCase {
             }
             assertFalse(rendered(table, rowOf(table, "A.error()"), column).toString().startsWith("+"));
         });
+    }
+
+    // MTR-114: the colour of a change is painted over the whole cell, though the renderer is not opaque, and not on a
+    // selected one
+    public void testTheColourOfAChangeIsPaintedOverTheWholeCell() {
+        english(() -> {
+            final MetricsDisplay display = new MetricsDisplay(getProject());
+            display.setMetricsResults(new MetricDisplaySpecification(), cyclomaticRun(23, 12, 4), selectedProfile());
+            ResultsUpdates.waitForShown();
+            final MetricsRun previous = new MetricsRun();
+            final MetricsResult methods = previous.getResults(MetricLevel.METHOD);
+            methods.postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "A.error()", 5.0);
+            methods.postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "A.warning()", 12.0);
+            methods.postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "A.gone()", 30.0);
+            display.overlayWithDiff(previous);
+            ResultsUpdates.waitForShown();
+            final JTable table = methodTable(display);
+            final int column = metricColumn(table);
+            final EditorColorsScheme scheme = EditorColorsManager.getInstance().getGlobalScheme();
+
+            assertEquals(scheme.getColor(EditorColors.MODIFIED_LINES_COLOR),
+                    corner(table, rowOf(table, "A.error()"), column, false));
+            assertEquals(scheme.getColor(EditorColors.ADDED_LINES_COLOR),
+                    corner(table, rowOf(table, "A.ok()"), column, false));
+            assertEquals(scheme.getColor(EditorColors.DELETED_LINES_COLOR),
+                    corner(table, rowOf(table, "A.gone()"), column, false));
+            assertEquals(scheme.getColor(EditorColors.MODIFIED_LINES_COLOR),
+                    corner(display.getFooter(MetricLevel.METHOD), 0, column, false));
+            assertEquals(new Color(table.getBackground().getRGB()),
+                    corner(table, rowOf(table, "A.warning()"), column, false));
+            assertFalse(scheme.getColor(EditorColors.MODIFIED_LINES_COLOR)
+                    .equals(corner(table, rowOf(table, "A.error()"), column, true)));
+        });
+    }
+
+    // What the renderer paints at the top left corner of a cell, away from its text, on a paper it must cover
+    private static final Color PAPER = new Color(0x123456);
+
+    private static Color corner(JTable table, int row, int column, boolean selected) {
+        final Rectangle cell = table.getCellRect(row, column, false);
+        final JComponent renderer = (JComponent) table.getCellRenderer(row, column)
+                .getTableCellRendererComponent(table, table.getValueAt(row, column), selected, false, row, column);
+        renderer.setBounds(0, 0, cell.width, cell.height);
+        final BufferedImage image = new BufferedImage(cell.width, cell.height, BufferedImage.TYPE_INT_RGB);
+        final Graphics2D g = image.createGraphics();
+        try {
+            g.setColor(PAPER);
+            g.fillRect(0, 0, cell.width, cell.height);
+            renderer.paint(g);
+        } finally {
+            g.dispose();
+        }
+        return new Color(image.getRGB(1, 1));
     }
 
     public void testTheTextColourIsReadableOnAnyBackground() {
