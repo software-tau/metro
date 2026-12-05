@@ -16,6 +16,7 @@ import com.intellij.util.OpenSourceUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.run.MetricsResult;
+import stau.metro.ui.EmptyTexts;
 
 import javax.swing.KeyStroke;
 import java.awt.event.ActionEvent;
@@ -42,6 +43,7 @@ abstract class NavigatableTable extends JBTable implements UiDataProvider {
     private final TableCopy.Provider copyProvider = new TableCopy.Provider(this);
 
     NavigatableTable() {
+        EmptyTexts.install(this);
         getSelectionModel().addListSelectionListener(event -> selectionRestored = restoringSelection);
         // A click on a row that is already selected changes nothing, but it is the user's
         addMouseListener(new MouseAdapter() {

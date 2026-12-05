@@ -1,8 +1,10 @@
 package stau.metro.action;
 
 import com.intellij.analysis.AnalysisScope;
+import com.intellij.analysis.AnalysisUIOptions;
 import com.intellij.analysis.BaseAnalysisAction;
 import com.intellij.analysis.BaseAnalysisActionDialog;
+import com.intellij.analysis.dialog.ModelScopeItem;
 import com.intellij.openapi.actionSystem.ActionUpdateThread;
 import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.actionSystem.Presentation;
@@ -10,6 +12,7 @@ import com.intellij.openapi.project.Project;
 import com.intellij.ui.components.JBCheckBox;
 import com.intellij.util.ui.FormBuilder;
 import com.intellij.util.ui.UIUtil;
+import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.i18n.MetroBundle;
@@ -21,6 +24,7 @@ import stau.metro.ui.profile.ProfileSelectionPanel;
 import stau.metro.ui.scope.ChangedFilesChoice;
 
 import javax.swing.*;
+import java.util.List;
 
 /// Calculate Metrics: asks for the scope, the profile and whether to show only the results beyond a threshold,
 /// calculates the metrics of the selected profile and opens the results in the tool window ([MetricsLauncher]). The
@@ -39,6 +43,20 @@ public class ProjectMetricsAction extends BaseAnalysisAction {
     @Override
     protected String getDialogTitle() {
         return MetroBundle.message("ui.scope.dialog-title");
+    }
+
+    // The platform would build the title of the scope section from its own text and the noun of this action,
+    // "Proyecto Scope" with the plugin in Spanish and the IDE in English
+    @Override
+    public @NotNull BaseAnalysisActionDialog getAnalysisDialog(Project project, String title, String scopeTitle,
+                                                               boolean rememberScope,
+                                                               AnalysisUIOptions uiOptions,
+                                                               List<? extends ModelScopeItem> items) {
+        return super.getAnalysisDialog(project, title, scopeSectionTitle(), rememberScope, uiOptions, items);
+    }
+
+    static @NotNull @Nls String scopeSectionTitle() {
+        return MetroBundle.message("ui.scope.section");
     }
 
     // The text and the description follow the language of the plugin, not the one of the IDE

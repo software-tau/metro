@@ -121,6 +121,14 @@ public class ProjectMetricsActionTest extends MetricTestCase {
         });
     }
 
+    /// MTR-111: the platform would put its own "Scope" after the noun of the action, in the language of the IDE
+    public void testTheScopeSectionOfTheDialogIsNamedInTheLanguageOfThePlugin() {
+        assertEquals("Project Scope",
+                StauLocale.withOverride(Locale.ENGLISH, ProjectMetricsAction::scopeSectionTitle));
+        assertEquals("Ámbito del proyecto",
+                StauLocale.withOverride(StauLocale.SPANISH, ProjectMetricsAction::scopeSectionTitle));
+    }
+
     public void testTheScopeDialogTitleIsASentenceWithoutTheEllipsisOfTheMenu() {
         StauLocale.withOverride(Locale.ENGLISH, () -> {
             assertEquals("Specify Scope to Calculate Metrics", new ProjectMetricsAction().getDialogTitle());
