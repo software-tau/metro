@@ -110,10 +110,35 @@ public class EvolutionSpecTest extends BasePlatformTestCase {
         final EvolutionData data = data(MethodMetrics.LINES_OF_CODE, "p.A.m()", 1.0);
 
         StauLocale.withOverride(Locale.ENGLISH, () -> {
-            assertEquals("Total Lines of Code (LOC)", EvolutionSpec.seriesTitle(data, EvolutionData.Series.TOTAL));
-            assertEquals("Average Lines of Code (LOC)", EvolutionSpec.seriesTitle(data, EvolutionData.Series.MEAN));
+            assertEquals("Sum of Lines of Code (LOC)", EvolutionSpec.seriesTitle(data, EvolutionData.Series.TOTAL));
+            assertEquals("Mean of Lines of Code (LOC)", EvolutionSpec.seriesTitle(data, EvolutionData.Series.MEAN));
             assertEquals("Lines of Code (LOC) of p.A.m()",
                     EvolutionSpec.seriesTitle(data, EvolutionData.Series.ELEMENT));
+            return null;
+        });
+    }
+
+    /// MTR-107: the name of a metric may start with "Total" or "Average" ("Media" in Spanish), the words the series
+    /// used to start with
+    public void testTheSeriesOfAMetricNamedTotalOrAverageRepeatsNoWord() {
+        for (final Locale locale : List.of(Locale.ENGLISH, StauLocale.SPANISH)) {
+            StauLocale.withOverride(locale, () -> {
+                for (final Metric metric : List.of(ClassMetrics.TOTAL_COGNITIVE_COMPLEXITY,
+                        ClassMetrics.AVERAGE_COGNITIVE_COMPLEXITY, ClassMetrics.AVERAGE_OPERATION_PARAMETERS)) {
+                    final EvolutionData data = data(metric, null, 1.0);
+                    for (final EvolutionData.Series series
+                            : List.of(EvolutionData.Series.TOTAL, EvolutionData.Series.MEAN)) {
+                        final String title = EvolutionSpec.seriesTitle(data, series);
+                        final List<String> words = List.of(title.toLowerCase(locale).split("\\s+"));
+                        assertFalse(title, words.subList(1, words.size()).contains(words.get(0)));
+                    }
+                }
+                return null;
+            });
+        }
+        StauLocale.withOverride(Locale.ENGLISH, () -> {
+            assertEquals("Sum of Total Cognitive Complexity (CogCtotal)", EvolutionSpec.seriesTitle(
+                    data(ClassMetrics.TOTAL_COGNITIVE_COMPLEXITY, null, 1.0), EvolutionData.Series.TOTAL));
             return null;
         });
     }
