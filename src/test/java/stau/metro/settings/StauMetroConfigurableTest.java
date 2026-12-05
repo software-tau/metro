@@ -2,6 +2,7 @@ package stau.metro.settings;
 
 import com.intellij.openapi.ui.ComboBox;
 import com.intellij.ui.JBIntSpinner;
+import com.intellij.ui.components.JBLabel;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 import com.intellij.util.ui.UIUtil;
 import stau.metro.i18n.MetroBundle;
@@ -11,6 +12,7 @@ import stau.metro.core.PrebuiltMetricProfile;
 import javax.swing.*;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 public class StauMetroConfigurableTest extends BasePlatformTestCase {
 
@@ -173,6 +175,29 @@ public class StauMetroConfigurableTest extends BasePlatformTestCase {
             config.setMeasureKotlinScripts(savedScripts);
             config.setMeasureGradleScripts(savedGradle);
             config.setMeasureOtherKotlinPlatforms(savedPlatforms);
+        }
+    }
+
+    /// MTR-108: in one line the longest notes made the page wider than the dialog, which hid their end
+    public void testTheNotesUnderTheOptionsAreWrapped() {
+        for (final PluginLanguage language : List.of(PluginLanguage.EN, PluginLanguage.ES)) {
+            config.setLanguage(language);
+            final StauMetroConfigurable configurable = new StauMetroConfigurable();
+            try {
+                final JComponent panel = configurable.createComponent();
+                final int longestNoteInOneLine = Stream.of("settings.language.note",
+                                "settings.include.generated.code.note", "settings.history.note",
+                                "settings.measure.kotlin.note")
+                        .mapToInt(key -> new JBLabel(MetroBundle.message(key), UIUtil.ComponentStyle.SMALL,
+                                UIUtil.FontColor.BRIGHTER).getPreferredSize().width)
+                        .max().orElseThrow();
+                final int width = panel.getPreferredSize().width;
+                assertTrue(language + ": " + width + " >= " + longestNoteInOneLine, width < longestNoteInOneLine);
+                // about 70 characters of the small font to a line, far less than the 180 of the longest note
+                assertTrue(language + ": " + width, width < longestNoteInOneLine * 2 / 3);
+            } finally {
+                configurable.disposeUIResources();
+            }
         }
     }
 

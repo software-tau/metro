@@ -2,6 +2,7 @@ package stau.metro.settings;
 
 import com.intellij.openapi.options.SearchableConfigurable;
 import com.intellij.openapi.ui.ComboBox;
+import com.intellij.openapi.util.text.HtmlChunk;
 import com.intellij.ui.JBIntSpinner;
 import com.intellij.ui.SimpleListCellRenderer;
 import com.intellij.ui.TitledSeparator;
@@ -14,6 +15,7 @@ import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.PropertyKey;
 import org.jetbrains.annotations.TestOnly;
 import stau.metro.editor.EditorRefresh;
 import stau.metro.i18n.MetroBundle;
@@ -26,6 +28,9 @@ import java.awt.BorderLayout;
  * Settings | Tools | Stau Metro.
  */
 public final class StauMetroConfigurable implements SearchableConfigurable {
+
+    // The characters of a line of a note, as many as in a comment of the platform
+    private static final int NOTE_LINE_LENGTH = 70;
 
     private @Nullable ComboBox<PluginLanguage> languageCombo;
     private @Nullable JBCheckBox includeGeneratedCodeBox;
@@ -75,23 +80,32 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
         indentedGradle.add(gradle, BorderLayout.CENTER);
         return FormBuilder.createFormBuilder()
                 .addLabeledComponent(MetroBundle.message("settings.language"), languageCombo)
-                .addComponentToRightColumn(new JBLabel(MetroBundle.message("settings.language.note"),
-                        UIUtil.ComponentStyle.SMALL, UIUtil.FontColor.BRIGHTER))
+                .addComponentToRightColumn(note("settings.language.note"))
                 .addComponent(includeGeneratedCodeBox)
-                .addComponent(new JBLabel(MetroBundle.message("settings.include.generated.code.note"),
-                        UIUtil.ComponentStyle.SMALL, UIUtil.FontColor.BRIGHTER))
+                .addComponent(note("settings.include.generated.code.note"))
                 .addComponent(saveHistoryBox)
                 .addLabeledComponent(MetroBundle.message("settings.history.limit"), historyLimitSpinner)
-                .addComponent(new JBLabel(MetroBundle.message("settings.history.note"),
-                        UIUtil.ComponentStyle.SMALL, UIUtil.FontColor.BRIGHTER))
+                .addComponent(note("settings.history.note"))
                 .addComponent(new TitledSeparator(MetroBundle.message("settings.kotlin")))
                 .addComponent(kotlinScriptsBox)
                 .addComponent(indentedGradle)
                 .addComponent(otherKotlinPlatformsBox)
-                .addComponent(new JBLabel(MetroBundle.message("settings.measure.kotlin.note"),
-                        UIUtil.ComponentStyle.SMALL, UIUtil.FontColor.BRIGHTER))
+                .addComponent(note("settings.measure.kotlin.note"))
                 .addComponentFillVertically(new JPanel(), 0)
                 .getPanel();
+    }
+
+    // A note under an option, in the small grey font of a comment and wrapped: in one line the longest ones were wider
+    // than the page, which then had a horizontal scroll bar that hid their end (MTR-108). A label wraps its text only
+    // as HTML of a given width, here the one of the first characters of the note
+    private static JComponent note(@PropertyKey(resourceBundle = MetroBundle.BUNDLE) String key) {
+        final String text = MetroBundle.message(key);
+        final JBLabel label = new JBLabel(text, UIUtil.ComponentStyle.SMALL, UIUtil.FontColor.BRIGHTER);
+        if (text.length() > NOTE_LINE_LENGTH) {
+            final int width = label.getFontMetrics(label.getFont()).stringWidth(text.substring(0, NOTE_LINE_LENGTH));
+            label.setText(HtmlChunk.div().attr("width", width).addText(text).wrapWith(HtmlChunk.html()).toString());
+        }
+        return label;
     }
 
     private static @Nls String label(PluginLanguage language) {

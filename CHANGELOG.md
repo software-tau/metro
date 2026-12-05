@@ -20,6 +20,8 @@
 - With the plugin in one language and the IDE in another, the scope section of the **Calculate Metrics...** dialog
   and the text of an empty table or tree are whole in the language of the plugin: they were "Proyecto Scope" and
   "Nothing to show" with the plugin in Spanish and the IDE in English.
+- The notes under the options of **Settings | Tools | Stau Metro** are wrapped. Each was a single line, and the
+  longest made the page wider than the dialog, with a horizontal scroll bar and their end out of sight.
 
 ## [0.1.2] - 2026-12-05
 
