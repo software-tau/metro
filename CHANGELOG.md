@@ -8,6 +8,10 @@
 
 ### Fixed
 
+- In a comparison, a cell that changed has the background of the added, modified or deleted lines of the editor
+  colour scheme, over the whole cell. The colour was set on the text only, where it was never painted, so the
+  changes showed only by their `n/m`, `+` and `−`. A selected cell keeps the colours of the selection.
+
 ## [0.1.2] - 2026-12-05
 
 ### Added
