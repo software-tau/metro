@@ -17,6 +17,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.core.Metric;
 import stau.metro.core.ResultSink;
+import stau.metro.metrics.StagedSet;
 import stau.metro.metrics.VisitingAccumulator;
 import stau.metro.metrics.psi.ElementLocation;
 import stau.metro.metrics.psi.TestSources;
@@ -64,10 +65,11 @@ final class ModuleDescriptorCalculator extends VisitingAccumulator {
     private final boolean shareOfPackages;
 
     // the modules that hold a file of the run, and the packages of their production code that hold a class
-    private final Map<Module, Set<String>> packagesByModule = new LinkedHashMap<>();
+    private final Map<Module, StagedSet<String>> packagesByModule = new LinkedHashMap<>();
 
-    /// @param shareOfPackages whether the value is a ratio over the packages of the module, with the measure as the
-    ///                        numerator, or the measure itself
+    /// @param shareOfPackages whether the value is the share of the packages of the module that the exports of the
+    ///                        descriptor name (the exports of packages that are not among them do not count), or the
+    ///                        measure itself
     ModuleDescriptorCalculator(Metric metric, ToIntFunction<PsiJavaModule> measure, boolean shareOfPackages) {
         super(metric);
         this.measure = measure;
@@ -81,7 +83,7 @@ final class ModuleDescriptorCalculator extends VisitingAccumulator {
         if (module == null) {
             return false;
         }
-        final Set<String> packages = packagesByModule.computeIfAbsent(module, m -> new HashSet<>());
+        final StagedSet<String> packages = packagesByModule.computeIfAbsent(module, m -> staging.set());
         if (file instanceof PsiClassOwner owner && TestSources.isProductionCode(file)
                 && owner.getClasses().length > 0) {
             packages.add(owner.getPackageName());
@@ -91,16 +93,23 @@ final class ModuleDescriptorCalculator extends VisitingAccumulator {
 
     @Override
     public void finish(@NotNull ResultSink sink) {
-        for (final Map.Entry<Module, Set<String>> entry : packagesByModule.entrySet()) {
+        for (final Map.Entry<Module, StagedSet<String>> entry : packagesByModule.entrySet()) {
             final PsiJavaModule descriptor = descriptorOf(entry.getKey());
             if (descriptor == null) {
                 continue;
             }
-            final int value = measure.applyAsInt(descriptor);
             if (shareOfPackages) {
-                sink.record(metric, entry.getKey(), value, entry.getValue().size());
+                // only the packages of the denominator count: an exported package that the run does not measure
+                // would make the share pass 100 %
+                int exported = 0;
+                for (final String name : packageNames(descriptor.getExports())) {
+                    if (entry.getValue().contains(name)) {
+                        exported++;
+                    }
+                }
+                sink.record(metric, entry.getKey(), exported, entry.getValue().size());
             } else {
-                sink.record(metric, entry.getKey(), value);
+                sink.record(metric, entry.getKey(), measure.applyAsInt(descriptor));
             }
         }
     }

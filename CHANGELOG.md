@@ -26,6 +26,8 @@
 - In Kotlin, the ATFD (access to foreign data) of the `<init>` row of a class counts only the foreign data that its
   constructor, `init` blocks and property initializers use, no longer that of its functions, accessors, nested classes
   and companion object.
+- The **Exported Packages Ratio** of a module no longer passes 100 % when the descriptor exports packages that the run
+  does not measure, as with a partial scope or an excluded generated package.
 
 ## [0.1.3] - 2026-12-06
 
