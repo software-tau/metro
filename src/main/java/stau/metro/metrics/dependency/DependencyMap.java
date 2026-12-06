@@ -82,7 +82,7 @@ public class DependencyMap implements DependencySink {
     private final Map<PsiPackage, Set<PsiPackage>> packageToPackageDependencies = new HashMap<>();
     @SuppressWarnings("this-escape")
     private final ComponentGraph<PsiPackage> packageComponents =
-            new ComponentGraph<>(this::calculatePackageToPackageDependencies);
+            new ComponentGraph<>(this::calculatePackageToPackageDependencies, packageToPackageDependencies::keySet);
 
     private final Map<PsiClass, Set<PsiClass>> dependents = new HashMap<>();
     // The dependents of the class with the uses from test code of production code that `dependents` leaves out
@@ -96,17 +96,21 @@ public class DependencyMap implements DependencySink {
     // an insertion is made at once
     private FileAttempt attempt = null;
     // The transitive counts are worked out on the components of these graphs, in one pass over them in reverse
-    // topological order, so the members of a cycle share one count
+    // topological order, so the members of a cycle share one count. Each graph gets the keys of the map it follows,
+    // every element with a successor, so that it holds the set of reachable elements of a component only while a
+    // component that depends on it still needs it
     @SuppressWarnings("this-escape")
-    private final ComponentGraph<PsiClass> dependencyComponents = new ComponentGraph<>(this::calculateDependencies);
+    private final ComponentGraph<PsiClass> dependencyComponents = new ComponentGraph<>(this::calculateDependencies,
+            dependencies::keySet);
     @SuppressWarnings("this-escape")
-    private final ComponentGraph<PsiClass> dependentComponents = new ComponentGraph<>(this::calculateDependents);
+    private final ComponentGraph<PsiClass> dependentComponents = new ComponentGraph<>(this::calculateDependents,
+            dependents::keySet);
     @SuppressWarnings("this-escape")
     private final ComponentGraph<PsiClass> dependentWithTestsComponents =
-            new ComponentGraph<>(this::calculateDependentsWithTests);
+            new ComponentGraph<>(this::calculateDependentsWithTests, dependentsWithTests::keySet);
     @SuppressWarnings("this-escape")
     private final ComponentGraph<PsiPackage> packageDependentComponents =
-            new ComponentGraph<>(this::calculatePackageToPackageDependents);
+            new ComponentGraph<>(this::calculatePackageToPackageDependents, packageToPackageDependents::keySet);
 
     /// Builds the dependency map over the files that the run visits ([RunContext#getTraversedFiles], listed once per
     /// run), so this adds no file scan. It is the computation of [#INPUT], and runs without read access (it must not be called
