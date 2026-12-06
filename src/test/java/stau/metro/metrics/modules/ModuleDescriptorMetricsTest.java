@@ -140,6 +140,25 @@ public class ModuleDescriptorMetricsTest extends MetricTestCase {
         });
     }
 
+    public void testAnExportedPackageOutsideTheScopeDoesNotCount() {
+        final List<PsiFile> measured = new ArrayList<>(addClasses("package api; public class Api {}"));
+        addClasses("package spi; public class Spi {}");
+        measured.add(myFixture.addFileToProject("module-info.java", "module app { exports api; exports spi; }"));
+
+        assertEquals(1.0, value(ModuleMetrics.EXPORTED_PACKAGES_RATIO, measured));
+        assertEquals(2.0, value(ModuleMetrics.EXPORTED_PACKAGES, measured));
+    }
+
+    public void testAnExportedPackageThatIsLeftOutOfTheRunDoesNotCount() {
+        // gen is generated code, which the run leaves out by default: its file is not among the measured ones
+        final List<PsiFile> files = new ArrayList<>(addClasses("package a; public class A {}",
+                "package b; public class B {}"));
+        addClasses("package gen; public class G {}");
+        files.add(myFixture.addFileToProject("module-info.java", "module app { exports a; exports gen; }"));
+
+        assertEquals(0.5, value(ModuleMetrics.EXPORTED_PACKAGES_RATIO, files));
+    }
+
     private static List<Metric> descriptorMetrics() {
         return List.of(ModuleMetrics.REQUIRES, ModuleMetrics.REQUIRES_TRANSITIVE, ModuleMetrics.EXPORTED_PACKAGES,
                 ModuleMetrics.EXPORTED_PACKAGES_RATIO, ModuleMetrics.OPENED_PACKAGES, ModuleMetrics.OPEN_MODULE,

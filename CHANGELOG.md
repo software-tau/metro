@@ -14,6 +14,8 @@
   an IDE profile of the same name.
 - A run that measures no Java or Kotlin file, as **Only files changed since** a branch when only a `README.md` changed,
   opens no empty tab and stays out of the history, and the CI command ends with exit code 3 for it.
+- The **Exported Packages Ratio** of a module no longer passes 100 % when the descriptor exports packages that the run
+  does not measure, as with a partial scope or an excluded generated package.
 
 ## [0.1.3] - 2026-12-06
 
