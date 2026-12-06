@@ -6,6 +6,9 @@
 
 ### Changed
 
+- Stau Metro needs IntelliJ IDEA 2026.2.1 or later, or another IDE of build 262.9437 or later: in 2026.2 and 2026.2.0.1
+  the Kotlin plugin lacks part of the API that the Kotlin metrics use, and measuring a Kotlin file failed there.
+
 ### Fixed
 
 - **Export Results...** with **Only the rows shown** writes the rows each table shows, also when a tab has text in its
