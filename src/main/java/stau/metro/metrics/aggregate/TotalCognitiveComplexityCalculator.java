@@ -1,11 +1,11 @@
 package stau.metro.metrics.aggregate;
 
-import com.intellij.psi.JavaRecursiveElementVisitor;
 import com.intellij.psi.PsiElementVisitor;
 import com.intellij.psi.PsiMethod;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.core.Metric;
 import stau.metro.metrics.complexity.CognitiveComplexity;
+import stau.metro.metrics.psi.JavaWalkingVisitor;
 import stau.metro.metrics.psi.MethodTraits;
 
 /**
@@ -22,7 +22,7 @@ public final class TotalCognitiveComplexityCalculator extends RowCountAccumulato
 
     @Override
     protected PsiElementVisitor createVisitor() {
-        return new JavaRecursiveElementVisitor() {
+        return new JavaWalkingVisitor() {
             @Override
             public void visitMethod(@NotNull PsiMethod method) {
                 if (MethodTraits.isAbstract(method)) {

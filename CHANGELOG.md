@@ -14,6 +14,8 @@
   an IDE profile of the same name.
 - A run that measures no Java or Kotlin file, as **Only files changed since** a branch when only a `README.md` changed,
   opens no empty tab and stays out of the history, and the CI command ends with exit code 3 for it.
+- The total, average and maximum cognitive complexity of a package, module or project no longer fail with an IDE
+  error when a field initializer holds a very long chain of calls.
 
 ## [0.1.3] - 2026-12-06
 

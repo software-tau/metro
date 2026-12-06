@@ -81,4 +81,28 @@ public class LongCallChainTest extends LightJavaCodeInsightFixtureTestCase {
         assertEquals(0.0, value(run[0], MetricLevel.METHOD, "method.cognitive-complexity", "p.Long.build()"));
         assertEquals(0.0, value(run[0], MetricLevel.METHOD, "method.nbd", "p.Long.build()"));
     }
+
+    public void testTheCognitiveAggregatesWalkAChainInAStaticFieldInitializer() {
+        final StringBuilder chain = new StringBuilder("new StringBuilder()");
+        for (int i = 0; i < LINKS; i++) {
+            chain.append(".append(").append(i).append(')');
+        }
+        myFixture.addClass("package p;\npublic class Init {\n    static final String TEXT = " + chain
+                + ".toString();\n    int f(boolean b) {\n        return b ? 1 : 2;\n    }\n}\n");
+        final List<Metric> metrics = CatalogTestSupport.builtInMetrics().stream()
+                .filter(metric -> metric.getId().endsWith(".cognitive-total") || metric.getId().endsWith(".cognitive-avg")
+                        || metric.getId().endsWith(".cognitive-max"))
+                .toList();
+        assertFalse(metrics.isEmpty());
+        final MetricsRun[] run = new MetricsRun[1];
+
+        final LoggedErrors.Logged logged = LoggedErrors.capture(() -> run[0] = BackgroundRun.calculate(getProject(),
+                new AnalysisScope(getProject()), BackgroundRun.enabledProfile("init", metrics), 600_000));
+
+        assertEquals(List.of(), logged.errors());
+        assertEquals(Set.of(), run[0].getPartialMetrics());
+        assertEquals(1.0, value(run[0], MetricLevel.PROJECT, "project.cognitive-total", "project"));
+        assertEquals(1.0, value(run[0], MetricLevel.PROJECT, "project.cognitive-max", "project"));
+        assertEquals(1.0, value(run[0], MetricLevel.PROJECT, "project.cognitive-avg", "project"));
+    }
 }
