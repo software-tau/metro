@@ -48,6 +48,8 @@ public class MetricsRun implements ResultSink {
     private @Nullable String profileKey = null;
     // the metrics whose calculation began, with or without values; null when unknown (snapshot, hand-built run)
     private @Nullable Set<Metric> calculatedMetrics = null;
+    // the source files the traversal measured; -1 when unknown (snapshot, hand-built run)
+    private int sourceFiles = -1;
     // the metrics that failed on some file, whose values may be partial
     private Set<Metric> partialMetrics = Set.of();
     // the metrics that failed in a step of the whole run (prepare, begin or end), which have no values
@@ -202,6 +204,17 @@ public class MetricsRun implements ResultSink {
 
     public void setCalculatedMetrics(@NotNull Collection<Metric> metrics) {
         calculatedMetrics = Set.copyOf(metrics);
+    }
+
+    /// How many source files (Java or Kotlin, those a language of the plugin measures) the traversal of the run
+    /// measured; -1 if it is not known (a snapshot, a run built by hand). Kept in memory only: a snapshot file does not
+    /// store it.
+    public int getSourceFiles() {
+        return sourceFiles;
+    }
+
+    public void setSourceFiles(int count) {
+        sourceFiles = count;
     }
 
     /// The metrics that failed on some file of this run: their values were posted without that file. A metric that
@@ -417,6 +430,7 @@ public class MetricsRun implements ResultSink {
         out.profileKey = profileKey;
         out.profileName = profileName;
         out.timestamp = timestamp;
+        out.sourceFiles = sourceFiles;
         return out;
     }
 
@@ -425,7 +439,13 @@ public class MetricsRun implements ResultSink {
         return metricResults.values().stream().anyMatch(result -> result.hasWarnings(profile));
     }
 
+    /// Whether the run has values to show. A run that measured no source file has only those of file types, if any:
+    /// the accumulators of packages, modules and the project publish their rows whatever they measured, with 0 for no
+    /// file, and those are not results.
     public boolean hasResults() {
+        if (sourceFiles == 0) {
+            return metricResults.get(MetricLevel.FILE_TYPE).hasValues();
+        }
         return metricResults.values().stream().anyMatch(MetricsResult::hasValues);
     }
 }

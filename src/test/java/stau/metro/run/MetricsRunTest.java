@@ -2,6 +2,7 @@ package stau.metro.run;
 
 import com.intellij.analysis.AnalysisScope;
 import com.intellij.ide.highlighter.JavaFileType;
+import com.intellij.openapi.fileTypes.PlainTextFileType;
 import com.intellij.psi.PsiAnonymousClass;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiDirectory;
@@ -130,6 +131,27 @@ public class MetricsRunTest extends BasePlatformTestCase {
 
         assertEquals(Set.of(a), run.withMetrics(m -> m == a).getCalculatedMetrics());
         assertEquals(Set.of(a, b), run.filterRowsWithoutWarnings(profile).getCalculatedMetrics());
+    }
+
+    // MTR-119: the rows the accumulators publish for no file are not results; the values of file types are
+    public void testARunThatMeasuredNoSourceFileHasOnlyTheResultsOfFileTypes() {
+        final MetricsRun run = new MetricsRun();
+        run.record(ProjectMetrics.NUM_FILES, getProject(), 0.0);
+        assertEquals(-1, run.getSourceFiles());
+        assertTrue("unknown, as for a snapshot: the values decide", run.hasResults());
+
+        run.setSourceFiles(0);
+        assertFalse(run.hasResults());
+        assertFalse(run.withMetrics(m -> true).hasResults());
+        assertEquals(0, run.filterRowsWithoutWarnings(new MetricsProfile("p", List.of())).getSourceFiles());
+
+        run.record(FileTypeMetrics.NUM_FILES, PlainTextFileType.INSTANCE, 1.0);
+        assertTrue(run.hasResults());
+
+        final MetricsRun measured = new MetricsRun();
+        measured.record(ProjectMetrics.NUM_FILES, getProject(), 1.0);
+        measured.setSourceFiles(1);
+        assertTrue(measured.hasResults());
     }
 
     public void testTheSignatureOfAMethodIsComputedOncePerFile() {

@@ -253,6 +253,29 @@ public class MetricsCommandTest extends BasePlatformTestCase {
         assertEquals(missing.toString(), ExitCode.ERROR, missing.exitCode());
     }
 
+    // MTR-119: a directory without Java or Kotlin files measures nothing, although the project row of a project metric
+    // is there (0 files): an error, not "0 elements" and success
+    public void testAScopeWithoutSourceFilesIsAnError() throws IOException {
+        Files.createDirectories(project.resolve("app/docs"));
+        Files.writeString(project.resolve("app/docs/notes.md"), "# Notes");
+        final Path withProjectMetric = workDir.resolve("project-files.xml");
+        Files.writeString(withProjectMetric, """
+                <METRICS_PROFILE name="Project files">
+                  <METRIC metricId="project.files" enabled="true" />
+                  <METRIC metricId="method.cc" enabled="true" warnAbove="2" errorAbove="4" />
+                </METRICS_PROFILE>
+                """);
+
+        final Result docs = command(project.toString(), "--profile", withProjectMetric.toString(),
+                "--scope", "directory:app/docs");
+        assertEquals(docs.toString(), ExitCode.ERROR, docs.exitCode());
+        assertTrue(docs.err(), docs.err().contains("Project files"));
+
+        final Result sources = command(project.toString(), "--profile", withProjectMetric.toString(),
+                "--scope", "directory:app/src");
+        assertEquals(sources.toString(), ExitCode.OK, sources.exitCode());
+    }
+
     public void testIncludedProfile() throws IOException {
         final Path csv = workDir.resolve("quick.csv");
         final Result result = command(project.toString(), "--output", csv.toString());

@@ -33,12 +33,15 @@ final class MetricsLauncher {
             @Override
             public void onFinish() {
                 run.setOrigin(profile, scope);
-                // a run without values opens no tab, and has nothing to compare
-                RunHistory.getInstance(project).saveInBackground(run);
                 // getScope(): for a scope of changed files, the one with the files listed for this run
                 if (!run.hasResults() || isWithoutFiles(getScope())) {
+                    // a run without values opens no tab, has nothing to compare and stays out of the history,
+                    // where it would push out a run with values
                     tell(project, noResultsMessage(run, profile, getScope()));
-                } else if (onlyWarnings && !run.hasWarnings(profile)) {
+                    return;
+                }
+                RunHistory.getInstance(project).saveInBackground(run);
+                if (onlyWarnings && !run.hasWarnings(profile)) {
                     tell(project, MetroBundle.message("ui.run.nothing-exceeds"));
                 } else {
                     new MetricsView(project).show(run, profile, scope, onlyWarnings);
@@ -53,7 +56,8 @@ final class MetricsLauncher {
     }
 
     /// Why a run has no values to show: the profile blames itself only when no metric was calculated at all, and a
-    /// scope that listed no changed files says that nothing has changed.
+    /// scope of changed files that listed none, or none to measure (only a `README.md`, say), says that nothing has
+    /// changed.
     @NotNull
     static String noResultsMessage(@NotNull MetricsRun run, @NotNull MetricsProfile profile,
                                    @NotNull AnalysisScope scope) {
@@ -61,7 +65,7 @@ final class MetricsLauncher {
         if (calculated != null && calculated.isEmpty()) {
             return MetroBundle.message("profile.has.no.enabled.metrics", profile.getName());
         }
-        return scope instanceof ChangedFilesScope changed && isWithoutFiles(changed)
+        return scope instanceof ChangedFilesScope changed && (isWithoutFiles(changed) || run.getSourceFiles() == 0)
                 ? MetroBundle.message("scope.changed-files.nothing", changed.getReference())
                 : MetroBundle.message("profile.metrics.got.no.values", profile.getName());
     }
