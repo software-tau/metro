@@ -41,6 +41,37 @@ public class KotlinForeignDataTest extends MetricTestCase {
         assertValue(0, "p.Person", classes);
     }
 
+    public void testTheInitRowCountsOnlyTheInitializationOfItsClass() {
+        final Map<String, Double> values = values(MethodMetrics.ACCESS_TO_FOREIGN_DATA,
+                "class Person(val first: String, val last: String, var age: Int)",
+                "class R(p: Person) { val n = p.first; fun line(q: Person) = q.last + q.age }");
+        assertValue(1, "p.R.<init>(Person)", values);
+        assertValue(2, "p.R.line(Person)", values);
+    }
+
+    public void testTheInitRowLeavesOutFunctionsAccessorsNestedClassesAndTheCompanion() {
+        final Map<String, Double> values = values(MethodMetrics.ACCESS_TO_FOREIGN_DATA,
+                "class Person(val first: String, val last: String, var age: Int, val nick: String)",
+                """
+                open class Base(name: String)
+                class R(p: Person, private val other: Person) : Base(p.nick) {
+                    val n = p.first
+                    init { println(p.age) }
+                    val upper: String get() = other.last
+                    val task = object : Runnable { override fun run() { println(other.last) } }
+                    fun line(q: Person) = q.last + q.age
+                    class Nested { fun m(q: Person) = q.nick + q.first }
+                    companion object { fun make(q: Person) = q.last }
+                }
+                """);
+        // nick (the supertype call of the header), first (an initializer) and age (an init block)
+        assertValue(3, "p.R.<init>(Person, Person)", values);
+        assertValue(1, "p.R.upper.get()", values);
+        assertValue(2, "p.R.line(Person)", values);
+        assertValue(2, "p.R.Nested.m(Person)", values);
+        assertValue(1, "p.R.Companion.make(Person)", values);
+    }
+
     public void testReadingAndWritingOneAttributeIsOne() {
         assertValue(1, "p.R.m(C)", values(MethodMetrics.ACCESS_TO_FOREIGN_DATA,
                 "class C { var n = 0 }\nclass R { fun m(c: C) { c.n = c.n + 1; c.n++ } }"));
