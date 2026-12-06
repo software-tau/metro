@@ -327,8 +327,9 @@ platform line from 2026.2 on (it downloads them).
 Continuous integration (GitHub Actions) runs `./gradlew buildPlugin test verifyPlugin -PplatformLine=<line>` for 262
 and 263 on every push to `main` and on every pull request, so a pull request shows one check per line, and uploads
 the plugin ZIPs (and, if a run fails, the test and verification reports) as artifacts. Pushing a tag `release/<version>`
-builds the plugin for both lines and attaches the ZIP built against 262, the one that serves 2026.2 and later, to a
-draft GitHub release; it neither signs the plugin nor publishes it to JetBrains Marketplace.
+runs the same `buildPlugin test verifyPlugin` for both lines and, only if both pass, attaches the ZIP built against
+262, the one that serves 2026.2 and later, to a draft GitHub release, so a tag on a commit whose tests or
+verification fail creates no draft; it neither signs the plugin nor publishes it to JetBrains Marketplace.
 
 The version is uploaded to JetBrains Marketplace outside CI, and Marketplace signs the ZIP it distributes. Once it
 approves the version, the draft gets that signed ZIP in place of the one built by CI (it is the same file that
