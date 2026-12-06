@@ -41,7 +41,7 @@ removed or renamed, or when it changes its meaning.
     "scope": "Whole project",
     "profile": "Default",
     "timestamp": "2026-12-04T10:15:30+01:00",
-    "pluginVersion": "0.1.2",
+    "pluginVersion": "0.1.3",
     "content": "all",
     "partialMetrics": ["class.opavg"],
     "failedMetrics": []

@@ -121,8 +121,8 @@ intellijPlatform {
     }
 
     pluginVerification {
-        // Experimental usages (PsiDeconstructionPattern) are deliberate. Deprecated usages are
-        // left out because the recommended 263 build deprecates FileEditorManager.openTextEditor, not deprecated in 262
+        // Experimental usages (PsiDeconstructionPattern) are deliberate. Deprecated usages are reported without failing
+        // the build, to be replaced before their removal: SearchRequestCollector.searchWord (BatchedReferenceSearch)
         failureLevel = listOf(
             VerifyPluginTask.FailureLevel.COMPATIBILITY_PROBLEMS,
             VerifyPluginTask.FailureLevel.SCHEDULED_FOR_REMOVAL_API_USAGES,
