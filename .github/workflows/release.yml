@@ -1,6 +1,6 @@
 # Runs when a release/<version> tag is pushed, for example release/0.1.2: builds, tests and verifies the plugin against
 # both platform lines, the same as CI, and only if both pass attaches the one ZIP to publish, built against 2026.2 (262)
-# and valid for 2026.2 and later, to a draft GitHub release. It does not sign the plugin and does not publish to
+# and valid for 2026.2.1 and later, to a draft GitHub release. It does not sign the plugin and does not publish to
 # JetBrains Marketplace; no secrets are used. Third-party actions are pinned by commit SHA.
 name: Release
 

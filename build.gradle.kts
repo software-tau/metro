@@ -10,8 +10,9 @@ plugins {
     id("org.jetbrains.changelog") version "2.5.0"
 }
 
-// One plugin for IntelliJ IDEA 2026.2 and later, and the other IDEs with Java support: the charts are optional content
-// modules (src/main/resources/stau.metro.charts.*.xml), one for each place the charts module of the IDE has been.
+// One plugin for IntelliJ IDEA 2026.2.1 and later, and the other IDEs with Java support: the charts are optional
+// content modules (src/main/resources/stau.metro.charts.*.xml), one for each place the charts module of the IDE has
+// been.
 // ./gradlew ... -PplatformLine=263 builds and tests the same plugin against IntelliJ IDEA 2026.3; the artifact to
 // publish is the default one, built against 2026.2, the lowest line it supports
 val platformLine = providers.gradleProperty("platformLine").getOrElse("262")
@@ -107,7 +108,10 @@ intellijPlatform {
             )
         }
         ideaVersion {
-            sinceBuild = "262"
+            // IntelliJ IDEA 2026.2.1: the Kotlin plugin of 2026.2 and 2026.2.0.1 (262.8665) lacks part of the Analysis
+            // API that the Kotlin measures call (analyze in org.jetbrains.kotlin.analysis.api.session, kaModule), so
+            // measuring a Kotlin file failed there. verifyPlugin checks this build too
+            sinceBuild = "262.9437"
             untilBuild = provider { null }
         }
     }
@@ -146,6 +150,8 @@ intellijPlatform {
                     channels = listOf(ProductRelease.Channel.EAP, ProductRelease.Channel.RC)
                 }
             } else {
+                // The first IntelliJ IDEA that sinceBuild admits, 2026.2.1
+                create(IntelliJPlatformType.IntellijIdea, "2026.2.1")
                 // The latest IntelliJ IDEA of each line from 2026.2 on
                 recommended()
                 // The latest Android Studio of each line from 2026.2 on, which has no charts module: the plugin must

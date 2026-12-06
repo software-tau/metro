@@ -102,11 +102,12 @@ From disk:
 2. In IntelliJ IDEA open **Settings | Plugins**, click the gear icon and choose **Install Plugin from Disk...**.
 3. Select the ZIP and restart the IDE.
 
-The same ZIP serves IntelliJ IDEA 2026.2 and later.
+The same ZIP serves IntelliJ IDEA 2026.2.1 and later.
 
 ## Requirements
 
-- IntelliJ IDEA 2026.2 or later, or another IDE with Java support from 2026.2 on, such as Android Studio. The charts
+- IntelliJ IDEA 2026.2.1 or later, or another IDE with Java support of build 262.9437 or later, such as Android
+  Studio: the Kotlin plugin of 2026.2 and 2026.2.0.1 lacks part of the API that the Kotlin metrics use. The charts
   need the charts module of IntelliJ IDEA (the Charts plugin from 2026.3 on): without it everything else works and
   the column menu of the results has no Charts... item.
 - JDK 25 to build. Gradle downloads it through the foojay resolver when no local JDK matches.
@@ -125,7 +126,7 @@ idea64.exe stau-metro <project> [options]                                # Windo
 
 It needs:
 
-- IntelliJ IDEA 2026.2 or later with the plugin installed, in its plugins directory.
+- IntelliJ IDEA 2026.2.1 or later with the plugin installed, in its plugins directory.
 - The JVM option `-Djava.awt.headless=true`. The IDE starts headless by itself only for its own commands (`inspect`,
   `format`...); without the option it starts with a user interface, which a CI agent without a display cannot show.
   Set it with `JAVA_TOOL_OPTIONS=-Djava.awt.headless=true`, or add the line to the `.vmoptions` file of the IDE.
@@ -314,15 +315,16 @@ jobs:
 ## Building and testing
 
 ```sh
-./gradlew buildPlugin                 # plugin for 2026.2 and later, built against 2026.2 (262)
+./gradlew buildPlugin                 # plugin for 2026.2.1 and later, built against 2026.2 (262)
 ./gradlew buildPlugin -PplatformLine=263   # the same plugin, built against 2026.3 (add test to test it there)
 ./gradlew test                        # unit and platform tests
-./gradlew verifyPlugin                # Plugin Verifier on IntelliJ IDEA and Android Studio from 2026.2 on
+./gradlew verifyPlugin                # Plugin Verifier on IntelliJ IDEA and Android Studio from 2026.2.1 on
 ./gradlew runIde                      # sandbox IDE with the plugin installed
 ```
 
-`./gradlew verifyPlugin` checks the plugin against the latest IntelliJ IDEA and the latest Android Studio of each
-platform line from 2026.2 on (it downloads them).
+`./gradlew verifyPlugin` checks the plugin against IntelliJ IDEA 2026.2.1, the first build it declares (`sinceBuild`
+262.9437), and against the latest IntelliJ IDEA and the latest Android Studio of each platform line from 2026.2 on (it
+downloads them).
 
 The plugin declares no `until-build`, so JetBrains Marketplace offers it to every later IDE. To learn that the next
 line breaks it before that happens, the workflow `Next EAP` (`.github/workflows/next-eap.yml`) runs every Monday and
@@ -337,7 +339,7 @@ Continuous integration (GitHub Actions) runs `./gradlew buildPlugin test verifyP
 and 263 on every push to `main` and on every pull request, so a pull request shows one check per line, and uploads
 the plugin ZIPs (and, if a run fails, the test and verification reports) as artifacts. Pushing a tag `release/<version>`
 runs the same `buildPlugin test verifyPlugin` for both lines and, only if both pass, attaches the ZIP built against
-262, the one that serves 2026.2 and later, to a draft GitHub release, so a tag on a commit whose tests or
+262, the one that serves 2026.2.1 and later, to a draft GitHub release, so a tag on a commit whose tests or
 verification fail creates no draft; it neither signs the plugin nor publishes it to JetBrains Marketplace.
 
 The version is uploaded to JetBrains Marketplace outside CI, and Marketplace signs the ZIP it distributes. Once it

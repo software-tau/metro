@@ -1,7 +1,7 @@
 # Verifies the plugin against the latest early access (or release candidate) build of IntelliJ IDEA once a week, and on
-# demand, so a break in the next line shows up before the Marketplace offers the plugin to it: sinceBuild is 262 with no
-# until-build. A failed scheduled run is emailed by GitHub to whoever last edited the cron line of this file or enabled
-# the workflow. Third-party actions are pinned by commit SHA.
+# demand, so a break in the next line shows up before the Marketplace offers the plugin to it: sinceBuild is 262.9437
+# with no until-build. A failed scheduled run is emailed by GitHub to whoever last edited the cron line of this file or
+# enabled the workflow. Third-party actions are pinned by commit SHA.
 name: Next EAP
 
 on:
