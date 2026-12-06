@@ -8,6 +8,8 @@
 
 ### Fixed
 
+- On macOS, **Export Chart...** keeps the format of the name typed (`cc.svg` was written as a PNG named
+  `cc.svg.png`), and the save dialog opens in the project directory.
 - The SARIF and SonarQube exports and the Summary of the other exports leave out the hot spots accepted in the
   baseline, in the IDE and in the CI command, so GitHub code scanning no longer opens an alert for each of them.
 - The CI command finds a project profile of `.idea/stau-metro-profiles.xml` by its name (`--profile Team`), before

@@ -60,6 +60,19 @@ public class ChartExportTest extends BasePlatformTestCase {
         assertEquals("report.txt.png", ChartExport.Format.withExtension("report.txt"));
     }
 
+    // The save panel of macOS adds the first extension of the filter, png, to a name that ends in another
+    public void testTheExtensionTheMacOsPanelAddsIsNotTheFormat() {
+        assertEquals("cc.svg", ChartExport.Format.withExtension("cc.svg.png"));
+        assertEquals("/tmp/cc.svg", ChartExport.Format.withExtension("/tmp/cc.svg.png"));
+        assertEquals("cc.SVG", ChartExport.Format.withExtension("cc.SVG.PNG"));
+        assertEquals("cc.png", ChartExport.Format.withExtension("cc.png"));
+        assertEquals("cc.png", ChartExport.Format.withExtension("cc"));
+        assertEquals("cc.png", ChartExport.Format.withExtension("cc.png.png"));
+        assertEquals("cc.txt.png", ChartExport.Format.withExtension("cc.txt.png"));
+        assertEquals(ChartExport.Format.SVG, ChartExport.Format.of(ChartExport.Format.withExtension("cc.svg.png")));
+        assertEquals(ChartExport.Format.PNG, ChartExport.Format.of(ChartExport.Format.withExtension("cc.png")));
+    }
+
     public void testTheDefaultNameHasTheMetricAndTheTab() {
         assertEquals("v_G-distribution", ChartsDialog.defaultFileName(sample(), ChartKind.DISTRIBUTION));
         assertEquals("v_G-map", ChartsDialog.defaultFileName(sample(), ChartKind.MAP));
