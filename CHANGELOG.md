@@ -8,6 +8,8 @@
 
 ### Fixed
 
+- In **Metrics Profiles**, deleting a profile in which an invalid threshold was typed no longer leaves **OK** and
+  **Apply** blocked by "The custom threshold of ... is not valid".
 - The SARIF and SonarQube exports and the Summary of the other exports leave out the hot spots accepted in the
   baseline, in the IDE and in the CI command, so GitHub code scanning no longer opens an alert for each of them.
 - The CI command finds a project profile of `.idea/stau-metro-profiles.xml` by its name (`--profile Team`), before

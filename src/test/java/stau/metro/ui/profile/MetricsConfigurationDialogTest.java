@@ -462,6 +462,19 @@ public class MetricsConfigurationDialogTest extends ConfigurationDialogTestCase 
                 copy.getMetricInstance(CYCLOMATIC).getThreshold(Side.ABOVE, ThresholdLevel.WARNING));
     }
 
+    // Deleting a profile throws away what was typed in it, also an invalid text, which would block OK and Apply
+    public void testDeletingAProfileWithAnInvalidThresholdLeavesNothingToBlockOkAndApply() {
+        typeAnInvalidCustomThresholdInTheCopy();
+        TestDialogManager.setTestDialog(TestDialog.YES, getTestRootDisposable());
+
+        dialog.deleteButton().doClick();
+
+        assertNull(dialog.doValidate());
+        dialog.clickApply();
+        assertFalse(dialog.isApplyEnabled());
+        assertNull(dialog.doValidate());
+    }
+
     // Cancel leaves neither the invalid text nor the modified mark
     public void testCancelLeavesNoInvalidTextNorModifiedMark() {
         typeAnInvalidCustomThresholdInTheCopy();

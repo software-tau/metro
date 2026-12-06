@@ -488,6 +488,8 @@ public final class MetricsConfigurationDialog extends DialogWrapper {
         session.profileDeleted(profile);
         // Another profile is shown in its place: choosing it binds the tree and the editor to it
         ((DefaultComboBoxModel<MetricsProfile>) profiles.getModel()).removeElement(profile);
+        // What was typed in the deleted profile, an invalid text included, is gone with it: it would block OK and Apply
+        editor.discardInvalidValues(profile.getMetricInstances());
     }
 
     private static final class TreeAction extends DumbAwareAction {
