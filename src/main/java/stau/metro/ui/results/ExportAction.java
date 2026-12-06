@@ -15,9 +15,9 @@ import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.vfs.VirtualFileWrapper;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 import stau.metro.baseline.Acceptances;
 import stau.metro.baseline.ProjectBaseline;
+import stau.metro.core.MetricLevel;
 import stau.metro.export.CsvOptions;
 import stau.metro.export.ExportContent;
 import stau.metro.export.ExportFormat;
@@ -31,6 +31,8 @@ import stau.metro.settings.StauMetroConfig;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 class ExportAction extends DumbAwareAction {
@@ -114,30 +116,27 @@ class ExportAction extends DumbAwareAction {
      * background, does not see the view change meanwhile.
      *
      * @param profile    a copy of the profile of the results
-     * @param snapshot   the run the results are compared with, or null
-     * @param onlyWarnings whether the tables show only the rows that exceed a threshold
      * @param acceptances the acceptances of the project: the Summary, SARIF and SonarQube leave their values out
-     * @param showAccepted whether the tables show the rows whose every warning is accepted
+     * @param shownRows  the elements each table shows, whatever its filters hide: the rows of "only the rows shown"
      * @param locator    where the elements of the run are declared, for SARIF and SonarQube, relative to the
      *                   directory of the project
      */
-    record Request(@NotNull MetricsRun run, @NotNull MetricsProfile profile, @Nullable MetricsRun snapshot,
-                   boolean onlyWarnings, @NotNull ExportFormat format, @NotNull ExportContent content,
-                   @NotNull CsvOptions csvOptions, @NotNull Acceptances acceptances, boolean showAccepted,
-                   @NotNull SourceLocator locator) {
+    record Request(@NotNull MetricsRun run, @NotNull MetricsProfile profile,
+                   @NotNull Map<MetricLevel, List<String>> shownRows, @NotNull ExportFormat format,
+                   @NotNull ExportContent content, @NotNull CsvOptions csvOptions,
+                   @NotNull Acceptances acceptances, @NotNull SourceLocator locator) {
 
         static @NotNull Request of(@NotNull MetricsView view, @NotNull Project project, @NotNull ExportFormat format,
                                    @NotNull ExportContent content, @NotNull CsvOptions csvOptions) {
             final MetricsRun run = view.getCurrentRun();
-            return new Request(run, new MetricsProfile(view.getCurrentProfile()), view.getSnapshotRun(),
-                    view.isShowOnlyWarnings(), format, content, csvOptions, ProjectBaseline.acceptancesOf(project),
-                    view.isShowAccepted(), PsiSourceLocator.of(project, run));
+            return new Request(run, new MetricsProfile(view.getCurrentProfile()),
+                    view.shownRows(), format, content, csvOptions, ProjectBaseline.acceptancesOf(project),
+                    PsiSourceLocator.of(project, run));
         }
 
         /** Picks the rows the tables show, if that is what is asked for, and writes the file */
         void writeTo(@NotNull String fileName) throws IOException {
-            final MetricsRun toExport = content.runToExport(run, profile, snapshot, onlyWarnings,
-                    showAccepted ? Acceptances.NONE : acceptances);
+            final MetricsRun toExport = content.runToExport(run, shownRows);
             format.exporter(toExport, profile, content, csvOptions, acceptances, locator).export(fileName);
         }
     }

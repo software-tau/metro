@@ -235,6 +235,17 @@ public final class MetricsDisplay {
         update(TabChange.KEEP_SELECTION);
     }
 
+    /// The elements each table shows now, which filters of the tables ("only warnings", accepted hot spots, name) have
+    /// left. Only in the EDT.
+    @NotNull Map<MetricLevel, List<String>> shownRows() {
+        ThreadingAssertions.assertEventDispatchThread();
+        final Map<MetricLevel, List<String>> rows = new EnumMap<>(MetricLevel.class);
+        for (MetricLevel level : MetricLevel.values()) {
+            rows.put(level, modelOf(level).rowsNow());
+        }
+        return rows;
+    }
+
     private MetricTableModel modelOf(MetricLevel level) {
         return (MetricTableModel) tables.get(level).getModel();
     }

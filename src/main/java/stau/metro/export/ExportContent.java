@@ -2,10 +2,11 @@ package stau.metro.export;
 
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
-import stau.metro.baseline.Acceptances;
-import stau.metro.profile.MetricsProfile;
+import stau.metro.core.MetricLevel;
 import stau.metro.run.MetricsRun;
+
+import java.util.Collection;
+import java.util.Map;
 
 /// What of a run an export writes. The exporters write the tables of the run they are given, which the caller filters
 /// to the rows the tables show for [#SHOWN_ROWS]; this tells them which parts to write: the tables, the Summary with
@@ -16,8 +17,9 @@ public enum ExportContent {
     /// Summary. CSV and XML write the tables only, as they always did.
     ALL("all"),
 
-    /// Only the rows of the tables, as the tables show them with their filter ("only the rows that exceed a
-    /// threshold"). The run given to the exporter has already lost the rows the tables hide.
+    /// Only the rows of the tables, as the tables show them with their filters ("only the rows that exceed a
+    /// threshold", the accepted hot spots and the name filter of each table). The run given to the exporter has
+    /// already lost the rows the tables hide.
     SHOWN_ROWS("shown-rows"),
 
     /// Only the Summary: the hot spots, the elements that go beyond a threshold, worst first. No tables.
@@ -35,26 +37,14 @@ public enum ExportContent {
         return exportName;
     }
 
-    /// The run to give the exporter for this content: the rows the tables show, for [#SHOWN_ROWS] while the tables
-    /// show only the rows beyond a threshold; the whole run otherwise (the Summary looks at the whole run).
+    /// The run to give the exporter for this content: for [#SHOWN_ROWS] the rows the tables show, whatever hides the
+    /// others (the filter of the rows that exceed a threshold, the accepted hot spots, the filter by name); the
+    /// whole run otherwise (the Summary looks at the whole run).
     ///
-    /// @param profile      the profile of the run; every metric of the run must be in it
-    /// @param snapshot     the run the tables are compared with, which also keeps the rows with a warning in it, or `null`
-    /// @param onlyWarnings whether the tables show only the rows that exceed a threshold
-    public @NotNull MetricsRun runToExport(@NotNull MetricsRun run, @NotNull MetricsProfile profile,
-                                           @Nullable MetricsRun snapshot, boolean onlyWarnings) {
-        return runToExport(run, profile, snapshot, onlyWarnings, Acceptances.NONE);
-    }
-
-    /// The run to give the exporter for this content, as the method without acceptances gives it, for tables that also
-    /// hide the rows whose every warning an acceptance covers.
-    ///
-    /// @param hidden the acceptances whose values the tables hide: those of the project, or none while the tables show
-    ///               what is accepted
-    public @NotNull MetricsRun runToExport(@NotNull MetricsRun run, @NotNull MetricsProfile profile,
-                                           @Nullable MetricsRun snapshot, boolean onlyWarnings,
-                                           @NotNull Acceptances hidden) {
-        return this == SHOWN_ROWS && onlyWarnings ? run.filterRowsWithoutWarnings(profile, snapshot, hidden) : run;
+    /// @param shownRows the elements each table shows now, in its level
+    public @NotNull MetricsRun runToExport(@NotNull MetricsRun run,
+                                           @NotNull Map<MetricLevel, ? extends Collection<String>> shownRows) {
+        return this == SHOWN_ROWS ? run.withRows(shownRows) : run;
     }
 
     /// Whether the export has the tables of the levels.

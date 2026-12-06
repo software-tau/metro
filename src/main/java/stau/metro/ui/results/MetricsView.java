@@ -13,6 +13,7 @@ import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.Key;
 import com.intellij.openapi.wm.ToolWindow;
 import com.intellij.openapi.wm.ToolWindowManager;
+import com.intellij.ui.SearchTextField;
 import com.intellij.ui.content.Content;
 import com.intellij.ui.content.ContentFactory;
 import com.intellij.ui.content.ContentManager;
@@ -31,6 +32,8 @@ import stau.metro.settings.StauMetroConfig;
 
 import javax.swing.*;
 import java.awt.*;
+import java.util.List;
+import java.util.Map;
 import java.util.function.Predicate;
 
 /// The results of one run in a tab of the results tool window: the tables of [MetricsDisplay] and a toolbar to update,
@@ -213,6 +216,16 @@ public final class MetricsView {
 
     public boolean hasDiffOverlay() {
         return display.hasDiffOverlay();
+    }
+
+    /// The elements each table shows now, in the order of its level: what "only the rows shown" exports.
+    @NotNull Map<MetricLevel, List<String>> shownRows() {
+        return display.shownRows();
+    }
+
+    // For tests: the filter field by name of the tab of a level
+    @NotNull SearchTextField getFilterField(@NotNull MetricLevel level) {
+        return display.getFilterField(level);
     }
 
     /// The whole run shown, also when the tables show only the rows with a warning.

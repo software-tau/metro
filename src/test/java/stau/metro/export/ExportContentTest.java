@@ -17,7 +17,9 @@ import stau.metro.testutil.TestMetric;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 
 import static stau.metro.testutil.Languages.english;
 import static stau.metro.testutil.Languages.spanish;
@@ -68,9 +70,20 @@ public class ExportContentTest extends BasePlatformTestCase {
 
     private static String text(ExportFormat format, ExportContent content, boolean onlyWarnings) {
         final MetricsRun run = sampleRun();
-        final MetricsRun toExport = content.runToExport(run, profile(), null, onlyWarnings);
+        final MetricsRun toExport = content.runToExport(run, shownRows(run, null, onlyWarnings));
         return text(format.exporter(toExport, profile(), content, CsvOptions.DEFAULT, Acceptances.NONE,
                 SourceLocator.NONE));
+    }
+
+    // The elements each table shows: every one, or those with a warning (the tables are built by the view, which
+    // ExportRequestTest exercises)
+    private static Map<MetricLevel, List<String>> shownRows(MetricsRun run, MetricsRun snapshot, boolean onlyWarnings) {
+        final MetricsRun shown = onlyWarnings ? run.filterRowsWithoutWarnings(profile(), snapshot) : run;
+        final Map<MetricLevel, List<String>> rows = new EnumMap<>(MetricLevel.class);
+        for (MetricLevel level : MetricLevel.values()) {
+            rows.put(level, List.of(shown.getResults(level).getMeasuredObjects()));
+        }
+        return rows;
     }
 
     // ---- what run the tables show
@@ -78,11 +91,23 @@ public class ExportContentTest extends BasePlatformTestCase {
     public void testTheRowsShownAreTheWholeRunWhenTheTablesShowEveryRow() {
         final MetricsRun run = sampleRun();
 
-        assertSame(run, ExportContent.SHOWN_ROWS.runToExport(run, profile(), null, false));
+        final MetricsRun shown = ExportContent.SHOWN_ROWS.runToExport(run, shownRows(run, null, false));
+        for (MetricLevel level : MetricLevel.values()) {
+            assertEquals(List.of(run.getResults(level).getMeasuredObjects()),
+                    List.of(shown.getResults(level).getMeasuredObjects()));
+        }
+    }
+
+    public void testTheRowsShownAreThoseOfTheTablesWhateverHidesTheOthers() {
+        final MetricsRun shown = ExportContent.SHOWN_ROWS.runToExport(sampleRun(),
+                Map.of(MetricLevel.METHOD, List.of("p.Big.fine()", "p.Big.gone()")));
+
+        assertEquals(List.of("p.Big.fine()"), List.of(shown.getResults(MetricLevel.METHOD).getMeasuredObjects()));
+        assertEquals(0, shown.getResults(MetricLevel.CLASS).getMeasuredObjects().length);
     }
 
     public void testTheRowsShownAreThoseWithAWarningWhenTheTablesShowOnlyThose() {
-        final MetricsRun shown = ExportContent.SHOWN_ROWS.runToExport(sampleRun(), profile(), null, true);
+        final MetricsRun shown = ExportContent.SHOWN_ROWS.runToExport(sampleRun(), shownRows(sampleRun(), null, true));
 
         assertEquals(List.of("p.Big.broken()", "p.Big.slow()"),
                 List.of(shown.getResults(MetricLevel.METHOD).getMeasuredObjects()));
@@ -95,7 +120,7 @@ public class ExportContentTest extends BasePlatformTestCase {
         final MetricsRun snapshot = new MetricsRun();
         snapshot.getResults(MetricLevel.METHOD).postValue(COMPLEXITY, "p.Big.fine()", 25.0);
 
-        final MetricsRun shown = ExportContent.SHOWN_ROWS.runToExport(sampleRun(), profile(), snapshot, true);
+        final MetricsRun shown = ExportContent.SHOWN_ROWS.runToExport(sampleRun(), shownRows(sampleRun(), snapshot, true));
 
         assertEquals(List.of("p.Big.broken()", "p.Big.fine()", "p.Big.slow()"),
                 List.of(shown.getResults(MetricLevel.METHOD).getMeasuredObjects()));
@@ -104,8 +129,8 @@ public class ExportContentTest extends BasePlatformTestCase {
     public void testEverythingAndTheSummaryLookAtTheWholeRun() {
         final MetricsRun run = sampleRun();
 
-        assertSame(run, ExportContent.ALL.runToExport(run, profile(), null, true));
-        assertSame(run, ExportContent.SUMMARY.runToExport(run, profile(), null, true));
+        assertSame(run, ExportContent.ALL.runToExport(run, shownRows(run, null, true)));
+        assertSame(run, ExportContent.SUMMARY.runToExport(run, shownRows(run, null, true)));
     }
 
     // ---- CSV

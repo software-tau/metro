@@ -14,11 +14,14 @@ import stau.metro.thresholds.Limit;
 import stau.metro.thresholds.ThresholdResolver;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Predicate;
 
@@ -317,6 +320,18 @@ public class MetricsResult {
             }
         }
         return filtered;
+    }
+
+    /// A copy with only the rows of the given elements, those of them that this result has.
+    public @NotNull MetricsResult withRows(@NotNull Collection<String> elements) {
+        final Set<String> wanted = new HashSet<>(elements);
+        final MetricsResult kept = new MetricsResult();
+        for (String key : keys.keySet()) {
+            if (wanted.contains(key)) {
+                copyRowTo(kept, key, metric -> true);
+            }
+        }
+        return kept;
     }
 
     @NotNull
