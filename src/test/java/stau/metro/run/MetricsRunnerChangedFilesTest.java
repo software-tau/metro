@@ -1,6 +1,9 @@
 package stau.metro.run;
 
 import com.intellij.analysis.AnalysisScope;
+import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.application.WriteAction;
+import com.intellij.psi.PsiDirectory;
 import com.intellij.psi.PsiFile;
 import com.intellij.testFramework.PsiTestUtil;
 import com.intellij.util.ExceptionUtil;
@@ -16,6 +19,7 @@ import stau.metro.testutil.FakeChangedFilesProvider;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /// A run over the scope of the files changed since a reference: the files are listed when the run starts.
 public class MetricsRunnerChangedFilesTest extends MetricsRunnerTestCase {
@@ -135,6 +139,51 @@ public class MetricsRunnerChangedFilesTest extends MetricsRunnerTestCase {
         // changed: a and b; within: a and c
         assertEquals(List.of(a.getVirtualFile()), List.copyOf(resolved.getFiles()));
         assertEquals("main", resolved.getReference());
+    }
+
+    // A module keeps the files it found the first time it was asked: a recalculation or a repeat of the same scope
+    // must still see the files created in it since then
+    public void testAFileCreatedInTheModuleBetweenTwoRunsIsMeasured() {
+        installProvider();
+        final MetricDefinition files = ProjectMetrics.NUM_FILES;
+        final ChangedFilesScope scope = new ChangedFilesScope(getProject(), "main", new AnalysisScope(getModule()));
+        assertEquals(2.0, value(calculateInBackground(profile(files), scope), MetricLevel.PROJECT, files, "project"));
+
+        final PsiFile created = myFixture.addClass("package p; public class NewService {}").getContainingFile();
+        provider.files = List.of(a.getVirtualFile(), b.getVirtualFile(), created.getVirtualFile());
+
+        final MetricsRun again = calculateInBackground(profile(files, ClassMetrics.LINES_OF_CODE), scope);
+        assertEquals(3.0, value(again, MetricLevel.PROJECT, files, "project"));
+        assertNotNull(value(again, MetricLevel.CLASS, ClassMetrics.LINES_OF_CODE, "p.NewService"));
+    }
+
+    public void testAFileCreatedInTheDirectoryBetweenTwoListingsIsListed() {
+        installProvider();
+        final PsiDirectory directory = a.getContainingDirectory();
+        final ChangedFilesScope scope = new ChangedFilesScope(getProject(), "main", new AnalysisScope(directory));
+        assertEquals(Set.of(a.getVirtualFile(), b.getVirtualFile()), scope.resolve().getFiles());
+
+        final PsiFile created = myFixture.addClass("package p; public class NewService {}").getContainingFile();
+        provider.files = List.of(a.getVirtualFile(), created.getVirtualFile());
+
+        assertEquals(Set.of(a.getVirtualFile(), created.getVirtualFile()), scope.resolve().getFiles());
+    }
+
+    // The scope is gone with the directory it is within, as that directory's own scope is
+    public void testTheScopeIsInvalidOnceTheDirectoryItIsWithinIsDeleted() throws Exception {
+        installProvider();
+        final PsiDirectory directory = a.getContainingDirectory();
+        final ChangedFilesScope scope = new ChangedFilesScope(getProject(), "main", new AnalysisScope(directory));
+        final ChangedFilesScope resolved = scope.resolve();
+        assertTrue(ReadAction.computeBlocking(scope::isValid));
+        assertTrue(ReadAction.computeBlocking(resolved::isValid));
+
+        WriteAction.runAndWait(() -> directory.getVirtualFile().delete(this));
+
+        assertFalse(ReadAction.computeBlocking(scope::isValid));
+        assertFalse(ReadAction.computeBlocking(resolved::isValid));
+        assertTrue(scope.resolve().getFiles().isEmpty());
+        assertTrue(new ChangedFilesScope(getProject(), "main", null).isValid());
     }
 
     public void testTestSourcesLeftOutOfTheChosenScopeAreNotMeasured() {

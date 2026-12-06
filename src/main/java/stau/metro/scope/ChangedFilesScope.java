@@ -55,11 +55,31 @@ public final class ChangedFilesScope extends AnalysisScope {
         if (provider == null) {
             throw new ChangedFilesException(MetroBundle.message("scope.changed-files.no-vcs"));
         }
+        if (within != null && !ReadAction.computeBlocking(within::isValid)) {
+            // the module or the directory is gone: the run finds this scope invalid too and measures nothing
+            return new ChangedFilesScope(project, reference, within, List.of());
+        }
         final List<VirtualFile> changed = provider.changedFiles(project, reference);
-        final List<VirtualFile> files = within == null
-                ? changed
-                : ReadAction.computeBlocking(() -> changed.stream().filter(within::contains).toList());
+        if (within == null) {
+            return new ChangedFilesScope(project, reference, null, changed);
+        }
+        listFilesOf(within);
+        final List<VirtualFile> files =
+                ReadAction.computeBlocking(() -> changed.stream().filter(within::contains).toList());
         return new ChangedFilesScope(project, reference, within, files);
+    }
+
+    // A module or a directory lists its files the first time it is asked whether it contains one, and keeps them
+    // until it is invalidated: listed again, it sees the files created since the previous run. The listing takes a
+    // read action for each file, so it is done here, before the read action that filters the changed files, which
+    // would otherwise hold off the writes of the IDE for as long as a whole module takes to list. The project and the
+    // named scopes answer from the index of the project without listing anything.
+    private static void listFilesOf(AnalysisScope scope) {
+        scope.invalidate();
+        final int type = scope.getScopeType();
+        if (type != AnalysisScope.PROJECT && type != AnalysisScope.CUSTOM) {
+            scope.getFileCount();
+        }
     }
 
     /// The first provider that serves the project, if any: the scope is offered only then.
@@ -86,6 +106,12 @@ public final class ChangedFilesScope extends AnalysisScope {
     @Override
     public @NotNull @Nls String getShortenName() {
         return getDisplayName();
+    }
+
+    /// Valid while the scope it is within is: not once its module is removed or its directory deleted.
+    @Override
+    public boolean isValid() {
+        return within == null || within.isValid();
     }
 
     /// What the name does not say: the aggregates of a run over this scope are partial.

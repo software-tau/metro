@@ -19,6 +19,8 @@
 - A run with **Include test sources** unchecked is no longer of the same scope as one with the test sources: its
   name says "without test sources", **Compare with Previous Run** and **Evolution...** do not mix the two, and the CI
   command warns when its `--baseline` is a snapshot without them, whose test methods all count as new.
+- **Only files changed since** a branch, within a module or a directory, also measures the files created there since
+  the previous run when you **Recalculate** or **Repeat Last Calculation**.
 
 ## [0.1.3] - 2026-12-06
 
