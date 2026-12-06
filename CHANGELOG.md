@@ -13,9 +13,8 @@
 ### Fixed
 
 - Opening the **Code** menu or the context menu of the Project view no longer reports an "IDE error occurred" that
-  blames Stau Metro: **Calculate Metrics...** reads the selection off the UI thread.
-- In Spanish, the texts of importing and exporting a profile show their accents and quotes ("mÃ©tricas" was shown
-  instead of "métricas").
+  blames Stau Metro.
+- In Spanish, the texts of importing and exporting a profile show their accents and quotes.
 - In a comparison, a cell that changed has the background of an added, modified or deleted line over the whole cell.
 - On macOS, **Export Results...** keeps the format of the name typed (`report.sarif` was written as a CSV named
   `report.sarif.csv`), and the save dialog opens in the project directory.
