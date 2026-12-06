@@ -12,8 +12,11 @@
         <ul>
             <li>Hundreds of metrics for methods, classes, interfaces, packages, modules and the project
                 (size, complexity, coupling, cohesion, inheritance, documentation and more).
-                Kotlin (JVM only, without <code>.kts</code> scripts) is measured by every metric that applies
-                to it, for methods, classes, interfaces, packages, modules and the project.</li>
+                Kotlin is measured by every metric that applies to it, for methods, classes, interfaces, packages,
+                modules and the project: the sources for the JVM by default, and, if chosen in the settings, the
+                <code>.kts</code> scripts and the other platforms of a multiplatform project. The <b>Kotlin idioms</b>
+                profile counts <code>!!</code>, <code>?.</code>, <code>?:</code>, scope functions, lambdas,
+                <code>suspend</code> functions and extensions.</li>
             <li>Measure only the files changed since a branch or a commit, plus the uncommitted changes (projects that
                 use Git), and Repeat Last Calculation to measure again without the dialog.</li>
             <li>A Summary tab with the hot spots: the elements that go beyond a threshold, worst first.</li>
@@ -23,13 +26,16 @@
                 the inspection <i>Stau Metro: threshold exceeded</i>, which reports the values beyond the
                 thresholds of a profile.</li>
             <li>Reference thresholds from a metrics catalog, which you can inherit, customize or switch off
-                per metric in your own profiles. Several prebuilt profiles are included.</li>
+                per metric in your own profiles. Several prebuilt profiles are included. A profile can be kept in the
+                project, in <code>.idea/stau-metro-profiles.xml</code>, to share it with the team through version
+                control, and any profile can be exported to a file and imported.</li>
             <li>Charts: distribution, cumulative distribution, concentration, changes since a snapshot, and a map
                 of the code sized by its lines and coloured by the metric.</li>
             <li>A history of the runs of each project, kept by the IDE outside the project: compare with the previous
                 run of the same scope and profile in one click, and chart the evolution of a metric over the runs.</li>
             <li>Export of the results to CSV, XML, JSON (for scripts) and HTML, all of them or only the rows shown or
-                only the Summary.</li>
+                only the Summary, and of the hot spots as SARIF 2.1.0, for GitHub code scanning, and as external
+                issues of SonarQube.</li>
             <li>A headless command for continuous integration, <code>idea.sh stau-metro &lt;project&gt;</code>, that
                 writes the results to files and fails the build when values go beyond the thresholds or get worse
                 than a baseline snapshot.</li>

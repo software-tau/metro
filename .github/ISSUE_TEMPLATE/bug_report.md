@@ -4,11 +4,13 @@ about: Something does not work as expected
 labels: bug
 ---
 
-**Plugin version**
+**Plugin version** (Settings | Plugins, for example 0.1.3)
 
-**IDE and version** (for example IntelliJ IDEA 2026.2)
+**IDE and build** (Help | About, for example IntelliJ IDEA 2026.2.6, build 262.13037.15)
 
-**Platform line** (262 for 2026.2, 263 for 2026.3 and later)
+**Operating system**
+
+**Kotlin mode** (K2 or K1, only if the project has Kotlin)
 
 **Steps to reproduce**
 
@@ -19,4 +21,4 @@ labels: bug
 
 **Actual result**
 
-**Additional context** (screenshots, a sample project, the log)
+**Additional context** (screenshots, a sample project, the log from Help | Show Log)

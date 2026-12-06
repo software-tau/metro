@@ -207,9 +207,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      IDEA_VERSION: "2026.2.3"
-      # The plugin ZIP, stau-metro-<version>.zip, the same for 2026.2 and later
-      STAU_METRO_ZIP: https://example.com/stau-metro-0.1.2.zip
+      IDEA_VERSION: "2026.2.6"
+      # The plugin ZIP from JetBrains Marketplace, signed by it, the same for 2026.2 and later
+      STAU_METRO_ZIP: https://plugins.jetbrains.com/plugin/download?pluginId=stau.metro&version=0.1.3
     steps:
       - uses: actions/checkout@v7
 
@@ -253,8 +253,8 @@ jobs:
           path: build/metrics/
 ```
 
-Replace the URL of `STAU_METRO_ZIP` with the one of the ZIP you use (see [Installation](#installation)), and the
-profile and baseline paths with yours; without `--profile` the command uses `quick-health-check`, and without
+Set the version you use at the end of `STAU_METRO_ZIP` (the same ZIP is at <https://metro.stau.me/download/> and in
+the GitHub releases; see [Installation](#installation)), and the profile and baseline paths to yours; without `--profile` the command uses `quick-health-check`, and without
 `--baseline` it fails on every value beyond an error threshold. To try the command from this repository, start the
 sandbox IDE with it: `JAVA_TOOL_OPTIONS=-Djava.awt.headless=true ./gradlew runIde --args="stau-metro <project> ..."`
 (Gradle then reports a non-zero exit code as a failed task).
@@ -305,19 +305,32 @@ jobs:
 
 ```sh
 ./gradlew buildPlugin                 # plugin for 2026.2 and later, built against 2026.2 (262)
-./gradlew buildPlugin -PplatformLine=263   # the same plugin, built and tested against 2026.3
+./gradlew buildPlugin -PplatformLine=263   # the same plugin, built against 2026.3 (add test to test it there)
 ./gradlew test                        # unit and platform tests
 ./gradlew verifyPlugin                # Plugin Verifier on IntelliJ IDEA and Android Studio from 2026.2 on
 ./gradlew runIde                      # sandbox IDE with the plugin installed
 ```
 
-`./gradlew verifyPlugin` checks the plugin against the recommended IDEs of the platform line (it downloads them).
+`./gradlew verifyPlugin` checks the plugin against the latest IntelliJ IDEA and the latest Android Studio of each
+platform line from 2026.2 on (it downloads them).
 
 Continuous integration (GitHub Actions) runs `./gradlew buildPlugin test verifyPlugin -PplatformLine=<line>` for 262
 and 263 on every push to `main` and on every pull request, so a pull request shows one check per line, and uploads
 the plugin ZIPs (and, if a run fails, the test and verification reports) as artifacts. Pushing a tag `release/<version>`
 builds the plugin for both lines and attaches the ZIP built against 262, the one that serves 2026.2 and later, to a
 draft GitHub release; it neither signs the plugin nor publishes it to JetBrains Marketplace.
+
+The version is uploaded to JetBrains Marketplace outside CI, and Marketplace signs the ZIP it distributes. Once it
+approves the version, the draft gets that signed ZIP in place of the one built by CI (it is the same file that
+<https://metro.stau.me/download/> serves), its SHA-256 goes at the end of the notes, and the draft is published:
+
+```sh
+curl -fsSL -o stau-metro-<version>.zip \
+  "https://plugins.jetbrains.com/plugin/download?pluginId=stau.metro&version=<version>"
+shasum -a 256 stau-metro-<version>.zip
+gh release upload release/<version> stau-metro-<version>.zip --clobber
+gh release edit release/<version> --notes-file <notes with the SHA-256> --draft=false --latest
+```
 
 ### Before a release
 
