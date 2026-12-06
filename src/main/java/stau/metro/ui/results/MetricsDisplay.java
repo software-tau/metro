@@ -1,5 +1,6 @@
 package stau.metro.ui.results;
 
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ModalityState;
 import com.intellij.openapi.application.ReadAction;
@@ -237,6 +238,29 @@ public final class MetricsDisplay {
 
     private MetricTableModel modelOf(MetricLevel level) {
         return (MetricTableModel) tables.get(level).getModel();
+    }
+
+    /// Follows the layouts of the tables while the parent lasts: when a table of another view of the same profile hides
+    /// or shows a column, moves one, changes a width or resets its layout, the table of the same level here shows it too.
+    void followLayouts(@NotNull Disposable parent) {
+        ApplicationManager.getApplication().getMessageBus().connect(parent)
+                .subscribe(TableLayoutListener.TOPIC, (layout, source) -> {
+                    if (ApplicationManager.getApplication().isDispatchThread()) {
+                        layoutChanged(layout, source);
+                    } else {
+                        ApplicationManager.getApplication().invokeLater(() -> layoutChanged(layout, source),
+                                ModalityState.any(), project.getDisposed());
+                    }
+                });
+    }
+
+    // Each level has its own layout: at most one table here shows the one that changed
+    private void layoutChanged(@NotNull MetricTableSpecification layout, @NotNull Object source) {
+        for (ResultsTable table : tables.values()) {
+            if (table.getModel() instanceof MetricTableModel model && model != source && model.usesLayout(layout)) {
+                model.layoutChangedElsewhere();
+            }
+        }
     }
 
     // Works out off the EDT what the tabs show of the state of now, cancelling the update in course, and shows it

@@ -234,6 +234,50 @@ public class MetricTableModelTest extends BasePlatformTestCase {
         assertEquals(List.of("@element", "method.loc", "method.nbd", "method.ncloc", "method.cc"), columns(model));
     }
 
+    // Two tabs of the same profile share the layout: the second one hides and shows by the columns it has
+    public void testAModelOfTheSameLayoutHidesAColumnThatAnotherModelHid() {
+        final MetricTableSpecification shared = new MetricTableSpecification();
+        final MetricTableModel first = new MetricTableModel(methods(), MetricLevel.METHOD, shared, selectedProfile());
+        final MetricTableModel second = new MetricTableModel(methods(), MetricLevel.METHOD, shared, selectedProfile());
+
+        first.setColumnHidden("method.cc", true);
+
+        // The second model still has the column, and says so to the column menu
+        assertTrue(columns(second).contains("method.cc"));
+        assertFalse(second.isColumnHidden("method.cc"));
+        second.setColumnHidden("method.cc", true);
+        assertFalse(columns(second).contains("method.cc"));
+        assertTrue(second.isColumnHidden("method.cc"));
+        assertEquals(List.of("method.cc"), shared.getHiddenColumns());
+
+        second.setColumnHidden("method.cc", false);
+        assertTrue(columns(second).contains("method.cc"));
+        assertEquals(List.of(), shared.getHiddenColumns());
+    }
+
+    public void testAModelTakesTheLayoutAnotherModelChangedAndKeepsItsOwnSort() {
+        final MetricTableSpecification shared = new MetricTableSpecification();
+        final MetricTableModel first = new MetricTableModel(methods(), MetricLevel.METHOD, shared, selectedProfile());
+        final MetricTableModel second = new MetricTableModel(methods(), MetricLevel.METHOD, shared, selectedProfile());
+        second.changeSort(columns(second).indexOf("method.loc"), false);
+        first.changeSort(columns(first).indexOf("method.nbd"), true);
+        assertTrue(second.usesLayout(shared));
+        assertFalse(second.usesLayout(new MetricTableSpecification()));
+
+        first.setColumnHidden("method.cc", true);
+        second.layoutChangedElsewhere();
+
+        assertEquals(List.of("@element", "method.loc", "method.nbd", "method.ncloc"), columns(second));
+        assertTrue(second.isColumnHidden("method.cc"));
+        assertEquals("method.loc", second.getColumnId(second.getSortColumn()));
+        assertFalse(second.isAscending());
+
+        // Its sort column hidden elsewhere, the rows go back to the default order
+        first.setColumnHidden("method.loc", true);
+        second.layoutChangedElsewhere();
+        assertEquals(MetricTableModel.NO_SORT_COLUMN, second.getSortColumn());
+    }
+
     public void testSavedOrderIsKeptAsItIs() {
         final MetricTableSpecification specification = new MetricTableSpecification();
         specification.setColumnOrder(new ArrayList<>(List.of("@element", "method.cc", "method.ncloc", "method.nbd",
