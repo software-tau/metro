@@ -18,7 +18,7 @@ val platformLine = providers.gradleProperty("platformLine").getOrElse("262")
 require(platformLine == "262" || platformLine == "263") { "platformLine must be 262 or 263, not $platformLine" }
 
 group = "stau.metro"
-val baseVersion = "0.1.2"
+val baseVersion = "0.1.3"
 version = baseVersion
 
 repositories {

@@ -8,6 +8,14 @@
 
 ### Fixed
 
+## [0.1.3] - 2026-12-06
+
+### Fixed
+
+- Opening the **Code** menu or the context menu of the Project view no longer reports an "IDE error occurred" that
+  blames Stau Metro: **Calculate Metrics...** reads the selection off the UI thread.
+- In Spanish, the texts of importing and exporting a profile show their accents and quotes ("mÃ©tricas" was shown
+  instead of "métricas").
 - In a comparison, a cell that changed has the background of an added, modified or deleted line over the whole cell.
 - On macOS, **Export Results...** keeps the format of the name typed (`report.sarif` was written as a CSV named
   `report.sarif.csv`), and the save dialog opens in the project directory.
@@ -108,7 +116,8 @@
 - Export of the results to CSV and XML.
 - Help texts for every metric, in English and Spanish.
 
-[Unreleased]: https://github.com/software-tau/metro/compare/release/0.1.2...HEAD
+[Unreleased]: https://github.com/software-tau/metro/compare/release/0.1.3...HEAD
+[0.1.3]: https://github.com/software-tau/metro/compare/release/0.1.2...release/0.1.3
 [0.1.2]: https://github.com/software-tau/metro/compare/release/0.1.1...release/0.1.2
 [0.1.1]: https://github.com/software-tau/metro/compare/release/0.1.0...release/0.1.1
 [0.1.0]: https://github.com/software-tau/metro/commits/release/0.1.0
