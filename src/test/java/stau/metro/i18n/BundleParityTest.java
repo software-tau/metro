@@ -72,6 +72,20 @@ public class BundleParityTest extends BasePlatformTestCase {
         }
     }
 
+    // UTF-8 read again as Latin-1 turns "é" into "Ã©" and "«" into "Â«"; neither "Ã" nor "Â" is a Spanish letter
+    public void testBundlesHaveNoDoubleEncodedText() {
+        final Pattern doubleEncoded = Pattern.compile("[ÃÂ][\\u0080-\\u00BF]");
+        for (String bundle : BUNDLES) {
+            for (String locale : new String[]{null, "es"}) {
+                final Properties properties = BundleFiles.properties(bundle, locale);
+                for (String key : properties.stringPropertyNames()) {
+                    assertFalse(bundle + ": " + key + " has double-encoded text: " + properties.getProperty(key),
+                            doubleEncoded.matcher(properties.getProperty(key)).find());
+                }
+            }
+        }
+    }
+
     public void testConcentrationSummaryUsesSingularForOneElement() {
         StauLocale.withOverride(StauLocale.SPANISH, () -> {
             assertEquals("1 de 200 (0,5%) suma el 50% del total; 3 (1,5%) suman el 80%",
