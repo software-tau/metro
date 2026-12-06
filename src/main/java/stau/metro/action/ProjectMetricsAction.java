@@ -68,9 +68,11 @@ public class ProjectMetricsAction extends BaseAnalysisAction {
         presentation.setDescription(MetroBundle.message("action.StauMetro.CalculateMetrics.description"));
     }
 
+    // The update of BaseAnalysisAction reads the files, the module and the PSI file of the context, which the platform
+    // allows only off the EDT: on the EDT it logs an error that blames the plugin
     @Override
     public @NotNull ActionUpdateThread getActionUpdateThread() {
-        return ActionUpdateThread.EDT;
+        return ActionUpdateThread.BGT;
     }
 
     @Override
