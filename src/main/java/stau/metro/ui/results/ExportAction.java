@@ -16,6 +16,8 @@ import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.vfs.VirtualFileWrapper;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import stau.metro.baseline.Acceptances;
+import stau.metro.baseline.ProjectBaseline;
 import stau.metro.export.CsvOptions;
 import stau.metro.export.ExportContent;
 import stau.metro.export.ExportFormat;
@@ -114,24 +116,29 @@ class ExportAction extends DumbAwareAction {
      * @param profile    a copy of the profile of the results
      * @param snapshot   the run the results are compared with, or null
      * @param onlyWarnings whether the tables show only the rows that exceed a threshold
+     * @param acceptances the acceptances of the project: the Summary, SARIF and SonarQube leave their values out
+     * @param showAccepted whether the tables show the rows whose every warning is accepted
      * @param locator    where the elements of the run are declared, for SARIF and SonarQube, relative to the
      *                   directory of the project
      */
     record Request(@NotNull MetricsRun run, @NotNull MetricsProfile profile, @Nullable MetricsRun snapshot,
                    boolean onlyWarnings, @NotNull ExportFormat format, @NotNull ExportContent content,
-                   @NotNull CsvOptions csvOptions, @NotNull SourceLocator locator) {
+                   @NotNull CsvOptions csvOptions, @NotNull Acceptances acceptances, boolean showAccepted,
+                   @NotNull SourceLocator locator) {
 
         static @NotNull Request of(@NotNull MetricsView view, @NotNull Project project, @NotNull ExportFormat format,
                                    @NotNull ExportContent content, @NotNull CsvOptions csvOptions) {
             final MetricsRun run = view.getCurrentRun();
             return new Request(run, new MetricsProfile(view.getCurrentProfile()), view.getSnapshotRun(),
-                    view.isShowOnlyWarnings(), format, content, csvOptions, PsiSourceLocator.of(project, run));
+                    view.isShowOnlyWarnings(), format, content, csvOptions, ProjectBaseline.acceptancesOf(project),
+                    view.isShowAccepted(), PsiSourceLocator.of(project, run));
         }
 
         /** Picks the rows the tables show, if that is what is asked for, and writes the file */
         void writeTo(@NotNull String fileName) throws IOException {
-            final MetricsRun toExport = content.runToExport(run, profile, snapshot, onlyWarnings);
-            format.exporter(toExport, profile, content, csvOptions, locator).export(fileName);
+            final MetricsRun toExport = content.runToExport(run, profile, snapshot, onlyWarnings,
+                    showAccepted ? Acceptances.NONE : acceptances);
+            format.exporter(toExport, profile, content, csvOptions, acceptances, locator).export(fileName);
         }
     }
 

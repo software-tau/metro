@@ -3,6 +3,7 @@ package stau.metro.export;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import stau.metro.baseline.Acceptances;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
 import stau.metro.hotspots.Crossing;
@@ -39,7 +40,8 @@ import java.util.stream.Collectors;
 /// layout), `run` (project, scope, profile, date, plugin version, which [content][ExportContent] it has and the
 /// metrics that failed or are partial), `metrics` (each metric with its thresholds), `levels` (the elements of each
 /// level with the values and their severity) and `summary` (the hot spots). `levels` is missing from an export of
-/// only the Summary, and `summary` from one of only the rows shown.
+/// only the Summary, and `summary` from one of only the rows shown. The hot spots of `summary` leave out the values
+/// that an acceptance of the project covers, as the Summary does by default.
 public class JsonExporter implements Exporter {
 
     /// The name of the layout, in `format.name`.
@@ -53,6 +55,7 @@ public class JsonExporter implements Exporter {
     private final MetricsRun run;
     private final MetricsProfile profile;
     private final ExportContent content;
+    private final Acceptances acceptances;
 
     /// An export of everything.
     ///
@@ -65,9 +68,18 @@ public class JsonExporter implements Exporter {
     /// @param profile the profile the run was calculated with: its thresholds are written and rate the values
     public JsonExporter(final @NotNull MetricsRun run, final @NotNull MetricsProfile profile,
                         final @NotNull ExportContent content) {
+        this(run, profile, content, Acceptances.NONE);
+    }
+
+    /// @param run         for [ExportContent#SHOWN_ROWS], the run without the rows the tables hide
+    /// @param profile     the profile the run was calculated with: its thresholds are written and rate the values
+    /// @param acceptances the acceptances of the project, whose values the hot spots leave out
+    public JsonExporter(final @NotNull MetricsRun run, final @NotNull MetricsProfile profile,
+                        final @NotNull ExportContent content, final @NotNull Acceptances acceptances) {
         this.run = run;
         this.profile = profile;
         this.content = content;
+        this.acceptances = acceptances;
     }
 
     @Override
@@ -76,7 +88,7 @@ public class JsonExporter implements Exporter {
         final String profileName = Objects.requireNonNull(run.getProfileName());
         final String timestamp = Objects.requireNonNull(run.getTimestamp()).toIsoString();
         final HotSpotReport report = content == ExportContent.ALL || content == ExportContent.SUMMARY
-                ? HotSpotFinder.find(run, null, profile) : null;
+                ? HotSpotFinder.find(run, null, profile, acceptances, false) : null;
         final JsonWriter json = new JsonWriter(writer);
         json.beginObject();
         json.name("format").beginObject(true)
@@ -218,6 +230,7 @@ public class JsonExporter implements Exporter {
         json.name("summary").beginObject();
         json.name("hasThresholds").value(report.hasThresholds());
         json.name("elementCount").value(report.elementCount());
+        json.name("acceptedCount").value(report.acceptedCount());
         json.name("hotSpots").beginArray();
         for (HotSpot hotSpot : report.hotSpots()) {
             json.beginObject();

@@ -8,6 +8,9 @@
 
 ### Fixed
 
+- The SARIF and SonarQube exports and the Summary of the other exports leave out the hot spots accepted in the
+  baseline, in the IDE and in the CI command, so GitHub code scanning no longer opens an alert for each of them.
+
 ## [0.1.3] - 2026-12-06
 
 ### Fixed

@@ -2,6 +2,7 @@ package stau.metro.export;
 
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
+import stau.metro.baseline.Acceptances;
 import stau.metro.core.MetricLevel;
 import stau.metro.hotspots.Crossing;
 import stau.metro.profile.MetricsProfile;
@@ -19,6 +20,11 @@ import java.util.Locale;
 /// each metric that has a result (its stable id, and its English name and summary), and one result for each metric of
 /// each hot spot beyond a threshold, worst first ([HotSpotIssues]): its level (`warning` or `error`), a message with the
 /// value and the threshold, and the file and the lines of the element.
+///
+/// A value that an acceptance of the project covers (the baseline, `.idea/stau-metro-baseline.xml`) is left out, as the
+/// Summary leaves it out: GitHub code scanning ignores the suppressions of a result and would open an alert for it, and
+/// closes as fixed the alert of a value accepted since the last upload. A value worse than the one accepted is a
+/// result.
 ///
 /// The files are relative to the root of the project, through the base `%SRCROOT%`; the log does not say where that
 /// root is on the machine that wrote it. Hot spots that have no file of their own (packages, modules, file types, the
@@ -42,19 +48,31 @@ public class SarifExporter implements Exporter {
 
     private final MetricsRun run;
     private final MetricsProfile profile;
+    private final Acceptances acceptances;
     private final SourceLocator locator;
 
+    /// A log without acceptances: every value beyond a threshold is an open result.
+    ///
     /// @param profile the profile the run was calculated with: its thresholds tell the hot spots
     /// @param locator where the elements of the run are declared
     public SarifExporter(@NotNull MetricsRun run, @NotNull MetricsProfile profile, @NotNull SourceLocator locator) {
+        this(run, profile, Acceptances.NONE, locator);
+    }
+
+    /// @param profile     the profile the run was calculated with: its thresholds tell the hot spots
+    /// @param acceptances the acceptances of the project, whose values are left out
+    /// @param locator     where the elements of the run are declared
+    public SarifExporter(@NotNull MetricsRun run, @NotNull MetricsProfile profile, @NotNull Acceptances acceptances,
+                         @NotNull SourceLocator locator) {
         this.run = run;
         this.profile = profile;
+        this.acceptances = acceptances;
         this.locator = locator;
     }
 
     @Override
     public void export(PrintWriter writer) throws IOException {
-        final HotSpotIssues issues = HotSpotIssues.of(run, profile, locator);
+        final HotSpotIssues issues = HotSpotIssues.of(run, profile, acceptances, locator);
         final JsonWriter json = new JsonWriter(writer);
         json.beginObject();
         json.name("$schema").value(SCHEMA);

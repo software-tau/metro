@@ -3,6 +3,7 @@ package stau.metro.export;
 import com.intellij.openapi.util.text.StringUtil;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
+import stau.metro.baseline.Acceptances;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.run.MetricsRun;
 
@@ -96,18 +97,19 @@ public enum ExportFormat {
     /// @param run        for [ExportContent#SHOWN_ROWS], the run without the rows the tables hide
     /// @param profile    the profile the run was calculated with
     /// @param content    what to write, which the issue formats ignore: they write the hot spots
-    /// @param csvOptions the choices of a CSV export, which the other formats ignore
-    /// @param locator    where the elements of the run are declared, which only the issue formats need
+    /// @param csvOptions  the choices of a CSV export, which the other formats ignore
+    /// @param acceptances the acceptances of the project: the Summary, SARIF and SonarQube leave their values out
+    /// @param locator     where the elements of the run are declared, which only the issue formats need
     public @NotNull Exporter exporter(@NotNull MetricsRun run, @NotNull MetricsProfile profile,
                                       @NotNull ExportContent content, @NotNull CsvOptions csvOptions,
-                                      @NotNull SourceLocator locator) {
+                                      @NotNull Acceptances acceptances, @NotNull SourceLocator locator) {
         return switch (this) {
-            case CSV -> new CSVExporter(run, csvOptions, content, profile);
-            case XML -> new XMLExporter(run, content, profile);
-            case HTML -> new HtmlExporter(run, profile, content);
-            case JSON -> new JsonExporter(run, profile, content);
-            case SARIF -> new SarifExporter(run, profile, locator);
-            case SONAR -> new SonarIssuesExporter(run, profile, locator);
+            case CSV -> new CSVExporter(run, csvOptions, content, profile, acceptances);
+            case XML -> new XMLExporter(run, content, profile, acceptances);
+            case HTML -> new HtmlExporter(run, profile, content, acceptances);
+            case JSON -> new JsonExporter(run, profile, content, acceptances);
+            case SARIF -> new SarifExporter(run, profile, acceptances, locator);
+            case SONAR -> new SonarIssuesExporter(run, profile, acceptances, locator);
         };
     }
 }

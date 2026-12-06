@@ -5,6 +5,9 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import stau.metro.baseline.Acceptance;
+import stau.metro.baseline.Acceptances;
+import stau.metro.metrics.classes.ClassMetrics;
 import stau.metro.metrics.methods.MethodMetrics;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.run.MetricsRun;
@@ -34,10 +37,15 @@ public class SonarIssuesExporterTest extends BasePlatformTestCase {
     private static final Set<String> RANGE_FIELDS = Set.of("startLine", "endLine", "startColumn", "endColumn");
 
     private static String text(MetricsRun run, MetricsProfile profile, SourceLocator locator) {
+        return text(run, profile, Acceptances.NONE, locator);
+    }
+
+    private static String text(MetricsRun run, MetricsProfile profile, Acceptances acceptances,
+                               SourceLocator locator) {
         try {
             final StringWriter out = new StringWriter();
             try (PrintWriter writer = new PrintWriter(out)) {
-                new SonarIssuesExporter(run, profile, locator).export(writer);
+                new SonarIssuesExporter(run, profile, acceptances, locator).export(writer);
             }
             return out.toString();
         } catch (IOException e) {
@@ -141,6 +149,42 @@ public class SonarIssuesExporterTest extends BasePlatformTestCase {
 
         assertEquals(inEnglish, inSpanish);
         assertFalse(inSpanish, inSpanish.contains(spanish(MethodMetrics.CYCLOMATIC_COMPLEXITY::getDisplayName)));
+    }
+
+    private static JsonObject report(Acceptances acceptances) {
+        return JsonParser.parseString(text(SarifExporterTest.sampleRun(), SarifExporterTest.profile(), acceptances,
+                SarifExporterTest.locator())).getAsJsonObject();
+    }
+
+    private static List<String> messages(JsonObject report) {
+        return list(report, "issues").stream()
+                .map(issue -> issue.getAsJsonObject("primaryLocation").get("message").getAsString()).toList();
+    }
+
+    // MTR-117: broken() is accepted at its value and left out; slow(int), accepted at 11 and now 12, is an issue
+    // again, as the Summary shows it; the rule of v(G) is no longer of high severity, as its error is accepted
+    public void testTheValuesAcceptedInTheBaselineAreLeftOut() {
+        final JsonObject report = report(SarifExporterTest.acceptances());
+
+        final List<String> messages = messages(report);
+        assertEquals(messages.toString(), 2, messages.size());
+        assertTrue(messages.toString(), messages.stream().noneMatch(message -> message.startsWith("p.Big.broken()")));
+        assertTrue(messages.toString(), messages.stream().anyMatch(message -> message.startsWith("p.Big.slow(int)")));
+        final JsonObject cyclomatic = list(report, "rules").stream()
+                .filter(rule -> rule.get("id").getAsString().equals("method.cc")).findFirst().orElseThrow();
+        assertEquals("MAJOR", cyclomatic.get("severity").getAsString());
+    }
+
+    // MTR-117: a metric whose every issue is accepted has no rule
+    public void testAMetricWhoseEveryValueIsAcceptedHasNoRule() {
+        final Acceptances acceptances = SarifExporterTest.acceptances().with(List.of(
+                new Acceptance(ClassMetrics.PERCENT_METHODS_JAVADOCED, "p.Big", 0.25, null)));
+
+        final JsonObject report = report(acceptances);
+
+        assertEquals(List.of("method.cc"), list(report, "rules").stream()
+                .map(rule -> rule.get("id").getAsString()).toList());
+        assertEquals(1, messages(report).size());
     }
 
     public void testWithoutPlacesTheReportIsEmpty() {

@@ -1,6 +1,7 @@
 package stau.metro.ui.results;
 
 import junit.framework.TestCase;
+import stau.metro.baseline.Acceptances;
 import stau.metro.export.CsvOptions;
 import stau.metro.export.ExportContent;
 import stau.metro.export.ExportFormat;
@@ -88,17 +89,17 @@ public class ExportActionTest extends TestCase {
         final MetricsProfile profile = new MetricsProfile("p", List.of());
         final SourceLocator none = SourceLocator.NONE;
         for (ExportContent content : ExportContent.values()) {
-            assertTrue(ExportFormat.HTML.exporter(run, profile, content, CsvOptions.DEFAULT, none)
+            assertTrue(ExportFormat.HTML.exporter(run, profile, content, CsvOptions.DEFAULT, Acceptances.NONE, none)
                     instanceof HtmlExporter);
-            assertTrue(ExportFormat.XML.exporter(run, profile, content, CsvOptions.DEFAULT, none)
+            assertTrue(ExportFormat.XML.exporter(run, profile, content, CsvOptions.DEFAULT, Acceptances.NONE, none)
                     instanceof XMLExporter);
-            assertTrue(ExportFormat.JSON.exporter(run, profile, content, CsvOptions.DEFAULT, none)
+            assertTrue(ExportFormat.JSON.exporter(run, profile, content, CsvOptions.DEFAULT, Acceptances.NONE, none)
                     instanceof JsonExporter);
-            assertTrue(ExportFormat.CSV.exporter(run, profile, content, CsvOptions.DEFAULT, none)
+            assertTrue(ExportFormat.CSV.exporter(run, profile, content, CsvOptions.DEFAULT, Acceptances.NONE, none)
                     instanceof CSVExporter);
-            assertTrue(ExportFormat.SARIF.exporter(run, profile, content, CsvOptions.DEFAULT, none)
+            assertTrue(ExportFormat.SARIF.exporter(run, profile, content, CsvOptions.DEFAULT, Acceptances.NONE, none)
                     instanceof SarifExporter);
-            assertTrue(ExportFormat.SONAR.exporter(run, profile, content, CsvOptions.DEFAULT, none)
+            assertTrue(ExportFormat.SONAR.exporter(run, profile, content, CsvOptions.DEFAULT, Acceptances.NONE, none)
                     instanceof SonarIssuesExporter);
         }
     }

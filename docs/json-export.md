@@ -142,7 +142,8 @@ Only in `all` and `summary`.
 | --- | --- |
 | `hasThresholds` | Whether some metric of the run has thresholds. When it is `false` the list of hot spots is empty because nothing can be beyond a threshold, not because the code is fine. |
 | `elementCount` | The number of elements measured, in every level. |
-| `hotSpots` | The elements beyond a threshold, worst first: by severity, then by how far beyond. Each has `level`, `element` (its name, as in `levels`), the worst `severity` (`warning` or `error`) and its `crossings`, worst first. |
+| `acceptedCount` | The number of elements beyond a threshold whose every value beyond one is accepted in the baseline of the project (`.idea/stau-metro-baseline.xml`), and so are not in `hotSpots`. |
+| `hotSpots` | The elements beyond a threshold, worst first: by severity, then by how far beyond. Each has `level`, `element` (its name, as in `levels`), the worst `severity` (`warning` or `error`) and its `crossings`, worst first. As in the Summary, a value accepted in the baseline of the project is left out, and an element left without crossings with it; a value worse than the one accepted is kept. |
 
 A crossing is one metric of the element beyond a threshold: `metric` (its id), `value` (with `nonFinite`, as above),
 `severity`, `side` and `limit` of the threshold it crosses, and `excess`, the distance beyond the limit relative to it:

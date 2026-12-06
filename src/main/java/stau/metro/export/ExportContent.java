@@ -3,6 +3,7 @@ package stau.metro.export;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import stau.metro.baseline.Acceptances;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.run.MetricsRun;
 
@@ -42,7 +43,18 @@ public enum ExportContent {
     /// @param onlyWarnings whether the tables show only the rows that exceed a threshold
     public @NotNull MetricsRun runToExport(@NotNull MetricsRun run, @NotNull MetricsProfile profile,
                                            @Nullable MetricsRun snapshot, boolean onlyWarnings) {
-        return this == SHOWN_ROWS && onlyWarnings ? run.filterRowsWithoutWarnings(profile, snapshot) : run;
+        return runToExport(run, profile, snapshot, onlyWarnings, Acceptances.NONE);
+    }
+
+    /// The run to give the exporter for this content, as the method without acceptances gives it, for tables that also
+    /// hide the rows whose every warning an acceptance covers.
+    ///
+    /// @param hidden the acceptances whose values the tables hide: those of the project, or none while the tables show
+    ///               what is accepted
+    public @NotNull MetricsRun runToExport(@NotNull MetricsRun run, @NotNull MetricsProfile profile,
+                                           @Nullable MetricsRun snapshot, boolean onlyWarnings,
+                                           @NotNull Acceptances hidden) {
+        return this == SHOWN_ROWS && onlyWarnings ? run.filterRowsWithoutWarnings(profile, snapshot, hidden) : run;
     }
 
     /// Whether the export has the tables of the levels.

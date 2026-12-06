@@ -3,7 +3,9 @@ package stau.metro.cli;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import stau.metro.baseline.Acceptances;
 import stau.metro.export.CSVExporter;
+import stau.metro.export.ExportContent;
 import stau.metro.export.HtmlExporter;
 import stau.metro.export.SarifExporter;
 import stau.metro.export.SonarIssuesExporter;
@@ -79,17 +81,19 @@ public enum OutputFormat {
 
     /// Writes the run to the file, through a temporary file beside it, as the export and snapshot actions do.
     ///
-    /// @param profile the profile of the run: its thresholds colour the HTML report and tell the hot spots
-    /// @param locator where the elements of the run are declared, for SARIF and SonarQube
-    public void write(@NotNull MetricsRun run, @NotNull MetricsProfile profile, @NotNull SourceLocator locator,
-                      @NotNull Path file) throws IOException {
+    /// @param profile     the profile of the run: its thresholds colour the HTML report and tell the hot spots
+    /// @param acceptances the acceptances of the project: the Summary of the HTML report, SARIF and SonarQube leave
+    ///                    their values out, as the report of the command does not count them
+    /// @param locator     where the elements of the run are declared, for SARIF and SonarQube
+    public void write(@NotNull MetricsRun run, @NotNull MetricsProfile profile, @NotNull Acceptances acceptances,
+                      @NotNull SourceLocator locator, @NotNull Path file) throws IOException {
         final String fileName = file.toString();
         switch (this) {
             case CSV -> new CSVExporter(run).export(fileName);
             case XML -> new XMLExporter(run).export(fileName);
-            case HTML -> new HtmlExporter(run, profile).export(fileName);
-            case SARIF -> new SarifExporter(run, profile, locator).export(fileName);
-            case SONAR -> new SonarIssuesExporter(run, profile, locator).export(fileName);
+            case HTML -> new HtmlExporter(run, profile, ExportContent.ALL, acceptances).export(fileName);
+            case SARIF -> new SarifExporter(run, profile, acceptances, locator).export(fileName);
+            case SONAR -> new SonarIssuesExporter(run, profile, acceptances, locator).export(fileName);
             case SNAPSHOT -> SnapshotFile.write(run, fileName);
         }
     }

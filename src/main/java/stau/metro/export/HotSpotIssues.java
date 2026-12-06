@@ -3,6 +3,7 @@ package stau.metro.export;
 import com.intellij.openapi.util.text.StringUtil;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
+import stau.metro.baseline.Acceptances;
 import stau.metro.catalog.MetricCatalog;
 import stau.metro.catalog.MetricConcept;
 import stau.metro.core.Aggregation;
@@ -30,6 +31,11 @@ import java.util.Map;
 /// hot spot that goes beyond a threshold, worst first, at the place where the element is declared, and one rule for
 /// each metric that has an issue. The texts are in English whatever the language of the plugin, since the files are
 /// read by tools and shared with people who use other languages.
+///
+/// The acceptances of the project (the baseline, `.idea/stau-metro-baseline.xml`) are applied as the Summary applies
+/// them ([HotSpotFinder]): a value they cover is left out, and a value worse than the one accepted is an issue. Both
+/// formats leave the accepted values out: GitHub code scanning ignores the suppressions of a SARIF result and would
+/// open an alert for each, and SonarQube has no way to mark them.
 ///
 /// A hot spot that the [SourceLocator] does not locate (a package, a module, a file type, the project, or an element
 /// whose file is outside the project) has no issue: both formats place every issue in a file. It is counted in
@@ -79,13 +85,14 @@ final class HotSpotIssues {
         }
     }
 
-    /// The issues of the hot spots of the run, judged with the thresholds of the profile.
+    /// The issues of the hot spots of the run, judged with the thresholds of the profile, without the values that the
+    /// acceptances of the project cover.
     static @NotNull HotSpotIssues of(@NotNull MetricsRun run, @NotNull MetricsProfile profile,
-                                     @NotNull SourceLocator locator) {
+                                     @NotNull Acceptances acceptances, @NotNull SourceLocator locator) {
         final List<Issue> issues = new ArrayList<>();
         final Map<Metric, Severity> worst = new LinkedHashMap<>();
         int unlocated = 0;
-        for (HotSpot hotSpot : HotSpotFinder.find(run, null, profile).hotSpots()) {
+        for (HotSpot hotSpot : HotSpotFinder.find(run, null, profile, acceptances, false).hotSpots()) {
             final SourceLocation location = locator.locate(hotSpot.level(), hotSpot.element());
             if (location == null) {
                 unlocated++;
@@ -114,7 +121,7 @@ final class HotSpotIssues {
         return rules;
     }
 
-    /// The hot spots left out because they have no place in a file.
+    /// The hot spots left out because they have no place in a file; one whose every value is accepted is not counted.
     int unlocated() {
         return unlocated;
     }

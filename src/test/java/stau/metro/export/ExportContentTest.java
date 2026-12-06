@@ -1,6 +1,7 @@
 package stau.metro.export;
 
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import stau.metro.baseline.Acceptances;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
 import stau.metro.metrics.classes.ClassMetrics;
@@ -68,7 +69,8 @@ public class ExportContentTest extends BasePlatformTestCase {
     private static String text(ExportFormat format, ExportContent content, boolean onlyWarnings) {
         final MetricsRun run = sampleRun();
         final MetricsRun toExport = content.runToExport(run, profile(), null, onlyWarnings);
-        return text(format.exporter(toExport, profile(), content, CsvOptions.DEFAULT, SourceLocator.NONE));
+        return text(format.exporter(toExport, profile(), content, CsvOptions.DEFAULT, Acceptances.NONE,
+                SourceLocator.NONE));
     }
 
     // ---- what run the tables show
