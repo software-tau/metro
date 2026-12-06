@@ -1,6 +1,7 @@
 package stau.metro.action;
 
 import com.intellij.analysis.AnalysisScope;
+import com.intellij.openapi.actionSystem.ActionUpdateThread;
 import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.wm.ToolWindowManager;
 import com.intellij.testFramework.PlatformTestUtil;
@@ -119,6 +120,12 @@ public class ProjectMetricsActionTest extends MetricTestCase {
             assertEquals(expected, event.getPresentation().getDescription());
             return null;
         });
+    }
+
+    /// The update of BaseAnalysisAction reads the files, the module and the PSI file of the context; on the EDT the
+    /// platform logs an error for each of them that blames the plugin ("IDE error occurred" when the Code menu opens)
+    public void testTheUpdateRunsOffTheEdtSinceItReadsTheContext() {
+        assertEquals(ActionUpdateThread.BGT, new ProjectMetricsAction().getActionUpdateThread());
     }
 
     /// MTR-111: the platform would put its own "Scope" after the noun of the action, in the language of the IDE
