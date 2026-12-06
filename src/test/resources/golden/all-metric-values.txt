@@ -8025,7 +8025,7 @@ Project	project.modules	project	3.0	1.0
 Project	project.ncloc	project	214.0	1.0
 Project	project.ncloc-product	project	187.0	1.0
 Project	project.ncloc-test	project	24.0	1.0
-Project	project.packages	project	11.0	1.0
+Project	project.packages	project	13.0	1.0
 Project	project.pf	project	15.0	29.0
 Project	project.product-classes	project	47.0	1.0
 Project	project.root-classes	project	34.0	1.0
