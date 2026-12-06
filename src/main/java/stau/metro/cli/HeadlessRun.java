@@ -33,6 +33,7 @@ import stau.metro.i18n.MetroBundle;
 import stau.metro.i18n.NumberTexts;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.profile.MetricsProfileRepository;
+import stau.metro.profile.ProjectProfiles;
 import stau.metro.run.ElementNames;
 import stau.metro.run.MetricsRun;
 import stau.metro.run.MetricsRunner;
@@ -51,6 +52,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /// The headless command as a whole, over the given output and error streams: it reads the arguments, opens the project,
@@ -130,26 +132,22 @@ public final class HeadlessRun {
         }
         // What can fail without the project is checked before opening it, which takes long
         final MetricsRun baseline = options.baseline() == null ? null : readBaseline(path(options.baseline()));
-        final AtomicReference<MetricsProfile> profileRef = new AtomicReference<>();
-        final AtomicReference<List<Metric>> metricsRef = new AtomicReference<>();
-        inEdt(() -> {
-            final MetricsProfile profile =
-                    ProfileArgument.resolve(options.profile(), MetricsProfileRepository.getInstance());
-            profileRef.set(profile);
-            // read where profiles are edited, as Calculate Metrics reads them
-            metricsRef.set(MetricsRunner.enabledMetrics(profile));
-        });
-        final MetricsProfile profile = profileRef.get();
-        final List<Metric> metrics = metricsRef.get();
-        if (metrics.isEmpty()) {
-            throw new CommandException(MetroBundle.message("profile.has.no.enabled.metrics", profile.getName()));
-        }
+        // A name may be that of a project profile, which is known once the project is open: without their file the
+        // project has none
+        final boolean withProjectProfiles = Files.isRegularFile(
+                directory.resolve(Project.DIRECTORY_STORE_FOLDER).resolve(ProjectProfiles.FILE_NAME));
+        final Profile early = profile(() -> ProfileArgument.beforeOpening(options.profile(),
+                MetricsProfileRepository.getInstance(), withProjectProfiles));
         final ProgressIndicator indicator = new ConsoleProgress(err);
         return ProgressManager.getInstance().runProcess(() -> {
             err.println(MetroBundle.message("cli.progress.opening", directory));
             final Project project = HeadlessProject.open(directory, err, indicator);
             try {
-                return measure(project, directory, options, profile, metrics, baseline);
+                final Profile profile = early != null ? early
+                        : Objects.requireNonNull(profile(() -> ProfileArgument.resolve(options.profile(),
+                        MetricsProfileRepository.getInstance(),
+                        ProjectProfiles.isAvailable(project) ? ProjectProfiles.getInstance(project) : null)));
+                return measure(project, directory, options, profile.profile(), profile.metrics(), baseline);
             } finally {
                 HeadlessProject.close(project);
             }
@@ -201,6 +199,27 @@ public final class HeadlessRun {
         final ExitCode exitCode = written ? verdict.exitCode() : ExitCode.ERROR;
         out.println(result(exitCode));
         return exitCode;
+    }
+
+    /// A profile with its enabled metrics, read where profiles are edited, as Calculate Metrics reads them.
+    private record Profile(@NotNull MetricsProfile profile, @NotNull List<Metric> metrics) {
+    }
+
+    /// The profile that the resolution gives in the EDT, with its enabled metrics; `null` if it gives none.
+    ///
+    /// @throws CommandException if the profile has no enabled metric
+    private static @Nullable Profile profile(@NotNull Supplier<MetricsProfile> resolution) {
+        final AtomicReference<Profile> profileRef = new AtomicReference<>();
+        inEdt(() -> {
+            final MetricsProfile profile = resolution.get();
+            profileRef.set(profile == null ? null : new Profile(profile, MetricsRunner.enabledMetrics(profile)));
+        });
+        final Profile profile = profileRef.get();
+        if (profile != null && profile.metrics().isEmpty()) {
+            throw new CommandException(MetroBundle.message("profile.has.no.enabled.metrics",
+                    profile.profile().getName()));
+        }
+        return profile;
     }
 
     // The scope the option names, in the project

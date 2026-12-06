@@ -10,6 +10,8 @@
 
 - The SARIF and SonarQube exports and the Summary of the other exports leave out the hot spots accepted in the
   baseline, in the IDE and in the CI command, so GitHub code scanning no longer opens an alert for each of them.
+- The CI command finds a project profile of `.idea/stau-metro-profiles.xml` by its name (`--profile Team`), before
+  an IDE profile of the same name.
 
 ## [0.1.3] - 2026-12-06
 
