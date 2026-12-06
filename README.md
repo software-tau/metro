@@ -324,6 +324,15 @@ jobs:
 `./gradlew verifyPlugin` checks the plugin against the latest IntelliJ IDEA and the latest Android Studio of each
 platform line from 2026.2 on (it downloads them).
 
+The plugin declares no `until-build`, so JetBrains Marketplace offers it to every later IDE. To learn that the next
+line breaks it before that happens, the workflow `Next EAP` (`.github/workflows/next-eap.yml`) runs every Monday and
+on demand (`workflow_dispatch`) `./gradlew verifyPlugin -PverifyNextEap=true`, which checks the plugin against the
+latest early access or release candidate build of IntelliJ IDEA only. A failed scheduled run is how a break is
+announced: GitHub emails the failure to the person who last changed the schedule of the workflow, and disables the
+schedule after 60 days without activity in the repository. The alternative of fixing `until-build` to the last
+verified line would make Marketplace stop offering the plugin to untested IDEs, at the cost of an update of the
+plugin per line; it is not used.
+
 Continuous integration (GitHub Actions) runs `./gradlew buildPlugin test verifyPlugin -PplatformLine=<line>` for 262
 and 263 on every push to `main` and on every pull request, so a pull request shows one check per line, and uploads
 the plugin ZIPs (and, if a run fails, the test and verification reports) as artifacts. Pushing a tag `release/<version>`

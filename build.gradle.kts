@@ -17,6 +17,10 @@ plugins {
 val platformLine = providers.gradleProperty("platformLine").getOrElse("262")
 require(platformLine == "262" || platformLine == "263") { "platformLine must be 262 or 263, not $platformLine" }
 
+// -PverifyNextEap=true makes verifyPlugin check only the latest early access build of IntelliJ IDEA, for the scheduled
+// workflow; the default is the fixed list of released IDEs
+val verifyNextEap = providers.gradleProperty("verifyNextEap").map(String::toBoolean).getOrElse(false)
+
 group = "stau.metro"
 val baseVersion = "0.1.3"
 version = baseVersion
@@ -134,13 +138,22 @@ intellijPlatform {
             VerifyPluginTask.FailureLevel.NOT_DYNAMIC,
         )
         ides {
-            // The latest IntelliJ IDEA of each line from 2026.2 on
-            recommended()
-            // The latest Android Studio of each line from 2026.2 on, which has no charts module: the plugin must load
-            // there without its charts
-            select {
-                types = listOf(IntelliJPlatformType.AndroidStudio)
-                channels = listOf(ProductRelease.Channel.RELEASE, ProductRelease.Channel.PATCH)
+            if (verifyNextEap) {
+                // The scheduled check (see the README): only the latest early access or release candidate build of
+                // IntelliJ IDEA, which is the one the Marketplace would offer the plugin to next
+                latest {
+                    types = listOf(IntelliJPlatformType.IntellijIdea)
+                    channels = listOf(ProductRelease.Channel.EAP, ProductRelease.Channel.RC)
+                }
+            } else {
+                // The latest IntelliJ IDEA of each line from 2026.2 on
+                recommended()
+                // The latest Android Studio of each line from 2026.2 on, which has no charts module: the plugin must
+                // load there without its charts
+                select {
+                    types = listOf(IntelliJPlatformType.AndroidStudio)
+                    channels = listOf(ProductRelease.Channel.RELEASE, ProductRelease.Channel.PATCH)
+                }
             }
         }
     }
