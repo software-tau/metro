@@ -1,9 +1,13 @@
 package stau.metro.metrics.kotlin;
 
+import com.intellij.openapi.diagnostic.Logger;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.kotlin.analysis.api.session.AnalyzeKt;
 import org.jetbrains.kotlin.psi.KtNamedFunction;
 import org.jetbrains.kotlin.psi.KtWhenExpression;
+
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Predicate;
 
 /// The only questions of types that the Kotlin metrics ask, through the Analysis API. Everything else is read from the
 /// tree, or resolved by [KotlinTargets].
@@ -12,6 +16,13 @@ import org.jetbrains.kotlin.psi.KtWhenExpression;
 /// `IllegalStateException`. A run of the plugin computes in a background thread; were it called on the EDT, the
 /// exception would drop the metric for that file and mark the run partial, rather than give a wrong value.
 final class KotlinTypes {
+
+    private static final Logger LOG = Logger.getInstance(KotlinTypes.class);
+
+    // the compiler's answer to whether a `when` is exhaustive; the tests replace it ([#replaceCompilerRule])
+    private static volatile Predicate<KtWhenExpression> compilerRule = KotlinTypes::hasNoMissingCases;
+    // set once the compiler's answer failed to link: from then on the rule of the cases answers
+    private static final AtomicBoolean compilerRuleUnavailable = new AtomicBoolean();
 
     private KotlinTypes() {
     }
@@ -25,7 +36,38 @@ final class KotlinTypes {
     /// Whether the entries of the `when` cover every value of its subject, as the compiler sees it: a `when` over an
     /// `enum`, a sealed type or a `Boolean` with a branch for each, or one with an `else`; not a `when` over an `Int`
     /// or a `String` without `else`.
+    ///
+    /// The compiler's answer (`computeMissingCases`) is an API of the Kotlin plugin without a promise of
+    /// compatibility. If a version of the plugin changes it so that the call no longer links (a `LinkageError` such
+    /// as `NoSuchMethodError`), the failure is logged once and, for the rest of the session, the rule of the cases
+    /// answers ([KotlinWhenCases#coverEveryValue]), which reads the tree and resolves the names of the entries.
     static boolean isExhaustive(@NotNull KtWhenExpression expression) {
+        if (!compilerRuleUnavailable.get()) {
+            try {
+                return compilerRule.test(expression);
+            } catch (LinkageError error) {
+                if (compilerRuleUnavailable.compareAndSet(false, true)) {
+                    LOG.warn("The Kotlin plugin does not answer whether a when is exhaustive as expected; "
+                            + "Stau Metro decides it from the cases of the when from now on", error);
+                }
+            }
+        }
+        return KotlinWhenCases.coverEveryValue(expression);
+    }
+
+    private static boolean hasNoMissingCases(KtWhenExpression expression) {
         return AnalyzeKt.analyze(expression, session -> session.computeMissingCases(expression).isEmpty());
+    }
+
+    /// For the tests: answers whether a `when` is exhaustive with `rule` in place of the compiler's answer, as if
+    /// that had never failed, until the returned action runs, which puts both back.
+    static @NotNull Runnable replaceCompilerRule(@NotNull Predicate<KtWhenExpression> rule) {
+        final Predicate<KtWhenExpression> saved = compilerRule;
+        final boolean savedUnavailable = compilerRuleUnavailable.getAndSet(false);
+        compilerRule = rule;
+        return () -> {
+            compilerRule = saved;
+            compilerRuleUnavailable.set(savedUnavailable);
+        };
     }
 }
