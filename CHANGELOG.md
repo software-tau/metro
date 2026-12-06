@@ -16,6 +16,9 @@
   an IDE profile of the same name.
 - A run that measures no Java or Kotlin file, as **Only files changed since** a branch when only a `README.md` changed,
   opens no empty tab and stays out of the history, and the CI command ends with exit code 3 for it.
+- A run with **Include test sources** unchecked is no longer of the same scope as one with the test sources: its
+  name says "without test sources", **Compare with Previous Run** and **Evolution...** do not mix the two, and the CI
+  command warns when its `--baseline` is a snapshot without them, whose test methods all count as new.
 
 ## [0.1.3] - 2026-12-06
 

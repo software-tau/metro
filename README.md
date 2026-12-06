@@ -61,7 +61,8 @@ The user help, in English and Spanish, is at [metro.stau.me](https://metro.stau.
 - A history of the runs of each project, kept in the system directory of the IDE and not in the project (20 runs by
   default, set in **Settings | Tools | Stau Metro**): **Compare with Previous Run** compares the results with the
   latest earlier run of the same scope and profile, and **Evolution...** in the menu of a metric column charts its
-  total, its mean or the value of the selected row over those runs (IntelliJ IDEA only).
+  total, its mean or the value of the selected row over those runs (IntelliJ IDEA only). A scope measured with
+  **Include test sources** unchecked is another scope, whose name says "without test sources".
 - Export of the results to CSV, XML, JSON and a self-contained HTML report, all of them of everything, of only the
   rows the tables show (with the filter on, only those that exceed a threshold) or of only the Summary. The JSON is
   meant for scripts: stable metric identifiers, plain numbers, the thresholds applied and the severity of each value,
@@ -176,7 +177,9 @@ that goes beyond a higher threshold than it did there (from within the threshold
 warning too, with `--fail-on-warnings`) fails with 2. Both runs are judged with the thresholds of the profile of this
 run, elements are matched by their qualified names (a renamed or moved element is a new one), and a metric that the
 baseline has no values of is not compared; the command says which. Write the baseline with `--output baseline.met` on
-the main branch, or with **Save Snapshot...** in the results of the IDE.
+the main branch, or with **Save Snapshot...** in the results of the IDE. The command measures the test sources too, so
+it warns of a snapshot of another scope or project, and of one saved in the IDE with **Include test sources**
+unchecked, whose test methods would all be new.
 
 The command also reads the accepted hot spots of the project, `.idea/stau-metro-baseline.xml` (written by **Accept...**
 and **Create Baseline from This Run** in the IDE), with or without `--baseline`: a value covered by an acceptance does

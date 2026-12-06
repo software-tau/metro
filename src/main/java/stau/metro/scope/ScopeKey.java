@@ -45,7 +45,16 @@ import java.util.Set;
 /// The name of a named scope is the one its user gave it, except for the scopes the IDE comes with, whose name is
 /// translated: their key follows the language, and a comparison involving it is no better than one by name. A
 /// path outside the project is its URL. The paths are those of the virtual file system, with `/` as the separator.
+///
+/// A scope that leaves out the test sources (**Include test sources** unchecked in the dialog of the scope) has
+/// [#WITHOUT_TESTS] after its key, as `project;no-tests`, and so does the scope a scope of changed files is within,
+/// as `changed:main:module:app;no-tests`: its runs measure other files than those of the same scope with the test
+/// sources. The scope that includes them, which is what the dialog does unless told otherwise and what the CI
+/// command always does, has no suffix, so its key is the one it had before the suffix existed.
 public final class ScopeKey {
+
+    /// What the key of a scope that leaves out the test sources ends with.
+    private static final @NonNls String WITHOUT_TESTS = ";no-tests";
 
     // AnalysisScope.PACKAGE is protected
     private static final int PACKAGE = 5;
@@ -66,6 +75,12 @@ public final class ScopeKey {
             final String inner = within == null ? "project" : keyOf(within);
             return inner == null ? null : "changed:" + changed.getReference() + ":" + inner;
         }
+        final String key = kindKeyOf(scope);
+        return key == null || scope.isIncludeTestSource() ? key : key + WITHOUT_TESTS;
+    }
+
+    @SuppressWarnings("HardCodedStringLiteral")
+    private static @Nullable String kindKeyOf(AnalysisScope scope) {
         final Module module = scope.getModule();
         return switch (scope.getScopeType()) {
             case AnalysisScope.PROJECT -> "project";
