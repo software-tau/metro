@@ -55,7 +55,7 @@ public final class MetricsView {
     private final MetricsDisplay display;
     private final JPanel panel = new JPanel(new BorderLayout());
     private @Nullable Content content = null;
-    // Lives as long as the tab; the subscription to the changes of the profile ends with it
+    // Lives as long as the tab; the subscriptions to the changes of the profile and of its layouts end with it
     private @Nullable Disposable lifetime = null;
     private boolean released = true;
     private MetricsRun currentRun = null;
@@ -302,6 +302,7 @@ public final class MetricsView {
         Disposer.register(newLifetime, () -> released = true);
         subscribeToProfileChanges(newLifetime);
         subscribeToBaselineChanges(newLifetime);
+        display.followLayouts(newLifetime);
         return newLifetime;
     }
 

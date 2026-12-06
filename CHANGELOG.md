@@ -35,6 +35,9 @@
 - The total, average and maximum cognitive complexity of a package, module or project no longer fail with an IDE
   error when a field initializer holds a very long chain of calls.
 - The transitive dependency and dependent counts take far less memory on large projects, which could run out of it.
+- With two results tabs of the same profile, hiding or showing a column, moving it, changing its width or
+  **Reset Layout** in one tab does the same in the other, and **Hide Column** and the **Columns** menu of each tab
+  match the columns it shows (after hiding a column in one tab, **Hide Column** did nothing in the other).
 
 ## [0.1.3] - 2026-12-06
 

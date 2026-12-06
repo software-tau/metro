@@ -24,7 +24,8 @@ import java.util.Map;
 
 /**
  * The columns a results table shows, in which order and how wide, and how that is saved.
- * {@link #rebuilt} runs after every rebuild of the table's columns.
+ * {@link #rebuilt} runs after every rebuild of the table's columns. A change of the order or the widths is saved in the
+ * layout of the profile and told to its other views ({@link TableLayoutListener}).
  */
 final class TableColumnLayout implements TableColumnModelListener, PropertyChangeListener {
 
@@ -94,7 +95,13 @@ final class TableColumnLayout implements TableColumnModelListener, PropertyChang
         final ColumnOrder.Layout layout = ColumnOrder.merge(specification.getColumnOrder(),
                 specification.getColumnWidths(), shown, shownWidths, model::isKnownColumn,
                 JBUI.scale(METRIC_WIDTH));
+        if (layout.order().equals(specification.getColumnOrder())
+                && layout.widths().equals(specification.getColumnWidths())) {
+            // Nothing changed: the views of the profile already show it, and telling them would make them save again
+            return;
+        }
         specification.setColumns(layout.order(), layout.widths());
+        MetricTableModel.publishLayoutChange(specification, model);
     }
 
     private List<String> shownIds() {

@@ -1,5 +1,6 @@
 package stau.metro.ui.results;
 
+import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.text.StringUtil;
 import org.jetbrains.annotations.NonNls;
@@ -40,6 +41,10 @@ import java.util.function.Predicate;
 /// the saved layout hides are not columns of the model; they stay in [#getMetricInstances()], for the column selector
 /// and the thresholds, and in the order and the sort the rows have.
 ///
+/// The saved layout is that of the profile, shared by every view of it. The model knows which columns it hides by the
+/// columns it has, not by the saved layout, which another view may have changed; when it changes the layout it tells
+/// the others on [TableLayoutListener#TOPIC], and they take it with [#layoutChangedElsewhere()].
+///
 /// A name filter ([#setNameFilter]) keeps only the rows whose element text matches it, in the order the rows are in. It
 /// is a view of the rows: the Total and the Average, and the results, are those of the whole run, as with "only
 /// warnings".
@@ -75,6 +80,8 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
     private String nameFilter = "";
     // The metrics of the results that the profile has, in the order of the columns, whether they are shown or not
     private List<MetricInstance> available = List.of();
+    // The ids of the metrics above whose column the model does not have, as the layout hid them when it was last read
+    private Set<String> hiddenIds = Set.of();
     private ElementIcons icons;
     private @Nullable ElementIcons snapshotIcons = null;
     private int sortColumn = NO_SORT_COLUMN;
@@ -222,9 +229,9 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         rows = matching;
     }
 
-    /// @return whether the metric column of an id is hidden by the layout of the table
+    /// @return whether the model has no column for the metric of an id, one of the results, because the layout hides it
     boolean isColumnHidden(@NotNull String id) {
-        return tableSpecification.getHiddenColumns().contains(id);
+        return hiddenIds.contains(id);
     }
 
     /// Hides or shows the column of a metric and saves it in the layout of the table. The element column is always
@@ -234,14 +241,16 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         if (ELEMENT_ID.equals(id) || isColumnHidden(id) == hidden) {
             return;
         }
+        // The saved layout may already say so, changed by another view: it is changed only where it does not
         final List<String> hiddenColumns = new ArrayList<>(tableSpecification.getHiddenColumns());
-        if (hidden) {
+        if (hidden && !hiddenColumns.contains(id)) {
             hiddenColumns.add(id);
-        } else {
-            hiddenColumns.remove(id);
+        } else if (!hidden) {
+            hiddenColumns.removeIf(id::equals);
         }
         tableSpecification.setHiddenColumns(hiddenColumns);
         columnsChanged();
+        publishLayoutChange(tableSpecification, this);
     }
 
     /// Forgets what the layout of the table saves: the sort, the order and the widths of the columns, and the hidden
@@ -249,6 +258,35 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
     void resetLayout() {
         tableSpecification.reset();
         columnsChanged();
+        publishLayoutChange(tableSpecification, this);
+    }
+
+    /// @return whether the model shows the layout, the one of its level for its profile
+    boolean usesLayout(@NotNull MetricTableSpecification layout) {
+        return tableSpecification == layout;
+    }
+
+    /// Another view changed the layout the model shows: the table gets its columns again, which it hides, in which
+    /// order and how wide. The rows keep the sort the table has, unless it was by a column that is now hidden; they
+    /// go back to the default order then.
+    void layoutChangedElsewhere() {
+        final Sort before = currentSort();
+        rebuildColumns();
+        final int column = before.columnId() == null ? -1 : columnIds.indexOf(before.columnId());
+        sortColumn = column >= 0 ? column : NO_SORT_COLUMN;
+        ascending = column < 0 || before.ascending();
+        if (!currentSort().equals(before)) {
+            sortRows();
+        }
+        fireTableStructureChanged();
+    }
+
+    /// Tells the views of the same profile that a table changed its layout, so that they show it too.
+    ///
+    /// @param source the model of the table that changed it, which already shows it
+    static void publishLayoutChange(@NotNull MetricTableSpecification layout, @NotNull MetricTableModel source) {
+        ApplicationManager.getApplication().getMessageBus().syncPublisher(TableLayoutListener.TOPIC)
+                .layoutChanged(layout, source);
     }
 
     // The saved layout changed: the table gets its columns again, and the rows are sorted again if the sort changed
@@ -552,6 +590,7 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         final List<String> shown = new ArrayList<>(everyColumn.size());
         final List<@Nullable MetricInstance> shownInstances = new ArrayList<>(everyColumn.size());
         final List<MetricInstance> every = new ArrayList<>(everyColumn.size());
+        final Set<String> hiddenNow = new HashSet<>();
         for (String id : everyColumn) {
             final MetricInstance instance = byId.get(id);
             if (instance != null) {
@@ -560,11 +599,14 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
             if (instance == null || !hidden.contains(id)) {
                 shown.add(id);
                 shownInstances.add(instance);
+            } else {
+                hiddenNow.add(id);
             }
         }
         columnIds = shown;
         instances = shownInstances;
         available = every;
+        hiddenIds = hiddenNow;
         resolveSort();
     }
 
