@@ -14,7 +14,9 @@ Thanks for your interest. Requirements and build commands are in the README, sec
 - A commit message is one sentence saying what is now done.
 - Keep the MetricsReloaded attribution in `NOTICE` and `LICENSE`; never remove it.
 - The repository is public: no internal links, credentials or machine-specific paths.
-- Add an entry under Unreleased in `CHANGELOG.md` for user-visible changes.
+- Add an entry under Unreleased in `CHANGELOG.md` for user-visible changes. The changelog is read by users: say
+  what changed in one or two lines, without implementation details, and fold small fixes into a "Minor UI fixes" or
+  "Other minor fixes" entry.
 - Plans go in `docs/plans/` as `YYYY-MM-DD-topic.md`.
 
 ## Testing without Kotlin
