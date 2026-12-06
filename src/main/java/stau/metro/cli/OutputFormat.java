@@ -82,8 +82,8 @@ public enum OutputFormat {
     /// Writes the run to the file, through a temporary file beside it, as the export and snapshot actions do.
     ///
     /// @param profile     the profile of the run: its thresholds colour the HTML report and tell the hot spots
-    /// @param acceptances the acceptances of the project: the Summary of the HTML report and SonarQube leave their
-    ///                    values out, and SARIF suppresses them, as the report of the command does not count them
+    /// @param acceptances the acceptances of the project: the Summary of the HTML report, SARIF and SonarQube leave
+    ///                    their values out, as the report of the command does not count them
     /// @param locator     where the elements of the run are declared, for SARIF and SonarQube
     public void write(@NotNull MetricsRun run, @NotNull MetricsProfile profile, @NotNull Acceptances acceptances,
                       @NotNull SourceLocator locator, @NotNull Path file) throws IOException {

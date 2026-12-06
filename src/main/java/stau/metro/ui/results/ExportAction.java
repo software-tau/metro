@@ -116,8 +116,7 @@ class ExportAction extends DumbAwareAction {
      * @param profile    a copy of the profile of the results
      * @param snapshot   the run the results are compared with, or null
      * @param onlyWarnings whether the tables show only the rows that exceed a threshold
-     * @param acceptances the acceptances of the project: the Summary leaves their values out, as SonarQube does, and
-     *                   SARIF suppresses them
+     * @param acceptances the acceptances of the project: the Summary, SARIF and SonarQube leave their values out
      * @param showAccepted whether the tables show the rows whose every warning is accepted
      * @param locator    where the elements of the run are declared, for SARIF and SonarQube, relative to the
      *                   directory of the project

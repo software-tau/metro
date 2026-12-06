@@ -56,7 +56,7 @@ public class SonarIssuesExporter implements Exporter {
 
     @Override
     public void export(PrintWriter writer) throws IOException {
-        final HotSpotIssues issues = HotSpotIssues.of(run, profile, acceptances, false, locator);
+        final HotSpotIssues issues = HotSpotIssues.of(run, profile, acceptances, locator);
         final JsonWriter json = new JsonWriter(writer);
         json.beginObject();
         json.name("rules").beginArray();

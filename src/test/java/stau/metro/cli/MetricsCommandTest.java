@@ -1,7 +1,6 @@
 package stau.metro.cli;
 
 import com.google.gson.JsonArray;
-import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.intellij.openapi.application.ApplicationManager;
@@ -189,8 +188,8 @@ public class MetricsCommandTest extends BasePlatformTestCase {
         assertTrue(worse.out(), worse.out().contains("knot"));
     }
 
-    // MTR-117: SARIF suppresses the value the baseline of the project accepts and SonarQube leaves it out; a value
-    // worse than the one accepted is an open result and an issue
+    // MTR-117: SARIF and SonarQube leave out the value the baseline of the project accepts; a value worse than the one
+    // accepted is a result and an issue
     public void testTheIssuesFollowTheAcceptancesOfTheProject() throws IOException {
         Files.writeString(project.resolve("app/src/demo/app/Tangled.java"), TANGLED);
         Files.writeString(project.resolve(".idea/stau-metro-baseline.xml"), """
@@ -212,20 +211,11 @@ public class MetricsCommandTest extends BasePlatformTestCase {
         final JsonObject sarif = JsonParser.parseString(Files.readString(out.resolve("metrics.sarif")))
                 .getAsJsonObject();
         final JsonArray results = sarif.getAsJsonArray("runs").get(0).getAsJsonObject().getAsJsonArray("results");
-        assertEquals(results.toString(), 2, results.size());
-        for (JsonElement element : results) {
-            final JsonObject sarifResult = element.getAsJsonObject();
-            final String message = sarifResult.getAsJsonObject("message").get("text").getAsString();
-            if (message.startsWith("demo.app.Branchy.grade(int): ")) {
-                final JsonObject suppression = sarifResult.getAsJsonArray("suppressions").get(0).getAsJsonObject();
-                assertEquals("external", suppression.get("kind").getAsString());
-                assertEquals("accepted", suppression.get("status").getAsString());
-                assertEquals("Known", suppression.get("justification").getAsString());
-            } else {
-                assertTrue(message, message.startsWith("demo.app.Tangled.knot(int, int): "));
-                assertFalse(sarifResult.toString(), sarifResult.has("suppressions"));
-            }
-        }
+        assertEquals(results.toString(), 1, results.size());
+        final JsonObject sarifResult = results.get(0).getAsJsonObject();
+        final String text = sarifResult.getAsJsonObject("message").get("text").getAsString();
+        assertTrue(text, text.startsWith("demo.app.Tangled.knot(int, int): "));
+        assertFalse(sarifResult.toString(), sarifResult.has("suppressions"));
 
         final JsonObject sonar = JsonParser.parseString(Files.readString(out.resolve("metrics.sonar.json")))
                 .getAsJsonObject();

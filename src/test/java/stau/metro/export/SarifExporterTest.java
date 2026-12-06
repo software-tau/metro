@@ -139,43 +139,26 @@ public class SarifExporterTest extends BasePlatformTestCase {
         throw new AssertionError("No result for " + element);
     }
 
-    // MTR-117: an accepted value is a result all the same, suppressed outside the code, with the reason of its
-    // acceptance; its rule, level and fingerprint do not change, so a reader takes it for the same result
-    public void testAnAcceptedValueIsASuppressedResult() {
+    // MTR-117: an accepted value is left out, as the Summary leaves it out: GitHub code scanning ignores suppressions
+    // and would open an alert for it
+    public void testAnAcceptedValueIsLeftOut() {
         final JsonObject log = logWithAcceptances();
         SarifChecks.assertValid(log);
 
-        assertEquals(3, results(log).size());
-        final JsonObject broken = resultOf(log, "p.Big.broken()");
-        final JsonArray suppressions = broken.getAsJsonArray("suppressions");
-        assertEquals(1, suppressions.size());
-        final JsonObject suppression = suppressions.get(0).getAsJsonObject();
-        assertEquals("external", suppression.get("kind").getAsString());
-        assertEquals("accepted", suppression.get("status").getAsString());
-        assertEquals("Generated parser", suppression.get("justification").getAsString());
-        assertEquals("error", broken.get("level").getAsString());
-        assertEquals(resultOf(log(), "p.Big.broken()").get("partialFingerprints"), broken.get("partialFingerprints"));
+        assertEquals(2, results(log).size());
+        for (JsonObject result : results(log)) {
+            final String text = result.getAsJsonObject("message").get("text").getAsString();
+            assertFalse(text, text.startsWith("p.Big.broken(): "));
+            assertFalse(result.toString(), result.has("suppressions"));
+        }
     }
 
-    // MTR-117: a value beyond the one accepted is open again, as the Summary shows it; so is one never accepted
-    public void testAValueWorseThanTheAcceptedOneIsNotSuppressed() {
+    // MTR-117: a value beyond the one accepted is a result again, as the Summary shows it; so is one never accepted
+    public void testAValueWorseThanTheAcceptedOneIsAResult() {
         final JsonObject log = logWithAcceptances();
 
-        assertFalse(resultOf(log, "p.Big.slow(int)").has("suppressions"));
-        assertFalse(resultOf(log, "p.Big").has("suppressions"));
-    }
-
-    // MTR-117: an acceptance without a reason has no justification
-    public void testASuppressionWithoutAReasonHasNoJustification() {
-        final Acceptances acceptances =
-                Acceptances.of(List.of(new Acceptance(CYCLOMATIC, "p.Big.broken()", 31, null)));
-        final JsonObject log = JsonParser.parseString(text(sampleRun(), profile(), acceptances, locator()))
-                .getAsJsonObject();
-
-        final JsonObject suppression = resultOf(log, "p.Big.broken()").getAsJsonArray("suppressions").get(0)
-                .getAsJsonObject();
-        assertEquals("external", suppression.get("kind").getAsString());
-        assertFalse(suppression.toString(), suppression.has("justification"));
+        assertEquals(resultOf(log(), "p.Big.slow(int)"), resultOf(log, "p.Big.slow(int)"));
+        assertEquals(resultOf(log(), "p.Big"), resultOf(log, "p.Big"));
     }
 
     // MTR-117: a hot spot without a file whose every value is accepted is not counted as left out

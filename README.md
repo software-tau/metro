@@ -176,10 +176,9 @@ the main branch, or with **Save Snapshot...** in the results of the IDE.
 The command also reads the accepted hot spots of the project, `.idea/stau-metro-baseline.xml` (written by **Accept...**
 and **Create Baseline from This Run** in the IDE), with or without `--baseline`: a value covered by an acceptance does
 not fail and is not counted as a hot spot, and the report says how many values were accepted. A value worse than the one
-accepted is judged as any other. The outputs follow the acceptances too: the SARIF log marks the accepted values as
-suppressed results, the SonarQube issues leave them out, and so does the Summary of the HTML report. Unlike a
-`--baseline` snapshot, which travels with the CI job, the file is part of the project and is reviewed in its pull
-requests.
+accepted is judged as any other. The outputs follow the acceptances too: the SARIF log, the SonarQube issues and the
+Summary of the HTML report leave the accepted values out. Unlike a `--baseline` snapshot, which travels with the CI
+job, the file is part of the project and is reviewed in its pull requests.
 
 The command prints the scope, the profile, the global line of the Summary, the failing values worst first (at most 50)
 and the files written to the standard output; the progress, the warnings of the baseline and the metrics that failed
@@ -267,8 +266,8 @@ With `--output <file>.sarif` the command writes the hot spots as a SARIF log, wh
 and as annotations of the pull requests. Each metric beyond a threshold is an alert, an error or a warning, at the lines
 of its method, class or interface; the rule is the metric (`method.cc`), with its name and summary in English. The paths
 are relative to the project directory, so measure the repository root (`$GITHUB_WORKSPACE`). The hot spots of packages,
-modules and the project have no file and are left out. A value accepted in `.idea/stau-metro-baseline.xml` is a result
-with a suppression of kind `external` (see [docs/issues-export.md](docs/issues-export.md#accepted-hot-spots)). To upload
+modules and the project have no file and are left out, and so is a value accepted in `.idea/stau-metro-baseline.xml`:
+GitHub closes its alert as fixed (see [docs/issues-export.md](docs/issues-export.md#accepted-hot-spots)). To upload
 them, give the job above the permission to write security events, write the SARIF file and upload it:
 
 ```yaml

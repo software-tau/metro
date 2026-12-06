@@ -87,23 +87,15 @@ opened from a snapshot, which do not keep the elements of the code: export the r
 ### Accepted hot spots
 
 A value that an acceptance of the project covers, written by **Accept...** or **Create Baseline from This Run** in
-`.idea/stau-metro-baseline.xml`, is not an open issue, whether the file is written by **Export Results...** or by the
-headless command, which both read the acceptances of the project:
+`.idea/stau-metro-baseline.xml`, is left out of both formats, as the Summary leaves it out, whether the file is
+written by **Export Results...** or by the headless command, which both read the acceptances of the project. A metric
+whose every issue is accepted has no rule, and the severity of a rule counts only the issues that are left.
 
-- SARIF keeps it as a result, with the same rule, level, message and fingerprint, and a suppression of kind `external`
-  and status `accepted`, whose `justification` is the reason of the acceptance, if it has one:
+SARIF has `suppressions` for this, but GitHub code scanning ignores them and would open an alert for a suppressed
+result; without the result, it closes as fixed the alert that a value had before it was accepted.
 
-  ```json
-  "suppressions": [{"kind": "external", "status": "accepted", "justification": "Generated parser"}]
-  ```
-
-  A reader that honours suppressions shows it as suppressed, not as an open problem.
-- SonarQube leaves it out. A metric whose every issue is accepted has no rule, and the severity of a rule counts only
-  the issues that are left.
-
-A value worse than the one accepted is a hot spot again, as in the Summary: it is an open SARIF result, without a
-suppression, and a SonarQube issue. A hot spot without a file whose every value is accepted is not counted in
-`hotSpotsWithoutLocation`.
+A value worse than the one accepted is a hot spot again, as in the Summary: it is a SARIF result and a SonarQube
+issue. A hot spot without a file whose every value is accepted is not counted in `hotSpotsWithoutLocation`.
 
 ## SARIF
 

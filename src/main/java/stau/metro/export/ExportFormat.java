@@ -98,8 +98,7 @@ public enum ExportFormat {
     /// @param profile    the profile the run was calculated with
     /// @param content    what to write, which the issue formats ignore: they write the hot spots
     /// @param csvOptions  the choices of a CSV export, which the other formats ignore
-    /// @param acceptances the acceptances of the project: the Summary leaves their values out, as SonarQube does, and
-    ///                    SARIF suppresses them
+    /// @param acceptances the acceptances of the project: the Summary, SARIF and SonarQube leave their values out
     /// @param locator     where the elements of the run are declared, which only the issue formats need
     public @NotNull Exporter exporter(@NotNull MetricsRun run, @NotNull MetricsProfile profile,
                                       @NotNull ExportContent content, @NotNull CsvOptions csvOptions,

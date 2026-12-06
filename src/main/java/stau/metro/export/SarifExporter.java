@@ -2,7 +2,6 @@ package stau.metro.export;
 
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
-import stau.metro.baseline.Acceptance;
 import stau.metro.baseline.Acceptances;
 import stau.metro.core.MetricLevel;
 import stau.metro.hotspots.Crossing;
@@ -22,10 +21,10 @@ import java.util.Locale;
 /// each hot spot beyond a threshold, worst first ([HotSpotIssues]): its level (`warning` or `error`), a message with the
 /// value and the threshold, and the file and the lines of the element.
 ///
-/// A value that an acceptance of the project covers (the baseline, `.idea/stau-metro-baseline.xml`) is a result all the
-/// same, with a suppression of kind `external` and status `accepted`, whose justification is the reason of the
-/// acceptance, if it has one: the readers of the log take it as suppressed, not as an open problem. A value worse than
-/// the one accepted is a result without a suppression, as the Summary shows it.
+/// A value that an acceptance of the project covers (the baseline, `.idea/stau-metro-baseline.xml`) is left out, as the
+/// Summary leaves it out: GitHub code scanning ignores the suppressions of a result and would open an alert for it, and
+/// closes as fixed the alert of a value accepted since the last upload. A value worse than the one accepted is a
+/// result.
 ///
 /// The files are relative to the root of the project, through the base `%SRCROOT%`; the log does not say where that
 /// root is on the machine that wrote it. Hot spots that have no file of their own (packages, modules, file types, the
@@ -61,7 +60,7 @@ public class SarifExporter implements Exporter {
     }
 
     /// @param profile     the profile the run was calculated with: its thresholds tell the hot spots
-    /// @param acceptances the acceptances of the project, whose values are suppressed results
+    /// @param acceptances the acceptances of the project, whose values are left out
     /// @param locator     where the elements of the run are declared
     public SarifExporter(@NotNull MetricsRun run, @NotNull MetricsProfile profile, @NotNull Acceptances acceptances,
                          @NotNull SourceLocator locator) {
@@ -73,7 +72,7 @@ public class SarifExporter implements Exporter {
 
     @Override
     public void export(PrintWriter writer) throws IOException {
-        final HotSpotIssues issues = HotSpotIssues.of(run, profile, acceptances, true, locator);
+        final HotSpotIssues issues = HotSpotIssues.of(run, profile, acceptances, locator);
         final JsonWriter json = new JsonWriter(writer);
         json.beginObject();
         json.name("$schema").value(SCHEMA);
@@ -157,17 +156,6 @@ public class SarifExporter implements Exporter {
         json.name("partialFingerprints").beginObject(true)
                 .name(FINGERPRINT).value(rule.id() + "|" + issue.level().exportName() + "|" + issue.element())
                 .endObject();
-        final Acceptance acceptance = issue.acceptance();
-        if (acceptance != null) {
-            json.name("suppressions").beginArray();
-            json.beginObject(true).name("kind").value("external").name("status").value("accepted");
-            final String reason = acceptance.reason();
-            if (reason != null) {
-                json.name("justification").value(reason);
-            }
-            json.endObject();
-            json.endArray();
-        }
         json.name("properties").beginObject(true);
         if (Double.isFinite(crossing.value())) {
             json.name("value").number(ExportNumbers.value(crossing.metric(), crossing.value()));

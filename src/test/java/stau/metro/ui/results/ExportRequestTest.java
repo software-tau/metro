@@ -195,30 +195,19 @@ public class ExportRequestTest extends MetricsViewTestCase {
         }
     }
 
-    // MTR-117: SARIF suppresses the result of a value the baseline of the project accepts; one gone worse is open
-    public void testSarifSuppressesTheHotSpotsAcceptedInTheBaseline() throws IOException {
+    // MTR-117: SARIF gets no result for a value the baseline of the project accepts; one gone worse is a result
+    public void testSarifLeavesOutTheHotSpotsAcceptedInTheBaseline() throws IOException {
         final JsonObject sarif = exportIssues(viewWithAcceptances(false), ExportFormat.SARIF);
 
         final JsonObject run = sarif.getAsJsonArray("runs").get(0).getAsJsonObject();
-        final List<String> open = new ArrayList<>();
-        final List<String> suppressed = new ArrayList<>();
+        final List<String> texts = new ArrayList<>();
         for (JsonElement element : run.getAsJsonArray("results")) {
             final JsonObject result = element.getAsJsonObject();
-            final String text = result.getAsJsonObject("message").get("text").getAsString();
-            if (result.has("suppressions")) {
-                final JsonObject suppression = result.getAsJsonArray("suppressions").get(0).getAsJsonObject();
-                assertEquals("external", suppression.get("kind").getAsString());
-                assertEquals("accepted", suppression.get("status").getAsString());
-                assertEquals("Legacy parser", suppression.get("justification").getAsString());
-                suppressed.add(text);
-            } else {
-                open.add(text);
-            }
+            assertFalse(result.toString(), result.has("suppressions"));
+            texts.add(result.getAsJsonObject("message").get("text").getAsString());
         }
-        assertEquals(1, suppressed.size());
-        assertTrue(suppressed.get(0), suppressed.get(0).startsWith("A.bad(): "));
-        assertEquals(1, open.size());
-        assertTrue(open.get(0), open.get(0).startsWith("A.worse(): "));
+        assertEquals(texts.toString(), 1, texts.size());
+        assertTrue(texts.get(0), texts.get(0).startsWith("A.worse(): "));
     }
 
     // MTR-117: SonarQube gets no issue for a value the baseline of the project accepts; one gone worse is an issue

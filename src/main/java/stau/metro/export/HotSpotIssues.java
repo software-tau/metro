@@ -3,8 +3,6 @@ package stau.metro.export;
 import com.intellij.openapi.util.text.StringUtil;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
-import stau.metro.baseline.Acceptance;
 import stau.metro.baseline.Acceptances;
 import stau.metro.catalog.MetricCatalog;
 import stau.metro.catalog.MetricConcept;
@@ -35,12 +33,13 @@ import java.util.Map;
 /// read by tools and shared with people who use other languages.
 ///
 /// The acceptances of the project (the baseline, `.idea/stau-metro-baseline.xml`) are applied as the Summary applies
-/// them ([HotSpotFinder]): a value they cover is accepted, and a value worse than the one accepted is not. The accepted
-/// values are either left out or kept and marked ([Issue#acceptance()]), as the format asks.
+/// them ([HotSpotFinder]): a value they cover is left out, and a value worse than the one accepted is an issue. Both
+/// formats leave the accepted values out: GitHub code scanning ignores the suppressions of a SARIF result and would
+/// open an alert for each, and SonarQube has no way to mark them.
 ///
 /// A hot spot that the [SourceLocator] does not locate (a package, a module, a file type, the project, or an element
 /// whose file is outside the project) has no issue: both formats place every issue in a file. It is counted in
-/// [#unlocated()], unless every value of it is accepted.
+/// [#unlocated()].
 final class HotSpotIssues {
 
     /// The name of the tool, as the files give it.
@@ -51,16 +50,8 @@ final class HotSpotIssues {
     static final String TOOL_URI = "https://github.com/software-tau/metro";
 
     /// One metric of one element beyond a threshold.
-    ///
-    /// @param acceptance the acceptance that covers the value, when the issues keep the accepted values; `null` for a
-    ///                   value that is not accepted, or that is worse than the value accepted
     record Issue(@NotNull MetricLevel level, @NotNull String element, @NotNull Crossing crossing,
-                 @NotNull SourceLocation location, @Nullable Acceptance acceptance) {
-
-        /// Whether an acceptance of the project covers the value.
-        boolean isAccepted() {
-            return acceptance != null;
-        }
+                 @NotNull SourceLocation location) {
 
         @NotNull Metric metric() {
             return crossing.metric();
@@ -94,28 +85,21 @@ final class HotSpotIssues {
         }
     }
 
-    /// The issues of the hot spots of the run, judged with the thresholds of the profile and the acceptances of the
-    /// project.
-    ///
-    /// @param keepAccepted whether the values the acceptances cover are issues too, marked with their acceptance
-    ///                     (SARIF suppresses them), or are left out (SonarQube)
+    /// The issues of the hot spots of the run, judged with the thresholds of the profile, without the values that the
+    /// acceptances of the project cover.
     static @NotNull HotSpotIssues of(@NotNull MetricsRun run, @NotNull MetricsProfile profile,
-                                     @NotNull Acceptances acceptances, boolean keepAccepted,
-                                     @NotNull SourceLocator locator) {
+                                     @NotNull Acceptances acceptances, @NotNull SourceLocator locator) {
         final List<Issue> issues = new ArrayList<>();
         final Map<Metric, Severity> worst = new LinkedHashMap<>();
         int unlocated = 0;
-        for (HotSpot hotSpot : HotSpotFinder.find(run, null, profile, acceptances, keepAccepted).hotSpots()) {
+        for (HotSpot hotSpot : HotSpotFinder.find(run, null, profile, acceptances, false).hotSpots()) {
             final SourceLocation location = locator.locate(hotSpot.level(), hotSpot.element());
             if (location == null) {
-                if (!hotSpot.isAccepted()) {
-                    unlocated++;
-                }
+                unlocated++;
                 continue;
             }
             for (Crossing crossing : hotSpot.crossings()) {
-                final Acceptance acceptance = hotSpot.isAccepted(crossing) ? hotSpot.acceptanceOf(crossing) : null;
-                issues.add(new Issue(hotSpot.level(), hotSpot.element(), crossing, location, acceptance));
+                issues.add(new Issue(hotSpot.level(), hotSpot.element(), crossing, location));
                 worst.merge(crossing.metric(), crossing.severity(),
                         (one, other) -> one.compareTo(other) >= 0 ? one : other);
             }
@@ -137,7 +121,7 @@ final class HotSpotIssues {
         return rules;
     }
 
-    /// The hot spots left out because they have no place in a file, but for those whose every value is accepted.
+    /// The hot spots left out because they have no place in a file; one whose every value is accepted is not counted.
     int unlocated() {
         return unlocated;
     }

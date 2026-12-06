@@ -58,12 +58,9 @@ final class SarifChecks {
             Map.entry("region", Set.of("startLine", "startColumn", "endLine", "endColumn", "charOffset",
                     "charLength", "byteOffset", "byteLength", "snippet", "message", "sourceLanguage", "properties")),
             Map.entry("logicalLocation", Set.of("name", "index", "fullyQualifiedName", "decoratedName",
-                    "parentIndex", "kind", "properties")),
-            Map.entry("suppression", Set.of("guid", "kind", "status", "justification", "location", "properties")));
+                    "parentIndex", "kind", "properties")));
 
     private static final Set<String> LEVELS = Set.of("none", "note", "warning", "error");
-    private static final Set<String> SUPPRESSION_KINDS = Set.of("inSource", "external");
-    private static final Set<String> SUPPRESSION_STATUSES = Set.of("accepted", "underReview", "rejected");
     // The kinds of logical locations the specification names
     private static final Set<String> LOGICAL_KINDS = Set.of("function", "member", "module", "namespace", "parameter",
             "package", "resource", "returnType", "type", "variable", "object", "array", "property", "value",
@@ -152,22 +149,6 @@ final class SarifChecks {
         if (result.has("locations")) {
             for (JsonElement location : result.getAsJsonArray("locations")) {
                 location(location.getAsJsonObject());
-            }
-        }
-        if (result.has("suppressions")) {
-            final Set<String> seen = new HashSet<>();
-            for (JsonElement element : result.getAsJsonArray("suppressions")) {
-                final JsonObject suppression = element.getAsJsonObject();
-                check("suppression", suppression, "kind");
-                assertTrue("unique suppressions", seen.add(suppression.toString()));
-                assertTrue("kind " + suppression, SUPPRESSION_KINDS.contains(string(suppression, "kind")));
-                if (suppression.has("status")) {
-                    assertTrue("status " + suppression, SUPPRESSION_STATUSES.contains(string(suppression, "status")));
-                }
-                if (suppression.has("justification")) {
-                    string(suppression, "justification");
-                }
-                propertyBag(suppression);
             }
         }
         if (result.has("partialFingerprints")) {
