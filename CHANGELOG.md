@@ -28,6 +28,8 @@
   and companion object.
 - The **Exported Packages Ratio** of a module no longer passes 100 % when the descriptor exports packages that the run
   does not measure, as with a partial scope or an excluded generated package.
+- The total, average and maximum cognitive complexity of a package, module or project no longer fail with an IDE
+  error when a field initializer holds a very long chain of calls.
 
 ## [0.1.3] - 2026-12-06
 
