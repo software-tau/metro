@@ -276,4 +276,26 @@ public class MetricsRunTest extends BasePlatformTestCase {
         assertTrue(old.sameOriginAs(run));
         assertFalse(run.sameOriginAs(oldInSpanish));
     }
+
+    // MTR-121: Compare with Previous Run and the history do not take a run without the test sources for one of the same
+    // scope with them, which would show every test class as added or removed; the CI command warns of a baseline so
+    private MetricsRun runOverProject(boolean includeTests) {
+        final AnalysisScope scope = new AnalysisScope(getProject());
+        scope.setIncludeTestSource(includeTests);
+        final MetricsRun run = runOver(scope);
+        run.setProfileName("p");
+        return run;
+    }
+
+    public void testRunsWithAndWithoutTheTestSourcesAreNotOfTheSameSeries() {
+        final MetricsRun withTests = runOverProject(true);
+        final MetricsRun withoutTests = runOverProject(false);
+
+        assertFalse(withTests.sameSeriesAs(withoutTests));
+        assertFalse(withoutTests.sameSeriesAs(withTests));
+        assertFalse(withTests.sameOriginAs(withoutTests));
+        assertTrue(withoutTests.sameSeriesAs(runOverProject(false)));
+        assertTrue(withTests.sameSeriesAs(runOverProject(true)));
+        assertFalse(withTests.getScopeName().equals(withoutTests.getScopeName()));
+    }
 }

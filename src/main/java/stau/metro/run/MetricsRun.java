@@ -1,7 +1,6 @@
 package stau.metro.run;
 
 import com.intellij.analysis.AnalysisScope;
-import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.fileTypes.FileType;
 import com.intellij.openapi.module.Module;
 import com.intellij.psi.PsiClass;
@@ -18,6 +17,7 @@ import stau.metro.core.ResultSink;
 import stau.metro.metrics.psi.MethodSignatures;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.scope.ScopeKey;
+import stau.metro.scope.ScopeName;
 
 import java.util.*;
 import java.util.function.Predicate;
@@ -317,7 +317,7 @@ public class MetricsRun implements ResultSink {
     /// snapshot names. `null` when not known. The platform translates it, so it is for showing: see [#getScopeKey] to
     /// tell scopes apart.
     public @Nullable String getScopeName() {
-        return scope != null ? ReadAction.computeBlocking(scope::getDisplayName) : scopeName;
+        return scope != null ? ScopeName.of(scope) : scopeName;
     }
 
     public void setScopeName(@Nullable String scopeName) {

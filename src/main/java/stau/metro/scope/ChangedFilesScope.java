@@ -74,11 +74,13 @@ public final class ChangedFilesScope extends AnalysisScope {
 
     @Override
     public @NotNull @Nls String getDisplayName() {
-        if (within == null || within.getScopeType() == AnalysisScope.PROJECT) {
+        if (within == null) {
             return MetroBundle.message("scope.changed-files.name", reference);
         }
-        return MetroBundle.message("scope.changed-files.name.within", reference,
-                ReadAction.computeBlocking(within::getDisplayName));
+        if (within.getScopeType() == AnalysisScope.PROJECT) {
+            return ScopeName.withTestsNote(within, MetroBundle.message("scope.changed-files.name", reference));
+        }
+        return MetroBundle.message("scope.changed-files.name.within", reference, ScopeName.of(within));
     }
 
     @Override

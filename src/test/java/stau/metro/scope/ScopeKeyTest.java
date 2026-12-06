@@ -12,9 +12,11 @@ import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase;
 import com.intellij.openapi.module.Module;
 import com.intellij.openapi.vfs.VirtualFile;
 import org.jetbrains.annotations.NotNull;
+import stau.metro.i18n.StauLocale;
 import stau.metro.testutil.FakeChangedFilesProvider;
 
 import java.util.List;
+import java.util.Locale;
 
 /// MTR-36: the key of a scope is the same in every language of the IDE and tells apart what has the same name.
 public class ScopeKeyTest extends LightJavaCodeInsightFixtureTestCase {
@@ -129,5 +131,71 @@ public class ScopeKeyTest extends LightJavaCodeInsightFixtureTestCase {
         final ChangedFilesScope scope = new ChangedFilesScope(getProject(), "main", null);
 
         assertEquals(key(scope), key(scope.resolve()));
+    }
+
+    private static <T extends AnalysisScope> T withoutTests(T scope) {
+        scope.setIncludeTestSource(false);
+        return scope;
+    }
+
+    // MTR-121: the runs of a scope with and without the test sources measure other files, so they are not one series;
+    // the key of the scope with them, the usual one, is still the key it always had
+    public void testAScopeWithoutTheTestSourcesHasAnotherKey() {
+        final PsiDirectory directory = a.getContainingDirectory();
+        final String module = getModule().getName();
+
+        assertEquals("project", key(new AnalysisScope(getProject())));
+        assertEquals("project;no-tests", key(withoutTests(new AnalysisScope(getProject()))));
+        assertEquals("module:" + module + ";no-tests", key(withoutTests(new AnalysisScope(getModule()))));
+        assertEquals("modules:" + module + ";no-tests",
+                key(withoutTests(new AnalysisScope(new Module[]{getModule()}))));
+        assertEquals(key(new AnalysisScope(directory)) + ";no-tests", key(withoutTests(new AnalysisScope(directory))));
+        assertEquals(key(new AnalysisScope(a)) + ";no-tests", key(withoutTests(new AnalysisScope(a))));
+        final List<VirtualFile> files = List.of(a.getVirtualFile(), b.getVirtualFile());
+        assertEquals(key(new AnalysisScope(getProject(), files)) + ";no-tests",
+                key(withoutTests(new AnalysisScope(getProject(), files))));
+        myFixture.addClass("package q.r; public class Q { }");
+        final PsiPackage pack = JavaPsiFacade.getInstance(getProject()).findPackage("q.r");
+        assertEquals("package:q.r;no-tests", key(withoutTests(new JavaAnalysisScope(pack, null))));
+    }
+
+    public void testChangedFilesWithinAScopeWithoutTheTestSourcesHaveAnotherKey() {
+        new FakeChangedFilesProvider(List.of(a.getVirtualFile())).install(getTestRootDisposable());
+        final ChangedFilesScope project = new ChangedFilesScope(getProject(), "main",
+                withoutTests(new AnalysisScope(getProject())));
+        final ChangedFilesScope module = new ChangedFilesScope(getProject(), "main",
+                withoutTests(new AnalysisScope(getModule())));
+
+        assertEquals("changed:main:project;no-tests", key(project));
+        assertEquals("changed:main:project;no-tests", key(project.resolve()));
+        assertEquals("changed:main:module:" + getModule().getName() + ";no-tests", key(module));
+        assertEquals("changed:main:project",
+                key(new ChangedFilesScope(getProject(), "main", new AnalysisScope(getProject()))));
+    }
+
+    // MTR-121: the tab, the history and the CI command tell a scope without the test sources by its name too
+    public void testTheNameOfAScopeWithoutTheTestSourcesSaysSo() {
+        final AnalysisScope project = new AnalysisScope(getProject());
+        final AnalysisScope projectWithoutTests = withoutTests(new AnalysisScope(getProject()));
+        final AnalysisScope moduleWithoutTests = withoutTests(new AnalysisScope(getModule()));
+
+        StauLocale.withOverride(Locale.ENGLISH, () -> {
+            assertEquals(project.getDisplayName(), ScopeName.of(project));
+            assertEquals(project.getDisplayName() + ", without test sources", ScopeName.of(projectWithoutTests));
+            assertEquals("Only files changed since main, without test sources",
+                    ScopeName.of(new ChangedFilesScope(getProject(), "main", projectWithoutTests)));
+            assertEquals("Only files changed since main, within " + moduleWithoutTests.getDisplayName()
+                            + ", without test sources",
+                    ScopeName.of(new ChangedFilesScope(getProject(), "main", moduleWithoutTests)));
+            assertEquals("Only files changed since main",
+                    ScopeName.of(new ChangedFilesScope(getProject(), "main", project)));
+            return null;
+        });
+        StauLocale.withOverride(StauLocale.SPANISH, () -> {
+            assertEquals(project.getDisplayName() + ", sin código de test", ScopeName.of(projectWithoutTests));
+            assertEquals("Solo ficheros cambiados desde main, sin código de test",
+                    ScopeName.of(new ChangedFilesScope(getProject(), "main", projectWithoutTests)));
+            return null;
+        });
     }
 }

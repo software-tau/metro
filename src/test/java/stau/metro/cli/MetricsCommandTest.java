@@ -165,6 +165,24 @@ public class MetricsCommandTest extends BasePlatformTestCase {
         assertTrue(worse.out(), worse.out().contains(HeadlessRun.result(ExitCode.WORSE_THAN_BASELINE)));
     }
 
+    // MTR-121: a snapshot of the IDE without the test sources, as a baseline of the command, which includes them, gets
+    // a warning: its test methods would show as new
+    public void testWarnsOfABaselineWithoutTheTestSources() throws IOException {
+        final Path baseline = workDir.resolve("baseline.met");
+        assertEquals(ExitCode.OK, command(project.toString(), "--profile", profile(),
+                "--output", baseline.toString()).exitCode());
+        final Result same = command(project.toString(), "--profile", profile(), "--baseline", baseline.toString());
+        assertFalse(same.err(), same.err().contains("The snapshot measured"));
+
+        final String snapshot = Files.readString(baseline);
+        assertTrue(snapshot, snapshot.contains("scope_key=\"project\""));
+        Files.writeString(baseline, snapshot.replace("scope_key=\"project\"", "scope_key=\"project;no-tests\""));
+        final Result other = command(project.toString(), "--profile", profile(), "--baseline", baseline.toString());
+
+        assertEquals(other.toString(), ExitCode.OK, other.exitCode());
+        assertTrue(other.err(), other.err().contains("The snapshot measured"));
+    }
+
     // MTR-89: the values the baseline of the project accepts (.idea/stau-metro-baseline.xml) do not fail
     public void testRespectsTheAcceptancesOfTheProject() throws IOException {
         Files.writeString(project.resolve(".idea/stau-metro-baseline.xml"), """

@@ -40,6 +40,7 @@ import stau.metro.run.MetricsRunner;
 import stau.metro.run.PluginVersion;
 import stau.metro.run.SnapshotFile;
 import stau.metro.run.SnapshotReading;
+import stau.metro.scope.ScopeName;
 
 import java.io.IOException;
 import java.io.PrintStream;
@@ -160,7 +161,7 @@ public final class HeadlessRun {
         final AnalysisScope scope = scope(project, directory, options.scope());
         final MetricsRun run = new MetricsRun();
         err.println(MetroBundle.message("cli.progress.calculating", metrics.size(),
-                ReadAction.computeBlocking(scope::getDisplayName)));
+                ScopeName.of(scope)));
         new MetricsRunner(project, scope).calculateMetrics(metrics, run);
         run.setOrigin(profile.getName(), scope);
         if (baseline != null && !run.sameOriginAs(baseline)) {

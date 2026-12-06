@@ -7,7 +7,6 @@ import com.intellij.openapi.actionSystem.ActionToolbar;
 import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.actionSystem.DefaultActionGroup;
 import com.intellij.openapi.application.ApplicationManager;
-import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.Key;
@@ -27,6 +26,7 @@ import stau.metro.profile.MetricsProfile;
 import stau.metro.profile.MetricsProfileRepository;
 import stau.metro.run.MetricsRun;
 import stau.metro.scope.ChangedFilesScope;
+import stau.metro.scope.ScopeName;
 import stau.metro.settings.StauMetroConfig;
 
 import javax.swing.*;
@@ -360,7 +360,7 @@ public final class MetricsView {
     }
 
     private String title() {
-        final String scopeName = ReadAction.computeBlocking(scope::getDisplayName);
+        final String scopeName = ScopeName.of(scope);
         final String now = currentRun.getTimestamp() == null ? "" : currentRun.getTimestamp().toDisplayString();
         final MetricsRun snapshot = display.getSnapshotRun();
         if (snapshot == null || snapshot.getTimestamp() == null) {
