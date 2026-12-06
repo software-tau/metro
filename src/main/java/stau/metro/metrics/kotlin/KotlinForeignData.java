@@ -25,7 +25,9 @@ import org.jetbrains.kotlin.psi.KtValueArgumentName;
 import stau.metro.metrics.psi.ForeignData;
 
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /// `method.atfd` and `class.atfd` of the Kotlin rows, the twins of `AccessToForeignDataMethodCalculator` and
 /// `AccessToForeignDataClassCalculator`, by the rules of `ForeignData`: the distinct attributes of foreign classes
@@ -48,25 +50,28 @@ final class KotlinForeignData {
     private KotlinForeignData() {
     }
 
-    /// `method.atfd`: the code of the method row, lambdas, local functions and object expressions included.
+    /// `method.atfd`: the code of the method row ([KotlinCode]), lambdas, local functions and object expressions
+    /// included; for an `<init>` row, the initialization of its class, without the members that have rows of their own.
     static int ofMethod(@NotNull KtDeclaration method) {
-        return count(method, null, designClass(KotlinGraph.nodeOf(method)));
+        final KotlinCode code = KotlinCode.of(method);
+        return count(code.roots(), code::skips, designClass(KotlinGraph.nodeOf(method)));
     }
 
     /// `class.atfd`: the code of the class, with its object expressions, local classes and enum entries, without its
     /// nested classes with a row (as `class.mpc`).
     static int ofClass(@NotNull KtClassOrObject aClass) {
-        return count(aClass, Set.copyOf(KotlinRows.innerClassesWithRow(aClass)),
+        final Set<KtClassOrObject> nested = Set.copyOf(KotlinRows.innerClassesWithRow(aClass));
+        return count(List.of(aClass), element -> element instanceof KtClassOrObject inner && nested.contains(inner),
                 designClass(KotlinGraph.nodeOf(aClass)));
     }
 
-    private static int count(PsiElement root, @Nullable Set<KtClassOrObject> nested, @Nullable PsiClass measured) {
+    // The distinct foreign attributes that the roots refer to, without entering what `skipped` accepts
+    private static int count(List<PsiElement> roots, Predicate<PsiElement> skipped, @Nullable PsiClass measured) {
         final Set<PsiElement> keys = new HashSet<>();
-        root.accept(new PsiRecursiveElementWalkingVisitor() {
+        final PsiRecursiveElementWalkingVisitor visitor = new PsiRecursiveElementWalkingVisitor() {
             @Override
             public void visitElement(@NotNull PsiElement element) {
-                if (element instanceof KtClassOrObject inner && nested != null && nested.contains(inner)
-                        || element instanceof KtTypeReference || element instanceof KtAnnotationEntry
+                if (skipped.test(element) || element instanceof KtTypeReference || element instanceof KtAnnotationEntry
                         || element instanceof KDoc || element instanceof KtValueArgumentName) {
                     return;
                 }
@@ -80,7 +85,10 @@ final class KotlinForeignData {
                 }
                 super.visitElement(element);
             }
-        });
+        };
+        for (final PsiElement root : roots) {
+            root.accept(visitor);
+        }
         return keys.size();
     }
 

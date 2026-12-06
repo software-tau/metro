@@ -23,6 +23,9 @@
   the previous run when you **Recalculate** or **Repeat Last Calculation**.
 - The **Packages** metric of the project counts the packages of Kotlin files too, so it matches the rows of the package
   table in Kotlin and mixed projects.
+- In Kotlin, the ATFD (access to foreign data) of the `<init>` row of a class counts only the foreign data that its
+  constructor, `init` blocks and property initializers use, no longer that of its functions, accessors, nested classes
+  and companion object.
 
 ## [0.1.3] - 2026-12-06
 
