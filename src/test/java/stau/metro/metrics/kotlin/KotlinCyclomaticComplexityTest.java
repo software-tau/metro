@@ -73,6 +73,41 @@ public class KotlinCyclomaticComplexityTest extends MetricTestCase {
         assertEquals(2.0, values.get("p.KKt.boolChain(Boolean)"));
     }
 
+    public void testAnExhaustiveJavaSwitchCountsAsTheKotlinWhen() {
+        // the same cases in both languages: the last group of the switch, like the last entry of the when, is the else
+        final String directory = "d" + (++files) + "/p/";
+        final PsiFile java = myFixture.addFileToProject(directory + "J.java", """
+                package p;
+                enum JColor { RED, GREEN, BLUE }
+                sealed interface JShape permits JSquare, JCircle {}
+                final class JSquare implements JShape {}
+                final class JCircle implements JShape {}
+                class J {
+                    static int color(JColor c) { return switch (c) { case RED -> 1; case GREEN -> 2; case BLUE -> 3; }; }
+                    static int shape(JShape s) { return switch (s) { case JSquare q -> 1; case JCircle r -> 2; }; }
+                    static int any(Object o) { return switch (o) { case String s -> 1; case Object x -> 2; }; }
+                }
+                """);
+        final PsiFile kotlin = myFixture.addFileToProject(directory + "K.kt", """
+                package p
+                enum class Color { RED, GREEN, BLUE }
+                sealed interface Shape
+                class Square : Shape
+                class Circle : Shape
+                fun color(c: Color) = when (c) { Color.RED -> 1; Color.GREEN -> 2; Color.BLUE -> 3 }
+                fun shape(s: Shape) = when (s) { is Square -> 1; is Circle -> 2 }
+                fun any(o: Any) = when (o) { is String -> 1; else -> 2 }
+                """);
+        final Map<String, Double> values = KotlinFixtures.inBackground(
+                () -> calculate(MethodMetrics.CYCLOMATIC_COMPLEXITY, List.of(java, kotlin)));
+        assertEquals(values.toString(), 3.0, values.get("p.KKt.color(Color)"));
+        assertEquals(values.toString(), 3.0, values.get("p.J.color"));
+        assertEquals(values.toString(), 2.0, values.get("p.KKt.shape(Shape)"));
+        assertEquals(values.toString(), 2.0, values.get("p.J.shape"));
+        assertEquals(values.toString(), 2.0, values.get("p.KKt.any(Any)"));
+        assertEquals(values.toString(), 2.0, values.get("p.J.any"));
+    }
+
     public void testAWhenThatIsNotExhaustiveDecidesEveryEntry() {
         // a statement over an Int, and a when without subject: their last entry may not run
         assertEquals(3.0, cc("fun f(a: Int) { when (a) { 1 -> println(1); 2 -> println(2) } }"));

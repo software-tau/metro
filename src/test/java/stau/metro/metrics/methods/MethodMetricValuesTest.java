@@ -397,6 +397,132 @@ public class MethodMetricValuesTest extends MetricTestCase {
         assertEquals(4.0, values.get("A.guarded"));
     }
 
+    public void testAnExhaustiveSwitchWithoutDefaultCountsAsTheChainOfIfItReplaces() {
+        // the last group of a switch that the compiler requires to be exhaustive is the default: over an enum of three
+        // constants, 2 decisions, as the if and the else if of the chain and the Kotlin when without else
+        final Map<String, Double> values = calculate(MethodMetrics.CYCLOMATIC_COMPLEXITY,
+                """
+                class A {
+                    enum Color { RED, GREEN, BLUE }
+                    sealed interface Shape permits Square, Circle {}
+                    record Square(int side) implements Shape {}
+                    record Circle() implements Shape {}
+                    int expression(Color c) {
+                        return switch (c) { case RED -> 1; case GREEN -> 2; case BLUE -> 3; };
+                    }
+                    int grouped(Color c) { return switch (c) { case RED, GREEN -> 1; case BLUE -> 2; }; }
+                    int yielding(Color c) {
+                        return switch (c) { case RED: yield 1; case GREEN: yield 2; case BLUE: yield 3; };
+                    }
+                    int withDefault(Color c) { return switch (c) { case RED -> 1; case GREEN -> 2; default -> 3; }; }
+                    int chain(Color c) {
+                        if (c == Color.RED) return 1; else if (c == Color.GREEN) return 2; else return 3;
+                    }
+                    int sealed(Shape s) { return switch (s) { case Square q -> 1; case Circle r -> 2; }; }
+                    void statement(Shape s) { switch (s) { case Square q -> a(); case Circle r -> a(); } }
+                    void colon(Shape s) { switch (s) { case Square q: a(); break; case Circle r: a(); } }
+                    int guarded(Shape s) {
+                        return switch (s) {
+                            case Square q when q.side() > 0 -> 1; case Square q -> 2; case Circle r -> 3;
+                        };
+                    }
+                    void a() {}
+                }
+                """);
+        assertEquals(3.0, values.get("A.expression"));
+        assertEquals(2.0, values.get("A.grouped"));
+        assertEquals(3.0, values.get("A.yielding"));
+        assertEquals(3.0, values.get("A.withDefault"));
+        assertEquals(3.0, values.get("A.chain"));
+        assertEquals(2.0, values.get("A.sealed"));
+        assertEquals(2.0, values.get("A.statement"));
+        assertEquals(2.0, values.get("A.colon"));
+        // the guarded group and its guard, and the unguarded one of Square: Circle is the default
+        assertEquals(4.0, values.get("A.guarded"));
+    }
+
+    public void testAnExhaustiveSwitchHasNoMoreDecisionsThanPaths() {
+        // an enum of two constants, a sealed type of two classes and a type with an unconditional pattern: 2 paths and
+        // 1 decision each, so the cyclomatic complexity no longer passes the NPath complexity
+        final List<PsiFile> files = addClasses("""
+                class B {
+                    enum Color { RED, GREEN }
+                    sealed interface Shape permits Square, Circle {}
+                    record Square() implements Shape {}
+                    record Circle() implements Shape {}
+                    int color(Color color) { return switch (color) { case RED -> 1; case GREEN -> 2; }; }
+                    void shape(Shape s) { switch (s) { case Square q -> a(); case Circle r -> a(); } }
+                    int any(Object o) { return switch (o) { case String s -> 1; case Object x -> 2; }; }
+                    void a() {}
+                }
+                """);
+        final Map<String, Double> cyclomatic = calculate(MethodMetrics.CYCLOMATIC_COMPLEXITY, files);
+        final Map<String, Double> npath = calculate(MethodMetrics.NPATH_COMPLEXITY, files);
+        for (final String method : List.of("B.color", "B.shape", "B.any")) {
+            assertEquals(method, 2.0, cyclomatic.get(method));
+            assertEquals(method, 2.0, npath.get(method));
+        }
+    }
+
+    public void testAnUnconditionalPatternIsTheDefault() {
+        final Map<String, Double> values = calculate(MethodMetrics.CYCLOMATIC_COMPLEXITY,
+                """
+                class A {
+                    int unconditional(Object o) {
+                        return switch (o) { case String s -> 1; case Integer i -> 2; case Object x -> 3; };
+                    }
+                    int withDefault(Object o) {
+                        return switch (o) { case String s -> 1; case Integer i -> 2; default -> 3; };
+                    }
+                    int supertype(String s) { return switch (s) { case CharSequence c -> 1; }; }
+                    int nullAfter(Object o) { return switch (o) { case Object x -> 1; case null -> 0; }; }
+                    int nullBefore(Object o) { return switch (o) { case null -> 0; case Object x -> 1; }; }
+                    int guarded(Object o) {
+                        return switch (o) { case Object x when x.hashCode() > 0 -> 1; default -> 0; };
+                    }
+                }
+                """);
+        assertEquals(3.0, values.get("A.unconditional"));
+        assertEquals(3.0, values.get("A.withDefault"));
+        assertEquals(1.0, values.get("A.supertype"));
+        assertEquals(2.0, values.get("A.nullAfter"));
+        assertEquals(2.0, values.get("A.nullBefore"));
+        // a guard makes the pattern conditional: its group and its guard are decisions
+        assertEquals(3.0, values.get("A.guarded"));
+    }
+
+    public void testASwitchThatMayMatchNoCaseDecidesEveryGroup() {
+        // a legacy switch statement over an enum is not exhaustive: when no case matches, it does nothing
+        final Map<String, Double> values = calculate(MethodMetrics.CYCLOMATIC_COMPLEXITY,
+                """
+                class A {
+                    enum Color { RED, GREEN, BLUE }
+                    void arrow(Color c) { switch (c) { case RED -> a(); case GREEN -> a(); case BLUE -> a(); } }
+                    void colon(Color c) {
+                        switch (c) { case RED: a(); break; case GREEN: a(); break; case BLUE: a(); }
+                    }
+                    void a() {}
+                }
+                """);
+        assertEquals(4.0, values.get("A.arrow"));
+        assertEquals(4.0, values.get("A.colon"));
+    }
+
+    public void testTheLastGroupOfAnExhaustiveSwitchIsNotADecisionOfEvOrIv() {
+        final List<PsiFile> files = addClasses("""
+                class A {
+                    sealed interface Shape permits Square, Circle {}
+                    record Square() implements Shape {}
+                    record Circle() implements Shape {}
+                    int returns(Shape s) { switch (s) { case Square q -> { return 1; } case Circle r -> { return 2; } } }
+                    void calls(Shape s) { switch (s) { case Square q -> a(); case Circle r -> a(); } }
+                    void a() {}
+                }
+                """);
+        assertEquals(2.0, calculate(MethodMetrics.ESSENTIAL_CYCLOMATIC_COMPLEXITY, files).get("A.returns"));
+        assertEquals(2.0, calculate(MethodMetrics.DESIGN_COMPLEXITY, files).get("A.calls"));
+    }
+
     public void testCommentLinesCountEveryLineOfJavadocWithTags() {
         final List<PsiFile> files = List.of(myFixture.addClass(
                 """

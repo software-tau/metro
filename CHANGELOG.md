@@ -8,6 +8,14 @@
 
 - Stau Metro needs IntelliJ IDEA 2026.2.1 or later, or another IDE of build 262.9437 or later: in 2026.2 and 2026.2.0.1
   the Kotlin plugin lacks part of the API that the Kotlin metrics use, and measuring a Kotlin file failed there.
+- In Java, the cyclomatic complexity no longer counts the last `case` group, if it has no guard, of a `switch` without
+  `default` that the compiler requires to be exhaustive, such as a switch expression over an enum or a switch over a
+  sealed type, nor a group with an unconditional pattern such as `case Object o`: that group is the `default`, as the
+  last entry of an exhaustive `when` is the `else` in Kotlin. **Values change**: a method goes down by 1 for each such
+  switch, as may its essential and design complexity, and with it the WMC and average and maximum operation complexity
+  of its class, the Quality Criteria Profile metrics and the totals and averages, while its maintainability index goes
+  up a little. Compared with a run or a baseline of an earlier version, those methods show as improved with the same
+  code.
 
 ### Fixed
 
