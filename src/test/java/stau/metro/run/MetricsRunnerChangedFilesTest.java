@@ -8,6 +8,7 @@ import stau.metro.core.MetricLevel;
 import stau.metro.core.MetricDefinition;
 import stau.metro.i18n.StauLocale;
 import stau.metro.metrics.classes.ClassMetrics;
+import stau.metro.metrics.filetypes.FileTypeMetrics;
 import stau.metro.metrics.project.ProjectMetrics;
 import stau.metro.scope.ChangedFilesException;
 import stau.metro.scope.ChangedFilesScope;
@@ -77,6 +78,29 @@ public class MetricsRunnerChangedFilesTest extends MetricsRunnerTestCase {
 
         assertEquals(0.0, value(run, MetricLevel.PROJECT, files, "project"));
         assertTrue(new ChangedFilesScope(getProject(), "main", null).resolve().getFiles().isEmpty());
+    }
+
+    // MTR-119: only a README changed, which no metric of methods or classes measures: the project row is 0 and the
+    // run has no results, unless a file type metric counts the README
+    public void testChangedFilesWithNoSourceFileHaveNoResults() {
+        installProvider();
+        final PsiFile readme = myFixture.addFileToProject("README.md", "# Notes");
+        provider.files = List.of(readme.getVirtualFile());
+        final ChangedFilesScope scope = new ChangedFilesScope(getProject(), "main", null);
+
+        final MetricsRun run = calculateInBackground(profile(ProjectMetrics.NUM_FILES, ClassMetrics.LINES_OF_CODE),
+                scope);
+        assertEquals(0, run.getSourceFiles());
+        assertFalse(run.hasResults());
+
+        final MetricsRun fileTypes = calculateInBackground(profile(FileTypeMetrics.NUM_FILES), scope);
+        assertEquals(0, fileTypes.getSourceFiles());
+        assertTrue(fileTypes.hasResults());
+
+        provider.files = List.of(readme.getVirtualFile(), a.getVirtualFile());
+        final MetricsRun withSource = calculateInBackground(profile(ProjectMetrics.NUM_FILES), scope);
+        assertEquals(1, withSource.getSourceFiles());
+        assertTrue(withSource.hasResults());
     }
 
     public void testAReferenceThatCannotBeListedFailsTheRunWithItsMessage() {

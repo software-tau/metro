@@ -14,11 +14,13 @@ import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.wm.ToolWindowManager;
 import com.intellij.psi.PsiFile;
+import com.intellij.psi.PsiJavaFile;
 import com.intellij.psi.PsiManager;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import stau.metro.core.LanguageSupport;
 import stau.metro.core.Metric;
 import stau.metro.core.RunContext;
 import stau.metro.core.SimpleRunContext;
@@ -311,19 +313,33 @@ public class MetricsRunner {
         indicator.setIndeterminate(false);
         indicator.setFraction(0.0);
         int visitedFiles = 0;
+        int sourceFiles = 0;
         for (VirtualFile virtualFile : files) {
             indicator.checkCanceled();
             // how many passes have processed the file: an attempt that a write action interrupts resumes after them
             final int[] processed = {0};
+            // set by the attempt, so that one a write action interrupts does not count the file twice
+            final boolean[] source = {false};
             SmartReadAction.run(project, () -> {
                 final PsiFile file = virtualFile.isValid() ? PsiManager.getInstance(project).findFile(virtualFile) : null;
                 if (file != null && TraversedFiles.isTraversable(file)) {
+                    source[0] = isSource(file);
                     processFile(file, passes, processed, run, indicator);
                 }
             });
+            if (source[0]) {
+                sourceFiles++;
+            }
             visitedFiles++;
             indicator.setFraction((double) visitedFiles / (double) files.size());
         }
+        run.setSourceFiles(sourceFiles);
+    }
+
+    // A file of a language the metrics of methods and classes measure: Java, or one a language support handles.
+    // A run that measured none has no results (MetricsRun#hasResults)
+    private static boolean isSource(PsiFile file) {
+        return file instanceof PsiJavaFile || LanguageSupport.forFile(file) != null;
     }
 
     // One attempt at a file, from the first pass that has not processed it yet
