@@ -13,7 +13,8 @@ import java.util.List;
 /// are kept as they were written: the command resolves them.
 ///
 /// @param project        the project directory
-/// @param profile        what `--profile` names: an included profile by id or name, a user profile, or a profile file
+/// @param profile        what `--profile` names: an included profile by id or name, a project or IDE profile, or a
+///                       profile file
 /// @param scope          what `--scope` names
 /// @param outputs        the files to write, in the order given
 /// @param baseline       the snapshot to compare with, or `null`

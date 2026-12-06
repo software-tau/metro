@@ -8,6 +8,9 @@
 
 ### Fixed
 
+- The CI command finds a project profile of `.idea/stau-metro-profiles.xml` by its name (`--profile Team`), before
+  an IDE profile of the same name.
+
 ## [0.1.3] - 2026-12-06
 
 ### Fixed

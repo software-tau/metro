@@ -222,6 +222,35 @@ public class MetricsCommandTest extends BasePlatformTestCase {
         assertTrue(result.toString(), Files.size(csv) > 0);
     }
 
+    // MTR-118: a project profile of .idea/stau-metro-profiles.xml, shared with the CI, where Branchy.grade (3) is an
+    // error; it goes before an IDE profile of the same name
+    public void testAProjectProfile() throws IOException {
+        Files.writeString(project.resolve(".idea/stau-metro-profiles.xml"), """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <project version="4">
+                  <component name="StauMetroProfiles" formatVersion="1">
+                    <METRICS_PROFILE name="Team gate">
+                      <METRIC metricId="method.cc" enabled="true" warnAbove="1" errorAbove="2" />
+                    </METRICS_PROFILE>
+                  </component>
+                </project>
+                """);
+
+        final Result team = command(project.toString(), "--profile", "Team gate");
+        assertEquals(team.toString(), ExitCode.THRESHOLD_EXCEEDED, team.exitCode());
+        assertTrue(team.out(), team.out().contains("Team gate"));
+        assertTrue(team.out(), team.out().contains("grade"));
+
+        // an included profile by id does not need the project profiles
+        final Result included = command(project.toString(), "--profile", "complexity");
+        assertTrue(included.toString(), included.exitCode() != ExitCode.ERROR);
+
+        final Result unknown = command(project.toString(), "--profile", "no such profile");
+        assertEquals(unknown.toString(), ExitCode.ERROR, unknown.exitCode());
+        assertTrue(unknown.err(), unknown.err().contains("Team gate"));
+        assertTrue(unknown.err(), unknown.err().contains("quick-health-check"));
+    }
+
     public void testUsageAndErrorsBeforeOpening() {
         final Result help = command("--help");
         assertEquals(ExitCode.OK, help.exitCode());

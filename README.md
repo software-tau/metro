@@ -135,7 +135,7 @@ It needs:
 | Option                  | Meaning                                                                                                  | Default              |
 |-------------------------|----------------------------------------------------------------------------------------------------------|----------------------|
 | `<project>`             | The project directory: an IntelliJ IDEA project, a Gradle build or a Maven project                      | required             |
-| `--profile <profile>`   | An included profile by id (`quick-health-check`, `complexity`, `lines-of-code`...) or by name, a user profile of the IDE configuration by name, or a profile file (`.xml`, or any path with a separator) | `quick-health-check` |
+| `--profile <profile>`   | An included profile by id (`quick-health-check`, `complexity`, `lines-of-code`...) or by name, a project profile of `.idea/stau-metro-profiles.xml` or an IDE profile by name, or a profile file (`.xml`, or any path with a separator) | `quick-health-check` |
 | `--scope <scope>`       | `project`, `module:<name>` or `directory:<path>`, the path relative to the project directory            | `project`            |
 | `--output <file>`       | A file to write, repeatable; the extension gives the format: `.csv`, `.xml`, `.html` (or `.htm`), `.sarif` (the hot spots for GitHub code scanning), `.sonar.json` (the hot spots as SonarQube external issues), `.met` (a snapshot) | none          |
 | `--format <format>`     | `csv`, `xml`, `html`, `sarif`, `sonar` or `snapshot`, for a single `--output` whose extension is another one | from the extension   |
@@ -144,9 +144,14 @@ It needs:
 | `-h`, `--help`          | Prints the usage                                                                                         |                      |
 
 An option takes its value as the next argument or after `=` (`--scope=module:app`). Relative paths of outputs, baselines
-and profile files are resolved against the current directory; when in doubt, give absolute ones. A profile file has
-the form of the profiles that the IDE stores in `<config>/stau-metro-profiles`: copy one you made in **Settings | Tools
-| Stau Metro**, or write one by hand:
+and profile files are resolved against the current directory; when in doubt, give absolute ones.
+
+`--profile` looks first for a profile file, then for an included profile by id, a project profile, an IDE profile and
+an included profile by name. A project profile goes before an IDE profile of the same name: it is the one the team and
+the CI share, so the command measures the same on every machine. To share a profile with the CI, make it a project
+profile and commit `.idea/stau-metro-profiles.xml`, or keep it as a file. A profile file has the form of the profiles
+that the IDE stores in `<config>/stau-metro-profiles`: export one you made in **Settings | Tools | Stau Metro**, or
+write one by hand:
 
 ```xml
 <METRICS_PROFILE name="CI gate">
