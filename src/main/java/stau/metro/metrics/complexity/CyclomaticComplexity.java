@@ -3,6 +3,7 @@ package stau.metro.metrics.complexity;
 import com.intellij.psi.*;
 import com.intellij.psi.tree.IElementType;
 import com.intellij.psi.util.PsiTreeUtil;
+import com.intellij.psi.util.TypeConversionUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.metrics.psi.ControlFlow;
@@ -14,6 +15,13 @@ import java.util.function.Predicate;
 /// `case` group of a `switch` (statement or expression) that is not the `default` one, each `when` guard, each
 /// `catch` and each operand after the first of a chain of `&&` or `||`. Everything inside the element counts, the
 /// code of lambdas, anonymous and local classes included. It reads PSI, so it runs inside a read action.
+///
+/// A group with an unconditional pattern and no guard, such as `case Object o`, is the `default` one of its switch.
+/// So is the last group, if it has no guard, of a switch without `default` that the compiler requires to be
+/// exhaustive (a switch expression, or a statement with patterns, `null` or a selector of another type than the
+/// legacy ones): when no other group runs, that one does, as the `else` of the chain of `if` and `else if` that the
+/// switch replaces. An exhaustive `switch` over an enum or a sealed type counts as the Kotlin `when` without `else`
+/// that covers the same cases, whose last entry is the `else`.
 public final class CyclomaticComplexity {
 
     private CyclomaticComplexity() {
@@ -123,7 +131,7 @@ public final class CyclomaticComplexity {
         }
 
         // A group is the labels that follow one another before the statements of its branch: it counts at its last
-        // label, unless one of its labels is a default one
+        // label, unless it is the default one of its switch
         @Override
         public void visitSwitchLabelStatement(@NotNull PsiSwitchLabelStatement statement) {
             if (!(PsiTreeUtil.getNextSiblingOfType(statement, PsiStatement.class) instanceof PsiSwitchLabelStatement)) {
@@ -131,18 +139,19 @@ public final class CyclomaticComplexity {
                 int guards = 0;
                 PsiStatement label = statement;
                 while (label instanceof PsiSwitchLabelStatement groupLabel) {
-                    isDefault |= ControlFlow.isDefault(groupLabel);
+                    isDefault |= isDefault(groupLabel);
                     guards += groupLabel.getGuardExpression() != null ? 1 : 0;
                     label = PsiTreeUtil.getPrevSiblingOfType(label, PsiStatement.class);
                 }
-                countGroup(statement, isDefault, guards);
+                countGroup(statement, isDefault || guards == 0 && isImplicitDefault(statement), guards);
             }
             super.visitSwitchLabelStatement(statement);
         }
 
         @Override
         public void visitSwitchLabeledRuleStatement(@NotNull PsiSwitchLabeledRuleStatement statement) {
-            countGroup(statement, ControlFlow.isDefault(statement), statement.getGuardExpression() != null ? 1 : 0);
+            final int guards = statement.getGuardExpression() != null ? 1 : 0;
+            countGroup(statement, isDefault(statement) || guards == 0 && isImplicitDefault(statement), guards);
             super.visitSwitchLabeledRuleStatement(statement);
         }
 
@@ -150,5 +159,52 @@ public final class CyclomaticComplexity {
             decide(last, isDefault ? 0 : 1);
             decide(last, guards);
         }
+    }
+
+    // A default label, or one with an unconditional pattern and no guard, which matches whatever no other label does:
+    // the compiler accepts it only where a default label could be, and not together with one
+    private static boolean isDefault(PsiSwitchLabelStatementBase label) {
+        return ControlFlow.isDefault(label) || label.getGuardExpression() == null && hasUnconditionalPattern(label);
+    }
+
+    // A type pattern whose type is the one of the selector, or a supertype of it: case Object o. A record pattern is
+    // never unconditional
+    private static boolean hasUnconditionalPattern(PsiSwitchLabelStatementBase label) {
+        final PsiCaseLabelElementList elements = label.getCaseLabelElementList();
+        if (elements == null) {
+            return false;
+        }
+        for (final PsiCaseLabelElement element : elements.getElements()) {
+            if (element instanceof PsiTypeTestPattern pattern && pattern.getCheckType() != null) {
+                final PsiSwitchBlock block = label.getEnclosingSwitchBlock();
+                final PsiExpression selector = block == null ? null : block.getExpression();
+                final PsiType selectorType = selector == null ? null : selector.getType();
+                if (selectorType != null && !(selectorType instanceof PsiPrimitiveType)
+                        && TypeConversionUtil.erasure(pattern.getCheckType().getType())
+                        .isAssignableFrom(TypeConversionUtil.erasure(selectorType))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    // Whether the group that ends at the label is the last one of a switch without default that the compiler requires
+    // to be exhaustive: a switch expression, or a statement that ControlFlow.isExhaustive says is an enhanced one
+    private static boolean isImplicitDefault(PsiSwitchLabelStatementBase last) {
+        if (PsiTreeUtil.getNextSiblingOfType(last, PsiSwitchLabelStatementBase.class) != null) {
+            return false;
+        }
+        final PsiSwitchBlock block = last.getEnclosingSwitchBlock();
+        final PsiCodeBlock body = block == null ? null : block.getBody();
+        if (body == null || block instanceof PsiSwitchStatement statement && !ControlFlow.isExhaustive(statement)) {
+            return false;
+        }
+        for (final PsiStatement statement : body.getStatements()) {
+            if (statement instanceof PsiSwitchLabelStatementBase label && isDefault(label)) {
+                return false;
+            }
+        }
+        return true;
     }
 }
