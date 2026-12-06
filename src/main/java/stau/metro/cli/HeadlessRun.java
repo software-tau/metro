@@ -91,7 +91,9 @@ public final class HeadlessRun {
     /// @param args the arguments after the command name
     /// @return the exit code, which the caller ends the process with
     public @NotNull ExitCode run(@NotNull List<String> args) {
-        ApplicationManager.getApplication().assertIsNonDispatchThread();
+        if (ApplicationManager.getApplication().isDispatchThread()) {
+            throw new IllegalStateException("The headless command must not run on the EDT, which it waits for");
+        }
         final CommandOptions options;
         try {
             options = CommandOptions.parse(args);

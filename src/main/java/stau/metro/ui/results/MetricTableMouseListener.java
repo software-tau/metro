@@ -66,7 +66,7 @@ class MetricTableMouseListener extends PopupHandler {
         menu.add(CopyAction.create(table));
         addAcceptanceItems(menu, row, column);
         menu.addSeparator();
-        menu.addAll(ColumnMenu.create(project, table, column));
+        menu.addAll(ColumnMenu.create(project, table, column).getChildActionsOrStubs());
         return menu;
     }
 

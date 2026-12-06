@@ -3,7 +3,7 @@ package stau.metro.metrics.kotlin;
 import com.intellij.psi.PsiFile;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.kotlin.analysis.api.projectStructure.KaModule;
-import org.jetbrains.kotlin.analysis.api.projectStructure.KaModuleProvider;
+import org.jetbrains.kotlin.analysis.api.projectStructure.ModuleProviderKt;
 import org.jetbrains.kotlin.platform.jvm.JvmPlatformKt;
 import org.jetbrains.kotlin.psi.KtFile;
 import stau.metro.settings.StauMetroConfig;
@@ -64,7 +64,7 @@ final class KotlinFiles {
 
     /// Whether the Analysis API puts the file in a module of the JVM platform: the target platform of its `KaModule`.
     static boolean isJvm(@NotNull KtFile file) {
-        final KaModule module = KaModuleProvider.Companion.getModule(file.getProject(), file, null);
+        final KaModule module = ModuleProviderKt.kaModule(file, null);
         return JvmPlatformKt.isJvm(module.getTargetPlatform());
     }
 }
