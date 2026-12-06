@@ -14,6 +14,9 @@ Both are written by **Export Results...** in the results tool window, and by the
 [Use in CI](../README.md#use-in-ci)). They have only the hot spots, the same as the Summary: the export dialog asks for
 no content (everything, the rows shown or the Summary), and the filter of the tables makes no difference.
 
+The hot spots accepted in the baseline of the project (`.idea/stau-metro-baseline.xml`) are not open issues, as the
+Summary does not show them (see [Accepted hot spots](#accepted-hot-spots)).
+
 ## What an issue is
 
 Each metric of each hot spot beyond a threshold is an issue, in the order of the Summary (worst first):
@@ -80,6 +83,27 @@ the JSON export still have them.
 
 Also left out are the elements whose file is outside the root of the project, and every hot spot of results that were
 opened from a snapshot, which do not keep the elements of the code: export the results of a calculation.
+
+### Accepted hot spots
+
+A value that an acceptance of the project covers, written by **Accept...** or **Create Baseline from This Run** in
+`.idea/stau-metro-baseline.xml`, is not an open issue, whether the file is written by **Export Results...** or by the
+headless command, which both read the acceptances of the project:
+
+- SARIF keeps it as a result, with the same rule, level, message and fingerprint, and a suppression of kind `external`
+  and status `accepted`, whose `justification` is the reason of the acceptance, if it has one:
+
+  ```json
+  "suppressions": [{"kind": "external", "status": "accepted", "justification": "Generated parser"}]
+  ```
+
+  A reader that honours suppressions shows it as suppressed, not as an open problem.
+- SonarQube leaves it out. A metric whose every issue is accepted has no rule, and the severity of a rule counts only
+  the issues that are left.
+
+A value worse than the one accepted is a hot spot again, as in the Summary: it is an open SARIF result, without a
+suppression, and a SonarQube issue. A hot spot without a file whose every value is accepted is not counted in
+`hotSpotsWithoutLocation`.
 
 ## SARIF
 

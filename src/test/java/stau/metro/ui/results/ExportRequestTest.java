@@ -4,11 +4,16 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.intellij.analysis.AnalysisScope;
+import org.jdom.Element;
+import stau.metro.baseline.Acceptance;
+import stau.metro.baseline.ProjectBaseline;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
 import stau.metro.export.CsvOptions;
 import stau.metro.export.ExportContent;
 import stau.metro.export.ExportFormat;
+import stau.metro.export.SourceLocation;
+import stau.metro.export.SourceLocator;
 import stau.metro.profile.MetricInstance;
 import stau.metro.run.MetricsRun;
 import stau.metro.run.TimeStamp;
@@ -23,6 +28,18 @@ import java.util.List;
 
 /// What the export writes of the results a view shows, with the filter of the tables on and off, for every format.
 public class ExportRequestTest extends MetricsViewTestCase {
+
+    @Override
+    protected void tearDown() throws Exception {
+        try {
+            // the light project is shared by the tests
+            ProjectBaseline.getInstance(getProject()).loadState(new Element("state"));
+        } catch (Throwable e) {
+            addSuppressedException(e);
+        } finally {
+            super.tearDown();
+        }
+    }
 
     // A run with one method over the warning threshold of v(G) (10) and one under it
     private static MetricsRun badAndOkRun(String profileName, Metric cyclomatic) {
@@ -145,6 +162,104 @@ public class ExportRequestTest extends MetricsViewTestCase {
         final String xml = export(view, ExportFormat.XML, ExportContent.SUMMARY);
         assertTrue(xml, xml.contains("<HOTSPOT category=\"Method\" measured=\"A.bad()\""));
         assertFalse(xml, xml.contains("<VALUE"));
+    }
+
+    // MTR-117: A.bad() (25) is accepted at its value, A.worse() (30) at 15, which it has gone beyond since
+    private MetricsView viewWithAcceptances(boolean onlyWarnings) {
+        final Metric cyclomatic = enabledCyclomatic(profile).getMetric();
+        final MetricsRun run = badAndOkRun(profile.getName(), cyclomatic);
+        run.getResults(MetricLevel.METHOD).postValue(cyclomatic, "A.worse()", 30.0);
+        ProjectBaseline.getInstance(getProject()).accept(List.of(
+                new Acceptance(cyclomatic, "A.bad()", 25, "Legacy parser"),
+                new Acceptance(cyclomatic, "A.worse()", 15, null)));
+        final MetricsView view = new MetricsView(getProject());
+        view.show(run, profile, new AnalysisScope(getProject()), onlyWarnings);
+        ResultsUpdates.waitForShown();
+        return view;
+    }
+
+    // The request of the view, with the methods of the run placed in a file: they are not in the code of the project
+    private JsonObject exportIssues(MetricsView view, ExportFormat format) throws IOException {
+        final ExportAction.Request taken =
+                ExportAction.Request.of(view, getProject(), format, ExportContent.ALL, CsvOptions.DEFAULT);
+        final SourceLocator locator = (level, element) -> new SourceLocation("src/A.java", 1, 2);
+        final ExportAction.Request request = new ExportAction.Request(taken.run(), taken.profile(), taken.snapshot(),
+                taken.onlyWarnings(), format, taken.content(), taken.csvOptions(), taken.acceptances(),
+                taken.showAccepted(), locator);
+        final Path target = Files.createTempFile("export", "." + format.extension());
+        try {
+            request.writeTo(target.toString());
+            return JsonParser.parseString(Files.readString(target, StandardCharsets.UTF_8)).getAsJsonObject();
+        } finally {
+            Files.delete(target);
+        }
+    }
+
+    // MTR-117: SARIF suppresses the result of a value the baseline of the project accepts; one gone worse is open
+    public void testSarifSuppressesTheHotSpotsAcceptedInTheBaseline() throws IOException {
+        final JsonObject sarif = exportIssues(viewWithAcceptances(false), ExportFormat.SARIF);
+
+        final JsonObject run = sarif.getAsJsonArray("runs").get(0).getAsJsonObject();
+        final List<String> open = new ArrayList<>();
+        final List<String> suppressed = new ArrayList<>();
+        for (JsonElement element : run.getAsJsonArray("results")) {
+            final JsonObject result = element.getAsJsonObject();
+            final String text = result.getAsJsonObject("message").get("text").getAsString();
+            if (result.has("suppressions")) {
+                final JsonObject suppression = result.getAsJsonArray("suppressions").get(0).getAsJsonObject();
+                assertEquals("external", suppression.get("kind").getAsString());
+                assertEquals("accepted", suppression.get("status").getAsString());
+                assertEquals("Legacy parser", suppression.get("justification").getAsString());
+                suppressed.add(text);
+            } else {
+                open.add(text);
+            }
+        }
+        assertEquals(1, suppressed.size());
+        assertTrue(suppressed.get(0), suppressed.get(0).startsWith("A.bad(): "));
+        assertEquals(1, open.size());
+        assertTrue(open.get(0), open.get(0).startsWith("A.worse(): "));
+    }
+
+    // MTR-117: SonarQube gets no issue for a value the baseline of the project accepts; one gone worse is an issue
+    public void testSonarQubeLeavesOutTheHotSpotsAcceptedInTheBaseline() throws IOException {
+        final JsonObject sonar = exportIssues(viewWithAcceptances(false), ExportFormat.SONAR);
+
+        final List<String> messages = new ArrayList<>();
+        for (JsonElement issue : sonar.getAsJsonArray("issues")) {
+            messages.add(issue.getAsJsonObject().getAsJsonObject("primaryLocation").get("message").getAsString());
+        }
+        assertEquals(messages.toString(), 1, messages.size());
+        assertTrue(messages.get(0), messages.get(0).startsWith("A.worse(): "));
+    }
+
+    // MTR-117: only the Summary leaves out what the baseline of the project accepts, as the Summary tab does
+    public void testTheSummaryLeavesOutTheHotSpotsAcceptedInTheBaseline() throws IOException {
+        final MetricsView view = viewWithAcceptances(false);
+
+        // the HTML report names a method under its class
+        for (ExportFormat format : resultFormats()) {
+            final String text = export(view, format, ExportContent.SUMMARY);
+            assertTrue(format + text, text.contains("worse()"));
+            assertFalse(format + text, text.contains("bad()"));
+        }
+        final JsonObject summary = JsonParser.parseString(export(view, ExportFormat.JSON, ExportContent.SUMMARY))
+                .getAsJsonObject().getAsJsonObject("summary");
+        assertEquals(1, summary.get("acceptedCount").getAsInt());
+        assertEquals(1, summary.getAsJsonArray("hotSpots").size());
+    }
+
+    // The rows shown are those of the tables, which hide what is accepted unless Show Accepted Hot Spots is on
+    public void testTheRowsShownFollowTheAcceptancesAsTheTablesDo() throws IOException {
+        final MetricsView view = viewWithAcceptances(true);
+
+        assertEquals(List.of("A.worse()"),
+                jsonElements(export(view, ExportFormat.JSON, ExportContent.SHOWN_ROWS), "Method"));
+
+        view.setShowAccepted(true);
+        ResultsUpdates.waitForShown();
+        assertEquals(List.of("A.bad()", "A.worse()"),
+                jsonElements(export(view, ExportFormat.JSON, ExportContent.SHOWN_ROWS), "Method"));
     }
 
     // The view may change while the export runs in the background: the request keeps what it took

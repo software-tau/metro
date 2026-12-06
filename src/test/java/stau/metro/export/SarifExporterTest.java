@@ -5,6 +5,8 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import stau.metro.baseline.Acceptance;
+import stau.metro.baseline.Acceptances;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
 import stau.metro.metrics.classes.ClassMetrics;
@@ -78,10 +80,15 @@ public class SarifExporterTest extends BasePlatformTestCase {
     }
 
     private static String text(MetricsRun run, MetricsProfile profile, SourceLocator locator) {
+        return text(run, profile, Acceptances.NONE, locator);
+    }
+
+    private static String text(MetricsRun run, MetricsProfile profile, Acceptances acceptances,
+                               SourceLocator locator) {
         try {
             final StringWriter out = new StringWriter();
             try (PrintWriter writer = new PrintWriter(out)) {
-                new SarifExporter(run, profile, locator).export(writer);
+                new SarifExporter(run, profile, acceptances, locator).export(writer);
             }
             return out.toString();
         } catch (IOException e) {
@@ -109,6 +116,73 @@ public class SarifExporterTest extends BasePlatformTestCase {
 
     private static JsonObject physical(JsonObject result) {
         return result.getAsJsonArray("locations").get(0).getAsJsonObject().getAsJsonObject("physicalLocation");
+    }
+
+    // MTR-117: broken() is accepted at its value, with a reason; slow(int) at 11, which it has gone beyond (12); the
+    // package at its value
+    static Acceptances acceptances() {
+        return Acceptances.of(List.of(new Acceptance(CYCLOMATIC, "p.Big.broken()", 31, "Generated parser"),
+                new Acceptance(CYCLOMATIC, "p.Big.slow(int)", 11, null),
+                new Acceptance(FILES, "p", 2, null)));
+    }
+
+    private static JsonObject logWithAcceptances() {
+        return JsonParser.parseString(text(sampleRun(), profile(), acceptances(), locator())).getAsJsonObject();
+    }
+
+    private static JsonObject resultOf(JsonObject log, String element) {
+        for (JsonObject result : results(log)) {
+            if (result.getAsJsonObject("message").get("text").getAsString().startsWith(element + ": ")) {
+                return result;
+            }
+        }
+        throw new AssertionError("No result for " + element);
+    }
+
+    // MTR-117: an accepted value is a result all the same, suppressed outside the code, with the reason of its
+    // acceptance; its rule, level and fingerprint do not change, so a reader takes it for the same result
+    public void testAnAcceptedValueIsASuppressedResult() {
+        final JsonObject log = logWithAcceptances();
+        SarifChecks.assertValid(log);
+
+        assertEquals(3, results(log).size());
+        final JsonObject broken = resultOf(log, "p.Big.broken()");
+        final JsonArray suppressions = broken.getAsJsonArray("suppressions");
+        assertEquals(1, suppressions.size());
+        final JsonObject suppression = suppressions.get(0).getAsJsonObject();
+        assertEquals("external", suppression.get("kind").getAsString());
+        assertEquals("accepted", suppression.get("status").getAsString());
+        assertEquals("Generated parser", suppression.get("justification").getAsString());
+        assertEquals("error", broken.get("level").getAsString());
+        assertEquals(resultOf(log(), "p.Big.broken()").get("partialFingerprints"), broken.get("partialFingerprints"));
+    }
+
+    // MTR-117: a value beyond the one accepted is open again, as the Summary shows it; so is one never accepted
+    public void testAValueWorseThanTheAcceptedOneIsNotSuppressed() {
+        final JsonObject log = logWithAcceptances();
+
+        assertFalse(resultOf(log, "p.Big.slow(int)").has("suppressions"));
+        assertFalse(resultOf(log, "p.Big").has("suppressions"));
+    }
+
+    // MTR-117: an acceptance without a reason has no justification
+    public void testASuppressionWithoutAReasonHasNoJustification() {
+        final Acceptances acceptances =
+                Acceptances.of(List.of(new Acceptance(CYCLOMATIC, "p.Big.broken()", 31, null)));
+        final JsonObject log = JsonParser.parseString(text(sampleRun(), profile(), acceptances, locator()))
+                .getAsJsonObject();
+
+        final JsonObject suppression = resultOf(log, "p.Big.broken()").getAsJsonArray("suppressions").get(0)
+                .getAsJsonObject();
+        assertEquals("external", suppression.get("kind").getAsString());
+        assertFalse(suppression.toString(), suppression.has("justification"));
+    }
+
+    // MTR-117: a hot spot without a file whose every value is accepted is not counted as left out
+    public void testAnAcceptedHotSpotWithoutAFileIsNotCounted() {
+        final JsonObject properties = theRun(logWithAcceptances()).getAsJsonObject("properties");
+
+        assertEquals(0, properties.get("hotSpotsWithoutLocation").getAsInt());
     }
 
     public void testTheLogKeepsToTheSarifSchema() {

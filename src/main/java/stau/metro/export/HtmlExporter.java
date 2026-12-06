@@ -9,6 +9,7 @@ import stau.metro.core.MetricAbbreviationComparator;
 import stau.metro.core.MetricLevel;
 import stau.metro.hotspots.Crossing;
 import stau.metro.hotspots.HotSpot;
+import stau.metro.baseline.Acceptances;
 import stau.metro.hotspots.HotSpotFinder;
 import stau.metro.hotspots.HotSpotGroup;
 import stau.metro.hotspots.HotSpotGroups;
@@ -48,6 +49,9 @@ import java.util.function.Function;
 /// level: a cell beyond a threshold also has a marker and, for a screen reader, the word Warning or Error. The text is
 /// in the language of the plugin, with the values formatted as in the results tables; every text that is not markup
 /// (names of elements, project, profile, scope, metrics) is escaped.
+///
+/// The Summary leaves out the values that an acceptance of the project covers, as the Summary tab does by default, and
+/// says how many elements it leaves out for that.
 ///
 /// A report of only the rows shown has the tables and not the Summary, and one of only the Summary has no tables; the
 /// header then says which it is.
@@ -100,6 +104,7 @@ public class HtmlExporter implements Exporter {
     private final MetricsRun run;
     private final MetricsProfile profile;
     private final ExportContent content;
+    private final Acceptances acceptances;
     private PrintWriter out;
 
     /// A report of everything.
@@ -113,9 +118,19 @@ public class HtmlExporter implements Exporter {
     /// @param profile the profile the run was calculated with: its thresholds colour the cells and pick the hot spots
     public HtmlExporter(final @NotNull MetricsRun run, final @NotNull MetricsProfile profile,
                         final @NotNull ExportContent content) {
+        this(run, profile, content, Acceptances.NONE);
+    }
+
+    /// @param run         for [ExportContent#SHOWN_ROWS], the run without the rows the tables hide
+    /// @param profile     the profile the run was calculated with: its thresholds colour the cells and pick the hot
+    ///                    spots
+    /// @param acceptances the acceptances of the project, whose values the Summary leaves out
+    public HtmlExporter(final @NotNull MetricsRun run, final @NotNull MetricsProfile profile,
+                        final @NotNull ExportContent content, final @NotNull Acceptances acceptances) {
         this.run = run;
         this.profile = profile;
         this.content = content;
+        this.acceptances = acceptances;
     }
 
     /// Escapes a text for HTML, in content or in a quoted attribute: `&`, `<`, `>`, `"` and `'` become entities, and a
@@ -238,7 +253,7 @@ public class HtmlExporter implements Exporter {
 
     // The Summary: the hot spots as the tab shows them, the methods under their class, or what it says when it has none
     private void summary() {
-        final HotSpotReport report = HotSpotFinder.find(run, null, profile);
+        final HotSpotReport report = HotSpotFinder.find(run, null, profile, acceptances, false);
         line("<section aria-labelledby=\"summary\">");
         line("<h2 id=\"summary\">" + escape(MetroBundle.message("summary.tab")) + "</h2>");
         if (!report.hasThresholds() || report.hotSpots().isEmpty()) {

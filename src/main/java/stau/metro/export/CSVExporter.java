@@ -1,11 +1,13 @@
 package stau.metro.export;
 
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.core.Aggregation;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
 import stau.metro.hotspots.Crossing;
 import stau.metro.hotspots.HotSpot;
+import stau.metro.baseline.Acceptances;
 import stau.metro.hotspots.HotSpotFinder;
 import stau.metro.hotspots.HotSpotReport;
 import stau.metro.profile.MetricsProfile;
@@ -28,7 +30,8 @@ import java.util.Objects;
 /// (`Element`, `Level`, `Metric`, `Severity`, `Value`, `Side`, `Limit` and `Excess`) and a line for each metric of
 /// each element that is beyond a threshold, the worst elements first. `Metric` is the id of the metric, `Severity`
 /// is `warning` or `error`, `Side` is `above` or `below`, the value and the limit are in the units of the metric (a
-/// ratio is a fraction) and `Excess` is the relative excess over the limit.
+/// ratio is a fraction) and `Excess` is the relative excess over the limit. The values that an acceptance of the
+/// project covers are left out, as the Summary leaves them out by default.
 public class CSVExporter implements Exporter {
 
     static final String FRACTION_SUFFIX = " (fraction)";
@@ -42,6 +45,7 @@ public class CSVExporter implements Exporter {
     private final CsvOptions options;
     private final ExportContent content;
     private final @Nullable MetricsProfile profile;
+    private final Acceptances acceptances;
 
     public CSVExporter(final MetricsRun run) {
         this(run, CsvOptions.DEFAULT);
@@ -56,6 +60,16 @@ public class CSVExporter implements Exporter {
     ///                it may be `null` for the other contents
     public CSVExporter(final MetricsRun run, final CsvOptions options, final ExportContent content,
                        final @Nullable MetricsProfile profile) {
+        this(run, options, content, profile, Acceptances.NONE);
+    }
+
+    /// @param run         for [ExportContent#SHOWN_ROWS], the run without the rows the tables hide
+    /// @param profile     the profile the run was calculated with, which finds the hot spots of
+    ///                    [ExportContent#SUMMARY]; it may be `null` for the other contents
+    /// @param acceptances the acceptances of the project, whose values the hot spots leave out
+    public CSVExporter(final MetricsRun run, final CsvOptions options, final ExportContent content,
+                       final @Nullable MetricsProfile profile, final @NotNull Acceptances acceptances) {
+        this.acceptances = acceptances;
         this.run = run;
         this.options = options;
         this.content = content;
@@ -133,7 +147,8 @@ public class CSVExporter implements Exporter {
 
     // The hot spots, a line per crossing, in the order of the Summary
     private void summary(final PrintWriter writer, final char separator) {
-        final HotSpotReport report = HotSpotFinder.find(run, null, Objects.requireNonNull(profile));
+        final HotSpotReport report =
+                HotSpotFinder.find(run, null, Objects.requireNonNull(profile), acceptances, false);
         writer.println(String.join(String.valueOf(separator), SUMMARY_HEADER));
         for (HotSpot hotSpot : report.hotSpots()) {
             for (Crossing crossing : hotSpot.crossings()) {

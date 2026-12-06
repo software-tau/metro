@@ -187,7 +187,7 @@ public final class HeadlessRun {
         out.println(report.hasThresholds() && !report.hotSpots().isEmpty()
                 ? HotSpotTexts.globalLine(report) : HotSpotTexts.emptySummary(report));
 
-        final boolean written = writeOutputs(run, profile, locator(run, directory), options.outputs());
+        final boolean written = writeOutputs(run, profile, acceptances, locator(run, directory), options.outputs());
         final QualityGate.Verdict verdict =
                 QualityGate.judge(run, baseline, profile, options.failOnWarnings(), acceptances);
         if (verdict.accepted() > 0) {
@@ -274,7 +274,8 @@ public final class HeadlessRun {
 
     /// @return whether every output was written; each failure is told on the error stream
     private boolean writeOutputs(@NotNull MetricsRun run, @NotNull MetricsProfile profile,
-                                 @NotNull SourceLocator locator, @NotNull List<CommandOptions.Output> outputs) {
+                                 @NotNull Acceptances acceptances, @NotNull SourceLocator locator,
+                                 @NotNull List<CommandOptions.Output> outputs) {
         boolean written = true;
         for (CommandOptions.Output output : outputs) {
             final Path file = path(output.file());
@@ -283,7 +284,7 @@ public final class HeadlessRun {
                 if (parent != null) {
                     Files.createDirectories(parent);
                 }
-                output.format().write(run, profile, locator, file);
+                output.format().write(run, profile, acceptances, locator, file);
                 out.println(MetroBundle.message("cli.report.written", file));
             } catch (IOException | RuntimeException e) {
                 LOG.warn("The headless metrics command could not write " + file, e);

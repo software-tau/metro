@@ -2,6 +2,7 @@ package stau.metro.export;
 
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
+import stau.metro.baseline.Acceptances;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.run.MetricsRun;
 import stau.metro.thresholds.Severity;
@@ -19,7 +20,9 @@ import java.io.PrintWriter;
 /// severity (`CRITICAL`, for the older modes) when one of its issues is beyond an error threshold, and of medium
 /// severity (`MAJOR`) otherwise; the message of each issue says which threshold it crosses. The files are relative to
 /// the root of the project, which is where `sonar.projectBaseDir` should point. Hot spots that have no file of their own
-/// (packages, modules, file types, the project) are left out. The layout is described in `docs/issues-export.md`.
+/// (packages, modules, file types, the project) are left out, and so are the values that an acceptance of the project
+/// covers (the baseline, `.idea/stau-metro-baseline.xml`), as the Summary leaves them out; a value worse than the one
+/// accepted is an issue. The layout is described in `docs/issues-export.md`.
 public class SonarIssuesExporter implements Exporter {
 
     /// The engine of the rules and issues, as SonarQube shows it.
@@ -28,20 +31,32 @@ public class SonarIssuesExporter implements Exporter {
 
     private final MetricsRun run;
     private final MetricsProfile profile;
+    private final Acceptances acceptances;
     private final SourceLocator locator;
 
+    /// Issues without acceptances: every value beyond a threshold is an issue.
+    ///
     /// @param profile the profile the run was calculated with: its thresholds tell the hot spots
     /// @param locator where the elements of the run are declared
     public SonarIssuesExporter(@NotNull MetricsRun run, @NotNull MetricsProfile profile,
                                @NotNull SourceLocator locator) {
+        this(run, profile, Acceptances.NONE, locator);
+    }
+
+    /// @param profile     the profile the run was calculated with: its thresholds tell the hot spots
+    /// @param acceptances the acceptances of the project, whose values are left out
+    /// @param locator     where the elements of the run are declared
+    public SonarIssuesExporter(@NotNull MetricsRun run, @NotNull MetricsProfile profile,
+                               @NotNull Acceptances acceptances, @NotNull SourceLocator locator) {
         this.run = run;
         this.profile = profile;
+        this.acceptances = acceptances;
         this.locator = locator;
     }
 
     @Override
     public void export(PrintWriter writer) throws IOException {
-        final HotSpotIssues issues = HotSpotIssues.of(run, profile, locator);
+        final HotSpotIssues issues = HotSpotIssues.of(run, profile, acceptances, false, locator);
         final JsonWriter json = new JsonWriter(writer);
         json.beginObject();
         json.name("rules").beginArray();

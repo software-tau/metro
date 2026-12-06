@@ -2,11 +2,13 @@ package stau.metro.export;
 
 import com.intellij.openapi.util.text.StringUtil;
 import org.jetbrains.annotations.NonNls;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
 import stau.metro.hotspots.Crossing;
 import stau.metro.hotspots.HotSpot;
+import stau.metro.baseline.Acceptances;
 import stau.metro.hotspots.HotSpotFinder;
 import stau.metro.hotspots.HotSpotReport;
 import stau.metro.profile.MetricsProfile;
@@ -31,12 +33,14 @@ import java.util.Objects;
 /// beyond a threshold, worst first (`category`, `measured` and the worst `severity`), with a `CROSSING` for each of
 /// its metrics: `id`, `abbreviation`, `value`, `severity` (`warning` or `error`), `side` (`above` or `below`) and
 /// `limit` of the threshold it crosses, in the units of the metric (a ratio is a fraction), and the relative
-/// `excess` over it, written as the `value` of a `VALUE` is.
+/// `excess` over it, written as the `value` of a `VALUE` is. The values that an acceptance of the project covers are
+/// left out of the hot spots, as the Summary leaves them out by default.
 public class XMLExporter implements Exporter {
 
     private final MetricsRun run;
     private final ExportContent content;
     private final @Nullable MetricsProfile profile;
+    private final Acceptances acceptances;
 
     public XMLExporter(final MetricsRun run) {
         this(run, ExportContent.ALL, null);
@@ -46,6 +50,16 @@ public class XMLExporter implements Exporter {
     /// @param profile the profile the run was calculated with, which finds the hot spots of [ExportContent#SUMMARY];
     ///                it may be `null` for the other contents
     public XMLExporter(final MetricsRun run, final ExportContent content, final @Nullable MetricsProfile profile) {
+        this(run, content, profile, Acceptances.NONE);
+    }
+
+    /// @param run         for [ExportContent#SHOWN_ROWS], the run without the rows the tables hide
+    /// @param profile     the profile the run was calculated with, which finds the hot spots of
+    ///                    [ExportContent#SUMMARY]; it may be `null` for the other contents
+    /// @param acceptances the acceptances of the project, whose values the hot spots leave out
+    public XMLExporter(final MetricsRun run, final ExportContent content, final @Nullable MetricsProfile profile,
+                       final @NotNull Acceptances acceptances) {
+        this.acceptances = acceptances;
         this.run = run;
         this.content = content;
         this.profile = profile;
@@ -99,7 +113,8 @@ public class XMLExporter implements Exporter {
     }
 
     private void hotSpots(final PrintWriter writer) {
-        final HotSpotReport report = HotSpotFinder.find(run, null, Objects.requireNonNull(profile));
+        final HotSpotReport report =
+                HotSpotFinder.find(run, null, Objects.requireNonNull(profile), acceptances, false);
         for (HotSpot hotSpot : report.hotSpots()) {
             writer.println("\t<HOTSPOT category=\"" + escape(hotSpot.level().exportName()) + "\" measured=\""
                     + escape(hotSpot.element()) + "\" severity=\"" + lower(hotSpot.severity()) + "\">");

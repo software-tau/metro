@@ -8,6 +8,9 @@
 
 ### Fixed
 
+- The SARIF and SonarQube exports and the Summary of the other exports no longer report the hot spots accepted in the
+  baseline as open: SARIF marks them as suppressed and the others leave them out, in the IDE and in the CI command.
+
 ## [0.1.3] - 2026-12-06
 
 ### Fixed
