@@ -19,6 +19,7 @@ import org.jetbrains.kotlin.psi.KtDeclaration;
 import org.jetbrains.kotlin.psi.KtElement;
 import org.jetbrains.kotlin.psi.KtFile;
 import org.jetbrains.kotlin.psi.KtImportDirective;
+import org.jetbrains.kotlin.psi.KtTypeAlias;
 import stau.metro.core.DependencySink;
 import stau.metro.core.LanguageMeasure;
 import stau.metro.core.LanguageSupport;
@@ -86,6 +87,18 @@ public final class KotlinLanguageSupport implements LanguageSupport {
     @Override
     public boolean hasJavaView(@NotNull PsiFile file) {
         return KotlinFiles.hasJavaView(file);
+    }
+
+    /// A file of the JVM declares the classes that Java sees in it: its classes, and the class of its top-level
+    /// functions and properties. Any other file (a script, a file of another platform) declares them as it would on
+    /// the JVM, read from its tree: a declaration that is not a type alias.
+    @Override
+    public boolean declaresClasses(@NotNull PsiFile file) {
+        if (KotlinFiles.hasJavaView(file)) {
+            return LanguageSupport.super.declaresClasses(file);
+        }
+        return file instanceof KtFile kotlinFile
+                && kotlinFile.getDeclarations().stream().anyMatch(declaration -> !(declaration instanceof KtTypeAlias));
     }
 
     /// For a metric that needs the classes that Java sees ([KotlinJavaView#needs]): that it has no value for the

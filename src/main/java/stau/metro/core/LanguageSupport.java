@@ -4,6 +4,7 @@ import com.intellij.openapi.extensions.ExtensionPointName;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiClass;
+import com.intellij.psi.PsiClassOwner;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiJavaFile;
@@ -107,6 +108,13 @@ public interface LanguageSupport {
     /// ([stau.metro.metrics.VisitingAccumulator]), and so does the dependency map.
     default boolean hasJavaView(@NotNull PsiFile file) {
         return true;
+    }
+
+    /// Whether a file that this support handles declares a class, for `project.packages`, which counts the packages
+    /// that hold one; by default, whether Java sees a class in it. A support whose files may have no Java view
+    /// ([#hasJavaView]) answers for those from their own tree, so that they count as the same file of the JVM would.
+    default boolean declaresClasses(@NotNull PsiFile file) {
+        return file instanceof PsiClassOwner owner && owner.getClasses().length > 0;
     }
 
     /// A note for the help of the metric about the files of this language, as trusted HTML of the help bundle in the

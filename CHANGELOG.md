@@ -21,6 +21,8 @@
   command warns when its `--baseline` is a snapshot without them, whose test methods all count as new.
 - **Only files changed since** a branch, within a module or a directory, also measures the files created there since
   the previous run when you **Recalculate** or **Repeat Last Calculation**.
+- The **Packages** metric of the project counts the packages of Kotlin files too, so it matches the rows of the package
+  table in Kotlin and mixed projects.
 
 ## [0.1.3] - 2026-12-06
 
