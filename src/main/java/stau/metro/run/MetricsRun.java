@@ -405,6 +405,21 @@ public class MetricsRun implements ResultSink {
         return out;
     }
 
+    /// A copy with only the rows of the given elements of each level, keeping what [#filterRowsWithoutWarnings] keeps:
+    /// the origin, the profile name, the time stamp and the calculated, partial and failed metrics. A level that has
+    /// no entry has no rows.
+    public @NotNull MetricsRun withRows(@NotNull Map<MetricLevel, ? extends Collection<String>> elements) {
+        final MetricsRun out = emptyCopy();
+        out.calculatedMetrics = calculatedMetrics;
+        out.partialMetrics = partialMetrics;
+        out.failedMetrics = failedMetrics;
+        for (MetricLevel level : metricResults.keySet()) {
+            final Collection<String> wanted = elements.get(level);
+            out.setResults(level, getResults(level).withRows(wanted == null ? List.of() : wanted));
+        }
+        return out;
+    }
+
     /// A copy with only the metrics that satisfy `keep` and the elements they measure: an element measured only by
     /// metrics left out is dropped. It keeps the origin, the profile name and the time stamp; the calculated, the
     /// partial and the failed metrics are filtered with `keep` too.

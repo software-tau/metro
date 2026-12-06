@@ -31,6 +31,7 @@ import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 import static stau.metro.testutil.Languages.english;
 import static stau.metro.testutil.Languages.spanish;
@@ -290,7 +291,8 @@ public class JsonExporterTest extends BasePlatformTestCase {
     }
 
     public void testTheRowsOfAFilteredRunAreTheOnesExported() {
-        final MetricsRun shown = ExportContent.SHOWN_ROWS.runToExport(sampleRun(), profile(), null, true);
+        final MetricsRun shown = ExportContent.SHOWN_ROWS.runToExport(sampleRun(),
+                Map.of(MetricLevel.METHOD, List.of("p.Big.broken()", "p.Big.slow()")));
 
         final JsonObject json = json(shown, profile(), ExportContent.SHOWN_ROWS);
 

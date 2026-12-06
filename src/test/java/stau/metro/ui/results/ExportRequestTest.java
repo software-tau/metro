@@ -183,9 +183,8 @@ public class ExportRequestTest extends MetricsViewTestCase {
         final ExportAction.Request taken =
                 ExportAction.Request.of(view, getProject(), format, ExportContent.ALL, CsvOptions.DEFAULT);
         final SourceLocator locator = (level, element) -> new SourceLocation("src/A.java", 1, 2);
-        final ExportAction.Request request = new ExportAction.Request(taken.run(), taken.profile(), taken.snapshot(),
-                taken.onlyWarnings(), format, taken.content(), taken.csvOptions(), taken.acceptances(),
-                taken.showAccepted(), locator);
+        final ExportAction.Request request = new ExportAction.Request(taken.run(), taken.profile(),
+                taken.shownRows(), format, taken.content(), taken.csvOptions(), taken.acceptances(), locator);
         final Path target = Files.createTempFile("export", "." + format.extension());
         try {
             request.writeTo(target.toString());
@@ -251,6 +250,51 @@ public class ExportRequestTest extends MetricsViewTestCase {
                 jsonElements(export(view, ExportFormat.JSON, ExportContent.SHOWN_ROWS), "Method"));
     }
 
+    // MTR-120: the rows shown are those of the tab, also in the rows the filter by name of a tab leaves out
+    private MetricsView viewFilteredByName(String text, boolean onlyWarnings) {
+        final Metric cyclomatic = enabledCyclomatic(profile).getMetric();
+        final MetricsRun run = badAndOkRun(profile.getName(), cyclomatic);
+        run.getResults(MetricLevel.METHOD).postValue(cyclomatic, "Order.total()", 40.0);
+        run.getResults(MetricLevel.METHOD).postValue(cyclomatic, "Order.id()", 2.0);
+        final MetricsView view = new MetricsView(getProject());
+        view.show(run, profile, new AnalysisScope(getProject()), onlyWarnings);
+        ResultsUpdates.waitForShown();
+        view.getFilterField(MetricLevel.METHOD).setText(text);
+        ResultsUpdates.waitForShown();
+        return view;
+    }
+
+    public void testTheRowsShownFollowTheFilterByNameOfTheTabInEveryFormat() throws IOException {
+        final MetricsView view = viewFilteredByName("Order", false);
+
+        assertEquals(List.of("Order.id()", "Order.total()"),
+                jsonElements(export(view, ExportFormat.JSON, ExportContent.SHOWN_ROWS), "Method"));
+        for (ExportFormat format : List.of(ExportFormat.CSV, ExportFormat.XML, ExportFormat.HTML)) {
+            final String text = export(view, format, ExportContent.SHOWN_ROWS);
+            assertTrue(format + text, text.contains("Order.total()"));
+            assertTrue(format + text, text.contains("Order.id()"));
+            assertFalse(format + text, text.contains("A.bad()"));
+            assertFalse(format + text, text.contains("A.ok()"));
+        }
+    }
+
+    public void testTheRowsShownFollowTheFilterByNameAndTheOneOfWarningsTogether() throws IOException {
+        final MetricsView view = viewFilteredByName("Order", true);
+
+        assertEquals(List.of("Order.total()"),
+                jsonElements(export(view, ExportFormat.JSON, ExportContent.SHOWN_ROWS), "Method"));
+    }
+
+    public void testEverythingAndTheSummaryIgnoreTheFilterByName() throws IOException {
+        final MetricsView view = viewFilteredByName("Order", false);
+
+        final String all = export(view, ExportFormat.JSON, ExportContent.ALL);
+        assertEquals(List.of("A.bad()", "A.ok()", "Order.id()", "Order.total()"), jsonElements(all, "Method"));
+        final String summary = export(view, ExportFormat.CSV, ExportContent.SUMMARY);
+        assertTrue(summary, summary.contains("A.bad()"));
+        assertTrue(summary, summary.contains("Order.total()"));
+    }
+
     // The view may change while the export runs in the background: the request keeps what it took
     public void testTheRequestKeepsTheStateOfTheViewWhenItWasTaken() throws IOException {
         final MetricsView view = viewShowing(false);
@@ -260,7 +304,7 @@ public class ExportRequestTest extends MetricsViewTestCase {
         view.setShowOnlyWarnings(true);
         ResultsUpdates.waitForShown();
 
-        assertFalse(request.onlyWarnings());
+        assertEquals(List.of("A.bad()", "A.ok()"), request.shownRows().get(MetricLevel.METHOD));
         final Path target = Files.createTempFile("export", ".json");
         try {
             request.writeTo(target.toString());

@@ -20,7 +20,7 @@ The export dialog asks, for every format (CSV, XML, HTML and JSON):
 | Choice | What the file has |
 | --- | --- |
 | Everything (`all`) | The tables of every level, with every row. JSON and HTML also have the Summary. CSV and XML, as always, only the tables. |
-| Only the rows shown (`shown-rows`) | The rows the tables show now. With **Show Only Rows That Exceed a Threshold** on, only the rows that have a warning or an error (when the results are compared with a snapshot, also those that had one in it); with it off, every row. No Summary. |
+| Only the rows shown (`shown-rows`) | The rows each table shows now. With **Show Only Rows That Exceed a Threshold** on, only the rows that have a warning or an error (when the results are compared with a snapshot, also those that had one in it); and, in a tab with text in its **Filter by name** field, only the rows that match it. Without filters, every row. No Summary. |
 | Only the Summary (`summary`) | The hot spots, the elements beyond a threshold, worst first, and no tables. |
 
 The hot spots are the same with the filter on or off. In JSON the choice is the `run.content` member; in XML it is the
