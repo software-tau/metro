@@ -1,5 +1,6 @@
 package stau.metro.ui.results;
 
+import com.intellij.ide.ui.laf.darcula.ui.DarculaTabbedPaneUI;
 import com.intellij.testFramework.PlatformTestUtil;
 import stau.metro.core.MetricLevel;
 import stau.metro.i18n.LevelNames;
@@ -14,7 +15,9 @@ import javax.swing.*;
 import static stau.metro.testutil.Languages.english;
 import static stau.metro.testutil.Languages.spanish;
 
+import javax.swing.plaf.ComponentUI;
 import java.awt.Component;
+import java.awt.Rectangle;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -65,6 +68,61 @@ public class MetricsDisplayTest extends MetricsDisplayTestCase {
             assertEquals("Resumen", display.getTabbedPane().getTitleAt(0));
             assertEquals("Métricas de método", display.getTabbedPane().getTitleAt(1));
         });
+    }
+
+    // The tab UI of the IDE keeps the bounds of the selected tab from one layout to the next: after a language switch
+    // the selected tab kept the width of its old title and overlapped the tab next to it
+    public void testTheTabsAreLaidOutAgainAfterALanguageSwitch() {
+        final Object before = UIManager.get(TabBoundsUI.ID);
+        UIManager.put(TabBoundsUI.ID, TabBoundsUI.class.getName());
+        try {
+            final MetricsDisplay display = new MetricsDisplay(getProject());
+            final JTabbedPane tabs = display.getTabbedPane();
+            tabs.updateUI();
+            tabs.setSize(900, 400);
+            english(() -> {
+                display.setMetricsResults(new MetricDisplaySpecification(), methodAndClassRun(), selectedProfile());
+                ResultsUpdates.waitForShown();
+            });
+            tabs.setSelectedIndex(tabOf(display, MetricLevel.METHOD));
+            tabs.doLayout();
+            assertLaidEndToEnd(tabs);
+
+            spanish(() -> {
+                display.updateMetricsResults(methodAndClassRun());
+                ResultsUpdates.waitForShown();
+            });
+            tabs.doLayout();
+            assertEquals("Métricas de método", tabs.getTitleAt(tabs.getSelectedIndex()));
+            assertLaidEndToEnd(tabs);
+        } finally {
+            UIManager.put(TabBoundsUI.ID, before);
+        }
+    }
+
+    // Each tab begins where the one before it ends. The bounds are those of the last layout: getBoundsAt would lay
+    // the tabs out again, as the pane of a test has no peer
+    private static void assertLaidEndToEnd(JTabbedPane tabs) {
+        final Rectangle[] bounds = assertInstanceOf(tabs.getUI(), TabBoundsUI.class).bounds();
+        assertEquals(3, tabs.getTabCount());
+        for (int index = 1; index < tabs.getTabCount(); index++) {
+            assertEquals(tabs.getTitleAt(index), bounds[index - 1].x + bounds[index - 1].width, bounds[index].x);
+        }
+    }
+
+    /// The tab UI of the IDE, with the bounds of its last layout in sight
+    public static final class TabBoundsUI extends DarculaTabbedPaneUI {
+
+        static final String ID = "TabbedPaneUI";
+
+        @SuppressWarnings("unused")   // found by UIManager
+        public static ComponentUI createUI(JComponent component) {
+            return new TabBoundsUI();
+        }
+
+        Rectangle[] bounds() {
+            return rects;
+        }
     }
 
     public void testLayoutSavedInEnglishIsKeptInSpanish() {

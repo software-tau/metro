@@ -298,6 +298,7 @@ public final class MetricsDisplay {
             }
         }
         newModels = false;
+        final List<String> titlesBefore = tabTitles();
         switch (tabChange) {
             case RESET -> showLevelsWithRows();
             case KEEP_SELECTION -> showLevelsWithRowsKeepingSelection();
@@ -307,12 +308,26 @@ public final class MetricsDisplay {
         }
         tabChange = TabChange.NONE;
         tabbedPane.setTitleAt(0, MetroBundle.message("summary.tab"));
+        if (!tabTitles().equals(titlesBefore)) {
+            // The tab UI of the IDE (DarculaTabbedPaneUI) keeps the bounds of the selected tab from one layout to the
+            // next, so after other titles, as in another language, or other tabs it would overlap its neighbours
+            // until the selection changed. A new UI lays out every tab afresh.
+            tabbedPane.updateUI();
+        }
         summaryReport = output.report();
         summaryPanel.show(output.report(), output.grouped(), output.notices());
         if (selectInitialTab) {
             selectInitialTab = false;
             selectInitialTab();
         }
+    }
+
+    private List<String> tabTitles() {
+        final List<String> titles = new ArrayList<>(tabbedPane.getTabCount());
+        for (int index = 0; index < tabbedPane.getTabCount(); index++) {
+            titles.add(tabbedPane.getTitleAt(index));
+        }
+        return titles;
     }
 
     // The update asked for last failed, a bug, or its project closed: the tabs keep what they show
