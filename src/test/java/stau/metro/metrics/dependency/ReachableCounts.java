@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.IntStream;
 
 /// Reachable counts by [ComponentGraph#reachableCount], which propagates bit sets over the components, and by
 /// [BreadthFirstWalk], the algorithm it replaced, for the tests that compare them and for
@@ -65,9 +66,11 @@ public final class ReachableCounts {
     }
 
     /// The reachable count of every node of the graph, node `i` having the successors `graph.get(i)`, asked in the
-    /// order of the nodes, by [ComponentGraph#reachableCount].
+    /// order of the nodes, by [ComponentGraph#reachableCount] over a graph given every node, as the dependency map
+    /// gives its graphs every element.
     public static int[] bitSets(List<? extends Set<Integer>> graph) {
-        final ComponentGraph<Integer> components = new ComponentGraph<>(graph::get);
+        final List<Integer> nodes = IntStream.range(0, graph.size()).boxed().toList();
+        final ComponentGraph<Integer> components = new ComponentGraph<>(graph::get, () -> nodes);
         final int[] out = new int[graph.size()];
         for (int i = 0; i < out.length; i++) {
             out[i] = components.reachableCount(i);
