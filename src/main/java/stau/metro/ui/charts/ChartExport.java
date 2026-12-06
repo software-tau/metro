@@ -1,6 +1,7 @@
 package stau.metro.ui.charts;
 
 import org.jetbrains.annotations.NotNull;
+import stau.metro.ui.AddedExtension;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -38,12 +39,18 @@ interface ChartExport {
         }
 
         /**
-         * @return the file name with the extension of a format; with PNG's when it has none of them
+         * @return the file name with the extension of a format; with PNG's when it has none of them. The native save
+         * panel of macOS adds the first extension of the filter, {@code .png}, to a name that ends in another, so
+         * {@code cc.svg.png} is the {@code cc.svg} that was typed
          */
         static @NotNull String withExtension(@NotNull String fileName) {
+            final String typed = AddedExtension.strip(fileName, PNG.extension, Format::hasExtension);
+            return hasExtension(typed) ? typed : typed + '.' + PNG.extension;
+        }
+
+        private static boolean hasExtension(@NotNull String fileName) {
             final String lower = fileName.toLowerCase(Locale.ROOT);
-            return lower.endsWith('.' + PNG.extension) || lower.endsWith('.' + SVG.extension)
-                    ? fileName : fileName + '.' + PNG.extension;
+            return lower.endsWith('.' + PNG.extension) || lower.endsWith('.' + SVG.extension);
         }
     }
 

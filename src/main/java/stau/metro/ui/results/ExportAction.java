@@ -12,7 +12,6 @@ import com.intellij.openapi.project.DumbAwareAction;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.Messages;
 import com.intellij.openapi.util.io.FileUtil;
-import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.vfs.VirtualFileWrapper;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.baseline.Acceptances;
@@ -27,6 +26,7 @@ import stau.metro.i18n.MetroBundle;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.run.MetricsRun;
 import stau.metro.settings.StauMetroConfig;
+import stau.metro.ui.AddedExtension;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -151,14 +151,7 @@ class ExportAction extends DumbAwareAction {
     // The native save panel of macOS adds the first extension of the filter, `.csv`, to a name that ends in another:
     // `report.sarif` comes back as `report.sarif.csv`, which would be written as CSV without a word (MTR-109)
     private static @NotNull String withoutAddedExtension(@NotNull String fileName) {
-        final String added = '.' + ExportFormat.CSV.extension();
-        if (StringUtil.endsWithIgnoreCase(fileName, added)) {
-            final String typed = fileName.substring(0, fileName.length() - added.length());
-            if (ExportFormat.hasExtension(typed)) {
-                return typed;
-            }
-        }
-        return fileName;
+        return AddedExtension.strip(fileName, ExportFormat.CSV.extension(), ExportFormat::hasExtension);
     }
 
     /**

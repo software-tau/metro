@@ -57,6 +57,7 @@ public final class ChartsDialog extends DialogWrapper {
     private static final Logger LOG = Logger.getInstance(ChartsDialog.class);
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
 
+    private final Project project;
     private final ChartSource source;
     private final Predicate<String> navigator;
     private final Function<String, @Nullable SmartPsiElementPointer<?>> pointers;
@@ -111,6 +112,7 @@ public final class ChartsDialog extends DialogWrapper {
                         @NotNull Function<String, @Nullable SmartPsiElementPointer<?>> pointers,
                         @NotNull LocalTime taken) {
         super(project, true, IdeModalityType.MODELESS);
+        this.project = project;
         this.source = source;
         this.navigator = navigator;
         this.pointers = pointers;
@@ -365,7 +367,7 @@ public final class ChartsDialog extends DialogWrapper {
         descriptor.withExtensionFilter(MetroBundle.message("charts.export.files"),
                 ChartExport.Format.PNG.extension(), ChartExport.Format.SVG.extension());
         final VirtualFileWrapper target = FileChooserFactory.getInstance()
-                .createSaveFileDialog(descriptor, getContentPanel()).save((Path) null, defaultFileName(tab));
+                .createSaveFileDialog(descriptor, getContentPanel()).save(startDirectory(), defaultFileName(tab));
         if (target == null) {
             return;
         }
@@ -377,6 +379,12 @@ public final class ChartsDialog extends DialogWrapper {
             Messages.showErrorDialog(getContentPanel(), MetroBundle.message("charts.export.failed", file,
                     Objects.toString(e.getMessage(), e.toString())), MetroBundle.message("charts.export.title"));
         }
+    }
+
+    // The directory of the project, where the save dialog of Export Results opens too; the dialog decides without it
+    private @Nullable Path startDirectory() {
+        final String basePath = project.getBasePath();
+        return basePath == null ? null : Path.of(basePath);
     }
 
     /**
