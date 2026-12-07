@@ -25,7 +25,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
@@ -87,19 +86,19 @@ public class DependencyMapWriteActionTest extends MetricTestCase {
     public void testAUseThatAWriteRemovesIsNotKept() {
         myFixture.addClass("package p; public class A {}");
         final PsiClass b = myFixture.addClass("package p; public class B { A a; }");
-        final AtomicBoolean removed = new AtomicBoolean();
+        final WriteInterruption removal = WriteInterruption.of(getProject(), () -> b.getFields()[0].delete());
 
         final DependencyMap map = build(() -> new DependencyMap() {
             @Override
             public void collect(PsiElement element) {
                 super.collect(element);
-                if (((PsiFile) element).getName().equals("B.java") && !removed.getAndSet(true)) {
-                    WriteInterruption.interrupt(getProject(), () -> b.getFields()[0].delete());
+                if (((PsiFile) element).getName().equals("B.java")) {
+                    removal.interruptUntilDone();
                 }
             }
         });
 
-        assertTrue(removed.get());
+        assertTrue(removal.isDone());
         assertEquals(0, b.getFields().length);
         assertTrue(map.isAnalysed(b));
         assertEquals(Set.of(), classes(map.calculateDependencies(b)));

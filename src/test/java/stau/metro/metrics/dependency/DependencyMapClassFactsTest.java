@@ -25,7 +25,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
@@ -153,25 +152,24 @@ public class DependencyMapClassFactsTest extends MetricTestCase {
     public void testWhatAnInterruptedAttemptFoundOutIsNotKept() {
         final PsiClass a = myFixture.addClass("package p; public class A {}");
         final PsiFile bFile = myFixture.addClass("package q; public class B { p.A a; }").getContainingFile();
-        final AtomicBoolean moved = new AtomicBoolean();
+        final WriteInterruption move = WriteInterruption.of(getProject(), () -> {
+            ((PsiJavaFile) a.getContainingFile()).setPackageName("r");
+            final PsiDocumentManager documents = PsiDocumentManager.getInstance(getProject());
+            documents.getDocument(bFile).setText("package q; public class B { r.A a; }");
+            documents.commitAllDocuments();
+        });
 
         final CountingMap map = build(() -> new CountingMap() {
             @Override
             public void collect(PsiElement element) {
                 super.collect(element);
-                if (((PsiFile) element).getName().equals("B.java") && !moved.getAndSet(true)) {
-                    WriteInterruption.interrupt(getProject(),
-                            () -> {
-                                ((PsiJavaFile) a.getContainingFile()).setPackageName("r");
-                                final PsiDocumentManager documents = PsiDocumentManager.getInstance(getProject());
-                                documents.getDocument(bFile).setText("package q; public class B { r.A a; }");
-                                documents.commitAllDocuments();
-                            });
+                if (((PsiFile) element).getName().equals("B.java")) {
+                    move.interruptUntilDone();
                 }
             }
         });
 
-        assertTrue(moved.get());
+        assertTrue(move.isDone());
         final PsiClass b = findClass("q.B");
         assertEquals(Set.of("r"), packages(map.calculatePackageDependencies(b)));
         assertEquals(Set.of("q"), packages(map.calculatePackageDependents(findClass("r.A"))));

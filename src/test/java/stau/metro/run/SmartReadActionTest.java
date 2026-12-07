@@ -53,21 +53,27 @@ public class SmartReadActionTest extends BasePlatformTestCase {
         assertFalse(ran.get());
     }
 
-    // A write action that comes while the action runs cancels it, runs, and the action runs again from its start
+    // A write action that comes while the action runs cancels it, runs, and the action runs again from its start.
+    // Another write action may cancel an attempt before the one of the test: the attempts wait for it until it has run
     public void testAWriteActionInterruptsTheActionWhichRunsAgain() {
         final List<String> events = Collections.synchronizedList(new ArrayList<>());
         final AtomicInteger attempts = new AtomicInteger();
+        final WriteInterruption write = WriteInterruption.of(getProject(), () -> events.add("write"));
 
         final Future<String> future = inBackground(() -> SmartReadAction.compute(getProject(), () -> {
             events.add("attempt " + attempts.incrementAndGet());
-            if (attempts.get() == 1) {
-                WriteInterruption.interrupt(getProject(), () -> events.add("write"));
-            }
+            write.interruptUntilDone();
             return "ran";
         }));
 
         assertEquals("ran", PlatformTestUtil.waitForFuture(future, 60_000));
-        assertEquals(List.of("attempt 1", "write", "attempt 2"), events);
+        // attempt 1, those that other write actions cancelled, the write, and the attempt that completed after it
+        final List<String> seen = List.copyOf(events);
+        assertTrue(seen.toString(), attempts.get() >= 2);
+        assertEquals(seen.toString(), "attempt 1", seen.getFirst());
+        assertEquals(seen.toString(), 1, Collections.frequency(seen, "write"));
+        assertEquals(seen.toString(), List.of("write", "attempt " + attempts.get()),
+                seen.subList(seen.size() - 2, seen.size()));
     }
 
     private static <T> Future<T> inBackground(Callable<T> action) {
