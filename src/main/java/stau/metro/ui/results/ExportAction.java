@@ -29,7 +29,6 @@ import stau.metro.settings.StauMetroConfig;
 import stau.metro.ui.AddedExtension;
 
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -66,8 +65,7 @@ class ExportAction extends DumbAwareAction {
         }
         final String chosen = target.getFile().getAbsolutePath();
         final String fileName = withExportExtension(chosen);
-        // The save dialog asked about replacing the file it was given, not the one the name was corrected to
-        if (!fileName.equals(chosen) && Files.exists(Path.of(fileName)) && Messages.showYesNoDialog(project,
+        if (AddedExtension.replacesAnotherFile(chosen, fileName) && Messages.showYesNoDialog(project,
                 MetroBundle.message("ui.export.replace", fileName), MetroBundle.message("ui.export.replace.title"),
                 Messages.getWarningIcon()) != Messages.YES) {
             return;

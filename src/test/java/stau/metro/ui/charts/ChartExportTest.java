@@ -1,5 +1,6 @@
 package stau.metro.ui.charts;
 
+import com.intellij.openapi.util.io.NioFiles;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 import stau.metro.catalog.Direction;
 import stau.metro.core.MetricLevel;
@@ -9,6 +10,7 @@ import stau.metro.profile.ThresholdLevel;
 import stau.metro.thresholds.Limit;
 import stau.metro.thresholds.Severity;
 import stau.metro.thresholds.Source;
+import stau.metro.ui.AddedExtension;
 import stau.metro.ui.results.ChartData;
 import stau.metro.ui.results.ChartElement;
 
@@ -228,5 +230,27 @@ public class ChartExportTest extends BasePlatformTestCase {
 
         assertFalse(tab.exportable());
         assertNull(tab.export());
+    }
+
+    // MTR-130: on macOS the save panel returns cc.svg.png for cc.svg and asks only about replacing that name, so an
+    // existing cc.svg is replaced only after asking
+    public void testAnExistingFileOfTheCorrectedNameIsReplacedOnlyAfterAsking() throws IOException {
+        final Path directory = Files.createTempDirectory("charts");
+        try {
+            final String chosen = directory.resolve("cc.svg.png").toString();
+            final String corrected = ChartExport.Format.withExtension(chosen);
+            assertEquals(directory.resolve("cc.svg").toString(), corrected);
+            assertFalse(AddedExtension.replacesAnotherFile(chosen, corrected));
+
+            Files.writeString(Path.of(corrected), "<svg/>");
+            assertTrue(AddedExtension.replacesAnotherFile(chosen, corrected));
+
+            // A name the dialog returned as it is was already asked about by the dialog
+            final String png = directory.resolve("cc.png").toString();
+            Files.writeString(Path.of(png), "png");
+            assertFalse(AddedExtension.replacesAnotherFile(png, ChartExport.Format.withExtension(png)));
+        } finally {
+            NioFiles.deleteRecursively(directory);
+        }
     }
 }
