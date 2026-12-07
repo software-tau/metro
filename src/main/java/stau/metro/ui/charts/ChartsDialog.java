@@ -28,6 +28,7 @@ import stau.metro.core.Metric;
 import stau.metro.i18n.LevelNames;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.i18n.NumberTexts;
+import stau.metro.ui.AddedExtension;
 import stau.metro.ui.results.ChartData;
 import stau.metro.ui.results.ChartSource;
 
@@ -371,7 +372,14 @@ public final class ChartsDialog extends DialogWrapper {
         if (target == null) {
             return;
         }
-        final Path file = Path.of(ChartExport.Format.withExtension(target.getFile().getAbsolutePath()));
+        final String chosen = target.getFile().getAbsolutePath();
+        final String fileName = ChartExport.Format.withExtension(chosen);
+        if (AddedExtension.replacesAnotherFile(chosen, fileName) && Messages.showYesNoDialog(getContentPanel(),
+                MetroBundle.message("ui.export.replace", fileName), MetroBundle.message("ui.export.replace.title"),
+                Messages.getWarningIcon()) != Messages.YES) {
+            return;
+        }
+        final Path file = Path.of(fileName);
         try {
             export.write(file);
         } catch (IOException e) {

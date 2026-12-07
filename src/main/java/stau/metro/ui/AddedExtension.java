@@ -3,6 +3,8 @@ package stau.metro.ui;
 import com.intellij.openapi.util.text.StringUtil;
 import org.jetbrains.annotations.NotNull;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.function.Predicate;
 
 /// The extension that the native save panel of macOS adds to the name typed. The panel adds the first extension of
@@ -28,5 +30,15 @@ public final class AddedExtension {
             }
         }
         return fileName;
+    }
+
+    /// The save dialog asks about replacing the file it returns, not the one its name was corrected to: whether the
+    /// export has to ask about that one.
+    ///
+    /// @param chosen   the name the save dialog returned
+    /// @param fileName the name the export writes, after its extension was corrected
+    /// @return whether the export would replace a file the dialog did not ask about
+    public static boolean replacesAnotherFile(@NotNull String chosen, @NotNull String fileName) {
+        return !fileName.equals(chosen) && Files.exists(Path.of(fileName));
     }
 }
