@@ -19,24 +19,27 @@ import java.util.concurrent.atomic.AtomicInteger;
 /// attempt that completes publishes values and changes the state of an accumulator.
 public class MetricsRunnerWriteActionTest extends MetricsRunnerTestCase {
 
-    // The value of the interrupted attempt was reported under the old name: it is not posted
+    // The value of the interrupted attempt was reported under the old name: it is not posted. The value posted is that
+    // of the attempt that completed, the last one: the second, or a later one if another write action cancelled one
     public void testAMeasureInterruptedByARenameReportsOnlyTheNewName() {
         final PsiClass aClass = myFixture.addClass("class A { void before() { } }");
         final AtomicInteger attempts = new AtomicInteger();
+        final WriteInterruption rename = WriteInterruption.of(getProject(),
+                () -> aClass.getMethods()[0].setName("after"));
         final TestMetric renamed = formProbe("Renamed", MetricLevel.METHOD,
                 () -> (MethodMeasure) (method, context, out) -> {
                     out.value(attempts.incrementAndGet());
-                    if (attempts.get() == 1) {
-                        WriteInterruption.interrupt(getProject(), () -> aClass.getMethods()[0].setName("after"));
-                    }
+                    rename.interruptUntilDone();
                 });
 
         final MetricsRun run = calculateInBackground(profile(renamed), new AnalysisScope(getProject()));
 
+        assertTrue(rename.isDone());
         final String after = MethodSignatures.of(aClass.getMethods()[0]);
         assertTrue(after, after.contains("after"));
         assertEquals(List.of(after), List.of(run.getResults(MetricLevel.METHOD).getMeasuredObjects()));
-        assertEquals(2.0, value(run, MetricLevel.METHOD, renamed, after));
+        assertTrue(String.valueOf(attempts.get()), attempts.get() >= 2);
+        assertEquals((double) attempts.get(), value(run, MetricLevel.METHOD, renamed, after));
     }
 
     // Accumulators of each kind of state (counts per row, ratios per row, a set of packages, the factors and their
