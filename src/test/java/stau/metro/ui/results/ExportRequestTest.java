@@ -4,6 +4,9 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.intellij.analysis.AnalysisScope;
+import com.intellij.openapi.actionSystem.AnAction;
+import com.intellij.openapi.actionSystem.AnActionEvent;
+import com.intellij.testFramework.TestActionEvent;
 import org.jdom.Element;
 import stau.metro.baseline.Acceptance;
 import stau.metro.baseline.ProjectBaseline;
@@ -313,5 +316,52 @@ public class ExportRequestTest extends MetricsViewTestCase {
         } finally {
             Files.delete(target);
         }
+    }
+
+    private static boolean isEnabled(AnAction action) {
+        final AnActionEvent event = TestActionEvent.createTestEvent(action);
+        action.update(event);
+        return event.getPresentation().isEnabled();
+    }
+
+    // MTR-120: until the first results are worked out off the EDT the tables are empty, and there is nothing to export
+    public void testNothingIsExportedBeforeTheFirstResultsAreShown() {
+        final MetricInstance cyclomatic = enabledCyclomatic(profile);
+        final MetricsView view = new MetricsView(getProject());
+        view.show(badAndOkRun(profile.getName(), cyclomatic.getMetric()), profile, new AnalysisScope(getProject()),
+                false);
+
+        assertNull(view.shown());
+        assertFalse(isEnabled(view.exportAction()));
+
+        ResultsUpdates.waitForShown();
+        assertNotNull(view.shown());
+        assertTrue(isEnabled(view.exportAction()));
+    }
+
+    // MTR-120: while the tables wait for the rows of a new run they still show those of the run before, and the export
+    // writes that run, the one of the rows, with whatever content
+    public void testWhileANewRunIsWorkedOutTheExportWritesTheRunShown() throws IOException {
+        final MetricsView view = viewShowing(false);
+        final MetricsRun before = view.getCurrentRun();
+        final MetricsRun next = new MetricsRun();
+        next.setProfileName(profile.getName());
+        next.setProjectName("shop");
+        next.setTimestamp(new TimeStamp());
+        next.getResults(MetricLevel.METHOD).postValue(enabledCyclomatic(profile).getMetric(), "B.next()", 2.0);
+
+        view.update(next);
+        assertSame(next, view.getCurrentRun());
+
+        assertSame(before, ExportAction.Request.of(view, getProject(), ExportFormat.JSON, ExportContent.SHOWN_ROWS,
+                CsvOptions.DEFAULT).run());
+        assertEquals(List.of("A.bad()", "A.ok()"),
+                jsonElements(export(view, ExportFormat.JSON, ExportContent.SHOWN_ROWS), "Method"));
+        assertEquals(List.of("A.bad()", "A.ok()"),
+                jsonElements(export(view, ExportFormat.JSON, ExportContent.ALL), "Method"));
+
+        ResultsUpdates.waitForShown();
+        assertEquals(List.of("B.next()"),
+                jsonElements(export(view, ExportFormat.JSON, ExportContent.SHOWN_ROWS), "Method"));
     }
 }

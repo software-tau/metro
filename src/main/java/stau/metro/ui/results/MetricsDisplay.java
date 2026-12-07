@@ -75,6 +75,9 @@ public final class MetricsDisplay {
     // The specification of the layouts: the one setMetricsResults was given
     private @Nullable MetricDisplaySpecification displaySpecification = null;
 
+    // What the update shown last was worked out from, null until one is shown. While a newer update is worked out the
+    // tables still show the rows of this run, with this profile; what the fields above say may already be newer.
+    private @Nullable ResultsComputation.Input shownInput = null;
     // The update being worked out off the EDT, null when the tabs show the state above
     private @Nullable CancellablePromise<ResultsComputation.Output> pending = null;
     // The number of updates asked for: only the last one is shown
@@ -236,15 +239,34 @@ public final class MetricsDisplay {
         update(TabChange.KEEP_SELECTION);
     }
 
-    /// The elements each table shows now, which filters of the tables ("only warnings", accepted hot spots, name) have
-    /// left. Only in the EDT.
-    @NotNull Map<MetricLevel, List<String>> shownRows() {
+    /// What the tables show now, the results an export of the view writes.
+    ///
+    /// @param run     the run of the rows of the tables: while an update is worked out, the run shown until now
+    /// @param profile a copy of the profile the rows were worked out with
+    /// @param rows    the elements each table shows, which filters of the tables ("only warnings", accepted hot spots,
+    ///                name) have left
+    record Shown(@NotNull MetricsRun run, @NotNull MetricsProfile profile,
+                 @NotNull Map<MetricLevel, List<String>> rows) {
+    }
+
+    /// @return what the tables show now, or null if they show nothing yet, before the first update is shown. Only in
+    ///         the EDT.
+    @Nullable Shown shown() {
         ThreadingAssertions.assertEventDispatchThread();
+        final ResultsComputation.Input input = shownInput;
+        if (input == null) {
+            return null;
+        }
         final Map<MetricLevel, List<String>> rows = new EnumMap<>(MetricLevel.class);
         for (MetricLevel level : MetricLevel.values()) {
             rows.put(level, modelOf(level).rowsNow());
         }
-        return rows;
+        return new Shown(input.run(), new MetricsProfile(input.profile()), rows);
+    }
+
+    /// @return whether the tables show the rows of an update, which they do not before the first one is shown
+    boolean hasShown() {
+        return shownInput != null;
     }
 
     private MetricTableModel modelOf(MetricLevel level) {
@@ -301,7 +323,7 @@ public final class MetricsDisplay {
                 .expireWhen(project::isDisposed)
                 .finishOnUiThread(modality, output -> {
                     if (update == requested) {
-                        show(output);
+                        show(input, output);
                     }
                 })
                 .submit(AppExecutorUtil.getAppExecutorService());
@@ -313,9 +335,10 @@ public final class MetricsDisplay {
     }
 
     // The update asked for last is ready: the Swing models take it
-    private void show(@NotNull ResultsComputation.Output output) {
+    private void show(@NotNull ResultsComputation.Input input, @NotNull ResultsComputation.Output output) {
         ThreadingAssertions.assertEventDispatchThread();
         pending = null;
+        shownInput = input;
         updatingLayer.setText(layer, null);
         final MetricDisplaySpecification specification = Objects.requireNonNull(displaySpecification);
         final MetricsProfile shownProfile = Objects.requireNonNull(profile);

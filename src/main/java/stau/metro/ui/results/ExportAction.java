@@ -53,6 +53,12 @@ class ExportAction extends DumbAwareAction {
         return ActionUpdateThread.EDT;
     }
 
+    // Until the first results are shown there is nothing to export: the tables are still empty
+    @Override
+    public void update(@NotNull AnActionEvent event) {
+        event.getPresentation().setEnabled(view.hasShownResults());
+    }
+
     @Override
     public void actionPerformed(@NotNull AnActionEvent event) {
         final FileSaverDescriptor descriptor = new FileSaverDescriptor(
@@ -113,7 +119,8 @@ class ExportAction extends DumbAwareAction {
 
     /**
      * What to write, taken from the view when the user confirms, in the EDT, so that the export, which runs in the
-     * background, does not see the view change meanwhile.
+     * background, does not see the view change meanwhile. It is what the tables show: while they wait for an update
+     * worked out off the EDT, the run and the profile of the rows they still show, not those of the update.
      *
      * @param profile    a copy of the profile of the results
      * @param acceptances the acceptances of the project: the Summary, SARIF and SonarQube leave their values out
@@ -128,10 +135,10 @@ class ExportAction extends DumbAwareAction {
 
         static @NotNull Request of(@NotNull MetricsView view, @NotNull Project project, @NotNull ExportFormat format,
                                    @NotNull ExportContent content, @NotNull CsvOptions csvOptions) {
-            final MetricsRun run = view.getCurrentRun();
-            return new Request(run, new MetricsProfile(view.getCurrentProfile()),
-                    view.shownRows(), format, content, csvOptions, ProjectBaseline.acceptancesOf(project),
-                    PsiSourceLocator.of(project, run));
+            // The action is enabled only once the tables show results, and they show results from then on
+            final MetricsDisplay.Shown shown = Objects.requireNonNull(view.shown(), "Nothing shown to export");
+            return new Request(shown.run(), shown.profile(), shown.rows(), format, content, csvOptions,
+                    ProjectBaseline.acceptancesOf(project), PsiSourceLocator.of(project, shown.run()));
         }
 
         /** Picks the rows the tables show, if that is what is asked for, and writes the file */
