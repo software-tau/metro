@@ -20,7 +20,8 @@
 ### Fixed
 
 - **Export Results...** with **Only the rows shown** writes the rows each table shows, also when a tab has text in its
-  **Filter by name** field; it wrote every row that the name filter hid.
+  **Filter by name** field; it wrote every row that the name filter hid. While the tables wait for an update, the
+  export writes the results they still show.
 - In **Metrics Profiles**, deleting a profile in which an invalid threshold was typed no longer leaves **OK** and
   **Apply** blocked by "The custom threshold of ... is not valid".
 - On macOS, **Export Chart...** keeps the format of the name typed (`cc.svg` was written as a PNG named

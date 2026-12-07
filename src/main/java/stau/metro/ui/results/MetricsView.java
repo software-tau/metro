@@ -32,8 +32,6 @@ import stau.metro.settings.StauMetroConfig;
 
 import javax.swing.*;
 import java.awt.*;
-import java.util.List;
-import java.util.Map;
 import java.util.function.Predicate;
 
 /// The results of one run in a tab of the results tool window: the tables of [MetricsDisplay] and a toolbar to update,
@@ -218,9 +216,15 @@ public final class MetricsView {
         return display.hasDiffOverlay();
     }
 
-    /// The elements each table shows now, in the order of its level: what "only the rows shown" exports.
-    @NotNull Map<MetricLevel, List<String>> shownRows() {
-        return display.shownRows();
+    /// What the tables show now, which an export writes: the run of their rows, the profile they were worked out with
+    /// and the elements each table shows, in the order of its level. Null before the first results are shown.
+    @Nullable MetricsDisplay.Shown shown() {
+        return display.shown();
+    }
+
+    /// @return whether the tables show results, which they do not until the first ones are worked out
+    boolean hasShownResults() {
+        return display.hasShown();
     }
 
     // For tests: the filter field by name of the tab of a level
