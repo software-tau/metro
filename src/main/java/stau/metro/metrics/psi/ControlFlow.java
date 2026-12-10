@@ -179,8 +179,10 @@ public final class ControlFlow {
         if (type.equalsToText(CommonClassNames.JAVA_LANG_STRING)) {
             return true;
         }
+        // A class type that does not resolve, such as an enum of a library missing from the classpath, may be a legacy
+        // one: its switch is not taken as exhaustive without a default
         final PsiClass aClass = PsiUtil.resolveClassInClassTypeOnly(type);
-        return aClass != null && aClass.isEnum();
+        return aClass == null ? type instanceof PsiClassType : aClass.isEnum();
     }
 
     private static boolean isConstantTrue(PsiExpression condition) {
