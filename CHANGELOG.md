@@ -45,6 +45,9 @@
   and companion object.
 - The **Exported Packages Ratio** of a module no longer passes 100 % when the descriptor exports packages that the run
   does not measure, as with a partial scope or an excluded generated package.
+- In Java, a `switch` statement over a type that does not resolve, such as an enum of a library missing from the
+  classpath, is no longer taken as exhaustive: its NPath complexity counts the path that leaves it, and a `void`
+  method that ends with it counts its implicit return among its return points.
 - The total, average and maximum cognitive complexity of a package, module or project no longer fail with an IDE
   error when a field initializer holds a very long chain of calls.
 - The transitive dependency and dependent counts take far less memory on large projects, which could run out of it.

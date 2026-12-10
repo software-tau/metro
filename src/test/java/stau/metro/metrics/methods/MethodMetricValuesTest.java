@@ -441,6 +441,31 @@ public class MethodMetricValuesTest extends MetricTestCase {
         assertEquals(4.0, values.get("A.guarded"));
     }
 
+    public void testASwitchStatementOverATypeThatDoesNotResolveIsNotTakenAsExhaustive() {
+        // Color comes from a library missing from the classpath: it may be an enum, whose switch statement need not be
+        // exhaustive, so its last group still counts and a path leaves it; a switch expression must be exhaustive
+        // whatever its type
+        final List<PsiFile> files = addClasses("""
+                class A {
+                    void colon(Color c) { switch (c) { case RED: a(); break; case GREEN: a(); } }
+                    void rules(Color c) { switch (c) { case RED -> a(); case GREEN -> a(); } }
+                    int expression(Color c) { return switch (c) { case RED -> 1; case GREEN -> 2; }; }
+                    void returning(Color c) { switch (c) { case RED: return; case GREEN: return; } }
+                    void a() {}
+                }
+                """);
+        // the two return statements and the implicit return after the switch
+        assertEquals(3.0, calculate(MethodMetrics.NUM_RETURN_POINTS, files).get("A.returning"));
+        final Map<String, Double> cyclomatic = calculate(MethodMetrics.CYCLOMATIC_COMPLEXITY, files);
+        assertEquals(3.0, cyclomatic.get("A.colon"));
+        assertEquals(3.0, cyclomatic.get("A.rules"));
+        assertEquals(2.0, cyclomatic.get("A.expression"));
+        final Map<String, Double> npath = calculate(MethodMetrics.NPATH_COMPLEXITY, files);
+        assertEquals(3.0, npath.get("A.colon"));
+        assertEquals(3.0, npath.get("A.rules"));
+        assertEquals(2.0, npath.get("A.expression"));
+    }
+
     public void testAnExhaustiveSwitchHasNoMoreDecisionsThanPaths() {
         // an enum of two constants, a sealed type of two classes and a type with an unconditional pattern: 2 paths and
         // 1 decision each, so the cyclomatic complexity no longer passes the NPath complexity
