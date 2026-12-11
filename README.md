@@ -318,6 +318,7 @@ jobs:
 ./gradlew buildPlugin                 # plugin for 2026.2.1 and later, built against 2026.2 (262)
 ./gradlew buildPlugin -PplatformLine=263   # the same plugin, built against 2026.3 (add test to test it there)
 ./gradlew test                        # unit and platform tests
+./gradlew cliRefreshTest              # the CI command in two starts of an IDE, with the sources changed between them
 ./gradlew verifyPlugin                # Plugin Verifier on IntelliJ IDEA and Android Studio from 2026.2.1 on
 ./gradlew runIde                      # sandbox IDE with the plugin installed
 ```
@@ -335,12 +336,13 @@ schedule after 60 days without activity in the repository. The alternative of fi
 verified line would make Marketplace stop offering the plugin to untested IDEs, at the cost of an update of the
 plugin per line; it is not used.
 
-Continuous integration (GitHub Actions) runs `./gradlew buildPlugin test verifyPlugin -PplatformLine=<line>` for 262
-and 263 on every push to `main` and on every pull request, so a pull request shows one check per line, and uploads
-the plugin ZIPs (and, if a run fails, the test and verification reports) as artifacts. Pushing a tag `release/<version>`
-runs the same `buildPlugin test verifyPlugin` for both lines and, only if both pass, attaches the ZIP built against
-262, the one that serves 2026.2.1 and later, to a draft GitHub release, so a tag on a commit whose tests or
-verification fail creates no draft; it neither signs the plugin nor publishes it to JetBrains Marketplace.
+Continuous integration (GitHub Actions) runs `./gradlew buildPlugin test cliRefreshTest verifyPlugin
+-PplatformLine=<line>` for 262 and 263 on every push to `main` and on every pull request, so a pull request shows one
+check per line, and uploads the plugin ZIPs (and, if a run fails, the test and verification reports) as artifacts.
+Pushing a tag `release/<version>` runs the same `buildPlugin test cliRefreshTest verifyPlugin` for both lines and, only
+if both pass, attaches the ZIP built against 262, the one that serves 2026.2.1 and later, to a draft GitHub release, so
+a tag on a commit whose tests or verification fail creates no draft; it neither signs the plugin nor publishes it to
+JetBrains Marketplace.
 
 The version is uploaded to JetBrains Marketplace outside CI, and Marketplace signs the ZIP it distributes. Once it
 approves the version, the draft gets that signed ZIP in place of the one built by CI (it is the same file that
