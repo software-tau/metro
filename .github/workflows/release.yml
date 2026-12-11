@@ -44,7 +44,7 @@ jobs:
       # A tag on a commit whose tests or verification fail stops here, and the draft job never runs. Some tests click
       # Swing components, which needs a display: xvfb-run gives the runner a virtual one
       - name: Build, test and verify the plugin
-        run: xvfb-run --auto-servernum ./gradlew buildPlugin test verifyPlugin -PplatformLine=${{ matrix.platformLine }}
+        run: xvfb-run --auto-servernum ./gradlew buildPlugin test cliRefreshTest verifyPlugin -PplatformLine=${{ matrix.platformLine }}
 
       # The tag release/0.1.2 must match the version in build.gradle.kts: the ZIP is named after it,
       # stau-metro-0.1.2.zip, the same on both platform lines

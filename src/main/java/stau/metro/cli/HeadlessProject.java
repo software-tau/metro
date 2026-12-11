@@ -26,7 +26,9 @@ import com.intellij.openapi.project.ProjectManager;
 import com.intellij.openapi.startup.StartupManager;
 import com.intellij.openapi.vfs.LocalFileSystem;
 import com.intellij.openapi.vfs.VfsUtil;
+import com.intellij.openapi.vfs.VfsUtilCore;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.openapi.vfs.VirtualFileVisitor;
 import com.intellij.platform.backend.observation.Observation;
 import com.intellij.util.TimeoutUtil;
 import kotlin.Unit;
@@ -73,7 +75,10 @@ final class HeadlessProject {
         if (root == null) {
             throw new CommandException(MetroBundle.message("cli.error.not-a-directory", directory));
         }
-        // The checkout as it is on disk now, not as the file caches of an earlier start of the IDE saw it
+        // The checkout as it is on disk now, not as the file caches of an earlier start of the IDE saw it. Marking
+        // dirty reaches only the directories already loaded, so the tree is loaded first: a directory left out
+        // would keep the children it had when the IDE last saw it, and a file created since would not be measured
+        loadTree(root);
         VfsUtil.markDirtyAndRefresh(false, true, true, root);
         final List<CommandLineInspectionProjectConfigurator> configurators =
                 CommandLineInspectionProjectConfigurator.EP_NAME.getExtensionList();
@@ -116,6 +121,17 @@ final class HeadlessProject {
             close(project);
             throw e;
         }
+    }
+
+    // Loads the children of every directory under the root, but those of the version control metadata
+    private static void loadTree(@NotNull VirtualFile root) {
+        VfsUtilCore.visitChildrenRecursively(root, new VirtualFileVisitor<Void>() {
+            @Override
+            public boolean visitFile(@NotNull VirtualFile file) {
+                ProgressManager.checkCanceled();
+                return !file.isDirectory() || !file.getName().equals(".git");
+            }
+        });
     }
 
     // The future the inspector waits on is internal to the platform; the public flag it completes with is polled

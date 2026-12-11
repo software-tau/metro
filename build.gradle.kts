@@ -312,6 +312,91 @@ intellijPlatformTesting {
     }
 }
 
+// ./gradlew cliRefreshTest runs the CI command twice, in two starts of a sandbox IDE of its own that share its
+// configuration and system directories, over a copy of the sample project of the CLI tests (MetricsCommandTest). Between
+// the runs a class is created, another deleted and a third changed on disk. The second run must measure the project as
+// it is on disk, not as the file caches of the first start left it, which only a second start of the IDE can show.
+val cliRefreshDir = layout.buildDirectory.dir("cli-refresh")
+val cliRefreshProject = tasks.register<Delete>("cliRefreshProject") {
+    val dir = cliRefreshDir.get().asFile
+    val sample = file("src/test/resources/cli/sample")
+    delete(dir)
+    doLast {
+        sample.copyRecursively(dir.resolve("sample"))
+    }
+}
+val cliRefreshChange = tasks.register("cliRefreshChange") {
+    val sample = cliRefreshDir.get().asFile.resolve("sample")
+    doLast {
+        // created: a method of cyclomatic complexity 6, an error in gate-profile.xml
+        sample.resolve("app/src/demo/app/Tangled.java").writeText(
+            """
+            package demo.app;
+            public class Tangled {
+                public int knot(int a, int b) {
+                    if (a > 0) { a++; }
+                    if (b > 0) { b++; }
+                    if (a > b) { a--; }
+                    if (a == b) { b--; }
+                    if (a < 0 || b < 0) { return 0; }
+                    return a + b;
+                }
+            }
+            """.trimIndent()
+        )
+        // deleted
+        check(sample.resolve("core/src/demo/core/Simple.java").delete())
+        // changed: a method added to an existing class
+        val branchy = sample.resolve("app/src/demo/app/Branchy.java")
+        val text = branchy.readText()
+        branchy.writeText(text.substring(0, text.lastIndexOf('}')) + "    public int added() { return 1; }\n}\n")
+    }
+}
+intellijPlatformTesting {
+    runIde {
+        listOf("First", "Second").forEach { run ->
+            register("runIdeCliRefresh$run") {
+                sandboxDirectory = cliRefreshDir.map { it.dir("sandbox") }
+                // Both starts on the same configuration and system directories
+                prepareSandboxTask {
+                    sandboxSuffix = "-cli-refresh"
+                    mustRunAfter(cliRefreshProject)
+                }
+                task {
+                    val sample = cliRefreshDir.map { it.dir("sample").asFile.absolutePath }
+                    val csv = cliRefreshDir.map { it.file("${run.lowercase()}.csv").asFile.absolutePath }
+                    argumentProviders.add(CommandLineArgumentProvider {
+                        listOf(
+                            "stau-metro", sample.get(), "--profile", "${sample.get()}/gate-profile.xml",
+                            "--output", csv.get(),
+                        )
+                    })
+                    jvmArgs("-Djava.awt.headless=true")
+                    // The second run fails on the error of Tangled.knot: the check reads what it wrote
+                    isIgnoreExitValue = true
+                }
+            }
+        }
+    }
+}
+tasks.named("runIdeCliRefreshFirst") { dependsOn(cliRefreshProject) }
+cliRefreshChange { dependsOn("runIdeCliRefreshFirst") }
+tasks.named("runIdeCliRefreshSecond") { dependsOn(cliRefreshChange) }
+tasks.register("cliRefreshTest") {
+    group = "verification"
+    description = "Runs the CI command in two starts of an IDE, with the sources changed between them."
+    dependsOn("runIdeCliRefreshSecond")
+    val dir = cliRefreshDir.get().asFile
+    doLast {
+        val first = dir.resolve("first.csv").readText()
+        check("demo.core.Simple" in first) { "The first run did not measure the sample:\n$first" }
+        val second = dir.resolve("second.csv").readText()
+        check("demo.app.Tangled.knot" in second) { "The second run did not measure a class created since:\n$second" }
+        check("demo.app.Branchy.added" in second) { "The second run did not measure a change since:\n$second" }
+        check("demo.core.Simple" !in second) { "The second run measured a class deleted since:\n$second" }
+    }
+}
+
 tasks.withType<JavaCompile> {
     options.encoding = "UTF-8"
     options.compilerArgs.add("-Xlint:all,-serial")

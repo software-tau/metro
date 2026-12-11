@@ -48,7 +48,7 @@ jobs:
 
       # Some tests click Swing components, which needs a display: xvfb-run gives the runner a virtual one
       - name: Build, test and verify the plugin
-        run: xvfb-run --auto-servernum ./gradlew buildPlugin test verifyPlugin -PplatformLine=${{ matrix.platformLine }}
+        run: xvfb-run --auto-servernum ./gradlew buildPlugin test cliRefreshTest verifyPlugin -PplatformLine=${{ matrix.platformLine }}
 
       - name: Upload the plugin ZIP
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
