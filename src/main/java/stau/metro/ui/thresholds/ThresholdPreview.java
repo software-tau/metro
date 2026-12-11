@@ -3,6 +3,7 @@ package stau.metro.ui.thresholds;
 import com.intellij.openapi.Disposable;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.ui.components.JBLabel;
+import stau.metro.ui.WrappingLabel;
 import com.intellij.util.Alarm;
 import com.intellij.util.ui.JBUI;
 import com.intellij.util.ui.UIUtil;
@@ -36,7 +37,6 @@ final class ThresholdPreview extends JPanel {
 
     private static final int REBUILD_DELAY_MILLIS = 150;
     private static final int HISTOGRAM_HEIGHT = 170;
-    private static final int NO_RUN_HEIGHT = 40;
 
     private final @Nullable MetricsResult run;
     private final @Nullable Disposable parent;
@@ -59,7 +59,8 @@ final class ThresholdPreview extends JPanel {
         counts.add(warningCount);
         counts.add(errorCount);
         add(counts, BorderLayout.NORTH);
-        hole.setPreferredSize(JBUI.size(0, run == null ? NO_RUN_HEIGHT : HISTOGRAM_HEIGHT));
+        // without a run, the sentence that stands in its place sets the height
+        hole.setPreferredSize(run == null ? null : JBUI.size(0, HISTOGRAM_HEIGHT));
         add(hole, BorderLayout.CENTER);
         update(true);
     }
@@ -131,7 +132,8 @@ final class ThresholdPreview extends JPanel {
         clearHole();
         hole.setVisible(text != null);
         if (text != null) {
-            final JBLabel label = new JBLabel(text, SwingConstants.CENTER);
+            // a sentence that wraps: on one line it set the minimum width of the panels that hold the preview
+            final WrappingLabel label = new WrappingLabel(text, true);
             label.setForeground(UIUtil.getContextHelpForeground());
             hole.add(label, BorderLayout.CENTER);
         }
@@ -175,7 +177,7 @@ final class ThresholdPreview extends JPanel {
     @TestOnly
     @Nullable String holeText() {
         return hole.isVisible() && histogramLife == null && hole.getComponentCount() == 1
-                && hole.getComponent(0) instanceof JBLabel label ? label.getText() : null;
+                && hole.getComponent(0) instanceof WrappingLabel label ? label.getPlainText() : null;
     }
 
     /// Draws the histogram now instead of after the delay.

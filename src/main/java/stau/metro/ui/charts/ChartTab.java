@@ -7,6 +7,7 @@ import com.intellij.util.ui.UIUtil;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import stau.metro.ui.WrappingLabel;
 
 import javax.swing.*;
 import java.awt.*;
@@ -63,8 +64,11 @@ interface ChartTab {
         final JPanel summary = new JPanel();
         summary.setLayout(new BoxLayout(summary, BoxLayout.Y_AXIS));
         summary.setBorder(JBUI.Borders.empty(8, 8, 4, 8));
+        // sentences that wrap: on one line, the longest set the minimum width of the dialog
         for (String line : lines) {
-            summary.add(new JBLabel(line));
+            final WrappingLabel label = new WrappingLabel(line, false);
+            label.setAlignmentX(Component.LEFT_ALIGNMENT);
+            summary.add(label);
         }
         final JPanel panel = new JPanel(new BorderLayout());
         panel.add(summary, BorderLayout.NORTH);
