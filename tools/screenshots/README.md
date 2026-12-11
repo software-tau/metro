@@ -27,8 +27,8 @@ Shots, in the order they are taken:
 - `comparison`: the class tab after Recalculate and Compare, with code changed since the run.
 - `baseline`: the Summary after Create Baseline from This Run and a change of the code that makes IteratorUtils and
   CollectionUtils more complex: they are hot spots again, and the rest of the accepted ones are hidden.
-- `history-evolution`: Evolution... of the class WMC column of IteratorUtils, after five runs saved in the history
-  while the class gains and loses methods. The history of the sandbox is emptied first.
+- `history-evolution`: Evolution... of the class WMC column, on the series of IteratorUtils, after five runs saved in
+  the history while the class gains and loses methods. The history of the sandbox is emptied first.
 - `ide-overview`: the whole IDE frame, with a class in the editor and the class tab below.
 - `editor-hints`: the editor on `Flat3Map`, with the hints above `size()` and `toString()` and the inspection on
   `toString()`.

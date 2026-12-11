@@ -66,7 +66,6 @@ import stau.metro.settings.StauMetroConfigurable;
 import stau.metro.ui.profile.MetricsConfigurationDialog;
 import stau.metro.ui.results.MetricsView;
 
-import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JTabbedPane;
@@ -442,8 +441,7 @@ final class ScreenshotSession {
         historyRuns(edits, 0, () -> {
             final JTable table = selectColumn(classTab(), "WMC");
             selectRowNamed(table, ITERATOR_UTILS);
-            // The total: the title of the series of an element is longer than the axis
-            dialog("history-evolution", wrapper("EvolutionDialog"), 784, 600, root -> selectSeries(root, "TOTAL"),
+            dialog("history-evolution", wrapper("EvolutionDialog"), 784, 600, null,
                     () -> ApplicationManager.getApplication().invokeLater(() -> {
                         restoreCode();
                         done.run();
@@ -1057,21 +1055,6 @@ final class ScreenshotSession {
     /// idea.log
     private static void clearErrors() {
         MessagePool.getInstance().clearErrors();
-    }
-
-    /// Selects the series of the Evolution window whose name is that
-    private static void selectSeries(@NotNull JComponent root, @NotNull String series) {
-        final JComboBox<?> box = UIUtil.findComponentOfType(root, JComboBox.class);
-        if (box == null) {
-            return;
-        }
-        for (int i = 0; i < box.getItemCount(); i++) {
-            if (series.equals(String.valueOf(box.getItemAt(i)))) {
-                box.setSelectedIndex(i);
-                return;
-            }
-        }
-        LOG.warn("Screenshots: no series " + series);
     }
 
     private static void selectTab(@NotNull JComponent root, int index) {
