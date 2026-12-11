@@ -50,6 +50,8 @@
   method that ends with it counts its implicit return among its return points.
 - The total, average and maximum cognitive complexity of a package, module or project no longer fail with an IDE
   error when a field initializer holds a very long chain of calls.
+- The CI command measures the project as it is on disk: with a configuration directory that an earlier run of the
+  IDE had used, it measured the files as that run saw them, without those created or changed since.
 - The transitive dependency and dependent counts take far less memory on large projects, which could run out of it.
 - With two results tabs of the same profile, hiding or showing a column, moving it, changing its width or
   **Reset Layout** in one tab does the same in the other, and **Hide Column** and the **Columns** menu of each tab
