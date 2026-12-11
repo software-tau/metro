@@ -19,6 +19,12 @@
 
 ### Fixed
 
+- In **Metrics Profiles**, the tree of metrics keeps its width: the sentence that stands in the place of the threshold
+  preview, "No results to preview on: …", was on one line and squeezed the tree to a sliver. It now wraps, as do the
+  lines above the charts, so the keyboard help of **Map** no longer widens the charts window.
+- In **Evolution...**, the y axis of the series of an element gives the abbreviation of the metric and the name of the
+  element without its package (`WMC of IteratorUtils`): the qualified name did not fit and was cut at both ends.
+
 - **Export Results...** with **Only the rows shown** writes the rows each table shows, also when a tab has text in its
   **Filter by name** field; it wrote every row that the name filter hid. While the tables wait for an update, the
   export writes the results they still show.

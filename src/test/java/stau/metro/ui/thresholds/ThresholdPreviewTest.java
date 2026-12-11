@@ -151,6 +151,19 @@ public class ThresholdPreviewTest extends BasePlatformTestCase {
         });
     }
 
+    /// The sentence was on one line and set the minimum width of the panel, which in Metrics Profiles squeezed the tree
+    /// of metrics to a sliver
+    public void testWithoutARunTheSentenceWrapsInsteadOfWideningThePanel() {
+        StauLocale.withOverride(Locale.ENGLISH, () -> {
+            final ThresholdPreview preview = editor(null, cyclomatic()).preview();
+            final int oneLine = new javax.swing.JLabel(preview.holeText()).getPreferredSize().width;
+
+            assertTrue(preview.getMinimumSize().width + " < " + oneLine,
+                    preview.getMinimumSize().width < oneLine / 2);
+            return null;
+        });
+    }
+
     public void testWithoutARunTheSpaceOfTheHistogramSaysSo() {
         StauLocale.withOverride(Locale.ENGLISH, () -> {
             final ThresholdPreview preview = editor(null, cyclomatic()).preview();

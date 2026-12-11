@@ -111,7 +111,7 @@ final class EvolutionSpec {
             lower = min >= 0 ? Math.max(0, min - margin) : min - margin;
             upper = max + margin;
         }
-        final Map<String, Object> scale = scale("y", seriesTitle(data, series),
+        final Map<String, Object> scale = scale("y", axisTitle(data, series),
                 AxisTicks.of(lower, upper, Y_TICKS, integral, percent));
         if (!(max > min)) {
             scale.put("limits", list(lower, upper));
@@ -129,6 +129,42 @@ final class EvolutionSpec {
             case TOTAL -> MetroBundle.message("evolution.series.total", metric);
             case MEAN -> MetroBundle.message("evolution.series.mean", metric);
         };
+    }
+
+    /**
+     * @return the title of the y axis: that of the series, but for an element, whose qualified name is too long for the
+     * axis, its abbreviation and its name without the package (the selector of the dialog gives the whole name)
+     */
+    static @NotNull @Nls String axisTitle(@NotNull EvolutionData data, @NotNull EvolutionData.Series series) {
+        if (series != EvolutionData.Series.ELEMENT) {
+            return seriesTitle(data, series);
+        }
+        return MetroBundle.message("evolution.axis.element", data.metric().getAbbreviation(),
+                withoutPackage(String.valueOf(data.element())));
+    }
+
+    /**
+     * @return the name of a class or a member without its package, and the types of its parameters without theirs:
+     * {@code com.acme.core.Box.get(java.lang.String)} is {@code Box.get(String)}; a name without a type, such as that
+     * of a package, as it is
+     */
+    static @NotNull String withoutPackage(@NotNull String name) {
+        final int open = name.indexOf('(');
+        final String head = open < 0 ? name : name.substring(0, open);
+        final String[] parts = head.split("\\.");
+        int first = -1;
+        for (int i = 0; i < parts.length; i++) {
+            if (!parts[i].isEmpty() && Character.isUpperCase(parts[i].charAt(0))) {
+                first = i;
+                break;
+            }
+        }
+        if (first < 0) {
+            return name;
+        }
+        final String shortHead = String.join(".", java.util.Arrays.copyOfRange(parts, first, parts.length));
+        return open < 0 ? shortHead
+                : shortHead + name.substring(open).replaceAll("(?<![\\w$])(?:[a-z_][\\w$]*\\.)+(?=[A-Za-z_$])", "");
     }
 
     /**

@@ -118,6 +118,36 @@ public class EvolutionSpecTest extends BasePlatformTestCase {
         });
     }
 
+    /// The qualified name of an element did not fit on the y axis, which cut it at both ends: the axis gives the
+    /// abbreviation of the metric and the name without its package, and the selector the whole title
+    public void testTheAxisOfAnElementHasItsNameWithoutThePackage() {
+        final EvolutionData data = data(ClassMetrics.WEIGHTED_METHOD_COMPLEXITY,
+                "org.apache.commons.collections4.IteratorUtils", 1.0, 2.0);
+
+        StauLocale.withOverride(Locale.ENGLISH, () -> {
+            assertEquals("WMC of IteratorUtils", EvolutionSpec.axisTitle(data, EvolutionData.Series.ELEMENT));
+            assertEquals("WMC of IteratorUtils",
+                    scale(EvolutionSpec.build(data, EvolutionData.Series.ELEMENT), "y").get("name"));
+            assertEquals("Sum of Weighted Method Complexity (WMC)",
+                    EvolutionSpec.axisTitle(data, EvolutionData.Series.TOTAL));
+            return null;
+        });
+        StauLocale.withOverride(StauLocale.SPANISH, () -> {
+            assertEquals("WMC de IteratorUtils", EvolutionSpec.axisTitle(data, EvolutionData.Series.ELEMENT));
+            return null;
+        });
+    }
+
+    public void testANameWithoutPackageKeepsTheTypesAndTheMember() {
+        assertEquals("IteratorUtils", EvolutionSpec.withoutPackage("org.apache.commons.collections4.IteratorUtils"));
+        assertEquals("Box.get()", EvolutionSpec.withoutPackage("com.acme.core.Box.get()"));
+        assertEquals("Box.Inner.put(int, String, List<Map.Entry<String, Box>>)", EvolutionSpec.withoutPackage(
+                "com.acme.core.Box.Inner.put(int, java.lang.String, java.util.List<java.util.Map.Entry<java.lang.String, com.acme.core.Box>>)"));
+        assertEquals("UtilsKt", EvolutionSpec.withoutPackage("p.UtilsKt"));
+        assertEquals("org.apache.commons.collections4.map",
+                EvolutionSpec.withoutPackage("org.apache.commons.collections4.map"));
+    }
+
     /// MTR-107: the name of a metric may start with "Total" or "Average" ("Media" in Spanish), the words the series
     /// used to start with
     public void testTheSeriesOfAMetricNamedTotalOrAverageRepeatsNoWord() {
