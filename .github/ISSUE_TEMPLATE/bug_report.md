@@ -4,7 +4,7 @@ about: Something does not work as expected
 labels: bug
 ---
 
-**Plugin version** (Settings | Plugins, for example 0.1.3)
+**Plugin version** (Settings | Plugins, for example 0.1.4)
 
 **IDE and build** (Help | About, for example IntelliJ IDEA 2026.2.6, build 262.13037.15)
 

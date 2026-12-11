@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-### Added
+## [0.1.4] - 2026-12-11
 
 ### Changed
 
@@ -24,7 +24,6 @@
   lines above the charts, so the keyboard help of **Map** no longer widens the charts window.
 - In **Evolution...**, the y axis of the series of an element gives the abbreviation of the metric and the name of the
   element without its package (`WMC of IteratorUtils`): the qualified name did not fit and was cut at both ends.
-
 - **Export Results...** with **Only the rows shown** writes the rows each table shows, also when a tab has text in its
   **Filter by name** field; it wrote every row that the name filter hid. While the tables wait for an update, the
   export writes the results they still show.
@@ -170,7 +169,8 @@
 - Export of the results to CSV and XML.
 - Help texts for every metric, in English and Spanish.
 
-[Unreleased]: https://github.com/software-tau/metro/compare/release/0.1.3...HEAD
+[Unreleased]: https://github.com/software-tau/metro/compare/release/0.1.4...HEAD
+[0.1.4]: https://github.com/software-tau/metro/compare/release/0.1.3...release/0.1.4
 [0.1.3]: https://github.com/software-tau/metro/compare/release/0.1.2...release/0.1.3
 [0.1.2]: https://github.com/software-tau/metro/compare/release/0.1.1...release/0.1.2
 [0.1.1]: https://github.com/software-tau/metro/compare/release/0.1.0...release/0.1.1
