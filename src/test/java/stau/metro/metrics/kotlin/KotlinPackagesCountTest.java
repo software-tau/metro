@@ -43,4 +43,13 @@ public class KotlinPackagesCountTest extends MetricTestCase {
         assertEquals(2.0, packages(files));
         assertEquals(2, packageRows(files));
     }
+
+    public void testAScriptThatIsNotMeasuredDoesNotCount() {
+        KotlinFixtures.measure(getTestRootDisposable(), false, false, false);
+        final List<PsiFile> files = List.of(
+                myFixture.addFileToProject("a/A.kt", "package a\nclass A\n"),
+                myFixture.addFileToProject("build.gradle.kts", "val answer = 42\n"),
+                myFixture.addFileToProject("s/tool.main.kts", "package s\nprintln(1)\n"));
+        assertEquals(1.0, packages(files));
+    }
 }
