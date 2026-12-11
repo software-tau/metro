@@ -14,7 +14,17 @@ import com.intellij.openapi.application.ModalityState;
 import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.diagnostic.Logger;
+import com.intellij.codeInsight.daemon.impl.HighlightInfo;
+import com.intellij.diagnostic.MessagePool;
+import com.intellij.openapi.application.AccessToken;
 import com.intellij.openapi.editor.Document;
+import com.intellij.openapi.editor.Editor;
+import com.intellij.openapi.editor.LogicalPosition;
+import com.intellij.openapi.editor.ScrollType;
+import com.intellij.openapi.editor.impl.DocumentMarkupModel;
+import com.intellij.openapi.editor.markup.RangeHighlighter;
+import com.intellij.openapi.fileEditor.FileEditorManager;
+import com.intellij.openapi.fileEditor.OpenFileDescriptor;
 import com.intellij.openapi.fileEditor.FileDocumentManager;
 import com.intellij.openapi.options.ShowSettingsUtil;
 import com.intellij.openapi.project.DumbService;
@@ -38,22 +48,29 @@ import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiMethod;
 import com.intellij.psi.search.GlobalSearchScope;
+import com.intellij.ui.SearchTextField;
 import com.intellij.ui.content.Content;
+import com.intellij.util.SlowOperations;
 import com.intellij.util.ui.UIUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import stau.metro.baseline.Acceptance;
+import stau.metro.baseline.ProjectBaseline;
 import stau.metro.core.PrebuiltMetricProfile;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.profile.MetricsProfileRepository;
 import stau.metro.run.MetricsRun;
 import stau.metro.run.MetricsRunner;
+import stau.metro.run.RunHistory;
 import stau.metro.settings.StauMetroConfigurable;
+import stau.metro.ui.profile.MetricsConfigurationDialog;
 import stau.metro.ui.results.MetricsView;
 
 import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JTabbedPane;
 import javax.swing.JTable;
+import javax.swing.JTree;
 import javax.swing.RootPaneContainer;
 import javax.swing.Timer;
 import java.awt.Dialog;
@@ -61,6 +78,7 @@ import java.awt.Frame;
 import java.awt.KeyboardFocusManager;
 import java.awt.Window;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.lang.reflect.Constructor;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -119,12 +137,21 @@ final class ScreenshotSession {
     void start() {
         steps.add(new Step("setup", false, this::setUp));
         steps.add(new Step("calculate-dialog", true, this::calculateDialog));
-        steps.add(new Step("quick-health-check", false, done -> calculate(quickHealthCheck(), done)));
+        steps.add(new Step("quick-health-check", false, done -> calculate(quickHealthCheck(), false, done)));
         steps.add(new Step("summary", true, done -> toolWindowTab(0, "summary", done)));
         steps.add(new Step("results-table", true, done -> toolWindowTab(classTab(), "results-table", done)));
-        steps.add(new Step("charts-distribution", true, this::chartsDistribution));
+        steps.add(new Step("charts-distribution", true, done -> charts("charts-distribution", 0, done)));
+        steps.add(new Step("charts-cumulative", true, done -> charts("charts-cumulative", 1, done)));
+        steps.add(new Step("charts-concentration", true, done -> charts("charts-concentration", 2, done)));
+        steps.add(new Step("charts-map", true, done -> charts("charts-map", 3, done)));
+        steps.add(new Step("metric-help", true, this::metricHelp));
+        steps.add(new Step("profiles-dialog", true, this::profilesDialog));
         steps.add(new Step("threshold-editor", true, this::thresholdEditor));
         steps.add(new Step("comparison", true, this::comparison));
+        steps.add(new Step("baseline", true, this::baseline));
+        steps.add(new Step("history-evolution", true, this::historyEvolution));
+        steps.add(new Step("ide-overview", true, this::ideOverview));
+        steps.add(new Step("editor-hints", true, this::editorHints));
         // Last: once the settings window had been open, a later calculation never finished
         steps.add(new Step("settings", true, this::settings));
         runNext();
@@ -164,6 +191,15 @@ final class ScreenshotSession {
     }
 
     private void finish() {
+        // A shot that failed halfway leaves neither changed code nor acceptances behind
+        try {
+            if (!originals.isEmpty()) {
+                restoreCode();
+            }
+            clearBaseline();
+        } catch (Throwable t) {
+            LOG.warn("Screenshots: cannot put the project back", t);
+        }
         try {
             Files.createDirectories(out);
             Files.write(out.resolve("screenshots.txt"), report, StandardCharsets.UTF_8);
@@ -229,12 +265,42 @@ final class ScreenshotSession {
         later(0, () -> perform(action("StauMetro.CalculateMetrics"), frame().getRootPane(), ActionPlaces.MAIN_MENU));
     }
 
-    /// Charts... of the class WMC column, on its Distribution tab
-    private void chartsDistribution(@NotNull Runnable done) {
+    /// Charts... of the class WMC column, on one of its tabs: Distribution, Cumulative, Concentration or Map
+    private void charts(@NotNull String name, int tab, @NotNull Runnable done) {
         final JTable table = selectColumn(classTab(), "WMC");
-        dialog("charts-distribution", wrapper("ChartsDialog"),
-                784, 607, root -> selectTab(root, 0), done);
+        dialog(name, wrapper("ChartsDialog"), 784, 607, root -> selectTab(root, tab), done);
         later(0, () -> perform(chartsAction(table), table, PLACE));
+    }
+
+    /// Learn More... of the class WMC column: the help of the metric
+    private void metricHelp(@NotNull Runnable done) {
+        final JTable table = selectColumn(classTab(), "WMC");
+        dialog("metric-help", wrapper("ExplanationDialog"), 544, 487, null, done);
+        later(0, () -> perform(resultsAction("ShowExplanationAction", new Class<?>[]{Project.class, JTable.class},
+                project, table), table, PLACE));
+    }
+
+    /// Metrics Profiles..., on the quick health check, with the tree filtered to WMC and WMC selected
+    private void profilesDialog(@NotNull Runnable done) {
+        MetricsProfileRepository.getInstance().setSelectedProfile(quickHealthCheck());
+        dialog("profiles-dialog", wrapper("MetricsConfigurationDialog"), 924, 647, root -> {
+            final SearchTextField filter = UIUtil.findComponentOfType(root, SearchTextField.class);
+            if (filter != null) {
+                filter.setText("weighted method");
+            }
+            final JTree tree = UIUtil.findComponentOfType(root, JTree.class);
+            if (tree != null) {
+                for (int row = 0; row < tree.getRowCount(); row++) {
+                    if (String.valueOf(tree.getPathForRow(row).getLastPathComponent())
+                            .contains("Weighted Method Complexity")) {
+                        tree.setSelectionRow(row);
+                        tree.requestFocusInWindow();
+                        break;
+                    }
+                }
+            }
+        }, done);
+        later(0, () -> new MetricsConfigurationDialog(project, MetricsProfileRepository.getInstance()).show());
     }
 
     /// Edit Thresholds... on the class tab of a run of a profile of the user, with WMC selected in the editor
@@ -247,7 +313,7 @@ final class ScreenshotSession {
         } catch (IOException e) {
             throw new IllegalStateException(e);
         }
-        calculate(profile, () -> {
+        calculate(profile, false, () -> {
             selectColumn(classTab(), "WMC");
             dialog("threshold-editor", wrapper("ThresholdDialog"),
                     0, 0, root -> selectRow(root, "WMC"), () -> {
@@ -273,11 +339,9 @@ final class ScreenshotSession {
     /// uses new classes, CollectionUtils loses one
     private void comparison(@NotNull Runnable done) {
         toolWindow().getContentManager().removeAllContents(true);
-        calculate(quickHealthCheck(), () -> {
+        calculate(quickHealthCheck(), false, () -> {
             LOG.info("Screenshots: comparison, changing the code");
-            // A write-safe context, which a Swing timer is not, once the indexes are ready
-            DumbService.getInstance(project).smartInvokeLater(this::changeCode, ModalityState.nonModal());
-            later(4000, () -> poll("the indexing", () -> DumbService.isDumb(project) ? null : Boolean.TRUE, i -> {
+            change(this::changeCode, () -> {
                 // What Recalculate and Compare does: a new run of the same profile and scope, compared with the
                 // one shown
                 final MetricsView view = resultsView();
@@ -307,60 +371,264 @@ final class ScreenshotSession {
                                 }, ModalityState.nonModal())));
                     }
                 }.execute(profile, run);
-            }));
+            });
         });
     }
 
-    // The text of the files the comparison changes, as they were before
-    private final Map<Document, String> originals = new LinkedHashMap<>();
+    /// The Summary of a run after Create Baseline from This Run and a change of the code: IteratorUtils and
+    /// CollectionUtils, which were accepted, are hot spots again because they got worse, and the rest is hidden
+    private void baseline(@NotNull Runnable done) {
+        toolWindow().getContentManager().removeAllContents(true);
+        calculate(quickHealthCheck(), false, () -> {
+            final MetricsView view = resultsView();
+            final int accepted = ProjectBaseline.getInstance(project).createFrom(view.getCurrentRun(),
+                    view.getCurrentProfile());
+            LOG.info("Screenshots: baseline, " + accepted + " values accepted");
+            toolWindow().getContentManager().removeAllContents(true);
+            change(this::worsenCode, () -> calculate(quickHealthCheck(), false,
+                    () -> toolWindowTab(0, "baseline", () -> ApplicationManager.getApplication().invokeLater(() -> {
+                        restoreCode();
+                        clearBaseline();
+                        done.run();
+                    }, ModalityState.nonModal()))));
+        });
+    }
 
-    private void changeCode() {
-        WriteCommandAction.runWriteCommandAction(project, () -> {
-            final JavaPsiFacade psi = JavaPsiFacade.getInstance(project);
-            final GlobalSearchScope scope = GlobalSearchScope.projectScope(project);
-            final PsiClass iterators = psi.findClass("org.apache.commons.collections4.IteratorUtils", scope);
-            final PsiClass collections = psi.findClass("org.apache.commons.collections4.CollectionUtils", scope);
-            if (iterators == null || collections == null) {
-                throw new IllegalStateException("IteratorUtils or CollectionUtils is not in the project");
+    private void clearBaseline() {
+        final ProjectBaseline baseline = ProjectBaseline.getInstance(project);
+        if (baseline.getAcceptances().isEmpty()) {
+            return;
+        }
+        baseline.remove(baseline.getAcceptances().all().stream().map(Acceptance::key).toList());
+    }
+
+    // Methods that IteratorUtils gains and loses run after run, so that its WMC has a history to draw
+    private static final String LAST_MATCHING = """
+            public static <E> E lastMatching(final java.util.Iterator<E> iterator,
+                    final java.util.function.Predicate<? super E> predicate) {
+                E last = null;
+                while (iterator.hasNext()) {
+                    final E element = iterator.next();
+                    if (predicate.test(element)) {
+                        last = element;
+                    }
+                }
+                return last;
+            }""";
+    private static final String TAKE_WHILE = """
+            public static <E> java.util.List<E> takeWhile(final java.util.Iterator<E> iterator,
+                    final java.util.function.Predicate<? super E> predicate, final int limit) {
+                final java.util.List<E> taken = new java.util.ArrayList<>();
+                while (iterator.hasNext() && taken.size() < limit) {
+                    final E element = iterator.next();
+                    if (!predicate.test(element)) {
+                        break;
+                    }
+                    taken.add(element);
+                }
+                return taken;
+            }""";
+
+    /// Evolution... of the class WMC column with IteratorUtils selected, after five runs saved in the history (an empty
+    /// one at first) while the class gains three methods and loses one
+    private void historyEvolution(@NotNull Runnable done) {
+        clearHistory();
+        final List<Runnable> edits = List.of(
+                () -> addMethod(ITERATOR_UTILS, COUNT_DISTINCT),
+                () -> addMethod(ITERATOR_UTILS, LAST_MATCHING),
+                () -> addMethod(ITERATOR_UTILS, TAKE_WHILE),
+                () -> removeMethod(ITERATOR_UTILS, "countDistinct"));
+        historyRuns(edits, 0, () -> {
+            final JTable table = selectColumn(classTab(), "WMC");
+            selectRowNamed(table, ITERATOR_UTILS);
+            dialog("history-evolution", wrapper("EvolutionDialog"), 784, 600, null,
+                    () -> ApplicationManager.getApplication().invokeLater(() -> {
+                        restoreCode();
+                        done.run();
+                    }, ModalityState.nonModal()));
+            later(0, () -> perform(evolutionAction(table), table, PLACE));
+        });
+    }
+
+    /// A run saved in the history, then each edit followed by another run, the last one left in the tool window
+    private void historyRuns(@NotNull List<Runnable> edits, int index, @NotNull Runnable then) {
+        toolWindow().getContentManager().removeAllContents(true);
+        calculate(quickHealthCheck(), true, () -> {
+            if (index >= edits.size()) {
+                then.run();
+            } else {
+                change(edits.get(index), () -> historyRuns(edits, index + 1, then));
             }
-            for (PsiClass changed : List.of(iterators, collections)) {
-                final Document document =
-                        PsiDocumentManager.getInstance(project).getDocument(changed.getContainingFile());
-                if (document != null) {
-                    originals.put(document, document.getText());
+        });
+    }
+
+    private void clearHistory() {
+        final Path directory = RunHistory.getInstance(project).getDirectory();
+        if (!Files.isDirectory(directory)) {
+            return;
+        }
+        try (var files = Files.list(directory)) {
+            for (Path file : files.filter(f -> f.getFileName().toString().endsWith(".met")).toList()) {
+                Files.deleteIfExists(file);
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /// The IDE frame, 1200 x 780 without its native title bar, with ListUtils in the editor and the class tab of a
+    /// quick health check below
+    private void ideOverview(@NotNull Runnable done) {
+        toolWindow().getContentManager().removeAllContents(true);
+        calculate(quickHealthCheck(), false, () -> {
+            levelTabs().setSelectedIndex(classTab());
+            final PsiClass lists = findClass("org.apache.commons.collections4.ListUtils");
+            final Editor editor = openEditor(lists, 59);
+            editor.getCaretModel().moveToLogicalPosition(new LogicalPosition(59, 0));
+            final ToolWindow window = toolWindow();
+            window.show(() -> {
+                sizeFrame(1200, 780);
+                later(500, () -> stretchToolWindow(300, 0, () -> {
+                    editor.getScrollingModel().scrollTo(new LogicalPosition(59, 0), ScrollType.CENTER);
+                    later(SETTLE_MS, () -> {
+                        clearErrors();
+                        Painter.region(frame().getRootPane(), 0, out.resolve("ide-overview.png"));
+                        done.run();
+                    });
+                }));
+            });
+        });
+    }
+
+    /// The editor on Flat3Map.size() and toString(), with the hints above them and the threshold exceeded by toString()
+    private void editorHints(@NotNull Runnable done) {
+        toolWindow().hide();
+        final PsiClass map = findClass("org.apache.commons.collections4.map.Flat3Map");
+        final PsiMethod[] sizes = map.findMethodsByName("size", false);
+        if (sizes.length == 0) {
+            throw new IllegalStateException("No Flat3Map.size()");
+        }
+        final Editor editor = openEditor(map, 0);
+        final Document document = editor.getDocument();
+        final int top = document.getLineNumber(sizes[0].getTextRange().getStartOffset());
+        poll("the hints and the inspection", () -> {
+            final boolean hints = !editor.getInlayModel().getBlockElementsInRange(0, document.getTextLength()).isEmpty();
+            boolean problem = false;
+            for (RangeHighlighter highlighter :
+                    DocumentMarkupModel.forDocument(document, project, true).getAllHighlighters()) {
+                final HighlightInfo info = HighlightInfo.fromRangeHighlighter(highlighter);
+                if (info != null && info.getDescription() != null && info.getDescription().contains("beyond the")) {
+                    problem = true;
                 }
             }
-            // Coupled to three more classes of the project, and without Javadoc
-            iterators.add(psi.getElementFactory().createMethodFromText("""
-                    public static <E> int countDistinct(final java.util.Iterator<E> iterator,
-                            final java.util.function.Predicate<? super E> predicate) {
-                        final org.apache.commons.collections4.bag.HashBag<E> bag =
-                                new org.apache.commons.collections4.bag.HashBag<>();
-                        final org.apache.commons.collections4.multiset.HashMultiSet<E> seen =
-                                new org.apache.commons.collections4.multiset.HashMultiSet<>();
-                        final org.apache.commons.collections4.trie.PatriciaTrie<E> names =
-                                new org.apache.commons.collections4.trie.PatriciaTrie<>();
-                        while (iterator.hasNext()) {
-                            final E element = iterator.next();
-                            if (element != null && predicate.test(element)) {
-                                bag.add(element);
-                            } else if (element instanceof CharSequence) {
-                                names.put(element.toString(), element);
-                            } else {
-                                seen.add(element);
-                            }
-                        }
-                        return bag.uniqueSet().size() + names.size() + seen.uniqueSet().size();
-                    }""", iterators));
-            // Coupled to one more class of the project, and without Javadoc
-            collections.add(psi.getElementFactory().createMethodFromText("""
-                    public static <K, V> java.util.Map<V, K> invert(final java.util.Map<K, V> map) {
-                        if (map == null || map.isEmpty()) {
-                            return java.util.Collections.emptyMap();
-                        }
-                        return new org.apache.commons.collections4.bidimap.DualHashBidiMap<>(map).inverseBidiMap();
-                    }""", collections));
+            return hints && problem ? Boolean.TRUE : null;
+        }, found -> sizeComponent(editor.getComponent(), 984, 600, 0, () -> {
+            editor.getCaretModel().moveToLogicalPosition(new LogicalPosition(top, 0));
+            // A line above the doc comment of size(), under the sticky line of the class
+            editor.getScrollingModel().scrollVertically(editor.logicalPositionToXY(
+                    new LogicalPosition(Math.max(0, top - 3), 0)).y);
+            later(SETTLE_MS, () -> {
+                clearErrors();
+                Painter.region(editor.getComponent(), 0, out.resolve("editor-hints.png"));
+                FileEditorManager.getInstance(project).closeFile(map.getContainingFile().getVirtualFile());
+                done.run();
+            });
+        }));
+    }
+
+    // The text of the files the shots change, as they were before
+    private final Map<Document, String> originals = new LinkedHashMap<>();
+    private static final String ITERATOR_UTILS = "org.apache.commons.collections4.IteratorUtils";
+    private static final String COLLECTION_UTILS = "org.apache.commons.collections4.CollectionUtils";
+
+    // Coupled to three more classes of the project, and without Javadoc
+    private static final String COUNT_DISTINCT = """
+            public static <E> int countDistinct(final java.util.Iterator<E> iterator,
+                    final java.util.function.Predicate<? super E> predicate) {
+                final org.apache.commons.collections4.bag.HashBag<E> bag =
+                        new org.apache.commons.collections4.bag.HashBag<>();
+                final org.apache.commons.collections4.multiset.HashMultiSet<E> seen =
+                        new org.apache.commons.collections4.multiset.HashMultiSet<>();
+                final org.apache.commons.collections4.trie.PatriciaTrie<E> names =
+                        new org.apache.commons.collections4.trie.PatriciaTrie<>();
+                while (iterator.hasNext()) {
+                    final E element = iterator.next();
+                    if (element != null && predicate.test(element)) {
+                        bag.add(element);
+                    } else if (element instanceof CharSequence) {
+                        names.put(element.toString(), element);
+                    } else {
+                        seen.add(element);
+                    }
+                }
+                return bag.uniqueSet().size() + names.size() + seen.uniqueSet().size();
+            }""";
+
+    // Coupled to one more class of the project, and without Javadoc
+    private static final String INVERT = """
+            public static <K, V> java.util.Map<V, K> invert(final java.util.Map<K, V> map) {
+                if (map == null || map.isEmpty()) {
+                    return java.util.Collections.emptyMap();
+                }
+                return new org.apache.commons.collections4.bidimap.DualHashBidiMap<>(map).inverseBidiMap();
+            }""";
+
+    /// IteratorUtils and CollectionUtils get more complex, without depending on more classes
+    private void worsenCode() {
+        addMethod(ITERATOR_UTILS, LAST_MATCHING);
+        addMethod(ITERATOR_UTILS, TAKE_WHILE);
+        addMethod(COLLECTION_UTILS, COUNT_NON_EMPTY);
+    }
+
+    private static final String COUNT_NON_EMPTY = """
+            public static int countNonEmpty(final java.util.Collection<? extends java.util.Collection<?>> collections) {
+                if (collections == null) {
+                    return 0;
+                }
+                int count = 0;
+                for (final java.util.Collection<?> collection : collections) {
+                    if (collection != null && !collection.isEmpty()) {
+                        count++;
+                    }
+                }
+                return count;
+            }""";
+
+    /// IteratorUtils gains a method that uses new classes, CollectionUtils one more
+    private void changeCode() {
+        addMethod(ITERATOR_UTILS, COUNT_DISTINCT);
+        addMethod(COLLECTION_UTILS, INVERT);
+    }
+
+    /// Changes the code in a write-safe context, which a Swing timer is not, once the indexes are ready, and goes on
+    /// when they are ready again
+    private void change(@NotNull Runnable edit, @NotNull Runnable then) {
+        DumbService.getInstance(project).smartInvokeLater(edit, ModalityState.nonModal());
+        later(4000, () -> poll("the indexing", () -> DumbService.isDumb(project) ? null : Boolean.TRUE,
+                indexed -> then.run()));
+    }
+
+    private void addMethod(@NotNull String className, @NotNull String text) {
+        final PsiClass changed = findClass(className);
+        edit(changed, () -> changed.add(JavaPsiFacade.getElementFactory(project).createMethodFromText(text, changed)));
+    }
+
+    private void removeMethod(@NotNull String className, @NotNull String name) {
+        final PsiClass changed = findClass(className);
+        edit(changed, () -> {
+            for (PsiMethod method : changed.findMethodsByName(name, false)) {
+                method.delete();
+            }
         });
+    }
+
+    // Remembers the text of the file the first time it changes, changes it, and saves it
+    private void edit(@NotNull PsiClass changed, @NotNull Runnable change) {
+        final Document document = PsiDocumentManager.getInstance(project).getDocument(changed.getContainingFile());
+        if (document != null) {
+            originals.putIfAbsent(document, document.getText());
+        }
+        WriteCommandAction.runWriteCommandAction(project, change);
         PsiDocumentManager.getInstance(project).commitAllDocuments();
         FileDocumentManager.getInstance().saveAllDocuments();
     }
@@ -371,6 +639,28 @@ final class ScreenshotSession {
         originals.clear();
         PsiDocumentManager.getInstance(project).commitAllDocuments();
         FileDocumentManager.getInstance().saveAllDocuments();
+    }
+
+    private @NotNull PsiClass findClass(@NotNull String name) {
+        final PsiClass found;
+        // On the EDT, as a user's action would; the IDE would report the index lookup as a slow operation
+        try (AccessToken ignored = SlowOperations.knownIssue("stau-metro-screenshots")) {
+            found = JavaPsiFacade.getInstance(project).findClass(name, GlobalSearchScope.projectScope(project));
+        }
+        if (found == null) {
+            throw new IllegalStateException(name + " is not in the project");
+        }
+        return found;
+    }
+
+    /// Opens the file of the class in the editor, with the caret on that line
+    private @NotNull Editor openEditor(@NotNull PsiClass type, int line) {
+        final Editor editor = FileEditorManager.getInstance(project).openTextEditor(
+                new OpenFileDescriptor(project, type.getContainingFile().getVirtualFile(), line, 0), true);
+        if (editor == null) {
+            throw new IllegalStateException("Cannot open " + type.getQualifiedName());
+        }
+        return editor;
     }
 
     // ------------------------------------------------------------------------------------------------ runs and tabs
@@ -384,8 +674,9 @@ final class ScreenshotSession {
         return profile;
     }
 
-    /// Calculates the profile over the whole project, as Calculate Metrics does, and waits for the results tab
-    private void calculate(@NotNull MetricsProfile profile, @NotNull Runnable then) {
+    /// Calculates the profile over the whole project, as Calculate Metrics does, and waits for the results tab; with
+    /// `history`, saves the run in the history of the project, as Calculate Metrics does too
+    private void calculate(@NotNull MetricsProfile profile, boolean history, @NotNull Runnable then) {
         final AnalysisScope scope = new AnalysisScope(project);
         final MetricsRun run = new MetricsRun();
         new MetricsRunner(project, scope) {
@@ -395,6 +686,13 @@ final class ScreenshotSession {
             public void onFinish() {
                 finished = true;
                 run.setOrigin(profile, scope);
+                if (history) {
+                    try {
+                        RunHistory.getInstance(project).save(run);
+                    } catch (IOException e) {
+                        throw new UncheckedIOException(e);
+                    }
+                }
                 new MetricsView(project).show(run, profile, scope, false);
                 waitForResults(then);
             }
@@ -472,6 +770,7 @@ final class ScreenshotSession {
         final ToolWindow window = toolWindow();
         window.activate(() -> sizeToolWindow(0, () -> {
             final JComponent island = ((ToolWindowEx) window).getDecorator();
+            clearErrors();
             Painter.region(island, 0, out.resolve(name + ".png"));
             done.run();
         }));
@@ -533,6 +832,92 @@ final class ScreenshotSession {
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException("Cannot build the Charts... action", e);
         }
+    }
+
+    /// An action of the column menu of the results, built as the menu builds it
+    private static @NotNull AnAction resultsAction(@NotNull String simpleClassName, @NotNull Class<?>[] parameters,
+                                                   Object... arguments) {
+        try {
+            final Class<?> actionClass = Class.forName("stau.metro.ui.results." + simpleClassName, true,
+                    MetricsView.class.getClassLoader());
+            final Constructor<?> constructor = actionClass.getDeclaredConstructor(parameters);
+            constructor.setAccessible(true);
+            return (AnAction) constructor.newInstance(arguments);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Cannot build " + simpleClassName, e);
+        }
+    }
+
+    /// The Evolution... action of the column menu, which acts on the selected column and row of the table
+    private @NotNull AnAction evolutionAction(@NotNull JTable table) {
+        try {
+            final ClassLoader loader = MetricsView.class.getClassLoader();
+            final Class<?> tableClass = Class.forName("stau.metro.ui.results.ResultsTable", true, loader);
+            final Class<?> providerClass = Class.forName("stau.metro.ui.results.ChartsProvider", true, loader);
+            final java.lang.reflect.Method getInstance = providerClass.getDeclaredMethod("getInstance");
+            getInstance.setAccessible(true);
+            final Object provider = getInstance.invoke(null);
+            if (provider == null) {
+                throw new IllegalStateException("This IDE has no charts");
+            }
+            return resultsAction("ShowEvolutionAction", new Class<?>[]{Project.class, tableClass, providerClass},
+                    project, table, provider);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Cannot build the Evolution... action", e);
+        }
+    }
+
+    /// Selects the first row of the table whose element ends with that name, keeping the selected column
+    private static void selectRowNamed(@NotNull JTable table, @NotNull String name) {
+        for (int row = 0; row < table.getRowCount(); row++) {
+            for (int column = 0; column < table.getColumnCount(); column++) {
+                if (String.valueOf(table.getValueAt(row, column)).endsWith(name)) {
+                    table.setRowSelectionInterval(row, row);
+                    table.scrollRectToVisible(table.getCellRect(row, 0, true));
+                    return;
+                }
+            }
+        }
+        throw new IllegalStateException("No row " + name);
+    }
+
+    /// Gives the root pane of the IDE frame that size, whatever its native title bar takes
+    private void sizeFrame(int width, int height) {
+        final JFrame frame = frame();
+        frame.setExtendedState(Frame.NORMAL);
+        final JComponent root = frame.getRootPane();
+        frame.setSize(width + frame.getWidth() - root.getWidth(), height + frame.getHeight() - root.getHeight());
+        frame.validate();
+    }
+
+    /// Stretches the tool window until its island has that height, keeping the size of the IDE frame
+    private void stretchToolWindow(int height, int attempt, @NotNull Runnable then) {
+        final ToolWindow window = toolWindow();
+        final int dh = height - ((ToolWindowEx) window).getDecorator().getHeight();
+        if (dh == 0 || attempt >= 8) {
+            later(SETTLE_MS, then);
+            return;
+        }
+        ((ToolWindowEx) window).stretchHeight(dh);
+        later(500, () -> stretchToolWindow(height, attempt + 1, then));
+    }
+
+    /// Resizes the IDE frame until the component has that size
+    private void sizeComponent(@NotNull JComponent component, int width, int height, int attempt,
+                               @NotNull Runnable then) {
+        final int dw = width - component.getWidth();
+        final int dh = height - component.getHeight();
+        if (dw == 0 && dh == 0 || attempt >= 8) {
+            if (dw != 0 || dh != 0) {
+                LOG.warn("Screenshots: the component is " + component.getWidth() + " x " + component.getHeight());
+            }
+            later(SETTLE_MS, then);
+            return;
+        }
+        final JFrame frame = frame();
+        frame.setSize(frame.getWidth() + dw, frame.getHeight() + dh);
+        frame.validate();
+        later(500, () -> sizeComponent(component, width, height, attempt + 1, then));
     }
 
     private @NotNull ActionToolbar resultsToolbar() {
@@ -599,6 +984,7 @@ final class ScreenshotSession {
                 }
                 later(SETTLE_MS, () -> {
                     LOG.info("Screenshots: " + name + " is " + window.getWidth() + " x " + window.getHeight());
+                    clearErrors();
                     Painter.window(window, title(window), out.resolve(name + ".png"));
                     close(window);
                     done.run();
@@ -663,6 +1049,12 @@ final class ScreenshotSession {
                 close(window);
             }
         }
+    }
+
+    /// Forgets the errors the IDE has logged, so that no "IDE error occurred" balloon covers a shot; they stay in
+    /// idea.log
+    private static void clearErrors() {
+        MessagePool.getInstance().clearErrors();
     }
 
     private static void selectTab(@NotNull JComponent root, int index) {

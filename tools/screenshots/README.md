@@ -15,10 +15,29 @@ that failed. To take only some shots:
 ./gradlew runIdeScreenshots -PscreenshotsOnly=settings,comparison
 ```
 
-Shots: `calculate-dialog`, `summary`, `results-table`, `charts-distribution`, `threshold-editor`, `settings`,
-`comparison`. They are taken in the light theme of the IDE with the plugin in English, at twice their size whatever the
-display, and with the sizes of the published images: a dialog is the whole window with its title drawn in the title
-strip; a tool window is its island and the gap around it.
+Shots, in the order they are taken:
+
+- `calculate-dialog`: the Calculate Metrics... dialog.
+- `summary`, `results-table`: the Summary and the class tab of a run of the quick health check.
+- `charts-distribution`, `charts-cumulative`, `charts-concentration`, `charts-map`: the four tabs of Charts... of the
+  class WMC column.
+- `metric-help`: Learn More... of that column.
+- `profiles-dialog`: Metrics Profiles..., with the tree filtered to WMC.
+- `threshold-editor`: Edit Thresholds... on a profile of the user.
+- `comparison`: the class tab after Recalculate and Compare, with code changed since the run.
+- `baseline`: the Summary after Create Baseline from This Run and a change of the code that makes IteratorUtils and
+  CollectionUtils more complex: they are hot spots again, and the rest of the accepted ones are hidden.
+- `history-evolution`: Evolution... of the class WMC column, on the series of IteratorUtils, after five runs saved in
+  the history while the class gains and loses methods. The history of the sandbox is emptied first.
+- `ide-overview`: the whole IDE frame, with a class in the editor and the class tab below.
+- `editor-hints`: the editor on `Flat3Map`, with the hints above `size()` and `toString()` and the inspection on
+  `toString()`.
+- `settings`: Settings | Tools | Stau Metro.
+
+They are taken in the light theme of the IDE with the plugin in English, at twice their size whatever the display,
+and with the sizes of the published images: a dialog is the whole window with its title drawn in the title strip; a
+tool window is its island and the gap around it; the IDE frame is its window without the native title bar. The shots
+that change the code or accept hot spots put them back when they are done.
 
 Keep the screen awake and do not touch the sandbox IDE while it runs (a few minutes: it indexes the project first).
 Once the images look right, copy them to `es/images` and `en/images` of `docs-metro`, the same file in both.
