@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Changed
+
+- In Kotlin, the return points take a `when` without `else` over an enum, a sealed type or a `Boolean` with a branch
+  for each as exhaustive, as the cyclomatic and NPath complexity already did: when every branch of such a `when`
+  returns or throws, the end of a function without a value is not reached and is no longer a return point, as in a
+  Java method that ends with a switch over a sealed type. **Values change**: such a function goes down by 1. Compared
+  with a run or a baseline of an earlier version, those functions show as changed with the same code.
+
 ### Fixed
 
 - The Summary keeps its scroll position when it refreshes, for example after **Accept...** or **Remove Acceptance** of a

@@ -9,6 +9,7 @@ import stau.metro.testutil.MetricTestCase;
 
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 /// The method counts and the class sizes of the Kotlin rows (`method.statements`, `method.executable-statements`,
 /// `method.branch-statements`, `method.control-statements`, `method.loop-statements`, `method.exceptions-caught`,
@@ -18,7 +19,9 @@ import java.util.Map;
 /// `ClassMetricValuesTest` that have a Kotlin equivalent, translated, expect the same value. The ones built on
 /// something Kotlin does not have (`switch` groups, `yield`, `for(;;)`, `synchronized`, records, `instanceof`) are
 /// translated to the Kotlin form and their value is the one of the written rules; each says so. `method.expressions`
-/// is not in batch 1 (batch 2: its Java twin needs resolve) and is not covered.
+/// is not in batch 1 (batch 2: its Java twin needs resolve) and is not covered. The values are computed in a thread
+/// of the pool, off the EDT as a run of the plugin is ([KotlinFixtures#inBackground]): for the return points, whether
+/// a `when` without `else` is exhaustive is asked to the Analysis API, which refuses the EDT.
 public class KotlinCountsTest extends MetricTestCase {
 
     private int files;
@@ -26,7 +29,7 @@ public class KotlinCountsTest extends MetricTestCase {
     // the code goes in a file K.kt of package p, in a directory of its own for each call
     private Map<String, Double> calculate(Metric metric, String code) {
         final PsiFile file = myFixture.addFileToProject("d" + (++files) + "/p/K.kt", "package p\n" + code + "\n");
-        return calculate(metric, List.of(file));
+        return KotlinFixtures.inBackground(() -> calculate(metric, List.of(file)));
     }
 
     private double single(Metric metric, String code) {
@@ -370,14 +373,60 @@ public class KotlinCountsTest extends MetricTestCase {
         assertEquals(2.0, values.get("p.A.rulesWithoutElse(Int)"));
     }
 
-    // From testReturnPointsOfAnExhaustivePatternSwitch. Java has 2: its switch over a sealed type is exhaustive. A
-    // `when` over a sealed type cannot be told from one that is not without resolving it, so only an `else` makes it
-    // exhaustive, and the end of the function is reached: 3. Pinned as a known difference from the Java twin.
-    public void testAWhenWithoutElseOverASealedTypeIsNotExhaustive() {
-        assertEquals(3.0, single(MethodMetrics.NUM_RETURN_POINTS, """
-                fun sealedWhen(s: Any) { when (s) { is String -> { return }; is Int -> { return } } }"""));
-        assertEquals(2.0, single(MethodMetrics.NUM_RETURN_POINTS, """
-                fun withElse(s: Any) { when (s) { is String -> { return }; else -> { return } } }"""));
+    // From testReturnPointsOfAnExhaustivePatternSwitch, where Java has 2: its switch over a sealed type is exhaustive.
+    // A `when` without `else` over a sealed type, an enum or a `Boolean` with a branch for each is exhaustive too, so
+    // when no entry completes the end of the function is not reached: 2. Over `Any`, over a type that does not resolve
+    // (as a Java switch over one since MTR-136), without a subject, or with a value missing, it is not, and the end
+    // counts: 3 (2 with a single return). The compiler and the rule of the cases give the same values.
+    private static final String EXHAUSTIVE_WHEN = """
+            sealed interface Shape
+            class Square : Shape
+            object Dot : Shape
+            enum class E { A, B }
+            class C {
+                fun sealedWhen(s: Shape) { when (s) { is Square -> { return }; Dot -> { return } } }
+                fun enumWhen(e: E) { when (e) { E.A -> return; E.B -> return } }
+                fun booleanWhen(b: Boolean) { when (b) { true -> return; false -> return } }
+                fun anyWhen(s: Any) { when (s) { is String -> { return }; is Int -> { return } } }
+                fun withElse(s: Any) { when (s) { is String -> { return }; else -> { return } } }
+                fun unresolvedWhen(u: Unknown) { when (u) { Unknown.A -> return; Unknown.B -> return } }
+                fun subjectlessWhen(b: Boolean) { when { b -> return; !b -> return } }
+                fun missingValue(e: E) { when (e) { E.A -> return } }
+                fun completingEntry(e: E) { when (e) { E.A -> return; E.B -> { } } }
+            }""";
+
+    private static final Map<String, Double> EXHAUSTIVE_WHEN_RETURN_POINTS = new TreeMap<>(Map.of(
+            "p.C.sealedWhen(Shape)", 2.0,
+            "p.C.enumWhen(E)", 2.0,
+            "p.C.booleanWhen(Boolean)", 2.0,
+            "p.C.anyWhen(Any)", 3.0,
+            "p.C.withElse(Any)", 2.0,
+            "p.C.unresolvedWhen(Unknown)", 3.0,
+            "p.C.subjectlessWhen(Boolean)", 3.0,
+            "p.C.missingValue(E)", 2.0,
+            "p.C.completingEntry(E)", 2.0));
+
+    public void testAWhenWithoutElseOverASealedTypeOrAnEnumIsExhaustive() {
+        assertWhenReturnPoints();
+    }
+
+    public void testTheRuleOfTheCasesGivesTheSameReturnPoints() {
+        final Runnable restore = KotlinTypes.replaceCompilerRule(KotlinWhenCases::coverEveryValue);
+        try {
+            assertWhenReturnPoints();
+        } finally {
+            restore.run();
+        }
+    }
+
+    private void assertWhenReturnPoints() {
+        final Map<String, Double> values = new TreeMap<>();
+        calculate(MethodMetrics.NUM_RETURN_POINTS, EXHAUSTIVE_WHEN).forEach((key, value) -> {
+            if (key.startsWith("p.C.")) {
+                values.put(key, value);
+            }
+        });
+        assertEquals(EXHAUSTIVE_WHEN_RETURN_POINTS, values);
     }
 
     // From testReturnPointsOfADoWhileLeftByAContinue

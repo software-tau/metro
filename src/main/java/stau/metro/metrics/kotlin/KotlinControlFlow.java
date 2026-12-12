@@ -41,7 +41,8 @@ import java.util.function.Predicate;
 /// `NestingDepthCalculator`, `ConditionalNestingDepthCalculator`, `LoopNestingDepthCalculator` and
 /// `ControlDensityCalculator` for Java ("Otras equivalencias" of the design). The code of a declaration is that of
 /// [KotlinCode]: for an `<init>` row, the initialization of its class, whose pieces add no level, as the body of a
-/// function adds none. Everything is read from the tree and the walks use no recursion.
+/// function adds none. Everything is read from the tree, except whether a `when` without `else` is exhaustive for
+/// [#mayCompleteNormally], and the walks use no recursion.
 final class KotlinControlFlow {
 
     private KotlinControlFlow() {
@@ -255,9 +256,13 @@ final class KotlinControlFlow {
     /// with `when` in place of `switch`, `for` for the foreach and the `catch` bodies of a `try`. A jump (`return`,
     /// `throw`, `break`, `continue`) cannot; a loop whose condition is the literal `true` only through a `break` that
     /// exits it; a block through its statements; an `if` with `else` through either branch; a `try` through its block
-    /// or a catch, and only if its `finally` can; a `when` through an entry that can, or because it has no `else` (an
-    /// enum or a sealed type cannot be told from the text). A label, an annotation and parentheses are what they wrap.
-    /// `null`, for no statement, completes. An `else if` chain is walked with a loop.
+    /// or a catch, and only if its `finally` can; a `when` through an entry that can, or because no entry matches: it
+    /// has no `else` and is not exhaustive ([KotlinTypes#isExhaustive], as a `when` over an enum, a sealed type or a
+    /// `Boolean` with a branch for each is). A label, an annotation and parentheses are what they wrap. `null`, for no
+    /// statement, completes. An `else if` chain is walked with a loop.
+    ///
+    /// Whether a `when` is exhaustive is asked to the Analysis API, only when no entry of a `when` with a subject and
+    /// without `else` completes: never on the EDT (see [KotlinTypes]).
     static boolean mayCompleteNormally(@Nullable KtExpression statement) {
         KtExpression current = statement;
         while (true) {
@@ -341,20 +346,24 @@ final class KotlinControlFlow {
         return false;
     }
 
+    // An entry completes, or no entry matches: the when has no `else` and is not exhaustive. The compiler is asked
+    // last, only when no entry completes
     private static boolean whenMayCompleteNormally(KtWhenExpression expression) {
-        boolean exhaustive = false;
-        for (final KtWhenEntry entry : expression.getEntries()) {
-            exhaustive |= entry.isElse();
-        }
-        if (!exhaustive) {
-            return true;
-        }
+        boolean hasElse = false;
         for (final KtWhenEntry entry : expression.getEntries()) {
             if (mayCompleteNormally(entry.getExpression())) {
                 return true;
             }
+            hasElse |= entry.isElse();
         }
-        return false;
+        return !hasElse && !isExhaustiveWithoutElse(expression);
+    }
+
+    // Only a `when` with a subject and entries can be exhaustive without `else`, as for the cyclomatic and the NPath
+    // complexity
+    private static boolean isExhaustiveWithoutElse(KtWhenExpression expression) {
+        return (expression.getSubjectExpression() != null || expression.getSubjectVariable() != null)
+                && !expression.getEntries().isEmpty() && KotlinTypes.isExhaustive(expression);
     }
 
     // Only the literal, with or without parentheses: nothing is resolved, so a constant is not evaluated
