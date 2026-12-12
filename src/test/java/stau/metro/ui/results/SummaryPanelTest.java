@@ -582,6 +582,159 @@ public class SummaryPanelTest extends BasePlatformTestCase {
         });
     }
 
+    private static HotSpotReport longReport(int count) {
+        final List<HotSpot> hotSpots = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            hotSpots.add(hotSpot("A.m" + String.format("%03d", i) + "()", 12, Change.NONE));
+        }
+        return new HotSpotReport(hotSpots, 850, true, false, 0);
+    }
+
+    private static JScrollPane scrollPaneOf(SummaryPanel panel) {
+        return (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, panel.hotSpotTable());
+    }
+
+    // A panel with a size, laid out, so that its viewport has a height
+    private static void layOut(SummaryPanel panel) {
+        panel.getComponent().setSize(800, 300);
+        panel.getComponent().validate();
+        final JScrollPane scrollPane = scrollPaneOf(panel);
+        scrollPane.setSize(800, 300);
+        scrollPane.doLayout();
+        scrollPane.getViewport().doLayout();
+    }
+
+    // MTR-139: a refresh reuses the scroll pane of the table
+    public void testARefreshKeepsTheSameScrollPane() {
+        english(() -> {
+            final SummaryPanel panel = panel();
+            panel.show(longReport(300));
+            final JScrollPane first = scrollPaneOf(panel);
+            assertNotNull(first);
+            panel.show(longReport(299));
+            assertSame(first, scrollPaneOf(panel));
+            panel.show(new HotSpotReport(List.of(), 850, true, false, 0));
+            panel.show(longReport(300));
+            assertSame(first, scrollPaneOf(panel));
+        });
+    }
+
+    // The table of a panel with 300 hot spots, row 150 selected, the view scrolled to it
+    private HotSpotTable scrolledToRow150(SummaryPanel panel) {
+        panel.show(longReport(300));
+        layOut(panel);
+        final HotSpotTable table = panel.hotSpotTable();
+        table.setRowSelectionInterval(150, 150);
+        scrollPaneOf(panel).getViewport().setViewPosition(new Point(0, table.getCellRect(150, 0, true).y));
+        assertTrue(scrollPaneOf(panel).getViewport().getViewPosition().y > 0);
+        return table;
+    }
+
+    // MTR-139: the selected hot spot is in view again after a refresh that left the view elsewhere
+    public void testARefreshBringsTheSelectedRowIntoView() {
+        english(() -> {
+            final SummaryPanel panel = panel();
+            final HotSpotTable table = scrolledToRow150(panel);
+            final JViewport viewport = scrollPaneOf(panel).getViewport();
+            viewport.setViewPosition(new Point(0, 0));
+            assertFalse(viewport.getViewRect().intersects(table.getCellRect(150, 0, true)));
+
+            panel.show(longReport(300));
+
+            assertEquals(150, table.getSelectedRow());
+            final JViewport after = scrollPaneOf(panel).getViewport();
+            assertTrue(after.getViewRect().intersects(table.getCellRect(150, 0, true)));
+        });
+    }
+
+    // MTR-139: a refresh leaves the view where it was when the selected row is already in it
+    public void testARefreshKeepsThePositionOfTheSelectedRow() {
+        english(() -> {
+            final SummaryPanel panel = panel();
+            final HotSpotTable table = scrolledToRow150(panel);
+            final JViewport viewportBefore = scrollPaneOf(panel).getViewport();
+            final int before = viewportBefore.getViewPosition().y;
+
+            panel.show(longReport(300));
+            layOut(panel);
+
+            assertEquals(150, table.getSelectedRow());
+            // The same viewport: a new one would start at the top, whatever the table remembers
+            assertSame(viewportBefore, scrollPaneOf(panel).getViewport());
+            assertEquals(before, scrollPaneOf(panel).getViewport().getViewPosition().y);
+        });
+    }
+
+    // MTR-139: when the selected hot spot goes (it was accepted), the view stays where it was
+    public void testARefreshWithoutTheSelectedRowKeepsThePosition() {
+        english(() -> {
+            final SummaryPanel panel = panel();
+            final HotSpotTable table = scrolledToRow150(panel);
+            final JViewport viewportBefore = scrollPaneOf(panel).getViewport();
+            final int before = viewportBefore.getViewPosition().y;
+
+            final List<HotSpot> remaining = new ArrayList<>(longReport(300).hotSpots());
+            remaining.remove(150);
+            panel.show(new HotSpotReport(remaining, 850, true, false, 0));
+            layOut(panel);
+
+            assertEquals(-1, table.getSelectedRow());
+            // The same viewport: a new one would start at the top, whatever the table remembers
+            assertSame(viewportBefore, scrollPaneOf(panel).getViewport());
+            assertEquals(before, scrollPaneOf(panel).getViewport().getViewPosition().y);
+        });
+    }
+
+    // MTR-139: a list that shrinks past the old position shows its last rows, not an empty view
+    public void testAShorterListKeepsTheViewWithinTheRows() {
+        english(() -> {
+            final SummaryPanel panel = panel();
+            final HotSpotTable table = scrolledToRow150(panel);
+            scrollPaneOf(panel).getViewport().setViewPosition(new Point(0, table.getCellRect(280, 0, true).y));
+            table.clearSelection();
+
+            panel.show(longReport(100));
+            layOut(panel);
+
+            final JViewport viewport = scrollPaneOf(panel).getViewport();
+            assertTrue(viewport.getViewPosition().y > 0);
+            assertTrue(viewport.getViewRect().intersects(table.getCellRect(99, 0, true)));
+            assertTrue(viewport.getViewPosition().y + viewport.getExtentSize().height <= table.getHeight());
+        });
+    }
+
+    // MTR-139: a Summary without height (in a tab that is not shown) is not scrolled to the row on a refresh
+    public void testARefreshWithoutAViewportHeightLeavesThePosition() {
+        english(() -> {
+            final SummaryPanel panel = panel();
+            panel.show(longReport(300));
+            final HotSpotTable table = panel.hotSpotTable();
+            table.setRowSelectionInterval(150, 150);
+            final JViewport viewport = scrollPaneOf(panel).getViewport();
+            assertEquals(0, viewport.getExtentSize().height);
+
+            panel.show(longReport(300));
+
+            assertEquals(0, scrollPaneOf(panel).getViewport().getViewPosition().y);
+        });
+    }
+
+    // MTR-139: choosing a level refreshes the list as the other refreshes do
+    public void testChoosingALevelKeepsTheSelectedRowInView() {
+        english(() -> {
+            final SummaryPanel panel = panel();
+            final HotSpotTable table = scrolledToRow150(panel);
+            final JViewport viewport = scrollPaneOf(panel).getViewport();
+            viewport.setViewPosition(new Point(0, 0));
+
+            panel.levelLink(null).doClick();
+
+            assertEquals(150, table.getSelectedRow());
+            assertTrue(scrollPaneOf(panel).getViewport().getViewRect()
+                    .intersects(table.getCellRect(150, 0, true)));
+        });
+    }
+
     // R2-7: the hot spot selected again after a refresh or a sort is not opened by autoscroll; one the user selects is
     public void testAutoscrollDoesNotOpenTheHotSpotSelectedAgain() {
         english(() -> {

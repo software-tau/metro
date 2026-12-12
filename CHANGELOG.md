@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- The Summary keeps its scroll position when it refreshes, for example after **Accept...** or **Remove Acceptance** of a
+  hot spot, instead of going back to the top of the list.
 - Cancelling the **Calculate Metrics...** dialog no longer keeps the project in memory after it is closed, until the
   dialog is opened again.
 - **Repeat Last Calculation**, **Recalculate** and **Recalculate and Compare** are disabled while their scope is still

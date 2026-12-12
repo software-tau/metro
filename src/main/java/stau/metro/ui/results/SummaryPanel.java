@@ -74,6 +74,8 @@ final class SummaryPanel {
     private List<HotSpotGroup> grouped = List.of();
     private boolean snapshot = false;
     private final HotSpotTable hotSpotTable;
+    // Created once: a new scroll pane on each refresh would start again at the top of the list
+    private final JScrollPane scrollPane;
     private final JBLabel message = new JBLabel("", SwingConstants.CENTER);
 
     /** @param locate finds, in the EDT, what opens the element of a level from any thread; null when it has none */
@@ -86,6 +88,7 @@ final class SummaryPanel {
     SummaryPanel(@NotNull BiFunction<MetricLevel, String, @Nullable Supplier<@Nullable Navigatable>> locate,
                  @NotNull BiPredicate<MetricLevel, String> showInTable, @Nullable AcceptanceActions acceptances) {
         hotSpotTable = new HotSpotTable(locate, showInTable, acceptances);
+        scrollPane = ScrollPaneFactory.createScrollPane(hotSpotTable);
         message.setForeground(UIUtil.getContextHelpForeground());
         message.setFocusable(true);   // so that Tab and screen readers reach it when it is all the Summary shows
         message.setBorder(MESSAGE_BORDER);
@@ -163,16 +166,28 @@ final class SummaryPanel {
             updateLevelLinks();
             north.add(top, BorderLayout.CENTER);
             hotSpotTable.show(shownGroups(), snapshot);
-            root.add(ScrollPaneFactory.createScrollPane(hotSpotTable), BorderLayout.CENTER);
+            root.add(scrollPane, BorderLayout.CENTER);
         }
         if (north.getComponentCount() > 0) {
             root.add(north, BorderLayout.NORTH);
         }
         root.revalidate();
         root.repaint();
+        keepSelectionInView();
         final Component toFocus = focusToRestore(focused);
         if (toFocus != null) {
             IdeFocusManager.getGlobalInstance().requestFocus(toFocus, true);
+        }
+    }
+
+    // The scroll position stays across a refresh; the selected hot spot, when it is still there, is kept in view. When
+    // it is gone (it was accepted, say) the view stays where it was. So it does when the viewport has no height, as in
+    // a Summary that is not shown: its layout would put the row at the top edge.
+    private void keepSelectionInView() {
+        final int row = hotSpotTable.getSelectedRow();
+        if (row >= 0 && scrollPane.getParent() == root && scrollPane.getViewport().getExtentSize().height > 0) {
+            root.validate();   // so that the table has the size of its new rows
+            hotSpotTable.scrollRectToVisible(hotSpotTable.getCellRect(row, 0, true));
         }
     }
 
@@ -201,6 +216,7 @@ final class SummaryPanel {
         chosenLevel = level;
         updateBold();
         hotSpotTable.show(shownGroups(), snapshot);
+        keepSelectionInView();
     }
 
     private void updateBold() {
