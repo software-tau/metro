@@ -364,11 +364,16 @@ final class ScreenshotSession {
                         finished = true;
                         run.setOrigin(profile, scope);
                         view.updateWithDiff(run);
-                        waitForResults(() -> toolWindowTab(classTab(), "comparison",
-                                () -> ApplicationManager.getApplication().invokeLater(() -> {
-                                    restoreCode();
-                                    done.run();
-                                }, ModalityState.nonModal())));
+                        // The toolbar shows the actions of a comparison, such as Show Only Changed Rows, once it
+                        // updates, which it does not do by itself while nobody touches the IDE
+                        waitForResults(() -> {
+                            resultsToolbar().updateActionsAsync();
+                            later(SETTLE_MS, () -> toolWindowTab(classTab(), "comparison",
+                                    () -> ApplicationManager.getApplication().invokeLater(() -> {
+                                        restoreCode();
+                                        done.run();
+                                    }, ModalityState.nonModal())));
+                        });
                     }
                 }.execute(profile, run);
             });

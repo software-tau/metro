@@ -24,7 +24,8 @@ Shots, in the order they are taken:
 - `metric-help`: Learn More... of that column.
 - `profiles-dialog`: Metrics Profiles..., with the tree filtered to WMC.
 - `threshold-editor`: Edit Thresholds... on a profile of the user.
-- `comparison`: the class tab after Recalculate and Compare, with code changed since the run.
+- `comparison`: the class tab after Recalculate and Compare, with code changed since the run, and the actions of a
+  comparison in the toolbar, such as Show Only Changed Rows.
 - `baseline`: the Summary after Create Baseline from This Run and a change of the code that makes IteratorUtils and
   CollectionUtils more complex: they are hot spots again, and the rest of the accepted ones are hidden.
 - `history-evolution`: Evolution... of the class WMC column, on the series of IteratorUtils, after five runs saved in
