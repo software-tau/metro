@@ -11,13 +11,17 @@ import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiJavaFile;
 import com.intellij.psi.PsiMethod;
 import com.intellij.psi.PsiModifier;
+import com.intellij.psi.PsiReferenceExpression;
 import com.intellij.psi.PsiTypes;
 import com.intellij.psi.augment.PsiAugmentProvider;
 import com.intellij.psi.impl.light.LightMethodBuilder;
+import com.intellij.psi.impl.light.LightRecordField;
+import com.intellij.psi.util.PsiTreeUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.metrics.interfaces.InterfaceMetrics;
 import stau.metro.metrics.methods.MethodMetrics;
+import stau.metro.metrics.project.ProjectMetrics;
 import stau.metro.metrics.psi.ClassMembers;
 import stau.metro.metrics.psi.ClassTraits;
 import stau.metro.testutil.MetricTestCase;
@@ -68,6 +72,19 @@ public class ClassMetricValuesTest extends MetricTestCase {
                 "enum E { A }",
                 "class C {}");
         assertEquals(Map.of("C", 1.0), values);
+    }
+
+    // A superclass that does not resolve, such as one of a library missing from the module, is taken as Object, which
+    // is what the platform's getSuperClass() gives: A has the depth of a class that extends nothing, though its real
+    // depth is at least 2, and B counts from it. A is a root class. Without a JDK see ClassHierarchyWithoutJdkTest
+    public void testDepthOfInheritanceTakesAnUnresolvedSuperclassAsObject() {
+        final List<PsiFile> files = addClasses(
+                "package p; class A extends Unresolved {}",
+                "package p; class B extends A {}");
+        final Map<String, Double> depth = calculate(ClassMetrics.DEPTH_OF_INHERITANCE, files);
+        assertEquals(1.0, depth.get("p.A"));
+        assertEquals(2.0, depth.get("p.B"));
+        assertEquals(1.0, calculate(ProjectMetrics.NUM_ROOT_CLASSES, files).get("project"));
     }
 
     public void testANestedClassAndItsOuterClassFormNoCycle() {
@@ -960,6 +977,22 @@ public class ClassMetricValuesTest extends MetricTestCase {
         assertEquals(values.toString(), 2.0, values.get("C"));
     }
 
+    // The help counts the methods resolved from the method calls of the class. A method reference is no call (as
+    // for Number of method calls): Refs is all and forEach, not Helper.log. An enum constant with arguments calls
+    // the constructor of its enum, a method declared in it and so counted already, and its arguments are code of the
+    // enum: Level is Level(int) and Helper.weight, and the arguments of HIGH, written before its body, count too
+    // (Helper.bonus), while the calls inside that body, an anonymous class, are left out (Helper.log)
+    public void testResponseForClassCountsNoMethodReferenceAndTheArgumentsOfEnumConstants() {
+        final Map<String, Double> values = calculate(ClassMetrics.RESPONSE_FOR_CLASS,
+                "class Helper { static void log(String s) { } static int weight() { return 1; }"
+                        + " static int bonus() { return 2; } }",
+                "class Refs { void all(java.util.List<String> list) { list.forEach(Helper::log); } }",
+                "enum Level { LOW(Helper.weight()), HIGH(Helper.bonus()) { void say() { Helper.log(\"high\"); } };"
+                        + " final int w; Level(int w) { this.w = w; } }");
+        assertEquals(values.toString(), 2.0, values.get("Refs"));
+        assertEquals(values.toString(), 3.0, values.get("Level"));
+    }
+
     public void testLackOfCohesionLinksMethodsThroughMethodReferences() {
         final Map<String, Double> values = calculate(ClassMetrics.LACK_OF_COHESION_OF_METHODS, """
                 import java.util.ArrayList;
@@ -992,6 +1025,32 @@ public class ClassMetricValuesTest extends MetricTestCase {
                 """);
         assertEquals(0.0, values.get("Template"));
         assertEquals(1.0, values.get("Mixed"));
+    }
+
+    // The fields of a record are the implicit fields of its components: getFields() gives the same LightRecordField
+    // that a use of the component in a method resolves to, so two methods that use x are linked, and the one that
+    // uses y stands apart. LCOM4 2; TCC and LCC: of the pairs (doubled, next), (doubled, other) and (next, other),
+    // only the first shares a field, 1/3
+    public void testCohesionLinksTheMethodsOfARecordThroughTheImplicitFieldOfAComponent() {
+        final List<PsiFile> files = addClasses("""
+                record R(int x, int y) {
+                    int doubled() { return x * 2; }
+                    int next() { return x + 1; }
+                    int other() { return y; }
+                }
+                """);
+        final PsiClass record = ((PsiJavaFile) files.get(0)).getClasses()[0];
+        final PsiReferenceExpression use = PsiTreeUtil.findChildOfType(
+                record.findMethodsByName("doubled", false)[0].getBody(), PsiReferenceExpression.class);
+        assertNotNull(use);
+        final PsiElement target = use.resolve();
+        assertInstanceOf(target, LightRecordField.class);
+        assertSame(record.findFieldByName("x", false), target);
+        assertTrue(List.of(record.getFields()).contains(target));
+
+        assertEquals(2.0, calculate(ClassMetrics.LACK_OF_COHESION_OF_METHODS, files).get("R"));
+        assertEquals(1.0 / 3, calculate(ClassMetrics.TIGHT_CLASS_COHESION, files).get("R"), 1e-9);
+        assertEquals(1.0 / 3, calculate(ClassMetrics.LOOSE_CLASS_COHESION, files).get("R"), 1e-9);
     }
 
     private static final String OUTER_WITH_INTERFACE = """

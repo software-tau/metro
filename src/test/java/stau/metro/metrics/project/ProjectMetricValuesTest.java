@@ -624,6 +624,22 @@ public class ProjectMetricValuesTest extends MetricTestCase {
         assertEquals(0.25, calculate(ModuleMetrics.PERCENT_METHODS_JAVADOCED, files).get(module), 1e-9);
     }
 
+    // A named class declared in an anonymous or a local class is neither anonymous nor local: it counts as a class,
+    // as its fields and methods do in the test above, though it has no row of its own. A, Holder and In count, the
+    // anonymous class and Local do not: 2 of 3. The help of the metric names only the anonymous classes as left out,
+    // while a local class such as Local is left out too
+    public void testProjectJavadocClassCoverageCountsNamedClassesInsideAnonymousAndLocalClasses() {
+        final List<PsiFile> files = List.of(myFixture.addClass(
+                "package p; /** d */ public class A {"
+                        + " Runnable r = new Runnable() { /** d */ class Holder { } public void run() { } };"
+                        + " void m() { class Local { class In { } } } }").getContainingFile());
+
+        assertEquals(2.0 / 3, calculate(ProjectMetrics.PERCENT_CLASSES_JAVADOCED, files).get("project"), 1e-9);
+        assertEquals(2.0 / 3, calculate(ModuleMetrics.PERCENT_CLASSES_JAVADOCED, files).get(getModule().getName()),
+                1e-9);
+        assertEquals(2.0 / 3, calculate(PackageMetrics.PERCENT_CLASSES_JAVADOCED, files).get("p"), 1e-9);
+    }
+
     public void testModuleRatioWithoutDenominatorHasNoValue() {
         final List<PsiFile> files = List.of(myFixture.addClass("package p; public class A { void m() {} }")
                 .getContainingFile());

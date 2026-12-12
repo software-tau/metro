@@ -192,4 +192,27 @@ public class CognitiveComplexityMetricTest extends MetricTestCase {
         assertEquals(0.0, values.get("R.anonymous"));
         assertEquals(1.0, values.get("R.lambda"));
     }
+
+    // The help adds 1 for a method that calls itself, also from a lambda. A method reference to itself is no call (as
+    // for Number of method calls), though it recurses as much as the lambda does: byReference scores 0 and byLambda
+    // 1; fib, which recurses only through this::fib, scores the ?: alone, 1
+    public void testAMethodReferenceToItselfIsNotRecursion() {
+        final Map<String, Double> values = calculate(MethodMetrics.COGNITIVE_COMPLEXITY,
+                """
+                import java.util.List;
+                import java.util.function.IntUnaryOperator;
+                class F {
+                    List<F> children;
+                    void byReference(F node) { node.children.forEach(this::byReference); }
+                    void byLambda(F node) { node.children.forEach(c -> byLambda(c)); }
+                    int fib(int n) {
+                        IntUnaryOperator f = this::fib;
+                        return n < 2 ? n : f.applyAsInt(n - 1) + f.applyAsInt(n - 2);
+                    }
+                }
+                """);
+        assertEquals(0.0, values.get("F.byReference"));
+        assertEquals(1.0, values.get("F.byLambda"));
+        assertEquals(1.0, values.get("F.fib"));
+    }
 }

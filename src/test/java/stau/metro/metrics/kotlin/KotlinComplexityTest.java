@@ -1,13 +1,17 @@
 package stau.metro.metrics.kotlin;
 
 import com.intellij.psi.PsiFile;
+import org.jetbrains.kotlin.analysis.api.session.AnalyzeKt;
+import org.jetbrains.kotlin.psi.KtWhenExpression;
 import stau.metro.core.Metric;
+import stau.metro.metrics.classes.ClassMetrics;
 import stau.metro.metrics.methods.MethodMetrics;
 import stau.metro.testutil.MetricTestCase;
 
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /// The cognitive complexity, the nesting depths and the control density of the Kotlin rows (`method.cognitive-complexity`,
 /// `method.nbd`, `method.conditional-nesting-depth`, `method.loop-nesting-depth`, `method.control-density`), twins of
@@ -547,6 +551,33 @@ public class KotlinComplexityTest extends MetricTestCase {
             final Map<String, Double> values = calculate(metric,
                     "fun ok() { if (true) { } }\nfun broken(x: Int) { when (x) {\nfun g() { if ( }");
             assertTrue(metric.getId(), values.containsKey("p.KKt.ok()"));
+        }
+    }
+
+    // testHalfWrittenCodeGivesValues leaves out the metrics that ask the compiler whether a when is exhaustive. Here
+    // the when of broken has entries over an enum and no else, so the cyclomatic and the NPath complexity ask it while
+    // the when is half written, and they still give a value to every function. broken has three entries, the last one
+    // half written (Color.), and is not exhaustive: 1 + 3 for the cyclomatic complexity, 3 + 1 (no entry matches)
+    // for the NPath; the file class adds up ok and broken, 3 + 4. A compiler that throws, rather than answering,
+    // drops the metric for the file, by design (see KotlinTypes)
+    public void testAHalfWrittenWhenThatAsksTheCompilerGivesValues() {
+        final AtomicInteger asked = new AtomicInteger();
+        final Runnable restore = KotlinTypes.replaceCompilerRule((KtWhenExpression expression) -> {
+            asked.incrementAndGet();
+            return AnalyzeKt.analyze(expression, session -> session.computeMissingCases(expression).isEmpty());
+        });
+        try {
+            final String code = "enum class Color { RED, GREEN, BLUE }\n"
+                    + "fun ok(c: Color) = when (c) { Color.RED -> 1; Color.GREEN -> 2; Color.BLUE -> 3 }\n"
+                    + "fun broken(c: Color) = when (c) { Color.RED -> 1; Color.GREEN -> 2; Color.";
+            assertEquals(Map.of("p.KKt.ok(Color)", 3.0, "p.KKt.broken(Color)", 4.0),
+                    calculate(MethodMetrics.CYCLOMATIC_COMPLEXITY, code));
+            assertTrue(asked.get() > 0);
+            assertEquals(Map.of("p.KKt.ok(Color)", 3.0, "p.KKt.broken(Color)", 4.0),
+                    calculate(MethodMetrics.NPATH_COMPLEXITY, code));
+            assertEquals(7.0, calculate(ClassMetrics.WEIGHTED_METHOD_COMPLEXITY, code).get("p.KKt"));
+        } finally {
+            restore.run();
         }
     }
 }

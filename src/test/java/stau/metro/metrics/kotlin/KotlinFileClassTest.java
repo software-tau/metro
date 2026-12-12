@@ -149,6 +149,31 @@ public class KotlinFileClassTest extends MetricTestCase {
         assertEquals(2.0, value(ClassMetrics.MAXIMUM_OPERATION_COMPLEXITY, "q.PropsKt", properties));
     }
 
+    // The initializers and delegates of the top-level properties count in no row, while those of the properties of
+    // a class make its <init> row: the file class has no initialization row. Only pick() is a method of the file
+    // class, which has its complexity; the same three properties give Holder.<init>() 1 + 3. Counting them, in a row
+    // of the static initialization of the file class for example, would be a feature of its own
+    public void testTheInitializersOfTopLevelPropertiesCountInNoRow() {
+        final List<PsiFile> properties = withFile("q/Init.kt", """
+                package q
+
+                fun pick(): Boolean = true
+                val chosen = if (pick()) 1 else 2
+                val lazily by lazy { if (pick()) 1 else 2 }
+                val sign = when { pick() -> 1; else -> -1 }
+
+                class Holder {
+                    val chosen = if (pick()) 1 else 2
+                    val lazily by lazy { if (pick()) 1 else 2 }
+                    val sign = when { pick() -> 1; else -> -1 }
+                }
+                """);
+        assertEquals(Map.of("q.InitKt.pick()", 1.0, "q.Holder.<init>()", 4.0),
+                calculate(MethodMetrics.CYCLOMATIC_COMPLEXITY, properties));
+        assertEquals(1.0, value(ClassMetrics.WEIGHTED_METHOD_COMPLEXITY, "q.InitKt", properties));
+        assertEquals(4.0, value(ClassMetrics.WEIGHTED_METHOD_COMPLEXITY, "q.Holder", properties));
+    }
+
     // What the classes of the file do is theirs
     public void testTheClassesOfTheFileAreNotPartOfIt() {
         final List<PsiFile> mixed = withFile("q/Mixed.kt", """

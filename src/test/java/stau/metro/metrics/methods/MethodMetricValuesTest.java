@@ -1201,6 +1201,33 @@ public class MethodMetricValuesTest extends MetricTestCase {
         assertEquals(2.0, design.get("A.inLoopOfRule"));
     }
 
+    public void testDesignComplexityOfElseIfChainsAndOfLoopsWithACallInTheConditionOfAnInnerIf() {
+        final Map<String, Double> design = calculate(MethodMetrics.DESIGN_COMPLEXITY, List.of(myFixture.addClass("""
+                class A {
+                    int x;
+                    boolean p(int k) { return true; }
+                    void foo() {}
+                    void callInElseIfCondition(int k) { if (k == 1) { x = 1; } else if (p(k)) { x = 2; } }
+                    void callInLastElse(int k) { if (k == 1) { x = 1; } else if (k == 2) { x = 2; } else { foo(); } }
+                    void noCall(int k) { if (k == 1) { x = 1; } else if (k == 2) { x = 2; } else { x = 3; } }
+                    void forEachWithInnerIf(int[] a) { for (int i : a) { if (p(i)) { x++; } } }
+                    void whileWithInnerIf(int k) { while (k > 0) { if (p(k)) { x++; } k--; } }
+                    void callInLoopCondition(int k) { while (p(k)) { k--; } }
+                }
+                """).getContainingFile()));
+        // an else if is the else branch of the if before it: the call in the condition of the else if is in that
+        // branch, so the first if counts, and the else if, whose own branch calls nothing, does not: 1 + 1
+        assertEquals(2.0, design.get("A.callInElseIfCondition"));
+        // the last else is in the branch of both ifs of the chain: 1 + 2
+        assertEquals(3.0, design.get("A.callInLastElse"));
+        assertEquals(1.0, design.get("A.noCall"));
+        // the condition of the inner if is part of the body of the loop: the loop counts, the if does not: 1 + 1
+        assertEquals(2.0, design.get("A.forEachWithInnerIf"));
+        assertEquals(2.0, design.get("A.whileWithInnerIf"));
+        // the condition of the loop is not its body
+        assertEquals(1.0, design.get("A.callInLoopCondition"));
+    }
+
     public void testNestingDepthCountsTheInitializerBlockOfAnAnonymousClass() {
         final List<PsiFile> files = addClasses(
                 "class A { Object m() { return new Object() { int f; { f = 1; } }; } }");

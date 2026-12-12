@@ -123,6 +123,12 @@ public class KotlinNPathAndMaintainabilityTest extends MetricTestCase {
                 }"""));
     }
 
+    // the paths of the subject count when it is the initializer of a variable too: P(n ?: k) - 1 + 1 + 1
+    public void testTheInitializerOfTheSubjectVariableAddsItsPaths() {
+        assertEquals(3.0, npath("fun m(n: Int?, k: Int) = when (val v = n ?: k) { 1 -> v; else -> 0 }"));
+        assertEquals(3.0, npath("fun m(n: Int?, k: Int) = when (n ?: k) { 1 -> 1; else -> 0 }"));
+    }
+
     // ---------------------------------------------------------------- ?:, ?. and the scope functions
 
     public void testAnElvisHasTwoPaths() {
