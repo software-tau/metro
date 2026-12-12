@@ -1,11 +1,13 @@
 package stau.metro.ui.profile;
 
+import com.intellij.openapi.ui.ComboBoxWithWidePopup;
 import com.intellij.openapi.ui.Messages;
 import com.intellij.openapi.ui.TestDialog;
 import com.intellij.openapi.ui.TestDialogManager;
 import com.intellij.openapi.ui.ValidationInfo;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.io.FileUtil;
+import com.intellij.util.ui.JBUI;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.i18n.StauLocale;
 import stau.metro.profile.MetricInstance;
@@ -22,6 +24,7 @@ import javax.swing.*;
 import javax.swing.text.html.HTMLEditorKit;
 import javax.swing.tree.DefaultMutableTreeNode;
 import javax.swing.tree.TreePath;
+import java.awt.Component;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -524,5 +527,21 @@ public class MetricsConfigurationDialogTest extends ConfigurationDialogTestCase 
         } finally {
             Disposer.dispose(dialog.getDisposable());
         }
+    }
+
+    // MTR-188: a long question of a prebuilt profile does not widen the dialog: the chooser of profiles takes the width
+    // it is given, so the dialog can be made narrower than the size it opens at
+    public void testTheDialogCanBeMadeNarrowerThanItsDefaultSize() {
+        // The content the dialog was made of: the topmost ancestor of the chooser (a headless dialog has no window)
+        Component content = dialog.profilesDropdown();
+        while (content.getParent() != null) {
+            content = content.getParent();
+        }
+        final int narrowest = content.getMinimumSize().width;
+        assertTrue(narrowest + " >= " + JBUI.scale(640), narrowest < JBUI.scale(640));
+        // and the popup is still as wide as the longest profile
+        final ComboBoxWithWidePopup<?> chooser = (ComboBoxWithWidePopup<?>) dialog.profilesDropdown();
+        assertTrue(chooser.getMinimumPopupWidth() + " <= " + JBUI.scale(400),
+                chooser.getMinimumPopupWidth() > JBUI.scale(400));
     }
 }

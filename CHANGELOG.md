@@ -149,6 +149,8 @@
   without values for the whole run: that file counts nothing and the others keep their counts.
 - Sorting the Summary, or expanding and collapsing its classes (also with **Expand All** and **Collapse All**), keeps
   the selected hot spot in view when it was in view.
+- The **Metrics Profiles** dialog can be made narrower again: the list of profiles was as wide as the longest question of
+  a prebuilt profile and kept the dialog wider than the size it opens at.
 
 ## [0.1.4] - 2026-12-11
 

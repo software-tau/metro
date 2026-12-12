@@ -1040,6 +1040,11 @@ final class ScreenshotSession {
                 }
                 later(SETTLE_MS, () -> {
                     LOG.info("Screenshots: " + name + " is " + window.getWidth() + " x " + window.getHeight());
+                    // A window does not get smaller than its minimum size, which its content sets
+                    if (width > 0 && height > 0 && (window.getWidth() != width || window.getHeight() != height)) {
+                        LOG.warn("Screenshots: " + name + " is not " + width + " x " + height + ": its minimum size is "
+                                + window.getMinimumSize().width + " x " + window.getMinimumSize().height);
+                    }
                     clearErrors();
                     Painter.window(window, title(window), out.resolve(name + ".png"));
                     close(window);

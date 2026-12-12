@@ -148,6 +148,9 @@ public final class MetricsConfigurationDialog extends DialogWrapper {
     protected JComponent createCenterPanel() {
         profiles = new ComboBox<>(new DefaultComboBoxModel<>(repository.getProfiles(project)));
         profiles.setRenderer(new ProfileListCellRenderer());
+        // Its minimum width was that of its longest profile, the question of a prebuilt one, and it set the minimum
+        // width of the dialog. The row stretches it to the width there is, and its popup still shows each profile whole
+        profiles.setMinimumAndPreferredWidth(JBUI.scale(200));
         profiles.setSelectedItem(repository.getSelectedProfile(project));
 
         description = new JEditorPane();

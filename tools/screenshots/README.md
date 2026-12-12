@@ -40,7 +40,10 @@ Shots, in the order they are taken:
 They are taken in the light theme of the IDE with the plugin in English, at twice their size whatever the display,
 and with the sizes of the published images: a dialog is the whole window with its title drawn in the title strip; a
 tool window is its island and the gap around it; the IDE frame is its window without the native title bar. The shots
-that change the code or accept hot spots put them back when they are done.
+that change the code or accept hot spots put them back when they are done. A window does not get smaller than its
+minimum size: when it cannot take the size of its shot, `idea.log` has a warning with that minimum. `profiles-dialog`
+is 924 x 647, the width Metrics Profiles opens at; the image published with 0.1.4 was 952 wide because the list of
+profiles kept the dialog from being narrower.
 
 Keep the screen awake and do not touch the sandbox IDE while it runs (a few minutes: it indexes the project first).
 Once the images look right, copy them to `es/images` and `en/images` of `docs-metro`, the same file in both.
