@@ -19,7 +19,7 @@ import java.util.List;
 import java.util.Map;
 
 /// What the results window shows of a run, worked out off the EDT, as it takes a while on a large project: the rows
-/// of each table, only those with a warning if so asked and sorted, and the hot spots of the Summary.
+/// of each table, only those with a warning if so asked, sorted and filtered, and the hot spots of the Summary.
 /// [MetricsDisplay] then gives them to its Swing models in the EDT.
 final class ResultsComputation {
 
@@ -36,9 +36,19 @@ final class ResultsComputation {
     /// @param showAccepted whether they show what is accepted all the same, the Summary marking it
     /// @param partial      whether the run measured only some of the files ([MetricsRun#isPartial]): the Summary then
     ///                     resolves only the elements it measured, and no aggregate
+    /// @param nameFilters  the name filter of the table of each level, none for a level without one
+    /// @param onlyChanged  whether the tables keep, in a comparison, only the rows with a change
     record Input(@NotNull MetricsRun run, @Nullable MetricsRun snapshot, @NotNull MetricsProfile profile,
                  boolean onlyWarnings, @NotNull Map<MetricLevel, MetricTableModel.Sort> sorts,
-                 @NotNull Acceptances acceptances, boolean showAccepted, boolean partial) {
+                 @NotNull Acceptances acceptances, boolean showAccepted, boolean partial,
+                 @NotNull Map<MetricLevel, String> nameFilters, boolean onlyChanged) {
+
+        /// Without name filters nor "only changed rows"
+        Input(@NotNull MetricsRun run, @Nullable MetricsRun snapshot, @NotNull MetricsProfile profile,
+              boolean onlyWarnings, @NotNull Map<MetricLevel, MetricTableModel.Sort> sorts,
+              @NotNull Acceptances acceptances, boolean showAccepted, boolean partial) {
+            this(run, snapshot, profile, onlyWarnings, sorts, acceptances, showAccepted, partial, Map.of(), false);
+        }
 
         /// Without acceptances
         Input(@NotNull MetricsRun run, @Nullable MetricsRun snapshot, @NotNull MetricsProfile profile,
@@ -75,7 +85,8 @@ final class ResultsComputation {
             rows.put(level, MetricTableModel.rows(shownRun.getResults(level),
                     shownSnapshot == null ? null : shownSnapshot.getResults(level), run.getResults(level),
                     snapshot == null ? null : snapshot.getResults(level), input.profile(),
-                    input.sorts().getOrDefault(level, MetricTableModel.Sort.WORST_FIRST)));
+                    input.sorts().getOrDefault(level, MetricTableModel.Sort.WORST_FIRST))
+                    .filtered(level, input.nameFilters().getOrDefault(level, ""), input.onlyChanged()));
         }
         // The Summary looks at the whole runs
         final HotSpotReport report = HotSpotFinder.find(run, snapshot, input.profile(), input.acceptances(),

@@ -1,10 +1,13 @@
 package stau.metro.ui.results;
 
+import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 import com.intellij.ui.ColoredTableCellRenderer;
 import com.intellij.ui.SimpleColoredComponent;
 import com.intellij.ui.SimpleTextAttributes;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
 import stau.metro.core.MetricDefinition;
 import stau.metro.metrics.classes.ClassMetrics;
@@ -17,6 +20,8 @@ import stau.metro.run.MetricsRun;
 import javax.swing.*;
 import java.awt.Rectangle;
 import java.awt.event.MouseEvent;
+import java.util.HashSet;
+import java.util.Set;
 
 public abstract class MetricsDisplayTestCase extends BasePlatformTestCase {
 
@@ -57,13 +62,54 @@ public abstract class MetricsDisplayTestCase extends BasePlatformTestCase {
     // of them are in classes named Parser*, half in classes named Writer*
     static MetricsRun largeMethodRun() {
         final MetricsRun run = new MetricsRun();
-        final MetricsResult methods = run.getResults(MetricLevel.METHOD);
+        postLargeMethods(run.getResults(MetricLevel.METHOD));
+        return run;
+    }
+
+    private static void postLargeMethods(MetricsResult methods) {
         for (int i = 0; i < 2_500; i++) {
             final String method = (i % 2 == 0 ? "Parser" : "Writer") + i / 100 + ".m" + i + "()";
             methods.postValue(MethodMetrics.LINES_OF_CODE, method, (i * 37) % 200);
             methods.postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, method, (i * 13) % 30);
         }
-        return run;
+    }
+
+    /// The methods of [#largeMethodRun()], which keep the elements whose name or values are read in the EDT, as
+    /// filtering or sorting their rows reads every one of them
+    static final class EdtReads extends MetricsResult {
+        final Set<String> read = new HashSet<>();
+
+        EdtReads() {
+            postLargeMethods(this);
+        }
+
+        @Override
+        public Object getOriginalForMeasuredObject(String measuredObject) {
+            readIfInEdt(measuredObject);
+            return super.getOriginalForMeasuredObject(measuredObject);
+        }
+
+        @Override
+        public Double getValueForMetric(Metric metric, String measured) {
+            readIfInEdt(measured);
+            return super.getValueForMetric(metric, measured);
+        }
+
+        private void readIfInEdt(String element) {
+            if (ApplicationManager.getApplication().isDispatchThread()) {
+                read.add(element);
+            }
+        }
+    }
+
+    /// A run of [#largeMethodRun()] whose methods are [EdtReads]
+    static final class LargeRunReadInEdt extends MetricsRun {
+        final EdtReads methods = new EdtReads();
+
+        @Override
+        public MetricsResult getResults(@NotNull MetricLevel level) {
+            return level == MetricLevel.METHOD ? methods : super.getResults(level);
+        }
     }
 
     static int tabOf(MetricsDisplay display, MetricLevel level) {

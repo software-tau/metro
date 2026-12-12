@@ -30,7 +30,7 @@ import java.util.Map;
  */
 final class TableColumnLayout implements TableColumnModelListener, PropertyChangeListener {
 
-    private static final int MEASURED_ROWS = 500; // rows, not pixels
+    static final int MEASURED_ROWS = 500; // rows, not pixels
     private static final int MIN_ELEMENT_WIDTH = 100;
     private static final int MAX_ELEMENT_WIDTH = 500;
     private static final int ELEMENT_PADDING = 5;

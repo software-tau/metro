@@ -1,6 +1,7 @@
 package stau.metro.ui.results;
 
 import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.diagnostic.ControlFlowException;
 import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.text.StringUtil;
@@ -31,6 +32,8 @@ import javax.swing.*;
 import javax.swing.table.AbstractTableModel;
 import java.util.*;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CancellationException;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 /// The table of one level of results: a column for the element and one for each metric, and a row for each measured
@@ -63,11 +66,12 @@ import java.util.function.Predicate;
 /// change ([#changedElements]); like the name filter, with which it combines, it is a view of the rows, and it does
 /// nothing without a comparison.
 ///
-/// The rows of a large run take a while to sort, so [MetricsDisplay] works them out off the EDT with [#rows] and gives
-/// them to the model in the EDT with [#show]; the columns, which are few, are made there. A change of the sort, of
-/// the name filter or of "only changed rows" of a large table is worked out off the EDT too, by the [RowsWorker] the
-/// display gives the model;
-/// until it is ready the table shows the rows of before, and the header the sort asked for (see [#ROWS_OFF_EDT]).
+/// The rows of a large run take a while to sort and filter, so [MetricsDisplay] works them out off the EDT with [#rows]
+/// and [Rows#filtered] and gives them to the model in the EDT with [#show]; the columns, which are few, are made there.
+/// A change of the sort, of the name filter or of "only changed rows" of a large table is worked out off the EDT too,
+/// by the [RowsWorker] the display gives the model, and so is one asked for while the rows given were worked out, or
+/// one that a change of the columns brings, as hiding the sort column; until it is ready the table shows the rows of
+/// before, and the header the sort asked for (see [#ROWS_OFF_EDT]).
 class MetricTableModel extends AbstractTableModel implements MetricRows {
 
     @NonNls
@@ -224,23 +228,53 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
     ///                             or is by change without a snapshot
     /// @param scopeCount           the elements of the whole run and the whole snapshot, counted off the EDT
     /// @param changed              the elements with a change in the comparison ([#changedElements]), found off the EDT
+    /// @param shown                the elements of the order that the name filter and "only changed rows" leave
+    /// @param filter               the name filter they were left by, trimmed; empty for none
+    /// @param changedOnly          whether "only changed rows" left them, which it does only in a comparison
     record Rows(@NotNull MetricsResult results, @Nullable MetricsResult snapshotResults,
                 @Nullable MetricsResult scopeResults, @Nullable MetricsResult snapshotScopeResults,
-                @NotNull List<String> order, @NotNull Sort sort, int scopeCount, @NotNull Set<String> changed) {
+                @NotNull List<String> order, @NotNull Sort sort, int scopeCount, @NotNull Set<String> changed,
+                @NotNull List<String> shown, @NotNull String filter, boolean changedOnly) {
+
+        /// Filters these rows, in any thread, as a model with this name filter and "only changed rows" shows them.
+        ///
+        /// @param changedOnly whether only the rows with a change are asked for; it leaves them only in a comparison
+        /// @return these rows with only the elements that the name filter and "only changed rows" leave
+        @NotNull Rows filtered(@NotNull MetricLevel level, @NotNull String nameFilter, boolean changedOnly) {
+            final ShownRows kept = rowsOf(order, sort, null, nameFilter.trim(),
+                    changedOnly && snapshotResults != null ? changed : null, level, results, snapshotResults);
+            return new Rows(results, snapshotResults, scopeResults, snapshotScopeResults, order, sort, scopeCount,
+                    changed, kept.shown(), kept.filter(), kept.changedOnly());
+        }
     }
 
-    /// A model with rows worked out by [#rows]; it sorts them again only if its specification asks for another sort.
+    /// A model with rows worked out by [#rows], and the name filter and "only changed rows" they were filtered by; it
+    /// sorts them again, at once, only if its specification asks for another sort.
     MetricTableModel(@NotNull Rows rows, @NotNull MetricLevel level,
                      @NotNull MetricTableSpecification tableSpecification, @NotNull MetricsProfile profile) {
+        this(rows, level, tableSpecification, profile, null, () -> {
+        });
+    }
+
+    /// The same, with what works out its rows off the EDT from the start ([#workOffEdt]): another sort that the
+    /// specification asks for now is worked out there too.
+    MetricTableModel(@NotNull Rows rows, @NotNull MetricLevel level,
+                     @NotNull MetricTableSpecification tableSpecification, @NotNull MetricsProfile profile,
+                     @Nullable RowsWorker worker, @NotNull Runnable workingChanged) {
         this.level = level;
         this.tableSpecification = tableSpecification;
         this.profile = profile;
         this.results = rows.results();
         this.icons = new ElementIcons(results, level);
+        this.worker = worker;
+        this.workingChanged = workingChanged;
+        nameFilter = rows.filter();
+        changedOnly = rows.changedOnly();
         take(rows);
     }
 
-    /// Works out, in any thread, the rows that a model with these results and this sort has.
+    /// Works out, in any thread, the rows that a model with these results and this sort has, with no name filter nor
+    /// "only changed rows" ([Rows#filtered] applies them).
     ///
     /// @param scopeResults         the whole run of the level when the results are only some of its elements, or null
     /// @param snapshotScopeResults the whole snapshot of the level when its results are only some of its elements, or null
@@ -265,7 +299,7 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
                 : countScopeElements(scopeResults != null ? scopeResults : results,
                 snapshotScopeResults != null ? snapshotScopeResults : snapshotResults);
         return new Rows(results, snapshotResults, scopeResults, snapshotScopeResults, order, applied, scopeCount,
-                changedElements(results, snapshotResults, profile));
+                changedElements(results, snapshotResults, profile), order, "", false);
     }
 
     /// Works out, in any thread, the elements with a change in a comparison: those in only one of the results, and
@@ -306,12 +340,14 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
 
     /// Works the rows of a large table out off the EDT, as [MetricsDisplay] works out its updates.
     interface RowsWorker {
-        /// Runs the work off the EDT and then, in the EDT, what it returns. If it does not finish (cancelled, the
-        /// project closed, a bug), runs `failed` in the EDT instead. Either may come after it was cancelled: the model
-        /// ignores rows it no longer waits for.
+        /// Runs the work off the EDT and then, in the EDT, what it returns. If it does not finish, runs `failed` in the
+        /// EDT instead, with what stopped it: a [CancellationException] or a [ControlFlowException] when it was
+        /// cancelled (by the model, or as the view or the project closed), anything else for a bug. Either may come
+        /// after the model cancelled it: the model ignores rows it no longer waits for.
         ///
         /// @return what cancels it
-        @NotNull CancellablePromise<?> submit(@NotNull Callable<@NotNull Runnable> work, @NotNull Runnable failed);
+        @NotNull CancellablePromise<?> submit(@NotNull Callable<@NotNull Runnable> work,
+                                              @NotNull Consumer<@NotNull Throwable> failed);
     }
 
     /// Works out the rows of a large table off the EDT from now on, when the sort or the name filter changes.
@@ -344,8 +380,9 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         workingChanged.run();
     }
 
-    /// Shows rows worked out by [#rows] with a profile. They are sorted again only if the specification asks now for
-    /// another sort, for instance after a click on a header while they were worked out.
+    /// Shows rows worked out by [#rows] and [Rows#filtered] with a profile. If the sort, the name filter or "only
+    /// changed rows" asked for now are others, for instance after a click on a header or a text typed while they were
+    /// worked out, those are worked out from them, off the EDT for a large table.
     void show(@NotNull Rows rows, @NotNull MetricsProfile profile) {
         this.profile = profile;
         results = rows.results();
@@ -362,14 +399,13 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         changed = computed.changed();
         snapshotIcons = snapshotResults == null ? null : new ElementIcons(snapshotResults, level);
         rebuildColumns();
-        if (currentSort().equals(computed.sort())) {
-            allRows = computed.order();
-            rowsSort = computed.sort();
-        } else {
-            allRows = elementsOf(results, snapshotResults);
-            rowsSort = null;
+        // Those being worked out are of the results of before
+        stopWorkingOutRows();
+        takeRows(new ShownRows(computed.order(), computed.sort(), computed.shown(), computed.filter(),
+                computed.changedOnly()));
+        if (!showsRowsAskedFor()) {
+            followRowsAskedFor();
         }
-        updateRowsNow();
     }
 
     /// Keeps only the rows whose element text matches the text: a part of it, in any case, or the initials of its
@@ -377,7 +413,8 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
     /// text. A large table filters off the EDT ([#worksOffEdt()]).
     void setNameFilter(@NotNull String text) {
         final String trimmed = text.trim();
-        if (trimmed.equals(nameFilter)) {
+        // The same text is asked for again if its rows were cancelled before they were shown
+        if (trimmed.equals(nameFilter) && (working != null || showsRowsAskedFor())) {
             return;
         }
         nameFilter = trimmed;
@@ -394,11 +431,16 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
 
     // The rows asked for at once, in the EDT, unless they are those shown
     private void updateRowsNowIfAskedFor() {
-        if (working != null || !nameFilter.equals(rowsFilter) || !currentSort().equals(rowsSort)
-                || appliedChangedOnly() != rowsChangedOnly) {
+        if (working != null || !showsRowsAskedFor()) {
             updateRowsNow();
             fireTableDataChanged();
         }
+    }
+
+    // Whether the rows shown are those of the sort, the name filter and "only changed rows" asked for
+    private boolean showsRowsAskedFor() {
+        return nameFilter.equals(rowsFilter) && currentSort().equals(rowsSort)
+                && appliedChangedOnly() == rowsChangedOnly;
     }
 
     /// @return whether the element is a row of the results that the name filter of the rows shown leaves out
@@ -449,11 +491,24 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
 
     // The sort or the name filter changed: the rows follow, off the EDT for a large table
     private void rowsChanged() {
-        if (worksOffEdt()) {
-            workOutRowsOffEdt();
-        } else {
-            updateRowsNow();
+        final boolean atOnce = !worksOffEdt();
+        followRowsAskedFor();
+        if (atOnce) {
             fireTableDataChanged();
+        }
+    }
+
+    // The rows follow the sort, the name filter and "only changed rows" asked for: at once, in the EDT, for a small
+    // table, which the caller then tells; off the EDT for a large one, which tells the table when they are ready, and
+    // shows the rows of before meanwhile. If those are the rows asked for already, the ones being worked out are
+    // dropped.
+    private void followRowsAskedFor() {
+        if (!worksOffEdt()) {
+            updateRowsNow();
+        } else if (showsRowsAskedFor()) {
+            stopWorkingOutRows();
+        } else {
+            workOutRowsOffEdt();
         }
     }
 
@@ -494,15 +549,27 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
                     workingChanged.run();
                 }
             };
-        }, () -> {
-            if (request == rowRequests) {
+        }, error -> {
+            // Only while it waits for them: rows shown that failed afterwards, in the EDT, are not worked out again
+            if (request == rowRequests && working != null) {
                 working = null;
                 workingChanged.run();
+                if (!isCancellation(error)) {
+                    // A bug: the rows asked for are worked out here instead, whatever it costs in such a rare case,
+                    // so that the table shows those of the filter field and of the header
+                    updateRowsNow();
+                    fireTableDataChanged();
+                }
             }
         });
         if (!wasWorking) {
             workingChanged.run();
         }
+    }
+
+    /// @return whether the error stopped work that was cancelled, rather than a bug
+    static boolean isCancellation(@NotNull Throwable error) {
+        return error instanceof CancellationException || error instanceof ControlFlowException;
     }
 
     // The rows of a sort, a name filter and "only changed rows": every element in the order, and those the filters
@@ -591,7 +658,7 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         ascending = column < 0 || before.ascending();
         sortBy = column < 0 ? SortBy.VALUE : before.by();
         if (!currentSort().equals(before)) {
-            updateRowsNow();
+            followRowsAskedFor();
         }
         fireTableStructureChanged();
     }
@@ -604,12 +671,13 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
                 .layoutChanged(layout, source);
     }
 
-    // The saved layout changed: the table gets its columns again, and the rows are sorted again if the sort changed
+    // The saved layout changed: the table gets its columns again, and the rows are sorted again if the sort changed,
+    // off the EDT for a large table
     private void columnsChanged() {
         final Sort before = currentSort();
         rebuildColumns();
         if (!currentSort().equals(before)) {
-            updateRowsNow();
+            followRowsAskedFor();
         }
         fireTableStructureChanged();
     }
@@ -922,6 +990,8 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         fireTableStructureChanged();
     }
 
+    // The rows of results given in the EDT, sorted and filtered at once, in it, also a large table: the display gives
+    // the rows of its updates worked out off the EDT ([#show]), and only a model made with results, and tests, come here
     private void rebuild() {
         rebuildColumns();
         allRows = elementsOf(results, snapshotResults);

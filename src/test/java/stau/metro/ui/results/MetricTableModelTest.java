@@ -34,7 +34,9 @@ import stau.metro.testutil.TestMetric;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CancellationException;
 import java.util.function.Consumer;
 
 public class MetricTableModelTest extends BasePlatformTestCase {
@@ -696,7 +698,7 @@ public class MetricTableModelTest extends BasePlatformTestCase {
 
         @Override
         public @NotNull CancellablePromise<?> submit(@NotNull Callable<@NotNull Runnable> work,
-                                                     @NotNull Runnable failed) {
+                                                     @NotNull Consumer<@NotNull Throwable> failed) {
             final Job job = new Job(work, failed, new AsyncPromise<>());
             jobs.add(job);
             return job.promise();
@@ -707,7 +709,7 @@ public class MetricTableModelTest extends BasePlatformTestCase {
         }
     }
 
-    record Job(Callable<Runnable> work, Runnable failed, AsyncPromise<Object> promise) {
+    record Job(Callable<Runnable> work, Consumer<Throwable> failed, AsyncPromise<Object> promise) {
         // Works the rows out off the EDT and gives them to the model in it, whether it still waits for them or not
         void finish() {
             final List<Runnable> show = new ArrayList<>();
@@ -717,8 +719,13 @@ public class MetricTableModelTest extends BasePlatformTestCase {
     }
 
     private static MetricTableModel largeModel(MetricTableSpecification specification, ManualWorker worker) {
-        final MetricTableModel model = new MetricTableModel(MetricsDisplayTestCase.largeMethodRun()
-                .getResults(MetricLevel.METHOD), MetricLevel.METHOD, specification, selectedProfile());
+        return largeModel(specification, worker, MetricsDisplayTestCase.largeMethodRun().getResults(MetricLevel.METHOD));
+    }
+
+    private static MetricTableModel largeModel(MetricTableSpecification specification, ManualWorker worker,
+                                               MetricsResult results) {
+        final MetricTableModel model =
+                new MetricTableModel(results, MetricLevel.METHOD, specification, selectedProfile());
         model.workOffEdt(worker, () -> worker.workingChanges++);
         return model;
     }
@@ -820,18 +827,134 @@ public class MetricTableModelTest extends BasePlatformTestCase {
         assertEquals(List.of("B.parse()"), model.rowsNow());
     }
 
-    // Rows that could not be worked out (a bug, the project closed) leave the rows of before; the table waits no more
-    public void testRowsThatFailLeaveTheRowsOfBefore() {
+    // MTR-179: rows that could not be worked out off the EDT, a bug, are worked out in it instead, so that they are
+    // those of the filter and the sort asked for; the table waits no more
+    public void testRowsThatFailAreWorkedOutInTheEdt() {
+        final ManualWorker worker = new ManualWorker();
+        final MetricTableModel model = largeModel(new MetricTableSpecification(), worker);
+        final List<String> every = model.rowsNow();
+        final List<List<String>> events = events(model);
+
+        model.changeSort(model.getElementColumn(), true);
+        model.setNameFilter("parser");
+        worker.last().failed().accept(new IllegalStateException("A bug"));
+
+        assertFalse(model.isWorkingOutRows());
+        final List<String> expected = every.stream().filter(NameFilter.of("parser"))
+                .sorted(StringUtil::naturalCompare).toList();
+        assertEquals(expected, model.rowsNow());
+        assertEquals(List.of(expected), events);
+        assertEquals(model.getElementColumn(), model.getSortColumn());
+        assertEquals(2, worker.workingChanges);
+        model.setNameFilter("parser");   // nothing left to do
+        assertEquals(2, worker.jobs.size());
+    }
+
+    // MTR-179: rows cancelled elsewhere, as when the view or the project closes, leave the rows of before; the same
+    // text asked for again works them out again
+    public void testRowsCancelledElsewhereAreWorkedOutAgainForTheSameText() {
         final ManualWorker worker = new ManualWorker();
         final MetricTableModel model = largeModel(new MetricTableSpecification(), worker);
         final List<String> before = model.rowsNow();
 
         model.setNameFilter("parser");
-        worker.last().failed().run();
+        worker.last().failed().accept(new CancellationException());
 
         assertFalse(model.isWorkingOutRows());
         assertEquals(before, model.rowsNow());
-        assertEquals("parser", model.getNameFilter());
+        model.setNameFilter(" parser ");
+        assertTrue(model.isWorkingOutRows());
+        assertEquals(2, worker.jobs.size());
+        worker.last().finish();
+        assertEquals(before.stream().filter(NameFilter.of("parser")).toList(), model.rowsNow());
+    }
+
+    // The rows of an update of the large results, worked out off the EDT as the display works them out
+    private static MetricTableModel.Rows rowsOffTheEdt(MetricsResult results, MetricTableModel.Sort sort,
+                                                       String nameFilter) {
+        final List<MetricTableModel.Rows> rows = new ArrayList<>();
+        ResultsUpdates.offTheEdt(() -> rows.add(MetricTableModel.rows(results, null, null, null, selectedProfile(),
+                sort).filtered(MetricLevel.METHOD, nameFilter, false)));
+        return rows.get(0);
+    }
+
+    // MTR-179: an update of a large table with a name filter takes its rows already filtered off the EDT
+    public void testAnUpdateOfALargeTableTakesItsRowsFilteredOffTheEdt() {
+        final ManualWorker worker = new ManualWorker();
+        final MetricsDisplayTestCase.EdtReads results = new MetricsDisplayTestCase.EdtReads();
+        final MetricTableModel model = largeModel(new MetricTableSpecification(), worker, results);
+        model.setNameFilter("parser");
+        worker.last().finish();
+        final List<String> filtered = model.rowsNow();
+        final MetricTableModel.Rows rows = rowsOffTheEdt(results, MetricTableModel.Sort.WORST_FIRST, "parser");
+        results.read.clear();
+
+        model.show(rows, selectedProfile());
+
+        assertEquals(Set.of(), results.read);
+        assertEquals(1, worker.jobs.size());
+        assertFalse(model.isWorkingOutRows());
+        assertEquals(filtered, model.rowsNow());
+    }
+
+    // MTR-179: an update of a large table whose name filter and sort changed while it was worked out works the rows
+    // asked for out off the EDT too, from its own rows, which it shows meanwhile; those being worked out from the
+    // rows of before are dropped
+    public void testAnUpdateOfALargeTableWorksOutTheRowsAskedForMeanwhileOffTheEdt() {
+        final ManualWorker worker = new ManualWorker();
+        final MetricsDisplayTestCase.EdtReads results = new MetricsDisplayTestCase.EdtReads();
+        final MetricTableModel model = largeModel(new MetricTableSpecification(), worker, results);
+        final MetricTableModel.Rows rows = rowsOffTheEdt(results, MetricTableModel.Sort.WORST_FIRST, "parser");
+        model.setNameFilter("writer");
+        model.changeSort(model.getElementColumn(), true);
+        final Job before = worker.last();
+        results.read.clear();
+
+        model.show(rows, selectedProfile());
+
+        assertEquals(Set.of(), results.read);
+        assertTrue(before.promise().isCancelled());
+        assertEquals(3, worker.jobs.size());
+        assertTrue(model.isWorkingOutRows());
+        assertEquals(rows.shown(), model.rowsNow());
+        before.finish();   // dropped
+        assertEquals(rows.shown(), model.rowsNow());
+        worker.last().finish();
+        assertEquals(List.of(results.getMeasuredObjects()).stream().filter(NameFilter.of("writer"))
+                .sorted(StringUtil::naturalCompare).toList(), model.rowsNow());
+        assertEquals(Set.of(), results.read);
+    }
+
+    // MTR-179: hiding the column a large table sorts by, Reset Layout and the same hidden in another view put its rows
+    // back worst first off the EDT; meanwhile they stay as they were
+    public void testALargeTableGoesBackToWorstFirstOffTheEdt() {
+        final List<Consumer<MetricTableModel>> changes = List.of(
+                model -> model.setColumnHidden("method.cc", true),
+                MetricTableModel::resetLayout,
+                MetricTableModel::layoutChangedElsewhere);
+        for (int change = 0; change < changes.size(); change++) {
+            final ManualWorker worker = new ManualWorker();
+            final MetricsDisplayTestCase.EdtReads results = new MetricsDisplayTestCase.EdtReads();
+            final MetricTableSpecification specification = new MetricTableSpecification();
+            final MetricTableModel model = largeModel(specification, worker, results);
+            final List<String> worstFirst = model.rowsNow();
+            model.changeSort(columns(model).indexOf("method.cc"), false);
+            worker.last().finish();
+            final List<String> byComplexity = model.rowsNow();
+            results.read.clear();
+
+            if (change == 2) {
+                specification.setHiddenColumns(List.of("method.cc"));   // by another view
+            }
+            changes.get(change).accept(model);
+
+            assertEquals(MetricTableModel.NO_SORT_COLUMN, model.getSortColumn());
+            assertTrue(model.isWorkingOutRows());
+            assertEquals(byComplexity, model.rowsNow());
+            assertEquals(Set.of(), results.read);
+            worker.last().finish();
+            assertEquals(worstFirst, model.rowsNow());
+        }
     }
 
     // A table with fewer rows sorts and filters at once, in the EDT, even with a worker

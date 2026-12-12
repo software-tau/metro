@@ -1,8 +1,12 @@
 package stau.metro.ui.results;
 
 import com.intellij.ide.ui.laf.darcula.ui.DarculaTabbedPaneUI;
+import com.intellij.openapi.Disposable;
+import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.ui.SearchTextField;
+import com.intellij.util.Alarm;
 import org.jetbrains.concurrency.AsyncPromise;
 import stau.metro.core.MetricLevel;
 import stau.metro.i18n.LevelNames;
@@ -22,6 +26,7 @@ import static stau.metro.testutil.Languages.spanish;
 
 import javax.swing.plaf.ComponentUI;
 import java.awt.Component;
+import java.awt.Container;
 import java.awt.Rectangle;
 import java.util.ArrayList;
 import java.util.List;
@@ -857,5 +862,147 @@ public class MetricsDisplayTest extends MetricsDisplayTestCase {
     public void testTheTabsStayInOneScrolledRow() {
         final JTabbedPane tabbedPane = new MetricsDisplay(getProject()).getTabbedPane();
         assertEquals(JTabbedPane.SCROLL_TAB_LAYOUT, tabbedPane.getTabLayoutPolicy());
+    }
+
+    // Works the rows out off the EDT and gives them to the model in it
+    private static void finish(Callable<Runnable> work) {
+        final List<Runnable> show = new ArrayList<>();
+        ResultsUpdates.offTheEdt(() -> show.add(work.call()));
+        show.get(0).run();
+    }
+
+    // Lays out the components from the top, as a window shown would
+    private static void layOut(Component component) {
+        if (component instanceof Container container) {
+            container.doLayout();
+            for (Component child : container.getComponents()) {
+                layOut(child);
+            }
+        }
+    }
+
+    // MTR-179: in a view the loading state waits a moment before it shows, so work shorter than that never shows it.
+    // An update veils every tab; the rows of a large table only the table, not the filter field above it, where the
+    // text is typed
+    public void testTheLoadingStateWaitsAndVeilsOnlyTheTableWhoseRowsAreWorkedOut() {
+        final MetricsDisplay display = new MetricsDisplay(getProject());
+        display.setViewLifetime(getTestRootDisposable());
+        final UpdatingLayer veil = display.getUpdatingLayer();
+        final JComponent component = display.getComponent();
+        component.setSize(800, 600);
+
+        english(() -> display.setMetricsResults(new MetricDisplaySpecification(), largeMethodRun(),
+                selectedProfile()));
+
+        assertNull(veil.getText());
+        assertEquals(List.of(), veil.veiled(component));
+        final Alarm alarm = display.veilAlarm();
+        assertNotNull(alarm);
+        assertEquals(1, alarm.getActiveRequestCount());
+        english(alarm::drainRequestsInTest);
+        assertEquals("Updating the results...", veil.getText());
+        assertEquals(List.of(new Rectangle(0, 0, 800, 600)), veil.veiled(component));
+        ResultsUpdates.waitForShown();
+        assertNull(veil.getText());
+        assertEquals(0, alarm.getActiveRequestCount());
+
+        display.getTabbedPane().setSelectedComponent(display.tabOf(MetricLevel.METHOD));
+        layOut(component);
+        final ResultsTable table = display.getTable(MetricLevel.METHOD);
+        final MetricTableModel model = (MetricTableModel) table.getModel();
+        final List<Callable<Runnable>> work = new ArrayList<>();
+        model.workOffEdt((rows, failed) -> {
+            work.add(rows);
+            return new AsyncPromise<>();
+        }, display::refreshUpdatingLayer);
+        final int elementColumn = table.convertColumnIndexToView(model.getElementColumn());
+
+        english(() -> ColumnMenu.sort(table, elementColumn, true));
+        assertNull(veil.getText());
+        assertEquals(1, alarm.getActiveRequestCount());
+        finish(work.get(0));
+        assertEquals(0, alarm.getActiveRequestCount());
+        assertNull(veil.getText());
+
+        english(() -> ColumnMenu.sort(table, elementColumn, false));
+        assertNull(veil.getText());
+        english(alarm::drainRequestsInTest);
+        assertEquals("Updating the results...", veil.getText());
+        final JScrollPane scrollPane = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, table);
+        final Rectangle tableArea =
+                SwingUtilities.convertRectangle(scrollPane.getParent(), scrollPane.getBounds(), component);
+        final SearchTextField field = display.getFilterField(MetricLevel.METHOD);
+        final Rectangle fieldArea = SwingUtilities.convertRectangle(field.getParent(), field.getBounds(), component);
+        assertTrue(tableArea.height > 0 && fieldArea.height > 0);
+        assertEquals(List.of(tableArea), veil.veiled(component));
+        assertFalse(tableArea.intersects(fieldArea));
+        finish(work.get(1));
+        assertNull(veil.getText());
+        assertEquals(List.of(), veil.veiled(component));
+    }
+
+    // MTR-179: a loading state already shown stays on while the tables take an update and go on working out rows,
+    // now only over the table, rather than going and coming back after its delay
+    public void testALoadingStateShownStaysOnWhileTheTablesTakeAnUpdate() {
+        final MetricsDisplay display = new MetricsDisplay(getProject());
+        display.setViewLifetime(getTestRootDisposable());
+        final UpdatingLayer veil = display.getUpdatingLayer();
+        final JComponent component = display.getComponent();
+        component.setSize(800, 600);
+        display.setMetricsResults(new MetricDisplaySpecification(), largeMethodRun(), selectedProfile());
+        ResultsUpdates.waitForShown();
+        display.getTabbedPane().setSelectedComponent(display.tabOf(MetricLevel.METHOD));
+        layOut(component);
+        final ResultsTable table = display.getTable(MetricLevel.METHOD);
+        final MetricTableModel model = (MetricTableModel) table.getModel();
+        final List<Callable<Runnable>> work = new ArrayList<>();
+        model.workOffEdt((rows, failed) -> {
+            work.add(rows);
+            return new AsyncPromise<>();
+        }, display::refreshUpdatingLayer);
+        final Alarm alarm = display.veilAlarm();
+
+        english(() -> display.updateMetricsResults(largeMethodRun()));
+        english(alarm::drainRequestsInTest);
+        assertEquals(List.of(new Rectangle(0, 0, 800, 600)), veil.veiled(component));
+        english(() -> ColumnMenu.sort(table, table.convertColumnIndexToView(model.getElementColumn()), true));
+        english(ResultsUpdates::waitForShown);
+
+        // The update dropped the rows of the sort worked out from the rows of before, and works them out from its own
+        assertEquals(2, work.size());
+        assertTrue(model.isWorkingOutRows());
+        assertEquals("Updating the results...", veil.getText());
+        final JScrollPane scrollPane = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, table);
+        assertEquals(List.of(SwingUtilities.convertRectangle(scrollPane.getParent(), scrollPane.getBounds(),
+                component)), veil.veiled(component));
+        assertEquals(0, alarm.getActiveRequestCount());
+        finish(work.get(1));
+        assertNull(veil.getText());
+    }
+
+    // MTR-179: once the view is closed the loading state that waited for its delay does not show, and the rows being
+    // worked out are dropped
+    public void testNoLoadingStateAfterTheViewIsClosed() {
+        final MetricsDisplay display = new MetricsDisplay(getProject());
+        final Disposable view = Disposer.newDisposable("results view");
+        Disposer.register(getTestRootDisposable(), view);
+        display.setViewLifetime(view);
+        display.setMetricsResults(new MetricDisplaySpecification(), largeMethodRun(), selectedProfile());
+        ResultsUpdates.waitForShown();
+        final ResultsTable table = display.getTable(MetricLevel.METHOD);
+        final MetricTableModel model = (MetricTableModel) table.getModel();
+        final List<String> before = model.rowsNow();
+        final Alarm alarm = display.veilAlarm();
+
+        english(() -> ColumnMenu.sort(table, table.convertColumnIndexToView(model.getElementColumn()), true));
+        assertEquals(1, alarm.getActiveRequestCount());
+        Disposer.dispose(view);
+        ResultsUpdates.waitForShown();
+
+        assertNull(display.veilAlarm());
+        assertEquals(0, alarm.getActiveRequestCount());
+        assertNull(display.getUpdatingLayer().getText());
+        assertFalse(model.isWorkingOutRows());
+        assertEquals(before, model.rowsNow());
     }
 }

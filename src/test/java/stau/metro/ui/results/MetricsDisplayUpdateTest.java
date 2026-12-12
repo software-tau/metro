@@ -2,9 +2,20 @@ package stau.metro.ui.results;
 
 import com.intellij.openapi.Disposable;
 import com.intellij.openapi.util.Disposer;
+import com.intellij.testFramework.LoggedErrorProcessor;
+import com.intellij.testFramework.PlatformTestUtil;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.concurrency.AsyncPromise;
 import org.jetbrains.concurrency.CancellablePromise;
 import stau.metro.core.MetricLevel;
 import stau.metro.settings.MetricDisplaySpecification;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.CancellationException;
+import java.util.function.Consumer;
 
 import static stau.metro.testutil.Languages.english;
 import static stau.metro.testutil.Languages.spanish;
@@ -134,5 +145,133 @@ public class MetricsDisplayUpdateTest extends MetricsDisplayTestCase {
         assertFalse(display.isUpdating());
         assertFalse(display.getTable(MetricLevel.METHOD).getModel() instanceof MetricTableModel);
         assertEquals(0, display.getSummaryPanel().hotSpotTable().getRowCount());
+    }
+
+    // MTR-179: an update and a new calculation of a large table with text in its filter field give it its rows
+    // filtered off the EDT, with the rest of the update
+    public void testALargeTableIsFilteredByItsFieldOffTheEdtWithAnUpdate() {
+        final MetricsDisplay display = new MetricsDisplay(getProject());
+        final MetricDisplaySpecification specification = new MetricDisplaySpecification();
+        final LargeRunReadInEdt run = new LargeRunReadInEdt();
+        display.setMetricsResults(specification, run, selectedProfile());
+        ResultsUpdates.waitForShown();
+        display.getFilterField(MetricLevel.METHOD).setText("parser");
+        ResultsUpdates.waitForShown();
+        final List<String> filtered = ((MetricTableModel) display.getTable(MetricLevel.METHOD).getModel()).rowsNow();
+        assertTrue(filtered.size() > TableColumnLayout.MEASURED_ROWS && filtered.size() < 2_500);
+        for (boolean newCalculation : new boolean[]{false, true}) {
+            run.methods.read.clear();
+
+            if (newCalculation) {
+                display.setMetricsResults(specification, run, selectedProfile());
+            } else {
+                display.updateMetricsResults(run);
+            }
+            ResultsUpdates.waitForShown();
+
+            // Only the rows whose width the layout of the columns measures are read in the EDT; filtering there would
+            // read every one
+            assertEquals(Set.copyOf(filtered.subList(0, TableColumnLayout.MEASURED_ROWS)), run.methods.read);
+            final MetricTableModel model = (MetricTableModel) display.getTable(MetricLevel.METHOD).getModel();
+            assertFalse(model.isWorkingOutRows());
+            assertEquals(filtered, model.rowsNow());
+        }
+    }
+
+    // MTR-179: the rows of a large table that could not be worked out off the EDT, a bug, are worked out in it: the
+    // table shows those of the text of its field
+    public void testRowsThatFailAreThoseOfTheFilterField() {
+        final MetricsDisplay display = new MetricsDisplay(getProject());
+        display.setMetricsResults(new MetricDisplaySpecification(), largeMethodRun(), selectedProfile());
+        ResultsUpdates.waitForShown();
+        final MetricTableModel model = (MetricTableModel) display.getTable(MetricLevel.METHOD).getModel();
+        final List<String> every = model.rowsNow();
+        final List<Consumer<Throwable>> failures = new ArrayList<>();
+        model.workOffEdt((rows, failed) -> {
+            failures.add(failed);
+            return new AsyncPromise<>();
+        }, () -> {
+        });
+
+        display.getFilterField(MetricLevel.METHOD).setText("writer");
+        assertTrue(model.isWorkingOutRows());
+        failures.get(0).accept(new IllegalStateException("A bug"));
+
+        assertFalse(model.isWorkingOutRows());
+        final List<String> expected = every.stream().filter(NameFilter.of("writer")).toList();
+        assertFalse(expected.isEmpty());
+        assertEquals(expected, model.rowsNow());
+        assertEquals(expected, display.shown().rows().get(MetricLevel.METHOD));
+    }
+
+    // MTR-179: a text typed while a new calculation of a large table is worked out filters its new rows off the EDT,
+    // from those of the text it was worked out with
+    public void testATextTypedDuringANewCalculationFiltersOffTheEdt() {
+        final MetricsDisplay display = new MetricsDisplay(getProject());
+        final MetricDisplaySpecification specification = new MetricDisplaySpecification();
+        final LargeRunReadInEdt run = new LargeRunReadInEdt();
+        display.setMetricsResults(specification, run, selectedProfile());
+        ResultsUpdates.waitForShown();
+
+        display.setMetricsResults(specification, run, selectedProfile());
+        display.getFilterField(MetricLevel.METHOD).setText("writer");
+        run.methods.read.clear();
+        ResultsUpdates.waitForShown();
+        ResultsUpdates.waitForShown();   // the rows of the text typed, worked out after the update is shown
+
+        final MetricTableModel model = (MetricTableModel) display.getTable(MetricLevel.METHOD).getModel();
+        assertFalse(model.isWorkingOutRows());
+        final List<String> writers = model.rowsNow();
+        assertTrue(writers.size() > TableColumnLayout.MEASURED_ROWS && writers.size() < 2_500);
+        assertTrue(writers.stream().allMatch(NameFilter.of("writer")));
+        // In the EDT only the rows that the layout of the columns measures, those of the update, which no text filtered
+        assertTrue(run.methods.read.size() + " read", run.methods.read.size() <= TableColumnLayout.MEASURED_ROWS);
+        assertNull(display.getUpdatingLayer().getText());
+    }
+
+    // What the display logs of a bug in an update or in the rows of a table
+    private static final String LOGGED = "Stau Metro could not update the results shown";
+
+    // MTR-179: a bug in the rows of a table counts as their cancellation once the view is closed, so that a table of
+    // a closed view works nothing out in the EDT; while it lasts, it is a bug
+    public void testABugOnceTheViewIsClosedOnlyCancelsTheRows() {
+        final MetricsDisplay display = new MetricsDisplay(getProject());
+        for (boolean closed : new boolean[]{false, true}) {
+            final Disposable view = newView();
+            display.setViewLifetime(view);
+            final List<Throwable> failures = new ArrayList<>();
+
+            final List<String> errors = Collections.synchronizedList(new ArrayList<>());
+            LoggedErrorProcessor.executeWith(new LoggedErrorProcessor() {
+                @Override
+                public @NotNull Set<Action> processError(@NotNull String category, @NotNull String message,
+                                                         String @NotNull [] details, Throwable t) {
+                    errors.add(message);
+                    return Action.NONE;
+                }
+            }, () -> {
+                display.workOutRows(() -> {
+                    throw new IllegalStateException("A bug");
+                }, failures::add);
+                // The display logs the bug off the EDT, as the platform does too, and then asks the EDT to tell the table
+                final long end = System.currentTimeMillis() + 10_000;
+                while (!errors.contains(LOGGED) && System.currentTimeMillis() < end) {
+                    Thread.onSpinWait();
+                }
+            });
+            if (closed) {
+                Disposer.dispose(view);
+            }
+            // What it asked the EDT to do, once it is asked
+            PlatformTestUtil.waitWithEventsDispatching("The table was not told", () -> !failures.isEmpty(), 10);
+
+            assertTrue(errors.toString(), errors.contains(LOGGED));
+            assertEquals(1, failures.size());
+            if (closed) {
+                assertInstanceOf(failures.get(0), CancellationException.class);
+            } else {
+                assertInstanceOf(failures.get(0), IllegalStateException.class);
+            }
+        }
     }
 }

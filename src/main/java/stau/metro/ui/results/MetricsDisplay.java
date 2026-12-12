@@ -5,7 +5,6 @@ import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ModalityState;
 import com.intellij.openapi.application.NonBlockingReadAction;
 import com.intellij.openapi.application.ReadAction;
-import com.intellij.openapi.diagnostic.ControlFlowException;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Disposer;
@@ -39,6 +38,7 @@ import java.util.*;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CancellationException;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
@@ -50,12 +50,16 @@ import java.util.function.Supplier;
 /// cancels the one in course, and only the last one is shown, in the EDT, where the Swing models take it.
 ///
 /// A large table works out off the EDT, in the same way, the rows of another sort, name filter or "only changed rows"
-/// (see [MetricTableModel#ROWS_OFF_EDT]), under the same loading state; its name filter waits for the typing to pause.
+/// (see [MetricTableModel#ROWS_OFF_EDT]), under the same loading state, which then veils only the table, not the filter
+/// field above it; its name filter waits for the typing to pause. In a view the loading state shows only once the work
+/// has lasted a moment, so that a short one does not flash it.
 public final class MetricsDisplay {
 
     private static final Logger LOG = Logger.getInstance(MetricsDisplay.class);
     // How long the filter of a large table waits for the next key typed in its field
     private static final int FILTER_DELAY_MILLIS = 250;
+    // How long work off the EDT lasts before the loading state shows
+    private static final int VEIL_DELAY_MILLIS = 150;
 
     private final Project project;
     private final Map<MetricLevel, ResultsTable> tables = new EnumMap<>(MetricLevel.class);
@@ -67,10 +71,17 @@ public final class MetricsDisplay {
     // for a large table, while the view of the display lasts; null without one
     private final Map<MetricLevel, Runnable> filterRequests = new EnumMap<>(MetricLevel.class);
     private @Nullable Alarm filterAlarm = null;
+    // What waits before the loading state shows, while the view of the display lasts; null without one
+    private @Nullable Alarm veilAlarm = null;
+    private final Runnable showVeil = this::showUpdatingLayer;
+    // Whether the tables are taking an update, during which the loading state does not follow them
+    private boolean takingUpdate = false;
     // The lifetime of the view of the display, null without one: rows worked out off the EDT after it are not shown
     private @Nullable Disposable viewLifetime = null;
     // The component of the tab of each level: the scroll pane of its table and, below it, its footer
     private final Map<MetricLevel, JComponent> tabs = new EnumMap<>(MetricLevel.class);
+    // The scroll pane of the table of each level, what the loading state veils while its rows are worked out
+    private final Map<MetricLevel, JScrollPane> scrollPanes = new EnumMap<>(MetricLevel.class);
     // One row of tabs, scrolled when they do not fit, so that a narrow window does not take a row from the table
     private final JTabbedPane tabbedPane = new JTabbedPane(SwingConstants.TOP, JTabbedPane.SCROLL_TAB_LAYOUT);
     private final UpdatingLayer updatingLayer = new UpdatingLayer();
@@ -140,6 +151,7 @@ public final class MetricsDisplay {
             setupTable(table, project);
             table.setRunSource(() -> currentRun);
             final JScrollPane scrollPane = ScrollPaneFactory.createScrollPane(table, true);
+            scrollPanes.put(level, scrollPane);
             final ResultsFooter footer = new ResultsFooter(table);
             footers.put(level, footer);
             footer.follow(scrollPane);
@@ -197,15 +209,18 @@ public final class MetricsDisplay {
     }
 
     /// The lifetime of the view of the display, its tab. While it lasts the name filter of a large table waits for the
-    /// typing in its field to pause (without one it filters as each key is typed). When it ends, the update and the
-    /// rows of a table being worked out off the EDT are cancelled and not shown: give it before the first results.
+    /// typing in its field to pause, and the loading state for the work to last a moment (without one they filter as
+    /// each key is typed and show at once). When it ends, the update and the rows of a table being worked out off the
+    /// EDT are cancelled and not shown: give it before the first results.
     void setViewLifetime(@NotNull Disposable lifetime) {
         final Alarm alarm = new Alarm(Alarm.ThreadToUse.SWING_THREAD, lifetime);
         filterAlarm = alarm;
+        veilAlarm = new Alarm(Alarm.ThreadToUse.SWING_THREAD, lifetime);
         viewLifetime = lifetime;
         Disposer.register(lifetime, () -> {
             if (filterAlarm == alarm) {
                 filterAlarm = null;
+                veilAlarm = null;
                 viewLifetime = null;
             }
         });
@@ -214,6 +229,11 @@ public final class MetricsDisplay {
     // For tests: what waits for the typing to pause, null without a view
     @Nullable Alarm filterAlarm() {
         return filterAlarm;
+    }
+
+    // For tests: what waits before the loading state shows, null without a view
+    @Nullable Alarm veilAlarm() {
+        return veilAlarm;
     }
 
     // In the language of the plugin, which may change while the results are open
@@ -365,18 +385,22 @@ public final class MetricsDisplay {
             return;
         }
         final Map<MetricLevel, MetricTableModel.Sort> sorts = new EnumMap<>(MetricLevel.class);
+        // The rows are filtered off the EDT too: by the name filter of the model, or by the text of the field for a new
+        // model, which filters by it
+        final Map<MetricLevel, String> nameFilters = new EnumMap<>(MetricLevel.class);
         for (MetricLevel level : MetricLevel.values()) {
             sorts.put(level, MetricTableModel.Sort.of(specification.getSpecification(level)));
+            nameFilters.put(level, !newModels && tables.get(level).getModel() instanceof MetricTableModel model
+                    ? model.getNameFilter() : filterFields.get(level).getText().trim());
         }
         // A copy of the profile: its thresholds may be edited in the EDT meanwhile
         final ResultsComputation.Input input = new ResultsComputation.Input(currentRun, snapshotRun,
                 new MetricsProfile(profile), showOnlyWarnings, sorts, acceptanceActions.acceptances(), showAccepted,
-                currentRun.isPartial());
+                currentRun.isPartial(), nameFilters, showOnlyChanged);
         if (pending != null) {
             pending.cancel();
         }
         final int update = ++requested;
-        updatingLayer.setText(layer, MetroBundle.message("ui.results.updating"));
         final ModalityState modality = ModalityState.defaultModalityState();
         NonBlockingReadAction<ResultsComputation.Output> action =
                 ReadAction.nonBlocking(() -> ResultsComputation.compute(input)).expireWhen(project::isDisposed);
@@ -396,6 +420,7 @@ public final class MetricsDisplay {
                 failed(error);
             }
         }, modality, project.getDisposed()));
+        refreshUpdatingLayer();
     }
 
     // The update asked for last is ready: the Swing models take it
@@ -405,25 +430,13 @@ public final class MetricsDisplay {
         shownInput = input;
         final MetricDisplaySpecification specification = Objects.requireNonNull(displaySpecification);
         final MetricsProfile shownProfile = Objects.requireNonNull(profile);
-        for (MetricLevel level : MetricLevel.values()) {
-            final MetricTableModel.Rows rows = output.rows().get(level);
-            retextFilterField(filterFields.get(level));
-            if (newModels) {
-                final MetricTableModel model =
-                        new MetricTableModel(rows, level, specification.getSpecification(level), shownProfile);
-                // The text typed stays across a new calculation; the new model filters by it before it has rows to show
-                model.setNameFilter(filterFields.get(level).getText());
-                model.setChangedOnly(showOnlyChanged);
-                model.workOffEdt(this::workOutRows, this::refreshUpdatingLayer);
-                if (tables.get(level).getModel() instanceof MetricTableModel replaced) {
-                    replaced.stopWorkingOutRows();
-                }
-                tables.get(level).setModel(model);
-            } else {
-                modelOf(level).show(rows, shownProfile);
-                // After the rows: without a comparison now, turning it off filters nothing again
-                modelOf(level).setChangedOnly(showOnlyChanged);
-            }
+        // The tables stop and start working out rows as they take the update: the loading state follows them once
+        // they all have, so that one already shown stays on, rather than going and coming back after its delay
+        takingUpdate = true;
+        try {
+            giveRows(output, specification, shownProfile);
+        } finally {
+            takingUpdate = false;
         }
         newModels = false;
         refreshUpdatingLayer();
@@ -451,6 +464,31 @@ public final class MetricsDisplay {
         }
     }
 
+    // Gives each table its rows of the update, in a new model after a new calculation
+    private void giveRows(@NotNull ResultsComputation.Output output, @NotNull MetricDisplaySpecification specification,
+                          @NotNull MetricsProfile shownProfile) {
+        for (MetricLevel level : MetricLevel.values()) {
+            final MetricTableModel.Rows rows = output.rows().get(level);
+            retextFilterField(filterFields.get(level));
+            if (newModels) {
+                // The text typed stays across a new calculation: the rows come filtered by it, and by the one typed
+                // since, off the EDT, for a large table
+                final MetricTableModel model = new MetricTableModel(rows, level, specification.getSpecification(level),
+                        shownProfile, this::workOutRows, this::refreshUpdatingLayer);
+                model.setNameFilter(filterFields.get(level).getText());
+                model.setChangedOnly(showOnlyChanged);
+                if (tables.get(level).getModel() instanceof MetricTableModel replaced) {
+                    replaced.stopWorkingOutRows();
+                }
+                tables.get(level).setModel(model);
+            } else {
+                modelOf(level).show(rows, shownProfile);
+                // After the rows: without a comparison now, turning it off filters nothing again
+                modelOf(level).setChangedOnly(showOnlyChanged);
+            }
+        }
+    }
+
     private List<String> tabTitles() {
         final List<String> titles = new ArrayList<>(tabbedPane.getTabCount());
         for (int index = 0; index < tabbedPane.getTabCount(); index++) {
@@ -467,37 +505,72 @@ public final class MetricsDisplay {
     }
 
     private static void logFailure(@NotNull Throwable error) {
-        if (!(error instanceof CancellationException) && !(error instanceof ControlFlowException)) {
+        if (!MetricTableModel.isCancellation(error)) {
             LOG.error("Stau Metro could not update the results shown", error);
         }
     }
 
     // The RowsWorker of the tables: the rows of another sort or name filter of a large table are worked out off the EDT
-    // as an update is, and shown in the EDT
-    private @NotNull CancellablePromise<?> workOutRows(@NotNull Callable<@NotNull Runnable> work,
-                                                       @NotNull Runnable failed) {
+    // as an update is, and shown in the EDT. Not private, for tests.
+    @NotNull CancellablePromise<?> workOutRows(@NotNull Callable<@NotNull Runnable> work,
+                                                       @NotNull Consumer<@NotNull Throwable> failed) {
         final ModalityState modality = ModalityState.defaultModalityState();
+        final @Nullable Disposable lifetime = viewLifetime;
         NonBlockingReadAction<Runnable> action = ReadAction.nonBlocking(work).expireWhen(project::isDisposed);
-        if (viewLifetime != null) {
-            action = action.expireWith(viewLifetime);
+        if (lifetime != null) {
+            action = action.expireWith(lifetime);
         }
         final CancellablePromise<Runnable> rows = action
                 .finishOnUiThread(modality, Runnable::run)
                 .submit(AppExecutorUtil.getAppExecutorService());
         rows.onError(error -> {
             logFailure(error);
-            ApplicationManager.getApplication().invokeLater(failed, modality, project.getDisposed());
+            // Once the view is closed even a bug only cancels them: a table there works nothing out in the EDT
+            ApplicationManager.getApplication().invokeLater(() -> failed.accept(
+                    lifetime != null && viewLifetime != lifetime ? new CancellationException() : error),
+                    modality, project.getDisposed());
         });
         return rows;
     }
 
-    // The loading state shows while an update, or the rows of a table, are worked out off the EDT
-    private void refreshUpdatingLayer() {
-        boolean working = pending != null;
-        for (ResultsTable table : tables.values()) {
-            working |= table.getModel() instanceof MetricTableModel model && model.isWorkingOutRows();
+    /// The loading state follows what is worked out off the EDT: an update veils every tab, the rows of a table only
+    /// its table, so that the filter field above it stays clear to type in. In a view it shows only if the work
+    /// lasts a moment; it goes as soon as the work ends. Only in the EDT; also what the tables tell when they start or
+    /// stop working out their rows.
+    void refreshUpdatingLayer() {
+        if (takingUpdate) {
+            return;
         }
-        updatingLayer.setText(layer, working ? MetroBundle.message("ui.results.updating") : null);
+        final Alarm alarm = veilAlarm;
+        if (pending == null && workingOutRows().isEmpty()) {
+            if (alarm != null) {
+                alarm.cancelRequest(showVeil);
+            }
+            updatingLayer.setText(layer, null, List.of());
+        } else if (alarm == null || updatingLayer.getText() != null) {
+            showUpdatingLayer();
+        } else if (alarm.getActiveRequestCount() == 0) {
+            alarm.addRequest(showVeil, VEIL_DELAY_MILLIS);
+        }
+    }
+
+    // The loading state of what is worked out off the EDT now, none if nothing is
+    private void showUpdatingLayer() {
+        final List<JComponent> areas = workingOutRows();
+        final boolean working = pending != null || !areas.isEmpty();
+        updatingLayer.setText(layer, working ? MetroBundle.message("ui.results.updating") : null,
+                pending != null ? List.of() : areas);
+    }
+
+    // The scroll panes of the tables whose rows are worked out off the EDT
+    private List<JComponent> workingOutRows() {
+        final List<JComponent> areas = new ArrayList<>();
+        for (MetricLevel level : MetricLevel.values()) {
+            if (tables.get(level).getModel() instanceof MetricTableModel model && model.isWorkingOutRows()) {
+                areas.add(scrollPanes.get(level));
+            }
+        }
+        return areas;
     }
 
     /// @return whether the tabs are waiting for an update worked out off the EDT
