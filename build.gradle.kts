@@ -319,7 +319,9 @@ intellijPlatformTesting {
 // The copy is a Git repository with the sample committed on main, and a class more that no run changes. The changes of
 // the second run are committed on a branch, and a class is then created and left uncommitted: a third start measures
 // only the files changed since main (--changed-since), with the Git plugin of an IDE that is really headless, which
-// the tests, in the unit test mode of the platform, are not. Git runs without the configuration of the machine.
+// the tests, in the unit test mode of the platform, are not. Git runs without the configuration of the machine. The
+// first run also writes the accepted hot spots of the project (--update-baseline), which only a really headless IDE,
+// where the command turns off saving the settings, shows it can save.
 val cliRefreshDir = layout.buildDirectory.dir("cli-refresh")
 val cliRefreshProject = tasks.register<Delete>("cliRefreshProject") {
     val dir = cliRefreshDir.get().asFile
@@ -416,8 +418,11 @@ intellijPlatformTesting {
                         listOf(
                             "stau-metro", sample.get(), "--profile", "${sample.get()}/gate-profile.xml",
                             "--output", csv.get(),
-                        ) + if (run == "Changed") listOf("--changed-since", "main", "--output", markdown.get())
-                        else listOf()
+                        ) + when (run) {
+                            "First" -> listOf("--update-baseline")
+                            "Changed" -> listOf("--changed-since", "main", "--output", markdown.get())
+                            else -> listOf()
+                        }
                     })
                     jvmArgs("-Djava.awt.headless=true")
                     // The second and third runs fail on the error of Tangled.knot: the check reads what they wrote
@@ -440,6 +445,12 @@ tasks.register("cliRefreshTest") {
     doLast {
         val first = dir.resolve("first.csv").readText()
         check("demo.core.Simple" in first) { "The first run did not measure the sample:\n$first" }
+        // the warning of Branchy.grade, accepted by --update-baseline
+        val baselineFile = dir.resolve("sample/.idea/stau-metro-baseline.xml")
+        val baseline = if (baselineFile.exists()) baselineFile.readText() else "(no file)"
+        check("<accepted element=\"demo.app.Branchy.grade(int)\" metric=\"method.cc\" value=\"3\" />" in baseline) {
+            "The first run did not write the accepted hot spots:\n$baseline"
+        }
         val second = dir.resolve("second.csv").readText()
         check("demo.app.Tangled.knot" in second) { "The second run did not measure a class created since:\n$second" }
         check("demo.app.Branchy.added" in second) { "The second run did not measure a change since:\n$second" }

@@ -94,6 +94,11 @@
   gains them. Empty catch blocks, Log-only catch blocks and Rethrows without cause count the `catch` blocks that
   swallow an exception and the exceptions thrown from a `catch` that lose the one caught, for methods and classes, in
   a new prebuilt profile, **Exception handling** (`exception-handling`, also for `--profile` in the CI command).
+- `--update-baseline` makes the CI command write the accepted hot spots of `.idea/stau-metro-baseline.xml` from its
+  run, the same file that **Create Baseline from This Run** writes in the IDE, instead of judging the values: it ends
+  with exit code 0 once the file is written and 3 if it cannot be. Run it on your machine or in a manual job, with the
+  profile of the CI, to adopt the gate on an existing project or after changing thresholds, and review the change of
+  the file in a pull request.
 
 ### Fixed
 

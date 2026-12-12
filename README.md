@@ -55,9 +55,13 @@ The user help, in English and Spanish, is at [metro.stau.me](https://metro.stau.
   threshold of the run. The Summary and **Show Only Rows That Exceed a Threshold** hide what is accepted (**Show
   Accepted Hot Spots** shows it again, marked), until a value gets worse than accepted: then it is a hot spot again.
   **Remove Acceptance** undoes it. The acceptances are kept in `.idea/stau-metro-baseline.xml`, sorted and readable, to
-  be shared through version control; the headless command respects them. An acceptance names the element by the key of
-  its row, so a renamed or moved element, or one whose signature changes, no longer matches it and shows up again;
-  the old entry stays in the file until a new baseline replaces it.
+  be shared through version control; the headless command respects them, and writes them with `--update-baseline`
+  (see [Use in CI](#use-in-ci)). An acceptance names the element by the key of its row, so a renamed or moved element,
+  or one whose signature changes, no longer matches it and shows up again. A new baseline replaces the acceptances of
+  the elements its run measured, accepting their values again and removing those now within the thresholds, and keeps
+  the others: the entry of an element that no longer exists stays in the file until you delete it by hand, and so do
+  those of a metric without thresholds in the profile of the run, which a baseline skips: turning the thresholds of a
+  metric off does not clean its acceptances, and they hide its values again if the thresholds come back.
 - Metrics in the editor, without a run: hints above each method and class with its cyclomatic and cognitive
   complexity or its weighted method complexity (others can be switched on, or all off, in
   **Settings | Editor | Inlay Hints | Other**), and the inspection *Stau Metro: threshold exceeded*, which reports the
@@ -152,6 +156,7 @@ It needs:
 | `--baseline <file.met>` | A snapshot to compare with: only the values that got worse than in it fail                              | none                 |
 | `--fail-on-warnings`    | Values beyond a warning threshold fail too, not only those beyond an error threshold                    | off                  |
 | `--fail-on-incomplete`  | A metric that failed or is partial in the run fails it too, with exit code 4                            | off                  |
+| `--update-baseline`     | Accepts every value of the run beyond a threshold in `.idea/stau-metro-baseline.xml`, as **Create Baseline from This Run** does in the IDE, instead of judging the values; not with `--baseline` or `--changed-since`; see [Writing the accepted hot spots](#writing-the-accepted-hot-spots) | off |
 | `--timeout <minutes>`   | How long to wait at most for the project to open, import and index; then exit code 3                    | `30`                 |
 | `-h`, `--help`          | Prints the usage                                                                                         |                      |
 
@@ -177,11 +182,11 @@ calculated.
 
 | Exit code | Meaning                                                                                                    |
 |-----------|------------------------------------------------------------------------------------------------------------|
-| 0         | No value fails; with `--changed-since`, also when no Java or Kotlin file has changed                      |
+| 0         | No value fails; with `--changed-since`, also when no Java or Kotlin file has changed; with `--update-baseline`, the file of the accepted hot spots was written |
 | 1         | Without `--baseline`: a value is beyond an error threshold (with `--fail-on-warnings`, a warning threshold too) |
 | 2         | With `--baseline`: a value is beyond a threshold it was not beyond in the baseline                         |
-| 3         | A usage or execution error: a wrong argument; a project, profile, module, directory or baseline that cannot be found or read; a profile without enabled metrics; a project not ready within `--timeout`; a run without values; a `--changed-since` reference that Git does not have or cannot compare with, as in a shallow clone; an output that cannot be written |
-| 4         | With `--fail-on-incomplete`: a metric failed or is partial in the run, and no value fails                  |
+| 3         | A usage or execution error: a wrong argument; a project, profile, module, directory or baseline that cannot be found or read; a profile without enabled metrics; a project not ready within `--timeout`; a run without values; a `--changed-since` reference that Git does not have or cannot compare with, as in a shallow clone; an output that cannot be written; with `--update-baseline`, a file of the accepted hot spots that cannot be written |
+| 4         | With `--fail-on-incomplete`: a metric failed or is partial in the run, and no value fails (with `--update-baseline`: the file of the accepted hot spots was not updated) |
 
 When more than one applies, 3 goes first, then 1 or 2, then 4: a failing value says more than a metric that could not
 be measured. A metric fails when it throws in a step of the whole run, and has no values then; it is partial when it
@@ -207,7 +212,8 @@ and **Create Baseline from This Run** in the IDE), with or without `--baseline`:
 not fail and is not counted as a hot spot, and the report says how many values were accepted. A value worse than the one
 accepted is judged as any other. The outputs follow the acceptances too: the SARIF log, the SonarQube issues and the
 Summary of the HTML report leave the accepted values out. Unlike a `--baseline` snapshot, which travels with the CI
-job, the file is part of the project and is reviewed in its pull requests.
+job, the file is part of the project and is reviewed in its pull requests. The command writes it too, with
+`--update-baseline`: see [Writing the accepted hot spots](#writing-the-accepted-hot-spots).
 
 Which files are measured depends on four options of **Settings | Tools | Stau Metro**: **Measure generated code**,
 **Measure Kotlin scripts (.kts)**, **Include Gradle scripts (.gradle.kts)** and **Measure Kotlin of other platforms**.
@@ -312,6 +318,48 @@ the GitHub releases; see [Installation](#installation)), and the profile and bas
 `--baseline` it fails on every value beyond an error threshold. To try the command from this repository, start the
 sandbox IDE with it: `JAVA_TOOL_OPTIONS=-Djava.awt.headless=true ./gradlew runIde --args="stau-metro <project> ..."`
 (Gradle then reports a non-zero exit code as a failed task).
+
+### Writing the accepted hot spots
+
+`--update-baseline` writes `.idea/stau-metro-baseline.xml` from the run of the command, with the profile, scope and
+measurement settings the CI uses, which is what adopting the gate on a large existing project, or changing the
+thresholds of its profile, calls for:
+
+```sh
+idea.sh stau-metro <project> --profile "CI gate" --update-baseline
+```
+
+It does what **Create Baseline from This Run** does in the IDE, and leaves the same file for the same run: every value
+beyond a threshold of the profile is accepted at its value, keeping the reason of an acceptance it had; the acceptances
+of the elements the run measured that are now within the thresholds are removed; and those of the elements and metrics
+the run did not measure stay, an element that no longer exists among them. So do the acceptances of a metric that has
+no thresholds in the profile: a baseline does not look at it, so turning its thresholds off and running
+`--update-baseline` does not clean them, and they hide its values again if the thresholds come back; delete them by
+hand. The thresholds are not judged then, since every value beyond them was just accepted: the command ends with 0
+once the file is written, and with 3 if it cannot be, which it checks before opening the project (the file and
+`.idea` must be writable; in a project stored in an `.ipr` file, that file). If the file cannot be written after all,
+the project keeps the acceptances it had, also when it is closed. A 3 can also come from an `--output` that could not
+be written while the file was: the standard output says which were written. It says too how many values were
+accepted, how many acceptances the file holds and where it is. The outputs given with `--output` are written after
+the update, so they follow the new acceptances, as an export of the IDE right after the baseline would; the summary
+in Markdown says that the file was updated.
+
+It cannot be combined with `--baseline`, which compares with a snapshot instead, nor with `--changed-since`, whose
+values of packages, modules and the project cover only the changed files and would be accepted as theirs: both are
+usage errors, with exit code 3. `--fail-on-warnings` changes nothing, as every value beyond a warning threshold is
+accepted too. With `--fail-on-incomplete`, a run where a metric failed or is partial does not write the file and ends
+with 4, and the summary in Markdown says that the file was not updated, without listing values; without the option,
+the file is written from the values there are, and the acceptances of an element a partial metric has no value for
+stay as they were.
+
+The values of the packages, the modules and the project are those of the scope of the run: with
+`--scope module:app`, the value of the project that the run gives covers only that module, and is accepted as the
+value of the project. Run `--update-baseline` with the same scope as the CI job that checks it, and do not write the
+file from runs of different scopes.
+
+Run it on your machine (with the IDE closed, or another configuration directory) or in a job started by hand, commit
+the file and review its diff in a pull request, as any change of what the gate lets through. Do not run it on every
+build: a build that accepts its own values never fails.
 
 ### Only the files a pull request changes
 

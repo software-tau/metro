@@ -31,6 +31,7 @@ public class CommandOptionsTest extends TestCase {
         assertNull(options.baseline());
         assertFalse(options.failOnWarnings());
         assertFalse(options.failOnIncomplete());
+        assertFalse(options.updateBaseline());
         assertEquals(CommandOptions.DEFAULT_TIMEOUT_MINUTES, options.timeoutMinutes());
         assertFalse(options.help());
     }
@@ -83,6 +84,21 @@ public class CommandOptionsTest extends TestCase {
         assertTrue(both.failOnWarnings());
         assertUsageError("--fail-on-incomplete", "p", "--fail-on-incomplete=true");
         assertUsageError("--fail-on-incomplet", "p", "--fail-on-incomplet");
+    }
+
+    // MTR-165: a flag; the acceptances are taken from a run of the whole scope, not compared with a snapshot
+    public void testUpdateBaseline() {
+        assertTrue(parse("p", "--update-baseline").updateBaseline());
+        final CommandOptions options = parse("--update-baseline", "--fail-on-incomplete", "--profile", "complexity",
+                "--scope", "module:app", "--output", "m.json", "p");
+        assertTrue(options.updateBaseline());
+        assertTrue(options.failOnIncomplete());
+        assertEquals("p", options.project());
+
+        assertUsageError("--update-baseline", "p", "--update-baseline=true");
+        // named last in the message, after --update-baseline
+        assertUsageError("--baseline.", "p", "--update-baseline", "--baseline", "a.met");
+        assertUsageError("--changed-since", "--changed-since=origin/main", "p", "--update-baseline");
     }
 
     public void testScopes() {

@@ -5,17 +5,18 @@ package stau.metro.cli;
 /// not), then [#INCOMPLETE].
 public enum ExitCode {
 
-    /// Done: no value fails.
+    /// Done: no value fails; with `--update-baseline`, the baseline of the project is written.
     OK(0),
     /// Without a baseline, some value is beyond an error threshold of the profile (or beyond a warning threshold, when
     /// warnings fail too).
     THRESHOLD_EXCEEDED(1),
     /// With a baseline, some value is beyond a threshold it was not beyond in the baseline.
     WORSE_THAN_BASELINE(2),
-    /// A usage or execution error: nothing was judged, or an output could not be written.
+    /// A usage or execution error: nothing was judged, or an output (or, with `--update-baseline`, the baseline of the
+    /// project) could not be written.
     ERROR(3),
-    /// With `--fail-on-incomplete`, some metric failed or is partial in the run, and no value fails: the codes above
-    /// go first.
+    /// With `--fail-on-incomplete`, some metric failed or is partial in the run, and no value fails (or, with
+    /// `--update-baseline`, the baseline was not updated): the codes above go first.
     INCOMPLETE(4);
 
     private final int code;

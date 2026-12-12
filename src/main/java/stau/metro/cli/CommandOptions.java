@@ -23,11 +23,15 @@ import java.util.Locale;
 /// @param baseline         the snapshot to compare with, or `null`
 /// @param failOnWarnings   whether values beyond a warning threshold fail too
 /// @param failOnIncomplete whether a run where a metric failed or is partial fails, with [ExitCode#INCOMPLETE]
+/// @param updateBaseline   whether the values of the run beyond a threshold are accepted in
+///                         `.idea/stau-metro-baseline.xml` instead of judged ([BaselineUpdate]); never with a
+///                         `baseline` or a `changedSince`
 /// @param timeoutMinutes   how long the command waits at most for the project to open, import and index, in minutes
 /// @param help             whether the usage was asked for; the other values are then the defaults
 public record CommandOptions(@NotNull String project, @NotNull String profile, @NotNull Scope scope,
                              @Nullable String changedSince, @NotNull List<Output> outputs, @Nullable String baseline,
-                             boolean failOnWarnings, boolean failOnIncomplete, int timeoutMinutes, boolean help) {
+                             boolean failOnWarnings, boolean failOnIncomplete, boolean updateBaseline,
+                             int timeoutMinutes, boolean help) {
 
     /// The id of the command, as registered in `plugin.xml` and given to the IDE launcher.
     public static final @NonNls String COMMAND = "stau-metro";
@@ -53,6 +57,8 @@ public record CommandOptions(@NotNull String project, @NotNull String profile, @
     private static final String FAIL_ON_WARNINGS = "--fail-on-warnings";
     @NonNls
     private static final String FAIL_ON_INCOMPLETE = "--fail-on-incomplete";
+    @NonNls
+    private static final String UPDATE_BASELINE = "--update-baseline";
     @NonNls
     private static final String TIMEOUT = "--timeout";
 
@@ -109,11 +115,12 @@ public record CommandOptions(@NotNull String project, @NotNull String profile, @
     /// else is checked.
     ///
     /// @throws UsageException if an option is unknown, lacks its value or is repeated, a value is not valid, the format
-    ///                        of an output cannot be told, or there is no project directory or more than one
+    ///                        of an output cannot be told, there is no project directory or more than one, or
+    ///                        `--update-baseline` comes with `--baseline` or `--changed-since`
     public static @NotNull CommandOptions parse(@NotNull List<String> args) {
         if (args.contains("-h") || args.contains("--help")) {
             return new CommandOptions("", DEFAULT_PROFILE, Scope.PROJECT, null, List.of(), null, false, false,
-                    DEFAULT_TIMEOUT_MINUTES, true);
+                    false, DEFAULT_TIMEOUT_MINUTES, true);
         }
         String project = null;
         String profile = null;
@@ -124,6 +131,7 @@ public record CommandOptions(@NotNull String project, @NotNull String profile, @
         String timeout = null;
         boolean failOnWarnings = false;
         boolean failOnIncomplete = false;
+        boolean updateBaseline = false;
         final List<String> outputFiles = new ArrayList<>();
         for (int i = 0; i < args.size(); i++) {
             final String arg = args.get(i);
@@ -136,14 +144,14 @@ public record CommandOptions(@NotNull String project, @NotNull String profile, @
             }
             final int equals = arg.indexOf('=');
             final String name = equals < 0 ? arg : arg.substring(0, equals);
-            if (name.equals(FAIL_ON_WARNINGS) || name.equals(FAIL_ON_INCOMPLETE)) {
+            if (name.equals(FAIL_ON_WARNINGS) || name.equals(FAIL_ON_INCOMPLETE) || name.equals(UPDATE_BASELINE)) {
                 if (equals >= 0) {
                     throw new UsageException(MetroBundle.message("cli.error.no-value-taken", name));
                 }
-                if (name.equals(FAIL_ON_WARNINGS)) {
-                    failOnWarnings = true;
-                } else {
-                    failOnIncomplete = true;
+                switch (name) {
+                    case FAIL_ON_WARNINGS -> failOnWarnings = true;
+                    case FAIL_ON_INCOMPLETE -> failOnIncomplete = true;
+                    default -> updateBaseline = true;
                 }
                 continue;
             }
@@ -175,9 +183,19 @@ public record CommandOptions(@NotNull String project, @NotNull String profile, @
         if (project == null) {
             throw new UsageException(MetroBundle.message("cli.error.no-project"));
         }
+        // The acceptances are taken from the run, not compared with a snapshot; and a run of changed files has values
+        // of packages, modules and the project that cover only those files, which a baseline would accept as theirs
+        if (updateBaseline && baseline != null) {
+            throw new UsageException(MetroBundle.message("cli.error.update-baseline.with-baseline", UPDATE_BASELINE,
+                    BASELINE));
+        }
+        if (updateBaseline && changedSince != null) {
+            throw new UsageException(MetroBundle.message("cli.error.update-baseline.with-changed-since",
+                    UPDATE_BASELINE, CHANGED_SINCE));
+        }
         return new CommandOptions(project, profile == null ? DEFAULT_PROFILE : profile,
                 scope == null ? Scope.PROJECT : Scope.parse(scope), changedSince, outputs(outputFiles, format),
-                baseline, failOnWarnings, failOnIncomplete,
+                baseline, failOnWarnings, failOnIncomplete, updateBaseline,
                 timeout == null ? DEFAULT_TIMEOUT_MINUTES : minutes(timeout), false);
     }
 

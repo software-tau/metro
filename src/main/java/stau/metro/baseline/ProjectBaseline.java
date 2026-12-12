@@ -25,11 +25,13 @@ import java.util.Collection;
 /// The acceptances are changed in the EDT; [#getAcceptances] may be called from any thread. Each change asks the
 /// platform to save the project soon and is told on [BaselineListener#TOPIC].
 @Service(Service.Level.PROJECT)
-@State(name = "StauMetroBaseline", storages = @Storage(ProjectBaseline.FILE_NAME))
+@State(name = ProjectBaseline.COMPONENT_NAME, storages = @Storage(ProjectBaseline.FILE_NAME))
 public final class ProjectBaseline implements PersistentStateComponent<Element> {
 
     /// The file in `.idea/` that holds the acceptances.
     public static final @NonNls String FILE_NAME = "stau-metro-baseline.xml";
+    /// The name of the component in the file, whose element holds the acceptances ([BaselineXml]).
+    public static final @NonNls String COMPONENT_NAME = "StauMetroBaseline";
 
     private final Project project;
     private volatile Acceptances acceptances = Acceptances.NONE;
@@ -64,6 +66,11 @@ public final class ProjectBaseline implements PersistentStateComponent<Element> 
     /// Removes the acceptances of the metrics and elements given.
     public void remove(@NotNull Collection<Acceptance.Key> removed) {
         change(acceptances.without(removed));
+    }
+
+    /// Replaces every acceptance with the ones given: those the project had before a change that could not be saved.
+    public void replace(@NotNull Acceptances replacement) {
+        change(replacement);
     }
 
     /// Accepts every value of the run beyond a threshold of the profile, as [Acceptances#withBaselineOf] says.

@@ -30,9 +30,14 @@ public record JudgedRun(@NotNull MetricsRun run, @Nullable MetricsRun baseline, 
                 prebuilt == null ? profile.getName() : PrebuiltMetricProfile.nameFor(prebuilt, Locale.ENGLISH));
     }
 
-    /// The verdict as the Markdown summary takes it: the failing values listed at most are those the command lists.
+    /// The verdict as the Markdown summary takes it: the failing values listed at most are those the command lists,
+    /// and with `--update-baseline` whether the baseline of the project was updated, as [HeadlessRun] decides it.
     @NotNull MarkdownSummaryExporter.Gate gate() {
+        final MarkdownSummaryExporter.BaselineUpdate update = !options.updateBaseline()
+                ? MarkdownSummaryExporter.BaselineUpdate.NOT_ASKED
+                : HeadlessRun.updatesBaseline(options, run) ? MarkdownSummaryExporter.BaselineUpdate.UPDATED
+                : MarkdownSummaryExporter.BaselineUpdate.NOT_UPDATED;
         return new MarkdownSummaryExporter.Gate(verdict.failures(), HeadlessRun.MAX_LISTED, verdict.accepted(),
-                verdict.notCompared(), options.failOnWarnings(), options.failOnIncomplete());
+                verdict.notCompared(), options.failOnWarnings(), options.failOnIncomplete(), update);
     }
 }

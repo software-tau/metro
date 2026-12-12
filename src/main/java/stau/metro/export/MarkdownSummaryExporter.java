@@ -38,6 +38,9 @@ import java.util.stream.Collectors;
 ///
 /// A run of the files changed since a reference (`--changed-since`) says so and how many files it measured; one that
 /// measured none says only that.
+///
+/// With `--update-baseline` ([BaselineUpdate]) it says whether `.idea/stau-metro-baseline.xml` was updated from the run;
+/// when it was not, no value is listed, as the values are not judged then.
 public final class MarkdownSummaryExporter implements Exporter {
 
     @NonNls
@@ -83,13 +86,33 @@ public final class MarkdownSummaryExporter implements Exporter {
     /// @param notCompared      the metrics with thresholds that the baseline has no value of, which were not judged
     /// @param failOnWarnings   whether a value beyond a warning threshold fails, not only one beyond an error threshold
     /// @param failOnIncomplete whether a run where a metric failed or is partial fails
+    /// @param baselineUpdate   what `--update-baseline` did with the baseline of the project
     public record Gate(@NotNull List<? extends FailingValue> failures, int maxListed, int accepted,
-                       @NotNull Collection<Metric> notCompared, boolean failOnWarnings, boolean failOnIncomplete) {
+                       @NotNull Collection<Metric> notCompared, boolean failOnWarnings, boolean failOnIncomplete,
+                       @NotNull BaselineUpdate baselineUpdate) {
 
         public Gate {
             failures = List.copyOf(failures);
             notCompared = List.copyOf(notCompared);
         }
+
+        /// A gate of a run without `--update-baseline`.
+        public Gate(@NotNull List<? extends FailingValue> failures, int maxListed, int accepted,
+                    @NotNull Collection<Metric> notCompared, boolean failOnWarnings, boolean failOnIncomplete) {
+            this(failures, maxListed, accepted, notCompared, failOnWarnings, failOnIncomplete,
+                    BaselineUpdate.NOT_ASKED);
+        }
+    }
+
+    /// What `--update-baseline` did with the accepted hot spots of the project.
+    public enum BaselineUpdate {
+        /// Not given: the values are judged.
+        NOT_ASKED,
+        /// Every value beyond a threshold was accepted in the file, which the summary follows.
+        UPDATED,
+        /// The file was left as it was, as a metric failed or is partial and `--fail-on-incomplete` was given; the
+        /// values are not judged.
+        NOT_UPDATED
     }
 
     private final MetricsRun run;
@@ -138,7 +161,14 @@ public final class MarkdownSummaryExporter implements Exporter {
             if (failsIncomplete()) {
                 paragraph(writer, "**The run fails: " + INCOMPLETE_FAILS + "**");
             }
+        } else if (gate.baselineUpdate() == BaselineUpdate.NOT_UPDATED) {
+            paragraph(writer, "**" + MarkdownTable.escape(BASELINE_FILE) + " was not updated: " + INCOMPLETE_FAILS
+                    + "**");
         } else {
+            if (gate.baselineUpdate() == BaselineUpdate.UPDATED) {
+                paragraph(writer, MarkdownTable.escape(BASELINE_FILE) + " was updated from this run "
+                        + "(--update-baseline): every value beyond a threshold is accepted.");
+            }
             failures(writer);
             if (gate.accepted() > 0) {
                 paragraph(writer, "Values beyond a threshold that do not fail because "

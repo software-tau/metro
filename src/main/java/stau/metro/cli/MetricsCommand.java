@@ -18,7 +18,8 @@ import java.util.concurrent.TimeUnit;
 /// The platform calls [#main] off the EDT ([#getRequiredModality]). The IDE starts headless only when the JVM has
 /// `-Djava.awt.headless=true` (the platform knows only its own commands as headless); [#isHeadless] lets the command
 /// run then. Saving the settings is turned off, as the inspector of the platform does, so that the run does not change
-/// the configuration of the IDE; closing the project still stores its workspace (`.idea/workspace.xml`).
+/// the configuration of the IDE; closing the project still stores its workspace (`.idea/workspace.xml`), and
+/// `--update-baseline` saves the project to write its acceptances ([BaselineUpdate]).
 public final class MetricsCommand implements ApplicationStarter {
 
     private static final Logger LOG = Logger.getInstance(MetricsCommand.class);

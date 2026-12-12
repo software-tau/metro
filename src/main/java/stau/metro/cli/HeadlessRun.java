@@ -83,6 +83,13 @@ import java.util.stream.Collectors;
 /// metric that failed or is partial ends the command with [ExitCode#INCOMPLETE], unless an error or a failing value
 /// gives another code ([#exitCodeOf]).
 ///
+/// With `--update-baseline`, the values of the run beyond a threshold are accepted in `.idea/stau-metro-baseline.xml`
+/// as **Create Baseline from This Run** accepts them in the IDE ([BaselineUpdate]), instead of being judged: the command
+/// ends with [ExitCode#OK] once the file is written, and with [ExitCode#ERROR] if it cannot be written, which is checked
+/// before the project opens. The outputs are written after the update, with the acceptances of the file, as an export
+/// of the IDE right after the baseline would be. With `--fail-on-incomplete`, a run where a metric failed or is partial
+/// does not update the file and ends with [ExitCode#INCOMPLETE].
+///
 /// To be run outside the EDT, which it waits for; not in a read action.
 public final class HeadlessRun {
 
@@ -153,6 +160,9 @@ public final class HeadlessRun {
         }
         // What can fail without the project is checked before opening it, which takes long
         final MetricsRun baseline = options.baseline() == null ? null : readBaseline(path(options.baseline()));
+        if (options.updateBaseline()) {
+            BaselineUpdate.checkWritable(directory);
+        }
         // A name may be that of a project profile, which is known once the project is open: without their file the
         // project has none
         final boolean withProjectProfiles = Files.isRegularFile(
@@ -214,6 +224,16 @@ public final class HeadlessRun {
         if (!run.hasResults()) {
             throw new CommandException(MetroBundle.message("profile.metrics.got.no.values", profile.getName()));
         }
+        final boolean incomplete = isIncomplete(run);
+        BaselineUpdate.Result updated = null;
+        if (options.updateBaseline()) {
+            if (updatesBaseline(options, run)) {
+                // before judging, so that the outputs follow the acceptances of the file
+                updated = BaselineUpdate.apply(project, directory, run, profile);
+            } else {
+                err.println(MetroBundle.message("cli.warning.baseline-not-updated"));
+            }
+        }
         final JudgedRun judged = judge(project, run, profile, baseline, options);
         final HotSpotReport report = judged.report();
         printHeading(run, profile);
@@ -223,6 +243,20 @@ public final class HeadlessRun {
                 ? HotSpotTexts.globalLine(report) : HotSpotTexts.emptySummary(report));
 
         final boolean written = writeOutputs(judged, locator(run, directory), options.outputs());
+        if (options.updateBaseline()) {
+            // the thresholds are not judged: every value beyond them was just accepted
+            if (updated != null) {
+                out.println(updated.total() == 0
+                        ? MetroBundle.message("cli.report.baseline-emptied", updated.file())
+                        : MetroBundle.message("cli.report.baseline-updated",
+                        NumberTexts.formatCount(updated.accepted()), updated.file(),
+                        NumberTexts.formatCount(updated.total())));
+            }
+            final ExitCode exitCode = exitCodeOf(written, ExitCode.OK, incomplete, options.failOnIncomplete());
+            out.println(exitCode == ExitCode.OK ? MetroBundle.message("cli.result.baseline-updated", exitCode.code())
+                    : result(exitCode));
+            return exitCode;
+        }
         final QualityGate.Verdict verdict = judged.verdict();
         if (verdict.accepted() > 0) {
             out.println(MetroBundle.message("cli.report.accepted", NumberTexts.formatCount(verdict.accepted()),
@@ -232,8 +266,7 @@ public final class HeadlessRun {
             err.println(MetroBundle.message("cli.warning.not-compared", names(verdict.notCompared())));
         }
         printFailures(run, verdict, baseline != null, options.failOnWarnings());
-        final ExitCode exitCode =
-                exitCodeOf(written, verdict.exitCode(), isIncomplete(run), options.failOnIncomplete());
+        final ExitCode exitCode = exitCodeOf(written, verdict.exitCode(), incomplete, options.failOnIncomplete());
         out.println(result(exitCode));
         return exitCode;
     }
@@ -255,6 +288,12 @@ public final class HeadlessRun {
             return verdict;
         }
         return incomplete && failOnIncomplete ? ExitCode.INCOMPLETE : ExitCode.OK;
+    }
+
+    /// Whether `--update-baseline` updates the baseline of the project with this run: not when a metric failed or is
+    /// partial in it and `--fail-on-incomplete` was given.
+    static boolean updatesBaseline(@NotNull CommandOptions options, @NotNull MetricsRun run) {
+        return options.updateBaseline() && !(options.failOnIncomplete() && isIncomplete(run));
     }
 
     /// Whether a metric failed or is partial in this run, as the Summary and the error stream list them
@@ -494,6 +533,7 @@ public final class HeadlessRun {
                 option("--baseline <file.met>", MetroBundle.message("cli.usage.baseline")),
                 option("--fail-on-warnings", MetroBundle.message("cli.usage.fail-on-warnings")),
                 option("--fail-on-incomplete", MetroBundle.message("cli.usage.fail-on-incomplete")),
+                option("--update-baseline", MetroBundle.message("cli.usage.update-baseline")),
                 option("--timeout <minutes>", MetroBundle.message("cli.usage.timeout",
                         CommandOptions.DEFAULT_TIMEOUT_MINUTES)),
                 option("-h, --help", MetroBundle.message("cli.usage.help")),
@@ -534,7 +574,8 @@ public final class HeadlessRun {
         return Path.of(file).toAbsolutePath().normalize();
     }
 
-    private static void inEdt(@NotNull Runnable action) {
+    /// Runs the action in the EDT and waits for it; what it throws is thrown here.
+    static void inEdt(@NotNull Runnable action) {
         final AtomicReference<RuntimeException> failure = new AtomicReference<>();
         ApplicationManager.getApplication().invokeAndWait(() -> {
             try {
