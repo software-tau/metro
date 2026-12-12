@@ -73,11 +73,15 @@ The user help, in English and Spanish, is at [metro.stau.me](https://metro.stau.
   measurement settings of the run leave out (generated code, scripts) counts as missing: when the project does not share
   its settings, the question says that those of the IDE decided.
 - Metrics in the editor, without a run: hints above each method and class with its cyclomatic and cognitive
-  complexity or its weighted method complexity (others can be switched on, or all off, in
-  **Settings | Editor | Inlay Hints | Other**), and the inspection *Stau Metro: threshold exceeded*, which reports the
-  values beyond the thresholds of a profile in the editor and in **Code | Inspect Code**. Both use the last used
-  profile by default and only the metrics that an element's own code gives; the ones that need the rest of the
-  project (callers, inheritors, coupling, dependencies) stay with Calculate Metrics.
+  complexity or its weighted method complexity, and the inspection *Stau Metro: threshold exceeded*, which reports the
+  values beyond the thresholds of a profile in the editor and in **Code | Inspect Code**. The hints are set up under
+  *Stau Metro metrics* in **Settings | Editor | Inlay Hints | Other**, for Java and for Kotlin: uncheck it to remove
+  them, or switch on the nested block depth and the source lines of methods, classes and interfaces, or show only
+  the values beyond a threshold. The hints always take their thresholds from the last used profile; the inspection
+  does by default, and can check any other profile from its options in **Settings | Editor | Inspections**. Both
+  give only the metrics that an element's own code gives; the ones that need the rest of the project (callers,
+  inheritors, coupling, dependencies) stay with Calculate Metrics. The help page
+  [Metrics in the editor](https://metro.stau.me/en/guide/editor) describes every option.
 - A filter by name on every results table, and columns you can hide or show, with a Reset Layout to go back to the
   default table.
 - Reference thresholds from a metrics catalog, which you can inherit, customize or switch off per metric in your own
