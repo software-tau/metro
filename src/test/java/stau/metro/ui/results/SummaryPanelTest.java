@@ -1013,6 +1013,30 @@ public class SummaryPanelTest extends BasePlatformTestCase {
         });
     }
 
+    // A notice wraps to the width it is given and grows to show all its lines, as in a tool window docked to a side,
+    // and shrinks back when it is wide again. Its height follows its width from the layout after the one that gave it
+    public void testANoticeWrapsToANarrowWidthAndGrowsToShowAllItsLines() {
+        final com.intellij.ui.components.JBLabel notice = SummaryPanel.createNotice();
+        final String line = "Package, module and project metrics of this run cover only the files changed since main "
+                + "and the uncommitted changes, not the whole project.";
+        notice.setText(SummaryPanel.noticeText(List.of(line, line)));
+        final int unwrapped = notice.getPreferredSize().height;
+        final JPanel panel = new JPanel(new java.awt.BorderLayout());
+        panel.add(notice, java.awt.BorderLayout.NORTH);
+
+        panel.setSize(200, 1000);
+        panel.doLayout();
+        panel.doLayout();
+        final int narrow = notice.getHeight();
+        assertTrue(narrow + " <= 2 * " + unwrapped, narrow > 2 * unwrapped);
+        assertEquals(narrow, notice.getPreferredSize().height);
+
+        panel.setSize(5000, 1000);
+        panel.doLayout();
+        panel.doLayout();
+        assertEquals(unwrapped, notice.getHeight());
+    }
+
     private static String accessibleNameAt(JTable table, int row) {
         return table.getAccessibleContext().getAccessibleTable().getAccessibleAt(row, 0).getAccessibleContext()
                 .getAccessibleName();

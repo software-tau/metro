@@ -43,9 +43,9 @@ The user help, in English and Spanish, is at [metro.stau.me](https://metro.stau.
 - **Only files changed since** in the scope dialog limits the scope to the files changed since a branch or a commit
   (the main branch by default), plus the changes not yet committed, to review what you are changing before opening a
   pull request. It appears when the project uses Git and the Git plugin is enabled. The package, module and project
-  metrics of such a run cover only those files, which the name of the results tab says. **Code | Repeat Last
-  Calculation** (the chord Ctrl+Alt+Shift+9 and then `L`, also in the toolbar of the results) calculates again with the
-  last scope and profile, without the dialog.
+  metrics of such a run cover only those files, which the name of the results tab and a notice above the results say.
+  **Code | Repeat Last Calculation** (the chord Ctrl+Alt+Shift+9 and then `L`, also in the toolbar of the results)
+  calculates again with the last scope and profile, without the dialog.
 - A Summary tab with the hot spots: the elements that go beyond a threshold, worst first.
 - Hot spots in the Project view, if switched on in **Settings | Tools | Stau Metro**: after the name of each file,
   folder, package and module, how many hot spots the last run found in it, without the accepted ones. Only the last

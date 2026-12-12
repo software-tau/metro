@@ -13,10 +13,11 @@ import com.intellij.openapi.util.Key;
 import com.intellij.openapi.wm.ToolWindow;
 import com.intellij.openapi.wm.ToolWindowManager;
 import com.intellij.ui.SearchTextField;
+import com.intellij.ui.components.JBLabel;
 import com.intellij.ui.content.Content;
 import com.intellij.ui.content.ContentFactory;
 import com.intellij.ui.content.ContentManager;
-import org.jetbrains.annotations.Nls;
+import com.intellij.util.ui.JBUI;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -39,8 +40,10 @@ import java.util.Objects;
 import java.util.function.Predicate;
 
 /// The results of one run in a tab of the results tool window: the tables of [MetricsDisplay] and a toolbar to update,
-/// compare (with a snapshot file or with the previous run of the history), snapshot, export and edit thresholds. The view follows its profile: when it is saved or reloaded
-/// elsewhere, the thresholds, and the metrics the profile still has, are shown again.
+/// compare (with a snapshot file or with the previous run of the history), snapshot, export and edit thresholds. Above
+/// the tables, a notice says when the run, or the snapshot it is compared with, covers only the files changed since a
+/// reference. The view follows its profile: when it is saved or reloaded elsewhere, the thresholds, and the metrics the
+/// profile still has, are shown again.
 public final class MetricsView {
 
     @NonNls
@@ -56,6 +59,9 @@ public final class MetricsView {
     private final Project project;
     private final MetricsDisplay display;
     private final JPanel panel = new JPanel(new BorderLayout());
+    // Above the tabs of the results, whatever tab is selected: what the run and the snapshot it is compared with cover,
+    // when either measured only the files changed since a reference
+    private final JBLabel coverageNotice = SummaryPanel.createNotice();
     private @Nullable Content content = null;
     // Lives as long as the tab; the subscriptions to the changes of the profile and of its layouts end with it
     private @Nullable Disposable lifetime = null;
@@ -74,7 +80,12 @@ public final class MetricsView {
         this.project = project;
         display = new MetricsDisplay(project);
         panel.add(createToolbar().getComponent(), BorderLayout.WEST);
-        panel.add(display.getComponent(), BorderLayout.CENTER);
+        coverageNotice.setBorder(JBUI.Borders.empty(8, 8, 4, 8));
+        coverageNotice.setVisible(false);
+        final JPanel results = new JPanel(new BorderLayout());
+        results.add(coverageNotice, BorderLayout.NORTH);
+        results.add(display.getComponent(), BorderLayout.CENTER);
+        panel.add(results, BorderLayout.CENTER);
     }
 
     private ActionToolbar createToolbar() {
@@ -407,19 +418,28 @@ public final class MetricsView {
         return run.getMetrics().stream().anyMatch(keep.negate());
     }
 
-    // In the language of the plugin: the profile, the scope and the date, or those of the snapshot and of the run
+    // In the language of the plugin: the profile, the scope and the date, or those of the snapshot and of the run; and
+    // the notice of what they cover
     private void refreshTitle() {
         if (content != null) {
             content.setDisplayName(title());
-            // the aggregates of a scope of changed files are partial, and so is a snapshot of changed files: said in
-            // the tooltip of the tab, where the title has no room for it
-            content.setDescription(coverageNotice());
         }
+        refreshCoverageNotice();
     }
 
-    // What the run and the snapshot it is compared with cover, when either measured only the files changed since a
-    // reference; null when neither did
-    private @Nullable @Nls String coverageNotice() {
+    // The aggregates of a scope of changed files are partial, and so is a snapshot of changed files: said above the
+    // results, where it is seen. Not in the tooltip of the tab, where the platform shows the title, which is always cut
+    private void refreshCoverageNotice() {
+        final List<String> notices = coverageNotices();
+        if (!notices.isEmpty()) {
+            coverageNotice.setText(SummaryPanel.noticeText(notices));
+        }
+        coverageNotice.setVisible(!notices.isEmpty());
+    }
+
+    // What the run and the snapshot it is compared with cover, in plain text, when either measured only the files
+    // changed since a reference; empty when neither did
+    private @NotNull List<String> coverageNotices() {
         final List<String> notices = new ArrayList<>(2);
         if (scope instanceof ChangedFilesScope changed) {
             notices.add(changed.getCoverageNotice());
@@ -429,7 +449,7 @@ public final class MetricsView {
             notices.add(MetroBundle.message("snapshot.changed-files.coverage",
                     Objects.toString(snapshot.getChangedSince(), "?")));
         }
-        return notices.isEmpty() ? null : String.join(" ", notices);
+        return notices;
     }
 
     private String title() {

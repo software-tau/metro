@@ -8,6 +8,9 @@ import stau.metro.run.MetricsRun;
 import stau.metro.run.SnapshotFile;
 import stau.metro.scope.ChangedFilesScope;
 import stau.metro.scope.ScopeKey;
+import stau.metro.testutil.ShownNotices;
+
+import javax.swing.*;
 
 import java.io.File;
 import java.util.Arrays;
@@ -103,53 +106,125 @@ public class SnapshotComparisonTest extends MetricsViewTestCase {
                 snapshotOf("project")));
     }
 
-    // MTR-192: compared with a snapshot of the files changed since a reference, the tab says that the snapshot covers
-    // only those files, in its tooltip, as it says it of a run of changed files; with both, it says both
-    public void testTheTabSaysThatAPartialSnapshotCoversOnlyTheFilesChangedSinceItsReference() {
+    // MTR-192: compared with a snapshot of the files changed since a reference, the view says that the snapshot covers
+    // only those files, above the tabs of the results and whatever tab is selected, as it says it of a run of changed
+    // files (MTR-190). Not in the tooltip of the tab: the platform shows there the title, which is always cut
+    public void testTheViewSaysThatAPartialSnapshotCoversOnlyTheFilesChangedSinceItsReference() {
         english(() -> {
             final MetricsView view = show(sampleRun());
-            final MetricsRun partial = sampleRun();
-            partial.setScopeKey("changed:origin/main:project");
-            view.reloadAsDiff(partial);
+            assertNoCoverageNotice(view);
+            view.reloadAsDiff(partialSnapshot("origin/main"));
             ResultsUpdates.waitForShown();
-            final String description = descriptionOf(view);
-            assertNotNull(description);
-            assertTrue(description, description.startsWith("The snapshot measured only the files changed since "
-                    + "origin/main"));
+            assertCoverageNotice(view, "The snapshot measured only the files changed since origin/main: the elements "
+                    + "of the other files are not compared with it, and its package, module and project metrics cover "
+                    + "only those files.");
 
             view.reloadAsDiff(sampleRun());
             ResultsUpdates.waitForShown();
-            assertNull(descriptionOf(view));
-
-            final MetricsView changed = new MetricsView(getProject());
-            changed.show(sampleRun(), new MetricsProfile("p", List.of()),
-                    new ChangedFilesScope(getProject(), "main", null), false);
-            ResultsUpdates.waitForShown();
-            changed.reloadAsDiff(partial);
-            ResultsUpdates.waitForShown();
-            final String both = descriptionOf(changed);
-            assertNotNull(both);
-            assertTrue(both, both.contains("cover only the files changed since main"));
-            assertTrue(both, both.contains("The snapshot measured only the files changed since origin/main"));
+            assertNoCoverageNotice(view);
         });
         spanish(() -> {
             final MetricsView view = show(sampleRun());
-            final MetricsRun partial = sampleRun();
-            partial.setScopeKey("changed:origin/main:project");
-            view.reloadAsDiff(partial);
+            view.reloadAsDiff(partialSnapshot("origin/main"));
             ResultsUpdates.waitForShown();
-            final String description = descriptionOf(view);
-            assertNotNull(description);
-            assertTrue(description, description.contains("origin/main"));
-            assertFalse(description, description.contains("The snapshot"));
+            assertCoverageNotice(view, "La instantánea midió solo los ficheros cambiados desde origin/main: los "
+                    + "elementos de los demás ficheros no se comparan con ella, y sus métricas de paquete, módulo y "
+                    + "proyecto cubren solo esos ficheros.");
         });
     }
 
-    // The tooltip of the tab of the view
-    private String descriptionOf(MetricsView view) {
+    // MTR-190: a run of the files changed since a reference says so in the view while it lasts, through a Recalculate
+    // and a comparison, and with a partial snapshot as well, each on its line
+    public void testTheViewSaysThatARunOfChangedFilesCoversOnlyThem() {
+        english(() -> {
+            final MetricsView changed = showChanged("main");
+            final String run = "Package, module and project metrics of this run cover only the files changed since "
+                    + "main and the uncommitted changes, not the whole project.";
+            assertCoverageNotice(changed, run);
+
+            changed.update(sampleRun());
+            ResultsUpdates.waitForShown();
+            assertCoverageNotice(changed, run);
+
+            changed.reloadAsDiff(partialSnapshot("origin/main"));
+            ResultsUpdates.waitForShown();
+            assertCoverageNotice(changed, run + "\nThe snapshot measured only the files changed since origin/main: "
+                    + "the elements of the other files are not compared with it, and its package, module and project "
+                    + "metrics cover only those files.");
+
+            changed.removeDiffOverlay();
+            ResultsUpdates.waitForShown();
+            assertCoverageNotice(changed, run);
+        });
+        spanish(() -> assertCoverageNotice(showChanged("main"), "Las métricas de paquete, módulo y proyecto de este "
+                + "cálculo cubren solo los ficheros cambiados desde main y los cambios sin confirmar, no todo el "
+                + "proyecto."));
+    }
+
+    // Neither a whole run nor a whole snapshot: no notice, nor once Stop Comparing ends a comparison with a partial one
+    public void testTheCoverageNoticeLeavesWithThePartialSnapshot() {
+        english(() -> {
+            final MetricsView view = show(sampleRun());
+            view.updateWithDiff(sampleRun());
+            ResultsUpdates.waitForShown();
+            assertNoCoverageNotice(view);
+
+            view.reloadAsDiff(partialSnapshot("origin/main"));
+            ResultsUpdates.waitForShown();
+            view.removeDiffOverlay();
+            ResultsUpdates.waitForShown();
+            assertNoCoverageNotice(view);
+        });
+    }
+
+    // The reference comes from the snapshot file: it is shown as it is, not read as HTML
+    public void testTheReferenceOfTheSnapshotIsShownAsItIs() {
+        english(() -> {
+            final MetricsView view = show(sampleRun());
+            view.reloadAsDiff(partialSnapshot("<b>main</b>"));
+            ResultsUpdates.waitForShown();
+            for (String shown : ShownNotices.shownTextInEveryTab(componentOf(view), "The snapshot measured")) {
+                assertTrue(shown, shown.contains("changed since <b>main</b>:"));
+            }
+        });
+    }
+
+    private MetricsView showChanged(String reference) {
+        final MetricsView changed = new MetricsView(getProject());
+        changed.show(sampleRun(), new MetricsProfile("p", List.of()),
+                new ChangedFilesScope(getProject(), reference, null), false);
+        ResultsUpdates.waitForShown();
+        return changed;
+    }
+
+    private static MetricsRun partialSnapshot(String reference) {
+        final MetricsRun partial = sampleRun();
+        partial.setScopeKey("changed:" + reference + ":project");
+        return partial;
+    }
+
+    // The notice is shown, alone and whole, with the Summary or the table of any level selected
+    private void assertCoverageNotice(MetricsView view, String expected) {
+        final List<String> shown = ShownNotices.shownTextInEveryTab(componentOf(view), expected.substring(0, 20));
+        assertFalse(shown.isEmpty());
+        for (String text : shown) {
+            assertEquals(expected, text);
+        }
+    }
+
+    private void assertNoCoverageNotice(MetricsView view) {
+        for (String fragment : List.of("changed since", "cambiados desde")) {
+            for (String text : ShownNotices.shownTextInEveryTab(componentOf(view), fragment)) {
+                assertEquals("", text);
+            }
+        }
+    }
+
+    // What the tab of the view shows
+    private JComponent componentOf(MetricsView view) {
         return Arrays.stream(contentManager().getContents())
                 .filter(content -> content.getUserData(MetricsView.VIEW) == view).findFirst().orElseThrow()
-                .getDescription();
+                .getComponent();
     }
 
     private MetricsRun runOver(AnalysisScope scope) {

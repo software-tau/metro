@@ -130,10 +130,11 @@
   a series of such runs, no longer marks the hot spots and rows of the files it did not measure as new, keeps them with
   **Show Only Changed Rows** or counts them as added in the **Changes** tab of the charts: they are not compared, while
   those added to a class it measured are still new. The Total and Average rows show the values of the run without a
-  change from those of only some files. The tooltip of the tab and Compare with Snapshot say that the snapshot covers
-  only the files changed since its reference, instead of warning of another scope. With such a `--baseline`, the CI
-  command judges the elements of the files it did not measure by the thresholds alone, as without a baseline, and
-  fails them with exit code 1 instead of 2.
+  change from those of only some files. A notice above the results, whatever tab is selected, and Compare with
+  Snapshot say that the snapshot covers only the files changed since its reference, instead of warning of another
+  scope, as the notice says of a run of such files that its packages, modules and project cover only them. With such
+  a `--baseline`, the CI command judges the elements of the files it did not measure by the thresholds alone, as
+  without a baseline, and fails them with exit code 1 instead of 2.
 - The CI command no longer walks every directory of the project before opening it, which took long in large
   repositories: only those that the file caches of an earlier start of the IDE know, never `.git`, `.gradle` or
   `node_modules`; the rest is read from disk when it is needed.

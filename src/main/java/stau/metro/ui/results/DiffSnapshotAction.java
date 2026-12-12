@@ -163,7 +163,8 @@ class DiffSnapshotAction extends DumbAwareAction {
     }
 
     /// That a snapshot of the files changed since a reference ([MetricsRun#isPartial]) covers only those files, as the
-    /// tooltip of the tab says. The balloon reads HTML: the reference comes from the snapshot file, so it is escaped.
+    /// notice above the results says. The balloon reads HTML: the reference comes from the snapshot file, so it is
+    /// escaped.
     static @Nls String partialSnapshotMessage(@NotNull MetricsRun snapshot) {
         return MetroBundle.message("snapshot.changed-files.coverage", escaped(snapshot.getChangedSince()));
     }

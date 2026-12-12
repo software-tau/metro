@@ -28,6 +28,7 @@ import stau.metro.scope.ChangedFilesScope;
 import stau.metro.settings.StauMetroConfig;
 import stau.metro.testutil.FakeChangedFilesProvider;
 import stau.metro.testutil.MetricTestCase;
+import stau.metro.testutil.ShownNotices;
 import stau.metro.ui.results.MetricsView;
 import stau.metro.ui.results.ResultsToolWindow;
 
@@ -249,7 +250,9 @@ public class RepeatLastCalculationActionTest extends MetricTestCase {
         return event.getPresentation().isEnabled();
     }
 
-    public void testTheTabOfChangedFilesSaysItCoversOnlyThemInItsTitleAndTooltip() {
+    // MTR-190: in its title and in a notice above the results, not in the tooltip of the tab, where the platform shows
+    // the title, which is always cut
+    public void testTheTabOfChangedFilesSaysItCoversOnlyThemInItsTitleAndAboveTheResults() {
         final var file = myFixture.addClass("package q; public class B {}").getContainingFile().getVirtualFile();
         new FakeChangedFilesProvider(List.of(file)).install(getTestRootDisposable());
 
@@ -258,16 +261,20 @@ public class RepeatLastCalculationActionTest extends MetricTestCase {
 
             final Content content = content(0);
             assertTrue(content.getDisplayName(), content.getDisplayName().contains("Only files changed since main"));
-            assertTrue(content.getDescription(),
-                    content.getDescription().contains("Package, module and project metrics of this run cover only"));
+            for (String shown : ShownNotices.shownTextInEveryTab(content.getComponent(), "Package, module")) {
+                assertTrue(shown, shown.startsWith("Package, module and project metrics of this run cover only"));
+            }
             return null;
         });
     }
 
     public void testTheTabOfAWholeProjectRunHasNoSuchNotice() {
-        analyze(new AnalysisScope(getProject()));
+        StauLocale.withOverride(Locale.ENGLISH, () -> {
+            analyze(new AnalysisScope(getProject()));
 
-        assertNull(content(0).getDescription());
+            assertEquals("", ShownNotices.shownText(content(0).getComponent(), "changed since"));
+            return null;
+        });
     }
 
     public void testChangedFilesWithNothingToMeasureSayWhy() {

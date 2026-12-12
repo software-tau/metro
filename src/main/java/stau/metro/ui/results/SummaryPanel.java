@@ -11,6 +11,7 @@ import com.intellij.ui.components.ActionLink;
 import com.intellij.ui.components.JBLabel;
 import com.intellij.util.ui.JBUI;
 import com.intellij.util.ui.UIUtil;
+import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.core.MetricLevel;
@@ -30,6 +31,8 @@ import javax.accessibility.AccessibleStateSet;
 import javax.accessibility.AccessibleValue;
 import javax.swing.*;
 import javax.swing.border.Border;
+import javax.swing.plaf.basic.BasicHTML;
+import javax.swing.text.View;
 import java.awt.*;
 import java.awt.event.ActionListener;
 import java.awt.event.FocusAdapter;
@@ -66,7 +69,7 @@ final class SummaryPanel {
     private final JPanel root = new Root();
     // The notice of the failed and partial metrics above what the Summary shows
     private final JPanel north = new JPanel(new BorderLayout());
-    private final JBLabel notice = new JBLabel(AllIcons.General.Warning);
+    private final JBLabel notice = createNotice();
     private List<String> notices = List.of();
     private final JBLabel globalLine = new JBLabel();
     // The global line and, to its right, the level links
@@ -110,8 +113,6 @@ final class SummaryPanel {
                 message.setBorder(MESSAGE_BORDER);
             }
         });
-        notice.setBorder(JBUI.Borders.empty(8, 8, 0, 8));
-        notice.setVerticalTextPosition(SwingConstants.TOP);
         globalLine.setBorder(JBUI.Borders.empty(8, 8, 4, 8));
         allLink = new LevelLink(MetroBundle.message("summary.level.all"), (ActionListener) e -> choose(null));
         levelLinks.add(allLink);
@@ -207,6 +208,69 @@ final class SummaryPanel {
         show(report, Map.of());
     }
 
+    /**
+     * A notice of the results, as the one of failed and partial metrics above the Summary: a warning icon at the top of
+     * its lines, which {@link #noticeText} gives it. The results view uses one for what its run covers.
+     */
+    static @NotNull JBLabel createNotice() {
+        final JBLabel label = new WrappingLabel();
+        label.setIcon(AllIcons.General.Warning);
+        label.setBorder(JBUI.Borders.empty(8, 8, 0, 8));
+        label.setVerticalTextPosition(SwingConstants.TOP);
+        return label;
+    }
+
+    /**
+     * A label whose HTML text wraps to the width it is given, as a notice at the top of a narrow tool window, and that
+     * asks for the height of its wrapped lines; a label asks for that of its lines unwrapped, so the rest would be cut.
+     * The height follows the width from the layout after the one that changed it, which a change of width asks for.
+     * {@link JBLabel#setAllowAutoWrapping} wraps only a copyable label, which shows its text in an editor pane.
+     */
+    private static final class WrappingLabel extends JBLabel {
+
+        @Override
+        public Dimension getPreferredSize() {
+            if (isPreferredSizeSet() || !(getClientProperty(BasicHTML.propertyKey) instanceof View view)) {
+                return super.getPreferredSize();
+            }
+            // The size of the lines unwrapped, which the view gives once laid out at their width again. Asked of the
+            // view of the document: the one of the label answers the width it was last laid out at
+            final float unwrappedWidth = view.getViewCount() == 0 ? view.getPreferredSpan(View.X_AXIS)
+                    : view.getView(0).getPreferredSpan(View.X_AXIS);
+            view.setSize(unwrappedWidth, 0);
+            final Dimension size = super.getPreferredSize();
+            final Insets insets = getInsets();
+            final Icon icon = getIcon();
+            final int textWidth = getWidth() - insets.left - insets.right
+                    - (icon == null ? 0 : icon.getIconWidth() + getIconTextGap());
+            if (textWidth <= 0 || textWidth >= unwrappedWidth) {
+                return size;
+            }
+            view.setSize(textWidth, 0);
+            final int textHeight = (int) Math.ceil(view.getPreferredSpan(View.Y_AXIS));
+            final int iconHeight = icon == null ? 0 : icon.getIconHeight();
+            return new Dimension(size.width, Math.max(textHeight, iconHeight) + insets.top + insets.bottom);
+        }
+
+        @Override
+        public void setBounds(int x, int y, int width, int height) {
+            final boolean otherWidth = width != getWidth();
+            super.setBounds(x, y, width, height);
+            if (otherWidth && getClientProperty(BasicHTML.propertyKey) != null) {
+                revalidate();
+            }
+        }
+    }
+
+    /**
+     * The text of a notice: its lines, given in plain text, one under another. They are escaped, as they may hold names
+     * that come from the data, such as a branch or a metric.
+     */
+    static @NotNull @Nls String noticeText(@NotNull List<String> lines) {
+        return lines.stream().map(StringUtil::escapeXmlEntities)
+                .collect(Collectors.joining("<br>", "<html>", "</html>"));
+    }
+
     /** @param types the classes and interfaces of the run, by key: where the methods nest while no level is chosen */
     void show(@NotNull HotSpotReport report, @NotNull Map<String, MetricLevel> types) {
         show(report, HotSpotGroups.group(report.hotSpots(), types), List.of());
@@ -228,8 +292,7 @@ final class SummaryPanel {
         root.removeAll();
         north.removeAll();
         if (!notices.isEmpty()) {
-            notice.setText(notices.stream().map(StringUtil::escapeXmlEntities)
-                    .collect(Collectors.joining("<br>", "<html>", "</html>")));
+            notice.setText(noticeText(notices));
             north.add(notice, BorderLayout.NORTH);
         }
         if (!report.hasThresholds() || hotSpots.isEmpty()) {
