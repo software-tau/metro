@@ -32,6 +32,8 @@
   ones already did, instead of the line separator of the system: on Windows the files had `\r\n`, so a report that is
   versioned or compared in CI changed with the runner. Files exported on Windows by an earlier version differ from the
   new ones in those line ends only.
+- The NPath complexity of a Java method or a Kotlin function with a very large `switch` or `when`, or a very long chain
+  of `&&` or `||`, as a generated lexer has, is calculated in a fraction of the time. The values do not change.
 
 ### Fixed
 

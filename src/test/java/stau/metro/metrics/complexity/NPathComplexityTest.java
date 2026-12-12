@@ -153,6 +153,45 @@ public class NPathComplexityTest extends MetricTestCase {
         assertEquals(2.0, npath("switch (o) { case String s -> x(); case Object other -> y(); } return 0;"));
     }
 
+    // a large generated switch, whose values were worked out from the rules and must not change with the way the
+    // children of a node are looked up: groups of one `if` (2 paths), of two labels (1) and falling through (1), and
+    // the default group (1)
+    public void testALargeSwitchWithGroupsAndFallThrough() {
+        final StringBuilder body = new StringBuilder("switch (n) {\n");
+        for (int i = 0; i < 300; i++) {
+            switch (i % 3) {
+                case 0 -> body.append("case ").append(i).append(": if (a > 0) x(); break;\n");
+                case 1 -> body.append("case ").append(i).append(": case ").append(i + 1000).append(": x(); break;\n");
+                default -> body.append("case ").append(i).append(": y();\n");
+            }
+        }
+        body.append("default: x();\n}\nreturn 0;");
+        assertEquals(100 * 2 + 100 + 100 + 1.0, npath(body.toString()));
+    }
+
+    // arrow rules with patterns and guards (all guarded, so that none dominates the next): the guard of a rule adds
+    // its own paths to the body's: 1 + 1, 2 + 2, 1 + 1
+    public void testALargeSwitchOfPatternsWithGuards() {
+        final StringBuilder body = new StringBuilder("switch (o) {\n");
+        for (int i = 0; i < 100; i++) {
+            body.append("case Integer i when i > ").append(i).append(" -> x();\n");
+            body.append("case String s when s.isEmpty() && n > ").append(i).append(" -> { if (a > 0) x(); }\n");
+            body.append("case Long l when l > ").append(i).append(" -> y();\n");
+        }
+        body.append("default -> x();\n}\nreturn 0;");
+        assertEquals(100 * 2 + 100 * 4 + 100 * 2 + 1.0, npath(body.toString()));
+    }
+
+    // the operands of a chain add one path each: 199 for the condition of the if, then 1 + 1
+    public void testALongChainOfOperandsAddsEachOne() {
+        final StringBuilder body = new StringBuilder("if (n > 0");
+        for (int i = 1; i < 200; i++) {
+            body.append(" && n != ").append(i);
+        }
+        body.append(") x(); return 0;");
+        assertEquals(199 + 1 + 1.0, npath(body.toString()));
+    }
+
     // ---------------------------------------------------------------- try
 
     // (1 + 1 + 1) × 2

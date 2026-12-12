@@ -377,6 +377,9 @@ Other tasks:
   dependency counts over a synthetic graph of 20,000 classes, against the breadth-first walk they replaced.
 - `./gradlew test -Pbenchmark=true --tests stau.metro.bench.MethodCallMapMemoryBenchmark` measures the heap that the
   Number of times called counts keep for an interface method with 2,000 calls and 300 implementations.
+- `./gradlew test -Pbenchmark=true --tests stau.metro.bench.RepeatedCalculationsBenchmark` times the NPath complexity
+  of a switch of 20,000 groups and of a condition of 5,000 operands, and the four cohesion metrics of a class of 600
+  methods, and prints their values.
 - `./gradlew test -Pbenchmark=true --tests stau.metro.bench.DependencyMapBuildBenchmark` times the build of the
   dependency map over the same corpus and prints a digest of what it answers, to compare two versions; the report
   goes to `build/benchmark`.

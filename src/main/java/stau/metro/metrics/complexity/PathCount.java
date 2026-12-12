@@ -8,7 +8,9 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Predicate;
 
 /// The count of the NPath complexity (Nejmeh, 1988) shared by Java ([NPathComplexity]) and Kotlin: the number of
@@ -93,12 +95,18 @@ public final class PathCount {
     // An element whose children are being worked out, in order
     private static final class Frame implements Children {
 
+        // from this many children on, `of` finds the index of a child in a map instead of scanning for it: a generated
+        // switch has tens of thousands of children and asks for each one
+        private static final int INDEXED_FROM = 32;
+
         private final PsiElement element;
         private final Rules rules;
         private final Predicate<PsiElement> skips;
         private final List<PsiElement> children = new ArrayList<>();
         private final long[] values;
         private int next = 0;
+        // the index of each child, made the first time a large frame is asked
+        private Map<PsiElement, Integer> indices = null;
 
         Frame(PsiElement element, Rules rules, Predicate<PsiElement> skips) {
             this.element = element;
@@ -133,9 +141,24 @@ public final class PathCount {
             while (child != null && child.getParent() != element) {
                 child = child.getParent();
             }
-            final int index = child == null ? -1 : children.indexOf(child);
+            final int index = child == null ? -1 : indexOf(child);
             // not inside the element: never with the rules of the plugin, but counted on its own all the same
             return index < 0 ? count(descendant, rules, skips) : values[index];
+        }
+
+        private int indexOf(PsiElement child) {
+            if (children.size() < INDEXED_FROM) {
+                return children.indexOf(child);
+            }
+            if (indices == null) {
+                indices = new IdentityHashMap<>();
+                for (int i = 0; i < children.size(); i++) {
+                    indices.put(children.get(i), i);
+                }
+            }
+            final Integer index = indices.get(child);
+            // a child that is not the very instance in the list: the scan finds it if it is equal to one
+            return index != null ? index : children.indexOf(child);
         }
     }
 }
