@@ -219,7 +219,7 @@ jobs:
     env:
       IDEA_VERSION: "2026.2.6"
       # The plugin ZIP from JetBrains Marketplace, signed by it, the same for 2026.2 and later
-      STAU_METRO_ZIP: https://plugins.jetbrains.com/plugin/download?pluginId=stau.metro&version=0.1.3
+      STAU_METRO_ZIP: https://plugins.jetbrains.com/plugin/download?pluginId=stau.metro&version=0.1.4
     steps:
       - uses: actions/checkout@v7
 
