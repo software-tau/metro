@@ -298,6 +298,109 @@ public class KotlinCoroutinesTest extends MetricTestCase {
         assertEquals(Map.of("q.AKt.f(CoroutineScope)", 1.0), values(KotlinMetrics.METHOD_RUN_BLOCKING_CALLS, file));
     }
 
+    public void testAnAliasThatReusesTheNameOfAnotherCandidateCountsAsTheFunctionItResolvesTo() {
+        addCoroutines();
+        // async under the name launch: the call on GlobalScope is an async whose Deferred is discarded
+        final List<PsiFile> asLaunch = List.of(myFixture.addFileToProject("q/L.kt", """
+                package q
+                import kotlinx.coroutines.GlobalScope
+                import kotlinx.coroutines.async as launch
+                fun f() { GlobalScope.launch { } }"""));
+        assertEquals(Map.of("q.LKt.f()", 1.0), values(KotlinMetrics.METHOD_GLOBAL_SCOPE_USES, asLaunch));
+        assertEquals(Map.of("q.LKt.f()", 1.0), values(KotlinMetrics.METHOD_ASYNC_WITHOUT_AWAIT, asLaunch));
+        // launch under the name async: it is a GlobalScope use, and not an async
+        final List<PsiFile> asAsync = List.of(myFixture.addFileToProject("q/A.kt", """
+                package q
+                import kotlinx.coroutines.GlobalScope
+                import kotlinx.coroutines.launch as async
+                fun f() { GlobalScope.async { } }"""));
+        assertEquals(Map.of("q.AKt.f()", 1.0), values(KotlinMetrics.METHOD_GLOBAL_SCOPE_USES, asAsync));
+        assertEquals(Map.of("q.AKt.f()", 0.0), values(KotlinMetrics.METHOD_ASYNC_WITHOUT_AWAIT, asAsync));
+    }
+
+    public void testAnAliasThatCrossesRunBlockingIsFollowed() {
+        addCoroutines();
+        // runBlocking under the name launch, launch under the name runBlocking
+        final List<PsiFile> file = List.of(myFixture.addFileToProject("q/R.kt", """
+                package q
+                import kotlinx.coroutines.GlobalScope
+                import kotlinx.coroutines.runBlocking as launch
+                import kotlinx.coroutines.launch as runBlocking
+                fun f() = launch { 1 }
+                fun g() { GlobalScope.runBlocking { } }"""));
+        assertEquals(Map.of("q.RKt.f()", 1.0, "q.RKt.g()", 0.0),
+                values(KotlinMetrics.METHOD_RUN_BLOCKING_CALLS, file));
+        assertEquals(Map.of("q.RKt.f()", 0.0, "q.RKt.g()", 1.0),
+                values(KotlinMetrics.METHOD_GLOBAL_SCOPE_USES, file));
+    }
+
+    public void testAnAliasWinsOverAProjectFunctionOfTheSameName() {
+        addCoroutines();
+        // the explicit import wins over the declarations of the package, so GlobalScope.launch is the async of the
+        // library, not the launch of the file, which nothing calls
+        final List<PsiFile> file = List.of(myFixture.addFileToProject("q/P.kt", """
+                package q
+                import kotlinx.coroutines.CoroutineScope
+                import kotlinx.coroutines.GlobalScope
+                import kotlinx.coroutines.async as launch
+                fun CoroutineScope.launch(block: () -> Unit) {}
+                fun f() { GlobalScope.launch { } }"""));
+        assertEquals(Map.of("q.PKt.CoroutineScope.launch(() -> Unit)", 0.0, "q.PKt.f()", 1.0),
+                values(KotlinMetrics.METHOD_GLOBAL_SCOPE_USES, file));
+        assertEquals(Map.of("q.PKt.CoroutineScope.launch(() -> Unit)", 0.0, "q.PKt.f()", 1.0),
+                values(KotlinMetrics.METHOD_ASYNC_WITHOUT_AWAIT, file));
+    }
+
+    public void testACrossedAliasOfRunBlockingInAMainIsRuledOutBeforeItIsResolved() {
+        addCoroutines();
+        // a main is exempt from runBlocking, but the name runBlocking can still be the launch of the library
+        final List<PsiFile> launch = List.of(myFixture.addFileToProject("q/M.kt", """
+                package q
+                import kotlinx.coroutines.GlobalScope
+                import kotlinx.coroutines.launch as runBlocking
+                fun main() { GlobalScope.runBlocking { } }"""));
+        assertEquals(Map.of("q.MKt.main()", 1.0), values(KotlinMetrics.METHOD_GLOBAL_SCOPE_USES, launch));
+        assertEquals(Map.of("q.MKt.main()", 0.0), values(KotlinMetrics.METHOD_RUN_BLOCKING_CALLS, launch));
+        // and the name launch can be the runBlocking of the library, which a main exempts
+        final List<PsiFile> runBlocking = List.of(myFixture.addFileToProject("q/N.kt", """
+                package q
+                import kotlinx.coroutines.runBlocking as launch
+                fun main() { launch { } }"""));
+        assertEquals(Map.of("q.NKt.main()", 0.0), values(KotlinMetrics.METHOD_RUN_BLOCKING_CALLS, runBlocking));
+        assertEquals(Map.of("q.NKt.main()", 0.0), values(KotlinMetrics.METHOD_GLOBAL_SCOPE_USES, runBlocking));
+    }
+
+    public void testACrossedAliasOfRunBlockingInATestIsRuledOutBeforeItIsResolved() {
+        addCoroutines();
+        underTestRoot(() -> {
+            final List<PsiFile> launch = List.of(myFixture.addFileToProject("tests/q/ATest.kt", """
+                    package q
+                    import kotlinx.coroutines.GlobalScope
+                    import kotlinx.coroutines.launch as runBlocking
+                    class ATest { fun a() { GlobalScope.runBlocking { } } }"""));
+            assertEquals(Map.of("q.ATest.a()", 1.0), values(KotlinMetrics.METHOD_GLOBAL_SCOPE_USES, launch));
+            assertEquals(Map.of("q.ATest.a()", 0.0), values(KotlinMetrics.METHOD_RUN_BLOCKING_CALLS, launch));
+            final List<PsiFile> runBlocking = List.of(myFixture.addFileToProject("tests/q/BTest.kt", """
+                    package q
+                    import kotlinx.coroutines.runBlocking as launch
+                    class BTest { fun b() { launch { } } }"""));
+            assertEquals(Map.of("q.BTest.b()", 0.0), values(KotlinMetrics.METHOD_RUN_BLOCKING_CALLS, runBlocking));
+            assertEquals(Map.of("q.BTest.b()", 0.0), values(KotlinMetrics.METHOD_GLOBAL_SCOPE_USES, runBlocking));
+        });
+    }
+
+    public void testProduceUnderTheNameOfAnotherCandidateIsFollowed() {
+        addCoroutines();
+        // produce lives in kotlinx.coroutines.channels; under the name launch it is no launch and no async
+        final List<PsiFile> file = List.of(myFixture.addFileToProject("q/C.kt", """
+                package q
+                import kotlinx.coroutines.GlobalScope
+                import kotlinx.coroutines.channels.produce as launch
+                fun f() { GlobalScope.launch<Int> { } }"""));
+        assertEquals(Map.of("q.CKt.f()", 1.0), values(KotlinMetrics.METHOD_GLOBAL_SCOPE_USES, file));
+        assertEquals(Map.of("q.CKt.f()", 0.0), values(KotlinMetrics.METHOD_ASYNC_WITHOUT_AWAIT, file));
+    }
+
     // The compiler itself overflows the stack on a deep expression of a function where anything is resolved
     // (KotlinCohesionTest), so the deep expression has no candidate and the walks go through it, while the 2000
     // references to the variable are the arguments of one call, each looked up in the tree

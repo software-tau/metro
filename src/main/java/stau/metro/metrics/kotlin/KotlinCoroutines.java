@@ -48,6 +48,7 @@ import stau.metro.metrics.psi.TestSources;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -119,7 +120,7 @@ final class KotlinCoroutines {
         for (final Risk risk : Risk.values()) {
             risks.put(risk, new HashSet<>());
         }
-        final Map<String, String> names = candidateNames(file);
+        final Map<String, Set<String>> names = candidateNames(file);
         file.accept(new PsiRecursiveElementWalkingVisitor() {
             private @Nullable Boolean test = null;
 
@@ -128,16 +129,30 @@ final class KotlinCoroutines {
                 if (element instanceof KtCallExpression call
                         && call.getCalleeExpression() instanceof KtNameReferenceExpression callee
                         && names.containsKey(callee.getReferencedName())) {
-                    // the name of the function, which an alias of an import hides
-                    final String name = names.get(callee.getReferencedName());
+                    countIfRisky(call, callee, names.get(callee.getReferencedName()));
+                }
+                super.visitElement(element);
+            }
+
+            // the call of a name that may be several functions (an alias of an import can reuse the name of another
+            // candidate): the callee is resolved once, at the first function that the tree and the index do not rule
+            // out, and the call is that of the first function the target is
+            private void countIfRisky(KtCallExpression call, KtNameReferenceExpression callee, Set<String> functions) {
+                List<PsiElement> targets = null;
+                for (final String name : functions) {
+                    // the tree and the index rule a call of runBlocking out before it is resolved
+                    if (name.equals(RUN_BLOCKING) && (inMain(call) || isTest())) {
+                        continue;
+                    }
+                    if (targets == null) {
+                        targets = KotlinTargets.of(callee);
+                    }
+                    if (!isFunction(targets, name.equals(PRODUCE) ? CHANNELS : COROUTINES, name)) {
+                        continue;
+                    }
                     if (name.equals(RUN_BLOCKING)) {
-                        // the tree and the index rule a call out before it is resolved
-                        if (!inMain(call) && !isTest()
-                                && isFunction(KotlinTargets.of(callee), COROUTINES, RUN_BLOCKING)) {
-                            risks.get(Risk.RUN_BLOCKING).add(call);
-                        }
-                    } else if (isFunction(KotlinTargets.of(callee), name.equals(PRODUCE) ? CHANNELS : COROUTINES,
-                            name)) {
+                        risks.get(Risk.RUN_BLOCKING).add(call);
+                    } else {
                         if (hasGlobalScopeReceiver(call)) {
                             risks.get(Risk.GLOBAL_SCOPE).add(call);
                         }
@@ -145,8 +160,8 @@ final class KotlinCoroutines {
                             risks.get(Risk.ASYNC_WITHOUT_AWAIT).add(call);
                         }
                     }
+                    return;
                 }
-                super.visitElement(element);
             }
 
             // whether the file is under a test source root, asked once
@@ -160,19 +175,21 @@ final class KotlinCoroutines {
         return risks;
     }
 
-    /// The simple names of the callees that may be one of the functions of the risks, each with the name of that
-    /// function: the names themselves, and the aliases that the imports of the file give a function of one of those
-    /// names (`import kotlinx.coroutines.async as go`), read from the tree.
-    private static Map<String, String> candidateNames(KtFile file) {
-        final Map<String, String> names = new HashMap<>();
+    /// The simple names of the callees that may be one of the functions of the risks, each with the names of the
+    /// functions it may be, in a stable order: the name itself, if it is one of them, and the functions that the
+    /// imports of the file give an alias of that name (`import kotlinx.coroutines.async as go`), read from the tree.
+    /// An alias may reuse the name of another function (`import kotlinx.coroutines.async as launch`), so a name can
+    /// be several functions, and the call tells which by what it resolves to.
+    private static Map<String, Set<String>> candidateNames(KtFile file) {
+        final Map<String, Set<String>> names = new HashMap<>();
         for (final String name : CANDIDATES) {
-            names.put(name, name);
+            names.computeIfAbsent(name, k -> new LinkedHashSet<>()).add(name);
         }
         for (final KtImportDirective directive : file.getImportDirectives()) {
             final FqName imported = directive.getImportedFqName();
             final String alias = directive.getAliasName();
             if (imported != null && alias != null && CANDIDATES.contains(imported.shortName().asString())) {
-                names.putIfAbsent(alias, imported.shortName().asString());
+                names.computeIfAbsent(alias, k -> new LinkedHashSet<>()).add(imported.shortName().asString());
             }
         }
         return names;
