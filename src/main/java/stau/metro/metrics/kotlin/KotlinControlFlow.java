@@ -257,7 +257,7 @@ final class KotlinControlFlow {
     /// `throw`, `break`, `continue`) cannot; a loop whose condition is the literal `true` only through a `break` that
     /// exits it; a block through its statements; an `if` with `else` through either branch; a `try` through its block
     /// or a catch, and only if its `finally` can; a `when` through an entry that can, or because no entry matches: it
-    /// has no `else` and is not exhaustive ([KotlinTypes#isExhaustive], as a `when` over an enum, a sealed type or a
+    /// has no `else` and is not exhaustive ([KotlinTypes#isExhaustiveWithoutElse], as a `when` over an enum, a sealed type or a
     /// `Boolean` with a branch for each is). A label, an annotation and parentheses are what they wrap. `null`, for no
     /// statement, completes. An `else if` chain is walked with a loop.
     ///
@@ -356,14 +356,7 @@ final class KotlinControlFlow {
             }
             hasElse |= entry.isElse();
         }
-        return !hasElse && !isExhaustiveWithoutElse(expression);
-    }
-
-    // Only a `when` with a subject and entries can be exhaustive without `else`, as for the cyclomatic and the NPath
-    // complexity
-    private static boolean isExhaustiveWithoutElse(KtWhenExpression expression) {
-        return (expression.getSubjectExpression() != null || expression.getSubjectVariable() != null)
-                && !expression.getEntries().isEmpty() && KotlinTypes.isExhaustive(expression);
+        return !hasElse && !KotlinTypes.isExhaustiveWithoutElse(expression);
     }
 
     // Only the literal, with or without parentheses: nothing is resolved, so a constant is not evaluated

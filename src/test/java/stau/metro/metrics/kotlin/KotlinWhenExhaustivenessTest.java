@@ -1,6 +1,7 @@
 package stau.metro.metrics.kotlin;
 
 import com.intellij.psi.PsiFile;
+import com.intellij.psi.util.PsiTreeUtil;
 import org.jetbrains.kotlin.psi.KtWhenExpression;
 import stau.metro.core.Metric;
 import stau.metro.metrics.methods.MethodMetrics;
@@ -169,6 +170,46 @@ public class KotlinWhenExhaustivenessTest extends MetricTestCase {
             // once it failed, the rest of the session goes to the rule of the cases without asking again
             assertEquals(NPATH, values(MethodMetrics.NPATH_COMPLEXITY));
             assertEquals(asked, calls.get());
+        } finally {
+            restore.run();
+        }
+    }
+
+    // the helper the metrics share: a `when` with a subject, with entries, without `else` and exhaustive
+    private List<Boolean> exhaustiveWithoutElse() {
+        final PsiFile whens = myFixture.addFileToProject("p/W.kt", """
+                package p
+                enum class Tint { RED, GREEN }
+                sealed interface Form
+                class Disc : Form
+                object Dot2 : Form
+                fun z() {}
+                fun noSubject(c: Tint) { when { c == Tint.RED -> z(); c == Tint.GREEN -> z() } }
+                fun withElse(c: Tint) { when (c) { Tint.RED -> z(); else -> z() } }
+                fun variableWithElse() { when (val v = Tint.RED) { Tint.RED -> z(); else -> z() } }
+                fun noEntries(c: Tint) { when (c) { } }
+                fun enumExhaustive(c: Tint) { when (c) { Tint.RED -> z(); Tint.GREEN -> z() } }
+                fun enumVariableExhaustive() { when (val v = Tint.RED) { Tint.RED -> z(); Tint.GREEN -> z() } }
+                fun booleanExhaustive(b: Boolean) { when (b) { true -> z(); false -> z() } }
+                fun sealedExhaustive(f: Form) { when (f) { is Disc -> z(); Dot2 -> z() } }
+                fun enumMissing(c: Tint) { when (c) { Tint.RED -> z() } }
+                fun intMissing(n: Int) { when (n) { 1 -> z() } }
+                """);
+        return KotlinFixtures.inBackground(() -> PsiTreeUtil.findChildrenOfType(whens, KtWhenExpression.class)
+                .stream().map(KotlinTypes::isExhaustiveWithoutElse).toList());
+    }
+
+    private static final List<Boolean> EXHAUSTIVE_WITHOUT_ELSE =
+            List.of(false, false, false, false, true, true, true, true, false, false);
+
+    public void testOnlyAWhenWithSubjectEntriesAndNoElseThatIsExhaustiveIsExhaustiveWithoutElse() {
+        assertEquals(EXHAUSTIVE_WITHOUT_ELSE, exhaustiveWithoutElse());
+    }
+
+    public void testTheRuleOfTheCasesGivesTheSameExhaustiveWithoutElse() {
+        final Runnable restore = KotlinTypes.replaceCompilerRule(KotlinWhenCases::coverEveryValue);
+        try {
+            assertEquals(EXHAUSTIVE_WITHOUT_ELSE, exhaustiveWithoutElse());
         } finally {
             restore.run();
         }

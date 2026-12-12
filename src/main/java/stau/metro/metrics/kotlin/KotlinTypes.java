@@ -13,6 +13,7 @@ import org.jetbrains.kotlin.psi.KtExpression;
 import org.jetbrains.kotlin.psi.KtFunctionLiteral;
 import org.jetbrains.kotlin.psi.KtNamedFunction;
 import org.jetbrains.kotlin.psi.KtProperty;
+import org.jetbrains.kotlin.psi.KtWhenEntry;
 import org.jetbrains.kotlin.psi.KtWhenExpression;
 
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -75,6 +76,21 @@ final class KotlinTypes {
             }
         }
         return KotlinWhenCases.coverEveryValue(expression);
+    }
+
+    /// Whether the `when` needs no `else`: it has a subject or a subject variable, has entries, has no `else`, and its
+    /// entries cover every value ([#isExhaustive]). The compiler is asked only when the checks of the tree pass.
+    static boolean isExhaustiveWithoutElse(@NotNull KtWhenExpression expression) {
+        if (expression.getSubjectExpression() == null && expression.getSubjectVariable() == null
+                || expression.getEntries().isEmpty()) {
+            return false;
+        }
+        for (final KtWhenEntry entry : expression.getEntries()) {
+            if (entry.isElse()) {
+                return false;
+            }
+        }
+        return isExhaustive(expression);
     }
 
     /// The class of the type of the subject of the `when`, as the compiler sees it: the declared type of the subject

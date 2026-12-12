@@ -81,7 +81,7 @@ final class KotlinNPathComplexity {
                     paths = sum(paths, children.of(entry));
                     hasElse |= entry.isElse();
                 }
-                yield hasElse || isExhaustive(expression) ? paths : sum(paths, 1);
+                yield hasElse || KotlinTypes.isExhaustiveWithoutElse(expression) ? paths : sum(paths, 1);
             }
             case KtTryExpression expression -> {
                 long paths = children.of(expression.getTryBlock());
@@ -92,11 +92,5 @@ final class KotlinNPathComplexity {
             }
             default -> null;
         };
-    }
-
-    // Only a `when` with a subject can be exhaustive without `else`, as for the cyclomatic complexity
-    private static boolean isExhaustive(KtWhenExpression expression) {
-        return (expression.getSubjectExpression() != null || expression.getSubjectVariable() != null)
-                && !expression.getEntries().isEmpty() && KotlinTypes.isExhaustive(expression);
     }
 }

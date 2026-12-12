@@ -29,7 +29,7 @@ import java.util.function.Predicate;
 /// An exhaustive `when` without `else` (over an `enum`, a sealed type or a `Boolean`, with a branch for each) does
 /// not decide its last entry: nothing else can happen there, so that entry is the `else`, and the `when` counts as
 /// many decisions as the chain of `if` and `else if` with a final `else` that it replaces. That is the only question
-/// asked to the Analysis API ([KotlinTypes#isExhaustive]), once for each `when` with a subject and without `else`;
+/// asked to the Analysis API ([KotlinTypes#isExhaustiveWithoutElse]), once for each `when` with a subject and without `else`;
 /// everything else is read from the tree, unresolved.
 final class KotlinCyclomaticComplexity {
 
@@ -91,20 +91,8 @@ final class KotlinCyclomaticComplexity {
 
     /// Whether the entry is the last one of an exhaustive `when` without `else`, which takes the place of the `else`.
     private static boolean isImplicitElse(@NotNull KtWhenEntry entry) {
-        if (!(entry.getParent() instanceof KtWhenExpression expression) || expression.getSubjectExpression() == null
-                && expression.getSubjectVariable() == null) {
-            return false;
-        }
-        final List<KtWhenEntry> entries = expression.getEntries();
-        if (entries.getLast() != entry) {
-            return false;
-        }
-        for (final KtWhenEntry other : entries) {
-            if (other.isElse()) {
-                return false;
-            }
-        }
-        return KotlinTypes.isExhaustive(expression);
+        return entry.getParent() instanceof KtWhenExpression expression && expression.getEntries().getLast() == entry
+                && KotlinTypes.isExhaustiveWithoutElse(expression);
     }
 
     private static int count(@Nullable PsiElement element, boolean withChainsAndCatches,
