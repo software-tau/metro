@@ -6,6 +6,9 @@
 
 - Cancelling the **Calculate Metrics...** dialog no longer keeps the project in memory after it is closed, until the
   dialog is opened again.
+- **Repeat Last Calculation**, **Recalculate** and **Recalculate and Compare** are disabled while their scope is still
+  being calculated, and if one is run all the same it calculates nothing and says so: running one of them twice
+  started two calculations of the same scope at once, which could fail or leave files unmeasured.
 
 ## [0.1.4] - 2026-12-11
 

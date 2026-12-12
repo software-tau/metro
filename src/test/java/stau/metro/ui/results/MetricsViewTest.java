@@ -19,6 +19,7 @@ import stau.metro.profile.Side;
 import stau.metro.profile.ThresholdLevel;
 import stau.metro.profile.ThresholdSetting;
 import stau.metro.run.MetricsRun;
+import stau.metro.run.RunningScopes;
 import stau.metro.run.TimeStamp;
 import stau.metro.testutil.Profiles;
 
@@ -168,6 +169,35 @@ public class MetricsViewTest extends MetricsViewTestCase {
             assertFalse(calculatingWhenTitled.contains(false));
             assertTrue(enabled(action));
         }
+    }
+
+    // MTR-138: the scope of a view is the one of the calculation that opened it, which Repeat Last Calculation and the
+    // other views of that scope share: while a run of it lasts, neither update starts another over the same object
+    public void testUpdatesAreDisabledWhileARunOfTheScopeLastsElsewhere() {
+        final AnalysisScope scope = new AnalysisScope(getProject());
+        final MetricsView view = new MetricsView(getProject());
+        final MetricsRun shown = sampleRun();
+        view.show(shown, new MetricsProfile("p", List.of()), scope, false);
+        ResultsUpdates.waitForShown();
+        final RunningScopes running = RunningScopes.getInstance(getProject());
+        assertTrue(running.claim(scope));
+        try {
+            for (AnAction action : List.of(new UpdateMetricsViewAction(view, getProject()),
+                    new UpdateWithDiffAction(view, getProject()))) {
+                assertFalse(enabled(action));
+
+                // run all the same, it calculates nothing
+                action.actionPerformed(TestActionEvent.createTestEvent(action));
+                ResultsUpdates.waitForShown();
+                assertSame(shown, view.getCurrentRun());
+                assertFalse(view.isCalculating());
+                assertTrue(running.isRunning(scope));
+            }
+        } finally {
+            running.release(scope);
+        }
+        assertTrue(enabled(new UpdateMetricsViewAction(view, getProject())));
+        assertTrue(enabled(new UpdateWithDiffAction(view, getProject())));
     }
 
     // R2-3: an update over a scope that is no longer valid does not leave the view marked as calculating

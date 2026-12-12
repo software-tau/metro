@@ -10,6 +10,7 @@ import stau.metro.profile.MetricsProfile;
 import stau.metro.run.MetricsRun;
 import stau.metro.run.MetricsRunner;
 import stau.metro.run.RunHistory;
+import stau.metro.run.RunningScopes;
 
 import javax.swing.*;
 import java.util.function.Supplier;
@@ -35,10 +36,14 @@ abstract class RecalculateAction extends AnAction {
      */
     protected abstract void show(@NotNull MetricsRun run);
 
-    // One run at a time per view: a second one would compare the run with itself
+    // One run at a time per view: a second one would compare the run with itself. Nor while a run of its scope lasts
+    // elsewhere: the scope is the object of the calculation that opened the view, which Repeat Last Calculation and
+    // the other views of that calculation share, and two runs must not work on it at once
     @Override
     public void update(@NotNull AnActionEvent event) {
-        event.getPresentation().setEnabled(!view.isCalculating());
+        final AnalysisScope scope = view.getCurrentScope();
+        event.getPresentation().setEnabled(!view.isCalculating()
+                && (scope == null || !RunningScopes.getInstance(project).isRunning(scope)));
     }
 
     @Override

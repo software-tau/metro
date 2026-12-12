@@ -39,6 +39,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CancellationException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
 /// Calculates the metrics of a profile over a scope in a cancellable background task and files the values in a
@@ -101,6 +102,9 @@ import java.util.stream.Collectors;
 /// A scope that lists its files when a run starts ([ChangedFilesScope]) is listed again at the start of each run, in
 /// the thread of the task. A failure to list them, a reference that does not exist, fails the run with a message.
 ///
+/// Two runs of [#execute] over the same scope object never overlap, as an [AnalysisScope] is not thread-safe: the one
+/// that starts while the other lasts calculates nothing ([RunningScopes]).
+///
 /// A runner serves one [#execute]: the state of the run is cleared at its end, but a scope found invalid is
 /// remembered. Not thread-safe; the callbacks run in the EDT.
 public class MetricsRunner {
@@ -137,7 +141,8 @@ public class MetricsRunner {
     /// in all cases [#onEnd].
     ///
     /// If the scope is no longer valid, no task is queued: the user is warned, [#onEnd] is called at once in the
-    /// calling thread and `run` is left untouched.
+    /// calling thread and `run` is left untouched. The same if another run is calculating the same scope (the same
+    /// object, [RunningScopes]): the scope is taken from here until the task ends, just before [#onEnd].
     ///
     /// To be called in the EDT, the thread of the profiles.
     ///
@@ -152,6 +157,16 @@ public class MetricsRunner {
         }
         // Read here, in the thread where the profile is edited: the task only sees this copy
         final List<Metric> metrics = enabledMetrics(profile);
+        // The scope given: a run over changed files replaces the field with the files it lists
+        final AnalysisScope claimed = scope;
+        final RunningScopes running = RunningScopes.getInstance(project);
+        if (!running.claim(claimed)) {
+            notifyUser(MessageType.INFO, MetroBundle.message("scope.already.running"));
+            onEnd();
+            return;
+        }
+        // Released once, when the task is over or when it could not be queued
+        final AtomicBoolean released = new AtomicBoolean();
         final Task.Backgroundable task = new Task.Backgroundable(project, MetroBundle.message("ui.progress.task-title"), true) {
 
             @Override
@@ -187,10 +202,23 @@ public class MetricsRunner {
 
             @Override
             public void onFinished() {
+                // Released first: whoever learns in onEnd that the run is over may start another over the scope
+                if (released.compareAndSet(false, true)) {
+                    running.release(claimed);
+                }
                 MetricsRunner.this.onEnd();
             }
         };
-        task.queue();
+        try {
+            task.queue();
+        } catch (RuntimeException | Error e) {
+            // A task that was never queued would leave the scope claimed, and its updates disabled, until the project
+            // closes
+            if (released.compareAndSet(false, true)) {
+                running.release(claimed);
+            }
+            throw e;
+        }
     }
 
     /// The metrics a run of the profile calculates: the enabled ones, in the order of the profile. An unmodifiable
@@ -524,7 +552,7 @@ public class MetricsRunner {
 
     /// Called when the task of [#execute] ends, in the EDT: after [#onFinish], after [#onCancel] or after it
     /// failed; also from [#execute] itself, in its thread, when it queues no task because the scope is no longer
-    /// valid. Whoever waits for the run learns here that it is over, whatever the outcome.
+    /// valid or because another run is calculating the same scope ([RunningScopes]). Whoever waits for the run learns here that it is over, whatever the outcome.
     public void onEnd() {
     }
 

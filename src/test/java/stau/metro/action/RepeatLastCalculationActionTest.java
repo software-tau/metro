@@ -12,6 +12,7 @@ import com.intellij.openapi.actionSystem.KeyboardShortcut;
 import com.intellij.openapi.actionSystem.Shortcut;
 import com.intellij.openapi.actionSystem.impl.SimpleDataContext;
 import com.intellij.openapi.keymap.KeymapManager;
+import com.intellij.openapi.progress.ProcessCanceledException;
 import com.intellij.openapi.wm.ToolWindowManager;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.TestActionEvent;
@@ -20,6 +21,8 @@ import com.intellij.util.ui.UIUtil;
 import stau.metro.i18n.StauLocale;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.profile.MetricsProfileRepository;
+import stau.metro.run.RunningScopes;
+import stau.metro.scope.ChangedFilesException;
 import stau.metro.scope.ChangedFilesScope;
 import stau.metro.settings.StauMetroConfig;
 import stau.metro.testutil.FakeChangedFilesProvider;
@@ -29,6 +32,8 @@ import stau.metro.ui.results.ResultsToolWindow;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
 
 /// Repeat Last Calculation: the scope and the profile of the last calculation, with no dialog.
 public class RepeatLastCalculationActionTest extends MetricTestCase {
@@ -163,6 +168,83 @@ public class RepeatLastCalculationActionTest extends MetricTestCase {
 
         assertEquals(List.of("main", "main"), provider.asked);
         assertEquals(2, contents());
+    }
+
+    // MTR-138: two runs over the same scope at once would list its files while the other clears them
+    public void testItIsDisabledWhileItsRunLastsAndEnabledWhenItEnds() {
+        final List<Boolean> enabledDuringTheRun = enabledWhileListing(provider -> {
+        });
+
+        assertEquals(List.of(false, false), enabledDuringTheRun);
+        assertTrue(enabled());
+        assertEquals(2, contents());
+    }
+
+    public void testItIsEnabledAgainWhenItsRunIsCancelled() {
+        final List<Boolean> enabledDuringTheRun = enabledWhileListing(provider -> {
+            throw new ProcessCanceledException();
+        });
+
+        assertEquals(List.of(false, false), enabledDuringTheRun);
+        assertTrue(enabled());
+        assertEquals(1, contents());
+    }
+
+    public void testItIsEnabledAgainWhenItsRunFails() {
+        final List<Boolean> enabledDuringTheRun = enabledWhileListing(
+                provider -> provider.failure = () -> new ChangedFilesException("no such reference"));
+
+        assertEquals(List.of(false, false), enabledDuringTheRun);
+        assertTrue(enabled());
+        assertEquals(1, contents());
+    }
+
+    // When the action runs all the same (it was enabled when the run started), it starts no other run
+    public void testWhileItsRunLastsItCalculatesNothing() {
+        final AnalysisScope scope = new AnalysisScope(getProject());
+        analyze(scope);
+        assertEquals(1, contents());
+        final RunningScopes running = RunningScopes.getInstance(getProject());
+        assertTrue(running.claim(scope));
+        try {
+            final RepeatLastCalculationAction action = new RepeatLastCalculationAction();
+            action.actionPerformed(event(action));
+            PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+
+            assertEquals(1, contents());
+            assertTrue(running.isRunning(scope));
+        } finally {
+            running.release(scope);
+        }
+    }
+
+    // Calculates a scope of changed files and repeats it. Each run takes, in its thread, whether the action is enabled
+    // when it lists the files; then the second one runs `second`. Returns whether it was enabled, for each run.
+    private List<Boolean> enabledWhileListing(Consumer<FakeChangedFilesProvider> second) {
+        final var file = myFixture.addClass("package q; public class B {}").getContainingFile().getVirtualFile();
+        final FakeChangedFilesProvider provider = new FakeChangedFilesProvider(List.of(file))
+                .install(getTestRootDisposable());
+        final List<Boolean> enabled = new CopyOnWriteArrayList<>();
+        provider.whenAsked = () -> {
+            enabled.add(enabled());
+            if (enabled.size() == 2) {
+                second.accept(provider);
+            }
+        };
+        analyze(new ChangedFilesScope(getProject(), "main", null));
+        assertEquals(1, contents());
+
+        final RepeatLastCalculationAction action = new RepeatLastCalculationAction();
+        action.actionPerformed(event(action));
+        PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+        return enabled;
+    }
+
+    private boolean enabled() {
+        final RepeatLastCalculationAction action = new RepeatLastCalculationAction();
+        final AnActionEvent event = event(action);
+        action.update(event);
+        return event.getPresentation().isEnabled();
     }
 
     public void testTheTabOfChangedFilesSaysItCoversOnlyThemInItsTitleAndTooltip() {

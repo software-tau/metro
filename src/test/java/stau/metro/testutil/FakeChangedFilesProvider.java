@@ -19,6 +19,8 @@ public final class FakeChangedFilesProvider implements ChangedFilesProvider {
     public volatile List<String> references = List.of("main", "develop");
     public volatile boolean available = true;
     public volatile Supplier<ChangedFilesException> failure = null;
+    /// Runs when the files are asked, in the thread of the run, before they are given or the failure thrown.
+    public volatile Runnable whenAsked = null;
     /// The references the scope asked the files of, in order.
     public final List<String> asked = new ArrayList<>();
 
@@ -51,6 +53,9 @@ public final class FakeChangedFilesProvider implements ChangedFilesProvider {
     public @NotNull List<VirtualFile> changedFiles(@NotNull Project project, @NotNull String reference) {
         synchronized (asked) {
             asked.add(reference);
+        }
+        if (whenAsked != null) {
+            whenAsked.run();
         }
         if (failure != null) {
             throw failure.get();
