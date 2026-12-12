@@ -6,24 +6,14 @@
 
 - **Remove Acceptances of Missing Elements**, and `--prune-baseline` with `--update-baseline`, take out of
   `.idea/stau-metro-baseline.xml` the acceptances of elements that a run of the whole project no longer finds.
-- The CI command `stau-metro` waits at most 30 minutes for the project to open, import its build and index, and then
-  ends with exit code 3 and says what it was waiting for, instead of holding the job until the CI service times it out.
-  `--timeout <minutes>` gives another limit.
-- The CSV and XML exports end every line with a line feed on every system, as the HTML, JSON, SARIF and SonarQube
-  ones already did, instead of the line separator of the system: on Windows the files had `\r\n`, so a report that is
-  versioned or compared in CI changed with the runner. Files exported on Windows by an earlier version differ from the
-  new ones in those line ends only.
-- The NPath complexity of a Java method or a Kotlin function with a very large `switch` or `when`, or a very long chain
-  of `&&` or `||`, as a generated lexer has, is calculated in a fraction of the time. The values do not change.
-- The cohesion metrics (TCC, LCC, LCOM-HS and LCOM4) of a Java class share one analysis of its methods instead of
-  repeating it. The values do not change.
+- `--timeout <minutes>` sets how long the CI command `stau-metro` waits for the project to open, import its build and
+  index.
 - `--changed-since <ref>` makes the CI command measure only the files changed since a branch, tag or commit, such as
   `origin/main`, and those not committed, as **Only files changed since** does in the IDE, within `--scope` if given:
   a pull request is judged by what it changes. Only methods, classes and interfaces fail, as the values of packages,
   modules and the project cover only the changed files. A change without a Java or Kotlin file ends with exit code 0, a
   shallow clone without the branch or the history it needs with exit code 3 and a hint to fetch it (`fetch-depth: 0`),
-  and with `--baseline` the elements the run did not measure are not taken as gone. In the IDE too, **Only files
-  changed since** now says that a branch missing from a shallow clone has to be fetched.
+  and with `--baseline` the elements the run did not measure are not taken as gone.
 - **Next Hot Spot** and **Previous Hot Spot** (the chord Ctrl+Alt+Shift+9 and then `N` or `Shift+N`, also in Find
   Action) open the hot spots of the Summary one after another, in the order it lists them and with the level chosen,
   and select each one there. The **Next Occurrence** and **Previous Occurrence** of the IDE do the same while the
@@ -110,7 +100,17 @@
   an earlier version those methods show as worse with the same code.
 - **Faster**: the footer of the results tables, which no longer counts the elements of the whole run each time it is
   painted, and the export of hot spots to SARIF and SonarQube, which no longer reads the whole file for each issue, on
-  large projects.
+  large projects; the NPath complexity of a Java method or a Kotlin function with a very large `switch` or `when`, or a
+  very long chain of `&&` or `||`, as a generated lexer has, which is calculated in a fraction of the time; and the
+  cohesion metrics (TCC, LCC, LCOM-HS and LCOM4) of a Java class, which share one analysis of its methods instead of
+  repeating it. The values do not change.
+- The CI command `stau-metro` waits at most 30 minutes for the project to open, import its build and index, and then
+  ends with exit code 3 and says what it was waiting for, instead of holding the job until the CI service times it out.
+- The CSV and XML exports end every line with a line feed on every system, as the HTML, JSON, SARIF and SonarQube
+  ones already did, instead of the line separator of the system: on Windows the files had `\r\n`, so a report that is
+  versioned or compared in CI changed with the runner. Files exported on Windows by an earlier version differ from the
+  new ones in those line ends only.
+
 ### Fixed
 
 - In the IDE, comparing a run of **Only files changed since** with an earlier run no longer counts the hot spots of
@@ -139,7 +139,8 @@
   as the implementations of a widely used interface.
 - **Only files changed since** now says why it cannot list the files when the branch or commit has no history in common
   with the current one, as a `gh-pages` branch or a shallow clone (`git clone --depth`) that lacks the history, and in a
-  shallow clone suggests `git fetch --unshallow`, instead of showing the error text of Git.
+  shallow clone suggests `git fetch --unshallow`, or says that a branch missing from it has to be fetched, instead of
+  showing the error text of Git.
 - In Kotlin, the editor hints no longer show on a class the values of the method metrics (`v(G)`, `CogC`...) of its
   initialization when the class metrics are off, and the problem of the **Stau Metro: threshold exceeded** inspection
   for that initialization says that it is the initialization of the class that goes beyond the threshold.
@@ -163,8 +164,8 @@
   without values for the whole run: that file counts nothing and the others keep their counts.
 - Sorting the Summary, or expanding and collapsing its classes (also with **Expand All** and **Collapse All**), keeps
   the selected hot spot in view when it was in view.
-- The **Metrics Profiles** dialog can be made narrower again: the list of profiles was as wide as the longest question of
-  a prebuilt profile and kept the dialog wider than the size it opens at.
+- The **Metrics Profiles** dialog can be made narrower again: the list of profiles was as wide as the longest question
+  of a prebuilt profile and kept the dialog wider than the size it opens at.
 
 ## [0.1.4] - 2026-12-11
 
