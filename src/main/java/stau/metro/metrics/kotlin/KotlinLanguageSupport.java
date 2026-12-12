@@ -15,6 +15,7 @@ import com.intellij.psi.util.PsiTreeUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.kotlin.idea.KotlinFileType;
+import org.jetbrains.kotlin.lexer.KtTokens;
 import org.jetbrains.kotlin.psi.KtClassOrObject;
 import org.jetbrains.kotlin.psi.KtDeclaration;
 import org.jetbrains.kotlin.psi.KtElement;
@@ -159,6 +160,13 @@ public final class KotlinLanguageSupport implements LanguageSupport {
     @Override
     public @Nullable Boolean isWritten(@NotNull PsiMethod method) {
         return KotlinMembers.isWritten(method);
+    }
+
+    /// Whether a class that Java sees of a Kotlin source file is declared `sealed`, read from its declaration.
+    @Override
+    public @Nullable Boolean isSealed(@NotNull PsiClass aClass) {
+        return aClass.getNavigationElement() instanceof KtClassOrObject kotlin
+                ? kotlin.hasModifier(KtTokens.SEALED_KEYWORD) : null;
     }
 
     /// The attributes of a class of the graph of a Kotlin source file ([KotlinMembers#attributeMembers]).

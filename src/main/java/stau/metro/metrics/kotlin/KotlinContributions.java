@@ -374,6 +374,8 @@ final class KotlinContributions {
                 KotlinMetrics.MODULE_ASYNC_WITHOUT_AWAIT, KotlinMetrics.PROJECT_ASYNC_WITHOUT_AWAIT);
         register(METHODS, PackageMetrics.NUM_METHODS, PackageMetrics.NUM_METHODS_RECURSIVE, ModuleMetrics.NUM_METHODS,
                 ProjectMetrics.NUM_METHODS);
+        register(KotlinCodeSmells.MUTABLE_FIELD_RATIO, PackageMetrics.MUTABLE_FIELD_RATIO,
+                ModuleMetrics.MUTABLE_FIELD_RATIO, ProjectMetrics.MUTABLE_FIELD_RATIO);
     }
 
     private static void register(RowContribution contribution, MetricDefinition... metrics) {

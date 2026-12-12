@@ -22,7 +22,7 @@ public class PrebuiltMetricProfile {
     /// families. A profile not in the list goes after all of them.
     public static final List<String> DISPLAY_ORDER = List.of(QUICK_HEALTH_CHECK, "complexity", "lines-of-code",
             "dependencies", "junit-testing", "javadoc-coverage", "martin-packaging", "chidamber-kemerer",
-            "design-smells", "mood", "kotlin-idioms", "class-count", "file-count");
+            "design-smells", "exception-handling", "mood", "kotlin-idioms", "class-count", "file-count");
 
     private final String id;
     private final Set<String> metricIds = new HashSet<>();

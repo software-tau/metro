@@ -32,6 +32,9 @@ The user help, in English and Spanish, is at [metro.stau.me](https://metro.stau.
 - The detection strategies of Lanza and Marinescu (_Object-Oriented Metrics in Practice_) in the **Design smells**
   profile: the metrics of God Class, Feature Envy, Brain Method and intensive and dispersed coupling (ATFD, WMC, TCC,
   LAA, FDP, NOAV, CINT and CDISP among them), with the rules that combine their thresholds in its help.
+- Design and robustness smells for Java and Kotlin: manual type dispatch outside sealed hierarchies, mutable fields
+  and mutable static fields, and the `catch` blocks that swallow an exception or lose its cause, the last ones in the
+  **Exception handling** profile.
 - Metrics of Kotlin idioms, in the **Kotlin idioms** profile while the Kotlin plugin is enabled: `!!`, `?.` and `?:`
   per method and class, the density of `!!`, nested scope functions, lambdas and their nesting, `suspend` functions
   and extension functions, and the risky uses of coroutines: `GlobalScope`, `runBlocking` in production code and

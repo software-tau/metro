@@ -476,6 +476,23 @@
     <ref title="Chidamber, S.R. and Kemerer, C.F. — A Metrics Suite for Object Oriented Design (IEEE TSE, 1994)" url="https://doi.org/10.1109/32.295895"/>
     <ref title="Lanza, M. and Marinescu, R. — Object-Oriented Metrics in Practice (Springer, 2006)" url="https://doi.org/10.1007/3-540-39538-5"/>
   </concept>
+  <concept id="empty-catch-blocks" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+    <metric id="method.empty-catches" warn="0"/>
+    <metric id="class.empty-catches"/>
+    <ref title="PMD — EmptyCatchBlock" url="https://pmd.github.io/pmd/pmd_rules_java_errorprone.html#emptycatchblock"/>
+    <ref title="Wikipedia — Error hiding" url="https://en.wikipedia.org/wiki/Error_hiding"/>
+  </concept>
+  <concept id="log-only-catch-blocks" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+    <metric id="method.log-only-catches"/>
+    <metric id="class.log-only-catches"/>
+    <ref title="Wikipedia — Error hiding" url="https://en.wikipedia.org/wiki/Error_hiding"/>
+  </concept>
+  <concept id="rethrows-without-cause" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+    <metric id="method.rethrows-without-cause" warn="0"/>
+    <metric id="class.rethrows-without-cause"/>
+    <ref title="PMD — PreserveStackTrace" url="https://pmd.github.io/pmd/pmd_rules_java_bestpractices.html#preservestacktrace"/>
+    <ref title="Java SE 21 API — Throwable (chained exceptions)" url="https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/Throwable.html"/>
+  </concept>
 
   <!-- COUPLING -->
   <concept id="access-to-foreign-data" aspect="COUPLING" direction="HIGHER_IS_WORSE">
@@ -726,6 +743,13 @@
     <ref title="Harrison, R., Counsell, S.J. and Nithi, R.V. — An Evaluation of the MOOD Set of Object-Oriented Software Metrics (IEEE TSE, 1998)" url="https://doi.org/10.1109/32.689404"/>
     <ref title="Wikipedia — Polymorphism (computer science)" url="https://en.wikipedia.org/wiki/Polymorphism_(computer_science)"/>
   </concept>
+  <concept id="manual-type-dispatch" aspect="INHERITANCE" direction="HIGHER_IS_WORSE">
+    <metric id="method.type-dispatch" warn="2"/>
+    <metric id="class.type-dispatch"/>
+    <ref title="Fowler, M. — Replace Conditional with Polymorphism (Refactoring catalog)" url="https://refactoring.com/catalog/replaceConditionalWithPolymorphism.html"/>
+    <ref title="OpenJDK — JEP 409: Sealed Classes" url="https://openjdk.org/jeps/409"/>
+    <ref title="OpenJDK — JEP 441: Pattern Matching for switch" url="https://openjdk.org/jeps/441"/>
+  </concept>
 
   <!-- ENCAPSULATION -->
   <concept id="attribute-hiding-factor" aspect="ENCAPSULATION" direction="HIGHER_IS_BETTER">
@@ -747,6 +771,18 @@
   <concept id="weight-of-class" aspect="ENCAPSULATION" direction="HIGHER_IS_BETTER">
     <metric id="class.woc" warn="0.33"/>
     <ref title="Lanza, M. and Marinescu, R. — Object-Oriented Metrics in Practice (Springer, 2006)" url="https://doi.org/10.1007/3-540-39538-5"/>
+  </concept>
+  <concept id="mutable-field-ratio" aspect="ENCAPSULATION" direction="HIGHER_IS_WORSE">
+    <metric id="class.mutable-field-ratio"/>
+    <metric id="package.mutable-field-ratio"/>
+    <metric id="module.mutable-field-ratio"/>
+    <metric id="project.mutable-field-ratio"/>
+    <ref title="Wikipedia — Immutable object" url="https://en.wikipedia.org/wiki/Immutable_object"/>
+  </concept>
+  <concept id="mutable-static-fields" aspect="ENCAPSULATION" direction="HIGHER_IS_WORSE">
+    <metric id="class.mutable-static-fields" warn="0"/>
+    <ref title="PMD — MutableStaticState" url="https://pmd.github.io/pmd/pmd_rules_java_design.html#mutablestaticstate"/>
+    <ref title="Wikipedia — Global variable" url="https://en.wikipedia.org/wiki/Global_variable"/>
   </concept>
 
   <concept id="exported-packages" aspect="ENCAPSULATION" direction="NEUTRAL">

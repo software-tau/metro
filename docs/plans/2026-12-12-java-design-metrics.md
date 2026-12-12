@@ -38,7 +38,8 @@ top-level functions and properties, as for the idiom metrics.
 
 The four code counts (type dispatch and the three `catch` counts) are worked out in one walk per method and in one walk
 per class, kept for the file in progress (`CurrentFileCache#methodValue` and `#classValue`); in Kotlin, one walk per
-row.
+row, with a map for the method rows and another for the class rows, since the `<init>` row of a Kotlin class is the
+class itself (a single map mixed them, found in review and covered by a test that runs both metrics in one run).
 
 ## Manual type dispatch
 
@@ -56,7 +57,9 @@ Not counted:
   declared; a subclass of a `non-sealed` subclass too). Pattern matching over a closed hierarchy is the idiomatic Java
   21 replacement of the visitor, not polymorphism done by hand. Sealed classes of libraries do not count as the
   project's: they are not part of the design being measured. A Kotlin `sealed class` or `sealed interface` is sealed
-  for Java too. A type that does not resolve, an array type and a type parameter are tested as written: they count.
+  for Java too: its Java view does not show the modifier, so a new `LanguageSupport#isSealed` lets the Kotlin support
+  answer from the declaration. A type that does not resolve, an array type and a type parameter (whatever its bounds)
+  are tested as written: they count.
 - **`equals`.** A test whose closest enclosing method is `equals(Object)` (the name, one parameter of type `Object`,
   not static), of any class: `if (!(o instanceof Point p)) return false;` is how `equals` is written. Only methods
   written in the source: a record's implicit `equals` has no code. A lambda in `equals` is still in `equals`; an
@@ -65,8 +68,16 @@ Not counted:
 
 Kotlin, a direct equivalent: every `is` and `!is` expression and every `is` condition of a `when` entry, with the same
 exceptions (the sealed classes and interfaces of the project, Kotlin or Java, and a function `equals` with `override`
-and one parameter). The type of the test is resolved through its name (`KotlinTargets`), as `KotlinWhenCases` does for
-exhaustiveness; a type alias stands for its type. A huge expression must not overflow the stack (tested).
+and one parameter). The type of the test is not resolved: resolving any reference of a function makes the Kotlin
+compiler build its whole body, which overflows the stack on a huge expression (the first version, which resolved the
+type as `KotlinWhenCases` does, failed the test of 2000 `is` tests). The classes of the project with the written short
+name are taken from the index of short names, and one is the type when its qualified name is the written name, that
+name in the package of the file, in a class around the test, after an explicit import of its first part or in a package
+imported with `*`, an import alias included (`import a.Result.Ok as Success`); every class that one of these rules
+finds is taken, without the priority the compiler gives an explicit import over the package. A type alias is not
+followed, and a class without a Java view (a script, another platform) is not found. The hierarchy of each candidate is
+then walked as for Java, and both lookups are kept per file in progress. A test in a local function or a local class
+declared in `equals` is not in `equals`, and counts.
 
 ## Mutable field ratio
 
@@ -107,23 +118,36 @@ All three judge each `catch` (Java `catch` section, Kotlin `catch` clause) of th
     `warning`, `error`, `fatal`, `severe`, `fine`, `finer`, `finest`, `config` or `log` called on a name (or a field
     access ending in a name) `LOG`, `LOGGER`, `log` or `logger`, such as `LOG.warn("…", e)`, `this.logger.error(…)`
     or `Holder.LOG.log(Level.WARNING, …)`; or
-  - `printStackTrace()` called on the caught exception.
+  - `printStackTrace` called on the caught exception, with or without arguments.
 
   The list is fixed and documented (SLF4J, Log4j, Commons Logging, `java.util.logging` and the IntelliJ `Logger` use
   these names): a configurable pattern would need a setting and a profile option for a very low priority card, and a
   fixed list gives every project the same values. `System.err.println` is not a logger.
-- **Rethrow without cause**: a `throw` inside a `catch` block (not inside a lambda, anonymous or local class or local
-  function declared in the block) whose thrown expression, without parentheses and casts, is a call (a `new`
-  expression or a method call in Java, any call in Kotlin) that does not receive the caught exception: no argument of
-  any call in that expression is the parameter of an enclosing `catch` (or its `getCause()`, `cause` in Kotlin), and the
-  call chain is not rooted at it (`throw (RuntimeException) e.getCause()` unwraps it, it does not lose it).
-  `throw new X("message", e)`, `throw new X(e)`, `throw wrap(e)` and `throw (X) new X("m").initCause(e)` pass it;
-  `throw new X(e.getMessage())` and `throw new X("failed")` do not. A `throw` of a variable (`throw e`,
-  `throw wrapper` after `wrapper.initCause(e)`) is not judged: telling what the variable holds needs data flow. A
-  method call counts as a `new` does: a factory that does not receive the exception cannot chain it either, and in
-  Kotlin a constructor call cannot be told from a function call without resolving it. The parameter of an enclosing
-  `catch` is resolved in Java (cheap and exact for a local) and read from the tree in Kotlin
-  (`KotlinExpressions.Constants#localDeclarationOf`), which never resolves.
+- **Rethrow without cause**: a `throw` inside a `catch` block (inside a lambda of the block too, but not inside an
+  anonymous or local class or a local function declared in it, whose code runs later and elsewhere) whose thrown
+  expression, without parentheses and casts, is a call (a `new` expression or a method call in Java, any call in
+  Kotlin) that does not receive the caught exception. It receives it when a name in the expression, at any depth, is
+  the parameter of an enclosing `catch`, a local variable initialized with an expression that has such a name, the
+  variable of a pattern (of an `instanceof` or a `case` label) whose operand or `switch` selector has it, or in Kotlin
+  `it` or the parameter of a `let` or `also` called on it, and that name does not stand only for the message of the
+  exception: the receiver of `getMessage()`,
+  `getLocalizedMessage()` or `toString()` (`message`, `localizedMessage` in Kotlin), an operand of `+` (string
+  concatenation), inside a string template, or inside an argument of a call named `valueOf`, `format` or `formatted`
+  on any receiver, the thrown call itself excepted (`throw Errors.format(e)` passes it).
+  `throw new X("message", e)`, `throw wrap(e)`, `throw (X) new X("m").initCause(e)`,
+  `throw new X(e.getTargetException())`, `throw new X(e.getCause() != null ? e.getCause() : e)`, Kotlin
+  `e.cause ?: e`, and `Throwable cause = e.getCause(); throw new X(cause);` pass it; `throw new X(e.getMessage())`,
+  `throw new X("failed: " + e)`, `throw new X(String.valueOf(e))` (decided: only the text survives) and
+  `throw new X("failed")` do not. Only one step is followed, not a chain of locals, and a reassignment is not
+  traced. A `throw` of a variable
+  (`throw e`, `throw wrapper` after `wrapper.initCause(e)`) is not judged: telling what the variable holds needs data
+  flow. A method call counts as a `new` does: a factory that does not receive the exception cannot chain it either,
+  and in Kotlin a constructor call cannot be told from a function call without resolving it. The names are resolved
+  in Java (cheap and exact for a local) and read from the tree in Kotlin
+  (`KotlinExpressions.Constants#localDeclarationOf`), which never resolves. In Kotlin, a call of `error(...)` of the
+  standard library in a `catch` block counts too: its parameter is a message, so it cannot chain the cause. The call is
+  found by the name `error` in the tree (not a call on a receiver), and only then its callee is resolved to
+  `kotlin.error`; a function of the project named `error` does not count, and `throw error("…")` counts once.
 
 Kotlin has the three of them as for Java.
 
@@ -152,17 +176,19 @@ Kotlin has the three of them as for Java.
 
 ## Tests
 
-- Java, in `stau.metro.metrics.methods` and `.classes`: one test class with hand-computed values for each rule,
-  positive and negative: sealed hierarchy across files (permits, non-sealed, a library type, Kotlin sealed seen from
-  Java), `equals` (own, of an anonymous class, a lambda inside it), records (patterns, components, no components),
-  pattern `switch`, `catch` with comments or `;`, log calls (receivers, methods, `printStackTrace`, two statements),
-  chained and lost causes (`getMessage`, `getCause`, factory, nested `catch`, lambda), statics (enum constants, static
-  final, interface constants), and the class and aggregate rows.
-- Kotlin, in `stau.metro.metrics.kotlin`: the same cases, the companion object and the top-level `var`, and an
-  expression of 2000 `is` tests that must not overflow the stack.
+- Java, in `stau.metro.metrics.psi` (`CodeSmellsTest`) and `.classes` (`MutableFieldMetricsTest`): test classes with
+  hand-computed values for each rule, positive and negative: sealed hierarchy across files (permits, non-sealed, a
+  type of the JDK, Kotlin sealed seen from Java), `equals` (own, of an anonymous class, a lambda inside it), records
+  (patterns, components, no components), pattern `switch`, `catch` with comments or `;`, log calls (receivers, methods,
+  `printStackTrace`, two statements), chained and lost causes (`getMessage`, `getCause`, factory, nested `catch`,
+  lambda), statics (enum constants, static final, interface constants), and the class and aggregate rows.
+- Kotlin, in `stau.metro.metrics.kotlin`: the same cases, the companion object and the top-level `var`, the lookup of
+  the type by its name (imports, `*` imports, qualified names, nested classes) and an expression of 2000 `is` tests
+  that must not overflow the stack.
 - The same computation shared by the four code counts of a method in a run.
 - The profiles: their metrics and `--profile` resolving the new one by id and name.
 - Catalog completeness (the documented thresholds), the metadata reference and the golden values, which gain lines.
-  A small file of its own in the golden fixture gives every new metric a value other than zero, as the golden test
-  requires; that file changes the size counts of the project and of its module, which are the only existing lines that
-  change.
+  Two small files in a package of their own in the golden fixture, `Smells.java` and `Guard.kt` (a Kotlin class whose
+  `<init>` row has other counts than its class row, so that the golden catches rows mixed up), give every new metric a
+  value other than zero, as the golden test requires; they change the size counts of the project, of its module, of
+  the recursive rows of `com` and `com.acme` and of the file types, which are the only existing lines that change.

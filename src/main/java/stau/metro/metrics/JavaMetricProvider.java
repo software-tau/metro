@@ -87,7 +87,8 @@ public class JavaMetricProvider implements MetricProvider {
     }
 
     /// The metrics of the detection strategies of Lanza and Marinescu (God Class, Feature Envy, Brain Method,
-    /// Intensive and Dispersed Coupling); the rules that combine their thresholds are in the help of the profile.
+    /// Intensive and Dispersed Coupling); the rules that combine their thresholds are in the help of the profile. Then
+    /// the smells that one metric shows on its own: manual type dispatch and mutable state.
     private static PrebuiltMetricProfile createDesignSmellsProfile() {
         return PrebuiltMetricProfile.of("design-smells",
                 ClassMetrics.ACCESS_TO_FOREIGN_DATA, ClassMetrics.WEIGHTED_METHOD_COMPLEXITY,
@@ -95,7 +96,19 @@ public class JavaMetricProvider implements MetricProvider {
                 MethodMetrics.LOCALITY_OF_ATTRIBUTE_ACCESSES, MethodMetrics.FOREIGN_DATA_PROVIDERS,
                 MethodMetrics.LINES_OF_CODE, MethodMetrics.CYCLOMATIC_COMPLEXITY, MethodMetrics.NESTING_DEPTH,
                 MethodMetrics.NUM_ACCESSED_VARIABLES, MethodMetrics.COUPLING_INTENSITY,
-                MethodMetrics.COUPLING_DISPERSION);
+                MethodMetrics.COUPLING_DISPERSION,
+                MethodMetrics.TYPE_DISPATCH, ClassMetrics.TYPE_DISPATCH, ClassMetrics.MUTABLE_FIELD_RATIO,
+                ClassMetrics.MUTABLE_STATIC_FIELDS);
+    }
+
+    /// How the code handles exceptions: the `catch` blocks that swallow or lose them, and the exceptions that methods
+    /// catch and throw.
+    private static PrebuiltMetricProfile createExceptionHandlingProfile() {
+        return PrebuiltMetricProfile.of("exception-handling",
+                MethodMetrics.EMPTY_CATCHES, ClassMetrics.EMPTY_CATCHES, MethodMetrics.LOG_ONLY_CATCHES,
+                ClassMetrics.LOG_ONLY_CATCHES, MethodMetrics.RETHROWS_WITHOUT_CAUSE,
+                ClassMetrics.RETHROWS_WITHOUT_CAUSE, MethodMetrics.NUM_EXCEPTIONS_CAUGHT,
+                MethodMetrics.NUM_EXCEPTIONS_THROWN);
     }
 
     private static PrebuiltMetricProfile createFileCountProfile() {
@@ -162,6 +175,7 @@ public class JavaMetricProvider implements MetricProvider {
                 createComplexityProfile(),
                 createDependencyProfile(),
                 createDesignSmellsProfile(),
+                createExceptionHandlingProfile(),
                 createFileCountProfile(),
                 createJavadocProfile(),
                 createMartinProfile(),

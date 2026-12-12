@@ -20,6 +20,7 @@ class.dependents	Class	NONE	true	Dependents	Dependents	Dependientes	Dependents	T
 class.dependents-with-tests	Class	NONE	true	Dependents (with tests)	DependentsTests	Dependientes (con tests)	DependentsTests	TypeDependencyCalculator
 class.dit	Class	NONE	false	Depth of Inheritance Tree	DIT	Profundidad del árbol de herencia	DIT	DepthOfInheritanceCalculator
 class.elvis-operators	Class	SUM	false	Elvis Operators	?:	Operadores Elvis	?:	KotlinOnlyClassMeasure
+class.empty-catches	Class	SUM	false	Empty Catch Blocks	EmptyCatch	Bloques catch vacíos	EmptyCatch	CodeSmellClassCalculator
 class.extensions-received	Class	SUM	false	Extensions Received	ExtRecv	Extensiones recibidas	ExtRecv	ExtensionsReceivedCalculator
 class.global-scope-uses	Class	SUM	false	GlobalScope Uses	GlobalScope	Usos de GlobalScope	GlobalScope	KotlinOnlyClassMeasure
 class.halstead-bugs	Class	NONE	false	Halstead Bugs	HalBugs	Errores de Halstead	HalBugs	HalsteadClassCalculator
@@ -38,9 +39,12 @@ class.lcom	Class	NONE	false	Lack of Cohesion of Methods	LCOM	Falta de cohesión 
 class.lcom-hs	Class	NONE	false	Lack of Cohesion of Methods (Henderson-Sellers)	LCOM-HS	Falta de cohesión de los métodos (Henderson-Sellers)	LCOM-HS	AttributeCohesionClassCalculator
 class.level-order	Class	NONE	true	Level Order	LvlOrd	Orden de nivel	LvlOrd	TypeDependencyCalculator
 class.loc	Class	SUM	false	Lines of Code	LOC	Líneas de código	LOC	LinesOfCodeTypeCalculator
+class.log-only-catches	Class	SUM	false	Log-Only Catch Blocks	LogCatch	Bloques catch que solo registran	LogCatch	CodeSmellClassCalculator
 class.mi-avg	Class	AVERAGE	false	Average Maintainability Index	MIavg	Índice de mantenibilidad medio	MIavg	MaintainabilityIndexClassCalculator
 class.mi-min	Class	NONE	false	Minimum Maintainability Index	MImin	Índice de mantenibilidad mínimo	MImin	MaintainabilityIndexClassCalculator
 class.mpc	Class	NONE	false	Message Passing Coupling	MPC	Acoplamiento por paso de mensajes	MPC	MessagePassingCouplingClassCalculator
+class.mutable-field-ratio	Class	RATIO	false	Mutable Field Ratio	MutFields	Proporción de campos mutables	MutFields	MutableFieldRatioClassCalculator
+class.mutable-static-fields	Class	SUM	false	Mutable Static Fields	MutStatics	Campos estáticos mutables	MutStatics	MutableStaticFieldsCalculator
 class.naac	Class	SUM	false	Attributes Added	NAAC	Atributos añadidos	NAAC	NumAttributesAddedCalculator
 class.naic	Class	SUM	false	Attributes Inherited	NAIC	Atributos heredados	NAIC	NumAttributesInheritedCalculator
 class.ncloc	Class	SUM	false	Source Lines of Code	NCLOC	Líneas de código fuente	NCLOC	SourceLinesOfCodeTypeCalculator
@@ -58,6 +62,7 @@ class.osavg	Class	AVERAGE	false	Average Method Size	OSavg	Tamaño medio de los m
 class.osmax	Class	NONE	false	Maximum Method Size	OSmax	Tamaño máximo de los métodos	OSmax	MaximumOperationSizeCalculator
 class.package-dependencies	Class	NONE	true	Package Dependencies	PkgDeps	Dependencias de paquetes	PkgDeps	TypeDependencyCalculator
 class.queries	Class	SUM	false	Queries	Queries	Consultas	Queries	NumQueriesClassCalculator
+class.rethrows-without-cause	Class	SUM	false	Rethrows Without Cause	LostCause	Relanzamientos sin causa	LostCause	CodeSmellClassCalculator
 class.rfc	Class	NONE	false	Response for Class	RFC	Respuesta de la clase	RFC	ResponseForClassCalculator
 class.run-blocking-calls	Class	SUM	false	Production runBlocking Calls	runBlocking	Llamadas a runBlocking en producción	runBlocking	KotlinOnlyClassMeasure
 class.safe-calls	Class	SUM	false	Safe Calls	?.	Llamadas seguras	?.	KotlinOnlyClassMeasure
@@ -72,6 +77,7 @@ class.transitive-dependencies	Class	NONE	true	Transitive Dependencies	TransDeps	
 class.transitive-dependents	Class	NONE	true	Transitive Dependents	TransDependents	Dependientes transitivos	TransDependents	TypeDependencyCalculator
 class.transitive-dependents-with-tests	Class	NONE	true	Transitive Dependents (with tests)	TransDependentsTests	Dependientes transitivos (con tests)	TransDependentsTests	TypeDependencyCalculator
 class.true-comment-ratio	Class	RATIO	false	True Comment Ratio	TrueCmtRatio	Proporción real de comentarios	TrueCmtRatio	TrueCommentRatioTypeCalculator
+class.type-dispatch	Class	SUM	false	Manual Type Dispatch	TypeDisp	Despacho manual por tipo	TypeDisp	CodeSmellClassCalculator
 class.type-parameters	Class	NONE	false	Type Parameters	TypeParams	Parámetros de tipo	TypeParams	NumTypeParametersTypeCalculator
 class.wmc	Class	SUM	false	Weighted Method Complexity	WMC	Complejidad ponderada de los métodos	WMC	WeightedMethodComplexityCalculator
 class.woc	Class	RATIO	false	Weight of Class	WOC	Peso de la clase	WOC	WeightOfClassCalculator
@@ -124,6 +130,7 @@ method.conditional-nesting-depth	Method	NONE	false	Conditional Nesting Depth	Con
 method.control-density	Method	RATIO	false	Control Density	CtrlDens	Densidad de control	CtrlDens	ControlDensityCalculator
 method.control-statements	Method	SUM	false	Control Statements	CtrlStmts	Sentencias de control	CtrlStmts	NumControlStatementsCalculator
 method.elvis-operators	Method	SUM	false	Elvis Operators	?:	Operadores Elvis	?:	KotlinOnlyMethodMeasure
+method.empty-catches	Method	SUM	false	Empty Catch Blocks	EmptyCatch	Bloques catch vacíos	EmptyCatch	CodeSmellMethodCalculator
 method.ev	Method	SUM	false	Essential Cyclomatic Complexity	ev(G)	Complejidad ciclomática esencial	ev(G)	EssentialCyclomaticComplexityCalculator
 method.exceptions-caught	Method	NONE	false	Exceptions Caught	ExcCaught	Excepciones capturadas	ExcCaught	NumExceptionsCaughtCalculator
 method.exceptions-thrown	Method	NONE	false	Exceptions Thrown	ExcThrown	Excepciones lanzadas	ExcThrown	NumExceptionsThrownCalculator
@@ -144,6 +151,7 @@ method.laa	Method	RATIO	false	Locality of Attribute Accesses	LAA	Localidad de lo
 method.lambda-depth	Method	NONE	false	Lambda Nesting Depth	LambdaDepth	Profundidad de anidamiento de lambdas	LambdaDepth	KotlinOnlyMethodMeasure
 method.lambdas	Method	SUM	false	Lambdas	Lambdas	Lambdas	Lambdas	KotlinOnlyMethodMeasure
 method.loc	Method	SUM	false	Lines of Code	LOC	Líneas de código	LOC	LinesOfCodeMethodCalculator
+method.log-only-catches	Method	SUM	false	Log-Only Catch Blocks	LogCatch	Bloques catch que solo registran	LogCatch	CodeSmellMethodCalculator
 method.loop-nesting-depth	Method	NONE	false	Loop Nesting Depth	LoopDepth	Profundidad de anidamiento de bucles	LoopDepth	LoopNestingDepthCalculator
 method.loop-statements	Method	SUM	false	Loop Statements	Loops	Sentencias de bucle	Loops	NumLoopsCalculator
 method.method-calls	Method	SUM	false	Method Calls	Calls	Llamadas a métodos	Calls	NumMethodCallsCalculator
@@ -160,6 +168,7 @@ method.parameters	Method	NONE	false	Parameters	Params	Parámetros	Params	NumPara
 method.qcp-correctness	Method	NONE	false	QCP Correctness	QCPcor	Corrección (QCP)	QCPcor	QCPCorrectnessCalculator
 method.qcp-maintainability	Method	NONE	false	QCP Maintainability	QCPmnt	Mantenibilidad (QCP)	QCPmnt	QCPMaintainabilityCalculator
 method.qcp-reliability	Method	NONE	false	QCP Reliability	QCPrel	Fiabilidad (QCP)	QCPrel	QCPReliabilityCalculator
+method.rethrows-without-cause	Method	SUM	false	Rethrows Without Cause	LostCause	Relanzamientos sin causa	LostCause	CodeSmellMethodCalculator
 method.return-points	Method	NONE	false	Return Points	Returns	Puntos de retorno	Returns	NumReturnPointsCalculator
 method.rloc	Method	RATIO	false	Relative Lines of Code	RLOC	Líneas de código relativas	RLOC	RelativeLinesOfCodeCalculator
 method.run-blocking-calls	Method	SUM	false	Production runBlocking Calls	runBlocking	Llamadas a runBlocking en producción	runBlocking	KotlinOnlyMethodMeasure
@@ -172,6 +181,7 @@ method.times-called-test	Method	NONE	false	Times Called (test code)	CalledTest	V
 method.todo-comments	Method	SUM	false	TODO Comments	TODOs	Comentarios TODO	TODOs	TodoCommentCountMethodCalculator
 method.true-comment-ratio	Method	RATIO	false	True Comment Ratio	TrueCmtRatio	Proporción real de comentarios	TrueCmtRatio	TrueCommentRatioMethodCalculator
 method.type-casts	Method	SUM	false	Type Casts	Casts	Conversiones de tipo	Casts	NumTypeCastExpressionsCalculator
+method.type-dispatch	Method	SUM	false	Manual Type Dispatch	TypeDisp	Despacho manual por tipo	TypeDisp	CodeSmellMethodCalculator
 method.type-parameters	Method	NONE	false	Type Parameters	TypeParams	Parámetros de tipo	TypeParams	NumTypeParametersCalculator
 module.abstract-classes	Module	SUM	false	Abstract Classes	AbsCls	Clases abstractas	AbsCls	ClassCountCalculator
 module.annotation-interfaces	Module	SUM	false	Annotation Types	AnnTypes	Tipos de anotación	AnnTypes	ClassCountCalculator
@@ -208,6 +218,7 @@ module.loc	Module	SUM	false	Lines of Code	LOC	Líneas de código	LOC	FileMeasure
 module.loc-product	Module	SUM	false	Lines of Code (product code)	LOCprod	Líneas de código (código de producto)	LOCprod	FileMeasureCalculator
 module.loc-test	Module	SUM	false	Lines of Code (test code)	LOCtest	Líneas de código (código de test)	LOCtest	FileMeasureCalculator
 module.methods	Module	SUM	false	Methods	Methods	Métodos	Methods	MethodCountCalculator
+module.mutable-field-ratio	Module	RATIO	false	Mutable Field Ratio	MutFields	Proporción de campos mutables	MutFields	MutableFieldRatioCalculator
 module.ncloc	Module	SUM	false	Source Lines of Code	NCLOC	Líneas de código fuente	NCLOC	FileMeasureCalculator
 module.ncloc-product	Module	SUM	false	Source Lines of Code (product code)	NCLOCprod	Líneas de código fuente (código de producto)	NCLOCprod	FileMeasureCalculator
 module.ncloc-test	Module	SUM	false	Source Lines of Code (test code)	NCLOCtest	Líneas de código fuente (código de test)	NCLOCtest	FileMeasureCalculator
@@ -299,6 +310,7 @@ package.loc	Package	SUM	false	Lines of Code	LOC	Líneas de código	LOC	FileMeasu
 package.loc-product	Package	SUM	false	Lines of Code (product code)	LOCprod	Líneas de código (código de producto)	LOCprod	FileMeasureCalculator
 package.loc-test	Package	SUM	false	Lines of Code (test code)	LOCtest	Líneas de código (código de test)	LOCtest	FileMeasureCalculator
 package.methods	Package	SUM	false	Methods	Methods	Métodos	Methods	MethodCountCalculator
+package.mutable-field-ratio	Package	RATIO	false	Mutable Field Ratio	MutFields	Proporción de campos mutables	MutFields	MutableFieldRatioCalculator
 package.ncloc	Package	SUM	false	Source Lines of Code	NCLOC	Líneas de código fuente	NCLOC	FileMeasureCalculator
 package.ncloc-product	Package	SUM	false	Source Lines of Code (product code)	NCLOCprod	Líneas de código fuente (código de producto)	NCLOCprod	FileMeasureCalculator
 package.ncloc-test	Package	SUM	false	Source Lines of Code (test code)	NCLOCtest	Líneas de código fuente (código de test)	NCLOCtest	FileMeasureCalculator
@@ -355,6 +367,7 @@ project.methods	Project	SUM	false	Methods	Methods	Métodos	Methods	MethodCountCa
 project.mhf	Project	RATIO	false	Method Hiding Factor	MHF	Factor de ocultación de métodos	MHF	MethodHidingFactorProjectCalculator
 project.mif	Project	RATIO	false	Method Inheritance Factor	MIF	Factor de herencia de métodos	MIF	MethodInheritanceFactorProjectCalculator
 project.modules	Project	SUM	false	Modules	Modules	Módulos	Modules	NumModulesInProjectCalculator
+project.mutable-field-ratio	Project	RATIO	false	Mutable Field Ratio	MutFields	Proporción de campos mutables	MutFields	MutableFieldRatioCalculator
 project.ncloc	Project	SUM	false	Source Lines of Code	NCLOC	Líneas de código fuente	NCLOC	FileMeasureCalculator
 project.ncloc-product	Project	SUM	false	Source Lines of Code (product code)	NCLOCprod	Líneas de código fuente (código de producto)	NCLOCprod	FileMeasureCalculator
 project.ncloc-test	Project	SUM	false	Source Lines of Code (test code)	NCLOCtest	Líneas de código fuente (código de test)	NCLOCtest	FileMeasureCalculator

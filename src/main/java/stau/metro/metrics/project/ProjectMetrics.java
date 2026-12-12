@@ -18,6 +18,7 @@ import stau.metro.metrics.aggregate.JavadocLinesCalculator;
 import stau.metro.metrics.aggregate.JavadocTarget;
 import stau.metro.metrics.aggregate.MaximumCognitiveComplexityCalculator;
 import stau.metro.metrics.aggregate.MethodCountCalculator;
+import stau.metro.metrics.aggregate.MutableFieldRatioCalculator;
 import stau.metro.metrics.aggregate.PercentJavadocedCalculator;
 import stau.metro.metrics.aggregate.Rows;
 import stau.metro.metrics.aggregate.TestAssertCountCalculator;
@@ -131,6 +132,9 @@ public final class ProjectMetrics {
     public static final MetricDefinition METHOD_INHERITANCE_FACTOR =
             define("project.mif", RATIO, MethodInheritanceFactorProjectCalculator::new);
 
+    public static final MetricDefinition MUTABLE_FIELD_RATIO =
+            define("project.mutable-field-ratio", RATIO, MutableFieldRatioCalculator::new);
+
     public static final MetricDefinition NUM_ABSTRACT_CLASSES =
             define("project.abstract-classes", SUM, m -> new ClassCountCalculator(m, ClassKinds.ABSTRACT));
 
@@ -220,7 +224,8 @@ public final class ProjectMetrics {
     public static final List<MetricDefinition> JAVA = List.of(
             ATTRIBUTE_HIDING_FACTOR, ATTRIBUTE_INHERITANCE_FACTOR, AVERAGE_COGNITIVE_COMPLEXITY,
             AVERAGE_CYCLOMATIC_COMPLEXITY, COUPLING_FACTOR, JAVADOC_LINES_OF_CODE, LINES_OF_JAVA,
-            MAXIMUM_COGNITIVE_COMPLEXITY, METHOD_HIDING_FACTOR, METHOD_INHERITANCE_FACTOR, NUM_ABSTRACT_CLASSES, NUM_ANNOTATION_CLASSES, NUM_CLASSES, NUM_CONCRETE_CLASSES, NUM_ENUM_CLASSES,
+            MAXIMUM_COGNITIVE_COMPLEXITY, METHOD_HIDING_FACTOR, METHOD_INHERITANCE_FACTOR, MUTABLE_FIELD_RATIO,
+            NUM_ABSTRACT_CLASSES, NUM_ANNOTATION_CLASSES, NUM_CLASSES, NUM_CONCRETE_CLASSES, NUM_ENUM_CLASSES,
             NUM_INTERFACES, NUM_JAVA_FILES, NUM_LEAF_CLASSES, NUM_METHODS, NUM_PACKAGES, NUM_PRODUCT_CLASSES,
             NUM_ROOT_CLASSES, NUM_TEST_ASSERTS, NUM_TEST_CASES, NUM_TEST_CLASSES, NUM_TEST_METHODS,
             NUM_TOP_LEVEL_CLASSES, NUM_TOP_LEVEL_INTERFACES, PERCENT_CLASSES_JAVADOCED, PERCENT_FIELDS_JAVADOCED,

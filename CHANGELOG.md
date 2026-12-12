@@ -87,6 +87,13 @@
   summary of a GitHub Actions job or post on the pull request: the global line of the Summary, the failing values
   worst first with their file and line, new and worsened ones apart with `--baseline`, the accepted ones counted, and
   whether the run measured only the changed files. The summary is in English whatever the language of the IDE.
+- Design metrics for Java and Kotlin. Manual type dispatch counts the `instanceof` and `is` tests and the type patterns
+  of `switch` and `when`, leaving out those over a sealed hierarchy of the project and those in `equals`. Mutable field
+  ratio gives the share of instance fields that are not `final` (`var` in Kotlin) of a class, package, module and the
+  project, and Mutable static fields counts the static fields that are not `final`. The **Design smells** profile
+  gains them. Empty catch blocks, Log-only catch blocks and Rethrows without cause count the `catch` blocks that
+  swallow an exception and the exceptions thrown from a `catch` that lose the one caught, for methods and classes, in
+  a new prebuilt profile, **Exception handling** (`exception-handling`, also for `--profile` in the CI command).
 
 ### Fixed
 

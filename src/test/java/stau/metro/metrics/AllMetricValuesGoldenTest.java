@@ -345,6 +345,39 @@ public class AllMetricValuesGoldenTest extends LightJavaCodeInsightFixtureTestCa
                 fun Reader.size(): Int = 1
                 fun Source?.name(): String = "source"
                 """);
+        // the design smells, in a package of their own that uses nothing of the rest: a type test, a mutable static
+        // field, an empty catch, one that only logs and a rethrow that loses the cause
+        VfsTestUtil.createFile(src, "com/acme/smells/Smells.java", """
+                package com.acme.smells;
+                public class Smells {
+                    static int calls;
+                    public String handle(Object o) {
+                        try {
+                            return o instanceof String s ? s : String.valueOf(o);
+                        } catch (RuntimeException e) {
+                            throw new IllegalStateException("failed");
+                        }
+                    }
+                    public void quiet(Runnable r) {
+                        try { r.run(); } catch (RuntimeException e) { }
+                        try { r.run(); } catch (IllegalStateException e) { e.printStackTrace(); }
+                    }
+                }
+                """);
+        // and their Kotlin twins, in a class whose <init> row (the class itself) has counts other than the class row
+        VfsTestUtil.createFile(src, "com/acme/smells/Guard.kt", """
+                package com.acme.smells
+                class Guard(val limit: Int) {
+                    var hits = 0
+                    init { try { check(limit) } catch (e: IllegalArgumentException) { } }
+                    fun check(value: Int) { }
+                    fun accept(o: Any): Boolean {
+                        try { check(hits) } catch (e: IllegalStateException) { throw IllegalArgumentException("no") }
+                        return o is String
+                    }
+                    companion object { var created = 0 }
+                }
+                """);
         VfsTestUtil.createFile(src, "com/acme/tree/Stump.java", """
                 package com.acme.tree;
                 public class Stump extends Branch { public Stump() { super(0); } @Override public int size() { return 0; } }

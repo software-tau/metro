@@ -102,6 +102,13 @@ public interface LanguageSupport {
         return null;
     }
 
+    /// For a class that Java sees of a source file of this language: whether it is declared `sealed`, which its Java
+    /// view may not show (a Kotlin `sealed` class or interface); `null` (the default) for a class of any other
+    /// language.
+    default @Nullable Boolean isSealed(@NotNull PsiClass aClass) {
+        return null;
+    }
+
     /// The attributes of a class of this language that Java sees, each as the member that carries its visibility:
     /// its getter, or its field if it has no getter; `null` (the default) for a class of any other language.
     default @Nullable List<PsiMember> attributes(@NotNull PsiClass aClass) {

@@ -19,6 +19,7 @@ import stau.metro.metrics.aggregate.JavadocLinesCalculator;
 import stau.metro.metrics.aggregate.JavadocTarget;
 import stau.metro.metrics.aggregate.MaximumCognitiveComplexityCalculator;
 import stau.metro.metrics.aggregate.MethodCountCalculator;
+import stau.metro.metrics.aggregate.MutableFieldRatioCalculator;
 import stau.metro.metrics.aggregate.PercentJavadocedCalculator;
 import stau.metro.metrics.aggregate.Rows;
 import stau.metro.metrics.aggregate.TestAssertCountCalculator;
@@ -116,6 +117,9 @@ public final class ModuleMetrics {
     public static final MetricDefinition LINES_OF_JAVA =
             define("module.java-lines", SUM, m -> new FileMeasureCalculator(m, FileMeasure.LINES,
                             FileMeasureCalculator.ofType(JavaFileType.INSTANCE)));
+
+    public static final MetricDefinition MUTABLE_FIELD_RATIO =
+            define("module.mutable-field-ratio", RATIO, MutableFieldRatioCalculator::new);
 
     public static final MetricDefinition NUM_ABSTRACT_CLASSES =
             define("module.abstract-classes", SUM, m -> new ClassCountCalculator(m, ClassKinds.ABSTRACT));
@@ -232,7 +236,7 @@ public final class ModuleMetrics {
     public static final List<MetricDefinition> JAVA = List.of(
             AVERAGE_COGNITIVE_COMPLEXITY, AVERAGE_CYCLOMATIC_COMPLEXITY, ENCAPSULATION_RATIO, EXPORTED_PACKAGES,
             EXPORTED_PACKAGES_RATIO, JAVADOC_LINES_OF_CODE, LINES_OF_JAVA, MAXIMUM_COGNITIVE_COMPLEXITY,
-            NUM_ABSTRACT_CLASSES, NUM_ANNOTATION_CLASSES, NUM_CLASSES, NUM_CONCRETE_CLASSES, NUM_ENUM_CLASSES,
+            MUTABLE_FIELD_RATIO, NUM_ABSTRACT_CLASSES, NUM_ANNOTATION_CLASSES, NUM_CLASSES, NUM_CONCRETE_CLASSES, NUM_ENUM_CLASSES,
             NUM_INTERFACES, NUM_JAVA_FILES, NUM_LEAF_CLASSES, NUM_METHODS, NUM_PRODUCT_CLASSES, NUM_ROOT_CLASSES,
             NUM_TEST_ASSERTS, NUM_TEST_CASES, NUM_TEST_CLASSES, NUM_TEST_METHODS, NUM_TOP_LEVEL_CLASSES,
             NUM_TOP_LEVEL_INTERFACES, OPEN_MODULE, OPENED_PACKAGES, PERCENT_CLASSES_JAVADOCED,

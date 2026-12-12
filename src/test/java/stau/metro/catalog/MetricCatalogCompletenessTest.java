@@ -64,7 +64,13 @@ public class MetricCatalogCompletenessTest extends BasePlatformTestCase {
             Map.entry("method.run-blocking-calls", Thresholds.warnOnly(0)),
             Map.entry("class.run-blocking-calls", Thresholds.warnOnly(0)),
             Map.entry("method.async-without-await", Thresholds.warnOnly(0)),
-            Map.entry("class.async-without-await", Thresholds.warnOnly(0)));
+            Map.entry("class.async-without-await", Thresholds.warnOnly(0)),
+            // design smells: three type tests make a manual dispatch; static analysers report every empty catch,
+            // lost cause and mutable static field
+            Map.entry("method.type-dispatch", Thresholds.warnOnly(2)),
+            Map.entry("method.empty-catches", Thresholds.warnOnly(0)),
+            Map.entry("method.rethrows-without-cause", Thresholds.warnOnly(0)),
+            Map.entry("class.mutable-static-fields", Thresholds.warnOnly(0)));
 
     private static final Set<String> ESSENTIAL_METRICS = Set.of(
             "method.ncloc", "method.cc", "method.cognitive-complexity", "class.wmc",

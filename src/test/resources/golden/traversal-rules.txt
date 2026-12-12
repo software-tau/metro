@@ -196,6 +196,16 @@ Class	class.dit	tr.Locals	0.0	1.0
 Class	class.dit	tr.Locals.Level1	0.0	1.0
 Class	class.dit	tr.Locals.Level1.Level2	0.0	1.0
 Class	class.dit	tr.Pair	0.0	1.0
+Class	class.empty-catches	tr.Base	0.0	1.0
+Class	class.empty-catches	tr.Fields	0.0	1.0
+Class	class.empty-catches	tr.Impl	0.0	1.0
+Class	class.empty-catches	tr.ImplTest	0.0	1.0
+Class	class.empty-catches	tr.Locals	0.0	1.0
+Class	class.empty-catches	tr.Locals.Level1	0.0	1.0
+Class	class.empty-catches	tr.Locals.Level1.Level2	0.0	1.0
+Class	class.empty-catches	tr.Op	0.0	1.0
+Class	class.empty-catches	tr.Pair	0.0	1.0
+Class	class.empty-catches	tr.Point	0.0	1.0
 Class	class.extensions-received	tr.Base	0.0	1.0
 Class	class.extensions-received	tr.Fields	0.0	1.0
 Class	class.extensions-received	tr.Impl	0.0	1.0
@@ -350,6 +360,16 @@ Class	class.loc	tr.Locals.Level1.Level2	7.0	1.0
 Class	class.loc	tr.Op	19.0	1.0
 Class	class.loc	tr.Pair	9.0	1.0
 Class	class.loc	tr.Point	8.0	1.0
+Class	class.log-only-catches	tr.Base	0.0	1.0
+Class	class.log-only-catches	tr.Fields	0.0	1.0
+Class	class.log-only-catches	tr.Impl	0.0	1.0
+Class	class.log-only-catches	tr.ImplTest	0.0	1.0
+Class	class.log-only-catches	tr.Locals	0.0	1.0
+Class	class.log-only-catches	tr.Locals.Level1	0.0	1.0
+Class	class.log-only-catches	tr.Locals.Level1.Level2	0.0	1.0
+Class	class.log-only-catches	tr.Op	0.0	1.0
+Class	class.log-only-catches	tr.Pair	0.0	1.0
+Class	class.log-only-catches	tr.Point	0.0	1.0
 Class	class.mi-avg	tr.Base	85.84296454242453	1.0
 Class	class.mi-avg	tr.Fields	73.42850197645537	1.0
 Class	class.mi-avg	tr.Impl	282.8285919282297	3.0
@@ -380,6 +400,21 @@ Class	class.mpc	tr.Locals.Level1.Level2	0.0	1.0
 Class	class.mpc	tr.Op	0.0	1.0
 Class	class.mpc	tr.Pair	2.0	1.0
 Class	class.mpc	tr.Point	1.0	1.0
+Class	class.mutable-field-ratio	tr.Fields	0.0	2.0
+Class	class.mutable-field-ratio	tr.Locals.Level1	1.0	1.0
+Class	class.mutable-field-ratio	tr.Locals.Level1.Level2	1.0	1.0
+Class	class.mutable-field-ratio	tr.Pair	2.0	2.0
+Class	class.mutable-field-ratio	tr.Point	0.0	2.0
+Class	class.mutable-static-fields	tr.Base	0.0	1.0
+Class	class.mutable-static-fields	tr.Fields	1.0	1.0
+Class	class.mutable-static-fields	tr.Impl	0.0	1.0
+Class	class.mutable-static-fields	tr.ImplTest	0.0	1.0
+Class	class.mutable-static-fields	tr.Locals	0.0	1.0
+Class	class.mutable-static-fields	tr.Locals.Level1	0.0	1.0
+Class	class.mutable-static-fields	tr.Locals.Level1.Level2	0.0	1.0
+Class	class.mutable-static-fields	tr.Op	0.0	1.0
+Class	class.mutable-static-fields	tr.Pair	0.0	1.0
+Class	class.mutable-static-fields	tr.Point	0.0	1.0
 Class	class.naac	tr.Base	0.0	1.0
 Class	class.naac	tr.Fields	3.0	1.0
 Class	class.naac	tr.Impl	0.0	1.0
@@ -529,6 +564,16 @@ Class	class.queries	tr.Locals.Level1.Level2	1.0	1.0
 Class	class.queries	tr.Op	3.0	1.0
 Class	class.queries	tr.Pair	2.0	1.0
 Class	class.queries	tr.Point	1.0	1.0
+Class	class.rethrows-without-cause	tr.Base	0.0	1.0
+Class	class.rethrows-without-cause	tr.Fields	0.0	1.0
+Class	class.rethrows-without-cause	tr.Impl	0.0	1.0
+Class	class.rethrows-without-cause	tr.ImplTest	0.0	1.0
+Class	class.rethrows-without-cause	tr.Locals	0.0	1.0
+Class	class.rethrows-without-cause	tr.Locals.Level1	0.0	1.0
+Class	class.rethrows-without-cause	tr.Locals.Level1.Level2	0.0	1.0
+Class	class.rethrows-without-cause	tr.Op	0.0	1.0
+Class	class.rethrows-without-cause	tr.Pair	0.0	1.0
+Class	class.rethrows-without-cause	tr.Point	0.0	1.0
 Class	class.rfc	tr.Base	3.0	1.0
 Class	class.rfc	tr.Fields	1.0	1.0
 Class	class.rfc	tr.Impl	4.0	1.0
@@ -630,6 +675,16 @@ Class	class.true-comment-ratio	tr.Locals.Level1.Level2	3.0	4.0
 Class	class.true-comment-ratio	tr.Op	3.0	16.0
 Class	class.true-comment-ratio	tr.Pair	0.0	9.0
 Class	class.true-comment-ratio	tr.Point	2.0	6.0
+Class	class.type-dispatch	tr.Base	0.0	1.0
+Class	class.type-dispatch	tr.Fields	0.0	1.0
+Class	class.type-dispatch	tr.Impl	0.0	1.0
+Class	class.type-dispatch	tr.ImplTest	0.0	1.0
+Class	class.type-dispatch	tr.Locals	0.0	1.0
+Class	class.type-dispatch	tr.Locals.Level1	0.0	1.0
+Class	class.type-dispatch	tr.Locals.Level1.Level2	0.0	1.0
+Class	class.type-dispatch	tr.Op	0.0	1.0
+Class	class.type-dispatch	tr.Pair	0.0	1.0
+Class	class.type-dispatch	tr.Point	0.0	1.0
 Class	class.type-parameters	tr.Base	0.0	1.0
 Class	class.type-parameters	tr.Fields	0.0	1.0
 Class	class.type-parameters	tr.Impl	0.0	1.0
@@ -1036,6 +1091,33 @@ Method	method.control-statements	tr.Point.norm()	0.0	1.0
 Method	method.control-statements	tr.Shape.half()	0.0	1.0
 Method	method.control-statements	tr.Shape.helper(double)	0.0	1.0
 Method	method.control-statements	tr.Shape.unit()	0.0	1.0
+Method	method.empty-catches	tr.Base.describe()	0.0	1.0
+Method	method.empty-catches	tr.Fields$1.run()	0.0	1.0
+Method	method.empty-catches	tr.Fields$1.total()	0.0	1.0
+Method	method.empty-catches	tr.Fields$2.run()	0.0	1.0
+Method	method.empty-catches	tr.Fields$3.run()	0.0	1.0
+Method	method.empty-catches	tr.Fields$4.run()	0.0	1.0
+Method	method.empty-catches	tr.Fields.use()	0.0	1.0
+Method	method.empty-catches	tr.Impl.describe()	0.0	1.0
+Method	method.empty-catches	tr.Impl.label()	0.0	1.0
+Method	method.empty-catches	tr.Impl.size()	0.0	1.0
+Method	method.empty-catches	tr.ImplTest.assertEquals(String, String)	0.0	1.0
+Method	method.empty-catches	tr.ImplTest.describes()	0.0	1.0
+Method	method.empty-catches	tr.Locals.Level1.Level2.twice()	0.0	1.0
+Method	method.empty-catches	tr.Locals.Level1.get()	0.0	1.0
+Method	method.empty-catches	tr.Locals.run(int)	0.0	1.0
+Method	method.empty-catches	tr.Op$1.apply(int, int)	0.0	1.0
+Method	method.empty-catches	tr.Op$2.apply(int, int)	0.0	1.0
+Method	method.empty-catches	tr.Op$2.neutral()	0.0	1.0
+Method	method.empty-catches	tr.Op.neutral()	0.0	1.0
+Method	method.empty-catches	tr.Op.of(char)	0.0	1.0
+Method	method.empty-catches	tr.Pair.first()	0.0	1.0
+Method	method.empty-catches	tr.Pair.pick(List<R>, int)	0.0	1.0
+Method	method.empty-catches	tr.Point.Point(int, int)	0.0	1.0
+Method	method.empty-catches	tr.Point.norm()	0.0	1.0
+Method	method.empty-catches	tr.Shape.half()	0.0	1.0
+Method	method.empty-catches	tr.Shape.helper(double)	0.0	1.0
+Method	method.empty-catches	tr.Shape.unit()	0.0	1.0
 Method	method.ev	tr.Base.describe()	1.0	1.0
 Method	method.ev	tr.Fields$1.run()	1.0	1.0
 Method	method.ev	tr.Fields$1.total()	1.0	1.0
@@ -1483,6 +1565,33 @@ Method	method.loc	tr.Shape.size()	1.0	1.0
 Method	method.loc	tr.Shape.unit()	1.0	1.0
 Method	method.loc	tr.Tag.level()	1.0	1.0
 Method	method.loc	tr.Tag.name()	1.0	1.0
+Method	method.log-only-catches	tr.Base.describe()	0.0	1.0
+Method	method.log-only-catches	tr.Fields$1.run()	0.0	1.0
+Method	method.log-only-catches	tr.Fields$1.total()	0.0	1.0
+Method	method.log-only-catches	tr.Fields$2.run()	0.0	1.0
+Method	method.log-only-catches	tr.Fields$3.run()	0.0	1.0
+Method	method.log-only-catches	tr.Fields$4.run()	0.0	1.0
+Method	method.log-only-catches	tr.Fields.use()	0.0	1.0
+Method	method.log-only-catches	tr.Impl.describe()	0.0	1.0
+Method	method.log-only-catches	tr.Impl.label()	0.0	1.0
+Method	method.log-only-catches	tr.Impl.size()	0.0	1.0
+Method	method.log-only-catches	tr.ImplTest.assertEquals(String, String)	0.0	1.0
+Method	method.log-only-catches	tr.ImplTest.describes()	0.0	1.0
+Method	method.log-only-catches	tr.Locals.Level1.Level2.twice()	0.0	1.0
+Method	method.log-only-catches	tr.Locals.Level1.get()	0.0	1.0
+Method	method.log-only-catches	tr.Locals.run(int)	0.0	1.0
+Method	method.log-only-catches	tr.Op$1.apply(int, int)	0.0	1.0
+Method	method.log-only-catches	tr.Op$2.apply(int, int)	0.0	1.0
+Method	method.log-only-catches	tr.Op$2.neutral()	0.0	1.0
+Method	method.log-only-catches	tr.Op.neutral()	0.0	1.0
+Method	method.log-only-catches	tr.Op.of(char)	0.0	1.0
+Method	method.log-only-catches	tr.Pair.first()	0.0	1.0
+Method	method.log-only-catches	tr.Pair.pick(List<R>, int)	0.0	1.0
+Method	method.log-only-catches	tr.Point.Point(int, int)	0.0	1.0
+Method	method.log-only-catches	tr.Point.norm()	0.0	1.0
+Method	method.log-only-catches	tr.Shape.half()	0.0	1.0
+Method	method.log-only-catches	tr.Shape.helper(double)	0.0	1.0
+Method	method.log-only-catches	tr.Shape.unit()	0.0	1.0
 Method	method.loop-nesting-depth	tr.Base.describe()	0.0	1.0
 Method	method.loop-nesting-depth	tr.Fields$1.run()	1.0	1.0
 Method	method.loop-nesting-depth	tr.Fields$1.total()	0.0	1.0
@@ -1863,6 +1972,33 @@ Method	method.qcp-reliability	tr.Point.norm()	13.0	1.0
 Method	method.qcp-reliability	tr.Shape.half()	9.0	1.0
 Method	method.qcp-reliability	tr.Shape.helper(double)	11.0	1.0
 Method	method.qcp-reliability	tr.Shape.unit()	7.0	1.0
+Method	method.rethrows-without-cause	tr.Base.describe()	0.0	1.0
+Method	method.rethrows-without-cause	tr.Fields$1.run()	0.0	1.0
+Method	method.rethrows-without-cause	tr.Fields$1.total()	0.0	1.0
+Method	method.rethrows-without-cause	tr.Fields$2.run()	0.0	1.0
+Method	method.rethrows-without-cause	tr.Fields$3.run()	0.0	1.0
+Method	method.rethrows-without-cause	tr.Fields$4.run()	0.0	1.0
+Method	method.rethrows-without-cause	tr.Fields.use()	0.0	1.0
+Method	method.rethrows-without-cause	tr.Impl.describe()	0.0	1.0
+Method	method.rethrows-without-cause	tr.Impl.label()	0.0	1.0
+Method	method.rethrows-without-cause	tr.Impl.size()	0.0	1.0
+Method	method.rethrows-without-cause	tr.ImplTest.assertEquals(String, String)	0.0	1.0
+Method	method.rethrows-without-cause	tr.ImplTest.describes()	0.0	1.0
+Method	method.rethrows-without-cause	tr.Locals.Level1.Level2.twice()	0.0	1.0
+Method	method.rethrows-without-cause	tr.Locals.Level1.get()	0.0	1.0
+Method	method.rethrows-without-cause	tr.Locals.run(int)	0.0	1.0
+Method	method.rethrows-without-cause	tr.Op$1.apply(int, int)	0.0	1.0
+Method	method.rethrows-without-cause	tr.Op$2.apply(int, int)	0.0	1.0
+Method	method.rethrows-without-cause	tr.Op$2.neutral()	0.0	1.0
+Method	method.rethrows-without-cause	tr.Op.neutral()	0.0	1.0
+Method	method.rethrows-without-cause	tr.Op.of(char)	0.0	1.0
+Method	method.rethrows-without-cause	tr.Pair.first()	0.0	1.0
+Method	method.rethrows-without-cause	tr.Pair.pick(List<R>, int)	0.0	1.0
+Method	method.rethrows-without-cause	tr.Point.Point(int, int)	0.0	1.0
+Method	method.rethrows-without-cause	tr.Point.norm()	0.0	1.0
+Method	method.rethrows-without-cause	tr.Shape.half()	0.0	1.0
+Method	method.rethrows-without-cause	tr.Shape.helper(double)	0.0	1.0
+Method	method.rethrows-without-cause	tr.Shape.unit()	0.0	1.0
 Method	method.return-points	tr.Base.describe()	1.0	1.0
 Method	method.return-points	tr.Fields$1.run()	1.0	1.0
 Method	method.return-points	tr.Fields$1.total()	1.0	1.0
@@ -2154,6 +2290,33 @@ Method	method.type-casts	tr.Point.norm()	0.0	1.0
 Method	method.type-casts	tr.Shape.half()	0.0	1.0
 Method	method.type-casts	tr.Shape.helper(double)	0.0	1.0
 Method	method.type-casts	tr.Shape.unit()	0.0	1.0
+Method	method.type-dispatch	tr.Base.describe()	0.0	1.0
+Method	method.type-dispatch	tr.Fields$1.run()	0.0	1.0
+Method	method.type-dispatch	tr.Fields$1.total()	0.0	1.0
+Method	method.type-dispatch	tr.Fields$2.run()	0.0	1.0
+Method	method.type-dispatch	tr.Fields$3.run()	0.0	1.0
+Method	method.type-dispatch	tr.Fields$4.run()	0.0	1.0
+Method	method.type-dispatch	tr.Fields.use()	0.0	1.0
+Method	method.type-dispatch	tr.Impl.describe()	0.0	1.0
+Method	method.type-dispatch	tr.Impl.label()	0.0	1.0
+Method	method.type-dispatch	tr.Impl.size()	0.0	1.0
+Method	method.type-dispatch	tr.ImplTest.assertEquals(String, String)	0.0	1.0
+Method	method.type-dispatch	tr.ImplTest.describes()	0.0	1.0
+Method	method.type-dispatch	tr.Locals.Level1.Level2.twice()	0.0	1.0
+Method	method.type-dispatch	tr.Locals.Level1.get()	0.0	1.0
+Method	method.type-dispatch	tr.Locals.run(int)	0.0	1.0
+Method	method.type-dispatch	tr.Op$1.apply(int, int)	0.0	1.0
+Method	method.type-dispatch	tr.Op$2.apply(int, int)	0.0	1.0
+Method	method.type-dispatch	tr.Op$2.neutral()	0.0	1.0
+Method	method.type-dispatch	tr.Op.neutral()	0.0	1.0
+Method	method.type-dispatch	tr.Op.of(char)	0.0	1.0
+Method	method.type-dispatch	tr.Pair.first()	0.0	1.0
+Method	method.type-dispatch	tr.Pair.pick(List<R>, int)	0.0	1.0
+Method	method.type-dispatch	tr.Point.Point(int, int)	0.0	1.0
+Method	method.type-dispatch	tr.Point.norm()	0.0	1.0
+Method	method.type-dispatch	tr.Shape.half()	0.0	1.0
+Method	method.type-dispatch	tr.Shape.helper(double)	0.0	1.0
+Method	method.type-dispatch	tr.Shape.unit()	0.0	1.0
 Method	method.type-parameters	tr.Base.describe()	0.0	1.0
 Method	method.type-parameters	tr.Base.label()	0.0	1.0
 Method	method.type-parameters	tr.Base.size()	0.0	1.0
@@ -2219,6 +2382,7 @@ Module	module.loc	light_idea_test_case	162.0	1.0
 Module	module.loc-product	light_idea_test_case	162.0	1.0
 Module	module.loc-test	light_idea_test_case	0.0	1.0
 Module	module.methods	light_idea_test_case	35.0	1.0
+Module	module.mutable-field-ratio	light_idea_test_case	4.0	8.0
 Module	module.ncloc	light_idea_test_case	136.0	1.0
 Module	module.ncloc-product	light_idea_test_case	136.0	1.0
 Module	module.ncloc-test	light_idea_test_case	0.0	1.0
@@ -2438,6 +2602,7 @@ Package	package.loc-test	org.junit.jupiter.api	0.0	1.0
 Package	package.loc-test	tr	0.0	1.0
 Package	package.methods	org.junit.jupiter.api	0.0	1.0
 Package	package.methods	tr	35.0	1.0
+Package	package.mutable-field-ratio	tr	4.0	8.0
 Package	package.ncloc	org.junit.jupiter.api	2.0	1.0
 Package	package.ncloc	tr	134.0	1.0
 Package	package.ncloc-product	org.junit.jupiter.api	2.0	1.0
@@ -2509,6 +2674,7 @@ Project	project.methods	project	35.0	1.0
 Project	project.mhf	project	29.0	351.0
 Project	project.mif	project	0.0	27.0
 Project	project.modules	project	1.0	1.0
+Project	project.mutable-field-ratio	project	4.0	8.0
 Project	project.ncloc	project	136.0	1.0
 Project	project.ncloc-product	project	136.0	1.0
 Project	project.ncloc-test	project	0.0	1.0

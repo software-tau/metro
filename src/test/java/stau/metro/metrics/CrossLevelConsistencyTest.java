@@ -53,7 +53,7 @@ public class CrossLevelConsistencyTest extends LightJavaCodeInsightFixtureTestCa
     // these count every file of a module or project, including those of a resource root, which belong to no package
     private static final Set<String> COUNT_RESOURCE_ROOT_FILES = Set.of("lines-of-code-aggregate",
             "source-lines-of-code-aggregate", "comment-lines-of-code", "comment-ratio", "true-comment-ratio");
-    private static final int EXPECTED_CONCEPTS = 51;
+    private static final int EXPECTED_CONCEPTS = 52;
     private static final LightProjectDescriptor TWO_MODULES = new ExtraModulesDescriptor(LIB);
 
     private final Map<String, Set<String>> packagesByModule = new HashMap<>();

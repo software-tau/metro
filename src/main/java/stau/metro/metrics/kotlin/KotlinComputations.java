@@ -44,6 +44,7 @@ import stau.metro.metrics.dependency.InheritorMap;
 import stau.metro.metrics.dependency.MethodCallMap;
 import stau.metro.metrics.interfaces.InterfaceMetrics;
 import stau.metro.metrics.methods.MethodMetrics;
+import stau.metro.metrics.psi.CodeSmells;
 import stau.metro.metrics.psi.CurrentFileCache;
 import stau.metro.metrics.psi.FileInProgress;
 import stau.metro.metrics.psi.LineCounts;
@@ -323,7 +324,26 @@ final class KotlinComputations {
             Map.entry(ClassMetrics.MINIMUM_MAINTAINABILITY_INDEX.getId(),
                     () -> classComplexityMeasure(FileComplexity::maintainability, Aggregate.MINIMUM)),
             Map.entry(ClassMetrics.MAXIMUM_NPATH_COMPLEXITY.getId(),
-                    () -> classComplexityMeasure(FileComplexity::paths, Aggregate.MAXIMUM)));
+                    () -> classComplexityMeasure(FileComplexity::paths, Aggregate.MAXIMUM)),
+            // type dispatch, catch blocks and mutable fields (KotlinCodeSmells)
+            Map.entry(MethodMetrics.TYPE_DISPATCH.getId(),
+                    () -> KotlinCodeSmells.methodMeasure(CodeSmells::typeDispatch)),
+            Map.entry(ClassMetrics.TYPE_DISPATCH.getId(),
+                    () -> KotlinCodeSmells.classMeasure(CodeSmells::typeDispatch)),
+            Map.entry(MethodMetrics.EMPTY_CATCHES.getId(),
+                    () -> KotlinCodeSmells.methodMeasure(CodeSmells::emptyCatches)),
+            Map.entry(ClassMetrics.EMPTY_CATCHES.getId(),
+                    () -> KotlinCodeSmells.classMeasure(CodeSmells::emptyCatches)),
+            Map.entry(MethodMetrics.LOG_ONLY_CATCHES.getId(),
+                    () -> KotlinCodeSmells.methodMeasure(CodeSmells::logOnlyCatches)),
+            Map.entry(ClassMetrics.LOG_ONLY_CATCHES.getId(),
+                    () -> KotlinCodeSmells.classMeasure(CodeSmells::logOnlyCatches)),
+            Map.entry(MethodMetrics.RETHROWS_WITHOUT_CAUSE.getId(),
+                    () -> KotlinCodeSmells.methodMeasure(CodeSmells::rethrowsWithoutCause)),
+            Map.entry(ClassMetrics.RETHROWS_WITHOUT_CAUSE.getId(),
+                    () -> KotlinCodeSmells.classMeasure(CodeSmells::rethrowsWithoutCause)),
+            Map.entry(ClassMetrics.MUTABLE_FIELD_RATIO.getId(), KotlinCodeSmells::mutableFieldRatioMeasure),
+            Map.entry(ClassMetrics.MUTABLE_STATIC_FIELDS.getId(), KotlinCodeSmells::mutableStaticFieldsMeasure));
 
     /// The metrics of the hierarchy, which have no input of the dependency map but ask `InheritorMap`: the Java
     /// computation applied to the node of each row ([#graphMeasure]).

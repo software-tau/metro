@@ -8,7 +8,8 @@ import stau.metro.profile.MetricsProfileRepository;
 import java.util.Set;
 import java.util.TreeSet;
 
-/// The prebuilt profile `design-smells` (MTR-170): its metrics, enabled, and the `--profile` argument that names it.
+/// The prebuilt profile `design-smells` (MTR-170, MTR-171): its metrics, enabled, and the `--profile` argument that
+/// names it.
 public class DesignSmellsProfileTest extends BasePlatformTestCase {
 
     public void testTheProfileEnablesTheMetricsOfTheDetectionStrategies() {
@@ -21,7 +22,9 @@ public class DesignSmellsProfileTest extends BasePlatformTestCase {
             }
         }
         assertEquals(new TreeSet<>(Set.of("class.atfd", "class.wmc", "class.tcc", "method.atfd", "method.laa",
-                "method.fdp", "method.loc", "method.cc", "method.nbd", "method.noav", "method.cint", "method.cdisp")),
+                "method.fdp", "method.loc", "method.cc", "method.nbd", "method.noav", "method.cint", "method.cdisp",
+                "method.type-dispatch", "class.type-dispatch", "class.mutable-field-ratio",
+                "class.mutable-static-fields")),
                 enabled);
     }
 

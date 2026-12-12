@@ -18,6 +18,7 @@ import stau.metro.metrics.aggregate.JavadocLinesCalculator;
 import stau.metro.metrics.aggregate.JavadocTarget;
 import stau.metro.metrics.aggregate.MaximumCognitiveComplexityCalculator;
 import stau.metro.metrics.aggregate.MethodCountCalculator;
+import stau.metro.metrics.aggregate.MutableFieldRatioCalculator;
 import stau.metro.metrics.aggregate.PercentJavadocedCalculator;
 import stau.metro.metrics.aggregate.Rows;
 import stau.metro.metrics.aggregate.TestAssertCountCalculator;
@@ -117,6 +118,9 @@ public final class PackageMetrics {
     public static final MetricDefinition LINES_OF_TEST_CODE_RECURSIVE =
             define("package-recursive.loc-test", SUM,
                 m -> new FileMeasureCalculator(m, FileMeasure.LINES, TestSources::isTest)).recursive();
+
+    public static final MetricDefinition MUTABLE_FIELD_RATIO =
+            define("package.mutable-field-ratio", RATIO, MutableFieldRatioCalculator::new);
 
     public static final MetricDefinition NUM_ABSTRACT_CLASSES =
             define("package.abstract-classes", SUM, m -> new ClassCountCalculator(m, ClassKinds.ABSTRACT));
@@ -341,8 +345,9 @@ public final class PackageMetrics {
             EFFERENT_COUPLING, ENCAPSULATION_RATIO, INSTABILITY, JAVADOC_LINES_OF_CODE,
             JAVADOC_LINES_OF_CODE_RECURSIVE, LEVEL_ORDER, LINES_OF_CODE, LINES_OF_CODE_RECURSIVE,
             LINES_OF_PRODUCT_CODE, LINES_OF_PRODUCT_CODE_RECURSIVE, LINES_OF_TEST_CODE, LINES_OF_TEST_CODE_RECURSIVE,
-            MAXIMUM_COGNITIVE_COMPLEXITY, NUM_ABSTRACT_CLASSES, NUM_ABSTRACT_CLASSES_RECURSIVE, NUM_ANNOTATION_CLASSES,
-            NUM_ANNOTATION_CLASSES_RECURSIVE, NUM_ANONYMOUS_CLASSES, NUM_CLASSES, NUM_CLASSES_RECURSIVE,
+            MAXIMUM_COGNITIVE_COMPLEXITY, MUTABLE_FIELD_RATIO, NUM_ABSTRACT_CLASSES, NUM_ABSTRACT_CLASSES_RECURSIVE,
+            NUM_ANNOTATION_CLASSES, NUM_ANNOTATION_CLASSES_RECURSIVE, NUM_ANONYMOUS_CLASSES, NUM_CLASSES,
+            NUM_CLASSES_RECURSIVE,
             NUM_CONCRETE_CLASSES, NUM_CONCRETE_CLASSES_RECURSIVE, NUM_CYCLIC_DEPENDENCIES, NUM_DEPENDENCY_PACKAGES,
             NUM_DEPENDENT_PACKAGES, NUM_ENUM_CLASSES, NUM_ENUM_CLASSES_RECURSIVE, NUM_INTERFACES,
             NUM_INTERFACES_RECURSIVE, NUM_LAMBDAS, NUM_LEAF_CLASSES, NUM_LEAF_CLASSES_RECURSIVE, NUM_METHODS,
