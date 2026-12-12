@@ -5,26 +5,36 @@ import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.vfs.VirtualFileManager;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiJavaFile;
 import com.intellij.testFramework.LightProjectDescriptor;
 import com.intellij.testFramework.PsiTestUtil;
 import com.intellij.testFramework.VfsTestUtil;
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase;
 import org.jetbrains.annotations.NotNull;
+import stau.metro.core.ClassMeasure;
 import stau.metro.core.MetricLevel;
+import stau.metro.core.ResultSink;
+import stau.metro.core.RunAccumulator;
+import stau.metro.core.RunContext;
 import stau.metro.export.CSVExporter;
 import stau.metro.export.Exporter;
 import stau.metro.metrics.classes.ClassMetrics;
 import stau.metro.metrics.methods.MethodMetrics;
 import stau.metro.testutil.BackgroundRun;
 import stau.metro.testutil.ExtraModulesDescriptor;
+import stau.metro.testutil.TestMetric;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
+
+import static stau.metro.testutil.LoggedErrors.loggedErrors;
 
 /// Two classes with the same qualified name, in two modules or in two source roots of one module, each get a row of
 /// their own, with a key that names where they are; the other rows keep their plain key.
@@ -158,6 +168,73 @@ public class SameQualifiedNameTest extends LightJavaCodeInsightFixtureTestCase {
         final String csv = out.toString(StandardCharsets.UTF_8);
         assertTrue(csv, csv.contains(appUtil + ",1"));
         assertTrue(csv, csv.contains(libUtil + ",2"));
+    }
+
+    // The values of a class metric whose end fails are dropped; the classes with the same name keep their qualified
+    // keys for the metrics that end after it, even one that records only one of them
+    public void testAMetricThatFailsInEndLeavesTheKeysQualified() {
+        addAppClass("package com.acme; public class Util { }");
+        final PsiClass lib = addClass(libSrc, "package com.acme; public class Util { void b() { } }");
+        final TestMetric measured = new TestMetric("Measured", "Measured", "Measured", MetricLevel.CLASS);
+        measured.computation(() -> (ClassMeasure) (aClass, context, out) -> out.value(1));
+        final TestMetric failsInEnd = new TestMetric("FailsInEnd", "FailsInEnd", "FailsInEnd", MetricLevel.CLASS);
+        failsInEnd.computation(() -> new ClassesInEnd(failsInEnd, aClass -> true, true));
+        final TestMetric withMethods = new TestMetric("WithMethods", "WithMethods", "WithMethods", MetricLevel.CLASS);
+        withMethods.computation(() -> new ClassesInEnd(withMethods, aClass -> aClass.getMethods().length > 0, false));
+        final MetricsRun[] run = new MetricsRun[1];
+
+        final List<String> errors = loggedErrors(() -> run[0] = BackgroundRun.calculate(getProject(),
+                new AnalysisScope(getProject()),
+                BackgroundRun.enabledProfile("p", measured, failsInEnd, withMethods), 60_000));
+
+        assertEquals(errors.toString(), 1, errors.size());
+        final MetricsResult classes = run[0].getResults(MetricLevel.CLASS);
+        final String appUtil = "com.acme.Util [" + APP + "]";
+        final String libUtil = "com.acme.Util [" + LIB + "]";
+        assertEquals(List.of(libUtil, appUtil), List.of(classes.getMeasuredObjects()));
+        assertEquals(1.0, classes.getValueForMetric(withMethods, libUtil));
+        assertNull(classes.getValueForMetric(withMethods, appUtil));
+        assertNull(classes.getValueForMetric(failsInEnd, libUtil));
+        assertSame(lib, element(classes, libUtil));
+    }
+
+    // A class accumulator that, in finish, posts 1 for each class it saw that passes the test, and then throws if
+    // told to
+    private static final class ClassesInEnd implements RunAccumulator {
+
+        private final TestMetric metric;
+        private final Predicate<PsiClass> test;
+        private final boolean fails;
+        private final List<PsiClass> classes = new ArrayList<>();
+
+        ClassesInEnd(TestMetric metric, Predicate<PsiClass> test, boolean fails) {
+            this.metric = metric;
+            this.test = test;
+            this.fails = fails;
+        }
+
+        @Override
+        public void start(@NotNull RunContext context) {
+        }
+
+        @Override
+        public void processFile(@NotNull PsiFile file) {
+            if (file instanceof PsiJavaFile javaFile) {
+                classes.addAll(List.of(javaFile.getClasses()));
+            }
+        }
+
+        @Override
+        public void finish(@NotNull ResultSink sink) {
+            for (PsiClass aClass : classes) {
+                if (test.test(aClass)) {
+                    sink.record(metric, aClass, 1);
+                }
+            }
+            if (fails) {
+                throw new IllegalStateException("probe");
+            }
+        }
     }
 
     private static PsiElement element(MetricsResult results, String key) {

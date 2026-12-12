@@ -33,7 +33,8 @@ import java.util.Optional;
 /// [StagedCount], a [StagedSet], a [CountsByKey]), never in plain fields, so that a step that a write action
 /// interrupts runs again without counting anything twice: [#commit] and [#rollback] commit or drop them all. A
 /// rollback also drops the visitor, which a walk cut in the middle may leave in a bad state (a
-/// `JavaRecursiveElementVisitor` keeps a stack of the references it is in); the next file gets a new one.
+/// `JavaRecursiveElementVisitor` keeps a stack of the references it is in); the next file gets a new one. The run
+/// rolls back after the commit of a file that failed too, so a walk that an exception cut leaves nothing either.
 public abstract class VisitingAccumulator implements RunAccumulator {
 
     protected final Metric metric;

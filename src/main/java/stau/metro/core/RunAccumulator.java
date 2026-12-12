@@ -29,7 +29,9 @@ public non-sealed interface RunAccumulator extends MetricComputation {
 
     /// Drops what [#start] or [#processFile] changed since the last [#commit]: that step was interrupted, and the run
     /// is about to run it again (or the next step, if the write action removed the file). Called in the read action of
-    /// that step, before it. Nothing by default.
+    /// that step, before it. Also called right after the commit of a step that threw: it then drops nothing of the
+    /// state, which keeps what the step did before it failed, only what an accumulator keeps for a walk that the
+    /// failure may have cut. Nothing by default.
     default void rollback() {
     }
 }

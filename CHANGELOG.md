@@ -47,6 +47,9 @@
 - In Kotlin, the editor hints no longer show on a class the values of the method metrics (`v(G)`, `CogC`...) of its
   initialization when the class metrics are off, and the problem of the **Stau Metro: threshold exceeded** inspection
   for that initialization says that it is the initialization of the class that goes beyond the threshold.
+- When a metric failed at the end of a calculation, a class or method with the same name in two modules or source
+  roots could get, from the metrics that ended after it, a third row named without its module or source root, as
+  `com.acme.Util` next to `com.acme.Util [app]` and `com.acme.Util [lib]`.
 
 ## [0.1.4] - 2026-12-11
 

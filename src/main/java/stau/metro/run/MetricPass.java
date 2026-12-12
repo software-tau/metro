@@ -33,8 +33,8 @@ import java.util.function.Consumer;
 ///
 /// **Steps that run again.** `MetricsRunner` makes `begin`, each `processFile` and `end` a step that a write action may
 /// interrupt and run again: once a step has completed it calls [#commit], and before it runs an interrupted step
-/// again, [#rollback]. The pass does not hold back the values a step reports: the runner gives [#begin] a sink that keeps them
-/// until the step completes.
+/// again, [#rollback]; a step that failed is committed and then rolled back. The pass does not hold back the values a
+/// step reports: the runner gives [#begin] a sink that keeps them until the step completes.
 ///
 /// The pass does not isolate failures: an exception of the computation (or of the computation of a declared input)
 /// reaches the caller unchanged. `MetricsRunner` isolates each call, so that a failure drops only this metric, for
@@ -171,7 +171,8 @@ public final class MetricPass {
     }
 
     /// Drops what the last step changed in the state of an accumulator since the last [#commit]
-    /// ([RunAccumulator#rollback]): that step was interrupted, and the next one is about to run.
+    /// ([RunAccumulator#rollback]): that step was interrupted, and the next one is about to run. Right after the
+    /// commit of a step that failed, it drops only what a walk that the failure cut may have left.
     public void rollback() {
         if (computation instanceof RunAccumulator accumulator) {
             accumulator.rollback();

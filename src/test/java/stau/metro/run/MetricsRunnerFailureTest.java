@@ -1,7 +1,9 @@
 package stau.metro.run;
 
 import com.intellij.analysis.AnalysisScope;
+import com.intellij.psi.JavaRecursiveElementVisitor;
 import com.intellij.psi.PsiClass;
+import com.intellij.psi.PsiElementVisitor;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiJavaFile;
 import com.intellij.util.ExceptionUtil;
@@ -14,6 +16,7 @@ import stau.metro.core.RunContext;
 import stau.metro.core.MetricLevel;
 import stau.metro.core.RunInput;
 import stau.metro.i18n.StauLocale;
+import stau.metro.metrics.VisitingAccumulator;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.testutil.LoggedErrors;
 import stau.metro.testutil.TestMetric;
@@ -318,6 +321,55 @@ public class MetricsRunnerFailureTest extends MetricsRunnerTestCase {
         loggedErrors(() -> run[0] = calculateInBackground(profile, new AnalysisScope(getProject())));
 
         assertEquals(Set.of(), run[0].getCalculatedMetrics());
+    }
+
+    // A walk that a failure cuts in the middle may leave its visitor in a bad state: the next file gets a new visitor,
+    // as after a walk that a write action interrupts
+    public void testAWalkCutByAFailureLeavesNoStateToTheNextFile() {
+        myFixture.addClass("class A {}");
+        myFixture.addClass("class B {}");
+        myFixture.addClass("class C {}");
+        final List<String> visited = new ArrayList<>();
+        final List<String> dirty = new ArrayList<>();
+        final TestMetric walks = new TestMetric("Walks", "Walks", "Walks", MetricLevel.PROJECT);
+        walks.computation(() -> new VisitingAccumulator(walks) {
+            @Override
+            protected PsiElementVisitor createVisitor() {
+                return new JavaRecursiveElementVisitor() {
+                    // the class being visited, left set by a walk that throws in it
+                    private String inClass = null;
+
+                    @Override
+                    public void visitClass(@NotNull PsiClass aClass) {
+                        if (inClass != null) {
+                            dirty.add(aClass.getName() + " in " + inClass);
+                        }
+                        inClass = aClass.getName();
+                        visited.add(inClass);
+                        // the walk of the first file, whichever the traversal visits first, fails in its class
+                        if (visited.size() == 1) {
+                            throw new IllegalStateException("probe");
+                        }
+                        super.visitClass(aClass);
+                        inClass = null;
+                    }
+                };
+            }
+
+            @Override
+            public void finish(@NotNull ResultSink sink) {
+            }
+        });
+        final MetricsRun[] run = new MetricsRun[1];
+
+        final List<String> errors = loggedErrors(
+                () -> run[0] = calculateInBackground(profile(walks), new AnalysisScope(getProject())));
+
+        assertEquals(errors.toString(), 1, errors.size());
+        assertEquals(Set.of(walks), run[0].getPartialMetrics());
+        // the files after the one that failed were walked, by a clean visitor
+        assertEquals(visited.toString(), 3, visited.size());
+        assertEquals(List.of(), dirty);
     }
 
     public void testAMeasureThatFailsOnAMethodLosesOnlyTheRestOfThatFile() {

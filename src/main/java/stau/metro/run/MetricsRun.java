@@ -244,7 +244,8 @@ public class MetricsRun implements ResultSink {
         failedMetrics = Set.copyOf(metrics);
     }
 
-    /// Drops every value of the metric, and the rows left without values.
+    /// Drops every value of the metric, and the rows left without values. The keys of the elements with the same name
+    /// stay qualified for the values recorded later ([MetricsResult#withMetrics]).
     public void discardValues(@NotNull Metric metric) {
         final MetricLevel level = metric.getLevel();
         setResults(level, getResults(level).withMetrics(other -> !other.equals(metric)));

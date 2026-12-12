@@ -334,12 +334,18 @@ public class MetricsResult {
         return kept;
     }
 
+    /// A copy with only the values of the metrics that pass the test, and the rows that still have values. It keeps
+    /// where the elements given to [#keyFor] are declared, those of the rows left out too, so that an element recorded
+    /// in the copy (a run drops the values of a metric that failed and goes on) gets the key it would get here.
     @NotNull
     public MetricsResult withMetrics(@NotNull Predicate<Metric> keep) {
         final MetricsResult kept = new MetricsResult();
         for (String key : keys.keySet()) {
             copyRowTo(kept, key, keep);
         }
+        kept.origins.putAll(origins);
+        // keyFor changes the qualified keys of a clash in place: the copy gets maps of its own
+        clashes.forEach((key, clash) -> kept.clashes.put(key, new LinkedHashMap<>(clash)));
         return kept;
     }
 

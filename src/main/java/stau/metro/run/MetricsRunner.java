@@ -84,20 +84,21 @@ import java.util.stream.Collectors;
 /// [#onCancel]; [MetricPass#end] is not called for the metrics still pending, and the step in progress publishes
 /// nothing.
 ///
-/// **Failures.** Each step of each metric is isolated: a `RuntimeException`, a `StackOverflowError` or a
-/// `LinkageError` drops only that metric, for the rest of the file or of the run; a value that the run rejects when
-/// the step publishes it is a failure of the step too. A failure is reported when its step completes, so an attempt
-/// that a write action interrupts reports none. The first failure of a metric in
-/// the run is logged as an error, with its stack trace and the file; the others only at debug level, and one warning
-/// per metric that failed more than once closes the run. A metric that fails on a file stays in the run and is
-/// reported as partial ([MetricsRun#getPartialMetrics]). One that fails in `prepare`, `begin` or `end` is reported as
-/// failed ([MetricsRun#getFailedMetrics]), not partial, and has no values: those an `end` posted before it failed are
-/// dropped, rather than shown as if they were all. The user is warned by a balloon, naming the failed and the partial
-/// metrics, when the run completes. A `ControlFlowException` (which includes
-/// `ProcessCanceledException`) or a `CancellationException` is not a failure of the metric: it is rethrown, and a
-/// `ProcessCanceledException` ends the run as cancelled, or, when a write action caused it, starts the step again. A
-/// failure while the read action is being cancelled is taken as that cancellation. Any other `Error` (out of memory,
-/// say) is not isolated either: it ends the run, which is reported to the user as failed.
+/// **Failures.** Each step of each metric is isolated: a `RuntimeException`, a `StackOverflowError` or a `LinkageError`
+/// drops only that metric, for the rest of the file or of the run; a value that the run rejects when the step publishes
+/// it is a failure of the step too. What a step did before it failed stays, but not the state of the walk it cut: the
+/// changes of an accumulator are committed and then rolled back ([MetricPass#rollback]), which drops its visitor. A
+/// failure is reported when its step completes, so an attempt that a write action interrupts reports none. The first
+/// failure of a metric in the run is logged as an error, with its stack trace and the file; the others only at debug
+/// level, and one warning per metric that failed more than once closes the run. A metric that fails on a file stays in
+/// the run and is reported as partial ([MetricsRun#getPartialMetrics]). One that fails in `prepare`, `begin` or `end`
+/// is reported as failed ([MetricsRun#getFailedMetrics]), not partial, and has no values: those an `end` posted before
+/// it failed are dropped, rather than shown as if they were all. The user is warned by a balloon, naming the failed and
+/// the partial metrics, when the run completes. A `ControlFlowException` (which includes `ProcessCanceledException`) or
+/// a `CancellationException` is not a failure of the metric: it is rethrown, and a `ProcessCanceledException` ends the
+/// run as cancelled, or, when a write action caused it, starts the step again. A failure while the read action is being
+/// cancelled is taken as that cancellation. Any other `Error` (out of memory, say) is not isolated either: it ends the
+/// run, which is reported to the user as failed.
 ///
 /// A scope that lists its files when a run starts ([ChangedFilesScope]) is listed again at the start of each run, in
 /// the thread of the task. A failure to list them, a reference that does not exist, fails the run with a message.
@@ -412,10 +413,19 @@ public class MetricsRunner {
         return ProgressManager.getInstance().computeInNonCancelableSection(() -> steps.publish(file, failure));
     }
 
-    // Runs the work and returns its failure, without reporting it: a RuntimeException, a deep recursion or a missing
-    // class breaks one metric. A cancellation and any other Error (out of memory...) reach the caller, and so does a
-    // failure while the read action is being cancelled, as the cancellation it most likely comes from
+    // Runs the work and returns its failure, without reporting it, as isolated does; a failure while the read action
+    // is being cancelled reaches the caller too, as the cancellation it most likely comes from
     private static @Nullable Throwable attempt(Runnable work) {
+        final Throwable failure = isolated(work);
+        if (failure != null) {
+            ProgressManager.checkCanceled();
+        }
+        return failure;
+    }
+
+    // Runs the work and returns its failure, without reporting it: a RuntimeException, a deep recursion or a missing
+    // class breaks one metric. A cancellation and any other Error (out of memory...) reach the caller
+    private static @Nullable Throwable isolated(Runnable work) {
         try {
             work.run();
             return null;
@@ -423,7 +433,6 @@ public class MetricsRunner {
             if (e instanceof ControlFlowException || e instanceof CancellationException) {
                 throw e;
             }
-            ProgressManager.checkCanceled();
             return e;
         }
     }
@@ -459,8 +468,9 @@ public class MetricsRunner {
             this.values = new PendingValues(run);
         }
 
-        // Before an attempt at a step: what an interrupted attempt kept apart is dropped (only then, as a rollback
-        // also drops the visitor of an accumulator, which is otherwise reused from file to file)
+        // Before an attempt at a step: what an interrupted attempt kept apart is dropped. Not before every attempt: a
+        // rollback also drops the visitor of an accumulator, which a step that completes without failure leaves to
+        // the next file (publish rolls back after a step that failed)
         void beginAttempt() {
             if (interrupted) {
                 values.discard();
@@ -470,24 +480,31 @@ public class MetricsRunner {
         }
 
         // The step has completed: the changes of an accumulator are committed and the values posted to the run, in
-        // order. A value that the run rejects is a failure of the step (it would have stopped the step had it been
-        // posted then): the values after it are dropped, and it is the failure reported, rather than one the step met
+        // order. A step that failed keeps what it did before the failure, but is rolled back after the commit, which
+        // drops nothing of that and only what a walk the failure cut may have left (the visitor of an accumulator),
+        // even if the commit throws.
+        // A value that the run rejects is a failure of the step (it would have stopped the step had it been posted
+        // then): the values after it are dropped, and it is the failure reported, rather than one the step met
         // later. Called where no write action can interrupt it, so the step is published whole. Returns whether the
         // step completed without failure.
         boolean publish(@Nullable PsiFile file, @Nullable Throwable stepFailure) {
-            Throwable failure = stepFailure;
+            final Throwable publishFailure;
             try {
-                pass.commit();
-                values.post();
-            } catch (RuntimeException | StackOverflowError | LinkageError e) {
-                if (e instanceof ControlFlowException || e instanceof CancellationException) {
-                    throw e;
-                }
-                failure = e;
+                publishFailure = isolated(() -> {
+                    try {
+                        pass.commit();
+                    } finally {
+                        if (stepFailure != null) {
+                            pass.rollback();
+                        }
+                    }
+                    values.post();
+                });
             } finally {
                 values.discard();
                 interrupted = false;
             }
+            final Throwable failure = publishFailure != null ? publishFailure : stepFailure;
             if (failure != null) {
                 report(pass.metric(), file, failure);
             }

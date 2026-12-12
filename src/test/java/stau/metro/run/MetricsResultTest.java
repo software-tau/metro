@@ -97,6 +97,48 @@ public class MetricsResultTest extends BasePlatformTestCase {
         assertEquals(2.0, results.getValueForMetric(loc, "p.A [lib]"));
     }
 
+    // A copy with fewer metrics, as a run makes when it drops the values of a metric that failed, keeps the origins of
+    // the keys: an element recorded later gets the key it would have got in the original
+    public void testACopyWithFewerMetricsKeepsTheOriginsOfTheKeys() {
+        final MetricsResult results = new MetricsResult();
+        final Metric loc = ClassMetrics.LINES_OF_CODE;
+        final Metric dropped = ClassMetrics.NUM_OPERATIONS_ADDED;
+        results.postValue(loc, results.keyFor("p.A", origin("app")), 1.0);
+        results.postValue(loc, results.keyFor("p.A", origin("lib")), 2.0);
+        results.postValue(dropped, results.keyFor("p.B", origin("app")), 3.0);
+
+        final MetricsResult copy = results.withMetrics(metric -> !metric.equals(dropped));
+
+        assertEquals(List.of("p.A [app]", "p.A [lib]"), List.of(copy.getMeasuredObjects()));
+        assertEquals("p.A [lib]", copy.keyFor("p.A", origin("lib")));
+        assertEquals("p.A [app]", copy.keyFor("p.A", null));
+        // the row of p.B is gone, but not where its element is declared
+        assertEquals("p.B", copy.keyFor("p.B", origin("app")));
+        assertEquals("p.B [lib]", copy.keyFor("p.B", origin("lib")));
+        // what the copy learns later does not reach the original, which still knows p.B of app only
+        assertEquals("p.B [lib]", results.keyFor("p.B", origin("lib")));
+    }
+
+    // A clash that the copy changes, renaming the rows it already had, stays as it was in the original
+    public void testACopyWithFewerMetricsHasClashesOfItsOwn() {
+        final MetricsResult results = new MetricsResult();
+        final Metric loc = ClassMetrics.LINES_OF_CODE;
+        results.postValue(loc, results.keyFor("p.A", origin("app")), 1.0);
+        results.postValue(loc, results.keyFor("p.A", origin("lib")), 2.0);
+        final MetricsResult copy = results.withMetrics(metric -> true);
+
+        // a second source root of app: the module no longer tells the two of app apart
+        final RowOrigin appTests = new RowOrigin("temp:///app/tests/p/A.java", "app", "tests", "p/A.java");
+        assertEquals("p.A [app, tests]", copy.keyFor("p.A", appTests));
+
+        assertEquals(List.of("p.A [app, src]", "p.A [lib]"), List.of(copy.getMeasuredObjects()));
+        assertEquals(List.of("p.A [app]", "p.A [lib]"), List.of(results.getMeasuredObjects()));
+        assertEquals("p.A [app]", results.keyFor("p.A", origin("app")));
+        assertEquals("p.A [lib]", results.keyFor("p.A", origin("lib")));
+        assertEquals("p.A [app]", results.keyFor("p.A", null));
+        assertEquals(List.of("p.A [app]", "p.A [lib]"), List.of(results.getMeasuredObjects()));
+    }
+
     public void testARenamedRowKeepsItsElementAndItsOtherMetrics() {
         final PsiClass aClass = ((PsiJavaFile) myFixture.addFileToProject("p/A.java", "package p; class A { }"))
                 .getClasses()[0];
