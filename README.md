@@ -195,7 +195,7 @@ calculated.
 | Exit code | Meaning                                                                                                    |
 |-----------|------------------------------------------------------------------------------------------------------------|
 | 0         | No value fails; with `--changed-since`, also when no Java or Kotlin file has changed; with `--update-baseline`, the file of the accepted hot spots was written |
-| 1         | Without `--baseline`: a value is beyond an error threshold (with `--fail-on-warnings`, a warning threshold too) |
+| 1         | A value is beyond an error threshold (with `--fail-on-warnings`, a warning threshold too), and no value that fails was compared with a baseline: there is no `--baseline`, or it is a run of `--changed-since` and the values that fail are in files it did not measure |
 | 2         | With `--baseline`: a value is beyond a threshold it was not beyond in the baseline                         |
 | 3         | A usage or execution error: a wrong argument; a project, profile, module, directory or baseline that cannot be found or read; a profile without enabled metrics; a project not ready within `--timeout`; a run without values; a `--changed-since` reference that Git does not have or cannot compare with, as in a shallow clone; an output that cannot be written; with `--update-baseline`, a file of the accepted hot spots that cannot be written |
 | 4         | With `--fail-on-incomplete`: a metric failed or is partial in the run, and no value fails (with `--update-baseline`: the file of the accepted hot spots was not updated) |
@@ -411,7 +411,11 @@ code 0, also with `--fail-on-incomplete` unless a metric failed even so (4).
 With `--baseline`, write the baseline with a run of the whole scope, on the main branch: only the elements that this run
 measured are compared with it. An element of the baseline that is not in a changed file is not counted as gone, and the
 command does not warn that the baseline measured another scope. Do not use a snapshot written by a `--changed-since`
-run as a baseline: it has only the elements of the files that changed then.
+run as a baseline: it has only the elements of the files that changed then. If you do, the command says so, and an
+element that such a baseline does not have is new only if the baseline measured its file (a method added to a class
+it has); one of a file it did not measure is not compared with it but judged by the thresholds alone, as without a
+baseline, so it fails with exit code 1 rather than 2, and the packages, modules, file types and project are not
+judged.
 
 Git needs `<ref>` and the history back to where the branch left it. A CI checkout of depth 1 has neither (GitHub Actions
 checks out the commit of the pull request alone): the command then ends with exit code 3 and says to fetch the branch
@@ -461,8 +465,9 @@ that failed or are partial, if any, and whether the run fails on them with `--fa
 values that fail, worst first, the same ones (at most 50) that the command prints, with the metric, the element, the file and line
 of its method, class or interface (relative to the project directory, as `app/src/demo/app/Tangled.java:3`), the value
 and the threshold. With `--baseline` the values of elements that the baseline did not have are listed apart from those
-that went beyond a higher threshold than in it, and the values accepted in `.idea/stau-metro-baseline.xml` are counted,
-not listed. A `--changed-since` run says that it measured only the changed files and how many; one without a Java or
+that went beyond a higher threshold than in it, and those of the files that a `--changed-since` baseline did not
+measure apart from both; the values accepted in `.idea/stau-metro-baseline.xml` are counted, not listed. A
+`--changed-since` run says that it measured only the changed files and how many; one without a Java or
 Kotlin file to measure still writes the file, which then says only that. The summary is in English whatever the
 language of the IDE, its numbers do not depend on the locale, and it has no date, so the same code gives the same file
 (with the links, as long as they point to the same address).

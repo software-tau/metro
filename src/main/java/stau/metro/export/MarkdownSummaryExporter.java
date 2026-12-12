@@ -27,7 +27,9 @@ import java.util.stream.Collectors;
 /// standard output, as a table with the metric, the element, the file and line of the element (relative to the project
 /// directory, as in the SARIF log), the value and the threshold. With a baseline snapshot they are split into those of
 /// elements the baseline did not measure (new) and those that went beyond a higher threshold than they were in it
-/// (worsened). The values that an acceptance of the project covers are counted, not listed.
+/// (worsened); with a baseline of the files changed since a reference, those of the files it did not measure, which
+/// were judged by the thresholds alone, are listed apart. The values that an acceptance of the project covers are
+/// counted, not listed.
 ///
 /// The texts are in English whatever the language of the plugin and the numbers do not depend on the locale, as in the
 /// SARIF log ([HotSpotIssues]). The scope and the profile are named as the caller gives them ([Origin]), in English:
@@ -71,6 +73,10 @@ public final class MarkdownSummaryExporter implements Exporter {
         /// How the value of the element compared with the thresholds in the baseline: [Severity#NONE] when the
         /// baseline has no value for it, or when there is no baseline.
         @NotNull Severity baseline();
+
+        /// Whether the value was judged against the baseline: `false` without one, and for an element of a file that a
+        /// baseline of changed files did not measure, which was judged by the thresholds alone.
+        boolean compared();
     }
 
     /// What was measured, as the summary names it, in English.
@@ -299,10 +305,20 @@ public final class MarkdownSummaryExporter implements Exporter {
             table(writer, listed, count, false);
             return;
         }
-        paragraph(writer, "### Values beyond a threshold they were not beyond in the baseline: " + count);
-        final Predicate<FailingValue> isNew = failure -> failure.baseline() == Severity.NONE;
-        section(writer, "#### New: ", failures, listed, isNew, false);
-        section(writer, "#### Worsened: ", failures, listed, isNew.negate(), true);
+        final int compared = (int) failures.stream().filter(FailingValue::compared).count();
+        if (compared > 0) {
+            paragraph(writer, "### Values beyond a threshold they were not beyond in the baseline: " + compared);
+            final Predicate<FailingValue> isNew = failure -> failure.compared() && failure.baseline() == Severity.NONE;
+            section(writer, "#### New: ", failures, listed, isNew, false);
+            section(writer, "#### Worsened: ", failures, listed,
+                    failure -> failure.compared() && failure.baseline() != Severity.NONE, true);
+        }
+        // Those of the files a baseline of changed files did not measure, judged as without a baseline
+        final Predicate<FailingValue> notCompared = failure -> !failure.compared();
+        section(writer, "### " + (gate.failOnWarnings()
+                        ? "Values beyond a warning or an error threshold in files the baseline did not measure: "
+                        : "Values beyond an error threshold in files the baseline did not measure: "),
+                failures, listed, notCompared, false);
     }
 
     private void section(PrintWriter writer, @NonNls String heading, List<? extends FailingValue> failures,

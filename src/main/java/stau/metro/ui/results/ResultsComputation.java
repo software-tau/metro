@@ -16,9 +16,12 @@ import stau.metro.run.MeasuredFiles;
 import stau.metro.run.MetricsRun;
 
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.EnumMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /// What the results window shows of a run, worked out off the EDT, as it takes a while on a large project: the rows
 /// of each table, only those with a warning if so asked, sorted and filtered, and the hot spots of the Summary.
@@ -39,7 +42,9 @@ final class ResultsComputation {
     /// @param partial         whether the run measured only some of the files ([MetricsRun#isPartial]): the Summary
     ///                        then resolves only the elements whose file it measured, and no aggregate, and the tables
     ///                        leave out the methods, classes and interfaces of the other files of the snapshot
-    /// @param snapshotPartial whether the snapshot did: the Summary then resolves no aggregate
+    /// @param snapshotPartial whether the snapshot did: the Summary then resolves no aggregate, and neither it nor the
+    ///                        tables compare with the snapshot an element of the run that the snapshot does not have,
+    ///                        unless it measured its file
     /// @param nameFilters     the name filter of the table of each level, none for a level without one
     /// @param onlyChanged     whether the tables keep, in a comparison, only the rows with a change
     record Input(@NotNull MetricsRun run, @Nullable MetricsRun snapshot, @NotNull MetricsProfile profile,
@@ -85,6 +90,9 @@ final class ResultsComputation {
         ProgressManager.checkCanceled();
         final MetricsRun shownSnapshot = compared == null ? null
                 : input.onlyWarnings() ? compared.filterRowsWithoutWarnings(input.profile(), run, hidden) : compared;
+        // A snapshot of changed files did not measure the other files: their elements are not compared with it
+        final MeasuredFiles measuredBefore =
+                snapshot == null || !input.snapshotPartial() ? null : new MeasuredFiles(snapshot, run);
         final Map<MetricLevel, MetricTableModel.Rows> rows = new EnumMap<>(MetricLevel.class);
         for (MetricLevel level : MetricLevel.values()) {
             ProgressManager.checkCanceled();
@@ -93,15 +101,31 @@ final class ResultsComputation {
             rows.put(level, MetricTableModel.rows(shownRun.getResults(level),
                     shownSnapshot == null ? null : shownSnapshot.getResults(level), run.getResults(level),
                     compared == null ? null : compared.getResults(level), input.profile(),
-                    input.sorts().getOrDefault(level, MetricTableModel.Sort.WORST_FIRST))
+                    input.sorts().getOrDefault(level, MetricTableModel.Sort.WORST_FIRST),
+                    measuredBefore == null ? Set.of() : notCompared(run, level, measuredBefore),
+                    measuredBefore != null)
                     .filtered(level, input.nameFilters().getOrDefault(level, ""), input.onlyChanged()));
         }
         // The Summary looks at the whole runs
         final HotSpotReport report = HotSpotFinder.find(run, snapshot, input.profile(), input.acceptances(),
-                input.showAccepted(), input.partial(), input.partial() || input.snapshotPartial());
+                input.showAccepted(), input.partial(), input.snapshotPartial());
         ProgressManager.checkCanceled();
         return new Output(rows, report, HotSpotGroups.group(report.hotSpots(), HotSpotGroups.typesOf(run)),
                 HotSpotTexts.incompleteMetrics(run, snapshot));
+    }
+
+    /// The elements of a level of the run whose file a snapshot of changed files did not measure ([MeasuredFiles]):
+    /// the snapshot does not have them, and they are not new, only not compared with it. So is a package, a module or
+    /// a file type the snapshot does not have, of whose files it measured none.
+    private static @NotNull Set<String> notCompared(@NotNull MetricsRun run, @NotNull MetricLevel level,
+                                                    @NotNull MeasuredFiles measuredBefore) {
+        final Set<String> notCompared = new HashSet<>();
+        for (String element : run.getResults(level).getMeasuredObjects()) {
+            if (!measuredBefore.measuredFileOf(level, element)) {
+                notCompared.add(element);
+            }
+        }
+        return Collections.unmodifiableSet(notCompared);
     }
 
     /// The snapshot without the methods, classes and interfaces whose file a run of changed files did not measure

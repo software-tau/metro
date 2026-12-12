@@ -16,6 +16,7 @@ import stau.metro.thresholds.ThresholdResolver;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Takes the snapshot of one column of the results table that the charts dialog shows.
@@ -26,8 +27,8 @@ final class ChartDataCollector {
     }
 
     static @NotNull ChartData collect(@NotNull MetricTableModel model, int modelColumn) {
-        return collect(model.rowsNow(), model.getResults(), model.snapshotResults(), model.level(),
-                model.getMetricForColumn(modelColumn));
+        return collect(model.rowsNow(), model.getResults(), model.snapshotResults(), model.notCompared(),
+                model.level(), model.getMetricForColumn(modelColumn));
     }
 
     /**
@@ -38,6 +39,18 @@ final class ChartDataCollector {
     static @NotNull ChartData collect(@NotNull List<String> rows, @NotNull MetricsResult results,
                                       @Nullable MetricsResult snapshotResults, @NotNull MetricLevel level,
                                       @NotNull MetricInstance instance) {
+        return collect(rows, results, snapshotResults, Set.of(), level, instance);
+    }
+
+    /**
+     * The same, with a snapshot of the files changed since a reference.
+     *
+     * @param notCompared the elements of the rows not compared with the snapshot
+     *                    ({@link MetricTableModel.Rows#notCompared}): they have no value in it, and are not added
+     */
+    static @NotNull ChartData collect(@NotNull List<String> rows, @NotNull MetricsResult results,
+                                      @Nullable MetricsResult snapshotResults, @NotNull Set<String> notCompared,
+                                      @NotNull MetricLevel level, @NotNull MetricInstance instance) {
         final Metric metric = instance.getMetric();
         final MetricConcept concept = MetricCatalog.getInstance().conceptFor(metric);
         final Direction direction = concept == null ? Direction.NEUTRAL : concept.direction();
@@ -47,7 +60,8 @@ final class ChartDataCollector {
         for (String name : rows) {
             final Double currentValue = results.getValueForMetric(metric, name);
             final Double current = finite(currentValue);
-            final Double previous = snapshotResults == null ? null
+            final boolean uncompared = snapshotResults != null && notCompared.contains(name);
+            final Double previous = snapshotResults == null || uncompared ? null
                     : finite(snapshotResults.getValueForMetric(metric, name));
             if (currentValue != null && Double.isInfinite(currentValue)) {
                 outOfScale++;
@@ -55,7 +69,7 @@ final class ChartDataCollector {
             // The text the table shows: the description of a file type, whose name only finds its row
             final String shown = ElementNames.of(level, results, snapshotResults, name);
             elements.add(new ChartElement(name, current, previous, zone(limits, current), zone(limits, previous),
-                    shown.equals(name) ? null : shown));
+                    shown.equals(name) ? null : shown, uncompared));
         }
         return new ChartData(metric, direction, limits,
                 MetricTableModel.hasSnapshotFor(results, snapshotResults, metric), List.copyOf(elements), outOfScale);

@@ -9,6 +9,7 @@ import stau.metro.core.MetricLevel;
 import stau.metro.export.MarkdownSummaryExporter;
 import stau.metro.hotspots.Crossing;
 import stau.metro.profile.MetricsProfile;
+import stau.metro.run.MeasuredFiles;
 import stau.metro.run.MetricsResult;
 import stau.metro.run.MetricsRun;
 import stau.metro.thresholds.Assessment;
@@ -41,8 +42,14 @@ import java.util.Set;
 /// interfaces: the values of packages, modules, file types and the project cover only the changed files
 /// ([MetricLevel#isAggregate]), so a threshold on them says nothing about the element and none of them fails. Nor
 /// does one of a run compared with a baseline of changed files ([MetricsRun#isPartial]), whose values of them are
-/// those of some files; its methods, classes and interfaces are judged as with any baseline, so those of the files
-/// it did not measure are new.
+/// those of some files.
+///
+/// **A baseline of changed files** has no value of the elements of the other files, which it did not measure, though
+/// they may have been there: an element that it does not have is new only if it measured its file ([MeasuredFiles]),
+/// as a method added to a class it measured. One of a file it did not measure is not compared with it: it is judged as
+/// without a baseline, by the thresholds alone, so that the gate is as strict with it as with new code, and it fails
+/// as a value beyond the thresholds ([ExitCode#THRESHOLD_EXCEEDED]), not as one worse than the baseline. The run
+/// fails with [ExitCode#WORSE_THAN_BASELINE] if any value that fails was compared with the baseline.
 ///
 /// **Acceptances.** A value covered by an acceptance of the project ([Acceptances#covers], the file
 /// `.idea/stau-metro-baseline.xml`) does not fail, with or without a baseline snapshot, and is counted as accepted; a
@@ -68,8 +75,11 @@ public final class QualityGate {
     /// @param crossing the value and the threshold it is beyond
     /// @param baseline how the value of the element compared with the thresholds in the baseline: [Severity#NONE] when
     ///                 the baseline has no value for it, or when there is no baseline
+    /// @param compared whether the value was judged against the baseline: `false` without one, and for an element of a
+    ///                 file that a baseline of changed files did not measure, judged by the thresholds alone
     public record Failure(@NotNull MetricLevel level, @NotNull String element, @NotNull Crossing crossing,
-                          @NotNull Severity baseline) implements MarkdownSummaryExporter.FailingValue {
+                          @NotNull Severity baseline, boolean compared)
+            implements MarkdownSummaryExporter.FailingValue {
     }
 
     /// The outcome.
@@ -114,6 +124,9 @@ public final class QualityGate {
         final List<Failure> failures = new ArrayList<>();
         final Set<Metric> notCompared = new LinkedHashSet<>();
         final boolean noAggregates = partial || baseline != null && baseline.isPartial();
+        // the files of the elements of the run that a baseline of changed files measured
+        final MeasuredFiles filesBefore =
+                baseline != null && baseline.isPartial() ? new MeasuredFiles(baseline, run) : null;
         for (MetricLevel level : MetricLevel.values()) {
             if (noAggregates && level.isAggregate()) {
                 continue;
@@ -136,9 +149,11 @@ public final class QualityGate {
                     if (now.severity().compareTo(failing) < 0) {
                         continue;
                     }
-                    final Severity then = before == null ? Severity.NONE
+                    final boolean compared = before != null
+                            && (filesBefore == null || filesBefore.measuredFileOf(level, element));
+                    final Severity then = !compared ? Severity.NONE
                             : ThresholdResolver.assess(limits, before.getValueForMetric(metric, element)).severity();
-                    if (before != null && now.severity().compareTo(then) <= 0) {
+                    if (compared && now.severity().compareTo(then) <= 0) {
                         continue;
                     }
                     final Limit crossed = Objects.requireNonNull(now.crossed());
@@ -148,13 +163,15 @@ public final class QualityGate {
                         continue;
                     }
                     failures.add(new Failure(level, element,
-                            new Crossing(metric, v, crossed, now.severity(), Crossing.excess(v, crossed)), then));
+                            new Crossing(metric, v, crossed, now.severity(), Crossing.excess(v, crossed)), then,
+                            compared));
                 }
             }
         }
         failures.sort(WORST_FIRST);
         final ExitCode exitCode = failures.isEmpty() ? ExitCode.OK
-                : baseline == null ? ExitCode.THRESHOLD_EXCEEDED : ExitCode.WORSE_THAN_BASELINE;
+                : failures.stream().anyMatch(Failure::compared) ? ExitCode.WORSE_THAN_BASELINE
+                : ExitCode.THRESHOLD_EXCEEDED;
         return new Verdict(failures, notCompared, exitCode, accepted);
     }
 }

@@ -410,12 +410,83 @@ public class ChangedSinceCommandTest extends BasePlatformTestCase {
 
         assertEquals(changed.toString(), ExitCode.OK, changed.exitCode());
         assertFalse(changed.err(), changed.err().contains("The snapshot measured"));
-        assertTrue(changed.err(), changed.err().contains("The baseline measured only the files changed since a "
-                + "reference"));
+        assertTrue(changed.err(), changed.err().contains("The baseline measured only the files changed since main: "
+                + "its packages"));
         assertEquals(whole.toString(), ExitCode.OK, whole.exitCode());
-        assertTrue(whole.err(), whole.err().contains("The baseline measured only the files changed since a "
-                + "reference"));
+        assertTrue(whole.err(), whole.err().contains("The baseline measured only the files changed since main: "
+                + "its packages"));
         assertEquals(unjudged.toString(), ExitCode.THRESHOLD_EXCEEDED, unjudged.exitCode());
+    }
+
+    // MTR-192: a baseline of a run of changed files, a .met of --changed-since, measured only Fresh.java. Tangled.java,
+    // committed since, is a file it did not measure: its method beyond the error threshold is judged by the thresholds
+    // alone, as without a baseline, and fails as a value beyond them (1), not as one worse than the baseline (2),
+    // whether the run is of changed files, as the next push of a pull request, or of the whole project, which the
+    // baseline is no snapshot of another scope for. A method beyond the error threshold added to Fresh, which the
+    // baseline measured, is new code and fails as worse than the baseline
+    public void testABaselineOfChangedFilesJudgesTheFilesItDidNotMeasureByTheThresholdsAlone() throws Exception {
+        write("core/src/demo/core/Fresh.java", FRESH);
+        final Path baseline = workDir.resolve("changed.met");
+        assertEquals(ExitCode.OK, command(project.toString(), "--profile", profile(), "--changed-since", "main",
+                "--output", baseline.toString()).exitCode());
+        commit("app/src/demo/app/Tangled.java", TANGLED);
+        final Path summary = workDir.resolve("summary.md");
+
+        final Result unmeasured = command(project.toString(), "--profile", profile(), "--changed-since", "main",
+                "--baseline", baseline.toString(), "--output", summary.toString());
+        final Result whole = command(project.toString(), "--profile", profile(), "--baseline", baseline.toString());
+
+        assertEquals(unmeasured.toString(), ExitCode.THRESHOLD_EXCEEDED, unmeasured.exitCode());
+        assertTrue(unmeasured.out(), listed(unmeasured.out(),
+                "Values beyond an error threshold in files the baseline did not measure: 1", "knot"));
+        assertFalse(unmeasured.out(), unmeasured.out().contains("they were not beyond in the baseline"));
+        assertFalse(unmeasured.out(), unmeasured.out().contains("in the baseline: not measured"));
+        assertTrue(unmeasured.err(), unmeasured.err().contains("The baseline measured only the files changed since "
+                + "main: its packages, modules, file types and project are not compared, and the methods, classes "
+                + "and interfaces of the files it did not measure are judged by the thresholds alone"));
+        final String markdown = Files.readString(summary);
+        assertFalse(markdown, markdown.contains("#### New: "));
+        assertFalse(markdown, markdown.contains("they were not beyond in the baseline"));
+        assertTrue(markdown, markdown.contains(
+                "### Values beyond an error threshold in files the baseline did not measure: 1\n"));
+        assertTrue(markdown, markdown.contains(" | demo.app.Tangled.knot(int, int) | "));
+        assertEquals(whole.toString(), ExitCode.THRESHOLD_EXCEEDED, whole.exitCode());
+        assertFalse(whole.err(), whole.err().contains("The snapshot measured"));
+        assertTrue(whole.err(), whole.err().contains("The baseline measured only the files changed since main: "));
+
+        write("core/src/demo/core/Fresh.java", """
+                package demo.core;
+                public class Fresh {
+                    public String hello() {
+                        return "hello";
+                    }
+                    public int tangle(int a, int b) {
+                        if (a > 0) { a++; }
+                        if (b > 0) { b++; }
+                        if (a > b) { a--; }
+                        if (a == b) { b--; }
+                        if (a < 0 || b < 0) { return 0; }
+                        return a + b;
+                    }
+                }
+                """);
+        final Result added = command(project.toString(), "--profile", profile(), "--changed-since", "main",
+                "--baseline", baseline.toString());
+
+        assertEquals(added.toString(), ExitCode.WORSE_THAN_BASELINE, added.exitCode());
+        assertTrue(added.out(), listed(added.out(), "Values beyond a threshold they were not beyond in the baseline: 1",
+                "tangle"));
+        assertTrue(added.out(), added.out().contains("in the baseline: not measured"));
+        assertTrue(added.out(), listed(added.out(),
+                "Values beyond an error threshold in files the baseline did not measure: 1", "knot"));
+    }
+
+    // Whether the output has the heading followed by a line of the element
+    private static boolean listed(String out, String heading, String element) {
+        final List<String> lines = out.lines().toList();
+        final int at = lines.indexOf(heading);
+        return at >= 0 && at + 1 < lines.size() && lines.get(at + 1).startsWith("  ")
+                && lines.get(at + 1).contains(element);
     }
 
     private String profile() {

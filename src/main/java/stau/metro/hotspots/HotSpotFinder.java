@@ -75,19 +75,24 @@ public final class HotSpotFinder {
 
     /**
      * As {@link #find(MetricsRun, MetricsRun, MetricsProfile, Acceptances, boolean)}, for runs that may have measured
-     * only some of the files, those changed since a reference ({@link MetricsRun#isPartial}).
+     * only some of the files, those changed since a reference ({@link MetricsRun#isPartial}). The values of the
+     * packages, modules, file types and project of such a run cover only those files ({@link MetricLevel#isAggregate}):
+     * when either run is partial, none of them is resolved, nor new or worse, as a value of some files says nothing
+     * against one of all.
      *
-     * @param onlyMeasured whether the run measured only some of the files: an element of the snapshot is then resolved
-     *                     only if the run measured its file ({@link MeasuredFiles}), as it is not known to be gone
-     *                     otherwise
-     * @param noAggregates whether the run or the snapshot measured only some of the files, so that the values of its
-     *                     packages, modules, file types and project cover only those files
-     *                     ({@link MetricLevel#isAggregate}): none of them is then resolved, nor new or worse, as a
-     *                     value of some files says nothing against one of all
+     * @param partial         whether the run measured only some of the files: an element of the snapshot is then
+     *                        resolved only if the run measured its file ({@link MeasuredFiles}), as it is not known to
+     *                        be gone otherwise
+     * @param snapshotPartial whether the snapshot did: a hot spot of an element that the snapshot does not have is then
+     *                        new only if the snapshot measured its file, and not compared otherwise, with no change
      */
     public static @NotNull HotSpotReport find(@NotNull MetricsRun current, @Nullable MetricsRun previous,
                                               @NotNull MetricsProfile profile, @NotNull Acceptances acceptances,
-                                              boolean showAccepted, boolean onlyMeasured, boolean noAggregates) {
+                                              boolean showAccepted, boolean partial, boolean snapshotPartial) {
+        final boolean noAggregates = partial || snapshotPartial;
+        // the files of the elements of the run that a partial snapshot measured
+        final MeasuredFiles measuredBefore =
+                snapshotPartial && previous != null ? new MeasuredFiles(previous, current) : null;
         final Collected collectedNow = collect(current, profile);
         final Map<Key, List<Crossing>> now = collectedNow.crossings();
         final Set<Metric> withThresholds = collectedNow.withThresholds();
@@ -115,15 +120,16 @@ public final class HotSpotFinder {
             final List<Crossing> crossings = kept.stream().sorted(WORST_FIRST).toList();
             final List<Crossing> keptCompared =
                     kept.stream().filter(crossing -> compared.contains(crossing.metric())).toList();
-            final Change change = previous == null || noAggregates && key.level().isAggregate() ? Change.NONE
-                    : change(keptCompared.isEmpty() ? null : keptCompared, comparedBefore.get(key));
+            final Change change = previous == null || noAggregates && key.level().isAggregate()
+                    || measuredBefore != null && !measuredBefore.measuredFileOf(key.level(), key.element())
+                    ? Change.NONE : change(keptCompared.isEmpty() ? null : keptCompared, comparedBefore.get(key));
             final Map<Metric, Acceptance> ofKept = new HashMap<>(found);
             ofKept.keySet().retainAll(kept.stream().map(Crossing::metric).toList());
             hotSpots.add(new HotSpot(key.level(), key.element(), crossings, change, ofKept));
         }
         hotSpots.sort(HOT_SPOT_ORDER);
         final int resolved =
-                countResolved(comparedBefore, now, onlyMeasured && previous != null
+                countResolved(comparedBefore, now, partial && previous != null
                         ? new MeasuredFiles(current, previous) : null, noAggregates);
         final int elementCount = elementCount(current);
         final boolean hasThresholds = !withThresholds.isEmpty();

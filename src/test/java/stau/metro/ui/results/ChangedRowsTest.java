@@ -23,6 +23,7 @@ import stau.metro.settings.MetricDisplaySpecification;
 import stau.metro.settings.MetricTableSpecification;
 import stau.metro.testutil.TestMetric;
 import stau.metro.thresholds.ThresholdResolver;
+import stau.metro.ui.charts.ChangeSummary;
 
 import javax.swing.table.JTableHeader;
 import java.awt.Rectangle;
@@ -594,6 +595,147 @@ public class ChangedRowsTest extends MetricsDisplayTestCase {
         display.getFilterField(MetricLevel.METHOD).setText("");
         ResultsUpdates.waitForShown();
         assertEquals(run.getResults(MetricLevel.METHOD).getMeasuredObjects().length, rows().size());
+    }
+
+    // MTR-192: a snapshot of the files changed since a reference did not measure the other files: a method, a class or
+    // a package of one of them that the run has and the snapshot does not is not new, only not compared. Its cells
+    // show the value of the run alone, it is no changed row, and a sort by change puts it after the removed rows. A
+    // method added to a class the snapshot measured is new. So whether the run is whole or of changed files too, as
+    // two runs of Compare with Previous in a series of Only files changed since
+    public void testAPartialSnapshotDoesNotShowTheElementsOfFilesItDidNotMeasureAsNew() {
+        for (boolean partialRun : List.of(false, true)) {
+            final MetricsRun previous = previousOfCyclomatic();
+            previous.getResults(MetricLevel.METHOD).postValue(CC, "Z.old()", 1.0);
+            previous.getResults(MetricLevel.METHOD).postValue(CC, "Z.gone()", 2.0);
+            previous.getResults(MetricLevel.CLASS).postValue(CSA, "Z", 1.0);
+            previous.setScopeKey("changed:main:project");
+            final MetricsRun run = cyclomaticRun(23, 12, 4);
+            run.getResults(MetricLevel.METHOD).postValue(CC, "Z.old()", 1.0);
+            run.getResults(MetricLevel.METHOD).postValue(CC, "Z.added()", 3.0);
+            run.getResults(MetricLevel.METHOD).postValue(CC, "B.untouched()", 30.0);
+            run.getResults(MetricLevel.CLASS).postValue(CSA, "Z", 1.0);
+            run.getResults(MetricLevel.CLASS).postValue(CSA, "B", 2.0);
+            run.getResults(MetricLevel.PACKAGE).postValue(PackageMetrics.NUM_CYCLIC_DEPENDENCIES, "untouched", 1.0);
+            if (partialRun) {
+                run.setScope(new ChangedFilesScope(getProject(), "main", null));
+            }
+            display.setShowOnlyChanged(false);
+            display.setMetricsResults(specification, run, selectedProfile());
+            ResultsUpdates.waitForShown();
+            display.overlayWithDiff(previous);
+            ResultsUpdates.waitForShown();
+
+            final MetricTableModel model = model();
+            final int cc = columnOf(model, CC);
+            assertEquals(30.0, model.getValueAt(model.getRowOfMeasuredObject("B.untouched()"), cc));
+            assertEquals(Pair.create(3.0, null), model.getValueAt(model.getRowOfMeasuredObject("Z.added()"), cc));
+            assertEquals(Pair.create(null, 2.0), model.getValueAt(model.getRowOfMeasuredObject("Z.gone()"), cc));
+            model.sortByChange(cc, false);
+            assertEquals(List.of("A.error()", "A.ok()", "A.warning()", "Z.old()", "Z.added()", "Z.gone()",
+                    "B.untouched()"), rows());
+            model.sortWorstFirst();
+            display.setShowOnlyChanged(true);
+            assertEquals(Set.of("A.error()", "Z.added()", "Z.gone()"), set(rows()));
+            assertEquals(List.of(), packageModel().rowsNow());
+            display.getFilterField(MetricLevel.METHOD).setText("untouched");
+            assertEquals(List.of(), rows());
+            assertTrue(model().isHiddenByChangedFilter("B.untouched()"));
+            display.getFilterField(MetricLevel.METHOD).setText("");
+        }
+    }
+
+    // MTR-192: neither does the Changes tab of the charts count a method of a file such a snapshot did not measure as
+    // added, while a method added to a class it measured still is, nor does the footer compare the Total and the
+    // Average of the run with those of a snapshot of only some files: it shows the values of the run alone. A snapshot
+    // of every file compares both
+    public void testAPartialSnapshotAddsNoElementOfAFileItDidNotMeasureToTheChartsNorComparesTheFooter() {
+        for (boolean partialSnapshot : List.of(false, true)) {
+            final MetricsRun previous = previousOfCyclomatic();
+            previous.getResults(MetricLevel.METHOD).postValue(CC, "Z.old()", 1.0);
+            previous.getResults(MetricLevel.CLASS).postValue(CSA, "Z", 1.0);
+            if (partialSnapshot) {
+                previous.setScopeKey("changed:main:project");
+            }
+            final MetricsRun run = cyclomaticRun(23, 12, 4);
+            run.getResults(MetricLevel.METHOD).postValue(CC, "Z.old()", 1.0);
+            run.getResults(MetricLevel.METHOD).postValue(CC, "Z.added()", 3.0);
+            run.getResults(MetricLevel.METHOD).postValue(CC, "B.untouched()", 30.0);
+            run.getResults(MetricLevel.CLASS).postValue(CSA, "Z", 1.0);
+            run.getResults(MetricLevel.CLASS).postValue(CSA, "B", 2.0);
+            display.setMetricsResults(specification, run, selectedProfile());
+            ResultsUpdates.waitForShown();
+            display.overlayWithDiff(previous);
+            ResultsUpdates.waitForShown();
+
+            final MetricTableModel model = model();
+            final int cc = columnOf(model, CC);
+            final ChangeSummary summary = ChangeSummary.of(ChartDataCollector.collect(model, cc).elements(),
+                    Direction.HIGHER_IS_WORSE);
+            assertEquals(partialSnapshot ? 1 : 2, summary.added());
+            final ChartElement untouched = ChartDataCollector.collect(model, cc).elements().stream()
+                    .filter(element -> element.name().equals("B.untouched()")).findFirst().orElseThrow();
+            assertEquals(30.0, untouched.current());
+            assertNull(untouched.previous());
+            final MetricsResult methods = run.getResults(MetricLevel.METHOD);
+            final Double total = methods.getTotalForMetric(CC);
+            final Double average = methods.getAverageForMetric(CC);
+            if (partialSnapshot) {
+                assertEquals(total, model.getSummaryValueAt(cc, true));
+                assertEquals(average, model.getSummaryValueAt(cc, false));
+            } else {
+                final MetricsResult before = previous.getResults(MetricLevel.METHOD);
+                assertEquals(Pair.create(total, before.getTotalForMetric(CC)), model.getSummaryValueAt(cc, true));
+                assertEquals(Pair.create(average, before.getAverageForMetric(CC)),
+                        model.getSummaryValueAt(cc, false));
+            }
+        }
+    }
+
+    // MTR-192: the same in a large table, whose rows are worked out off the EDT, by the update and by the table: the
+    // methods of Writer1, a class the snapshot did not measure, are not new; Parser2.m200(), added to a class it
+    // measured, is
+    public void testALargePartialSnapshotDoesNotShowTheElementsOfFilesItDidNotMeasureAsNew() {
+        final MetricsRun run = largeMethodRun();
+        run.getResults(MetricLevel.CLASS).postValue(CSA, "Parser2", 1.0);
+        run.getResults(MetricLevel.CLASS).postValue(CSA, "Writer1", 1.0);
+        final MetricsRun previous = new MetricsRun();
+        previous.setScopeKey("changed:main:project");
+        previous.getResults(MetricLevel.CLASS).postValue(CSA, "Parser2", 1.0);
+        final MetricsResult methods = previous.getResults(MetricLevel.METHOD);
+        final MetricsResult largeSnapshot = largeSnapshot();
+        for (String method : largeSnapshot.getMeasuredObjects()) {
+            if (!method.startsWith("Writer1.") && !method.equals("Parser2.m200()")) {
+                methods.postValue(CC, method, largeSnapshot.getValueForMetric(CC, method));
+                methods.postValue(LOC, method, largeSnapshot.getValueForMetric(LOC, method));
+            }
+        }
+        methods.postValue(CC, "Gone.m()", 3.0);
+        methods.postValue(LOC, "Gone.m()", 3.0);
+        display.setMetricsResults(specification, run, selectedProfile());
+        ResultsUpdates.waitForShown();
+        display.overlayWithDiff(previous);
+        ResultsUpdates.waitForShown();
+        assertTrue(model().worksOffEdt());
+
+        display.setShowOnlyChanged(true);
+        ResultsUpdates.waitForShown();
+        final List<String> changed = rows();
+        assertTrue(changed.contains("Parser2.m200()"));
+        assertTrue(changed.contains("Gone.m()"));
+        assertTrue(changed.stream().noneMatch(row -> row.startsWith("Writer1.")));
+        display.setShowOnlyChanged(false);
+        ResultsUpdates.waitForShown();
+        model().sortByChange(columnOf(model(), CC), false);
+        ResultsUpdates.waitForShown();
+
+        final List<String> sorted = rows();
+        assertEquals(2_501, sorted.size());
+        final List<String> notCompared = sorted.subList(sorted.size() - 50, sorted.size());
+        assertTrue(notCompared.toString(), notCompared.stream().allMatch(row -> row.startsWith("Writer1.")));
+        assertEquals("Gone.m()", sorted.get(sorted.size() - 51));
+        assertEquals("Parser2.m200()", sorted.get(sorted.size() - 52));
+        assertTrue(model().getValueAt(model().getRowOfMeasuredObject("Writer1.m101()"), columnOf(model(), CC))
+                instanceof Double);
     }
 
     private MetricTableModel packageModel() {

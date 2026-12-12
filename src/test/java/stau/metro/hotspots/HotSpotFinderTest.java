@@ -294,7 +294,7 @@ public class HotSpotFinderTest extends TestCase {
 
         assertEquals(2, HotSpotFinder.find(now, before, profile(CC), Acceptances.NONE, false).resolvedCount());
         assertEquals(1,
-                HotSpotFinder.find(now, before, profile(CC), Acceptances.NONE, false, true, true).resolvedCount());
+                HotSpotFinder.find(now, before, profile(CC), Acceptances.NONE, false, true, false).resolvedCount());
     }
 
     // MTR-190: a method gone from a class that the partial run measured was in a measured file: it is gone, and resolved;
@@ -318,7 +318,7 @@ public class HotSpotFinderTest extends TestCase {
         post(now, wmc, "p.K", 1);
 
         final HotSpotReport partial =
-                HotSpotFinder.find(now, before, profile(CC, wmc), Acceptances.NONE, false, true, true);
+                HotSpotFinder.find(now, before, profile(CC, wmc), Acceptances.NONE, false, true, false);
 
         assertEquals(4, partial.resolvedCount());
     }
@@ -332,24 +332,27 @@ public class HotSpotFinderTest extends TestCase {
 
         assertEquals(1, HotSpotFinder.find(now, before, profile(CYCLES), Acceptances.NONE, false).resolvedCount());
         assertEquals(0,
-                HotSpotFinder.find(now, before, profile(CYCLES), Acceptances.NONE, false, true, true).resolvedCount());
+                HotSpotFinder.find(now, before, profile(CYCLES), Acceptances.NONE, false, true, false).resolvedCount());
     }
 
     // MTR-190: a snapshot of the files changed since a reference has the values of only those files for its packages.
     // A whole run resolves none of them, nor marks one new; the methods of the snapshot it no longer has are gone, and
-    // one it did not have is new
+    // one it did not have in a class it measured is new (MTR-192)
     public void testAPartialSnapshotResolvesAndComparesNoAggregate() {
+        final Metric wmc = ClassMetrics.WEIGHTED_METHOD_COMPLEXITY;
         final MetricsRun before = new MetricsRun();
         post(before, CYCLES, "demo", 1);
         post(before, CC, "A.gone()", 25);
+        post(before, wmc, "A", 1);
         final MetricsRun now = new MetricsRun();
         post(now, CYCLES, "demo", 0);
         post(now, CYCLES, "other", 1);
         post(now, CC, "A.new()", 22);
+        post(now, wmc, "A", 1);
 
-        final HotSpotReport full = HotSpotFinder.find(now, before, profile(CYCLES, CC), Acceptances.NONE, false);
+        final HotSpotReport full = HotSpotFinder.find(now, before, profile(CYCLES, CC, wmc), Acceptances.NONE, false);
         final HotSpotReport partial =
-                HotSpotFinder.find(now, before, profile(CYCLES, CC), Acceptances.NONE, false, false, true);
+                HotSpotFinder.find(now, before, profile(CYCLES, CC, wmc), Acceptances.NONE, false, false, true);
 
         assertEquals(2, full.resolvedCount());
         assertEquals(Change.NEW, spot(full, "other").change());
@@ -369,11 +372,65 @@ public class HotSpotFinderTest extends TestCase {
 
         final HotSpotReport full = HotSpotFinder.find(now, before, profile(CYCLES, CC), Acceptances.NONE, false);
         final HotSpotReport report =
-                HotSpotFinder.find(now, before, profile(CYCLES, CC), Acceptances.NONE, false, true, true);
+                HotSpotFinder.find(now, before, profile(CYCLES, CC), Acceptances.NONE, false, true, false);
 
         assertEquals(Change.NEW, spot(full, "demo").change());
         assertEquals(Change.NONE, spot(report, "demo").change());
         assertEquals(Change.NEW, spot(report, "A.m()").change());
+    }
+
+    // MTR-192: a snapshot of the files changed since a reference did not measure the other files: a hot spot of one
+    // of them is not compared with it, so it is not new. One of a class or interface that the snapshot measured, in a
+    // file it measured, is: a method, a nested class and a function added to it. A class that another class of the
+    // same name keeps apart in the snapshot (an expect and an actual class, one of main and one of test) tells no file
+    public void testAPartialSnapshotMarksNewOnlyWhatIsNewInAFileItMeasured() {
+        final Metric wmc = ClassMetrics.WEIGHTED_METHOD_COMPLEXITY;
+        final MetricsRun before = new MetricsRun();
+        before.setScopeKey("changed:main:project");
+        post(before, wmc, "p.A", 1);
+        post(before, CC, "p.A.kept()", 1);
+        post(before, CC, "p.A.within()", 5);
+        post(before, wmc, "p.K [common]", 1);
+        post(before, wmc, "p.K [jvm]", 1);
+        final MetricsRun now = new MetricsRun();
+        post(now, wmc, "p.A", 1);
+        post(now, CC, "p.A.kept()", 1);
+        post(now, CC, "p.A.within()", 25);
+        post(now, CC, "p.A.added(int)", 25);
+        post(now, CC, "p.A$1.run()", 25);
+        post(now, wmc, "p.A.Inner", 100);
+        post(now, wmc, "p.B", 100);
+        post(now, CC, "p.B.untouched()", 25);
+        post(now, wmc, "p.K", 1);
+        post(now, CC, "p.K.jvmOnly()", 25);
+
+        for (boolean partialRun : List.of(false, true)) {
+            final HotSpotReport report =
+                    HotSpotFinder.find(now, before, profile(CC, wmc), Acceptances.NONE, false, partialRun, true);
+
+            assertEquals(Change.NEW, spot(report, "p.A.within()").change());
+            assertEquals(Change.NEW, spot(report, "p.A.added(int)").change());
+            assertEquals(Change.NEW, spot(report, "p.A$1.run()").change());
+            assertEquals(Change.NEW, spot(report, "p.A.Inner").change());
+            assertEquals(Change.NONE, spot(report, "p.B").change());
+            assertEquals(Change.NONE, spot(report, "p.B.untouched()").change());
+            assertEquals(Change.NONE, spot(report, "p.K.jvmOnly()").change());
+        }
+        // compared as a whole snapshot each of them is new
+        final HotSpotReport whole = HotSpotFinder.find(now, before, profile(CC, wmc));
+        assertEquals(Change.NEW, spot(whole, "p.B.untouched()").change());
+    }
+
+    // MTR-192: a hot spot that is worse than in a partial snapshot is still worse, whatever file it is in
+    public void testAPartialSnapshotStillMarksWhatGotWorse() {
+        final MetricsRun before = new MetricsRun();
+        before.setScopeKey("changed:main:project");
+        post(before, CC, "p.B.m()", 12);
+        final MetricsRun now = new MetricsRun();
+        post(now, CC, "p.B.m()", 25);
+
+        assertEquals(Change.WORSE, spot(HotSpotFinder.find(now, before, profile(CC), Acceptances.NONE, false, false,
+                true), "p.B.m()").change());
     }
 
     public void testMetricOnlyInTheCurrentRunDoesNotMakeHotSpotsNewOrWorse() {

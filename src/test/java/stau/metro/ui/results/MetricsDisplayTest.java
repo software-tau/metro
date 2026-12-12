@@ -9,6 +9,8 @@ import com.intellij.ui.SearchTextField;
 import com.intellij.util.Alarm;
 import org.jetbrains.concurrency.AsyncPromise;
 import stau.metro.core.MetricLevel;
+import stau.metro.hotspots.Change;
+import stau.metro.hotspots.HotSpot;
 import stau.metro.i18n.LevelNames;
 import stau.metro.metrics.classes.ClassMetrics;
 import stau.metro.metrics.methods.MethodMetrics;
@@ -29,7 +31,9 @@ import java.awt.Component;
 import java.awt.Container;
 import java.awt.Rectangle;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.Callable;
 
 public class MetricsDisplayTest extends MetricsDisplayTestCase {
@@ -278,6 +282,39 @@ public class MetricsDisplayTest extends MetricsDisplayTestCase {
             assertTrue(resolvedLineOf(run, full).endsWith("no longer hot spots: 3"));
             assertTrue(resolvedLineOf(run, partial).endsWith("no longer hot spots: 2"));
         });
+    }
+
+    // MTR-192: compared with a snapshot of the files changed since a reference, the Summary marks new only the hot
+    // spots of the files the snapshot measured: B.untouched() is in a class it did not measure, so it is not compared;
+    // A.added() is new in class A, which it measured. So for a whole run and for one of changed files, as Compare with
+    // Previous in a series of Only files changed since
+    public void testTheSummaryMarksNewOnlyTheHotSpotsOfTheFilesAPartialSnapshotMeasured() {
+        final MetricsRun snapshot = cyclomaticRun(23, 12, 4);
+        snapshot.getResults(MetricLevel.CLASS).postValue(ClassMetrics.CLASS_SIZE_ATTRIBUTES, "A", 1);
+        snapshot.setScopeKey("changed:main:project");
+        for (boolean partialRun : List.of(false, true)) {
+            final MetricsRun run = cyclomaticRun(23, 12, 4);
+            run.getResults(MetricLevel.CLASS).postValue(ClassMetrics.CLASS_SIZE_ATTRIBUTES, "A", 1);
+            run.getResults(MetricLevel.CLASS).postValue(ClassMetrics.CLASS_SIZE_ATTRIBUTES, "B", 1);
+            run.getResults(MetricLevel.METHOD).postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "A.added()", 30);
+            run.getResults(MetricLevel.METHOD).postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "B.untouched()", 30);
+            if (partialRun) {
+                run.setScope(new ChangedFilesScope(getProject(), "main", null));
+            }
+            final MetricsDisplay display = new MetricsDisplay(getProject());
+            display.setMetricsResults(new MetricDisplaySpecification(), run, selectedProfile());
+            display.overlayWithDiff(snapshot);
+            ResultsUpdates.waitForShown();
+
+            final Map<String, Change> changes = new HashMap<>();
+            for (HotSpot hotSpot : ((HotSpotTableModel) display.getSummaryPanel().hotSpotTable().getModel())
+                    .hotSpotsInOrder()) {
+                changes.put(hotSpot.element(), hotSpot.change());
+            }
+            assertEquals(Change.NEW, changes.get("A.added()"));
+            assertEquals(Change.NONE, changes.get("B.untouched()"));
+            assertEquals(Change.NONE, changes.get("A.error()"));
+        }
     }
 
     private String resolvedLineOf(MetricsRun run, MetricsRun snapshot) {

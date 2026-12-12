@@ -82,6 +82,79 @@ public class QualityGateTest extends TestCase {
         assertEquals(ExitCode.WORSE_THAN_BASELINE, verdict.exitCode());
     }
 
+    // MTR-192: a baseline of the files changed since a reference has no value of a method of another file, which it
+    // did not measure: the method is judged as without a baseline, by the thresholds alone, and it fails as a value
+    // beyond them, not as one worse than the baseline. A method new in a class the baseline measured is new code,
+    // which fails as worse than the baseline; so does one of another file that got worse than in the baseline
+    public void testABaselineOfChangedFilesJudgesTheFilesItDidNotMeasureByTheThresholdsAlone() {
+        final Metric wmc = ClassMetrics.WEIGHTED_METHOD_COMPLEXITY;
+        final MetricsRun baseline = new MetricsRun();
+        baseline.setScopeKey("changed:main:project");
+        post(baseline, wmc, "p.A", 1);
+        post(baseline, CC, "p.A.m()", 5);
+        final MetricsRun run = new MetricsRun();
+        post(run, wmc, "p.A", 1);
+        post(run, CC, "p.A.m()", 5);
+        post(run, wmc, "p.B", 1);
+        post(run, CC, "p.B.untouched()", 25);
+        post(run, CC, "p.B.warned()", 12);
+
+        final QualityGate.Verdict errors = QualityGate.judge(run, baseline, profile(CC, wmc), false,
+                Acceptances.NONE);
+        assertEquals(List.of("p.B.untouched()"), failing(errors));
+        assertFalse(errors.failures().get(0).compared());
+        assertEquals(Severity.NONE, errors.failures().get(0).baseline());
+        assertEquals(ExitCode.THRESHOLD_EXCEEDED, errors.exitCode());
+        final QualityGate.Verdict warnings = QualityGate.judge(run, baseline, profile(CC, wmc), true,
+                Acceptances.NONE);
+        assertEquals(List.of("p.B.untouched()", "p.B.warned()"), failing(warnings));
+        assertEquals(ExitCode.THRESHOLD_EXCEEDED, warnings.exitCode());
+        // as strict as without a baseline
+        assertEquals(failing(QualityGate.judge(run, null, profile(CC, wmc), true, Acceptances.NONE)),
+                failing(warnings));
+
+        post(run, CC, "p.A.added()", 25);
+        final QualityGate.Verdict added = QualityGate.judge(run, baseline, profile(CC, wmc), false,
+                Acceptances.NONE);
+        assertEquals(List.of("p.A.added()", "p.B.untouched()"), failing(added).stream().sorted().toList());
+        assertEquals(List.of("p.A.added()"), added.failures().stream().filter(QualityGate.Failure::compared)
+                .map(QualityGate.Failure::element).toList());
+        assertEquals(ExitCode.WORSE_THAN_BASELINE, added.exitCode());
+
+        // a value of the baseline is compared, in any file
+        final MetricsRun worse = new MetricsRun();
+        post(worse, CC, "p.C.m()", 25);
+        post(baseline, CC, "p.C.m()", 12);
+        final QualityGate.Verdict worsened = QualityGate.judge(worse, baseline, profile(CC), false,
+                Acceptances.NONE);
+        assertEquals(List.of("p.C.m()"), failing(worsened));
+        assertEquals(Severity.WARNING, worsened.failures().get(0).baseline());
+        assertEquals(ExitCode.WORSE_THAN_BASELINE, worsened.exitCode());
+
+        // with a whole baseline, a method it did not have is new
+        baseline.setScopeKey("project");
+        final QualityGate.Verdict whole = QualityGate.judge(run, baseline, profile(CC, wmc), false,
+                Acceptances.NONE);
+        assertEquals(ExitCode.WORSE_THAN_BASELINE, whole.exitCode());
+    }
+
+    // MTR-192: an expect class and its actual class share a name, kept apart in the baseline: the class of the run of
+    // that name tells no file, so a method only one of them has is not compared
+    public void testAClassOfTheSameNameAsTwoOfAPartialBaselineTellsNoFile() {
+        final Metric wmc = ClassMetrics.WEIGHTED_METHOD_COMPLEXITY;
+        final MetricsRun baseline = new MetricsRun();
+        baseline.setScopeKey("changed:main:project");
+        post(baseline, wmc, "p.K [common]", 1);
+        post(baseline, wmc, "p.K [jvm]", 1);
+        post(baseline, CC, "p.K.common() [common]", 1);
+        final MetricsRun run = new MetricsRun();
+        post(run, wmc, "p.K", 1);
+        post(run, CC, "p.K.jvmOnly()", 25);
+
+        assertEquals(ExitCode.THRESHOLD_EXCEEDED,
+                QualityGate.judge(run, baseline, profile(CC, wmc), false, Acceptances.NONE).exitCode());
+    }
+
     public void testWithinTheThresholdsPasses() {
         final MetricsRun run = new MetricsRun();
         post(run, CC, "A.m()", 10);

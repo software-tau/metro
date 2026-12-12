@@ -95,6 +95,16 @@ public final class ScopeKey {
         return end < 0 ? null : key.substring(end + 1);
     }
 
+    /// The reference since which the files of a scope of changed files changed, from its key
+    /// (`changed:<reference>:<key within>`, a reference of Git having no `:`); `null` for the key of another scope.
+    public static @Nullable String referenceOf(@Nullable String key) {
+        if (!isChangedFiles(key)) {
+            return null;
+        }
+        final int end = key.indexOf(':', CHANGED.length());
+        return end < 0 ? key.substring(CHANGED.length()) : key.substring(CHANGED.length(), end);
+    }
+
     @SuppressWarnings("HardCodedStringLiteral")
     private static @Nullable String keyOf(AnalysisScope scope) {
         if (scope instanceof ChangedFilesScope changed) {

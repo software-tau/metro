@@ -35,6 +35,15 @@ public class DiffSnapshotActionTest extends TestCase {
         assertTrue(message, message.contains("R&amp;D"));
     }
 
+    // MTR-192: a snapshot of the files changed since a reference says so in the balloon, with the reference escaped
+    public void testAPartialSnapshotIsSaidToCoverOnlyTheFilesChangedSinceItsReference() {
+        final MetricsRun snapshot = run("S", "P");
+        snapshot.setScopeKey("changed:feature/<b>x</b>:project");
+        final String message = DiffSnapshotAction.partialSnapshotMessage(snapshot);
+        assertTrue(message, message.contains("feature/&lt;b&gt;x&lt;/b&gt;"));
+        assertFalse(message, message.contains("<b>"));
+    }
+
     public void testUnknownNamesShowAQuestionMark() {
         final String message = DiffSnapshotAction.otherOriginMessage(run(null, null), run("S", "P"));
         assertTrue(message, message.contains("?"));

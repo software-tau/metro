@@ -12,7 +12,8 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * What changed between the snapshot and the current run. Both zones use the current thresholds.
+ * What changed between the snapshot and the current run. Both zones use the current thresholds. An element that is
+ * not compared with the snapshot ({@link ChartElement#notCompared()}) counts only in the current run, not as added.
  *
  * @param neutral true for metrics without a better direction: the ranking lists the biggest changes of either sign
  */
@@ -63,8 +64,11 @@ public record ChangeSummary(int total, int added, int removed, @NotNull ZoneCoun
                 valuesAfter.add(after);
             }
             if (before == null && after != null) {
-                added++;
-                zonesAdded.add(element.currentZone());
+                // One a snapshot of changed files did not measure the file of is not new, only not compared
+                if (!element.notCompared()) {
+                    added++;
+                    zonesAdded.add(element.currentZone());
+                }
             } else if (before != null && after == null) {
                 removed++;
             } else if (before != null) {

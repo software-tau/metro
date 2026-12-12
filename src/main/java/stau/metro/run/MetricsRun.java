@@ -411,6 +411,16 @@ public class MetricsRun implements ResultSink {
         return scope != null ? scope instanceof ChangedFilesScope : ScopeKey.isChangedFiles(scopeKey);
     }
 
+    /// The reference since which a run of the files changed since one ([#isPartial]) measured them: known from the
+    /// scope, or for a snapshot or a run read from the history from its key ([ScopeKey#referenceOf]). `null` for a
+    /// run of another scope, and when it is not known.
+    public @Nullable String getChangedSince() {
+        if (scope != null) {
+            return scope instanceof ChangedFilesScope changed ? changed.getReference() : null;
+        }
+        return ScopeKey.referenceOf(scopeKey);
+    }
+
     /// The origin that a comparison of this run looks for, besides its own ([#sameOriginAs]): for a run of the files
     /// changed since a reference ([#isPartial]), a run without values of the scope they changed within, the whole
     /// project when none, which a whole run of that scope measured; known from the scope, or for a snapshot or a run
@@ -441,6 +451,15 @@ public class MetricsRun implements ResultSink {
     ///         then shows the elements outside either one as new or removed
     public boolean sameOriginAs(@NotNull MetricsRun other) {
         return compatible(getProjectName(), other.getProjectName()) && sameScopeAs(other);
+    }
+
+    /// Whether a comparison of this run with the other needs no warning that they measured another project or scope:
+    /// they have the same origin ([#sameOriginAs]), or the scope within which the files of either changed
+    /// ([#withinOrigin]) is the scope of the other, or the one within which its own files changed. A run of the files
+    /// changed since a reference is so compared with a whole run of the scope they changed within, either way, and
+    /// with a run of the files changed within it since another reference, which says instead that it is partial.
+    public boolean hasComparableOrigin(@NotNull MetricsRun other) {
+        return sameOriginAs(other) || withinOrigin().sameOriginAs(other.withinOrigin());
     }
 
     private boolean sameScopeAs(MetricsRun other) {

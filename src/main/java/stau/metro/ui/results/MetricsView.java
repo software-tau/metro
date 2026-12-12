@@ -16,6 +16,7 @@ import com.intellij.ui.SearchTextField;
 import com.intellij.ui.content.Content;
 import com.intellij.ui.content.ContentFactory;
 import com.intellij.ui.content.ContentManager;
+import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -32,6 +33,9 @@ import stau.metro.settings.StauMetroConfig;
 
 import javax.swing.*;
 import java.awt.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
 import java.util.function.Predicate;
 
 /// The results of one run in a tab of the results tool window: the tables of [MetricsDisplay] and a toolbar to update,
@@ -43,7 +47,7 @@ public final class MetricsView {
     public static final String TOOL_WINDOW_ID = "StauMetro";
 
     /// Marks the tab of the tool window that shows a view, so that the actions registered by id find it.
-    private static final Key<MetricsView> VIEW = Key.create("stau.metro.results.view");
+    static final Key<MetricsView> VIEW = Key.create("stau.metro.results.view");
 
     // The id of the action registered in plugin.xml
     @NonNls
@@ -407,10 +411,25 @@ public final class MetricsView {
     private void refreshTitle() {
         if (content != null) {
             content.setDisplayName(title());
-            // the aggregates of a scope of changed files are partial: said in the tooltip of the tab, where the title
-            // has no room for it
-            content.setDescription(scope instanceof ChangedFilesScope changed ? changed.getCoverageNotice() : null);
+            // the aggregates of a scope of changed files are partial, and so is a snapshot of changed files: said in
+            // the tooltip of the tab, where the title has no room for it
+            content.setDescription(coverageNotice());
         }
+    }
+
+    // What the run and the snapshot it is compared with cover, when either measured only the files changed since a
+    // reference; null when neither did
+    private @Nullable @Nls String coverageNotice() {
+        final List<String> notices = new ArrayList<>(2);
+        if (scope instanceof ChangedFilesScope changed) {
+            notices.add(changed.getCoverageNotice());
+        }
+        final MetricsRun snapshot = display.getSnapshotRun();
+        if (snapshot != null && snapshot.isPartial()) {
+            notices.add(MetroBundle.message("snapshot.changed-files.coverage",
+                    Objects.toString(snapshot.getChangedSince(), "?")));
+        }
+        return notices.isEmpty() ? null : String.join(" ", notices);
     }
 
     private String title() {

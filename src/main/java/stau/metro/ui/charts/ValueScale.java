@@ -94,7 +94,7 @@ final class ValueScale {
         final List<ChartElement> elements = new ArrayList<>(data.elements().size());
         for (ChartElement element : data.elements()) {
             elements.add(new ChartElement(element.name(), positionOrNull(element.current()), positionOrNull(element.previous()),
-                    element.currentZone(), element.previousZone(), element.display()));
+                    element.currentZone(), element.previousZone(), element.display(), element.notCompared()));
         }
         final List<Limit> limits = new ArrayList<>(data.limits().size());
         for (Limit limit : data.limits()) {

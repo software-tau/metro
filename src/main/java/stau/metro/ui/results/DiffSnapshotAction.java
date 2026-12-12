@@ -110,6 +110,9 @@ class DiffSnapshotAction extends DumbAwareAction {
         if (current != null && hasOtherOrigin(current, snapshot)) {
             lines.add(otherOriginMessage(current, snapshot));
         }
+        if (snapshot.isPartial()) {
+            lines.add(partialSnapshotMessage(snapshot));
+        }
         if (!lines.isEmpty()) {
             ToolWindowManager.getInstance(project).notifyByBalloon(MetricsView.TOOL_WINDOW_ID,
                     MessageType.WARNING, String.join("<br>", lines));
@@ -152,10 +155,17 @@ class DiffSnapshotAction extends DumbAwareAction {
     }
 
     /// Whether the snapshot measured another project or scope than the run ([MetricsRun#sameOriginAs]). A run of the
-    /// files changed since a reference is compared with a snapshot of the scope they changed within too
-    /// ([MetricsRun#withinOrigin]), as the CI command compares it with its baseline.
+    /// files changed since a reference is compared with a snapshot of the scope they changed within too, and a run of
+    /// a scope with a snapshot of the files changed within it ([MetricsRun#hasComparableOrigin]), as the CI command
+    /// compares them with its baseline: such a snapshot is said to be partial instead ([#partialSnapshotMessage]).
     static boolean hasOtherOrigin(@NotNull MetricsRun current, @NotNull MetricsRun snapshot) {
-        return !current.sameOriginAs(snapshot) && !current.withinOrigin().sameOriginAs(snapshot);
+        return !current.hasComparableOrigin(snapshot);
+    }
+
+    /// That a snapshot of the files changed since a reference ([MetricsRun#isPartial]) covers only those files, as the
+    /// tooltip of the tab says. The balloon reads HTML: the reference comes from the snapshot file, so it is escaped.
+    static @Nls String partialSnapshotMessage(@NotNull MetricsRun snapshot) {
+        return MetroBundle.message("snapshot.changed-files.coverage", escaped(snapshot.getChangedSince()));
     }
 
     // The balloon reads HTML: the names come from the snapshot file, so they are escaped

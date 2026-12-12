@@ -19,6 +19,7 @@ import com.intellij.psi.PsiManager;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.PropertyKey;
 import stau.metro.baseline.Acceptances;
 import stau.metro.baseline.Acceptance;
 import stau.metro.baseline.ProjectBaseline;
@@ -225,15 +226,17 @@ public final class HeadlessRun {
                     ? MetroBundle.message("cli.error.shallow-clone", e.getMessage()) : e.getMessage(), e);
         }
         run.setOrigin(profile.getName(), scope);
-        // a run of changed files measures part of its scope, which is what a baseline measured, or the same files
+        // a run of changed files measures part of its scope, which is what a baseline measured, or the same files; a
+        // baseline of changed files, part of the scope of the run, which it says below
         final MetricsRun origin = run.withinOrigin();
-        if (baseline != null && !run.sameOriginAs(baseline) && !origin.sameOriginAs(baseline)) {
+        if (baseline != null && !run.hasComparableOrigin(baseline)) {
             err.println(MetroBundle.message("snapshot.other.origin",
                     Objects.toString(baseline.getScopeName(), "?"), Objects.toString(baseline.getProjectName(), "?"),
                     Objects.toString(origin.getScopeName(), "?"), Objects.toString(origin.getProjectName(), "?")));
         }
         if (baseline != null && baseline.isPartial()) {
-            err.println(MetroBundle.message("cli.warning.baseline-partial"));
+            err.println(MetroBundle.message("cli.warning.baseline-partial",
+                    Objects.toString(baseline.getChangedSince(), "?")));
         }
         // the failed and partial metrics, as the Summary lists them
         HotSpotTexts.incompleteMetrics(run, baseline).forEach(err::println);
@@ -361,7 +364,8 @@ public final class HeadlessRun {
 
     // The hot spots and the values that fail, with the acceptances of .idea/stau-metro-baseline.xml, as the Summary of
     // the IDE hides them. A run of changed files judges only methods, classes and interfaces; neither it nor a run
-    // compared with a baseline of changed files resolves a package, a module, a file type or the project
+    // compared with a baseline of changed files resolves a package, a module, a file type or the project, and the
+    // latter does not compare with the baseline the elements of the files it did not measure
     private static @NotNull JudgedRun judge(@NotNull Project project, @NotNull MetricsRun run,
                                             @NotNull MetricsProfile profile, @Nullable MetricsRun baseline,
                                             @NotNull CommandOptions options) {
@@ -369,7 +373,7 @@ public final class HeadlessRun {
         final boolean partial = options.changedSince() != null;
         return new JudgedRun(run, baseline, profile, acceptances, options,
                 HotSpotFinder.find(run, baseline, profile, acceptances, false, partial,
-                        partial || baseline != null && baseline.isPartial()),
+                        baseline != null && baseline.isPartial()),
                 QualityGate.judge(run, baseline, profile, options.failOnWarnings(), acceptances, partial));
     }
 
@@ -524,22 +528,43 @@ public final class HeadlessRun {
         return written;
     }
 
+    // The values that fail, worst first, at most MAX_LISTED of them; with a baseline, those judged against it apart
+    // from those of the files a baseline of changed files did not measure, judged as without a baseline
     private void printFailures(@NotNull MetricsRun run, @NotNull QualityGate.Verdict verdict, boolean withBaseline,
                                boolean failOnWarnings) {
         final List<QualityGate.Failure> failures = verdict.failures();
         if (failures.isEmpty()) {
             return;
         }
-        final String count = NumberTexts.formatCount(failures.size());
-        out.println(withBaseline ? MetroBundle.message("cli.report.failures.baseline", count)
-                : failOnWarnings ? MetroBundle.message("cli.report.failures.warnings", count)
-                : MetroBundle.message("cli.report.failures.errors", count));
-        for (QualityGate.Failure failure : failures.subList(0, Math.min(failures.size(), MAX_LISTED))) {
+        final List<QualityGate.Failure> listed = failures.subList(0, Math.min(failures.size(), MAX_LISTED));
+        if (!withBaseline) {
+            printFailures(run, failures, listed, failOnWarnings ? "cli.report.failures.warnings"
+                    : "cli.report.failures.errors", false);
+            return;
+        }
+        printFailures(run, failures.stream().filter(QualityGate.Failure::compared).toList(),
+                listed.stream().filter(QualityGate.Failure::compared).toList(), "cli.report.failures.baseline", true);
+        printFailures(run, failures.stream().filter(failure -> !failure.compared()).toList(),
+                listed.stream().filter(failure -> !failure.compared()).toList(),
+                failOnWarnings ? "cli.report.failures.warnings.not-compared"
+                        : "cli.report.failures.errors.not-compared", false);
+    }
+
+    // Some of the values that fail under a heading with how many they are, those listed and how many more; nothing
+    // when there are none
+    private void printFailures(@NotNull MetricsRun run, @NotNull List<QualityGate.Failure> failures,
+                               @NotNull List<QualityGate.Failure> listed, @NotNull @PropertyKey(
+                                       resourceBundle = MetroBundle.BUNDLE) String heading, boolean withBaseline) {
+        if (failures.isEmpty()) {
+            return;
+        }
+        out.println(MetroBundle.message(heading, NumberTexts.formatCount(failures.size())));
+        for (QualityGate.Failure failure : listed) {
             out.println(INDENT + failureLine(run, failure, withBaseline));
         }
-        if (failures.size() > MAX_LISTED) {
+        if (failures.size() > listed.size()) {
             out.println(INDENT + MetroBundle.message("cli.report.failures.more",
-                    NumberTexts.formatCount(failures.size() - MAX_LISTED)));
+                    NumberTexts.formatCount(failures.size() - listed.size())));
         }
     }
 

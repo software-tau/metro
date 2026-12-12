@@ -5,6 +5,7 @@ import stau.metro.core.MetricLevel;
 import stau.metro.metrics.classes.ClassMetrics;
 import stau.metro.metrics.interfaces.InterfaceMetrics;
 import stau.metro.metrics.methods.MethodMetrics;
+import stau.metro.metrics.packages.PackageMetrics;
 
 /// MTR-190: which elements of a snapshot a run of changed files measured the file of.
 public class MeasuredFilesTest extends TestCase {
@@ -73,6 +74,38 @@ public class MeasuredFilesTest extends TestCase {
     public void testAClassOnlyTheRunHasTellsNoFile() {
         final MetricsRun run = types();
         assertFalse(new MeasuredFiles(run, new MetricsRun()).covers(MetricLevel.METHOD, "p.A.gone()"));
+    }
+
+    // MTR-192: the other way round, a partial snapshot and a run compared with it: the elements of the run that the
+    // snapshot does not have are in a file it measured only if a class or interface of both runs has them
+    public void testTheFilesAPartialSnapshotMeasuredAmongTheElementsOfARun() {
+        final MetricsRun snapshot = types();
+        snapshot.getResults(MetricLevel.METHOD).postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "p.A.kept(int)", 1);
+        final MetricsRun run = types();
+        run.getResults(MetricLevel.CLASS).postValue(ClassMetrics.WEIGHTED_METHOD_COMPLEXITY, "p.B", 1);
+
+        final MeasuredFiles measured = new MeasuredFiles(snapshot, run);
+
+        assertTrue(measured.covers(MetricLevel.METHOD, "p.A.kept(int)"));
+        assertTrue(measured.covers(MetricLevel.METHOD, "p.A.added()"));
+        assertTrue(measured.covers(MetricLevel.CLASS, "p.A.Inner"));
+        assertTrue(measured.covers(MetricLevel.METHOD, "p.I.added()"));
+        assertFalse(measured.covers(MetricLevel.CLASS, "p.B"));
+        assertFalse(measured.covers(MetricLevel.METHOD, "p.B.untouched()"));
+    }
+
+    // MTR-192: a package, a module or a file type that the partial run does not have is one of whose files it measured
+    // none, though it covers every aggregate
+    public void testOnlyTheAggregatesOfThePartialRunHaveAMeasuredFile() {
+        final MetricsRun snapshot = types();
+        snapshot.getResults(MetricLevel.PACKAGE).postValue(PackageMetrics.NUM_CYCLIC_DEPENDENCIES, "p", 0);
+        final MeasuredFiles measured = new MeasuredFiles(snapshot, types());
+
+        assertTrue(measured.measuredFileOf(MetricLevel.PACKAGE, "p"));
+        assertFalse(measured.measuredFileOf(MetricLevel.PACKAGE, "q"));
+        assertTrue(measured.covers(MetricLevel.PACKAGE, "q"));
+        assertTrue(measured.measuredFileOf(MetricLevel.METHOD, "p.A.added()"));
+        assertFalse(measured.measuredFileOf(MetricLevel.METHOD, "p.B.m()"));
     }
 
     public void testEveryAggregateIsCovered() {

@@ -75,4 +75,16 @@ public class ChangeSummaryTest extends TestCase {
         assertNull(summary.statsBefore());
         assertEquals(1, summary.added());
     }
+
+    // MTR-192: an element that a snapshot of the files changed since a reference did not measure is not new, only not
+    // compared: it is not added, while its value now still counts
+    public void testAnElementNotComparedIsNotAdded() {
+        final ChangeSummary summary = ChangeSummary.of(List.of(element("new", null, 25.0, NONE, ERROR),
+                new ChartElement("untouched", 30.0, null, ERROR, NONE, null, true)), Direction.HIGHER_IS_WORSE);
+
+        assertEquals(1, summary.added());
+        assertEquals(1, summary.addedZones().error());
+        assertEquals(2, summary.after().error());
+        assertEquals(30.0, summary.statsAfter().max(), 1e-9);
+    }
 }

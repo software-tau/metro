@@ -8,11 +8,19 @@ import stau.metro.thresholds.Severity;
  * One measured element of a chart: its value now and in the snapshot (null when there is none) and their zones
  * ({@link Severity#NONE} without a value or without thresholds).
  *
- * @param name    what finds the element in the results table
- * @param display the text to show for it when that is not the name, as for a file type; null otherwise
+ * @param name        what finds the element in the results table
+ * @param display     the text to show for it when that is not the name, as for a file type; null otherwise
+ * @param notCompared whether the element is not compared with the snapshot, which has no value of it: one of the
+ *                    files changed since a reference measured none of its file, so it is not new
  */
 public record ChartElement(@NotNull String name, @Nullable Double current, @Nullable Double previous,
-                           @NotNull Severity currentZone, @NotNull Severity previousZone, @Nullable String display) {
+                           @NotNull Severity currentZone, @NotNull Severity previousZone, @Nullable String display,
+                           boolean notCompared) {
+
+    public ChartElement(@NotNull String name, @Nullable Double current, @Nullable Double previous,
+                        @NotNull Severity currentZone, @NotNull Severity previousZone, @Nullable String display) {
+        this(name, current, previous, currentZone, previousZone, display, false);
+    }
 
     public ChartElement(@NotNull String name, @Nullable Double current, @Nullable Double previous,
                         @NotNull Severity currentZone, @NotNull Severity previousZone) {

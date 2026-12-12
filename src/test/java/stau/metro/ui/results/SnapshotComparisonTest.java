@@ -10,7 +10,11 @@ import stau.metro.scope.ChangedFilesScope;
 import stau.metro.scope.ScopeKey;
 
 import java.io.File;
+import java.util.Arrays;
 import java.util.List;
+
+import static stau.metro.testutil.Languages.english;
+import static stau.metro.testutil.Languages.spanish;
 
 /// MTR-155: Compare with Snapshot reads the file in the background and then compares the run shown when the file was
 /// chosen with it, only if the view still shows that run.
@@ -84,11 +88,68 @@ public class SnapshotComparisonTest extends MetricsViewTestCase {
         assertTrue(DiffSnapshotAction.hasOtherOrigin(changed, snapshotOf(ScopeKey.of(module))));
         assertFalse(DiffSnapshotAction.hasOtherOrigin(changedInModule, snapshotOf(ScopeKey.of(module))));
         assertTrue(DiffSnapshotAction.hasOtherOrigin(changedInModule, snapshotOf("project")));
-        // a whole run is compared with its own scope only
-        assertTrue(DiffSnapshotAction.hasOtherOrigin(runOver(new AnalysisScope(getProject())),
+        // MTR-192: a whole run and a snapshot of the files changed within its scope, the other way round, are not of
+        // another origin either: the snapshot is said to be partial instead. Two runs of files changed since other
+        // references within the same scope neither
+        assertFalse(DiffSnapshotAction.hasOtherOrigin(runOver(new AnalysisScope(getProject())),
                 snapshotOf("changed:main:project")));
+        assertTrue(DiffSnapshotAction.hasOtherOrigin(runOver(new AnalysisScope(getProject())),
+                snapshotOf("changed:main:" + ScopeKey.of(module))));
+        assertFalse(DiffSnapshotAction.hasOtherOrigin(runOver(module),
+                snapshotOf("changed:main:" + ScopeKey.of(module))));
+        assertFalse(DiffSnapshotAction.hasOtherOrigin(changed, snapshotOf("changed:origin/main:project")));
+        assertTrue(DiffSnapshotAction.hasOtherOrigin(changedInModule, snapshotOf("changed:main:project")));
         assertFalse(DiffSnapshotAction.hasOtherOrigin(runOver(new AnalysisScope(getProject())),
                 snapshotOf("project")));
+    }
+
+    // MTR-192: compared with a snapshot of the files changed since a reference, the tab says that the snapshot covers
+    // only those files, in its tooltip, as it says it of a run of changed files; with both, it says both
+    public void testTheTabSaysThatAPartialSnapshotCoversOnlyTheFilesChangedSinceItsReference() {
+        english(() -> {
+            final MetricsView view = show(sampleRun());
+            final MetricsRun partial = sampleRun();
+            partial.setScopeKey("changed:origin/main:project");
+            view.reloadAsDiff(partial);
+            ResultsUpdates.waitForShown();
+            final String description = descriptionOf(view);
+            assertNotNull(description);
+            assertTrue(description, description.startsWith("The snapshot measured only the files changed since "
+                    + "origin/main"));
+
+            view.reloadAsDiff(sampleRun());
+            ResultsUpdates.waitForShown();
+            assertNull(descriptionOf(view));
+
+            final MetricsView changed = new MetricsView(getProject());
+            changed.show(sampleRun(), new MetricsProfile("p", List.of()),
+                    new ChangedFilesScope(getProject(), "main", null), false);
+            ResultsUpdates.waitForShown();
+            changed.reloadAsDiff(partial);
+            ResultsUpdates.waitForShown();
+            final String both = descriptionOf(changed);
+            assertNotNull(both);
+            assertTrue(both, both.contains("cover only the files changed since main"));
+            assertTrue(both, both.contains("The snapshot measured only the files changed since origin/main"));
+        });
+        spanish(() -> {
+            final MetricsView view = show(sampleRun());
+            final MetricsRun partial = sampleRun();
+            partial.setScopeKey("changed:origin/main:project");
+            view.reloadAsDiff(partial);
+            ResultsUpdates.waitForShown();
+            final String description = descriptionOf(view);
+            assertNotNull(description);
+            assertTrue(description, description.contains("origin/main"));
+            assertFalse(description, description.contains("The snapshot"));
+        });
+    }
+
+    // The tooltip of the tab of the view
+    private String descriptionOf(MetricsView view) {
+        return Arrays.stream(contentManager().getContents())
+                .filter(content -> content.getUserData(MetricsView.VIEW) == view).findFirst().orElseThrow()
+                .getDescription();
     }
 
     private MetricsRun runOver(AnalysisScope scope) {

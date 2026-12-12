@@ -126,6 +126,15 @@ public class ScopeKeyTest extends LightJavaCodeInsightFixtureTestCase {
     }
 
     // The run keeps the scope as it was chosen, but a resolved one, with the files listed, is the same scope
+    // MTR-192: the reference of a key of changed files, which a snapshot keeps
+    public void testTheReferenceOfAKeyOfChangedFiles() {
+        assertEquals("main", ScopeKey.referenceOf(key(new ChangedFilesScope(getProject(), "main", null))));
+        assertEquals("origin/main", ScopeKey.referenceOf("changed:origin/main:module:app;no-tests"));
+        assertEquals("main", ScopeKey.referenceOf("changed:main"));
+        assertNull(ScopeKey.referenceOf("project"));
+        assertNull(ScopeKey.referenceOf(null));
+    }
+
     public void testChangedFilesHaveTheSameKeyOnceResolved() {
         new FakeChangedFilesProvider(List.of(a.getVirtualFile())).install(getTestRootDisposable());
         final ChangedFilesScope scope = new ChangedFilesScope(getProject(), "main", null);

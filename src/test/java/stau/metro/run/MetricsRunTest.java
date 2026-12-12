@@ -294,6 +294,44 @@ public class MetricsRunTest extends BasePlatformTestCase {
         assertFalse(old.isPartial());
     }
 
+    // MTR-192: the reference of a run of changed files, told by its scope or by its key
+    public void testTheReferenceOfARunOfChangedFiles() {
+        assertEquals("main", runOver(new ChangedFilesScope(getProject(), "main", null)).getChangedSince());
+        final MetricsRun read = new MetricsRun();
+        read.setScopeKey("changed:origin/main:module:app;no-tests");
+        assertEquals("origin/main", read.getChangedSince());
+        final MetricsRun project = new MetricsRun();
+        project.setScopeKey("project");
+        assertNull(project.getChangedSince());
+        assertNull(runOver(new AnalysisScope(getProject())).getChangedSince());
+        assertNull(new MetricsRun().getChangedSince());
+    }
+
+    // MTR-192: a whole run and a run of the files changed within its scope compare without a warning of another origin,
+    // either way round, and so do two runs of files changed within the same scope since other references
+    public void testRunsOfChangedFilesHaveTheOriginOfTheScopeTheyChangedWithin() {
+        final MetricsRun whole = snapshotOf("project");
+        final MetricsRun changed = snapshotOf("changed:main:project");
+        final MetricsRun since = snapshotOf("changed:develop:project");
+        final MetricsRun module = snapshotOf("module:app");
+        final MetricsRun changedInModule = snapshotOf("changed:main:module:app");
+
+        assertTrue(whole.hasComparableOrigin(changed));
+        assertTrue(changed.hasComparableOrigin(whole));
+        assertTrue(changed.hasComparableOrigin(since));
+        assertTrue(module.hasComparableOrigin(changedInModule));
+        assertFalse(whole.hasComparableOrigin(changedInModule));
+        assertFalse(changedInModule.hasComparableOrigin(changed));
+        assertFalse(whole.hasComparableOrigin(module));
+    }
+
+    private static MetricsRun snapshotOf(String scopeKey) {
+        final MetricsRun run = new MetricsRun();
+        run.setProjectName("demo");
+        run.setScopeKey(scopeKey);
+        return run;
+    }
+
     // MTR-36
     public void testTwoDirectoriesWithTheSameDisplayedNameDoNotHaveTheSameOrigin() {
         final MetricsRun first = runOver(displayedAs(directoryOf("a/src/A.java"), "Directory 'src'"));
