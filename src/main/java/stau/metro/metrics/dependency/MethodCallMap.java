@@ -211,10 +211,19 @@ public class MethodCallMap {
         return callsOf(declaration, supers).countProduct();
     }
 
-    // The calls of a declaration that is no PsiMethod, with those of the declarations it overrides
     private Calls callsOf(PsiElement declaration, Function<PsiElement, List<? extends PsiElement>> supers) {
+        return callsOf(declaration, supers, new HashSet<>());
+    }
+
+    // The calls of a declaration that is no PsiMethod, with those of the declarations it overrides. `visiting` holds
+    // the declarations whose ancestors are being merged, shared with the PsiMethod ones, so that broken code with a
+    // cycle in the hierarchy ends: a declaration met again counts with its own calls only, and that result is not
+    // kept. The declarations between the two meetings are kept with a result that lacks the cut part, so in broken
+    // code a count can depend on which declaration of the cycle is asked first
+    private Calls callsOf(PsiElement declaration, Function<PsiElement, List<? extends PsiElement>> supers,
+                          Set<PsiElement> visiting) {
         if (declaration instanceof PsiMethod method) {
-            return callsOf(method);
+            return callsOf(method, visiting);
         }
         final SmartPsiElementPointer<PsiElement> pointer =
                 SmartPointerManager.getInstance(declaration.getProject()).createSmartPsiElementPointer(declaration);
@@ -225,12 +234,16 @@ public class MethodCallMap {
                 direct = searchDeclarationCalls(declaration);
                 directPerMethod.put(pointer, direct);
             }
+            if (!visiting.add(declaration)) {
+                return direct;
+            }
             final List<Calls> ancestors = new ArrayList<>();
             for (final PsiElement ancestor : supers.apply(declaration)) {
                 if (declaration.getManager().isInProject(ancestor)) {
-                    ancestors.add(callsOf(ancestor, supers));
+                    ancestors.add(callsOf(ancestor, supers, visiting));
                 }
             }
+            visiting.remove(declaration);
             calls = direct.withAncestors(ancestors);
             callsPerMethod.put(pointer, calls);
         }
@@ -256,8 +269,10 @@ public class MethodCallMap {
     }
 
     // `visiting` holds the methods whose ancestors are being merged, so that broken code with a cycle in the
-    // hierarchy (class A extends B, class B extends A) ends: a method met again counts with its own calls only
-    private Calls callsOf(PsiMethod method, Set<PsiMethod> visiting) {
+    // hierarchy (class A extends B, class B extends A) ends: a method met again counts with its own calls only, and
+    // that result is not kept. The methods between the two meetings are kept with a result that lacks the cut part,
+    // so in broken code a count can depend on which method of the cycle is asked first
+    private Calls callsOf(PsiMethod method, Set<PsiElement> visiting) {
         final SmartPointerManager manager = SmartPointerManager.getInstance(method.getProject());
         final SmartPsiElementPointer<PsiMethod> pointer = manager.createSmartPsiElementPointer(method);
         // get and put, not computeIfAbsent: calculateCalls calls callsOf again for the super methods, and a nested
@@ -274,7 +289,7 @@ public class MethodCallMap {
         return calls;
     }
 
-    private Calls calculateCalls(final PsiMethod method, final Set<PsiMethod> visiting) {
+    private Calls calculateCalls(final PsiMethod method, final Set<PsiElement> visiting) {
         final Calls direct = directCalls(method);
         final List<Calls> ancestors = new ArrayList<>();
         for (PsiMethod ancestorMethod : method.findSuperMethods()) {
