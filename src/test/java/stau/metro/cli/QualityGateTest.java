@@ -62,6 +62,26 @@ public class QualityGateTest extends TestCase {
                 QualityGate.judge(onlyPackages, null, profile(cycles), true, Acceptances.NONE, true).exitCode());
     }
 
+    // MTR-190: a baseline of the files changed since a reference has the value of those files for a package: a whole run
+    // does not judge the package against it; a method is judged as with any baseline
+    public void testABaselineOfChangedFilesJudgesNoAggregate() {
+        final Metric cycles = PackageMetrics.NUM_CYCLIC_DEPENDENCIES;
+        final MetricsRun baseline = new MetricsRun();
+        post(baseline, cycles, "demo", 0);
+        post(baseline, CC, "A.m()", 5);
+        final MetricsRun run = new MetricsRun();
+        post(run, cycles, "demo", 1);
+        post(run, CC, "A.m()", 25);
+
+        assertEquals(List.of("A.m()", "demo"), failing(QualityGate.judge(run, baseline, profile(CC, cycles), false,
+                Acceptances.NONE)).stream().sorted().toList());
+        baseline.setScopeKey("changed:main:project");
+        final QualityGate.Verdict verdict = QualityGate.judge(run, baseline, profile(CC, cycles), false,
+                Acceptances.NONE);
+        assertEquals(List.of("A.m()"), failing(verdict));
+        assertEquals(ExitCode.WORSE_THAN_BASELINE, verdict.exitCode());
+    }
+
     public void testWithinTheThresholdsPasses() {
         final MetricsRun run = new MetricsRun();
         post(run, CC, "A.m()", 10);

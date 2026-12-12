@@ -115,6 +115,15 @@
 
 - In the IDE, comparing a run of **Only files changed since** with an earlier run no longer counts the hot spots of
   the files it did not measure, or those of packages, file types, modules and the project, as no longer hot spots.
+- In the IDE, comparing a run of **Only files changed since** with an earlier run no longer shows the methods, classes
+  and interfaces of the files it did not measure as removed rows, nor keeps them with **Show Only Changed Rows**. One
+  gone from a class it measured still shows as removed; a removed top-level class and the elements of a deleted file
+  are left out.
+- When either run compared is of **Only files changed since**, packages, file types, modules and the project are no
+  longer counted as no longer hot spots nor marked as new or worse, and the CI command no longer fails them against
+  such a baseline, which it now says is partial.
+- Compare with Snapshot and the CI command no longer warn of another scope when a run of **Only files changed since**
+  is compared with a run of the same changed files or of the scope they changed within.
 - The CI command no longer walks every directory of the project before opening it, which took long in large
   repositories: only those that the file caches of an earlier start of the IDE know, never `.git`, `.gradle` or
   `node_modules`; the rest is read from disk when it is needed.

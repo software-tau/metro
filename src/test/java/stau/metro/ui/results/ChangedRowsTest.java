@@ -10,6 +10,7 @@ import stau.metro.export.ExportContent;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.metrics.classes.ClassMetrics;
 import stau.metro.metrics.methods.MethodMetrics;
+import stau.metro.metrics.packages.PackageMetrics;
 import stau.metro.profile.MetricInstance;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.profile.Side;
@@ -17,6 +18,7 @@ import stau.metro.profile.ThresholdLevel;
 import stau.metro.profile.ThresholdSetting;
 import stau.metro.run.MetricsResult;
 import stau.metro.run.MetricsRun;
+import stau.metro.scope.ChangedFilesScope;
 import stau.metro.settings.MetricDisplaySpecification;
 import stau.metro.settings.MetricTableSpecification;
 import stau.metro.testutil.TestMetric;
@@ -494,6 +496,108 @@ public class ChangedRowsTest extends MetricsDisplayTestCase {
         display.overlayWithDiff(previousOfCyclomatic());
         ResultsUpdates.waitForShown();
         assertEquals(3, rows().size());
+    }
+
+    // MTR-190: a run of the files changed since a reference did not measure the other files, whose methods only the
+    // snapshot has: they are not removed, so they are no rows, nor changed ones, nor part of the Total. A package only
+    // in the snapshot is still a row: the values of the packages of such a run are partial anyway
+    public void testAPartialRunDoesNotShowTheElementsItDidNotMeasureAsRemoved() {
+        final MetricsRun previous = previousOfCyclomatic();
+        previous.getResults(MetricLevel.METHOD).postValue(CC, "B.untouched()", 30.0);
+        previous.getResults(MetricLevel.PACKAGE).postValue(PackageMetrics.NUM_CYCLIC_DEPENDENCIES, "untouched", 1.0);
+        final MetricsRun run = cyclomaticRun(23, 12, 4);
+        run.getResults(MetricLevel.PACKAGE).postValue(PackageMetrics.NUM_CYCLIC_DEPENDENCIES, "demo", 0.0);
+        run.setScope(new ChangedFilesScope(getProject(), "main", null));
+        display.setMetricsResults(specification, run, selectedProfile());
+        ResultsUpdates.waitForShown();
+        display.overlayWithDiff(previous);
+        ResultsUpdates.waitForShown();
+
+        assertEquals(Set.of("A.error()", "A.warning()", "A.ok()"), set(rows()));
+        assertEquals(Pair.create(39.0, 21.0), model().getSummaryValueAt(columnOf(model(), CC), true));
+        assertEquals(Set.of("demo", "untouched"), set(packageModel().rowsNow()));
+        display.setShowOnlyChanged(true);
+        assertEquals(List.of("A.error()"), rows());
+        assertEquals(Set.of("demo", "untouched"), set(packageModel().rowsNow()));
+        display.getFilterField(MetricLevel.METHOD).setText("B.");
+        assertEquals(List.of(), rows());
+        display.setShowOnlyChanged(false);
+        assertEquals(List.of(), rows());
+        assertFalse(model().isHiddenByNameFilter("B.untouched()"));
+
+        // A whole run measured every file: a method it does not have is gone
+        display.getFilterField(MetricLevel.METHOD).setText("");
+        display.setMetricsResults(specification, cyclomaticRun(23, 12, 4), selectedProfile());
+        ResultsUpdates.waitForShown();
+        display.overlayWithDiff(previous);
+        ResultsUpdates.waitForShown();
+        assertEquals(Set.of("A.error()", "A.warning()", "A.ok()", "B.untouched()"), set(rows()));
+        display.setShowOnlyChanged(true);
+        assertEquals(Set.of("A.error()", "B.untouched()"), set(rows()));
+    }
+
+    // MTR-190: a method gone from a class that the run measured was in a file it measured: it is removed, a changed row
+    public void testAPartialRunShowsWhatIsGoneFromAClassItMeasuredAsRemoved() {
+        final MetricsRun previous = previousOfCyclomatic();
+        previous.getResults(MetricLevel.METHOD).postValue(CC, "A.gone()", 30.0);
+        previous.getResults(MetricLevel.METHOD).postValue(CC, "A$1.run()", 3.0);
+        previous.getResults(MetricLevel.METHOD).postValue(CC, "B.untouched()", 30.0);
+        previous.getResults(MetricLevel.CLASS).postValue(CSA, "A", 1.0);
+        final MetricsRun run = cyclomaticRun(23, 12, 4);
+        run.getResults(MetricLevel.CLASS).postValue(CSA, "A", 1.0);
+        run.setScope(new ChangedFilesScope(getProject(), "main", null));
+        display.setMetricsResults(specification, run, selectedProfile());
+        ResultsUpdates.waitForShown();
+        display.overlayWithDiff(previous);
+        ResultsUpdates.waitForShown();
+
+        assertEquals(Set.of("A.error()", "A.warning()", "A.ok()", "A.gone()", "A$1.run()"), set(rows()));
+        display.setShowOnlyChanged(true);
+        assertEquals(Set.of("A.error()", "A.gone()", "A$1.run()"), set(rows()));
+    }
+
+    // MTR-190: the same in a large table, whose rows are worked out off the EDT, by the update and by the table
+    public void testALargePartialRunDoesNotShowTheElementsItDidNotMeasureAsRemoved() {
+        final MetricsRun run = largeMethodRun();
+        run.setScope(new ChangedFilesScope(getProject(), "main", null));
+        final MetricsRun previous = new MetricsRun();
+        final MetricsResult methods = previous.getResults(MetricLevel.METHOD);
+        final MetricsResult largeSnapshot = largeSnapshot();
+        for (String method : largeSnapshot.getMeasuredObjects()) {
+            methods.postValue(CC, method, largeSnapshot.getValueForMetric(CC, method));
+            methods.postValue(LOC, method, largeSnapshot.getValueForMetric(LOC, method));
+        }
+        for (int i = 0; i < 100; i++) {
+            methods.postValue(CC, "Parser1.untouched" + i + "()", 3.0);
+        }
+        display.setMetricsResults(specification, run, selectedProfile());
+        ResultsUpdates.waitForShown();
+        display.getFilterField(MetricLevel.METHOD).setText("parser1");
+        display.overlayWithDiff(previous);
+        ResultsUpdates.waitForShown();
+        assertTrue(model().worksOffEdt());
+        final List<String> filtered = rows();
+        assertTrue(filtered.stream().noneMatch(row -> row.contains("untouched")));
+        display.setShowOnlyChanged(true);
+        ResultsUpdates.waitForShown();
+
+        final List<String> changed = rows();
+        assertFalse(changed.isEmpty());
+        assertTrue(changed.stream().noneMatch(row -> row.contains("untouched")));
+        display.setShowOnlyChanged(false);
+        ResultsUpdates.waitForShown();
+        assertEquals(filtered, rows());
+        assertTrue(filtered.size() > changed.size());
+        display.getFilterField(MetricLevel.METHOD).setText("untouched");
+        ResultsUpdates.waitForShown();
+        assertEquals(List.of(), rows());
+        display.getFilterField(MetricLevel.METHOD).setText("");
+        ResultsUpdates.waitForShown();
+        assertEquals(run.getResults(MetricLevel.METHOD).getMeasuredObjects().length, rows().size());
+    }
+
+    private MetricTableModel packageModel() {
+        return (MetricTableModel) display.getTable(MetricLevel.PACKAGE).getModel();
     }
 
     // MTR-120 and MTR-169: an export of the rows shown, Copy and Copy as Markdown take only the changed rows

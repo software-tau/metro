@@ -85,6 +85,16 @@ public final class ScopeKey {
         return PROJECT.equals(key);
     }
 
+    /// The key of the scope within which the files of a scope of changed files changed, from its key
+    /// (`changed:<reference>:<key within>`, a reference of Git having no `:`); `null` for the key of another scope.
+    public static @Nullable String withinOf(@Nullable String key) {
+        if (!isChangedFiles(key)) {
+            return null;
+        }
+        final int end = key.indexOf(':', CHANGED.length());
+        return end < 0 ? null : key.substring(end + 1);
+    }
+
     @SuppressWarnings("HardCodedStringLiteral")
     private static @Nullable String keyOf(AnalysisScope scope) {
         if (scope instanceof ChangedFilesScope changed) {

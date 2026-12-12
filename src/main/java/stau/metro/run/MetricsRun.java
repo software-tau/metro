@@ -411,6 +411,26 @@ public class MetricsRun implements ResultSink {
         return scope != null ? scope instanceof ChangedFilesScope : ScopeKey.isChangedFiles(scopeKey);
     }
 
+    /// The origin that a comparison of this run looks for, besides its own ([#sameOriginAs]): for a run of the files
+    /// changed since a reference ([#isPartial]), a run without values of the scope they changed within, the whole
+    /// project when none, which a whole run of that scope measured; known from the scope, or for a snapshot or a run
+    /// read from the history from its key ([ScopeKey#withinOf]). This run when it has no such scope.
+    public @NotNull MetricsRun withinOrigin() {
+        if (scope instanceof ChangedFilesScope changed) {
+            final AnalysisScope within = changed.getWithin();
+            final MetricsRun origin = emptyCopy();
+            origin.scope = within != null ? within : new AnalysisScope(changed.getProject());
+            return origin;
+        }
+        final String within = scope == null ? ScopeKey.withinOf(scopeKey) : null;
+        if (within == null) {
+            return this;
+        }
+        final MetricsRun origin = emptyCopy();
+        origin.scopeKey = within;
+        return origin;
+    }
+
     /// Whether this run and the other can be compared without surprises.
     ///
     /// The scopes are told apart by their key when both runs have one, and by their display name when either does

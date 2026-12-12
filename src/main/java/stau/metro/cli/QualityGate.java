@@ -39,7 +39,10 @@ import java.util.Set;
 ///
 /// **A partial run** (`--changed-since`, the files changed since a reference) judges only the methods, classes and
 /// interfaces: the values of packages, modules, file types and the project cover only the changed files
-/// ([MetricLevel#isAggregate]), so a threshold on them says nothing about the element and none of them fails.
+/// ([MetricLevel#isAggregate]), so a threshold on them says nothing about the element and none of them fails. Nor
+/// does one of a run compared with a baseline of changed files ([MetricsRun#isPartial]), whose values of them are
+/// those of some files; its methods, classes and interfaces are judged as with any baseline, so those of the files
+/// it did not measure are new.
 ///
 /// **Acceptances.** A value covered by an acceptance of the project ([Acceptances#covers], the file
 /// `.idea/stau-metro-baseline.xml`) does not fail, with or without a baseline snapshot, and is counted as accepted; a
@@ -102,7 +105,7 @@ public final class QualityGate {
     }
 
     /// @param partial whether the run measured only some of the files of its scope: the levels that sum up files are
-    ///                then not judged
+    ///                then not judged, nor when the baseline did
     public static @NotNull Verdict judge(@NotNull MetricsRun run, @Nullable MetricsRun baseline,
                                          @NotNull MetricsProfile profile, boolean failOnWarnings,
                                          @NotNull Acceptances acceptances, boolean partial) {
@@ -110,8 +113,9 @@ public final class QualityGate {
         final Severity failing = failOnWarnings ? Severity.WARNING : Severity.ERROR;
         final List<Failure> failures = new ArrayList<>();
         final Set<Metric> notCompared = new LinkedHashSet<>();
+        final boolean noAggregates = partial || baseline != null && baseline.isPartial();
         for (MetricLevel level : MetricLevel.values()) {
-            if (partial && level.isAggregate()) {
+            if (noAggregates && level.isAggregate()) {
                 continue;
             }
             final MetricsResult results = run.getResults(level);

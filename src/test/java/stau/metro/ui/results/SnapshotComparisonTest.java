@@ -6,6 +6,8 @@ import com.intellij.openapi.util.io.FileUtil;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.run.MetricsRun;
 import stau.metro.run.SnapshotFile;
+import stau.metro.scope.ChangedFilesScope;
+import stau.metro.scope.ScopeKey;
 
 import java.io.File;
 import java.util.List;
@@ -68,5 +70,38 @@ public class SnapshotComparisonTest extends MetricsViewTestCase {
         comparison.onSuccess();
 
         assertFalse(view.hasDiffOverlay());
+    }
+
+    // MTR-190: a run of the files changed since a reference measured part of its scope, which is what a whole run of
+    // that scope measured, as the CI command compares them: no other origin. Nor is a run of the same changed files
+    public void testARunOfChangedFilesIsComparedWithTheOriginOfItsScope() {
+        final AnalysisScope module = new AnalysisScope(getModule());
+        final MetricsRun changed = runOver(new ChangedFilesScope(getProject(), "main", null));
+        final MetricsRun changedInModule = runOver(new ChangedFilesScope(getProject(), "main", module));
+
+        assertFalse(DiffSnapshotAction.hasOtherOrigin(changed, snapshotOf("project")));
+        assertFalse(DiffSnapshotAction.hasOtherOrigin(changed, snapshotOf("changed:main:project")));
+        assertTrue(DiffSnapshotAction.hasOtherOrigin(changed, snapshotOf(ScopeKey.of(module))));
+        assertFalse(DiffSnapshotAction.hasOtherOrigin(changedInModule, snapshotOf(ScopeKey.of(module))));
+        assertTrue(DiffSnapshotAction.hasOtherOrigin(changedInModule, snapshotOf("project")));
+        // a whole run is compared with its own scope only
+        assertTrue(DiffSnapshotAction.hasOtherOrigin(runOver(new AnalysisScope(getProject())),
+                snapshotOf("changed:main:project")));
+        assertFalse(DiffSnapshotAction.hasOtherOrigin(runOver(new AnalysisScope(getProject())),
+                snapshotOf("project")));
+    }
+
+    private MetricsRun runOver(AnalysisScope scope) {
+        final MetricsRun run = new MetricsRun();
+        run.setScope(scope);
+        return run;
+    }
+
+    private MetricsRun snapshotOf(String scopeKey) {
+        final MetricsRun run = new MetricsRun();
+        run.setProjectName(getProject().getName());
+        run.setScopeName("Some scope");
+        run.setScopeKey(scopeKey);
+        return run;
     }
 }

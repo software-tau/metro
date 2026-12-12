@@ -31,7 +31,7 @@ public class ResultsComputationTest extends MetricsDisplayTestCase {
                                                   boolean partial) {
         return new ResultsComputation.Input(run, snapshot, new MetricsProfile(selectedProfile()), onlyWarnings,
                 Map.of(MetricLevel.METHOD, new MetricTableModel.Sort("@element", true)), Acceptances.NONE, false,
-                partial);
+                partial, false);
     }
 
     private static <T> T offTheEdt(Callable<T> computation) throws Exception {

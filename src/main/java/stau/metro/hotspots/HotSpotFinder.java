@@ -9,6 +9,7 @@ import stau.metro.baseline.Acceptances;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
 import stau.metro.profile.MetricsProfile;
+import stau.metro.run.MeasuredFiles;
 import stau.metro.run.MetricsResult;
 import stau.metro.run.MetricsRun;
 import stau.metro.thresholds.Assessment;
@@ -17,7 +18,6 @@ import stau.metro.thresholds.Severity;
 import stau.metro.thresholds.ThresholdResolver;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -70,21 +70,24 @@ public final class HotSpotFinder {
     public static @NotNull HotSpotReport find(@NotNull MetricsRun current, @Nullable MetricsRun previous,
                                               @NotNull MetricsProfile profile, @NotNull Acceptances acceptances,
                                               boolean showAccepted) {
-        return find(current, previous, profile, acceptances, showAccepted, false);
+        return find(current, previous, profile, acceptances, showAccepted, false, false);
     }
 
     /**
-     * As {@link #find(MetricsRun, MetricsRun, MetricsProfile, Acceptances, boolean)}, for a run that may have measured
-     * only part of what the snapshot did.
+     * As {@link #find(MetricsRun, MetricsRun, MetricsProfile, Acceptances, boolean)}, for runs that may have measured
+     * only some of the files, those changed since a reference ({@link MetricsRun#isPartial}).
      *
-     * @param partial whether the run measured only some of the files, those changed since a reference: an element of
-     *                the snapshot that the run did not measure is then not resolved, as it is not known to be gone;
-     *                only one that the run measured within the thresholds is, and never a package, a module, a file
-     *                type or the project, whose values cover only those files ({@link MetricLevel#isAggregate})
+     * @param onlyMeasured whether the run measured only some of the files: an element of the snapshot is then resolved
+     *                     only if the run measured its file ({@link MeasuredFiles}), as it is not known to be gone
+     *                     otherwise
+     * @param noAggregates whether the run or the snapshot measured only some of the files, so that the values of its
+     *                     packages, modules, file types and project cover only those files
+     *                     ({@link MetricLevel#isAggregate}): none of them is then resolved, nor new or worse, as a
+     *                     value of some files says nothing against one of all
      */
     public static @NotNull HotSpotReport find(@NotNull MetricsRun current, @Nullable MetricsRun previous,
                                               @NotNull MetricsProfile profile, @NotNull Acceptances acceptances,
-                                              boolean showAccepted, boolean partial) {
+                                              boolean showAccepted, boolean onlyMeasured, boolean noAggregates) {
         final Collected collectedNow = collect(current, profile);
         final Map<Key, List<Crossing>> now = collectedNow.crossings();
         final Set<Metric> withThresholds = collectedNow.withThresholds();
@@ -112,14 +115,16 @@ public final class HotSpotFinder {
             final List<Crossing> crossings = kept.stream().sorted(WORST_FIRST).toList();
             final List<Crossing> keptCompared =
                     kept.stream().filter(crossing -> compared.contains(crossing.metric())).toList();
-            final Change change = previous == null ? Change.NONE
+            final Change change = previous == null || noAggregates && key.level().isAggregate() ? Change.NONE
                     : change(keptCompared.isEmpty() ? null : keptCompared, comparedBefore.get(key));
             final Map<Metric, Acceptance> ofKept = new HashMap<>(found);
             ofKept.keySet().retainAll(kept.stream().map(Crossing::metric).toList());
             hotSpots.add(new HotSpot(key.level(), key.element(), crossings, change, ofKept));
         }
         hotSpots.sort(HOT_SPOT_ORDER);
-        final int resolved = countResolved(comparedBefore, now, partial ? current : null);
+        final int resolved =
+                countResolved(comparedBefore, now, onlyMeasured && previous != null
+                        ? new MeasuredFiles(current, previous) : null, noAggregates);
         final int elementCount = elementCount(current);
         final boolean hasThresholds = !withThresholds.isEmpty();
         final boolean profileHasThresholds = hasEnabledThresholds(profile, null);
@@ -152,18 +157,16 @@ public final class HotSpotFinder {
     }
 
     // The elements with crossings in the snapshot that are not listed now (an element still listed is not resolved);
-    // with a run that measured only part of the snapshot, those it measured, and no aggregate, whose value is partial
+    // with a run that measured only part of the snapshot, those whose file it measured; and no aggregate when the value
+    // of either run is partial
     private static int countResolved(Map<Key, List<Crossing>> comparedBefore, Map<Key, List<Crossing>> now,
-                                     @Nullable MetricsRun measured) {
-        final Map<MetricLevel, Set<String>> elements = new HashMap<>();
+                                     @Nullable MeasuredFiles measured, boolean noAggregates) {
         int resolved = 0;
         for (Key key : comparedBefore.keySet()) {
-            if (now.containsKey(key) || measured != null && key.level().isAggregate()) {
+            if (now.containsKey(key) || noAggregates && key.level().isAggregate()) {
                 continue;
             }
-            final Set<String> measuredNow = measured == null ? null : elements.computeIfAbsent(key.level(),
-                    level -> Set.copyOf(Arrays.asList(measured.getResults(level).getMeasuredObjects())));
-            if (measuredNow == null || measuredNow.contains(key.element())) {
+            if (measured == null || measured.covers(key.level(), key.element())) {
                 resolved++;
             }
         }

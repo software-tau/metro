@@ -293,7 +293,34 @@ public class HotSpotFinderTest extends TestCase {
         post(now, CC, "A.fixed()", 5);
 
         assertEquals(2, HotSpotFinder.find(now, before, profile(CC), Acceptances.NONE, false).resolvedCount());
-        assertEquals(1, HotSpotFinder.find(now, before, profile(CC), Acceptances.NONE, false, true).resolvedCount());
+        assertEquals(1,
+                HotSpotFinder.find(now, before, profile(CC), Acceptances.NONE, false, true, true).resolvedCount());
+    }
+
+    // MTR-190: a method gone from a class that the partial run measured was in a measured file: it is gone, and resolved;
+    // so is a nested class, an anonymous one and a Kotlin function of such a class. A method of a class the run did not
+    // measure is not, nor a key qualified with its origin
+    public void testAPartialRunResolvesWhatIsGoneFromAClassItMeasured() {
+        final Metric wmc = ClassMetrics.WEIGHTED_METHOD_COMPLEXITY;
+        final MetricsRun before = new MetricsRun();
+        post(before, CC, "p.A.gone(int)", 25);
+        post(before, CC, "p.A$1.run()", 25);
+        post(before, CC, "p.K.f()", 25);
+        post(before, CC, "p.B.untouched()", 25);
+        post(before, CC, "p.A.clash() [app]", 25);
+        post(before, wmc, "p.A.Inner", 100);
+        post(before, wmc, "p.Gone", 100);
+        post(before, wmc, "p.A", 1);
+        post(before, wmc, "p.K", 1);
+        final MetricsRun now = new MetricsRun();
+        post(now, CC, "p.A.kept()", 1);
+        post(now, wmc, "p.A", 1);
+        post(now, wmc, "p.K", 1);
+
+        final HotSpotReport partial =
+                HotSpotFinder.find(now, before, profile(CC, wmc), Acceptances.NONE, false, true, true);
+
+        assertEquals(4, partial.resolvedCount());
     }
 
     // The value of a package in a partial run is that of the changed files: within the thresholds, it resolves nothing
@@ -305,7 +332,48 @@ public class HotSpotFinderTest extends TestCase {
 
         assertEquals(1, HotSpotFinder.find(now, before, profile(CYCLES), Acceptances.NONE, false).resolvedCount());
         assertEquals(0,
-                HotSpotFinder.find(now, before, profile(CYCLES), Acceptances.NONE, false, true).resolvedCount());
+                HotSpotFinder.find(now, before, profile(CYCLES), Acceptances.NONE, false, true, true).resolvedCount());
+    }
+
+    // MTR-190: a snapshot of the files changed since a reference has the values of only those files for its packages.
+    // A whole run resolves none of them, nor marks one new; the methods of the snapshot it no longer has are gone, and
+    // one it did not have is new
+    public void testAPartialSnapshotResolvesAndComparesNoAggregate() {
+        final MetricsRun before = new MetricsRun();
+        post(before, CYCLES, "demo", 1);
+        post(before, CC, "A.gone()", 25);
+        final MetricsRun now = new MetricsRun();
+        post(now, CYCLES, "demo", 0);
+        post(now, CYCLES, "other", 1);
+        post(now, CC, "A.new()", 22);
+
+        final HotSpotReport full = HotSpotFinder.find(now, before, profile(CYCLES, CC), Acceptances.NONE, false);
+        final HotSpotReport partial =
+                HotSpotFinder.find(now, before, profile(CYCLES, CC), Acceptances.NONE, false, false, true);
+
+        assertEquals(2, full.resolvedCount());
+        assertEquals(Change.NEW, spot(full, "other").change());
+        assertEquals(1, partial.resolvedCount());
+        assertEquals(Change.NONE, spot(partial, "other").change());
+        assertEquals(Change.NEW, spot(partial, "A.new()").change());
+    }
+
+    // MTR-190: the package of a run of changed files is not new or worse either, its value being that of those files
+    public void testAPartialRunMarksNoAggregateNewOrWorse() {
+        final MetricsRun before = new MetricsRun();
+        post(before, CYCLES, "demo", 0);
+        post(before, CC, "A.m()", 5);
+        final MetricsRun now = new MetricsRun();
+        post(now, CYCLES, "demo", 1);
+        post(now, CC, "A.m()", 25);
+
+        final HotSpotReport full = HotSpotFinder.find(now, before, profile(CYCLES, CC), Acceptances.NONE, false);
+        final HotSpotReport report =
+                HotSpotFinder.find(now, before, profile(CYCLES, CC), Acceptances.NONE, false, true, true);
+
+        assertEquals(Change.NEW, spot(full, "demo").change());
+        assertEquals(Change.NONE, spot(report, "demo").change());
+        assertEquals(Change.NEW, spot(report, "A.m()").change());
     }
 
     public void testMetricOnlyInTheCurrentRunDoesNotMakeHotSpotsNewOrWorse() {

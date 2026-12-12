@@ -262,6 +262,24 @@ public class MetricsRunTest extends BasePlatformTestCase {
         assertFalse(new MetricsRun().isPartial());
     }
 
+    // MTR-190: a run of changed files is compared with the scope they changed within, told by its scope or by its key
+    public void testTheWithinOriginOfARunOfChangedFiles() {
+        final MetricsRun live = runOver(new ChangedFilesScope(getProject(), "main", null));
+        assertEquals("project", live.withinOrigin().getScopeKey());
+        assertEquals(getProject().getName(), live.withinOrigin().getProjectName());
+        final MetricsRun read = new MetricsRun();
+        read.setProjectName("demo");
+        read.setScopeKey("changed:origin/main:module:app;no-tests");
+        assertEquals("module:app;no-tests", read.withinOrigin().getScopeKey());
+        assertEquals("demo", read.withinOrigin().getProjectName());
+        assertFalse(read.withinOrigin().isPartial());
+        final MetricsRun whole = new MetricsRun();
+        whole.setScopeKey("project");
+        assertSame(whole, whole.withinOrigin());
+        final MetricsRun old = new MetricsRun();
+        assertSame(old, old.withinOrigin());
+    }
+
     // MTR-178: a snapshot has no scope, only the key it was written with
     public void testARunWithTheKeyOfChangedFilesIsPartial() {
         final MetricsRun changed = new MetricsRun();

@@ -261,6 +261,25 @@ public class MetricsDisplayTest extends MetricsDisplayTestCase {
         });
     }
 
+    // MTR-190: compared with a snapshot of the files changed since a reference, a whole run resolves the methods the
+    // snapshot had and it does not, but not a package, whose value in the snapshot covered only those files
+    public void testTheSummaryResolvesNoAggregateOfAPartialSnapshot() {
+        final MetricsRun full = cyclomaticRun(23, 12, 4);
+        full.getResults(MetricLevel.METHOD).postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "B.gone()", 30);
+        full.getResults(MetricLevel.PACKAGE).postValue(PackageMetrics.NUM_CYCLIC_DEPENDENCIES, "demo", 1);
+        final MetricsRun partial = cyclomaticRun(23, 12, 4);
+        partial.getResults(MetricLevel.METHOD).postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "B.gone()", 30);
+        partial.getResults(MetricLevel.PACKAGE).postValue(PackageMetrics.NUM_CYCLIC_DEPENDENCIES, "demo", 1);
+        partial.setScopeKey("changed:main:project");
+        final MetricsRun run = cyclomaticRun(2, 12, 4);
+        run.getResults(MetricLevel.PACKAGE).postValue(PackageMetrics.NUM_CYCLIC_DEPENDENCIES, "demo", 0);
+
+        english(() -> {
+            assertTrue(resolvedLineOf(run, full).endsWith("no longer hot spots: 3"));
+            assertTrue(resolvedLineOf(run, partial).endsWith("no longer hot spots: 2"));
+        });
+    }
+
     private String resolvedLineOf(MetricsRun run, MetricsRun snapshot) {
         final MetricsDisplay display = new MetricsDisplay(getProject());
         display.setMetricsResults(new MetricDisplaySpecification(), run, selectedProfile());

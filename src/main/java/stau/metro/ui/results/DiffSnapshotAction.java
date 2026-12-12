@@ -107,7 +107,7 @@ class DiffSnapshotAction extends DumbAwareAction {
     private static void warn(@NotNull Project project, @Nullable MetricsRun current, @NotNull MetricsRun snapshot,
                              @NotNull SnapshotReading reading) {
         final List<String> lines = new ArrayList<>(readingMessages(reading));
-        if (current != null && !current.sameOriginAs(snapshot)) {
+        if (current != null && hasOtherOrigin(current, snapshot)) {
             lines.add(otherOriginMessage(current, snapshot));
         }
         if (!lines.isEmpty()) {
@@ -149,6 +149,13 @@ class DiffSnapshotAction extends DumbAwareAction {
         final String shown = String.join(", ", entries.subList(0, Math.min(entries.size(), MAX_LISTED)));
         return entries.size() <= MAX_LISTED ? shown
                 : shown + MetroBundle.message("snapshot.reading.and-more", entries.size() - MAX_LISTED);
+    }
+
+    /// Whether the snapshot measured another project or scope than the run ([MetricsRun#sameOriginAs]). A run of the
+    /// files changed since a reference is compared with a snapshot of the scope they changed within too
+    /// ([MetricsRun#withinOrigin]), as the CI command compares it with its baseline.
+    static boolean hasOtherOrigin(@NotNull MetricsRun current, @NotNull MetricsRun snapshot) {
+        return !current.sameOriginAs(snapshot) && !current.withinOrigin().sameOriginAs(snapshot);
     }
 
     // The balloon reads HTML: the names come from the snapshot file, so they are escaped

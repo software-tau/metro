@@ -71,7 +71,8 @@ public class MarkdownSummaryExporterTest extends BasePlatformTestCase {
         try {
             final StringWriter out = new StringWriter();
             try (PrintWriter writer = new PrintWriter(out)) {
-                exporter(run, baseline, origin, HotSpotFinder.find(run, baseline, profile, acceptances, false, partial),
+                exporter(run, baseline, origin,
+                        HotSpotFinder.find(run, baseline, profile, acceptances, false, partial, partial),
                         gate, links, locator).export(writer);
             }
             return out.toString();

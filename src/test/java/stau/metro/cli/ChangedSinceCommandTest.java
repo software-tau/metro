@@ -298,23 +298,8 @@ public class ChangedSinceCommandTest extends BasePlatformTestCase {
     // 3 over the one method of the only changed file: a value of the changed files, not of the package, which a run of
     // changed files does not judge
     public void testThePackagesOfAPartialRunDoNotFail() throws Exception {
-        write("core/src/demo/core/Knotty.java", """
-                package demo.core;
-                public class Knotty {
-                    public int knot(int a) {
-                        if (a > 0) { a++; }
-                        if (a > 9) { a--; }
-                        return a;
-                    }
-                }
-                """);
-        final Path packages = workDir.resolve("packages.xml");
-        Files.writeString(packages, """
-                <METRICS_PROFILE name="Packages">
-                  <METRIC metricId="method.cc" enabled="true" warnAbove="4" errorAbove="6" />
-                  <METRIC metricId="package.cc-avg" enabled="true" warnAbove="2" errorAbove="2" />
-                </METRICS_PROFILE>
-                """);
+        write("core/src/demo/core/Knotty.java", KNOTTY);
+        final Path packages = packagesProfile();
 
         final Result whole = command(project.toString(), "--profile", packages.toString(), "--scope", "module:core");
         assertEquals(whole.toString(), ExitCode.OK, whole.exitCode());
@@ -345,6 +330,92 @@ public class ChangedSinceCommandTest extends BasePlatformTestCase {
                 "--baseline", baseline.toString());
         assertEquals(worse.toString(), ExitCode.WORSE_THAN_BASELINE, worse.exitCode());
         assertTrue(worse.out(), worse.out().contains("knot"));
+    }
+
+    // MTR-190: a baseline of a run of changed files, a .met of --changed-since: the average complexity of demo.core in
+    // it is 3, that of the one changed file, Knotty.java, beyond the error threshold of 2. The whole run of the module
+    // has 8/4 = 2 for the package, within the threshold, but it did not resolve a hot spot of the package
+    public void testABaselineOfChangedFilesResolvesNoPackage() throws Exception {
+        write("core/src/demo/core/Knotty.java", KNOTTY);
+        final Path packages = packagesProfile();
+        final Path baseline = workDir.resolve("changed.met");
+        final Result changed = command(project.toString(), "--profile", packages.toString(), "--scope", "module:core",
+                "--changed-since", "main", "--output", baseline.toString());
+        assertEquals(changed.toString(), ExitCode.OK, changed.exitCode());
+        assertTrue(Files.readString(baseline), Files.readString(baseline).contains("demo.core"));
+
+        final Result whole = command(project.toString(), "--profile", packages.toString(), "--scope", "module:core",
+                "--baseline", baseline.toString());
+
+        assertEquals(whole.toString(), ExitCode.OK, whole.exitCode());
+        assertFalse(whole.out(), whole.out().contains("no longer hot spots"));
+    }
+
+    // Cyclomatic complexity 3
+    private static final String KNOTTY = """
+            package demo.core;
+            public class Knotty {
+                public int knot(int a) {
+                    if (a > 0) { a++; }
+                    if (a > 9) { a--; }
+                    return a;
+                }
+            }
+            """;
+
+    private Path packagesProfile() throws IOException {
+        final Path packages = workDir.resolve("packages.xml");
+        Files.writeString(packages, """
+                <METRICS_PROFILE name="Packages">
+                  <METRIC metricId="method.cc" enabled="true" warnAbove="4" errorAbove="6" />
+                  <METRIC metricId="package.cc-avg" enabled="true" warnAbove="2" errorAbove="2" />
+                </METRICS_PROFILE>
+                """);
+        return packages;
+    }
+
+    // MTR-190: Heavy.java, of cyclomatic complexity 6, is in main; Fresh.java, of 1, is the only change. The baseline
+    // of the changed files has 1 for demo.core, within the error threshold of 2; the whole run of the module has
+    // (1 + 1 + 6 + 1) / 4 = 2.25, beyond it, but a value of some files is no baseline of the package, which does not
+    // fail. A run of the same changed files compared with that baseline is not of another origin, and both are told
+    // that the baseline measured only those files
+    public void testABaselineOfChangedFilesJudgesNoPackage() throws Exception {
+        git(project, "checkout", "-q", "main");
+        commit("core/src/demo/core/Heavy.java", """
+                package demo.core;
+                public class Heavy {
+                    public int weigh(int a) {
+                        if (a > 1) { a++; }
+                        if (a > 2) { a++; }
+                        if (a > 3) { a++; }
+                        if (a > 4) { a++; }
+                        if (a > 5) { a++; }
+                        return a;
+                    }
+                }
+                """);
+        git(project, "checkout", "-q", "-B", "feature");
+        write("core/src/demo/core/Fresh.java", FRESH);
+        final Path packages = packagesProfile();
+        final Path baseline = workDir.resolve("changed.met");
+        assertEquals(ExitCode.OK, command(project.toString(), "--profile", packages.toString(), "--scope",
+                "module:core", "--changed-since", "main", "--output", baseline.toString()).exitCode());
+
+        final Result changed = command(project.toString(), "--profile", packages.toString(), "--scope", "module:core",
+                "--changed-since", "main", "--baseline", baseline.toString());
+        final Result whole = command(project.toString(), "--profile", packages.toString(), "--scope", "module:core",
+                "--baseline", baseline.toString());
+        final Result unjudged = command(project.toString(), "--profile", packages.toString(), "--scope",
+                "module:core");
+
+        assertEquals(changed.toString(), ExitCode.OK, changed.exitCode());
+        assertFalse(changed.err(), changed.err().contains("The snapshot measured"));
+        assertTrue(changed.err(), changed.err().contains("The baseline measured only the files changed since a "
+                + "reference"));
+        assertEquals(whole.toString(), ExitCode.OK, whole.exitCode());
+        assertTrue(whole.err(), whole.err().contains("The baseline measured only the files changed since a "
+                + "reference"));
+        assertEquals(unjudged.toString(), ExitCode.THRESHOLD_EXCEEDED, unjudged.exitCode());
     }
 
     private String profile() {

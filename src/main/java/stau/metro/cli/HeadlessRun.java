@@ -225,12 +225,15 @@ public final class HeadlessRun {
                     ? MetroBundle.message("cli.error.shallow-clone", e.getMessage()) : e.getMessage(), e);
         }
         run.setOrigin(profile.getName(), scope);
-        // a run of changed files measures part of its scope, which is what a baseline measured
-        final MetricsRun origin = reference == null ? run : originOf(profile, within);
-        if (baseline != null && !origin.sameOriginAs(baseline)) {
+        // a run of changed files measures part of its scope, which is what a baseline measured, or the same files
+        final MetricsRun origin = run.withinOrigin();
+        if (baseline != null && !run.sameOriginAs(baseline) && !origin.sameOriginAs(baseline)) {
             err.println(MetroBundle.message("snapshot.other.origin",
                     Objects.toString(baseline.getScopeName(), "?"), Objects.toString(baseline.getProjectName(), "?"),
                     Objects.toString(origin.getScopeName(), "?"), Objects.toString(origin.getProjectName(), "?")));
+        }
+        if (baseline != null && baseline.isPartial()) {
+            err.println(MetroBundle.message("cli.warning.baseline-partial"));
         }
         // the failed and partial metrics, as the Summary lists them
         HotSpotTexts.incompleteMetrics(run, baseline).forEach(err::println);
@@ -357,14 +360,16 @@ public final class HeadlessRun {
     }
 
     // The hot spots and the values that fail, with the acceptances of .idea/stau-metro-baseline.xml, as the Summary of
-    // the IDE hides them. A run of changed files judges only methods, classes and interfaces
+    // the IDE hides them. A run of changed files judges only methods, classes and interfaces; neither it nor a run
+    // compared with a baseline of changed files resolves a package, a module, a file type or the project
     private static @NotNull JudgedRun judge(@NotNull Project project, @NotNull MetricsRun run,
                                             @NotNull MetricsProfile profile, @Nullable MetricsRun baseline,
                                             @NotNull CommandOptions options) {
         final Acceptances acceptances = ProjectBaseline.acceptancesOf(project);
         final boolean partial = options.changedSince() != null;
         return new JudgedRun(run, baseline, profile, acceptances, options,
-                HotSpotFinder.find(run, baseline, profile, acceptances, false, partial),
+                HotSpotFinder.find(run, baseline, profile, acceptances, false, partial,
+                        partial || baseline != null && baseline.isPartial()),
                 QualityGate.judge(run, baseline, profile, options.failOnWarnings(), acceptances, partial));
     }
 
@@ -390,13 +395,6 @@ public final class HeadlessRun {
         out.println(MetroBundle.message("cli.report.project", Objects.toString(run.getProjectName(), "?")));
         out.println(MetroBundle.message("cli.report.scope", Objects.toString(run.getScopeName(), "?")));
         out.println(MetroBundle.message("cli.report.profile", profile.getName()));
-    }
-
-    // A run without values with the origin a run of the scope would have, to compare with that of a baseline
-    private static @NotNull MetricsRun originOf(@NotNull MetricsProfile profile, @NotNull AnalysisScope scope) {
-        final MetricsRun origin = new MetricsRun();
-        origin.setOrigin(profile.getName(), scope);
-        return origin;
     }
 
     /// A profile with its enabled metrics, read where profiles are edited, as Calculate Metrics reads them.
