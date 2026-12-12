@@ -81,16 +81,6 @@ The user help, in English and Spanish, is at [metro.stau.me](https://metro.stau.
   also found with Find Action.
 - Help texts for every metric, in English and Spanish.
 
-## Screenshots
-
-<!-- Add the images to docs/images/ and reference them here, for example:
-![Results table](docs/images/results-table.png)
-![Summary tab](docs/images/summary.png)
-![Code map](docs/images/code-map.png)
--->
-
-Screenshots of the results table, the Summary tab and the code map will be added here.
-
 ## Installation
 
 From [JetBrains Marketplace](https://plugins.jetbrains.com/plugin/36548-stau-metro): in **Settings | Plugins**,
@@ -326,6 +316,7 @@ jobs:
 ./gradlew cliRefreshTest              # the CI command in two starts of an IDE, with the sources changed between them
 ./gradlew verifyPlugin                # Plugin Verifier on IntelliJ IDEA and Android Studio from 2026.2.1 on
 ./gradlew runIde                      # sandbox IDE with the plugin installed
+./gradlew runIdeScreenshots           # takes the screenshots of the user help in a sandbox IDE (tools/screenshots/README.md)
 ```
 
 `./gradlew verifyPlugin` checks the plugin against IntelliJ IDEA 2026.2.1, the first build it declares (`sinceBuild`

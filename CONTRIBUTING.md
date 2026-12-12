@@ -1,12 +1,20 @@
 # Contributing to Stau Metro
 
 Thanks for your interest. Requirements and build commands are in the README, section
-[Building and testing](README.md#building-and-testing). Before opening a pull request, run on both platform lines:
+[Building and testing](README.md#building-and-testing).
+
+Continuous integration runs the following on every pull request, once for each platform line (262, the default, and
+263):
 
 ```sh
-./gradlew buildPlugin test
-./gradlew buildPlugin test -PplatformLine=263
+./gradlew buildPlugin test cliRefreshTest verifyPlugin
+./gradlew buildPlugin test cliRefreshTest verifyPlugin -PplatformLine=263
 ```
+
+`cliRefreshTest` checks the CI command and `verifyPlugin` runs the Plugin Verifier, which downloads the IDEs it checks
+against. At the very least, before opening a pull request run `./gradlew buildPlugin test` on both lines; a change to
+`src/main/java/stau/metro/cli` or to the run pipeline also needs `cliRefreshTest`, and one to the plugin descriptor or
+the platform APIs it uses needs `verifyPlugin`.
 
 ## Conventions
 
