@@ -1,7 +1,8 @@
-# Runs when a release/<version> tag is pushed, for example release/0.1.2: builds, tests and verifies the plugin against
-# both platform lines, the same as CI, and only if both pass attaches the one ZIP to publish, built against 2026.2 (262)
-# and valid for 2026.2.1 and later, to a draft GitHub release. It does not sign the plugin and does not publish to
-# JetBrains Marketplace; no secrets are used. Third-party actions are pinned by commit SHA.
+# Runs when a release/<version> tag is pushed, for example release/0.1.2: first checks that the tag matches the
+# version, then builds, tests and verifies the plugin against both platform lines, the same as CI, and only if both
+# pass attaches the one ZIP to publish, built against 2026.2 (262) and valid for 2026.2.1 and later, to a draft GitHub
+# release. It does not sign the plugin and does not publish to JetBrains Marketplace; no secrets are used. Third-party
+# actions are pinned by commit SHA.
 name: Release
 
 on:
@@ -12,8 +13,34 @@ permissions:
   contents: read
 
 jobs:
+  check-tag:
+    name: Check that the tag matches the version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The tag release/0.1.2 must match the version in build.gradle.kts: the ZIP is named after it,
+      # stau-metro-0.1.2.zip, the same on both platform lines. A wrong tag fails here in seconds, before the build
+      - name: Check that the tag matches the version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#release/}"
+          declared="$(sed -n 's/^val baseVersion = "\(.*\)"$/\1/p' build.gradle.kts)"
+          if [ -z "$declared" ]; then
+            echo "::error::No baseVersion found in build.gradle.kts"
+            exit 1
+          fi
+          if [ "$declared" != "$version" ]; then
+            echo "::error::Tag ${TAG} does not match the version ${declared} in build.gradle.kts"
+            exit 1
+          fi
+
   build:
     name: Build, test and verify (${{ matrix.platformLine }})
+    needs: check-tag
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
@@ -45,19 +72,6 @@ jobs:
       # Swing components, which needs a display: xvfb-run gives the runner a virtual one
       - name: Build, test and verify the plugin
         run: xvfb-run --auto-servernum ./gradlew buildPlugin test cliRefreshTest verifyPlugin -PplatformLine=${{ matrix.platformLine }}
-
-      # The tag release/0.1.2 must match the version in build.gradle.kts: the ZIP is named after it,
-      # stau-metro-0.1.2.zip, the same on both platform lines
-      - name: Check that the tag matches the built version
-        env:
-          TAG: ${{ github.ref_name }}
-        run: |
-          version="${TAG#release/}"
-          ls -l build/distributions
-          test -f "build/distributions/stau-metro-${version}.zip" || {
-            echo "::error::No plugin ZIP stau-metro-${version}.zip: tag ${TAG} does not match the version in build.gradle.kts"
-            exit 1
-          }
 
       # The run against 263 only checks that the plugin builds, passes its tests and verifies there; the artifact is the
       # one built against 262

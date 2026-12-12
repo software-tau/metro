@@ -38,9 +38,11 @@ jobs:
         with:
           validate-wrappers: true
 
-      # Built against 2026.3, the newest line in the build, which is the closest to the EAP
+      # Built against 2026.2 (262), the default line, because the ZIP Marketplace serves is the one built against it: a
+      # constant or an overload that resolves there and disappears in the EAP must fail here. The IDE to verify against
+      # is chosen by verifyNextEap alone, whatever the platform line
       - name: Verify the plugin
-        run: ./gradlew buildPlugin verifyPlugin -PplatformLine=263 -PverifyNextEap=true
+        run: ./gradlew buildPlugin verifyPlugin -PverifyNextEap=true
 
       - name: Upload the verification reports
         if: failure()
