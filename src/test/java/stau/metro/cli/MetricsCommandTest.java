@@ -44,6 +44,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.Future;
+import java.util.function.UnaryOperator;
 
 import static stau.metro.testutil.LoggedErrors.loggedErrors;
 
@@ -201,12 +202,12 @@ public class MetricsCommandTest extends BasePlatformTestCase {
         final Acceptances acceptances = Acceptances.of(List.of(new Acceptance(cyclomatic, "p.Big.slow(int)", 12,
                 null)));
         final JudgedRun judged = new JudgedRun(run, null, profile, acceptances,
-                CommandOptions.parse(List.of("shop")),
+                CommandOptions.parse(List.of("shop"), name -> null),
                 HotSpotFinder.find(run, null, profile, acceptances, false),
                 QualityGate.judge(run, null, profile, false, acceptances));
 
         final Path command = workDir.resolve("command.json");
-        OutputFormat.JSON.write(judged, SourceLocator.NONE, command);
+        OutputFormat.JSON.write(judged, SourceLocator.NONE, null, command);
         final Path ide = workDir.resolve("ide.json");
         ExportFormat.JSON.exporter(run, profile, ExportContent.ALL, CsvOptions.DEFAULT, acceptances,
                 SourceLocator.NONE).export(ide.toString());
@@ -624,14 +625,20 @@ public class MetricsCommandTest extends BasePlatformTestCase {
     }
 
     // The command on a pooled thread, as the platform starts it off the EDT, while the EDT of the test pumps events
+    // with no environment variables: whether the files of the summary link to a commit depends on the arguments alone,
+    // not on the job the tests run in (GITHUB_SERVER_URL, GITHUB_REPOSITORY and GITHUB_SHA are set in GitHub Actions)
     static Result command(String... args) {
+        return commandIn(name -> null, args);
+    }
+
+    static Result commandIn(UnaryOperator<String> environment, String... args) {
         final ByteArrayOutputStream out = new ByteArrayOutputStream();
         final ByteArrayOutputStream err = new ByteArrayOutputStream();
         final List<String> arguments = new ArrayList<>(Arrays.asList(args));
         final Future<ExitCode> future = ApplicationManager.getApplication().executeOnPooledThread(() -> {
             try (PrintStream outStream = new PrintStream(out, true, StandardCharsets.UTF_8);
                  PrintStream errStream = new PrintStream(err, true, StandardCharsets.UTF_8)) {
-                return new HeadlessRun(outStream, errStream).run(arguments);
+                return new HeadlessRun(outStream, errStream, environment).run(arguments);
             }
         });
         final ExitCode exitCode = PlatformTestUtil.waitForFuture(future, TIMEOUT_MS);

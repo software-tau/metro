@@ -158,6 +158,7 @@ It needs:
 | `--fail-on-warnings`    | Values beyond a warning threshold fail too, not only those beyond an error threshold                    | off                  |
 | `--fail-on-incomplete`  | A metric that failed or is partial in the run fails it too, with exit code 4                            | off                  |
 | `--update-baseline`     | Accepts every value of the run beyond a threshold in `.idea/stau-metro-baseline.xml`, as **Create Baseline from This Run** does in the IDE, instead of judging the values; not with `--baseline` or `--changed-since`; see [Writing the accepted hot spots](#writing-the-accepted-hot-spots) | off |
+| `--link-base <url>`     | Where the files of the [summary in Markdown](#a-summary-for-the-job-and-the-pull-request) link to: the address up to the commit (`https://github.com/org/repo/blob/<sha>`), or `none` for plain text; no `?` or `#` | from `GITHUB_SERVER_URL`, `GITHUB_REPOSITORY` and `GITHUB_SHA` when all three are set, else none |
 | `--timeout <minutes>`   | How long to wait at most for the project to open, import and index; then exit code 3                    | `30`                 |
 | `-h`, `--help`          | Prints the usage                                                                                         |                      |
 
@@ -435,13 +436,46 @@ and the threshold. With `--baseline` the values of elements that the baseline di
 that went beyond a higher threshold than in it, and the values accepted in `.idea/stau-metro-baseline.xml` are counted,
 not listed. A `--changed-since` run says that it measured only the changed files and how many; one without a Java or
 Kotlin file to measure still writes the file, which then says only that. The summary is in English whatever the
-language of the IDE, its numbers do not depend on the locale, and it has no date, so the same code gives the same file.
-The paths are plain text: GitHub does not turn them into links. An `@` or a `#` in a name is followed by an invisible
-word joiner, so that the comment does not mention anyone or refer to an issue.
+language of the IDE, its numbers do not depend on the locale, and it has no date, so the same code gives the same file
+(with the links, as long as they point to the same address).
+An `@` or a `#` in a name is followed by an invisible word joiner, so that the comment does not mention anyone or refer
+to an issue.
+
+**Links.** A relative link does not point to the repository in the summary of a job, so the file and line of each value
+are plain text unless the command knows where the commit is online. In GitHub Actions it does: with `GITHUB_SERVER_URL`,
+`GITHUB_REPOSITORY` and `GITHUB_SHA` set, as they are in every job, each file and line links to
+`<server>/<repository>/blob/<sha>/<path>#L<line>`, with the path from the root of the Git repository, which is not the
+project directory when the project is a directory of the repository (the command looks for the nearest `.git` above the
+project directory). `--link-base <url>` gives the address up to the commit instead, and `--link-base none` keeps the
+plain text; without the option and without the three variables (or outside a Git working tree) the file is the same as
+without links. `--link-base` must be an `http` or `https` address in visible ASCII, without `?` or `#`: the path of
+the file goes after it. If it is given and the project is not in a Git working tree, the command says so and writes the
+files as plain text.
+
+Mind the commit the links point to. On a `pull_request` event `GITHUB_SHA` is the merge commit of the pull request, not
+the head of its branch. You have two options:
+
+- Keep the default. The job checks out the merge commit by default, so the lines of the links are the ones measured; but
+  GitHub may delete that commit once the pull request is closed, and then the links stop working.
+- Link to the head of the pull request, whose commit stays in the repository. Then check that commit out too, so that
+  the lines of the links are those measured: the example below gives
+  `ref: ${{ github.event.pull_request.head.sha || github.sha }}` to `actions/checkout` and the same commit to
+  `--link-base`. Linking to the head while measuring the merge commit would put some links on other lines.
+
+With `pull_request_target`, `GITHUB_SHA` is the last commit of the base branch, not the code of the pull request, and a
+job that checks out another repository (`repository:` in `actions/checkout`) measures code that `GITHUB_REPOSITORY`
+does not name: in both cases give `--link-base` explicitly, or `none`.
 
 Add it to the summary of the job, which GitHub shows on the page of the run:
 
 ```yaml
+      - uses: actions/checkout@v7
+        with:
+          # The commit the links point to, which is also the one measured
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      # ... JDK, IntelliJ IDEA and Stau Metro, as above
+
       - name: Calculate the metrics
         env:
           IDEA_PROPERTIES: ${{ runner.temp }}/idea.properties
@@ -450,7 +484,8 @@ Add it to the summary of the job, which GitHub shows on the page of the run:
           "$RUNNER_TEMP/idea/bin/idea.sh" stau-metro "$GITHUB_WORKSPACE" \
             --profile "$GITHUB_WORKSPACE/config/metrics-profile.xml" \
             --output "$GITHUB_WORKSPACE/build/metrics/summary.md" \
-            --output "$GITHUB_WORKSPACE/build/metrics/metrics.html"
+            --output "$GITHUB_WORKSPACE/build/metrics/metrics.html" \
+            --link-base "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/${{ github.event.pull_request.head.sha || github.sha }}"
 
       - name: Add the metrics to the summary of the job
         # also when the command fails the build, if it got to write the file

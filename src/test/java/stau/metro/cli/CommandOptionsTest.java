@@ -2,13 +2,22 @@ package stau.metro.cli;
 
 import junit.framework.TestCase;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class CommandOptionsTest extends TestCase {
 
     private static CommandOptions parse(String... args) {
-        return CommandOptions.parse(List.of(args));
+        return CommandOptions.parse(List.of(args), name -> null);
     }
+
+    private static CommandOptions parseIn(Map<String, String> environment, String... args) {
+        return CommandOptions.parse(List.of(args), environment::get);
+    }
+
+    private static final Map<String, String> GITHUB = Map.of("GITHUB_SERVER_URL", "https://github.com",
+            "GITHUB_REPOSITORY", "acme/shop", "GITHUB_SHA", "0123abc");
 
     // The message names what was wrong, in either language
     private static void assertUsageError(String expectedInMessage, String... args) {
@@ -33,7 +42,63 @@ public class CommandOptionsTest extends TestCase {
         assertFalse(options.failOnIncomplete());
         assertFalse(options.updateBaseline());
         assertEquals(CommandOptions.DEFAULT_TIMEOUT_MINUTES, options.timeoutMinutes());
+        assertNull(options.linkBase());
         assertFalse(options.help());
+    }
+
+    // MTR-184
+    public void testLinkBase() {
+        assertEquals("https://github.com/acme/shop/blob/abc", parse("p", "--link-base",
+                "https://github.com/acme/shop/blob/abc").linkBase());
+        assertEquals("https://example.com/x", parse("--link-base=https://example.com/x//", "p").linkBase());
+        assertEquals("http://localhost:8080/x", parse("p", "--link-base=http://localhost:8080/x").linkBase());
+        assertTrue(parse("p", "--link-base", "https://a.b/c").linkBaseGiven());
+        assertTrue(parse("p", "--link-base", "none").linkBaseGiven());
+        assertFalse(parse("p").linkBaseGiven());
+        assertFalse(parseIn(GITHUB, "p").linkBaseGiven());
+        assertNull(parse("p", "--link-base", "none").linkBase());
+        assertUsageError("--link-base", "p", "--link-base");
+        assertUsageError("--link-base", "p", "--link-base=");
+        assertUsageError("--link-base", "p", "--link-base", "https://a.b/c", "--link-base=none");
+        assertUsageError("blob/abc", "p", "--link-base", "blob/abc");
+        assertUsageError("ftp://x/y", "p", "--link-base", "ftp://x/y");
+        assertUsageError("https://", "p", "--link-base", "https://");
+        assertUsageError("https://a b", "p", "--link-base", "https://a b");
+        assertUsageError("?a=b", "p", "--link-base=http://localhost/x?a=b");
+        assertUsageError("#frag", "p", "--link-base=https://a.b/c#frag");
+        assertUsageError("https://ñ.b/c", "p", "--link-base", "https://ñ.b/c");
+        assertUsageError("https://a.b/c\u00A0d", "p", "--link-base", "https://a.b/c\u00A0d");
+    }
+
+    public void testLinkBaseFromTheEnvironmentOfGitHubActions() {
+        assertEquals("https://github.com/acme/shop/blob/0123abc", parseIn(GITHUB, "p").linkBase());
+        final Map<String, String> enterprise = new HashMap<>(GITHUB);
+        enterprise.put("GITHUB_SERVER_URL", "https://git.example.com/");
+        assertEquals("https://git.example.com/acme/shop/blob/0123abc", parseIn(enterprise, "p").linkBase());
+    }
+
+    public void testTheOptionOverridesTheEnvironment() {
+        assertEquals("https://x.io/y", parseIn(GITHUB, "p", "--link-base", "https://x.io/y").linkBase());
+        assertNull(parseIn(GITHUB, "p", "--link-base", "none").linkBase());
+    }
+
+    // All three variables are needed, and not empty
+    public void testWithoutAllTheVariablesThereIsNoLinkBase() {
+        for (String missing : GITHUB.keySet()) {
+            final Map<String, String> environment = new HashMap<>(GITHUB);
+            environment.remove(missing);
+            assertNull(missing, parseIn(environment, "p").linkBase());
+            environment.put(missing, "");
+            assertNull(missing, parseIn(environment, "p").linkBase());
+        }
+        final Map<String, String> odd = new HashMap<>(GITHUB);
+        odd.put("GITHUB_SERVER_URL", "not a url");
+        assertNull(parseIn(odd, "p").linkBase());
+    }
+
+    // The environment is not read when the usage is asked for
+    public void testHelpIgnoresTheEnvironment() {
+        assertNull(parseIn(GITHUB, "--help").linkBase());
     }
 
     public void testTimeout() {

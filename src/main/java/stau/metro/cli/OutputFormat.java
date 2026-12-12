@@ -6,6 +6,7 @@ import org.jetbrains.annotations.Nullable;
 import stau.metro.baseline.Acceptances;
 import stau.metro.export.CSVExporter;
 import stau.metro.export.ExportContent;
+import stau.metro.export.FileLinks;
 import stau.metro.export.HtmlExporter;
 import stau.metro.export.JsonExporter;
 import stau.metro.export.MarkdownSummaryExporter;
@@ -91,8 +92,10 @@ public enum OutputFormat {
     ///                the acceptances of the project: the Summary of the HTML report and the JSON export, SARIF and
     ///                SonarQube leave their values out, as the report of the command does not count them
     /// @param locator where the elements of the run are declared, for SARIF, SonarQube and the Markdown summary
-    public void write(@NotNull JudgedRun judged, @NotNull SourceLocator locator, @NotNull Path file)
-            throws IOException {
+    /// @param links where the files of the Markdown summary link to, the commit measured, or `null` to write them as
+    ///              plain text
+    public void write(@NotNull JudgedRun judged, @NotNull SourceLocator locator, @Nullable FileLinks links,
+                      @NotNull Path file) throws IOException {
         final String fileName = file.toString();
         final MetricsRun run = judged.run();
         final MetricsProfile profile = judged.profile();
@@ -106,7 +109,7 @@ public enum OutputFormat {
             case SONAR -> new SonarIssuesExporter(run, profile, acceptances, locator).export(fileName);
             case SNAPSHOT -> SnapshotFile.write(run, fileName);
             case MARKDOWN -> new MarkdownSummaryExporter(run, judged.baseline(), judged.origin(), judged.report(),
-                    judged.gate(), locator).export(fileName);
+                    judged.gate(), locator, links).export(fileName);
         }
     }
 }

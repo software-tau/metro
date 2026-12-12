@@ -54,6 +54,14 @@ public class MarkdownSummaryExporterTest extends BasePlatformTestCase {
     private static String summary(MetricsRun run, @Nullable MetricsRun baseline,
                                   MarkdownSummaryExporter.Origin origin, boolean failOnWarnings,
                                   boolean failOnIncomplete, Acceptances acceptances, int maxListed) {
+        return summary(run, baseline, origin, failOnWarnings, failOnIncomplete, acceptances, maxListed, null,
+                SarifExporterTest.locator());
+    }
+
+    private static String summary(MetricsRun run, @Nullable MetricsRun baseline,
+                                  MarkdownSummaryExporter.Origin origin, boolean failOnWarnings,
+                                  boolean failOnIncomplete, Acceptances acceptances, int maxListed,
+                                  @Nullable FileLinks links, SourceLocator locator) {
         final MetricsProfile profile = SarifExporterTest.profile();
         final boolean partial = origin.changedSince() != null;
         final QualityGate.Verdict verdict =
@@ -64,7 +72,7 @@ public class MarkdownSummaryExporterTest extends BasePlatformTestCase {
             final StringWriter out = new StringWriter();
             try (PrintWriter writer = new PrintWriter(out)) {
                 exporter(run, baseline, origin, HotSpotFinder.find(run, baseline, profile, acceptances, false, partial),
-                        gate).export(writer);
+                        gate, links, locator).export(writer);
             }
             return out.toString();
         } catch (IOException e) {
@@ -75,11 +83,89 @@ public class MarkdownSummaryExporterTest extends BasePlatformTestCase {
     private static MarkdownSummaryExporter exporter(MetricsRun run, @Nullable MetricsRun baseline,
                                                     MarkdownSummaryExporter.Origin origin, HotSpotReport report,
                                                     MarkdownSummaryExporter.Gate gate) {
-        return new MarkdownSummaryExporter(run, baseline, origin, report, gate, SarifExporterTest.locator());
+        return exporter(run, baseline, origin, report, gate, null, SarifExporterTest.locator());
+    }
+
+    private static MarkdownSummaryExporter exporter(MetricsRun run, @Nullable MetricsRun baseline,
+                                                    MarkdownSummaryExporter.Origin origin, HotSpotReport report,
+                                                    MarkdownSummaryExporter.Gate gate,
+                                                    @Nullable FileLinks links, SourceLocator locator) {
+        return new MarkdownSummaryExporter(run, baseline, origin, report, gate, locator, links);
     }
 
     private static String summary(MetricsRun run, boolean failOnWarnings) {
         return summary(run, null, null, failOnWarnings, Acceptances.NONE, 50);
+    }
+
+    private static String linked(@Nullable FileLinks links, SourceLocator locator) {
+        return summary(SarifExporterTest.sampleRun(), null,
+                new MarkdownSummaryExporter.Origin("project", null, "Gate"), true, false, Acceptances.NONE, 50,
+                links, locator);
+    }
+
+    private static final String BASE = "https://github.com/acme/shop/blob/0123abc";
+
+    // MTR-184: each File cell links to its line in the commit, with the path from the root of the repository
+    public void testTheFilesLinkToTheCommit() {
+        final String summary = linked(new FileLinks(BASE, ""), SarifExporterTest.locator());
+
+        assertTrue(summary, summary.contains("| [src/main/java/p/Big.java:12](" + BASE
+                + "/src/main/java/p/Big.java#L12) |"));
+        assertTrue(summary, summary.contains("| [src/main/java/p/Big.java:42](" + BASE
+                + "/src/main/java/p/Big.java#L42) |"));
+        // an element without a place has no link
+        assertTrue(summary, summary.contains(" | package | p |  | 2 | \\> 1 |\n"));
+    }
+
+    // Without a base the summary is what it was
+    public void testWithoutABaseTheSummaryIsTheSame() {
+        final MetricsRun run = SarifExporterTest.sampleRun();
+
+        assertEquals(summary(run, true), linked(null, SarifExporterTest.locator()));
+        assertFalse(summary(run, true), summary(run, true).contains("]("));
+    }
+
+    // The project may be a directory of the repository: its path goes before that of the file
+    public void testAProjectInASubdirectoryOfTheRepository() {
+        final String summary = linked(new FileLinks(BASE + "/", "services/shop"), SarifExporterTest.locator());
+
+        assertTrue(summary, summary.contains("| [src/main/java/p/Big.java:12](" + BASE
+                + "/services/shop/src/main/java/p/Big.java#L12) |"));
+    }
+
+    // Spaces, non-ASCII letters and the characters of a link are encoded in the address and escaped in the text
+    public void testAPathWithSpacesAndNonAsciiLetters() {
+        final SourceLocator locator =
+                (level, element) -> new SourceLocation("src/My Dir/Ñandú (1)/Big_#1.java", 7, 9);
+
+        final String summary = linked(new FileLinks(BASE, "my project"), locator);
+
+        assertTrue(summary, summary.contains("| [src/My Dir/Ñandú (1)/Big\\_#\u20601.java:7](" + BASE
+                + "/my%20project/src/My%20Dir/%C3%91and%C3%BA%20%281%29/Big_%231.java#L7) |"));
+    }
+
+    // The characters of Markdown, of a URL and a line break in a path stay in the address and are escaped in the text
+    public void testAPathWithCharactersOfMarkdownAndOfAnAddress() {
+        final SourceLocator locator = (level, element) -> new SourceLocation("a%b/c?d]e|f\ng.java", 1, 2);
+
+        final String summary = linked(new FileLinks(BASE, ""), locator);
+
+        assertTrue(summary, summary.contains("| [a%b/c?d\\]e\\|f g.java:1](" + BASE
+                + "/a%25b/c%3Fd%5De%7Cf%0Ag.java#L1) |"));
+    }
+
+    // A base with a bar or a backtick is kept from breaking the cell and the link
+    public void testABaseWithABarAndABacktick() {
+        final String summary = linked(new FileLinks("https://example.com/a|b`c", ""), SarifExporterTest.locator());
+
+        assertTrue(summary, summary.contains("](https://example.com/a%7Cb%60c/src/main/java/p/Big.java#L12)"));
+    }
+
+    // A base with a space or a parenthesis does not break the link
+    public void testABaseIsKeptFromBreakingTheLink() {
+        final String summary = linked(new FileLinks("https://example.com/a b/(x)", ""), SarifExporterTest.locator());
+
+        assertTrue(summary, summary.contains("](https://example.com/a%20b/%28x%29/src/main/java/p/Big.java#L12)"));
     }
 
     public void testTheErrorsWorstFirst() {

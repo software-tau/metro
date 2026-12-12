@@ -36,6 +36,9 @@ import java.util.stream.Collectors;
 /// shows as it is, and an `@` or a `#` in it is kept from mentioning someone or referring to an issue when the file is
 /// posted on GitHub.
 ///
+/// With a base for the links ([FileLinks]) the file and line of each value are a link to that line of the file in the
+/// commit measured, whose address does not depend on the project directory but on the root of the repository.
+///
 /// A run of the files changed since a reference (`--changed-since`) says so and how many files it measured; one that
 /// measured none says only that.
 ///
@@ -122,12 +125,17 @@ public final class MarkdownSummaryExporter implements Exporter {
     private final HotSpotReport report;
     private final Gate gate;
     private final SourceLocator locator;
+    private final @Nullable FileLinks links;
 
     /// @param baseline the snapshot the run was compared with, or `null`
     /// @param report   the hot spots of the run, compared with the baseline: its global line is written
     /// @param locator  where the elements of the run are declared, relative to the project directory
+    /// @param links where the files are in an online repository, to link each file and line of the table to it, or
+    ///              `null` to write them as plain text
     public MarkdownSummaryExporter(@NotNull MetricsRun run, @Nullable MetricsRun baseline, @NotNull Origin origin,
-                                   @NotNull HotSpotReport report, @NotNull Gate gate, @NotNull SourceLocator locator) {
+                                   @NotNull HotSpotReport report, @NotNull Gate gate, @NotNull SourceLocator locator,
+                                   @Nullable FileLinks links) {
+        this.links = links;
         this.run = run;
         this.baseline = baseline;
         this.origin = origin;
@@ -320,7 +328,9 @@ public final class MarkdownSummaryExporter implements Exporter {
             alignedRight[6] = true;
             final List<String[]> rows = listed.stream().map(failure -> row(failure, withBaseline)).toList();
             Exporter.line(writer, "");
-            writer.append(MarkdownTable.of(header.toArray(String[]::new), alignedRight, rows));
+            final boolean[] markdown = new boolean[header.size()];
+            markdown[4] = links != null;
+            writer.append(MarkdownTable.of(header.toArray(String[]::new), alignedRight, markdown, rows));
         }
         if (count > listed.size()) {
             paragraph(writer, "… and " + (count - listed.size()) + " more");
@@ -336,13 +346,22 @@ public final class MarkdownSummaryExporter implements Exporter {
                         + HotSpotIssues.englishAbbreviation(crossing.metric()) + ")"),
                 level(failure.level()),
                 unlinked(failure.element()),
-                location == null ? "" : unlinked(location.path() + ":" + location.startLine()),
+                fileCell(location),
                 HotSpotIssues.value(crossing),
                 crossing.limit().side().operator() + " " + HotSpotIssues.limit(crossing)));
         if (withBaseline) {
             cells.add(severity(failure.baseline()));
         }
         return cells.toArray(String[]::new);
+    }
+
+    // The file and line as plain text or, with links, as a link to that line in the commit
+    private String fileCell(@Nullable SourceLocation location) {
+        if (location == null) {
+            return "";
+        }
+        final String text = unlinked(location.path() + ":" + location.startLine());
+        return links == null ? text : "[" + MarkdownTable.escape(text) + "](" + links.url(location) + ")";
     }
 
     // "⛔ error", "⚠️ warning"; for the baseline also "within the thresholds" and "not measured"

@@ -16,6 +16,7 @@ import java.util.concurrent.TimeUnit;
 
 import static stau.metro.cli.MetricsCommandTest.TANGLED;
 import static stau.metro.cli.MetricsCommandTest.command;
+import static stau.metro.cli.MetricsCommandTest.commandIn;
 import static stau.metro.testutil.Languages.english;
 import static stau.metro.testutil.Languages.spanish;
 import static stau.metro.testutil.LoggedErrors.loggedErrors;
@@ -70,7 +71,7 @@ public class ChangedSinceCommandTest extends BasePlatformTestCase {
         final Path summary = workDir.resolve("summary.md");
 
         final Result result = command(project.toString(), "--profile", profile(), "--changed-since", "main",
-                "--output", csv.toString(), "--output", summary.toString());
+                "--output", csv.toString(), "--output", summary.toString(), "--link-base", LINK_BASE);
 
         assertEquals(result.toString(), ExitCode.THRESHOLD_EXCEEDED, result.exitCode());
         final String values = Files.readString(csv);
@@ -84,8 +85,70 @@ public class ChangedSinceCommandTest extends BasePlatformTestCase {
         final String markdown = Files.readString(summary);
         assertTrue(markdown, markdown.contains("\nOnly the files changed since main, and those not committed, were "
                 + "measured: 2 files. "));
-        assertTrue(markdown,
-                markdown.contains(" | demo.app.Tangled.knot(int, int) | app/src/demo/app/Tangled.java:3 |"));
+        // MTR-184: the project is a Git repository of its own, so the path is the one of the file in it
+        assertTrue(markdown, markdown.contains(" | demo.app.Tangled.knot(int, int) | [app/src/demo/app/Tangled.java:3]("
+                + LINK_BASE + "/app/src/demo/app/Tangled.java#L3) |"));
+    }
+
+    private static final String LINK_BASE = "https://example.com/blob/abc";
+
+    // MTR-184: without a link base, or with none, the file is plain text, wherever the command runs; and the variables
+    // of GitHub Actions make the base unless none is given
+    public void testTheLinksDependOnTheLinkBaseAndTheEnvironment() throws Exception {
+        commit("app/src/demo/app/Tangled.java", TANGLED);
+        final String plain = " | demo.app.Tangled.knot(int, int) | app/src/demo/app/Tangled.java:3 |";
+        final String link = " | demo.app.Tangled.knot(int, int) | [app/src/demo/app/Tangled.java:3]("
+                + "https://git.example.com/acme/shop/blob/0123abc/app/src/demo/app/Tangled.java#L3) |";
+        final Map<String, String> github = Map.of("GITHUB_SERVER_URL", "https://git.example.com",
+                "GITHUB_REPOSITORY", "acme/shop", "GITHUB_SHA", "0123abc");
+        final Path none = workDir.resolve("none.md");
+        final Path environment = workDir.resolve("environment.md");
+        final Path neither = workDir.resolve("neither.md");
+        final Path override = workDir.resolve("override.md");
+
+        final Result withNone = commandIn(github::get, project.toString(), "--profile", profile(),
+                "--changed-since", "main", "--link-base", "none", "--output", none.toString());
+        final Result fromEnvironment = commandIn(github::get, project.toString(), "--profile", profile(),
+                "--changed-since", "main", "--output", environment.toString());
+        final Result withoutAny = command(project.toString(), "--profile", profile(), "--changed-since", "main",
+                "--output", neither.toString());
+        final Result explicit = commandIn(github::get, project.toString(), "--profile", profile(),
+                "--changed-since", "main", "--link-base", LINK_BASE, "--output", override.toString());
+
+        for (Result result : List.of(withNone, fromEnvironment, withoutAny, explicit)) {
+            assertEquals(result.toString(), ExitCode.THRESHOLD_EXCEEDED, result.exitCode());
+        }
+        assertTrue(Files.readString(none), Files.readString(none).contains(plain));
+        assertTrue(Files.readString(environment), Files.readString(environment).contains(link));
+        assertTrue(Files.readString(neither), Files.readString(neither).contains(plain));
+        assertTrue(Files.readString(override), Files.readString(override).contains(
+                "[app/src/demo/app/Tangled.java:3](" + LINK_BASE + "/app/src/demo/app/Tangled.java#L3)"));
+        assertFalse(withNone.err(), withNone.err().contains("--link-base was given"));
+        assertFalse(fromEnvironment.err(), fromEnvironment.err().contains("--link-base was given"));
+    }
+
+    // MTR-184: a --link-base outside a Git working tree is told; the variables of the environment are not
+    public void testALinkBaseOutsideAGitWorkingTreeIsTold() throws Exception {
+        final Path plain = workDir.resolve("plain");
+        FileUtil.copyDir(MetricsCommandTest.SAMPLE.toFile(), plain.toFile());
+        // precondition: a directory outside any Git working tree, which the temp directory of the machine must be
+        for (Path up = plain.toRealPath(); up != null; up = up.getParent()) {
+            assertFalse(up + " is in a Git working tree", Files.exists(up.resolve(".git")));
+        }
+        final Path summary = workDir.resolve("outside.md");
+        final Map<String, String> github = Map.of("GITHUB_SERVER_URL", "https://git.example.com",
+                "GITHUB_REPOSITORY", "acme/shop", "GITHUB_SHA", "0123abc");
+
+        final Result given = command(plain.toString(), "--profile", plain.resolve("gate-profile.xml").toString(),
+                "--link-base", LINK_BASE, "--output", summary.toString());
+        final Result inferred = commandIn(github::get, plain.toString(), "--profile",
+                plain.resolve("gate-profile.xml").toString(), "--output", summary.toString());
+
+        assertEquals(given.toString(), ExitCode.OK, given.exitCode());
+        assertEquals(inferred.toString(), ExitCode.OK, inferred.exitCode());
+        assertTrue(given.toString(), given.err().contains("--link-base was given, but "));
+        assertFalse(Files.readString(summary), Files.readString(summary).contains("]("));
+        assertFalse(inferred.toString(), inferred.err().contains("--link-base was given"));
     }
 
     // MTR-163: the Markdown summary is the same file in every language of the plugin: an included profile by its

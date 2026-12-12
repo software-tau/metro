@@ -420,7 +420,11 @@ intellijPlatformTesting {
                             "--output", csv.get(),
                         ) + when (run) {
                             "First" -> listOf("--update-baseline")
-                            "Changed" -> listOf("--changed-since", "main", "--output", markdown.get())
+                            "Changed" -> listOf(
+                                "--changed-since", "main", "--output", markdown.get(),
+                                // explicit, so that the check does not depend on the variables of GitHub Actions
+                                "--link-base", "https://example.com/blob/abc",
+                            )
                             else -> listOf()
                         }
                     })
@@ -464,8 +468,12 @@ tasks.register("cliRefreshTest") {
         // the summary of a partial run, with the place of the failing method relative to the project directory
         val summary = dir.resolve("changed.md").readText()
         check("Only the files changed since main" in summary) { "The summary does not say it is partial:\n$summary" }
-        check("| demo.app.Tangled.knot(int, int) | app/src/demo/app/Tangled.java:3 |" in summary) {
-            "The summary does not list the failing method at its place:\n$summary"
+        // with a link to that line in the commit, from the root of the repository (the sample is one)
+        check(
+            "| demo.app.Tangled.knot(int, int) | [app/src/demo/app/Tangled.java:3]" +
+                "(https://example.com/blob/abc/app/src/demo/app/Tangled.java#L3) |" in summary
+        ) {
+            "The summary does not list the failing method at its place, linked to the commit:\n$summary"
         }
     }
 }

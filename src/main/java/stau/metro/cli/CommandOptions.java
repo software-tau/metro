@@ -9,6 +9,8 @@ import stau.metro.i18n.MetroBundle;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.UnaryOperator;
+import java.util.regex.Pattern;
 
 /// The arguments of the headless command, as [#parse] reads them from the command line (after the command name). Paths
 /// are kept as they were written: the command resolves them.
@@ -27,11 +29,18 @@ import java.util.Locale;
 ///                         `.idea/stau-metro-baseline.xml` instead of judged ([BaselineUpdate]); never with a
 ///                         `baseline` or a `changedSince`
 /// @param timeoutMinutes   how long the command waits at most for the project to open, import and index, in minutes
+/// @param linkBase         the address up to the commit that the file and line of the Markdown summary link to
+///                         (`https://github.com/org/repo/blob/<sha>`), without a final `/`: what `--link-base` gives
+///                         or, without it, what `GITHUB_SERVER_URL`, `GITHUB_REPOSITORY` and `GITHUB_SHA` make; `null`
+///                         for plain text (`--link-base none`, or no option and no variables)
+/// @param linkBaseGiven    whether `linkBase` is what `--link-base` says, not what the environment makes of it (or
+///                         whether `--link-base none` was given)
 /// @param help             whether the usage was asked for; the other values are then the defaults
 public record CommandOptions(@NotNull String project, @NotNull String profile, @NotNull Scope scope,
                              @Nullable String changedSince, @NotNull List<Output> outputs, @Nullable String baseline,
                              boolean failOnWarnings, boolean failOnIncomplete, boolean updateBaseline,
-                             int timeoutMinutes, boolean help) {
+                             int timeoutMinutes, @Nullable String linkBase, boolean linkBaseGiven,
+                             boolean help) {
 
     /// The id of the command, as registered in `plugin.xml` and given to the IDE launcher.
     public static final @NonNls String COMMAND = "stau-metro";
@@ -61,6 +70,13 @@ public record CommandOptions(@NotNull String project, @NotNull String profile, @
     private static final String UPDATE_BASELINE = "--update-baseline";
     @NonNls
     private static final String TIMEOUT = "--timeout";
+    @NonNls
+    private static final String LINK_BASE = "--link-base";
+    @NonNls
+    private static final String NO_LINKS = "none";
+    // A web address with a host, in visible ASCII, with no query and no fragment: the path of a file goes after it
+    private static final Pattern WEB_ADDRESS = Pattern.compile(
+            "https?://[\\x21-\\x7E&&[^/?#]]+(?:/[\\x21-\\x7E&&[^?#]]*)?", Pattern.CASE_INSENSITIVE);
 
     public CommandOptions {
         outputs = List.copyOf(outputs);
@@ -111,16 +127,22 @@ public record CommandOptions(@NotNull String project, @NotNull String profile, @
     }
 
     /// Reads the arguments that follow the command name. An option takes its value as the next argument (unless that
-    /// is another option) or after `=`; options and the project directory go in any order. `-h` or `--help` anywhere asks for the usage, and nothing
-    /// else is checked.
+    /// is another option) or after `=`; options and the project directory go in any order. `-h` or `--help` anywhere
+    /// asks for the usage, and nothing else is checked. Without `--link-base`, the base of the links of the Markdown
+    /// summary is what `GITHUB_SERVER_URL`, `GITHUB_REPOSITORY` and `GITHUB_SHA` make, when all three are set.
+    ///
+    /// @param environment the value of an environment variable, or `null`; the process gives `System::getenv`, and
+    ///                    tests give their own, so that the result does not depend on the job they run in
     ///
     /// @throws UsageException if an option is unknown, lacks its value or is repeated, a value is not valid, the format
-    ///                        of an output cannot be told, there is no project directory or more than one, or
-    ///                        `--update-baseline` comes with `--baseline` or `--changed-since`
-    public static @NotNull CommandOptions parse(@NotNull List<String> args) {
+    ///                        of an output cannot be told, there is no project directory or more than one,
+    ///                        `--link-base` is not `none` or a web address, or `--update-baseline` comes with
+    ///                        `--baseline` or `--changed-since`
+    public static @NotNull CommandOptions parse(@NotNull List<String> args,
+                                                @NotNull UnaryOperator<String> environment) {
         if (args.contains("-h") || args.contains("--help")) {
             return new CommandOptions("", DEFAULT_PROFILE, Scope.PROJECT, null, List.of(), null, false, false,
-                    false, DEFAULT_TIMEOUT_MINUTES, true);
+                    false, DEFAULT_TIMEOUT_MINUTES, null, false, true);
         }
         String project = null;
         String profile = null;
@@ -129,6 +151,7 @@ public record CommandOptions(@NotNull String project, @NotNull String profile, @
         String format = null;
         String baseline = null;
         String timeout = null;
+        String linkBase = null;
         boolean failOnWarnings = false;
         boolean failOnIncomplete = false;
         boolean updateBaseline = false;
@@ -155,7 +178,8 @@ public record CommandOptions(@NotNull String project, @NotNull String profile, @
                 }
                 continue;
             }
-            if (!List.of(PROFILE, SCOPE, CHANGED_SINCE, OUTPUT, FORMAT, BASELINE, TIMEOUT).contains(name)) {
+            if (!List.of(PROFILE, SCOPE, CHANGED_SINCE, OUTPUT, FORMAT, BASELINE, TIMEOUT,
+                    LINK_BASE).contains(name)) {
                 throw new UsageException(MetroBundle.message("cli.error.unknown-option", name));
             }
             final String value;
@@ -177,6 +201,7 @@ public record CommandOptions(@NotNull String project, @NotNull String profile, @
                 case FORMAT -> format = once(name, format, value);
                 case BASELINE -> baseline = once(name, baseline, value);
                 case TIMEOUT -> timeout = once(name, timeout, value);
+                case LINK_BASE -> linkBase = once(name, linkBase, value);
                 default -> throw new IllegalStateException(name);
             }
         }
@@ -196,7 +221,40 @@ public record CommandOptions(@NotNull String project, @NotNull String profile, @
         return new CommandOptions(project, profile == null ? DEFAULT_PROFILE : profile,
                 scope == null ? Scope.PROJECT : Scope.parse(scope), changedSince, outputs(outputFiles, format),
                 baseline, failOnWarnings, failOnIncomplete, updateBaseline,
-                timeout == null ? DEFAULT_TIMEOUT_MINUTES : minutes(timeout), false);
+                timeout == null ? DEFAULT_TIMEOUT_MINUTES : minutes(timeout),
+                linkBase == null ? linkBaseOf(environment) : linkBase(linkBase), linkBase != null, false);
+    }
+
+    // What --link-base says: none, or a web address, without its final slashes
+    private static @Nullable String linkBase(@NotNull String text) {
+        if (text.equals(NO_LINKS)) {
+            return null;
+        }
+        if (!WEB_ADDRESS.matcher(text).matches()) {
+            throw new UsageException(MetroBundle.message("cli.error.bad-link-base", text, NO_LINKS));
+        }
+        return withoutFinalSlashes(text);
+    }
+
+    // Without --link-base: the commit of GitHub Actions, when its three variables are there and make an address
+    private static @Nullable String linkBaseOf(@NotNull UnaryOperator<String> environment) {
+        final String server = environment.apply("GITHUB_SERVER_URL");
+        final String repository = environment.apply("GITHUB_REPOSITORY");
+        final String sha = environment.apply("GITHUB_SHA");
+        if (server == null || server.isBlank() || repository == null || repository.isBlank() || sha == null
+                || sha.isBlank()) {
+            return null;
+        }
+        final String base = withoutFinalSlashes(server.strip()) + '/' + repository.strip() + "/blob/" + sha.strip();
+        return WEB_ADDRESS.matcher(base).matches() ? base : null;
+    }
+
+    private static @NotNull String withoutFinalSlashes(@NotNull String text) {
+        int end = text.length();
+        while (end > 0 && text.charAt(end - 1) == '/') {
+            end--;
+        }
+        return text.substring(0, end);
     }
 
     // A whole number of minutes, at least one

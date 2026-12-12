@@ -23,6 +23,7 @@ import stau.metro.baseline.Acceptances;
 import stau.metro.baseline.ProjectBaseline;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
+import stau.metro.export.FileLinks;
 import stau.metro.export.PsiSourceLocator;
 import stau.metro.export.SourceLocator;
 import stau.metro.hotspots.HotSpotFinder;
@@ -59,6 +60,7 @@ import java.util.Set;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 
 /// The headless command as a whole, over the given output and error streams: it reads the arguments, opens the project,
@@ -106,12 +108,21 @@ public final class HeadlessRun {
 
     private final PrintStream out;
     private final PrintStream err;
+    private final UnaryOperator<String> environment;
 
     /// @param out the report
     /// @param err progress, warnings and errors
     public HeadlessRun(@NotNull PrintStream out, @NotNull PrintStream err) {
+        this(out, err, System::getenv);
+    }
+
+    /// @param environment the value of an environment variable, or `null`: where the links of the Markdown summary
+    ///                    point to when `--link-base` is not given
+    public HeadlessRun(@NotNull PrintStream out, @NotNull PrintStream err,
+                       @NotNull UnaryOperator<String> environment) {
         this.out = out;
         this.err = err;
+        this.environment = environment;
     }
 
     /// Runs the command.
@@ -124,7 +135,7 @@ public final class HeadlessRun {
         }
         final CommandOptions options;
         try {
-            options = CommandOptions.parse(args);
+            options = CommandOptions.parse(args, environment);
         } catch (UsageException e) {
             err.println(e.getMessage());
             err.println(MetroBundle.message("cli.error.see-help", CommandOptions.COMMAND));
@@ -242,7 +253,8 @@ public final class HeadlessRun {
         out.println(report.hasThresholds() && !report.hotSpots().isEmpty()
                 ? HotSpotTexts.globalLine(report) : HotSpotTexts.emptySummary(report));
 
-        final boolean written = writeOutputs(judged, locator(run, directory), options.outputs());
+        final boolean written = writeOutputs(judged, locator(run, directory),
+                links(options, directory), options.outputs());
         if (options.updateBaseline()) {
             // the thresholds are not judged: every value beyond them was just accepted
             if (updated != null) {
@@ -340,7 +352,7 @@ public final class HeadlessRun {
         printHeading(run, profile);
         out.println(MetroBundle.message("scope.changed-files.nothing", reference));
         final boolean written = writeOutputs(judge(project, run, profile, baseline, options),
-                locator(run, directory), options.outputs());
+                locator(run, directory), links(options, directory), options.outputs());
         final ExitCode exitCode = exitCodeOf(written, ExitCode.OK, isIncomplete(run), options.failOnIncomplete());
         out.println(result(exitCode));
         return exitCode;
@@ -446,6 +458,17 @@ public final class HeadlessRun {
                 : shown + MetroBundle.message("snapshot.reading.and-more", entries.size() - MAX_LISTED_IDS);
     }
 
+    // Where the files of the Markdown summary link to, or null for plain text. A --link-base that finds no Git working
+    // tree says so, when the summary is written; the default of the environment does not
+    private @Nullable FileLinks links(@NotNull CommandOptions options, @NotNull Path directory) {
+        final FileLinks links = FileLinks.of(options.linkBase(), directory);
+        if (links == null && options.linkBaseGiven() && options.linkBase() != null && options.outputs().stream()
+                .anyMatch(output -> output.format() == OutputFormat.MARKDOWN)) {
+            err.println(MetroBundle.message("cli.warning.link-base.no-repository", directory));
+        }
+        return links;
+    }
+
     // Where the elements of the run are, relative to the project directory, for SARIF, SonarQube and Markdown
     private static @NotNull SourceLocator locator(@NotNull MetricsRun run, @NotNull Path directory) {
         return new PsiSourceLocator(run, LocalFileSystem.getInstance().findFileByNioFile(directory));
@@ -453,6 +476,7 @@ public final class HeadlessRun {
 
     /// @return whether every output was written; each failure is told on the error stream
     private boolean writeOutputs(@NotNull JudgedRun judged, @NotNull SourceLocator locator,
+                                 @Nullable FileLinks links,
                                  @NotNull List<CommandOptions.Output> outputs) {
         boolean written = true;
         for (CommandOptions.Output output : outputs) {
@@ -462,7 +486,7 @@ public final class HeadlessRun {
                 if (parent != null) {
                     Files.createDirectories(parent);
                 }
-                output.format().write(judged, locator, file);
+                output.format().write(judged, locator, links, file);
                 out.println(MetroBundle.message("cli.report.written", file));
             } catch (IOException | RuntimeException e) {
                 LOG.warn("The headless metrics command could not write " + file, e);
@@ -534,6 +558,7 @@ public final class HeadlessRun {
                 option("--fail-on-warnings", MetroBundle.message("cli.usage.fail-on-warnings")),
                 option("--fail-on-incomplete", MetroBundle.message("cli.usage.fail-on-incomplete")),
                 option("--update-baseline", MetroBundle.message("cli.usage.update-baseline")),
+                option("--link-base <url>", MetroBundle.message("cli.usage.link-base")),
                 option("--timeout <minutes>", MetroBundle.message("cli.usage.timeout",
                         CommandOptions.DEFAULT_TIMEOUT_MINUTES)),
                 option("-h, --help", MetroBundle.message("cli.usage.help")),

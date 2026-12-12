@@ -86,14 +86,24 @@ public final class MarkdownTable {
     /// @return the table, each line ended by a line feed; the header alone without rows, and nothing without columns
     public static @NotNull String of(@NotNull String @NotNull [] header, boolean @NotNull [] alignedRight,
                                      @NotNull List<@NotNull String @NotNull []> rows) {
-        if (header.length != alignedRight.length) {
+        return of(header, alignedRight, new boolean[header.length], rows);
+    }
+
+    /// As [#of(String[], boolean[], List)], with columns whose cells are already Markdown, such as a link: they are
+    /// written as they are, on one line, and the responsibility of escaping what is in them is the caller's.
+    ///
+    /// @param markdown for each column, whether its cells are Markdown instead of plain text
+    public static @NotNull String of(@NotNull String @NotNull [] header, boolean @NotNull [] alignedRight,
+                                     boolean @NotNull [] markdown,
+                                     @NotNull List<@NotNull String @NotNull []> rows) {
+        if (header.length != alignedRight.length || header.length != markdown.length) {
             throw new IllegalArgumentException("one alignment per column");
         }
         if (header.length == 0) {
             return "";
         }
         final StringBuilder table = new StringBuilder();
-        appendRow(table, header);
+        appendRow(table, header, new boolean[header.length]);
         table.append('|');
         for (boolean right : alignedRight) {
             table.append(right ? " ---: |" : " --- |");
@@ -103,15 +113,16 @@ public final class MarkdownTable {
             if (row.length != header.length) {
                 throw new IllegalArgumentException("one cell per column");
             }
-            appendRow(table, row);
+            appendRow(table, row, markdown);
         }
         return table.toString();
     }
 
-    private static void appendRow(@NotNull StringBuilder table, @NotNull String @NotNull [] cells) {
+    private static void appendRow(@NotNull StringBuilder table, @NotNull String @NotNull [] cells,
+                                  boolean @NotNull [] markdown) {
         table.append('|');
-        for (String cell : cells) {
-            table.append(' ').append(escape(cell)).append(" |");
+        for (int i = 0; i < cells.length; i++) {
+            table.append(' ').append(markdown[i] ? oneLine(cells[i]) : escape(cells[i])).append(" |");
         }
         table.append('\n');
     }
