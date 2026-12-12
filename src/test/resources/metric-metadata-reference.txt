@@ -61,6 +61,7 @@ class.opavg	Class	AVERAGE	false	Average Method Parameters	OPavg	Media de paráme
 class.osavg	Class	AVERAGE	false	Average Method Size	OSavg	Tamaño medio de los métodos	OSavg	AverageOperationSizeCalculator
 class.osmax	Class	NONE	false	Maximum Method Size	OSmax	Tamaño máximo de los métodos	OSmax	MaximumOperationSizeCalculator
 class.package-dependencies	Class	NONE	true	Package Dependencies	PkgDeps	Dependencias de paquetes	PkgDeps	TypeDependencyCalculator
+class.public-mutable-state	Class	SUM	false	Public Mutable State	PubMut	Estado mutable público	PubMut	KotlinOnlyClassMeasure
 class.queries	Class	SUM	false	Queries	Queries	Consultas	Queries	NumQueriesClassCalculator
 class.rethrows-without-cause	Class	SUM	false	Rethrows Without Cause	LostCause	Relanzamientos sin causa	LostCause	CodeSmellClassCalculator
 class.rfc	Class	NONE	false	Response for Class	RFC	Respuesta de la clase	RFC	ResponseForClassCalculator
@@ -79,6 +80,7 @@ class.transitive-dependents-with-tests	Class	NONE	true	Transitive Dependents (wi
 class.true-comment-ratio	Class	RATIO	false	True Comment Ratio	TrueCmtRatio	Proporción real de comentarios	TrueCmtRatio	TrueCommentRatioTypeCalculator
 class.type-dispatch	Class	SUM	false	Manual Type Dispatch	TypeDisp	Despacho manual por tipo	TypeDisp	CodeSmellClassCalculator
 class.type-parameters	Class	NONE	false	Type Parameters	TypeParams	Parámetros de tipo	TypeParams	NumTypeParametersTypeCalculator
+class.when-over-type	Class	SUM	false	When Expressions Over Type	WhenOver	Expresiones when sobre el tipo	WhenOver	WhenOverTypeCalculator
 class.wmc	Class	SUM	false	Weighted Method Complexity	WMC	Complejidad ponderada de los métodos	WMC	WeightedMethodComplexityCalculator
 class.woc	Class	RATIO	false	Weight of Class	WOC	Peso de la clase	WOC	WeightOfClassCalculator
 filetype.cloc	FileType	SUM	false	Comment Lines of Code	CLOC	Líneas de comentarios	CLOC	CommentLinesOfCodeFileTypeCalculator
@@ -116,6 +118,7 @@ interface.transitive-dependencies	Interface	NONE	true	Transitive Dependencies	Tr
 interface.transitive-dependents	Interface	NONE	true	Transitive Dependents	TransDependents	Dependientes transitivos	TransDependents	TypeDependencyCalculator
 interface.true-comment-ratio	Interface	RATIO	false	True Comment Ratio	TrueCmtRatio	Proporción real de comentarios	TrueCmtRatio	TrueCommentRatioTypeCalculator
 interface.type-parameters	Interface	NONE	false	Type Parameters	TypeParams	Parámetros de tipo	TypeParams	NumTypeParametersTypeCalculator
+interface.when-over-type	Interface	SUM	false	When Expressions Over Type	WhenOver	Expresiones when sobre el tipo	WhenOver	WhenOverTypeCalculator
 method.assert-statements	Method	SUM	false	Assert Statements	Asserts	Sentencias assert	Asserts	NumAssertsCalculator
 method.async-without-await	Method	SUM	false	Async Without Await	AsyncNoAwait	Async sin await	AsyncNoAwait	KotlinOnlyMethodMeasure
 method.atfd	Method	NONE	false	Access to Foreign Data	ATFD	Acceso a datos ajenos	ATFD	AccessToForeignDataMethodCalculator
@@ -158,6 +161,7 @@ method.method-calls	Method	SUM	false	Method Calls	Calls	Llamadas a métodos	Call
 method.mi	Method	NONE	false	Maintainability Index	MI	Índice de mantenibilidad	MI	MaintainabilityIndexCalculator
 method.nbd	Method	NONE	false	Nested Block Depth	NBD	Profundidad de bloques anidados	NBD	NestingDepthCalculator
 method.ncloc	Method	SUM	false	Source Lines of Code	NCLOC	Líneas de código fuente	NCLOC	SourceLinesOfCodeMethodCalculator
+method.nested-implicit-it	Method	SUM	false	Nested Implicit it	NestedIt	it implícito anidado	NestedIt	KotlinOnlyMethodMeasure
 method.noav	Method	NONE	false	Number of Accessed Variables	NOAV	Número de variables accedidas	NOAV	NumAccessedVariablesCalculator
 method.not-null-assertion-density	Method	RATIO	false	Not-Null Assertion Density	!!Density	Densidad de aserciones de no nulo	!!Density	KotlinOnlyMethodMeasure
 method.not-null-assertions	Method	SUM	false	Not-Null Assertions	!!	Aserciones de no nulo	!!	KotlinOnlyMethodMeasure
@@ -225,6 +229,7 @@ module.ncloc-test	Module	SUM	false	Source Lines of Code (test code)	NCLOCtest	L�
 module.open	Module	SUM	false	Open Module	OpenModule	Módulo abierto	OpenModule	ModuleDescriptorCalculator
 module.opened-packages	Module	SUM	false	Opened Packages	OpenPkgs	Paquetes abiertos	OpenPkgs	ModuleDescriptorCalculator
 module.product-classes	Module	SUM	false	Classes (product code)	ProdCls	Clases (código de producto)	ProdCls	ClassCountCalculator
+module.public-mutable-state	Module	SUM	false	Public Mutable State	PubMut	Estado mutable público	PubMut	KotlinOnlyRowCount
 module.requires	Module	SUM	false	Required Modules	Requires	Módulos requeridos	Requires	ModuleDescriptorCalculator
 module.requires-transitive	Module	SUM	false	Transitively Required Modules	ReqTransitive	Módulos requeridos de forma transitiva	ReqTransitive	ModuleDescriptorCalculator
 module.root-classes	Module	SUM	false	Root Classes	RootCls	Clases raíz	RootCls	ClassCountCalculator
@@ -316,6 +321,7 @@ package.ncloc-product	Package	SUM	false	Source Lines of Code (product code)	NCLO
 package.ncloc-test	Package	SUM	false	Source Lines of Code (test code)	NCLOCtest	Líneas de código fuente (código de test)	NCLOCtest	FileMeasureCalculator
 package.package-dependencies	Package	NONE	true	Package Dependencies	PkgDeps	Dependencias de paquetes	PkgDeps	PackageDependencyCalculator
 package.product-classes	Package	SUM	false	Classes (product code)	ProdCls	Clases (código de producto)	ProdCls	ClassCountCalculator
+package.public-mutable-state	Package	SUM	false	Public Mutable State	PubMut	Estado mutable público	PubMut	KotlinOnlyRowCount
 package.root-classes	Package	SUM	false	Root Classes	RootCls	Clases raíz	RootCls	ClassCountCalculator
 package.run-blocking-calls	Package	SUM	false	Production runBlocking Calls	runBlocking	Llamadas a runBlocking en producción	runBlocking	KotlinOnlyRowCount
 package.suspend-functions	Package	SUM	false	Suspend Functions	SuspendFns	Funciones suspend	SuspendFns	KotlinOnlyRowCount
@@ -374,6 +380,7 @@ project.ncloc-test	Project	SUM	false	Source Lines of Code (test code)	NCLOCtest	
 project.packages	Project	SUM	false	Packages	Packages	Paquetes	Packages	NumPackagesCalculator
 project.pf	Project	RATIO	false	Polymorphism Factor	PF	Factor de polimorfismo	PF	PolymorphismFactorProjectCalculator
 project.product-classes	Project	SUM	false	Classes (product code)	ProdCls	Clases (código de producto)	ProdCls	ClassCountCalculator
+project.public-mutable-state	Project	SUM	false	Public Mutable State	PubMut	Estado mutable público	PubMut	KotlinOnlyRowCount
 project.root-classes	Project	SUM	false	Root Classes	RootCls	Clases raíz	RootCls	ClassCountCalculator
 project.run-blocking-calls	Project	SUM	false	Production runBlocking Calls	runBlocking	Llamadas a runBlocking en producción	runBlocking	KotlinOnlyRowCount
 project.test-assertions	Project	SUM	false	Test Assertions	TestAsserts	Aserciones de test	TestAsserts	TestAssertCountCalculator

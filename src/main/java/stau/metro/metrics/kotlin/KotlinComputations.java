@@ -409,14 +409,18 @@ final class KotlinComputations {
     }
 
     /// A new computation of the metric for one run, or `null` if the metric has no Kotlin computation: a twin of a
-    /// Java computation, or one of the Kotlin idioms ([KotlinIdioms]) or coroutine risks ([KotlinCoroutines]).
+    /// Java computation, or one of the Kotlin idioms ([KotlinIdioms]), coroutine risks ([KotlinCoroutines]) or design
+    /// idioms ([KotlinDesignIdioms]).
     static @Nullable LanguageMeasure measure(@NotNull String metricId) {
         final Supplier<LanguageMeasure> measure = MEASURES.get(metricId);
         if (measure != null) {
             return measure.get();
         }
-        final LanguageMeasure idiom = KotlinIdioms.measure(metricId);
-        return idiom == null ? KotlinCoroutines.measure(metricId) : idiom;
+        LanguageMeasure idiom = KotlinIdioms.measure(metricId);
+        if (idiom == null) {
+            idiom = KotlinCoroutines.measure(metricId);
+        }
+        return idiom == null ? KotlinDesignIdioms.measure(metricId) : idiom;
     }
 
     /// A new computation of the metric for one run: that of its id ([#measure(String)]), or, for a class or interface

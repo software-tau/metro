@@ -372,6 +372,8 @@ final class KotlinContributions {
                 KotlinMetrics.MODULE_RUN_BLOCKING_CALLS, KotlinMetrics.PROJECT_RUN_BLOCKING_CALLS);
         register(KotlinCoroutines.ASYNC_WITHOUT_AWAIT, KotlinMetrics.PACKAGE_ASYNC_WITHOUT_AWAIT,
                 KotlinMetrics.MODULE_ASYNC_WITHOUT_AWAIT, KotlinMetrics.PROJECT_ASYNC_WITHOUT_AWAIT);
+        register(KotlinDesignIdioms.PUBLIC_MUTABLE_STATE, KotlinMetrics.PACKAGE_PUBLIC_MUTABLE_STATE,
+                KotlinMetrics.MODULE_PUBLIC_MUTABLE_STATE, KotlinMetrics.PROJECT_PUBLIC_MUTABLE_STATE);
         register(METHODS, PackageMetrics.NUM_METHODS, PackageMetrics.NUM_METHODS_RECURSIVE, ModuleMetrics.NUM_METHODS,
                 ProjectMetrics.NUM_METHODS);
         register(KotlinCodeSmells.MUTABLE_FIELD_RATIO, PackageMetrics.MUTABLE_FIELD_RATIO,

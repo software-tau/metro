@@ -345,6 +345,17 @@ public class AllMetricValuesGoldenTest extends LightJavaCodeInsightFixtureTestCa
                 fun Reader.size(): Int = 1
                 fun Source?.name(): String = "source"
                 """);
+        // and the design idioms, in a file of their own: a when over a sealed interface and a lambda whose it hides
+        // that of another, through a function of the file
+        VfsTestUtil.createFile(src, "com/acme/idioms/Design.kt", """
+                package com.acme.idioms
+                sealed interface Event
+                class Stop(val code: Int) : Event
+                object Start : Event
+                fun describe(e: Event): Int = when (e) { is Stop -> e.code; Start -> 0 }
+                fun <T> T.apply2(block: (T) -> Int): Int = block(this)
+                fun nested(r: Reader): Int = r.apply2 { it.apply2 { if (it.source == null) 0 else 1 } }
+                """);
         // the design smells, in a package of their own that uses nothing of the rest: a type test, a mutable static
         // field, an empty catch, one that only logs and a rethrow that loses the cause
         VfsTestUtil.createFile(src, "com/acme/smells/Smells.java", """

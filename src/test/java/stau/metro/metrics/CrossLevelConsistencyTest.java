@@ -53,7 +53,7 @@ public class CrossLevelConsistencyTest extends LightJavaCodeInsightFixtureTestCa
     // these count every file of a module or project, including those of a resource root, which belong to no package
     private static final Set<String> COUNT_RESOURCE_ROOT_FILES = Set.of("lines-of-code-aggregate",
             "source-lines-of-code-aggregate", "comment-lines-of-code", "comment-ratio", "true-comment-ratio");
-    private static final int EXPECTED_CONCEPTS = 52;
+    private static final int EXPECTED_CONCEPTS = 53;
     private static final LightProjectDescriptor TWO_MODULES = new ExtraModulesDescriptor(LIB);
 
     private final Map<String, Set<String>> packagesByModule = new HashMap<>();
@@ -210,6 +210,12 @@ public class CrossLevelConsistencyTest extends LightJavaCodeInsightFixtureTestCa
                     }
                 }
                 fun sync() = runBlocking { 2 }
+                """);
+        // public mutable state: a public var of a class and one at the top level
+        add(app, src, "com/acme/core/Counter.kt", """
+                package com.acme.core
+                class Counter { var count = 0 }
+                var hits = 0
                 """);
         add(app, src, "com/acme/core/internal/Cache.java", """
                 package com.acme.core.internal;

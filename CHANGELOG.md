@@ -99,6 +99,11 @@
   with exit code 0 once the file is written and 3 if it cannot be. Run it on your machine or in a manual job, with the
   profile of the CI, to adopt the gate on an existing project or after changing thresholds, and review the change of
   the file in a pull request.
+- Three more Kotlin metrics in the **Kotlin idioms** profile: Nested implicit it, per method (lambdas whose implicit
+  `it` hides that of a lambda around them), Public mutable state, per class, package, module and project (public `var`
+  properties and public properties of a mutable collection type, not those with a `private set`), and When
+  expressions over type, per sealed or enum class and interface (the `when` expressions of the analysed Kotlin code
+  that go through its cases, the places to visit when a case is added).
 
 ### Fixed
 

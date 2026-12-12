@@ -38,7 +38,8 @@ none.
 Asked to the compiler, as `isExhaustive` asks it whether the cases are covered: `KotlinTypes#subjectClass` gives the
 class of the expression type of the subject (the declared type of the subject variable when it has one) through the
 Analysis API (`getExpressionType`, `KaClassType#getSymbol`, `KaSymbol#getPsi`), so smart casts, `it`, `this` and calls
-are seen. The API has no promise of compatibility: if the call does not link (a `LinkageError`), the failure is logged
+are seen; a platform type of Java (`Level!`, the value of a Java getter) is taken by its lower bound, and a
+definitely non-null type (`T & Any`) by the type it is made of. The API has no promise of compatibility: if the call does not link (a `LinkageError`), the failure is logged
 once and the rule of the cases answers for the rest of the session (`KotlinWhenCases#subjectClass`, the fallback of
 MTR-132): the written type of the subject (the subject variable, or the property, parameter or function that the
 subject names), or, without one, the enum of an entry that the entries name, or else the nearest sealed supertype
@@ -53,7 +54,10 @@ entries. For a candidate, the subject's type is asked first; the names of the co
 
 The compiler builds the body of a function to answer anything about it, and overflows the stack on an expression of
 thousands of levels; that is why the tree filters first, as for the other metrics that ask the compiler (cyclomatic
-complexity, return points). A test puts such an expression in a file with candidates.
+complexity, return points): such an expression in a function without candidates is never resolved. The filter cannot
+help when a candidate is in the same function as such an expression: the compiler overflows there, so each file is
+isolated (see below), and that file counts nothing. Tests put such an expression in another function of a file with
+candidates, and in the same function as a candidate.
 
 ### Java
 
@@ -72,7 +76,18 @@ A run input, `KotlinWhenSubjects.INPUT`, built once per run before the traversal
 the dependency map are (`MetricDefinition#requiring`): for each Kotlin file of `RunContext#getTraversedFiles` that the
 Kotlin support measures, one smart-mode read action finds the counted `when` of the file and their types; the counts
 of the file are added to the map (by the `KtClassOrObject`, or by the `PsiClass` of a Java type) only once its read
-action completes. Then it is only queried, inside the read action of the computations:
+action completes. Then it is only queried, inside the read action of the computations.
+
+Each file is isolated, as in the dependency map (`DependencyMap.FileCollector`): a `RuntimeException` or a
+`StackOverflowError` of a file (the compiler on a huge expression) makes that file count nothing; the first failure is
+logged as an error with its stack trace, the others at debug level with a count at the end, and the other files keep
+their counts. A `ControlFlowException` or a `CancellationException` is thrown on, so that a write retries the file
+and a cancellation stops the run. So the input is always built, and the run context keeps it: the class and the
+interface metrics of one run share one build. Run inputs have no way to mark a metric as partial (the dependency map
+has none either), so the help says that the value is a lower bound, without the files on which the compiler fails.
+The text of the progress indicator names the file being read.
+
+The counts are given:
 
 - `KotlinComputations` gives the Kotlin class rows that are sealed or enum their count (`isMeasuredClass` for the
   class level, `isMeasuredInterface` for the interface level);
@@ -114,8 +129,8 @@ when sobre el tipo).
 
 - **`method.nested-implicit-it`** (Nested Implicit it, NestedIt): the lambdas of the method row that use their implicit
   `it` inside another lambda that also uses its own, so that the inner `it` hides the outer one. The tree filters:
-  only the `it` names under at least two lambdas without a parameter list (or with a parameter named `it`) are
-  resolved, with every `it` of the outermost such lambda; an `it` resolves to the lambda that declares it, so
+  only the `it` names under at least two lambdas without a parameter list are resolved, with every `it` of the
+  outermost such lambda (a lambda that declares its parameters, even one named `it`, hides nothing implicit); an `it` resolves to the lambda that declares it, so
   `x.let { run { it } }` (whose `run` lambda has no parameter) is not nested. Sibling lambdas do not count. COMPLEXITY,
   warning above 0, after the Kotlin coding conventions ("in nested lambdas with parameters, always declare parameters
   explicitly").
@@ -128,7 +143,9 @@ when sobre el tipo).
   `LinkedHashSet`, `LinkedList`, `TreeMap`, `TreeSet` or `ArrayDeque` of the standard library or `java.util`. That type
   is the declared one, resolved only when its name is one of those (otherwise the tree has answered), or, without one,
   the one given by an initializer that calls `mutableListOf`, `mutableSetOf`, `mutableMapOf`, `arrayListOf`,
-  `hashMapOf`, `hashSetOf`, `linkedMapOf`, `linkedSetOf` or a constructor of those classes, resolved the same way. When
+  `hashMapOf`, `hashSetOf`, `linkedMapOf`, `linkedSetOf`, the conversions `toMutableList`, `toMutableSet`,
+  `toMutableMap` and `toHashSet`, or a constructor of those classes, resolved the same way (any other function that
+  returns a mutable collection, such as `toCollection`, is not seen). When
   nothing resolves (no standard library), the name as written decides. A class counts its own properties and those of
   its primary constructor; an object and a companion object have rows of their own; the file class row counts the
   top-level properties; an interface has no value. Package, module and project add up their Kotlin files. ENCAPSULATION,
@@ -145,7 +162,10 @@ off the EDT, with the standard library where it matters:
 - when over type: `is` cases, object and enum entry cases, a `when` with `else` that counts, one with only `else` or
   only values that does not, a subject of type `Any` or a supertype, `when (val x = ...)`, `it` and a smart cast, a Java
   enum and a sealed interface, a class that is neither (no value), files outside the scope that do not count (partial
-  scope), the rule of the cases in place of the compiler, and an expression 2000 levels deep in a file with candidates;
+  scope), the rule of the cases in place of the compiler, a Java getter of a Java enum or sealed interface (a platform
+  type), an expression 2000 levels deep in a file with candidates and in the same function as a candidate (the file
+  counts nothing, the run goes on), a failure of the compiler on one file, and one build of the input for the class and
+  the interface metrics of one run;
 - nested `it`: nested and sibling lambdas, explicit parameters, a lambda without `it` between, `run { it }`, an
   expression 2000 levels deep;
 - public mutable state: `var`, `lateinit`, `private set` (not counted), `internal` and `private`, collection types
@@ -154,6 +174,6 @@ off the EDT, with the standard library where it matters:
 - the three metrics with the method and class levels computed in one run, in both orders;
 - the profile.
 
-The golden fixture gains a sealed interface with a `when` and a nested `it` in its idioms package, so that every new
-metric has a value other than 0 there; `CrossLevelConsistencyTest` gains a public `var` for the package, module and
-project levels of public mutable state.
+The golden fixture gains a sealed interface with a `when` and a nested `it` in a file of its own of its idioms
+package, so that every new metric has a value other than 0 there and the existing rows of that package keep theirs;
+`CrossLevelConsistencyTest` gains a public `var` for the package, module and project levels of public mutable state.

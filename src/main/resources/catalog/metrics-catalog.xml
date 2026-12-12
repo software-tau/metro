@@ -378,6 +378,10 @@
   <concept id="nesting-depth" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE" essential="true">
     <metric id="method.nbd" warn="3" error="5"/>
   </concept>
+  <concept id="nested-implicit-it" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+    <metric id="method.nested-implicit-it" warn="0"/>
+    <ref title="Kotlin — Coding conventions: lambdas" url="https://kotlinlang.org/docs/coding-conventions.html#lambdas"/>
+  </concept>
   <concept id="not-null-assertion-density" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
     <metric id="method.not-null-assertion-density"/>
     <metric id="class.not-null-assertion-density" warn="0.02" error="0.05"/>
@@ -636,6 +640,12 @@
     <metric id="class.rfc" warn="50" error="100"/>
     <ref title="Chidamber, S.R. and Kemerer, C.F. — A Metrics Suite for Object Oriented Design (IEEE TSE, 1994)" url="https://doi.org/10.1109/32.295895"/>
   </concept>
+  <concept id="when-over-type" aspect="COUPLING" direction="HIGHER_IS_WORSE">
+    <metric id="class.when-over-type" warn="7"/>
+    <metric id="interface.when-over-type" warn="7"/>
+    <ref title="Lanza, M. and Marinescu, R. — Object-Oriented Metrics in Practice (Springer, 2006)" url="https://doi.org/10.1007/3-540-39538-5"/>
+    <ref title="Kotlin — Sealed classes and interfaces" url="https://kotlinlang.org/docs/sealed-classes.html"/>
+  </concept>
 
   <concept id="module-requires" aspect="COUPLING" direction="NEUTRAL">
     <metric id="module.requires"/>
@@ -767,6 +777,13 @@
     <metric id="project.mhf"/>
     <ref title="Brito e Abreu, F. and Melo, W. — Evaluating the Impact of Object-Oriented Design on Software Quality (METRICS 1996)" url="https://doi.org/10.1109/METRIC.1996.492446"/>
     <ref title="Harrison, R., Counsell, S.J. and Nithi, R.V. — An Evaluation of the MOOD Set of Object-Oriented Software Metrics (IEEE TSE, 1998)" url="https://doi.org/10.1109/32.689404"/>
+  </concept>
+  <concept id="public-mutable-state" aspect="ENCAPSULATION" direction="HIGHER_IS_WORSE">
+    <metric id="class.public-mutable-state" warn="2"/>
+    <metric id="package.public-mutable-state"/>
+    <metric id="module.public-mutable-state"/>
+    <metric id="project.public-mutable-state"/>
+    <ref title="Kotlin — Backing properties" url="https://kotlinlang.org/docs/properties.html#backing-properties"/>
   </concept>
   <concept id="weight-of-class" aspect="ENCAPSULATION" direction="HIGHER_IS_BETTER">
     <metric id="class.woc" warn="0.33"/>

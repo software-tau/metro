@@ -1,13 +1,22 @@
 package stau.metro.metrics.kotlin;
 
 import com.intellij.openapi.diagnostic.Logger;
+import com.intellij.psi.PsiElement;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.kotlin.analysis.api.session.AnalyzeKt;
+import org.jetbrains.kotlin.analysis.api.types.KaClassType;
+import org.jetbrains.kotlin.analysis.api.types.KaDefinitelyNotNullType;
+import org.jetbrains.kotlin.analysis.api.types.KaFlexibleType;
+import org.jetbrains.kotlin.analysis.api.types.KaType;
+import org.jetbrains.kotlin.psi.KtExpression;
 import org.jetbrains.kotlin.psi.KtFunctionLiteral;
 import org.jetbrains.kotlin.psi.KtNamedFunction;
+import org.jetbrains.kotlin.psi.KtProperty;
 import org.jetbrains.kotlin.psi.KtWhenExpression;
 
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Function;
 import java.util.function.Predicate;
 
 /// The only questions of types that the Kotlin metrics ask, through the Analysis API. Everything else is read from the
@@ -24,6 +33,11 @@ final class KotlinTypes {
     private static volatile Predicate<KtWhenExpression> compilerRule = KotlinTypes::hasNoMissingCases;
     // set once the compiler's answer failed to link: from then on the rule of the cases answers
     private static final AtomicBoolean compilerRuleUnavailable = new AtomicBoolean();
+    // the compiler's answer to the class of the subject of a `when`; the tests replace it ([#replaceSubjectRule])
+    private static volatile Function<KtWhenExpression, PsiElement> subjectRule =
+            KotlinTypes::compilerSubjectClass;
+    // set once the compiler's answer to the subject failed to link: from then on the rule of the cases answers
+    private static final AtomicBoolean subjectRuleUnavailable = new AtomicBoolean();
 
     private KotlinTypes() {
     }
@@ -63,6 +77,51 @@ final class KotlinTypes {
         return KotlinWhenCases.coverEveryValue(expression);
     }
 
+    /// The class of the type of the subject of the `when`, as the compiler sees it: the declared type of the subject
+    /// variable (`when (val s: Shape = f())`), or the type of the subject expression, smart casts included, through a
+    /// type alias and nullable or not; the declaration of the class (a `KtClassOrObject` of the sources, or the
+    /// navigation element of a `PsiClass`). `null` without a subject, or when the type is not a class type (a type
+    /// parameter, an intersection) or cannot be inferred.
+    ///
+    /// As for [#isExhaustive], the compiler's answer is an API without a promise of compatibility: if the call no
+    /// longer links, the failure is logged once and the rule of the cases answers for the rest of the session
+    /// ([KotlinWhenCases#subjectClass]).
+    static @Nullable PsiElement subjectClass(@NotNull KtWhenExpression expression) {
+        if (!subjectRuleUnavailable.get()) {
+            try {
+                return subjectRule.apply(expression);
+            } catch (LinkageError error) {
+                if (subjectRuleUnavailable.compareAndSet(false, true)) {
+                    LOG.warn("The Kotlin plugin does not answer the type of the subject of a when as expected; "
+                            + "Stau Metro decides it from the written types and the cases of the when from now on",
+                            error);
+                }
+            }
+        }
+        return KotlinWhenCases.subjectClass(expression);
+    }
+
+    private static @Nullable PsiElement compilerSubjectClass(KtWhenExpression expression) {
+        final KtProperty variable = expression.getSubjectVariable();
+        final KtExpression subject = variable != null ? null : expression.getSubjectExpression();
+        if (variable == null && subject == null) {
+            return null;
+        }
+        return AnalyzeKt.analyze(expression, session -> {
+            KaType type = variable != null ? session.getReturnType(variable) : session.getExpressionType(subject);
+            // a platform type of Java (`Kind!`) is its lower bound, `T & Any` the type it is made of
+            while (type instanceof KaFlexibleType || type instanceof KaDefinitelyNotNullType) {
+                type = type instanceof KaFlexibleType flexible ? flexible.getLowerBound()
+                        : ((KaDefinitelyNotNullType) type).getOriginal();
+            }
+            if (!(type instanceof KaClassType classType)) {
+                return null;
+            }
+            final PsiElement declaration = classType.getSymbol().getPsi();
+            return declaration == null ? null : declaration.getNavigationElement();
+        });
+    }
+
     private static boolean hasNoMissingCases(KtWhenExpression expression) {
         return AnalyzeKt.analyze(expression, session -> session.computeMissingCases(expression).isEmpty());
     }
@@ -76,6 +135,18 @@ final class KotlinTypes {
         return () -> {
             compilerRule = saved;
             compilerRuleUnavailable.set(savedUnavailable);
+        };
+    }
+
+    /// For the tests: gives the class of the subject of a `when` with `rule` in place of the compiler's answer, as if
+    /// that had never failed, until the returned action runs, which puts both back.
+    static @NotNull Runnable replaceSubjectRule(@NotNull Function<KtWhenExpression, PsiElement> rule) {
+        final Function<KtWhenExpression, PsiElement> saved = subjectRule;
+        final boolean savedUnavailable = subjectRuleUnavailable.getAndSet(false);
+        subjectRule = rule;
+        return () -> {
+            subjectRule = saved;
+            subjectRuleUnavailable.set(savedUnavailable);
         };
     }
 }

@@ -24,8 +24,11 @@ Class	class.adjusted-level-order	com.acme.doc.Documented	1.0	1.0
 Class	class.adjusted-level-order	com.acme.doc.Documented.Hidden	1.0	1.0
 Class	class.adjusted-level-order	com.acme.doc.DocumentedKt	2.0	1.0
 Class	class.adjusted-level-order	com.acme.doc.DocumentedTest	2.0	1.0
+Class	class.adjusted-level-order	com.acme.idioms.DesignKt	3.0	1.0
 Class	class.adjusted-level-order	com.acme.idioms.IdiomsKt	3.0	1.0
 Class	class.adjusted-level-order	com.acme.idioms.Reader	2.0	1.0
+Class	class.adjusted-level-order	com.acme.idioms.Start	2.0	1.0
+Class	class.adjusted-level-order	com.acme.idioms.Stop	2.0	1.0
 Class	class.adjusted-level-order	com.acme.lib.Util	2.0	1.0
 Class	class.adjusted-level-order	com.acme.lib.UtilTest	3.0	1.0
 Class	class.adjusted-level-order	com.acme.smells.Guard	1.0	1.0
@@ -56,8 +59,11 @@ Class	class.async-without-await	com.acme.doc.Documented	0.0	1.0
 Class	class.async-without-await	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.async-without-await	com.acme.doc.DocumentedKt	0.0	1.0
 Class	class.async-without-await	com.acme.doc.DocumentedTest	0.0	1.0
+Class	class.async-without-await	com.acme.idioms.DesignKt	0.0	1.0
 Class	class.async-without-await	com.acme.idioms.IdiomsKt	0.0	1.0
 Class	class.async-without-await	com.acme.idioms.Reader	0.0	1.0
+Class	class.async-without-await	com.acme.idioms.Start	0.0	1.0
+Class	class.async-without-await	com.acme.idioms.Stop	0.0	1.0
 Class	class.async-without-await	com.acme.smells.Guard	0.0	1.0
 Class	class.async-without-await	com.acme.smells.Guard.Companion	0.0	1.0
 Class	class.async-without-await	com.acme.sub.Link	0.0	1.0
@@ -94,6 +100,8 @@ Class	class.atfd	com.acme.doc.Documented	0.0	1.0
 Class	class.atfd	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.atfd	com.acme.doc.DocumentedTest	0.0	1.0
 Class	class.atfd	com.acme.idioms.Reader	0.0	1.0
+Class	class.atfd	com.acme.idioms.Start	0.0	1.0
+Class	class.atfd	com.acme.idioms.Stop	0.0	1.0
 Class	class.atfd	com.acme.lib.Util	0.0	1.0
 Class	class.atfd	com.acme.lib.UtilTest	0.0	1.0
 Class	class.atfd	com.acme.smells.Guard	0.0	1.0
@@ -135,8 +143,11 @@ Class	class.cbo	com.acme.doc.Documented	1.0	1.0
 Class	class.cbo	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.cbo	com.acme.doc.DocumentedKt	1.0	1.0
 Class	class.cbo	com.acme.doc.DocumentedTest	1.0	1.0
+Class	class.cbo	com.acme.idioms.DesignKt	4.0	1.0
 Class	class.cbo	com.acme.idioms.IdiomsKt	2.0	1.0
-Class	class.cbo	com.acme.idioms.Reader	2.0	1.0
+Class	class.cbo	com.acme.idioms.Reader	3.0	1.0
+Class	class.cbo	com.acme.idioms.Start	2.0	1.0
+Class	class.cbo	com.acme.idioms.Stop	2.0	1.0
 Class	class.cbo	com.acme.lib.Util	1.0	1.0
 Class	class.cbo	com.acme.lib.UtilTest	2.0	1.0
 Class	class.cbo	com.acme.smells.Guard	0.0	1.0
@@ -180,8 +191,11 @@ Class	class.cbo-with-tests	com.acme.doc.Documented	1.0	1.0
 Class	class.cbo-with-tests	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.cbo-with-tests	com.acme.doc.DocumentedKt	1.0	1.0
 Class	class.cbo-with-tests	com.acme.doc.DocumentedTest	1.0	1.0
+Class	class.cbo-with-tests	com.acme.idioms.DesignKt	4.0	1.0
 Class	class.cbo-with-tests	com.acme.idioms.IdiomsKt	2.0	1.0
-Class	class.cbo-with-tests	com.acme.idioms.Reader	2.0	1.0
+Class	class.cbo-with-tests	com.acme.idioms.Reader	3.0	1.0
+Class	class.cbo-with-tests	com.acme.idioms.Start	2.0	1.0
+Class	class.cbo-with-tests	com.acme.idioms.Stop	2.0	1.0
 Class	class.cbo-with-tests	com.acme.lib.Util	2.0	1.0
 Class	class.cbo-with-tests	com.acme.lib.UtilTest	2.0	1.0
 Class	class.cbo-with-tests	com.acme.smells.Guard	0.0	1.0
@@ -223,6 +237,8 @@ Class	class.cloc	com.acme.doc.Documented	7.0	1.0
 Class	class.cloc	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.cloc	com.acme.doc.DocumentedTest	0.0	1.0
 Class	class.cloc	com.acme.idioms.Reader	0.0	1.0
+Class	class.cloc	com.acme.idioms.Start	0.0	1.0
+Class	class.cloc	com.acme.idioms.Stop	0.0	1.0
 Class	class.cloc	com.acme.lib.Util	1.0	1.0
 Class	class.cloc	com.acme.lib.UtilTest	0.0	1.0
 Class	class.cloc	com.acme.smells.Guard	0.0	1.0
@@ -256,6 +272,7 @@ Class	class.cognitive-avg	com.acme.core.O	0.0	1.0
 Class	class.cognitive-avg	com.acme.doc.Documented	2.0	3.0
 Class	class.cognitive-avg	com.acme.doc.DocumentedTest	0.0	2.0
 Class	class.cognitive-avg	com.acme.idioms.Reader	0.0	2.0
+Class	class.cognitive-avg	com.acme.idioms.Stop	0.0	1.0
 Class	class.cognitive-avg	com.acme.lib.Util	0.0	3.0
 Class	class.cognitive-avg	com.acme.lib.UtilTest	0.0	2.0
 Class	class.cognitive-avg	com.acme.smells.Guard	2.0	3.0
@@ -288,6 +305,7 @@ Class	class.cognitive-max	com.acme.core.O	0.0	1.0
 Class	class.cognitive-max	com.acme.doc.Documented	2.0	1.0
 Class	class.cognitive-max	com.acme.doc.DocumentedTest	0.0	1.0
 Class	class.cognitive-max	com.acme.idioms.Reader	0.0	1.0
+Class	class.cognitive-max	com.acme.idioms.Stop	0.0	1.0
 Class	class.cognitive-max	com.acme.lib.Util	0.0	1.0
 Class	class.cognitive-max	com.acme.lib.UtilTest	0.0	1.0
 Class	class.cognitive-max	com.acme.smells.Guard	1.0	1.0
@@ -326,6 +344,8 @@ Class	class.cognitive-total	com.acme.doc.Documented	2.0	1.0
 Class	class.cognitive-total	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.cognitive-total	com.acme.doc.DocumentedTest	0.0	1.0
 Class	class.cognitive-total	com.acme.idioms.Reader	0.0	1.0
+Class	class.cognitive-total	com.acme.idioms.Start	0.0	1.0
+Class	class.cognitive-total	com.acme.idioms.Stop	0.0	1.0
 Class	class.cognitive-total	com.acme.lib.Util	0.0	1.0
 Class	class.cognitive-total	com.acme.lib.UtilTest	0.0	1.0
 Class	class.cognitive-total	com.acme.smells.Guard	2.0	1.0
@@ -365,6 +385,8 @@ Class	class.commands	com.acme.doc.Documented	1.0	1.0
 Class	class.commands	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.commands	com.acme.doc.DocumentedTest	2.0	1.0
 Class	class.commands	com.acme.idioms.Reader	0.0	1.0
+Class	class.commands	com.acme.idioms.Start	0.0	1.0
+Class	class.commands	com.acme.idioms.Stop	0.0	1.0
 Class	class.commands	com.acme.lib.Util	1.0	1.0
 Class	class.commands	com.acme.lib.UtilTest	2.0	1.0
 Class	class.commands	com.acme.smells.Guard	1.0	1.0
@@ -404,6 +426,8 @@ Class	class.comment-ratio	com.acme.doc.Documented	7.0	12.0
 Class	class.comment-ratio	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.comment-ratio	com.acme.doc.DocumentedTest	0.0	4.0
 Class	class.comment-ratio	com.acme.idioms.Reader	0.0	3.0
+Class	class.comment-ratio	com.acme.idioms.Start	0.0	1.0
+Class	class.comment-ratio	com.acme.idioms.Stop	0.0	1.0
 Class	class.comment-ratio	com.acme.lib.Util	1.0	6.0
 Class	class.comment-ratio	com.acme.lib.UtilTest	0.0	4.0
 Class	class.comment-ratio	com.acme.smells.Guard	0.0	9.0
@@ -443,6 +467,8 @@ Class	class.constructors	com.acme.doc.Documented	1.0	1.0
 Class	class.constructors	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.constructors	com.acme.doc.DocumentedTest	0.0	1.0
 Class	class.constructors	com.acme.idioms.Reader	1.0	1.0
+Class	class.constructors	com.acme.idioms.Start	0.0	1.0
+Class	class.constructors	com.acme.idioms.Stop	1.0	1.0
 Class	class.constructors	com.acme.lib.Util	1.0	1.0
 Class	class.constructors	com.acme.lib.UtilTest	0.0	1.0
 Class	class.constructors	com.acme.smells.Guard	1.0	1.0
@@ -482,6 +508,8 @@ Class	class.csa	com.acme.doc.Documented	3.0	1.0
 Class	class.csa	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.csa	com.acme.doc.DocumentedTest	0.0	1.0
 Class	class.csa	com.acme.idioms.Reader	1.0	1.0
+Class	class.csa	com.acme.idioms.Start	0.0	1.0
+Class	class.csa	com.acme.idioms.Stop	1.0	1.0
 Class	class.csa	com.acme.lib.Util	0.0	1.0
 Class	class.csa	com.acme.lib.UtilTest	0.0	1.0
 Class	class.csa	com.acme.smells.Guard	2.0	1.0
@@ -523,8 +551,11 @@ Class	class.cso	com.acme.doc.Documented	3.0	1.0
 Class	class.cso	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.cso	com.acme.doc.DocumentedKt	1.0	1.0
 Class	class.cso	com.acme.doc.DocumentedTest	2.0	1.0
+Class	class.cso	com.acme.idioms.DesignKt	3.0	1.0
 Class	class.cso	com.acme.idioms.IdiomsKt	2.0	1.0
 Class	class.cso	com.acme.idioms.Reader	2.0	1.0
+Class	class.cso	com.acme.idioms.Start	0.0	1.0
+Class	class.cso	com.acme.idioms.Stop	1.0	1.0
 Class	class.cso	com.acme.lib.Util	3.0	1.0
 Class	class.cso	com.acme.lib.UtilTest	2.0	1.0
 Class	class.cso	com.acme.smells.Guard	3.0	1.0
@@ -566,6 +597,8 @@ Class	class.csoa	com.acme.doc.Documented	6.0	1.0
 Class	class.csoa	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.csoa	com.acme.doc.DocumentedTest	2.0	1.0
 Class	class.csoa	com.acme.idioms.Reader	3.0	1.0
+Class	class.csoa	com.acme.idioms.Start	0.0	1.0
+Class	class.csoa	com.acme.idioms.Stop	2.0	1.0
 Class	class.csoa	com.acme.lib.Util	3.0	1.0
 Class	class.csoa	com.acme.lib.UtilTest	2.0	1.0
 Class	class.csoa	com.acme.smells.Guard	5.0	1.0
@@ -607,8 +640,11 @@ Class	class.cyclic-dependencies	com.acme.doc.Documented	0.0	1.0
 Class	class.cyclic-dependencies	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.cyclic-dependencies	com.acme.doc.DocumentedKt	0.0	1.0
 Class	class.cyclic-dependencies	com.acme.doc.DocumentedTest	0.0	1.0
+Class	class.cyclic-dependencies	com.acme.idioms.DesignKt	0.0	1.0
 Class	class.cyclic-dependencies	com.acme.idioms.IdiomsKt	0.0	1.0
 Class	class.cyclic-dependencies	com.acme.idioms.Reader	0.0	1.0
+Class	class.cyclic-dependencies	com.acme.idioms.Start	0.0	1.0
+Class	class.cyclic-dependencies	com.acme.idioms.Stop	0.0	1.0
 Class	class.cyclic-dependencies	com.acme.lib.Util	1.0	1.0
 Class	class.cyclic-dependencies	com.acme.lib.UtilTest	0.0	1.0
 Class	class.cyclic-dependencies	com.acme.smells.Guard	0.0	1.0
@@ -652,8 +688,11 @@ Class	class.dependencies	com.acme.doc.Documented	0.0	1.0
 Class	class.dependencies	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.dependencies	com.acme.doc.DocumentedKt	1.0	1.0
 Class	class.dependencies	com.acme.doc.DocumentedTest	1.0	1.0
+Class	class.dependencies	com.acme.idioms.DesignKt	4.0	1.0
 Class	class.dependencies	com.acme.idioms.IdiomsKt	2.0	1.0
 Class	class.dependencies	com.acme.idioms.Reader	1.0	1.0
+Class	class.dependencies	com.acme.idioms.Start	1.0	1.0
+Class	class.dependencies	com.acme.idioms.Stop	1.0	1.0
 Class	class.dependencies	com.acme.lib.Util	1.0	1.0
 Class	class.dependencies	com.acme.lib.UtilTest	2.0	1.0
 Class	class.dependencies	com.acme.smells.Guard	0.0	1.0
@@ -697,8 +736,11 @@ Class	class.dependent-packages	com.acme.doc.Documented	1.0	1.0
 Class	class.dependent-packages	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.dependent-packages	com.acme.doc.DocumentedKt	0.0	1.0
 Class	class.dependent-packages	com.acme.doc.DocumentedTest	0.0	1.0
+Class	class.dependent-packages	com.acme.idioms.DesignKt	0.0	1.0
 Class	class.dependent-packages	com.acme.idioms.IdiomsKt	0.0	1.0
 Class	class.dependent-packages	com.acme.idioms.Reader	1.0	1.0
+Class	class.dependent-packages	com.acme.idioms.Start	1.0	1.0
+Class	class.dependent-packages	com.acme.idioms.Stop	1.0	1.0
 Class	class.dependent-packages	com.acme.lib.Util	1.0	1.0
 Class	class.dependent-packages	com.acme.lib.UtilTest	0.0	1.0
 Class	class.dependent-packages	com.acme.smells.Guard	0.0	1.0
@@ -742,8 +784,11 @@ Class	class.dependents	com.acme.doc.Documented	1.0	1.0
 Class	class.dependents	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.dependents	com.acme.doc.DocumentedKt	0.0	1.0
 Class	class.dependents	com.acme.doc.DocumentedTest	0.0	1.0
+Class	class.dependents	com.acme.idioms.DesignKt	0.0	1.0
 Class	class.dependents	com.acme.idioms.IdiomsKt	0.0	1.0
-Class	class.dependents	com.acme.idioms.Reader	1.0	1.0
+Class	class.dependents	com.acme.idioms.Reader	2.0	1.0
+Class	class.dependents	com.acme.idioms.Start	1.0	1.0
+Class	class.dependents	com.acme.idioms.Stop	1.0	1.0
 Class	class.dependents	com.acme.lib.Util	1.0	1.0
 Class	class.dependents	com.acme.lib.UtilTest	0.0	1.0
 Class	class.dependents	com.acme.smells.Guard	0.0	1.0
@@ -787,8 +832,11 @@ Class	class.dependents-with-tests	com.acme.doc.Documented	1.0	1.0
 Class	class.dependents-with-tests	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.dependents-with-tests	com.acme.doc.DocumentedKt	0.0	1.0
 Class	class.dependents-with-tests	com.acme.doc.DocumentedTest	0.0	1.0
+Class	class.dependents-with-tests	com.acme.idioms.DesignKt	0.0	1.0
 Class	class.dependents-with-tests	com.acme.idioms.IdiomsKt	0.0	1.0
-Class	class.dependents-with-tests	com.acme.idioms.Reader	1.0	1.0
+Class	class.dependents-with-tests	com.acme.idioms.Reader	2.0	1.0
+Class	class.dependents-with-tests	com.acme.idioms.Start	1.0	1.0
+Class	class.dependents-with-tests	com.acme.idioms.Stop	1.0	1.0
 Class	class.dependents-with-tests	com.acme.lib.Util	2.0	1.0
 Class	class.dependents-with-tests	com.acme.lib.UtilTest	0.0	1.0
 Class	class.dependents-with-tests	com.acme.smells.Guard	0.0	1.0
@@ -827,6 +875,8 @@ Class	class.dit	com.acme.doc.Documented	1.0	1.0
 Class	class.dit	com.acme.doc.Documented.Hidden	1.0	1.0
 Class	class.dit	com.acme.doc.DocumentedTest	1.0	1.0
 Class	class.dit	com.acme.idioms.Reader	1.0	1.0
+Class	class.dit	com.acme.idioms.Start	1.0	1.0
+Class	class.dit	com.acme.idioms.Stop	1.0	1.0
 Class	class.dit	com.acme.lib.Util	1.0	1.0
 Class	class.dit	com.acme.lib.UtilTest	1.0	1.0
 Class	class.dit	com.acme.smells.Guard	1.0	1.0
@@ -854,8 +904,11 @@ Class	class.elvis-operators	com.acme.doc.Documented	0.0	1.0
 Class	class.elvis-operators	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.elvis-operators	com.acme.doc.DocumentedKt	0.0	1.0
 Class	class.elvis-operators	com.acme.doc.DocumentedTest	0.0	1.0
+Class	class.elvis-operators	com.acme.idioms.DesignKt	0.0	1.0
 Class	class.elvis-operators	com.acme.idioms.IdiomsKt	0.0	1.0
 Class	class.elvis-operators	com.acme.idioms.Reader	1.0	1.0
+Class	class.elvis-operators	com.acme.idioms.Start	0.0	1.0
+Class	class.elvis-operators	com.acme.idioms.Stop	0.0	1.0
 Class	class.elvis-operators	com.acme.smells.Guard	0.0	1.0
 Class	class.elvis-operators	com.acme.smells.Guard.Companion	0.0	1.0
 Class	class.elvis-operators	com.acme.sub.Link	0.0	1.0
@@ -894,8 +947,11 @@ Class	class.empty-catches	com.acme.doc.Documented	0.0	1.0
 Class	class.empty-catches	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.empty-catches	com.acme.doc.DocumentedKt	0.0	1.0
 Class	class.empty-catches	com.acme.doc.DocumentedTest	0.0	1.0
+Class	class.empty-catches	com.acme.idioms.DesignKt	0.0	1.0
 Class	class.empty-catches	com.acme.idioms.IdiomsKt	0.0	1.0
 Class	class.empty-catches	com.acme.idioms.Reader	0.0	1.0
+Class	class.empty-catches	com.acme.idioms.Start	0.0	1.0
+Class	class.empty-catches	com.acme.idioms.Stop	0.0	1.0
 Class	class.empty-catches	com.acme.lib.Util	0.0	1.0
 Class	class.empty-catches	com.acme.lib.UtilTest	0.0	1.0
 Class	class.empty-catches	com.acme.smells.Guard	1.0	1.0
@@ -937,6 +993,8 @@ Class	class.extensions-received	com.acme.doc.Documented	0.0	1.0
 Class	class.extensions-received	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.extensions-received	com.acme.doc.DocumentedTest	0.0	1.0
 Class	class.extensions-received	com.acme.idioms.Reader	1.0	1.0
+Class	class.extensions-received	com.acme.idioms.Start	0.0	1.0
+Class	class.extensions-received	com.acme.idioms.Stop	0.0	1.0
 Class	class.extensions-received	com.acme.lib.Util	0.0	1.0
 Class	class.extensions-received	com.acme.lib.UtilTest	0.0	1.0
 Class	class.extensions-received	com.acme.smells.Guard	0.0	1.0
@@ -965,8 +1023,11 @@ Class	class.global-scope-uses	com.acme.doc.Documented	0.0	1.0
 Class	class.global-scope-uses	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.global-scope-uses	com.acme.doc.DocumentedKt	0.0	1.0
 Class	class.global-scope-uses	com.acme.doc.DocumentedTest	0.0	1.0
+Class	class.global-scope-uses	com.acme.idioms.DesignKt	0.0	1.0
 Class	class.global-scope-uses	com.acme.idioms.IdiomsKt	0.0	1.0
 Class	class.global-scope-uses	com.acme.idioms.Reader	0.0	1.0
+Class	class.global-scope-uses	com.acme.idioms.Start	0.0	1.0
+Class	class.global-scope-uses	com.acme.idioms.Stop	0.0	1.0
 Class	class.global-scope-uses	com.acme.smells.Guard	0.0	1.0
 Class	class.global-scope-uses	com.acme.smells.Guard.Companion	0.0	1.0
 Class	class.global-scope-uses	com.acme.sub.Link	0.0	1.0
@@ -1003,6 +1064,8 @@ Class	class.halstead-bugs	com.acme.doc.Documented	0.026013620389335298	1.0
 Class	class.halstead-bugs	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.halstead-bugs	com.acme.doc.DocumentedTest	0.002528946231858474	1.0
 Class	class.halstead-bugs	com.acme.idioms.Reader	0.01115486529067118	1.0
+Class	class.halstead-bugs	com.acme.idioms.Start	0.0	1.0
+Class	class.halstead-bugs	com.acme.idioms.Stop	0.0	1.0
 Class	class.halstead-bugs	com.acme.lib.Util	0.016603387530050435	1.0
 Class	class.halstead-bugs	com.acme.lib.UtilTest	0.008461474501715385	1.0
 Class	class.halstead-bugs	com.acme.smells.Guard	0.02746919087107324	1.0
@@ -1042,6 +1105,8 @@ Class	class.halstead-difficulty	com.acme.doc.Documented	7.333333333333333	1.0
 Class	class.halstead-difficulty	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.halstead-difficulty	com.acme.doc.DocumentedTest	1.5	1.0
 Class	class.halstead-difficulty	com.acme.idioms.Reader	4.5	1.0
+Class	class.halstead-difficulty	com.acme.idioms.Start	0.0	1.0
+Class	class.halstead-difficulty	com.acme.idioms.Stop	0.0	1.0
 Class	class.halstead-difficulty	com.acme.lib.Util	5.0	1.0
 Class	class.halstead-difficulty	com.acme.lib.UtilTest	3.5	1.0
 Class	class.halstead-difficulty	com.acme.smells.Guard	7.8	1.0
@@ -1081,6 +1146,8 @@ Class	class.halstead-effort	com.acme.doc.Documented	689.4187325575574	1.0
 Class	class.halstead-effort	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.halstead-effort	com.acme.doc.DocumentedTest	20.897352853986263	1.0
 Class	class.halstead-effort	com.acme.idioms.Reader	193.58797503894246	1.0
+Class	class.halstead-effort	com.acme.idioms.Start	0.0	1.0
+Class	class.halstead-effort	com.acme.idioms.Stop	0.0	1.0
 Class	class.halstead-effort	com.acme.lib.Util	351.54177322340377	1.0
 Class	class.halstead-effort	com.acme.lib.UtilTest	127.89423165316344	1.0
 Class	class.halstead-effort	com.acme.smells.Guard	748.0845452587507	1.0
@@ -1120,6 +1187,8 @@ Class	class.halstead-length	com.acme.doc.Documented	23.0	1.0
 Class	class.halstead-length	com.acme.doc.Documented.Hidden	2.0	1.0
 Class	class.halstead-length	com.acme.doc.DocumentedTest	6.0	1.0
 Class	class.halstead-length	com.acme.idioms.Reader	12.0	1.0
+Class	class.halstead-length	com.acme.idioms.Start	1.0	1.0
+Class	class.halstead-length	com.acme.idioms.Stop	2.0	1.0
 Class	class.halstead-length	com.acme.lib.Util	19.0	1.0
 Class	class.halstead-length	com.acme.lib.UtilTest	11.0	1.0
 Class	class.halstead-length	com.acme.smells.Guard	23.0	1.0
@@ -1159,6 +1228,8 @@ Class	class.halstead-vocabulary	com.acme.doc.Documented	17.0	1.0
 Class	class.halstead-vocabulary	com.acme.doc.Documented.Hidden	2.0	1.0
 Class	class.halstead-vocabulary	com.acme.doc.DocumentedTest	5.0	1.0
 Class	class.halstead-vocabulary	com.acme.idioms.Reader	12.0	1.0
+Class	class.halstead-vocabulary	com.acme.idioms.Start	1.0	1.0
+Class	class.halstead-vocabulary	com.acme.idioms.Stop	2.0	1.0
 Class	class.halstead-vocabulary	com.acme.lib.Util	13.0	1.0
 Class	class.halstead-vocabulary	com.acme.lib.UtilTest	10.0	1.0
 Class	class.halstead-vocabulary	com.acme.smells.Guard	18.0	1.0
@@ -1198,6 +1269,8 @@ Class	class.halstead-volume	com.acme.doc.Documented	94.01164534875782	1.0
 Class	class.halstead-volume	com.acme.doc.Documented.Hidden	2.0	1.0
 Class	class.halstead-volume	com.acme.doc.DocumentedTest	13.931568569324174	1.0
 Class	class.halstead-volume	com.acme.idioms.Reader	43.01955000865388	1.0
+Class	class.halstead-volume	com.acme.idioms.Start	0.0	1.0
+Class	class.halstead-volume	com.acme.idioms.Stop	2.0	1.0
 Class	class.halstead-volume	com.acme.lib.Util	70.30835464468075	1.0
 Class	class.halstead-volume	com.acme.lib.UtilTest	36.541209043760986	1.0
 Class	class.halstead-volume	com.acme.smells.Guard	95.90827503317317	1.0
@@ -1237,6 +1310,8 @@ Class	class.inner-classes	com.acme.doc.Documented	1.0	1.0
 Class	class.inner-classes	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.inner-classes	com.acme.doc.DocumentedTest	0.0	1.0
 Class	class.inner-classes	com.acme.idioms.Reader	0.0	1.0
+Class	class.inner-classes	com.acme.idioms.Start	0.0	1.0
+Class	class.inner-classes	com.acme.idioms.Stop	0.0	1.0
 Class	class.inner-classes	com.acme.lib.Util	0.0	1.0
 Class	class.inner-classes	com.acme.lib.UtilTest	0.0	1.0
 Class	class.inner-classes	com.acme.smells.Guard	1.0	1.0
@@ -1276,6 +1351,8 @@ Class	class.interfaces-implemented	com.acme.doc.Documented	0.0	1.0
 Class	class.interfaces-implemented	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.interfaces-implemented	com.acme.doc.DocumentedTest	0.0	1.0
 Class	class.interfaces-implemented	com.acme.idioms.Reader	0.0	1.0
+Class	class.interfaces-implemented	com.acme.idioms.Start	1.0	1.0
+Class	class.interfaces-implemented	com.acme.idioms.Stop	1.0	1.0
 Class	class.interfaces-implemented	com.acme.lib.Util	0.0	1.0
 Class	class.interfaces-implemented	com.acme.lib.UtilTest	0.0	1.0
 Class	class.interfaces-implemented	com.acme.smells.Guard	0.0	1.0
@@ -1315,6 +1392,8 @@ Class	class.javadoc-field-coverage	com.acme.doc.Documented	2.0	3.0
 Class	class.javadoc-field-coverage	com.acme.doc.Documented.Hidden	0.0	0.0
 Class	class.javadoc-field-coverage	com.acme.doc.DocumentedTest	0.0	0.0
 Class	class.javadoc-field-coverage	com.acme.idioms.Reader	0.0	1.0
+Class	class.javadoc-field-coverage	com.acme.idioms.Start	0.0	0.0
+Class	class.javadoc-field-coverage	com.acme.idioms.Stop	0.0	1.0
 Class	class.javadoc-field-coverage	com.acme.lib.Util	0.0	0.0
 Class	class.javadoc-field-coverage	com.acme.lib.UtilTest	0.0	0.0
 Class	class.javadoc-field-coverage	com.acme.smells.Guard	0.0	2.0
@@ -1354,6 +1433,8 @@ Class	class.javadoc-method-coverage	com.acme.doc.Documented	1.0	2.0
 Class	class.javadoc-method-coverage	com.acme.doc.Documented.Hidden	0.0	0.0
 Class	class.javadoc-method-coverage	com.acme.doc.DocumentedTest	0.0	2.0
 Class	class.javadoc-method-coverage	com.acme.idioms.Reader	0.0	1.0
+Class	class.javadoc-method-coverage	com.acme.idioms.Start	0.0	0.0
+Class	class.javadoc-method-coverage	com.acme.idioms.Stop	0.0	0.0
 Class	class.javadoc-method-coverage	com.acme.lib.Util	0.0	3.0
 Class	class.javadoc-method-coverage	com.acme.lib.UtilTest	0.0	2.0
 Class	class.javadoc-method-coverage	com.acme.smells.Guard	0.0	2.0
@@ -1393,6 +1474,8 @@ Class	class.jloc	com.acme.doc.Documented	6.0	1.0
 Class	class.jloc	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.jloc	com.acme.doc.DocumentedTest	0.0	1.0
 Class	class.jloc	com.acme.idioms.Reader	0.0	1.0
+Class	class.jloc	com.acme.idioms.Start	0.0	1.0
+Class	class.jloc	com.acme.idioms.Stop	0.0	1.0
 Class	class.jloc	com.acme.lib.Util	1.0	1.0
 Class	class.jloc	com.acme.lib.UtilTest	0.0	1.0
 Class	class.jloc	com.acme.smells.Guard	0.0	1.0
@@ -1439,6 +1522,8 @@ Class	class.lcom	com.acme.doc.Documented	1.0	1.0
 Class	class.lcom	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.lcom	com.acme.doc.DocumentedTest	1.0	1.0
 Class	class.lcom	com.acme.idioms.Reader	1.0	1.0
+Class	class.lcom	com.acme.idioms.Start	0.0	1.0
+Class	class.lcom	com.acme.idioms.Stop	0.0	1.0
 Class	class.lcom	com.acme.lib.Util	1.0	1.0
 Class	class.lcom	com.acme.lib.UtilTest	1.0	1.0
 Class	class.lcom	com.acme.smells.Guard	1.0	1.0
@@ -1487,8 +1572,11 @@ Class	class.level-order	com.acme.doc.Documented	1.0	1.0
 Class	class.level-order	com.acme.doc.Documented.Hidden	1.0	1.0
 Class	class.level-order	com.acme.doc.DocumentedKt	2.0	1.0
 Class	class.level-order	com.acme.doc.DocumentedTest	2.0	1.0
+Class	class.level-order	com.acme.idioms.DesignKt	3.0	1.0
 Class	class.level-order	com.acme.idioms.IdiomsKt	3.0	1.0
 Class	class.level-order	com.acme.idioms.Reader	2.0	1.0
+Class	class.level-order	com.acme.idioms.Start	2.0	1.0
+Class	class.level-order	com.acme.idioms.Stop	2.0	1.0
 Class	class.level-order	com.acme.lib.Util	1.0	1.0
 Class	class.level-order	com.acme.lib.UtilTest	2.0	1.0
 Class	class.level-order	com.acme.smells.Guard	1.0	1.0
@@ -1532,8 +1620,11 @@ Class	class.loc	com.acme.doc.Documented	12.0	1.0
 Class	class.loc	com.acme.doc.Documented.Hidden	1.0	1.0
 Class	class.loc	com.acme.doc.DocumentedKt	2.0	1.0
 Class	class.loc	com.acme.doc.DocumentedTest	4.0	1.0
+Class	class.loc	com.acme.idioms.DesignKt	3.0	1.0
 Class	class.loc	com.acme.idioms.IdiomsKt	2.0	1.0
 Class	class.loc	com.acme.idioms.Reader	3.0	1.0
+Class	class.loc	com.acme.idioms.Start	1.0	1.0
+Class	class.loc	com.acme.idioms.Stop	1.0	1.0
 Class	class.loc	com.acme.lib.Util	6.0	1.0
 Class	class.loc	com.acme.lib.UtilTest	4.0	1.0
 Class	class.loc	com.acme.smells.Guard	9.0	1.0
@@ -1577,8 +1668,11 @@ Class	class.log-only-catches	com.acme.doc.Documented	0.0	1.0
 Class	class.log-only-catches	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.log-only-catches	com.acme.doc.DocumentedKt	0.0	1.0
 Class	class.log-only-catches	com.acme.doc.DocumentedTest	0.0	1.0
+Class	class.log-only-catches	com.acme.idioms.DesignKt	0.0	1.0
 Class	class.log-only-catches	com.acme.idioms.IdiomsKt	0.0	1.0
 Class	class.log-only-catches	com.acme.idioms.Reader	0.0	1.0
+Class	class.log-only-catches	com.acme.idioms.Start	0.0	1.0
+Class	class.log-only-catches	com.acme.idioms.Stop	0.0	1.0
 Class	class.log-only-catches	com.acme.lib.Util	0.0	1.0
 Class	class.log-only-catches	com.acme.lib.UtilTest	0.0	1.0
 Class	class.log-only-catches	com.acme.smells.Guard	0.0	1.0
@@ -1614,6 +1708,7 @@ Class	class.mi-avg	com.acme.core.O	99.86549707602339	1.0
 Class	class.mi-avg	com.acme.doc.Documented	267.02910057261727	3.0
 Class	class.mi-avg	com.acme.doc.DocumentedTest	193.40754618904379	2.0
 Class	class.mi-avg	com.acme.idioms.Reader	188.94369685036077	2.0
+Class	class.mi-avg	com.acme.idioms.Stop	99.86549707602339	1.0
 Class	class.mi-avg	com.acme.lib.Util	283.79035345020674	3.0
 Class	class.mi-avg	com.acme.lib.UtilTest	185.93327791296787	2.0
 Class	class.mi-avg	com.acme.smells.Guard	255.66392953189222	3.0
@@ -1646,6 +1741,7 @@ Class	class.mi-min	com.acme.core.O	99.86549707602339	1.0
 Class	class.mi-min	com.acme.doc.Documented	77.20557321948583	1.0
 Class	class.mi-min	com.acme.doc.DocumentedTest	93.54204911302038	1.0
 Class	class.mi-min	com.acme.idioms.Reader	89.07819977433738	1.0
+Class	class.mi-min	com.acme.idioms.Stop	99.86549707602339	1.0
 Class	class.mi-min	com.acme.lib.Util	88.80070420559018	1.0
 Class	class.mi-min	com.acme.lib.UtilTest	90.80912574437467	1.0
 Class	class.mi-min	com.acme.smells.Guard	75.53171552811602	1.0
@@ -1684,6 +1780,8 @@ Class	class.mpc	com.acme.doc.Documented	1.0	1.0
 Class	class.mpc	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.mpc	com.acme.doc.DocumentedTest	1.0	1.0
 Class	class.mpc	com.acme.idioms.Reader	1.0	1.0
+Class	class.mpc	com.acme.idioms.Start	0.0	1.0
+Class	class.mpc	com.acme.idioms.Stop	0.0	1.0
 Class	class.mpc	com.acme.lib.Util	2.0	1.0
 Class	class.mpc	com.acme.lib.UtilTest	2.0	1.0
 Class	class.mpc	com.acme.smells.Guard	2.0	1.0
@@ -1706,6 +1804,7 @@ Class	class.mutable-field-ratio	com.acme.core.C	1.0	2.0
 Class	class.mutable-field-ratio	com.acme.core.Calc.Inner	1.0	1.0
 Class	class.mutable-field-ratio	com.acme.doc.Documented	0.0	3.0
 Class	class.mutable-field-ratio	com.acme.idioms.Reader	0.0	1.0
+Class	class.mutable-field-ratio	com.acme.idioms.Stop	0.0	1.0
 Class	class.mutable-field-ratio	com.acme.smells.Guard	1.0	2.0
 Class	class.mutable-field-ratio	com.acme.sub.Link	0.0	1.0
 Class	class.mutable-field-ratio	com.acme.tree.Branch	1.0	2.0
@@ -1737,8 +1836,11 @@ Class	class.mutable-static-fields	com.acme.doc.Documented	0.0	1.0
 Class	class.mutable-static-fields	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.mutable-static-fields	com.acme.doc.DocumentedKt	0.0	1.0
 Class	class.mutable-static-fields	com.acme.doc.DocumentedTest	0.0	1.0
+Class	class.mutable-static-fields	com.acme.idioms.DesignKt	0.0	1.0
 Class	class.mutable-static-fields	com.acme.idioms.IdiomsKt	0.0	1.0
 Class	class.mutable-static-fields	com.acme.idioms.Reader	0.0	1.0
+Class	class.mutable-static-fields	com.acme.idioms.Start	0.0	1.0
+Class	class.mutable-static-fields	com.acme.idioms.Stop	0.0	1.0
 Class	class.mutable-static-fields	com.acme.lib.Util	0.0	1.0
 Class	class.mutable-static-fields	com.acme.lib.UtilTest	0.0	1.0
 Class	class.mutable-static-fields	com.acme.smells.Guard	0.0	1.0
@@ -1780,6 +1882,8 @@ Class	class.naac	com.acme.doc.Documented	3.0	1.0
 Class	class.naac	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.naac	com.acme.doc.DocumentedTest	0.0	1.0
 Class	class.naac	com.acme.idioms.Reader	1.0	1.0
+Class	class.naac	com.acme.idioms.Start	0.0	1.0
+Class	class.naac	com.acme.idioms.Stop	1.0	1.0
 Class	class.naac	com.acme.lib.Util	0.0	1.0
 Class	class.naac	com.acme.lib.UtilTest	0.0	1.0
 Class	class.naac	com.acme.smells.Guard	2.0	1.0
@@ -1819,6 +1923,8 @@ Class	class.naic	com.acme.doc.Documented	0.0	1.0
 Class	class.naic	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.naic	com.acme.doc.DocumentedTest	0.0	1.0
 Class	class.naic	com.acme.idioms.Reader	0.0	1.0
+Class	class.naic	com.acme.idioms.Start	0.0	1.0
+Class	class.naic	com.acme.idioms.Stop	0.0	1.0
 Class	class.naic	com.acme.lib.Util	0.0	1.0
 Class	class.naic	com.acme.lib.UtilTest	0.0	1.0
 Class	class.naic	com.acme.smells.Guard	0.0	1.0
@@ -1860,8 +1966,11 @@ Class	class.ncloc	com.acme.doc.Documented	6.0	1.0
 Class	class.ncloc	com.acme.doc.Documented.Hidden	1.0	1.0
 Class	class.ncloc	com.acme.doc.DocumentedKt	1.0	1.0
 Class	class.ncloc	com.acme.doc.DocumentedTest	4.0	1.0
+Class	class.ncloc	com.acme.idioms.DesignKt	3.0	1.0
 Class	class.ncloc	com.acme.idioms.IdiomsKt	2.0	1.0
 Class	class.ncloc	com.acme.idioms.Reader	3.0	1.0
+Class	class.ncloc	com.acme.idioms.Start	1.0	1.0
+Class	class.ncloc	com.acme.idioms.Stop	1.0	1.0
 Class	class.ncloc	com.acme.lib.Util	5.0	1.0
 Class	class.ncloc	com.acme.lib.UtilTest	4.0	1.0
 Class	class.ncloc	com.acme.smells.Guard	9.0	1.0
@@ -1905,8 +2014,11 @@ Class	class.noac	com.acme.doc.Documented	2.0	1.0
 Class	class.noac	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.noac	com.acme.doc.DocumentedKt	1.0	1.0
 Class	class.noac	com.acme.doc.DocumentedTest	2.0	1.0
+Class	class.noac	com.acme.idioms.DesignKt	3.0	1.0
 Class	class.noac	com.acme.idioms.IdiomsKt	2.0	1.0
 Class	class.noac	com.acme.idioms.Reader	1.0	1.0
+Class	class.noac	com.acme.idioms.Start	0.0	1.0
+Class	class.noac	com.acme.idioms.Stop	0.0	1.0
 Class	class.noac	com.acme.lib.Util	2.0	1.0
 Class	class.noac	com.acme.lib.UtilTest	2.0	1.0
 Class	class.noac	com.acme.smells.Guard	2.0	1.0
@@ -1945,6 +2057,8 @@ Class	class.noc	com.acme.doc.Documented	0.0	1.0
 Class	class.noc	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.noc	com.acme.doc.DocumentedTest	0.0	1.0
 Class	class.noc	com.acme.idioms.Reader	0.0	1.0
+Class	class.noc	com.acme.idioms.Start	0.0	1.0
+Class	class.noc	com.acme.idioms.Stop	0.0	1.0
 Class	class.noc	com.acme.lib.Util	0.0	1.0
 Class	class.noc	com.acme.lib.UtilTest	0.0	1.0
 Class	class.noc	com.acme.smells.Guard	0.0	1.0
@@ -1983,6 +2097,8 @@ Class	class.noic	com.acme.doc.Documented	0.0	1.0
 Class	class.noic	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.noic	com.acme.doc.DocumentedTest	0.0	1.0
 Class	class.noic	com.acme.idioms.Reader	0.0	1.0
+Class	class.noic	com.acme.idioms.Start	0.0	1.0
+Class	class.noic	com.acme.idioms.Stop	0.0	1.0
 Class	class.noic	com.acme.lib.Util	0.0	1.0
 Class	class.noic	com.acme.lib.UtilTest	0.0	1.0
 Class	class.noic	com.acme.smells.Guard	0.0	1.0
@@ -2022,6 +2138,8 @@ Class	class.nooc	com.acme.doc.Documented	0.0	1.0
 Class	class.nooc	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.nooc	com.acme.doc.DocumentedTest	0.0	1.0
 Class	class.nooc	com.acme.idioms.Reader	0.0	1.0
+Class	class.nooc	com.acme.idioms.Start	0.0	1.0
+Class	class.nooc	com.acme.idioms.Stop	0.0	1.0
 Class	class.nooc	com.acme.lib.Util	0.0	1.0
 Class	class.nooc	com.acme.lib.UtilTest	0.0	1.0
 Class	class.nooc	com.acme.smells.Guard	0.0	1.0
@@ -2050,8 +2168,11 @@ Class	class.not-null-assertion-density	com.acme.doc.Documented	0.0	6.0
 Class	class.not-null-assertion-density	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.not-null-assertion-density	com.acme.doc.DocumentedKt	0.0	1.0
 Class	class.not-null-assertion-density	com.acme.doc.DocumentedTest	0.0	4.0
+Class	class.not-null-assertion-density	com.acme.idioms.DesignKt	0.0	3.0
 Class	class.not-null-assertion-density	com.acme.idioms.IdiomsKt	0.0	2.0
 Class	class.not-null-assertion-density	com.acme.idioms.Reader	1.0	3.0
+Class	class.not-null-assertion-density	com.acme.idioms.Start	0.0	1.0
+Class	class.not-null-assertion-density	com.acme.idioms.Stop	0.0	1.0
 Class	class.not-null-assertion-density	com.acme.smells.Guard	0.0	9.0
 Class	class.not-null-assertion-density	com.acme.smells.Guard.Companion	0.0	1.0
 Class	class.not-null-assertion-density	com.acme.sub.Link	0.0	1.0
@@ -2077,8 +2198,11 @@ Class	class.not-null-assertions	com.acme.doc.Documented	0.0	1.0
 Class	class.not-null-assertions	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.not-null-assertions	com.acme.doc.DocumentedKt	0.0	1.0
 Class	class.not-null-assertions	com.acme.doc.DocumentedTest	0.0	1.0
+Class	class.not-null-assertions	com.acme.idioms.DesignKt	0.0	1.0
 Class	class.not-null-assertions	com.acme.idioms.IdiomsKt	0.0	1.0
 Class	class.not-null-assertions	com.acme.idioms.Reader	1.0	1.0
+Class	class.not-null-assertions	com.acme.idioms.Start	0.0	1.0
+Class	class.not-null-assertions	com.acme.idioms.Stop	0.0	1.0
 Class	class.not-null-assertions	com.acme.smells.Guard	0.0	1.0
 Class	class.not-null-assertions	com.acme.smells.Guard.Companion	0.0	1.0
 Class	class.not-null-assertions	com.acme.sub.Link	0.0	1.0
@@ -2109,6 +2233,7 @@ Class	class.npath-max	com.acme.core.O	1.0	1.0
 Class	class.npath-max	com.acme.doc.Documented	2.0	1.0
 Class	class.npath-max	com.acme.doc.DocumentedTest	1.0	1.0
 Class	class.npath-max	com.acme.idioms.Reader	3.0	1.0
+Class	class.npath-max	com.acme.idioms.Stop	1.0	1.0
 Class	class.npath-max	com.acme.lib.Util	1.0	1.0
 Class	class.npath-max	com.acme.lib.UtilTest	1.0	1.0
 Class	class.npath-max	com.acme.smells.Guard	2.0	1.0
@@ -2143,8 +2268,10 @@ Class	class.ocavg	com.acme.core.ShapesKt	3.0	3.0
 Class	class.ocavg	com.acme.doc.Documented	4.0	3.0
 Class	class.ocavg	com.acme.doc.DocumentedKt	1.0	1.0
 Class	class.ocavg	com.acme.doc.DocumentedTest	2.0	2.0
+Class	class.ocavg	com.acme.idioms.DesignKt	5.0	3.0
 Class	class.ocavg	com.acme.idioms.IdiomsKt	2.0	2.0
 Class	class.ocavg	com.acme.idioms.Reader	3.0	2.0
+Class	class.ocavg	com.acme.idioms.Stop	1.0	1.0
 Class	class.ocavg	com.acme.lib.Util	3.0	3.0
 Class	class.ocavg	com.acme.lib.UtilTest	2.0	2.0
 Class	class.ocavg	com.acme.smells.Guard	3.0	3.0
@@ -2181,8 +2308,10 @@ Class	class.ocmax	com.acme.core.ShapesKt	1.0	1.0
 Class	class.ocmax	com.acme.doc.Documented	2.0	1.0
 Class	class.ocmax	com.acme.doc.DocumentedKt	1.0	1.0
 Class	class.ocmax	com.acme.doc.DocumentedTest	1.0	1.0
+Class	class.ocmax	com.acme.idioms.DesignKt	2.0	1.0
 Class	class.ocmax	com.acme.idioms.IdiomsKt	1.0	1.0
 Class	class.ocmax	com.acme.idioms.Reader	2.0	1.0
+Class	class.ocmax	com.acme.idioms.Stop	1.0	1.0
 Class	class.ocmax	com.acme.lib.Util	1.0	1.0
 Class	class.ocmax	com.acme.lib.UtilTest	1.0	1.0
 Class	class.ocmax	com.acme.smells.Guard	1.0	1.0
@@ -2223,6 +2352,8 @@ Class	class.opavg	com.acme.doc.Documented	3.0	3.0
 Class	class.opavg	com.acme.doc.Documented.Hidden	0.0	0.0
 Class	class.opavg	com.acme.doc.DocumentedTest	2.0	2.0
 Class	class.opavg	com.acme.idioms.Reader	1.0	2.0
+Class	class.opavg	com.acme.idioms.Start	0.0	0.0
+Class	class.opavg	com.acme.idioms.Stop	1.0	1.0
 Class	class.opavg	com.acme.lib.Util	4.0	3.0
 Class	class.opavg	com.acme.lib.UtilTest	1.0	2.0
 Class	class.opavg	com.acme.smells.Guard	3.0	3.0
@@ -2256,6 +2387,7 @@ Class	class.osavg	com.acme.core.O	0.0	1.0
 Class	class.osavg	com.acme.doc.Documented	4.0	3.0
 Class	class.osavg	com.acme.doc.DocumentedTest	1.0	2.0
 Class	class.osavg	com.acme.idioms.Reader	1.0	2.0
+Class	class.osavg	com.acme.idioms.Stop	0.0	1.0
 Class	class.osavg	com.acme.lib.Util	1.0	3.0
 Class	class.osavg	com.acme.lib.UtilTest	1.0	2.0
 Class	class.osavg	com.acme.smells.Guard	6.0	3.0
@@ -2288,6 +2420,7 @@ Class	class.osmax	com.acme.core.O	0.0	1.0
 Class	class.osmax	com.acme.doc.Documented	4.0	1.0
 Class	class.osmax	com.acme.doc.DocumentedTest	1.0	1.0
 Class	class.osmax	com.acme.idioms.Reader	1.0	1.0
+Class	class.osmax	com.acme.idioms.Stop	0.0	1.0
 Class	class.osmax	com.acme.lib.Util	1.0	1.0
 Class	class.osmax	com.acme.lib.UtilTest	1.0	1.0
 Class	class.osmax	com.acme.smells.Guard	4.0	1.0
@@ -2328,8 +2461,11 @@ Class	class.package-dependencies	com.acme.doc.Documented	0.0	1.0
 Class	class.package-dependencies	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.package-dependencies	com.acme.doc.DocumentedKt	1.0	1.0
 Class	class.package-dependencies	com.acme.doc.DocumentedTest	1.0	1.0
+Class	class.package-dependencies	com.acme.idioms.DesignKt	1.0	1.0
 Class	class.package-dependencies	com.acme.idioms.IdiomsKt	1.0	1.0
 Class	class.package-dependencies	com.acme.idioms.Reader	1.0	1.0
+Class	class.package-dependencies	com.acme.idioms.Start	1.0	1.0
+Class	class.package-dependencies	com.acme.idioms.Stop	1.0	1.0
 Class	class.package-dependencies	com.acme.lib.Util	1.0	1.0
 Class	class.package-dependencies	com.acme.lib.UtilTest	2.0	1.0
 Class	class.package-dependencies	com.acme.smells.Guard	0.0	1.0
@@ -2347,6 +2483,36 @@ Class	class.package-dependencies	com.acme.tree.Sprout	1.0	1.0
 Class	class.package-dependencies	com.acme.tree.Stump	1.0	1.0
 Class	class.package-dependencies	com.acme.tree.TreeKt	1.0	1.0
 Class	class.package-dependencies	com.acme.tree.Twig	1.0	1.0
+Class	class.public-mutable-state	com.acme.core.C	1.0	1.0
+Class	class.public-mutable-state	com.acme.core.C.Companion	0.0	1.0
+Class	class.public-mutable-state	com.acme.core.C.Nested	0.0	1.0
+Class	class.public-mutable-state	com.acme.core.C.Single	0.0	1.0
+Class	class.public-mutable-state	com.acme.core.E	0.0	1.0
+Class	class.public-mutable-state	com.acme.core.Kinds	0.0	1.0
+Class	class.public-mutable-state	com.acme.core.KindsKt	0.0	1.0
+Class	class.public-mutable-state	com.acme.core.O	0.0	1.0
+Class	class.public-mutable-state	com.acme.core.ShapesKt	0.0	1.0
+Class	class.public-mutable-state	com.acme.doc.Documented	0.0	1.0
+Class	class.public-mutable-state	com.acme.doc.Documented.Hidden	0.0	1.0
+Class	class.public-mutable-state	com.acme.doc.DocumentedKt	0.0	1.0
+Class	class.public-mutable-state	com.acme.doc.DocumentedTest	0.0	1.0
+Class	class.public-mutable-state	com.acme.idioms.DesignKt	0.0	1.0
+Class	class.public-mutable-state	com.acme.idioms.IdiomsKt	0.0	1.0
+Class	class.public-mutable-state	com.acme.idioms.Reader	0.0	1.0
+Class	class.public-mutable-state	com.acme.idioms.Start	0.0	1.0
+Class	class.public-mutable-state	com.acme.idioms.Stop	0.0	1.0
+Class	class.public-mutable-state	com.acme.smells.Guard	1.0	1.0
+Class	class.public-mutable-state	com.acme.smells.Guard.Companion	1.0	1.0
+Class	class.public-mutable-state	com.acme.sub.Link	0.0	1.0
+Class	class.public-mutable-state	com.acme.sub.LinksKt	0.0	1.0
+Class	class.public-mutable-state	com.acme.tree.Branch	0.0	1.0
+Class	class.public-mutable-state	com.acme.tree.Branch.Companion	0.0	1.0
+Class	class.public-mutable-state	com.acme.tree.Fruit	1.0	1.0
+Class	class.public-mutable-state	com.acme.tree.Orchard	0.0	1.0
+Class	class.public-mutable-state	com.acme.tree.Season	0.0	1.0
+Class	class.public-mutable-state	com.acme.tree.Sprout	0.0	1.0
+Class	class.public-mutable-state	com.acme.tree.TreeKt	0.0	1.0
+Class	class.public-mutable-state	com.acme.tree.Twig	0.0	1.0
 Class	class.queries	Main	0.0	1.0
 Class	class.queries	a.X	1.0	1.0
 Class	class.queries	a.b.Y	1.0	1.0
@@ -2371,6 +2537,8 @@ Class	class.queries	com.acme.doc.Documented	1.0	1.0
 Class	class.queries	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.queries	com.acme.doc.DocumentedTest	0.0	1.0
 Class	class.queries	com.acme.idioms.Reader	1.0	1.0
+Class	class.queries	com.acme.idioms.Start	0.0	1.0
+Class	class.queries	com.acme.idioms.Stop	0.0	1.0
 Class	class.queries	com.acme.lib.Util	1.0	1.0
 Class	class.queries	com.acme.lib.UtilTest	0.0	1.0
 Class	class.queries	com.acme.smells.Guard	1.0	1.0
@@ -2412,8 +2580,11 @@ Class	class.rethrows-without-cause	com.acme.doc.Documented	0.0	1.0
 Class	class.rethrows-without-cause	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.rethrows-without-cause	com.acme.doc.DocumentedKt	0.0	1.0
 Class	class.rethrows-without-cause	com.acme.doc.DocumentedTest	0.0	1.0
+Class	class.rethrows-without-cause	com.acme.idioms.DesignKt	0.0	1.0
 Class	class.rethrows-without-cause	com.acme.idioms.IdiomsKt	0.0	1.0
 Class	class.rethrows-without-cause	com.acme.idioms.Reader	0.0	1.0
+Class	class.rethrows-without-cause	com.acme.idioms.Start	0.0	1.0
+Class	class.rethrows-without-cause	com.acme.idioms.Stop	0.0	1.0
 Class	class.rethrows-without-cause	com.acme.lib.Util	0.0	1.0
 Class	class.rethrows-without-cause	com.acme.lib.UtilTest	0.0	1.0
 Class	class.rethrows-without-cause	com.acme.smells.Guard	1.0	1.0
@@ -2457,8 +2628,11 @@ Class	class.rfc	com.acme.doc.Documented	4.0	1.0
 Class	class.rfc	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.rfc	com.acme.doc.DocumentedKt	3.0	1.0
 Class	class.rfc	com.acme.doc.DocumentedTest	2.0	1.0
+Class	class.rfc	com.acme.idioms.DesignKt	3.0	1.0
 Class	class.rfc	com.acme.idioms.IdiomsKt	2.0	1.0
 Class	class.rfc	com.acme.idioms.Reader	3.0	1.0
+Class	class.rfc	com.acme.idioms.Start	0.0	1.0
+Class	class.rfc	com.acme.idioms.Stop	1.0	1.0
 Class	class.rfc	com.acme.lib.Util	5.0	1.0
 Class	class.rfc	com.acme.lib.UtilTest	3.0	1.0
 Class	class.rfc	com.acme.smells.Guard	4.0	1.0
@@ -2489,8 +2663,11 @@ Class	class.run-blocking-calls	com.acme.doc.Documented	0.0	1.0
 Class	class.run-blocking-calls	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.run-blocking-calls	com.acme.doc.DocumentedKt	0.0	1.0
 Class	class.run-blocking-calls	com.acme.doc.DocumentedTest	0.0	1.0
+Class	class.run-blocking-calls	com.acme.idioms.DesignKt	0.0	1.0
 Class	class.run-blocking-calls	com.acme.idioms.IdiomsKt	0.0	1.0
 Class	class.run-blocking-calls	com.acme.idioms.Reader	0.0	1.0
+Class	class.run-blocking-calls	com.acme.idioms.Start	0.0	1.0
+Class	class.run-blocking-calls	com.acme.idioms.Stop	0.0	1.0
 Class	class.run-blocking-calls	com.acme.smells.Guard	0.0	1.0
 Class	class.run-blocking-calls	com.acme.smells.Guard.Companion	0.0	1.0
 Class	class.run-blocking-calls	com.acme.sub.Link	0.0	1.0
@@ -2516,8 +2693,11 @@ Class	class.safe-calls	com.acme.doc.Documented	0.0	1.0
 Class	class.safe-calls	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.safe-calls	com.acme.doc.DocumentedKt	0.0	1.0
 Class	class.safe-calls	com.acme.doc.DocumentedTest	0.0	1.0
+Class	class.safe-calls	com.acme.idioms.DesignKt	0.0	1.0
 Class	class.safe-calls	com.acme.idioms.IdiomsKt	0.0	1.0
 Class	class.safe-calls	com.acme.idioms.Reader	1.0	1.0
+Class	class.safe-calls	com.acme.idioms.Start	0.0	1.0
+Class	class.safe-calls	com.acme.idioms.Stop	0.0	1.0
 Class	class.safe-calls	com.acme.smells.Guard	0.0	1.0
 Class	class.safe-calls	com.acme.smells.Guard.Companion	0.0	1.0
 Class	class.safe-calls	com.acme.sub.Link	0.0	1.0
@@ -2554,6 +2734,8 @@ Class	class.statements	com.acme.doc.Documented	4.0	1.0
 Class	class.statements	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.statements	com.acme.doc.DocumentedTest	1.0	1.0
 Class	class.statements	com.acme.idioms.Reader	1.0	1.0
+Class	class.statements	com.acme.idioms.Start	0.0	1.0
+Class	class.statements	com.acme.idioms.Stop	0.0	1.0
 Class	class.statements	com.acme.lib.Util	1.0	1.0
 Class	class.statements	com.acme.lib.UtilTest	1.0	1.0
 Class	class.statements	com.acme.smells.Guard	6.0	1.0
@@ -2590,6 +2772,8 @@ Class	class.subclasses	com.acme.doc.Documented	0.0	1.0
 Class	class.subclasses	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.subclasses	com.acme.doc.DocumentedTest	0.0	1.0
 Class	class.subclasses	com.acme.idioms.Reader	0.0	1.0
+Class	class.subclasses	com.acme.idioms.Start	0.0	1.0
+Class	class.subclasses	com.acme.idioms.Stop	0.0	1.0
 Class	class.subclasses	com.acme.lib.Util	0.0	1.0
 Class	class.subclasses	com.acme.lib.UtilTest	0.0	1.0
 Class	class.subclasses	com.acme.smells.Guard	0.0	1.0
@@ -2617,8 +2801,11 @@ Class	class.suspend-functions	com.acme.doc.Documented	0.0	1.0
 Class	class.suspend-functions	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.suspend-functions	com.acme.doc.DocumentedKt	0.0	1.0
 Class	class.suspend-functions	com.acme.doc.DocumentedTest	0.0	1.0
+Class	class.suspend-functions	com.acme.idioms.DesignKt	0.0	1.0
 Class	class.suspend-functions	com.acme.idioms.IdiomsKt	0.0	1.0
 Class	class.suspend-functions	com.acme.idioms.Reader	1.0	1.0
+Class	class.suspend-functions	com.acme.idioms.Start	0.0	1.0
+Class	class.suspend-functions	com.acme.idioms.Stop	0.0	1.0
 Class	class.suspend-functions	com.acme.smells.Guard	0.0	1.0
 Class	class.suspend-functions	com.acme.smells.Guard.Companion	0.0	1.0
 Class	class.suspend-functions	com.acme.sub.Link	0.0	1.0
@@ -2662,6 +2849,8 @@ Class	class.test-assertions	com.acme.doc.Documented	0.0	1.0
 Class	class.test-assertions	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.test-assertions	com.acme.doc.DocumentedTest	1.0	1.0
 Class	class.test-assertions	com.acme.idioms.Reader	0.0	1.0
+Class	class.test-assertions	com.acme.idioms.Start	0.0	1.0
+Class	class.test-assertions	com.acme.idioms.Stop	0.0	1.0
 Class	class.test-assertions	com.acme.lib.Util	0.0	1.0
 Class	class.test-assertions	com.acme.lib.UtilTest	1.0	1.0
 Class	class.test-assertions	com.acme.smells.Guard	0.0	1.0
@@ -2701,6 +2890,8 @@ Class	class.test-methods	com.acme.doc.Documented	0.0	1.0
 Class	class.test-methods	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.test-methods	com.acme.doc.DocumentedTest	1.0	1.0
 Class	class.test-methods	com.acme.idioms.Reader	0.0	1.0
+Class	class.test-methods	com.acme.idioms.Start	0.0	1.0
+Class	class.test-methods	com.acme.idioms.Stop	0.0	1.0
 Class	class.test-methods	com.acme.lib.Util	0.0	1.0
 Class	class.test-methods	com.acme.lib.UtilTest	1.0	1.0
 Class	class.test-methods	com.acme.smells.Guard	0.0	1.0
@@ -2740,6 +2931,8 @@ Class	class.todo-comments	com.acme.doc.Documented	1.0	1.0
 Class	class.todo-comments	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.todo-comments	com.acme.doc.DocumentedTest	0.0	1.0
 Class	class.todo-comments	com.acme.idioms.Reader	0.0	1.0
+Class	class.todo-comments	com.acme.idioms.Start	0.0	1.0
+Class	class.todo-comments	com.acme.idioms.Stop	0.0	1.0
 Class	class.todo-comments	com.acme.lib.Util	0.0	1.0
 Class	class.todo-comments	com.acme.lib.UtilTest	0.0	1.0
 Class	class.todo-comments	com.acme.smells.Guard	0.0	1.0
@@ -2781,8 +2974,11 @@ Class	class.transitive-dependencies	com.acme.doc.Documented	0.0	1.0
 Class	class.transitive-dependencies	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.transitive-dependencies	com.acme.doc.DocumentedKt	1.0	1.0
 Class	class.transitive-dependencies	com.acme.doc.DocumentedTest	1.0	1.0
+Class	class.transitive-dependencies	com.acme.idioms.DesignKt	5.0	1.0
 Class	class.transitive-dependencies	com.acme.idioms.IdiomsKt	2.0	1.0
 Class	class.transitive-dependencies	com.acme.idioms.Reader	1.0	1.0
+Class	class.transitive-dependencies	com.acme.idioms.Start	1.0	1.0
+Class	class.transitive-dependencies	com.acme.idioms.Stop	1.0	1.0
 Class	class.transitive-dependencies	com.acme.lib.Util	1.0	1.0
 Class	class.transitive-dependencies	com.acme.lib.UtilTest	3.0	1.0
 Class	class.transitive-dependencies	com.acme.smells.Guard	0.0	1.0
@@ -2826,8 +3022,11 @@ Class	class.transitive-dependents	com.acme.doc.Documented	1.0	1.0
 Class	class.transitive-dependents	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.transitive-dependents	com.acme.doc.DocumentedKt	0.0	1.0
 Class	class.transitive-dependents	com.acme.doc.DocumentedTest	0.0	1.0
+Class	class.transitive-dependents	com.acme.idioms.DesignKt	0.0	1.0
 Class	class.transitive-dependents	com.acme.idioms.IdiomsKt	0.0	1.0
-Class	class.transitive-dependents	com.acme.idioms.Reader	1.0	1.0
+Class	class.transitive-dependents	com.acme.idioms.Reader	2.0	1.0
+Class	class.transitive-dependents	com.acme.idioms.Start	1.0	1.0
+Class	class.transitive-dependents	com.acme.idioms.Stop	1.0	1.0
 Class	class.transitive-dependents	com.acme.lib.Util	1.0	1.0
 Class	class.transitive-dependents	com.acme.lib.UtilTest	0.0	1.0
 Class	class.transitive-dependents	com.acme.smells.Guard	0.0	1.0
@@ -2871,8 +3070,11 @@ Class	class.transitive-dependents-with-tests	com.acme.doc.Documented	1.0	1.0
 Class	class.transitive-dependents-with-tests	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.transitive-dependents-with-tests	com.acme.doc.DocumentedKt	0.0	1.0
 Class	class.transitive-dependents-with-tests	com.acme.doc.DocumentedTest	0.0	1.0
+Class	class.transitive-dependents-with-tests	com.acme.idioms.DesignKt	0.0	1.0
 Class	class.transitive-dependents-with-tests	com.acme.idioms.IdiomsKt	0.0	1.0
-Class	class.transitive-dependents-with-tests	com.acme.idioms.Reader	1.0	1.0
+Class	class.transitive-dependents-with-tests	com.acme.idioms.Reader	2.0	1.0
+Class	class.transitive-dependents-with-tests	com.acme.idioms.Start	1.0	1.0
+Class	class.transitive-dependents-with-tests	com.acme.idioms.Stop	1.0	1.0
 Class	class.transitive-dependents-with-tests	com.acme.lib.Util	2.0	1.0
 Class	class.transitive-dependents-with-tests	com.acme.lib.UtilTest	0.0	1.0
 Class	class.transitive-dependents-with-tests	com.acme.smells.Guard	0.0	1.0
@@ -2914,6 +3116,8 @@ Class	class.true-comment-ratio	com.acme.doc.Documented	6.0	6.0
 Class	class.true-comment-ratio	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.true-comment-ratio	com.acme.doc.DocumentedTest	0.0	4.0
 Class	class.true-comment-ratio	com.acme.idioms.Reader	0.0	3.0
+Class	class.true-comment-ratio	com.acme.idioms.Start	0.0	1.0
+Class	class.true-comment-ratio	com.acme.idioms.Stop	0.0	1.0
 Class	class.true-comment-ratio	com.acme.lib.Util	1.0	5.0
 Class	class.true-comment-ratio	com.acme.lib.UtilTest	0.0	4.0
 Class	class.true-comment-ratio	com.acme.smells.Guard	0.0	9.0
@@ -2955,8 +3159,11 @@ Class	class.type-dispatch	com.acme.doc.Documented	0.0	1.0
 Class	class.type-dispatch	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.type-dispatch	com.acme.doc.DocumentedKt	0.0	1.0
 Class	class.type-dispatch	com.acme.doc.DocumentedTest	0.0	1.0
+Class	class.type-dispatch	com.acme.idioms.DesignKt	0.0	1.0
 Class	class.type-dispatch	com.acme.idioms.IdiomsKt	0.0	1.0
 Class	class.type-dispatch	com.acme.idioms.Reader	0.0	1.0
+Class	class.type-dispatch	com.acme.idioms.Start	0.0	1.0
+Class	class.type-dispatch	com.acme.idioms.Stop	0.0	1.0
 Class	class.type-dispatch	com.acme.lib.Util	0.0	1.0
 Class	class.type-dispatch	com.acme.lib.UtilTest	0.0	1.0
 Class	class.type-dispatch	com.acme.smells.Guard	1.0	1.0
@@ -2998,6 +3205,8 @@ Class	class.type-parameters	com.acme.doc.Documented	0.0	1.0
 Class	class.type-parameters	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.type-parameters	com.acme.doc.DocumentedTest	0.0	1.0
 Class	class.type-parameters	com.acme.idioms.Reader	0.0	1.0
+Class	class.type-parameters	com.acme.idioms.Start	0.0	1.0
+Class	class.type-parameters	com.acme.idioms.Stop	0.0	1.0
 Class	class.type-parameters	com.acme.lib.Util	0.0	1.0
 Class	class.type-parameters	com.acme.lib.UtilTest	0.0	1.0
 Class	class.type-parameters	com.acme.smells.Guard	0.0	1.0
@@ -3013,6 +3222,10 @@ Class	class.type-parameters	com.acme.tree.Season	0.0	1.0
 Class	class.type-parameters	com.acme.tree.Sprout	0.0	1.0
 Class	class.type-parameters	com.acme.tree.Stump	0.0	1.0
 Class	class.type-parameters	com.acme.tree.Twig	0.0	1.0
+Class	class.when-over-type	com.acme.core.E	0.0	1.0
+Class	class.when-over-type	com.acme.core.Kind	0.0	1.0
+Class	class.when-over-type	com.acme.core.Kinds	1.0	1.0
+Class	class.when-over-type	com.acme.tree.Season	0.0	1.0
 Class	class.wmc	Main	1.0	1.0
 Class	class.wmc	a.X	1.0	1.0
 Class	class.wmc	a.b.Y	1.0	1.0
@@ -3039,8 +3252,11 @@ Class	class.wmc	com.acme.doc.Documented	4.0	1.0
 Class	class.wmc	com.acme.doc.Documented.Hidden	0.0	1.0
 Class	class.wmc	com.acme.doc.DocumentedKt	1.0	1.0
 Class	class.wmc	com.acme.doc.DocumentedTest	2.0	1.0
+Class	class.wmc	com.acme.idioms.DesignKt	5.0	1.0
 Class	class.wmc	com.acme.idioms.IdiomsKt	2.0	1.0
 Class	class.wmc	com.acme.idioms.Reader	3.0	1.0
+Class	class.wmc	com.acme.idioms.Start	0.0	1.0
+Class	class.wmc	com.acme.idioms.Stop	1.0	1.0
 Class	class.wmc	com.acme.lib.Util	3.0	1.0
 Class	class.wmc	com.acme.lib.UtilTest	2.0	1.0
 Class	class.wmc	com.acme.smells.Guard	3.0	1.0
@@ -3082,6 +3298,8 @@ Class	class.woc	com.acme.doc.Documented	2.0	5.0
 Class	class.woc	com.acme.doc.Documented.Hidden	0.0	0.0
 Class	class.woc	com.acme.doc.DocumentedTest	2.0	2.0
 Class	class.woc	com.acme.idioms.Reader	1.0	2.0
+Class	class.woc	com.acme.idioms.Start	0.0	0.0
+Class	class.woc	com.acme.idioms.Stop	0.0	1.0
 Class	class.woc	com.acme.lib.Util	2.0	2.0
 Class	class.woc	com.acme.lib.UtilTest	1.0	1.0
 Class	class.woc	com.acme.smells.Guard	2.0	5.0
@@ -3106,28 +3324,28 @@ FileType	filetype.cloc	XML	3.0	1.0
 FileType	filetype.cloc	YAML	1.0	1.0
 FileType	filetype.comment-ratio	HTML	0.0	3.0
 FileType	filetype.comment-ratio	JAVA	12.0	161.0
-FileType	filetype.comment-ratio	Kotlin	10.0	85.0
+FileType	filetype.comment-ratio	Kotlin	10.0	92.0
 FileType	filetype.comment-ratio	PLAIN_TEXT	0.0	7.0
 FileType	filetype.comment-ratio	Properties	2.0	4.0
 FileType	filetype.comment-ratio	XML	3.0	11.0
 FileType	filetype.comment-ratio	YAML	1.0	3.0
 FileType	filetype.files	HTML	1.0	1.0
 FileType	filetype.files	JAVA	25.0	1.0
-FileType	filetype.files	Kotlin	8.0	1.0
+FileType	filetype.files	Kotlin	9.0	1.0
 FileType	filetype.files	PLAIN_TEXT	3.0	1.0
 FileType	filetype.files	Properties	2.0	1.0
 FileType	filetype.files	XML	3.0	1.0
 FileType	filetype.files	YAML	1.0	1.0
 FileType	filetype.loc	HTML	3.0	1.0
 FileType	filetype.loc	JAVA	161.0	1.0
-FileType	filetype.loc	Kotlin	85.0	1.0
+FileType	filetype.loc	Kotlin	92.0	1.0
 FileType	filetype.loc	PLAIN_TEXT	7.0	1.0
 FileType	filetype.loc	Properties	4.0	1.0
 FileType	filetype.loc	XML	11.0	1.0
 FileType	filetype.loc	YAML	3.0	1.0
 FileType	filetype.ncloc	HTML	3.0	1.0
 FileType	filetype.ncloc	JAVA	149.0	1.0
-FileType	filetype.ncloc	Kotlin	76.0	1.0
+FileType	filetype.ncloc	Kotlin	83.0	1.0
 FileType	filetype.ncloc	Properties	2.0	1.0
 FileType	filetype.ncloc	XML	8.0	1.0
 FileType	filetype.ncloc	YAML	2.0	1.0
@@ -3141,6 +3359,7 @@ FileType	filetype.todo-comments	YAML	0.0	1.0
 Interface	interface.adjusted-level-order	com.acme.core.Config	1.0	1.0
 Interface	interface.adjusted-level-order	com.acme.core.I	1.0	1.0
 Interface	interface.adjusted-level-order	com.acme.core.Shape	2.0	1.0
+Interface	interface.adjusted-level-order	com.acme.idioms.Event	1.0	1.0
 Interface	interface.adjusted-level-order	com.acme.idioms.Source	1.0	1.0
 Interface	interface.adjusted-level-order	com.acme.lib.Plugin	2.0	1.0
 Interface	interface.adjusted-level-order	com.acme.spec.Contract	1.0	1.0
@@ -3149,6 +3368,7 @@ Interface	interface.adjusted-level-order	com.acme.tree.Node	1.0	1.0
 Interface	interface.cbo	com.acme.core.Config	0.0	1.0
 Interface	interface.cbo	com.acme.core.I	0.0	1.0
 Interface	interface.cbo	com.acme.core.Shape	3.0	1.0
+Interface	interface.cbo	com.acme.idioms.Event	3.0	1.0
 Interface	interface.cbo	com.acme.idioms.Source	2.0	1.0
 Interface	interface.cbo	com.acme.lib.Plugin	1.0	1.0
 Interface	interface.cbo	com.acme.spec.Contract	0.0	1.0
@@ -3157,6 +3377,7 @@ Interface	interface.cbo	com.acme.tree.Node	3.0	1.0
 Interface	interface.cloc	com.acme.core.Config	2.0	1.0
 Interface	interface.cloc	com.acme.core.I	0.0	1.0
 Interface	interface.cloc	com.acme.core.Shape	2.0	1.0
+Interface	interface.cloc	com.acme.idioms.Event	0.0	1.0
 Interface	interface.cloc	com.acme.idioms.Source	0.0	1.0
 Interface	interface.cloc	com.acme.lib.Plugin	0.0	1.0
 Interface	interface.cloc	com.acme.spec.Contract	0.0	1.0
@@ -3165,6 +3386,7 @@ Interface	interface.cloc	com.acme.tree.Node	0.0	1.0
 Interface	interface.commands	com.acme.core.Config	0.0	1.0
 Interface	interface.commands	com.acme.core.I	1.0	1.0
 Interface	interface.commands	com.acme.core.Shape	0.0	1.0
+Interface	interface.commands	com.acme.idioms.Event	0.0	1.0
 Interface	interface.commands	com.acme.idioms.Source	0.0	1.0
 Interface	interface.commands	com.acme.lib.Plugin	1.0	1.0
 Interface	interface.commands	com.acme.spec.Contract	1.0	1.0
@@ -3173,6 +3395,7 @@ Interface	interface.commands	com.acme.tree.Node	0.0	1.0
 Interface	interface.comment-ratio	com.acme.core.Config	2.0	6.0
 Interface	interface.comment-ratio	com.acme.core.I	0.0	1.0
 Interface	interface.comment-ratio	com.acme.core.Shape	2.0	7.0
+Interface	interface.comment-ratio	com.acme.idioms.Event	0.0	1.0
 Interface	interface.comment-ratio	com.acme.idioms.Source	0.0	1.0
 Interface	interface.comment-ratio	com.acme.lib.Plugin	0.0	1.0
 Interface	interface.comment-ratio	com.acme.spec.Contract	0.0	1.0
@@ -3181,6 +3404,7 @@ Interface	interface.comment-ratio	com.acme.tree.Node	0.0	1.0
 Interface	interface.cyclic-dependencies	com.acme.core.Config	0.0	1.0
 Interface	interface.cyclic-dependencies	com.acme.core.I	0.0	1.0
 Interface	interface.cyclic-dependencies	com.acme.core.Shape	0.0	1.0
+Interface	interface.cyclic-dependencies	com.acme.idioms.Event	0.0	1.0
 Interface	interface.cyclic-dependencies	com.acme.idioms.Source	0.0	1.0
 Interface	interface.cyclic-dependencies	com.acme.lib.Plugin	1.0	1.0
 Interface	interface.cyclic-dependencies	com.acme.spec.Contract	0.0	1.0
@@ -3189,6 +3413,7 @@ Interface	interface.cyclic-dependencies	com.acme.tree.Node	0.0	1.0
 Interface	interface.dependencies	com.acme.core.Config	0.0	1.0
 Interface	interface.dependencies	com.acme.core.I	0.0	1.0
 Interface	interface.dependencies	com.acme.core.Shape	1.0	1.0
+Interface	interface.dependencies	com.acme.idioms.Event	0.0	1.0
 Interface	interface.dependencies	com.acme.idioms.Source	0.0	1.0
 Interface	interface.dependencies	com.acme.lib.Plugin	1.0	1.0
 Interface	interface.dependencies	com.acme.spec.Contract	0.0	1.0
@@ -3197,6 +3422,7 @@ Interface	interface.dependencies	com.acme.tree.Node	0.0	1.0
 Interface	interface.dependent-packages	com.acme.core.Config	0.0	1.0
 Interface	interface.dependent-packages	com.acme.core.I	0.0	1.0
 Interface	interface.dependent-packages	com.acme.core.Shape	2.0	1.0
+Interface	interface.dependent-packages	com.acme.idioms.Event	1.0	1.0
 Interface	interface.dependent-packages	com.acme.idioms.Source	1.0	1.0
 Interface	interface.dependent-packages	com.acme.lib.Plugin	1.0	1.0
 Interface	interface.dependent-packages	com.acme.spec.Contract	0.0	1.0
@@ -3205,6 +3431,7 @@ Interface	interface.dependent-packages	com.acme.tree.Node	1.0	1.0
 Interface	interface.dependents	com.acme.core.Config	0.0	1.0
 Interface	interface.dependents	com.acme.core.I	0.0	1.0
 Interface	interface.dependents	com.acme.core.Shape	2.0	1.0
+Interface	interface.dependents	com.acme.idioms.Event	3.0	1.0
 Interface	interface.dependents	com.acme.idioms.Source	2.0	1.0
 Interface	interface.dependents	com.acme.lib.Plugin	1.0	1.0
 Interface	interface.dependents	com.acme.spec.Contract	0.0	1.0
@@ -3213,6 +3440,7 @@ Interface	interface.dependents	com.acme.tree.Node	3.0	1.0
 Interface	interface.extensions-received	com.acme.core.Config	0.0	1.0
 Interface	interface.extensions-received	com.acme.core.I	0.0	1.0
 Interface	interface.extensions-received	com.acme.core.Shape	0.0	1.0
+Interface	interface.extensions-received	com.acme.idioms.Event	0.0	1.0
 Interface	interface.extensions-received	com.acme.idioms.Source	1.0	1.0
 Interface	interface.extensions-received	com.acme.lib.Plugin	0.0	1.0
 Interface	interface.extensions-received	com.acme.spec.Contract	0.0	1.0
@@ -3221,6 +3449,7 @@ Interface	interface.extensions-received	com.acme.tree.Node	0.0	1.0
 Interface	interface.implementations	com.acme.core.Config	0.0	1.0
 Interface	interface.implementations	com.acme.core.I	0.0	1.0
 Interface	interface.implementations	com.acme.core.Shape	1.0	1.0
+Interface	interface.implementations	com.acme.idioms.Event	2.0	1.0
 Interface	interface.implementations	com.acme.idioms.Source	0.0	1.0
 Interface	interface.implementations	com.acme.lib.Plugin	0.0	1.0
 Interface	interface.implementations	com.acme.spec.Contract	0.0	1.0
@@ -3229,6 +3458,7 @@ Interface	interface.implementations	com.acme.tree.Node	5.0	1.0
 Interface	interface.isa	com.acme.core.Config	1.0	1.0
 Interface	interface.isa	com.acme.core.I	0.0	1.0
 Interface	interface.isa	com.acme.core.Shape	0.0	1.0
+Interface	interface.isa	com.acme.idioms.Event	0.0	1.0
 Interface	interface.isa	com.acme.idioms.Source	0.0	1.0
 Interface	interface.isa	com.acme.lib.Plugin	0.0	1.0
 Interface	interface.isa	com.acme.spec.Contract	0.0	1.0
@@ -3237,6 +3467,7 @@ Interface	interface.isa	com.acme.tree.Node	0.0	1.0
 Interface	interface.iso	com.acme.core.Config	1.0	1.0
 Interface	interface.iso	com.acme.core.I	1.0	1.0
 Interface	interface.iso	com.acme.core.Shape	3.0	1.0
+Interface	interface.iso	com.acme.idioms.Event	0.0	1.0
 Interface	interface.iso	com.acme.idioms.Source	1.0	1.0
 Interface	interface.iso	com.acme.lib.Plugin	1.0	1.0
 Interface	interface.iso	com.acme.spec.Contract	2.0	1.0
@@ -3245,6 +3476,7 @@ Interface	interface.iso	com.acme.tree.Node	3.0	1.0
 Interface	interface.isoa	com.acme.core.Config	2.0	1.0
 Interface	interface.isoa	com.acme.core.I	1.0	1.0
 Interface	interface.isoa	com.acme.core.Shape	3.0	1.0
+Interface	interface.isoa	com.acme.idioms.Event	0.0	1.0
 Interface	interface.isoa	com.acme.idioms.Source	1.0	1.0
 Interface	interface.isoa	com.acme.lib.Plugin	1.0	1.0
 Interface	interface.isoa	com.acme.spec.Contract	2.0	1.0
@@ -3253,6 +3485,7 @@ Interface	interface.isoa	com.acme.tree.Node	3.0	1.0
 Interface	interface.javadoc-field-coverage	com.acme.core.Config	1.0	1.0
 Interface	interface.javadoc-field-coverage	com.acme.core.I	0.0	0.0
 Interface	interface.javadoc-field-coverage	com.acme.core.Shape	0.0	0.0
+Interface	interface.javadoc-field-coverage	com.acme.idioms.Event	0.0	0.0
 Interface	interface.javadoc-field-coverage	com.acme.idioms.Source	0.0	0.0
 Interface	interface.javadoc-field-coverage	com.acme.lib.Plugin	0.0	0.0
 Interface	interface.javadoc-field-coverage	com.acme.spec.Contract	0.0	0.0
@@ -3261,6 +3494,7 @@ Interface	interface.javadoc-field-coverage	com.acme.tree.Node	0.0	1.0
 Interface	interface.javadoc-method-coverage	com.acme.core.Config	0.0	1.0
 Interface	interface.javadoc-method-coverage	com.acme.core.I	0.0	1.0
 Interface	interface.javadoc-method-coverage	com.acme.core.Shape	1.0	3.0
+Interface	interface.javadoc-method-coverage	com.acme.idioms.Event	0.0	0.0
 Interface	interface.javadoc-method-coverage	com.acme.idioms.Source	0.0	1.0
 Interface	interface.javadoc-method-coverage	com.acme.lib.Plugin	0.0	1.0
 Interface	interface.javadoc-method-coverage	com.acme.spec.Contract	0.0	2.0
@@ -3269,6 +3503,7 @@ Interface	interface.javadoc-method-coverage	com.acme.tree.Node	0.0	2.0
 Interface	interface.jloc	com.acme.core.Config	1.0	1.0
 Interface	interface.jloc	com.acme.core.I	0.0	1.0
 Interface	interface.jloc	com.acme.core.Shape	2.0	1.0
+Interface	interface.jloc	com.acme.idioms.Event	0.0	1.0
 Interface	interface.jloc	com.acme.idioms.Source	0.0	1.0
 Interface	interface.jloc	com.acme.lib.Plugin	0.0	1.0
 Interface	interface.jloc	com.acme.spec.Contract	0.0	1.0
@@ -3277,6 +3512,7 @@ Interface	interface.jloc	com.acme.tree.Node	0.0	1.0
 Interface	interface.level-order	com.acme.core.Config	1.0	1.0
 Interface	interface.level-order	com.acme.core.I	1.0	1.0
 Interface	interface.level-order	com.acme.core.Shape	2.0	1.0
+Interface	interface.level-order	com.acme.idioms.Event	1.0	1.0
 Interface	interface.level-order	com.acme.idioms.Source	1.0	1.0
 Interface	interface.level-order	com.acme.lib.Plugin	1.0	1.0
 Interface	interface.level-order	com.acme.spec.Contract	1.0	1.0
@@ -3285,6 +3521,7 @@ Interface	interface.level-order	com.acme.tree.Node	1.0	1.0
 Interface	interface.loc	com.acme.core.Config	6.0	1.0
 Interface	interface.loc	com.acme.core.I	1.0	1.0
 Interface	interface.loc	com.acme.core.Shape	7.0	1.0
+Interface	interface.loc	com.acme.idioms.Event	1.0	1.0
 Interface	interface.loc	com.acme.idioms.Source	1.0	1.0
 Interface	interface.loc	com.acme.lib.Plugin	1.0	1.0
 Interface	interface.loc	com.acme.spec.Contract	1.0	1.0
@@ -3293,6 +3530,7 @@ Interface	interface.loc	com.acme.tree.Node	1.0	1.0
 Interface	interface.ncloc	com.acme.core.Config	4.0	1.0
 Interface	interface.ncloc	com.acme.core.I	1.0	1.0
 Interface	interface.ncloc	com.acme.core.Shape	5.0	1.0
+Interface	interface.ncloc	com.acme.idioms.Event	1.0	1.0
 Interface	interface.ncloc	com.acme.idioms.Source	1.0	1.0
 Interface	interface.ncloc	com.acme.lib.Plugin	1.0	1.0
 Interface	interface.ncloc	com.acme.spec.Contract	1.0	1.0
@@ -3301,6 +3539,7 @@ Interface	interface.ncloc	com.acme.tree.Node	1.0	1.0
 Interface	interface.package-dependencies	com.acme.core.Config	0.0	1.0
 Interface	interface.package-dependencies	com.acme.core.I	0.0	1.0
 Interface	interface.package-dependencies	com.acme.core.Shape	1.0	1.0
+Interface	interface.package-dependencies	com.acme.idioms.Event	0.0	1.0
 Interface	interface.package-dependencies	com.acme.idioms.Source	0.0	1.0
 Interface	interface.package-dependencies	com.acme.lib.Plugin	1.0	1.0
 Interface	interface.package-dependencies	com.acme.spec.Contract	0.0	1.0
@@ -3309,6 +3548,7 @@ Interface	interface.package-dependencies	com.acme.tree.Node	0.0	1.0
 Interface	interface.queries	com.acme.core.Config	1.0	1.0
 Interface	interface.queries	com.acme.core.I	0.0	1.0
 Interface	interface.queries	com.acme.core.Shape	3.0	1.0
+Interface	interface.queries	com.acme.idioms.Event	0.0	1.0
 Interface	interface.queries	com.acme.idioms.Source	1.0	1.0
 Interface	interface.queries	com.acme.lib.Plugin	0.0	1.0
 Interface	interface.queries	com.acme.spec.Contract	1.0	1.0
@@ -3317,17 +3557,20 @@ Interface	interface.queries	com.acme.tree.Node	2.0	1.0
 Interface	interface.subinterfaces	com.acme.core.Config	0.0	1.0
 Interface	interface.subinterfaces	com.acme.core.I	0.0	1.0
 Interface	interface.subinterfaces	com.acme.core.Shape	1.0	1.0
+Interface	interface.subinterfaces	com.acme.idioms.Event	0.0	1.0
 Interface	interface.subinterfaces	com.acme.idioms.Source	0.0	1.0
 Interface	interface.subinterfaces	com.acme.lib.Plugin	0.0	1.0
 Interface	interface.subinterfaces	com.acme.spec.Contract	0.0	1.0
 Interface	interface.subinterfaces	com.acme.sub.Round	0.0	1.0
 Interface	interface.subinterfaces	com.acme.tree.Node	0.0	1.0
 Interface	interface.suspend-functions	com.acme.core.I	0.0	1.0
+Interface	interface.suspend-functions	com.acme.idioms.Event	0.0	1.0
 Interface	interface.suspend-functions	com.acme.idioms.Source	1.0	1.0
 Interface	interface.suspend-functions	com.acme.tree.Node	0.0	1.0
 Interface	interface.todo-comments	com.acme.core.Config	1.0	1.0
 Interface	interface.todo-comments	com.acme.core.I	0.0	1.0
 Interface	interface.todo-comments	com.acme.core.Shape	0.0	1.0
+Interface	interface.todo-comments	com.acme.idioms.Event	0.0	1.0
 Interface	interface.todo-comments	com.acme.idioms.Source	0.0	1.0
 Interface	interface.todo-comments	com.acme.lib.Plugin	0.0	1.0
 Interface	interface.todo-comments	com.acme.spec.Contract	0.0	1.0
@@ -3336,6 +3579,7 @@ Interface	interface.todo-comments	com.acme.tree.Node	0.0	1.0
 Interface	interface.transitive-dependencies	com.acme.core.Config	0.0	1.0
 Interface	interface.transitive-dependencies	com.acme.core.I	0.0	1.0
 Interface	interface.transitive-dependencies	com.acme.core.Shape	1.0	1.0
+Interface	interface.transitive-dependencies	com.acme.idioms.Event	0.0	1.0
 Interface	interface.transitive-dependencies	com.acme.idioms.Source	0.0	1.0
 Interface	interface.transitive-dependencies	com.acme.lib.Plugin	1.0	1.0
 Interface	interface.transitive-dependencies	com.acme.spec.Contract	0.0	1.0
@@ -3344,7 +3588,8 @@ Interface	interface.transitive-dependencies	com.acme.tree.Node	0.0	1.0
 Interface	interface.transitive-dependents	com.acme.core.Config	0.0	1.0
 Interface	interface.transitive-dependents	com.acme.core.I	0.0	1.0
 Interface	interface.transitive-dependents	com.acme.core.Shape	2.0	1.0
-Interface	interface.transitive-dependents	com.acme.idioms.Source	2.0	1.0
+Interface	interface.transitive-dependents	com.acme.idioms.Event	3.0	1.0
+Interface	interface.transitive-dependents	com.acme.idioms.Source	3.0	1.0
 Interface	interface.transitive-dependents	com.acme.lib.Plugin	1.0	1.0
 Interface	interface.transitive-dependents	com.acme.spec.Contract	0.0	1.0
 Interface	interface.transitive-dependents	com.acme.sub.Round	0.0	1.0
@@ -3352,6 +3597,7 @@ Interface	interface.transitive-dependents	com.acme.tree.Node	6.0	1.0
 Interface	interface.true-comment-ratio	com.acme.core.Config	2.0	4.0
 Interface	interface.true-comment-ratio	com.acme.core.I	0.0	1.0
 Interface	interface.true-comment-ratio	com.acme.core.Shape	2.0	5.0
+Interface	interface.true-comment-ratio	com.acme.idioms.Event	0.0	1.0
 Interface	interface.true-comment-ratio	com.acme.idioms.Source	0.0	1.0
 Interface	interface.true-comment-ratio	com.acme.lib.Plugin	0.0	1.0
 Interface	interface.true-comment-ratio	com.acme.spec.Contract	0.0	1.0
@@ -3360,11 +3606,13 @@ Interface	interface.true-comment-ratio	com.acme.tree.Node	0.0	1.0
 Interface	interface.type-parameters	com.acme.core.Config	1.0	1.0
 Interface	interface.type-parameters	com.acme.core.I	0.0	1.0
 Interface	interface.type-parameters	com.acme.core.Shape	0.0	1.0
+Interface	interface.type-parameters	com.acme.idioms.Event	0.0	1.0
 Interface	interface.type-parameters	com.acme.idioms.Source	0.0	1.0
 Interface	interface.type-parameters	com.acme.lib.Plugin	0.0	1.0
 Interface	interface.type-parameters	com.acme.spec.Contract	0.0	1.0
 Interface	interface.type-parameters	com.acme.sub.Round	0.0	1.0
 Interface	interface.type-parameters	com.acme.tree.Node	0.0	1.0
+Interface	interface.when-over-type	com.acme.idioms.Event	1.0	1.0
 Method	method.assert-statements	Main.main(String[])	0.0	1.0
 Method	method.assert-statements	a.X.use(Y)	0.0	1.0
 Method	method.assert-statements	a.b.Y.back(X)	0.0	1.0
@@ -3405,10 +3653,14 @@ Method	method.assert-statements	com.acme.doc.Documented.twice(Int)	1.0	1.0
 Method	method.assert-statements	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
 Method	method.assert-statements	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	0.0	1.0
 Method	method.assert-statements	com.acme.doc.DocumentedTest.doubles()	0.0	1.0
+Method	method.assert-statements	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	0.0	1.0
+Method	method.assert-statements	com.acme.idioms.DesignKt.describe(Event)	0.0	1.0
+Method	method.assert-statements	com.acme.idioms.DesignKt.nested(Reader)	0.0	1.0
 Method	method.assert-statements	com.acme.idioms.IdiomsKt.Reader.size()	0.0	1.0
 Method	method.assert-statements	com.acme.idioms.IdiomsKt.Source?.name()	0.0	1.0
 Method	method.assert-statements	com.acme.idioms.Reader.<init>(Source?)	0.0	1.0
 Method	method.assert-statements	com.acme.idioms.Reader.first()	0.0	1.0
+Method	method.assert-statements	com.acme.idioms.Stop.<init>(Int)	0.0	1.0
 Method	method.assert-statements	com.acme.lib.Util.Util()	0.0	1.0
 Method	method.assert-statements	com.acme.lib.Util.clamp(double, double, double)	0.0	1.0
 Method	method.assert-statements	com.acme.lib.Util.register(Plugin)	0.0	1.0
@@ -3459,10 +3711,14 @@ Method	method.async-without-await	com.acme.doc.Documented.twice(Int)	0.0	1.0
 Method	method.async-without-await	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
 Method	method.async-without-await	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	0.0	1.0
 Method	method.async-without-await	com.acme.doc.DocumentedTest.doubles()	0.0	1.0
+Method	method.async-without-await	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	0.0	1.0
+Method	method.async-without-await	com.acme.idioms.DesignKt.describe(Event)	0.0	1.0
+Method	method.async-without-await	com.acme.idioms.DesignKt.nested(Reader)	0.0	1.0
 Method	method.async-without-await	com.acme.idioms.IdiomsKt.Reader.size()	0.0	1.0
 Method	method.async-without-await	com.acme.idioms.IdiomsKt.Source?.name()	0.0	1.0
 Method	method.async-without-await	com.acme.idioms.Reader.<init>(Source?)	0.0	1.0
 Method	method.async-without-await	com.acme.idioms.Reader.first()	0.0	1.0
+Method	method.async-without-await	com.acme.idioms.Stop.<init>(Int)	0.0	1.0
 Method	method.async-without-await	com.acme.smells.Guard.<init>(Int)	0.0	1.0
 Method	method.async-without-await	com.acme.smells.Guard.Companion.<init>()	0.0	1.0
 Method	method.async-without-await	com.acme.smells.Guard.accept(Any)	0.0	1.0
@@ -3528,10 +3784,14 @@ Method	method.atfd	com.acme.doc.Documented.twice(Int)	0.0	1.0
 Method	method.atfd	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
 Method	method.atfd	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	0.0	1.0
 Method	method.atfd	com.acme.doc.DocumentedTest.doubles()	0.0	1.0
+Method	method.atfd	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	0.0	1.0
+Method	method.atfd	com.acme.idioms.DesignKt.describe(Event)	1.0	1.0
+Method	method.atfd	com.acme.idioms.DesignKt.nested(Reader)	1.0	1.0
 Method	method.atfd	com.acme.idioms.IdiomsKt.Reader.size()	0.0	1.0
 Method	method.atfd	com.acme.idioms.IdiomsKt.Source?.name()	0.0	1.0
 Method	method.atfd	com.acme.idioms.Reader.<init>(Source?)	0.0	1.0
 Method	method.atfd	com.acme.idioms.Reader.first()	0.0	1.0
+Method	method.atfd	com.acme.idioms.Stop.<init>(Int)	0.0	1.0
 Method	method.atfd	com.acme.lib.Util.Util()	0.0	1.0
 Method	method.atfd	com.acme.lib.Util.clamp(double, double, double)	0.0	1.0
 Method	method.atfd	com.acme.lib.Util.register(Plugin)	0.0	1.0
@@ -3606,10 +3866,14 @@ Method	method.branch-statements	com.acme.doc.Documented.twice(Int)	0.0	1.0
 Method	method.branch-statements	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
 Method	method.branch-statements	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	0.0	1.0
 Method	method.branch-statements	com.acme.doc.DocumentedTest.doubles()	0.0	1.0
+Method	method.branch-statements	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	0.0	1.0
+Method	method.branch-statements	com.acme.idioms.DesignKt.describe(Event)	0.0	1.0
+Method	method.branch-statements	com.acme.idioms.DesignKt.nested(Reader)	0.0	1.0
 Method	method.branch-statements	com.acme.idioms.IdiomsKt.Reader.size()	0.0	1.0
 Method	method.branch-statements	com.acme.idioms.IdiomsKt.Source?.name()	0.0	1.0
 Method	method.branch-statements	com.acme.idioms.Reader.<init>(Source?)	0.0	1.0
 Method	method.branch-statements	com.acme.idioms.Reader.first()	0.0	1.0
+Method	method.branch-statements	com.acme.idioms.Stop.<init>(Int)	0.0	1.0
 Method	method.branch-statements	com.acme.lib.Util.Util()	0.0	1.0
 Method	method.branch-statements	com.acme.lib.Util.clamp(double, double, double)	0.0	1.0
 Method	method.branch-statements	com.acme.lib.Util.register(Plugin)	0.0	1.0
@@ -3684,10 +3948,14 @@ Method	method.cc	com.acme.doc.Documented.twice(Int)	2.0	1.0
 Method	method.cc	com.acme.doc.DocumentedKt.documentedTop()	1.0	1.0
 Method	method.cc	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	1.0	1.0
 Method	method.cc	com.acme.doc.DocumentedTest.doubles()	1.0	1.0
+Method	method.cc	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	1.0	1.0
+Method	method.cc	com.acme.idioms.DesignKt.describe(Event)	2.0	1.0
+Method	method.cc	com.acme.idioms.DesignKt.nested(Reader)	2.0	1.0
 Method	method.cc	com.acme.idioms.IdiomsKt.Reader.size()	1.0	1.0
 Method	method.cc	com.acme.idioms.IdiomsKt.Source?.name()	1.0	1.0
 Method	method.cc	com.acme.idioms.Reader.<init>(Source?)	1.0	1.0
 Method	method.cc	com.acme.idioms.Reader.first()	2.0	1.0
+Method	method.cc	com.acme.idioms.Stop.<init>(Int)	1.0	1.0
 Method	method.cc	com.acme.lib.Util.Util()	1.0	1.0
 Method	method.cc	com.acme.lib.Util.clamp(double, double, double)	1.0	1.0
 Method	method.cc	com.acme.lib.Util.register(Plugin)	1.0	1.0
@@ -3772,10 +4040,14 @@ Method	method.cint	com.acme.doc.Documented.twice(Int)	0.0	1.0
 Method	method.cint	com.acme.doc.DocumentedKt.documentedTop()	1.0	1.0
 Method	method.cint	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	0.0	1.0
 Method	method.cint	com.acme.doc.DocumentedTest.doubles()	0.0	1.0
+Method	method.cint	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	0.0	1.0
+Method	method.cint	com.acme.idioms.DesignKt.describe(Event)	0.0	1.0
+Method	method.cint	com.acme.idioms.DesignKt.nested(Reader)	0.0	1.0
 Method	method.cint	com.acme.idioms.IdiomsKt.Reader.size()	0.0	1.0
 Method	method.cint	com.acme.idioms.IdiomsKt.Source?.name()	0.0	1.0
 Method	method.cint	com.acme.idioms.Reader.<init>(Source?)	0.0	1.0
 Method	method.cint	com.acme.idioms.Reader.first()	1.0	1.0
+Method	method.cint	com.acme.idioms.Stop.<init>(Int)	0.0	1.0
 Method	method.cint	com.acme.lib.Util.Util()	0.0	1.0
 Method	method.cint	com.acme.lib.Util.clamp(double, double, double)	0.0	1.0
 Method	method.cint	com.acme.lib.Util.register(Plugin)	0.0	1.0
@@ -3859,11 +4131,15 @@ Method	method.cloc	com.acme.doc.Documented.twice(Int)	1.0	1.0
 Method	method.cloc	com.acme.doc.DocumentedKt.documentedTop()	1.0	1.0
 Method	method.cloc	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	0.0	1.0
 Method	method.cloc	com.acme.doc.DocumentedTest.doubles()	0.0	1.0
+Method	method.cloc	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	0.0	1.0
+Method	method.cloc	com.acme.idioms.DesignKt.describe(Event)	0.0	1.0
+Method	method.cloc	com.acme.idioms.DesignKt.nested(Reader)	0.0	1.0
 Method	method.cloc	com.acme.idioms.IdiomsKt.Reader.size()	0.0	1.0
 Method	method.cloc	com.acme.idioms.IdiomsKt.Source?.name()	0.0	1.0
 Method	method.cloc	com.acme.idioms.Reader.<init>(Source?)	0.0	1.0
 Method	method.cloc	com.acme.idioms.Reader.first()	0.0	1.0
 Method	method.cloc	com.acme.idioms.Source.read()	0.0	1.0
+Method	method.cloc	com.acme.idioms.Stop.<init>(Int)	0.0	1.0
 Method	method.cloc	com.acme.lib.Plugin.start(Util)	0.0	1.0
 Method	method.cloc	com.acme.lib.Util.Util()	0.0	1.0
 Method	method.cloc	com.acme.lib.Util.clamp(double, double, double)	0.0	1.0
@@ -3945,10 +4221,14 @@ Method	method.cognitive-complexity	com.acme.doc.Documented.twice(Int)	2.0	1.0
 Method	method.cognitive-complexity	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
 Method	method.cognitive-complexity	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	0.0	1.0
 Method	method.cognitive-complexity	com.acme.doc.DocumentedTest.doubles()	0.0	1.0
+Method	method.cognitive-complexity	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	0.0	1.0
+Method	method.cognitive-complexity	com.acme.idioms.DesignKt.describe(Event)	1.0	1.0
+Method	method.cognitive-complexity	com.acme.idioms.DesignKt.nested(Reader)	4.0	1.0
 Method	method.cognitive-complexity	com.acme.idioms.IdiomsKt.Reader.size()	0.0	1.0
 Method	method.cognitive-complexity	com.acme.idioms.IdiomsKt.Source?.name()	0.0	1.0
 Method	method.cognitive-complexity	com.acme.idioms.Reader.<init>(Source?)	0.0	1.0
 Method	method.cognitive-complexity	com.acme.idioms.Reader.first()	0.0	1.0
+Method	method.cognitive-complexity	com.acme.idioms.Stop.<init>(Int)	0.0	1.0
 Method	method.cognitive-complexity	com.acme.lib.Util.Util()	0.0	1.0
 Method	method.cognitive-complexity	com.acme.lib.Util.clamp(double, double, double)	0.0	1.0
 Method	method.cognitive-complexity	com.acme.lib.Util.register(Plugin)	0.0	1.0
@@ -4032,11 +4312,15 @@ Method	method.comment-ratio	com.acme.doc.Documented.twice(Int)	1.0	3.0
 Method	method.comment-ratio	com.acme.doc.DocumentedKt.documentedTop()	1.0	2.0
 Method	method.comment-ratio	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	0.0	1.0
 Method	method.comment-ratio	com.acme.doc.DocumentedTest.doubles()	0.0	1.0
+Method	method.comment-ratio	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	0.0	1.0
+Method	method.comment-ratio	com.acme.idioms.DesignKt.describe(Event)	0.0	1.0
+Method	method.comment-ratio	com.acme.idioms.DesignKt.nested(Reader)	0.0	1.0
 Method	method.comment-ratio	com.acme.idioms.IdiomsKt.Reader.size()	0.0	1.0
 Method	method.comment-ratio	com.acme.idioms.IdiomsKt.Source?.name()	0.0	1.0
 Method	method.comment-ratio	com.acme.idioms.Reader.<init>(Source?)	0.0	1.0
 Method	method.comment-ratio	com.acme.idioms.Reader.first()	0.0	1.0
 Method	method.comment-ratio	com.acme.idioms.Source.read()	0.0	1.0
+Method	method.comment-ratio	com.acme.idioms.Stop.<init>(Int)	0.0	1.0
 Method	method.comment-ratio	com.acme.lib.Plugin.start(Util)	0.0	1.0
 Method	method.comment-ratio	com.acme.lib.Util.Util()	0.0	1.0
 Method	method.comment-ratio	com.acme.lib.Util.clamp(double, double, double)	0.0	1.0
@@ -4118,10 +4402,14 @@ Method	method.conditional-nesting-depth	com.acme.doc.Documented.twice(Int)	1.0	1
 Method	method.conditional-nesting-depth	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
 Method	method.conditional-nesting-depth	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	0.0	1.0
 Method	method.conditional-nesting-depth	com.acme.doc.DocumentedTest.doubles()	0.0	1.0
+Method	method.conditional-nesting-depth	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	0.0	1.0
+Method	method.conditional-nesting-depth	com.acme.idioms.DesignKt.describe(Event)	0.0	1.0
+Method	method.conditional-nesting-depth	com.acme.idioms.DesignKt.nested(Reader)	1.0	1.0
 Method	method.conditional-nesting-depth	com.acme.idioms.IdiomsKt.Reader.size()	0.0	1.0
 Method	method.conditional-nesting-depth	com.acme.idioms.IdiomsKt.Source?.name()	0.0	1.0
 Method	method.conditional-nesting-depth	com.acme.idioms.Reader.<init>(Source?)	0.0	1.0
 Method	method.conditional-nesting-depth	com.acme.idioms.Reader.first()	0.0	1.0
+Method	method.conditional-nesting-depth	com.acme.idioms.Stop.<init>(Int)	0.0	1.0
 Method	method.conditional-nesting-depth	com.acme.lib.Util.Util()	0.0	1.0
 Method	method.conditional-nesting-depth	com.acme.lib.Util.clamp(double, double, double)	0.0	1.0
 Method	method.conditional-nesting-depth	com.acme.lib.Util.register(Plugin)	0.0	1.0
@@ -4196,10 +4484,14 @@ Method	method.control-density	com.acme.doc.Documented.twice(Int)	1.0	5.0
 Method	method.control-density	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
 Method	method.control-density	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	0.0	1.0
 Method	method.control-density	com.acme.doc.DocumentedTest.doubles()	0.0	1.0
+Method	method.control-density	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	0.0	1.0
+Method	method.control-density	com.acme.idioms.DesignKt.describe(Event)	3.0	6.0
+Method	method.control-density	com.acme.idioms.DesignKt.nested(Reader)	1.0	5.0
 Method	method.control-density	com.acme.idioms.IdiomsKt.Reader.size()	0.0	1.0
 Method	method.control-density	com.acme.idioms.IdiomsKt.Source?.name()	0.0	1.0
 Method	method.control-density	com.acme.idioms.Reader.<init>(Source?)	0.0	1.0
 Method	method.control-density	com.acme.idioms.Reader.first()	0.0	1.0
+Method	method.control-density	com.acme.idioms.Stop.<init>(Int)	0.0	1.0
 Method	method.control-density	com.acme.lib.Util.Util()	0.0	1.0
 Method	method.control-density	com.acme.lib.Util.clamp(double, double, double)	0.0	1.0
 Method	method.control-density	com.acme.lib.Util.register(Plugin)	0.0	1.0
@@ -4274,10 +4566,14 @@ Method	method.control-statements	com.acme.doc.Documented.twice(Int)	1.0	1.0
 Method	method.control-statements	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
 Method	method.control-statements	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	0.0	1.0
 Method	method.control-statements	com.acme.doc.DocumentedTest.doubles()	0.0	1.0
+Method	method.control-statements	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	0.0	1.0
+Method	method.control-statements	com.acme.idioms.DesignKt.describe(Event)	3.0	1.0
+Method	method.control-statements	com.acme.idioms.DesignKt.nested(Reader)	1.0	1.0
 Method	method.control-statements	com.acme.idioms.IdiomsKt.Reader.size()	0.0	1.0
 Method	method.control-statements	com.acme.idioms.IdiomsKt.Source?.name()	0.0	1.0
 Method	method.control-statements	com.acme.idioms.Reader.<init>(Source?)	0.0	1.0
 Method	method.control-statements	com.acme.idioms.Reader.first()	0.0	1.0
+Method	method.control-statements	com.acme.idioms.Stop.<init>(Int)	0.0	1.0
 Method	method.control-statements	com.acme.lib.Util.Util()	0.0	1.0
 Method	method.control-statements	com.acme.lib.Util.clamp(double, double, double)	0.0	1.0
 Method	method.control-statements	com.acme.lib.Util.register(Plugin)	0.0	1.0
@@ -4328,10 +4624,14 @@ Method	method.elvis-operators	com.acme.doc.Documented.twice(Int)	0.0	1.0
 Method	method.elvis-operators	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
 Method	method.elvis-operators	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	0.0	1.0
 Method	method.elvis-operators	com.acme.doc.DocumentedTest.doubles()	0.0	1.0
+Method	method.elvis-operators	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	0.0	1.0
+Method	method.elvis-operators	com.acme.idioms.DesignKt.describe(Event)	0.0	1.0
+Method	method.elvis-operators	com.acme.idioms.DesignKt.nested(Reader)	0.0	1.0
 Method	method.elvis-operators	com.acme.idioms.IdiomsKt.Reader.size()	0.0	1.0
 Method	method.elvis-operators	com.acme.idioms.IdiomsKt.Source?.name()	0.0	1.0
 Method	method.elvis-operators	com.acme.idioms.Reader.<init>(Source?)	0.0	1.0
 Method	method.elvis-operators	com.acme.idioms.Reader.first()	1.0	1.0
+Method	method.elvis-operators	com.acme.idioms.Stop.<init>(Int)	0.0	1.0
 Method	method.elvis-operators	com.acme.smells.Guard.<init>(Int)	0.0	1.0
 Method	method.elvis-operators	com.acme.smells.Guard.Companion.<init>()	0.0	1.0
 Method	method.elvis-operators	com.acme.smells.Guard.accept(Any)	0.0	1.0
@@ -4397,10 +4697,14 @@ Method	method.empty-catches	com.acme.doc.Documented.twice(Int)	0.0	1.0
 Method	method.empty-catches	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
 Method	method.empty-catches	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	0.0	1.0
 Method	method.empty-catches	com.acme.doc.DocumentedTest.doubles()	0.0	1.0
+Method	method.empty-catches	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	0.0	1.0
+Method	method.empty-catches	com.acme.idioms.DesignKt.describe(Event)	0.0	1.0
+Method	method.empty-catches	com.acme.idioms.DesignKt.nested(Reader)	0.0	1.0
 Method	method.empty-catches	com.acme.idioms.IdiomsKt.Reader.size()	0.0	1.0
 Method	method.empty-catches	com.acme.idioms.IdiomsKt.Source?.name()	0.0	1.0
 Method	method.empty-catches	com.acme.idioms.Reader.<init>(Source?)	0.0	1.0
 Method	method.empty-catches	com.acme.idioms.Reader.first()	0.0	1.0
+Method	method.empty-catches	com.acme.idioms.Stop.<init>(Int)	0.0	1.0
 Method	method.empty-catches	com.acme.lib.Util.Util()	0.0	1.0
 Method	method.empty-catches	com.acme.lib.Util.clamp(double, double, double)	0.0	1.0
 Method	method.empty-catches	com.acme.lib.Util.register(Plugin)	0.0	1.0
@@ -4475,10 +4779,14 @@ Method	method.ev	com.acme.doc.Documented.twice(Int)	2.0	1.0
 Method	method.ev	com.acme.doc.DocumentedKt.documentedTop()	1.0	1.0
 Method	method.ev	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	1.0	1.0
 Method	method.ev	com.acme.doc.DocumentedTest.doubles()	1.0	1.0
+Method	method.ev	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	1.0	1.0
+Method	method.ev	com.acme.idioms.DesignKt.describe(Event)	1.0	1.0
+Method	method.ev	com.acme.idioms.DesignKt.nested(Reader)	1.0	1.0
 Method	method.ev	com.acme.idioms.IdiomsKt.Reader.size()	1.0	1.0
 Method	method.ev	com.acme.idioms.IdiomsKt.Source?.name()	1.0	1.0
 Method	method.ev	com.acme.idioms.Reader.<init>(Source?)	1.0	1.0
 Method	method.ev	com.acme.idioms.Reader.first()	1.0	1.0
+Method	method.ev	com.acme.idioms.Stop.<init>(Int)	1.0	1.0
 Method	method.ev	com.acme.lib.Util.Util()	1.0	1.0
 Method	method.ev	com.acme.lib.Util.clamp(double, double, double)	1.0	1.0
 Method	method.ev	com.acme.lib.Util.register(Plugin)	1.0	1.0
@@ -4553,10 +4861,14 @@ Method	method.exceptions-caught	com.acme.doc.Documented.twice(Int)	0.0	1.0
 Method	method.exceptions-caught	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
 Method	method.exceptions-caught	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	0.0	1.0
 Method	method.exceptions-caught	com.acme.doc.DocumentedTest.doubles()	0.0	1.0
+Method	method.exceptions-caught	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	0.0	1.0
+Method	method.exceptions-caught	com.acme.idioms.DesignKt.describe(Event)	0.0	1.0
+Method	method.exceptions-caught	com.acme.idioms.DesignKt.nested(Reader)	0.0	1.0
 Method	method.exceptions-caught	com.acme.idioms.IdiomsKt.Reader.size()	0.0	1.0
 Method	method.exceptions-caught	com.acme.idioms.IdiomsKt.Source?.name()	0.0	1.0
 Method	method.exceptions-caught	com.acme.idioms.Reader.<init>(Source?)	0.0	1.0
 Method	method.exceptions-caught	com.acme.idioms.Reader.first()	0.0	1.0
+Method	method.exceptions-caught	com.acme.idioms.Stop.<init>(Int)	0.0	1.0
 Method	method.exceptions-caught	com.acme.lib.Util.Util()	0.0	1.0
 Method	method.exceptions-caught	com.acme.lib.Util.clamp(double, double, double)	0.0	1.0
 Method	method.exceptions-caught	com.acme.lib.Util.register(Plugin)	0.0	1.0
@@ -4640,11 +4952,15 @@ Method	method.exceptions-thrown	com.acme.doc.Documented.twice(Int)	1.0	1.0
 Method	method.exceptions-thrown	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
 Method	method.exceptions-thrown	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	0.0	1.0
 Method	method.exceptions-thrown	com.acme.doc.DocumentedTest.doubles()	0.0	1.0
+Method	method.exceptions-thrown	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	0.0	1.0
+Method	method.exceptions-thrown	com.acme.idioms.DesignKt.describe(Event)	0.0	1.0
+Method	method.exceptions-thrown	com.acme.idioms.DesignKt.nested(Reader)	0.0	1.0
 Method	method.exceptions-thrown	com.acme.idioms.IdiomsKt.Reader.size()	0.0	1.0
 Method	method.exceptions-thrown	com.acme.idioms.IdiomsKt.Source?.name()	0.0	1.0
 Method	method.exceptions-thrown	com.acme.idioms.Reader.<init>(Source?)	0.0	1.0
 Method	method.exceptions-thrown	com.acme.idioms.Reader.first()	0.0	1.0
 Method	method.exceptions-thrown	com.acme.idioms.Source.read()	0.0	1.0
+Method	method.exceptions-thrown	com.acme.idioms.Stop.<init>(Int)	0.0	1.0
 Method	method.exceptions-thrown	com.acme.lib.Plugin.start(Util)	0.0	1.0
 Method	method.exceptions-thrown	com.acme.lib.Util.Util()	0.0	1.0
 Method	method.exceptions-thrown	com.acme.lib.Util.clamp(double, double, double)	0.0	1.0
@@ -4726,10 +5042,14 @@ Method	method.executable-statements	com.acme.doc.Documented.twice(Int)	4.0	1.0
 Method	method.executable-statements	com.acme.doc.DocumentedKt.documentedTop()	1.0	1.0
 Method	method.executable-statements	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	0.0	1.0
 Method	method.executable-statements	com.acme.doc.DocumentedTest.doubles()	1.0	1.0
+Method	method.executable-statements	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	1.0	1.0
+Method	method.executable-statements	com.acme.idioms.DesignKt.describe(Event)	3.0	1.0
+Method	method.executable-statements	com.acme.idioms.DesignKt.nested(Reader)	4.0	1.0
 Method	method.executable-statements	com.acme.idioms.IdiomsKt.Reader.size()	1.0	1.0
 Method	method.executable-statements	com.acme.idioms.IdiomsKt.Source?.name()	1.0	1.0
 Method	method.executable-statements	com.acme.idioms.Reader.<init>(Source?)	0.0	1.0
 Method	method.executable-statements	com.acme.idioms.Reader.first()	1.0	1.0
+Method	method.executable-statements	com.acme.idioms.Stop.<init>(Int)	0.0	1.0
 Method	method.executable-statements	com.acme.lib.Util.Util()	0.0	1.0
 Method	method.executable-statements	com.acme.lib.Util.clamp(double, double, double)	1.0	1.0
 Method	method.executable-statements	com.acme.lib.Util.register(Plugin)	0.0	1.0
@@ -4804,10 +5124,14 @@ Method	method.expressions	com.acme.doc.Documented.twice(Int)	12.0	1.0
 Method	method.expressions	com.acme.doc.DocumentedKt.documentedTop()	5.0	1.0
 Method	method.expressions	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	0.0	1.0
 Method	method.expressions	com.acme.doc.DocumentedTest.doubles()	3.0	1.0
+Method	method.expressions	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	2.0	1.0
+Method	method.expressions	com.acme.idioms.DesignKt.describe(Event)	6.0	1.0
+Method	method.expressions	com.acme.idioms.DesignKt.nested(Reader)	13.0	1.0
 Method	method.expressions	com.acme.idioms.IdiomsKt.Reader.size()	1.0	1.0
 Method	method.expressions	com.acme.idioms.IdiomsKt.Source?.name()	1.0	1.0
 Method	method.expressions	com.acme.idioms.Reader.<init>(Source?)	0.0	1.0
 Method	method.expressions	com.acme.idioms.Reader.first()	6.0	1.0
+Method	method.expressions	com.acme.idioms.Stop.<init>(Int)	0.0	1.0
 Method	method.expressions	com.acme.lib.Util.Util()	0.0	1.0
 Method	method.expressions	com.acme.lib.Util.clamp(double, double, double)	5.0	1.0
 Method	method.expressions	com.acme.lib.Util.register(Plugin)	0.0	1.0
@@ -4882,10 +5206,14 @@ Method	method.fdp	com.acme.doc.Documented.twice(Int)	0.0	1.0
 Method	method.fdp	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
 Method	method.fdp	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	0.0	1.0
 Method	method.fdp	com.acme.doc.DocumentedTest.doubles()	0.0	1.0
+Method	method.fdp	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	0.0	1.0
+Method	method.fdp	com.acme.idioms.DesignKt.describe(Event)	1.0	1.0
+Method	method.fdp	com.acme.idioms.DesignKt.nested(Reader)	1.0	1.0
 Method	method.fdp	com.acme.idioms.IdiomsKt.Reader.size()	0.0	1.0
 Method	method.fdp	com.acme.idioms.IdiomsKt.Source?.name()	0.0	1.0
 Method	method.fdp	com.acme.idioms.Reader.<init>(Source?)	0.0	1.0
 Method	method.fdp	com.acme.idioms.Reader.first()	0.0	1.0
+Method	method.fdp	com.acme.idioms.Stop.<init>(Int)	0.0	1.0
 Method	method.fdp	com.acme.lib.Util.Util()	0.0	1.0
 Method	method.fdp	com.acme.lib.Util.clamp(double, double, double)	0.0	1.0
 Method	method.fdp	com.acme.lib.Util.register(Plugin)	0.0	1.0
@@ -4936,10 +5264,14 @@ Method	method.global-scope-uses	com.acme.doc.Documented.twice(Int)	0.0	1.0
 Method	method.global-scope-uses	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
 Method	method.global-scope-uses	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	0.0	1.0
 Method	method.global-scope-uses	com.acme.doc.DocumentedTest.doubles()	0.0	1.0
+Method	method.global-scope-uses	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	0.0	1.0
+Method	method.global-scope-uses	com.acme.idioms.DesignKt.describe(Event)	0.0	1.0
+Method	method.global-scope-uses	com.acme.idioms.DesignKt.nested(Reader)	0.0	1.0
 Method	method.global-scope-uses	com.acme.idioms.IdiomsKt.Reader.size()	0.0	1.0
 Method	method.global-scope-uses	com.acme.idioms.IdiomsKt.Source?.name()	0.0	1.0
 Method	method.global-scope-uses	com.acme.idioms.Reader.<init>(Source?)	0.0	1.0
 Method	method.global-scope-uses	com.acme.idioms.Reader.first()	0.0	1.0
+Method	method.global-scope-uses	com.acme.idioms.Stop.<init>(Int)	0.0	1.0
 Method	method.global-scope-uses	com.acme.smells.Guard.<init>(Int)	0.0	1.0
 Method	method.global-scope-uses	com.acme.smells.Guard.Companion.<init>()	0.0	1.0
 Method	method.global-scope-uses	com.acme.smells.Guard.accept(Any)	0.0	1.0
@@ -5005,10 +5337,14 @@ Method	method.halstead-bugs	com.acme.doc.Documented.twice(Int)	0.015680629605321
 Method	method.halstead-bugs	com.acme.doc.DocumentedKt.documentedTop()	0.0038532659414573967	1.0
 Method	method.halstead-bugs	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	0.0	1.0
 Method	method.halstead-bugs	com.acme.doc.DocumentedTest.doubles()	0.0013333333333333333	1.0
+Method	method.halstead-bugs	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	0.0	1.0
+Method	method.halstead-bugs	com.acme.idioms.DesignKt.describe(Event)	0.0038532659414573967	1.0
+Method	method.halstead-bugs	com.acme.idioms.DesignKt.nested(Reader)	0.008979349893105186	1.0
 Method	method.halstead-bugs	com.acme.idioms.IdiomsKt.Reader.size()	9.425525573729414E-4	1.0
 Method	method.halstead-bugs	com.acme.idioms.IdiomsKt.Source?.name()	9.425525573729414E-4	1.0
 Method	method.halstead-bugs	com.acme.idioms.Reader.<init>(Source?)	0.0	1.0
 Method	method.halstead-bugs	com.acme.idioms.Reader.first()	0.007940556250510789	1.0
+Method	method.halstead-bugs	com.acme.idioms.Stop.<init>(Int)	0.0	1.0
 Method	method.halstead-bugs	com.acme.lib.Util.Util()	0.0	1.0
 Method	method.halstead-bugs	com.acme.lib.Util.clamp(double, double, double)	0.007842353307870628	1.0
 Method	method.halstead-bugs	com.acme.lib.Util.register(Plugin)	0.0	1.0
@@ -5083,10 +5419,14 @@ Method	method.halstead-difficulty	com.acme.doc.Documented.twice(Int)	6.0	1.0
 Method	method.halstead-difficulty	com.acme.doc.DocumentedKt.documentedTop()	2.0	1.0
 Method	method.halstead-difficulty	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	0.0	1.0
 Method	method.halstead-difficulty	com.acme.doc.DocumentedTest.doubles()	1.0	1.0
+Method	method.halstead-difficulty	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	0.0	1.0
+Method	method.halstead-difficulty	com.acme.idioms.DesignKt.describe(Event)	2.0	1.0
+Method	method.halstead-difficulty	com.acme.idioms.DesignKt.nested(Reader)	3.0	1.0
 Method	method.halstead-difficulty	com.acme.idioms.IdiomsKt.Reader.size()	1.0	1.0
 Method	method.halstead-difficulty	com.acme.idioms.IdiomsKt.Source?.name()	1.0	1.0
 Method	method.halstead-difficulty	com.acme.idioms.Reader.<init>(Source?)	0.0	1.0
 Method	method.halstead-difficulty	com.acme.idioms.Reader.first()	3.5	1.0
+Method	method.halstead-difficulty	com.acme.idioms.Stop.<init>(Int)	0.0	1.0
 Method	method.halstead-difficulty	com.acme.lib.Util.Util()	0.0	1.0
 Method	method.halstead-difficulty	com.acme.lib.Util.clamp(double, double, double)	3.0	1.0
 Method	method.halstead-difficulty	com.acme.lib.Util.register(Plugin)	0.0	1.0
@@ -5161,10 +5501,14 @@ Method	method.halstead-effort	com.acme.doc.Documented.twice(Int)	322.64662506490
 Method	method.halstead-effort	com.acme.doc.DocumentedKt.documentedTop()	39.302968908806456	1.0
 Method	method.halstead-effort	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	0.0	1.0
 Method	method.halstead-effort	com.acme.doc.DocumentedTest.doubles()	8.0	1.0
+Method	method.halstead-effort	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	0.0	1.0
+Method	method.halstead-effort	com.acme.idioms.DesignKt.describe(Event)	39.302968908806456	1.0
+Method	method.halstead-effort	com.acme.idioms.DesignKt.nested(Reader)	139.8135375281251	1.0
 Method	method.halstead-effort	com.acme.idioms.IdiomsKt.Reader.size()	4.754887502163468	1.0
 Method	method.halstead-effort	com.acme.idioms.IdiomsKt.Source?.name()	4.754887502163468	1.0
 Method	method.halstead-effort	com.acme.idioms.Reader.<init>(Source?)	0.0	1.0
 Method	method.halstead-effort	com.acme.idioms.Reader.first()	116.26748332105771	1.0
+Method	method.halstead-effort	com.acme.idioms.Stop.<init>(Int)	0.0	1.0
 Method	method.halstead-effort	com.acme.lib.Util.Util()	0.0	1.0
 Method	method.halstead-effort	com.acme.lib.Util.clamp(double, double, double)	114.11730005192325	1.0
 Method	method.halstead-effort	com.acme.lib.Util.register(Plugin)	0.0	1.0
@@ -5239,10 +5583,14 @@ Method	method.halstead-length	com.acme.doc.Documented.twice(Int)	15.0	1.0
 Method	method.halstead-length	com.acme.doc.DocumentedKt.documentedTop()	7.0	1.0
 Method	method.halstead-length	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	1.0	1.0
 Method	method.halstead-length	com.acme.doc.DocumentedTest.doubles()	4.0	1.0
+Method	method.halstead-length	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	3.0	1.0
+Method	method.halstead-length	com.acme.idioms.DesignKt.describe(Event)	7.0	1.0
+Method	method.halstead-length	com.acme.idioms.DesignKt.nested(Reader)	13.0	1.0
 Method	method.halstead-length	com.acme.idioms.IdiomsKt.Reader.size()	3.0	1.0
 Method	method.halstead-length	com.acme.idioms.IdiomsKt.Source?.name()	3.0	1.0
 Method	method.halstead-length	com.acme.idioms.Reader.<init>(Source?)	1.0	1.0
 Method	method.halstead-length	com.acme.idioms.Reader.first()	10.0	1.0
+Method	method.halstead-length	com.acme.idioms.Stop.<init>(Int)	1.0	1.0
 Method	method.halstead-length	com.acme.lib.Util.Util()	1.0	1.0
 Method	method.halstead-length	com.acme.lib.Util.clamp(double, double, double)	12.0	1.0
 Method	method.halstead-length	com.acme.lib.Util.register(Plugin)	3.0	1.0
@@ -5317,10 +5665,14 @@ Method	method.halstead-vocabulary	com.acme.doc.Documented.twice(Int)	12.0	1.0
 Method	method.halstead-vocabulary	com.acme.doc.DocumentedKt.documentedTop()	7.0	1.0
 Method	method.halstead-vocabulary	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	1.0	1.0
 Method	method.halstead-vocabulary	com.acme.doc.DocumentedTest.doubles()	4.0	1.0
+Method	method.halstead-vocabulary	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	3.0	1.0
+Method	method.halstead-vocabulary	com.acme.idioms.DesignKt.describe(Event)	7.0	1.0
+Method	method.halstead-vocabulary	com.acme.idioms.DesignKt.nested(Reader)	12.0	1.0
 Method	method.halstead-vocabulary	com.acme.idioms.IdiomsKt.Reader.size()	3.0	1.0
 Method	method.halstead-vocabulary	com.acme.idioms.IdiomsKt.Source?.name()	3.0	1.0
 Method	method.halstead-vocabulary	com.acme.idioms.Reader.<init>(Source?)	1.0	1.0
 Method	method.halstead-vocabulary	com.acme.idioms.Reader.first()	10.0	1.0
+Method	method.halstead-vocabulary	com.acme.idioms.Stop.<init>(Int)	1.0	1.0
 Method	method.halstead-vocabulary	com.acme.lib.Util.Util()	1.0	1.0
 Method	method.halstead-vocabulary	com.acme.lib.Util.clamp(double, double, double)	9.0	1.0
 Method	method.halstead-vocabulary	com.acme.lib.Util.register(Plugin)	3.0	1.0
@@ -5395,10 +5747,14 @@ Method	method.halstead-volume	com.acme.doc.Documented.twice(Int)	53.774437510817
 Method	method.halstead-volume	com.acme.doc.DocumentedKt.documentedTop()	19.651484454403228	1.0
 Method	method.halstead-volume	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	0.0	1.0
 Method	method.halstead-volume	com.acme.doc.DocumentedTest.doubles()	8.0	1.0
+Method	method.halstead-volume	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	4.754887502163468	1.0
+Method	method.halstead-volume	com.acme.idioms.DesignKt.describe(Event)	19.651484454403228	1.0
+Method	method.halstead-volume	com.acme.idioms.DesignKt.nested(Reader)	46.604512509375034	1.0
 Method	method.halstead-volume	com.acme.idioms.IdiomsKt.Reader.size()	4.754887502163468	1.0
 Method	method.halstead-volume	com.acme.idioms.IdiomsKt.Source?.name()	4.754887502163468	1.0
 Method	method.halstead-volume	com.acme.idioms.Reader.<init>(Source?)	0.0	1.0
 Method	method.halstead-volume	com.acme.idioms.Reader.first()	33.21928094887363	1.0
+Method	method.halstead-volume	com.acme.idioms.Stop.<init>(Int)	0.0	1.0
 Method	method.halstead-volume	com.acme.lib.Util.Util()	0.0	1.0
 Method	method.halstead-volume	com.acme.lib.Util.clamp(double, double, double)	38.03910001730775	1.0
 Method	method.halstead-volume	com.acme.lib.Util.register(Plugin)	4.754887502163468	1.0
@@ -5490,10 +5846,14 @@ Method	method.iv	com.acme.doc.Documented.twice(Int)	2.0	1.0
 Method	method.iv	com.acme.doc.DocumentedKt.documentedTop()	1.0	1.0
 Method	method.iv	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	1.0	1.0
 Method	method.iv	com.acme.doc.DocumentedTest.doubles()	1.0	1.0
+Method	method.iv	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	1.0	1.0
+Method	method.iv	com.acme.idioms.DesignKt.describe(Event)	1.0	1.0
+Method	method.iv	com.acme.idioms.DesignKt.nested(Reader)	1.0	1.0
 Method	method.iv	com.acme.idioms.IdiomsKt.Reader.size()	1.0	1.0
 Method	method.iv	com.acme.idioms.IdiomsKt.Source?.name()	1.0	1.0
 Method	method.iv	com.acme.idioms.Reader.<init>(Source?)	1.0	1.0
 Method	method.iv	com.acme.idioms.Reader.first()	1.0	1.0
+Method	method.iv	com.acme.idioms.Stop.<init>(Int)	1.0	1.0
 Method	method.iv	com.acme.lib.Util.Util()	1.0	1.0
 Method	method.iv	com.acme.lib.Util.clamp(double, double, double)	1.0	1.0
 Method	method.iv	com.acme.lib.Util.register(Plugin)	1.0	1.0
@@ -5577,11 +5937,15 @@ Method	method.jloc	com.acme.doc.Documented.twice(Int)	1.0	1.0
 Method	method.jloc	com.acme.doc.DocumentedKt.documentedTop()	1.0	1.0
 Method	method.jloc	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	0.0	1.0
 Method	method.jloc	com.acme.doc.DocumentedTest.doubles()	0.0	1.0
+Method	method.jloc	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	0.0	1.0
+Method	method.jloc	com.acme.idioms.DesignKt.describe(Event)	0.0	1.0
+Method	method.jloc	com.acme.idioms.DesignKt.nested(Reader)	0.0	1.0
 Method	method.jloc	com.acme.idioms.IdiomsKt.Reader.size()	0.0	1.0
 Method	method.jloc	com.acme.idioms.IdiomsKt.Source?.name()	0.0	1.0
 Method	method.jloc	com.acme.idioms.Reader.<init>(Source?)	0.0	1.0
 Method	method.jloc	com.acme.idioms.Reader.first()	0.0	1.0
 Method	method.jloc	com.acme.idioms.Source.read()	0.0	1.0
+Method	method.jloc	com.acme.idioms.Stop.<init>(Int)	0.0	1.0
 Method	method.jloc	com.acme.lib.Plugin.start(Util)	0.0	1.0
 Method	method.jloc	com.acme.lib.Util.Util()	0.0	1.0
 Method	method.jloc	com.acme.lib.Util.clamp(double, double, double)	0.0	1.0
@@ -5633,8 +5997,11 @@ Method	method.laa	com.acme.core.C.twice.get()	1.0	1.0
 Method	method.laa	com.acme.core.Calc.Inner.bump()	1.0	1.0
 Method	method.laa	com.acme.core.Calc.run(int)	2.0	2.0
 Method	method.laa	com.acme.doc.Documented.<init>(Int, Int)	3.0	3.0
+Method	method.laa	com.acme.idioms.DesignKt.describe(Event)	0.0	1.0
+Method	method.laa	com.acme.idioms.DesignKt.nested(Reader)	0.0	1.0
 Method	method.laa	com.acme.idioms.Reader.<init>(Source?)	1.0	1.0
 Method	method.laa	com.acme.idioms.Reader.first()	1.0	1.0
+Method	method.laa	com.acme.idioms.Stop.<init>(Int)	1.0	1.0
 Method	method.laa	com.acme.smells.Guard.<init>(Int)	2.0	2.0
 Method	method.laa	com.acme.smells.Guard.Companion.<init>()	1.0	1.0
 Method	method.laa	com.acme.smells.Guard.accept(Any)	1.0	1.0
@@ -5662,10 +6029,14 @@ Method	method.lambda-depth	com.acme.doc.Documented.twice(Int)	0.0	1.0
 Method	method.lambda-depth	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
 Method	method.lambda-depth	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	0.0	1.0
 Method	method.lambda-depth	com.acme.doc.DocumentedTest.doubles()	0.0	1.0
+Method	method.lambda-depth	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	0.0	1.0
+Method	method.lambda-depth	com.acme.idioms.DesignKt.describe(Event)	0.0	1.0
+Method	method.lambda-depth	com.acme.idioms.DesignKt.nested(Reader)	2.0	1.0
 Method	method.lambda-depth	com.acme.idioms.IdiomsKt.Reader.size()	0.0	1.0
 Method	method.lambda-depth	com.acme.idioms.IdiomsKt.Source?.name()	0.0	1.0
 Method	method.lambda-depth	com.acme.idioms.Reader.<init>(Source?)	0.0	1.0
 Method	method.lambda-depth	com.acme.idioms.Reader.first()	0.0	1.0
+Method	method.lambda-depth	com.acme.idioms.Stop.<init>(Int)	0.0	1.0
 Method	method.lambda-depth	com.acme.smells.Guard.<init>(Int)	0.0	1.0
 Method	method.lambda-depth	com.acme.smells.Guard.Companion.<init>()	0.0	1.0
 Method	method.lambda-depth	com.acme.smells.Guard.accept(Any)	0.0	1.0
@@ -5707,10 +6078,14 @@ Method	method.lambdas	com.acme.doc.Documented.twice(Int)	0.0	1.0
 Method	method.lambdas	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
 Method	method.lambdas	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	0.0	1.0
 Method	method.lambdas	com.acme.doc.DocumentedTest.doubles()	0.0	1.0
+Method	method.lambdas	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	0.0	1.0
+Method	method.lambdas	com.acme.idioms.DesignKt.describe(Event)	0.0	1.0
+Method	method.lambdas	com.acme.idioms.DesignKt.nested(Reader)	2.0	1.0
 Method	method.lambdas	com.acme.idioms.IdiomsKt.Reader.size()	0.0	1.0
 Method	method.lambdas	com.acme.idioms.IdiomsKt.Source?.name()	0.0	1.0
 Method	method.lambdas	com.acme.idioms.Reader.<init>(Source?)	0.0	1.0
 Method	method.lambdas	com.acme.idioms.Reader.first()	0.0	1.0
+Method	method.lambdas	com.acme.idioms.Stop.<init>(Int)	0.0	1.0
 Method	method.lambdas	com.acme.smells.Guard.<init>(Int)	0.0	1.0
 Method	method.lambdas	com.acme.smells.Guard.Companion.<init>()	0.0	1.0
 Method	method.lambdas	com.acme.smells.Guard.accept(Any)	0.0	1.0
@@ -5785,11 +6160,15 @@ Method	method.loc	com.acme.doc.Documented.twice(Int)	3.0	1.0
 Method	method.loc	com.acme.doc.DocumentedKt.documentedTop()	2.0	1.0
 Method	method.loc	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	1.0	1.0
 Method	method.loc	com.acme.doc.DocumentedTest.doubles()	1.0	1.0
+Method	method.loc	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	1.0	1.0
+Method	method.loc	com.acme.idioms.DesignKt.describe(Event)	1.0	1.0
+Method	method.loc	com.acme.idioms.DesignKt.nested(Reader)	1.0	1.0
 Method	method.loc	com.acme.idioms.IdiomsKt.Reader.size()	1.0	1.0
 Method	method.loc	com.acme.idioms.IdiomsKt.Source?.name()	1.0	1.0
 Method	method.loc	com.acme.idioms.Reader.<init>(Source?)	1.0	1.0
 Method	method.loc	com.acme.idioms.Reader.first()	1.0	1.0
 Method	method.loc	com.acme.idioms.Source.read()	1.0	1.0
+Method	method.loc	com.acme.idioms.Stop.<init>(Int)	1.0	1.0
 Method	method.loc	com.acme.lib.Plugin.start(Util)	1.0	1.0
 Method	method.loc	com.acme.lib.Util.Util()	1.0	1.0
 Method	method.loc	com.acme.lib.Util.clamp(double, double, double)	1.0	1.0
@@ -5871,10 +6250,14 @@ Method	method.log-only-catches	com.acme.doc.Documented.twice(Int)	0.0	1.0
 Method	method.log-only-catches	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
 Method	method.log-only-catches	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	0.0	1.0
 Method	method.log-only-catches	com.acme.doc.DocumentedTest.doubles()	0.0	1.0
+Method	method.log-only-catches	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	0.0	1.0
+Method	method.log-only-catches	com.acme.idioms.DesignKt.describe(Event)	0.0	1.0
+Method	method.log-only-catches	com.acme.idioms.DesignKt.nested(Reader)	0.0	1.0
 Method	method.log-only-catches	com.acme.idioms.IdiomsKt.Reader.size()	0.0	1.0
 Method	method.log-only-catches	com.acme.idioms.IdiomsKt.Source?.name()	0.0	1.0
 Method	method.log-only-catches	com.acme.idioms.Reader.<init>(Source?)	0.0	1.0
 Method	method.log-only-catches	com.acme.idioms.Reader.first()	0.0	1.0
+Method	method.log-only-catches	com.acme.idioms.Stop.<init>(Int)	0.0	1.0
 Method	method.log-only-catches	com.acme.lib.Util.Util()	0.0	1.0
 Method	method.log-only-catches	com.acme.lib.Util.clamp(double, double, double)	0.0	1.0
 Method	method.log-only-catches	com.acme.lib.Util.register(Plugin)	0.0	1.0
@@ -5949,10 +6332,14 @@ Method	method.loop-nesting-depth	com.acme.doc.Documented.twice(Int)	0.0	1.0
 Method	method.loop-nesting-depth	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
 Method	method.loop-nesting-depth	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	0.0	1.0
 Method	method.loop-nesting-depth	com.acme.doc.DocumentedTest.doubles()	0.0	1.0
+Method	method.loop-nesting-depth	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	0.0	1.0
+Method	method.loop-nesting-depth	com.acme.idioms.DesignKt.describe(Event)	0.0	1.0
+Method	method.loop-nesting-depth	com.acme.idioms.DesignKt.nested(Reader)	0.0	1.0
 Method	method.loop-nesting-depth	com.acme.idioms.IdiomsKt.Reader.size()	0.0	1.0
 Method	method.loop-nesting-depth	com.acme.idioms.IdiomsKt.Source?.name()	0.0	1.0
 Method	method.loop-nesting-depth	com.acme.idioms.Reader.<init>(Source?)	0.0	1.0
 Method	method.loop-nesting-depth	com.acme.idioms.Reader.first()	0.0	1.0
+Method	method.loop-nesting-depth	com.acme.idioms.Stop.<init>(Int)	0.0	1.0
 Method	method.loop-nesting-depth	com.acme.lib.Util.Util()	0.0	1.0
 Method	method.loop-nesting-depth	com.acme.lib.Util.clamp(double, double, double)	0.0	1.0
 Method	method.loop-nesting-depth	com.acme.lib.Util.register(Plugin)	0.0	1.0
@@ -6027,10 +6414,14 @@ Method	method.loop-statements	com.acme.doc.Documented.twice(Int)	0.0	1.0
 Method	method.loop-statements	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
 Method	method.loop-statements	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	0.0	1.0
 Method	method.loop-statements	com.acme.doc.DocumentedTest.doubles()	0.0	1.0
+Method	method.loop-statements	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	0.0	1.0
+Method	method.loop-statements	com.acme.idioms.DesignKt.describe(Event)	0.0	1.0
+Method	method.loop-statements	com.acme.idioms.DesignKt.nested(Reader)	0.0	1.0
 Method	method.loop-statements	com.acme.idioms.IdiomsKt.Reader.size()	0.0	1.0
 Method	method.loop-statements	com.acme.idioms.IdiomsKt.Source?.name()	0.0	1.0
 Method	method.loop-statements	com.acme.idioms.Reader.<init>(Source?)	0.0	1.0
 Method	method.loop-statements	com.acme.idioms.Reader.first()	0.0	1.0
+Method	method.loop-statements	com.acme.idioms.Stop.<init>(Int)	0.0	1.0
 Method	method.loop-statements	com.acme.lib.Util.Util()	0.0	1.0
 Method	method.loop-statements	com.acme.lib.Util.clamp(double, double, double)	0.0	1.0
 Method	method.loop-statements	com.acme.lib.Util.register(Plugin)	0.0	1.0
@@ -6105,10 +6496,14 @@ Method	method.method-calls	com.acme.doc.Documented.twice(Int)	2.0	1.0
 Method	method.method-calls	com.acme.doc.DocumentedKt.documentedTop()	2.0	1.0
 Method	method.method-calls	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	0.0	1.0
 Method	method.method-calls	com.acme.doc.DocumentedTest.doubles()	1.0	1.0
+Method	method.method-calls	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	1.0	1.0
+Method	method.method-calls	com.acme.idioms.DesignKt.describe(Event)	0.0	1.0
+Method	method.method-calls	com.acme.idioms.DesignKt.nested(Reader)	2.0	1.0
 Method	method.method-calls	com.acme.idioms.IdiomsKt.Reader.size()	0.0	1.0
 Method	method.method-calls	com.acme.idioms.IdiomsKt.Source?.name()	0.0	1.0
 Method	method.method-calls	com.acme.idioms.Reader.<init>(Source?)	0.0	1.0
 Method	method.method-calls	com.acme.idioms.Reader.first()	1.0	1.0
+Method	method.method-calls	com.acme.idioms.Stop.<init>(Int)	0.0	1.0
 Method	method.method-calls	com.acme.lib.Util.Util()	0.0	1.0
 Method	method.method-calls	com.acme.lib.Util.clamp(double, double, double)	2.0	1.0
 Method	method.method-calls	com.acme.lib.Util.register(Plugin)	0.0	1.0
@@ -6183,10 +6578,14 @@ Method	method.mi	com.acme.doc.Documented.twice(Int)	77.20557321948583	1.0
 Method	method.mi	com.acme.doc.DocumentedKt.documentedTop()	84.2424682443331	1.0
 Method	method.mi	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	99.86549707602339	1.0
 Method	method.mi	com.acme.doc.DocumentedTest.doubles()	93.54204911302038	1.0
+Method	method.mi	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	95.12415216859318	1.0
+Method	method.mi	com.acme.idioms.DesignKt.describe(Event)	90.67462282039806	1.0
+Method	method.mi	com.acme.idioms.DesignKt.nested(Reader)	88.04863957232494	1.0
 Method	method.mi	com.acme.idioms.IdiomsKt.Reader.size()	95.12415216859318	1.0
 Method	method.mi	com.acme.idioms.IdiomsKt.Source?.name()	95.12415216859318	1.0
 Method	method.mi	com.acme.idioms.Reader.<init>(Source?)	99.86549707602339	1.0
 Method	method.mi	com.acme.idioms.Reader.first()	89.07819977433738	1.0
+Method	method.mi	com.acme.idioms.Stop.<init>(Int)	99.86549707602339	1.0
 Method	method.mi	com.acme.lib.Util.Util()	99.86549707602339	1.0
 Method	method.mi	com.acme.lib.Util.clamp(double, double, double)	88.80070420559018	1.0
 Method	method.mi	com.acme.lib.Util.register(Plugin)	95.12415216859318	1.0
@@ -6261,10 +6660,14 @@ Method	method.nbd	com.acme.doc.Documented.twice(Int)	1.0	1.0
 Method	method.nbd	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
 Method	method.nbd	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	0.0	1.0
 Method	method.nbd	com.acme.doc.DocumentedTest.doubles()	0.0	1.0
+Method	method.nbd	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	0.0	1.0
+Method	method.nbd	com.acme.idioms.DesignKt.describe(Event)	1.0	1.0
+Method	method.nbd	com.acme.idioms.DesignKt.nested(Reader)	3.0	1.0
 Method	method.nbd	com.acme.idioms.IdiomsKt.Reader.size()	0.0	1.0
 Method	method.nbd	com.acme.idioms.IdiomsKt.Source?.name()	0.0	1.0
 Method	method.nbd	com.acme.idioms.Reader.<init>(Source?)	0.0	1.0
 Method	method.nbd	com.acme.idioms.Reader.first()	0.0	1.0
+Method	method.nbd	com.acme.idioms.Stop.<init>(Int)	0.0	1.0
 Method	method.nbd	com.acme.lib.Util.Util()	0.0	1.0
 Method	method.nbd	com.acme.lib.Util.clamp(double, double, double)	0.0	1.0
 Method	method.nbd	com.acme.lib.Util.register(Plugin)	0.0	1.0
@@ -6348,11 +6751,15 @@ Method	method.ncloc	com.acme.doc.Documented.twice(Int)	2.0	1.0
 Method	method.ncloc	com.acme.doc.DocumentedKt.documentedTop()	1.0	1.0
 Method	method.ncloc	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	1.0	1.0
 Method	method.ncloc	com.acme.doc.DocumentedTest.doubles()	1.0	1.0
+Method	method.ncloc	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	1.0	1.0
+Method	method.ncloc	com.acme.idioms.DesignKt.describe(Event)	1.0	1.0
+Method	method.ncloc	com.acme.idioms.DesignKt.nested(Reader)	1.0	1.0
 Method	method.ncloc	com.acme.idioms.IdiomsKt.Reader.size()	1.0	1.0
 Method	method.ncloc	com.acme.idioms.IdiomsKt.Source?.name()	1.0	1.0
 Method	method.ncloc	com.acme.idioms.Reader.<init>(Source?)	1.0	1.0
 Method	method.ncloc	com.acme.idioms.Reader.first()	1.0	1.0
 Method	method.ncloc	com.acme.idioms.Source.read()	1.0	1.0
+Method	method.ncloc	com.acme.idioms.Stop.<init>(Int)	1.0	1.0
 Method	method.ncloc	com.acme.lib.Plugin.start(Util)	1.0	1.0
 Method	method.ncloc	com.acme.lib.Util.Util()	1.0	1.0
 Method	method.ncloc	com.acme.lib.Util.clamp(double, double, double)	1.0	1.0
@@ -6394,6 +6801,55 @@ Method	method.ncloc	com.acme.tree.TreeKt.plant(Node)	1.0	1.0
 Method	method.ncloc	com.acme.tree.Twig.<init>()	1.0	1.0
 Method	method.ncloc	com.acme.tree.Twig.size()	1.0	1.0
 Method	method.ncloc	com.acme.tree.Twig.visit()	1.0	1.0
+Method	method.nested-implicit-it	com.acme.core.C.<init>(Int)	0.0	1.0
+Method	method.nested-implicit-it	com.acme.core.C.Companion.make()	0.0	1.0
+Method	method.nested-implicit-it	com.acme.core.C.constructor()	0.0	1.0
+Method	method.nested-implicit-it	com.acme.core.C.m()	0.0	1.0
+Method	method.nested-implicit-it	com.acme.core.C.twice.get()	0.0	1.0
+Method	method.nested-implicit-it	com.acme.core.KindsKt.label(Kinds)	0.0	1.0
+Method	method.nested-implicit-it	com.acme.core.O.o()	0.0	1.0
+Method	method.nested-implicit-it	com.acme.core.ShapesKt.String.ext()	0.0	1.0
+Method	method.nested-implicit-it	com.acme.core.ShapesKt.hidden()	0.0	1.0
+Method	method.nested-implicit-it	com.acme.core.ShapesKt.top(Int)	0.0	1.0
+Method	method.nested-implicit-it	com.acme.doc.Documented.<init>(Int, Int)	0.0	1.0
+Method	method.nested-implicit-it	com.acme.doc.Documented.bare()	0.0	1.0
+Method	method.nested-implicit-it	com.acme.doc.Documented.twice(Int)	0.0	1.0
+Method	method.nested-implicit-it	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
+Method	method.nested-implicit-it	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	0.0	1.0
+Method	method.nested-implicit-it	com.acme.doc.DocumentedTest.doubles()	0.0	1.0
+Method	method.nested-implicit-it	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	0.0	1.0
+Method	method.nested-implicit-it	com.acme.idioms.DesignKt.describe(Event)	0.0	1.0
+Method	method.nested-implicit-it	com.acme.idioms.DesignKt.nested(Reader)	1.0	1.0
+Method	method.nested-implicit-it	com.acme.idioms.IdiomsKt.Reader.size()	0.0	1.0
+Method	method.nested-implicit-it	com.acme.idioms.IdiomsKt.Source?.name()	0.0	1.0
+Method	method.nested-implicit-it	com.acme.idioms.Reader.<init>(Source?)	0.0	1.0
+Method	method.nested-implicit-it	com.acme.idioms.Reader.first()	0.0	1.0
+Method	method.nested-implicit-it	com.acme.idioms.Stop.<init>(Int)	0.0	1.0
+Method	method.nested-implicit-it	com.acme.smells.Guard.<init>(Int)	0.0	1.0
+Method	method.nested-implicit-it	com.acme.smells.Guard.Companion.<init>()	0.0	1.0
+Method	method.nested-implicit-it	com.acme.smells.Guard.accept(Any)	0.0	1.0
+Method	method.nested-implicit-it	com.acme.smells.Guard.check(Int)	0.0	1.0
+Method	method.nested-implicit-it	com.acme.sub.Link.<init>(Calc)	0.0	1.0
+Method	method.nested-implicit-it	com.acme.sub.Link.both()	0.0	1.0
+Method	method.nested-implicit-it	com.acme.sub.LinksKt.useCalc()	0.0	1.0
+Method	method.nested-implicit-it	com.acme.tree.Branch.<init>(Int)	0.0	1.0
+Method	method.nested-implicit-it	com.acme.tree.Branch.Companion.empty()	0.0	1.0
+Method	method.nested-implicit-it	com.acme.tree.Branch.label.get()	0.0	1.0
+Method	method.nested-implicit-it	com.acme.tree.Branch.visit()	0.0	1.0
+Method	method.nested-implicit-it	com.acme.tree.Fruit.<init>(String, Boolean)	0.0	1.0
+Method	method.nested-implicit-it	com.acme.tree.Fruit.label.get()	0.0	1.0
+Method	method.nested-implicit-it	com.acme.tree.Fruit.size()	0.0	1.0
+Method	method.nested-implicit-it	com.acme.tree.Node.describe()	0.0	1.0
+Method	method.nested-implicit-it	com.acme.tree.Orchard.<init>()	0.0	1.0
+Method	method.nested-implicit-it	com.acme.tree.Orchard.count()	0.0	1.0
+Method	method.nested-implicit-it	com.acme.tree.Season.<init>(Boolean)	0.0	1.0
+Method	method.nested-implicit-it	com.acme.tree.Season.WINTER.rain()	0.0	1.0
+Method	method.nested-implicit-it	com.acme.tree.Season.rain()	0.0	1.0
+Method	method.nested-implicit-it	com.acme.tree.Sprout.visit()	0.0	1.0
+Method	method.nested-implicit-it	com.acme.tree.TreeKt.plant(Node)	0.0	1.0
+Method	method.nested-implicit-it	com.acme.tree.Twig.<init>()	0.0	1.0
+Method	method.nested-implicit-it	com.acme.tree.Twig.size()	0.0	1.0
+Method	method.nested-implicit-it	com.acme.tree.Twig.visit()	0.0	1.0
 Method	method.noav	Main.main(String[])	0.0	1.0
 Method	method.noav	a.X.use(Y)	2.0	1.0
 Method	method.noav	a.b.Y.back(X)	2.0	1.0
@@ -6434,10 +6890,14 @@ Method	method.noav	com.acme.doc.Documented.twice(Int)	1.0	1.0
 Method	method.noav	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
 Method	method.noav	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	0.0	1.0
 Method	method.noav	com.acme.doc.DocumentedTest.doubles()	0.0	1.0
+Method	method.noav	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	2.0	1.0
+Method	method.noav	com.acme.idioms.DesignKt.describe(Event)	2.0	1.0
+Method	method.noav	com.acme.idioms.DesignKt.nested(Reader)	4.0	1.0
 Method	method.noav	com.acme.idioms.IdiomsKt.Reader.size()	0.0	1.0
 Method	method.noav	com.acme.idioms.IdiomsKt.Source?.name()	0.0	1.0
 Method	method.noav	com.acme.idioms.Reader.<init>(Source?)	1.0	1.0
 Method	method.noav	com.acme.idioms.Reader.first()	1.0	1.0
+Method	method.noav	com.acme.idioms.Stop.<init>(Int)	1.0	1.0
 Method	method.noav	com.acme.lib.Util.Util()	0.0	1.0
 Method	method.noav	com.acme.lib.Util.clamp(double, double, double)	3.0	1.0
 Method	method.noav	com.acme.lib.Util.register(Plugin)	0.0	1.0
@@ -6488,10 +6948,14 @@ Method	method.not-null-assertion-density	com.acme.doc.Documented.twice(Int)	0.0	
 Method	method.not-null-assertion-density	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
 Method	method.not-null-assertion-density	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	0.0	1.0
 Method	method.not-null-assertion-density	com.acme.doc.DocumentedTest.doubles()	0.0	1.0
+Method	method.not-null-assertion-density	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	0.0	1.0
+Method	method.not-null-assertion-density	com.acme.idioms.DesignKt.describe(Event)	0.0	1.0
+Method	method.not-null-assertion-density	com.acme.idioms.DesignKt.nested(Reader)	0.0	1.0
 Method	method.not-null-assertion-density	com.acme.idioms.IdiomsKt.Reader.size()	0.0	1.0
 Method	method.not-null-assertion-density	com.acme.idioms.IdiomsKt.Source?.name()	0.0	1.0
 Method	method.not-null-assertion-density	com.acme.idioms.Reader.<init>(Source?)	0.0	1.0
 Method	method.not-null-assertion-density	com.acme.idioms.Reader.first()	1.0	1.0
+Method	method.not-null-assertion-density	com.acme.idioms.Stop.<init>(Int)	0.0	1.0
 Method	method.not-null-assertion-density	com.acme.smells.Guard.<init>(Int)	0.0	3.0
 Method	method.not-null-assertion-density	com.acme.smells.Guard.Companion.<init>()	0.0	1.0
 Method	method.not-null-assertion-density	com.acme.smells.Guard.accept(Any)	0.0	4.0
@@ -6533,10 +6997,14 @@ Method	method.not-null-assertions	com.acme.doc.Documented.twice(Int)	0.0	1.0
 Method	method.not-null-assertions	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
 Method	method.not-null-assertions	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	0.0	1.0
 Method	method.not-null-assertions	com.acme.doc.DocumentedTest.doubles()	0.0	1.0
+Method	method.not-null-assertions	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	0.0	1.0
+Method	method.not-null-assertions	com.acme.idioms.DesignKt.describe(Event)	0.0	1.0
+Method	method.not-null-assertions	com.acme.idioms.DesignKt.nested(Reader)	0.0	1.0
 Method	method.not-null-assertions	com.acme.idioms.IdiomsKt.Reader.size()	0.0	1.0
 Method	method.not-null-assertions	com.acme.idioms.IdiomsKt.Source?.name()	0.0	1.0
 Method	method.not-null-assertions	com.acme.idioms.Reader.<init>(Source?)	0.0	1.0
 Method	method.not-null-assertions	com.acme.idioms.Reader.first()	1.0	1.0
+Method	method.not-null-assertions	com.acme.idioms.Stop.<init>(Int)	0.0	1.0
 Method	method.not-null-assertions	com.acme.smells.Guard.<init>(Int)	0.0	1.0
 Method	method.not-null-assertions	com.acme.smells.Guard.Companion.<init>()	0.0	1.0
 Method	method.not-null-assertions	com.acme.smells.Guard.accept(Any)	0.0	1.0
@@ -6602,10 +7070,14 @@ Method	method.npath	com.acme.doc.Documented.twice(Int)	2.0	1.0
 Method	method.npath	com.acme.doc.DocumentedKt.documentedTop()	1.0	1.0
 Method	method.npath	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	1.0	1.0
 Method	method.npath	com.acme.doc.DocumentedTest.doubles()	1.0	1.0
+Method	method.npath	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	1.0	1.0
+Method	method.npath	com.acme.idioms.DesignKt.describe(Event)	2.0	1.0
+Method	method.npath	com.acme.idioms.DesignKt.nested(Reader)	2.0	1.0
 Method	method.npath	com.acme.idioms.IdiomsKt.Reader.size()	1.0	1.0
 Method	method.npath	com.acme.idioms.IdiomsKt.Source?.name()	1.0	1.0
 Method	method.npath	com.acme.idioms.Reader.<init>(Source?)	1.0	1.0
 Method	method.npath	com.acme.idioms.Reader.first()	3.0	1.0
+Method	method.npath	com.acme.idioms.Stop.<init>(Int)	1.0	1.0
 Method	method.npath	com.acme.lib.Util.Util()	1.0	1.0
 Method	method.npath	com.acme.lib.Util.clamp(double, double, double)	1.0	1.0
 Method	method.npath	com.acme.lib.Util.register(Plugin)	1.0	1.0
@@ -6680,10 +7152,14 @@ Method	method.null-checks	com.acme.doc.Documented.twice(Int)	0.0	1.0
 Method	method.null-checks	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
 Method	method.null-checks	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	0.0	1.0
 Method	method.null-checks	com.acme.doc.DocumentedTest.doubles()	0.0	1.0
+Method	method.null-checks	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	0.0	1.0
+Method	method.null-checks	com.acme.idioms.DesignKt.describe(Event)	0.0	1.0
+Method	method.null-checks	com.acme.idioms.DesignKt.nested(Reader)	1.0	1.0
 Method	method.null-checks	com.acme.idioms.IdiomsKt.Reader.size()	0.0	1.0
 Method	method.null-checks	com.acme.idioms.IdiomsKt.Source?.name()	0.0	1.0
 Method	method.null-checks	com.acme.idioms.Reader.<init>(Source?)	0.0	1.0
 Method	method.null-checks	com.acme.idioms.Reader.first()	0.0	1.0
+Method	method.null-checks	com.acme.idioms.Stop.<init>(Int)	0.0	1.0
 Method	method.null-checks	com.acme.lib.Util.Util()	0.0	1.0
 Method	method.null-checks	com.acme.lib.Util.clamp(double, double, double)	0.0	1.0
 Method	method.null-checks	com.acme.lib.Util.register(Plugin)	0.0	1.0
@@ -6793,11 +7269,15 @@ Method	method.parameters	com.acme.doc.Documented.twice(Int)	1.0	1.0
 Method	method.parameters	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
 Method	method.parameters	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	2.0	1.0
 Method	method.parameters	com.acme.doc.DocumentedTest.doubles()	0.0	1.0
+Method	method.parameters	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	2.0	1.0
+Method	method.parameters	com.acme.idioms.DesignKt.describe(Event)	1.0	1.0
+Method	method.parameters	com.acme.idioms.DesignKt.nested(Reader)	1.0	1.0
 Method	method.parameters	com.acme.idioms.IdiomsKt.Reader.size()	1.0	1.0
 Method	method.parameters	com.acme.idioms.IdiomsKt.Source?.name()	1.0	1.0
 Method	method.parameters	com.acme.idioms.Reader.<init>(Source?)	1.0	1.0
 Method	method.parameters	com.acme.idioms.Reader.first()	0.0	1.0
 Method	method.parameters	com.acme.idioms.Source.read()	0.0	1.0
+Method	method.parameters	com.acme.idioms.Stop.<init>(Int)	1.0	1.0
 Method	method.parameters	com.acme.lib.Plugin.start(Util)	1.0	1.0
 Method	method.parameters	com.acme.lib.Util.Util()	0.0	1.0
 Method	method.parameters	com.acme.lib.Util.clamp(double, double, double)	3.0	1.0
@@ -6879,10 +7359,14 @@ Method	method.qcp-correctness	com.acme.doc.Documented.twice(Int)	15.0	1.0
 Method	method.qcp-correctness	com.acme.doc.DocumentedKt.documentedTop()	5.0	1.0
 Method	method.qcp-correctness	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	2.0	1.0
 Method	method.qcp-correctness	com.acme.doc.DocumentedTest.doubles()	4.0	1.0
+Method	method.qcp-correctness	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	3.0	1.0
+Method	method.qcp-correctness	com.acme.idioms.DesignKt.describe(Event)	12.0	1.0
+Method	method.qcp-correctness	com.acme.idioms.DesignKt.nested(Reader)	12.0	1.0
 Method	method.qcp-correctness	com.acme.idioms.IdiomsKt.Reader.size()	4.0	1.0
 Method	method.qcp-correctness	com.acme.idioms.IdiomsKt.Source?.name()	4.0	1.0
 Method	method.qcp-correctness	com.acme.idioms.Reader.<init>(Source?)	2.0	1.0
 Method	method.qcp-correctness	com.acme.idioms.Reader.first()	8.5	1.0
+Method	method.qcp-correctness	com.acme.idioms.Stop.<init>(Int)	2.0	1.0
 Method	method.qcp-correctness	com.acme.lib.Util.Util()	2.0	1.0
 Method	method.qcp-correctness	com.acme.lib.Util.clamp(double, double, double)	6.0	1.0
 Method	method.qcp-correctness	com.acme.lib.Util.register(Plugin)	2.0	1.0
@@ -6957,10 +7441,14 @@ Method	method.qcp-maintainability	com.acme.doc.Documented.twice(Int)	55.0	1.0
 Method	method.qcp-maintainability	com.acme.doc.DocumentedKt.documentedTop()	24.0	1.0
 Method	method.qcp-maintainability	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	5.0	1.0
 Method	method.qcp-maintainability	com.acme.doc.DocumentedTest.doubles()	15.0	1.0
+Method	method.qcp-maintainability	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	12.0	1.0
+Method	method.qcp-maintainability	com.acme.idioms.DesignKt.describe(Event)	32.0	1.0
+Method	method.qcp-maintainability	com.acme.idioms.DesignKt.nested(Reader)	49.0	1.0
 Method	method.qcp-maintainability	com.acme.idioms.IdiomsKt.Reader.size()	12.0	1.0
 Method	method.qcp-maintainability	com.acme.idioms.IdiomsKt.Source?.name()	12.0	1.0
 Method	method.qcp-maintainability	com.acme.idioms.Reader.<init>(Source?)	5.0	1.0
 Method	method.qcp-maintainability	com.acme.idioms.Reader.first()	35.0	1.0
+Method	method.qcp-maintainability	com.acme.idioms.Stop.<init>(Int)	5.0	1.0
 Method	method.qcp-maintainability	com.acme.lib.Util.Util()	5.0	1.0
 Method	method.qcp-maintainability	com.acme.lib.Util.clamp(double, double, double)	39.0	1.0
 Method	method.qcp-maintainability	com.acme.lib.Util.register(Plugin)	11.0	1.0
@@ -7035,10 +7523,14 @@ Method	method.qcp-reliability	com.acme.doc.Documented.twice(Int)	28.0	1.0
 Method	method.qcp-reliability	com.acme.doc.DocumentedKt.documentedTop()	11.0	1.0
 Method	method.qcp-reliability	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	4.0	1.0
 Method	method.qcp-reliability	com.acme.doc.DocumentedTest.doubles()	8.0	1.0
+Method	method.qcp-reliability	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	7.0	1.0
+Method	method.qcp-reliability	com.acme.idioms.DesignKt.describe(Event)	21.0	1.0
+Method	method.qcp-reliability	com.acme.idioms.DesignKt.nested(Reader)	26.0	1.0
 Method	method.qcp-reliability	com.acme.idioms.IdiomsKt.Reader.size()	7.0	1.0
 Method	method.qcp-reliability	com.acme.idioms.IdiomsKt.Source?.name()	7.0	1.0
 Method	method.qcp-reliability	com.acme.idioms.Reader.<init>(Source?)	4.0	1.0
 Method	method.qcp-reliability	com.acme.idioms.Reader.first()	17.0	1.0
+Method	method.qcp-reliability	com.acme.idioms.Stop.<init>(Int)	4.0	1.0
 Method	method.qcp-reliability	com.acme.lib.Util.Util()	4.0	1.0
 Method	method.qcp-reliability	com.acme.lib.Util.clamp(double, double, double)	16.0	1.0
 Method	method.qcp-reliability	com.acme.lib.Util.register(Plugin)	6.0	1.0
@@ -7113,10 +7605,14 @@ Method	method.rethrows-without-cause	com.acme.doc.Documented.twice(Int)	0.0	1.0
 Method	method.rethrows-without-cause	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
 Method	method.rethrows-without-cause	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	0.0	1.0
 Method	method.rethrows-without-cause	com.acme.doc.DocumentedTest.doubles()	0.0	1.0
+Method	method.rethrows-without-cause	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	0.0	1.0
+Method	method.rethrows-without-cause	com.acme.idioms.DesignKt.describe(Event)	0.0	1.0
+Method	method.rethrows-without-cause	com.acme.idioms.DesignKt.nested(Reader)	0.0	1.0
 Method	method.rethrows-without-cause	com.acme.idioms.IdiomsKt.Reader.size()	0.0	1.0
 Method	method.rethrows-without-cause	com.acme.idioms.IdiomsKt.Source?.name()	0.0	1.0
 Method	method.rethrows-without-cause	com.acme.idioms.Reader.<init>(Source?)	0.0	1.0
 Method	method.rethrows-without-cause	com.acme.idioms.Reader.first()	0.0	1.0
+Method	method.rethrows-without-cause	com.acme.idioms.Stop.<init>(Int)	0.0	1.0
 Method	method.rethrows-without-cause	com.acme.lib.Util.Util()	0.0	1.0
 Method	method.rethrows-without-cause	com.acme.lib.Util.clamp(double, double, double)	0.0	1.0
 Method	method.rethrows-without-cause	com.acme.lib.Util.register(Plugin)	0.0	1.0
@@ -7191,10 +7687,14 @@ Method	method.return-points	com.acme.doc.Documented.twice(Int)	1.0	1.0
 Method	method.return-points	com.acme.doc.DocumentedKt.documentedTop()	1.0	1.0
 Method	method.return-points	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	1.0	1.0
 Method	method.return-points	com.acme.doc.DocumentedTest.doubles()	1.0	1.0
+Method	method.return-points	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	1.0	1.0
+Method	method.return-points	com.acme.idioms.DesignKt.describe(Event)	1.0	1.0
+Method	method.return-points	com.acme.idioms.DesignKt.nested(Reader)	1.0	1.0
 Method	method.return-points	com.acme.idioms.IdiomsKt.Reader.size()	1.0	1.0
 Method	method.return-points	com.acme.idioms.IdiomsKt.Source?.name()	1.0	1.0
 Method	method.return-points	com.acme.idioms.Reader.<init>(Source?)	1.0	1.0
 Method	method.return-points	com.acme.idioms.Reader.first()	1.0	1.0
+Method	method.return-points	com.acme.idioms.Stop.<init>(Int)	1.0	1.0
 Method	method.return-points	com.acme.lib.Util.Util()	1.0	1.0
 Method	method.return-points	com.acme.lib.Util.clamp(double, double, double)	1.0	1.0
 Method	method.return-points	com.acme.lib.Util.register(Plugin)	1.0	1.0
@@ -7276,6 +7776,7 @@ Method	method.rloc	com.acme.doc.DocumentedTest.doubles()	1.0	4.0
 Method	method.rloc	com.acme.idioms.Reader.<init>(Source?)	1.0	3.0
 Method	method.rloc	com.acme.idioms.Reader.first()	1.0	3.0
 Method	method.rloc	com.acme.idioms.Source.read()	1.0	1.0
+Method	method.rloc	com.acme.idioms.Stop.<init>(Int)	1.0	1.0
 Method	method.rloc	com.acme.lib.Plugin.start(Util)	1.0	1.0
 Method	method.rloc	com.acme.lib.Util.Util()	1.0	6.0
 Method	method.rloc	com.acme.lib.Util.clamp(double, double, double)	1.0	6.0
@@ -7331,10 +7832,14 @@ Method	method.run-blocking-calls	com.acme.doc.Documented.twice(Int)	0.0	1.0
 Method	method.run-blocking-calls	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
 Method	method.run-blocking-calls	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	0.0	1.0
 Method	method.run-blocking-calls	com.acme.doc.DocumentedTest.doubles()	0.0	1.0
+Method	method.run-blocking-calls	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	0.0	1.0
+Method	method.run-blocking-calls	com.acme.idioms.DesignKt.describe(Event)	0.0	1.0
+Method	method.run-blocking-calls	com.acme.idioms.DesignKt.nested(Reader)	0.0	1.0
 Method	method.run-blocking-calls	com.acme.idioms.IdiomsKt.Reader.size()	0.0	1.0
 Method	method.run-blocking-calls	com.acme.idioms.IdiomsKt.Source?.name()	0.0	1.0
 Method	method.run-blocking-calls	com.acme.idioms.Reader.<init>(Source?)	0.0	1.0
 Method	method.run-blocking-calls	com.acme.idioms.Reader.first()	0.0	1.0
+Method	method.run-blocking-calls	com.acme.idioms.Stop.<init>(Int)	0.0	1.0
 Method	method.run-blocking-calls	com.acme.smells.Guard.<init>(Int)	0.0	1.0
 Method	method.run-blocking-calls	com.acme.smells.Guard.Companion.<init>()	0.0	1.0
 Method	method.run-blocking-calls	com.acme.smells.Guard.accept(Any)	0.0	1.0
@@ -7376,10 +7881,14 @@ Method	method.safe-calls	com.acme.doc.Documented.twice(Int)	0.0	1.0
 Method	method.safe-calls	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
 Method	method.safe-calls	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	0.0	1.0
 Method	method.safe-calls	com.acme.doc.DocumentedTest.doubles()	0.0	1.0
+Method	method.safe-calls	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	0.0	1.0
+Method	method.safe-calls	com.acme.idioms.DesignKt.describe(Event)	0.0	1.0
+Method	method.safe-calls	com.acme.idioms.DesignKt.nested(Reader)	0.0	1.0
 Method	method.safe-calls	com.acme.idioms.IdiomsKt.Reader.size()	0.0	1.0
 Method	method.safe-calls	com.acme.idioms.IdiomsKt.Source?.name()	0.0	1.0
 Method	method.safe-calls	com.acme.idioms.Reader.<init>(Source?)	0.0	1.0
 Method	method.safe-calls	com.acme.idioms.Reader.first()	1.0	1.0
+Method	method.safe-calls	com.acme.idioms.Stop.<init>(Int)	0.0	1.0
 Method	method.safe-calls	com.acme.smells.Guard.<init>(Int)	0.0	1.0
 Method	method.safe-calls	com.acme.smells.Guard.Companion.<init>()	0.0	1.0
 Method	method.safe-calls	com.acme.smells.Guard.accept(Any)	0.0	1.0
@@ -7421,10 +7930,14 @@ Method	method.scope-function-depth	com.acme.doc.Documented.twice(Int)	0.0	1.0
 Method	method.scope-function-depth	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
 Method	method.scope-function-depth	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	0.0	1.0
 Method	method.scope-function-depth	com.acme.doc.DocumentedTest.doubles()	0.0	1.0
+Method	method.scope-function-depth	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	0.0	1.0
+Method	method.scope-function-depth	com.acme.idioms.DesignKt.describe(Event)	0.0	1.0
+Method	method.scope-function-depth	com.acme.idioms.DesignKt.nested(Reader)	0.0	1.0
 Method	method.scope-function-depth	com.acme.idioms.IdiomsKt.Reader.size()	0.0	1.0
 Method	method.scope-function-depth	com.acme.idioms.IdiomsKt.Source?.name()	0.0	1.0
 Method	method.scope-function-depth	com.acme.idioms.Reader.<init>(Source?)	0.0	1.0
 Method	method.scope-function-depth	com.acme.idioms.Reader.first()	0.0	1.0
+Method	method.scope-function-depth	com.acme.idioms.Stop.<init>(Int)	0.0	1.0
 Method	method.scope-function-depth	com.acme.smells.Guard.<init>(Int)	0.0	1.0
 Method	method.scope-function-depth	com.acme.smells.Guard.Companion.<init>()	0.0	1.0
 Method	method.scope-function-depth	com.acme.smells.Guard.accept(Any)	0.0	1.0
@@ -7490,10 +8003,14 @@ Method	method.statements	com.acme.doc.Documented.twice(Int)	4.0	1.0
 Method	method.statements	com.acme.doc.DocumentedKt.documentedTop()	1.0	1.0
 Method	method.statements	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	0.0	1.0
 Method	method.statements	com.acme.doc.DocumentedTest.doubles()	1.0	1.0
+Method	method.statements	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	1.0	1.0
+Method	method.statements	com.acme.idioms.DesignKt.describe(Event)	5.0	1.0
+Method	method.statements	com.acme.idioms.DesignKt.nested(Reader)	5.0	1.0
 Method	method.statements	com.acme.idioms.IdiomsKt.Reader.size()	1.0	1.0
 Method	method.statements	com.acme.idioms.IdiomsKt.Source?.name()	1.0	1.0
 Method	method.statements	com.acme.idioms.Reader.<init>(Source?)	0.0	1.0
 Method	method.statements	com.acme.idioms.Reader.first()	1.0	1.0
+Method	method.statements	com.acme.idioms.Stop.<init>(Int)	0.0	1.0
 Method	method.statements	com.acme.lib.Util.Util()	0.0	1.0
 Method	method.statements	com.acme.lib.Util.clamp(double, double, double)	1.0	1.0
 Method	method.statements	com.acme.lib.Util.register(Plugin)	0.0	1.0
@@ -7576,11 +8093,15 @@ Method	method.times-called	com.acme.doc.Documented.twice(Int)	1.0	1.0
 Method	method.times-called	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
 Method	method.times-called	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	1.0	1.0
 Method	method.times-called	com.acme.doc.DocumentedTest.doubles()	0.0	1.0
+Method	method.times-called	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	2.0	1.0
+Method	method.times-called	com.acme.idioms.DesignKt.describe(Event)	0.0	1.0
+Method	method.times-called	com.acme.idioms.DesignKt.nested(Reader)	0.0	1.0
 Method	method.times-called	com.acme.idioms.IdiomsKt.Reader.size()	0.0	1.0
 Method	method.times-called	com.acme.idioms.IdiomsKt.Source?.name()	0.0	1.0
 Method	method.times-called	com.acme.idioms.Reader.<init>(Source?)	0.0	1.0
 Method	method.times-called	com.acme.idioms.Reader.first()	0.0	1.0
 Method	method.times-called	com.acme.idioms.Source.read()	1.0	1.0
+Method	method.times-called	com.acme.idioms.Stop.<init>(Int)	0.0	1.0
 Method	method.times-called	com.acme.lib.Plugin.start(Util)	0.0	1.0
 Method	method.times-called	com.acme.lib.Util.Util()	0.0	1.0
 Method	method.times-called	com.acme.lib.Util.clamp(double, double, double)	1.0	1.0
@@ -7667,11 +8188,15 @@ Method	method.times-called-product	com.acme.doc.Documented.twice(Int)	1.0	1.0
 Method	method.times-called-product	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
 Method	method.times-called-product	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	0.0	1.0
 Method	method.times-called-product	com.acme.doc.DocumentedTest.doubles()	0.0	1.0
+Method	method.times-called-product	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	2.0	1.0
+Method	method.times-called-product	com.acme.idioms.DesignKt.describe(Event)	0.0	1.0
+Method	method.times-called-product	com.acme.idioms.DesignKt.nested(Reader)	0.0	1.0
 Method	method.times-called-product	com.acme.idioms.IdiomsKt.Reader.size()	0.0	1.0
 Method	method.times-called-product	com.acme.idioms.IdiomsKt.Source?.name()	0.0	1.0
 Method	method.times-called-product	com.acme.idioms.Reader.<init>(Source?)	0.0	1.0
 Method	method.times-called-product	com.acme.idioms.Reader.first()	0.0	1.0
 Method	method.times-called-product	com.acme.idioms.Source.read()	1.0	1.0
+Method	method.times-called-product	com.acme.idioms.Stop.<init>(Int)	0.0	1.0
 Method	method.times-called-product	com.acme.lib.Plugin.start(Util)	0.0	1.0
 Method	method.times-called-product	com.acme.lib.Util.Util()	0.0	1.0
 Method	method.times-called-product	com.acme.lib.Util.clamp(double, double, double)	0.0	1.0
@@ -7758,11 +8283,15 @@ Method	method.times-called-test	com.acme.doc.Documented.twice(Int)	0.0	1.0
 Method	method.times-called-test	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
 Method	method.times-called-test	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	1.0	1.0
 Method	method.times-called-test	com.acme.doc.DocumentedTest.doubles()	0.0	1.0
+Method	method.times-called-test	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	0.0	1.0
+Method	method.times-called-test	com.acme.idioms.DesignKt.describe(Event)	0.0	1.0
+Method	method.times-called-test	com.acme.idioms.DesignKt.nested(Reader)	0.0	1.0
 Method	method.times-called-test	com.acme.idioms.IdiomsKt.Reader.size()	0.0	1.0
 Method	method.times-called-test	com.acme.idioms.IdiomsKt.Source?.name()	0.0	1.0
 Method	method.times-called-test	com.acme.idioms.Reader.<init>(Source?)	0.0	1.0
 Method	method.times-called-test	com.acme.idioms.Reader.first()	0.0	1.0
 Method	method.times-called-test	com.acme.idioms.Source.read()	0.0	1.0
+Method	method.times-called-test	com.acme.idioms.Stop.<init>(Int)	0.0	1.0
 Method	method.times-called-test	com.acme.lib.Plugin.start(Util)	0.0	1.0
 Method	method.times-called-test	com.acme.lib.Util.Util()	0.0	1.0
 Method	method.times-called-test	com.acme.lib.Util.clamp(double, double, double)	1.0	1.0
@@ -7850,11 +8379,15 @@ Method	method.todo-comments	com.acme.doc.Documented.twice(Int)	0.0	1.0
 Method	method.todo-comments	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
 Method	method.todo-comments	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	0.0	1.0
 Method	method.todo-comments	com.acme.doc.DocumentedTest.doubles()	0.0	1.0
+Method	method.todo-comments	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	0.0	1.0
+Method	method.todo-comments	com.acme.idioms.DesignKt.describe(Event)	0.0	1.0
+Method	method.todo-comments	com.acme.idioms.DesignKt.nested(Reader)	0.0	1.0
 Method	method.todo-comments	com.acme.idioms.IdiomsKt.Reader.size()	0.0	1.0
 Method	method.todo-comments	com.acme.idioms.IdiomsKt.Source?.name()	0.0	1.0
 Method	method.todo-comments	com.acme.idioms.Reader.<init>(Source?)	0.0	1.0
 Method	method.todo-comments	com.acme.idioms.Reader.first()	0.0	1.0
 Method	method.todo-comments	com.acme.idioms.Source.read()	0.0	1.0
+Method	method.todo-comments	com.acme.idioms.Stop.<init>(Int)	0.0	1.0
 Method	method.todo-comments	com.acme.lib.Plugin.start(Util)	0.0	1.0
 Method	method.todo-comments	com.acme.lib.Util.Util()	0.0	1.0
 Method	method.todo-comments	com.acme.lib.Util.clamp(double, double, double)	0.0	1.0
@@ -7945,11 +8478,15 @@ Method	method.true-comment-ratio	com.acme.doc.Documented.twice(Int)	1.0	2.0
 Method	method.true-comment-ratio	com.acme.doc.DocumentedKt.documentedTop()	1.0	1.0
 Method	method.true-comment-ratio	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	0.0	1.0
 Method	method.true-comment-ratio	com.acme.doc.DocumentedTest.doubles()	0.0	1.0
+Method	method.true-comment-ratio	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	0.0	1.0
+Method	method.true-comment-ratio	com.acme.idioms.DesignKt.describe(Event)	0.0	1.0
+Method	method.true-comment-ratio	com.acme.idioms.DesignKt.nested(Reader)	0.0	1.0
 Method	method.true-comment-ratio	com.acme.idioms.IdiomsKt.Reader.size()	0.0	1.0
 Method	method.true-comment-ratio	com.acme.idioms.IdiomsKt.Source?.name()	0.0	1.0
 Method	method.true-comment-ratio	com.acme.idioms.Reader.<init>(Source?)	0.0	1.0
 Method	method.true-comment-ratio	com.acme.idioms.Reader.first()	0.0	1.0
 Method	method.true-comment-ratio	com.acme.idioms.Source.read()	0.0	1.0
+Method	method.true-comment-ratio	com.acme.idioms.Stop.<init>(Int)	0.0	1.0
 Method	method.true-comment-ratio	com.acme.lib.Plugin.start(Util)	0.0	1.0
 Method	method.true-comment-ratio	com.acme.lib.Util.Util()	0.0	1.0
 Method	method.true-comment-ratio	com.acme.lib.Util.clamp(double, double, double)	0.0	1.0
@@ -8031,10 +8568,14 @@ Method	method.type-casts	com.acme.doc.Documented.twice(Int)	0.0	1.0
 Method	method.type-casts	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
 Method	method.type-casts	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	0.0	1.0
 Method	method.type-casts	com.acme.doc.DocumentedTest.doubles()	0.0	1.0
+Method	method.type-casts	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	0.0	1.0
+Method	method.type-casts	com.acme.idioms.DesignKt.describe(Event)	0.0	1.0
+Method	method.type-casts	com.acme.idioms.DesignKt.nested(Reader)	0.0	1.0
 Method	method.type-casts	com.acme.idioms.IdiomsKt.Reader.size()	0.0	1.0
 Method	method.type-casts	com.acme.idioms.IdiomsKt.Source?.name()	0.0	1.0
 Method	method.type-casts	com.acme.idioms.Reader.<init>(Source?)	0.0	1.0
 Method	method.type-casts	com.acme.idioms.Reader.first()	0.0	1.0
+Method	method.type-casts	com.acme.idioms.Stop.<init>(Int)	0.0	1.0
 Method	method.type-casts	com.acme.lib.Util.Util()	0.0	1.0
 Method	method.type-casts	com.acme.lib.Util.clamp(double, double, double)	0.0	1.0
 Method	method.type-casts	com.acme.lib.Util.register(Plugin)	0.0	1.0
@@ -8109,10 +8650,14 @@ Method	method.type-dispatch	com.acme.doc.Documented.twice(Int)	0.0	1.0
 Method	method.type-dispatch	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
 Method	method.type-dispatch	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	0.0	1.0
 Method	method.type-dispatch	com.acme.doc.DocumentedTest.doubles()	0.0	1.0
+Method	method.type-dispatch	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	0.0	1.0
+Method	method.type-dispatch	com.acme.idioms.DesignKt.describe(Event)	0.0	1.0
+Method	method.type-dispatch	com.acme.idioms.DesignKt.nested(Reader)	0.0	1.0
 Method	method.type-dispatch	com.acme.idioms.IdiomsKt.Reader.size()	0.0	1.0
 Method	method.type-dispatch	com.acme.idioms.IdiomsKt.Source?.name()	0.0	1.0
 Method	method.type-dispatch	com.acme.idioms.Reader.<init>(Source?)	0.0	1.0
 Method	method.type-dispatch	com.acme.idioms.Reader.first()	0.0	1.0
+Method	method.type-dispatch	com.acme.idioms.Stop.<init>(Int)	0.0	1.0
 Method	method.type-dispatch	com.acme.lib.Util.Util()	0.0	1.0
 Method	method.type-dispatch	com.acme.lib.Util.clamp(double, double, double)	0.0	1.0
 Method	method.type-dispatch	com.acme.lib.Util.register(Plugin)	0.0	1.0
@@ -8196,11 +8741,15 @@ Method	method.type-parameters	com.acme.doc.Documented.twice(Int)	0.0	1.0
 Method	method.type-parameters	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
 Method	method.type-parameters	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	0.0	1.0
 Method	method.type-parameters	com.acme.doc.DocumentedTest.doubles()	0.0	1.0
+Method	method.type-parameters	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	1.0	1.0
+Method	method.type-parameters	com.acme.idioms.DesignKt.describe(Event)	0.0	1.0
+Method	method.type-parameters	com.acme.idioms.DesignKt.nested(Reader)	0.0	1.0
 Method	method.type-parameters	com.acme.idioms.IdiomsKt.Reader.size()	0.0	1.0
 Method	method.type-parameters	com.acme.idioms.IdiomsKt.Source?.name()	0.0	1.0
 Method	method.type-parameters	com.acme.idioms.Reader.<init>(Source?)	0.0	1.0
 Method	method.type-parameters	com.acme.idioms.Reader.first()	0.0	1.0
 Method	method.type-parameters	com.acme.idioms.Source.read()	0.0	1.0
+Method	method.type-parameters	com.acme.idioms.Stop.<init>(Int)	0.0	1.0
 Method	method.type-parameters	com.acme.lib.Plugin.start(Util)	0.0	1.0
 Method	method.type-parameters	com.acme.lib.Util.Util()	0.0	1.0
 Method	method.type-parameters	com.acme.lib.Util.clamp(double, double, double)	0.0	1.0
@@ -8248,33 +8797,33 @@ Module	module.annotation-interfaces	lib	1.0	1.0
 Module	module.annotation-interfaces	light_idea_test_case	3.0	1.0
 Module	module.async-without-await	light_idea_test_case	0.0	1.0
 Module	module.cc-avg	lib	5.0	5.0
-Module	module.cc-avg	light_idea_test_case	90.0	73.0
+Module	module.cc-avg	light_idea_test_case	96.0	77.0
 Module	module.cc-total	lib	5.0	1.0
-Module	module.cc-total	light_idea_test_case	90.0	1.0
+Module	module.cc-total	light_idea_test_case	96.0	1.0
 Module	module.classes	lib	4.0	1.0
-Module	module.classes	light_idea_test_case	51.0	1.0
+Module	module.classes	light_idea_test_case	54.0	1.0
 Module	module.cloc	docs	2.0	1.0
 Module	module.cloc	lib	1.0	1.0
 Module	module.cloc	light_idea_test_case	25.0	1.0
 Module	module.cognitive-avg	lib	0.0	5.0
-Module	module.cognitive-avg	light_idea_test_case	19.0	73.0
+Module	module.cognitive-avg	light_idea_test_case	24.0	77.0
 Module	module.cognitive-max	lib	0.0	1.0
 Module	module.cognitive-max	light_idea_test_case	8.0	1.0
 Module	module.cognitive-total	lib	0.0	1.0
-Module	module.cognitive-total	light_idea_test_case	19.0	1.0
+Module	module.cognitive-total	light_idea_test_case	24.0	1.0
 Module	module.comment-ratio	docs	2.0	8.0
 Module	module.comment-ratio	lib	1.0	16.0
-Module	module.comment-ratio	light_idea_test_case	25.0	250.0
+Module	module.comment-ratio	light_idea_test_case	25.0	257.0
 Module	module.concrete-classes	lib	2.0	1.0
-Module	module.concrete-classes	light_idea_test_case	32.0	1.0
+Module	module.concrete-classes	light_idea_test_case	34.0	1.0
 Module	module.encapsulation-ratio	lib	2.0	2.0
-Module	module.encapsulation-ratio	light_idea_test_case	44.0	44.0
+Module	module.encapsulation-ratio	light_idea_test_case	47.0	47.0
 Module	module.enum-classes	lib	0.0	1.0
 Module	module.enum-classes	light_idea_test_case	4.0	1.0
-Module	module.extension-functions	light_idea_test_case	3.0	1.0
+Module	module.extension-functions	light_idea_test_case	4.0	1.0
 Module	module.files	docs	3.0	1.0
 Module	module.files	lib	4.0	1.0
-Module	module.files	light_idea_test_case	36.0	1.0
+Module	module.files	light_idea_test_case	37.0	1.0
 Module	module.global-scope-uses	light_idea_test_case	0.0	1.0
 Module	module.html-files	docs	0.0	1.0
 Module	module.html-files	lib	0.0	1.0
@@ -8283,7 +8832,7 @@ Module	module.html-lines	docs	0.0	1.0
 Module	module.html-lines	lib	0.0	1.0
 Module	module.html-lines	light_idea_test_case	3.0	1.0
 Module	module.interfaces	lib	2.0	1.0
-Module	module.interfaces	light_idea_test_case	11.0	1.0
+Module	module.interfaces	light_idea_test_case	12.0	1.0
 Module	module.java-files	docs	0.0	1.0
 Module	module.java-files	lib	4.0	1.0
 Module	module.java-files	light_idea_test_case	21.0	1.0
@@ -8291,46 +8840,47 @@ Module	module.java-lines	docs	0.0	1.0
 Module	module.java-lines	lib	16.0	1.0
 Module	module.java-lines	light_idea_test_case	145.0	1.0
 Module	module.javadoc-class-coverage	lib	1.0	4.0
-Module	module.javadoc-class-coverage	light_idea_test_case	6.0	47.0
+Module	module.javadoc-class-coverage	light_idea_test_case	6.0	50.0
 Module	module.javadoc-field-coverage	lib	0.0	0.0
-Module	module.javadoc-field-coverage	light_idea_test_case	4.0	37.0
+Module	module.javadoc-field-coverage	light_idea_test_case	4.0	38.0
 Module	module.javadoc-method-coverage	lib	0.0	6.0
-Module	module.javadoc-method-coverage	light_idea_test_case	4.0	72.0
+Module	module.javadoc-method-coverage	light_idea_test_case	4.0	75.0
 Module	module.jloc	lib	1.0	1.0
 Module	module.jloc	light_idea_test_case	16.0	1.0
 Module	module.kotlin-files	docs	0.0	1.0
 Module	module.kotlin-files	lib	0.0	1.0
-Module	module.kotlin-files	light_idea_test_case	8.0	1.0
+Module	module.kotlin-files	light_idea_test_case	9.0	1.0
 Module	module.kotlin-lines	docs	0.0	1.0
 Module	module.kotlin-lines	lib	0.0	1.0
-Module	module.kotlin-lines	light_idea_test_case	85.0	1.0
+Module	module.kotlin-lines	light_idea_test_case	92.0	1.0
 Module	module.leaf-classes	lib	2.0	1.0
-Module	module.leaf-classes	light_idea_test_case	36.0	1.0
+Module	module.leaf-classes	light_idea_test_case	38.0	1.0
 Module	module.loc	docs	8.0	1.0
 Module	module.loc	lib	16.0	1.0
-Module	module.loc	light_idea_test_case	250.0	1.0
+Module	module.loc	light_idea_test_case	257.0	1.0
 Module	module.loc-product	docs	8.0	1.0
 Module	module.loc-product	lib	9.0	1.0
-Module	module.loc-product	light_idea_test_case	228.0	1.0
+Module	module.loc-product	light_idea_test_case	235.0	1.0
 Module	module.loc-test	docs	0.0	1.0
 Module	module.loc-test	lib	7.0	1.0
 Module	module.loc-test	light_idea_test_case	17.0	1.0
 Module	module.methods	lib	6.0	1.0
-Module	module.methods	light_idea_test_case	89.0	1.0
-Module	module.mutable-field-ratio	light_idea_test_case	10.0	20.0
+Module	module.methods	light_idea_test_case	93.0	1.0
+Module	module.mutable-field-ratio	light_idea_test_case	10.0	21.0
 Module	module.ncloc	docs	3.0	1.0
 Module	module.ncloc	lib	15.0	1.0
-Module	module.ncloc	light_idea_test_case	222.0	1.0
+Module	module.ncloc	light_idea_test_case	229.0	1.0
 Module	module.ncloc-product	docs	3.0	1.0
 Module	module.ncloc-product	lib	8.0	1.0
-Module	module.ncloc-product	light_idea_test_case	202.0	1.0
+Module	module.ncloc-product	light_idea_test_case	209.0	1.0
 Module	module.ncloc-test	docs	0.0	1.0
 Module	module.ncloc-test	lib	7.0	1.0
 Module	module.ncloc-test	light_idea_test_case	17.0	1.0
 Module	module.product-classes	lib	2.0	1.0
-Module	module.product-classes	light_idea_test_case	48.0	1.0
+Module	module.product-classes	light_idea_test_case	51.0	1.0
+Module	module.public-mutable-state	light_idea_test_case	4.0	1.0
 Module	module.root-classes	lib	2.0	1.0
-Module	module.root-classes	light_idea_test_case	35.0	1.0
+Module	module.root-classes	light_idea_test_case	37.0	1.0
 Module	module.run-blocking-calls	light_idea_test_case	0.0	1.0
 Module	module.suspend-functions	light_idea_test_case	2.0	1.0
 Module	module.test-assertions	lib	1.0	1.0
@@ -8344,17 +8894,17 @@ Module	module.test-methods	lib	1.0	1.0
 Module	module.test-methods	light_idea_test_case	4.0	1.0
 Module	module.test-ratio	docs	0.0	8.0
 Module	module.test-ratio	lib	7.0	16.0
-Module	module.test-ratio	light_idea_test_case	17.0	245.0
+Module	module.test-ratio	light_idea_test_case	17.0	252.0
 Module	module.todo-comments	docs	0.0	1.0
 Module	module.todo-comments	lib	0.0	1.0
 Module	module.todo-comments	light_idea_test_case	4.0	1.0
 Module	module.top-level-classes	lib	2.0	1.0
-Module	module.top-level-classes	light_idea_test_case	30.0	1.0
+Module	module.top-level-classes	light_idea_test_case	32.0	1.0
 Module	module.top-level-interfaces	lib	2.0	1.0
-Module	module.top-level-interfaces	light_idea_test_case	10.0	1.0
+Module	module.top-level-interfaces	light_idea_test_case	11.0	1.0
 Module	module.true-comment-ratio	docs	2.0	6.0
 Module	module.true-comment-ratio	lib	1.0	15.0
-Module	module.true-comment-ratio	light_idea_test_case	24.0	226.0
+Module	module.true-comment-ratio	light_idea_test_case	24.0	233.0
 Module	module.xml-files	docs	1.0	1.0
 Module	module.xml-files	lib	0.0	1.0
 Module	module.xml-files	light_idea_test_case	2.0	1.0
@@ -8401,11 +8951,11 @@ Package	package-recursive.classes		1.0	1.0
 Package	package-recursive.classes	a	3.0	1.0
 Package	package-recursive.classes	a.b	2.0	1.0
 Package	package-recursive.classes	a.b.c	1.0	1.0
-Package	package-recursive.classes	com	49.0	1.0
-Package	package-recursive.classes	com.acme	49.0	1.0
+Package	package-recursive.classes	com	52.0	1.0
+Package	package-recursive.classes	com.acme	52.0	1.0
 Package	package-recursive.classes	com.acme.core	25.0	1.0
 Package	package-recursive.classes	com.acme.doc	3.0	1.0
-Package	package-recursive.classes	com.acme.idioms	2.0	1.0
+Package	package-recursive.classes	com.acme.idioms	5.0	1.0
 Package	package-recursive.classes	com.acme.lib	3.0	1.0
 Package	package-recursive.classes	com.acme.smells	3.0	1.0
 Package	package-recursive.classes	com.acme.spec	2.0	1.0
@@ -8441,11 +8991,11 @@ Package	package-recursive.comment-ratio	a	0.0	16.0
 Package	package-recursive.comment-ratio	a.b	0.0	9.0
 Package	package-recursive.comment-ratio	a.b.c	0.0	4.0
 Package	package-recursive.comment-ratio	cfg	1.0	4.0
-Package	package-recursive.comment-ratio	com	23.0	227.0
-Package	package-recursive.comment-ratio	com.acme	23.0	227.0
+Package	package-recursive.comment-ratio	com	23.0	234.0
+Package	package-recursive.comment-ratio	com.acme	23.0	234.0
 Package	package-recursive.comment-ratio	com.acme.core	14.0	127.0
 Package	package-recursive.comment-ratio	com.acme.doc	8.0	22.0
-Package	package-recursive.comment-ratio	com.acme.idioms	0.0	7.0
+Package	package-recursive.comment-ratio	com.acme.idioms	0.0	14.0
 Package	package-recursive.comment-ratio	com.acme.lib	1.0	14.0
 Package	package-recursive.comment-ratio	com.acme.smells	0.0	26.0
 Package	package-recursive.comment-ratio	com.acme.spec	0.0	4.0
@@ -8461,11 +9011,11 @@ Package	package-recursive.concrete-classes		1.0	1.0
 Package	package-recursive.concrete-classes	a	3.0	1.0
 Package	package-recursive.concrete-classes	a.b	2.0	1.0
 Package	package-recursive.concrete-classes	a.b.c	1.0	1.0
-Package	package-recursive.concrete-classes	com	30.0	1.0
-Package	package-recursive.concrete-classes	com.acme	30.0	1.0
+Package	package-recursive.concrete-classes	com	32.0	1.0
+Package	package-recursive.concrete-classes	com.acme	32.0	1.0
 Package	package-recursive.concrete-classes	com.acme.core	14.0	1.0
 Package	package-recursive.concrete-classes	com.acme.doc	3.0	1.0
-Package	package-recursive.concrete-classes	com.acme.idioms	1.0	1.0
+Package	package-recursive.concrete-classes	com.acme.idioms	3.0	1.0
 Package	package-recursive.concrete-classes	com.acme.lib	2.0	1.0
 Package	package-recursive.concrete-classes	com.acme.smells	3.0	1.0
 Package	package-recursive.concrete-classes	com.acme.spec	0.0	1.0
@@ -8497,11 +9047,11 @@ Package	package-recursive.interfaces		0.0	1.0
 Package	package-recursive.interfaces	a	0.0	1.0
 Package	package-recursive.interfaces	a.b	0.0	1.0
 Package	package-recursive.interfaces	a.b.c	0.0	1.0
-Package	package-recursive.interfaces	com	11.0	1.0
-Package	package-recursive.interfaces	com.acme	11.0	1.0
+Package	package-recursive.interfaces	com	12.0	1.0
+Package	package-recursive.interfaces	com.acme	12.0	1.0
 Package	package-recursive.interfaces	com.acme.core	6.0	1.0
 Package	package-recursive.interfaces	com.acme.doc	0.0	1.0
-Package	package-recursive.interfaces	com.acme.idioms	1.0	1.0
+Package	package-recursive.interfaces	com.acme.idioms	2.0	1.0
 Package	package-recursive.interfaces	com.acme.lib	1.0	1.0
 Package	package-recursive.interfaces	com.acme.smells	0.0	1.0
 Package	package-recursive.interfaces	com.acme.spec	1.0	1.0
@@ -8515,11 +9065,11 @@ Package	package-recursive.javadoc-class-coverage		0.0	1.0
 Package	package-recursive.javadoc-class-coverage	a	0.0	3.0
 Package	package-recursive.javadoc-class-coverage	a.b	0.0	2.0
 Package	package-recursive.javadoc-class-coverage	a.b.c	0.0	1.0
-Package	package-recursive.javadoc-class-coverage	com	7.0	45.0
-Package	package-recursive.javadoc-class-coverage	com.acme	7.0	45.0
+Package	package-recursive.javadoc-class-coverage	com	7.0	48.0
+Package	package-recursive.javadoc-class-coverage	com.acme	7.0	48.0
 Package	package-recursive.javadoc-class-coverage	com.acme.core	5.0	21.0
 Package	package-recursive.javadoc-class-coverage	com.acme.doc	1.0	3.0
-Package	package-recursive.javadoc-class-coverage	com.acme.idioms	0.0	2.0
+Package	package-recursive.javadoc-class-coverage	com.acme.idioms	0.0	5.0
 Package	package-recursive.javadoc-class-coverage	com.acme.lib	1.0	3.0
 Package	package-recursive.javadoc-class-coverage	com.acme.smells	0.0	3.0
 Package	package-recursive.javadoc-class-coverage	com.acme.spec	0.0	2.0
@@ -8530,11 +9080,11 @@ Package	package-recursive.javadoc-class-coverage	org.junit	0.0	2.0
 Package	package-recursive.javadoc-class-coverage	org.junit.jupiter	0.0	1.0
 Package	package-recursive.javadoc-class-coverage	org.junit.jupiter.api	0.0	1.0
 Package	package-recursive.javadoc-field-coverage	a	0.0	2.0
-Package	package-recursive.javadoc-field-coverage	com	4.0	35.0
-Package	package-recursive.javadoc-field-coverage	com.acme	4.0	35.0
+Package	package-recursive.javadoc-field-coverage	com	4.0	36.0
+Package	package-recursive.javadoc-field-coverage	com.acme	4.0	36.0
 Package	package-recursive.javadoc-field-coverage	com.acme.core	2.0	14.0
 Package	package-recursive.javadoc-field-coverage	com.acme.doc	2.0	3.0
-Package	package-recursive.javadoc-field-coverage	com.acme.idioms	0.0	1.0
+Package	package-recursive.javadoc-field-coverage	com.acme.idioms	0.0	2.0
 Package	package-recursive.javadoc-field-coverage	com.acme.smells	0.0	4.0
 Package	package-recursive.javadoc-field-coverage	com.acme.sub	0.0	1.0
 Package	package-recursive.javadoc-field-coverage	com.acme.tree	0.0	12.0
@@ -8542,11 +9092,11 @@ Package	package-recursive.javadoc-method-coverage		0.0	1.0
 Package	package-recursive.javadoc-method-coverage	a	0.0	3.0
 Package	package-recursive.javadoc-method-coverage	a.b	0.0	2.0
 Package	package-recursive.javadoc-method-coverage	a.b.c	0.0	1.0
-Package	package-recursive.javadoc-method-coverage	com	4.0	74.0
-Package	package-recursive.javadoc-method-coverage	com.acme	4.0	74.0
+Package	package-recursive.javadoc-method-coverage	com	4.0	77.0
+Package	package-recursive.javadoc-method-coverage	com.acme	4.0	77.0
 Package	package-recursive.javadoc-method-coverage	com.acme.core	2.0	35.0
 Package	package-recursive.javadoc-method-coverage	com.acme.doc	2.0	5.0
-Package	package-recursive.javadoc-method-coverage	com.acme.idioms	0.0	4.0
+Package	package-recursive.javadoc-method-coverage	com.acme.idioms	0.0	7.0
 Package	package-recursive.javadoc-method-coverage	com.acme.lib	0.0	6.0
 Package	package-recursive.javadoc-method-coverage	com.acme.smells	0.0	4.0
 Package	package-recursive.javadoc-method-coverage	com.acme.spec	0.0	4.0
@@ -8574,11 +9124,11 @@ Package	package-recursive.leaf-classes		1.0	1.0
 Package	package-recursive.leaf-classes	a	3.0	1.0
 Package	package-recursive.leaf-classes	a.b	2.0	1.0
 Package	package-recursive.leaf-classes	a.b.c	1.0	1.0
-Package	package-recursive.leaf-classes	com	34.0	1.0
-Package	package-recursive.leaf-classes	com.acme	34.0	1.0
+Package	package-recursive.leaf-classes	com	36.0	1.0
+Package	package-recursive.leaf-classes	com.acme	36.0	1.0
 Package	package-recursive.leaf-classes	com.acme.core	17.0	1.0
 Package	package-recursive.leaf-classes	com.acme.doc	3.0	1.0
-Package	package-recursive.leaf-classes	com.acme.idioms	1.0	1.0
+Package	package-recursive.leaf-classes	com.acme.idioms	3.0	1.0
 Package	package-recursive.leaf-classes	com.acme.lib	2.0	1.0
 Package	package-recursive.leaf-classes	com.acme.smells	3.0	1.0
 Package	package-recursive.leaf-classes	com.acme.spec	1.0	1.0
@@ -8593,11 +9143,11 @@ Package	package-recursive.loc	a	16.0	1.0
 Package	package-recursive.loc	a.b	9.0	1.0
 Package	package-recursive.loc	a.b.c	4.0	1.0
 Package	package-recursive.loc	cfg	4.0	1.0
-Package	package-recursive.loc	com	227.0	1.0
-Package	package-recursive.loc	com.acme	227.0	1.0
+Package	package-recursive.loc	com	234.0	1.0
+Package	package-recursive.loc	com.acme	234.0	1.0
 Package	package-recursive.loc	com.acme.core	127.0	1.0
 Package	package-recursive.loc	com.acme.doc	22.0	1.0
-Package	package-recursive.loc	com.acme.idioms	7.0	1.0
+Package	package-recursive.loc	com.acme.idioms	14.0	1.0
 Package	package-recursive.loc	com.acme.lib	14.0	1.0
 Package	package-recursive.loc	com.acme.smells	26.0	1.0
 Package	package-recursive.loc	com.acme.spec	4.0	1.0
@@ -8614,11 +9164,11 @@ Package	package-recursive.loc-product	a	16.0	1.0
 Package	package-recursive.loc-product	a.b	9.0	1.0
 Package	package-recursive.loc-product	a.b.c	4.0	1.0
 Package	package-recursive.loc-product	cfg	4.0	1.0
-Package	package-recursive.loc-product	com	207.0	1.0
-Package	package-recursive.loc-product	com.acme	207.0	1.0
+Package	package-recursive.loc-product	com	214.0	1.0
+Package	package-recursive.loc-product	com.acme	214.0	1.0
 Package	package-recursive.loc-product	com.acme.core	118.0	1.0
 Package	package-recursive.loc-product	com.acme.doc	16.0	1.0
-Package	package-recursive.loc-product	com.acme.idioms	7.0	1.0
+Package	package-recursive.loc-product	com.acme.idioms	14.0	1.0
 Package	package-recursive.loc-product	com.acme.lib	9.0	1.0
 Package	package-recursive.loc-product	com.acme.smells	26.0	1.0
 Package	package-recursive.loc-product	com.acme.spec	4.0	1.0
@@ -8655,11 +9205,11 @@ Package	package-recursive.methods		1.0	1.0
 Package	package-recursive.methods	a	3.0	1.0
 Package	package-recursive.methods	a.b	2.0	1.0
 Package	package-recursive.methods	a.b.c	1.0	1.0
-Package	package-recursive.methods	com	91.0	1.0
-Package	package-recursive.methods	com.acme	91.0	1.0
+Package	package-recursive.methods	com	95.0	1.0
+Package	package-recursive.methods	com.acme	95.0	1.0
 Package	package-recursive.methods	com.acme.core	39.0	1.0
 Package	package-recursive.methods	com.acme.doc	6.0	1.0
-Package	package-recursive.methods	com.acme.idioms	5.0	1.0
+Package	package-recursive.methods	com.acme.idioms	9.0	1.0
 Package	package-recursive.methods	com.acme.lib	6.0	1.0
 Package	package-recursive.methods	com.acme.smells	6.0	1.0
 Package	package-recursive.methods	com.acme.spec	4.0	1.0
@@ -8674,11 +9224,11 @@ Package	package-recursive.ncloc	a	14.0	1.0
 Package	package-recursive.ncloc	a.b	7.0	1.0
 Package	package-recursive.ncloc	a.b.c	2.0	1.0
 Package	package-recursive.ncloc	cfg	3.0	1.0
-Package	package-recursive.ncloc	com	205.0	1.0
-Package	package-recursive.ncloc	com.acme	205.0	1.0
+Package	package-recursive.ncloc	com	212.0	1.0
+Package	package-recursive.ncloc	com.acme	212.0	1.0
 Package	package-recursive.ncloc	com.acme.core	113.0	1.0
 Package	package-recursive.ncloc	com.acme.doc	15.0	1.0
-Package	package-recursive.ncloc	com.acme.idioms	7.0	1.0
+Package	package-recursive.ncloc	com.acme.idioms	14.0	1.0
 Package	package-recursive.ncloc	com.acme.lib	13.0	1.0
 Package	package-recursive.ncloc	com.acme.smells	26.0	1.0
 Package	package-recursive.ncloc	com.acme.spec	4.0	1.0
@@ -8694,11 +9244,11 @@ Package	package-recursive.ncloc-product	a	14.0	1.0
 Package	package-recursive.ncloc-product	a.b	7.0	1.0
 Package	package-recursive.ncloc-product	a.b.c	2.0	1.0
 Package	package-recursive.ncloc-product	cfg	3.0	1.0
-Package	package-recursive.ncloc-product	com	185.0	1.0
-Package	package-recursive.ncloc-product	com.acme	185.0	1.0
+Package	package-recursive.ncloc-product	com	192.0	1.0
+Package	package-recursive.ncloc-product	com.acme	192.0	1.0
 Package	package-recursive.ncloc-product	com.acme.core	104.0	1.0
 Package	package-recursive.ncloc-product	com.acme.doc	9.0	1.0
-Package	package-recursive.ncloc-product	com.acme.idioms	7.0	1.0
+Package	package-recursive.ncloc-product	com.acme.idioms	14.0	1.0
 Package	package-recursive.ncloc-product	com.acme.lib	8.0	1.0
 Package	package-recursive.ncloc-product	com.acme.smells	26.0	1.0
 Package	package-recursive.ncloc-product	com.acme.spec	4.0	1.0
@@ -8733,11 +9283,11 @@ Package	package-recursive.product-classes		1.0	1.0
 Package	package-recursive.product-classes	a	3.0	1.0
 Package	package-recursive.product-classes	a.b	2.0	1.0
 Package	package-recursive.product-classes	a.b.c	1.0	1.0
-Package	package-recursive.product-classes	com	46.0	1.0
-Package	package-recursive.product-classes	com.acme	46.0	1.0
+Package	package-recursive.product-classes	com	49.0	1.0
+Package	package-recursive.product-classes	com.acme	49.0	1.0
 Package	package-recursive.product-classes	com.acme.core	24.0	1.0
 Package	package-recursive.product-classes	com.acme.doc	2.0	1.0
-Package	package-recursive.product-classes	com.acme.idioms	2.0	1.0
+Package	package-recursive.product-classes	com.acme.idioms	5.0	1.0
 Package	package-recursive.product-classes	com.acme.lib	2.0	1.0
 Package	package-recursive.product-classes	com.acme.smells	3.0	1.0
 Package	package-recursive.product-classes	com.acme.spec	2.0	1.0
@@ -8751,11 +9301,11 @@ Package	package-recursive.root-classes		1.0	1.0
 Package	package-recursive.root-classes	a	3.0	1.0
 Package	package-recursive.root-classes	a.b	2.0	1.0
 Package	package-recursive.root-classes	a.b.c	1.0	1.0
-Package	package-recursive.root-classes	com	33.0	1.0
-Package	package-recursive.root-classes	com.acme	33.0	1.0
+Package	package-recursive.root-classes	com	35.0	1.0
+Package	package-recursive.root-classes	com.acme	35.0	1.0
 Package	package-recursive.root-classes	com.acme.core	17.0	1.0
 Package	package-recursive.root-classes	com.acme.doc	3.0	1.0
-Package	package-recursive.root-classes	com.acme.idioms	1.0	1.0
+Package	package-recursive.root-classes	com.acme.idioms	3.0	1.0
 Package	package-recursive.root-classes	com.acme.lib	2.0	1.0
 Package	package-recursive.root-classes	com.acme.smells	3.0	1.0
 Package	package-recursive.root-classes	com.acme.spec	1.0	1.0
@@ -8862,11 +9412,11 @@ Package	package-recursive.top-level-classes		1.0	1.0
 Package	package-recursive.top-level-classes	a	3.0	1.0
 Package	package-recursive.top-level-classes	a.b	2.0	1.0
 Package	package-recursive.top-level-classes	a.b.c	1.0	1.0
-Package	package-recursive.top-level-classes	com	28.0	1.0
-Package	package-recursive.top-level-classes	com.acme	28.0	1.0
+Package	package-recursive.top-level-classes	com	30.0	1.0
+Package	package-recursive.top-level-classes	com.acme	30.0	1.0
 Package	package-recursive.top-level-classes	com.acme.core	12.0	1.0
 Package	package-recursive.top-level-classes	com.acme.doc	2.0	1.0
-Package	package-recursive.top-level-classes	com.acme.idioms	1.0	1.0
+Package	package-recursive.top-level-classes	com.acme.idioms	3.0	1.0
 Package	package-recursive.top-level-classes	com.acme.lib	2.0	1.0
 Package	package-recursive.top-level-classes	com.acme.smells	2.0	1.0
 Package	package-recursive.top-level-classes	com.acme.spec	1.0	1.0
@@ -8880,11 +9430,11 @@ Package	package-recursive.top-level-interfaces		0.0	1.0
 Package	package-recursive.top-level-interfaces	a	0.0	1.0
 Package	package-recursive.top-level-interfaces	a.b	0.0	1.0
 Package	package-recursive.top-level-interfaces	a.b.c	0.0	1.0
-Package	package-recursive.top-level-interfaces	com	10.0	1.0
-Package	package-recursive.top-level-interfaces	com.acme	10.0	1.0
+Package	package-recursive.top-level-interfaces	com	11.0	1.0
+Package	package-recursive.top-level-interfaces	com.acme	11.0	1.0
 Package	package-recursive.top-level-interfaces	com.acme.core	5.0	1.0
 Package	package-recursive.top-level-interfaces	com.acme.doc	0.0	1.0
-Package	package-recursive.top-level-interfaces	com.acme.idioms	1.0	1.0
+Package	package-recursive.top-level-interfaces	com.acme.idioms	2.0	1.0
 Package	package-recursive.top-level-interfaces	com.acme.lib	1.0	1.0
 Package	package-recursive.top-level-interfaces	com.acme.smells	0.0	1.0
 Package	package-recursive.top-level-interfaces	com.acme.spec	1.0	1.0
@@ -8899,11 +9449,11 @@ Package	package-recursive.true-comment-ratio	a	0.0	16.0
 Package	package-recursive.true-comment-ratio	a.b	0.0	9.0
 Package	package-recursive.true-comment-ratio	a.b.c	0.0	4.0
 Package	package-recursive.true-comment-ratio	cfg	1.0	3.0
-Package	package-recursive.true-comment-ratio	com	22.0	205.0
-Package	package-recursive.true-comment-ratio	com.acme	22.0	205.0
+Package	package-recursive.true-comment-ratio	com	22.0	212.0
+Package	package-recursive.true-comment-ratio	com.acme	22.0	212.0
 Package	package-recursive.true-comment-ratio	com.acme.core	14.0	113.0
 Package	package-recursive.true-comment-ratio	com.acme.doc	7.0	15.0
-Package	package-recursive.true-comment-ratio	com.acme.idioms	0.0	7.0
+Package	package-recursive.true-comment-ratio	com.acme.idioms	0.0	14.0
 Package	package-recursive.true-comment-ratio	com.acme.lib	1.0	13.0
 Package	package-recursive.true-comment-ratio	com.acme.smells	0.0	26.0
 Package	package-recursive.true-comment-ratio	com.acme.spec	0.0	4.0
@@ -8921,7 +9471,7 @@ Package	package.a	a.b	0.0	1.0
 Package	package.a	a.b.c	0.0	1.0
 Package	package.a	com.acme.core	7.0	22.0
 Package	package.a	com.acme.doc	0.0	3.0
-Package	package.a	com.acme.idioms	1.0	3.0
+Package	package.a	com.acme.idioms	2.0	7.0
 Package	package.a	com.acme.lib	1.0	2.0
 Package	package.a	com.acme.smells	0.0	3.0
 Package	package.a	com.acme.spec	2.0	2.0
@@ -9007,7 +9557,7 @@ Package	package.cc-avg	a.b	1.0	1.0
 Package	package.cc-avg	a.b.c	1.0	1.0
 Package	package.cc-avg	com.acme.core	39.0	30.0
 Package	package.cc-avg	com.acme.doc	7.0	6.0
-Package	package.cc-avg	com.acme.idioms	5.0	4.0
+Package	package.cc-avg	com.acme.idioms	11.0	8.0
 Package	package.cc-avg	com.acme.lib	5.0	5.0
 Package	package.cc-avg	com.acme.smells	12.0	6.0
 Package	package.cc-avg	com.acme.sub	3.0	3.0
@@ -9018,7 +9568,7 @@ Package	package.cc-total	a.b	1.0	1.0
 Package	package.cc-total	a.b.c	1.0	1.0
 Package	package.cc-total	com.acme.core	39.0	1.0
 Package	package.cc-total	com.acme.doc	7.0	1.0
-Package	package.cc-total	com.acme.idioms	5.0	1.0
+Package	package.cc-total	com.acme.idioms	11.0	1.0
 Package	package.cc-total	com.acme.lib	5.0	1.0
 Package	package.cc-total	com.acme.smells	12.0	1.0
 Package	package.cc-total	com.acme.sub	3.0	1.0
@@ -9041,7 +9591,7 @@ Package	package.classes	a.b	1.0	1.0
 Package	package.classes	a.b.c	1.0	1.0
 Package	package.classes	com.acme.core	25.0	1.0
 Package	package.classes	com.acme.doc	3.0	1.0
-Package	package.classes	com.acme.idioms	2.0	1.0
+Package	package.classes	com.acme.idioms	5.0	1.0
 Package	package.classes	com.acme.lib	3.0	1.0
 Package	package.classes	com.acme.smells	3.0	1.0
 Package	package.classes	com.acme.spec	2.0	1.0
@@ -9072,7 +9622,7 @@ Package	package.cognitive-avg	a.b	0.0	1.0
 Package	package.cognitive-avg	a.b.c	0.0	1.0
 Package	package.cognitive-avg	com.acme.core	11.0	30.0
 Package	package.cognitive-avg	com.acme.doc	2.0	6.0
-Package	package.cognitive-avg	com.acme.idioms	0.0	4.0
+Package	package.cognitive-avg	com.acme.idioms	5.0	8.0
 Package	package.cognitive-avg	com.acme.lib	0.0	5.0
 Package	package.cognitive-avg	com.acme.smells	6.0	6.0
 Package	package.cognitive-avg	com.acme.sub	0.0	3.0
@@ -9083,7 +9633,7 @@ Package	package.cognitive-max	a.b	0.0	1.0
 Package	package.cognitive-max	a.b.c	0.0	1.0
 Package	package.cognitive-max	com.acme.core	8.0	1.0
 Package	package.cognitive-max	com.acme.doc	2.0	1.0
-Package	package.cognitive-max	com.acme.idioms	0.0	1.0
+Package	package.cognitive-max	com.acme.idioms	4.0	1.0
 Package	package.cognitive-max	com.acme.lib	0.0	1.0
 Package	package.cognitive-max	com.acme.smells	2.0	1.0
 Package	package.cognitive-max	com.acme.sub	0.0	1.0
@@ -9094,7 +9644,7 @@ Package	package.cognitive-total	a.b	0.0	1.0
 Package	package.cognitive-total	a.b.c	0.0	1.0
 Package	package.cognitive-total	com.acme.core	11.0	1.0
 Package	package.cognitive-total	com.acme.doc	2.0	1.0
-Package	package.cognitive-total	com.acme.idioms	0.0	1.0
+Package	package.cognitive-total	com.acme.idioms	5.0	1.0
 Package	package.cognitive-total	com.acme.lib	0.0	1.0
 Package	package.cognitive-total	com.acme.smells	6.0	1.0
 Package	package.cognitive-total	com.acme.sub	0.0	1.0
@@ -9106,7 +9656,7 @@ Package	package.comment-ratio	a.b.c	0.0	4.0
 Package	package.comment-ratio	cfg	1.0	4.0
 Package	package.comment-ratio	com.acme.core	14.0	127.0
 Package	package.comment-ratio	com.acme.doc	8.0	22.0
-Package	package.comment-ratio	com.acme.idioms	0.0	7.0
+Package	package.comment-ratio	com.acme.idioms	0.0	14.0
 Package	package.comment-ratio	com.acme.lib	1.0	14.0
 Package	package.comment-ratio	com.acme.smells	0.0	26.0
 Package	package.comment-ratio	com.acme.spec	0.0	4.0
@@ -9122,7 +9672,7 @@ Package	package.concrete-classes	a.b	1.0	1.0
 Package	package.concrete-classes	a.b.c	1.0	1.0
 Package	package.concrete-classes	com.acme.core	14.0	1.0
 Package	package.concrete-classes	com.acme.doc	3.0	1.0
-Package	package.concrete-classes	com.acme.idioms	1.0	1.0
+Package	package.concrete-classes	com.acme.idioms	3.0	1.0
 Package	package.concrete-classes	com.acme.lib	2.0	1.0
 Package	package.concrete-classes	com.acme.smells	3.0	1.0
 Package	package.concrete-classes	com.acme.spec	0.0	1.0
@@ -9169,7 +9719,7 @@ Package	package.encapsulation-ratio	a.b	0.0	1.0
 Package	package.encapsulation-ratio	a.b.c	1.0	1.0
 Package	package.encapsulation-ratio	com.acme.core	17.0	20.0
 Package	package.encapsulation-ratio	com.acme.doc	2.0	2.0
-Package	package.encapsulation-ratio	com.acme.idioms	2.0	2.0
+Package	package.encapsulation-ratio	com.acme.idioms	5.0	5.0
 Package	package.encapsulation-ratio	com.acme.lib	2.0	2.0
 Package	package.encapsulation-ratio	com.acme.smells	3.0	3.0
 Package	package.encapsulation-ratio	com.acme.spec	2.0	2.0
@@ -9191,7 +9741,7 @@ Package	package.enum-classes	org.junit	0.0	1.0
 Package	package.enum-classes	org.junit.jupiter.api	0.0	1.0
 Package	package.extension-functions	com.acme.core	1.0	1.0
 Package	package.extension-functions	com.acme.doc	0.0	1.0
-Package	package.extension-functions	com.acme.idioms	2.0	1.0
+Package	package.extension-functions	com.acme.idioms	3.0	1.0
 Package	package.extension-functions	com.acme.smells	0.0	1.0
 Package	package.extension-functions	com.acme.sub	0.0	1.0
 Package	package.extension-functions	com.acme.tree	0.0	1.0
@@ -9212,7 +9762,7 @@ Package	package.interfaces	a.b	0.0	1.0
 Package	package.interfaces	a.b.c	0.0	1.0
 Package	package.interfaces	com.acme.core	6.0	1.0
 Package	package.interfaces	com.acme.doc	0.0	1.0
-Package	package.interfaces	com.acme.idioms	1.0	1.0
+Package	package.interfaces	com.acme.idioms	2.0	1.0
 Package	package.interfaces	com.acme.lib	1.0	1.0
 Package	package.interfaces	com.acme.smells	0.0	1.0
 Package	package.interfaces	com.acme.spec	1.0	1.0
@@ -9226,7 +9776,7 @@ Package	package.javadoc-class-coverage	a.b	0.0	1.0
 Package	package.javadoc-class-coverage	a.b.c	0.0	1.0
 Package	package.javadoc-class-coverage	com.acme.core	5.0	21.0
 Package	package.javadoc-class-coverage	com.acme.doc	1.0	3.0
-Package	package.javadoc-class-coverage	com.acme.idioms	0.0	2.0
+Package	package.javadoc-class-coverage	com.acme.idioms	0.0	5.0
 Package	package.javadoc-class-coverage	com.acme.lib	1.0	3.0
 Package	package.javadoc-class-coverage	com.acme.smells	0.0	3.0
 Package	package.javadoc-class-coverage	com.acme.spec	0.0	2.0
@@ -9237,7 +9787,7 @@ Package	package.javadoc-class-coverage	org.junit.jupiter.api	0.0	1.0
 Package	package.javadoc-field-coverage	a	0.0	2.0
 Package	package.javadoc-field-coverage	com.acme.core	2.0	14.0
 Package	package.javadoc-field-coverage	com.acme.doc	2.0	3.0
-Package	package.javadoc-field-coverage	com.acme.idioms	0.0	1.0
+Package	package.javadoc-field-coverage	com.acme.idioms	0.0	2.0
 Package	package.javadoc-field-coverage	com.acme.smells	0.0	4.0
 Package	package.javadoc-field-coverage	com.acme.sub	0.0	1.0
 Package	package.javadoc-field-coverage	com.acme.tree	0.0	12.0
@@ -9247,7 +9797,7 @@ Package	package.javadoc-method-coverage	a.b	0.0	1.0
 Package	package.javadoc-method-coverage	a.b.c	0.0	1.0
 Package	package.javadoc-method-coverage	com.acme.core	2.0	35.0
 Package	package.javadoc-method-coverage	com.acme.doc	2.0	5.0
-Package	package.javadoc-method-coverage	com.acme.idioms	0.0	4.0
+Package	package.javadoc-method-coverage	com.acme.idioms	0.0	7.0
 Package	package.javadoc-method-coverage	com.acme.lib	0.0	6.0
 Package	package.javadoc-method-coverage	com.acme.smells	0.0	4.0
 Package	package.javadoc-method-coverage	com.acme.spec	0.0	4.0
@@ -9273,7 +9823,7 @@ Package	package.lambdas	a.b	0.0	1.0
 Package	package.lambdas	a.b.c	0.0	1.0
 Package	package.lambdas	com.acme.core	3.0	1.0
 Package	package.lambdas	com.acme.doc	0.0	1.0
-Package	package.lambdas	com.acme.idioms	0.0	1.0
+Package	package.lambdas	com.acme.idioms	2.0	1.0
 Package	package.lambdas	com.acme.lib	0.0	1.0
 Package	package.lambdas	com.acme.smells	0.0	1.0
 Package	package.lambdas	com.acme.spec	0.0	1.0
@@ -9287,7 +9837,7 @@ Package	package.leaf-classes	a.b	1.0	1.0
 Package	package.leaf-classes	a.b.c	1.0	1.0
 Package	package.leaf-classes	com.acme.core	17.0	1.0
 Package	package.leaf-classes	com.acme.doc	3.0	1.0
-Package	package.leaf-classes	com.acme.idioms	1.0	1.0
+Package	package.leaf-classes	com.acme.idioms	3.0	1.0
 Package	package.leaf-classes	com.acme.lib	2.0	1.0
 Package	package.leaf-classes	com.acme.smells	3.0	1.0
 Package	package.leaf-classes	com.acme.spec	1.0	1.0
@@ -9316,7 +9866,7 @@ Package	package.loc	a.b.c	4.0	1.0
 Package	package.loc	cfg	4.0	1.0
 Package	package.loc	com.acme.core	127.0	1.0
 Package	package.loc	com.acme.doc	22.0	1.0
-Package	package.loc	com.acme.idioms	7.0	1.0
+Package	package.loc	com.acme.idioms	14.0	1.0
 Package	package.loc	com.acme.lib	14.0	1.0
 Package	package.loc	com.acme.smells	26.0	1.0
 Package	package.loc	com.acme.spec	4.0	1.0
@@ -9333,7 +9883,7 @@ Package	package.loc-product	a.b.c	4.0	1.0
 Package	package.loc-product	cfg	4.0	1.0
 Package	package.loc-product	com.acme.core	118.0	1.0
 Package	package.loc-product	com.acme.doc	16.0	1.0
-Package	package.loc-product	com.acme.idioms	7.0	1.0
+Package	package.loc-product	com.acme.idioms	14.0	1.0
 Package	package.loc-product	com.acme.lib	9.0	1.0
 Package	package.loc-product	com.acme.smells	26.0	1.0
 Package	package.loc-product	com.acme.spec	4.0	1.0
@@ -9366,7 +9916,7 @@ Package	package.methods	a.b	1.0	1.0
 Package	package.methods	a.b.c	1.0	1.0
 Package	package.methods	com.acme.core	39.0	1.0
 Package	package.methods	com.acme.doc	6.0	1.0
-Package	package.methods	com.acme.idioms	5.0	1.0
+Package	package.methods	com.acme.idioms	9.0	1.0
 Package	package.methods	com.acme.lib	6.0	1.0
 Package	package.methods	com.acme.smells	6.0	1.0
 Package	package.methods	com.acme.spec	4.0	1.0
@@ -9377,7 +9927,7 @@ Package	package.methods	org.junit.jupiter.api	0.0	1.0
 Package	package.mutable-field-ratio	a	2.0	2.0
 Package	package.mutable-field-ratio	com.acme.core	5.0	6.0
 Package	package.mutable-field-ratio	com.acme.doc	0.0	3.0
-Package	package.mutable-field-ratio	com.acme.idioms	0.0	1.0
+Package	package.mutable-field-ratio	com.acme.idioms	0.0	2.0
 Package	package.mutable-field-ratio	com.acme.smells	1.0	2.0
 Package	package.mutable-field-ratio	com.acme.sub	0.0	1.0
 Package	package.mutable-field-ratio	com.acme.tree	2.0	5.0
@@ -9388,7 +9938,7 @@ Package	package.ncloc	a.b.c	2.0	1.0
 Package	package.ncloc	cfg	3.0	1.0
 Package	package.ncloc	com.acme.core	113.0	1.0
 Package	package.ncloc	com.acme.doc	15.0	1.0
-Package	package.ncloc	com.acme.idioms	7.0	1.0
+Package	package.ncloc	com.acme.idioms	14.0	1.0
 Package	package.ncloc	com.acme.lib	13.0	1.0
 Package	package.ncloc	com.acme.smells	26.0	1.0
 Package	package.ncloc	com.acme.spec	4.0	1.0
@@ -9404,7 +9954,7 @@ Package	package.ncloc-product	a.b.c	2.0	1.0
 Package	package.ncloc-product	cfg	3.0	1.0
 Package	package.ncloc-product	com.acme.core	104.0	1.0
 Package	package.ncloc-product	com.acme.doc	9.0	1.0
-Package	package.ncloc-product	com.acme.idioms	7.0	1.0
+Package	package.ncloc-product	com.acme.idioms	14.0	1.0
 Package	package.ncloc-product	com.acme.lib	8.0	1.0
 Package	package.ncloc-product	com.acme.smells	26.0	1.0
 Package	package.ncloc-product	com.acme.spec	4.0	1.0
@@ -9449,7 +9999,7 @@ Package	package.product-classes	a.b	1.0	1.0
 Package	package.product-classes	a.b.c	1.0	1.0
 Package	package.product-classes	com.acme.core	24.0	1.0
 Package	package.product-classes	com.acme.doc	2.0	1.0
-Package	package.product-classes	com.acme.idioms	2.0	1.0
+Package	package.product-classes	com.acme.idioms	5.0	1.0
 Package	package.product-classes	com.acme.lib	2.0	1.0
 Package	package.product-classes	com.acme.smells	3.0	1.0
 Package	package.product-classes	com.acme.spec	2.0	1.0
@@ -9457,13 +10007,19 @@ Package	package.product-classes	com.acme.sub	2.0	1.0
 Package	package.product-classes	com.acme.tree	9.0	1.0
 Package	package.product-classes	org.junit	0.0	1.0
 Package	package.product-classes	org.junit.jupiter.api	0.0	1.0
+Package	package.public-mutable-state	com.acme.core	1.0	1.0
+Package	package.public-mutable-state	com.acme.doc	0.0	1.0
+Package	package.public-mutable-state	com.acme.idioms	0.0	1.0
+Package	package.public-mutable-state	com.acme.smells	2.0	1.0
+Package	package.public-mutable-state	com.acme.sub	0.0	1.0
+Package	package.public-mutable-state	com.acme.tree	1.0	1.0
 Package	package.root-classes		1.0	1.0
 Package	package.root-classes	a	1.0	1.0
 Package	package.root-classes	a.b	1.0	1.0
 Package	package.root-classes	a.b.c	1.0	1.0
 Package	package.root-classes	com.acme.core	17.0	1.0
 Package	package.root-classes	com.acme.doc	3.0	1.0
-Package	package.root-classes	com.acme.idioms	1.0	1.0
+Package	package.root-classes	com.acme.idioms	3.0	1.0
 Package	package.root-classes	com.acme.lib	2.0	1.0
 Package	package.root-classes	com.acme.smells	3.0	1.0
 Package	package.root-classes	com.acme.spec	1.0	1.0
@@ -9546,7 +10102,7 @@ Package	package.test-ratio	a.b.c	0.0	4.0
 Package	package.test-ratio	cfg	0.0	4.0
 Package	package.test-ratio	com.acme.core	9.0	127.0
 Package	package.test-ratio	com.acme.doc	6.0	22.0
-Package	package.test-ratio	com.acme.idioms	0.0	7.0
+Package	package.test-ratio	com.acme.idioms	0.0	14.0
 Package	package.test-ratio	com.acme.lib	5.0	14.0
 Package	package.test-ratio	com.acme.smells	0.0	26.0
 Package	package.test-ratio	com.acme.spec	0.0	4.0
@@ -9579,7 +10135,7 @@ Package	package.top-level-classes	a.b	1.0	1.0
 Package	package.top-level-classes	a.b.c	1.0	1.0
 Package	package.top-level-classes	com.acme.core	12.0	1.0
 Package	package.top-level-classes	com.acme.doc	2.0	1.0
-Package	package.top-level-classes	com.acme.idioms	1.0	1.0
+Package	package.top-level-classes	com.acme.idioms	3.0	1.0
 Package	package.top-level-classes	com.acme.lib	2.0	1.0
 Package	package.top-level-classes	com.acme.smells	2.0	1.0
 Package	package.top-level-classes	com.acme.spec	1.0	1.0
@@ -9593,7 +10149,7 @@ Package	package.top-level-interfaces	a.b	0.0	1.0
 Package	package.top-level-interfaces	a.b.c	0.0	1.0
 Package	package.top-level-interfaces	com.acme.core	5.0	1.0
 Package	package.top-level-interfaces	com.acme.doc	0.0	1.0
-Package	package.top-level-interfaces	com.acme.idioms	1.0	1.0
+Package	package.top-level-interfaces	com.acme.idioms	2.0	1.0
 Package	package.top-level-interfaces	com.acme.lib	1.0	1.0
 Package	package.top-level-interfaces	com.acme.smells	0.0	1.0
 Package	package.top-level-interfaces	com.acme.spec	1.0	1.0
@@ -9636,7 +10192,7 @@ Package	package.true-comment-ratio	a.b.c	0.0	4.0
 Package	package.true-comment-ratio	cfg	1.0	3.0
 Package	package.true-comment-ratio	com.acme.core	14.0	113.0
 Package	package.true-comment-ratio	com.acme.doc	7.0	15.0
-Package	package.true-comment-ratio	com.acme.idioms	0.0	7.0
+Package	package.true-comment-ratio	com.acme.idioms	0.0	14.0
 Package	package.true-comment-ratio	com.acme.lib	1.0	13.0
 Package	package.true-comment-ratio	com.acme.smells	0.0	26.0
 Package	package.true-comment-ratio	com.acme.spec	0.0	4.0
@@ -9647,59 +10203,60 @@ Package	package.true-comment-ratio	org.junit	0.0	2.0
 Package	package.true-comment-ratio	org.junit.jupiter.api	0.0	2.0
 Package	package.true-comment-ratio	web	0.0	3.0
 Project	project.abstract-classes	project	4.0	1.0
-Project	project.ahf	project	337.0	1848.0
-Project	project.aif	project	8.0	41.0
+Project	project.ahf	project	365.0	2040.0
+Project	project.aif	project	8.0	42.0
 Project	project.annotation-interfaces	project	4.0	1.0
 Project	project.async-without-await	project	0.0	1.0
-Project	project.cc-avg	project	95.0	78.0
-Project	project.cc-total	project	95.0	1.0
-Project	project.cf	project	22.0	3192.0
-Project	project.classes	project	55.0	1.0
+Project	project.cc-avg	project	101.0	82.0
+Project	project.cc-total	project	101.0	1.0
+Project	project.cf	project	26.0	3660.0
+Project	project.classes	project	58.0	1.0
 Project	project.cloc	project	28.0	1.0
-Project	project.cognitive-avg	project	19.0	78.0
+Project	project.cognitive-avg	project	24.0	82.0
 Project	project.cognitive-max	project	8.0	1.0
-Project	project.cognitive-total	project	19.0	1.0
-Project	project.comment-ratio	project	28.0	274.0
-Project	project.concrete-classes	project	34.0	1.0
+Project	project.cognitive-total	project	24.0	1.0
+Project	project.comment-ratio	project	28.0	281.0
+Project	project.concrete-classes	project	36.0	1.0
 Project	project.enum-classes	project	4.0	1.0
-Project	project.files	project	43.0	1.0
+Project	project.files	project	44.0	1.0
 Project	project.global-scope-uses	project	0.0	1.0
 Project	project.html-files	project	1.0	1.0
 Project	project.html-lines	project	3.0	1.0
-Project	project.interfaces	project	13.0	1.0
+Project	project.interfaces	project	14.0	1.0
 Project	project.java-files	project	25.0	1.0
 Project	project.java-lines	project	161.0	1.0
-Project	project.javadoc-class-coverage	project	7.0	51.0
-Project	project.javadoc-field-coverage	project	4.0	37.0
-Project	project.javadoc-method-coverage	project	4.0	78.0
+Project	project.javadoc-class-coverage	project	7.0	54.0
+Project	project.javadoc-field-coverage	project	4.0	38.0
+Project	project.javadoc-method-coverage	project	4.0	81.0
 Project	project.jloc	project	17.0	1.0
-Project	project.kotlin-files	project	8.0	1.0
-Project	project.kotlin-lines	project	85.0	1.0
-Project	project.leaf-classes	project	38.0	1.0
-Project	project.loc	project	274.0	1.0
-Project	project.loc-product	project	245.0	1.0
+Project	project.kotlin-files	project	9.0	1.0
+Project	project.kotlin-lines	project	92.0	1.0
+Project	project.leaf-classes	project	40.0	1.0
+Project	project.loc	project	281.0	1.0
+Project	project.loc-product	project	252.0	1.0
 Project	project.loc-test	project	24.0	1.0
-Project	project.methods	project	95.0	1.0
-Project	project.mhf	project	816.0	5040.0
-Project	project.mif	project	17.0	107.0
+Project	project.methods	project	99.0	1.0
+Project	project.mhf	project	892.0	5640.0
+Project	project.mif	project	17.0	111.0
 Project	project.modules	project	3.0	1.0
-Project	project.mutable-field-ratio	project	10.0	20.0
-Project	project.ncloc	project	240.0	1.0
-Project	project.ncloc-product	project	213.0	1.0
+Project	project.mutable-field-ratio	project	10.0	21.0
+Project	project.ncloc	project	247.0	1.0
+Project	project.ncloc-product	project	220.0	1.0
 Project	project.ncloc-test	project	24.0	1.0
 Project	project.packages	project	14.0	1.0
 Project	project.pf	project	15.0	29.0
-Project	project.product-classes	project	50.0	1.0
-Project	project.root-classes	project	37.0	1.0
+Project	project.product-classes	project	53.0	1.0
+Project	project.public-mutable-state	project	4.0	1.0
+Project	project.root-classes	project	39.0	1.0
 Project	project.run-blocking-calls	project	0.0	1.0
 Project	project.test-assertions	project	5.0	1.0
 Project	project.test-cases	project	3.0	1.0
 Project	project.test-classes	project	5.0	1.0
 Project	project.test-methods	project	5.0	1.0
-Project	project.test-ratio	project	24.0	269.0
+Project	project.test-ratio	project	24.0	276.0
 Project	project.todo-comments	project	4.0	1.0
-Project	project.top-level-classes	project	32.0	1.0
-Project	project.top-level-interfaces	project	12.0	1.0
-Project	project.true-comment-ratio	project	27.0	247.0
+Project	project.top-level-classes	project	34.0	1.0
+Project	project.top-level-interfaces	project	13.0	1.0
+Project	project.true-comment-ratio	project	27.0	254.0
 Project	project.xml-files	project	3.0	1.0
 Project	project.xml-lines	project	11.0	1.0

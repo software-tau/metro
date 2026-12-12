@@ -70,7 +70,13 @@ public class MetricCatalogCompletenessTest extends BasePlatformTestCase {
             Map.entry("method.type-dispatch", Thresholds.warnOnly(2)),
             Map.entry("method.empty-catches", Thresholds.warnOnly(0)),
             Map.entry("method.rethrows-without-cause", Thresholds.warnOnly(0)),
-            Map.entry("class.mutable-static-fields", Thresholds.warnOnly(0)));
+            Map.entry("class.mutable-static-fields", Thresholds.warnOnly(0)),
+            // Kotlin design idioms: the Kotlin coding conventions, a bag of public state, Shotgun Surgery (Lanza and
+            // Marinescu)
+            Map.entry("method.nested-implicit-it", Thresholds.warnOnly(0)),
+            Map.entry("class.public-mutable-state", Thresholds.warnOnly(2)),
+            Map.entry("class.when-over-type", Thresholds.warnOnly(7)),
+            Map.entry("interface.when-over-type", Thresholds.warnOnly(7)));
 
     private static final Set<String> ESSENTIAL_METRICS = Set.of(
             "method.ncloc", "method.cc", "method.cognitive-complexity", "class.wmc",

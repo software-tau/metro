@@ -109,6 +109,33 @@ final class KotlinWhenCases {
         return false;
     }
 
+    /// The class of the type of the subject of the `when`, by the rule of the cases: the class of its written type (that
+    /// of the subject variable, or of the property, parameter or function that the subject names), or, without one,
+    /// the enum of an enum entry that the entries name, or else the nearest sealed supertype shared by every class that
+    /// they name; `null` without a subject or when none is found. The answer of [KotlinTypes#subjectClass] when the
+    /// compiler's one is not available; it sees no smart cast.
+    static @Nullable PsiElement subjectClass(@NotNull KtWhenExpression expression) {
+        final KtProperty variable = expression.getSubjectVariable();
+        final KtExpression subject = expression.getSubjectExpression();
+        if (variable == null && subject == null) {
+            return null;
+        }
+        final KtTypeReference type = variable != null && variable.getTypeReference() != null
+                ? variable.getTypeReference()
+                : writtenTypeOf(variable != null ? variable.getInitializer() : subject);
+        if (type != null) {
+            final List<PsiElement> classes = classesOf(type);
+            return classes.isEmpty() ? null : classes.getFirst();
+        }
+        final Cases cases = new Cases();
+        for (final KtWhenEntry entry : expression.getEntries()) {
+            for (final KtWhenCondition condition : entry.getConditions()) {
+                cases.add(condition);
+            }
+        }
+        return cases.subject();
+    }
+
     // The written type of what the expression names: a property, a parameter or a function; `null` if none
     private static @Nullable KtTypeReference writtenTypeOf(@Nullable KtExpression expression) {
         KtExpression named = KtPsiUtil.safeDeparenthesize(expression);
@@ -261,6 +288,30 @@ final class KotlinWhenCases {
             return new ArrayList<>(candidates);
         }
 
+        // The class that a when without a written subject type is over: the enum of a named entry, or else the nearest
+        // sealed supertype of the first named class that is a supertype of every other named class; null if none
+        @Nullable PsiElement subject() {
+            final List<PsiElement> classes = new ArrayList<>();
+            for (final PsiElement element : named) {
+                if (element instanceof KtEnumEntry entry) {
+                    return PsiTreeUtil.getParentOfType(entry, KtClass.class);
+                }
+                if (element instanceof PsiEnumConstant constant) {
+                    final PsiClass owner = constant.getContainingClass();
+                    return owner == null ? null : owner.getNavigationElement();
+                }
+                classes.add(element);
+            }
+            if (classes.isEmpty()) {
+                return null;
+            }
+            final List<PsiElement> shared = sealedSupertypesOf(classes.getFirst());
+            for (final PsiElement other : classes.subList(1, classes.size())) {
+                shared.retainAll(sealedSupertypesOf(other));
+            }
+            return shared.isEmpty() ? null : shared.getFirst();
+        }
+
         boolean cover(PsiElement aClass) {
             return cover(aClass, new HashSet<>());
         }
@@ -302,6 +353,23 @@ final class KotlinWhenCases {
             }
             return true;
         }
+    }
+
+    // The sealed supertypes of the class, at any depth through sealed classes, the nearest first
+    private static List<PsiElement> sealedSupertypesOf(PsiElement aClass) {
+        final List<PsiElement> sealed = new ArrayList<>();
+        final Set<PsiElement> seen = new HashSet<>();
+        final Deque<PsiElement> pending = new ArrayDeque<>();
+        pending.add(aClass);
+        while (!pending.isEmpty()) {
+            for (final PsiElement superClass : supertypesOf(pending.poll())) {
+                if (seen.add(superClass) && isSealed(superClass)) {
+                    sealed.add(superClass);
+                    pending.add(superClass);
+                }
+            }
+        }
+        return sealed;
     }
 
     private static boolean isSealed(PsiElement aClass) {

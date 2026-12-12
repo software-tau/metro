@@ -180,7 +180,41 @@ public final class KotlinMetrics {
             MODULE_RUN_BLOCKING_CALLS, PROJECT_RUN_BLOCKING_CALLS, METHOD_ASYNC_WITHOUT_AWAIT, CLASS_ASYNC_WITHOUT_AWAIT,
             PACKAGE_ASYNC_WITHOUT_AWAIT, MODULE_ASYNC_WITHOUT_AWAIT, PROJECT_ASYNC_WITHOUT_AWAIT);
 
-    /// The Kotlin idiom metrics, the prebuilt profile `kotlin-idioms`, the coroutine risks included.
+    // ---- Kotlin design idioms ([KotlinDesignIdioms]): Java code gives them no value, but for the `when` expressions
+    // over a Java sealed or enum type
+
+    public static final MetricDefinition METHOD_NESTED_IMPLICIT_IT =
+            define("method.nested-implicit-it", MetricLevel.METHOD, SUM, m -> new KotlinOnlyMethodMeasure());
+
+    public static final MetricDefinition CLASS_PUBLIC_MUTABLE_STATE =
+            define("class.public-mutable-state", MetricLevel.CLASS, SUM, m -> new KotlinOnlyClassMeasure());
+
+    public static final MetricDefinition PACKAGE_PUBLIC_MUTABLE_STATE =
+            define("package.public-mutable-state", MetricLevel.PACKAGE, SUM, KotlinOnlyRowCount::new);
+
+    public static final MetricDefinition MODULE_PUBLIC_MUTABLE_STATE =
+            define("module.public-mutable-state", MetricLevel.MODULE, SUM, KotlinOnlyRowCount::new);
+
+    public static final MetricDefinition PROJECT_PUBLIC_MUTABLE_STATE =
+            define("project.public-mutable-state", MetricLevel.PROJECT, SUM, KotlinOnlyRowCount::new);
+
+    public static final MetricDefinition CLASS_WHEN_OVER_TYPE =
+            define("class.when-over-type", MetricLevel.CLASS, SUM,
+                    m -> new WhenOverTypeCalculator(ClassTraits::isMeasuredClass))
+                    .requiring(KotlinWhenSubjects.INPUT);
+
+    public static final MetricDefinition INTERFACE_WHEN_OVER_TYPE =
+            define("interface.when-over-type", MetricLevel.INTERFACE, SUM,
+                    m -> new WhenOverTypeCalculator(ClassTraits::isMeasuredInterface))
+                    .requiring(KotlinWhenSubjects.INPUT);
+
+    /// The Kotlin design idioms, part of the Kotlin idioms.
+    public static final List<MetricDefinition> DESIGN_IDIOMS = List.of(
+            METHOD_NESTED_IMPLICIT_IT, CLASS_PUBLIC_MUTABLE_STATE, PACKAGE_PUBLIC_MUTABLE_STATE,
+            MODULE_PUBLIC_MUTABLE_STATE, PROJECT_PUBLIC_MUTABLE_STATE, CLASS_WHEN_OVER_TYPE, INTERFACE_WHEN_OVER_TYPE);
+
+    /// The Kotlin idiom metrics, the prebuilt profile `kotlin-idioms`, the coroutine risks and the design idioms
+    /// included.
     public static final List<MetricDefinition> IDIOMS = idioms();
 
     private static List<MetricDefinition> idioms() {
@@ -192,6 +226,7 @@ public final class KotlinMetrics {
                 MODULE_SUSPEND_FUNCTIONS, PACKAGE_EXTENSION_FUNCTIONS, MODULE_EXTENSION_FUNCTIONS,
                 CLASS_EXTENSIONS_RECEIVED, INTERFACE_EXTENSIONS_RECEIVED));
         idioms.addAll(COROUTINE_RISKS);
+        idioms.addAll(DESIGN_IDIOMS);
         return List.copyOf(idioms);
     }
 
@@ -234,6 +269,25 @@ public final class KotlinMetrics {
         public void measure(@NotNull PsiClass aClass, @NotNull RunContext context, @NotNull Measurement out) {
             if (measured.test(aClass)) {
                 out.value(context.get(KotlinExtensionReceivers.INPUT).extensionsOf(aClass));
+            }
+        }
+    }
+
+    /// The Java computation of `class.when-over-type` and `interface.when-over-type`: for a Java sealed or enum class or
+    /// interface, the `when` expressions of the Kotlin files of the run over it ([KotlinWhenSubjects]); any other Java
+    /// class has no value.
+    static final class WhenOverTypeCalculator implements ClassMeasure {
+
+        private final Predicate<PsiClass> measured;
+
+        WhenOverTypeCalculator(Predicate<PsiClass> measured) {
+            this.measured = measured;
+        }
+
+        @Override
+        public void measure(@NotNull PsiClass aClass, @NotNull RunContext context, @NotNull Measurement out) {
+            if (measured.test(aClass) && KotlinWhenSubjects.isSealedOrEnum(aClass)) {
+                out.value(context.get(KotlinWhenSubjects.INPUT).whensOver(aClass));
             }
         }
     }

@@ -695,6 +695,7 @@ Class	class.type-parameters	tr.Locals.Level1.Level2	0.0	1.0
 Class	class.type-parameters	tr.Op	0.0	1.0
 Class	class.type-parameters	tr.Pair	2.0	1.0
 Class	class.type-parameters	tr.Point	0.0	1.0
+Class	class.when-over-type	tr.Op	0.0	1.0
 Class	class.wmc	tr.Base	1.0	1.0
 Class	class.wmc	tr.Fields	1.0	1.0
 Class	class.wmc	tr.Impl	3.0	1.0
@@ -2681,6 +2682,7 @@ Project	project.ncloc-test	project	0.0	1.0
 Project	project.packages	project	2.0	1.0
 Project	project.pf	project	6.0	7.0
 Project	project.product-classes	project	23.0	1.0
+Project	project.public-mutable-state	project	0.0	1.0
 Project	project.root-classes	project	17.0	1.0
 Project	project.run-blocking-calls	project	0.0	1.0
 Project	project.test-assertions	project	1.0	1.0
