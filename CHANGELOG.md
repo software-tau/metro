@@ -50,6 +50,9 @@
 - When a metric failed at the end of a calculation, a class or method with the same name in two modules or source
   roots could get, from the metrics that ended after it, a third row named without its module or source root, as
   `com.acme.Util` next to `com.acme.Util [app]` and `com.acme.Util [lib]`.
+- A metric that fails for a moment in the editor, for example while the IDE is indexing, no longer stays without hint
+  or problem until you edit the file: it is calculated again in the next pass.
+- The editor no longer measures the decompiled file of a Kotlin library class, which got meaningless hints.
 
 ## [0.1.4] - 2026-12-11
 

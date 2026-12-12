@@ -4,10 +4,12 @@ import com.intellij.analysis.AnalysisScope;
 import com.intellij.openapi.diagnostic.ControlFlowException;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.progress.ProgressManager;
+import com.intellij.openapi.project.IndexNotReadyException;
 import com.intellij.openapi.util.Key;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.TestOnly;
 import stau.metro.core.Metric;
 import stau.metro.core.ResultSink;
@@ -24,6 +26,7 @@ import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -32,8 +35,10 @@ import java.util.concurrent.ConcurrentHashMap;
 ///
 /// The values come from the computations of the metrics through a [MetricPass], as in a run, over the file alone:
 /// the editor shows the value a run gives. They are kept in the user data of the file with its modification stamp,
-/// so an edit of the file drops them and an edit elsewhere does not. Each metric is computed at most once per version
-/// of the file, the first time it is asked for; the hints and the inspection share it.
+/// so an edit of the file drops them and an edit elsewhere does not. Each metric is computed once per version of the
+/// file, the first time it is asked for; the hints and the inspection share it. A computation that fails is not kept:
+/// the metric has no value for that call, and the next one tries again, so a failure that passes (the IDE going dumb
+/// in the middle of a pass, a transient error of the Kotlin Analysis API) does not hide the metric until the next edit.
 ///
 /// Thread-safe: the passes of the daemon ask from their own threads, each inside a read action. Two threads asking
 /// for the same metric at once may both compute it; the first result is kept.
@@ -47,6 +52,9 @@ final class FileValues {
     // by metric id; each map has the value of each element, in document order for methods and with nested classes
     // first for classes, and is unmodifiable
     private final Map<String, Map<PsiElement, Double>> values = new ConcurrentHashMap<>();
+    // the metrics whose failure is already in the log for this version of the file, so that the retries of the daemon
+    // do not repeat it
+    private final Set<String> reported = ConcurrentHashMap.newKeySet();
 
     private FileValues(PsiFile file, long stamp) {
         this.file = file;
@@ -72,7 +80,8 @@ final class FileValues {
     }
 
     /// The value of each element for each of the metrics, computing those not computed yet for this version of the
-    /// file. A metric that is not local, or that has no value in the file, maps to an empty map.
+    /// file. A metric that is not local, that has no value in the file or whose computation failed maps to an empty
+    /// map.
     ///
     /// @return by metric, in the order of the collection; unmodifiable
     @NotNull Map<Metric, Map<PsiElement, Double>> of(@NotNull Collection<? extends Metric> metrics) {
@@ -95,15 +104,25 @@ final class FileValues {
     // The metrics of one batch share a context and the elements of the file, as the metrics of a run share them for
     // a file; both are dropped with the batch
     private void compute(List<Metric> metrics) {
-        final RunContext context = new SimpleRunContext(file.getProject(), new AnalysisScope(file));
-        final FileElements elements = FileElements.of(file);
-        for (final Metric metric : metrics) {
-            ProgressManager.checkCanceled();
-            values.putIfAbsent(metric.getId(), measure(metric, context, elements));
+        try {
+            final RunContext context = new SimpleRunContext(file.getProject(), new AnalysisScope(file));
+            final FileElements elements = FileElements.of(file);
+            for (final Metric metric : metrics) {
+                ProgressManager.checkCanceled();
+                final Map<PsiElement, Double> measured = measure(metric, context, elements);
+                if (measured != null) {
+                    values.putIfAbsent(metric.getId(), measured);
+                }
+            }
+        } catch (IndexNotReadyException e) {
+            // The IDE went dumb in the middle of the pass, so the metrics left have no value for now and nothing is
+            // kept. We assume that the daemon passes again when the indexes are ready, as it does for its own passes
+            // (not checked in a running IDE); the rest of the metrics would fail the same way
         }
     }
 
-    private Map<PsiElement, Double> measure(Metric metric, RunContext context, FileElements elements) {
+    // null if the computation failed, which is not kept
+    private @Nullable Map<PsiElement, Double> measure(Metric metric, RunContext context, FileElements elements) {
         final Sink sink = new Sink();
         try {
             final MetricPass pass = MetricPass.of(metric);
@@ -112,12 +131,16 @@ final class FileValues {
             pass.processFile(file, elements);
             pass.end();
         } catch (RuntimeException | StackOverflowError | LinkageError e) {
-            if (e instanceof ControlFlowException || e instanceof CancellationException) {
+            if (e instanceof ControlFlowException || e instanceof CancellationException
+                    || e instanceof IndexNotReadyException) {
                 throw e;
             }
-            // the editor goes on without the metric for this version of the file; a run reports the failure
-            LOG.warn("Stau Metro could not compute " + metric.getId() + " for " + file.getName(), e);
-            return Map.of();
+            // the editor goes on without the metric for now and tries again in the next pass; a run reports the
+            // failure
+            if (reported.add(metric.getId())) {
+                LOG.warn("Stau Metro could not compute " + metric.getId() + " for " + file.getName(), e);
+            }
+            return null;
         }
         return Collections.unmodifiableMap(sink.values);
     }

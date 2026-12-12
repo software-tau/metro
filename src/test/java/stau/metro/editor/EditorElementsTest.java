@@ -1,10 +1,14 @@
 package stau.metro.editor;
 
+import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
+import com.intellij.psi.search.GlobalSearchScope;
+import org.jetbrains.kotlin.psi.KtFile;
 import stau.metro.core.Metric;
 import stau.metro.metrics.classes.ClassMetrics;
 import stau.metro.metrics.methods.MethodMetrics;
+import stau.metro.metrics.kotlin.KotlinFixtures;
 import stau.metro.testutil.MetricTestCase;
 
 import java.util.List;
@@ -46,6 +50,24 @@ public class EditorElementsTest extends MetricTestCase {
         assertFalse(EditorElements.measures(myFixture.configureByText("a.txt", "class A {}")));
         assertFalse("a compiled class", EditorElements.measures(
                 myFixture.getJavaFacade().findClass("java.lang.String").getContainingFile()));
+    }
+
+    // The decompiled file of a Kotlin library class is a KtFile that is not a PsiCompiledElement: its support must not
+    // handle it, or each `/* compiled code */` body gets a hint
+    public void testADecompiledKotlinFileIsNotMeasured() {
+        KotlinFixtures.addStdlib(getModule(), getTestRootDisposable());
+        final PsiClass pair = myFixture.getJavaFacade().findClass("kotlin.Pair", GlobalSearchScope.allScope(getProject()));
+        assertNotNull(pair);
+        final PsiFile decompiled = pair.getNavigationElement().getContainingFile();
+        assertTrue("a decompiled Kotlin file: " + decompiled.getClass(),
+                decompiled instanceof KtFile ktFile && ktFile.isCompiled());
+        assertFalse(EditorElements.measures(decompiled));
+
+        // the file facade of the library: the decompiled file of top-level functions
+        final PsiClass facade = myFixture.getJavaFacade()
+                .findClass("kotlin.collections.CollectionsKt", GlobalSearchScope.allScope(getProject()));
+        assertNotNull(facade);
+        assertFalse(EditorElements.measures(facade.getNavigationElement().getContainingFile()));
     }
 
     // For each element with a value, in the order of the file: "<anchor text> @ <line of the hint offset>"

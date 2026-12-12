@@ -20,14 +20,14 @@ import java.util.function.Supplier;
 
 /// Test helpers for the Kotlin tests that need the project to resolve the Kotlin standard library, or the Analysis API
 /// (which refuses the EDT, where the tests run).
-final class KotlinFixtures {
+public final class KotlinFixtures {
 
     private KotlinFixtures() {
     }
 
     /// Adds the jar that holds `kotlin.Unit` (`PathManager.getJarPathForClass`) as a library of the module, until
     /// the disposable is disposed (the test's `getTestRootDisposable()`).
-    static void addStdlib(@NotNull Module module, @NotNull Disposable until) {
+    public static void addStdlib(@NotNull Module module, @NotNull Disposable until) {
         final File jar = new File(PathManager.getJarPathForClass(Unit.class));
         PsiTestUtil.addLibrary(until, module, "kotlin-stdlib", jar.getParent(), jar.getName());
     }

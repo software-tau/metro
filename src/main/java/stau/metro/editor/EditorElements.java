@@ -1,5 +1,6 @@
 package stau.metro.editor;
 
+import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiComment;
 import com.intellij.psi.PsiCompiledElement;
@@ -21,9 +22,18 @@ final class EditorElements {
     }
 
     /// Whether the editor measures the file: a Java source file, or a file that a [LanguageSupport] handles (a Kotlin
-    /// file of the JVM that is not a script), as a run measures them. A compiled file is never measured.
+    /// file of the JVM, and a script or a file of another platform when the settings ask for them), as a run measures
+    /// them. A compiled file is never measured: not a Java class file, nor the decompiled file of a Kotlin library
+    /// class. The latter is a `KtFile` that is not a [PsiCompiledElement], so it is told by the type of the file it is
+    /// read from, a binary one (a class file, a `.kotlin_builtins` file), as the library classes are told elsewhere
+    /// ([stau.metro.metrics.psi.ClassTraits#isCompiled]); the editor package does not use Kotlin classes.
     static boolean measures(@NotNull PsiFile file) {
         if (file instanceof PsiCompiledElement) {
+            return false;
+        }
+        // the type of the virtual file: the file itself says Kotlin for the decompiled view of a class file
+        final VirtualFile virtualFile = file.getVirtualFile();
+        if (virtualFile != null && virtualFile.getFileType().isBinary()) {
             return false;
         }
         return file instanceof PsiJavaFile || LanguageSupport.forFile(file) != null;

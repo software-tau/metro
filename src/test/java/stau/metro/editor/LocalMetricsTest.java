@@ -3,11 +3,14 @@ package stau.metro.editor;
 import com.intellij.analysis.AnalysisScope;
 import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.editor.Document;
+import com.intellij.openapi.project.IndexNotReadyException;
 import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import org.jetbrains.annotations.NotNull;
+import stau.metro.core.Aggregation;
 import stau.metro.core.Metric;
+import stau.metro.core.MetricComputation;
 import stau.metro.core.MetricLevel;
 import stau.metro.core.ResultSink;
 import stau.metro.core.RunContext;
@@ -214,6 +217,29 @@ public class LocalMetricsTest extends MetricTestCase {
         assertEquals(List.of(3.0), List.copyOf(second.values()));
     }
 
+    // A failure is not kept for the version of the file: the next computation tries again, as the next pass of the daemon
+    public void testAMetricThatFailsOnceHasItsValueTheNextTime() {
+        final PsiFile file = myFixture.configureByText("A.java", "class A { int m(boolean b) { return b ? 1 : 2; } }");
+        final Metric flaky = new FlakyMetric(MethodMetrics.CYCLOMATIC_COMPLEXITY, new IllegalStateException("flaky"));
+        final Map<PsiElement, Double> first = FileValues.of(file).of(List.of(flaky)).get(flaky);
+        assertEquals("no value for the failed computation", Map.of(), first);
+        final Map<PsiElement, Double> second = FileValues.of(file).of(List.of(flaky)).get(flaky);
+        assertEquals(List.of(2.0), List.copyOf(second.values()));
+        assertSame("the value that worked is kept", second, FileValues.of(file).of(List.of(flaky)).get(flaky));
+    }
+
+    public void testAnIndexNotReadyFailureIsNotKept() {
+        final PsiFile file = myFixture.configureByText("A.java", "class A { int m(boolean b) { return b ? 1 : 2; } }");
+        final Metric dumb = new FlakyMetric(MethodMetrics.CYCLOMATIC_COMPLEXITY,
+                IndexNotReadyException.create());
+        final Metric other = ClassMetrics.WEIGHTED_METHOD_COMPLEXITY;
+        final Map<Metric, Map<PsiElement, Double>> first = FileValues.of(file).of(List.of(dumb, other));
+        assertEquals(Map.of(), first.get(dumb));
+        final Map<Metric, Map<PsiElement, Double>> second = FileValues.of(file).of(List.of(dumb, other));
+        assertEquals(List.of(2.0), List.copyOf(second.get(dumb).values()));
+        assertEquals(List.of(2.0), List.copyOf(second.get(other).values()));
+    }
+
     public void testANonLocalMetricHasNoValues() {
         final PsiFile file = myFixture.configureByText("A.java", "class A { void m() {} void n() { m(); } }");
         final Map<Metric, Map<PsiElement, Double>> values = FileValues.of(file)
@@ -303,5 +329,57 @@ public class LocalMetricsTest extends MetricTestCase {
                 .forEach(entry -> described.put(entry.getKey().getTextRange().getStartOffset() + ":"
                         + entry.getKey().getClass().getSimpleName(), entry.getValue()));
         return described;
+    }
+
+    // A local metric (it borrows the id of the metric it wraps) whose first computation throws and the next ones do not
+    private static final class FlakyMetric implements Metric {
+
+        private final Metric delegate;
+        private final RuntimeException failure;
+        private boolean failed;
+
+        private FlakyMetric(Metric delegate, RuntimeException failure) {
+            this.delegate = delegate;
+            this.failure = failure;
+        }
+
+        @Override
+        public @NotNull String getId() {
+            return delegate.getId();
+        }
+
+        @Override
+        public @NotNull String getDisplayName() {
+            return delegate.getDisplayName();
+        }
+
+        @Override
+        public @NotNull String getAbbreviation() {
+            return delegate.getAbbreviation();
+        }
+
+        @Override
+        public @NotNull MetricLevel getLevel() {
+            return delegate.getLevel();
+        }
+
+        @Override
+        public @NotNull Aggregation getAggregation() {
+            return delegate.getAggregation();
+        }
+
+        @Override
+        public boolean isRecursive() {
+            return delegate.isRecursive();
+        }
+
+        @Override
+        public @NotNull MetricComputation createComputation() {
+            if (!failed) {
+                failed = true;
+                throw failure;
+            }
+            return delegate.createComputation();
+        }
     }
 }
