@@ -29,7 +29,21 @@ public class CommandOptionsTest extends TestCase {
         assertEquals(List.of(), options.outputs());
         assertNull(options.baseline());
         assertFalse(options.failOnWarnings());
+        assertEquals(CommandOptions.DEFAULT_TIMEOUT_MINUTES, options.timeoutMinutes());
         assertFalse(options.help());
+    }
+
+    public void testTimeout() {
+        assertEquals(5, parse("p", "--timeout", "5").timeoutMinutes());
+        assertEquals(90, parse("--timeout=90", "p").timeoutMinutes());
+        assertUsageError("0", "p", "--timeout", "0");
+        assertUsageError("-1", "p", "--timeout", "-1");
+        assertUsageError("1.5", "p", "--timeout=1.5");
+        assertUsageError("ten", "p", "--timeout", "ten");
+        assertUsageError("99999999999", "p", "--timeout", "99999999999");
+        assertUsageError("--timeout", "p", "--timeout");
+        assertUsageError("--timeout", "p", "--timeout=");
+        assertUsageError("--timeout", "p", "--timeout", "5", "--timeout=6");
     }
 
     public void testEveryOptionInAnyOrder() {

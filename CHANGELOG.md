@@ -20,9 +20,18 @@
   of an `if` or a loop inside it, as it already did for the branch of an `if`. **Values change**: the design complexity
   of a method with such a `case` or entry may go up, and with it the totals, so compared with a run or a baseline of
   an earlier version those methods show as worse with the same code.
+### Added
+
+- The CI command `stau-metro` waits at most 30 minutes for the project to open, import its build and index, and then
+  ends with exit code 3 and says what it was waiting for, instead of holding the job until the CI service times it out.
+  `--timeout <minutes>` gives another limit.
 
 ### Fixed
 
+- The CI command no longer walks every directory of the project before opening it, which took long in large
+  repositories: only those that the file caches of an earlier start of the IDE know, never `.git`, `.gradle` or
+  `node_modules`; the rest is read from disk when it is needed.
+- When a build cannot be imported for a reason without a message, the CI command no longer says "null".
 - The Summary keeps its scroll position when it refreshes, for example after **Accept...** or **Remove Acceptance** of a
   hot spot, instead of going back to the top of the list.
 - Cancelling the **Calculate Metrics...** dialog no longer keeps the project in memory after it is closed, until the

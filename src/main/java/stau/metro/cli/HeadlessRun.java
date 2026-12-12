@@ -46,6 +46,7 @@ import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
@@ -112,7 +113,9 @@ public final class HeadlessRun {
         try {
             return execute(options);
         } catch (CommandException e) {
-            err.println(e.getMessage());
+            if (!e.isReported()) {
+                err.println(e.getMessage());
+            }
         } catch (RuntimeException | Error e) {
             if (e instanceof ControlFlowException || e instanceof CancellationException) {
                 LOG.warn("The headless metrics command was cancelled", e);
@@ -142,7 +145,8 @@ public final class HeadlessRun {
         final ProgressIndicator indicator = new ConsoleProgress(err);
         return ProgressManager.getInstance().runProcess(() -> {
             err.println(MetroBundle.message("cli.progress.opening", directory));
-            final Project project = HeadlessProject.open(directory, err, indicator);
+            final Project project = HeadlessProject.open(directory, err, indicator,
+                    Duration.ofMinutes(options.timeoutMinutes()));
             try {
                 final Profile profile = early != null ? early
                         : Objects.requireNonNull(profile(() -> ProfileArgument.resolve(options.profile(),
@@ -373,6 +377,8 @@ public final class HeadlessRun {
                 option("--format <format>", MetroBundle.message("cli.usage.format")),
                 option("--baseline <file.met>", MetroBundle.message("cli.usage.baseline")),
                 option("--fail-on-warnings", MetroBundle.message("cli.usage.fail-on-warnings")),
+                option("--timeout <minutes>", MetroBundle.message("cli.usage.timeout",
+                        CommandOptions.DEFAULT_TIMEOUT_MINUTES)),
                 option("-h, --help", MetroBundle.message("cli.usage.help")),
                 "",
                 MetroBundle.message("cli.usage.exit-codes"),

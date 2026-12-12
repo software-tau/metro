@@ -143,6 +143,7 @@ It needs:
 | `--format <format>`     | `csv`, `xml`, `html`, `sarif`, `sonar` or `snapshot`, for a single `--output` whose extension is another one | from the extension   |
 | `--baseline <file.met>` | A snapshot to compare with: only the values that got worse than in it fail                              | none                 |
 | `--fail-on-warnings`    | Values beyond a warning threshold fail too, not only those beyond an error threshold                    | off                  |
+| `--timeout <minutes>`   | How long to wait at most for the project to open, import and index; then exit code 3                    | `30`                 |
 | `-h`, `--help`          | Prints the usage                                                                                         |                      |
 
 An option takes its value as the next argument or after `=` (`--scope=module:app`). Relative paths of outputs, baselines
@@ -170,7 +171,7 @@ calculated.
 | 0         | No value fails                                                                                             |
 | 1         | Without `--baseline`: a value is beyond an error threshold (with `--fail-on-warnings`, a warning threshold too) |
 | 2         | With `--baseline`: a value is beyond a threshold it was not beyond in the baseline                         |
-| 3         | A usage or execution error: a wrong argument; a project, profile, module, directory or baseline that cannot be found or read; a profile without enabled metrics; a run without values; an output that cannot be written |
+| 3         | A usage or execution error: a wrong argument; a project, profile, module, directory or baseline that cannot be found or read; a profile without enabled metrics; a project not ready within `--timeout`; a run without values; an output that cannot be written |
 
 A baseline replaces the check of the thresholds alone, so that the gate can be adopted on code that already goes
 beyond them: a value that was already beyond a threshold in the baseline does not fail however much it grows, and one
@@ -199,7 +200,10 @@ does: it opens the directory (importing it when it has no `.idea`), waits for th
 lets the Gradle and Maven support of the IDE import the build and waits for every activity that configures the project
 to end. A Gradle build that is still not imported then, as in a fresh checkout without `.idea`, is imported by the
 command, which prints `Importing the Gradle build ...` and waits for it; a failed import ends the run with exit code 3.
-Last, the command waits for the indexing to end before it measures anything. Nothing has to be scripted around it; a
+Last, the command waits for the indexing to end before it measures anything. It waits at most 30 minutes for all of
+that, or what `--timeout <minutes>` says: past the limit it prints what it was still waiting for and ends with exit code
+3, so a start that hangs does not hold the job until the CI service stops it. Give `--timeout` a value lower than the
+time limit of the job itself, which also counts installing the JDK and the IDE. Nothing has to be scripted around it; a
 Gradle or Maven build needs a JDK to import with (`JAVA_HOME`) and the network access the
 build needs for its dependencies. Keeping the `idea.system.path` directory between runs (in a cache) saves most of the
 indexing time. Closing the project stores its workspace (`.idea/workspace.xml`), and an imported build leaves the
@@ -215,7 +219,8 @@ on: [push, pull_request]
 jobs:
   metrics:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Above the 30 minutes of --timeout, as the job also installs the JDK and the IDE
+    timeout-minutes: 60
     env:
       IDEA_VERSION: "2026.2.6"
       # The plugin ZIP from JetBrains Marketplace, signed by it, the same for 2026.2 and later

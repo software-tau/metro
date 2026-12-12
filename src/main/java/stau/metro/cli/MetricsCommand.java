@@ -4,9 +4,11 @@ import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ApplicationStarter;
 import com.intellij.openapi.application.ex.ApplicationEx;
 import com.intellij.openapi.diagnostic.Logger;
+import com.intellij.util.TimeoutUtil;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 /// The headless command `stau-metro`, which the IDE launcher starts instead of the IDE:
 /// `idea.sh stau-metro <project> [options]` (`idea64.exe` on Windows). It calculates the metrics of a profile over a
@@ -20,6 +22,8 @@ import java.util.List;
 public final class MetricsCommand implements ApplicationStarter {
 
     private static final Logger LOG = Logger.getInstance(MetricsCommand.class);
+    // How long the IDE has to exit after the command, closing the project and flushing its caches, before it is halted
+    private static final long HALT_AFTER_SECONDS = 120;
 
     @Override
     public int getRequiredModality() {
@@ -45,7 +49,26 @@ public final class MetricsCommand implements ApplicationStarter {
         } finally {
             System.out.flush();
             System.err.flush();
+            // Armed first, in case exit itself blocks
+            haltIfStillRunning(exitCode);
             ApplicationManager.getApplication().exit(true, true, false, exitCode.code());
         }
+    }
+
+    // Outside the EDT, exit only queues the exit for the EDT: an EDT that does not respond (what the time limit of the
+    // command reports, among others) would keep the process, and the CI job, alive. A daemon thread ends the JVM with
+    // the exit code if it is still running after a while; a normal exit ends it, and the thread with it, long before.
+    // Halting skips the shutdown hooks, which is acceptable here: the outputs are written and flushed, the settings
+    // are not saved by this command, and caches left unflushed are checked and rebuilt by the next start of the IDE.
+    private static void haltIfStillRunning(@NotNull ExitCode exitCode) {
+        final Thread watchdog = new Thread(() -> {
+            TimeoutUtil.sleep(TimeUnit.SECONDS.toMillis(HALT_AFTER_SECONDS));
+            LOG.warn("The IDE did not exit in " + HALT_AFTER_SECONDS + " s after the headless metrics command: halting");
+            System.out.flush();
+            System.err.flush();
+            Runtime.getRuntime().halt(exitCode.code());
+        }, "Stau Metro exit watchdog");
+        watchdog.setDaemon(true);
+        watchdog.start();
     }
 }

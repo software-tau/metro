@@ -19,15 +19,19 @@ import java.util.List;
 /// @param outputs        the files to write, in the order given
 /// @param baseline       the snapshot to compare with, or `null`
 /// @param failOnWarnings whether values beyond a warning threshold fail too
+/// @param timeoutMinutes how long the command waits at most for the project to open, import and index, in minutes
 /// @param help           whether the usage was asked for; the other values are then the defaults
 public record CommandOptions(@NotNull String project, @NotNull String profile, @NotNull Scope scope,
                              @NotNull List<Output> outputs, @Nullable String baseline, boolean failOnWarnings,
-                             boolean help) {
+                             int timeoutMinutes, boolean help) {
 
     /// The id of the command, as registered in `plugin.xml` and given to the IDE launcher.
     public static final @NonNls String COMMAND = "stau-metro";
     /// The profile without `--profile`.
     public static final @NonNls String DEFAULT_PROFILE = PrebuiltMetricProfile.QUICK_HEALTH_CHECK;
+    /// The time limit without `--timeout`: room for the import of a large build on a slow agent, short of the limits of
+    /// the CI services, so that a stuck start still ends with a message.
+    public static final int DEFAULT_TIMEOUT_MINUTES = 30;
 
     @NonNls
     private static final String PROFILE = "--profile";
@@ -41,6 +45,8 @@ public record CommandOptions(@NotNull String project, @NotNull String profile, @
     private static final String BASELINE = "--baseline";
     @NonNls
     private static final String FAIL_ON_WARNINGS = "--fail-on-warnings";
+    @NonNls
+    private static final String TIMEOUT = "--timeout";
 
     public CommandOptions {
         outputs = List.copyOf(outputs);
@@ -93,13 +99,15 @@ public record CommandOptions(@NotNull String project, @NotNull String profile, @
     ///                        of an output cannot be told, or there is no project directory or more than one
     public static @NotNull CommandOptions parse(@NotNull List<String> args) {
         if (args.contains("-h") || args.contains("--help")) {
-            return new CommandOptions("", DEFAULT_PROFILE, Scope.PROJECT, List.of(), null, false, true);
+            return new CommandOptions("", DEFAULT_PROFILE, Scope.PROJECT, List.of(), null, false,
+                    DEFAULT_TIMEOUT_MINUTES, true);
         }
         String project = null;
         String profile = null;
         String scope = null;
         String format = null;
         String baseline = null;
+        String timeout = null;
         boolean failOnWarnings = false;
         final List<String> outputFiles = new ArrayList<>();
         for (int i = 0; i < args.size(); i++) {
@@ -120,7 +128,7 @@ public record CommandOptions(@NotNull String project, @NotNull String profile, @
                 failOnWarnings = true;
                 continue;
             }
-            if (!List.of(PROFILE, SCOPE, OUTPUT, FORMAT, BASELINE).contains(name)) {
+            if (!List.of(PROFILE, SCOPE, OUTPUT, FORMAT, BASELINE, TIMEOUT).contains(name)) {
                 throw new UsageException(MetroBundle.message("cli.error.unknown-option", name));
             }
             final String value;
@@ -140,6 +148,7 @@ public record CommandOptions(@NotNull String project, @NotNull String profile, @
                 case OUTPUT -> outputFiles.add(value);
                 case FORMAT -> format = once(name, format, value);
                 case BASELINE -> baseline = once(name, baseline, value);
+                case TIMEOUT -> timeout = once(name, timeout, value);
                 default -> throw new IllegalStateException(name);
             }
         }
@@ -148,7 +157,20 @@ public record CommandOptions(@NotNull String project, @NotNull String profile, @
         }
         return new CommandOptions(project, profile == null ? DEFAULT_PROFILE : profile,
                 scope == null ? Scope.PROJECT : Scope.parse(scope), outputs(outputFiles, format), baseline,
-                failOnWarnings, false);
+                failOnWarnings, timeout == null ? DEFAULT_TIMEOUT_MINUTES : minutes(timeout), false);
+    }
+
+    // A whole number of minutes, at least one
+    private static int minutes(@NotNull String text) {
+        try {
+            final int minutes = Integer.parseInt(text);
+            if (minutes > 0) {
+                return minutes;
+            }
+        } catch (NumberFormatException e) {
+            // not a number
+        }
+        throw new UsageException(MetroBundle.message("cli.error.bad-timeout", text));
     }
 
     // The value of an option that may be given once
