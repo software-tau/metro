@@ -144,6 +144,8 @@
   **Recalculate** or **Recalculate and Compare** shows a new run while they read the file, nor on a closed tab; and
   closing a results tab stops the work of updating it, also with the run of a **Recalculate** that ends later, which is
   still kept in the history of runs.
+- A Kotlin file on which the compiler fails no longer leaves Extensions Received (ExtRecv) of classes and interfaces
+  without values for the whole run: that file counts nothing and the others keep their counts.
 
 ## [0.1.4] - 2026-12-11
 
