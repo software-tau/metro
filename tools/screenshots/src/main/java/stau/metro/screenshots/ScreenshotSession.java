@@ -49,6 +49,7 @@ import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiMethod;
 import com.intellij.psi.search.GlobalSearchScope;
 import com.intellij.ui.SearchTextField;
+import com.intellij.ui.components.JBCheckBox;
 import com.intellij.ui.content.Content;
 import com.intellij.util.SlowOperations;
 import com.intellij.util.ui.UIUtil;
@@ -57,11 +58,14 @@ import org.jetbrains.annotations.Nullable;
 import stau.metro.baseline.Acceptance;
 import stau.metro.baseline.ProjectBaseline;
 import stau.metro.core.PrebuiltMetricProfile;
+import stau.metro.i18n.MetroBundle;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.profile.MetricsProfileRepository;
 import stau.metro.run.MetricsRun;
 import stau.metro.run.MetricsRunner;
 import stau.metro.run.RunHistory;
+import stau.metro.settings.ProjectRunSettings;
+import stau.metro.settings.ProjectRunSettingsConfigurable;
 import stau.metro.settings.StauMetroConfigurable;
 import stau.metro.ui.profile.MetricsConfigurationDialog;
 import stau.metro.ui.results.MetricsView;
@@ -87,6 +91,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -154,6 +159,7 @@ final class ScreenshotSession {
         steps.add(new Step("editor-hints", true, this::editorHints));
         // Last: once the settings window had been open, a later calculation never finished
         steps.add(new Step("settings", true, this::settings));
+        steps.add(new Step("project-settings", true, this::projectSettings));
         runNext();
     }
 
@@ -333,6 +339,51 @@ final class ScreenshotSession {
                         && dialog.getTitle() != null && dialog.getTitle().startsWith(SETTINGS_TITLE),
                 1200, 620, null, done);
         later(0, () -> ShowSettingsUtil.getInstance().showSettingsDialog(project, StauMetroConfigurable.class));
+    }
+
+    /// Settings | Tools | Stau Metro | Project, with Share the measurement options with the project checked, so that
+    /// the four options can be edited. Nothing is applied: the dialog is cancelled, and the run settings file of the
+    /// project is put back as it was in case the page wrote it
+    private void projectSettings(@NotNull Runnable done) {
+        final Path file = Path.of(Objects.requireNonNull(project.getBasePath(), "No project directory"),
+                Project.DIRECTORY_STORE_FOLDER, ProjectRunSettings.FILE_NAME);
+        final byte[] before = read(file);
+        dialog("project-settings", window -> window.isShowing() && window instanceof Dialog dialog
+                        && dialog.getTitle() != null && dialog.getTitle().startsWith(SETTINGS_TITLE),
+                1200, 620, root -> {
+                    for (JBCheckBox box : UIUtil.findComponentsOfType(root, JBCheckBox.class)) {
+                        if (MetroBundle.message("settings.share.run.settings").equals(box.getText()) && box.isShowing() && box.isEnabled()
+                                && !box.isSelected()) {
+                            box.doClick();
+                        }
+                    }
+                }, () -> {
+                    restore(file, before);
+                    done.run();
+                });
+        later(0, () -> ShowSettingsUtil.getInstance().showSettingsDialog(project,
+                ProjectRunSettingsConfigurable.class));
+    }
+
+    private static byte @Nullable [] read(@NotNull Path file) {
+        try {
+            return Files.exists(file) ? Files.readAllBytes(file) : null;
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    // The file as it was, or no file if there was none
+    private static void restore(@NotNull Path file, byte @Nullable [] before) {
+        try {
+            if (before == null) {
+                Files.deleteIfExists(file);
+            } else if (!java.util.Arrays.equals(before, read(file))) {
+                Files.write(file, before);
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     /// The class tab after Recalculate and Compare, with code changed since the run: IteratorUtils gains a method that

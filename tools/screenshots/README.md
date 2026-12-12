@@ -34,6 +34,8 @@ Shots, in the order they are taken:
 - `editor-hints`: the editor on `Flat3Map`, with the hints above `size()` and `toString()` and the inspection on
   `toString()`.
 - `settings`: Settings | Tools | Stau Metro.
+- `project-settings`: Settings | Tools | Stau Metro | Project, with Share the measurement options with the project
+  checked and not applied. If the page writes `.idea/stau-metro-run.xml`, the shot puts it back as it was.
 
 They are taken in the light theme of the IDE with the plugin in English, at twice their size whatever the display,
 and with the sizes of the published images: a dialog is the whole window with its title drawn in the title strip; a
