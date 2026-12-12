@@ -58,33 +58,54 @@ class DiffSnapshotAction extends DumbAwareAction {
         if (selected == null) {
             return;
         }
-        final File file = VfsUtilCore.virtualToIoFile(selected);
-        new Task.Backgroundable(project, MetroBundle.message("snapshot.read.progress")) {
-            private SnapshotReading reading = null;
+        new SnapshotComparison(view, project, view.getCurrentRun(), VfsUtilCore.virtualToIoFile(selected)).queue();
+    }
 
-            @Override
-            public void run(@NotNull ProgressIndicator indicator) {
-                reading = SnapshotFile.read(file);
-            }
+    /// Reads the snapshot file in the background and then compares the run shown when it was chosen with it, if the
+    /// view still shows that run: after a Recalculate it shows another one, and a closed tab shows none. Then nothing is
+    /// shown, not even that the file could not be read.
+    static final class SnapshotComparison extends Task.Backgroundable {
 
-            @Override
-            public void onSuccess() {
-                final MetricsRun snapshot = reading.run();
-                if (snapshot == null) {
-                    Messages.showErrorDialog(project, failureMessage(reading, file.getPath()),
-                            MetroBundle.message("ui.snapshot.compare-action"));
-                    return;
-                }
-                final MetricsRun current = view.getCurrentRun();
-                view.reloadAsDiff(snapshot);
-                warn(current, snapshot, reading);
+        private final MetricsView view;
+        private final Project project;
+        private final @Nullable MetricsRun current;
+        private final File file;
+        private @Nullable SnapshotReading reading = null;
+
+        SnapshotComparison(@NotNull MetricsView view, @NotNull Project project, @Nullable MetricsRun current,
+                           @NotNull File file) {
+            super(project, MetroBundle.message("snapshot.read.progress"));
+            this.view = view;
+            this.project = project;
+            this.current = current;
+            this.file = file;
+        }
+
+        @Override
+        public void run(@NotNull ProgressIndicator indicator) {
+            reading = SnapshotFile.read(file);
+        }
+
+        @Override
+        public void onSuccess() {
+            if (project.isDisposed() || reading == null || !view.stillShows(current)) {
+                return;
             }
-        }.queue();
+            final MetricsRun snapshot = reading.run();
+            if (snapshot == null) {
+                Messages.showErrorDialog(project, failureMessage(reading, file.getPath()),
+                        MetroBundle.message("ui.snapshot.compare-action"));
+                return;
+            }
+            view.reloadAsDiff(snapshot);
+            warn(project, current, snapshot, reading);
+        }
     }
 
     // One balloon for all the warnings. They are warnings, not refusals: the comparison is shown anyway, and
     // comparing another scope can be deliberate
-    private void warn(@Nullable MetricsRun current, @NotNull MetricsRun snapshot, @NotNull SnapshotReading reading) {
+    private static void warn(@NotNull Project project, @Nullable MetricsRun current, @NotNull MetricsRun snapshot,
+                             @NotNull SnapshotReading reading) {
         final List<String> lines = new ArrayList<>(readingMessages(reading));
         if (current != null && !current.sameOriginAs(snapshot)) {
             lines.add(otherOriginMessage(current, snapshot));

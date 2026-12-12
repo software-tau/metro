@@ -336,4 +336,42 @@ public class MetricsViewTest extends MetricsViewTestCase {
         assertNotSame(profile, reloaded);
         assertSame(reloaded, view.getCurrentProfile());
     }
+
+    // MTR-155: a tab closed while its first results are worked out shows nothing
+    public void testClosingTheTabStopsItsFirstUpdate() {
+        final MetricsView view = new MetricsView(getProject());
+        view.show(sampleRun(), new MetricsProfile("p", List.of()), new AnalysisScope(getProject()), false);
+        final MetricsDisplay display = view.getMetricsDisplay();
+        assertTrue(display.isUpdating());
+
+        contentManager().removeAllContents(true);
+        ResultsUpdates.waitForShown();
+
+        assertFalse(view.isSubscribedToProfileChanges());
+        assertFalse(display.hasShown());
+        assertFalse(display.isUpdating());
+    }
+
+    // MTR-155: Recalculate and Recalculate and Compare that end after the tab was closed show nothing in it
+    public void testARecalculationThatEndsAfterTheTabClosedShowsNothing() {
+        for (boolean withDiff : new boolean[]{false, true}) {
+            final MetricsView view = new MetricsView(getProject());
+            final MetricsRun shown = sampleRun();
+            view.show(shown, new MetricsProfile("p", List.of()), new AnalysisScope(getProject()), false);
+            ResultsUpdates.waitForShown();
+            final AnAction action = withDiff ? new UpdateWithDiffAction(view, getProject())
+                    : new UpdateMetricsViewAction(view, getProject());
+
+            // Closed first, so that the tab is closed when the run ends however the test runs the task
+            contentManager().removeAllContents(true);
+            action.actionPerformed(TestActionEvent.createTestEvent(action));
+            PlatformTestUtil.waitWithEventsDispatching("the run did not end", () -> !view.isCalculating(), 30);
+            ResultsUpdates.waitForShown();
+
+            assertSame(shown, view.getCurrentRun());
+            assertFalse(view.hasDiffOverlay());
+            assertFalse(view.getMetricsDisplay().isUpdating());
+            assertSame(shown, view.shown().run());
+        }
+    }
 }

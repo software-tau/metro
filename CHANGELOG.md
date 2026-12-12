@@ -70,6 +70,10 @@
 - The widths of the results columns follow a change of the IDE scale (**Settings | Appearance | Zoom** or the system
   scale, or another screen), so a column keeps its size on screen instead of getting too narrow or too wide. The widths
   you saved before do not change.
+- **Compare with Previous Run** and **Compare with Snapshot...** no longer show their comparison on other results when
+  **Recalculate** or **Recalculate and Compare** shows a new run while they read the file, nor on a closed tab; and
+  closing a results tab stops the work of updating it, also with the run of a **Recalculate** that ends later, which is
+  still kept in the history of runs.
 
 ## [0.1.4] - 2026-12-11
 

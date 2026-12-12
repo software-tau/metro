@@ -1,5 +1,7 @@
 package stau.metro.ui.results;
 
+import com.intellij.openapi.Disposable;
+import com.intellij.openapi.util.Disposer;
 import org.jetbrains.concurrency.CancellablePromise;
 import stau.metro.core.MetricLevel;
 import stau.metro.settings.MetricDisplaySpecification;
@@ -107,5 +109,30 @@ public class MetricsDisplayUpdateTest extends MetricsDisplayTestCase {
         assertEquals("A.error()", model.getValueAt(0, model.getElementColumn()));
         assertEquals("A.ok()", model.getValueAt(1, model.getElementColumn()));
         assertEquals("A.warning()", model.getValueAt(2, model.getElementColumn()));
+    }
+
+    private Disposable newView() {
+        final Disposable view = Disposer.newDisposable("results view");
+        Disposer.register(getTestRootDisposable(), view);
+        return view;
+    }
+
+    // MTR-155: closing the tab during an update stops it, and nothing is shown in the closed tab
+    public void testClosingTheViewStopsTheUpdateInCourse() {
+        final MetricsDisplay display = new MetricsDisplay(getProject());
+        final Disposable view = newView();
+        display.setViewLifetime(view);
+        display.setMetricsResults(new MetricDisplaySpecification(), cyclomaticRun(23, 12, 4), selectedProfile());
+        final CancellablePromise<ResultsComputation.Output> update = display.pendingUpdate();
+        assertNotNull(update);
+
+        Disposer.dispose(view);
+        assertTrue(update.isCancelled());
+        ResultsUpdates.waitForShown();
+
+        assertFalse(display.hasShown());
+        assertFalse(display.isUpdating());
+        assertFalse(display.getTable(MetricLevel.METHOD).getModel() instanceof MetricTableModel);
+        assertEquals(0, display.getSummaryPanel().hotSpotTable().getRowCount());
     }
 }

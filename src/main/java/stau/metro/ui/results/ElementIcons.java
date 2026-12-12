@@ -55,7 +55,8 @@ final class ElementIcons {
         if (original instanceof FileType fileType) {
             return fileType.getIcon();
         } else if (original instanceof Module module) {
-            return ModuleType.get(module).getIcon();
+            // A module removed since the run is not asked its type, though that does not fail in 2026.2 or 2026.3
+            return module.isDisposed() ? AllIcons.Nodes.Module : ModuleType.get(module).getIcon();
         }
         return null;
     }

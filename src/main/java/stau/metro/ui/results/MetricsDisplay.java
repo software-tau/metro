@@ -195,8 +195,8 @@ public final class MetricsDisplay {
     }
 
     /// The lifetime of the view of the display, its tab. While it lasts the name filter of a large table waits for the
-    /// typing in its field to pause (without one it filters as each key is typed), and the rows of a table worked out
-    /// off the EDT are not shown once it ends.
+    /// typing in its field to pause (without one it filters as each key is typed). When it ends, the update and the
+    /// rows of a table being worked out off the EDT are cancelled and not shown: give it before the first results.
     void setViewLifetime(@NotNull Disposable lifetime) {
         final Alarm alarm = new Alarm(Alarm.ThreadToUse.SWING_THREAD, lifetime);
         filterAlarm = alarm;
@@ -373,8 +373,13 @@ public final class MetricsDisplay {
         final int update = ++requested;
         updatingLayer.setText(layer, MetroBundle.message("ui.results.updating"));
         final ModalityState modality = ModalityState.defaultModalityState();
-        pending = ReadAction.nonBlocking(() -> ResultsComputation.compute(input))
-                .expireWhen(project::isDisposed)
+        NonBlockingReadAction<ResultsComputation.Output> action =
+                ReadAction.nonBlocking(() -> ResultsComputation.compute(input)).expireWhen(project::isDisposed);
+        if (viewLifetime != null) {
+            // Closing the tab stops the update: nothing is shown in its components once they are released
+            action = action.expireWith(viewLifetime);
+        }
+        pending = action
                 .finishOnUiThread(modality, output -> {
                     if (update == requested) {
                         show(input, output);

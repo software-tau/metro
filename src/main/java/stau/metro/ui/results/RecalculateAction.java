@@ -68,7 +68,10 @@ abstract class RecalculateAction extends AnAction {
             public void onFinish() {
                 metricsRun.setOrigin(profile, scope);
                 RunHistory.getInstance(project).saveInBackground(metricsRun);
-                show(metricsRun);
+                // The run is kept in the history all the same; a tab closed meanwhile shows nothing
+                if (view.isOpen()) {
+                    show(metricsRun);
+                }
             }
         }.execute(profile, metricsRun);
     }

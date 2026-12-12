@@ -52,42 +52,58 @@ final class CompareWithPreviousAction extends DumbAwareAction {
         if (current == null) {
             return;
         }
-        new Task.Backgroundable(project, MetroBundle.message("history.read.progress")) {
-            private @Nullable RunHistory.Entry previous = null;
-            private @Nullable SnapshotReading reading = null;
+        new PreviousRunComparison(view, project, current).queue();
+    }
 
-            @Override
-            public void run(@NotNull ProgressIndicator indicator) {
-                previous = RunHistory.getInstance(project).previousOf(current);
-                if (previous != null) {
-                    reading = SnapshotFile.read(previous.file().toFile());
-                }
-            }
+    /// Reads the previous run of the history in the background and then compares the run the action started from
+    /// with it, if the view still shows that run: after a Recalculate it shows another one, with another previous run,
+    /// and a closed tab shows none. Then nothing is shown, not even that there was no previous run.
+    static final class PreviousRunComparison extends Task.Backgroundable {
 
-            @Override
-            public void onSuccess() {
-                if (project.isDisposed()) {
-                    return;
-                }
-                if (previous == null || reading == null) {
-                    ToolWindowManager.getInstance(project).notifyByBalloon(MetricsView.TOOL_WINDOW_ID,
-                            MessageType.INFO, MetroBundle.message("history.previous.none"));
-                    return;
-                }
-                final MetricsRun snapshot = reading.run();
-                if (snapshot == null) {
-                    Messages.showErrorDialog(project,
-                            DiffSnapshotAction.failureMessage(reading, previous.file().toString()),
-                            MetroBundle.message("ui.history.compare-action"));
-                    return;
-                }
-                view.reloadAsDiff(snapshot);
-                final List<String> lines = DiffSnapshotAction.readingMessages(reading);
-                if (!lines.isEmpty()) {
-                    ToolWindowManager.getInstance(project).notifyByBalloon(MetricsView.TOOL_WINDOW_ID,
-                            MessageType.WARNING, String.join("<br>", lines));
-                }
+        private final MetricsView view;
+        private final Project project;
+        private final MetricsRun current;
+        private @Nullable RunHistory.Entry previous = null;
+        private @Nullable SnapshotReading reading = null;
+
+        PreviousRunComparison(@NotNull MetricsView view, @NotNull Project project, @NotNull MetricsRun current) {
+            super(project, MetroBundle.message("history.read.progress"));
+            this.view = view;
+            this.project = project;
+            this.current = current;
+        }
+
+        @Override
+        public void run(@NotNull ProgressIndicator indicator) {
+            previous = RunHistory.getInstance(project).previousOf(current);
+            if (previous != null) {
+                reading = SnapshotFile.read(previous.file().toFile());
             }
-        }.queue();
+        }
+
+        @Override
+        public void onSuccess() {
+            if (project.isDisposed() || !view.stillShows(current)) {
+                return;
+            }
+            if (previous == null || reading == null) {
+                ToolWindowManager.getInstance(project).notifyByBalloon(MetricsView.TOOL_WINDOW_ID,
+                        MessageType.INFO, MetroBundle.message("history.previous.none"));
+                return;
+            }
+            final MetricsRun snapshot = reading.run();
+            if (snapshot == null) {
+                Messages.showErrorDialog(project,
+                        DiffSnapshotAction.failureMessage(reading, previous.file().toString()),
+                        MetroBundle.message("ui.history.compare-action"));
+                return;
+            }
+            view.reloadAsDiff(snapshot);
+            final List<String> lines = DiffSnapshotAction.readingMessages(reading);
+            if (!lines.isEmpty()) {
+                ToolWindowManager.getInstance(project).notifyByBalloon(MetricsView.TOOL_WINDOW_ID,
+                        MessageType.WARNING, String.join("<br>", lines));
+            }
+        }
     }
 }

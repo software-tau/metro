@@ -115,10 +115,11 @@ public final class MetricsView {
         this.profile = profile;
         this.scope = scope;
         currentRun = results;
+        // The tab first: the results are worked out within its lifetime, so closing it at once stops them
+        showTab();
         display.setShowOnlyWarnings(showOnlyWarnings);
         display.setMetricsResults(StauMetroConfig.getInstance().getDisplaySpecification(profile), results, profile);
         display.selectInitialTab();
-        showTab();
     }
 
     /// The view in the selected tab of the results tool window of the project, if the tab shows one.
@@ -235,6 +236,17 @@ public final class MetricsView {
     /// The whole run shown, also when the tables show only the rows with a warning.
     public MetricsRun getCurrentRun() {
         return currentRun;
+    }
+
+    /// Whether the tab of the view is open: what was worked out in the background for it is shown only then.
+    boolean isOpen() {
+        return !released;
+    }
+
+    /// Whether the tab of the view is open and shows that very run: what was worked out in the background for a run
+    /// is shown only then, not once a Recalculate has shown another run or the tab was closed.
+    boolean stillShows(@Nullable MetricsRun run) {
+        return isOpen() && currentRun == run;
     }
 
     public AnalysisScope getCurrentScope() {
