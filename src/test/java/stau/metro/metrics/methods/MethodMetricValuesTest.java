@@ -1149,18 +1149,23 @@ public class MethodMetricValuesTest extends MetricTestCase {
         assertEquals(metric.getId(), nested, values.get("Q.nested"), 0.0);
     }
 
-    public void testDesignComplexityIgnoresCallsInTheConditionsOfIfsInsideACaseGroup() {
+    public void testDesignComplexityCountsCallsInTheConditionsOfDecisionsInsideACaseAsInsideAnIf() {
         final Map<String, Double> design = calculate(MethodMetrics.DESIGN_COMPLEXITY, List.of(myFixture.addClass("""
                 class A {
                     boolean p(int x) { return true; }
-                    void inCondition(int k) { switch (k) { case 1: if (p(k)) { k++; } case 2: foo(); } }
-                    void inRule(int k) { switch (k) { case 1 -> { if (p(k)) { k++; } } default -> { } } }
+                    void inIf(int k) { if (k == 1) { if (p(k)) k++; } }
+                    void inRule(int k) { switch (k) { case 1 -> { if (p(k)) k++; } default -> { } } }
+                    void inGroup(int k) { switch (k) { case 1: if (p(k)) { k++; } case 2: foo(); } }
+                    void inLoopOfRule(int k) { switch (k) { case 1 -> { while (p(k)) k--; } default -> { } } }
                     void foo() {}
                 }
                 """).getContainingFile()));
-        // the call in the condition of the if belongs to the if, not to the group: only case 2 counts
-        assertEquals(2.0, design.get("A.inCondition"));
-        assertEquals(1.0, design.get("A.inRule"));
+        // the condition of the inner if or loop is part of the body of the branch that holds it, in a switch as in an
+        // if: the outer branch counts, the inner decision does not, since its own branch calls nothing
+        assertEquals(2.0, design.get("A.inIf"));
+        assertEquals(2.0, design.get("A.inRule"));
+        assertEquals(3.0, design.get("A.inGroup"));
+        assertEquals(2.0, design.get("A.inLoopOfRule"));
     }
 
     public void testNestingDepthCountsTheInitializerBlockOfAnAnonymousClass() {

@@ -7,7 +7,8 @@ import stau.metro.metrics.psi.PsiTreeWalk;
 
 /// A decision is reducible when its branch calls nothing: a method, a constructor (not of an array) or a method
 /// reference (not an array constructor). The condition does not count as part of the branch, except that the
-/// operands of `&&` and `||` after the first are the branch of the chain.
+/// operands of `&&` and `||` after the first are the branch of the chain. The conditions of the decisions inside a
+/// branch are part of it, in a `case` as in an `if`.
 class DesignComplexityCalculator extends AbstractComplexityCalculator {
 
     @Override
@@ -27,12 +28,12 @@ class DesignComplexityCalculator extends AbstractComplexityCalculator {
                 }
                 yield true;
             }
-            case PsiSwitchLabeledRuleStatement rule -> !calls(rule.getBody(), true);
+            case PsiSwitchLabeledRuleStatement rule -> !calls(rule.getBody());
             case PsiSwitchLabelStatement label -> {
                 for (PsiStatement next = PsiTreeUtil.getNextSiblingOfType(label, PsiStatement.class);
                      next != null && !(next instanceof PsiSwitchLabelStatement);
                      next = PsiTreeUtil.getNextSiblingOfType(next, PsiStatement.class)) {
-                    if (calls(next, true)) {
+                    if (calls(next)) {
                         yield false;
                     }
                 }
@@ -42,14 +43,9 @@ class DesignComplexityCalculator extends AbstractComplexityCalculator {
         };
     }
 
+    // A walk without recursion, so that a deep tree (a chain of thousands of calls) does not overflow the stack; it
+    // stops at the first call.
     private static boolean calls(final PsiElement element) {
-        return calls(element, false);
-    }
-
-    // With `skipConditions`, the conditions of the `if` statements and loops inside the element are the business of
-    // those decisions, not of the branch that holds them. A walk without recursion, so that a deep tree (a chain of
-    // thousands of calls) does not overflow the stack; it stops at the first call.
-    private static boolean calls(final PsiElement element, final boolean skipConditions) {
         if (element == null) {
             return false;
         }
@@ -57,7 +53,7 @@ class DesignComplexityCalculator extends AbstractComplexityCalculator {
         PsiTreeWalk.walk(element, new PsiTreeWalk.Walker() {
             @Override
             public boolean enter(final @NotNull PsiElement part) {
-                if (found[0] || skipConditions && part != element && isOutsideBranches(part)) {
+                if (found[0]) {
                     return false;
                 }
                 switch (part) {
@@ -71,18 +67,6 @@ class DesignComplexityCalculator extends AbstractComplexityCalculator {
             }
         });
         return found[0];
-    }
-
-    // A part of an if statement or a loop other than its branches or its body: its condition, say
-    private static boolean isOutsideBranches(final PsiElement part) {
-        return switch (part.getParent()) {
-            case PsiIfStatement statement -> part != statement.getThenBranch() && part != statement.getElseBranch();
-            case PsiWhileStatement statement -> part != statement.getBody();
-            case PsiDoWhileStatement statement -> part != statement.getBody();
-            case PsiForStatement statement -> part != statement.getBody();
-            case PsiForeachStatement statement -> part != statement.getBody();
-            case null, default -> false;
-        };
     }
 
     // The constructor of an array (`int[]::new`) calls nothing

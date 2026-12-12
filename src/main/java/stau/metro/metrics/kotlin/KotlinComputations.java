@@ -3,11 +3,9 @@ package stau.metro.metrics.kotlin;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiRecursiveElementWalkingVisitor;
-import com.intellij.psi.tree.IElementType;
 import com.intellij.psi.util.PsiTreeUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.jetbrains.kotlin.KtNodeTypes;
 import org.jetbrains.kotlin.lexer.KtTokens;
 import org.jetbrains.kotlin.psi.KtBinaryExpression;
 import org.jetbrains.kotlin.psi.KtBreakExpression;
@@ -1380,20 +1378,19 @@ final class KotlinComputations {
         /// (`a + b`, `map[k]`, `a in b`) nor a property access, even if a function runs underneath.
         /// The condition is not part of the branch: the branch of a `?:` is its right operand, the left one being its
         /// condition; the operands of a chain of `&&` or `||` after the first are the branch of the chain; and the
-        /// branch of a `when` entry is its expression, without the conditions of the `if` expressions and loops inside
-        /// it.
+        /// branch of a `when` entry is its expression. The conditions of the decisions inside a branch are part of it,
+        /// in a `when` entry as in an `if`.
         static boolean isDesignReducible(@NotNull PsiElement decision) {
             return switch (decision) {
-                case KtIfExpression expression -> !calls(expression.getThen(), false)
-                        && !calls(expression.getElse(), false);
-                case KtLoopExpression loop -> !calls(loop.getBody(), false);
-                case KtCatchClause clause -> !calls(clause.getCatchBody(), false);
-                case KtWhenEntry entry -> !calls(entry.getExpression(), true);
+                case KtIfExpression expression -> !calls(expression.getThen()) && !calls(expression.getElse());
+                case KtLoopExpression loop -> !calls(loop.getBody());
+                case KtCatchClause clause -> !calls(clause.getCatchBody());
+                case KtWhenEntry entry -> !calls(entry.getExpression());
                 case KtBinaryExpression elvis when KotlinCyclomaticComplexity.isElvis(elvis) ->
-                        !calls(elvis.getRight(), false);
+                        !calls(elvis.getRight());
                 case KtBinaryExpression chain -> {
                     for (final KtBinaryExpression link : KotlinCyclomaticComplexity.chainOf(chain)) {
-                        if (calls(link.getRight(), false)) {
+                        if (calls(link.getRight())) {
                             yield false;
                         }
                     }
@@ -1438,9 +1435,7 @@ final class KotlinComputations {
             return false;
         }
 
-        // With `skipConditions`, the conditions of the `if` expressions and loops inside the element (and the range
-        // of a `for`) are the business of those decisions, not of the branch that holds them
-        private static boolean calls(@Nullable PsiElement branch, boolean skipConditions) {
+        private static boolean calls(@Nullable PsiElement branch) {
             if (branch == null) {
                 return false;
             }
@@ -1452,7 +1447,7 @@ final class KotlinComputations {
                             || element instanceof KtObjectLiteralExpression || isInfixCall(element)) {
                         found[0] = true;
                         stopWalking();
-                    } else if (!(skipConditions && isCondition(element))) {
+                    } else {
                         super.visitElement(element);
                     }
                 }
@@ -1463,11 +1458,6 @@ final class KotlinComputations {
         // A named infix call, `a to b`: a binary expression whose operation is a name, not an operator
         private static boolean isInfixCall(PsiElement element) {
             return element instanceof KtBinaryExpression binary && binary.getOperationToken() == KtTokens.IDENTIFIER;
-        }
-
-        private static boolean isCondition(PsiElement element) {
-            final IElementType type = element.getNode().getElementType();
-            return type == KtNodeTypes.CONDITION || type == KtNodeTypes.LOOP_RANGE;
         }
     }
 }

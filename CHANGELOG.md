@@ -16,6 +16,10 @@
   and **Evolution...** reads only the column it shows from each earlier run: on large projects they take far less
   memory, and **Evolution...** opens sooner. The format of the files does not change: earlier versions read the new
   ones, and the other way round.
+- The design complexity counts a `case` of a `switch` or an entry of a `when` whose branch has a call in the condition
+  of an `if` or a loop inside it, as it already did for the branch of an `if`. **Values change**: the design complexity
+  of a method with such a `case` or entry may go up, and with it the totals, so compared with a run or a baseline of
+  an earlier version those methods show as worse with the same code.
 
 ### Fixed
 

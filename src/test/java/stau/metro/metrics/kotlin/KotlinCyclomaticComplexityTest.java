@@ -255,14 +255,27 @@ public class KotlinCyclomaticComplexityTest extends MetricTestCase {
         assertEquals(2.0, design.get("p.A.passes(Boolean)"));
     }
 
-    public void testDesignComplexityIgnoresCallsInTheConditionsOfIfsInsideAnEntry() {
+    public void testDesignComplexityCountsCallsInTheConditionsOfDecisionsInsideAnEntryAsInsideAnIf() {
         final Map<String, Double> design = calculate(MethodMetrics.DESIGN_COMPLEXITY, """
                 fun p(x: Int) = true
+                fun items() = intArrayOf(1)
+                fun inIf(k: Int) {
+                    var j = k
+                    if (k == 1) { if (p(k)) { j++ } }
+                }
                 fun inEntry(k: Int) {
                     var j = k
                     when (k) { 1 -> { if (p(k)) { j++ } } else -> { } }
+                }
+                fun inRangeOfEntry(k: Int) {
+                    var j = k
+                    when (k) { 1 -> { for (i in items()) { j++ } } else -> { } }
                 }""");
-        assertEquals(1.0, design.get("p.KKt.inEntry(Int)"));
+        // the condition of the inner if, or the range of the inner for, is part of the branch that holds it, in a
+        // when as in an if: the entry counts, the inner decision does not, since its own branch calls nothing
+        assertEquals(2.0, design.get("p.KKt.inIf(Int)"));
+        assertEquals(2.0, design.get("p.KKt.inEntry(Int)"));
+        assertEquals(2.0, design.get("p.KKt.inRangeOfEntry(Int)"));
     }
 
     private static final String MODERN = """
@@ -371,8 +384,8 @@ public class KotlinCyclomaticComplexityTest extends MetricTestCase {
         assertEquals(1.0, iv("val n = xs.size"));
     }
 
-    public void testTheConditionsOfIfExpressionsInsideAnEntryAreSkipped() {
-        assertEquals(1.0, calculate(MethodMetrics.DESIGN_COMPLEXITY,
+    public void testTheConditionsOfIfExpressionsInsideAnEntryArePartOfItsBranch() {
+        assertEquals(2.0, calculate(MethodMetrics.DESIGN_COMPLEXITY,
                 "fun p(x: Int) = true\nfun f(k: Int) = when (k) { 1 -> if (p(k)) 1 else 2; else -> 0 }")
                 .get("p.KKt.f(Int)"));
     }
