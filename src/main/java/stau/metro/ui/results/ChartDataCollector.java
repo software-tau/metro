@@ -34,19 +34,11 @@ final class ChartDataCollector {
     /**
      * @param rows            the elements of the table, in its order
      * @param snapshotResults the results the values are compared with, or null
+     * @param notCompared     the elements of the rows not compared with the snapshot
+     *                        ({@link MetricTableModel.Rows#notCompared}), as in a comparison where the run or the
+     *                        snapshot is of the files changed since a reference: they take no value from it, and are
+     *                        not added; empty when every element is compared
      * @param instance        the metric of the column, with the thresholds of the profile
-     */
-    static @NotNull ChartData collect(@NotNull List<String> rows, @NotNull MetricsResult results,
-                                      @Nullable MetricsResult snapshotResults, @NotNull MetricLevel level,
-                                      @NotNull MetricInstance instance) {
-        return collect(rows, results, snapshotResults, Set.of(), level, instance);
-    }
-
-    /**
-     * The same, with a snapshot of the files changed since a reference.
-     *
-     * @param notCompared the elements of the rows not compared with the snapshot
-     *                    ({@link MetricTableModel.Rows#notCompared}): they have no value in it, and are not added
      */
     static @NotNull ChartData collect(@NotNull List<String> rows, @NotNull MetricsResult results,
                                       @Nullable MetricsResult snapshotResults, @NotNull Set<String> notCompared,
@@ -72,7 +64,8 @@ final class ChartDataCollector {
                     shown.equals(name) ? null : shown, uncompared));
         }
         return new ChartData(metric, direction, limits,
-                MetricTableModel.hasSnapshotFor(results, snapshotResults, metric), List.copyOf(elements), outOfScale);
+                MetricTableModel.hasSnapshotFor(results, snapshotResults, notCompared, metric), List.copyOf(elements),
+                outOfScale);
     }
 
     private static @Nullable Double finite(@Nullable Double value) {

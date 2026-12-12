@@ -121,7 +121,9 @@
   are left out.
 - When either run compared is of **Only files changed since**, packages, file types, modules and the project are no
   longer counted as no longer hot spots nor marked as new or worse, and the CI command no longer fails them against
-  such a baseline, which it now says is partial.
+  such a baseline, which it now says is partial. Their tables show the values of the run alone: no row is marked as
+  changed, new or removed or kept with **Show Only Changed Rows**, the Total and Average rows are not compared, and
+  the charts offer no **Changes** tab for them.
 - Compare with Snapshot and the CI command no longer warn of another scope when a run of **Only files changed since**
   is compared with a run of the same changed files or of the scope they changed within.
 - Comparing with a snapshot or an earlier run of **Only files changed since**, as **Compare with Previous Run** does in

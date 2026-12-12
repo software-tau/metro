@@ -11,6 +11,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.BiPredicate;
 
 /**
@@ -23,6 +24,8 @@ final class TableChartSource implements ChartSource {
     private final List<String> rows;
     private final MetricsResult results;
     private final @Nullable MetricsResult snapshotResults;
+    // The elements of the rows not compared with the snapshot (MetricTableModel.Rows#notCompared)
+    private final Set<String> notCompared;
     private final MetricLevel level;
     private final Map<Metric, MetricInstance> instances = new LinkedHashMap<>();
     private final Map<Metric, ChartData> collected = new HashMap<>();
@@ -38,6 +41,7 @@ final class TableChartSource implements ChartSource {
         rows = model.rowsNow();
         results = model.getResults();
         snapshotResults = model.snapshotResults();
+        notCompared = model.notCompared();
         level = model.level();
         initial = model.getMetricForColumn(initialColumn).getMetric();
         for (int column = 0; column < model.getColumnCount(); column++) {
@@ -47,7 +51,8 @@ final class TableChartSource implements ChartSource {
             final MetricInstance instance = model.getMetricForColumn(column);
             final Metric metric = instance.getMetric();
             if (metric.equals(initial)
-                    || hasCharts.test(metric, MetricTableModel.hasSnapshotFor(results, snapshotResults, metric))) {
+                    || hasCharts.test(metric,
+                    MetricTableModel.hasSnapshotFor(results, snapshotResults, notCompared, metric))) {
                 instances.putIfAbsent(metric, instance);
             }
         }
@@ -70,6 +75,6 @@ final class TableChartSource implements ChartSource {
             throw new IllegalArgumentException("The table has no charts for " + metric.getId());
         }
         return collected.computeIfAbsent(metric,
-                key -> ChartDataCollector.collect(rows, results, snapshotResults, level, instance));
+                key -> ChartDataCollector.collect(rows, results, snapshotResults, notCompared, level, instance));
     }
 }

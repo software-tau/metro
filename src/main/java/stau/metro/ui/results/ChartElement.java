@@ -10,8 +10,9 @@ import stau.metro.thresholds.Severity;
  *
  * @param name        what finds the element in the results table
  * @param display     the text to show for it when that is not the name, as for a file type; null otherwise
- * @param notCompared whether the element is not compared with the snapshot, which has no value of it: one of the
- *                    files changed since a reference measured none of its file, so it is not new
+ * @param notCompared whether the element is not compared with the snapshot, whose value of it, if any, is not given:
+ *                    a snapshot of the files changed since a reference measured none of its file, so it is not new,
+ *                    or it is an aggregate, which a comparison with a run or a snapshot of those files never compares
  */
 public record ChartElement(@NotNull String name, @Nullable Double current, @Nullable Double previous,
                            @NotNull Severity currentZone, @NotNull Severity previousZone, @Nullable String display,

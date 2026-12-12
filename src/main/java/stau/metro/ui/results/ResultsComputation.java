@@ -13,6 +13,7 @@ import stau.metro.hotspots.HotSpotReport;
 import stau.metro.hotspots.HotSpotTexts;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.run.MeasuredFiles;
+import stau.metro.run.MetricsResult;
 import stau.metro.run.MetricsRun;
 
 import java.util.Arrays;
@@ -41,10 +42,11 @@ final class ResultsComputation {
     /// @param showAccepted    whether they show what is accepted all the same, the Summary marking it
     /// @param partial         whether the run measured only some of the files ([MetricsRun#isPartial]): the Summary
     ///                        then resolves only the elements whose file it measured, and no aggregate, and the tables
-    ///                        leave out the methods, classes and interfaces of the other files of the snapshot
+    ///                        leave out the methods, classes and interfaces of the other files of the snapshot, and
+    ///                        compare no aggregate
     /// @param snapshotPartial whether the snapshot did: the Summary then resolves no aggregate, and neither it nor the
     ///                        tables compare with the snapshot an element of the run that the snapshot does not have,
-    ///                        unless it measured its file
+    ///                        unless it measured its file, nor do the tables compare any aggregate
     /// @param nameFilters     the name filter of the table of each level, none for a level without one
     /// @param onlyChanged     whether the tables keep, in a comparison, only the rows with a change
     record Input(@NotNull MetricsRun run, @Nullable MetricsRun snapshot, @NotNull MetricsProfile profile,
@@ -81,8 +83,10 @@ final class ResultsComputation {
         ThreadingAssertions.assertBackgroundThread();
         final MetricsRun run = input.run();
         final MetricsRun snapshot = input.snapshot();
-        // A run of changed files did not measure the other files: the tables compare it with what it measured
-        final MetricsRun compared = snapshot == null || !input.partial() ? snapshot : measuredOnly(snapshot, run);
+        // A run of changed files did not measure the other files: the tables compare it with what it measured. Either
+        // run of changed files makes the aggregates of one side cover only some files: the tables compare none
+        final boolean partialComparison = snapshot != null && (input.partial() || input.snapshotPartial());
+        final MetricsRun compared = !partialComparison ? snapshot : measuredOnly(snapshot, run, input.partial());
         // With "only warnings" both sides keep the rows with a warning in either run that is not accepted
         final Acceptances hidden = input.showAccepted() ? Acceptances.NONE : input.acceptances();
         final MetricsRun shownRun = input.onlyWarnings()
@@ -96,15 +100,29 @@ final class ResultsComputation {
         final Map<MetricLevel, MetricTableModel.Rows> rows = new EnumMap<>(MetricLevel.class);
         for (MetricLevel level : MetricLevel.values()) {
             ProgressManager.checkCanceled();
-            // The footer and the thresholds dialog read the whole runs, not the rows with a warning; of the snapshot,
-            // what a run of changed files is compared with
-            rows.put(level, MetricTableModel.rows(shownRun.getResults(level),
-                    shownSnapshot == null ? null : shownSnapshot.getResults(level), run.getResults(level),
-                    compared == null ? null : compared.getResults(level), input.profile(),
-                    input.sorts().getOrDefault(level, MetricTableModel.Sort.WORST_FIRST),
-                    measuredBefore == null ? Set.of() : notCompared(run, level, measuredBefore),
-                    measuredBefore != null)
-                    .filtered(level, input.nameFilters().getOrDefault(level, ""), input.onlyChanged()));
+            final MetricTableModel.Sort sort = input.sorts().getOrDefault(level, MetricTableModel.Sort.WORST_FIRST);
+            final MetricTableModel.Rows levelRows;
+            if (partialComparison && level.isAggregate()) {
+                // Not compared at all: the rows of the run, "only warnings" by its own warnings, all of them not
+                // compared, and the footer with the values of the run alone. The snapshot keeps only the same
+                // elements, so that none is a removed row, while the table is still that of a comparison
+                final MetricsResult results = run.getResults(level);
+                final MetricsResult shownResults = input.onlyWarnings()
+                        ? results.filterRowsWithoutWarnings(input.profile(), null, hidden) : results;
+                final List<String> shownElements = List.of(shownResults.getMeasuredObjects());
+                levelRows = MetricTableModel.rows(shownResults, compared.getResults(level).withRows(shownElements),
+                        results, compared.getResults(level), input.profile(), sort, Set.copyOf(shownElements), true);
+            } else {
+                // The footer and the thresholds dialog read the whole runs, not the rows with a warning; of the
+                // snapshot, what a run of changed files is compared with
+                levelRows = MetricTableModel.rows(shownRun.getResults(level),
+                        shownSnapshot == null ? null : shownSnapshot.getResults(level), run.getResults(level),
+                        compared == null ? null : compared.getResults(level), input.profile(), sort,
+                        measuredBefore == null ? Set.of() : notCompared(run, level, measuredBefore),
+                        measuredBefore != null);
+            }
+            rows.put(level, levelRows.filtered(level, input.nameFilters().getOrDefault(level, ""),
+                    input.onlyChanged()));
         }
         // The Summary looks at the whole runs
         final HotSpotReport report = HotSpotFinder.find(run, snapshot, input.profile(), input.acceptances(),
@@ -114,9 +132,8 @@ final class ResultsComputation {
                 HotSpotTexts.incompleteMetrics(run, snapshot));
     }
 
-    /// The elements of a level of the run whose file a snapshot of changed files did not measure ([MeasuredFiles]):
-    /// the snapshot does not have them, and they are not new, only not compared with it. So is a package, a module or
-    /// a file type the snapshot does not have, of whose files it measured none.
+    /// The methods, classes or interfaces of the run whose file a snapshot of changed files did not measure
+    /// ([MeasuredFiles]): the snapshot does not have them, and they are not new, only not compared with it.
     private static @NotNull Set<String> notCompared(@NotNull MetricsRun run, @NotNull MetricLevel level,
                                                     @NotNull MeasuredFiles measuredBefore) {
         final Set<String> notCompared = new HashSet<>();
@@ -128,17 +145,27 @@ final class ResultsComputation {
         return Collections.unmodifiableSet(notCompared);
     }
 
-    /// The snapshot without the methods, classes and interfaces whose file a run of changed files did not measure
-    /// ([MeasuredFiles]): they are not gone, so they are neither removed rows nor changed ones, nor part of the Total,
-    /// the Average and the count of the footer. One gone from a class the run measured is still a removed row. Its
-    /// packages, modules, file types and project stay as they are: those of the run cover only the files it measured,
-    /// as the tab of the run says.
-    private static @NotNull MetricsRun measuredOnly(@NotNull MetricsRun snapshot, @NotNull MetricsRun run) {
-        final MeasuredFiles measured = new MeasuredFiles(run, snapshot);
+    /// The snapshot as the tables compare a run with it when either is of the files changed since a reference: its
+    /// packages, modules, file types and project only if the run has them, as neither those of a partial run nor those
+    /// of a partial snapshot cover the files of the other, so that none is a removed row; and, for a partial run, its
+    /// methods, classes and interfaces only if the run measured their file ([MeasuredFiles]): the others are not gone,
+    /// so they are neither removed rows nor changed ones, nor part of the Total, the Average and the count of the
+    /// footer. One gone from a class the run measured is still a removed row.
+    ///
+    /// @param partial whether the run is of changed files; otherwise the snapshot is
+    private static @NotNull MetricsRun measuredOnly(@NotNull MetricsRun snapshot, @NotNull MetricsRun run,
+                                                    boolean partial) {
+        final MeasuredFiles measured = partial ? new MeasuredFiles(run, snapshot) : null;
         final Map<MetricLevel, List<String>> kept = new EnumMap<>(MetricLevel.class);
         for (MetricLevel level : MetricLevel.values()) {
-            kept.put(level, Arrays.stream(snapshot.getResults(level).getMeasuredObjects())
-                    .filter(element -> measured.covers(level, element)).toList());
+            final List<String> elements = Arrays.asList(snapshot.getResults(level).getMeasuredObjects());
+            if (level.isAggregate()) {
+                final Set<String> ofRun = Set.copyOf(Arrays.asList(run.getResults(level).getMeasuredObjects()));
+                kept.put(level, elements.stream().filter(ofRun::contains).toList());
+            } else {
+                kept.put(level, measured == null ? elements
+                        : elements.stream().filter(element -> measured.covers(level, element)).toList());
+            }
         }
         return snapshot.withRows(kept);
     }

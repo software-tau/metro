@@ -2,6 +2,7 @@ package stau.metro.ui.results;
 
 import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.util.Pair;
+import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.testFramework.TestActionEvent;
 import stau.metro.catalog.Direction;
 import stau.metro.core.Metric;
@@ -500,8 +501,9 @@ public class ChangedRowsTest extends MetricsDisplayTestCase {
     }
 
     // MTR-190: a run of the files changed since a reference did not measure the other files, whose methods only the
-    // snapshot has: they are not removed, so they are no rows, nor changed ones, nor part of the Total. A package only
-    // in the snapshot is still a row: the values of the packages of such a run are partial anyway
+    // snapshot has: they are not removed, so they are no rows, nor changed ones, nor part of the Total. Since MTR-193
+    // no package is compared with such a run, whose packages cover only those files: one only in the snapshot is no
+    // row, and none is a changed row
     public void testAPartialRunDoesNotShowTheElementsItDidNotMeasureAsRemoved() {
         final MetricsRun previous = previousOfCyclomatic();
         previous.getResults(MetricLevel.METHOD).postValue(CC, "B.untouched()", 30.0);
@@ -516,10 +518,10 @@ public class ChangedRowsTest extends MetricsDisplayTestCase {
 
         assertEquals(Set.of("A.error()", "A.warning()", "A.ok()"), set(rows()));
         assertEquals(Pair.create(39.0, 21.0), model().getSummaryValueAt(columnOf(model(), CC), true));
-        assertEquals(Set.of("demo", "untouched"), set(packageModel().rowsNow()));
+        assertEquals(List.of("demo"), packageModel().rowsNow());
         display.setShowOnlyChanged(true);
         assertEquals(List.of("A.error()"), rows());
-        assertEquals(Set.of("demo", "untouched"), set(packageModel().rowsNow()));
+        assertEquals(List.of(), packageModel().rowsNow());
         display.getFilterField(MetricLevel.METHOD).setText("B.");
         assertEquals(List.of(), rows());
         display.setShowOnlyChanged(false);
@@ -669,13 +671,20 @@ public class ChangedRowsTest extends MetricsDisplayTestCase {
 
             final MetricTableModel model = model();
             final int cc = columnOf(model, CC);
-            final ChangeSummary summary = ChangeSummary.of(ChartDataCollector.collect(model, cc).elements(),
-                    Direction.HIGHER_IS_WORSE);
+            // MTR-193: through the source the charts dialog opens with, as Charts... does
+            final ChartData chart = new TableChartSource(model, cc, (metric, snapshot) -> true).data(CC);
+            final ChangeSummary summary = ChangeSummary.of(chart.elements(), Direction.HIGHER_IS_WORSE);
             assertEquals(partialSnapshot ? 1 : 2, summary.added());
-            final ChartElement untouched = ChartDataCollector.collect(model, cc).elements().stream()
+            assertTrue(chart.hasSnapshot());
+            assertTrue(model.hasSnapshotFor(CC));
+            final ChartElement untouched = chart.elements().stream()
                     .filter(element -> element.name().equals("B.untouched()")).findFirst().orElseThrow();
             assertEquals(30.0, untouched.current());
             assertNull(untouched.previous());
+            assertEquals(partialSnapshot, untouched.notCompared());
+            final ChartElement added = chart.elements().stream()
+                    .filter(element -> element.name().equals("Z.added()")).findFirst().orElseThrow();
+            assertFalse(added.notCompared());
             final MetricsResult methods = run.getResults(MetricLevel.METHOD);
             final Double total = methods.getTotalForMetric(CC);
             final Double average = methods.getAverageForMetric(CC);
@@ -736,6 +745,153 @@ public class ChangedRowsTest extends MetricsDisplayTestCase {
         assertEquals("Parser2.m200()", sorted.get(sorted.size() - 52));
         assertTrue(model().getValueAt(model().getRowOfMeasuredObject("Writer1.m101()"), columnOf(model(), CC))
                 instanceof Double);
+    }
+
+    // MTR-193: when the run or the snapshot is of the files changed since a reference, the value of a package covers
+    // only some of its files on one side, so no package is compared: its cells show the value of the run alone, it is
+    // no changed row nor added in the Changes chart, a sort by change puts it with those not compared, the footer shows
+    // the Total and the Average of the run alone, and a package only in the snapshot is no removed row. Two runs of
+    // every file compare them all as before, and the methods are compared in all four cases
+    public void testNoAggregateIsComparedWhenEitherSideIsPartial() {
+        final Metric cycles = PackageMetrics.NUM_CYCLIC_DEPENDENCIES;
+        for (boolean partialRun : List.of(false, true)) {
+            for (boolean partialSnapshot : List.of(false, true)) {
+                final String combination = "partial run " + partialRun + ", partial snapshot " + partialSnapshot;
+                final MetricsRun previous = previousOfCyclomatic();
+                previous.getResults(MetricLevel.PACKAGE).postValue(cycles, "demo", 1.0);
+                previous.getResults(MetricLevel.PACKAGE).postValue(cycles, "gone", 2.0);
+                if (partialSnapshot) {
+                    previous.setScopeKey("changed:main:project");
+                }
+                final MetricsRun run = cyclomaticRun(23, 12, 4);
+                run.getResults(MetricLevel.PACKAGE).postValue(cycles, "demo", 3.0);
+                run.getResults(MetricLevel.PACKAGE).postValue(cycles, "added", 4.0);
+                if (partialRun) {
+                    run.setScope(new ChangedFilesScope(getProject(), "main", null));
+                }
+                display.setShowOnlyChanged(false);
+                display.setMetricsResults(specification, run, selectedProfile());
+                ResultsUpdates.waitForShown();
+                display.overlayWithDiff(previous);
+                ResultsUpdates.waitForShown();
+
+                final boolean compared = !partialRun && !partialSnapshot;
+                final MetricTableModel packages = packageModel();
+                final int column = columnOf(packages, cycles);
+                final MetricsResult now = run.getResults(MetricLevel.PACKAGE);
+                final MetricsResult before = previous.getResults(MetricLevel.PACKAGE);
+                if (compared) {
+                    assertEquals(combination, Set.of("demo", "added", "gone"), set(packages.rowsNow()));
+                    assertEquals(combination, Pair.create(3.0, 1.0),
+                            packages.getValueAt(packages.getRowOfMeasuredObject("demo"), column));
+                    assertEquals(combination, Pair.create(null, 2.0),
+                            packages.getValueAt(packages.getRowOfMeasuredObject("gone"), column));
+                    assertEquals(combination, Pair.create(now.getTotalForMetric(cycles),
+                            before.getTotalForMetric(cycles)), packages.getSummaryValueAt(column, true));
+                    assertEquals(combination, Pair.create(now.getAverageForMetric(cycles),
+                            before.getAverageForMetric(cycles)), packages.getSummaryValueAt(column, false));
+                } else {
+                    assertEquals(combination, Set.of("demo", "added"), set(packages.rowsNow()));
+                    assertEquals(combination, 3.0,
+                            packages.getValueAt(packages.getRowOfMeasuredObject("demo"), column));
+                    assertEquals(combination, 4.0,
+                            packages.getValueAt(packages.getRowOfMeasuredObject("added"), column));
+                    assertEquals(combination, now.getTotalForMetric(cycles), packages.getSummaryValueAt(column, true));
+                    assertEquals(combination, now.getAverageForMetric(cycles),
+                            packages.getSummaryValueAt(column, false));
+                }
+                // The Changes tab of the charts, through the source the charts dialog opens with: not offered when
+                // no package is compared
+                final ChartData chart = new TableChartSource(packages, column, (metric, snapshot) -> true)
+                        .data(cycles);
+                assertEquals(combination, compared, chart.hasSnapshot());
+                assertEquals(combination, compared, packages.hasSnapshotFor(cycles));
+                final ChangeSummary summary = ChangeSummary.of(chart.elements(), chart.direction());
+                assertEquals(combination, compared ? 1 : 0, summary.added());
+                assertEquals(combination, compared ? 1 : 0, summary.removed());
+                if (!compared) {
+                    assertEquals(combination, List.of(), summary.ranking());
+                    assertNull(combination, summary.statsBefore());
+                    assertTrue(combination, chart.elements().stream().allMatch(ChartElement::notCompared));
+                }
+                // The sort by change
+                packages.sortByChange(column, false);
+                assertEquals(combination, compared ? List.of("demo", "added", "gone") : List.of("added", "demo"),
+                        packageModel().rowsNow());
+                packages.sortWorstFirst();
+                // "Only changed rows", with the name filter
+                display.setShowOnlyChanged(true);
+                assertEquals(combination, compared ? Set.of("demo", "added", "gone") : Set.of(),
+                        set(packageModel().rowsNow()));
+                display.getFilterField(MetricLevel.PACKAGE).setText("demo");
+                assertEquals(combination, compared ? List.of("demo") : List.of(), packageModel().rowsNow());
+                assertEquals(combination, !compared, packageModel().isHiddenByChangedFilter("demo"));
+                display.getFilterField(MetricLevel.PACKAGE).setText("");
+                display.setShowOnlyChanged(false);
+                // The methods are compared all the same
+                assertEquals(combination, Pair.create(23.0, 5.0),
+                        model().getValueAt(model().getRowOfMeasuredObject("A.error()"), columnOf(model(), CC)));
+            }
+        }
+    }
+
+    // MTR-193: the same in a large table of packages, whose rows are worked out off the EDT, by the update and by the
+    // table: with a partial run or a partial snapshot no package is a changed row nor a removed one, and a sort by
+    // change keeps them all with those not compared, by name; two runs of every file compare them
+    public void testALargeTableComparesNoAggregateWhenEitherSideIsPartial() {
+        final Metric cycles = PackageMetrics.NUM_CYCLIC_DEPENDENCIES;
+        for (int partial = 0; partial < 3; partial++) {
+            final String combination = List.of("full", "partial run", "partial snapshot").get(partial);
+            final MetricsRun run = cyclomaticRun(23, 12, 4);
+            final MetricsRun previous = previousOfCyclomatic();
+            final MetricsResult now = run.getResults(MetricLevel.PACKAGE);
+            final MetricsResult before = previous.getResults(MetricLevel.PACKAGE);
+            for (int i = 0; i < 2_500; i++) {
+                now.postValue(cycles, "p" + i, i % 5);
+                before.postValue(cycles, "p" + i, i % 7 == 0 ? i % 5 + 1 : i % 5);
+            }
+            before.postValue(cycles, "gone", 1.0);
+            if (partial == 1) {
+                run.setScope(new ChangedFilesScope(getProject(), "main", null));
+            } else if (partial == 2) {
+                previous.setScopeKey("changed:main:project");
+            }
+            display.setShowOnlyChanged(false);
+            display.setMetricsResults(specification, run, selectedProfile());
+            ResultsUpdates.waitForShown();
+            display.overlayWithDiff(previous);
+            ResultsUpdates.waitForShown();
+            assertTrue(combination, packageModel().worksOffEdt());
+            final int column = columnOf(packageModel(), cycles);
+
+            display.setShowOnlyChanged(true);
+            ResultsUpdates.waitForShown();
+            final List<String> changed = packageModel().rowsNow();
+            if (partial == 0) {
+                assertEquals(combination, 359, changed.size());   // 358 changed, and the one gone
+                assertTrue(combination, changed.contains("gone"));
+            } else {
+                assertEquals(combination, List.of(), changed);
+            }
+            display.setShowOnlyChanged(false);
+            ResultsUpdates.waitForShown();
+            packageModel().sortByChange(column, false);
+            ResultsUpdates.waitForShown();
+
+            final List<String> sorted = packageModel().rowsNow();
+            if (partial == 0) {
+                assertEquals(combination, 2_501, sorted.size());
+                assertEquals(combination, "gone", sorted.get(sorted.size() - 1));
+            } else {
+                final List<String> byName = new ArrayList<>(Arrays.asList(now.getMeasuredObjects()));
+                byName.sort(StringUtil::naturalCompare);
+                assertEquals(combination, byName, sorted);
+                assertTrue(combination, packageModel().getValueAt(packageModel().getRowOfMeasuredObject("p7"),
+                        column) instanceof Double);
+            }
+            packageModel().sortWorstFirst();
+            ResultsUpdates.waitForShown();
+        }
     }
 
     private MetricTableModel packageModel() {

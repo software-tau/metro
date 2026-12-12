@@ -49,14 +49,16 @@ public final class MeasuredFiles {
 
     /// @return whether the partial run measured the element of the level or the file it is in; always for a package,
     ///         a module, a file type or the project, which the partial run has whatever files it measured
-    ///         ([MetricLevel#isAggregate])
+    ///         ([MetricLevel#isAggregate]). No caller asks about those now: a comparison where either run is partial
+    ///         compares no aggregate, in the tables, the Summary and the CI command, so they never get here
     public boolean covers(@NotNull MetricLevel level, @NotNull String element) {
         return level.isAggregate() || measuredFileOf(level, element);
     }
 
     /// @return whether the partial run measured the element of the level or the file it is in, as [#covers] says,
     ///         except that a package, a module, a file type or the project counts only if the partial run has it:
-    ///         one it does not have is one of whose files it measured none
+    ///         one it does not have is one of whose files it measured none. As with [#covers], no caller asks about
+    ///         an aggregate now
     public boolean measuredFileOf(@NotNull MetricLevel level, @NotNull String element) {
         if (elements.get(level).contains(element)) {
             return true;

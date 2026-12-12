@@ -10,11 +10,17 @@ import stau.metro.baseline.Acceptances;
 import stau.metro.core.MetricLevel;
 import stau.metro.hotspots.HotSpot;
 import stau.metro.metrics.methods.MethodMetrics;
+import stau.metro.metrics.packages.PackageMetrics;
+import stau.metro.profile.MetricInstance;
 import stau.metro.profile.MetricsProfile;
+import stau.metro.profile.Side;
+import stau.metro.profile.ThresholdLevel;
+import stau.metro.profile.ThresholdSetting;
 import stau.metro.run.MetricsRun;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
@@ -86,6 +92,55 @@ public class ResultsComputationTest extends MetricsDisplayTestCase {
 
         assertEquals(2, full.report().resolvedCount());
         assertEquals(1, partial.report().resolvedCount());
+    }
+
+    // MTR-193: with a partial run or a partial snapshot the rows of the packages are not compared: those of the run,
+    // all of them not compared, and the footer with the values of the run alone; a package only in the snapshot is
+    // no removed row, nor is one kept by "only warnings" for a warning in the snapshot alone. The methods are compared
+    // as before, and two runs of every file compare the packages too
+    public void testNoAggregateIsComparedWhenEitherSideIsPartial() throws Exception {
+        final MetricInstance cycles = new MetricInstance(PackageMetrics.NUM_CYCLIC_DEPENDENCIES);
+        cycles.setThreshold(Side.ABOVE, ThresholdLevel.WARNING, new ThresholdSetting.Custom(1));
+        final MetricsProfile profile = new MetricsProfile("aggregates",
+                List.of(cycles, new MetricInstance(MethodMetrics.CYCLOMATIC_COMPLEXITY)));
+        for (boolean onlyWarnings : List.of(false, true)) {
+            for (boolean partialRun : List.of(false, true)) {
+                for (boolean partialSnapshot : List.of(false, true)) {
+                    final String combination = "only warnings " + onlyWarnings + ", partial run " + partialRun
+                            + ", partial snapshot " + partialSnapshot;
+                    final MetricsRun snapshot = cyclomaticRun(23, 12, 4);
+                    snapshot.getResults(MetricLevel.PACKAGE).postValue(PackageMetrics.NUM_CYCLIC_DEPENDENCIES,
+                            "demo", 5);
+                    snapshot.getResults(MetricLevel.PACKAGE).postValue(PackageMetrics.NUM_CYCLIC_DEPENDENCIES,
+                            "gone", 5);
+                    final MetricsRun run = cyclomaticRun(2, 12, 4);
+                    run.getResults(MetricLevel.PACKAGE).postValue(PackageMetrics.NUM_CYCLIC_DEPENDENCIES, "demo", 0);
+                    run.getResults(MetricLevel.PACKAGE).postValue(PackageMetrics.NUM_CYCLIC_DEPENDENCIES, "added", 3);
+                    final ResultsComputation.Input input = new ResultsComputation.Input(run, snapshot, profile,
+                            onlyWarnings, Map.of(MetricLevel.PACKAGE, new MetricTableModel.Sort("@element", true)),
+                            Acceptances.NONE, false, partialRun, partialSnapshot);
+
+                    final ResultsComputation.Output output = offTheEdt(() -> ResultsComputation.compute(input));
+
+                    final MetricTableModel.Rows packages = output.rows().get(MetricLevel.PACKAGE);
+                    final MetricTableModel.Rows methods = output.rows().get(MetricLevel.METHOD);
+                    if (partialRun || partialSnapshot) {
+                        assertEquals(combination, onlyWarnings ? List.of("added") : List.of("added", "demo"),
+                                packages.order());
+                        assertEquals(combination, Set.copyOf(packages.order()), packages.notCompared());
+                        assertEquals(combination, Set.of(), packages.changed());
+                        assertTrue(combination, packages.totalsNotCompared());
+                    } else {
+                        assertEquals(combination, List.of("added", "demo", "gone"), packages.order());
+                        assertEquals(combination, Set.of(), packages.notCompared());
+                        assertEquals(combination, Set.of("added", "demo", "gone"), packages.changed());
+                        assertFalse(combination, packages.totalsNotCompared());
+                    }
+                    assertEquals(combination, Set.of(), methods.notCompared());
+                    assertEquals(combination, Set.of("A.error()"), methods.changed());
+                }
+            }
+        }
     }
 
     // A computation whose update was cancelled stops instead of running to its end

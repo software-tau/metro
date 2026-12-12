@@ -69,6 +69,9 @@ import java.util.function.Predicate;
 /// Compared with a snapshot of the files changed since a reference, the elements of the run that the snapshot does
 /// not have and whose file it did not measure are not compared ([Rows#notCompared]): their cells show the value of the
 /// run alone, as without a snapshot, they are no changed rows, and a sort by change puts them after the removed rows.
+/// When the run or the snapshot is of changed files, no package, module, file type or project is compared either: the
+/// value of one of them covers only some of its files on that side, so all of them are not compared, and one only in
+/// the snapshot is no row.
 ///
 /// The rows of a large run take a while to sort and filter, so [MetricsDisplay] works them out off the EDT with [#rows]
 /// and [Rows#filtered] and gives them to the model in the EDT with [#show]; the columns, which are few, are made there.
@@ -132,9 +135,9 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
     private Set<String> changed = Set.of();
     // The elements of the results not compared with a partial snapshot, given with the rows; empty without one
     private Set<String> notCompared = Set.of();
-    // Whether the snapshot is of the files changed since a reference, given with the rows: the footer does not compare
-    // the Total and the Average of the run with those of only some files
-    private boolean snapshotPartial = false;
+    // Whether the footer shows the Total and the Average of the run alone, given with the rows: they are not compared
+    // with those of a snapshot of only some files, nor, for an aggregate level, with those of a run of only some
+    private boolean totalsNotCompared = false;
     // Whether only the changed rows are asked for, and whether the rows above were left by that filter
     private boolean changedOnly = false;
     private boolean rowsChangedOnly = false;
@@ -168,7 +171,7 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
     /// ([ThresholdResolver#direction]); without that, by the size of the change, of either sign. A change sort puts
     /// first the rows that worsened most, then those that did not change, then those that improved; after them the
     /// rows with a value only now (new), then those with one only in the snapshot (removed), then those not compared
-    /// with a partial snapshot ([Rows#notCompared]), then those with no value.
+    /// ([Rows#notCompared]), then those with no value.
     /// By relative change, a change from 0 counts as infinite: one that worsens goes before every finite one, one that
     /// improves after them, and 0 to 0 is no change. Rows with the same change go by the change itself, the worst
     /// first, then by name.
@@ -240,16 +243,19 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
     /// @param changed              the elements with a change in the comparison ([#changedElements]), found off the EDT
     /// @param notCompared          the elements of the results that a snapshot of the files changed since a reference
     ///                             does not have and whose file it did not measure, so that they are not new but not
-    ///                             compared; empty without a snapshot, or with one of every file
-    /// @param snapshotPartial      whether there is such a snapshot, which measured only some of the files, whatever
-    ///                             elements the results have
+    ///                             compared, and at an aggregate level every element of the results when the run or
+    ///                             the snapshot is of changed files; empty without a snapshot, or with two of every file
+    /// @param totalsNotCompared    whether the footer does not compare the Total and the Average with those of the
+    ///                             snapshot: with a snapshot of the files changed since a reference, whatever elements
+    ///                             the results have, and at an aggregate level ([MetricLevel#isAggregate]) with a run
+    ///                             of them too; false without a snapshot
     /// @param shown                the elements of the order that the name filter and "only changed rows" leave
     /// @param filter               the name filter they were left by, trimmed; empty for none
     /// @param changedOnly          whether "only changed rows" left them, which it does only in a comparison
     record Rows(@NotNull MetricsResult results, @Nullable MetricsResult snapshotResults,
                 @Nullable MetricsResult scopeResults, @Nullable MetricsResult snapshotScopeResults,
                 @NotNull List<String> order, @NotNull Sort sort, int scopeCount, @NotNull Set<String> changed,
-                @NotNull Set<String> notCompared, boolean snapshotPartial, @NotNull List<String> shown,
+                @NotNull Set<String> notCompared, boolean totalsNotCompared, @NotNull List<String> shown,
                 @NotNull String filter, boolean changedOnly) {
 
         /// Filters these rows, in any thread, as a model with this name filter and "only changed rows" shows them.
@@ -261,7 +267,7 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
                     changedOnly && snapshotResults != null ? changed : null, level, results, snapshotResults,
                     notCompared);
             return new Rows(results, snapshotResults, scopeResults, snapshotScopeResults, order, sort, scopeCount,
-                    changed, notCompared, snapshotPartial, kept.shown(), kept.filter(), kept.changedOnly());
+                    changed, notCompared, totalsNotCompared, kept.shown(), kept.filter(), kept.changedOnly());
         }
     }
 
@@ -302,16 +308,16 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         return rows(results, snapshotResults, scopeResults, snapshotScopeResults, profile, sort, Set.of(), false);
     }
 
-    /// The same, with a snapshot of the files changed since a reference.
+    /// The same, in a comparison where the run or the snapshot is of the files changed since a reference.
     ///
-    /// @param notCompared     the elements of the results not compared with the snapshot ([Rows#notCompared]);
-    ///                        ignored without a snapshot
-    /// @param snapshotPartial whether the snapshot is of the files changed since a reference ([Rows#snapshotPartial]);
-    ///                        ignored without a snapshot
+    /// @param notCompared       the elements of the results not compared with the snapshot ([Rows#notCompared]);
+    ///                          ignored without a snapshot
+    /// @param totalsNotCompared whether the footer does not compare the Total and the Average with those of the
+    ///                          snapshot ([Rows#totalsNotCompared]); ignored without a snapshot
     static @NotNull Rows rows(@NotNull MetricsResult results, @Nullable MetricsResult snapshotResults,
                               @Nullable MetricsResult scopeResults, @Nullable MetricsResult snapshotScopeResults,
                               @NotNull MetricsProfile profile, @NotNull Sort sort, @NotNull Set<String> notCompared,
-                              boolean snapshotPartial) {
+                              boolean totalsNotCompared) {
         final Set<String> uncompared = snapshotResults == null ? Set.of() : notCompared;
         final List<MetricInstance> shown = new ArrayList<>();
         for (Metric metric : metricsOf(results, snapshotResults)) {
@@ -331,7 +337,7 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
                 snapshotScopeResults != null ? snapshotScopeResults : snapshotResults);
         return new Rows(results, snapshotResults, scopeResults, snapshotScopeResults, order, applied, scopeCount,
                 changedElements(results, snapshotResults, profile, uncompared), uncompared,
-                snapshotResults != null && snapshotPartial, order, "", false);
+                snapshotResults != null && totalsNotCompared, order, "", false);
     }
 
     /// Works out, in any thread, the elements with a change in a comparison: those in only one of the results, and
@@ -439,7 +445,7 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         scopeCount = computed.scopeCount();
         changed = computed.changed();
         notCompared = computed.notCompared();
-        snapshotPartial = computed.snapshotPartial();
+        totalsNotCompared = computed.totalsNotCompared();
         snapshotIcons = snapshotResults == null ? null : new ElementIcons(snapshotResults, level);
         rebuildColumns();
         // Those being worked out are of the results of before
@@ -931,8 +937,8 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
 
     /**
      * @return the cell of the Total row, or of the Average row, in a column: its name in the element column;
-     * otherwise the value, a (current, snapshot) pair with a snapshot, unless the snapshot is of the files changed
-     * since a reference: the Total and the Average of only some files are no value to compare with
+     * otherwise the value, a (current, snapshot) pair with a snapshot, unless the rows say the totals are not compared
+     * ({@link Rows#totalsNotCompared}): the Total and the Average of only some files are no value to compare with
      */
     @Nullable Object getSummaryValueAt(int column, boolean total) {
         if (isElementColumn(column)) {
@@ -942,7 +948,7 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         final MetricsResult scope = getScopeResults();
         final Double current = total ? scope.getTotalForMetric(metric) : scope.getAverageForMetric(metric);
         final MetricsResult snapshotScope = getSnapshotScopeResults();
-        if (snapshotScope == null || snapshotPartial) {
+        if (snapshotScope == null || totalsNotCompared) {
             return current;
         }
         return Pair.create(current,
@@ -953,8 +959,10 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         return snapshotResults != null;
     }
 
+    /// @return whether there is a change of a metric to show, which the Changes tab of the charts needs
+    ///         ([#hasSnapshotFor(MetricsResult, MetricsResult, Set, Metric)])
     public boolean hasSnapshotFor(@NotNull Metric metric) {
-        return hasSnapshotFor(results, snapshotResults, metric);
+        return hasSnapshotFor(results, snapshotResults, notCompared, metric);
     }
 
     /**
@@ -963,6 +971,32 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
     static boolean hasSnapshotFor(@NotNull MetricsResult results, @Nullable MetricsResult snapshotResults,
                                   @NotNull Metric metric) {
         return snapshotResults != null && hasValues(results, metric) && hasValues(snapshotResults, metric);
+    }
+
+    /// The same, leaving out the elements not compared with the snapshot ([Rows#notCompared]): there is a change to
+    /// show only if one element of the results that is compared has a value of the metric, or one of the snapshot
+    /// that the results do not have, a removed row, has. So not at an aggregate level of a comparison with a run or a
+    /// snapshot of the files changed since a reference, where none is compared, whatever elements both have.
+    static boolean hasSnapshotFor(@NotNull MetricsResult results, @Nullable MetricsResult snapshotResults,
+                                  @NotNull Set<String> notCompared, @NotNull Metric metric) {
+        if (snapshotResults == null || !hasSnapshotFor(results, snapshotResults, metric)) {
+            return false;
+        }
+        if (notCompared.isEmpty()) {
+            return true;
+        }
+        for (String measured : results.getMeasuredObjects()) {
+            if (!notCompared.contains(measured) && results.getFractionForMetric(metric, measured) != null) {
+                return true;
+            }
+        }
+        final Set<String> current = new HashSet<>(Arrays.asList(results.getMeasuredObjects()));
+        for (String measured : snapshotResults.getMeasuredObjects()) {
+            if (!current.contains(measured) && snapshotResults.getFractionForMetric(metric, measured) != null) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /// @return the elements of the rows shown, in their order now, whatever the table shows later: while the rows of
@@ -999,6 +1033,9 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         return ascending;
     }
 
+    /// Compares the results with a snapshot given in the EDT, every element of which is compared: for a model made
+    /// with results, and tests. The display gives the rows of a comparison with a run or a snapshot of the files
+    /// changed since a reference, with the elements not compared, through [#show].
     public void setSnapshotResults(@Nullable MetricsResult newSnapshotResults) {
         snapshotResults = newSnapshotResults;
         snapshotScopeResults = null;
@@ -1014,7 +1051,8 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
 
     /**
      * Gives the rows to show and, when they are only some of the elements of the run, the whole run and the whole
-     * snapshot too.
+     * snapshot too. Every element is compared with the snapshot, as {@link #setSnapshotResults} does: for a model made
+     * with results, and tests; a comparison with a partial run or snapshot comes through {@link #show}.
      *
      * @param newScopeResults         the whole run of the level, or null if the rows are all of it
      * @param newSnapshotScopeResults the whole snapshot of the level, or null if its rows are all of it
@@ -1033,11 +1071,11 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
     }
 
     // Finds them again, for results given in the EDT, which sorts its rows at once as well; such results come
-    // without the elements not compared with a partial snapshot, nor whether it is one, which only the rows of the
-    // display tell
+    // without the elements not compared in a comparison with a partial run or snapshot, nor whether the totals are,
+    // which only the rows of the display tell
     private void findChanges() {
         notCompared = Set.of();
-        snapshotPartial = false;
+        totalsNotCompared = false;
         changed = changedElements(results, snapshotResults, profile);
     }
 
