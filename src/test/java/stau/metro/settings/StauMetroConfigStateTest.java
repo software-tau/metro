@@ -193,6 +193,25 @@ public class StauMetroConfigStateTest extends TestCase {
         return xml.append("</layout></StauMetroConfig>").toString();
     }
 
+    // MTR-159: the scale the widths were taken at is saved with them; a layout without one loads as not having it
+    public void testTheScaleOfTheWidthsIsSavedWithThem() throws Exception {
+        final StauMetroConfig config = newConfig();
+        final MetricsProfile profile = new MetricsProfile("first", List.of());
+        final MetricTableSpecification table = config.getDisplaySpecification(profile).getSpecification(MetricLevel.METHOD);
+        table.setColumns(List.of("@element", "method.cc"), List.of(300, 61), 1.5f);
+
+        final StauMetroConfig loaded = newConfig();
+        loaded.loadState(XmlSerializer.deserialize(JDOMUtil.load(xml(config.getState())), StauMetroConfig.class));
+
+        final MetricTableSpecification after = loaded.getDisplaySpecification(profile).getSpecification(MetricLevel.METHOD);
+        assertEquals(1.5f, after.getColumnWidthScale());
+        assertEquals(List.of(300, 61), after.getColumnWidths());
+        final StauMetroConfig legacy = newConfig();
+        legacy.loadState(XmlSerializer.deserialize(JDOMUtil.load(legacyXml("builtin:complexity")), StauMetroConfig.class));
+        assertEquals(0f, legacy.getDisplaySpecification(prebuilt("complexity"), name -> false)
+                .getSpecification(MetricLevel.METHOD).getColumnWidthScale());
+    }
+
     // The hidden columns are saved with the layout of the table of a profile, and a layout that hides none saves as before
     public void testHiddenColumnsAreSavedWithTheLayoutOfTheTable() throws Exception {
         final StauMetroConfig config = newConfig();

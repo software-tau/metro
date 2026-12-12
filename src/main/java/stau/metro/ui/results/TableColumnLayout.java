@@ -1,5 +1,6 @@
 package stau.metro.ui.results;
 
+import com.intellij.ui.scale.JBUIScale;
 import com.intellij.util.ui.JBUI;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -92,15 +93,18 @@ final class TableColumnLayout implements TableColumnModelListener, PropertyChang
         }
         // The table has columns only for the metrics with values: what is saved about the others stays
         final MetricTableModel model = model();
+        final float scale = JBUIScale.scale(1f);
+        // The widths of the columns that are not shown are at the scale they were saved at; the layout is saved at the
+        // current one
         final ColumnOrder.Layout layout = ColumnOrder.merge(specification.getColumnOrder(),
-                specification.getColumnWidths(), shown, shownWidths, model::isKnownColumn,
-                JBUI.scale(METRIC_WIDTH));
+                widthsAt(scale), shown, shownWidths, model::isKnownColumn, JBUI.scale(METRIC_WIDTH));
         if (layout.order().equals(specification.getColumnOrder())
-                && layout.widths().equals(specification.getColumnWidths())) {
+                && layout.widths().equals(specification.getColumnWidths())
+                && scale == specification.getColumnWidthScale()) {
             // Nothing changed: the views of the profile already show it, and telling them would make them save again
             return;
         }
-        specification.setColumns(layout.order(), layout.widths());
+        specification.setColumns(layout.order(), layout.widths(), scale);
         MetricTableModel.publishLayoutChange(specification, model);
     }
 
@@ -113,9 +117,24 @@ final class TableColumnLayout implements TableColumnModelListener, PropertyChang
         return ids;
     }
 
+    /// The saved widths in pixels at `scale`. Widths saved without a scale (by 0.1.4 and earlier) are taken as pixels at
+    /// that scale already, so they do not change the first time they are read.
+    private List<Integer> widthsAt(float scale) {
+        final List<Integer> widths = specification.getColumnWidths();
+        final float savedScale = specification.getColumnWidthScale();
+        if (savedScale <= 0f || savedScale == scale) {
+            return widths;
+        }
+        final List<Integer> scaled = new ArrayList<>(widths.size());
+        for (int width : widths) {
+            scaled.add(Math.round(width * scale / savedScale));
+        }
+        return scaled;
+    }
+
     private Map<String, Integer> savedWidths() {
         final List<String> order = specification.getColumnOrder();
-        final List<Integer> widths = specification.getColumnWidths();
+        final List<Integer> widths = widthsAt(JBUIScale.scale(1f));
         final Map<String, Integer> byId = new HashMap<>();
         for (int i = 0; i < Math.min(order.size(), widths.size()); i++) {
             byId.put(order.get(i), widths.get(i));

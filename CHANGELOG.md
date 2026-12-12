@@ -67,6 +67,9 @@
 - **Export Chart** encodes and writes the image in the background instead of freezing the IDE, and the files that
   **Export Chart**, **Export Results**, **Save Snapshot** and the export of a profile write show up in the Project
   view as soon as they are written, a file that is replaced included, which an editor that has it open now reloads.
+- The widths of the results columns follow a change of the IDE scale (**Settings | Appearance | Zoom** or the system
+  scale, or another screen), so a column keeps its size on screen instead of getting too narrow or too wide. The widths
+  you saved before do not change.
 
 ## [0.1.4] - 2026-12-11
 

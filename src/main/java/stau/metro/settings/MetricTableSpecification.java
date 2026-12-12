@@ -28,6 +28,12 @@ public final class MetricTableSpecification {
     @XCollection(propertyElementName = "column_widths", elementName = "w", valueAttributeName = "", style = XCollection.Style.v2)
     private List<Integer> columnWidths = new ArrayList<>();
 
+    // The UI scale the widths were taken at; null (not saved, so that a file of an earlier version does not change) for
+    // widths saved before it was recorded, which are pixels at the scale of the moment they are read
+    @Attribute("width_scale")
+    @Nullable
+    private Float columnWidthScale = null;
+
     // Without a tag around the items, so that a table that hides nothing is saved as before
     @Property(surroundWithTag = false)
     @XCollection(elementName = "hidden_column", valueAttributeName = "", style = XCollection.Style.v2)
@@ -94,6 +100,14 @@ public final class MetricTableSpecification {
         }
     }
 
+    /// The UI scale the widths of the columns are pixels at, or 0 when it was not recorded (widths saved by 0.1.4 and
+    /// earlier, which are taken as pixels at the scale of the moment they are read).
+    public float getColumnWidthScale() {
+        synchronized (StauMetroConfig.LOCK) {
+            return columnWidthScale == null ? 0f : columnWidthScale;
+        }
+    }
+
     /// The ids of the metric columns the table does not show. They are part of the layout of the table, not of the
     /// profile: the metrics are still calculated, thresholded and exported.
     public List<String> getHiddenColumns() {
@@ -117,6 +131,7 @@ public final class MetricTableSpecification {
             sortColumnId = null;
             columnOrder = new ArrayList<>();
             columnWidths = new ArrayList<>();
+            columnWidthScale = null;
             hiddenColumns = new ArrayList<>();
         }
     }
@@ -130,11 +145,23 @@ public final class MetricTableSpecification {
         }
     }
 
-    /// Sets the order and the widths of the columns at once, so that a save never sees only one of them.
+    /// Sets the order and the widths of the columns at once, so that a save never sees only one of them; the widths are
+    /// pixels at the scale of the moment they are read, as those saved by 0.1.4.
     public void setColumns(List<String> columnOrder, List<Integer> columnWidths) {
         synchronized (StauMetroConfig.LOCK) {
             this.columnOrder = new ArrayList<>(columnOrder);
             this.columnWidths = new ArrayList<>(columnWidths);
+            // widths without a scale, as those of 0.1.4: pixels at the scale of the moment they are read
+            this.columnWidthScale = null;
+        }
+    }
+
+    /// Sets the order of the columns and their widths, which are pixels at the UI scale `widthScale`, at once.
+    public void setColumns(List<String> columnOrder, List<Integer> columnWidths, float widthScale) {
+        synchronized (StauMetroConfig.LOCK) {
+            this.columnOrder = new ArrayList<>(columnOrder);
+            this.columnWidths = new ArrayList<>(columnWidths);
+            this.columnWidthScale = widthScale;
         }
     }
 
@@ -147,6 +174,7 @@ public final class MetricTableSpecification {
             copy.sortColumnId = sortColumnId;
             copy.columnOrder = new ArrayList<>(columnOrder);
             copy.columnWidths = new ArrayList<>(columnWidths);
+            copy.columnWidthScale = columnWidthScale;
             copy.hiddenColumns = new ArrayList<>(hiddenColumns);
             return copy;
         }

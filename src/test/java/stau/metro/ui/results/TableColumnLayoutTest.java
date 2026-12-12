@@ -3,6 +3,7 @@ package stau.metro.ui.results;
 import com.intellij.ide.highlighter.JavaFileType;
 import com.intellij.openapi.fileTypes.FileType;
 import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.ui.scale.JBUIScale;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 import com.intellij.util.ui.JBUI;
 import org.jetbrains.annotations.NotNull;
@@ -347,5 +348,109 @@ public class TableColumnLayoutTest extends BasePlatformTestCase {
         ResultsUpdates.waitForShown();
         assertEquals(List.of("@element", "method.loc", "method.nbd", "method.cc", "method.ncloc"), shown());
         assertEquals(140, column("method.nbd").getPreferredWidth());
+    }
+
+    // Runs the action with the UI scale of the IDE set, and puts the scale back whatever happens
+    private static void withScale(float scale, Runnable action) {
+        final float before = JBUIScale.scale(1f);
+        JBUIScale.setUserScaleFactorForTest(scale);
+        try {
+            action.run();
+        } finally {
+            JBUIScale.setUserScaleFactorForTest(before);
+        }
+    }
+
+    private void show(MetricDisplaySpecification shown) {
+        display.setMetricsResults(shown, newRun(), selectedProfile());
+        ResultsUpdates.waitForShown();
+        table = display.getTable(MetricLevel.METHOD);
+        PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+    }
+
+    // MTR-159: a width saved at one scale is the same logical size at another
+    public void testASavedWidthFollowsAChangeOfTheScale() {
+        final MetricDisplaySpecification stored = new MetricDisplaySpecification();
+        withScale(1f, () -> {
+            show(stored);
+            column("method.nbd").setWidth(123);
+            PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+        });
+        final MetricTableSpecification method = stored.getSpecification(MetricLevel.METHOD);
+        assertEquals(123, method.getColumnWidths().get(method.getColumnOrder().indexOf("method.nbd")).intValue());
+        assertEquals(1f, method.getColumnWidthScale());
+
+        withScale(2f, () -> {
+            show(stored);
+            assertEquals(246, column("method.nbd").getPreferredWidth());
+            // Showing it at another scale does not change what was saved until the user does
+            assertEquals(123, method.getColumnWidths().get(method.getColumnOrder().indexOf("method.nbd")).intValue());
+            column("method.loc").setWidth(300);
+            PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+            assertEquals(2f, method.getColumnWidthScale());
+            assertEquals(300, method.getColumnWidths().get(method.getColumnOrder().indexOf("method.loc")).intValue());
+        });
+
+        withScale(1f, () -> {
+            show(stored);
+            assertEquals(150, column("method.loc").getPreferredWidth());
+        });
+    }
+
+    // MTR-159: the widths of the columns a table lacks are brought to the scale the layout is saved at
+    public void testTheWidthsOfAbsentColumnsAreSavedAtTheNewScale() {
+        final MetricTableSpecification method = saved();
+        withScale(1f, () -> {
+            column("method.nbd").setWidth(140);
+            PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+            assertEquals(1f, method.getColumnWidthScale());
+        });
+
+        withScale(2f, () -> {
+            display.setShowOnlyWarnings(true);
+            ResultsUpdates.waitForShown();
+            display.updateMetricsResults(newRun());
+            ResultsUpdates.waitForShown();
+            table = display.getTable(MetricLevel.METHOD);
+            assertEquals(List.of("@element"), shown());
+            column("@element").setWidth(500);
+            PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+
+            assertEquals(2f, method.getColumnWidthScale());
+            assertEquals(500, savedWidth("@element"));
+            assertEquals(280, savedWidth("method.nbd"));
+        });
+    }
+
+    public void testASavedWidthDoesNotChangeAtTheSameScale() {
+        final MetricDisplaySpecification stored = new MetricDisplaySpecification();
+        withScale(1.5f, () -> {
+            show(stored);
+            column("method.nbd").setWidth(123);
+            PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+            show(stored);
+            assertEquals(123, column("method.nbd").getPreferredWidth());
+        });
+        assertEquals(1.5f, stored.getSpecification(MetricLevel.METHOD).getColumnWidthScale());
+    }
+
+    // MTR-159: the widths saved by 0.1.4 have no scale; they are shown as they are, and from then on have one
+    public void testWidthsSavedWithoutAScaleAreShownAsTheyAre() {
+        final MetricDisplaySpecification legacy = new MetricDisplaySpecification();
+        final MetricTableSpecification method = legacy.getSpecification(MetricLevel.METHOD);
+        method.setColumns(List.of("@element", "method.loc", "method.nbd", "method.ncloc", "method.cc"),
+                List.of(300, 61, 62, 63, 64));
+        assertEquals(0f, method.getColumnWidthScale());
+
+        withScale(2f, () -> {
+            show(legacy);
+            assertEquals(300, column("@element").getPreferredWidth());
+            assertEquals(62, column("method.nbd").getPreferredWidth());
+
+            column("method.cc").setWidth(80);
+            PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+            assertEquals(2f, method.getColumnWidthScale());
+            assertEquals(80, method.getColumnWidths().get(method.getColumnOrder().indexOf("method.cc")).intValue());
+        });
     }
 }
