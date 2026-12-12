@@ -36,6 +36,13 @@
   of `&&` or `||`, as a generated lexer has, is calculated in a fraction of the time. The values do not change.
 - The cohesion metrics (TCC, LCC, LCOM-HS and LCOM4) of a Java class share one analysis of its methods instead of
   repeating it. The values do not change.
+- `--changed-since <ref>` makes the CI command measure only the files changed since a branch, tag or commit, such as
+  `origin/main`, and those not committed, as **Only files changed since** does in the IDE, within `--scope` if given:
+  a pull request is judged by what it changes. Only methods, classes and interfaces fail, as the values of packages,
+  modules and the project cover only the changed files. A change without a Java or Kotlin file ends with exit code 0, a
+  shallow clone without the branch or the history it needs with exit code 3 and a hint to fetch it (`fetch-depth: 0`),
+  and with `--baseline` the elements the run did not measure are not taken as gone. In the IDE too, **Only files
+  changed since** now says that a branch missing from a shallow clone has to be fetched.
 
 ### Fixed
 

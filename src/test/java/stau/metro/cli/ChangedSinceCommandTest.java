@@ -1,0 +1,262 @@
+package stau.metro.cli;
+
+import com.google.gson.JsonParser;
+import com.intellij.openapi.util.io.FileUtil;
+import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import stau.metro.cli.MetricsCommandTest.Result;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.TimeUnit;
+
+import static stau.metro.cli.MetricsCommandTest.TANGLED;
+import static stau.metro.cli.MetricsCommandTest.command;
+
+/// The headless command with `--changed-since`, over a copy of the sample project of [MetricsCommandTest] made a Git
+/// repository with the `git` command: `main` has the sample as it is, and `feature`, which leaves it and is checked
+/// out, changes it. The command finds the repository from the project directory, whether or not the IDE registered it.
+public class ChangedSinceCommandTest extends BasePlatformTestCase {
+
+    // Straight-line code, within every threshold of gate-profile.xml
+    private static final String FRESH = """
+            package demo.core;
+            public class Fresh {
+                public String hello() {
+                    return "hello";
+                }
+            }
+            """;
+
+    private Path workDir;
+    private Path project;
+
+    @Override
+    protected void setUp() throws Exception {
+        super.setUp();
+        workDir = FileUtil.createTempDirectory("stau-metro-changed-since", null, false).toPath();
+        project = workDir.resolve("sample");
+        FileUtil.copyDir(MetricsCommandTest.SAMPLE.toFile(), project.toFile());
+        git(project, "init", "-q", "-b", "main");
+        git(project, "add", ".");
+        git(project, "commit", "-q", "-m", "sample");
+        git(project, "checkout", "-q", "-b", "feature");
+    }
+
+    @Override
+    protected void tearDown() throws Exception {
+        try {
+            FileUtil.delete(workDir.toFile());
+        } catch (Throwable t) {
+            addSuppressedException(t);
+        } finally {
+            super.tearDown();
+        }
+    }
+
+    // Tangled.java committed on the branch, Fresh.java created and not committed: Branchy and Simple, unchanged, are
+    // not measured
+    public void testMeasuresOnlyTheFilesChangedSinceTheReference() throws Exception {
+        commit("app/src/demo/app/Tangled.java", TANGLED);
+        write("core/src/demo/core/Fresh.java", FRESH);
+        final Path csv = workDir.resolve("changed.csv");
+
+        final Result result = command(project.toString(), "--profile", profile(), "--changed-since", "main",
+                "--output", csv.toString());
+
+        assertEquals(result.toString(), ExitCode.THRESHOLD_EXCEEDED, result.exitCode());
+        final String values = Files.readString(csv);
+        assertTrue(values, values.contains("demo.app.Tangled.knot"));
+        assertTrue(values, values.contains("demo.core.Fresh.hello"));
+        assertFalse(values, values.contains("demo.app.Branchy"));
+        assertFalse(values, values.contains("demo.core.Simple"));
+        assertTrue(result.out(), result.out().contains("Only files changed since main"));
+        assertTrue(result.out(), result.out().contains("knot"));
+    }
+
+    public void testOnlyTheChangedFilesOfTheScope() throws Exception {
+        commit("app/src/demo/app/Tangled.java", TANGLED);
+        write("core/src/demo/core/Fresh.java", FRESH);
+        final Path csv = workDir.resolve("core.csv");
+
+        final Result result = command(project.toString(), "--profile", profile(), "--changed-since=main",
+                "--scope", "module:core", "--fail-on-warnings", "--output", csv.toString());
+
+        assertEquals(result.toString(), ExitCode.OK, result.exitCode());
+        final String values = Files.readString(csv);
+        assertTrue(values, values.contains("demo.core.Fresh.hello"));
+        assertFalse(values, values.contains("demo.app.Tangled"));
+        assertFalse(values, values.contains("demo.core.Simple"));
+    }
+
+    // A pull request that changes no Java or Kotlin file has nothing to fail on; its outputs are still written, for the
+    // steps that upload them
+    public void testAChangeWithoutSourceFilesPasses() throws Exception {
+        commit("README.md", "The sample, changed.\n");
+        final Path reports = workDir.resolve("reports");
+        final List<String> files = List.of("metrics.sarif", "metrics.sonar.json", "metrics.csv", "metrics.xml",
+                "metrics.html", "metrics.met");
+        final List<String> args = new ArrayList<>(List.of(project.toString(), "--profile", profile(),
+                "--changed-since", "main"));
+        for (String file : files) {
+            args.add("--output");
+            args.add(reports.resolve(file).toString());
+        }
+
+        final Result result = command(args.toArray(String[]::new));
+
+        assertEquals(result.toString(), ExitCode.OK, result.exitCode());
+        assertTrue(result.out(), result.out().contains("No Java or Kotlin file to measure has changed since 'main'"));
+        assertTrue(result.out(), result.out().contains(HeadlessRun.result(ExitCode.OK)));
+        for (String file : files) {
+            assertTrue(result.out(), result.out().contains(reports.resolve(file).toString()));
+        }
+        assertEquals(0, JsonParser.parseString(Files.readString(reports.resolve("metrics.sarif"))).getAsJsonObject()
+                .getAsJsonArray("runs").get(0).getAsJsonObject().getAsJsonArray("results").size());
+    }
+
+    public void testAReferenceThatDoesNotExistIsAnError() {
+        final Result result = command(project.toString(), "--profile", profile(), "--changed-since", "no-such-branch");
+
+        assertEquals(result.toString(), ExitCode.ERROR, result.exitCode());
+        assertTrue(result.err(), result.err().contains("'no-such-branch' is not a branch or commit of the repository"));
+    }
+
+    public void testAProjectOutsideAGitRepositoryIsAnError() throws IOException {
+        final Path plain = workDir.resolve("plain");
+        FileUtil.copyDir(MetricsCommandTest.SAMPLE.toFile(), plain.toFile());
+
+        final Result result = command(plain.toString(), "--profile", plain.resolve("gate-profile.xml").toString(),
+                "--changed-since", "main");
+
+        assertEquals(result.toString(), ExitCode.ERROR, result.exitCode());
+        assertTrue(result.err(), result.err().contains("does not use Git"));
+    }
+
+    // A CI checkout of depth 1 has the tip of each branch and nothing before it: main, one commit ahead of where
+    // feature left it, has no commit in common with feature that the clone knows
+    public void testAShallowCloneWithoutTheForkPointAsksForTheWholeHistory() throws Exception {
+        commit("app/src/demo/app/Tangled.java", TANGLED);
+        git(project, "checkout", "-q", "main");
+        commit("README.md", "The sample, changed on main.\n");
+        final Path clone = workDir.resolve("clone");
+        // file://: a clone of a plain path ignores --depth
+        git(workDir, "clone", "-q", "--depth", "1", "--no-single-branch", "file://" + project.toAbsolutePath(),
+                clone.toString());
+        git(clone, "checkout", "-q", "feature");
+
+        final Result result = command(clone.toString(), "--profile", clone.resolve("gate-profile.xml").toString(),
+                "--changed-since", "origin/main");
+
+        assertEquals(result.toString(), ExitCode.ERROR, result.exitCode());
+        assertTrue(result.err(), result.err().contains("shallow clone"));
+        assertTrue(result.err(), result.err().contains("fetch-depth: 0"));
+        assertTrue(result.err(), result.err().contains("git fetch --unshallow"));
+    }
+
+    // The default checkout of a CI service: one branch at depth 1, without the one to compare with
+    public void testAShallowCloneWithoutTheReferenceAsksToFetchIt() throws Exception {
+        commit("app/src/demo/app/Tangled.java", TANGLED);
+        final Path clone = workDir.resolve("clone");
+        git(workDir, "clone", "-q", "--depth", "1", "--single-branch", "-b", "feature",
+                "file://" + project.toAbsolutePath(), clone.toString());
+
+        final Result result = command(clone.toString(), "--profile", clone.resolve("gate-profile.xml").toString(),
+                "--changed-since", "origin/main");
+
+        assertEquals(result.toString(), ExitCode.ERROR, result.exitCode());
+        assertTrue(result.err(), result.err().contains("'origin/main' is not a branch or commit"));
+        assertTrue(result.err(), result.err().contains("shallow clone"));
+        assertTrue(result.err(), result.err().contains("fetch-depth: 0"));
+        assertTrue(result.err(), result.err().contains("git fetch --unshallow"));
+    }
+
+    // The average cyclomatic complexity of demo.core is 5/3 over its three methods, below the error threshold of 2, but
+    // 3 over the one method of the only changed file: a value of the changed files, not of the package, which a run of
+    // changed files does not judge
+    public void testThePackagesOfAPartialRunDoNotFail() throws Exception {
+        write("core/src/demo/core/Knotty.java", """
+                package demo.core;
+                public class Knotty {
+                    public int knot(int a) {
+                        if (a > 0) { a++; }
+                        if (a > 9) { a--; }
+                        return a;
+                    }
+                }
+                """);
+        final Path packages = workDir.resolve("packages.xml");
+        Files.writeString(packages, """
+                <METRICS_PROFILE name="Packages">
+                  <METRIC metricId="method.cc" enabled="true" warnAbove="4" errorAbove="6" />
+                  <METRIC metricId="package.cc-avg" enabled="true" warnAbove="2" errorAbove="2" />
+                </METRICS_PROFILE>
+                """);
+
+        final Result whole = command(project.toString(), "--profile", packages.toString(), "--scope", "module:core");
+        assertEquals(whole.toString(), ExitCode.OK, whole.exitCode());
+
+        final Result changed = command(project.toString(), "--profile", packages.toString(), "--scope", "module:core",
+                "--changed-since", "main", "--fail-on-warnings");
+        assertEquals(changed.toString(), ExitCode.OK, changed.exitCode());
+    }
+
+    // The baseline measured the whole project, where Branchy.grade is a warning; the run measures only Fresh.java and
+    // then Tangled.java. Branchy is not gone, only not measured, and the baseline is not one of another scope.
+    public void testABaselineIsComparedOnlyWithWhatTheRunMeasured() throws Exception {
+        final Path baseline = workDir.resolve("baseline.met");
+        assertEquals(ExitCode.OK, command(project.toString(), "--profile", profile(),
+                "--output", baseline.toString()).exitCode());
+        write("core/src/demo/core/Fresh.java", FRESH);
+
+        final Result same = command(project.toString(), "--profile", profile(), "--changed-since", "main",
+                "--baseline", baseline.toString(), "--fail-on-warnings");
+
+        assertEquals(same.toString(), ExitCode.OK, same.exitCode());
+        assertFalse(same.out(), same.out().contains("no longer hot spots"));
+        assertFalse(same.err(), same.err().contains("The snapshot measured"));
+
+        // a new method beyond the error threshold is worse than the baseline
+        write("app/src/demo/app/Tangled.java", TANGLED);
+        final Result worse = command(project.toString(), "--profile", profile(), "--changed-since", "main",
+                "--baseline", baseline.toString());
+        assertEquals(worse.toString(), ExitCode.WORSE_THAN_BASELINE, worse.exitCode());
+        assertTrue(worse.out(), worse.out().contains("knot"));
+    }
+
+    private String profile() {
+        return project.resolve("gate-profile.xml").toString();
+    }
+
+    private void write(String relativePath, String text) throws IOException {
+        final Path file = project.resolve(relativePath);
+        Files.createDirectories(file.getParent());
+        Files.writeString(file, text, StandardCharsets.UTF_8);
+    }
+
+    private void commit(String relativePath, String text) throws Exception {
+        write(relativePath, text);
+        git(project, "add", relativePath);
+        git(project, "commit", "-q", "-m", "change " + relativePath);
+    }
+
+    // Git with no configuration of the machine, as GitChangedFilesProviderTest runs it
+    private static void git(Path directory, String... arguments) throws Exception {
+        final List<String> command = new ArrayList<>(List.of("git", "-c", "user.name=Test", "-c",
+                "user.email=test@example.com", "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false"));
+        command.addAll(List.of(arguments));
+        final ProcessBuilder builder = new ProcessBuilder(command).directory(directory.toFile())
+                .redirectErrorStream(true);
+        final Map<String, String> environment = builder.environment();
+        environment.put("GIT_CONFIG_NOSYSTEM", "1");
+        environment.put("GIT_CONFIG_GLOBAL", "/dev/null");
+        final Process process = builder.start();
+        final String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        assertTrue("git " + List.of(arguments) + " timed out", process.waitFor(60, TimeUnit.SECONDS));
+        assertEquals("git " + List.of(arguments) + ": " + output, 0, process.exitValue());
+    }
+}

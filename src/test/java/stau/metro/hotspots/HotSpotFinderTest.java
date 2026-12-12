@@ -283,6 +283,31 @@ public class HotSpotFinderTest extends TestCase {
         assertEquals(2, report.resolvedCount());
     }
 
+    // MTR-162: a run of the files changed since a reference did not measure the elements of the other files, which
+    // are not gone; one it measured within the thresholds is resolved
+    public void testAPartialRunResolvesOnlyWhatItMeasured() {
+        final MetricsRun before = new MetricsRun();
+        post(before, CC, "A.fixed()", 25);
+        post(before, CC, "B.untouched()", 30);
+        final MetricsRun now = new MetricsRun();
+        post(now, CC, "A.fixed()", 5);
+
+        assertEquals(2, HotSpotFinder.find(now, before, profile(CC), Acceptances.NONE, false).resolvedCount());
+        assertEquals(1, HotSpotFinder.find(now, before, profile(CC), Acceptances.NONE, false, true).resolvedCount());
+    }
+
+    // The value of a package in a partial run is that of the changed files: within the thresholds, it resolves nothing
+    public void testAPartialRunResolvesNoAggregate() {
+        final MetricsRun before = new MetricsRun();
+        post(before, CYCLES, "demo", 1);
+        final MetricsRun now = new MetricsRun();
+        post(now, CYCLES, "demo", 0);
+
+        assertEquals(1, HotSpotFinder.find(now, before, profile(CYCLES), Acceptances.NONE, false).resolvedCount());
+        assertEquals(0,
+                HotSpotFinder.find(now, before, profile(CYCLES), Acceptances.NONE, false, true).resolvedCount());
+    }
+
     public void testMetricOnlyInTheCurrentRunDoesNotMakeHotSpotsNewOrWorse() {
         final MetricsRun before = new MetricsRun();
         post(before, CC, "A.a()", 25);

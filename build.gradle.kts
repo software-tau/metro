@@ -316,13 +316,41 @@ intellijPlatformTesting {
 // configuration and system directories, over a copy of the sample project of the CLI tests (MetricsCommandTest). Between
 // the runs a class is created, another deleted and a third changed on disk. The second run must measure the project as
 // it is on disk, not as the file caches of the first start left it, which only a second start of the IDE can show.
+// The copy is a Git repository with the sample committed on main, and a class more that no run changes. The changes of
+// the second run are committed on a branch, and a class is then created and left uncommitted: a third start measures
+// only the files changed since main (--changed-since), with the Git plugin of an IDE that is really headless, which
+// the tests, in the unit test mode of the platform, are not. Git runs without the configuration of the machine.
 val cliRefreshDir = layout.buildDirectory.dir("cli-refresh")
 val cliRefreshProject = tasks.register<Delete>("cliRefreshProject") {
     val dir = cliRefreshDir.get().asFile
     val sample = file("src/test/resources/cli/sample")
     delete(dir)
     doLast {
-        sample.copyRecursively(dir.resolve("sample"))
+        val copy = dir.resolve("sample")
+        sample.copyRecursively(copy)
+        copy.resolve("core/src/demo/core/Steady.java").writeText(
+            "package demo.core;\npublic class Steady {\n    public int one() { return 1; }\n}\n"
+        )
+        val noConfig = dir.resolve("empty.gitconfig").apply { writeText("") }
+        fun git(vararg arguments: String) {
+            val builder = ProcessBuilder(
+                listOf("git", "-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false",
+                    "-c", "core.autocrlf=false") + arguments
+            ).directory(copy).inheritIO()
+            builder.environment()["GIT_CONFIG_NOSYSTEM"] = "1"
+            builder.environment()["GIT_CONFIG_GLOBAL"] = noConfig.absolutePath
+            val process = try {
+                builder.start()
+            } catch (e: java.io.IOException) {
+                throw GradleException("cliRefreshTest needs the git command on the PATH", e)
+            }
+            check(process.waitFor() == 0) { "git ${arguments.toList()} failed in $copy" }
+        }
+        // init -b main would need Git 2.28
+        git("init", "-q")
+        git("symbolic-ref", "HEAD", "refs/heads/main")
+        git("add", ".")
+        git("commit", "-q", "-m", "sample")
     }
 }
 val cliRefreshChange = tasks.register("cliRefreshChange") {
@@ -350,14 +378,32 @@ val cliRefreshChange = tasks.register("cliRefreshChange") {
         val branchy = sample.resolve("app/src/demo/app/Branchy.java")
         val text = branchy.readText()
         branchy.writeText(text.substring(0, text.lastIndexOf('}')) + "    public int added() { return 1; }\n}\n")
+        // committed on a branch, as cliRefreshProject runs Git
+        val noConfig = sample.resolveSibling("empty.gitconfig")
+        fun git(vararg arguments: String) {
+            val builder = ProcessBuilder(
+                listOf("git", "-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false",
+                    "-c", "core.autocrlf=false") + arguments
+            ).directory(sample).inheritIO()
+            builder.environment()["GIT_CONFIG_NOSYSTEM"] = "1"
+            builder.environment()["GIT_CONFIG_GLOBAL"] = noConfig.absolutePath
+            check(builder.start().waitFor() == 0) { "git ${arguments.toList()} failed in $sample" }
+        }
+        git("checkout", "-q", "-b", "feature")
+        git("add", "-A", "app", "core")
+        git("commit", "-q", "-m", "change")
+        // created and not committed
+        sample.resolve("core/src/demo/core/Later.java").writeText(
+            "package demo.core;\npublic class Later {\n    public int two() { return 2; }\n}\n"
+        )
     }
 }
 intellijPlatformTesting {
     runIde {
-        listOf("First", "Second").forEach { run ->
+        listOf("First", "Second", "Changed").forEach { run ->
             register("runIdeCliRefresh$run") {
                 sandboxDirectory = cliRefreshDir.map { it.dir("sandbox") }
-                // Both starts on the same configuration and system directories
+                // Every start on the same configuration and system directories
                 prepareSandboxTask {
                     sandboxSuffix = "-cli-refresh"
                     mustRunAfter(cliRefreshProject)
@@ -369,10 +415,10 @@ intellijPlatformTesting {
                         listOf(
                             "stau-metro", sample.get(), "--profile", "${sample.get()}/gate-profile.xml",
                             "--output", csv.get(),
-                        )
+                        ) + if (run == "Changed") listOf("--changed-since", "main") else listOf()
                     })
                     jvmArgs("-Djava.awt.headless=true")
-                    // The second run fails on the error of Tangled.knot: the check reads what it wrote
+                    // The second and third runs fail on the error of Tangled.knot: the check reads what they wrote
                     isIgnoreExitValue = true
                 }
             }
@@ -382,10 +428,12 @@ intellijPlatformTesting {
 tasks.named("runIdeCliRefreshFirst") { dependsOn(cliRefreshProject) }
 cliRefreshChange { dependsOn("runIdeCliRefreshFirst") }
 tasks.named("runIdeCliRefreshSecond") { dependsOn(cliRefreshChange) }
+tasks.named("runIdeCliRefreshChanged") { dependsOn("runIdeCliRefreshSecond") }
 tasks.register("cliRefreshTest") {
     group = "verification"
-    description = "Runs the CI command in two starts of an IDE, with the sources changed between them."
-    dependsOn("runIdeCliRefreshSecond")
+    description = "Runs the CI command in three starts of an IDE, with the sources changed between the first two, " +
+        "the third over the files changed since main."
+    dependsOn("runIdeCliRefreshChanged")
     val dir = cliRefreshDir.get().asFile
     doLast {
         val first = dir.resolve("first.csv").readText()
@@ -394,6 +442,12 @@ tasks.register("cliRefreshTest") {
         check("demo.app.Tangled.knot" in second) { "The second run did not measure a class created since:\n$second" }
         check("demo.app.Branchy.added" in second) { "The second run did not measure a change since:\n$second" }
         check("demo.core.Simple" !in second) { "The second run measured a class deleted since:\n$second" }
+        check("demo.core.Steady" in second) { "The second run did not measure a class it did not change:\n$second" }
+        val changed = dir.resolve("changed.csv").readText()
+        check("demo.app.Tangled.knot" in changed) { "--changed-since did not measure a new file:\n$changed" }
+        check("demo.app.Branchy.added" in changed) { "--changed-since did not measure a changed file:\n$changed" }
+        check("demo.core.Later" in changed) { "--changed-since did not measure an uncommitted file:\n$changed" }
+        check("demo.core.Steady" !in changed) { "--changed-since measured a file that did not change:\n$changed" }
     }
 }
 

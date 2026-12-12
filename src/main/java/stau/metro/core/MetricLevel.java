@@ -59,4 +59,11 @@ public enum MetricLevel {
     public @NotNull Class<?> elementType() {
         return elementType;
     }
+
+    /// Whether a value of this level sums up files of the scope: those of a package, a module or a file type, or all of
+    /// them for the project. A run over some of the files only (those changed since a reference) gives such an element
+    /// the value of those files, not its own.
+    public boolean isAggregate() {
+        return this == PACKAGE || this == MODULE || this == FILE_TYPE || this == PROJECT;
+    }
 }

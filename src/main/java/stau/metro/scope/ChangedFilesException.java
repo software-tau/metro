@@ -16,7 +16,8 @@ public final class ChangedFilesException extends RuntimeException {
         /// The reference and the current commit have no commit in common: the history of one of them is unrelated.
         NO_COMMON_HISTORY,
         /// As [#NO_COMMON_HISTORY], in a shallow clone: the common commit may be in the history that was left out, and
-        /// fetching the full history would find it.
+        /// fetching the full history would find it. Also a reference that no repository has when one of them is a
+        /// shallow clone, which may have been cloned without it.
         SHALLOW_CLONE
     }
 

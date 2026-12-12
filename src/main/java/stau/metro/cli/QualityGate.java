@@ -36,6 +36,10 @@ import java.util.Set;
 /// its level and key, so a renamed or moved one is new. A metric with no value in the baseline (added since, or failed
 /// there) is not compared, as the Summary does not compare it, and none of its values fails.
 ///
+/// **A partial run** (`--changed-since`, the files changed since a reference) judges only the methods, classes and
+/// interfaces: the values of packages, modules, file types and the project cover only the changed files
+/// ([MetricLevel#isAggregate]), so a threshold on them says nothing about the element and none of them fails.
+///
 /// **Acceptances.** A value covered by an acceptance of the project ([Acceptances#covers], the file
 /// `.idea/stau-metro-baseline.xml`) does not fail, with or without a baseline snapshot, and is counted as accepted; a
 /// value worse than accepted is judged as any other.
@@ -93,11 +97,22 @@ public final class QualityGate {
     public static @NotNull Verdict judge(@NotNull MetricsRun run, @Nullable MetricsRun baseline,
                                          @NotNull MetricsProfile profile, boolean failOnWarnings,
                                          @NotNull Acceptances acceptances) {
+        return judge(run, baseline, profile, failOnWarnings, acceptances, false);
+    }
+
+    /// @param partial whether the run measured only some of the files of its scope: the levels that sum up files are
+    ///                then not judged
+    public static @NotNull Verdict judge(@NotNull MetricsRun run, @Nullable MetricsRun baseline,
+                                         @NotNull MetricsProfile profile, boolean failOnWarnings,
+                                         @NotNull Acceptances acceptances, boolean partial) {
         int accepted = 0;
         final Severity failing = failOnWarnings ? Severity.WARNING : Severity.ERROR;
         final List<Failure> failures = new ArrayList<>();
         final Set<Metric> notCompared = new LinkedHashSet<>();
         for (MetricLevel level : MetricLevel.values()) {
+            if (partial && level.isAggregate()) {
+                continue;
+            }
             final MetricsResult results = run.getResults(level);
             final MetricsResult before = baseline == null ? null : baseline.getResults(level);
             final Set<Metric> measuredBefore = before == null ? Set.of() : Set.of(before.getMetrics());

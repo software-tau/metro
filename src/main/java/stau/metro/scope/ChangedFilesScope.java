@@ -21,19 +21,31 @@ public final class ChangedFilesScope extends AnalysisScope {
 
     private final String reference;
     private final @Nullable AnalysisScope within;
+    private final @Nullable VirtualFile directory;
 
     /// The scope of the reference within `within`, whose files are still to be listed with [#resolve].
     ///
     /// @param within the scope the files must belong to, or `null` for the whole project
     public ChangedFilesScope(@NotNull Project project, @NotNull String reference, @Nullable AnalysisScope within) {
-        this(project, reference, within, List.of());
+        this(project, reference, within, null);
+    }
+
+    /// As [#ChangedFilesScope(Project, String, AnalysisScope)], with the repository that `directory` is in among those
+    /// of the project even if the IDE has not registered it ([ChangedFilesProvider#changedFiles(Project, String,
+    /// VirtualFile)]): for the command line, which measures the project as soon as it is open.
+    ///
+    /// @param directory the project directory, or `null` for the repositories that the IDE knows only
+    public ChangedFilesScope(@NotNull Project project, @NotNull String reference, @Nullable AnalysisScope within,
+                             @Nullable VirtualFile directory) {
+        this(project, reference, within, directory, List.of());
     }
 
     private ChangedFilesScope(@NotNull Project project, @NotNull String reference, @Nullable AnalysisScope within,
-                              @NotNull Collection<? extends VirtualFile> files) {
+                              @Nullable VirtualFile directory, @NotNull Collection<? extends VirtualFile> files) {
         super(project, files);
         this.reference = reference;
         this.within = within;
+        this.directory = directory;
     }
 
     public @NotNull String getReference() {
@@ -51,22 +63,24 @@ public final class ChangedFilesScope extends AnalysisScope {
     /// @throws ChangedFilesException if there is no provider, or the reference does not exist
     public @NotNull ChangedFilesScope resolve() {
         final Project project = getProject();
-        final ChangedFilesProvider provider = providerFor(project);
+        final ChangedFilesProvider provider =
+                directory == null ? providerFor(project) : providerFor(project, directory);
         if (provider == null) {
             throw new ChangedFilesException(MetroBundle.message("scope.changed-files.no-vcs"));
         }
         if (within != null && !ReadAction.computeBlocking(within::isValid)) {
             // the module or the directory is gone: the run finds this scope invalid too and measures nothing
-            return new ChangedFilesScope(project, reference, within, List.of());
+            return new ChangedFilesScope(project, reference, within, directory, List.of());
         }
-        final List<VirtualFile> changed = provider.changedFiles(project, reference);
+        final List<VirtualFile> changed = directory == null ? provider.changedFiles(project, reference)
+                : provider.changedFiles(project, reference, directory);
         if (within == null) {
-            return new ChangedFilesScope(project, reference, null, changed);
+            return new ChangedFilesScope(project, reference, null, directory, changed);
         }
         listFilesOf(within);
         final List<VirtualFile> files =
                 ReadAction.computeBlocking(() -> changed.stream().filter(within::contains).toList());
-        return new ChangedFilesScope(project, reference, within, files);
+        return new ChangedFilesScope(project, reference, within, directory, files);
     }
 
     // A module or a directory lists its files the first time it is asked whether it contains one, and keeps them
@@ -86,6 +100,18 @@ public final class ChangedFilesScope extends AnalysisScope {
     public static @Nullable ChangedFilesProvider providerFor(@NotNull Project project) {
         for (ChangedFilesProvider provider : ChangedFilesProvider.EP_NAME.getExtensionList()) {
             if (provider.isAvailable(project)) {
+                return provider;
+            }
+        }
+        return null;
+    }
+
+    // The first provider that serves the project or the directory, which may be in a repository the project does not
+    // know yet
+    private static @Nullable ChangedFilesProvider providerFor(@NotNull Project project,
+                                                              @NotNull VirtualFile directory) {
+        for (ChangedFilesProvider provider : ChangedFilesProvider.EP_NAME.getExtensionList()) {
+            if (provider.isAvailable(project, directory)) {
                 return provider;
             }
         }

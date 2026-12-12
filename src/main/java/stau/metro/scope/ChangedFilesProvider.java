@@ -27,4 +27,20 @@ public interface ChangedFilesProvider {
     /// @throws ChangedFilesException if the reference does not exist, has no history in common with the current commit
     ///         (see [ChangedFilesException#getReason()]) or the system failed
     @NotNull List<VirtualFile> changedFiles(@NotNull Project project, @NotNull String reference);
+
+    /// Whether the project uses this version control system, or `directory` is in a repository of it that the project
+    /// may not know yet. Reads the file system, so not in the EDT.
+    default boolean isAvailable(@NotNull Project project, @NotNull VirtualFile directory) {
+        return isAvailable(project);
+    }
+
+    /// As [#changedFiles(Project, String)], with the repository that `directory` is in counted as one of the project
+    /// even if the project does not list it. The command line measures a project as soon as it is open, when the IDE
+    /// may not have registered its repositories yet, or never does (a checkout without `.idea/vcs.xml`).
+    ///
+    /// @throws ChangedFilesException as [#changedFiles(Project, String)] does
+    default @NotNull List<VirtualFile> changedFiles(@NotNull Project project, @NotNull String reference,
+                                                    @NotNull VirtualFile directory) {
+        return changedFiles(project, reference);
+    }
 }

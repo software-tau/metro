@@ -16,14 +16,16 @@ import java.util.List;
 /// @param profile        what `--profile` names: an included profile by id or name, a project or IDE profile, or a
 ///                       profile file
 /// @param scope          what `--scope` names
+/// @param changedSince   the branch, tag or commit of `--changed-since`: only the files changed since it, and those not
+///                       committed, are measured, within the scope; `null` to measure the whole scope
 /// @param outputs        the files to write, in the order given
 /// @param baseline       the snapshot to compare with, or `null`
 /// @param failOnWarnings whether values beyond a warning threshold fail too
 /// @param timeoutMinutes how long the command waits at most for the project to open, import and index, in minutes
 /// @param help           whether the usage was asked for; the other values are then the defaults
 public record CommandOptions(@NotNull String project, @NotNull String profile, @NotNull Scope scope,
-                             @NotNull List<Output> outputs, @Nullable String baseline, boolean failOnWarnings,
-                             int timeoutMinutes, boolean help) {
+                             @Nullable String changedSince, @NotNull List<Output> outputs, @Nullable String baseline,
+                             boolean failOnWarnings, int timeoutMinutes, boolean help) {
 
     /// The id of the command, as registered in `plugin.xml` and given to the IDE launcher.
     public static final @NonNls String COMMAND = "stau-metro";
@@ -37,6 +39,8 @@ public record CommandOptions(@NotNull String project, @NotNull String profile, @
     private static final String PROFILE = "--profile";
     @NonNls
     private static final String SCOPE = "--scope";
+    @NonNls
+    private static final String CHANGED_SINCE = "--changed-since";
     @NonNls
     private static final String OUTPUT = "--output";
     @NonNls
@@ -99,12 +103,13 @@ public record CommandOptions(@NotNull String project, @NotNull String profile, @
     ///                        of an output cannot be told, or there is no project directory or more than one
     public static @NotNull CommandOptions parse(@NotNull List<String> args) {
         if (args.contains("-h") || args.contains("--help")) {
-            return new CommandOptions("", DEFAULT_PROFILE, Scope.PROJECT, List.of(), null, false,
+            return new CommandOptions("", DEFAULT_PROFILE, Scope.PROJECT, null, List.of(), null, false,
                     DEFAULT_TIMEOUT_MINUTES, true);
         }
         String project = null;
         String profile = null;
         String scope = null;
+        String changedSince = null;
         String format = null;
         String baseline = null;
         String timeout = null;
@@ -128,7 +133,7 @@ public record CommandOptions(@NotNull String project, @NotNull String profile, @
                 failOnWarnings = true;
                 continue;
             }
-            if (!List.of(PROFILE, SCOPE, OUTPUT, FORMAT, BASELINE, TIMEOUT).contains(name)) {
+            if (!List.of(PROFILE, SCOPE, CHANGED_SINCE, OUTPUT, FORMAT, BASELINE, TIMEOUT).contains(name)) {
                 throw new UsageException(MetroBundle.message("cli.error.unknown-option", name));
             }
             final String value;
@@ -145,6 +150,7 @@ public record CommandOptions(@NotNull String project, @NotNull String profile, @
             switch (name) {
                 case PROFILE -> profile = once(name, profile, value);
                 case SCOPE -> scope = once(name, scope, value);
+                case CHANGED_SINCE -> changedSince = once(name, changedSince, value);
                 case OUTPUT -> outputFiles.add(value);
                 case FORMAT -> format = once(name, format, value);
                 case BASELINE -> baseline = once(name, baseline, value);
@@ -156,8 +162,8 @@ public record CommandOptions(@NotNull String project, @NotNull String profile, @
             throw new UsageException(MetroBundle.message("cli.error.no-project"));
         }
         return new CommandOptions(project, profile == null ? DEFAULT_PROFILE : profile,
-                scope == null ? Scope.PROJECT : Scope.parse(scope), outputs(outputFiles, format), baseline,
-                failOnWarnings, timeout == null ? DEFAULT_TIMEOUT_MINUTES : minutes(timeout), false);
+                scope == null ? Scope.PROJECT : Scope.parse(scope), changedSince, outputs(outputFiles, format),
+                baseline, failOnWarnings, timeout == null ? DEFAULT_TIMEOUT_MINUTES : minutes(timeout), false);
     }
 
     // A whole number of minutes, at least one

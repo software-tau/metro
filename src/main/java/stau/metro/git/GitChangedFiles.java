@@ -67,9 +67,7 @@ final class GitChangedFiles {
         }
         // A process killed because the run was cancelled may end the same way: that is no answer about the history
         ProgressManager.checkCanceled();
-        final GitCommandResult shallow = run(project, root, GitCommand.REV_PARSE, "--is-shallow-repository");
-        // A Git that does not know the option answers with the option itself, which is not "true"
-        if (shallow.success() && "true".equals(shallow.getOutputAsJoinedString().trim())) {
+        if (isShallow(project, root)) {
             throw new ChangedFilesException(ChangedFilesException.Reason.SHALLOW_CLONE,
                     MetroBundle.message("scope.changed-files.shallow", reference, root.getPath()));
         }
@@ -95,6 +93,14 @@ final class GitChangedFiles {
         }
         addPaths(paths, run(project, root, GitCommand.LS_FILES, "--others", "--exclude-standard", "-z"), root);
         return paths;
+    }
+
+    /// Whether the repository is a shallow clone, which lacks the history before some commits and, when it was cloned
+    /// with a single branch, the other branches. A Git that cannot tell is taken as saying no.
+    static boolean isShallow(@NotNull Project project, @NotNull VirtualFile root) {
+        final GitCommandResult shallow = run(project, root, GitCommand.REV_PARSE, "--is-shallow-repository");
+        // A Git that does not know the option answers with the option itself, which is not "true"
+        return shallow.success() && "true".equals(shallow.getOutputAsJoinedString().trim());
     }
 
     // A repository with no commit has no HEAD to compare with

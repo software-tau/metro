@@ -17,6 +17,7 @@ import stau.metro.thresholds.Severity;
 import stau.metro.thresholds.ThresholdResolver;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -69,6 +70,21 @@ public final class HotSpotFinder {
     public static @NotNull HotSpotReport find(@NotNull MetricsRun current, @Nullable MetricsRun previous,
                                               @NotNull MetricsProfile profile, @NotNull Acceptances acceptances,
                                               boolean showAccepted) {
+        return find(current, previous, profile, acceptances, showAccepted, false);
+    }
+
+    /**
+     * As {@link #find(MetricsRun, MetricsRun, MetricsProfile, Acceptances, boolean)}, for a run that may have measured
+     * only part of what the snapshot did.
+     *
+     * @param partial whether the run measured only some of the files, those changed since a reference: an element of
+     *                the snapshot that the run did not measure is then not resolved, as it is not known to be gone;
+     *                only one that the run measured within the thresholds is, and never a package, a module, a file
+     *                type or the project, whose values cover only those files ({@link MetricLevel#isAggregate})
+     */
+    public static @NotNull HotSpotReport find(@NotNull MetricsRun current, @Nullable MetricsRun previous,
+                                              @NotNull MetricsProfile profile, @NotNull Acceptances acceptances,
+                                              boolean showAccepted, boolean partial) {
         final Collected collectedNow = collect(current, profile);
         final Map<Key, List<Crossing>> now = collectedNow.crossings();
         final Set<Metric> withThresholds = collectedNow.withThresholds();
@@ -103,7 +119,7 @@ public final class HotSpotFinder {
             hotSpots.add(new HotSpot(key.level(), key.element(), crossings, change, ofKept));
         }
         hotSpots.sort(HOT_SPOT_ORDER);
-        final int resolved = countResolved(comparedBefore, now);
+        final int resolved = countResolved(comparedBefore, now, partial ? current : null);
         final int elementCount = elementCount(current);
         final boolean hasThresholds = !withThresholds.isEmpty();
         final boolean profileHasThresholds = hasEnabledThresholds(profile, null);
@@ -135,11 +151,19 @@ public final class HotSpotFinder {
         return acceptance != null && Acceptances.covers(acceptance, crossing.value(), crossing.limit());
     }
 
-    // The elements with crossings in the snapshot that are not listed now (an element still listed is not resolved)
-    private static int countResolved(Map<Key, List<Crossing>> comparedBefore, Map<Key, List<Crossing>> now) {
+    // The elements with crossings in the snapshot that are not listed now (an element still listed is not resolved);
+    // with a run that measured only part of the snapshot, those it measured, and no aggregate, whose value is partial
+    private static int countResolved(Map<Key, List<Crossing>> comparedBefore, Map<Key, List<Crossing>> now,
+                                     @Nullable MetricsRun measured) {
+        final Map<MetricLevel, Set<String>> elements = new HashMap<>();
         int resolved = 0;
         for (Key key : comparedBefore.keySet()) {
-            if (!now.containsKey(key)) {
+            if (now.containsKey(key) || measured != null && key.level().isAggregate()) {
+                continue;
+            }
+            final Set<String> measuredNow = measured == null ? null : elements.computeIfAbsent(key.level(),
+                    level -> Set.copyOf(Arrays.asList(measured.getResults(level).getMeasuredObjects())));
+            if (measuredNow == null || measuredNow.contains(key.element())) {
                 resolved++;
             }
         }

@@ -7,6 +7,7 @@ import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
 import stau.metro.metrics.classes.ClassMetrics;
 import stau.metro.metrics.methods.MethodMetrics;
+import stau.metro.metrics.packages.PackageMetrics;
 import stau.metro.profile.MetricInstance;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.run.MetricsRun;
@@ -38,6 +39,27 @@ public class QualityGateTest extends TestCase {
 
     private static List<String> failing(QualityGate.Verdict verdict) {
         return verdict.failures().stream().map(QualityGate.Failure::element).toList();
+    }
+
+    // MTR-162: a run of the files changed since a reference gives a package the value of those files only
+    public void testAPartialRunJudgesNoAggregate() {
+        final Metric cycles = PackageMetrics.NUM_CYCLIC_DEPENDENCIES;
+        final MetricsRun run = new MetricsRun();
+        post(run, cycles, "demo", 1);
+        post(run, CC, "A.m()", 25);
+
+        final QualityGate.Verdict whole = QualityGate.judge(run, null, profile(CC, cycles), false, Acceptances.NONE);
+        assertEquals(List.of("A.m()", "demo"), failing(whole).stream().sorted().toList());
+
+        final QualityGate.Verdict partial =
+                QualityGate.judge(run, null, profile(CC, cycles), false, Acceptances.NONE, true);
+        assertEquals(List.of("A.m()"), failing(partial));
+        assertEquals(ExitCode.THRESHOLD_EXCEEDED, partial.exitCode());
+
+        final MetricsRun onlyPackages = new MetricsRun();
+        post(onlyPackages, cycles, "demo", 1);
+        assertEquals(ExitCode.OK,
+                QualityGate.judge(onlyPackages, null, profile(cycles), true, Acceptances.NONE, true).exitCode());
     }
 
     public void testWithinTheThresholdsPasses() {

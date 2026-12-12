@@ -7,12 +7,14 @@ import git4idea.GitLocalBranch;
 import git4idea.GitRemoteBranch;
 import git4idea.repo.GitRepository;
 import git4idea.repo.GitRepositoryManager;
+import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.scope.ChangedFilesException;
 import stau.metro.scope.ChangedFilesProvider;
 
+import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -23,6 +25,9 @@ import java.util.Set;
 /// The files changed since a branch or a commit in the Git repositories of the project. Registered by the optional
 /// descriptor that depends on the Git plugin; the only class of the plugin, with its package, that uses it.
 public final class GitChangedFilesProvider implements ChangedFilesProvider {
+
+    @NonNls
+    private static final String DOT_GIT = ".git";
 
     @Override
     public boolean isAvailable(@NotNull Project project) {
@@ -46,9 +51,24 @@ public final class GitChangedFilesProvider implements ChangedFilesProvider {
 
     @Override
     public @NotNull List<VirtualFile> changedFiles(@NotNull Project project, @NotNull String reference) {
-        final List<VirtualFile> roots = new ArrayList<>();
-        for (GitRepository repository : repositories(project)) {
-            roots.add(repository.getRoot());
+        return changedFiles(project, roots(project), reference);
+    }
+
+    @Override
+    public boolean isAvailable(@NotNull Project project, @NotNull VirtualFile directory) {
+        return isAvailable(project) || rootOf(directory) != null;
+    }
+
+    /// The files changed in the repositories of the project and in the one that holds `directory`, which the IDE may
+    /// not have registered: it does so in the background once the project is open, and only from `.idea/vcs.xml` or
+    /// its detection of the roots of the project.
+    @Override
+    public @NotNull List<VirtualFile> changedFiles(@NotNull Project project, @NotNull String reference,
+                                                   @NotNull VirtualFile directory) {
+        final List<VirtualFile> roots = roots(project);
+        final VirtualFile root = rootOf(directory);
+        if (root != null && !roots.contains(root)) {
+            roots.add(root);
         }
         return changedFiles(project, roots, reference);
     }
@@ -56,8 +76,9 @@ public final class GitChangedFilesProvider implements ChangedFilesProvider {
     /// The files changed in the repositories at `roots`. A repository that has no such reference contributes only its
     /// uncommitted changes, as long as another one has it.
     ///
-    /// @throws ChangedFilesException if no repository has the reference, a repository that has it shares no history
-    ///         with its current commit, or Git failed
+    /// @throws ChangedFilesException if no repository has the reference (with the reason
+    ///         [ChangedFilesException.Reason#SHALLOW_CLONE] when one of them is a shallow clone, which may lack it), a
+    ///         repository that has it shares no history with its current commit, or Git failed
     static @NotNull List<VirtualFile> changedFiles(@NotNull Project project, @NotNull List<VirtualFile> roots,
                                                    @NotNull String reference) {
         final Set<VirtualFile> files = new LinkedHashSet<>();
@@ -76,6 +97,13 @@ public final class GitChangedFilesProvider implements ChangedFilesProvider {
             }
         }
         if (!known) {
+            // A shallow clone, as CI services check out by default, may lack a branch that the full repository has
+            for (VirtualFile root : roots) {
+                if (GitChangedFiles.isShallow(project, root)) {
+                    throw new ChangedFilesException(ChangedFilesException.Reason.SHALLOW_CLONE, MetroBundle.message(
+                            "scope.changed-files.unknown-reference.shallow", reference, root.getPath()));
+                }
+            }
             throw new ChangedFilesException(MetroBundle.message("scope.changed-files.unknown-reference", reference));
         }
         return new ArrayList<>(files);
@@ -88,6 +116,28 @@ public final class GitChangedFilesProvider implements ChangedFilesProvider {
         } catch (InvalidPathException e) {
             return null;
         }
+    }
+
+    private static List<VirtualFile> roots(Project project) {
+        final List<VirtualFile> roots = new ArrayList<>();
+        for (GitRepository repository : repositories(project)) {
+            roots.add(repository.getRoot());
+        }
+        return roots;
+    }
+
+    // The root of the working tree the directory is in: the directory itself or the nearest one above it with a .git
+    // entry, a directory or, in a linked worktree or a submodule, a file
+    private static @Nullable VirtualFile rootOf(VirtualFile directory) {
+        if (!directory.isInLocalFileSystem()) {
+            return null;
+        }
+        for (Path path = directory.toNioPath(); path != null; path = path.getParent()) {
+            if (Files.exists(path.resolve(DOT_GIT))) {
+                return LocalFileSystem.getInstance().refreshAndFindFileByNioFile(path);
+            }
+        }
+        return null;
     }
 
     private static List<GitRepository> repositories(Project project) {

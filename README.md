@@ -129,6 +129,7 @@ It needs:
 | `<project>`             | The project directory: an IntelliJ IDEA project, a Gradle build or a Maven project                      | required             |
 | `--profile <profile>`   | An included profile by id (`quick-health-check`, `complexity`, `lines-of-code`...) or by name, a project profile of `.idea/stau-metro-profiles.xml` or an IDE profile by name, or a profile file (`.xml`, or any path with a separator) | `quick-health-check` |
 | `--scope <scope>`       | `project`, `module:<name>` or `directory:<path>`, the path relative to the project directory            | `project`            |
+| `--changed-since <ref>` | Only the files changed since a branch, tag or commit (`origin/main`), and those not committed, within the scope; see [Only the files a pull request changes](#only-the-files-a-pull-request-changes) | the whole scope |
 | `--output <file>`       | A file to write, repeatable; the extension gives the format: `.csv`, `.xml`, `.html` (or `.htm`), `.sarif` (the hot spots for GitHub code scanning), `.sonar.json` (the hot spots as SonarQube external issues), `.met` (a snapshot) | none          |
 | `--format <format>`     | `csv`, `xml`, `html`, `sarif`, `sonar` or `snapshot`, for a single `--output` whose extension is another one | from the extension   |
 | `--baseline <file.met>` | A snapshot to compare with: only the values that got worse than in it fail                              | none                 |
@@ -158,10 +159,10 @@ calculated.
 
 | Exit code | Meaning                                                                                                    |
 |-----------|------------------------------------------------------------------------------------------------------------|
-| 0         | No value fails                                                                                             |
+| 0         | No value fails; with `--changed-since`, also when no Java or Kotlin file has changed                      |
 | 1         | Without `--baseline`: a value is beyond an error threshold (with `--fail-on-warnings`, a warning threshold too) |
 | 2         | With `--baseline`: a value is beyond a threshold it was not beyond in the baseline                         |
-| 3         | A usage or execution error: a wrong argument; a project, profile, module, directory or baseline that cannot be found or read; a profile without enabled metrics; a project not ready within `--timeout`; a run without values; an output that cannot be written |
+| 3         | A usage or execution error: a wrong argument; a project, profile, module, directory or baseline that cannot be found or read; a profile without enabled metrics; a project not ready within `--timeout`; a run without values; a `--changed-since` reference that Git does not have or cannot compare with, as in a shallow clone; an output that cannot be written |
 
 A baseline replaces the check of the thresholds alone, so that the gate can be adopted on code that already goes
 beyond them: a value that was already beyond a threshold in the baseline does not fail however much it grows, and one
@@ -264,6 +265,67 @@ the GitHub releases; see [Installation](#installation)), and the profile and bas
 sandbox IDE with it: `JAVA_TOOL_OPTIONS=-Djava.awt.headless=true ./gradlew runIde --args="stau-metro <project> ..."`
 (Gradle then reports a non-zero exit code as a failed task).
 
+### Only the files a pull request changes
+
+With `--changed-since <ref>` the command measures only the files changed since a branch, tag or commit, and those
+changed or created and not committed, as **Only files changed since** does in the IDE: the files that changed on the
+current branch since it left `<ref>` (Git's `<ref>...HEAD`, so not what changed on `<ref>` since), without the deleted
+ones and those that Git ignores. With `--scope`, only the changed files of that module or directory are measured. The
+command reads the Git repository that the project directory is in, and the other repositories of the project that the
+IDE knows.
+
+As in the IDE, the values of packages, modules, file types and the project cover only the changed files, and the
+metrics built on the dependencies between classes see only those files; the scope says so (`Scope: Only files changed
+since origin/main`). The outputs have those values, as the IDE shows them, but they do not fail: only the values of
+methods, classes and interfaces are judged against the thresholds. A change without a Java or Kotlin file to measure,
+such as a pull request that only edits a `README.md`, is no failure: the command prints `No Java or Kotlin file to
+measure has changed since 'origin/main'`, still writes its outputs, for the steps that upload them, and ends with exit
+code 0.
+
+With `--baseline`, write the baseline with a run of the whole scope, on the main branch: only the elements that this run
+measured are compared with it. An element of the baseline that is not in a changed file is not counted as gone, and the
+command does not warn that the baseline measured another scope. Do not use a snapshot written by a `--changed-since`
+run as a baseline: it has only the elements of the files that changed then.
+
+Git needs `<ref>` and the history back to where the branch left it. A CI checkout of depth 1 has neither (GitHub Actions
+checks out the commit of the pull request alone): the command then ends with exit code 3 and says to fetch the branch
+or the whole history. In GitHub Actions, check out with `fetch-depth: 0`, which also fetches the branch the pull request
+goes into as `origin/<branch>`, and pass that branch. Its name, `github.base_ref`, is set only on `pull_request`
+events: on a push, measure the whole project, without `--changed-since`.
+
+```yaml
+on: pull_request
+
+jobs:
+  metrics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The whole history, so that Git finds where the pull request left its base branch
+          fetch-depth: 0
+
+      # ... JDK, IntelliJ IDEA and Stau Metro, as above
+
+      - name: Calculate the metrics of the changed files
+        # github.base_ref is empty on other events, if the workflow also runs on push
+        if: github.event_name == 'pull_request'
+        env:
+          IDEA_PROPERTIES: ${{ runner.temp }}/idea.properties
+          JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          "$RUNNER_TEMP/idea/bin/idea.sh" stau-metro "$GITHUB_WORKSPACE" \
+            --profile "$GITHUB_WORKSPACE/config/metrics-profile.xml" \
+            --changed-since "origin/$BASE_REF" \
+            --output "$GITHUB_WORKSPACE/build/metrics/metrics.html"
+```
+
+A SARIF log of such a run has only the hot spots of the changed files. Code scanning compares the alerts of a pull
+request with those of its base branch in the same category, so the alerts of the files the run did not measure would
+show as fixed: upload it under a `category` of its own, not that of the runs of the whole project.
+
 ### Hot spots in GitHub code scanning
 
 With `--output <file>.sarif` the command writes the hot spots as a SARIF log, which GitHub shows as code scanning alerts
@@ -313,7 +375,7 @@ jobs:
 ./gradlew buildPlugin                 # plugin for 2026.2.1 and later, built against 2026.2 (262)
 ./gradlew buildPlugin -PplatformLine=263   # the same plugin, built against 2026.3 (add test to test it there)
 ./gradlew test                        # unit and platform tests
-./gradlew cliRefreshTest              # the CI command in two starts of an IDE, with the sources changed between them
+./gradlew cliRefreshTest              # the CI command in three starts of an IDE: sources changed between them, --changed-since
 ./gradlew verifyPlugin                # Plugin Verifier on IntelliJ IDEA and Android Studio from 2026.2.1 on
 ./gradlew runIde                      # sandbox IDE with the plugin installed
 ./gradlew runIdeScreenshots           # takes the screenshots of the user help in a sandbox IDE (tools/screenshots/README.md)

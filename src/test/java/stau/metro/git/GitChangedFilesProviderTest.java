@@ -164,6 +164,11 @@ public class GitChangedFilesProviderTest extends BasePlatformTestCase {
     // The clone has the tip of every branch and nothing before it: main (two commits in the origin) and feature (one
     // commit after the first of main) have no commit in common that the clone knows. feature is checked out.
     private void shallowCloneOfARepositoryWithTwoBranches() throws Exception {
+        shallowCloneOfARepositoryWithTwoBranches(true);
+    }
+
+    // As above; with allBranches false, the clone has feature only, as a CI service checks out a single ref
+    private void shallowCloneOfARepositoryWithTwoBranches(boolean allBranches) throws Exception {
         final File origin = FileUtil.createTempDirectory("stau-metro-origin", null, true);
         try {
             run(origin, "init", "-q", "-b", "main");
@@ -179,7 +184,12 @@ public class GitChangedFilesProviderTest extends BasePlatformTestCase {
             run(origin, "add", ".");
             run(origin, "commit", "-q", "-m", "second");
             // file://: a clone of a plain path ignores --depth
-            git("clone", "-q", "--depth", "1", "--no-single-branch", "file://" + origin.getAbsolutePath(), ".");
+            if (allBranches) {
+                git("clone", "-q", "--depth", "1", "--no-single-branch", "file://" + origin.getAbsolutePath(), ".");
+            } else {
+                git("clone", "-q", "--depth", "1", "--single-branch", "-b", "feature",
+                        "file://" + origin.getAbsolutePath(), ".");
+            }
         } finally {
             FileUtil.delete(origin);
         }
@@ -227,6 +237,29 @@ public class GitChangedFilesProviderTest extends BasePlatformTestCase {
         assertEquals("\u00abmain\u00bb no tiene ning\u00fan commit en com\u00fan con el commit actual en "
                 + root.getPath() + ", porque este repositorio es un clon superficial y no tiene historia suficiente."
                 + " Ejecuta \u00abgit fetch --unshallow\u00bb y vuelve a intentarlo.", failure.getMessage());
+    }
+
+    // MTR-162: the default checkout of a CI service has one branch, so the one to compare with is not there at all
+    public void testABranchMissingFromAShallowCloneAsksToFetchIt() throws Exception {
+        shallowCloneOfARepositoryWithTwoBranches(false);
+
+        final ChangedFilesException failure = expectFailure(Locale.ENGLISH, "origin/main");
+
+        assertEquals("'origin/main' is not a branch or commit of the repository in " + root.getPath()
+                + ", which is a shallow clone and may not have it. Fetch it, for example with"
+                + " 'git fetch origin <branch>', or the whole history with 'git fetch --unshallow', and try again.",
+                failure.getMessage());
+        assertEquals(ChangedFilesException.Reason.SHALLOW_CLONE, failure.getReason());
+    }
+
+    public void testABranchMissingFromAShallowCloneIsReportedInThePluginLanguage() throws Exception {
+        shallowCloneOfARepositoryWithTwoBranches(false);
+
+        final ChangedFilesException failure = expectFailure(StauLocale.SPANISH, "origin/main");
+
+        assertTrue(failure.getMessage(), failure.getMessage().startsWith(
+                "\u00aborigin/main\u00bb no es una rama ni un commit del repositorio en " + root.getPath()
+                        + ", que es un clon superficial"));
     }
 
     public void testAShallowCloneStillListsTheChangesSinceAReferenceItHasTheForkPointOf() throws Exception {
@@ -312,6 +345,30 @@ public class GitChangedFilesProviderTest extends BasePlatformTestCase {
         files.forEach(file -> names.add(file.getName()));
         assertEquals(new TreeSet<>(List.of("A.java", "B.java", "D.java", "E.java", "G.java", "my file.java",
                 "señal.java")), names);
+    }
+
+    // MTR-162: the command line counts the repository of the project directory, which the IDE may not have registered;
+    // a directory below the root of the working tree is in it too
+    public void testTheRepositoryOfADirectoryCountsWithoutBeingRegistered() throws Exception {
+        repositoryWithAFeatureBranch();
+        final VirtualFile src = root.findChild("src");
+        assertNotNull(src);
+
+        assertFalse(provider.isAvailable(getProject()));
+        assertTrue(inBackground(() -> provider.isAvailable(getProject(), src)));
+        final List<VirtualFile> files = inBackground(() -> provider.changedFiles(getProject(), "main", src));
+
+        final var names = new TreeSet<String>();
+        files.forEach(file -> names.add(file.getName()));
+        assertEquals(new TreeSet<>(List.of("A.java", "B.java", "D.java", "E.java", "G.java", "my file.java",
+                "señal.java")), names);
+    }
+
+    public void testADirectoryOutsideAnyRepositoryOffersNothing() throws Exception {
+        root = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(dir.toPath());
+        assertNotNull(root);
+
+        assertFalse(inBackground(() -> provider.isAvailable(getProject(), root)));
     }
 
     private void waitForRepositories() throws Exception {

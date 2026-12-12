@@ -28,11 +28,11 @@ import java.util.concurrent.Future;
 /// against the current directory of the process.
 public class MetricsCommandTest extends BasePlatformTestCase {
 
-    private static final Path SAMPLE = Path.of("src/test/resources/cli/sample");
+    static final Path SAMPLE = Path.of("src/test/resources/cli/sample");
     // Opening, indexing and measuring the sample, with room for a slow machine
     private static final long TIMEOUT_MS = 180_000;
     // A method of cyclomatic complexity 7: an error in gate-profile.xml
-    private static final String TANGLED = """
+    static final String TANGLED = """
             package demo.app;
             public class Tangled {
                 public int knot(int a, int b) {
@@ -365,7 +365,7 @@ public class MetricsCommandTest extends BasePlatformTestCase {
     }
 
     // The command on a pooled thread, as the platform starts it off the EDT, while the EDT of the test pumps events
-    private static Result command(String... args) {
+    static Result command(String... args) {
         final ByteArrayOutputStream out = new ByteArrayOutputStream();
         final ByteArrayOutputStream err = new ByteArrayOutputStream();
         final List<String> arguments = new ArrayList<>(Arrays.asList(args));
@@ -379,7 +379,7 @@ public class MetricsCommandTest extends BasePlatformTestCase {
         return new Result(exitCode, out.toString(StandardCharsets.UTF_8), err.toString(StandardCharsets.UTF_8));
     }
 
-    private record Result(ExitCode exitCode, String out, String err) {
+    record Result(ExitCode exitCode, String out, String err) {
 
         @Override
         public String toString() {

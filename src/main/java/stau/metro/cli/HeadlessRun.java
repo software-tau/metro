@@ -40,6 +40,8 @@ import stau.metro.run.MetricsRunner;
 import stau.metro.run.PluginVersion;
 import stau.metro.run.SnapshotFile;
 import stau.metro.run.SnapshotReading;
+import stau.metro.scope.ChangedFilesException;
+import stau.metro.scope.ChangedFilesScope;
 import stau.metro.scope.ScopeName;
 
 import java.io.IOException;
@@ -65,6 +67,14 @@ import java.util.stream.Collectors;
 /// The report (what was measured, the failing values, the files written and the result) goes to the output stream;
 /// progress, warnings and errors to the error stream. Every output is written before the exit code is decided, so a
 /// build that fails still has its reports. Texts are in the language of the plugin.
+///
+/// With `--changed-since`, the run measures the files changed since the reference within the scope, as **Only files
+/// changed since** does in the IDE ([ChangedFilesScope]), in the Git repositories of the project and the one the
+/// project directory is in, which the IDE may not have registered yet. A change without a Java or Kotlin file to
+/// measure is no error: the command says so and ends with [ExitCode#OK], so that a pull request that only changes a
+/// `README.md` does not fail. Only methods, classes and interfaces are judged: the values of packages, modules, file
+/// types and the project cover only the changed files. A baseline is then a run of the whole scope: an element that
+/// this run did not measure is not counted as gone, and the baseline is not reported as one of another scope.
 ///
 /// To be run outside the EDT, which it waits for; not in a read action.
 public final class HeadlessRun {
@@ -162,29 +172,40 @@ public final class HeadlessRun {
     private @NotNull ExitCode measure(@NotNull Project project, @NotNull Path directory,
                                       @NotNull CommandOptions options, @NotNull MetricsProfile profile,
                                       @NotNull List<Metric> metrics, @Nullable MetricsRun baseline) {
-        final AnalysisScope scope = scope(project, directory, options.scope());
+        final AnalysisScope within = scope(project, directory, options.scope());
+        final String reference = options.changedSince();
+        final AnalysisScope scope = reference == null ? within : new ChangedFilesScope(project, reference, within,
+                LocalFileSystem.getInstance().refreshAndFindFileByNioFile(directory));
         final MetricsRun run = new MetricsRun();
         err.println(MetroBundle.message("cli.progress.calculating", metrics.size(),
                 ScopeName.of(scope)));
-        new MetricsRunner(project, scope).calculateMetrics(metrics, run);
+        try {
+            new MetricsRunner(project, scope).calculateMetrics(metrics, run);
+        } catch (ChangedFilesException e) {
+            // a reference that is not there, or a history too short: the user's to fix, not a failure of the plugin
+            throw new CommandException(e.getReason() == ChangedFilesException.Reason.SHALLOW_CLONE
+                    ? MetroBundle.message("cli.error.shallow-clone", e.getMessage()) : e.getMessage(), e);
+        }
         run.setOrigin(profile.getName(), scope);
-        if (baseline != null && !run.sameOriginAs(baseline)) {
+        // a run of changed files measures part of its scope, which is what a baseline measured
+        final MetricsRun origin = reference == null ? run : originOf(profile, within);
+        if (baseline != null && !origin.sameOriginAs(baseline)) {
             err.println(MetroBundle.message("snapshot.other.origin",
                     Objects.toString(baseline.getScopeName(), "?"), Objects.toString(baseline.getProjectName(), "?"),
-                    Objects.toString(run.getScopeName(), "?"), Objects.toString(run.getProjectName(), "?")));
+                    Objects.toString(origin.getScopeName(), "?"), Objects.toString(origin.getProjectName(), "?")));
         }
         // the failed and partial metrics, as the Summary lists them
         HotSpotTexts.incompleteMetrics(run, baseline).forEach(err::println);
+        if (reference != null && run.getSourceFiles() == 0) {
+            return nothingChanged(project, run, profile, directory, options.outputs(), reference);
+        }
         if (!run.hasResults()) {
             throw new CommandException(MetroBundle.message("profile.metrics.got.no.values", profile.getName()));
         }
         // the acceptances of .idea/stau-metro-baseline.xml, as the Summary of the IDE hides them
         final Acceptances acceptances = ProjectBaseline.acceptancesOf(project);
-        final HotSpotReport report = HotSpotFinder.find(run, baseline, profile, acceptances, false);
-        out.println(MetroBundle.message("cli.report.title", PluginVersion.get()));
-        out.println(MetroBundle.message("cli.report.project", Objects.toString(run.getProjectName(), "?")));
-        out.println(MetroBundle.message("cli.report.scope", Objects.toString(run.getScopeName(), "?")));
-        out.println(MetroBundle.message("cli.report.profile", profile.getName()));
+        final HotSpotReport report = HotSpotFinder.find(run, baseline, profile, acceptances, false, reference != null);
+        printHeading(run, profile);
         out.println(MetroBundle.message("cli.report.measured", NumberTexts.formatCount(report.elementCount()),
                 NumberTexts.formatCount(Objects.requireNonNullElse(run.getCalculatedMetrics(), Set.of()).size())));
         out.println(report.hasThresholds() && !report.hotSpots().isEmpty()
@@ -192,7 +213,7 @@ public final class HeadlessRun {
 
         final boolean written = writeOutputs(run, profile, acceptances, locator(run, directory), options.outputs());
         final QualityGate.Verdict verdict =
-                QualityGate.judge(run, baseline, profile, options.failOnWarnings(), acceptances);
+                QualityGate.judge(run, baseline, profile, options.failOnWarnings(), acceptances, reference != null);
         if (verdict.accepted() > 0) {
             out.println(MetroBundle.message("cli.report.accepted", NumberTexts.formatCount(verdict.accepted()),
                     ProjectBaseline.FILE_NAME));
@@ -204,6 +225,35 @@ public final class HeadlessRun {
         final ExitCode exitCode = written ? verdict.exitCode() : ExitCode.ERROR;
         out.println(result(exitCode));
         return exitCode;
+    }
+
+    // With --changed-since and no Java or Kotlin file among the changes: nothing to judge, which is no failure. The
+    // outputs are written all the same, with no hot spots, so that a step that uploads them finds them.
+    private @NotNull ExitCode nothingChanged(@NotNull Project project, @NotNull MetricsRun run,
+                                             @NotNull MetricsProfile profile, @NotNull Path directory,
+                                             @NotNull List<CommandOptions.Output> outputs, @NotNull String reference) {
+        printHeading(run, profile);
+        out.println(MetroBundle.message("scope.changed-files.nothing", reference));
+        final Acceptances acceptances = ProjectBaseline.acceptancesOf(project);
+        final boolean written = writeOutputs(run, profile, acceptances, locator(run, directory), outputs);
+        final ExitCode exitCode = written ? ExitCode.OK : ExitCode.ERROR;
+        out.println(result(exitCode));
+        return exitCode;
+    }
+
+    // What was measured, how and where
+    private void printHeading(@NotNull MetricsRun run, @NotNull MetricsProfile profile) {
+        out.println(MetroBundle.message("cli.report.title", PluginVersion.get()));
+        out.println(MetroBundle.message("cli.report.project", Objects.toString(run.getProjectName(), "?")));
+        out.println(MetroBundle.message("cli.report.scope", Objects.toString(run.getScopeName(), "?")));
+        out.println(MetroBundle.message("cli.report.profile", profile.getName()));
+    }
+
+    // A run without values with the origin a run of the scope would have, to compare with that of a baseline
+    private static @NotNull MetricsRun originOf(@NotNull MetricsProfile profile, @NotNull AnalysisScope scope) {
+        final MetricsRun origin = new MetricsRun();
+        origin.setOrigin(profile.getName(), scope);
+        return origin;
     }
 
     /// A profile with its enabled metrics, read where profiles are edited, as Calculate Metrics reads them.
@@ -373,6 +423,7 @@ public final class HeadlessRun {
                 option("--profile <profile>", MetroBundle.message("cli.usage.profile",
                         CommandOptions.DEFAULT_PROFILE)),
                 option("--scope <scope>", MetroBundle.message("cli.usage.scope")),
+                option("--changed-since <ref>", MetroBundle.message("cli.usage.changed-since")),
                 option("--output <file>", MetroBundle.message("cli.usage.output")),
                 option("--format <format>", MetroBundle.message("cli.usage.format")),
                 option("--baseline <file.met>", MetroBundle.message("cli.usage.baseline")),

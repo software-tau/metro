@@ -26,6 +26,7 @@ public class CommandOptionsTest extends TestCase {
         assertEquals("project", options.project());
         assertEquals(CommandOptions.DEFAULT_PROFILE, options.profile());
         assertEquals(CommandOptions.Scope.PROJECT, options.scope());
+        assertNull(options.changedSince());
         assertEquals(List.of(), options.outputs());
         assertNull(options.baseline());
         assertFalse(options.failOnWarnings());
@@ -44,6 +45,18 @@ public class CommandOptionsTest extends TestCase {
         assertUsageError("--timeout", "p", "--timeout");
         assertUsageError("--timeout", "p", "--timeout=");
         assertUsageError("--timeout", "p", "--timeout", "5", "--timeout=6");
+    }
+
+    public void testChangedSince() {
+        assertEquals("origin/main", parse("p", "--changed-since", "origin/main").changedSince());
+        assertEquals("v1.2^", parse("--changed-since=v1.2^", "p").changedSince());
+        final CommandOptions within = parse("p", "--changed-since", "main", "--scope", "module:app");
+        assertEquals("main", within.changedSince());
+        assertEquals(new CommandOptions.Scope(CommandOptions.Scope.Kind.MODULE, "app"), within.scope());
+        assertUsageError("--changed-since", "p", "--changed-since");
+        assertUsageError("--changed-since", "p", "--changed-since=");
+        assertUsageError("--changed-since", "p", "--changed-since", "--fail-on-warnings");
+        assertUsageError("--changed-since", "p", "--changed-since", "main", "--changed-since=develop");
     }
 
     public void testEveryOptionInAnyOrder() {
