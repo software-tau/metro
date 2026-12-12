@@ -1,4 +1,5 @@
 class.adjusted-level-order	Class	NONE	true	Adjusted Level Order	AdjLvlOrd	Orden de nivel ajustado	AdjLvlOrd	TypeDependencyCalculator
+class.async-without-await	Class	SUM	false	Async Without Await	AsyncNoAwait	Async sin await	AsyncNoAwait	KotlinOnlyClassMeasure
 class.atfd	Class	NONE	false	Access to Foreign Data	ATFD	Acceso a datos ajenos	ATFD	AccessToForeignDataClassCalculator
 class.cbo	Class	NONE	true	Coupling Between Objects	CBO	Acoplamiento entre objetos	CBO	TypeDependencyCalculator
 class.cbo-with-tests	Class	NONE	true	Coupling Between Objects (with tests)	CBOTests	Acoplamiento entre objetos (con tests)	CBOTests	TypeDependencyCalculator
@@ -20,6 +21,7 @@ class.dependents-with-tests	Class	NONE	true	Dependents (with tests)	DependentsTe
 class.dit	Class	NONE	false	Depth of Inheritance Tree	DIT	Profundidad del árbol de herencia	DIT	DepthOfInheritanceCalculator
 class.elvis-operators	Class	SUM	false	Elvis Operators	?:	Operadores Elvis	?:	KotlinOnlyClassMeasure
 class.extensions-received	Class	SUM	false	Extensions Received	ExtRecv	Extensiones recibidas	ExtRecv	ExtensionsReceivedCalculator
+class.global-scope-uses	Class	SUM	false	GlobalScope Uses	GlobalScope	Usos de GlobalScope	GlobalScope	KotlinOnlyClassMeasure
 class.halstead-bugs	Class	NONE	false	Halstead Bugs	HalBugs	Errores de Halstead	HalBugs	HalsteadClassCalculator
 class.halstead-difficulty	Class	NONE	false	Halstead Difficulty	HalDiff	Dificultad de Halstead	HalDiff	HalsteadClassCalculator
 class.halstead-effort	Class	NONE	false	Halstead Effort	HalEff	Esfuerzo de Halstead	HalEff	HalsteadClassCalculator
@@ -57,6 +59,7 @@ class.osmax	Class	NONE	false	Maximum Method Size	OSmax	Tamaño máximo de los m�
 class.package-dependencies	Class	NONE	true	Package Dependencies	PkgDeps	Dependencias de paquetes	PkgDeps	TypeDependencyCalculator
 class.queries	Class	SUM	false	Queries	Queries	Consultas	Queries	NumQueriesClassCalculator
 class.rfc	Class	NONE	false	Response for Class	RFC	Respuesta de la clase	RFC	ResponseForClassCalculator
+class.run-blocking-calls	Class	SUM	false	Production runBlocking Calls	runBlocking	Llamadas a runBlocking en producción	runBlocking	KotlinOnlyClassMeasure
 class.safe-calls	Class	SUM	false	Safe Calls	?.	Llamadas seguras	?.	KotlinOnlyClassMeasure
 class.statements	Class	SUM	false	Statements	Stmts	Sentencias	Stmts	NumStatementsClassCalculator
 class.subclasses	Class	NONE	false	Subclasses	Subclasses	Subclases	Subclasses	NumSubclassesCalculator
@@ -108,6 +111,7 @@ interface.transitive-dependents	Interface	NONE	true	Transitive Dependents	TransD
 interface.true-comment-ratio	Interface	RATIO	false	True Comment Ratio	TrueCmtRatio	Proporción real de comentarios	TrueCmtRatio	TrueCommentRatioTypeCalculator
 interface.type-parameters	Interface	NONE	false	Type Parameters	TypeParams	Parámetros de tipo	TypeParams	NumTypeParametersTypeCalculator
 method.assert-statements	Method	SUM	false	Assert Statements	Asserts	Sentencias assert	Asserts	NumAssertsCalculator
+method.async-without-await	Method	SUM	false	Async Without Await	AsyncNoAwait	Async sin await	AsyncNoAwait	KotlinOnlyMethodMeasure
 method.atfd	Method	NONE	false	Access to Foreign Data	ATFD	Acceso a datos ajenos	ATFD	AccessToForeignDataMethodCalculator
 method.branch-statements	Method	SUM	false	Branch Statements	BranchStmts	Sentencias de salto	BranchStmts	NumBranchStatementsCalculator
 method.cc	Method	SUM	false	Cyclomatic Complexity	v(G)	Complejidad ciclomática	v(G)	CyclomaticComplexityCalculator
@@ -126,6 +130,7 @@ method.exceptions-thrown	Method	NONE	false	Exceptions Thrown	ExcThrown	Excepcion
 method.executable-statements	Method	SUM	false	Executable Statements	ExecStmts	Sentencias ejecutables	ExecStmts	NumExecutableStatementsCalculator
 method.expressions	Method	SUM	false	Expressions	Exprs	Expresiones	Exprs	NumExpressionsCalculator
 method.fdp	Method	NONE	false	Foreign Data Providers	FDP	Proveedores de datos ajenos	FDP	ForeignDataProvidersCalculator
+method.global-scope-uses	Method	SUM	false	GlobalScope Uses	GlobalScope	Usos de GlobalScope	GlobalScope	KotlinOnlyMethodMeasure
 method.halstead-bugs	Method	NONE	false	Halstead Bugs	HalBugs	Errores de Halstead	HalBugs	HalsteadMethodCalculator
 method.halstead-difficulty	Method	NONE	false	Halstead Difficulty	HalDiff	Dificultad de Halstead	HalDiff	HalsteadMethodCalculator
 method.halstead-effort	Method	NONE	false	Halstead Effort	HalEff	Esfuerzo de Halstead	HalEff	HalsteadMethodCalculator
@@ -157,6 +162,7 @@ method.qcp-maintainability	Method	NONE	false	QCP Maintainability	QCPmnt	Mantenib
 method.qcp-reliability	Method	NONE	false	QCP Reliability	QCPrel	Fiabilidad (QCP)	QCPrel	QCPReliabilityCalculator
 method.return-points	Method	NONE	false	Return Points	Returns	Puntos de retorno	Returns	NumReturnPointsCalculator
 method.rloc	Method	RATIO	false	Relative Lines of Code	RLOC	Líneas de código relativas	RLOC	RelativeLinesOfCodeCalculator
+method.run-blocking-calls	Method	SUM	false	Production runBlocking Calls	runBlocking	Llamadas a runBlocking en producción	runBlocking	KotlinOnlyMethodMeasure
 method.safe-calls	Method	SUM	false	Safe Calls	?.	Llamadas seguras	?.	KotlinOnlyMethodMeasure
 method.scope-function-depth	Method	NONE	false	Scope Function Depth	ScopeDepth	Profundidad de funciones de ámbito	ScopeDepth	KotlinOnlyMethodMeasure
 method.statements	Method	SUM	false	Statements	Stmts	Sentencias	Stmts	NumStatementsCalculator
@@ -169,6 +175,7 @@ method.type-casts	Method	SUM	false	Type Casts	Casts	Conversiones de tipo	Casts	N
 method.type-parameters	Method	NONE	false	Type Parameters	TypeParams	Parámetros de tipo	TypeParams	NumTypeParametersCalculator
 module.abstract-classes	Module	SUM	false	Abstract Classes	AbsCls	Clases abstractas	AbsCls	ClassCountCalculator
 module.annotation-interfaces	Module	SUM	false	Annotation Types	AnnTypes	Tipos de anotación	AnnTypes	ClassCountCalculator
+module.async-without-await	Module	SUM	false	Async Without Await	AsyncNoAwait	Async sin await	AsyncNoAwait	KotlinOnlyRowCount
 module.cc-avg	Module	AVERAGE	false	Average Cyclomatic Complexity	CCavg	Complejidad ciclomática media	CCavg	AverageCyclomaticComplexityCalculator
 module.cc-total	Module	SUM	false	Total Cyclomatic Complexity	CCtotal	Complejidad ciclomática total	CCtotal	TotalCyclomaticComplexityCalculator
 module.classes	Module	SUM	false	Classes	Classes	Clases	Classes	ClassCountCalculator
@@ -184,6 +191,7 @@ module.exported-packages	Module	SUM	false	Exported Packages	ExpPkgs	Paquetes exp
 module.exported-packages-ratio	Module	RATIO	false	Exported Packages Ratio	ExpPkgRatio	Proporción de paquetes exportados	ExpPkgRatio	ModuleDescriptorCalculator
 module.extension-functions	Module	SUM	false	Extension Functions	ExtFns	Funciones de extensión	ExtFns	KotlinOnlyRowCount
 module.files	Module	SUM	false	Files	Files	Ficheros	Files	FileMeasureCalculator
+module.global-scope-uses	Module	SUM	false	GlobalScope Uses	GlobalScope	Usos de GlobalScope	GlobalScope	KotlinOnlyRowCount
 module.html-files	Module	SUM	false	HTML Files	HtmlFiles	Ficheros HTML	HtmlFiles	FileMeasureCalculator
 module.html-lines	Module	SUM	false	Lines of HTML	HtmlLOC	Líneas de HTML	HtmlLOC	FileMeasureCalculator
 module.interfaces	Module	SUM	false	Interfaces	Ifaces	Interfaces	Ifaces	ClassCountCalculator
@@ -209,6 +217,7 @@ module.product-classes	Module	SUM	false	Classes (product code)	ProdCls	Clases (c
 module.requires	Module	SUM	false	Required Modules	Requires	Módulos requeridos	Requires	ModuleDescriptorCalculator
 module.requires-transitive	Module	SUM	false	Transitively Required Modules	ReqTransitive	Módulos requeridos de forma transitiva	ReqTransitive	ModuleDescriptorCalculator
 module.root-classes	Module	SUM	false	Root Classes	RootCls	Clases raíz	RootCls	ClassCountCalculator
+module.run-blocking-calls	Module	SUM	false	Production runBlocking Calls	runBlocking	Llamadas a runBlocking en producción	runBlocking	KotlinOnlyRowCount
 module.services-provided	Module	SUM	false	Services Provided	SvcProvided	Servicios provistos	SvcProvided	ModuleDescriptorCalculator
 module.services-used	Module	SUM	false	Services Used	SvcUsed	Servicios usados	SvcUsed	ModuleDescriptorCalculator
 module.suspend-functions	Module	SUM	false	Suspend Functions	SuspendFns	Funciones suspend	SuspendFns	KotlinOnlyRowCount
@@ -258,6 +267,7 @@ package.abstract-classes	Package	SUM	false	Abstract Classes	AbsCls	Clases abstra
 package.adjusted-level-order	Package	NONE	true	Adjusted Level Order	AdjLvlOrd	Orden de nivel ajustado	AdjLvlOrd	PackageDependencyCalculator
 package.annotation-interfaces	Package	SUM	false	Annotation Types	AnnTypes	Tipos de anotación	AnnTypes	ClassCountCalculator
 package.anonymous-classes	Package	SUM	false	Anonymous Classes	AnonCls	Clases anónimas	AnonCls	ClassCountCalculator
+package.async-without-await	Package	SUM	false	Async Without Await	AsyncNoAwait	Async sin await	AsyncNoAwait	KotlinOnlyRowCount
 package.ca	Package	NONE	true	Afferent Coupling	Ca	Acoplamiento aferente	Ca	AfferentCouplingCalculator
 package.cc-avg	Package	AVERAGE	false	Average Cyclomatic Complexity	CCavg	Complejidad ciclomática media	CCavg	AverageCyclomaticComplexityCalculator
 package.cc-total	Package	SUM	false	Total Cyclomatic Complexity	CCtotal	Complejidad ciclomática total	CCtotal	TotalCyclomaticComplexityCalculator
@@ -275,6 +285,7 @@ package.dependent-packages	Package	NONE	true	Dependent Packages	DepPkgs	Paquetes
 package.encapsulation-ratio	Package	RATIO	false	Encapsulation Ratio	EncRatio	Proporción de encapsulación	EncRatio	EncapsulationRatioCalculator
 package.enum-classes	Package	SUM	false	Enum Classes	Enums	Clases enum	Enums	ClassCountCalculator
 package.extension-functions	Package	SUM	false	Extension Functions	ExtFns	Funciones de extensión	ExtFns	KotlinOnlyRowCount
+package.global-scope-uses	Package	SUM	false	GlobalScope Uses	GlobalScope	Usos de GlobalScope	GlobalScope	KotlinOnlyRowCount
 package.i	Package	AVERAGE	true	Instability	I	Inestabilidad	I	InstabilityCalculator
 package.interfaces	Package	SUM	false	Interfaces	Ifaces	Interfaces	Ifaces	ClassCountCalculator
 package.javadoc-class-coverage	Package	RATIO	false	Javadoc Class Coverage	JdocClsCov	Cobertura de Javadoc en clases	JdocClsCov	PercentJavadocedCalculator
@@ -294,6 +305,7 @@ package.ncloc-test	Package	SUM	false	Source Lines of Code (test code)	NCLOCtest	
 package.package-dependencies	Package	NONE	true	Package Dependencies	PkgDeps	Dependencias de paquetes	PkgDeps	PackageDependencyCalculator
 package.product-classes	Package	SUM	false	Classes (product code)	ProdCls	Clases (código de producto)	ProdCls	ClassCountCalculator
 package.root-classes	Package	SUM	false	Root Classes	RootCls	Clases raíz	RootCls	ClassCountCalculator
+package.run-blocking-calls	Package	SUM	false	Production runBlocking Calls	runBlocking	Llamadas a runBlocking en producción	runBlocking	KotlinOnlyRowCount
 package.suspend-functions	Package	SUM	false	Suspend Functions	SuspendFns	Funciones suspend	SuspendFns	KotlinOnlyRowCount
 package.test-assertions	Package	SUM	false	Test Assertions	TestAsserts	Aserciones de test	TestAsserts	TestAssertCountCalculator
 package.test-cases	Package	SUM	false	Test Cases	TestCases	Casos de test	TestCases	ClassCountCalculator
@@ -310,6 +322,7 @@ project.abstract-classes	Project	SUM	false	Abstract Classes	AbsCls	Clases abstra
 project.ahf	Project	RATIO	false	Attribute Hiding Factor	AHF	Factor de ocultación de atributos	AHF	AttributeHidingFactorProjectCalculator
 project.aif	Project	RATIO	false	Attribute Inheritance Factor	AIF	Factor de herencia de atributos	AIF	AttributeInheritanceFactorProjectCalculator
 project.annotation-interfaces	Project	SUM	false	Annotation Types	AnnTypes	Tipos de anotación	AnnTypes	ClassCountCalculator
+project.async-without-await	Project	SUM	false	Async Without Await	AsyncNoAwait	Async sin await	AsyncNoAwait	KotlinOnlyRowCount
 project.cc-avg	Project	AVERAGE	false	Average Cyclomatic Complexity	CCavg	Complejidad ciclomática media	CCavg	AverageCyclomaticComplexityCalculator
 project.cc-total	Project	SUM	false	Total Cyclomatic Complexity	CCtotal	Complejidad ciclomática total	CCtotal	TotalCyclomaticComplexityCalculator
 project.cf	Project	RATIO	true	Coupling Factor	CF	Factor de acoplamiento	CF	CouplingFactorProjectCalculator
@@ -322,6 +335,7 @@ project.comment-ratio	Project	RATIO	false	Comment Ratio	CmtRatio	Proporción de 
 project.concrete-classes	Project	SUM	false	Concrete Classes	ConcCls	Clases concretas	ConcCls	ClassCountCalculator
 project.enum-classes	Project	SUM	false	Enum Classes	Enums	Clases enum	Enums	ClassCountCalculator
 project.files	Project	SUM	false	Files	Files	Ficheros	Files	FileMeasureCalculator
+project.global-scope-uses	Project	SUM	false	GlobalScope Uses	GlobalScope	Usos de GlobalScope	GlobalScope	KotlinOnlyRowCount
 project.html-files	Project	SUM	false	HTML Files	HtmlFiles	Ficheros HTML	HtmlFiles	FileMeasureCalculator
 project.html-lines	Project	SUM	false	Lines of HTML	HtmlLOC	Líneas de HTML	HtmlLOC	FileMeasureCalculator
 project.interfaces	Project	SUM	false	Interfaces	Ifaces	Interfaces	Ifaces	ClassCountCalculator
@@ -348,6 +362,7 @@ project.packages	Project	SUM	false	Packages	Packages	Paquetes	Packages	NumPackag
 project.pf	Project	RATIO	false	Polymorphism Factor	PF	Factor de polimorfismo	PF	PolymorphismFactorProjectCalculator
 project.product-classes	Project	SUM	false	Classes (product code)	ProdCls	Clases (código de producto)	ProdCls	ClassCountCalculator
 project.root-classes	Project	SUM	false	Root Classes	RootCls	Clases raíz	RootCls	ClassCountCalculator
+project.run-blocking-calls	Project	SUM	false	Production runBlocking Calls	runBlocking	Llamadas a runBlocking en producción	runBlocking	KotlinOnlyRowCount
 project.test-assertions	Project	SUM	false	Test Assertions	TestAsserts	Aserciones de test	TestAsserts	TestAssertCountCalculator
 project.test-cases	Project	SUM	false	Test Cases	TestCases	Casos de test	TestCases	ClassCountCalculator
 project.test-classes	Project	SUM	false	Test Classes	TestCls	Clases de test	TestCls	ClassCountCalculator

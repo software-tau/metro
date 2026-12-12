@@ -19,7 +19,8 @@ public class KotlinMetricProvider implements MetricProvider {
                 KotlinMetrics.NUM_KOTLIN_FILES_PROJECT, KotlinMetrics.NUM_KOTLIN_FILES_MODULE);
     }
 
-    /// The Kotlin idioms: null-safety operators, scope functions, lambdas, `suspend` and extension functions.
+    /// The Kotlin idioms: null-safety operators, scope functions, lambdas, `suspend` and extension functions, and the
+    /// risky uses of coroutines.
     private static PrebuiltMetricProfile createKotlinIdiomsProfile() {
         return PrebuiltMetricProfile.of("kotlin-idioms", KotlinMetrics.IDIOMS.toArray(Metric[]::new));
     }

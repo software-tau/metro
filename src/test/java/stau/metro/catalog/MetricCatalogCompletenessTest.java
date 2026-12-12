@@ -57,7 +57,14 @@ public class MetricCatalogCompletenessTest extends BasePlatformTestCase {
             Map.entry("class.npath-max", Thresholds.of(200, 1000)),
             // Kotlin idioms, this project's convention
             Map.entry("method.not-null-assertions", Thresholds.of(1, 3)),
-            Map.entry("class.not-null-assertion-density", Thresholds.of(0.02, 0.05)));
+            Map.entry("class.not-null-assertion-density", Thresholds.of(0.02, 0.05)),
+            // Kotlin coroutine risks: every use deserves a look
+            Map.entry("method.global-scope-uses", Thresholds.warnOnly(0)),
+            Map.entry("class.global-scope-uses", Thresholds.warnOnly(0)),
+            Map.entry("method.run-blocking-calls", Thresholds.warnOnly(0)),
+            Map.entry("class.run-blocking-calls", Thresholds.warnOnly(0)),
+            Map.entry("method.async-without-await", Thresholds.warnOnly(0)),
+            Map.entry("class.async-without-await", Thresholds.warnOnly(0)));
 
     private static final Set<String> ESSENTIAL_METRICS = Set.of(
             "method.ncloc", "method.cc", "method.cognitive-complexity", "class.wmc",

@@ -77,6 +77,11 @@
 - `--fail-on-incomplete` makes the CI command end with the new exit code 4 when a metric failed or is partial in the
   run, as the Summary lists them, instead of passing without having measured everything; values that fail the
   thresholds or the baseline still give 1 or 2 first.
+- Three Kotlin metrics of risky uses of coroutines, per method, class, package, module and project, in the **Kotlin
+  idioms** profile: GlobalScope uses (`launch`, `async` or `produce` on `GlobalScope`), Production runBlocking calls
+  (`runBlocking` outside test sources and a top-level `main`) and Async without await (an `async` whose result the
+  function discards or keeps in a variable that it never awaits nor hands on). Each use makes its method and class a
+  hot spot.
 
 ### Fixed
 

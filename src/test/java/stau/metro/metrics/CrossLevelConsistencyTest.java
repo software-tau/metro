@@ -53,7 +53,7 @@ public class CrossLevelConsistencyTest extends LightJavaCodeInsightFixtureTestCa
     // these count every file of a module or project, including those of a resource root, which belong to no package
     private static final Set<String> COUNT_RESOURCE_ROOT_FILES = Set.of("lines-of-code-aggregate",
             "source-lines-of-code-aggregate", "comment-lines-of-code", "comment-ratio", "true-comment-ratio");
-    private static final int EXPECTED_CONCEPTS = 48;
+    private static final int EXPECTED_CONCEPTS = 51;
     private static final LightProjectDescriptor TWO_MODULES = new ExtraModulesDescriptor(LIB);
 
     private final Map<String, Set<String>> packagesByModule = new HashMap<>();
@@ -187,6 +187,30 @@ public class CrossLevelConsistencyTest extends LightJavaCodeInsightFixtureTestCa
                 suspend fun load(s: KSource) = s.read()
                 fun KNode.depth() = 0
                 """);
+        // the coroutine risks: minimal stubs of kotlinx.coroutines and a use of each (the fixture has no standard
+        // library, so no lambda ends in an async)
+        add(app, src, "kotlinx/coroutines/Coroutines.kt", """
+                package kotlinx.coroutines
+                interface Job
+                interface Deferred<out T> : Job
+                interface CoroutineScope
+                object GlobalScope : CoroutineScope
+                fun CoroutineScope.launch(block: CoroutineScope.() -> Unit): Job = TODO()
+                fun <T> CoroutineScope.async(block: CoroutineScope.() -> T): Deferred<T> = TODO()
+                fun <T> runBlocking(block: CoroutineScope.() -> T): T = TODO()
+                """);
+        add(app, src, "com/acme/core/Jobs.kt", """
+                package com.acme.core
+                import kotlinx.coroutines.*
+                class Jobs(val scope: CoroutineScope) {
+                    fun start() {
+                        GlobalScope.launch { }
+                        scope.async { 1 }
+                        runBlocking { }
+                    }
+                }
+                fun sync() = runBlocking { 2 }
+                """);
         add(app, src, "com/acme/core/internal/Cache.java", """
                 package com.acme.core.internal;
                 class Cache { static class Entry { int key; } }
@@ -210,6 +234,11 @@ public class CrossLevelConsistencyTest extends LightJavaCodeInsightFixtureTestCa
                     static void assertEquals(int a, int b) { }
                     static void assertTrue(boolean b) { }
                 }
+                """);
+        add(app, appTests, "com/acme/core/JobsTest.kt", """
+                package com.acme.core
+                import kotlinx.coroutines.runBlocking
+                class JobsTest { fun waits() = runBlocking { 1 } }
                 """);
         add(app, appTests, "com/acme/it/FlowTest.java", """
                 package com.acme.it;

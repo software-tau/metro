@@ -16,7 +16,8 @@
                 modules and the project: the sources for the JVM by default, and, if chosen in the settings, the
                 <code>.kts</code> scripts and the other platforms of a multiplatform project. The <b>Kotlin idioms</b>
                 profile counts <code>!!</code>, <code>?.</code>, <code>?:</code>, scope functions, lambdas,
-                <code>suspend</code> functions and extensions.</li>
+                <code>suspend</code> functions, extensions and risky uses of coroutines (<code>GlobalScope</code>,
+                <code>runBlocking</code>, <code>async</code> without <code>await</code>).</li>
             <li>Measure only the files changed since a branch or a commit, plus the uncommitted changes (projects that
                 use Git), and Repeat Last Calculation to measure again without the dialog.</li>
             <li>A Summary tab with the hot spots: the elements that go beyond a threshold, worst first.</li>

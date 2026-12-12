@@ -2,6 +2,7 @@ package stau.metro.metrics.kotlin;
 
 import com.intellij.psi.PsiFile;
 import stau.metro.core.Metric;
+import stau.metro.core.MetricLevel;
 import stau.metro.core.MetricProvider;
 import stau.metro.core.PrebuiltMetricProfile;
 import stau.metro.metrics.DefaultMetricProvider;
@@ -300,7 +301,10 @@ public class KotlinIdiomsTest extends MetricTestCase {
         final List<PsiFile> java = List.of(myFixture.addFileToProject("p/J.java",
                 "package p; class J { String s; int m() { return s != null ? s.length() : 0; } }"));
         for (final Metric metric : KotlinMetrics.IDIOMS) {
-            if (metric != KotlinMetrics.CLASS_EXTENSIONS_RECEIVED) {
+            if (metric.getLevel() == MetricLevel.PROJECT) {
+                // the project has its row whatever its files
+                assertEquals(metric.getId(), Map.of("project", 0.0), calculate(metric, java));
+            } else if (metric != KotlinMetrics.CLASS_EXTENSIONS_RECEIVED) {
                 assertEquals(metric.getId(), Map.of(), calculate(metric, java));
             }
         }

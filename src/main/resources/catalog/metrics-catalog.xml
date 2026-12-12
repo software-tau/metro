@@ -239,6 +239,14 @@
   </concept>
 
   <!-- COMPLEXITY -->
+  <concept id="async-without-await" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+    <metric id="method.async-without-await" warn="0"/>
+    <metric id="class.async-without-await" warn="0"/>
+    <metric id="package.async-without-await"/>
+    <metric id="module.async-without-await"/>
+    <metric id="project.async-without-await"/>
+    <ref title="Kotlin — Composing suspending functions" url="https://kotlinlang.org/docs/composing-suspending-functions.html"/>
+  </concept>
   <concept id="average-cognitive-complexity" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
     <metric id="package.cognitive-avg"/>
     <metric id="module.cognitive-avg"/>
@@ -296,6 +304,15 @@
   <concept id="essential-cyclomatic-complexity" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
     <metric id="method.ev"/>
     <ref title="Wikipedia — Essential complexity" url="https://en.wikipedia.org/wiki/Cyclomatic_complexity#Essential_complexity"/>
+  </concept>
+  <concept id="global-scope-uses" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+    <metric id="method.global-scope-uses" warn="0"/>
+    <metric id="class.global-scope-uses" warn="0"/>
+    <metric id="package.global-scope-uses"/>
+    <metric id="module.global-scope-uses"/>
+    <metric id="project.global-scope-uses"/>
+    <ref title="kotlinx.coroutines — GlobalScope" url="https://kotlinlang.org/api/kotlinx.coroutines/kotlinx-coroutines-core/kotlinx.coroutines/-global-scope/"/>
+    <ref title="detekt — GlobalCoroutineUsage" url="https://detekt.dev/docs/rules/coroutines/#globalcoroutineusage"/>
   </concept>
   <concept id="halstead-bugs" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
     <metric id="method.halstead-bugs"/>
@@ -420,6 +437,14 @@
   </concept>
   <concept id="qcp-reliability" aspect="COMPLEXITY" direction="NEUTRAL">
     <metric id="method.qcp-reliability"/>
+  </concept>
+  <concept id="run-blocking-calls" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+    <metric id="method.run-blocking-calls" warn="0"/>
+    <metric id="class.run-blocking-calls" warn="0"/>
+    <metric id="package.run-blocking-calls"/>
+    <metric id="module.run-blocking-calls"/>
+    <metric id="project.run-blocking-calls"/>
+    <ref title="kotlinx.coroutines — runBlocking" url="https://kotlinlang.org/api/kotlinx.coroutines/kotlinx-coroutines-core/kotlinx.coroutines/run-blocking.html"/>
   </concept>
   <concept id="safe-calls" aspect="COMPLEXITY" direction="NEUTRAL">
     <metric id="method.safe-calls"/>

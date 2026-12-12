@@ -2476,6 +2476,7 @@ Project	project.abstract-classes	project	1.0	1.0
 Project	project.ahf	project	55.0	130.0
 Project	project.aif	project	0.0	12.0
 Project	project.annotation-interfaces	project	2.0	1.0
+Project	project.async-without-await	project	0.0	1.0
 Project	project.cc-avg	project	35.0	27.0
 Project	project.cc-total	project	35.0	1.0
 Project	project.cf	project	3.0	182.0
@@ -2488,6 +2489,7 @@ Project	project.comment-ratio	project	26.0	162.0
 Project	project.concrete-classes	project	15.0	1.0
 Project	project.enum-classes	project	2.0	1.0
 Project	project.files	project	11.0	1.0
+Project	project.global-scope-uses	project	0.0	1.0
 Project	project.html-files	project	0.0	1.0
 Project	project.html-lines	project	0.0	1.0
 Project	project.interfaces	project	5.0	1.0
@@ -2514,6 +2516,7 @@ Project	project.packages	project	2.0	1.0
 Project	project.pf	project	6.0	7.0
 Project	project.product-classes	project	23.0	1.0
 Project	project.root-classes	project	17.0	1.0
+Project	project.run-blocking-calls	project	0.0	1.0
 Project	project.test-assertions	project	1.0	1.0
 Project	project.test-cases	project	1.0	1.0
 Project	project.test-classes	project	0.0	1.0

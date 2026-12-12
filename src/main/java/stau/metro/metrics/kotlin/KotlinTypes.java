@@ -3,6 +3,7 @@ package stau.metro.metrics.kotlin;
 import com.intellij.openapi.diagnostic.Logger;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.kotlin.analysis.api.session.AnalyzeKt;
+import org.jetbrains.kotlin.psi.KtFunctionLiteral;
 import org.jetbrains.kotlin.psi.KtNamedFunction;
 import org.jetbrains.kotlin.psi.KtWhenExpression;
 
@@ -31,6 +32,13 @@ final class KotlinTypes {
     /// when the type cannot be inferred (an error type is not `Unit`).
     static boolean returnsUnit(@NotNull KtNamedFunction function) {
         return AnalyzeKt.analyze(function, session -> session.isUnitType(session.getReturnType(function)));
+    }
+
+    /// Whether the inferred return type of the lambda is `Unit`, as for a lambda passed where a function that returns
+    /// `Unit` is expected (`forEach { }`, `launch { }`), whose last expression then gives nobody its value; `false`
+    /// when the type cannot be inferred.
+    static boolean returnsUnit(@NotNull KtFunctionLiteral lambda) {
+        return AnalyzeKt.analyze(lambda, session -> session.isUnitType(session.getReturnType(lambda)));
     }
 
     /// Whether the entries of the `when` cover every value of its subject, as the compiler sees it: a `when` over an

@@ -34,7 +34,8 @@ The user help, in English and Spanish, is at [metro.stau.me](https://metro.stau.
   LAA, FDP, NOAV, CINT and CDISP among them), with the rules that combine their thresholds in its help.
 - Metrics of Kotlin idioms, in the **Kotlin idioms** profile while the Kotlin plugin is enabled: `!!`, `?.` and `?:`
   per method and class, the density of `!!`, nested scope functions, lambdas and their nesting, `suspend` functions
-  and extension functions.
+  and extension functions, and the risky uses of coroutines: `GlobalScope`, `runBlocking` in production code and
+  `async` without `await`.
 - **Only files changed since** in the scope dialog limits the scope to the files changed since a branch or a commit
   (the main branch by default), plus the changes not yet committed, to review what you are changing before opening a
   pull request. It appears when the project uses Git and the Git plugin is enabled. The package, module and project

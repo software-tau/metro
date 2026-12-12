@@ -20,7 +20,16 @@ public class GoldenNonZeroTest extends TestCase {
     private static final Set<String> EXCEPTIONS = Set.of(
             // a scope function counts only when it resolves to the standard library (kotlin.let...), which the light
             // fixture does not attach; KotlinIdiomsTest attaches it and covers the metric
-            "Method method.scope-function-depth");
+            "Method method.scope-function-depth",
+            // the coroutine risks count only calls that resolve to kotlinx.coroutines, which the fixture does not
+            // attach; KotlinCoroutinesTest attaches stubs of it and covers the metrics
+            "Method method.global-scope-uses", "Class class.global-scope-uses", "Package package.global-scope-uses",
+            "Module module.global-scope-uses", "Project project.global-scope-uses",
+            "Method method.run-blocking-calls", "Class class.run-blocking-calls", "Package package.run-blocking-calls",
+            "Module module.run-blocking-calls", "Project project.run-blocking-calls",
+            "Method method.async-without-await", "Class class.async-without-await",
+            "Package package.async-without-await", "Module module.async-without-await",
+            "Project project.async-without-await");
 
     public void testEveryMetricHasANonZeroRow() throws IOException {
         final Map<String, Boolean> nonZero = new TreeMap<>();

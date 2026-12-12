@@ -126,14 +126,74 @@ public final class KotlinMetrics {
                     m -> new ExtensionsReceivedCalculator(ClassTraits::isMeasuredInterface))
                     .requiring(KotlinExtensionReceivers.INPUT);
 
-    /// The Kotlin idiom metrics, the prebuilt profile `kotlin-idioms`.
-    public static final List<MetricDefinition> IDIOMS = List.of(
-            METHOD_NOT_NULL_ASSERTIONS, CLASS_NOT_NULL_ASSERTIONS, METHOD_NOT_NULL_ASSERTION_DENSITY,
-            CLASS_NOT_NULL_ASSERTION_DENSITY, METHOD_SAFE_CALLS, CLASS_SAFE_CALLS, METHOD_ELVIS_OPERATORS,
-            CLASS_ELVIS_OPERATORS, METHOD_SCOPE_FUNCTION_DEPTH, METHOD_LAMBDAS, METHOD_LAMBDA_DEPTH,
-            CLASS_SUSPEND_FUNCTIONS, INTERFACE_SUSPEND_FUNCTIONS, PACKAGE_SUSPEND_FUNCTIONS, MODULE_SUSPEND_FUNCTIONS,
-            PACKAGE_EXTENSION_FUNCTIONS, MODULE_EXTENSION_FUNCTIONS, CLASS_EXTENSIONS_RECEIVED,
-            INTERFACE_EXTENSIONS_RECEIVED);
+    // ---- Kotlin coroutine risks ([KotlinCoroutines]): Java code gives them no value
+
+    public static final MetricDefinition METHOD_GLOBAL_SCOPE_USES =
+            define("method.global-scope-uses", MetricLevel.METHOD, SUM, m -> new KotlinOnlyMethodMeasure());
+
+    public static final MetricDefinition CLASS_GLOBAL_SCOPE_USES =
+            define("class.global-scope-uses", MetricLevel.CLASS, SUM, m -> new KotlinOnlyClassMeasure());
+
+    public static final MetricDefinition PACKAGE_GLOBAL_SCOPE_USES =
+            define("package.global-scope-uses", MetricLevel.PACKAGE, SUM, KotlinOnlyRowCount::new);
+
+    public static final MetricDefinition MODULE_GLOBAL_SCOPE_USES =
+            define("module.global-scope-uses", MetricLevel.MODULE, SUM, KotlinOnlyRowCount::new);
+
+    public static final MetricDefinition PROJECT_GLOBAL_SCOPE_USES =
+            define("project.global-scope-uses", MetricLevel.PROJECT, SUM, KotlinOnlyRowCount::new);
+
+    public static final MetricDefinition METHOD_RUN_BLOCKING_CALLS =
+            define("method.run-blocking-calls", MetricLevel.METHOD, SUM, m -> new KotlinOnlyMethodMeasure());
+
+    public static final MetricDefinition CLASS_RUN_BLOCKING_CALLS =
+            define("class.run-blocking-calls", MetricLevel.CLASS, SUM, m -> new KotlinOnlyClassMeasure());
+
+    public static final MetricDefinition PACKAGE_RUN_BLOCKING_CALLS =
+            define("package.run-blocking-calls", MetricLevel.PACKAGE, SUM, KotlinOnlyRowCount::new);
+
+    public static final MetricDefinition MODULE_RUN_BLOCKING_CALLS =
+            define("module.run-blocking-calls", MetricLevel.MODULE, SUM, KotlinOnlyRowCount::new);
+
+    public static final MetricDefinition PROJECT_RUN_BLOCKING_CALLS =
+            define("project.run-blocking-calls", MetricLevel.PROJECT, SUM, KotlinOnlyRowCount::new);
+
+    public static final MetricDefinition METHOD_ASYNC_WITHOUT_AWAIT =
+            define("method.async-without-await", MetricLevel.METHOD, SUM, m -> new KotlinOnlyMethodMeasure());
+
+    public static final MetricDefinition CLASS_ASYNC_WITHOUT_AWAIT =
+            define("class.async-without-await", MetricLevel.CLASS, SUM, m -> new KotlinOnlyClassMeasure());
+
+    public static final MetricDefinition PACKAGE_ASYNC_WITHOUT_AWAIT =
+            define("package.async-without-await", MetricLevel.PACKAGE, SUM, KotlinOnlyRowCount::new);
+
+    public static final MetricDefinition MODULE_ASYNC_WITHOUT_AWAIT =
+            define("module.async-without-await", MetricLevel.MODULE, SUM, KotlinOnlyRowCount::new);
+
+    public static final MetricDefinition PROJECT_ASYNC_WITHOUT_AWAIT =
+            define("project.async-without-await", MetricLevel.PROJECT, SUM, KotlinOnlyRowCount::new);
+
+    /// The Kotlin coroutine risks, part of the Kotlin idioms.
+    public static final List<MetricDefinition> COROUTINE_RISKS = List.of(
+            METHOD_GLOBAL_SCOPE_USES, CLASS_GLOBAL_SCOPE_USES, PACKAGE_GLOBAL_SCOPE_USES, MODULE_GLOBAL_SCOPE_USES,
+            PROJECT_GLOBAL_SCOPE_USES, METHOD_RUN_BLOCKING_CALLS, CLASS_RUN_BLOCKING_CALLS, PACKAGE_RUN_BLOCKING_CALLS,
+            MODULE_RUN_BLOCKING_CALLS, PROJECT_RUN_BLOCKING_CALLS, METHOD_ASYNC_WITHOUT_AWAIT, CLASS_ASYNC_WITHOUT_AWAIT,
+            PACKAGE_ASYNC_WITHOUT_AWAIT, MODULE_ASYNC_WITHOUT_AWAIT, PROJECT_ASYNC_WITHOUT_AWAIT);
+
+    /// The Kotlin idiom metrics, the prebuilt profile `kotlin-idioms`, the coroutine risks included.
+    public static final List<MetricDefinition> IDIOMS = idioms();
+
+    private static List<MetricDefinition> idioms() {
+        final List<MetricDefinition> idioms = new ArrayList<>(List.of(
+                METHOD_NOT_NULL_ASSERTIONS, CLASS_NOT_NULL_ASSERTIONS, METHOD_NOT_NULL_ASSERTION_DENSITY,
+                CLASS_NOT_NULL_ASSERTION_DENSITY, METHOD_SAFE_CALLS, CLASS_SAFE_CALLS, METHOD_ELVIS_OPERATORS,
+                CLASS_ELVIS_OPERATORS, METHOD_SCOPE_FUNCTION_DEPTH, METHOD_LAMBDAS, METHOD_LAMBDA_DEPTH,
+                CLASS_SUSPEND_FUNCTIONS, INTERFACE_SUSPEND_FUNCTIONS, PACKAGE_SUSPEND_FUNCTIONS,
+                MODULE_SUSPEND_FUNCTIONS, PACKAGE_EXTENSION_FUNCTIONS, MODULE_EXTENSION_FUNCTIONS,
+                CLASS_EXTENSIONS_RECEIVED, INTERFACE_EXTENSIONS_RECEIVED));
+        idioms.addAll(COROUTINE_RISKS);
+        return List.copyOf(idioms);
+    }
 
     public static final List<MetricDefinition> ALL = all();
 

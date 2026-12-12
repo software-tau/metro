@@ -1,0 +1,401 @@
+package stau.metro.metrics.kotlin;
+
+import com.intellij.openapi.application.PathManager;
+import com.intellij.psi.PsiFile;
+import com.intellij.testFramework.PsiTestUtil;
+import kotlinx.coroutines.GlobalScope;
+import stau.metro.core.Metric;
+import stau.metro.core.MetricLevel;
+import stau.metro.core.PrebuiltMetricProfile;
+import stau.metro.testutil.MetricTestCase;
+
+import java.io.File;
+import java.util.List;
+import java.util.Map;
+
+/// The Kotlin coroutine risk metrics ([KotlinCoroutines]), by the definitions of the plan
+/// (`docs/plans/2026-12-12-kotlin-coroutine-metrics.md`), with minimal stubs of `kotlinx.coroutines` declared under
+/// the real package names, as the tests of Kotest and Spek do, and one test with the compiled library that the IDE
+/// runs on. Every run is off the EDT ([KotlinFixtures#inBackground]), since the lambdas that end in `async` ask the
+/// Analysis API.
+public class KotlinCoroutinesTest extends MetricTestCase {
+
+    private int files;
+
+    private void addCoroutines() {
+        KotlinFixtures.addStdlib(getModule(), getTestRootDisposable());
+        myFixture.addFileToProject("lib/kotlinx/coroutines/Coroutines.kt", """
+                package kotlinx.coroutines
+                interface Job { fun cancel() {}; suspend fun join() {} }
+                interface Deferred<out T> : Job { suspend fun await(): T }
+                interface CoroutineScope
+                object GlobalScope : CoroutineScope
+                fun CoroutineScope.launch(block: suspend CoroutineScope.() -> Unit): Job = TODO()
+                fun <T> CoroutineScope.async(block: suspend CoroutineScope.() -> T): Deferred<T> = TODO()
+                fun <T> runBlocking(block: suspend CoroutineScope.() -> T): T = TODO()
+                suspend fun <T> awaitAll(vararg deferreds: Deferred<T>): List<T> = TODO()
+                suspend fun <T> Collection<Deferred<T>>.awaitAll(): List<T> = TODO()
+                """);
+        myFixture.addFileToProject("lib/kotlinx/coroutines/channels/Channels.kt", """
+                package kotlinx.coroutines.channels
+                import kotlinx.coroutines.CoroutineScope
+                interface ReceiveChannel<out E>
+                interface ProducerScope<in E> : CoroutineScope
+                fun <E> CoroutineScope.produce(block: suspend ProducerScope<E>.() -> Unit): ReceiveChannel<E> = TODO()
+                """);
+    }
+
+    // the code goes in a file K.kt of package p, in a directory of its own for each call, after the imports of the
+    // library
+    private PsiFile kotlin(String code) {
+        return myFixture.addFileToProject("d" + (++files) + "/p/K.kt", """
+                package p
+                import kotlinx.coroutines.*
+                import kotlinx.coroutines.channels.produce
+                """ + code + "\n");
+    }
+
+    private Map<String, Double> values(Metric metric, List<PsiFile> files) {
+        return KotlinFixtures.inBackground(() -> calculate(metric, files));
+    }
+
+    private Map<String, Double> values(Metric metric, String code) {
+        return values(metric, List.of(kotlin(code)));
+    }
+
+    // ---- GlobalScope ----
+
+    private static final String GLOBAL_SCOPE = """
+            class Own : CoroutineScope
+            fun starts(own: Own) {
+                GlobalScope.launch { }
+                kotlinx.coroutines.GlobalScope.launch { }
+                GlobalScope.produce<Int> { }
+                own.launch { }
+                with(GlobalScope) { launch { } }
+            }
+            suspend fun computes(): Int = GlobalScope.async { 1 }.await()""";
+
+    public void testTheCallsOnGlobalScope() {
+        addCoroutines();
+        // the explicit receivers count; a scope of the project and an implicit receiver do not
+        assertEquals(Map.of("p.KKt.starts(Own)", 3.0, "p.KKt.computes()", 1.0),
+                values(KotlinMetrics.METHOD_GLOBAL_SCOPE_USES, GLOBAL_SCOPE));
+    }
+
+    public void testAnImportAliasOfGlobalScopeCounts() {
+        addCoroutines();
+        // the alias hides the name GlobalScope in the file
+        final PsiFile file = myFixture.addFileToProject("q/A.kt", """
+                package q
+                import kotlinx.coroutines.launch
+                import kotlinx.coroutines.GlobalScope as Global
+                fun f() { Global.launch { } }""");
+        assertEquals(Map.of("q.AKt.f()", 1.0), values(KotlinMetrics.METHOD_GLOBAL_SCOPE_USES, List.of(file)));
+    }
+
+    public void testAFunctionOfTheProjectNamedLaunchDoesNotCount() {
+        addCoroutines();
+        assertEquals(Map.of("p.KKt.CoroutineScope.launch(() -> Unit)", 0.0, "p.KKt.f()", 0.0),
+                values(KotlinMetrics.METHOD_GLOBAL_SCOPE_USES, """
+                        fun CoroutineScope.launch(block: () -> Unit) {}
+                        fun f() { GlobalScope.launch { } }"""));
+    }
+
+    public void testWithoutTheLibraryEveryValueIsZero() {
+        KotlinFixtures.addStdlib(getModule(), getTestRootDisposable());
+        final String code = """
+                fun f() {
+                    GlobalScope.launch { }
+                    runBlocking { }
+                    GlobalScope.async { 1 }
+                }""";
+        final List<PsiFile> file = List.of(kotlin(code));
+        assertEquals(Map.of("p.KKt.f()", 0.0), values(KotlinMetrics.METHOD_GLOBAL_SCOPE_USES, file));
+        assertEquals(Map.of("p.KKt.f()", 0.0), values(KotlinMetrics.METHOD_RUN_BLOCKING_CALLS, file));
+        assertEquals(Map.of("p.KKt.f()", 0.0), values(KotlinMetrics.METHOD_ASYNC_WITHOUT_AWAIT, file));
+        assertEquals(Map.of("p.KKt", 0.0), values(KotlinMetrics.CLASS_GLOBAL_SCOPE_USES, file));
+        assertEquals(Map.of("p", 0.0), values(KotlinMetrics.PACKAGE_RUN_BLOCKING_CALLS, file));
+        assertEquals(Map.of("project", 0.0), values(KotlinMetrics.PROJECT_ASYNC_WITHOUT_AWAIT, file));
+    }
+
+    public void testTheCompiledLibraryOfThePlatform() {
+        // the jar of kotlinx.coroutines that the IDE itself runs on, whose declarations are compiled, not sources
+        KotlinFixtures.addStdlib(getModule(), getTestRootDisposable());
+        final File jar = new File(PathManager.getJarPathForClass(GlobalScope.class));
+        PsiTestUtil.addLibrary(getTestRootDisposable(), getModule(), "kotlinx-coroutines",
+                jar.getParent(), jar.getName());
+        final List<PsiFile> file = List.of(kotlin("""
+                @OptIn(DelicateCoroutinesApi::class)
+                fun f(scope: CoroutineScope) {
+                    GlobalScope.launch { }
+                    scope.async { 1 }
+                    runBlocking { }
+                }
+                suspend fun g(scope: CoroutineScope) = scope.async { 1 }.await()
+                suspend fun h(scope: CoroutineScope): Int {
+                    val d = scope.async { 1 }
+                    return d.await()
+                }
+                fun k(scope: CoroutineScope) {
+                    val d = scope.async { 1 }
+                    d.cancel()
+                }"""));
+        assertEquals(1.0, values(KotlinMetrics.METHOD_GLOBAL_SCOPE_USES, file).get("p.KKt.f(CoroutineScope)"));
+        assertEquals(1.0, values(KotlinMetrics.METHOD_RUN_BLOCKING_CALLS, file).get("p.KKt.f(CoroutineScope)"));
+        assertEquals(Map.of("p.KKt.f(CoroutineScope)", 1.0, "p.KKt.g(CoroutineScope)", 0.0,
+                        "p.KKt.h(CoroutineScope)", 0.0, "p.KKt.k(CoroutineScope)", 1.0),
+                values(KotlinMetrics.METHOD_ASYNC_WITHOUT_AWAIT, file));
+    }
+
+    // ---- runBlocking ----
+
+    public void testRunBlockingOutsideATopLevelMainCounts() {
+        addCoroutines();
+        assertEquals(Map.of("p.KKt.main()", 0.0, "p.KKt.work()", 1.0, "p.App.main(Array<String>)", 1.0,
+                        "p.Starter.<init>()", 1.0),
+                values(KotlinMetrics.METHOD_RUN_BLOCKING_CALLS, """
+                        fun main() {
+                            runBlocking { }
+                            fun local() = runBlocking { }
+                            listOf(1).forEach { runBlocking { } }
+                        }
+                        fun work() = runBlocking { 1 }
+                        object App { @JvmStatic fun main(args: Array<String>) { runBlocking { } } }
+                        class Starter { val start = runBlocking { 0 } }"""));
+    }
+
+    public void testEveryTopLevelMainIsExempt() {
+        addCoroutines();
+        assertEquals(Map.of("p.KKt.main(Array<String>)", 0.0, "p.KKt.main(Int)", 1.0),
+                values(KotlinMetrics.METHOD_RUN_BLOCKING_CALLS, """
+                        suspend fun main(args: Array<String>) { runBlocking { } }
+                        fun main(x: Int) { runBlocking { } }"""));
+        assertEquals(Map.of("p.KKt.main(vararg String)", 0.0), values(KotlinMetrics.METHOD_RUN_BLOCKING_CALLS,
+                "fun main(vararg args: String) { runBlocking { } }"));
+    }
+
+    public void testRunBlockingInATestDoesNotCount() {
+        addCoroutines();
+        underTestRoot(() -> {
+            final PsiFile test = myFixture.addFileToProject("tests/p/WorkTest.kt", """
+                    package p
+                    import kotlinx.coroutines.runBlocking
+                    class WorkTest { fun works() = runBlocking { 1 } }""");
+            assertEquals(Map.of("p.WorkTest.works()", 0.0),
+                    values(KotlinMetrics.METHOD_RUN_BLOCKING_CALLS, List.of(test)));
+            assertEquals(Map.of("p", 0.0), values(KotlinMetrics.PACKAGE_RUN_BLOCKING_CALLS, List.of(test)));
+        });
+    }
+
+    public void testAFunctionOfTheProjectNamedRunBlockingDoesNotCount() {
+        addCoroutines();
+        final PsiFile file = myFixture.addFileToProject("q/R.kt", """
+                package q
+                fun <T> runBlocking(block: () -> T): T = block()
+                fun f() = runBlocking { 1 }""");
+        assertEquals(0.0, values(KotlinMetrics.METHOD_RUN_BLOCKING_CALLS, List.of(file)).get("q.RKt.f()"));
+    }
+
+    // ---- async without await ----
+
+    public void testAsyncWhoseDeferredIsAwaitedOrHandedOnDoesNotCount() {
+        addCoroutines();
+        assertEquals(Map.of("p.KKt.awaited(CoroutineScope)", 0.0, "p.KKt.returned(CoroutineScope)", 0.0,
+                        "p.KKt.consume(Deferred<Int>)", 0.0, "p.KKt.passed(CoroutineScope)", 0.0,
+                        "p.KKt.mapped(CoroutineScope)", 0.0, "p.H.<init>(CoroutineScope)", 0.0,
+                        "p.KKt.scoped(CoroutineScope, MutableList<Deferred<Int>>)", 0.0),
+                values(KotlinMetrics.METHOD_ASYNC_WITHOUT_AWAIT, """
+                        suspend fun awaited(scope: CoroutineScope): Int {
+                            val a = scope.async { 1 }
+                            val b = scope.async { 2 }
+                            val c = scope.async { 3 }
+                            var d: Deferred<Int>
+                            d = scope.async { 4 }
+                            val e = scope.async { 5 }
+                            val all = awaitAll(b).size + listOf(c).awaitAll().size + e.let { it.await() }
+                            return a.await() + scope.async { 6 }.await() + all + d.await()
+                        }
+                        fun returned(scope: CoroutineScope) = scope.async { 1 }
+                        fun consume(d: Deferred<Int>) {}
+                        fun passed(scope: CoroutineScope) {
+                            consume(scope.async { 1 })
+                            val kept = scope.async { 2 }
+                            consume(kept)
+                        }
+                        fun mapped(scope: CoroutineScope) = listOf(1).map { scope.async { it } }
+                        class H(scope: CoroutineScope) { val p = scope.async { 1 } }
+                        fun scoped(scope: CoroutineScope, jobs: MutableList<Deferred<Int>>) {
+                            val also = scope.async { 1 }
+                            also.also { jobs.add(it) }
+                            val let = scope.async { 2 }
+                            let.let { jobs.add(it) }
+                        }"""));
+    }
+
+    public void testAsyncWhoseDeferredIsDiscardedOrNeverAwaitedCounts() {
+        addCoroutines();
+        assertEquals(Map.of("p.KKt.discarded(CoroutineScope)", 6.0, "p.KKt.kept(CoroutineScope)", 5.0,
+                        "p.KKt.consume(Int)", 0.0, "p.KKt.files()", 0.0, "p.Holder.<init>()", 0.0),
+                values(KotlinMetrics.METHOD_ASYNC_WITHOUT_AWAIT, """
+                        fun discarded(scope: CoroutineScope) {
+                            scope.async { 1 }
+                            listOf(1).forEach { scope.async { it } }
+                            scope.launch { async { 2 } }
+                            for (i in 1..2) scope.async { i }
+                            while (files() > 0) { scope.async { 3 } }
+                            scope.async { 4 }
+                        }
+                        suspend fun kept(scope: CoroutineScope) {
+                            val unused = scope.async { 1 }
+                            val cancelled = scope.async { 2 }
+                            cancelled.cancel()
+                            val joined = scope.async { 6 }
+                            joined.join()
+                            val shadowed = scope.async { 3 }
+                            listOf(4).forEach { shadowed -> consume(shadowed) }
+                            val member = scope.async { 5 }
+                            consume(Holder().member)
+                        }
+                        class Holder { val member = 0 }
+                        fun consume(x: Int) {}
+                        fun files() = 0"""));
+    }
+
+    public void testTheLastValueOfABranchIsDiscardedWhenItsExpressionIs() {
+        addCoroutines();
+        assertEquals(Map.of("p.KKt.branches(CoroutineScope, Boolean, Int)", 5.0),
+                values(KotlinMetrics.METHOD_ASYNC_WITHOUT_AWAIT, """
+                        fun branches(scope: CoroutineScope, dirty: Boolean, n: Int) {
+                            if (dirty) scope.async { 1 }
+                            when (n) {
+                                1 -> scope.async { 2 }
+                                else -> {}
+                            }
+                            try { scope.async { 3 } } catch (e: Exception) { scope.async { 4 } }
+                            try { } finally { scope.async { 5 } }
+                            val x = if (dirty) scope.async { 6 } else null
+                            val y = when (n) { 1 -> { scope.async { 7 } } else -> null }
+                        }"""));
+    }
+
+    public void testTheAliasesOfImportedFunctionsAreFollowed() {
+        addCoroutines();
+        final List<PsiFile> file = List.of(myFixture.addFileToProject("q/A.kt", """
+                package q
+                import kotlinx.coroutines.CoroutineScope
+                import kotlinx.coroutines.GlobalScope
+                import kotlinx.coroutines.async as go
+                import kotlinx.coroutines.launch as start
+                import kotlinx.coroutines.runBlocking as block
+                fun f(scope: CoroutineScope) {
+                    GlobalScope.start { }
+                    scope.go { 1 }
+                    block { }
+                }"""));
+        assertEquals(Map.of("q.AKt.f(CoroutineScope)", 1.0), values(KotlinMetrics.METHOD_GLOBAL_SCOPE_USES, file));
+        assertEquals(Map.of("q.AKt.f(CoroutineScope)", 1.0), values(KotlinMetrics.METHOD_ASYNC_WITHOUT_AWAIT, file));
+        assertEquals(Map.of("q.AKt.f(CoroutineScope)", 1.0), values(KotlinMetrics.METHOD_RUN_BLOCKING_CALLS, file));
+    }
+
+    // The compiler itself overflows the stack on a deep expression of a function where anything is resolved
+    // (KotlinCohesionTest), so the deep expression has no candidate and the walks go through it, while the 2000
+    // references to the variable are the arguments of one call, each looked up in the tree
+    public void testAHugeExpressionAndThousandsOfReferencesDoNotOverflowTheStack() {
+        addCoroutines();
+        final String states = "d.isActive" + ", d.isActive".repeat(1_999);
+        final List<PsiFile> file = List.of(kotlin("fun huge(a: Boolean) = a" + " || a".repeat(1_999) + "\n"
+                + "fun count(vararg states: Boolean) = states.size\n"
+                + "fun never(scope: CoroutineScope): Int {\n"
+                + "    val d = scope.async { 1 }\n    return count(" + states + ")\n}\n"
+                + "suspend fun last(scope: CoroutineScope): Int {\n"
+                + "    val d = scope.async { 1 }\n    return count(" + states + ") + d.await()\n}"));
+        // the first never awaits d, the second does after its 2000 states
+        assertEquals(Map.of("p.KKt.huge(Boolean)", 0.0, "p.KKt.count(vararg Boolean)", 0.0,
+                        "p.KKt.never(CoroutineScope)", 1.0, "p.KKt.last(CoroutineScope)", 0.0),
+                values(KotlinMetrics.METHOD_ASYNC_WITHOUT_AWAIT, file));
+    }
+
+    public void testAProjectFunctionNamedAsyncDoesNotCount() {
+        addCoroutines();
+        final PsiFile file = myFixture.addFileToProject("q/A.kt", """
+                package q
+                fun <T> async(block: () -> T): T = block()
+                fun f() { async { 1 } }""");
+        assertEquals(0.0, values(KotlinMetrics.METHOD_ASYNC_WITHOUT_AWAIT, List.of(file)).get("q.AKt.f()"));
+    }
+
+    // ---- the levels ----
+
+    private static final String LEVELS = """
+            class C {
+                val job = GlobalScope.launch { }
+                fun m() { GlobalScope.launch { } }
+                val o = object { fun x() { GlobalScope.launch { } } }
+                class N { fun n() { GlobalScope.launch { } } }
+                companion object { fun c() { GlobalScope.launch { } } }
+            }
+            interface I { fun i() { GlobalScope.launch { } } }
+            val top = GlobalScope.launch { }
+            fun f() { GlobalScope.launch { } }""";
+
+    public void testEachLevelCountsTheCallsOfItsCode() {
+        addCoroutines();
+        final List<PsiFile> file = List.of(kotlin(LEVELS));
+        final Map<String, Double> methods = values(KotlinMetrics.METHOD_GLOBAL_SCOPE_USES, file);
+        // the member of the object expression has a row of its own, which the <init> row leaves out
+        assertEquals(1.0, methods.get("p.C.<init>()"));
+        assertEquals(1.0, methods.get("p.C.m()"));
+        assertEquals(1.0, methods.get("p.C$1.x()"));
+        assertEquals(1.0, methods.get("p.KKt.f()"));
+        // the class leaves out its nested classes with a row, the interface has no value, the file class has the
+        // top-level code
+        assertEquals(Map.of("p.C", 3.0, "p.C.N", 1.0, "p.C.Companion", 1.0, "p.KKt", 2.0),
+                values(KotlinMetrics.CLASS_GLOBAL_SCOPE_USES, file));
+        // the package, the module and the project count every call of the file
+        assertEquals(Map.of("p", 8.0), values(KotlinMetrics.PACKAGE_GLOBAL_SCOPE_USES, file));
+        assertEquals(Map.of(getModule().getName(), 8.0), values(KotlinMetrics.MODULE_GLOBAL_SCOPE_USES, file));
+        assertEquals(Map.of("project", 8.0), values(KotlinMetrics.PROJECT_GLOBAL_SCOPE_USES, file));
+    }
+
+    public void testTheLevelsOfRunBlockingAndAsync() {
+        addCoroutines();
+        final List<PsiFile> file = List.of(kotlin("""
+                class W(val scope: CoroutineScope) {
+                    fun w() = runBlocking { 1 }
+                    fun v() { scope.async { 1 } }
+                }
+                fun main() { runBlocking { } }"""));
+        assertEquals(Map.of("p.W", 1.0, "p.KKt", 0.0), values(KotlinMetrics.CLASS_RUN_BLOCKING_CALLS, file));
+        assertEquals(Map.of("p.W", 1.0, "p.KKt", 0.0), values(KotlinMetrics.CLASS_ASYNC_WITHOUT_AWAIT, file));
+        assertEquals(Map.of("p", 1.0), values(KotlinMetrics.PACKAGE_RUN_BLOCKING_CALLS, file));
+        assertEquals(Map.of(getModule().getName(), 1.0), values(KotlinMetrics.MODULE_ASYNC_WITHOUT_AWAIT, file));
+    }
+
+    public void testAnAbstractFunctionHasNoValue() {
+        addCoroutines();
+        assertEquals(Map.of("p.A.b()", 0.0),
+                values(KotlinMetrics.METHOD_RUN_BLOCKING_CALLS, "abstract class A { abstract fun a(); fun b() {} }"));
+    }
+
+    // ---- Java and the profile ----
+
+    public void testJavaCodeHasNoValue() {
+        final List<PsiFile> java = List.of(myFixture.addFileToProject("p/J.java", "package p; class J { void m() {} }"));
+        for (final Metric metric : KotlinMetrics.COROUTINE_RISKS) {
+            final Map<String, Double> expected = metric.getLevel() == MetricLevel.PROJECT
+                    ? Map.of("project", 0.0) : Map.of();
+            assertEquals(metric.getId(), expected, values(metric, java));
+        }
+    }
+
+    public void testTheRisksAreInTheKotlinIdiomsProfile() {
+        final PrebuiltMetricProfile idioms = new KotlinMetricProvider().getPrebuiltProfiles().stream()
+                .filter(profile -> profile.getId().equals("kotlin-idioms"))
+                .findFirst()
+                .orElseThrow();
+        for (final Metric metric : KotlinMetrics.COROUTINE_RISKS) {
+            assertTrue(metric.getId(), idioms.getMetricIds().contains(metric.getId()));
+        }
+    }
+}

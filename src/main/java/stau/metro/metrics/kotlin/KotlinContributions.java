@@ -366,6 +366,12 @@ final class KotlinContributions {
                 KotlinMetrics.MODULE_SUSPEND_FUNCTIONS);
         register(KotlinIdioms.EXTENSION_FUNCTIONS, KotlinMetrics.PACKAGE_EXTENSION_FUNCTIONS,
                 KotlinMetrics.MODULE_EXTENSION_FUNCTIONS);
+        register(KotlinCoroutines.GLOBAL_SCOPE_USES, KotlinMetrics.PACKAGE_GLOBAL_SCOPE_USES,
+                KotlinMetrics.MODULE_GLOBAL_SCOPE_USES, KotlinMetrics.PROJECT_GLOBAL_SCOPE_USES);
+        register(KotlinCoroutines.RUN_BLOCKING_CALLS, KotlinMetrics.PACKAGE_RUN_BLOCKING_CALLS,
+                KotlinMetrics.MODULE_RUN_BLOCKING_CALLS, KotlinMetrics.PROJECT_RUN_BLOCKING_CALLS);
+        register(KotlinCoroutines.ASYNC_WITHOUT_AWAIT, KotlinMetrics.PACKAGE_ASYNC_WITHOUT_AWAIT,
+                KotlinMetrics.MODULE_ASYNC_WITHOUT_AWAIT, KotlinMetrics.PROJECT_ASYNC_WITHOUT_AWAIT);
         register(METHODS, PackageMetrics.NUM_METHODS, PackageMetrics.NUM_METHODS_RECURSIVE, ModuleMetrics.NUM_METHODS,
                 ProjectMetrics.NUM_METHODS);
     }

@@ -32,14 +32,14 @@ it is measured in. So every level counts the same calls over a different piece o
 
 The tree tells the candidates and only those are resolved (`KotlinTargets`), so a file without them costs one walk:
 
-- a call is a candidate only if its callee is a simple name `launch`, `async`, `produce` or `runBlocking`;
+- a call is a candidate only if its callee is a simple name `launch`, `async`, `produce` or `runBlocking`, or an
+  alias that an import directive of the file gives a function of one of those names
+  (`import kotlinx.coroutines.async as go`), read from the tree;
 - for `GlobalScope`, only the candidates `launch`, `async` and `produce` whose receiver is a name or a qualified
-  name (`a.b.GlobalScope`); then the callee and, if it is one of the three functions, the name of the receiver;
-- for `async`, the selector `await` of a reference to the local variable that holds the `Deferred` (below).
+  name (`a.b.GlobalScope`); then the callee and, if it is one of the three functions, the name of the receiver.
 
 A function is identified by its qualified name: a Kotlin declaration of the sources or of a decompiled library by
-`getFqName()`, or a method that Java sees (`BuildersKt.launch`) by its name and the package of its class (the class,
-for the member `kotlinx.coroutines.Deferred.await`). A function of the project or of another library with the same
+`getFqName()`, or a method that Java sees (`BuildersKt.launch`) by its name and the package of its class. A function of the project or of another library with the same
 short name does not count. Without `kotlinx.coroutines` among the libraries nothing resolves and every value is 0, not
 "no value".
 
@@ -49,21 +49,28 @@ The metric does not follow the `Deferred` into other functions. Starting from th
 qualified expression `scope.async { }` that ends with it, through parentheses), it counts the call only in two cases,
 where the function itself shows that nothing awaits it:
 
-1. **The value is discarded.** It is a statement of a block that is not the last one, or the last statement of the
-   block body of a function, accessor, secondary constructor, `init` block or loop body, which give that value to
-   nobody; or the last statement of a lambda whose return type is `Unit` (`items.forEach { async { } }`,
-   `launch { async { } }`), which the Analysis API tells (`KotlinTypes#returnsUnit`).
-2. **The value is kept in a local `val` or `var`** (its initializer) **that the function never awaits nor hands on.**
+1. **The value is kept in a local `val` or `var`** (its initializer) **that the function never awaits nor hands on.**
    The references to the variable are found in the tree, in the block that declares it (shadowing respected,
-   `KotlinExpressions.Constants#localDeclarationOf`), without resolving. A reference awaits it when it is the receiver
-   of a call `await()` that resolves to `kotlinx.coroutines.Deferred.await`; it hands it on when it is anything but a
-   receiver or the target of an assignment: returned, passed as an argument (`awaitAll(a, b)`,
-   `listOf(a, b).awaitAll()`, `results.add(a)`), assigned to something else, the value of a lambda. A reference that is
-   the receiver of anything but `await` (`d.cancel()`, `d.join()`, `d.isCompleted`) neither awaits nor hands it on.
+   `KotlinExpressions.Constants#localDeclarationOf`), without resolving; the lookup stops at a class, so a reference
+   inside a local or anonymous class is not seen (a rare false positive). A reference neither awaits nor hands the
+   `Deferred` on only when it is the target of an assignment or the receiver of a member of `Job` or `Deferred` that
+   leaves the result and the exception in it, by name: `cancel`, `join`, `start`, `cancelAndJoin`,
+   `invokeOnCompletion`, `isActive`, `isCompleted` and `isCancelled`. Any other use awaits it or hands it on, and
+   the metric does not follow it: `d.await()`, returned, passed as an argument (`awaitAll(a, b)`,
+   `listOf(a, b).awaitAll()`, `results.add(a)`), assigned to something else, the value of a lambda, or the receiver
+   of anything else (`d.let { it.await() }`, `d.also { jobs += it }`, `d.onAwait`, `d.asCompletableFuture()`).
+2. **Otherwise, the value is discarded.** It is a statement of a block that is not the last one; the last statement
+   of the block body of a function, accessor, secondary constructor, `init` block, loop or `finally`, which give that
+   value to nobody; the last statement of a lambda whose return type is `Unit` (`items.forEach { async { } }`,
+   `launch { async { } }`), which the Analysis API tells (`KotlinTypes#returnsUnit`); or the body of a loop without
+   braces. The last value of a branch of an `if` or a `when`, or of the block of a `try` or a `catch`, is discarded
+   when the value of that `if`, `when` or `try` is, by the same rules: `if (dirty) scope.async { }` as a statement
+   counts, `val x = if (c) scope.async { } else null` does not. The walk climbs from a branch to the expression that
+   holds it in a loop, without recursion.
 
 Every other `async` is not counted, because its value goes somewhere the metric does not follow: chained
 (`async { }.await()`), returned (`fun f() = async { }`), passed as an argument, stored in a property, the last value of
-a lambda that does not return `Unit` (`list.map { async { } }`) or of a branch of an `if`, `when` or `try`.
+a lambda that does not return `Unit` (`list.map { async { } }`), or of a branch of an expression whose value is used.
 The help says that the metric is local, so a `Deferred` handed to another function that never awaits it does not count.
 
 ### Left out
@@ -93,6 +100,9 @@ direction `HIGHER_IS_WORSE`, with a warning above 0 at the method and class leve
 error threshold) and no threshold for the package, module and project sums, which grow with the code. References: the
 Kotlin documentation of coroutines (`GlobalScope`, `runBlocking`, `async`). Help texts in English and Spanish.
 
+The names are GlobalScope uses (Usos de GlobalScope), Production runBlocking calls (Llamadas a runBlocking en
+producción) and Async without await (Async sin await).
+
 Ids follow those of the other Kotlin idioms (`method.not-null-assertions`, `class.suspend-functions`): no `kotlin.`
 segment, which no id of the plugin has.
 
@@ -108,14 +118,22 @@ segment, which no id of the plugin has.
 ## Tests
 
 `KotlinCoroutinesTest`, with minimal stubs of `kotlinx.coroutines` declared in the fixture under the real package
-names (as the Kotest and Spek tests do, MTR-102) plus the standard library:
+names (as the Kotest and Spek tests do, MTR-102) plus the standard library, and one test with the compiled jar of
+`kotlinx.coroutines` that the IDE runs on (`PathManager.getJarPathForClass(GlobalScope.class)`), whose declarations
+resolve as those of a library:
 
-- positives of each rule; `launch` on a scope of the project, and a project function named `launch` on
+- positives of each rule, function aliases of imports included; `launch` on a scope of the project, and a project function named `launch` on
   `GlobalScope`, do not count; `runBlocking` in a test source and in `main` does not count, in a `main` of a class it
   does; `async` awaited (chained, through a local, `awaitAll`), returned, passed on or mapped does not count;
 - the levels: method, `<init>`, class without its nested classes, file class, package, module and project;
+- an expression 2000 levels deep in a file with `async` calls, which the walks go through without overflowing the
+  stack, and a variable holding a `Deferred` named 2000 times in one call (the compiler itself overflows on a deep
+  expression of a function where anything is resolved, so the references are not nested);
 - without the library, 0; Java code, no value;
 - the profile.
 
 The golden fixture has no `kotlinx.coroutines`, so the new metrics are all 0 there and are exceptions of
-`GoldenNonZeroTest`, as the scope function depth is; the metadata reference and the documented thresholds gain them.
+`GoldenNonZeroTest`, as the scope function depth is; the golden values only gain lines. The metadata reference and
+the documented thresholds gain them. The fixture of `CrossLevelConsistencyTest` gains stubs of `kotlinx.coroutines`
+and a use of each risk (and a `runBlocking` in a test), so that the three new concepts with package, module and
+project levels are checked with values other than 0.
