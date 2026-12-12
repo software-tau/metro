@@ -12,6 +12,7 @@ import stau.metro.core.ClassMeasure;
 import stau.metro.core.Measurement;
 import stau.metro.core.RunContext;
 import stau.metro.metrics.psi.ClassTraits;
+import stau.metro.metrics.psi.CurrentFileCache;
 
 import java.util.HashMap;
 import java.util.List;
@@ -31,8 +32,15 @@ class AttributeCohesionClassCalculator implements ClassMeasure {
     @Override
     public void measure(@NotNull PsiClass aClass, @NotNull RunContext context, @NotNull Measurement out) {
         if (ClassTraits.isMeasuredClass(aClass)) {
-            metric.accept(uses(aClass), out);
+            metric.accept(of(aClass, context), out);
         }
+    }
+
+    /// The [AttributeUses] of the class, worked out once while its file is in progress for the three metrics that read
+    /// it and for LCOM4, which links the same methods through the same references.
+    static @NotNull AttributeUses of(@NotNull PsiClass aClass, @NotNull RunContext context) {
+        return context.get(CurrentFileCache.INPUT).classValue(aClass, AttributeUses.class,
+                AttributeCohesionClassCalculator::uses);
     }
 
     /// What the methods of the class access and call: the fields and methods of the class that the names of their

@@ -34,6 +34,8 @@
   new ones in those line ends only.
 - The NPath complexity of a Java method or a Kotlin function with a very large `switch` or `when`, or a very long chain
   of `&&` or `||`, as a generated lexer has, is calculated in a fraction of the time. The values do not change.
+- The cohesion metrics (TCC, LCC, LCOM-HS and LCOM4) of a Java class share one analysis of its methods instead of
+  repeating it. The values do not change.
 
 ### Fixed
 

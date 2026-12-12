@@ -4,6 +4,7 @@ import org.jetbrains.annotations.NotNull;
 import stau.metro.core.Measurement;
 
 import java.util.ArrayDeque;
+import java.util.Arrays;
 import java.util.BitSet;
 import java.util.Deque;
 
@@ -114,6 +115,45 @@ public final class AttributeUses {
         final double mean = (double) uses / attributes;
         // the same as (mean - m) / (1 - m), without the -0.0 of a class whose methods all use all its attributes
         out.value((methods - mean) / (methods - 1));
+    }
+
+    /// LCOM4: the number of clusters the methods form when two of them are linked by an attribute that both access or
+    /// by one calling the other directly (not through a chain of calls: the attributes a call reaches are not the ones
+    /// the method accesses). A class without methods has none.
+    public int linkedClusters() {
+        final int[] parent = new int[visible.length];
+        for (int i = 0; i < parent.length; i++) {
+            parent[i] = i;
+        }
+        final int[] firstUser = new int[attributes];
+        Arrays.fill(firstUser, -1);
+        int clusters = parent.length;
+        for (int method = 0; method < parent.length; method++) {
+            for (int attribute = accessed[method].nextSetBit(0); attribute >= 0;
+                 attribute = accessed[method].nextSetBit(attribute + 1)) {
+                if (firstUser[attribute] < 0) {
+                    firstUser[attribute] = method;
+                } else if (union(parent, method, firstUser[attribute])) {
+                    clusters--;
+                }
+            }
+            for (int callee = calls[method].nextSetBit(0); callee >= 0; callee = calls[method].nextSetBit(callee + 1)) {
+                if (union(parent, method, callee)) {
+                    clusters--;
+                }
+            }
+        }
+        return clusters;
+    }
+
+    private static boolean union(int[] parent, int a, int b) {
+        final int rootA = find(parent, a);
+        final int rootB = find(parent, b);
+        if (rootA == rootB) {
+            return false;
+        }
+        parent[rootA] = rootB;
+        return true;
     }
 
     private int[] visibleMethods() {

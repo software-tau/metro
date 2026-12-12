@@ -133,6 +133,71 @@ public class AttributeUsesTest extends TestCase {
         assertValue(0, measure(oneVisible, AttributeUses::lackOfCohesionHendersonSellers));
     }
 
+    // LCOM4: the clusters of methods linked by a shared attribute or a direct call
+
+    public void testLinkedClustersWithoutMethodsIsZero() {
+        assertEquals(0, new AttributeUses(0, 0).linkedClusters());
+        assertEquals(0, new AttributeUses(0, 3).linkedClusters());
+    }
+
+    public void testALoneMethodIsOneCluster() {
+        final AttributeUses uses = new AttributeUses(1, 1);
+        assertEquals(1, uses.linkedClusters());
+        uses.access(0, 0);
+        assertEquals(1, uses.linkedClusters());
+    }
+
+    public void testARecursiveCallLinksNothingNew() {
+        final AttributeUses uses = new AttributeUses(2, 1);
+        uses.call(0, 0);
+        assertEquals(2, uses.linkedClusters());
+    }
+
+    // a call links the two methods even if the callee accesses nothing
+    public void testACallLinksMethodsThatAccessNothing() {
+        final AttributeUses uses = new AttributeUses(2, 1);
+        uses.call(0, 1);
+        assertEquals(1, uses.linkedClusters());
+    }
+
+    public void testAnAttributeSharedByThreeMethodsMakesOneCluster() {
+        final AttributeUses uses = new AttributeUses(4, 2);
+        uses.access(0, 0);
+        uses.access(1, 0);
+        uses.access(3, 0);
+        // method 2 uses another attribute that nobody else does
+        uses.access(2, 1);
+        assertEquals(2, uses.linkedClusters());
+    }
+
+    // {0, 1} share a and {2, 3} share b: two clusters until 1 calls 2
+    public void testTwoGroupsJoinedOnlyByACall() {
+        final AttributeUses uses = new AttributeUses(4, 2);
+        uses.access(0, 0);
+        uses.access(1, 0);
+        uses.access(2, 1);
+        uses.access(3, 1);
+        assertEquals(2, uses.linkedClusters());
+        uses.call(1, 2);
+        assertEquals(1, uses.linkedClusters());
+    }
+
+    // 0 calls 1, which calls 2, which accesses a; 3 is alone
+    public void testAChainOfCallsIsOneCluster() {
+        final AttributeUses uses = new AttributeUses(4, 1);
+        uses.call(0, 1);
+        uses.call(1, 2);
+        uses.access(2, 0);
+        assertEquals(2, uses.linkedClusters());
+    }
+
+    public void testWithoutAttributesOnlyCallsLink() {
+        final AttributeUses uses = new AttributeUses(3, 0);
+        assertEquals(3, uses.linkedClusters());
+        uses.call(2, 0);
+        assertEquals(2, uses.linkedClusters());
+    }
+
     // Methods that use nothing: TCC and LCC are 0; LCOM-HS is (m - 0) / (m - 1)
     public void testMethodsThatUseNoAttribute() {
         final AttributeUses uses = allVisible(3, 1);
