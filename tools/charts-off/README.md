@@ -5,8 +5,9 @@ menu of the results has no Charts... item. The automated checks are `Architectur
 `verifyPlugin`, which includes the latest Android Studio. To see it in a running IDE:
 
 1. IntelliJ IDEA 2026.3 with the Charts plugin disabled: `./run-without-charts.sh` (optional arg: checkout path). It
-   disables `com.intellij.platform.charts` in the 263 sandbox IDE and opens the Java demo project of
-   `tools/kotlin-off/demo`; when you close the IDE it restores the sandbox.
+   runs `runIde` on 263 with `init-charts-off.gradle`, which adds `com.intellij.platform.charts` to the disabled
+   plugins of the sandbox, and opens the Java demo project of `tools/kotlin-off/demo`. The build's own sandbox is
+   used, and the next plain `runIde` enables Charts again.
 2. In the sandbox IDE: Settings > Plugins should show Charts disabled and Stau Metro enabled.
 3. Run Stau Metro on the project (**Code | Calculate Metrics...**) and check that the tool window shows values for
    `demo.Shapes`, `demo.Counter` and their methods, that the menu of a metric column (right click on its header) has

@@ -1,0 +1,15 @@
+// Gradle init script for run-without-charts.sh (no change to the Stau Metro build files). With the chartsOffDemo
+// property set, runIde starts the sandbox IDE with the Charts plugin disabled and opens the demo project at that path.
+// The sandbox task of runIde (prepareSandbox_runIde) rewrites the sandbox's disabled_plugins.txt from its
+// disabledPlugins list whenever it runs, so Charts goes into that list rather than into the file: the IDE version and
+// the sandbox location stay the build's own, and the next runIde without this script writes the list without Charts.
+allprojects {
+    def demo = providers.gradleProperty("chartsOffDemo")
+    if (!demo.present) return
+    tasks.matching { it.name == "prepareSandbox_runIde" }.configureEach {
+        disabledPlugins.add("com.intellij.platform.charts")
+    }
+    tasks.matching { it.name == "runIde" }.configureEach {
+        args(demo.get())
+    }
+}
