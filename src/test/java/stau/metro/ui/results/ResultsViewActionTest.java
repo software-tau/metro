@@ -6,6 +6,8 @@ import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.actionSystem.CommonDataKeys;
 import com.intellij.openapi.actionSystem.DataContext;
 import com.intellij.openapi.actionSystem.impl.SimpleDataContext;
+import com.intellij.openapi.project.DumbService;
+import com.intellij.testFramework.DumbModeTestUtils;
 import com.intellij.testFramework.TestActionEvent;
 import com.intellij.ui.content.Content;
 import com.intellij.ui.content.ContentFactory;
@@ -22,6 +24,7 @@ public class ResultsViewActionTest extends MetricsViewTestCase {
     private static final String RECALCULATE = "StauMetro.Recalculate";
     private static final String RECALCULATE_AND_COMPARE = "StauMetro.RecalculateAndCompare";
     private static final String COMPARE_WITH_SNAPSHOT = "StauMetro.CompareWithSnapshot";
+    private static final String COMPARE_WITH_PREVIOUS = "StauMetro.CompareWithPrevious";
     private static final String EXPORT = "StauMetro.ExportResults";
 
     public void testTheActionsAreDisabledWhileThereAreNoResults() {
@@ -100,6 +103,40 @@ public class ResultsViewActionTest extends MetricsViewTestCase {
         final AnActionEvent event = TestActionEvent.createTestEvent(action(EXPORT), DataContext.EMPTY_CONTEXT);
         action(EXPORT).update(event);
         assertFalse(event.getPresentation().isEnabled());
+    }
+
+    // While indexing, a shortcut is as available as the toolbar button it stands for: the actions that only read or
+    // write the results are dumb-aware, like their buttons, and the ones that recalculate need the indexes, like theirs
+    public void testWhileIndexingEachActionIsAvailableAsItsToolbarButton() {
+        final MetricsView view = showViewOf(profile, enabledCyclomatic(profile));
+        final DumbModeTestUtils.EternalTaskShutdownToken token =
+                DumbModeTestUtils.startEternalDumbModeTask(getProject());
+        try {
+            assertTrue(DumbService.isDumb(getProject()));
+            final String[] ids = {RECALCULATE, RECALCULATE_AND_COMPARE, COMPARE_WITH_SNAPSHOT, COMPARE_WITH_PREVIOUS,
+                    EXPORT};
+            final AnAction[] buttons = {view.updateAction(), view.updateWithDiffAction(), view.diffSnapshotAction(),
+                    view.compareWithPreviousAction(), view.exportAction()};
+            for (int i = 0; i < ids.length; i++) {
+                assertEquals(ids[i], buttons[i].isDumbAware(), action(ids[i]).isDumbAware());
+                // The platform does not update an action that is not dumb-aware while indexing: it stays disabled
+                if (buttons[i].isDumbAware()) {
+                    final AnActionEvent shortcut = update(ids[i]);
+                    final AnActionEvent button = event(buttons[i]);
+                    buttons[i].update(button);
+                    assertEquals(ids[i], button.getPresentation().isEnabled(), shortcut.getPresentation().isEnabled());
+                }
+            }
+            assertTrue(EXPORT, action(EXPORT).isDumbAware());
+            assertFalse(RECALCULATE, action(RECALCULATE).isDumbAware());
+        } finally {
+            DumbModeTestUtils.endEternalDumbModeTaskAndWaitForSmartMode(getProject(), token);
+        }
+    }
+
+    private AnActionEvent event(AnAction action) {
+        final DataContext context = SimpleDataContext.builder().add(CommonDataKeys.PROJECT, getProject()).build();
+        return TestActionEvent.createTestEvent(action, context);
     }
 
     private AnActionEvent update(String id) {
