@@ -82,6 +82,13 @@ public interface LanguageSupport {
         return List.of();
     }
 
+    /// Whether the element is the declaration of a class of this language, whatever the metrics that give it a row: a
+    /// class has rows for the metrics of its level and, in a language whose classes have initialization code, also for
+    /// the metrics of a method (the `<init>` row of a Kotlin class is the class itself). A `PsiClass` by default.
+    default boolean isClassDeclaration(@NotNull PsiElement element) {
+        return element instanceof PsiClass;
+    }
+
     /// Whether the element names a declaration without using it, as an import of the language does. Asked of
     /// every registered support for a reference from any file, from the threads of a search; `false` by default.
     default boolean namesWithoutUsing(@NotNull PsiElement element) {

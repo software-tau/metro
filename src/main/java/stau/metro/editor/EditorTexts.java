@@ -58,12 +58,16 @@ final class EditorTexts {
                 : MetroBundle.message("editor.hint.tooltip", profileName, join(parts));
     }
 
-    /// The description of a problem: `Cyclomatic Complexity is 23: beyond the error threshold (> 20)`.
+    /// The description of a problem: `Cyclomatic Complexity is 23: beyond the error threshold (> 20)`; for the
+    /// initialization of a class (the `<init>` row of a Kotlin class), `Cyclomatic Complexity of the initialization of
+    /// the class is 23: beyond the error threshold (> 20)`.
     static @NotNull @Nls String problem(@NotNull Metric metric, double value, @NotNull Limit crossed,
-                                        @NotNull Severity severity) {
-        return MetroBundle.message(
-                severity == Severity.ERROR ? "inspection.threshold.problem.error"
-                        : "inspection.threshold.problem.warning",
+                                        @NotNull Severity severity, boolean initialization) {
+        final boolean error = severity == Severity.ERROR;
+        final String key = initialization
+                ? error ? "inspection.threshold.problem.init.error" : "inspection.threshold.problem.init.warning"
+                : error ? "inspection.threshold.problem.error" : "inspection.threshold.problem.warning";
+        return MetroBundle.message(key,
                 metric.getDisplayName(), MetricValueFormat.format(metric, value), crossed.side().operator(),
                 ThresholdTexts.formatLimit(metric, crossed.value()));
     }

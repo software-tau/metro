@@ -15,6 +15,7 @@ import com.intellij.psi.util.PsiTreeUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.kotlin.idea.KotlinFileType;
+import org.jetbrains.kotlin.psi.KtClassOrObject;
 import org.jetbrains.kotlin.psi.KtDeclaration;
 import org.jetbrains.kotlin.psi.KtElement;
 import org.jetbrains.kotlin.psi.KtFile;
@@ -133,6 +134,13 @@ public final class KotlinLanguageSupport implements LanguageSupport {
     @Override
     public boolean measuresUnanalysed(@NotNull PsiFile file) {
         return file instanceof KtFile ktFile && ktFile.isScript() && KotlinFiles.isMeasuredScript(ktFile);
+    }
+
+    /// A class, an object or an object expression, which is the declaration of the `<init>` row of its class too
+    /// ([KotlinRows#isInitRow]).
+    @Override
+    public boolean isClassDeclaration(@NotNull PsiElement element) {
+        return element instanceof KtClassOrObject;
     }
 
     /// A companion object is part of the class that declares it ([KotlinGraph#dependencyNodeOf]).

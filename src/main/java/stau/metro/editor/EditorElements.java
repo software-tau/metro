@@ -1,5 +1,6 @@
 package stau.metro.editor;
 
+import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiComment;
 import com.intellij.psi.PsiCompiledElement;
 import com.intellij.psi.PsiElement;
@@ -8,6 +9,7 @@ import com.intellij.psi.PsiJavaFile;
 import com.intellij.psi.PsiNameIdentifierOwner;
 import com.intellij.psi.PsiWhiteSpace;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import stau.metro.core.LanguageSupport;
 
 /// Where the editor shows what it measures: which files it measures, where the hint of an element goes and which part
@@ -25,6 +27,15 @@ final class EditorElements {
             return false;
         }
         return file instanceof PsiJavaFile || LanguageSupport.forFile(file) != null;
+    }
+
+    /// Whether the element is the declaration of a class, judged by what it is and not by the values it has: a Java
+    /// `PsiClass`, or what the [LanguageSupport] of the file takes as one. The `<init>` row of a Kotlin class is the
+    /// class itself, so a method value on such an element is the initialization of the class.
+    ///
+    /// @param support the support of the file of the element ([LanguageSupport#forFile]), `null` for a Java file
+    static boolean isClass(@NotNull PsiElement element, @Nullable LanguageSupport support) {
+        return element instanceof PsiClass || support != null && support.isClassDeclaration(element);
     }
 
     /// The offset the hint of the element hangs from: the start of its first child that is not a comment or

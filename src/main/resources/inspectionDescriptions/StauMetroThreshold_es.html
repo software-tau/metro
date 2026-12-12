@@ -6,6 +6,9 @@ Señala los métodos, clases e interfaces con un valor de una métrica que rebas
 <b>Calcular métricas...</b> (menú Code). Se señala un problema por cada valor que rebasa un umbral, sobre el nombre del
 elemento, con la métrica, el valor y el umbral, por ejemplo:</p>
 <pre><code>Complejidad ciclomática vale 23: rebasa el umbral de error (&gt; 20)</code></pre>
+<p>En Kotlin, la inicialización de una clase (su constructor primario, los bloques <code>init</code> y los
+inicializadores de propiedades) se mide como un método; sus problemas se señalan sobre el nombre de la clase y lo
+dicen, por ejemplo <code>Complejidad ciclomática de la inicialización de la clase vale 22</code>.</p>
 <p>Solo se comprueban las métricas que el perfil activa y que tienen un umbral en él, y solo las que se calculan con
 el código del propio elemento, que son lo bastante baratas para calcularlas mientras se escribe: complejidad,
 anidamiento, tamaño, comentarios y documentación, sentencias, Halstead y similares. Las métricas que necesitan el

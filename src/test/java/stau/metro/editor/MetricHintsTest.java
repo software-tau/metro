@@ -126,6 +126,33 @@ public class MetricHintsTest extends MetricTestCase {
         assertTrue(text.startsWith("fun branchy", hints.get(2).offset()));
     }
 
+    // The `<init>` row of a Kotlin class is the class itself; its method values are never shown on the class, with the
+    // class metrics on or off
+    public void testKotlinInitializationOfAClassHasNoMethodHints() {
+        final PsiFile file = myFixture.configureByText("Shop.kt", """
+                package p
+
+                class Shop(val r: String) {
+                    private val cache = mutableMapOf<String, Int>()
+
+                    fun size(): Int = cache.size
+                }
+                """);
+        final Map<String, String> methodsOnly = new LinkedHashMap<>();
+        methodsOnly.put("fun size", "v(G) 1 · CogC 0");
+        assertEquals(methodsOnly, texts(file, EnumSet.of(HintOption.CYCLOMATIC_COMPLEXITY,
+                HintOption.COGNITIVE_COMPLEXITY)));
+        final Map<String, String> withLines = new LinkedHashMap<>();
+        withLines.put("fun size", "v(G) 1 · CogC 0 · NCLOC 1");
+        assertEquals(withLines, texts(file, EnumSet.of(HintOption.CYCLOMATIC_COMPLEXITY,
+                HintOption.COGNITIVE_COMPLEXITY, HintOption.METHOD_SOURCE_LINES)));
+        assertEquals(Map.of(), texts(file, EnumSet.of(HintOption.CYCLOMATIC_COMPLEXITY,
+                HintOption.ONLY_BEYOND_THRESHOLDS)));
+        final Map<String, String> withClass = texts(file, DEFAULTS);
+        assertEquals("v(G) 1 · CogC 0", withClass.get("fun size"));
+        assertEquals("WMC 2", withClass.get("class Shop"));
+    }
+
     public void testNoOptionNoHints() {
         final PsiFile file = myFixture.configureByText("Shop.java", JAVA);
         assertEquals(Map.of(), texts(file, EnumSet.noneOf(HintOption.class)));

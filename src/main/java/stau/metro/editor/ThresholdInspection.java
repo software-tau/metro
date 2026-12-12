@@ -13,7 +13,9 @@ import com.intellij.psi.PsiFile;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import stau.metro.core.LanguageSupport;
 import stau.metro.core.Metric;
+import stau.metro.core.MetricLevel;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.i18n.StauLocale;
 import stau.metro.profile.MetricsProfile;
@@ -97,11 +99,13 @@ public final class ThresholdInspection extends LocalInspectionTool {
 
     /// The descriptions of the problems of the file, by the element each one marks ([EditorElements#anchor]): one per
     /// value of the metrics beyond an error threshold, or beyond a warning one unless only errors count, in the order of
-    /// the metrics.
+    /// the metrics. A value of a method metric on a class is that of the initialization of the class, and its
+    /// description says so.
     static @NotNull Map<PsiElement, List<String>> problems(@NotNull PsiFile file, @NotNull List<Metric> metrics,
                                                            @NotNull ProfileLimits limits, boolean onlyErrors) {
         final Map<PsiElement, List<String>> problems = new HashMap<>();
         final Map<Metric, Map<PsiElement, Double>> values = FileValues.of(file).of(metrics);
+        final LanguageSupport support = LanguageSupport.forFile(file);
         for (final Metric metric : metrics) {
             for (final Map.Entry<PsiElement, Double> value : values.get(metric).entrySet()) {
                 ProgressManager.checkCanceled();
@@ -109,8 +113,12 @@ public final class ThresholdInspection extends LocalInspectionTool {
                 final Severity severity = assessment.severity();
                 if (assessment.crossed() != null
                         && (severity == Severity.ERROR || severity == Severity.WARNING && !onlyErrors)) {
+                    // A method value on a class is that of its initialization (the <init> row of a Kotlin class)
+                    final boolean initialization = metric.getLevel() == MetricLevel.METHOD
+                            && EditorElements.isClass(value.getKey(), support);
                     problems.computeIfAbsent(EditorElements.anchor(value.getKey()), anchor -> new ArrayList<>())
-                            .add(EditorTexts.problem(metric, value.getValue(), assessment.crossed(), severity));
+                            .add(EditorTexts.problem(metric, value.getValue(), assessment.crossed(), severity,
+                                    initialization));
                 }
             }
         }

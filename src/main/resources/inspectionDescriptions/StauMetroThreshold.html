@@ -6,6 +6,9 @@ Reports methods, classes and interfaces with a metric value beyond a threshold o
 <b>Code | Calculate Metrics...</b>. One problem is reported for each value beyond a threshold, on the name of the
 element, with the metric, the value and the threshold, for example:</p>
 <pre><code>Cyclomatic Complexity is 23: beyond the error threshold (&gt; 20)</code></pre>
+<p>In Kotlin, the initialization of a class (its primary constructor, <code>init</code> blocks and property
+initializers) is measured as a method; its problems are reported on the name of the class and say so, for example
+<code>Cyclomatic Complexity of the initialization of the class is 22</code>.</p>
 <p>Only the metrics that the profile enables and that have a threshold in it are checked, and only those computed
 from the code of the element itself, which are cheap enough to compute while you type: complexity, nesting, size,
 comments and documentation, statements, Halstead and the like. The metrics that need the rest of the project are left

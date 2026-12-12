@@ -5,6 +5,7 @@ import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
+import stau.metro.core.LanguageSupport;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
 import stau.metro.profile.MetricsProfileRepository;
@@ -40,15 +41,18 @@ final class MetricHints {
         }
         final boolean onlyBeyond = options.contains(HintOption.ONLY_BEYOND_THRESHOLDS);
         final Map<Metric, Map<PsiElement, Double>> values = FileValues.of(file).of(metrics);
+        final LanguageSupport support = LanguageSupport.forFile(file);
         final List<Hint> hints = new ArrayList<>();
         for (final PsiElement row : FileValues.rows(values)) {
             ProgressManager.checkCanceled();
             final List<String> parts = new ArrayList<>();
             final List<String> tooltip = new ArrayList<>();
-            final boolean isClass = hasClassValue(values, row);
+            final boolean isClass = EditorElements.isClass(row, support);
             for (final Metric metric : metrics) {
                 final Double value = values.get(metric).get(row);
-                // the <init> row of a Kotlin class is the class itself: its method values are not those of the class
+                // The <init> row of a Kotlin class is the class itself, and its method values are those of its
+                // initialization, not of the class: they are not shown on it, whatever the options. Showing them
+                // on the primary constructor or the first init block is left out: a class may have neither.
                 if (value == null || isClass && metric.getLevel() == MetricLevel.METHOD) {
                     continue;
                 }
@@ -65,15 +69,6 @@ final class MetricHints {
             }
         }
         return hints;
-    }
-
-    private static boolean hasClassValue(Map<Metric, Map<PsiElement, Double>> values, PsiElement row) {
-        for (final Map.Entry<Metric, Map<PsiElement, Double>> entry : values.entrySet()) {
-            if (entry.getKey().getLevel() == MetricLevel.CLASS && entry.getValue().containsKey(row)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     /// The metrics of the options, in the order of the options; a metric that no provider offers is left out.

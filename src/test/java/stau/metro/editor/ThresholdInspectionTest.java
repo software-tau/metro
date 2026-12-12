@@ -80,6 +80,35 @@ public class ThresholdInspectionTest extends MetricTestCase {
         assertEquals(QUICK_HEALTH_CHECK_PROBLEMS, problems("Shop.kt", KOTLIN, new ThresholdInspection()));
     }
 
+    // The `<init>` row of a Kotlin class is the class itself: its problem is on the class name and says that it is the
+    // initialization of the class that goes beyond the threshold
+    public void testKotlinInitializationProblemSaysSo() {
+        final StringBuilder source = new StringBuilder("package p\n\nclass Wide(a: Int) {\n    init {\n");
+        for (int i = 0; i < 21; i++) {
+            source.append("        if (a == ").append(i).append(") println(a)\n");
+        }
+        source.append("    }\n}\n");
+        assertEquals(List.of(
+                "Wide: Cognitive Complexity of the initialization of the class is 21: beyond the warning threshold "
+                        + "(> 15)",
+                "Wide: Cyclomatic Complexity of the initialization of the class is 22: beyond the error threshold "
+                        + "(> 20)"),
+                problems("Wide.kt", source.toString(), new ThresholdInspection()));
+    }
+
+    public void testSpanishKotlinInitializationProblem() {
+        final StringBuilder source = new StringBuilder("package p\n\nclass Wide(a: Int) {\n    init {\n");
+        for (int i = 0; i < 21; i++) {
+            source.append("        if (a == ").append(i).append(") println(a)\n");
+        }
+        source.append("    }\n}\n");
+        assertEquals(List.of("Wide: Complejidad ciclomática de la inicialización de la clase vale 22: rebasa el "
+                + "umbral de error (> 20)",
+                "Wide: Complejidad cognitiva de la inicialización de la clase vale 21: rebasa el umbral de aviso "
+                + "(> 15)"),
+                Languages.spanish(() -> highlight("Wide.kt", source.toString(), new ThresholdInspection())));
+    }
+
     public void testOnlyErrors() {
         final ThresholdInspection inspection = new ThresholdInspection();
         inspection.onlyErrors = true;

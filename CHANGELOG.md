@@ -16,6 +16,9 @@
 - **Only files changed since** now says why it cannot list the files when the branch or commit has no history in common
   with the current one, as a `gh-pages` branch or a shallow clone (`git clone --depth`) that lacks the history, and in a
   shallow clone suggests `git fetch --unshallow`, instead of showing the error text of Git.
+- In Kotlin, the editor hints no longer show on a class the values of the method metrics (`v(G)`, `CogC`...) of its
+  initialization when the class metrics are off, and the problem of the **Stau Metro: threshold exceeded** inspection
+  for that initialization says that it is the initialization of the class that goes beyond the threshold.
 
 ## [0.1.4] - 2026-12-11
 
