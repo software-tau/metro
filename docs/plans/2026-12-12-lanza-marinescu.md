@@ -58,6 +58,16 @@ thresholds in percent, as for `method.control-density`.
 - In Kotlin, the class of a function is that of `KotlinForeignData`: the node of its class (a companion object stands
   for the class that contains it), the class of its file for a top-level function (an extension function included),
   and for a compiled declaration its class, or its file for a top-level one.
+- In Kotlin, the name of a property is an operation when what it resolves to runs code instead of holding data, as
+  the Java twin is a call of a getter that computes: a property without state (computed, abstract or an extension,
+  `KotlinMembers#isStored`), or a Java method that is no accessor read with the syntax of a property
+  (`person.fullName` for a computing `getFullName()`). Java sees those properties as methods that are no accessors,
+  so Java code calling them counts them too. Reading and writing a Kotlin property without state are two operations
+  (`t.fahrenheit += 1` is 2), as its getter and its setter are for Java; a Kotlin declaration that Java sees as
+  several methods is that many operations for Java code (`ForeignData#operationKey`).
+- An operator (`a + b` to an `operator fun plus`, `list[i]`, a `for` loop over an iterator, `a in b`) is not a call,
+  as for `class.rfc` and `class.mpc`, whose notion of a call (`KotlinCalls`) is what is written as one; counting it
+  for CINT alone would make CINT disagree with RFC on the same code. Its Java twin (`a.plus(b)`) counts.
 
 ### What is a variable (NOAV)
 
@@ -66,22 +76,48 @@ thresholds in percent, as for `method.control-density`.
 - An attribute accessed through an accessor is the attribute, as for ATFD (`p.getName()` uses the attribute `name`
   and the parameter `p`).
 - Constants (enum constants, `static final` fields with a constant value, `const val`) are not variables.
-- In Kotlin, a variable is a parameter (of a function, lambda, `catch` or `for` loop, or of the primary constructor),
-  a local `val` or `var`, an entry of a destructuring declaration, or an attribute by the rule above; the implicit
-  `it` of a lambda is its parameter. Calling a parameter of a function type (`block()`) uses it. A computed or
-  abstract property is not a variable, as for ATFD.
+- In Kotlin, a variable is a parameter (of a function, lambda, `catch` or `for` loop, or of the primary constructor
+  without `val` or `var`), a local `val` or `var`, an entry of a destructuring declaration, or an attribute by the
+  rule above; the implicit `it` of a lambda is its parameter. Calling a parameter of a function type (`block()`) uses
+  it. A computed or abstract property is not a variable, as for ATFD.
+- The receiver of an extension is the parameter that Java sees (`static d(Customer c)`), so it is a variable when the
+  code uses it: through `this` (which resolves to the receiver type), or through a member of its type, of one of its
+  supertypes or of `Any`, or an extension of one of them, written without a qualifier. Types are compared by
+  qualified name and the supertypes written in Kotlin headers, so the built-in types (`kotlin.String`, which Java does
+  not see under that name) work. A receiver that is never used is not, as a parameter never named. Known error: the
+  tree does not tell which implicit receiver a name binds to, so such a name inside a lambda with another receiver of
+  that type or of a subtype (`with(other) { name }`, `with(dog) { age }` in an extension of `Animal`), or a member of
+  `Any` of another receiver, counts as a use of the receiver of the extension. Resolving which receiver each name
+  takes would need the analysis of the compiler for every name, which the plugin avoids.
+- The `<init>` row (and so LAA) accesses each attribute that the initialization gives a value, as a Java constructor
+  assigns its fields: a property with an initializer or a delegate (an assignment in an `init` block is already a
+  reference), and a `val` or `var` parameter of the primary constructor. That one is a single variable, where Java
+  names a parameter and a field. ATFD does not change: those attributes are own.
 
 ## Kotlin
 
 All five are computed for Kotlin, with `KotlinRows`, `KotlinCode` and `KotlinTargets` as `method.atfd`
-(`KotlinComputations#codeMeasure`). CINT, CDISP, LAA and FDP decide what is foreign with the nodes of the dependency
+(`KotlinComputations#usesMeasure`). CINT, CDISP, LAA and FDP decide what is foreign with the nodes of the dependency
 graph (`KotlinGraph#nodeOf`), so, as `method.atfd`, they go in `KotlinJavaView#MEASURES`: a script or a file of
 another platform has no value for them, and their help says so. NOAV asks the nodes only to leave out the standard
 library; without them (a script) no attribute is own, but the rest count all the same, so it has a value for every
 Kotlin row with a body and is not in that list.
 
 `KotlinForeignData` is extended to sort each attribute access into foreign (with its class), own or of the standard
-library, so that ATFD, FDP and LAA come from one walk and agree; ATFD keeps its value.
+library, so that ATFD, FDP and LAA agree; ATFD keeps its value.
+
+The computation is shared, not only the code. In Java, the attributes and local variables of a method
+(`ForeignData#accessesOfMethod`, for ATFD, FDP, LAA and NOAV) and its foreign operations (`ForeignOperations`, for
+CINT and CDISP) are each walked once per method and run (`CurrentFileCache#methodValue`). In Kotlin, one walk of the
+row (`KotlinMethodUses`) finds the attributes, the variables and the operations, resolving each name once, and is
+kept per row while its file is in progress (`KotlinComputations.FileUses`, as `FileHalstead`). A name that the tree
+shows to be a parameter or a local in scope (`KotlinExpressions.Constants#localDeclarationOf`, the lookup of
+`isLocal` extended to destructuring entries and the variables of `for`, `catch` and a `when` subject) is that variable
+and is never resolved, as for `class.atfd` before and for the cohesion: resolving inside an expression of thousands of
+operands makes the compiler recurse as deep as the expression. Beyond what `method.atfd` resolves, the shared walk
+only resolves the `invoke` of a call whose name is not a function and the receiver type of an extension, so a run
+that asks for ATFD alone pays little for the other metrics; splitting the walk would resolve every name twice in the
+usual run, which asks for all of them.
 
 ## Thresholds and directions
 
@@ -151,6 +187,10 @@ rules above and the hot spots of the separate metrics give the same answer witho
 - **LOC of the book** counts blank lines too; `method.loc` counts non-blank lines, which is close enough for a rule
   with a threshold of 65.
 - **MAXNESTING of the book** is the nesting of control structures, a body without any being 0, as `method.nbd`.
+- **LAA alone**: its warning below 33 % also flags a method that reads one foreign attribute and no own one; the book
+  only applies it with ATFD > FEW, which the help says.
+- **A companion object seen from Java** is the class `Account.Companion`, so Java code calling one of its functions
+  counts that class in CDISP, where Kotlin code counts the class that contains it.
 
 ## Tests
 
@@ -158,8 +198,13 @@ rules above and the hot spots of the separate metrics give the same answer witho
   out by hand (the computation in a comment where it is not obvious): own, inherited, nested and anonymous classes,
   accessors, constants, the standard library, lambdas, overloads, method references, abstract methods and the cases
   without a value.
-- Kotlin, in `stau.metro.metrics.kotlin`: the same cases in Kotlin, the `<init>` row, a companion object, top-level
-  and extension functions, `it`, destructuring, and calls between Kotlin and Java.
+- Kotlin, in `stau.metro.metrics.kotlin`: the same cases in Kotlin, the `<init>` row and its Java twin, a companion
+  object, top-level and extension functions and the receiver of an extension, `it`, destructuring, computed
+  properties, operators, and calls between Kotlin and Java (Java calling Kotlin functions, getters, computed
+  properties and default functions; Kotlin calling a Java default method and a record), properties with and
+  without state read and written, receivers of built-in types and subtypes, the known error of a lambda with another
+  receiver, and an expression of 2000 operands that must not overflow the stack.
+- The shared computation: the same object for every metric of a method in a run, in both languages.
 - The profile, in `stau.metro.cli`: its metrics, and `--profile` resolving it by id and by name.
 - The documented thresholds of the catalog test, the metadata reference and the golden values are extended with the
   new metrics; the golden values gain lines and none of the existing ones changes.

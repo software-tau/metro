@@ -17,6 +17,6 @@ class AccessToForeignDataMethodCalculator implements MethodMeasure {
         if (MethodTraits.isAbstract(method)) {
             return;
         }
-        out.value(ForeignData.ofMethod(method));
+        out.value(ForeignData.accessesOfMethod(method, context).foreign().size());
     }
 }

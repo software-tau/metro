@@ -2,94 +2,230 @@ package stau.metro.metrics.kotlin;
 
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiElement;
-import com.intellij.psi.PsiField;
+import com.intellij.psi.PsiMember;
 import com.intellij.psi.PsiMethod;
-import com.intellij.psi.PsiRecursiveElementWalkingVisitor;
+import com.intellij.psi.util.InheritanceUtil;
+import com.intellij.psi.util.PsiTreeUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.jetbrains.kotlin.kdoc.psi.api.KDoc;
-import org.jetbrains.kotlin.psi.KtAnnotationEntry;
+import org.jetbrains.kotlin.psi.KtCallExpression;
+import org.jetbrains.kotlin.psi.KtCallableDeclaration;
+import org.jetbrains.kotlin.psi.KtCallableReferenceExpression;
+import org.jetbrains.kotlin.psi.KtClassBody;
+import org.jetbrains.kotlin.psi.KtClassOrObject;
+import org.jetbrains.kotlin.psi.KtConstructor;
 import org.jetbrains.kotlin.psi.KtDeclaration;
 import org.jetbrains.kotlin.psi.KtDestructuringDeclarationEntry;
 import org.jetbrains.kotlin.psi.KtFunctionLiteral;
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression;
+import org.jetbrains.kotlin.psi.KtNamedFunction;
+import org.jetbrains.kotlin.psi.KtNullableType;
 import org.jetbrains.kotlin.psi.KtParameter;
 import org.jetbrains.kotlin.psi.KtProperty;
+import org.jetbrains.kotlin.psi.KtPropertyAccessor;
+import org.jetbrains.kotlin.psi.KtQualifiedExpression;
+import org.jetbrains.kotlin.psi.KtSuperTypeListEntry;
+import org.jetbrains.kotlin.psi.KtTypeElement;
+import org.jetbrains.kotlin.psi.KtTypeParameter;
 import org.jetbrains.kotlin.psi.KtTypeReference;
-import org.jetbrains.kotlin.psi.KtValueArgumentName;
-import stau.metro.metrics.psi.ForeignData;
+import org.jetbrains.kotlin.psi.KtUserType;
 
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
-/// `method.noav` of the Kotlin rows, the twin of `NumAccessedVariablesCalculator`: the distinct variables that the
-/// code of a method row ([KotlinCode]) names, lambdas, local functions and object expressions included. Resolves
-/// every name with [KotlinTargets]; the walk uses no recursion.
+/// What a variable is for `method.noav` of the Kotlin rows, the twin of `NumAccessedVariablesCalculator`: the
+/// distinct variables that the code of a method row ([KotlinCode]) names, lambdas, local functions and object
+/// expressions included. The walk that finds them is that of [KotlinMethodUses].
 ///
-/// A variable is a parameter (of a function, a lambda, a `catch`, a `for` loop or a primary constructor), the
-/// implicit `it` of a lambda (which resolves to the lambda), a local `val` or `var`, an entry of a destructuring
-/// declaration, or an attribute by the rules of `method.atfd` ([KotlinForeignData#isKotlinAttribute], and a field
-/// or an accessor of one for Java), own or foreign ([KotlinForeignData#placeOf]): not one of the standard library
-/// that is not own. A `const val`, a Java constant and a computed property are not variables. The name of a named
-/// argument and what is inside a type, an annotation or KDoc are never uses.
+/// - A local variable: a parameter (of a function, a lambda, a `catch`, a `for` loop, or a primary constructor
+///   without `val` or `var`), the implicit `it` of a lambda (which resolves to the lambda), a local `val` or `var`, or
+///   an entry of a destructuring declaration. Those in scope are read from the tree and not resolved
+///   (`KotlinExpressions.Constants#localDeclarationOf`): resolving inside an expression of thousands of operands makes
+///   the compiler recurse as deep as the expression. The rest (`it`) is resolved ([#localOf]).
+/// - The receiver of an extension, which is the parameter that Java sees for it (`static d(Customer c)`): named by
+///   `this` (or `this@d`), or used without a qualifier through a member of its type, of one of its supertypes or of
+///   `Any`, or through an extension of one of them (`fun String.shout() = uppercase()`) ([Receiver]). Known error,
+///   since the tree does not tell which implicit receiver a name binds to: such a name inside a lambda with another
+///   receiver of that type or of a subtype (`with(other) { name }`, `with(dog) { age }` inside an extension of
+///   `Animal`), or a member of `Any` resolved against another implicit receiver, counts as a use of the receiver of
+///   the extension.
+/// - An attribute by the rules of `method.atfd` ([KotlinForeignData#addAttribute]), own or foreign: not one of the
+///   standard library that is not own. A `const val`, a Java constant and a computed property are not variables. In
+///   an `<init>` row, each attribute that the initialization gives a value (a property with an initializer or a
+///   delegate, a `val` or `var` parameter of the primary constructor) is accessed, as a Java constructor assigns
+///   its fields; a `val` parameter of the primary constructor is one variable, while Java names a parameter and a
+///   field.
 ///
-/// Without the classes that Java sees (a script, a file of another platform) no attribute is own, but the foreign
-/// ones and those of the code measured count all the same, so the metric has a value for every row.
+/// The name of a named argument and what is inside a type, an annotation or KDoc are never uses. Without the classes
+/// that Java sees (a script, a file of another platform) no attribute is own, but the foreign ones and those of the
+/// code measured count all the same, so the metric has a value for every row.
 final class KotlinVariables {
 
     private KotlinVariables() {
     }
 
-    /// `method.noav`: the number of distinct variables that the code of the method row names.
-    static int accessed(@NotNull KtDeclaration method) {
-        final KotlinCode code = KotlinCode.of(method);
-        final PsiClass measured = KotlinForeignData.measuredClassOf(method);
-        final Set<PsiElement> variables = new HashSet<>();
-        code.accept(new PsiRecursiveElementWalkingVisitor() {
-            @Override
-            public void visitElement(@NotNull PsiElement element) {
-                if (code.skips(element) || element instanceof KtTypeReference || element instanceof KtAnnotationEntry
-                        || element instanceof KDoc || element instanceof KtValueArgumentName) {
-                    return;
-                }
-                if (element instanceof KtNameReferenceExpression name) {
-                    for (final PsiElement target : KotlinTargets.of(name)) {
-                        final PsiElement variable = variableOf(target, name, measured);
-                        if (variable != null) {
-                            variables.add(variable);
-                        }
-                    }
-                }
-                super.visitElement(element);
-            }
-        });
-        return variables.size();
-    }
-
-    // What stands for the variable that the target of the name is, if it is one; `null` otherwise
-    private static @Nullable PsiElement variableOf(PsiElement target, KtNameReferenceExpression name,
-                                                   @Nullable PsiClass measured) {
+    /// What stands for the local variable that the target of the name is, if it is one (see the class comment), the
+    /// receiver of an extension named by `this` included (its receiver type, which `this` resolves to); `null`
+    /// otherwise.
+    static @Nullable PsiElement localOf(@NotNull PsiElement target, @NotNull KtNameReferenceExpression name) {
         return switch (target) {
-            case KtParameter parameter -> parameter;
+            case KtParameter parameter -> KotlinForeignData.isKotlinAttribute(parameter) ? null : parameter;
             case KtProperty property when property.isLocal() -> property;
-            case KtProperty property -> KotlinForeignData.isKotlinAttribute(property)
-                    && isOfTheDesign(KotlinForeignData.placeOf(property, measured)) ? property : null;
             case KtDestructuringDeclarationEntry entry -> entry;
             case KtFunctionLiteral lambda -> "it".equals(name.getReferencedName()) ? lambda : null;
-            case PsiField field -> javaAttribute(field, measured);
-            case PsiMethod method -> javaAttribute(method, measured);
+            case KtTypeReference type -> type.getParent() instanceof KtCallableDeclaration extension
+                    && extension.getReceiverTypeReference() == type ? type : null;
             default -> null;
         };
     }
 
-    // The key of the attribute of Java that the target is, if it is one and not of the standard library
-    private static @Nullable PsiElement javaAttribute(PsiElement target, @Nullable PsiClass measured) {
-        final ForeignData.Attribute attribute = ForeignData.attributeOf(target);
-        return attribute != null && isOfTheDesign(KotlinForeignData.placeOf(attribute.owner(), measured))
-                ? attribute.key() : null;
+    /// The receiver of the extension whose row is the method (a function or an accessor of a property with a
+    /// receiver type), and whether a name uses it without a qualifier. `key` is its receiver type, which `this`
+    /// resolves to. What each target tells is kept for the walk of the row, so that a member named many times is
+    /// looked up once.
+    static final class Receiver {
+
+        private final KtTypeReference key;
+        // the declaration of the class of the receiver type (Kotlin or Java), a type parameter, or null if not found
+        private final @Nullable PsiElement type;
+        private final Map<PsiElement, Boolean> uses = new HashMap<>();
+
+        private Receiver(KtTypeReference key, @Nullable PsiElement type) {
+            this.key = key;
+            this.type = type;
+        }
+
+        /// The receiver of the row of the method; `null` for a row that is not that of an extension.
+        static @Nullable Receiver of(@NotNull KtDeclaration method) {
+            final KtTypeReference receiver = switch (method) {
+                case KtNamedFunction function -> function.getReceiverTypeReference();
+                case KtPropertyAccessor accessor -> accessor.getProperty().getReceiverTypeReference();
+                default -> null;
+            };
+            return receiver == null ? null : new Receiver(receiver, declarationOf(receiver));
+        }
+
+        /// What stands for the receiver among the variables: its receiver type.
+        @NotNull KtTypeReference key() {
+            return key;
+        }
+
+        /// Whether the name, resolving to the target, uses the receiver without a qualifier: it is not the selector
+        /// of a qualified expression nor a callable reference, and the target is a member of the type of the
+        /// receiver, of one of its supertypes (`Any` included), or an extension of one of them.
+        boolean isUsedBy(@NotNull KtNameReferenceExpression name, @NotNull PsiElement target) {
+            if (type == null || name.getParent() instanceof KtCallableReferenceExpression) {
+                return false;
+            }
+            final PsiElement expression = name.getParent() instanceof KtCallExpression call
+                    && call.getCalleeExpression() == name ? call : name;
+            if (expression.getParent() instanceof KtQualifiedExpression qualified
+                    && qualified.getSelectorExpression() == expression) {
+                return false;
+            }
+            return uses.computeIfAbsent(target, this::isOfTheType);
+        }
+
+        // Whether the target is a member of the type of the receiver or of a supertype, or an extension of one
+        private boolean isOfTheType(PsiElement target) {
+            if (type instanceof KtTypeParameter) {
+                return false;
+            }
+            if (target instanceof KtCallableDeclaration extension && extension.getReceiverTypeReference() != null) {
+                final PsiElement extended = declarationOf(extension.getReceiverTypeReference());
+                return extended instanceof KtTypeParameter || extended != null && isSubtype(type, extended);
+            }
+            final PsiElement owner = ownerOf(target);
+            return owner != null && isSubtype(type, owner);
+        }
     }
 
-    private static boolean isOfTheDesign(KotlinForeignData.Place place) {
-        return place.kind() != KotlinForeignData.Place.Kind.NEITHER;
+    // The class that declares the member, its declaration of Kotlin or its class of Java; `null` for anything else
+    private static @Nullable PsiElement ownerOf(PsiElement target) {
+        if (target instanceof PsiMember member && !(target instanceof KtDeclaration)) {
+            return member.getContainingClass();
+        }
+        final boolean member = target instanceof KtDeclaration declaration
+                && (declaration.getParent() instanceof KtClassBody
+                || declaration instanceof KtParameter parameter && KotlinForeignData.isKotlinAttribute(parameter));
+        return member ? PsiTreeUtil.getParentOfType(target, KtClassOrObject.class) : null;
+    }
+
+    // The declaration that a type names, through a `?`: a class of Kotlin or of Java, or a type parameter
+    private static @Nullable PsiElement declarationOf(@NotNull KtTypeReference type) {
+        KtTypeElement element = type.getTypeElement();
+        if (element instanceof KtNullableType nullable) {
+            element = nullable.getInnerType();
+        }
+        if (!(element instanceof KtUserType user) || user.getReferenceExpression() == null) {
+            return null;
+        }
+        for (final PsiElement target : KotlinTargets.of(user.getReferenceExpression())) {
+            // the type of a supertype call (`Animal(1)`) resolves to the constructor
+            final PsiElement declaration = switch (target) {
+                case KtConstructor<?> constructor -> constructor.getContainingClassOrObject();
+                case PsiMethod method when method.isConstructor() -> method.getContainingClass();
+                default -> target;
+            };
+            if (declaration instanceof KtClassOrObject || declaration instanceof PsiClass
+                    || declaration instanceof KtTypeParameter) {
+                return declaration;
+            }
+        }
+        return null;
+    }
+
+    // Whether the class `sub` is `sup` or a subtype of it, both a class of Kotlin or of Java. Classes are compared by
+    // qualified name, so that a class of the Kotlin built-ins (`kotlin.String`), which Java sees under another name or
+    // not at all, is found; `Any` is a supertype of every class. The supertypes of a Kotlin class are those written
+    // in its header; for a class of Java, those that Java knows
+    private static boolean isSubtype(PsiElement sub, PsiElement sup) {
+        final String name = qualifiedName(sup);
+        if (name == null) {
+            return false;
+        }
+        if ("kotlin.Any".equals(name) || "java.lang.Object".equals(name)) {
+            return true;
+        }
+        final Deque<PsiElement> pending = new ArrayDeque<>(List.of(sub));
+        final Set<PsiElement> seen = new HashSet<>();
+        final PsiClass javaSup = sup instanceof PsiClass aClass ? aClass : null;
+        while (!pending.isEmpty()) {
+            final PsiElement current = pending.pop();
+            if (!seen.add(current)) {
+                continue;
+            }
+            if (name.equals(qualifiedName(current))) {
+                return true;
+            }
+            if (current instanceof KtClassOrObject aClass) {
+                for (final KtSuperTypeListEntry entry : aClass.getSuperTypeListEntries()) {
+                    final PsiElement supertype = entry.getTypeReference() == null ? null
+                            : declarationOf(entry.getTypeReference());
+                    if (supertype != null && !(supertype instanceof KtTypeParameter)) {
+                        pending.push(supertype);
+                    }
+                }
+            } else if (current instanceof PsiClass aClass && javaSup != null
+                    && InheritanceUtil.isInheritorOrSelf(aClass, javaSup, true)) {
+                return true;
+            } else if (current instanceof PsiClass aClass) {
+                pending.addAll(List.of(aClass.getSupers()));
+            }
+        }
+        return false;
+    }
+
+    private static @Nullable String qualifiedName(PsiElement aClass) {
+        return switch (aClass) {
+            case KtClassOrObject kotlin -> kotlin.getFqName() == null ? null : kotlin.getFqName().asString();
+            case PsiClass java -> java.getQualifiedName();
+            default -> null;
+        };
     }
 }

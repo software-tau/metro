@@ -3,87 +3,86 @@ package stau.metro.metrics.kotlin;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiMethod;
-import com.intellij.psi.PsiRecursiveElementWalkingVisitor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.jetbrains.kotlin.psi.KtDeclaration;
+import org.jetbrains.kotlin.lexer.KtTokens;
 import org.jetbrains.kotlin.psi.KtNamedFunction;
-import stau.metro.core.Measurement;
+import org.jetbrains.kotlin.psi.KtProperty;
 import stau.metro.metrics.psi.ForeignData;
 
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Map;
 
-/// `method.cint` and `method.cdisp` of the Kotlin rows, the twins of `CouplingIntensityCalculator` and
-/// `CouplingDispersionCalculator` (by the rules of `ForeignOperations`): the distinct foreign operations that the code
-/// of a method row calls, and the classes that declare them. Resolves with [KotlinTargets]; the walk uses no
-/// recursion.
+/// What a foreign operation is for `method.cint` and `method.cdisp` of the Kotlin rows, the twins of
+/// `CouplingIntensityCalculator` and `CouplingDispersionCalculator` (by the rules of `ForeignOperations`). The walk
+/// that finds them is that of [KotlinMethodUses].
 ///
 /// - The code is that of the row ([KotlinCode]), measured against the class of `method.atfd`
 ///   ([KotlinForeignData#measuredClassOf]).
 /// - A call is what [KotlinCalls#isCall] takes (as for `class.rfc`); the supertype call of an object expression is
-///   not one, and a callable reference (`Foo::bar`) is not one either. What it calls is [KotlinTargets#called].
-/// - An operation is a function, of Kotlin or of Java; not a constructor nor a class (a call that creates an object),
-///   and not a getter or setter of Java ([ForeignData#attributeOf]), which is an access to data.
-/// - It is foreign by the class it belongs to ([KotlinForeignData#placeOf]): a member function is of its class (a
-///   companion object stands for the class that contains it), a top-level function of the class of its file, an
-///   extension function included; a local function is of the class whose code it is part of, so never foreign.
+///   not one, and a callable reference (`Foo::bar`) is not one either. What it calls is [KotlinTargets#called]. An
+///   operation is a function that a call calls, of Kotlin or of Java; not a constructor nor a class (a call that
+///   creates an object), and not a getter or setter of Java ([ForeignData#attributeOf]), which is an access to data.
+/// - The name of a property is an operation too when what it resolves to runs code instead of holding data, as
+///   `getFullName()` written in Java is: a property of Kotlin without state ([KotlinMembers#isStored]: a computed,
+///   abstract or extension property), or a method of Java that is not an accessor of a field, read with the syntax of
+///   a property (`person.fullName` for a computing `getFullName()`). Reading such a property of Kotlin and writing
+///   it are two operations, as its getter and its setter are for Java ([PropertyAccessor]).
+/// - An operator (`a + b`, `list[i]`, a `for` loop over an iterator, `a in b`) is not a call, as for `class.rfc`,
+///   even if a function that somebody wrote runs underneath (`operator fun plus`): the operations are what is
+///   written as a call or read as a property.
+/// - It is foreign by the class it belongs to ([KotlinForeignData#placeOf]): a member is of its class (a companion
+///   object stands for the class that contains it), a top-level function or property of the class of its file, an
+///   extension included; a local function is of the class whose code it is part of, so never foreign.
 final class KotlinCoupling {
 
     private KotlinCoupling() {
     }
 
-    /// `method.cint`: the number of distinct foreign operations that the code of the method row calls.
-    static int intensity(@NotNull KtDeclaration method) {
-        return operationsOf(method).size();
-    }
-
-    /// `method.cdisp`: the distinct classes of the foreign operations that the code of the method row calls, over
-    /// their number; nothing when it calls none.
-    static void dispersion(@NotNull KtDeclaration method, @NotNull Measurement out) {
-        final Map<PsiElement, PsiElement> operations = operationsOf(method);
-        if (!operations.isEmpty()) {
-            out.ratio(new HashSet<>(operations.values()).size(), operations.size());
+    /// Adds a target of a call, if it is an operation foreign to `measured`, with the key of its class.
+    static void addCalled(@NotNull PsiElement target, @Nullable PsiClass measured,
+                          @NotNull Map<Object, PsiElement> operations) {
+        if (target instanceof KtNamedFunction function) {
+            add(function, KotlinForeignData.placeOf(function, measured), operations);
+        } else if (target instanceof PsiMethod method) {
+            addJava(method, measured, operations);
         }
     }
 
-    // The distinct foreign operations that the code of the method row calls, each mapped to the key of its class
-    private static Map<PsiElement, PsiElement> operationsOf(KtDeclaration method) {
-        final KotlinCode code = KotlinCode.of(method);
-        final PsiClass measured = KotlinForeignData.measuredClassOf(method);
-        final Map<PsiElement, PsiElement> operations = new HashMap<>();
-        code.accept(new PsiRecursiveElementWalkingVisitor() {
-            @Override
-            public void visitElement(@NotNull PsiElement element) {
-                if (code.skips(element)) {
-                    return;
-                }
-                if (KotlinCalls.isCall(element) && !KotlinCalls.isOfObjectExpression(element)) {
-                    for (final PsiElement target : KotlinTargets.called(element)) {
-                        add(target, measured, operations);
-                    }
-                }
-                super.visitElement(element);
-            }
-        });
-        return operations;
+    /// The getter or the setter of a property of Kotlin without state, as an operation: reading the property calls
+    /// one, writing it the other.
+    record PropertyAccessor(@NotNull KtProperty property, boolean setter) {
     }
 
-    // Adds the target, if it is an operation foreign to `measured`, with the key of its class
-    private static void add(PsiElement target, @Nullable PsiClass measured, Map<PsiElement, PsiElement> operations) {
-        final KotlinForeignData.Place place;
-        final PsiElement key;
-        if (target instanceof KtNamedFunction function) {
-            place = KotlinForeignData.placeOf(function, measured);
-            key = function;
-        } else if (target instanceof PsiMethod method && !method.isConstructor()
-                && ForeignData.attributeOf(method) == null && method.getContainingClass() != null) {
-            place = KotlinForeignData.placeOf(method.getContainingClass(), measured);
-            key = method.isPhysical() || method.getNavigationElement() == null ? method : method.getNavigationElement();
-        } else {
+    /// Adds a target of the name of a property (not a call, nor a callable reference), if it is an operation foreign
+    /// to `measured`: a property without state, read, written or both (`reads` and `writes`), or a method of Java
+    /// that is not an accessor.
+    static void addProperty(@NotNull PsiElement target, @Nullable PsiClass measured, boolean reads, boolean writes,
+                            @NotNull Map<Object, PsiElement> operations) {
+        if (target instanceof KtProperty property && !property.isLocal()
+                && !property.hasModifier(KtTokens.CONST_KEYWORD) && !KotlinMembers.isStored(property)) {
+            final KotlinForeignData.Place place = KotlinForeignData.placeOf(property, measured);
+            if (reads) {
+                add(new PropertyAccessor(property, false), place, operations);
+            }
+            if (writes) {
+                add(new PropertyAccessor(property, true), place, operations);
+            }
+        } else if (target instanceof PsiMethod method) {
+            addJava(method, measured, operations);
+        }
+    }
+
+    // A method of Java, or that Java sees, that is not a constructor nor an accessor
+    private static void addJava(PsiMethod method, @Nullable PsiClass measured,
+                                Map<Object, PsiElement> operations) {
+        final PsiClass owner = method.getContainingClass();
+        if (owner == null || method.isConstructor() || ForeignData.attributeOf(method) != null) {
             return;
         }
+        add(ForeignData.operationKey(method), KotlinForeignData.placeOf(owner, measured), operations);
+    }
+
+    private static void add(Object key, KotlinForeignData.Place place, Map<Object, PsiElement> operations) {
         if (place.isForeign()) {
             operations.put(key, place.classKey());
         }

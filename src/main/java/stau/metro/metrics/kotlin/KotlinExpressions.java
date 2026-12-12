@@ -7,6 +7,7 @@ import com.intellij.psi.PsiField;
 import com.intellij.psi.PsiPackage;
 import com.intellij.psi.PsiRecursiveElementWalkingVisitor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.kotlin.lexer.KtTokens;
 import org.jetbrains.kotlin.psi.KtAnnotationEntry;
 import org.jetbrains.kotlin.psi.KtAnnotatedExpression;
@@ -26,6 +27,9 @@ import org.jetbrains.kotlin.psi.KtConstructorDelegationCall;
 import org.jetbrains.kotlin.psi.KtContainerNodeForControlStructureBody;
 import org.jetbrains.kotlin.psi.KtDeclaration;
 import org.jetbrains.kotlin.psi.KtDoubleColonExpression;
+import org.jetbrains.kotlin.psi.KtForExpression;
+import org.jetbrains.kotlin.psi.KtDestructuringDeclarationEntry;
+import org.jetbrains.kotlin.psi.KtDestructuringDeclaration;
 import org.jetbrains.kotlin.psi.KtEnumEntry;
 import org.jetbrains.kotlin.psi.KtExpression;
 import org.jetbrains.kotlin.psi.KtFinallySection;
@@ -385,33 +389,91 @@ final class KotlinExpressions {
         // read from the tree and not resolved: resolving inside an expression of thousands of operands makes the
         // compiler recurse as deep as the expression.
         static boolean isLocal(@NotNull KtNameReferenceExpression name) {
+            return localIn(name, false) != null;
+        }
+
+        /// The parameter or local variable in scope that the name is, read from the tree and not resolved, as
+        /// [#isLocal] does: a parameter of a function or a lambda, or a local `val` or `var` declared before it in a
+        /// block, as for [#isLocal]; and also an entry of a destructuring declaration (of a block or of a lambda
+        /// parameter), the variable of a `for` loop in its body, that of a `catch` in its block and that of the
+        /// subject of a `when` in its entries. `null` when it is none of them (the implicit `it` included).
+        static @Nullable PsiElement localDeclarationOf(@NotNull KtNameReferenceExpression name) {
+            return localIn(name, true);
+        }
+
+        private static @Nullable PsiElement localIn(KtNameReferenceExpression name, boolean every) {
             final String text = name.getReferencedName();
             PsiElement child = name;
             for (PsiElement scope = name.getParent(); scope != null && !(scope instanceof KtClassOrObject);
                  child = scope, scope = scope.getParent()) {
-                switch (scope) {
-                    case KtFunction function -> {
-                        for (final KtParameter parameter : function.getValueParameters()) {
-                            if (text.equals(parameter.getName())) {
-                                return true;
-                            }
-                        }
-                    }
-                    case KtBlockExpression block -> {
-                        for (final KtExpression statement : block.getStatements()) {
-                            if (statement == child) {
-                                break;
-                            }
-                            if (statement instanceof KtProperty property && text.equals(property.getName())) {
-                                return true;
-                            }
-                        }
-                    }
-                    default -> {
+                final PsiElement found = foundIn(scope, child, text, every);
+                if (found != null) {
+                    return found;
+                }
+            }
+            return null;
+        }
+
+        // The parameter or local variable of that name that the scope declares for its child
+        private static @Nullable PsiElement foundIn(PsiElement scope, PsiElement child, String text, boolean every) {
+            return switch (scope) {
+                case KtFunction function -> parameterNamed(function.getValueParameters(), text, every);
+                case KtBlockExpression block -> declaredBefore(block, child, text, every);
+                case KtForExpression loop when every && child == loop.getBody() && loop.getLoopParameter() != null ->
+                        parameterNamed(List.of(loop.getLoopParameter()), text, true);
+                case KtCatchClause clause when every && child == clause.getCatchBody()
+                        && clause.getCatchParameter() != null ->
+                        parameterNamed(List.of(clause.getCatchParameter()), text, true);
+                case KtWhenExpression subject when every && subject.getSubjectVariable() != null
+                        && child != subject.getSubjectVariable()
+                        && text.equals(subject.getSubjectVariable().getName()) -> subject.getSubjectVariable();
+                default -> null;
+            };
+        }
+
+        // The parameter of that name, or with `every` the entry of that name of a destructured one
+        private static @Nullable PsiElement parameterNamed(List<KtParameter> parameters, String text, boolean every) {
+            for (final KtParameter parameter : parameters) {
+                if (text.equals(parameter.getName())) {
+                    return parameter;
+                }
+                final PsiElement entry = every ? entryNamed(parameter.getDestructuringDeclaration(), text) : null;
+                if (entry != null) {
+                    return entry;
+                }
+            }
+            return null;
+        }
+
+        // The local property of that name declared in the block before the child, or with `every` an entry of a
+        // destructuring declaration of that name
+        private static @Nullable PsiElement declaredBefore(KtBlockExpression block, PsiElement child, String text,
+                                                           boolean every) {
+            PsiElement found = null;
+            for (final KtExpression statement : block.getStatements()) {
+                if (statement == child) {
+                    break;
+                }
+                if (statement instanceof KtProperty property && text.equals(property.getName())) {
+                    return property;
+                }
+                if (every && found == null && statement instanceof KtDestructuringDeclaration destructuring) {
+                    found = entryNamed(destructuring, text);
+                }
+            }
+            return found;
+        }
+
+        private static @Nullable PsiElement entryNamed(@Nullable KtDestructuringDeclaration destructuring,
+                                                       String text) {
+            if (destructuring != null) {
+                for (final KtDestructuringDeclarationEntry entry : destructuring.getEntries()) {
+                    if (text.equals(entry.getName())) {
+                        return entry;
                     }
                 }
             }
-            return false;
+            return null;
         }
 
         // a name that resolves to a `const val` or to a constant field of Java (static, final, with a constant value)

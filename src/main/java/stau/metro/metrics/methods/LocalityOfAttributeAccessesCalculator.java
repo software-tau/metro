@@ -18,10 +18,6 @@ class LocalityOfAttributeAccessesCalculator implements MethodMeasure {
         if (MethodTraits.isAbstract(method)) {
             return;
         }
-        final ForeignData.Accesses accesses = ForeignData.accessesOfMethod(method);
-        final int total = accesses.own().size() + accesses.foreign().size();
-        if (total > 0) {
-            out.ratio(accesses.own().size(), total);
-        }
+        ForeignData.accessesOfMethod(method, context).locality(out);
     }
 }

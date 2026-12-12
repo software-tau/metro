@@ -4,15 +4,19 @@ import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiEnumConstant;
 import com.intellij.psi.PsiField;
+import com.intellij.psi.PsiLocalVariable;
 import com.intellij.psi.PsiMember;
 import com.intellij.psi.PsiMethod;
 import com.intellij.psi.PsiModifier;
+import com.intellij.psi.PsiParameter;
 import com.intellij.psi.PsiReferenceExpression;
 import com.intellij.psi.util.InheritanceUtil;
 import com.intellij.psi.util.PsiTreeUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.core.LanguageSupport;
+import stau.metro.core.Measurement;
+import stau.metro.core.RunContext;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -48,14 +52,32 @@ public final class ForeignData {
     public record Attribute(@NotNull PsiElement key, @NotNull PsiClass owner) {
     }
 
-    /// The distinct attributes that some code accesses, sorted: `foreign` maps the key of each foreign attribute to
-    /// the key of its class ([#classKey]); `own` holds the keys of the own ones. Those of the standard library that
-    /// are not own are in neither.
-    public record Accesses(@NotNull Map<PsiElement, PsiElement> foreign, @NotNull Set<PsiElement> own) {
+    /// The distinct attributes and local variables that some code accesses, sorted: `foreign` maps the key of each
+    /// foreign attribute to the key of its class ([#classKey]); `own` holds the keys of the own ones; `locals` the
+    /// parameters and local variables it names, for `method.noav`. Those of the standard library that are not own are
+    /// in none of them.
+    public record Accesses(@NotNull Map<PsiElement, PsiElement> foreign, @NotNull Set<PsiElement> own,
+                           @NotNull Set<PsiElement> locals) {
 
         /// The distinct classes of the foreign attributes (`method.fdp`).
         public int providers() {
             return new HashSet<>(foreign.values()).size();
+        }
+
+        /// `method.laa`: the own attributes over the own and foreign ones; nothing when there are none.
+        public void locality(@NotNull Measurement out) {
+            final int total = own.size() + foreign.size();
+            if (total > 0) {
+                out.ratio(own.size(), total);
+            }
+        }
+
+        /// `method.noav`: the distinct variables, local ones and attributes, own or foreign.
+        public int variables() {
+            final Set<PsiElement> variables = new HashSet<>(locals);
+            variables.addAll(own);
+            variables.addAll(foreign.keySet());
+            return variables.size();
         }
     }
 
@@ -114,35 +136,63 @@ public final class ForeignData {
         return declaration != null ? declaration : aClass;
     }
 
+    /// What stands for a method among the operations that some code calls: the method itself, or, for a method that
+    /// Java sees of another language (Kotlin), its declaration, which is the same however many times it is resolved,
+    /// with its name and its number of parameters, since one declaration gives several methods (the getter and the
+    /// setter of a property, the overloads of `@JvmOverloads`).
+    public static @NotNull Object operationKey(@NotNull PsiMethod method) {
+        final PsiElement declaration = method.getNavigationElement();
+        if (method.isPhysical() || declaration == null || declaration == method) {
+            return method;
+        }
+        return new SeenMethod(declaration, method.getName(), method.getParameterList().getParametersCount());
+    }
+
+    // A method that Java sees of the declaration of another language
+    private record SeenMethod(PsiElement declaration, String name, int parameters) {
+    }
+
     /// `method.atfd`: the distinct foreign attributes that the code of the method refers to, that of its lambdas,
     /// anonymous and local classes included. The class it is measured against is [#measuredClassOf] the method.
     public static int ofMethod(@NotNull PsiMethod method) {
         return accessesOfMethod(method).foreign().size();
     }
 
+    /// [#accessesOfMethod(PsiMethod)] worked out once per method and run for the metrics that share it (`method.atfd`,
+    /// `method.fdp`, `method.laa` and `method.noav`), kept while its file is in progress ([CurrentFileCache]).
+    public static @NotNull Accesses accessesOfMethod(@NotNull PsiMethod method, @NotNull RunContext context) {
+        return context.get(CurrentFileCache.INPUT).methodValue(method, Accesses.class, ForeignData::accessesOfMethod);
+    }
+
     /// The distinct attributes that the code of the method refers to, as [#ofMethod] walks it, sorted into foreign
-    /// and own (`method.fdp`, `method.laa`).
+    /// and own (`method.fdp`, `method.laa`), and the parameters and local variables it names (`method.noav`): those
+    /// of its lambdas, `catch` clauses, loops, patterns and resources too.
     public static @NotNull Accesses accessesOfMethod(@NotNull PsiMethod method) {
         final PsiClass measured = measuredClassOf(method);
         final Map<PsiElement, PsiElement> foreign = new HashMap<>();
         final Set<PsiElement> own = new HashSet<>();
+        final Set<PsiElement> locals = new HashSet<>();
         method.accept(new JavaWalkingVisitor() {
             @Override
             public void visitReferenceExpression(@NotNull PsiReferenceExpression expression) {
                 super.visitReferenceExpression(expression);
                 final PsiElement target = expression.resolve();
+                if (target instanceof PsiLocalVariable || target instanceof PsiParameter) {
+                    locals.add(target);
+                    return;
+                }
                 final Attribute attribute = target == null ? null : attributeOf(target);
                 if (attribute == null) {
                     return;
                 }
-                if (isForeign(attribute.owner(), measured)) {
-                    foreign.put(attribute.key(), classKey(attribute.owner()));
-                } else if (isOwn(attribute.owner(), measured)) {
+                if (isOwn(attribute.owner(), measured)) {
                     own.add(attribute.key());
+                } else if (!isStandardLibrary(attribute.owner().getQualifiedName())) {
+                    foreign.put(attribute.key(), classKey(attribute.owner()));
                 }
             }
         });
-        return new Accesses(foreign, own);
+        return new Accesses(foreign, own, locals);
     }
 
     /// `class.atfd`: the distinct foreign attributes that the code of the row of the class refers to

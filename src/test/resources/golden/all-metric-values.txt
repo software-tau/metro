@@ -4777,14 +4777,21 @@ Method	method.laa	a.b.Y.back(X)	0.0	1.0
 Method	method.laa	com.acme.core.Animal.age()	1.0	1.0
 Method	method.laa	com.acme.core.Box.get()	1.0	1.0
 Method	method.laa	com.acme.core.Box.set(T)	1.0	1.0
-Method	method.laa	com.acme.core.C.<init>(Int)	1.0	1.0
+Method	method.laa	com.acme.core.C.<init>(Int)	2.0	2.0
 Method	method.laa	com.acme.core.C.twice.get()	1.0	1.0
 Method	method.laa	com.acme.core.Calc.Inner.bump()	1.0	1.0
 Method	method.laa	com.acme.core.Calc.run(int)	2.0	2.0
+Method	method.laa	com.acme.doc.Documented.<init>(Int, Int)	3.0	3.0
+Method	method.laa	com.acme.idioms.Reader.<init>(Source?)	1.0	1.0
 Method	method.laa	com.acme.idioms.Reader.first()	1.0	1.0
+Method	method.laa	com.acme.sub.Link.<init>(Calc)	1.0	1.0
+Method	method.laa	com.acme.tree.Branch.<init>(Int)	2.0	2.0
 Method	method.laa	com.acme.tree.Branch.visit()	1.0	1.0
+Method	method.laa	com.acme.tree.Fruit.<init>(String, Boolean)	2.0	2.0
 Method	method.laa	com.acme.tree.Fruit.label.get()	1.0	1.0
+Method	method.laa	com.acme.tree.Orchard.<init>()	1.0	1.0
 Method	method.laa	com.acme.tree.Orchard.count()	1.0	1.0
+Method	method.laa	com.acme.tree.Season.<init>(Boolean)	1.0	1.0
 Method	method.lambda-depth	com.acme.core.C.<init>(Int)	0.0	1.0
 Method	method.lambda-depth	com.acme.core.C.Companion.make()	0.0	1.0
 Method	method.lambda-depth	com.acme.core.C.constructor()	0.0	1.0
@@ -5412,7 +5419,7 @@ Method	method.noav	a.b.c.Deep.only()	0.0	1.0
 Method	method.noav	com.acme.core.Animal.age()	1.0	1.0
 Method	method.noav	com.acme.core.Box.get()	1.0	1.0
 Method	method.noav	com.acme.core.Box.set(T)	2.0	1.0
-Method	method.noav	com.acme.core.C.<init>(Int)	1.0	1.0
+Method	method.noav	com.acme.core.C.<init>(Int)	2.0	1.0
 Method	method.noav	com.acme.core.C.Companion.make()	0.0	1.0
 Method	method.noav	com.acme.core.C.constructor()	0.0	1.0
 Method	method.noav	com.acme.core.C.m()	0.0	1.0
@@ -5436,10 +5443,10 @@ Method	method.noav	com.acme.core.Kind$2.weight()	0.0	1.0
 Method	method.noav	com.acme.core.KindsKt.label(Kinds)	1.0	1.0
 Method	method.noav	com.acme.core.Mammal.legs()	0.0	1.0
 Method	method.noav	com.acme.core.O.o()	0.0	1.0
-Method	method.noav	com.acme.core.ShapesKt.String.ext()	0.0	1.0
+Method	method.noav	com.acme.core.ShapesKt.String.ext()	1.0	1.0
 Method	method.noav	com.acme.core.ShapesKt.hidden()	0.0	1.0
 Method	method.noav	com.acme.core.ShapesKt.top(Int)	1.0	1.0
-Method	method.noav	com.acme.doc.Documented.<init>(Int, Int)	0.0	1.0
+Method	method.noav	com.acme.doc.Documented.<init>(Int, Int)	3.0	1.0
 Method	method.noav	com.acme.doc.Documented.bare()	0.0	1.0
 Method	method.noav	com.acme.doc.Documented.twice(Int)	1.0	1.0
 Method	method.noav	com.acme.doc.DocumentedKt.documentedTop()	0.0	1.0
@@ -5447,27 +5454,27 @@ Method	method.noav	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	0.0	1.0
 Method	method.noav	com.acme.doc.DocumentedTest.doubles()	0.0	1.0
 Method	method.noav	com.acme.idioms.IdiomsKt.Reader.size()	0.0	1.0
 Method	method.noav	com.acme.idioms.IdiomsKt.Source?.name()	0.0	1.0
-Method	method.noav	com.acme.idioms.Reader.<init>(Source?)	0.0	1.0
+Method	method.noav	com.acme.idioms.Reader.<init>(Source?)	1.0	1.0
 Method	method.noav	com.acme.idioms.Reader.first()	1.0	1.0
 Method	method.noav	com.acme.lib.Util.Util()	0.0	1.0
 Method	method.noav	com.acme.lib.Util.clamp(double, double, double)	3.0	1.0
 Method	method.noav	com.acme.lib.Util.register(Plugin)	0.0	1.0
 Method	method.noav	com.acme.lib.UtilTest.assertClamped(double)	0.0	1.0
 Method	method.noav	com.acme.lib.UtilTest.clamps()	0.0	1.0
-Method	method.noav	com.acme.sub.Link.<init>(Calc)	0.0	1.0
+Method	method.noav	com.acme.sub.Link.<init>(Calc)	1.0	1.0
 Method	method.noav	com.acme.sub.Link.both()	0.0	1.0
 Method	method.noav	com.acme.sub.LinksKt.useCalc()	0.0	1.0
-Method	method.noav	com.acme.tree.Branch.<init>(Int)	0.0	1.0
+Method	method.noav	com.acme.tree.Branch.<init>(Int)	2.0	1.0
 Method	method.noav	com.acme.tree.Branch.Companion.empty()	0.0	1.0
 Method	method.noav	com.acme.tree.Branch.label.get()	0.0	1.0
 Method	method.noav	com.acme.tree.Branch.visit()	1.0	1.0
-Method	method.noav	com.acme.tree.Fruit.<init>(String, Boolean)	0.0	1.0
+Method	method.noav	com.acme.tree.Fruit.<init>(String, Boolean)	2.0	1.0
 Method	method.noav	com.acme.tree.Fruit.label.get()	1.0	1.0
 Method	method.noav	com.acme.tree.Fruit.size()	0.0	1.0
 Method	method.noav	com.acme.tree.Node.describe()	0.0	1.0
-Method	method.noav	com.acme.tree.Orchard.<init>()	0.0	1.0
+Method	method.noav	com.acme.tree.Orchard.<init>()	1.0	1.0
 Method	method.noav	com.acme.tree.Orchard.count()	1.0	1.0
-Method	method.noav	com.acme.tree.Season.<init>(Boolean)	0.0	1.0
+Method	method.noav	com.acme.tree.Season.<init>(Boolean)	1.0	1.0
 Method	method.noav	com.acme.tree.Season.WINTER.rain()	0.0	1.0
 Method	method.noav	com.acme.tree.Season.rain()	0.0	1.0
 Method	method.noav	com.acme.tree.Sprout.visit()	0.0	1.0

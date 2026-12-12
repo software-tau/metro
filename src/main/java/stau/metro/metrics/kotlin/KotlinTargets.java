@@ -30,6 +30,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Function;
 
 /// What the Kotlin references of an element resolve to. The only place of the plugin that resolves Kotlin: through
 /// the PSI references of Kotlin (`KtReference` and `multiResolve`), never `resolve()`, which gives `null` when there
@@ -81,11 +82,19 @@ final class KotlinTargets {
     /// class; if the name is a variable (`block()`) or an `object` (`Obj()`, which is not constructed), the `invoke`
     /// that the call resolves to. Empty if unresolved.
     static @NotNull List<PsiElement> called(@NotNull PsiElement call) {
+        return called(call, KotlinTargets::of);
+    }
+
+    /// [#called(PsiElement)], with the targets of each element from `targets` ([#of], or what a walk keeps of it so
+    /// that a name is resolved once); `targets` must not give a list that it changes later.
+    static @NotNull List<PsiElement> called(@NotNull PsiElement call,
+                                            @NotNull Function<PsiElement, List<PsiElement>> targets) {
         final PsiElement name = nameOf(call);
-        final List<PsiElement> called = name == null ? new ArrayList<>() : callable(of(name));
+        final List<PsiElement> called = name == null ? new ArrayList<>()
+                : callable(new ArrayList<>(targets.apply(name)));
         if (called.isEmpty() && call instanceof KtCallExpression) {
             // the call of a variable or of an expression: what resolves is the `invoke` of the call itself
-            return callable(of(call));
+            return callable(new ArrayList<>(targets.apply(call)));
         }
         return called;
     }

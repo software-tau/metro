@@ -16,6 +16,6 @@ class CouplingIntensityCalculator implements MethodMeasure {
         if (MethodTraits.isAbstract(method)) {
             return;
         }
-        out.value(ForeignOperations.of(method).size());
+        out.value(ForeignOperations.of(method, context).intensity());
     }
 }

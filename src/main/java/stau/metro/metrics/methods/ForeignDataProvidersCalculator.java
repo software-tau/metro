@@ -17,6 +17,6 @@ class ForeignDataProvidersCalculator implements MethodMeasure {
         if (MethodTraits.isAbstract(method)) {
             return;
         }
-        out.value(ForeignData.accessesOfMethod(method).providers());
+        out.value(ForeignData.accessesOfMethod(method, context).providers());
     }
 }

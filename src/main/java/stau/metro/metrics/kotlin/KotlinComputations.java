@@ -293,19 +293,19 @@ final class KotlinComputations {
                     () -> classMeasure(aClass -> isMeasuredClass(KotlinGraph.ownerOf(aClass)),
                             aClass -> KotlinCohesion.lcom(KotlinGraph.ownerOf(aClass)))),
             Map.entry(MethodMetrics.ACCESS_TO_FOREIGN_DATA.getId(),
-                    () -> codeMeasure(KotlinForeignData::ofMethod)),
+                    () -> usesMeasure((uses, out) -> out.value(uses.accesses().foreign().size()))),
             Map.entry(ClassMetrics.ACCESS_TO_FOREIGN_DATA.getId(),
                     () -> classMeasure(KotlinComputations::isMeasuredClass, KotlinForeignData::ofClass)),
             Map.entry(MethodMetrics.FOREIGN_DATA_PROVIDERS.getId(),
-                    () -> codeMeasure(method -> KotlinForeignData.accessesOfMethod(method).providers())),
+                    () -> usesMeasure((uses, out) -> out.value(uses.accesses().providers()))),
             Map.entry(MethodMetrics.LOCALITY_OF_ATTRIBUTE_ACCESSES.getId(),
-                    () -> codeMeasurement(KotlinForeignData::locality)),
+                    () -> usesMeasure((uses, out) -> uses.accesses().locality(out))),
             Map.entry(MethodMetrics.COUPLING_INTENSITY.getId(),
-                    () -> codeMeasure(KotlinCoupling::intensity)),
+                    () -> usesMeasure((uses, out) -> out.value(uses.intensity()))),
             Map.entry(MethodMetrics.COUPLING_DISPERSION.getId(),
-                    () -> codeMeasurement(KotlinCoupling::dispersion)),
+                    () -> usesMeasure(KotlinMethodUses::dispersion)),
             Map.entry(MethodMetrics.NUM_ACCESSED_VARIABLES.getId(),
-                    () -> codeMeasure(KotlinVariables::accessed)),
+                    () -> usesMeasure((uses, out) -> out.value(uses.accesses().variables()))),
             Map.entry(ClassMetrics.WEIGHT_OF_CLASS.getId(),
                     KotlinComputations::weightOfClassMeasure),
             Map.entry(ClassMetrics.TIGHT_CLASS_COHESION.getId(),
@@ -765,15 +765,16 @@ final class KotlinComputations {
         };
     }
 
-    /// A measure that lets every method row of the file that is not abstract report its value or its ratio, or
-    /// nothing, as a Java `MethodMeasure` does.
-    static @NotNull LanguageMeasure codeMeasurement(@NotNull BiConsumer<KtDeclaration, Measurement> metric) {
+    /// A measure of what the code of every method row of the file that is not abstract uses ([FileUses]), which
+    /// reports its value or its ratio, or nothing, as a Java `MethodMeasure` does.
+    static @NotNull LanguageMeasure usesMeasure(@NotNull BiConsumer<KotlinMethodUses, Measurement> metric) {
         return (file, context, out) -> {
+            final FileUses uses = FileUses.of(file, context);
             for (final Map.Entry<KtDeclaration, String> row : FileRows.of(file, context).methods().entrySet()) {
                 if (isAbstract(row.getKey())) {
                     continue;
                 }
-                metric.accept(row.getKey(), new Measurement() {
+                metric.accept(uses.ofMethod(row.getKey()), new Measurement() {
                     @Override
                     public void value(double value) {
                         out.value(row.getValue(), row.getKey(), value);
@@ -1342,6 +1343,33 @@ final class KotlinComputations {
         /// Those of a class row of the file.
         @NotNull KotlinHalstead.Counts ofClass(@NotNull KtClassOrObject aClass) {
             return classes.computeIfAbsent(aClass, KotlinHalstead::ofClass);
+        }
+    }
+
+    /// What the code of the method rows of the file in progress uses ([KotlinMethodUses]), found once per file and
+    /// run for the six metrics that read it. Only the file in progress is kept, as [FileHalstead] does.
+    static final class FileUses {
+
+        static final RunInput<FileUses> INPUT = RunInput.of("KotlinFileUses", context -> new FileUses());
+
+        private final FileInProgress inProgress = new FileInProgress();
+        private final Map<KtDeclaration, KotlinMethodUses> methods = new HashMap<>();
+
+        private FileUses() {
+        }
+
+        /// The uses of the file, from the context of the run.
+        static @NotNull FileUses of(@NotNull PsiFile file, @NotNull RunContext context) {
+            final FileUses uses = context.get(INPUT);
+            if (uses.inProgress.enter(file)) {
+                uses.methods.clear();
+            }
+            return uses;
+        }
+
+        /// Those of a method row of the file.
+        @NotNull KotlinMethodUses ofMethod(@NotNull KtDeclaration method) {
+            return methods.computeIfAbsent(method, KotlinMethodUses::of);
         }
     }
 

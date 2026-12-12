@@ -22,7 +22,6 @@ import org.jetbrains.kotlin.psi.KtPrimaryConstructor;
 import org.jetbrains.kotlin.psi.KtProperty;
 import org.jetbrains.kotlin.psi.KtTypeReference;
 import org.jetbrains.kotlin.psi.KtValueArgumentName;
-import stau.metro.core.Measurement;
 import stau.metro.metrics.psi.ForeignData;
 
 import java.util.HashMap;
@@ -49,9 +48,9 @@ import java.util.function.Predicate;
 /// What is never an access: a parameter or a local variable (read from the tree, not resolved, as `KotlinCohesion`
 /// does), the name of a named argument (`Point(x = 1)`), and what is inside a type, an annotation or KDoc.
 ///
-/// The same walk sorts the attributes that a method row accesses for `method.fdp` and `method.laa`
-/// ([#accessesOfMethod]), and the same classes decide whether a function is a foreign operation for `method.cint` and
-/// `method.cdisp` ([#placeOf]).
+/// The walk of a method row is that of [KotlinMethodUses], which sorts its attributes with [#addAttribute] for
+/// `method.atfd`, `method.fdp`, `method.laa` and `method.noav`; the same classes decide whether an operation is
+/// foreign for `method.cint` and `method.cdisp` ([#placeOf]).
 final class KotlinForeignData {
 
     /// Where a declaration belongs for the code measured: `FOREIGN` with the key of its class
@@ -72,35 +71,12 @@ final class KotlinForeignData {
     private KotlinForeignData() {
     }
 
-    /// `method.atfd`: the code of the method row ([KotlinCode]), lambdas, local functions and object expressions
-    /// included; for an `<init>` row, the initialization of its class, without the members that have rows of their own.
-    static int ofMethod(@NotNull KtDeclaration method) {
-        return accessesOfMethod(method).foreign().size();
-    }
-
-    /// The distinct attributes that the code of the method row refers to, as [#ofMethod] walks it, sorted into
-    /// foreign and own (`method.fdp`, `method.laa`).
-    static @NotNull ForeignData.Accesses accessesOfMethod(@NotNull KtDeclaration method) {
-        final KotlinCode code = KotlinCode.of(method);
-        return accesses(code.roots(), code::skips, measuredClassOf(method));
-    }
-
-    /// `method.laa`: the distinct own attributes that the code of the method row accesses, over the distinct own and
-    /// foreign ones; nothing when it accesses none.
-    static void locality(@NotNull KtDeclaration method, @NotNull Measurement out) {
-        final ForeignData.Accesses accesses = accessesOfMethod(method);
-        final int total = accesses.own().size() + accesses.foreign().size();
-        if (total > 0) {
-            out.ratio(accesses.own().size(), total);
-        }
-    }
-
     /// `class.atfd`: the code of the class, with its object expressions, local classes and enum entries, without its
     /// nested classes with a row (as `class.mpc`).
     static int ofClass(@NotNull KtClassOrObject aClass) {
         final Set<KtClassOrObject> nested = Set.copyOf(KotlinRows.innerClassesWithRow(aClass));
-        return accesses(List.of(aClass), element -> element instanceof KtClassOrObject inner && nested.contains(inner),
-                designClass(KotlinGraph.nodeOf(aClass))).foreign().size();
+        return foreignOf(List.of(aClass), element -> element instanceof KtClassOrObject inner && nested.contains(inner),
+                designClass(KotlinGraph.nodeOf(aClass))).size();
     }
 
     /// The class that the code of the method row is measured against: the node of its class, a companion object
@@ -121,21 +97,20 @@ final class KotlinForeignData {
         };
     }
 
-    // The distinct attributes that the roots refer to, sorted, without entering what `skipped` accepts
-    private static ForeignData.Accesses accesses(List<PsiElement> roots, Predicate<PsiElement> skipped,
-                                                 @Nullable PsiClass measured) {
+    // The distinct foreign attributes that the roots refer to, without entering what `skipped` accepts
+    private static Map<PsiElement, PsiElement> foreignOf(List<PsiElement> roots, Predicate<PsiElement> skipped,
+                                                         @Nullable PsiClass measured) {
         final Map<PsiElement, PsiElement> foreign = new HashMap<>();
         final Set<PsiElement> own = new HashSet<>();
         final PsiRecursiveElementWalkingVisitor visitor = new PsiRecursiveElementWalkingVisitor() {
             @Override
             public void visitElement(@NotNull PsiElement element) {
-                if (skipped.test(element) || element instanceof KtTypeReference || element instanceof KtAnnotationEntry
-                        || element instanceof KDoc || element instanceof KtValueArgumentName) {
+                if (skipped.test(element) || isNeverAUse(element)) {
                     return;
                 }
                 if (element instanceof KtNameReferenceExpression name && !KotlinCohesion.isLocal(name)) {
                     for (final PsiElement target : KotlinTargets.of(name)) {
-                        add(target, measured, foreign, own);
+                        addAttribute(target, measured, foreign, own);
                     }
                 }
                 super.visitElement(element);
@@ -144,13 +119,20 @@ final class KotlinForeignData {
         for (final PsiElement root : roots) {
             root.accept(visitor);
         }
-        return new ForeignData.Accesses(foreign, own);
+        return foreign;
     }
 
-    // Adds the target to the foreign or the own attributes, if it is an attribute of a class foreign or own to
-    // `measured`
-    private static void add(PsiElement target, @Nullable PsiClass measured, Map<PsiElement, PsiElement> foreign,
-                            Set<PsiElement> own) {
+    /// Whether a walk of code leaves the element and what is inside it out, as nothing in it is a use: a type, an
+    /// annotation, KDoc, or the name of a named argument.
+    static boolean isNeverAUse(@NotNull PsiElement element) {
+        return element instanceof KtTypeReference || element instanceof KtAnnotationEntry || element instanceof KDoc
+                || element instanceof KtValueArgumentName;
+    }
+
+    /// Adds the target to the foreign or the own attributes, if it is an attribute of a class foreign or own to
+    /// `measured`; one of the standard library that is not own goes to neither.
+    static void addAttribute(@NotNull PsiElement target, @Nullable PsiClass measured,
+                             @NotNull Map<PsiElement, PsiElement> foreign, @NotNull Set<PsiElement> own) {
         final PsiElement key;
         final Place place;
         if (target instanceof PsiField || target instanceof PsiMethod) {
@@ -176,10 +158,11 @@ final class KotlinForeignData {
 
     /// Where a class of Java, or one that Java sees, belongs for code of `measured` (`ForeignData`).
     static @NotNull Place placeOf(@NotNull PsiClass owner, @Nullable PsiClass measured) {
-        if (ForeignData.isForeign(owner, measured)) {
-            return new Place(Place.Kind.FOREIGN, ForeignData.classKey(owner));
+        if (ForeignData.isOwn(owner, measured)) {
+            return Place.OWN;
         }
-        return ForeignData.isOwn(owner, measured) ? Place.OWN : Place.NEITHER;
+        return ForeignData.isStandardLibrary(owner.getQualifiedName()) ? Place.NEITHER
+                : new Place(Place.Kind.FOREIGN, ForeignData.classKey(owner));
     }
 
     /// Where a Kotlin declaration belongs for code of `measured`, by the class of its node ([#designClass]); for one

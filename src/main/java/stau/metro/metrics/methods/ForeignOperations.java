@@ -5,10 +5,14 @@ import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiMethod;
 import com.intellij.psi.PsiMethodCallExpression;
 import org.jetbrains.annotations.NotNull;
+import stau.metro.core.Measurement;
+import stau.metro.core.RunContext;
+import stau.metro.metrics.psi.CurrentFileCache;
 import stau.metro.metrics.psi.ForeignData;
 import stau.metro.metrics.psi.JavaWalkingVisitor;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 
 /// The foreign operations that the code of a method calls, for `method.cint` and `method.cdisp` (Coupling Intensity
@@ -22,16 +26,34 @@ import java.util.Map;
 ///   accessor of an attribute ([ForeignData#attributeOf]), which is an access to data, not an operation.
 /// - It is foreign when the class that declares it is foreign to the class measured ([ForeignData#isForeign]): not
 ///   that class, a superclass, an anonymous or local class inside it, nor a class of the standard library.
-final class ForeignOperations {
+///
+/// `byOperation` maps each distinct foreign operation to the key of the class that declares it
+/// ([ForeignData#classKey]). The operations of a method are worked out once per run for both metrics ([#of]).
+record ForeignOperations(@NotNull Map<Object, PsiElement> byOperation) {
 
-    private ForeignOperations() {
+    /// The foreign operations of the method, worked out once per method and run for `method.cint` and
+    /// `method.cdisp`, and kept while its file is in progress ([CurrentFileCache]).
+    static @NotNull ForeignOperations of(@NotNull PsiMethod method, @NotNull RunContext context) {
+        return context.get(CurrentFileCache.INPUT).methodValue(method, ForeignOperations.class,
+                m -> new ForeignOperations(walk(m)));
     }
 
-    /// The distinct foreign operations that the code of the method calls, each mapped to the key of the class that
-    /// declares it ([ForeignData#classKey]).
-    static @NotNull Map<PsiElement, PsiElement> of(@NotNull PsiMethod method) {
+    /// `method.cint`: the number of distinct foreign operations.
+    int intensity() {
+        return byOperation.size();
+    }
+
+    /// `method.cdisp`: the distinct classes of the foreign operations over their number; nothing without any.
+    void dispersion(@NotNull Measurement out) {
+        if (!byOperation.isEmpty()) {
+            out.ratio(new HashSet<>(byOperation.values()).size(), byOperation.size());
+        }
+    }
+
+    // The distinct foreign operations that the code of the method calls, each mapped to the key of its class
+    private static Map<Object, PsiElement> walk(PsiMethod method) {
         final PsiClass measured = ForeignData.measuredClassOf(method);
-        final Map<PsiElement, PsiElement> operations = new HashMap<>();
+        final Map<Object, PsiElement> operations = new HashMap<>();
         method.accept(new JavaWalkingVisitor() {
             @Override
             public void visitMethodCallExpression(@NotNull PsiMethodCallExpression expression) {
@@ -42,20 +64,11 @@ final class ForeignOperations {
                 }
                 final PsiClass owner = called.getContainingClass();
                 if (owner != null && ForeignData.isForeign(owner, measured)) {
-                    operations.put(key(called), ForeignData.classKey(owner));
+                    operations.put(ForeignData.operationKey(called), ForeignData.classKey(owner));
                 }
             }
         });
         return operations;
     }
 
-    // The method, or for a method that Java sees of another language (Kotlin) its declaration, which is the same
-    // however many times it is resolved
-    private static PsiElement key(PsiMethod method) {
-        if (method.isPhysical()) {
-            return method;
-        }
-        final PsiElement declaration = method.getNavigationElement();
-        return declaration != null ? declaration : method;
-    }
 }

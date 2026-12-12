@@ -1,7 +1,13 @@
 package stau.metro.metrics.methods;
 
+import com.intellij.analysis.AnalysisScope;
 import com.intellij.psi.PsiFile;
+import com.intellij.psi.PsiJavaFile;
+import com.intellij.psi.PsiMethod;
 import stau.metro.core.Metric;
+import stau.metro.core.RunContext;
+import stau.metro.core.SimpleRunContext;
+import stau.metro.metrics.psi.ForeignData;
 import stau.metro.testutil.MetricTestCase;
 
 import java.util.List;
@@ -212,6 +218,35 @@ public class LanzaMarinescuMethodMetricsTest extends MetricTestCase {
         // Service.a and SpecialService.c: 2 classes / 2 operations
         assertValue(2, "User.m", values(MethodMetrics.COUPLING_INTENSITY, files));
         assertValue(1, "User.m", values(MethodMetrics.COUPLING_DISPERSION, files));
+    }
+
+    public void testADefaultMethodIsAnOperationAndARecordAccessorIsData() {
+        final List<PsiFile> files = addClasses(
+                "interface Shape { double area(); default String describe() { return \"area \" + area(); } }",
+                "record Point(int x, int y) { int sum() { return x + y; } }",
+                "class Painter { String paint(Shape s, Point p) { return s.describe() + p.x() + p.y() + p.sum(); } }");
+        // operations: the default method Shape.describe and Point.sum; x() and y() are the accessors of the record
+        assertValue(2, "Painter.paint", values(MethodMetrics.COUPLING_INTENSITY, files));
+        // 2 classes / 2 operations
+        assertValue(1, "Painter.paint", values(MethodMetrics.COUPLING_DISPERSION, files));
+        // the components x and y, of Point
+        assertValue(2, "Painter.paint", values(MethodMetrics.ACCESS_TO_FOREIGN_DATA, files));
+        assertValue(1, "Painter.paint", values(MethodMetrics.FOREIGN_DATA_PROVIDERS, files));
+        assertValue(0, "Painter.paint", values(MethodMetrics.LOCALITY_OF_ATTRIBUTE_ACCESSES, files));
+        // s, p, x and y
+        assertValue(4, "Painter.paint", values(MethodMetrics.NUM_ACCESSED_VARIABLES, files));
+        // area() is of the interface itself
+        assertValue(0, "Shape.describe", values(MethodMetrics.COUPLING_INTENSITY, files));
+    }
+
+    public void testTheAccessesAndTheOperationsOfAMethodAreWorkedOutOncePerRun() {
+        final PsiFile file = addClasses(CUSTOMER).get(0);
+        final PsiMethod greet = ((PsiJavaFile) file).getClasses()[0].findMethodsByName("greet", false)[0];
+        final RunContext context = new SimpleRunContext(getProject(), new AnalysisScope(getProject()));
+        final ForeignData.Accesses accesses = ForeignData.accessesOfMethod(greet, context);
+        assertSame(accesses, ForeignData.accessesOfMethod(greet, context));
+        assertEquals(ForeignData.accessesOfMethod(greet), accesses);
+        assertSame(ForeignOperations.of(greet, context), ForeignOperations.of(greet, context));
     }
 
     // ---------------------------------------------------------------- all five
