@@ -56,7 +56,8 @@ public final class GitChangedFilesProvider implements ChangedFilesProvider {
     /// The files changed in the repositories at `roots`. A repository that has no such reference contributes only its
     /// uncommitted changes, as long as another one has it.
     ///
-    /// @throws ChangedFilesException if no repository has the reference, or Git failed
+    /// @throws ChangedFilesException if no repository has the reference, a repository that has it shares no history
+    ///         with its current commit, or Git failed
     static @NotNull List<VirtualFile> changedFiles(@NotNull Project project, @NotNull List<VirtualFile> roots,
                                                    @NotNull String reference) {
         final Set<VirtualFile> files = new LinkedHashSet<>();
@@ -64,6 +65,9 @@ public final class GitChangedFilesProvider implements ChangedFilesProvider {
         for (VirtualFile root : roots) {
             final String base = GitChangedFiles.resolve(project, root, reference);
             known |= base != null;
+            if (base != null) {
+                GitChangedFiles.requireCommonHistory(project, root, reference, base);
+            }
             for (String relative : GitChangedFiles.changedPaths(project, root, base)) {
                 final VirtualFile file = find(root, relative);
                 if (file != null && !file.isDirectory()) {

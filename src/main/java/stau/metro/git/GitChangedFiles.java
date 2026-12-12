@@ -1,5 +1,6 @@
 package stau.metro.git;
 
+import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
 import git4idea.commands.Git;
@@ -39,6 +40,41 @@ final class GitChangedFiles {
         }
         final String hash = result.getOutputAsJoinedString().trim();
         return hash.isEmpty() ? null : hash;
+    }
+
+    /// Checks that `base` and the current commit have a commit in common, which `changedPaths` needs to tell what
+    /// changed on this branch. They have none if their histories are unrelated, as the ones of a `gh-pages` branch, or
+    /// if the repository is a shallow clone that does not go back to the commit where the branch left `base`. Nothing
+    /// to check in a repository without a current commit.
+    ///
+    /// @param reference the name the user gave, for the message
+    /// @param base      the commit it stands for, as `resolve` returned it
+    /// @throws ChangedFilesException with the reason [ChangedFilesException.Reason#NO_COMMON_HISTORY] or
+    ///                               [ChangedFilesException.Reason#SHALLOW_CLONE] if there is no commit in common; with
+    ///                               the reason [ChangedFilesException.Reason#OTHER] if Git failed
+    static void requireCommonHistory(@NotNull Project project, @NotNull VirtualFile root, @NotNull String reference,
+                                     @NotNull String base) {
+        if (!hasHead(project, root)) {
+            return;
+        }
+        final GitCommandResult result = run(project, root, GitCommand.MERGE_BASE, base, "HEAD");
+        if (result.success()) {
+            return;
+        }
+        // Exit code 1 without a message is Git saying there is no commit in common; anything else is a failure
+        if (result.getExitCode() != 1 || !result.getErrorOutput().isEmpty()) {
+            throw failed(root, result);
+        }
+        // A process killed because the run was cancelled may end the same way: that is no answer about the history
+        ProgressManager.checkCanceled();
+        final GitCommandResult shallow = run(project, root, GitCommand.REV_PARSE, "--is-shallow-repository");
+        // A Git that does not know the option answers with the option itself, which is not "true"
+        if (shallow.success() && "true".equals(shallow.getOutputAsJoinedString().trim())) {
+            throw new ChangedFilesException(ChangedFilesException.Reason.SHALLOW_CLONE,
+                    MetroBundle.message("scope.changed-files.shallow", reference, root.getPath()));
+        }
+        throw new ChangedFilesException(ChangedFilesException.Reason.NO_COMMON_HISTORY,
+                MetroBundle.message("scope.changed-files.no-common-history", reference, root.getPath()));
     }
 
     /// The paths, relative to the root of the repository, of the files that changed since `base` and the current

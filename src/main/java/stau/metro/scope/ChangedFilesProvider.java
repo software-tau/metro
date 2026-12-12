@@ -24,6 +24,7 @@ public interface ChangedFilesProvider {
     /// The files that changed since `reference` was forked from the current branch, plus the ones changed or created
     /// and not yet committed. Deleted files are not listed. Runs the version control system, so not in the EDT.
     ///
-    /// @throws ChangedFilesException if the reference does not exist or the system failed
+    /// @throws ChangedFilesException if the reference does not exist, has no history in common with the current commit
+    ///         (see [ChangedFilesException#getReason()]) or the system failed
     @NotNull List<VirtualFile> changedFiles(@NotNull Project project, @NotNull String reference);
 }

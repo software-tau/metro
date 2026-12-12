@@ -13,6 +13,9 @@
   started two calculations of the same scope at once, which could fail or leave files unmeasured.
 - The Number of times called metrics take far less memory when many methods override one that is called often, such
   as the implementations of a widely used interface.
+- **Only files changed since** now says why it cannot list the files when the branch or commit has no history in common
+  with the current one, as a `gh-pages` branch or a shallow clone (`git clone --depth`) that lacks the history, and in a
+  shallow clone suggests `git fetch --unshallow`, instead of showing the error text of Git.
 
 ## [0.1.4] - 2026-12-11
 

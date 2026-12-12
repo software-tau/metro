@@ -144,6 +144,105 @@ public class GitChangedFilesProviderTest extends BasePlatformTestCase {
         assertFalse(new File(dir, "leak.txt").exists());
     }
 
+    // main has A; gh-pages starts its own history, as a branch of published pages does; the current branch is main
+    private void repositoryWithAnUnrelatedBranch() throws Exception {
+        git("init", "-q", "-b", "main");
+        write("src/A.java", "class A {}\n");
+        git("add", ".");
+        git("commit", "-q", "-m", "first");
+        git("checkout", "-q", "--orphan", "gh-pages");
+        git("rm", "-q", "-rf", ".");
+        write("index.html", "<html></html>\n");
+        git("add", ".");
+        git("commit", "-q", "-m", "pages");
+        git("checkout", "-q", "main");
+        write("src/B.java", "class B {}\n");
+        root = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(dir.toPath());
+        assertNotNull(root);
+    }
+
+    // The clone has the tip of every branch and nothing before it: main (two commits in the origin) and feature (one
+    // commit after the first of main) have no commit in common that the clone knows. feature is checked out.
+    private void shallowCloneOfARepositoryWithTwoBranches() throws Exception {
+        final File origin = FileUtil.createTempDirectory("stau-metro-origin", null, true);
+        try {
+            run(origin, "init", "-q", "-b", "main");
+            Files.writeString(origin.toPath().resolve("A.java"), "class A {}\n", StandardCharsets.UTF_8);
+            run(origin, "add", ".");
+            run(origin, "commit", "-q", "-m", "first");
+            run(origin, "checkout", "-q", "-b", "feature");
+            Files.writeString(origin.toPath().resolve("F.java"), "class F {}\n", StandardCharsets.UTF_8);
+            run(origin, "add", ".");
+            run(origin, "commit", "-q", "-m", "work on the branch");
+            run(origin, "checkout", "-q", "main");
+            Files.writeString(origin.toPath().resolve("M.java"), "class M {}\n", StandardCharsets.UTF_8);
+            run(origin, "add", ".");
+            run(origin, "commit", "-q", "-m", "second");
+            // file://: a clone of a plain path ignores --depth
+            git("clone", "-q", "--depth", "1", "--no-single-branch", "file://" + origin.getAbsolutePath(), ".");
+        } finally {
+            FileUtil.delete(origin);
+        }
+        git("checkout", "-q", "feature");
+        assertEquals("true", git("rev-parse", "--is-shallow-repository").trim());
+        root = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(dir.toPath());
+        assertNotNull(root);
+    }
+
+    public void testABranchThatSharesNoHistoryIsReportedToTheUser() throws Exception {
+        repositoryWithAnUnrelatedBranch();
+
+        final ChangedFilesException failure = expectFailure(Locale.ENGLISH, "gh-pages");
+
+        assertEquals("'gh-pages' has no history in common with the current commit in " + root.getPath()
+                + ", so the files changed since it cannot be listed.", failure.getMessage());
+        assertEquals(ChangedFilesException.Reason.NO_COMMON_HISTORY, failure.getReason());
+    }
+
+    public void testABranchThatSharesNoHistoryIsReportedInThePluginLanguage() throws Exception {
+        repositoryWithAnUnrelatedBranch();
+
+        final ChangedFilesException failure = expectFailure(StauLocale.SPANISH, "gh-pages");
+
+        assertEquals("\u00abgh-pages\u00bb no tiene historia en com\u00fan con el commit actual en " + root.getPath()
+                + ", as\u00ed que no se pueden listar los ficheros cambiados desde \u00e9l.", failure.getMessage());
+    }
+
+    public void testAShallowCloneWithoutTheForkPointAsksForTheFullHistory() throws Exception {
+        shallowCloneOfARepositoryWithTwoBranches();
+
+        final ChangedFilesException failure = expectFailure(Locale.ENGLISH, "main");
+
+        assertEquals("'main' has no commit in common with the current commit in " + root.getPath()
+                + ", because this repository is a shallow clone and does not have enough history."
+                + " Run 'git fetch --unshallow' and try again.", failure.getMessage());
+        assertEquals(ChangedFilesException.Reason.SHALLOW_CLONE, failure.getReason());
+    }
+
+    public void testAShallowCloneWithoutTheForkPointIsReportedInThePluginLanguage() throws Exception {
+        shallowCloneOfARepositoryWithTwoBranches();
+
+        final ChangedFilesException failure = expectFailure(StauLocale.SPANISH, "main");
+
+        assertEquals("\u00abmain\u00bb no tiene ning\u00fan commit en com\u00fan con el commit actual en "
+                + root.getPath() + ", porque este repositorio es un clon superficial y no tiene historia suficiente."
+                + " Ejecuta \u00abgit fetch --unshallow\u00bb y vuelve a intentarlo.", failure.getMessage());
+    }
+
+    public void testAShallowCloneStillListsTheChangesSinceAReferenceItHasTheForkPointOf() throws Exception {
+        shallowCloneOfARepositoryWithTwoBranches();
+        write("E.java", "class E {}\n");
+
+        // HEAD itself is the fork point
+        assertEquals(List.of("E.java"), changedSince("HEAD"));
+    }
+
+    public void testTheReasonOfAFailureThatIsNotAMissingBaseIsNotOneOfThem() throws Exception {
+        repositoryWithAFeatureBranch();
+
+        assertEquals(ChangedFilesException.Reason.OTHER, expectFailure(Locale.ENGLISH, "no-such-branch").getReason());
+    }
+
     public void testARepositoryWithoutCommitsListsItsFiles() throws Exception {
         git("init", "-q", "-b", "main");
         write("A.java", "class A {}\n");
