@@ -94,6 +94,7 @@ final class SummaryPanel {
     SummaryPanel(@NotNull BiFunction<MetricLevel, String, @Nullable Supplier<@Nullable Navigatable>> locate,
                  @NotNull BiPredicate<MetricLevel, String> showInTable, @Nullable AcceptanceActions acceptances) {
         hotSpotTable = new HotSpotTable(locate, showInTable, acceptances);
+        hotSpotTable.setMarkdownHeading(globalLine::getText);
         scrollPane = ScrollPaneFactory.createScrollPane(hotSpotTable);
         message.setForeground(UIUtil.getContextHelpForeground());
         message.setFocusable(true);   // so that Tab and screen readers reach it when it is all the Summary shows

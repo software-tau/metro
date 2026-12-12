@@ -5,11 +5,11 @@ import com.intellij.openapi.actionSystem.ActionUpdateThread;
 import com.intellij.openapi.actionSystem.DataContext;
 import com.intellij.openapi.ide.CopyPasteManager;
 import org.jetbrains.annotations.NotNull;
+import stau.metro.export.MarkdownTable;
 
 import java.awt.datatransfer.DataFlavor;
 import java.awt.datatransfer.Transferable;
 import java.awt.datatransfer.UnsupportedFlavorException;
-import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -31,19 +31,9 @@ final class TableCopy implements Transferable {
 
     /** @return the header row and the selected rows of the table, with the text its {@code cellText} gives */
     static @NotNull TableCopy of(@NotNull NavigatableTable table) {
-        final int columns = table.getColumnCount();
-        final String[] header = new String[columns];
-        for (int column = 0; column < columns; column++) {
-            header[column] = table.getColumnName(column);
-        }
-        final List<String[]> rows = Arrays.stream(table.getSelectedRows()).mapToObj(row -> {
-            final String[] cells = new String[columns];
-            for (int column = 0; column < columns; column++) {
-                cells[column] = table.cellText(row, column);
-            }
-            return cells;
-        }).toList();
-        return new TableCopy(text(header, rows), html(header, rows));
+        final ShownRows shown = ShownRows.of(table, table.getSelectedRows(),
+                column -> row -> table.cellText(row, column));
+        return new TableCopy(text(shown.header(), shown.rows()), html(shown.header(), shown.rows()));
     }
 
     static @NotNull String text(@NotNull String[] header, @NotNull List<String[]> rows) {
@@ -59,7 +49,7 @@ final class TableCopy implements Transferable {
                 text.append('\t');
             }
             // a tab or a line break inside a cell would shift the columns or the rows
-            text.append(cells[i].replaceAll("[\\t\\r\\n]+", " "));
+            text.append(MarkdownTable.oneLine(cells[i]));
         }
         text.append('\n');
     }

@@ -6,10 +6,13 @@ import com.intellij.ui.Cell;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import stau.metro.export.MarkdownTable;
 import stau.metro.help.MetricHelpRenderer;
 import stau.metro.help.ThresholdTexts;
 import stau.metro.profile.MetricInstance;
 import stau.metro.run.MetricsRun;
+import stau.metro.thresholds.Limit;
+import stau.metro.thresholds.Severity;
 import stau.metro.thresholds.ThresholdResolver;
 
 import javax.swing.ListSelectionModel;
@@ -25,6 +28,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.IntFunction;
 import java.util.function.Supplier;
 
 /**
@@ -200,6 +204,30 @@ final class ResultsTable extends NavigatableTable {
             return value instanceof String text ? model.getElementText(viewRow, text) : "";
         }
         return MetricCellRenderer.valueText(model.getMetricForColumn(modelColumn).getMetric(), value, false);
+    }
+
+    // The marker stands for the icon of the cell: the severity of the current value. The thresholds of the column are
+    // resolved once, not for each of its cells
+    @Override
+    protected @NotNull IntFunction<@NotNull String> markdownColumn(int viewColumn) {
+        final int modelColumn = convertColumnIndexToModel(viewColumn);
+        if (!(getModel() instanceof MetricTableModel model) || model.isElementColumn(modelColumn)) {
+            return super.markdownColumn(viewColumn);
+        }
+        final List<Limit> limits = ThresholdResolver.warningLimits(model.getMetricForColumn(modelColumn));
+        return viewRow -> {
+            final Object value = getValueAt(viewRow, viewColumn);
+            final Object current = value instanceof Pair<?, ?> pair ? pair.getFirst() : value;
+            final Severity severity = ThresholdResolver.assess(limits,
+                    current instanceof Double number ? number : null).severity();
+            return MarkdownTable.marked(cellText(viewRow, viewColumn), severity);
+        };
+    }
+
+    @Override
+    protected boolean isNumberColumn(int viewColumn) {
+        return getModel() instanceof MetricTableModel model
+                && !model.isElementColumn(convertColumnIndexToModel(viewColumn));
     }
 
     @Override

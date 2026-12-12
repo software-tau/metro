@@ -16,6 +16,7 @@ import com.intellij.util.ui.UIUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.core.MetricLevel;
+import stau.metro.export.MarkdownTable;
 import stau.metro.hotspots.Crossing;
 import stau.metro.hotspots.HotSpot;
 import stau.metro.hotspots.HotSpotGroup;
@@ -37,7 +38,9 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.BiFunction;
 import java.util.function.BiPredicate;
+import java.util.function.IntFunction;
 import java.util.function.Supplier;
+import java.util.stream.IntStream;
 
 import static stau.metro.ui.results.HotSpotTableModel.COUNT_COLUMN;
 import static stau.metro.ui.results.HotSpotTableModel.ELEMENT_COLUMN;
@@ -58,6 +61,8 @@ final class HotSpotTable extends NavigatableTable {
     private final BiFunction<MetricLevel, String, @Nullable Supplier<@Nullable Navigatable>> locate;
     private final BiPredicate<MetricLevel, String> showInTable;
     private final @Nullable AcceptanceActions acceptances;
+    // The line that Copy as Markdown puts above the rows: the global line of the Summary
+    private Supplier<@Nullable String> markdownHeading = () -> null;
     // The last press was on an arrow and the button is still down
     private boolean arrowPressed = false;
     // The position among the hot spots of the one Next Hot Spot or Previous Hot Spot selected last; -1 for none
@@ -311,6 +316,8 @@ final class HotSpotTable extends NavigatableTable {
             }
         }));
         menu.add(CopyAction.create(this));
+        menu.add(CopyAsMarkdownAction.selection(this));
+        menu.add(CopyAsMarkdownAction.all(this));
         final HotSpot hotSpot = hotSpotAt(viewRow);
         if (acceptances != null && acceptances.isAvailable() && hotSpot != null) {
             // the values of the element beyond a threshold that the Summary shows
@@ -339,20 +346,71 @@ final class HotSpotTable extends NavigatableTable {
 
     @Override
     protected @NotNull String cellText(int viewRow, int viewColumn) {
-        final int column = convertColumnIndexToModel(viewColumn);
-        final Object value = getValueAt(viewRow, viewColumn);
+        return cellText(model(), viewRow, convertColumnIndexToModel(viewColumn));
+    }
+
+    // The model sorts its own rows: a view row is a model row
+    private static @NotNull String cellText(@NotNull HotSpotTableModel model, int row, int column) {
+        final Object value = model.getValueAt(row, column);
         return switch (column) {
             case SEVERITY_COLUMN -> value instanceof Severity severity
                     ? MetroBundle.message(severity == Severity.ERROR ? "summary.severity.error"
                             : "summary.severity.warning")
                     : "";
             case EXCESS_COLUMN -> {
-                final HotSpot hotSpot = hotSpotAt(viewRow);
+                final HotSpot hotSpot = model.hotSpotAt(row);
                 final Crossing crossing = hotSpot == null ? null : hotSpot.mostExceeded();
                 yield crossing == null ? "" : HotSpotTexts.excess(crossing);
             }
             default -> value == null ? "" : value.toString();
         };
+    }
+
+    /** @param heading the line that Copy as Markdown puts above the rows, read when it copies */
+    void setMarkdownHeading(@NotNull Supplier<@Nullable String> heading) {
+        markdownHeading = heading;
+    }
+
+    @Override
+    protected @Nullable String markdownHeading() {
+        return markdownHeading.get();
+    }
+
+    @Override
+    protected @NotNull IntFunction<@NotNull String> markdownColumn(int viewColumn) {
+        return markdownColumn(model(), viewColumn);
+    }
+
+    // The severity has an icon in the table and its marker with the word in Markdown
+    private @NotNull IntFunction<@NotNull String> markdownColumn(@NotNull HotSpotTableModel model, int viewColumn) {
+        final int column = convertColumnIndexToModel(viewColumn);
+        if (column != SEVERITY_COLUMN) {
+            return row -> cellText(model, row, column);
+        }
+        return row -> {
+            final String text = cellText(model, row, column);
+            return model.getValueAt(row, column) instanceof Severity severity && severity.isProblem()
+                    ? MarkdownTable.mark(severity) + ' ' + text : text;
+        };
+    }
+
+    /**
+     * Called in the EDT.
+     * @return every hot spot of the Summary as a Markdown table under the global line, as Copy All as Markdown puts it:
+     * the rows the table would show with every class expanded, so the methods of a collapsed class too, under their
+     * class, in the order of the table ({@link HotSpotTableModel#hotSpotsInOrder}); the visible columns in their
+     * order. The classes the table has expanded stay as they are.
+     */
+    @NotNull String allAsMarkdown() {
+        final HotSpotTableModel all = model().expandedCopy();
+        return TableMarkdown.of(this, IntStream.range(0, all.getRowCount()).toArray(),
+                column -> markdownColumn(all, column));
+    }
+
+    @Override
+    protected boolean isNumberColumn(int viewColumn) {
+        final int column = convertColumnIndexToModel(viewColumn);
+        return column == EXCESS_COLUMN || column == COUNT_COLUMN;
     }
 
     @Override

@@ -28,6 +28,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.IntFunction;
 import java.util.function.Supplier;
 
 /**
@@ -91,6 +92,25 @@ abstract class NavigatableTable extends JBTable implements UiDataProvider {
     /** Puts the selected rows in the clipboard, with the header row (see {@link TableCopy}) */
     final void copySelection() {
         TableCopy.copy(this);
+    }
+
+    /**
+     * Called in the EDT, once per column of a copy, so that what all its cells share is worked out once.
+     * @return the text of each cell of the column for Copy as Markdown, by view row: what Copy gives, and a value
+     * beyond a threshold marked with text (see {@link TableMarkdown})
+     */
+    protected @NotNull IntFunction<@NotNull String> markdownColumn(int viewColumn) {
+        return viewRow -> cellText(viewRow, viewColumn);
+    }
+
+    /** @return whether the column holds numbers, which the table and Copy as Markdown align to the right */
+    protected boolean isNumberColumn(int viewColumn) {
+        return false;
+    }
+
+    /** @return the line that Copy as Markdown puts above the table, in plain text; null for none */
+    protected @Nullable String markdownHeading() {
+        return null;
     }
 
     /**

@@ -47,6 +47,11 @@
   Action) open the hot spots of the Summary one after another, in the order it lists them and with the level chosen,
   and select each one there. The **Next Occurrence** and **Previous Occurrence** of the IDE do the same while the
   Summary is the selected tab of the results, also from the editor when Stau Metro is the last tool window used.
+- **Copy as Markdown** in the menu of the rows of a results table and of the Summary puts the selected rows in the
+  clipboard as a Markdown table, to paste in a pull request, an issue or any other Markdown document: the visible
+  columns with the values as the table shows them, and a value beyond a threshold marked with ⚠️ or ⛔. The Summary
+  puts its global line above the table, and **Copy All as Markdown** copies every hot spot of the Summary, the methods
+  of a collapsed class included.
 
 ### Fixed
 

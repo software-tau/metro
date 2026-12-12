@@ -211,6 +211,23 @@ final class HotSpotTableModel extends AbstractTableModel {
         fireTableDataChanged();
     }
 
+    /**
+     * @return a model of the same hot spots, sorted the same way, with every class expanded: the rows the table would
+     * show after Expand All, without expanding this one
+     */
+    @NotNull HotSpotTableModel expandedCopy() {
+        final Set<String> all = new HashSet<>();
+        for (HotSpotGroup group : groups) {
+            if (!group.methods().isEmpty()) {
+                all.add(group.element());
+            }
+        }
+        final HotSpotTableModel copy = new HotSpotTableModel(groups, snapshot, all);
+        copy.sortKeys = sortKeys;
+        copy.order();
+        return copy;
+    }
+
     void expandAll() {
         for (HotSpotGroup group : groups) {
             if (!group.methods().isEmpty()) {

@@ -68,6 +68,9 @@ The user help, in English and Spanish, is at [metro.stau.me](https://metro.stau.
   meant for scripts: stable metric identifiers, plain numbers, the thresholds applied and the severity of each value,
   and nothing that depends on the language of the IDE. Its layout is described in
   [docs/json-export.md](docs/json-export.md).
+- **Copy as Markdown** in the context menu of the rows of a results table and of the Summary, to paste the selected
+  rows as a table in a pull request, an issue or any other Markdown document, with the values beyond a threshold
+  marked with ⚠️ or ⛔.
 - Export of the hot spots as issues for other tools: SARIF 2.1.0, for GitHub code scanning and the SARIF viewers, and
   the generic format of external issues of SonarQube. Each metric beyond a threshold is an issue with the stable id of
   the metric as its rule, its level, a message with the value and the threshold, and the file (relative to the project)

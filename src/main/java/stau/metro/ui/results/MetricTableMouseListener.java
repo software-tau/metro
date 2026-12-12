@@ -60,10 +60,12 @@ class MetricTableMouseListener extends PopupHandler {
         ColumnMenu.show(menu(row, column), component, x, y);
     }
 
-    /// The menu of a cell: Copy, the acceptance items for a row of an element, then the menu of the column.
+    /// The menu of a cell: Copy, Copy as Markdown, the acceptance items for a row of an element, then the menu of the
+    /// column.
     @NotNull DefaultActionGroup menu(final int row, final int column) {
         final DefaultActionGroup menu = new DefaultActionGroup();
         menu.add(CopyAction.create(table));
+        menu.add(CopyAsMarkdownAction.selection(table));
         addAcceptanceItems(menu, row, column);
         menu.addSeparator();
         menu.addAll(ColumnMenu.create(project, table, column).getChildActionsOrStubs());
