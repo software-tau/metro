@@ -8,6 +8,7 @@ import com.intellij.openapi.project.Project;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.run.MetricsRun;
+import stau.metro.run.MetricsRunListener;
 import stau.metro.run.MetricsRunner;
 import stau.metro.run.RunHistory;
 import stau.metro.run.RunningScopes;
@@ -71,6 +72,10 @@ abstract class RecalculateAction extends AnAction {
                 // The run is kept in the history all the same; a tab closed meanwhile shows nothing
                 if (view.isOpen()) {
                     show(metricsRun);
+                }
+                // last, as Calculate Metrics does, and not a run without results, which the history does not keep
+                if (metricsRun.hasResults()) {
+                    MetricsRunListener.publish(project, metricsRun, profile);
                 }
             }
         }.execute(profile, metricsRun);

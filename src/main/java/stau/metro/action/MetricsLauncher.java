@@ -11,6 +11,7 @@ import stau.metro.i18n.MetroBundle;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.profile.MetricsProfileRepository;
 import stau.metro.run.MetricsRun;
+import stau.metro.run.MetricsRunListener;
 import stau.metro.run.MetricsRunner;
 import stau.metro.run.RunHistory;
 import stau.metro.scope.ChangedFilesScope;
@@ -46,6 +47,8 @@ final class MetricsLauncher {
                 } else {
                     new MetricsView(project).show(run, profile, scope, onlyWarnings);
                 }
+                // last, once the run is shown and on its way to the history
+                MetricsRunListener.publish(project, run, profile);
             }
         }.execute(profile, run);
     }

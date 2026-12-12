@@ -21,6 +21,7 @@ import com.intellij.util.ui.UIUtil;
 import stau.metro.i18n.StauLocale;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.profile.MetricsProfileRepository;
+import stau.metro.run.MetricsRunListener;
 import stau.metro.run.RunningScopes;
 import stau.metro.scope.ChangedFilesException;
 import stau.metro.scope.ChangedFilesScope;
@@ -30,6 +31,7 @@ import stau.metro.testutil.MetricTestCase;
 import stau.metro.ui.results.MetricsView;
 import stau.metro.ui.results.ResultsToolWindow;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -333,6 +335,26 @@ public class RepeatLastCalculationActionTest extends MetricTestCase {
 
         assertTrue("Not in the toolbar of the results",
                 List.of(((DefaultActionGroup) toolbar.getActionGroup()).getChildActionsOrStubs()).contains(action));
+    }
+
+    // MTR-167: Calculate Metrics tells its run once the tab shows it, and not a run without results
+    public void testAFinishedRunIsToldOnceShownAndOneWithoutResultsIsNot() {
+        final List<Integer> tabsWhenTold = new ArrayList<>();
+        final List<MetricsProfile> profiles = new ArrayList<>();
+        getProject().getMessageBus().connect(getTestRootDisposable()).subscribe(MetricsRunListener.TOPIC,
+                (run, itsProfile) -> {
+                    tabsWhenTold.add(contents());
+                    profiles.add(itsProfile);
+                });
+
+        analyze(new AnalysisScope(getProject()));
+        assertEquals(List.of(1), tabsWhenTold);
+        assertEquals(List.of(profile), profiles);
+
+        final var readme = myFixture.addFileToProject("README.md", "# Notes").getVirtualFile();
+        new FakeChangedFilesProvider(List.of(readme)).install(getTestRootDisposable());
+        analyze(new ChangedFilesScope(getProject(), "main", null));
+        assertEquals(List.of(1), tabsWhenTold);
     }
 
     private void analyze(AnalysisScope scope) {

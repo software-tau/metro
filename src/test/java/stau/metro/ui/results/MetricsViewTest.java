@@ -19,6 +19,7 @@ import stau.metro.profile.Side;
 import stau.metro.profile.ThresholdLevel;
 import stau.metro.profile.ThresholdSetting;
 import stau.metro.run.MetricsRun;
+import stau.metro.run.MetricsRunListener;
 import stau.metro.run.RunningScopes;
 import stau.metro.run.TimeStamp;
 import stau.metro.testutil.Profiles;
@@ -169,6 +170,35 @@ public class MetricsViewTest extends MetricsViewTestCase {
             assertFalse(calculatingWhenTitled.contains(false));
             assertTrue(enabled(action));
         }
+    }
+
+    // MTR-167: a recalculation tells its run once the view shows it, and not a run without results
+    public void testARecalculationTellsItsRunOnceShownAndNotOneWithoutResults() {
+        myFixture.addFileToProject("A.java", "class A {}");
+        profile.getMetricInstance("project.files").setEnabled(true);
+        final List<MetricsRun> told = new ArrayList<>();
+        final List<MetricsRun> shownWhenTold = new ArrayList<>();
+        final List<MetricsView> views = new ArrayList<>();
+        getProject().getMessageBus().connect(getTestRootDisposable()).subscribe(MetricsRunListener.TOPIC,
+                (run, itsProfile) -> {
+                    told.add(run);
+                    shownWhenTold.add(views.get(views.size() - 1).getCurrentRun());
+                });
+        for (MetricsProfile calculated : List.of(profile, new MetricsProfile("nothing enabled", List.of()))) {
+            final MetricsView view = new MetricsView(getProject());
+            views.add(view);
+            view.show(sampleRun(), calculated, new AnalysisScope(getProject()), false);
+            ResultsUpdates.waitForShown();
+            final AnAction update = new UpdateMetricsViewAction(view, getProject());
+            update.actionPerformed(TestActionEvent.createTestEvent(update));
+            ResultsUpdates.waitForShown();
+            PlatformTestUtil.waitWithEventsDispatching("the run did not end", () -> !view.isCalculating(), 30);
+        }
+
+        assertEquals(1, told.size());
+        assertSame(views.get(0).getCurrentRun(), told.get(0));
+        assertSame(told.get(0), shownWhenTold.get(0));
+        assertTrue(told.get(0).hasResults());
     }
 
     // MTR-138: the scope of a view is the one of the calculation that opened it, which Repeat Last Calculation and the

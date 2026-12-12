@@ -52,6 +52,10 @@
   columns with the values as the table shows them, and a value beyond a threshold marked with ⚠️ or ⛔. The Summary
   puts its global line above the table, and **Copy All as Markdown** copies every hot spot of the Summary, the methods
   of a collapsed class included.
+- **Mark hot spots in the Project view**, an option of **Settings | Tools | Stau Metro**, off by default: after the
+  name of each file, folder, package and module, the Project view shows how many hot spots the last metrics run found
+  in it, in red when one of them is an error. Only the last run counts, so a run on a single file replaces the marks.
+  Accepting a hot spot takes it away from the count.
 
 ### Fixed
 

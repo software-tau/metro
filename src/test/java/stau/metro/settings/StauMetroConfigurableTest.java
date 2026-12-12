@@ -118,6 +118,34 @@ public class StauMetroConfigurableTest extends BasePlatformTestCase {
         }
     }
 
+    // MTR-167: the marks of the Project view, off by default
+    public void testTheProjectViewOptionIsApplied() {
+        final boolean savedMarks = config.isMarkHotSpotsInProjectView();
+        config.setLanguage(PluginLanguage.EN);
+        final StauMetroConfigurable configurable = new StauMetroConfigurable();
+        try {
+            config.setMarkHotSpotsInProjectView(false);
+            final JCheckBox box = box(UIUtil.findComponentsOfType(configurable.createComponent(), JCheckBox.class),
+                    "Mark hot spots in the Project view");
+            configurable.reset();
+            assertFalse(box.isSelected());
+            assertFalse(configurable.isModified());
+
+            box.setSelected(true);
+            assertTrue(configurable.isModified());
+            configurable.apply();
+            assertTrue(config.isMarkHotSpotsInProjectView());
+            assertFalse(configurable.isModified());
+
+            box.setSelected(false);
+            configurable.apply();
+            assertFalse(config.isMarkHotSpotsInProjectView());
+        } finally {
+            configurable.disposeUIResources();
+            config.setMarkHotSpotsInProjectView(savedMarks);
+        }
+    }
+
     private static JCheckBox box(List<JCheckBox> boxes, String text) {
         for (JCheckBox box : boxes) {
             if (text.equals(box.getText())) {
@@ -187,7 +215,7 @@ public class StauMetroConfigurableTest extends BasePlatformTestCase {
                 final JComponent panel = configurable.createComponent();
                 final int longestNoteInOneLine = Stream.of("settings.language.note",
                                 "settings.include.generated.code.note", "settings.history.note",
-                                "settings.measure.kotlin.note")
+                                "settings.project.view.hot.spots.note", "settings.measure.kotlin.note")
                         .mapToInt(key -> new JBLabel(MetroBundle.message(key), UIUtil.ComponentStyle.SMALL,
                                 UIUtil.FontColor.BRIGHTER).getPreferredSize().width)
                         .max().orElseThrow();

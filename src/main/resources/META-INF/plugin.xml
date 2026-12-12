@@ -124,12 +124,18 @@
                     nameKey="editor.hints.option.only-beyond-thresholds"
                     descriptionKey="editor.hints.option.only-beyond-thresholds.description"/>
         </codeInsight.declarativeInlayProvider>
+        <!-- The hot spots of the last run in the Project view, with the option of the settings on -->
+        <projectViewNodeDecorator implementation="stau.metro.projectview.HotSpotDecorator"/>
     </extensions>
 
     <applicationListeners>
         <listener class="stau.metro.editor.EditorRefresh" topic="stau.metro.profile.ProfileChangeListener"/>
         <listener class="stau.metro.editor.EditorRefresh" topic="stau.metro.profile.ProfileSelectionListener"/>
     </applicationListeners>
+
+    <projectListeners>
+        <listener class="stau.metro.projectview.HotSpotMarksRunListener" topic="stau.metro.run.MetricsRunListener"/>
+    </projectListeners>
 
     <extensions defaultExtensionNs="org.jetbrains.kotlin">
         <supportsKotlinPluginMode supportsK2="true"/>

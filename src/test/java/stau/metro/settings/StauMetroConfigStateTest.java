@@ -70,6 +70,7 @@ public class StauMetroConfigStateTest extends TestCase {
         config.setMeasureKotlinScripts(true);
         config.setMeasureGradleScripts(false);
         config.setMeasureOtherKotlinPlatforms(true);
+        config.setMarkHotSpotsInProjectView(true);
         final MetricTableSpecification method =
                 config.getDisplaySpecification(new MetricsProfile("first", List.of())).getSpecification(MetricLevel.METHOD);
         method.setSortColumn(2);
@@ -286,6 +287,21 @@ public class StauMetroConfigStateTest extends TestCase {
         assertTrue(reloaded.isMeasureOtherKotlinPlatforms());
     }
 
+    // MTR-167: the marks of the Project view are off by default, also for a file saved before the option existed
+    public void testTheProjectViewMarksAreOffByDefaultAndSurviveASave() throws Exception {
+        final StauMetroConfig config = newConfig();
+        assertFalse(config.isMarkHotSpotsInProjectView());
+        config.setMarkHotSpotsInProjectView(true);
+        final StauMetroConfig reloaded = newConfig();
+        reloaded.loadState(XmlSerializer.deserialize(JDOMUtil.load(xml(config.getState())), StauMetroConfig.class));
+        assertTrue(reloaded.isMarkHotSpotsInProjectView());
+
+        reloaded.loadState(XmlSerializer.deserialize(JDOMUtil.load(
+                "<StauMetroConfig><option name=\"autoscroll\" value=\"true\" /></StauMetroConfig>"),
+                StauMetroConfig.class));
+        assertFalse(reloaded.isMarkHotSpotsInProjectView());
+    }
+
     // The export dialog offers again what the last export used, and today's behavior is the default
     public void testTheCsvOptionsAreRememberedAndDefaultToTodaysExport() throws Exception {
         final StauMetroConfig config = newConfig();
@@ -362,7 +378,8 @@ public class StauMetroConfigStateTest extends TestCase {
     }
 
     // Serialized by the code of main at 046f75b, which returned the live state from getState, with the options added
-    // since (includeGeneratedCode, the CSV export, the Kotlin ones and those of the history of the runs, after the existing ones)
+    // since (includeGeneratedCode, the CSV export, the Kotlin ones, those of the history of the runs and the marks of
+    // the Project view, after the existing ones)
     private static final String EXPECTED_XML = """
             <StauMetroConfig>
               <option name="selectedProfilePrebuilt" value="true" />
@@ -418,5 +435,6 @@ public class StauMetroConfigStateTest extends TestCase {
               <option name="measureKotlinScripts" value="true" />
               <option name="measureGradleScripts" value="false" />
               <option name="measureOtherKotlinPlatforms" value="true" />
+              <option name="markHotSpotsInProjectView" value="true" />
             </StauMetroConfig>""";
 }

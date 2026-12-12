@@ -20,6 +20,7 @@ import org.jetbrains.annotations.TestOnly;
 import stau.metro.editor.EditorRefresh;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.i18n.PluginLanguage;
+import stau.metro.projectview.HotSpotMarks;
 
 import javax.swing.*;
 import java.awt.BorderLayout;
@@ -36,6 +37,7 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
     private @Nullable JBCheckBox includeGeneratedCodeBox;
     private @Nullable JBCheckBox saveHistoryBox;
     private @Nullable JBIntSpinner historyLimitSpinner;
+    private @Nullable JBCheckBox projectViewHotSpotsBox;
     private @Nullable JBCheckBox kotlinScriptsBox;
     private @Nullable JBCheckBox gradleScriptsBox;
     private @Nullable JBCheckBox otherKotlinPlatformsBox;
@@ -67,6 +69,7 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
                 StauMetroConfig.MIN_HISTORY_LIMIT, StauMetroConfig.MAX_HISTORY_LIMIT);
         final JBIntSpinner limit = historyLimitSpinner;
         saveHistoryBox.addItemListener(event -> limit.setEnabled(((JBCheckBox) event.getItem()).isSelected()));
+        projectViewHotSpotsBox = new JBCheckBox(MetroBundle.message("settings.project.view.hot.spots"));
         kotlinScriptsBox = new JBCheckBox(MetroBundle.message("settings.measure.kotlin.scripts"));
         gradleScriptsBox = new JBCheckBox(MetroBundle.message("settings.measure.gradle.scripts"));
         otherKotlinPlatformsBox = new JBCheckBox(MetroBundle.message("settings.measure.other.kotlin.platforms"));
@@ -86,6 +89,8 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
                 .addComponent(saveHistoryBox)
                 .addLabeledComponent(MetroBundle.message("settings.history.limit"), historyLimitSpinner)
                 .addComponent(note("settings.history.note"))
+                .addComponent(projectViewHotSpotsBox)
+                .addComponent(note("settings.project.view.hot.spots.note"))
                 .addComponent(new TitledSeparator(MetroBundle.message("settings.kotlin")))
                 .addComponent(kotlinScriptsBox)
                 .addComponent(indentedGradle)
@@ -124,6 +129,8 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
                 && includeGeneratedCodeBox.isSelected() != config.isIncludeGeneratedCode())
                 || (saveHistoryBox != null && saveHistoryBox.isSelected() != config.isSaveHistory())
                 || (historyLimitSpinner != null && historyLimitSpinner.getNumber() != config.getHistoryLimit())
+                || (projectViewHotSpotsBox != null
+                && projectViewHotSpotsBox.isSelected() != config.isMarkHotSpotsInProjectView())
                 || isKotlinModified(config);
     }
 
@@ -145,6 +152,12 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
         }
         if (historyLimitSpinner != null) {
             config.setHistoryLimit(historyLimitSpinner.getNumber());
+        }
+        if (projectViewHotSpotsBox != null
+                && projectViewHotSpotsBox.isSelected() != config.isMarkHotSpotsInProjectView()) {
+            config.setMarkHotSpotsInProjectView(projectViewHotSpotsBox.isSelected());
+            // off, the marks go from the Project view at once; on, the next run brings them
+            HotSpotMarks.optionChangedInOpenProjects();
         }
         boolean restart = isKotlinModified(config);
         if (kotlinScriptsBox != null) {
@@ -183,6 +196,9 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
             historyLimitSpinner.setNumber(config.getHistoryLimit());
             historyLimitSpinner.setEnabled(config.isSaveHistory());
         }
+        if (projectViewHotSpotsBox != null) {
+            projectViewHotSpotsBox.setSelected(config.isMarkHotSpotsInProjectView());
+        }
         if (kotlinScriptsBox != null) {
             kotlinScriptsBox.setSelected(config.isMeasureKotlinScripts());
         }
@@ -201,6 +217,7 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
         includeGeneratedCodeBox = null;
         saveHistoryBox = null;
         historyLimitSpinner = null;
+        projectViewHotSpotsBox = null;
         kotlinScriptsBox = null;
         gradleScriptsBox = null;
         otherKotlinPlatformsBox = null;

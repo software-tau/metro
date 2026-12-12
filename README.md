@@ -37,6 +37,9 @@ The user help, in English and Spanish, is at [metro.stau.me](https://metro.stau.
   Calculation** (the chord Ctrl+Alt+Shift+9 and then `L`, also in the toolbar of the results) calculates again with the
   last scope and profile, without the dialog.
 - A Summary tab with the hot spots: the elements that go beyond a threshold, worst first.
+- Hot spots in the Project view, if switched on in **Settings | Tools | Stau Metro**: after the name of each file,
+  folder, package and module, how many hot spots the last run found in it, without the accepted ones. Only the last
+  run counts, whatever its scope: a run on a single file replaces the marks.
 - Accepted hot spots and a baseline, so that on an existing project the Summary shows only what is new: **Accept...**
   in the context menu of a hot spot of the Summary or of a cell of a table accepts its values as they are, with an
   optional reason, and **Create Baseline from This Run** in the toolbar of the results accepts every value beyond a

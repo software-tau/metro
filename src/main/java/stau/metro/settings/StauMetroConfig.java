@@ -21,8 +21,8 @@ import java.util.function.Predicate;
 /// The settings of the plugin. The interface changes them in the EDT (the layouts of the tables, above all, which it
 /// keeps and changes later), and the platform saves them in a background thread. So the whole tree of settings, this
 /// class, [MetricDisplaySpecification] and [MetricTableSpecification], is guarded by [#LOCK], and [#getState] returns
-/// a deep copy made under it, which nobody else touches. Only [#getLanguage] is read without the lock, from any thread
-/// and often, so it is volatile.
+/// a deep copy made under it, which nobody else touches. Only [#getLanguage] and [#isMarkHotSpotsInProjectView] are
+/// read without the lock, from any thread and often, so they are volatile.
 @State(name = "StauMetro", storages = @Storage(value = "stau-metro.xml", roamingType = RoamingType.DISABLED))
 @Service
 public final class StauMetroConfig implements PersistentStateComponent<StauMetroConfig> {
@@ -88,6 +88,10 @@ public final class StauMetroConfig implements PersistentStateComponent<StauMetro
     /// Whether a run measures the Kotlin of the modules of platforms other than the JVM too: the `commonMain`,
     /// `jsMain`, `wasmJsMain`, `iosMain`, `nativeMain`... source sets of a multiplatform project. Off by default.
     public boolean measureOtherKotlinPlatforms = false;
+
+    /// Whether the Project view marks the files, folders, packages and modules with hot spots in the last run
+    /// (`stau.metro.projectview`). Off by default. Read by the Project view for each node it shows, from any thread.
+    public volatile boolean markHotSpotsInProjectView = false;
 
     public static StauMetroConfig getInstance() {
         return ApplicationManager.getApplication().getService(StauMetroConfig.class);
@@ -246,6 +250,16 @@ public final class StauMetroConfig implements PersistentStateComponent<StauMetro
         }
     }
 
+    public boolean isMarkHotSpotsInProjectView() {
+        return markHotSpotsInProjectView;
+    }
+
+    public void setMarkHotSpotsInProjectView(boolean markHotSpotsInProjectView) {
+        synchronized (LOCK) {
+            this.markHotSpotsInProjectView = markHotSpotsInProjectView;
+        }
+    }
+
     @NotNull
     public PluginLanguage getLanguage() {
         return language;
@@ -342,6 +356,7 @@ public final class StauMetroConfig implements PersistentStateComponent<StauMetro
         measureKotlinScripts = state.measureKotlinScripts;
         measureGradleScripts = state.measureGradleScripts;
         measureOtherKotlinPlatforms = state.measureOtherKotlinPlatforms;
+        markHotSpotsInProjectView = state.markHotSpotsInProjectView;
         if (state != this) {
             displaySpecifications.clear();
             state.displaySpecifications.forEach((name, layout) -> displaySpecifications.put(name, layout.copy()));
