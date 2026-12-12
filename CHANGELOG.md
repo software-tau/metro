@@ -12,6 +12,10 @@
 - Sorting a large results table by a column or by **Worst First**, and typing in its **Filter by name** field, no
   longer freezes the IDE: the rows are worked out in the background, under the "Updating the results..." state, and the
   filter waits until you pause typing.
+- Snapshots, those of the history of runs included, are written and read without holding the whole file in memory,
+  and **Evolution...** reads only the column it shows from each earlier run: on large projects they take far less
+  memory, and **Evolution...** opens sooner. The format of the files does not change: earlier versions read the new
+  ones, and the other way round.
 
 ### Fixed
 

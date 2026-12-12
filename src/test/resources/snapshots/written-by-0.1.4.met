@@ -1,0 +1,64 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<SNAPSHOT format="1" profile="Team &lt;core> &amp; &quot;friends&quot;" profile_key="project:Team &lt;core> &amp; &quot;friends&quot;" timestamp="Thu, 10 Dec 2026 18:30:15 +01:00 [Europe/Madrid]" version="0.1.4" project="demo &amp; co" scope="Módulo 'app'&#9;without&#10;test sources" scope_key="module:app&#13;&#10;-tests">
+  <FAILED_METRIC metric_id="class.cbo"/>
+  <FAILED_METRIC metric_id="method.assert-statements"/>
+  <PARTIAL_METRIC metric_id="method.atfd"/>
+  <METRIC metric_id="method.cognitive-complexity">
+    <VALUE measured="com.acme.A.m()" numerator="0.0" denominator="1.0"/>
+    <VALUE measured="com.acme.A.m(List&lt;String>)" numerator="3.0" denominator="1.0"/>
+    <VALUE measured="com.acme.A.n(Map&lt;K, V>, int[])" numerator="12.0" denominator="1.0"/>
+    <VALUE measured="com.acme.B.&lt;init>()" numerator="1.0" denominator="1.0"/>
+    <VALUE measured="com.acme.B.ñandú(String) 😀" numerator="0.30000000000000004" denominator="1.0"/>
+    <VALUE measured="com.acme.C.&quot;quoted&quot;&amp;amp;()" numerator="1.0E10" denominator="1.0"/>
+    <VALUE measured="com.acme.C.line&#10;break()" numerator="2.5" denominator="1.0"/>
+    <VALUE measured="com.acme.C.tab&#9;here()" numerator="7.0" denominator="1.0"/>
+    <VALUE measured="com.acme.Z.z()" numerator="1.0E-7" denominator="1.0"/>
+  </METRIC>
+  <METRIC metric_id="method.atfd">
+    <VALUE measured="com.acme.A.m()" numerator="0.0" denominator="1.0"/>
+    <VALUE measured="com.acme.A.m(List&lt;String>)" numerator="1.0" denominator="1.0"/>
+    <VALUE measured="com.acme.A.n(Map&lt;K, V>, int[])" numerator="2.0" denominator="1.0"/>
+    <VALUE measured="com.acme.B.&lt;init>()" numerator="0.0" denominator="1.0"/>
+    <VALUE measured="com.acme.B.ñandú(String) 😀" numerator="1.0" denominator="1.0"/>
+    <VALUE measured="com.acme.C.&quot;quoted&quot;&amp;amp;()" numerator="2.0" denominator="1.0"/>
+    <VALUE measured="com.acme.C.line&#10;break()" numerator="1.0" denominator="1.0"/>
+    <VALUE measured="com.acme.C.tab&#9;here()" numerator="0.0" denominator="1.0"/>
+    <VALUE measured="com.acme.Z.z()" numerator="2.0" denominator="1.0"/>
+  </METRIC>
+  <METRIC metric_id="method.comment-ratio">
+    <VALUE measured="com.acme.A.m()" numerator="0.0" denominator="0.0"/>
+    <VALUE measured="com.acme.A.m(List&lt;String>)" numerator="1.0" denominator="1.0"/>
+    <VALUE measured="com.acme.A.n(Map&lt;K, V>, int[])" numerator="2.0" denominator="2.0"/>
+    <VALUE measured="com.acme.B.&lt;init>()" numerator="3.0" denominator="3.0"/>
+    <VALUE measured="com.acme.B.ñandú(String) 😀" numerator="4.0" denominator="0.0"/>
+    <VALUE measured="com.acme.C.&quot;quoted&quot;&amp;amp;()" numerator="5.0" denominator="1.0"/>
+    <VALUE measured="com.acme.C.line&#10;break()" numerator="7.0" denominator="3.0"/>
+    <VALUE measured="com.acme.C.tab&#9;here()" numerator="6.0" denominator="2.0"/>
+    <VALUE measured="com.acme.Z.z()" numerator="8.0" denominator="0.0"/>
+  </METRIC>
+  <METRIC metric_id="class.comment-ratio">
+    <VALUE measured="com.acme.A" numerator="3.0" denominator="5.0"/>
+    <VALUE measured="com.acme.B" numerator="0.0" denominator="0.0"/>
+    <VALUE measured="com.acme.C" numerator="1.0" denominator="3.0"/>
+  </METRIC>
+  <METRIC metric_id="class.cognitive-avg">
+    <VALUE measured="com.acme.A" numerator="15.0" denominator="2.0"/>
+    <VALUE measured="com.acme.B" numerator="1.0" denominator="1.0"/>
+  </METRIC>
+  <METRIC metric_id="interface.cloc">
+    <VALUE measured="com.acme.I" numerator="4.0" denominator="1.0"/>
+  </METRIC>
+  <METRIC metric_id="package.abstract-classes">
+    <VALUE measured="" numerator="0.0" denominator="1.0"/>
+    <VALUE measured="com.acme" numerator="2.0" denominator="1.0"/>
+  </METRIC>
+  <METRIC metric_id="module.cc-avg">
+    <VALUE measured="app" numerator="31.0" denominator="9.0"/>
+  </METRIC>
+  <METRIC metric_id="filetype.cloc">
+    <VALUE measured="JAVA" numerator="120.0" denominator="1.0"/>
+  </METRIC>
+  <METRIC metric_id="project.ahf">
+    <VALUE measured="demo &amp; co" numerator="7.0" denominator="8.0"/>
+  </METRIC>
+</SNAPSHOT>

@@ -18,7 +18,8 @@ import java.util.List;
 /**
  * Works out the evolution of a column ({@link EvolutionData}) from the runs of the history with the scope and the
  * profile of the run shown, and that run, which the history may not have (saving off, or not saved yet). Off the
- * EDT: it reads the files of the history, one at a time, and keeps only the values of the column.
+ * EDT: it reads the files of the history one at a time, and of each only the column
+ * ({@link SnapshotFile#readColumn}).
  */
 final class EvolutionCollector {
 
@@ -38,9 +39,10 @@ final class EvolutionCollector {
             if (RunHistory.isEntryOf(entry, current)) {
                 continue;
             }
-            final MetricsRun run = SnapshotFile.read(entry.file().toFile()).run();
-            if (run != null) {
-                points.add(point(run, entry.moment(), false, metric, element));
+            final SnapshotFile.Column column = SnapshotFile.readColumn(entry.file(), metric, element);
+            if (column != null) {
+                points.add(new EvolutionData.Point(entry.moment(), column.timestamp().toDisplayString(), false,
+                        column.total(), column.average(), column.value()));
             }
         }
         final TimeStamp timestamp = current.getTimestamp();
