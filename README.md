@@ -379,6 +379,8 @@ Other tasks:
   of Guava, Commons Math and Commons Collections; `-PbenchmarkJfr=<file>` also records a JFR session.
 - `./gradlew test -Pbenchmark=true --tests stau.metro.bench.ReachableCountBenchmark` times the transitive
   dependency counts over a synthetic graph of 20,000 classes, against the breadth-first walk they replaced.
+- `./gradlew test -Pbenchmark=true --tests stau.metro.bench.MethodCallMapMemoryBenchmark` measures the heap that the
+  Number of times called counts keep for an interface method with 2,000 calls and 300 implementations.
 - `./gradlew test -Pbenchmark=true --tests stau.metro.bench.DependencyMapBuildBenchmark` times the build of the
   dependency map over the same corpus and prints a digest of what it answers, to compare two versions; the report
   goes to `build/benchmark`.

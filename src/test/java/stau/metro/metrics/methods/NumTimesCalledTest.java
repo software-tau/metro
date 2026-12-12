@@ -134,6 +134,48 @@ public class NumTimesCalledTest extends MetricTestCase {
         assertEquals(4.0, values.get("C.m"));
     }
 
+    // several levels of overriding, with a diamond and two branches below A: each method counts its own calls and
+    // those of every ancestor in the project, a call reached through two paths once, split into test and production
+    public void testCountsTheCallsOfEveryLevelOfAncestorsOnce() {
+        final List<PsiFile> files = new ArrayList<>(addClasses(
+                "public interface I0 { void m(); }",
+                "public interface I1 extends I0 { void m(); }",
+                "public interface J extends I0 { void m(); }",
+                "public class A implements I1, J { public void m() {} }",
+                "public class B extends A { public void m() {} }",
+                "public class C extends B { public void m() {} }",
+                "public class D extends A { public void m() {} }",
+                """
+                class P {
+                    void p(I0 i0, I1 i1, J j, A a, B b, C c, D d) {
+                        i0.m(); i1.m(); j.m(); a.m(); a.m(); b.m(); c.m(); d.m(); d.m();
+                    }
+                }
+                """));
+        underTestRoot(() -> {
+            files.add(myFixture.addFileToProject("tests/T.java",
+                    "class T { void t(I0 i0, B b, D d) { i0.m(); b.m(); d.m(); } }"));
+            final Map<String, Double> all = calculate(MethodMetrics.NUM_TIMES_CALLED, files);
+            final Map<String, Double> product = calculate(MethodMetrics.NUM_TIMES_CALLED_PRODUCT, files);
+            final Map<String, Double> test = calculate(MethodMetrics.NUM_TIMES_CALLED_TEST, files);
+            // production: I0 1, I1 1, J 1, A 2, B 1, C 1, D 2; tests: I0 1, B 1, D 1
+            final Map<String, double[]> expected = Map.of(
+                    "I0.m", new double[]{2, 1, 1},
+                    "I1.m", new double[]{3, 2, 1},
+                    "J.m", new double[]{3, 2, 1},
+                    "A.m", new double[]{6, 5, 1},
+                    "B.m", new double[]{8, 6, 2},
+                    "C.m", new double[]{9, 7, 2},
+                    "D.m", new double[]{9, 7, 2});
+            expected.forEach((method, counts) -> {
+                assertEquals(method, counts[0], all.get(method));
+                assertEquals(method, counts[1], product.get(method));
+                assertEquals(method, counts[2], test.get(method));
+            });
+            assertEquals(0.0, all.get("P.p"));
+        });
+    }
+
     // a Kotlin file has no PsiClass around its calls
     public void testCountsCallsFromKotlin() {
         final List<PsiFile> files = new ArrayList<>(addClasses(

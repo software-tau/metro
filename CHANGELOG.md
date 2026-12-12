@@ -11,6 +11,8 @@
 - **Repeat Last Calculation**, **Recalculate** and **Recalculate and Compare** are disabled while their scope is still
   being calculated, and if one is run all the same it calculates nothing and says so: running one of them twice
   started two calculations of the same scope at once, which could fail or leave files unmeasured.
+- The Number of times called metrics take far less memory when many methods override one that is called often, such
+  as the implementations of a widely used interface.
 
 ## [0.1.4] - 2026-12-11
 

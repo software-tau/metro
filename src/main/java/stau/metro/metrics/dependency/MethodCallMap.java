@@ -15,8 +15,15 @@ import stau.metro.metrics.psi.TestSources;
 import com.intellij.util.Processor;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -31,9 +38,11 @@ import java.util.function.Function;
 /// files that hold no code do not count); the search covers the whole project, not only the analysed scope.
 ///
 /// A call is kept as a long key (file index and offset), not as a `PsiReference`, which would retain the syntax tree
-/// of its file for the whole run. The calls to the ancestors of a method (those in the project) are merged into its
-/// own, as sets, so a call through several paths counts once. The counts of a method are worked out the first time
-/// and kept for the whole run, whichever file is in progress.
+/// of its file for the whole run. A method keeps its own calls and refers to those of its ancestors (those in the
+/// project), which it shares with every other method that overrides them: a copy of them in each override grew with
+/// the calls times the overrides (40 MB for an interface with 2,000 calls and 300 implementations). Its counts are the
+/// sizes of the union, so a call through several paths counts once. The calls and counts of a method are worked out
+/// the first time and kept for the whole run, whichever file is in progress.
 ///
 /// Each query searches the references of the method (and of its ancestors) inside the read action of the
 /// computation, in the thread of the run, and checks the cancellation of the run's indicator. Not thread-safe.
@@ -43,15 +52,116 @@ public class MethodCallMap {
     /// lazily with `context.get(MethodCallMap.INPUT)`, and the searches are done by the queries, in smart mode.
     public static final RunInput<MethodCallMap> INPUT = RunInput.of("MethodCallMap", context -> new MethodCallMap());
 
-    private record Calls(Set<Long> all, Set<Long> test, Set<Long> product) {
+    /// The calls of a method: its own (the references to it), as arrays of distinct keys, and the [Calls] of the
+    /// ancestors whose calls it also counts, shared, not copied. As a `Calls` only refers to those made before it, they
+    /// form no cycle. The three counts are the sizes of the union over this one and every ancestor reached, worked out
+    /// the first time one is asked.
+    static final class Calls {
+        private static final long[] NONE = {};
+
+        private final long[] all;
+        private final long[] test;
+        private final long[] product;
+        private final List<Calls> ancestors;
+        private int allCount = -1;
+        private int testCount;
+        private int productCount;
+
+        Calls(@NotNull Set<Long> all, @NotNull Set<Long> test, @NotNull Set<Long> product) {
+            this(keys(all), keys(test), keys(product), List.of());
+        }
+
+        private Calls(long[] all, long[] test, long[] product, List<Calls> ancestors) {
+            this.all = all;
+            this.test = test;
+            this.product = product;
+            this.ancestors = ancestors;
+        }
+
+        /// These own calls with those of the ancestors, which are kept by reference; this one if there are none.
+        @NotNull Calls withAncestors(@NotNull List<Calls> ancestorCalls) {
+            return ancestorCalls.isEmpty() ? this : new Calls(all, test, product, List.copyOf(ancestorCalls));
+        }
+
+        int countAll() {
+            count();
+            return allCount;
+        }
+
+        int countTest() {
+            count();
+            return testCount;
+        }
+
+        int countProduct() {
+            count();
+            return productCount;
+        }
+
+        private void count() {
+            if (allCount >= 0) {
+                return;
+            }
+            // this one and every ancestor reached, each once: a diamond reaches an ancestor through two paths
+            final Set<Calls> reached = Collections.newSetFromMap(new IdentityHashMap<>());
+            final Deque<Calls> pending = new ArrayDeque<>(List.of(this));
+            while (!pending.isEmpty()) {
+                final Calls calls = pending.pop();
+                if (reached.add(calls)) {
+                    pending.addAll(calls.ancestors);
+                }
+            }
+            final int test = distinct(reached, calls -> calls.test);
+            final int product = distinct(reached, calls -> calls.product);
+            final int all = distinct(reached, calls -> calls.all);
+            testCount = test;
+            productCount = product;
+            allCount = all;   // last: it is what says that the counts are worked out
+        }
+
+        // The number of distinct keys in the arrays of the given kind; a temporary array, sorted, with no boxing
+        private static int distinct(Collection<Calls> reached, Function<Calls, long[]> kind) {
+            int size = 0;
+            long[] only = NONE;
+            for (Calls calls : reached) {
+                final long[] keys = kind.apply(calls);
+                if (keys.length > 0) {
+                    size += keys.length;
+                    only = keys;
+                }
+            }
+            if (size == only.length) {
+                return size;   // one array at most, whose keys are distinct
+            }
+            final long[] union = new long[size];
+            int filled = 0;
+            for (Calls calls : reached) {
+                final long[] keys = kind.apply(calls);
+                System.arraycopy(keys, 0, union, filled, keys.length);
+                filled += keys.length;
+            }
+            Arrays.sort(union);
+            int count = 0;
+            for (int i = 0; i < union.length; i++) {
+                if (i == 0 || union[i] != union[i - 1]) {
+                    count++;
+                }
+            }
+            return count;
+        }
+
+        private static long[] keys(Set<Long> keys) {
+            return keys.isEmpty() ? NONE : keys.stream().mapToLong(Long::longValue).toArray();
+        }
     }
 
     // the sets of a method being filled by the threads of a search
     private record Concurrent(Set<Long> all, Set<Long> test, Set<Long> product) {
     }
 
-    // the calls of each method with its ancestors', and the direct ones (just the references to the method itself);
-    // also those of the declarations that Java does not see as a method (#countCalls(PsiElement, Function))
+    // the calls of each method, which refer to those of its ancestors, and the direct ones (just the references to the
+    // method itself); also those of the declarations that Java does not see as a method (#countCalls(PsiElement,
+    // Function))
     private final Map<SmartPsiElementPointer<? extends PsiElement>, Calls> callsPerMethod = new HashMap<>(1024);
     private final Map<SmartPsiElementPointer<? extends PsiElement>, Calls> directPerMethod = new HashMap<>(1024);
     // At most this many methods are searched together. A batch runs whole inside the read action of the file that asks
@@ -64,18 +174,18 @@ public class MethodCallMap {
 
     /// The distinct calls to the method, directly or through the methods it overrides.
     public int countCalls(PsiMethod method) {
-        return callsOf(method).all().size();
+        return callsOf(method).countAll();
     }
 
     /// The part of [#countCalls] that comes from test files.
     public int countTestCalls(PsiMethod method) {
-        return callsOf(method).test().size();
+        return callsOf(method).countTest();
     }
 
     /// The part of [#countCalls] that comes from production files. A call from a file that is neither test nor
     /// production counts in the total only.
     public int countProductCalls(PsiMethod method) {
-        return callsOf(method).product().size();
+        return callsOf(method).countProduct();
     }
 
     /// The distinct calls to a declaration of another language that Java does not see as a method (no `PsiMethod`
@@ -86,19 +196,19 @@ public class MethodCallMap {
     /// `ReferencesSearch` finds for the declaration in the project.
     public int countCalls(@NotNull PsiElement declaration,
                           @NotNull Function<PsiElement, List<? extends PsiElement>> supers) {
-        return callsOf(declaration, supers).all().size();
+        return callsOf(declaration, supers).countAll();
     }
 
     /// The part of [#countCalls(PsiElement, Function)] that comes from test files.
     public int countTestCalls(@NotNull PsiElement declaration,
                               @NotNull Function<PsiElement, List<? extends PsiElement>> supers) {
-        return callsOf(declaration, supers).test().size();
+        return callsOf(declaration, supers).countTest();
     }
 
     /// The part of [#countCalls(PsiElement, Function)] that comes from production files.
     public int countProductCalls(@NotNull PsiElement declaration,
                                  @NotNull Function<PsiElement, List<? extends PsiElement>> supers) {
-        return callsOf(declaration, supers).product().size();
+        return callsOf(declaration, supers).countProduct();
     }
 
     // The calls of a declaration that is no PsiMethod, with those of the declarations it overrides
@@ -115,12 +225,13 @@ public class MethodCallMap {
                 direct = searchDeclarationCalls(declaration);
                 directPerMethod.put(pointer, direct);
             }
-            calls = direct;
+            final List<Calls> ancestors = new ArrayList<>();
             for (final PsiElement ancestor : supers.apply(declaration)) {
                 if (declaration.getManager().isInProject(ancestor)) {
-                    calls = merge(calls, callsOf(ancestor, supers));
+                    ancestors.add(callsOf(ancestor, supers));
                 }
             }
+            calls = direct.withAncestors(ancestors);
             callsPerMethod.put(pointer, calls);
         }
         return calls;
@@ -137,16 +248,6 @@ public class MethodCallMap {
                     countCall(reference, all, test, product);
                     return true;
                 });
-        return new Calls(Set.copyOf(all), Set.copyOf(test), Set.copyOf(product));
-    }
-
-    private static Calls merge(Calls own, Calls ancestor) {
-        final Set<Long> all = new HashSet<>(own.all());
-        final Set<Long> test = new HashSet<>(own.test());
-        final Set<Long> product = new HashSet<>(own.product());
-        all.addAll(ancestor.all());
-        test.addAll(ancestor.test());
-        product.addAll(ancestor.product());
         return new Calls(all, test, product);
     }
 
@@ -175,26 +276,15 @@ public class MethodCallMap {
 
     private Calls calculateCalls(final PsiMethod method, final Set<PsiMethod> visiting) {
         final Calls direct = directCalls(method);
-        Set<Long> allCalls = null;
-        Set<Long> testCalls = null;
-        Set<Long> productCalls = null;
-
+        final List<Calls> ancestors = new ArrayList<>();
         for (PsiMethod ancestorMethod : method.findSuperMethods()) {
             if (!method.getManager().isInProject(ancestorMethod)) {
                 // calls to JDK or library methods (Object.toString(), Runnable.run()...) say nothing about this one
                 continue;
             }
-            final Calls ancestorCalls = callsOf(ancestorMethod, visiting);
-            if (allCalls == null) {
-                allCalls = new HashSet<>(direct.all());
-                testCalls = new HashSet<>(direct.test());
-                productCalls = new HashSet<>(direct.product());
-            }
-            allCalls.addAll(ancestorCalls.all());
-            testCalls.addAll(ancestorCalls.test());
-            productCalls.addAll(ancestorCalls.product());
+            ancestors.add(callsOf(ancestorMethod, visiting));
         }
-        return allCalls == null ? direct : new Calls(allCalls, testCalls, productCalls);
+        return direct.withAncestors(ancestors);
     }
 
     /// The references to the method itself. They are searched together with up to [#MAX_BATCH] - 1 other project
@@ -242,7 +332,7 @@ public class MethodCallMap {
 
         final SmartPointerManager manager = SmartPointerManager.getInstance(project);
         sets.forEach((target, three) -> directPerMethod.put(manager.createSmartPsiElementPointer(target),
-                new Calls(Set.copyOf(three.all()), Set.copyOf(three.test()), Set.copyOf(three.product()))));
+                new Calls(three.all(), three.test(), three.product())));
     }
 
     private void countCall(PsiReference reference, Set<Long> allCalls, Set<Long> testCalls, Set<Long> productCalls) {
