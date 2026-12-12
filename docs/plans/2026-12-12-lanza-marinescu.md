@@ -1,0 +1,159 @@
+# Lanza and Marinescu method metrics and the Design smells profile (MTR-170)
+
+The plugin already has the class metrics of the God Class rule of _Object-Oriented Metrics in Practice_ (Lanza and
+Marinescu, Springer 2006): `class.atfd`, `class.wmc` and `class.tcc`, plus `method.atfd`, `method.loc`, `method.cc`
+and `method.nbd`. This plan adds the five method metrics that the other detection strategies of the book need and a
+prebuilt profile that gathers them.
+
+What exists today (checked in `metrics-catalog.xml`, `MethodMetrics` and the bundles): none of CINT, CDISP, NOAV, LAA
+or FDP. All five are added.
+
+## Shared rules
+
+The new metrics reuse the rules that `method.atfd` documents (`ForeignData`, `Accessors`, `KotlinForeignData`), so that
+the five of them and ATFD always agree on what an attribute is and which class is foreign:
+
+- **The code of a method** is that of `method.atfd`: the method with its lambdas, anonymous and local classes; in
+  Kotlin, the code of the row (`KotlinCode`), lambdas, local functions and object expressions included, and for an
+  `<init>` row the initialization of its class.
+- **The measured class** is the class with a row that contains the method: for a method of an anonymous or local
+  class, the class whose code that class is part of. In Kotlin, a companion object stands for its class and a
+  top-level function for the class of its file, as for ATFD.
+- **An attribute** is a field that is not a constant, read or written directly or through one of its accessors; a
+  field and its accessors are one attribute. In Kotlin, a property with state that is not a `const val`, or a `val`
+  or `var` parameter of a primary constructor; the property of a Java getter (`person.name`) is its field.
+- **Own** data or operations are those of the measured class, of one of its superclasses or interfaces, or of an
+  anonymous or local class inside it. **Foreign** ones are those of any other class, nested and enclosing classes
+  included, except the standard library (`java.*`, `javax.*`, `kotlin.*`), which is neither own nor foreign: its data
+  and services are not those of the design. A class of the standard library that the measured class extends is a
+  superclass, so its inherited fields are own.
+- **An abstract method has no value** for any of the five.
+
+## Definitions
+
+| Id | Abbr. | Aggregation | Definition |
+|----|-------|-------------|------------|
+| `method.cint` | CINT | NONE | Coupling Intensity: the number of distinct foreign operations that the code of the method calls. |
+| `method.cdisp` | CDISP | RATIO | Coupling Dispersion: the number of distinct classes that declare the operations counted by CINT, divided by CINT. No value when CINT is 0. |
+| `method.noav` | NOAV | NONE | Number of Accessed Variables: the distinct variables that the code of the method uses: its parameters, its local variables (lambda, `catch`, loop and pattern variables included) and the attributes it accesses, own or foreign, of the standard library too. |
+| `method.laa` | LAA | RATIO | Locality of Attribute Accesses: the distinct own attributes the method accesses, divided by the distinct own and foreign attributes it accesses. No value when it accesses none. |
+| `method.fdp` | FDP | NONE | Foreign Data Providers: the number of distinct classes that declare the foreign attributes counted by ATFD. |
+
+Aggregation follows `method.atfd`, which is `NONE` and has no class, package or project aggregate: the distinct
+operations or variables of several methods do not add up, and a maximum or a mean of them is not a figure of the
+book. CDISP and LAA are fractions and are `RATIO`, so that they show as percentages and a profile can set their
+thresholds in percent, as for `method.control-density`.
+
+### What is an operation call (CINT, CDISP)
+
+- A call is what `class.rfc` and `class.mpc` take as one: a method call expression in Java; in Kotlin, what
+  `KotlinCalls#isCall` takes (a call expression, a named infix call, `this(...)` and `super(...)`), resolved with
+  `KotlinTargets#called`. A method or callable reference (`Foo::bar`) is not a call, as for RFC.
+- Not an operation: a constructor (`new`, a Kotlin call of a constructor or a class, `this(...)` and `super(...)`),
+  and a call of an accessor of an attribute (a getter or setter by the rules of `Accessors`, or the
+  getter or setter that Java sees of a Kotlin property), which is an access to data that ATFD and FDP count.
+- An operation is foreign by its declaring class: the class that declares the method resolved (`Base.foo` for
+  `sub.foo()` when `Sub` inherits it). A call that does not resolve counts nothing.
+- Overloads are distinct operations. The same operation called twice is one.
+- In Kotlin, the class of a function is that of `KotlinForeignData`: the node of its class (a companion object stands
+  for the class that contains it), the class of its file for a top-level function (an extension function included),
+  and for a compiled declaration its class, or its file for a top-level one.
+
+### What is a variable (NOAV)
+
+- A variable is used when the code names it: a reference that resolves to it, read or write. A declaration alone (a
+  parameter that is never used, a local variable that is never read nor written after its declaration) is no use.
+- An attribute accessed through an accessor is the attribute, as for ATFD (`p.getName()` uses the attribute `name`
+  and the parameter `p`).
+- Constants (enum constants, `static final` fields with a constant value, `const val`) are not variables.
+- In Kotlin, a variable is a parameter (of a function, lambda, `catch` or `for` loop, or of the primary constructor),
+  a local `val` or `var`, an entry of a destructuring declaration, or an attribute by the rule above; the implicit
+  `it` of a lambda is its parameter. Calling a parameter of a function type (`block()`) uses it. A computed or
+  abstract property is not a variable, as for ATFD.
+
+## Kotlin
+
+All five are computed for Kotlin, with `KotlinRows`, `KotlinCode` and `KotlinTargets` as `method.atfd`
+(`KotlinComputations#codeMeasure`). CINT, CDISP, LAA and FDP decide what is foreign with the nodes of the dependency
+graph (`KotlinGraph#nodeOf`), so, as `method.atfd`, they go in `KotlinJavaView#MEASURES`: a script or a file of
+another platform has no value for them, and their help says so. NOAV needs no class and has a value for every Kotlin
+row with a body.
+
+`KotlinForeignData` is extended to sort each attribute access into foreign (with its class), own or of the standard
+library, so that ATFD, FDP and LAA come from one walk and agree; ATFD keeps its value.
+
+## Thresholds and directions
+
+From the book; the generally-accepted meanings are FEW = 5 (the value the catalog already uses for `class.atfd`),
+SHORT MEMORY CAP = MANY = 7, SEVERAL = 3, SHALLOW = 1, ONE THIRD = 0.33 and HALF = 0.5.
+
+| Metric | Direction | Catalog threshold | Why |
+|--------|-----------|-------------------|-----|
+| CINT | higher is worse | warning above 7 | CINT > SHORT MEMORY CAP in Intensive and Dispersed Coupling. |
+| CDISP | neutral | none | Low is Intensive Coupling and high is Dispersed Coupling, both only with a high CINT. |
+| NOAV | higher is worse | warning above 7 | NOAV > MANY in Brain Method. |
+| LAA | higher is better | warning below 0.33 | LAA < ONE THIRD in Feature Envy. |
+| FDP | higher is worse | none | Feature Envy asks FDP ≤ FEW: a few providers is the smell, many is coupling; the book gives no limit for FDP alone. |
+
+The card asks "higher is worse" for all of them; it does not fit LAA (a locality, higher is better) nor CDISP (both
+ends mean a different smell), so those two get the direction that matches their meaning.
+
+The thresholds of the metrics that exist are not changed (`method.loc` and `method.atfd` have none, `method.cc` has 10
+and 20, `method.nbd` 3 and 5): other profiles use them, and changing them would change the hot spots of every run. A
+prebuilt profile is only a list of metrics (`PrebuiltMetricProfile`) and takes the thresholds of the catalog, so the
+rules that combine the thresholds are written in the help of the profile, which says how to set them in a copy.
+
+## The Design smells profile
+
+`design-smells`, **Design smells** (**Defectos de diseño**), in `JavaMetricProvider` (all its metrics are of that
+provider and have Kotlin computations), after `chidamber-kemerer` in `PrebuiltMetricProfile#DISPLAY_ORDER`. Metrics:
+`class.atfd`, `class.wmc`, `class.tcc`, `method.atfd`, `method.laa`, `method.fdp`, `method.loc`, `method.cc`,
+`method.nbd`, `method.noav`, `method.cint` and `method.cdisp`. The CI command resolves it by id with no change
+(`ProfileArgument` asks the repository for any prebuilt id).
+
+The detection strategies, as its help states them (MAXNESTING is `method.nbd`, LOC is `method.loc`, CYCLO is
+`method.cc`):
+
+- **God Class**: ATFD > 5 and WMC ≥ 47 and TCC < 33 %.
+- **Feature Envy**: ATFD > 5 and LAA < 33 % and FDP ≤ 5.
+- **Brain Method**: LOC > 65 and CYCLO ≥ 4 and MAXNESTING ≥ 3 and NOAV > 7. LOC > 65 is HIGH for a class (130)
+  halved; CYCLO ≥ 4 is the HIGH of the cyclomatic complexity per method (3.1, the warning of `class.ocavg`) rounded up.
+- **Intensive Coupling**: (CINT > 7 and CDISP < 50 %, or CINT > 5 and CDISP < 25 %) and MAXNESTING > 1.
+- **Dispersed Coupling**: CINT > 7 and CDISP ≥ 50 % and MAXNESTING > 1.
+
+A composite metric (1 or 0 per element for God Class, Feature Envy or Brain Method) is left out. A metric computes
+one value from the code of one element; a composite one would compute WMC, TCC and ATFD again (or three for Brain
+Method) in both languages, or read the results of other metrics, which the run does not offer to a calculator. The
+rules above and the hot spots of the separate metrics give the same answer without a second implementation of each.
+
+## Doubtful cases and decisions
+
+- **FEW for Feature Envy**: the book gives FEW as 2 to 5. 5 keeps one meaning in the plugin (`class.atfd` warns above
+  5); a team that wants a stricter rule sets ATFD > 2 in a copy of the profile.
+- **LAA denominator**: the book says "the total number of variables accessed (including attributes used via accessor
+  methods, see ATFD)". Its rationale for Feature Envy compares the method's own attributes with those of other classes,
+  so the denominator is own plus foreign attributes, not NOAV; parameters and locals, and the standard library, are
+  left out.
+- **NOAV and the standard library**: NOAV is a measure of how much a method juggles, not of coupling; the book counts
+  "global variables" too, so `System.out` is a variable. Constants are not.
+- **Accessors in CINT**: a call of a getter or setter is an access to data (ATFD), not an operation, so a method that
+  only reads a foreign object through its getters has CINT 0 and FDP 1.
+- **Enclosing and nested classes**: foreign, as for ATFD; an inner class calling a method of its outer class is
+  coupled to it.
+- **Lambdas, anonymous and local classes**: their code is that of the method; their own members are own data and
+  operations.
+- **Third-party libraries**: foreign, as for ATFD; only the standard library is left out.
+- **LOC of the book** counts blank lines too; `method.loc` counts non-blank lines, which is close enough for a rule
+  with a threshold of 65.
+- **MAXNESTING of the book** is the nesting of control structures, a body without any being 0, as `method.nbd`.
+
+## Tests
+
+- Java, in `stau.metro.metrics.methods`: one test class for the five metrics, with sample classes and values worked
+  out by hand (the computation in a comment where it is not obvious): own, inherited, nested and anonymous classes,
+  accessors, constants, the standard library, lambdas, overloads, unresolved calls, abstract methods and the cases
+  without a value.
+- Kotlin, in `stau.metro.metrics.kotlin`: the same cases in Kotlin, the `<init>` row, a companion object, top-level
+  and extension functions, `it`, destructuring, and calls between Kotlin and Java.
+- The catalog, metadata reference, golden values and profile tests are extended with the new metrics and profile;
+  the golden values gain lines and none of the existing ones changes.
