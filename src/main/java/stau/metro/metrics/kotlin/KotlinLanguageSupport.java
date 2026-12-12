@@ -27,7 +27,7 @@ import stau.metro.core.LanguageSupport;
 import stau.metro.core.Metric;
 import stau.metro.core.RowContribution;
 import stau.metro.i18n.MetricHelpBundle;
-import stau.metro.settings.StauMetroConfig;
+import stau.metro.settings.RunSettings;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -113,7 +113,7 @@ public final class KotlinLanguageSupport implements LanguageSupport {
     /// script configuration are not analysed by the IDE.
     @Override
     public @NotNull Collection<VirtualFile> unanalysedFiles(@NotNull Project project, @NotNull SearchScope scope) {
-        if (!StauMetroConfig.getInstance().isMeasureKotlinScripts()) {
+        if (!RunSettings.effective(project).measureKotlinScripts()) {
             return List.of();
         }
         if (scope instanceof GlobalSearchScope global) {

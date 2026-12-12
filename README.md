@@ -26,7 +26,9 @@ The user help, in English and Spanish, is at [metro.stau.me](https://metro.stau.
   `Build_gradle` for `build.gradle.kts`, and a declaration of several source sets, such as an `expect` class and its
   `actual` ones, has a row for each, named with its source set (`p.Platform [shared.commonMain]`). Java sees no classes
   for those files, so the metrics computed on those classes (coupling, inheritance, calls, tests...) have no value for
-  them, as their help says.
+  them, as their help says. **Share the measurement options with the project**, on the page **Stau Metro | Project**
+  under it, keeps these options and **Measure generated code** in `.idea/stau-metro-run.xml` instead of the IDE, so
+  that everyone who opens the project and the CI command measure the same files (see [Use in CI](#use-in-ci)).
 - The detection strategies of Lanza and Marinescu (_Object-Oriented Metrics in Practice_) in the **Design smells**
   profile: the metrics of God Class, Feature Envy, Brain Method and intensive and dispersed coupling (ATFD, WMC, TCC,
   LAA, FDP, NOAV, CINT and CDISP among them), with the rules that combine their thresholds in its help.
@@ -145,6 +147,7 @@ It needs:
 | `--format <format>`     | `csv`, `xml`, `html`, `sarif`, `sonar` or `snapshot`, for a single `--output` whose extension is another one | from the extension   |
 | `--baseline <file.met>` | A snapshot to compare with: only the values that got worse than in it fail                              | none                 |
 | `--fail-on-warnings`    | Values beyond a warning threshold fail too, not only those beyond an error threshold                    | off                  |
+| `--fail-on-incomplete`  | A metric that failed or is partial in the run fails it too, with exit code 4                            | off                  |
 | `--timeout <minutes>`   | How long to wait at most for the project to open, import and index; then exit code 3                    | `30`                 |
 | `-h`, `--help`          | Prints the usage                                                                                         |                      |
 
@@ -174,6 +177,16 @@ calculated.
 | 1         | Without `--baseline`: a value is beyond an error threshold (with `--fail-on-warnings`, a warning threshold too) |
 | 2         | With `--baseline`: a value is beyond a threshold it was not beyond in the baseline                         |
 | 3         | A usage or execution error: a wrong argument; a project, profile, module, directory or baseline that cannot be found or read; a profile without enabled metrics; a project not ready within `--timeout`; a run without values; a `--changed-since` reference that Git does not have or cannot compare with, as in a shallow clone; an output that cannot be written |
+| 4         | With `--fail-on-incomplete`: a metric failed or is partial in the run, and no value fails                  |
+
+When more than one applies, 3 goes first, then 1 or 2, then 4: a failing value says more than a metric that could not
+be measured. A metric fails when it throws in a step of the whole run, and has no values then; it is partial when it
+throws on some files, and its values may lack those. They are the ones the Summary of the IDE lists, and the command
+prints them on the standard error with or without the option. Only the metrics of this run count, not those that
+failed in the `--baseline` snapshot. Without the option they do not change the exit code; with it, a run where every
+Kotlin measurement failed after an update of the IDE, say, no longer passes as if it had measured the Kotlin. A
+`--changed-since` run without a Java or Kotlin file to measure still ends with 0 with the option: measuring nothing is
+not a failed metric. Only a metric that failed even so, in a step that runs without files, makes it 4.
 
 A baseline replaces the check of the thresholds alone, so that the gate can be adopted on code that already goes
 beyond them: a value that was already beyond a threshold in the baseline does not fail however much it grows, and one
@@ -192,10 +205,30 @@ accepted is judged as any other. The outputs follow the acceptances too: the SAR
 Summary of the HTML report leave the accepted values out. Unlike a `--baseline` snapshot, which travels with the CI
 job, the file is part of the project and is reviewed in its pull requests.
 
+Which files are measured depends on four options of **Settings | Tools | Stau Metro**: **Measure generated code**,
+**Measure Kotlin scripts (.kts)**, **Include Gradle scripts (.gradle.kts)** and **Measure Kotlin of other platforms**.
+They are options of each IDE, and a CI agent starts with a clean configuration where all of them are off, so check
+**Share the measurement options with the project** on the page under it, **Settings | Tools | Stau Metro | Project**,
+set the four options there and commit the file it writes, `.idea/stau-metro-run.xml` (the `.ipr` file in a project
+stored in one): its values then go before those of every IDE, in the IDE and in the command alike, and the options of
+the IDE page stay as they were. Unchecking the box deletes the file, and the options of each IDE apply again. The file
+holds all four options, sorted by name; in a file written by hand an option left out is off, not taken from the IDE.
+The file is written only when the options change on that page: opening and saving the project leaves a file written by
+hand as it is. A file this version does not read exactly, written by a newer version or with options, values or
+attributes it does not know, or an option twice, is used as far as it can be read and never rewritten or deleted: the
+page shows it without letting it be changed, the log says why, and the command warns of it on the standard error. When
+the file changes on disk, after a pull say, the IDE reads it again and, if the options that apply change, highlights
+the open files with them. Before it calculates, the command prints on the standard error where the options came from
+and their values:
+
+```text
+Measurement settings that the project shares: generated code off, Kotlin scripts on, Gradle scripts off, Kotlin of other platforms off
+```
+
 The command prints the scope, the profile, the global line of the Summary, the failing values worst first (at most 50)
 and the files written to the standard output; the progress, the warnings of the baseline and the metrics that failed
-or are partial (as the Summary shows them; they do not change the exit code) go to the standard error. Every output
-is written before the exit code is decided, so a failing build still has its reports.
+or are partial (as the Summary shows them; they change the exit code only with `--fail-on-incomplete`) go to the
+standard error. Every output is written before the exit code is decided, so a failing build still has its reports.
 
 **Waiting for the import and the indexing.** The command opens the project as the platform's own `inspect` command
 does: it opens the directory (importing it when it has no `.idea`), waits for the startup activities of the project,
@@ -291,7 +324,7 @@ since origin/main`). The outputs have those values, as the IDE shows them, but t
 methods, classes and interfaces are judged against the thresholds. A change without a Java or Kotlin file to measure,
 such as a pull request that only edits a `README.md`, is no failure: the command prints `No Java or Kotlin file to
 measure has changed since 'origin/main'`, still writes its outputs, for the steps that upload them, and ends with exit
-code 0.
+code 0, also with `--fail-on-incomplete` unless a metric failed even so (4).
 
 With `--baseline`, write the baseline with a run of the whole scope, on the main branch: only the elements that this run
 measured are compared with it. An element of the baseline that is not in a changed file is not counted as gone, and the

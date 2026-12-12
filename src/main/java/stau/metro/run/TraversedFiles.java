@@ -16,7 +16,7 @@ import com.intellij.psi.PsiManager;
 import com.intellij.psi.search.SearchScope;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.core.LanguageSupport;
-import stau.metro.settings.StauMetroConfig;
+import stau.metro.settings.RunSettings;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -26,10 +26,10 @@ import java.util.Set;
 /// The single definition of which files the traversals of a metrics run visit. Every method reads the project index
 /// or PSI, so they need a read action.
 ///
-/// Generated code is left out unless the settings include it ([StauMetroConfig#isIncludeGeneratedCode], read on
-/// each call). [AnalysisScope#accept] already leaves out the files the platform takes for generated sources (those
-/// under a generated source root, mostly), so a traversal that should include them lists them apart, with
-/// [#generatedFilesLeftOutByTheScope].
+/// Generated code is left out unless the settings include it ([RunSettings#includeGeneratedCode]: those the project
+/// shares, or else those of the IDE, read on each call with [RunSettings#effective]). [AnalysisScope#accept] already
+/// leaves out the files the platform takes for generated sources (those under a generated source root, mostly), so a
+/// traversal that should include them lists them apart, with [#generatedFilesLeftOutByTheScope].
 ///
 /// [AnalysisScope#accept] also leaves out the files that the IDE does not analyse in batch ([ProblemHighlightFilter]);
 /// a language support may still measure some of them ([LanguageSupport#measuresUnanalysed]: a Kotlin script without
@@ -113,7 +113,7 @@ public final class TraversedFiles {
         final ProjectFileIndex fileIndex = ProjectFileIndex.getInstance(file.getProject());
         return !fileIndex.isExcluded(virtualFile) && fileIndex.isInContent(virtualFile)
                 && (ProblemHighlightFilter.shouldProcessFileInBatch(file) || isMeasuredUnanalysed(file))
-                && (includesGeneratedCode() || !GeneratedCode.isGenerated(file));
+                && (includesGeneratedCode(file.getProject()) || !GeneratedCode.isGenerated(file));
     }
 
     private static boolean isMeasuredUnanalysed(PsiFile file) {
@@ -132,10 +132,10 @@ public final class TraversedFiles {
     ///
     /// @param scope the scope of the run
     public static @NotNull List<VirtualFile> generatedFilesLeftOutByTheScope(@NotNull AnalysisScope scope) {
-        if (!includesGeneratedCode()) {
+        final Project project = scope.getProject();
+        if (!includesGeneratedCode(project)) {
             return List.of();
         }
-        final Project project = scope.getProject();
         final ProjectFileIndex fileIndex = ProjectFileIndex.getInstance(project);
         final SearchScope searchScope = searchScopeOf(scope);
         final Set<VirtualFile> files = new LinkedHashSet<>();
@@ -155,8 +155,8 @@ public final class TraversedFiles {
         return List.copyOf(files);
     }
 
-    private static boolean includesGeneratedCode() {
-        return StauMetroConfig.getInstance().isIncludeGeneratedCode();
+    private static boolean includesGeneratedCode(@NotNull Project project) {
+        return RunSettings.effective(project).includeGeneratedCode();
     }
 
     /// Whether a run over this scope visits the file that declares the element: the file is in the scope (a generated
@@ -177,7 +177,7 @@ public final class TraversedFiles {
     // AnalysisScope#contains leaves out the generated sources once the scope has listed its files (its count, say),
     // so with generated code included they are looked up in the search scope of the scope
     private static boolean isInScope(@NotNull AnalysisScope scope, @NotNull VirtualFile file) {
-        return scope.contains(file) || (includesGeneratedCode()
+        return scope.contains(file) || (includesGeneratedCode(scope.getProject())
                 && GeneratedSourcesFilter.isGeneratedSourceByAnyFilter(file, scope.getProject())
                 && searchScopeOf(scope).contains(file));
     }

@@ -18,10 +18,12 @@ import stau.metro.metrics.methods.MethodMetrics;
 import stau.metro.metrics.project.ProjectMetrics;
 import stau.metro.run.MetricsResult;
 import stau.metro.run.MetricsRun;
+import stau.metro.settings.RunSettings;
 import stau.metro.testutil.BackgroundRun;
 import stau.metro.testutil.ExtraModulesDescriptor;
 import stau.metro.testutil.KotlinPlatforms;
 import stau.metro.testutil.MetricTestCase;
+import stau.metro.testutil.SharedRunSettings;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -130,6 +132,20 @@ public class KotlinMultiplatformTest extends MetricTestCase {
         assertEquals(List.of("p.Platform"), List.of(run.getResults(MetricLevel.CLASS).getMeasuredObjects()));
         assertEquals(Map.of("project", 1.0),
                 run.getResults(MetricLevel.PROJECT).getValuesByElement(ProjectMetrics.NUM_CLASSES));
+    }
+
+    // MTR-164: the settings the project shares in .idea/stau-metro-run.xml go before those of the IDE, both ways
+    public void testTheSettingsOfTheProjectDecideWhetherARunMeasuresOtherPlatforms() {
+        addSourceSets();
+        SharedRunSettings.share(getProject(), new RunSettings(false, false, false, true), getTestRootDisposable());
+        assertEquals(Set.of("p.Platform [" + COMMON + "]", "p.Platform [" + JVM + "]", "p.Platform [" + IOS + "]",
+                "p.Greeting"), Set.of(run(ClassMetrics.LINES_OF_CODE).getResults(MetricLevel.CLASS)
+                .getMeasuredObjects()));
+
+        KotlinFixtures.measure(getTestRootDisposable(), false, false, true);
+        SharedRunSettings.share(getProject(), RunSettings.DEFAULT, getTestRootDisposable());
+        assertEquals(List.of("p.Platform"),
+                List.of(run(ClassMetrics.LINES_OF_CODE).getResults(MetricLevel.CLASS).getMeasuredObjects()));
     }
 
     public void testEachSourceSetHasItsRowsWhenTheSettingsMeasureOtherPlatforms() {

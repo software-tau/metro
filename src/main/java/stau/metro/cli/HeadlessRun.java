@@ -43,6 +43,8 @@ import stau.metro.run.SnapshotReading;
 import stau.metro.scope.ChangedFilesException;
 import stau.metro.scope.ChangedFilesScope;
 import stau.metro.scope.ScopeName;
+import stau.metro.settings.ProjectRunSettings;
+import stau.metro.settings.RunSettings;
 
 import java.io.IOException;
 import java.io.PrintStream;
@@ -75,6 +77,11 @@ import java.util.stream.Collectors;
 /// `README.md` does not fail. Only methods, classes and interfaces are judged: the values of packages, modules, file
 /// types and the project cover only the changed files. A baseline is then a run of the whole scope: an element that
 /// this run did not measure is not counted as gone, and the baseline is not reported as one of another scope.
+///
+/// The files measured follow the measurement settings that the project shares ([ProjectRunSettings]), or else those of
+/// the IDE ([RunSettings#effective]), as in the IDE; the command says which. With `--fail-on-incomplete`, a
+/// metric that failed or is partial ends the command with [ExitCode#INCOMPLETE], unless an error or a failing value
+/// gives another code ([#exitCodeOf]).
 ///
 /// To be run outside the EDT, which it waits for; not in a read action.
 public final class HeadlessRun {
@@ -177,6 +184,11 @@ public final class HeadlessRun {
         final AnalysisScope scope = reference == null ? within : new ChangedFilesScope(project, reference, within,
                 LocalFileSystem.getInstance().refreshAndFindFileByNioFile(directory));
         final MetricsRun run = new MetricsRun();
+        err.println(runSettingsLine(ProjectRunSettings.sharedOf(project)));
+        if (ProjectRunSettings.isAvailable(project) && ProjectRunSettings.getInstance(project).isReadOnly()) {
+            // a file of a newer version, or one that holds no options it can read: the line above is not all of it
+            err.println(MetroBundle.message("cli.warning.run-settings.inexact"));
+        }
         err.println(MetroBundle.message("cli.progress.calculating", metrics.size(),
                 ScopeName.of(scope)));
         try {
@@ -197,7 +209,7 @@ public final class HeadlessRun {
         // the failed and partial metrics, as the Summary lists them
         HotSpotTexts.incompleteMetrics(run, baseline).forEach(err::println);
         if (reference != null && run.getSourceFiles() == 0) {
-            return nothingChanged(project, run, profile, directory, options.outputs(), reference);
+            return nothingChanged(project, run, profile, directory, options, reference);
         }
         if (!run.hasResults()) {
             throw new CommandException(MetroBundle.message("profile.metrics.got.no.values", profile.getName()));
@@ -222,21 +234,64 @@ public final class HeadlessRun {
             err.println(MetroBundle.message("cli.warning.not-compared", names(verdict.notCompared())));
         }
         printFailures(run, verdict, baseline != null, options.failOnWarnings());
-        final ExitCode exitCode = written ? verdict.exitCode() : ExitCode.ERROR;
+        final ExitCode exitCode =
+                exitCodeOf(written, verdict.exitCode(), isIncomplete(run), options.failOnIncomplete());
         out.println(result(exitCode));
         return exitCode;
     }
 
+    /// The exit code of a run that was judged, the first that applies: [ExitCode#ERROR] if an output was not written,
+    /// the code of the values that fail ([ExitCode#THRESHOLD_EXCEEDED] or [ExitCode#WORSE_THAN_BASELINE]), and
+    /// [ExitCode#INCOMPLETE] if the run is incomplete and `--fail-on-incomplete` was given; else [ExitCode#OK].
+    ///
+    /// @param written          whether every output was written
+    /// @param verdict          the code of the values, [ExitCode#OK] when none fails
+    /// @param incomplete       whether a metric failed or is partial in the run ([#isIncomplete])
+    /// @param failOnIncomplete whether `--fail-on-incomplete` was given
+    static @NotNull ExitCode exitCodeOf(boolean written, @NotNull ExitCode verdict, boolean incomplete,
+                                        boolean failOnIncomplete) {
+        if (!written) {
+            return ExitCode.ERROR;
+        }
+        if (verdict != ExitCode.OK) {
+            return verdict;
+        }
+        return incomplete && failOnIncomplete ? ExitCode.INCOMPLETE : ExitCode.OK;
+    }
+
+    /// Whether a metric failed or is partial in this run, as the Summary and the error stream list them
+    /// ([HotSpotTexts#incompleteMetrics]). Those of a baseline do not count: they failed in another run.
+    static boolean isIncomplete(@NotNull MetricsRun run) {
+        return !run.getFailedMetrics().isEmpty() || !run.getPartialMetrics().isEmpty();
+    }
+
+    /// Where the measurement settings of the run came from, the project or the IDE, and the values in effect. The
+    /// Gradle scripts are measured only with the scripts, so they are shown so.
+    ///
+    /// @param shared the settings the project shares; `null` if it shares none, and the IDE's apply
+    static @NotNull @Nls String runSettingsLine(@Nullable RunSettings shared) {
+        final RunSettings settings = shared != null ? shared : RunSettings.ide();
+        return MetroBundle.message(shared != null ? "cli.progress.run-settings.project"
+                        : "cli.progress.run-settings.ide",
+                onOff(settings.includeGeneratedCode()), onOff(settings.measureKotlinScripts()),
+                onOff(settings.measuresGradleScripts()), onOff(settings.measureOtherKotlinPlatforms()));
+    }
+
+    private static @NotNull @Nls String onOff(boolean on) {
+        return MetroBundle.message(on ? "cli.settings.on" : "cli.settings.off");
+    }
+
     // With --changed-since and no Java or Kotlin file among the changes: nothing to judge, which is no failure. The
-    // outputs are written all the same, with no hot spots, so that a step that uploads them finds them.
+    // outputs are written all the same, with no hot spots, so that a step that uploads them finds them. Measuring
+    // nothing is not a failed metric either: only one that failed even so makes the run incomplete
     private @NotNull ExitCode nothingChanged(@NotNull Project project, @NotNull MetricsRun run,
                                              @NotNull MetricsProfile profile, @NotNull Path directory,
-                                             @NotNull List<CommandOptions.Output> outputs, @NotNull String reference) {
+                                             @NotNull CommandOptions options, @NotNull String reference) {
         printHeading(run, profile);
         out.println(MetroBundle.message("scope.changed-files.nothing", reference));
         final Acceptances acceptances = ProjectBaseline.acceptancesOf(project);
-        final boolean written = writeOutputs(run, profile, acceptances, locator(run, directory), outputs);
-        final ExitCode exitCode = written ? ExitCode.OK : ExitCode.ERROR;
+        final boolean written = writeOutputs(run, profile, acceptances, locator(run, directory), options.outputs());
+        final ExitCode exitCode = exitCodeOf(written, ExitCode.OK, isIncomplete(run), options.failOnIncomplete());
         out.println(result(exitCode));
         return exitCode;
     }
@@ -428,6 +483,7 @@ public final class HeadlessRun {
                 option("--format <format>", MetroBundle.message("cli.usage.format")),
                 option("--baseline <file.met>", MetroBundle.message("cli.usage.baseline")),
                 option("--fail-on-warnings", MetroBundle.message("cli.usage.fail-on-warnings")),
+                option("--fail-on-incomplete", MetroBundle.message("cli.usage.fail-on-incomplete")),
                 option("--timeout <minutes>", MetroBundle.message("cli.usage.timeout",
                         CommandOptions.DEFAULT_TIMEOUT_MINUTES)),
                 option("-h, --help", MetroBundle.message("cli.usage.help")),
@@ -436,7 +492,9 @@ public final class HeadlessRun {
                 exitCode(ExitCode.OK, MetroBundle.message("cli.usage.exit.0")),
                 exitCode(ExitCode.THRESHOLD_EXCEEDED, MetroBundle.message("cli.usage.exit.1")),
                 exitCode(ExitCode.WORSE_THAN_BASELINE, MetroBundle.message("cli.usage.exit.2")),
-                exitCode(ExitCode.ERROR, MetroBundle.message("cli.usage.exit.3")));
+                exitCode(ExitCode.ERROR, MetroBundle.message("cli.usage.exit.3")),
+                exitCode(ExitCode.INCOMPLETE, MetroBundle.message("cli.usage.exit.4")),
+                INDENT + MetroBundle.message("cli.usage.exit-order"));
     }
 
     private static @NotNull String option(@NotNull String option, @NotNull String description) {
@@ -453,6 +511,7 @@ public final class HeadlessRun {
             case THRESHOLD_EXCEEDED -> MetroBundle.message("cli.result.thresholds", exitCode.code());
             case WORSE_THAN_BASELINE -> MetroBundle.message("cli.result.worse", exitCode.code());
             case ERROR -> MetroBundle.message("cli.result.error", exitCode.code());
+            case INCOMPLETE -> MetroBundle.message("cli.result.incomplete", exitCode.code());
         };
     }
 

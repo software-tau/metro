@@ -16,6 +16,7 @@ import java.util.concurrent.TimeUnit;
 
 import static stau.metro.cli.MetricsCommandTest.TANGLED;
 import static stau.metro.cli.MetricsCommandTest.command;
+import static stau.metro.testutil.LoggedErrors.loggedErrors;
 
 /// The headless command with `--changed-since`, over a copy of the sample project of [MetricsCommandTest] made a Git
 /// repository with the `git` command: `main` has the sample as it is, and `feature`, which leaves it and is checked
@@ -117,6 +118,26 @@ public class ChangedSinceCommandTest extends BasePlatformTestCase {
         }
         assertEquals(0, JsonParser.parseString(Files.readString(reports.resolve("metrics.sarif"))).getAsJsonObject()
                 .getAsJsonArray("runs").get(0).getAsJsonObject().getAsJsonArray("results").size());
+    }
+
+    // MTR-164: measuring nothing is no failed metric, so --fail-on-incomplete still passes; a metric that failed even so,
+    // in the steps that run without files, makes it 4
+    public void testNothingToMeasureWithFailOnIncomplete() throws Exception {
+        commit("README.md", "The sample, changed.\n");
+
+        final Result nothing = command(project.toString(), "--profile", profile(), "--changed-since", "main",
+                "--fail-on-incomplete");
+        assertEquals(nothing.toString(), ExitCode.OK, nothing.exitCode());
+
+        final String failing = MetricsCommandTest.profileWithAFailingMetric(workDir, getTestRootDisposable())
+                .toString();
+        final Result[] incomplete = new Result[1];
+        loggedErrors(() -> incomplete[0] = command(project.toString(), "--profile", failing, "--changed-since",
+                "main", "--fail-on-incomplete"));
+        assertEquals(incomplete[0].toString(), ExitCode.INCOMPLETE, incomplete[0].exitCode());
+        assertTrue(incomplete[0].out(),
+                incomplete[0].out().contains("No Java or Kotlin file to measure has changed since 'main'"));
+        assertTrue(incomplete[0].err(), incomplete[0].err().contains("Always fails"));
     }
 
     public void testAReferenceThatDoesNotExistIsAnError() {

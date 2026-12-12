@@ -75,6 +75,14 @@
                                  instance="stau.metro.settings.StauMetroConfigurable"
                                  id="stau.metro.settings"
                                  displayName="Stau Metro"/>
+        <!-- The measurement options that a project shares in .idea/stau-metro-run.xml (MTR-164), under the page of
+             the IDE options -->
+        <projectConfigurable parentId="stau.metro.settings"
+                             instance="stau.metro.settings.ProjectRunSettingsConfigurable"
+                             id="stau.metro.settings.project"
+                             bundle="messages.MetroBundle"
+                             key="settings.project.page"
+                             nonDefaultProject="true"/>
         <!-- The headless command for continuous integration: idea.sh stau-metro <project> [options] (README, "Use in
              CI"); the id is the name of the command -->
         <appStarter id="stau-metro" implementation="stau.metro.cli.MetricsCommand"/>
@@ -135,6 +143,7 @@
 
     <projectListeners>
         <listener class="stau.metro.projectview.HotSpotMarksRunListener" topic="stau.metro.run.MetricsRunListener"/>
+        <listener class="stau.metro.editor.RunSettingsRefresh" topic="stau.metro.settings.RunSettingsListener"/>
     </projectListeners>
 
     <extensions defaultExtensionNs="org.jetbrains.kotlin">

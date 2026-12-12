@@ -215,7 +215,8 @@ public class StauMetroConfigurableTest extends BasePlatformTestCase {
                 final JComponent panel = configurable.createComponent();
                 final int longestNoteInOneLine = Stream.of("settings.language.note",
                                 "settings.include.generated.code.note", "settings.history.note",
-                                "settings.project.view.hot.spots.note", "settings.measure.kotlin.note")
+                                "settings.project.view.hot.spots.note", "settings.measure.kotlin.note",
+                                "settings.measure.project.note")
                         .mapToInt(key -> new JBLabel(MetroBundle.message(key), UIUtil.ComponentStyle.SMALL,
                                 UIUtil.FontColor.BRIGHTER).getPreferredSize().width)
                         .max().orElseThrow();

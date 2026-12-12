@@ -3,16 +3,25 @@ package stau.metro.cli;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import org.jetbrains.annotations.NotNull;
+import stau.metro.core.Metric;
+import stau.metro.core.MetricLevel;
+import stau.metro.core.MetricProvider;
+import stau.metro.core.PrebuiltMetricProfile;
 import stau.metro.run.MetricsRun;
 import stau.metro.run.SnapshotFile;
+import stau.metro.settings.StauMetroConfig;
+import stau.metro.testutil.TestMetric;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.PrintStream;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -20,6 +29,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.Future;
+
+import static stau.metro.testutil.LoggedErrors.loggedErrors;
 
 /// Runs the headless command, as `idea.sh stau-metro` does, over a copy of the sample project of the test resources
 /// (`cli/sample`: the modules `core` and `app`, and the profile `gate-profile.xml`, where `Branchy.grade` is a warning).
@@ -358,6 +369,160 @@ public class MetricsCommandTest extends BasePlatformTestCase {
                 "--output", blocker.resolve("metrics.csv").toString());
 
         assertEquals(result.toString(), ExitCode.ERROR, result.exitCode());
+    }
+
+    // MTR-164: a generated class beyond the error threshold, measured only when the settings include generated code;
+    // the measurement settings of .idea/stau-metro-run.xml go before those of the IDE, which leave it out
+    public void testTheMeasurementSettingsOfTheProject() throws IOException {
+        final boolean savedGenerated = StauMetroConfig.getInstance().isIncludeGeneratedCode();
+        StauMetroConfig.getInstance().setIncludeGeneratedCode(false);
+        try {
+            Files.writeString(project.resolve("app/src/demo/app/Generated.java"),
+                    "package demo.app;\npublic @interface Generated {}\n");
+            Files.writeString(project.resolve("app/src/demo/app/Tangled.java"),
+                    TANGLED.replace("public class Tangled", "@Generated\npublic class Tangled"));
+
+            final Result ide = command(project.toString(), "--profile", profile());
+            assertEquals(ide.toString(), ExitCode.OK, ide.exitCode());
+            assertTrue(ide.err(), ide.err().contains("Measurement settings of the IDE, as the project shares none: "
+                    + "generated code off"));
+
+            Files.writeString(project.resolve(".idea/stau-metro-run.xml"), """
+                    <?xml version="1.0" encoding="UTF-8"?>
+                    <project version="4">
+                      <component name="StauMetroRun" formatVersion="1">
+                        <option name="includeGeneratedCode" value="true" />
+                        <option name="measureGradleScripts" value="true" />
+                        <option name="measureKotlinScripts" value="false" />
+                        <option name="measureOtherKotlinPlatforms" value="false" />
+                      </component>
+                    </project>
+                    """);
+            final Result shared = command(project.toString(), "--profile", profile());
+            assertEquals(shared.toString(), ExitCode.THRESHOLD_EXCEEDED, shared.exitCode());
+            assertTrue(shared.out(), shared.out().contains("knot"));
+            // the Gradle scripts are not measured without the scripts
+            assertTrue(shared.err(), shared.err().contains("Measurement settings that the project shares: "
+                    + "generated code on, Kotlin scripts off, Gradle scripts off, Kotlin of other platforms off"));
+        } finally {
+            StauMetroConfig.getInstance().setIncludeGeneratedCode(savedGenerated);
+        }
+    }
+
+    // MTR-164: a run of the command leaves .idea/stau-metro-run.xml as it was written: by hand and in another order, in
+    // a newer format, or with content that is not options. It shows the end result only, not why: the save path itself
+    // is tested in ProjectRunSettingsFileTest. The last two files are not read exactly, which the command warns of
+    public void testTheProjectFileIsKeptAsItWasWritten() throws IOException {
+        final Path file = project.resolve(".idea/stau-metro-run.xml");
+        final List<String> files = List.of("""
+                <?xml version="1.0" encoding="UTF-8"?>
+                <project version="4">
+                  <component name="StauMetroRun">
+                    <option name="measureKotlinScripts"   value="true"/>
+                    <option name="includeGeneratedCode" value="false"/>
+                  </component>
+                </project>
+                """, """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <project version="4">
+                  <component name="StauMetroRun" formatVersion="2">
+                    <option name="includeGeneratedCode" value="true" />
+                    <option name="measureEverything" value="true" />
+                  </component>
+                </project>
+                """, """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <project version="4">
+                  <component name="StauMetroRun">
+                    <settings generated="true" />
+                  </component>
+                </project>
+                """);
+        final String inexact = "The measurement settings that the project shares were not read exactly by this "
+                + "version of the plugin";
+        for (String text : files) {
+            Files.writeString(file, text);
+            final Result[] result = new Result[1];
+            loggedErrors(() -> result[0] = command(project.toString(), "--profile", profile()), new ArrayList<>());
+            assertTrue(result[0].toString(), result[0].exitCode() != ExitCode.ERROR);
+            assertTrue(text, Files.exists(file));
+            assertEquals(text, Files.readString(file));
+            assertEquals(result[0].err(), !text.equals(files.get(0)), result[0].err().contains(inexact));
+        }
+    }
+
+    // MTR-164: a profile file in the directory with a metric that fails in every run, as a provider of a newer platform
+    // might, registered until the disposable is disposed
+    static Path profileWithAFailingMetric(Path directory, Disposable until) throws IOException {
+        MetricProvider.EXTENSION_POINT_NAME.getPoint().registerExtension(new MetricProvider() {
+            @Override
+            public @NotNull List<Metric> getMetrics() {
+                // without a computation: creating it throws, so the metric fails in each run
+                return List.of(new TestMetric("test.fails", "Always fails", "AF", MetricLevel.METHOD));
+            }
+
+            @Override
+            public @NotNull List<PrebuiltMetricProfile> getPrebuiltProfiles() {
+                return List.of();
+            }
+        }, until);
+        final Path file = directory.resolve("incomplete-profile.xml");
+        Files.writeString(file, """
+                <METRICS_PROFILE name="Incomplete gate">
+                  <METRIC metricId="method.cc" enabled="true" warnAbove="2" errorAbove="4" />
+                  <METRIC metricId="test.fails" enabled="true" />
+                </METRICS_PROFILE>
+                """);
+        return file;
+    }
+
+    // MTR-164: a metric that failed changes the exit code only with --fail-on-incomplete, and a failing value goes
+    // first
+    public void testFailOnIncomplete() throws IOException {
+        final String failing = profileWithAFailingMetric(workDir, getTestRootDisposable()).toString();
+        final Result[] results = new Result[3];
+
+        final List<String> errors = loggedErrors(() -> {
+            results[0] = command(project.toString(), "--profile", failing);
+            results[1] = command(project.toString(), "--profile", failing, "--fail-on-incomplete");
+            try {
+                Files.writeString(project.resolve("app/src/demo/app/Tangled.java"), TANGLED);
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+            results[2] = command(project.toString(), "--profile", failing, "--fail-on-incomplete");
+        });
+
+        assertFalse(errors.isEmpty());
+        final Result without = results[0];
+        assertEquals(without.toString(), ExitCode.OK, without.exitCode());
+        assertTrue(without.err(), without.err().contains("Metrics that failed in this run, without values: "
+                + "Always fails"));
+        final Result with = results[1];
+        assertEquals(with.toString(), ExitCode.INCOMPLETE, with.exitCode());
+        assertEquals(4, with.exitCode().code());
+        assertTrue(with.err(), with.err().contains("Always fails"));
+        assertTrue(with.out(), with.out().contains(HeadlessRun.result(ExitCode.INCOMPLETE)));
+        final Result failingValue = results[2];
+        assertEquals(failingValue.toString(), ExitCode.THRESHOLD_EXCEEDED, failingValue.exitCode());
+        assertTrue(failingValue.out(), failingValue.out().contains("knot"));
+    }
+
+    // MTR-164: an output not written, then the values that fail, then an incomplete run with --fail-on-incomplete
+    public void testTheOrderOfTheExitCodes() {
+        for (ExitCode verdict : List.of(ExitCode.OK, ExitCode.THRESHOLD_EXCEEDED, ExitCode.WORSE_THAN_BASELINE)) {
+            assertEquals(ExitCode.ERROR, HeadlessRun.exitCodeOf(false, verdict, true, true));
+            assertEquals(ExitCode.ERROR, HeadlessRun.exitCodeOf(false, verdict, false, false));
+        }
+        assertEquals(ExitCode.THRESHOLD_EXCEEDED,
+                HeadlessRun.exitCodeOf(true, ExitCode.THRESHOLD_EXCEEDED, true, true));
+        assertEquals(ExitCode.WORSE_THAN_BASELINE,
+                HeadlessRun.exitCodeOf(true, ExitCode.WORSE_THAN_BASELINE, true, true));
+        assertEquals(ExitCode.INCOMPLETE, HeadlessRun.exitCodeOf(true, ExitCode.OK, true, true));
+        assertEquals(ExitCode.OK, HeadlessRun.exitCodeOf(true, ExitCode.OK, true, false));
+        assertEquals(ExitCode.OK, HeadlessRun.exitCodeOf(true, ExitCode.OK, false, true));
+        assertTrue(HeadlessRun.usage(), HeadlessRun.usage().contains("--fail-on-incomplete"));
+        assertTrue(HeadlessRun.usage(), HeadlessRun.usage().contains("  4  "));
     }
 
     private String profile() {

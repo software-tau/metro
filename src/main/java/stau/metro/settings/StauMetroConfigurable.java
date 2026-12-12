@@ -96,6 +96,7 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
                 .addComponent(indentedGradle)
                 .addComponent(otherKotlinPlatformsBox)
                 .addComponent(note("settings.measure.kotlin.note"))
+                .addComponent(note("settings.measure.project.note"))
                 .addComponentFillVertically(new JPanel(), 0)
                 .getPanel();
     }
@@ -103,7 +104,7 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
     // A note under an option, in the small grey font of a comment and wrapped: in one line the longest ones were wider
     // than the page, which then had a horizontal scroll bar that hid their end (MTR-108). A label wraps its text only
     // as HTML of a given width, here the one of the first characters of the note
-    private static JComponent note(@PropertyKey(resourceBundle = MetroBundle.BUNDLE) String key) {
+    static JComponent note(@PropertyKey(resourceBundle = MetroBundle.BUNDLE) String key) {
         final String text = MetroBundle.message(key);
         final JBLabel label = new JBLabel(text, UIUtil.ComponentStyle.SMALL, UIUtil.FontColor.BRIGHTER);
         if (text.length() > NOTE_LINE_LENGTH) {
@@ -159,7 +160,8 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
             // off, the marks go from the Project view at once; on, the next run brings them
             HotSpotMarks.optionChangedInOpenProjects();
         }
-        boolean restart = isKotlinModified(config);
+        final boolean kotlinChanged = isKotlinModified(config);
+        boolean languageChanged = false;
         if (kotlinScriptsBox != null) {
             config.setMeasureKotlinScripts(kotlinScriptsBox.isSelected());
         }
@@ -171,12 +173,15 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
         }
         if (languageCombo != null) {
             // the hints and the problems in the editor are texts of the plugin
-            restart |= languageCombo.getItem() != config.getLanguage();
+            languageChanged = languageCombo.getItem() != config.getLanguage();
             config.setLanguage(languageCombo.getItem());
         }
-        if (restart) {
-            // and the Kotlin files that the editor measures follow the options of Kotlin
+        if (languageChanged) {
             EditorRefresh.restartHighlighting();
+        } else if (kotlinChanged) {
+            // the Kotlin files that the editor measures follow the options of Kotlin, but not in a project that shares
+            // its own (MTR-164)
+            EditorRefresh.restartHighlighting(project -> ProjectRunSettings.sharedOf(project) == null);
         }
     }
 

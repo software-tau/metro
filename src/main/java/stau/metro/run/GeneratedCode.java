@@ -19,7 +19,7 @@ import org.jetbrains.annotations.NotNull;
 import java.util.Set;
 
 /// Whether a source file is generated code, which a run leaves out unless the settings include it
-/// ([stau.metro.settings.StauMetroConfig#isIncludeGeneratedCode]). A file is generated when:
+/// ([stau.metro.settings.RunSettings#includeGeneratedCode]). A file is generated when:
 ///
 /// - it is under a source root that the platform marks as generated (an annotation processor output, protobuf, jOOQ,
 ///   OpenAPI... as the build tool import marks them: [ProjectFileIndex#isInGeneratedSources]), or a

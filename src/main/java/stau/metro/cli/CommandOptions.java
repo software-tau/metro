@@ -12,20 +12,21 @@ import java.util.List;
 /// The arguments of the headless command, as [#parse] reads them from the command line (after the command name). Paths
 /// are kept as they were written: the command resolves them.
 ///
-/// @param project        the project directory
-/// @param profile        what `--profile` names: an included profile by id or name, a project or IDE profile, or a
-///                       profile file
-/// @param scope          what `--scope` names
-/// @param changedSince   the branch, tag or commit of `--changed-since`: only the files changed since it, and those not
-///                       committed, are measured, within the scope; `null` to measure the whole scope
-/// @param outputs        the files to write, in the order given
-/// @param baseline       the snapshot to compare with, or `null`
-/// @param failOnWarnings whether values beyond a warning threshold fail too
-/// @param timeoutMinutes how long the command waits at most for the project to open, import and index, in minutes
-/// @param help           whether the usage was asked for; the other values are then the defaults
+/// @param project          the project directory
+/// @param profile          what `--profile` names: an included profile by id or name, a project or IDE profile, or a
+///                         profile file
+/// @param scope            what `--scope` names
+/// @param changedSince     the branch, tag or commit of `--changed-since`: only the files changed since it, and those
+///                         not committed, are measured, within the scope; `null` to measure the whole scope
+/// @param outputs          the files to write, in the order given
+/// @param baseline         the snapshot to compare with, or `null`
+/// @param failOnWarnings   whether values beyond a warning threshold fail too
+/// @param failOnIncomplete whether a run where a metric failed or is partial fails, with [ExitCode#INCOMPLETE]
+/// @param timeoutMinutes   how long the command waits at most for the project to open, import and index, in minutes
+/// @param help             whether the usage was asked for; the other values are then the defaults
 public record CommandOptions(@NotNull String project, @NotNull String profile, @NotNull Scope scope,
                              @Nullable String changedSince, @NotNull List<Output> outputs, @Nullable String baseline,
-                             boolean failOnWarnings, int timeoutMinutes, boolean help) {
+                             boolean failOnWarnings, boolean failOnIncomplete, int timeoutMinutes, boolean help) {
 
     /// The id of the command, as registered in `plugin.xml` and given to the IDE launcher.
     public static final @NonNls String COMMAND = "stau-metro";
@@ -49,6 +50,8 @@ public record CommandOptions(@NotNull String project, @NotNull String profile, @
     private static final String BASELINE = "--baseline";
     @NonNls
     private static final String FAIL_ON_WARNINGS = "--fail-on-warnings";
+    @NonNls
+    private static final String FAIL_ON_INCOMPLETE = "--fail-on-incomplete";
     @NonNls
     private static final String TIMEOUT = "--timeout";
 
@@ -103,7 +106,7 @@ public record CommandOptions(@NotNull String project, @NotNull String profile, @
     ///                        of an output cannot be told, or there is no project directory or more than one
     public static @NotNull CommandOptions parse(@NotNull List<String> args) {
         if (args.contains("-h") || args.contains("--help")) {
-            return new CommandOptions("", DEFAULT_PROFILE, Scope.PROJECT, null, List.of(), null, false,
+            return new CommandOptions("", DEFAULT_PROFILE, Scope.PROJECT, null, List.of(), null, false, false,
                     DEFAULT_TIMEOUT_MINUTES, true);
         }
         String project = null;
@@ -114,6 +117,7 @@ public record CommandOptions(@NotNull String project, @NotNull String profile, @
         String baseline = null;
         String timeout = null;
         boolean failOnWarnings = false;
+        boolean failOnIncomplete = false;
         final List<String> outputFiles = new ArrayList<>();
         for (int i = 0; i < args.size(); i++) {
             final String arg = args.get(i);
@@ -126,11 +130,15 @@ public record CommandOptions(@NotNull String project, @NotNull String profile, @
             }
             final int equals = arg.indexOf('=');
             final String name = equals < 0 ? arg : arg.substring(0, equals);
-            if (name.equals(FAIL_ON_WARNINGS)) {
+            if (name.equals(FAIL_ON_WARNINGS) || name.equals(FAIL_ON_INCOMPLETE)) {
                 if (equals >= 0) {
                     throw new UsageException(MetroBundle.message("cli.error.no-value-taken", name));
                 }
-                failOnWarnings = true;
+                if (name.equals(FAIL_ON_WARNINGS)) {
+                    failOnWarnings = true;
+                } else {
+                    failOnIncomplete = true;
+                }
                 continue;
             }
             if (!List.of(PROFILE, SCOPE, CHANGED_SINCE, OUTPUT, FORMAT, BASELINE, TIMEOUT).contains(name)) {
@@ -163,7 +171,8 @@ public record CommandOptions(@NotNull String project, @NotNull String profile, @
         }
         return new CommandOptions(project, profile == null ? DEFAULT_PROFILE : profile,
                 scope == null ? Scope.PROJECT : Scope.parse(scope), changedSince, outputs(outputFiles, format),
-                baseline, failOnWarnings, timeout == null ? DEFAULT_TIMEOUT_MINUTES : minutes(timeout), false);
+                baseline, failOnWarnings, failOnIncomplete,
+                timeout == null ? DEFAULT_TIMEOUT_MINUTES : minutes(timeout), false);
     }
 
     // A whole number of minutes, at least one

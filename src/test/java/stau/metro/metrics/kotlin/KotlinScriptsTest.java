@@ -13,8 +13,10 @@ import stau.metro.metrics.packages.PackageMetrics;
 import stau.metro.metrics.project.ProjectMetrics;
 import stau.metro.run.MetricsRun;
 import stau.metro.run.TraversedFiles;
+import stau.metro.settings.RunSettings;
 import stau.metro.testutil.BackgroundRun;
 import stau.metro.testutil.MetricTestCase;
+import stau.metro.testutil.SharedRunSettings;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -103,6 +105,19 @@ public class KotlinScriptsTest extends MetricTestCase {
         assertEquals(Set.of("Build_gradle"), values(ClassMetrics.LINES_OF_CODE, gradle).keySet());
     }
 
+    // MTR-164: the Gradle scripts of the settings the project shares go before those of the IDE, both ways
+    public void testTheSettingsOfTheProjectDecideWhetherARunMeasuresAGradleScript() {
+        final PsiFile gradle = myFixture.addFileToProject("build.gradle.kts", "fun version() = \"1.0\"\n");
+        SharedRunSettings.share(getProject(), new RunSettings(false, true, true, false), getTestRootDisposable());
+        assertEquals(Map.of("Build_gradle.version()", 1.0), values(MethodMetrics.LINES_OF_CODE, gradle));
+
+        KotlinFixtures.measure(getTestRootDisposable(), true, true, false);
+        SharedRunSettings.share(getProject(), new RunSettings(false, true, false, false), getTestRootDisposable());
+        assertEquals(Map.of(), values(MethodMetrics.LINES_OF_CODE, gradle));
+        assertEquals(Map.of("p.Tool.twice(Int)", 1.0, "p.Tool.Helper.help()", 1.0),
+                values(MethodMetrics.LINES_OF_CODE, tool));
+    }
+
     public void testWithoutTheOptionAScriptHasNoRows() {
         KotlinFixtures.measure(getTestRootDisposable(), false, false, false);
         assertEquals(Map.of(), values(MethodMetrics.LINES_OF_CODE, tool));
@@ -138,6 +153,23 @@ public class KotlinScriptsTest extends MetricTestCase {
         KotlinFixtures.measure(getTestRootDisposable(), false, false, false);
         assertFalse(TraversedFiles.isTraversable(tool));
         assertFalse(TraversedFiles.list(new AnalysisScope(getProject())).contains(tool.getVirtualFile()));
+    }
+
+    // MTR-164: the settings the project shares in .idea/stau-metro-run.xml go before those of the IDE, both ways
+    public void testTheSettingsOfTheProjectDecideWhetherARunMeasuresAScript() {
+        final PsiFile kotlin = kotlin();
+        SharedRunSettings.share(getProject(), RunSettings.DEFAULT, getTestRootDisposable());
+        assertFalse(TraversedFiles.isTraversable(tool));
+        assertFalse(TraversedFiles.list(new AnalysisScope(getProject())).contains(tool.getVirtualFile()));
+        assertEquals(Map.of(), values(MethodMetrics.LINES_OF_CODE, tool));
+
+        KotlinFixtures.measure(getTestRootDisposable(), false, false, false);
+        SharedRunSettings.share(getProject(), new RunSettings(false, true, false, false), getTestRootDisposable());
+        assertTrue(TraversedFiles.isTraversable(tool));
+        final List<VirtualFile> files = TraversedFiles.list(new AnalysisScope(getProject()));
+        assertTrue(files.toString(), files.containsAll(List.of(tool.getVirtualFile(), kotlin.getVirtualFile())));
+        assertEquals(Map.of("p.Tool.twice(Int)", 1.0, "p.Tool.Helper.help()", 1.0),
+                values(MethodMetrics.LINES_OF_CODE, tool));
     }
 
     // A scope of some files lists only the measured scripts among them

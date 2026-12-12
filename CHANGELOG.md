@@ -69,6 +69,14 @@
   column put first the rows that got worse the most, by the direction of the metric or else of its thresholds; new and
   removed rows go last. The tooltip of a changed value gives the change, as `+3 (+25%)`, and an export of the rows
   shown, **Copy** and **Copy as Markdown** take only the rows shown.
+- **Share the measurement options with the project**, on the new page **Settings | Tools | Stau Metro | Project**,
+  keeps the options of generated code, Kotlin scripts, Gradle scripts and the Kotlin of other platforms in
+  `.idea/stau-metro-run.xml`, which goes before the options of each IDE: committed, everyone who opens the project and
+  the CI command measure the same files. The file is written only when those options change, a file written by a newer
+  version is kept as it is, and the CI command says which options it used.
+- `--fail-on-incomplete` makes the CI command end with the new exit code 4 when a metric failed or is partial in the
+  run, as the Summary lists them, instead of passing without having measured everything; values that fail the
+  thresholds or the baseline still give 1 or 2 first.
 
 ### Fixed
 

@@ -15,7 +15,9 @@ import org.jetbrains.jps.model.java.JpsJavaExtensionService;
 import stau.metro.core.MetricLevel;
 import stau.metro.metrics.classes.ClassMetrics;
 import stau.metro.metrics.project.ProjectMetrics;
+import stau.metro.settings.RunSettings;
 import stau.metro.settings.StauMetroConfig;
+import stau.metro.testutil.SharedRunSettings;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -155,6 +157,33 @@ public class GeneratedCodeTest extends MetricsRunnerTestCase {
             assertEquals(2.0, value(run, MetricLevel.CLASS, ClassMetrics.NUM_CHILDREN, "p.A"));
             assertNotNull(value(run, MetricLevel.CLASS, ClassMetrics.NUM_DEPENDENTS, "gen.G"));
         });
+    }
+
+    // MTR-164: the setting the project shares in .idea/stau-metro-run.xml goes before that of the IDE, both ways
+    public void testTheSettingOfTheProjectDecidesWhetherARunMeasuresGeneratedCode() {
+        addGeneratedAnnotation("lombok", "");
+        myFixture.addClass("package p; public class A {}");
+        myFixture.addClass("package p; @lombok.Generated public class AImpl extends A {}");
+
+        // A and the annotation type lombok.Generated, with the IDE leaving generated code out
+        assertEquals(2.0, classesOfARun());
+
+        SharedRunSettings.share(getProject(), new RunSettings(true, false, false, false), getTestRootDisposable());
+        assertEquals(3.0, classesOfARun());
+
+        config.setIncludeGeneratedCode(true);
+        SharedRunSettings.share(getProject(), RunSettings.DEFAULT, getTestRootDisposable());
+        assertEquals(2.0, classesOfARun());
+
+        // without the file, the IDE again
+        SharedRunSettings.share(getProject(), null, getTestRootDisposable());
+        assertEquals(3.0, classesOfARun());
+    }
+
+    private Double classesOfARun() {
+        final MetricsRun run = calculateInBackground(profile(ProjectMetrics.NUM_CLASSES),
+                new AnalysisScope(getProject()));
+        return value(run, MetricLevel.PROJECT, ProjectMetrics.NUM_CLASSES, "project");
     }
 
     private void addGeneratedAnnotation(String packageName, String retention) {

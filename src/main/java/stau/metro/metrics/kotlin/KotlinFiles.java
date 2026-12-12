@@ -6,7 +6,7 @@ import org.jetbrains.kotlin.analysis.api.projectStructure.KaModule;
 import org.jetbrains.kotlin.analysis.api.projectStructure.ModuleProviderKt;
 import org.jetbrains.kotlin.platform.jvm.JvmPlatformKt;
 import org.jetbrains.kotlin.psi.KtFile;
-import stau.metro.settings.StauMetroConfig;
+import stau.metro.settings.RunSettings;
 
 /// Which Kotlin files a run measures, and which of them Java sees (see
 /// `docs/plans/2026-12-04-kotlin-multiplatform.md`).
@@ -14,13 +14,13 @@ import stau.metro.settings.StauMetroConfig;
 /// - A Kotlin source file of the JVM is always measured.
 /// - A file of a module of another platform (common, JS, Wasm, native: the `commonMain`, `jsMain`, `iosMain`... source
 ///   sets of a multiplatform project) is measured when the settings ask for it
-///   ([StauMetroConfig#isMeasureOtherKotlinPlatforms]).
-/// - A script (`.kts`) is measured when the settings ask for scripts ([StauMetroConfig#isMeasureKotlinScripts]); a
-///   Gradle script (`*.gradle.kts`) only when they also ask for the Gradle ones
-///   ([StauMetroConfig#isMeasureGradleScripts]).
+///   ([RunSettings#measureOtherKotlinPlatforms]).
+/// - A script (`.kts`) is measured when the settings ask for scripts ([RunSettings#measureKotlinScripts]); a Gradle
+///   script (`*.gradle.kts`) only when they also ask for the Gradle ones ([RunSettings#measuresGradleScripts]).
 ///
-/// The settings are read on each call, as for generated code. Only a source file of the JVM has the classes that Java
-/// sees, the light classes ([#hasJavaView]): the metrics computed on them leave the other files empty.
+/// The settings are those the project of the file shares, or else those of the IDE ([RunSettings#effective]), read on
+/// each call, as for generated code. Only a source file of the JVM has the classes that Java sees, the light classes
+/// ([#hasJavaView]): the metrics computed on them leave the other files empty.
 final class KotlinFiles {
 
     /// The end of the name of a Gradle script.
@@ -39,13 +39,13 @@ final class KotlinFiles {
             return isMeasuredScript(ktFile);
         }
         return isJvm(ktFile)
-                || !ktFile.isCompiled() && StauMetroConfig.getInstance().isMeasureOtherKotlinPlatforms();
+                || !ktFile.isCompiled() && RunSettings.effective(ktFile.getProject()).measureOtherKotlinPlatforms();
     }
 
     /// Whether the settings measure the script: scripts are on, and so are Gradle scripts if it is one.
     static boolean isMeasuredScript(@NotNull KtFile script) {
-        final StauMetroConfig config = StauMetroConfig.getInstance();
-        return config.isMeasureKotlinScripts() && (!isGradleScript(script) || config.isMeasureGradleScripts());
+        final RunSettings settings = RunSettings.effective(script.getProject());
+        return isGradleScript(script) ? settings.measuresGradleScripts() : settings.measureKotlinScripts();
     }
 
     /// Whether the file is a Gradle script: its name ends with `.gradle.kts` (`build.gradle.kts`,

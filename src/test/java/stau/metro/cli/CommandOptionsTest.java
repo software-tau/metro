@@ -30,6 +30,7 @@ public class CommandOptionsTest extends TestCase {
         assertEquals(List.of(), options.outputs());
         assertNull(options.baseline());
         assertFalse(options.failOnWarnings());
+        assertFalse(options.failOnIncomplete());
         assertEquals(CommandOptions.DEFAULT_TIMEOUT_MINUTES, options.timeoutMinutes());
         assertFalse(options.help());
     }
@@ -70,6 +71,18 @@ public class CommandOptionsTest extends TestCase {
                 new CommandOptions.Output("out/m.met", OutputFormat.SNAPSHOT)), options.outputs());
         assertEquals("base.met", options.baseline());
         assertTrue(options.failOnWarnings());
+    }
+
+    // MTR-164
+    public void testFailOnIncomplete() {
+        final CommandOptions options = parse("p", "--fail-on-incomplete");
+        assertTrue(options.failOnIncomplete());
+        assertFalse(options.failOnWarnings());
+        final CommandOptions both = parse("--fail-on-warnings", "--fail-on-incomplete", "p");
+        assertTrue(both.failOnIncomplete());
+        assertTrue(both.failOnWarnings());
+        assertUsageError("--fail-on-incomplete", "p", "--fail-on-incomplete=true");
+        assertUsageError("--fail-on-incomplet", "p", "--fail-on-incomplet");
     }
 
     public void testScopes() {
