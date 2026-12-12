@@ -336,4 +336,184 @@ public class HotSpotTableTest extends BasePlatformTestCase {
         assertEquals(new RowSorter.SortKey(HotSpotTableModel.ELEMENT_COLUMN, SortOrder.ASCENDING),
                 table.getRowSorter().getSortKeys().get(0));
     }
+
+    // The table in a scroll pane of the given number of rows, at the top. The viewport lays out before it scrolls, as
+    // the one of a window does when it validates; here no window does, so the rows that a change adds would not count.
+    private static JScrollPane scrolled(HotSpotTable table, int rows) {
+        final JScrollPane scrollPane = new JScrollPane();
+        scrollPane.setBorder(null);
+        scrollPane.setViewport(new JViewport() {
+            @Override
+            public void scrollRectToVisible(Rectangle rectangle) {
+                getParent().doLayout();
+                doLayout();
+                super.scrollRectToVisible(rectangle);
+            }
+        });
+        scrollPane.setViewportView(table);
+        scrollPane.setSize(800, rows * table.getRowHeight());
+        scrollPane.doLayout();
+        scrollPane.getViewport().doLayout();
+        return scrollPane;
+    }
+
+    private static JScrollPane scrolled(HotSpotTable table) {
+        return scrolled(table, 2);
+    }
+
+    private static Point viewPosition(HotSpotTable table) {
+        return ((JViewport) table.getParent()).getViewPosition();
+    }
+
+    private static void scrollToRow(HotSpotTable table, int row) {
+        ((JViewport) table.getParent()).setViewPosition(new Point(0, table.getCellRect(row, 0, true).y));
+    }
+
+    private void assertSelectionVisible(HotSpotTable table, String element) {
+        final int row = table.getSelectedRow();
+        assertEquals(element, model(table).elementAt(row));
+        final Rectangle cell = table.getCellRect(row, 0, true);
+        assertTrue(cell + " is not in " + table.getVisibleRect(), table.getVisibleRect().contains(cell));
+        assertEquals(List.of(), opened);   // the view follows the selection, the editor does not
+    }
+
+    public void testSortingKeepsTheSelectedHotSpotInView() {
+        final HotSpotTable table = nested(false);
+        model(table).expandAll();
+        table.getRowSorter().toggleSortOrder(HotSpotTableModel.EXCESS_COLUMN);   // p.KKt.top() last
+        scrolled(table);
+        final int last = rows(table).indexOf("p.KKt.top()");
+        table.setRowSelectionInterval(last, last);
+        scrollToRow(table, last);
+        assertSelectionVisible(table, "p.KKt.top()");
+
+        table.getRowSorter().toggleSortOrder(HotSpotTableModel.EXCESS_COLUMN);   // p.KKt.top() first
+
+        assertEquals(0, table.getSelectedRow());
+        assertSelectionVisible(table, "p.KKt.top()");
+        assertTrue(table.isSelectionRestored());
+    }
+
+    public void testCollapsingAClassAboveTheSelectionKeepsItInView() {
+        final HotSpotTable table = nested(false);
+        model(table).expandAll();
+        table.getRowSorter().toggleSortOrder(HotSpotTableModel.EXCESS_COLUMN);
+        scrolled(table);
+        final int big = rows(table).indexOf("p.Big");
+        table.setRowSelectionInterval(big, big);
+        scrollToRow(table, big);
+        assertSelectionVisible(table, "p.Big");
+
+        pressArrow(table, 0);   // p.Util, two rows above
+
+        assertEquals(5, table.getRowCount());
+        assertSelectionVisible(table, "p.Big");
+    }
+
+    public void testExpandingAClassAboveTheSelectionKeepsItInView() {
+        final HotSpotTable table = nested(false);
+        scrolled(table);
+        table.setRowSelectionInterval(2, 2);   // p.KKt.top()
+        scrollToRow(table, 2);
+        assertSelectionVisible(table, "p.KKt.top()");
+
+        pressArrow(table, 0);   // p.Util
+
+        assertEquals(5, table.getRowCount());
+        assertSelectionVisible(table, "p.KKt.top()");
+    }
+
+    public void testExpandAllAndCollapseAllKeepTheSelectionInView() {
+        english(() -> {
+            final HotSpotTable table = nested(false);
+            scrolled(table);
+            table.setRowSelectionInterval(2, 2);   // p.KKt.top()
+            scrollToRow(table, 2);
+            final AnAction[] items = table.menu(0, new Point(0, 0)).getChildActionsOrStubs();
+            final AnAction expandAll = action(items, "Expand All");
+            final AnAction collapseAll = action(items, "Collapse All");
+
+            expandAll.actionPerformed(TestActionEvent.createTestEvent(expandAll));
+            assertEquals(7, table.getRowCount());
+            assertSelectionVisible(table, "p.KKt.top()");
+
+            table.setRowSelectionInterval(3, 3);   // p.Big
+            scrollToRow(table, 3);
+            collapseAll.actionPerformed(TestActionEvent.createTestEvent(collapseAll));
+            assertEquals(3, table.getRowCount());
+            assertSelectionVisible(table, "p.Big");
+        });
+    }
+
+    private static AnAction action(AnAction[] items, String text) {
+        return Arrays.stream(items).filter(item -> text.equals(item.getTemplatePresentation().getText()))
+                .findFirst().orElseThrow(() -> new AssertionError(text));
+    }
+
+    public void testCollapsingTheClassOfTheSelectedMethodSelectsAndShowsTheClass() {
+        final HotSpotTable table = nested(false);
+        pressArrow(table, 0);   // p.Util
+        scrolled(table);
+        table.setRowSelectionInterval(2, 2);   // p.Util.format()
+        scrollToRow(table, 2);
+        assertSelectionVisible(table, "p.Util.format()");
+
+        pressArrow(table, 0);
+
+        assertEquals(3, table.getRowCount());
+        assertSelectionVisible(table, "p.Util");
+    }
+
+    public void testNothingScrollsWithoutASelection() {
+        final HotSpotTable table = nested(false);
+        scrolled(table);
+        scrollToRow(table, 1);
+        final Point position = viewPosition(table);
+
+        pressArrow(table, 0);   // p.Util
+
+        assertEquals(-1, table.getSelectedRow());
+        assertEquals(position, viewPosition(table));
+    }
+
+    public void testNothingScrollsInAViewportWithoutHeight() {
+        final HotSpotTable table = nested(false);
+        scrolled(table, 0);
+        table.setRowSelectionInterval(2, 2);   // p.KKt.top()
+        final Point position = viewPosition(table);
+
+        pressArrow(table, 0);   // p.Util
+
+        assertEquals(5, table.getRowCount());
+        assertEquals(position, viewPosition(table));
+    }
+
+    // The user scrolled away from the selection: a click on another class does not take the view back to it
+    public void testASelectionOutOfViewStaysOutOfView() {
+        final HotSpotTable table = nested(false);
+        scrolled(table);
+        table.setRowSelectionInterval(2, 2);   // p.KKt.top()
+        scrollToRow(table, 0);
+        assertFalse(table.getVisibleRect().intersects(table.getCellRect(2, 0, true)));
+        final Point position = viewPosition(table);
+
+        pressArrow(table, 0);   // p.Util
+
+        assertEquals(5, table.getRowCount());
+        assertEquals(position, viewPosition(table));
+    }
+
+    // The refresh is the Summary's: it keeps the view where it was and scrolls to the selection itself
+    public void testARefreshDoesNotScrollTheTable() {
+        final HotSpotTable table = nested(false);
+        model(table).expandAll();
+        scrolled(table);
+        table.setRowSelectionInterval(6, 6);
+        scrollToRow(table, 0);
+        final Point position = ((JViewport) table.getParent()).getViewPosition();
+
+        table.show(groups(), false);
+
+        assertEquals(position, ((JViewport) table.getParent()).getViewPosition());
+    }
 }

@@ -129,7 +129,7 @@ final class HotSpotTable extends NavigatableTable {
      * selected again when it is still there, or the row of its class when that is collapsed.
      */
     void show(@NotNull List<HotSpotGroup> groups, boolean snapshot) {
-        changeRows(() -> replaceRows(groups, snapshot));
+        changeRows(() -> replaceRows(groups, snapshot), false);
     }
 
     // The model sorts its own rows: the sorter only keeps the keys for the header
@@ -142,9 +142,16 @@ final class HotSpotTable extends NavigatableTable {
 
     /**
      * Runs a change of the rows and selects again the element that was selected, or the row of its class when that
-     * is collapsed. Autoscroll does not follow that selection.
+     * is collapsed. When the selected row was in view, in a viewport that shows the table, it is scrolled to again.
+     * Autoscroll does not follow that selection.
      */
     private void changeRows(@NotNull Runnable change) {
+        changeRows(change, true);
+    }
+
+    // A refresh does not scroll here: the Summary keeps the position of the view and scrolls to the selection itself
+    private void changeRows(@NotNull Runnable change, boolean keepInView) {
+        final boolean wasInView = keepInView && isSelectionInView();
         restoreSelection(() -> {
             final int selectedRow = getSelectedRow();
             final HotSpotTableModel before = getModel() instanceof HotSpotTableModel model ? model : null;
@@ -158,6 +165,17 @@ final class HotSpotTable extends NavigatableTable {
                 }
             }
         });
+        if (wasInView && getSelectedRow() >= 0) {
+            scrollRectToVisible(getCellRect(getSelectedRow(), 0, true));
+        }
+    }
+
+    // False in a viewport without height, as in a Summary that is not shown: its layout would put the row at the top
+    // edge; also with no selection, or when the user had scrolled away from it, whom a click elsewhere must not move
+    private boolean isSelectionInView() {
+        final int row = getSelectedRow();
+        return row >= 0 && getParent() instanceof JViewport viewport && viewport.getExtentSize().height > 0
+                && getVisibleRect().intersects(getCellRect(row, 0, true));
     }
 
     private void replaceRows(@NotNull List<HotSpotGroup> groups, boolean snapshot) {

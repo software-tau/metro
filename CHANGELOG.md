@@ -146,6 +146,8 @@
   still kept in the history of runs.
 - A Kotlin file on which the compiler fails no longer leaves Extensions Received (ExtRecv) of classes and interfaces
   without values for the whole run: that file counts nothing and the others keep their counts.
+- Sorting the Summary, or expanding and collapsing its classes (also with **Expand All** and **Collapse All**), keeps
+  the selected hot spot in view when it was in view.
 
 ## [0.1.4] - 2026-12-11
 
