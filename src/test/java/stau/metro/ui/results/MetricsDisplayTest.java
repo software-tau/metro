@@ -1,7 +1,9 @@
 package stau.metro.ui.results;
 
 import com.intellij.ide.ui.laf.darcula.ui.DarculaTabbedPaneUI;
+import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.testFramework.PlatformTestUtil;
+import org.jetbrains.concurrency.AsyncPromise;
 import stau.metro.core.MetricLevel;
 import stau.metro.i18n.LevelNames;
 import stau.metro.metrics.classes.ClassMetrics;
@@ -9,6 +11,7 @@ import stau.metro.metrics.methods.MethodMetrics;
 import stau.metro.run.MetricsResult;
 import stau.metro.run.MetricsRun;
 import stau.metro.settings.MetricDisplaySpecification;
+import stau.metro.settings.MetricTableSpecification;
 
 import javax.swing.*;
 
@@ -20,6 +23,7 @@ import java.awt.Component;
 import java.awt.Rectangle;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Callable;
 
 public class MetricsDisplayTest extends MetricsDisplayTestCase {
 
@@ -667,6 +671,133 @@ public class MetricsDisplayTest extends MetricsDisplayTestCase {
         ColumnMenu.sortWorstFirst(table);
         assertEquals(2, footer.getRowCount());
         assertEquals(39.0, footer.getValueAt(ResultsFooter.TOTAL_ROW, c));
+    }
+
+    // MTR-140: a click on a header of a large table sorts its rows off the EDT. Meanwhile the header shows the new
+    // sort and the table the rows of before, with their selection, under the loading state
+    public void testALargeTableSortsOffTheEdtUnderTheLoadingState() {
+        final MetricsDisplay display = new MetricsDisplay(getProject());
+        display.setMetricsResults(new MetricDisplaySpecification(), largeMethodRun(), selectedProfile());
+        ResultsUpdates.waitForShown();
+        final ResultsTable table = display.getTable(MetricLevel.METHOD);
+        final MetricTableModel model = (MetricTableModel) table.getModel();
+        final List<String> before = model.rowsNow();
+        table.getSelectionModel().setSelectionInterval(5, 5);
+
+        english(() -> ColumnMenu.sort(table, table.convertColumnIndexToView(model.getElementColumn()), true));
+
+        assertEquals("Updating the results...", display.getUpdatingLayer().getText());
+        assertEquals(model.getElementColumn(), model.getSortColumn());
+        assertEquals(before, model.rowsNow());
+        assertEquals(before, display.shown().rows().get(MetricLevel.METHOD));   // what Only the Rows Shown exports
+        assertEquals(before.get(5), table.selectedElement());
+
+        ResultsUpdates.waitForShown();
+
+        assertNull(display.getUpdatingLayer().getText());
+        assertEquals(before.stream().sorted(StringUtil::naturalCompare).toList(), model.rowsNow());
+        assertEquals(1, table.getSelectedRowCount());
+        assertEquals(before.get(5), table.selectedElement());
+    }
+
+    // MTR-140: the same with Worst First, which looks at the thresholds of every metric of every row
+    public void testWorstFirstOfALargeTableIsWorkedOutOffTheEdt() {
+        final MetricsDisplay display = new MetricsDisplay(getProject());
+        display.setMetricsResults(new MetricDisplaySpecification(), largeMethodRun(), selectedProfile());
+        ResultsUpdates.waitForShown();
+        final ResultsTable table = display.getTable(MetricLevel.METHOD);
+        final MetricTableModel model = (MetricTableModel) table.getModel();
+        final List<String> worstFirst = model.rowsNow();
+        ColumnMenu.sort(table, table.convertColumnIndexToView(model.getElementColumn()), true);
+        ResultsUpdates.waitForShown();
+        final List<String> byName = model.rowsNow();
+
+        ColumnMenu.sortWorstFirst(table);
+
+        assertNotNull(display.getUpdatingLayer().getText());
+        assertEquals(MetricTableModel.NO_SORT_COLUMN, model.getSortColumn());
+        assertEquals(byName, model.rowsNow());
+        ResultsUpdates.waitForShown();
+        assertNull(display.getUpdatingLayer().getText());
+        assertEquals(worstFirst, model.rowsNow());
+    }
+
+    // MTR-140: a newer sort of a large table replaces the one in course, whose rows are never shown
+    public void testANewerSortOfALargeTableReplacesTheOneInCourse() {
+        final MetricsDisplay display = new MetricsDisplay(getProject());
+        display.setMetricsResults(new MetricDisplaySpecification(), largeMethodRun(), selectedProfile());
+        ResultsUpdates.waitForShown();
+        final ResultsTable table = display.getTable(MetricLevel.METHOD);
+        final MetricTableModel model = (MetricTableModel) table.getModel();
+        final List<List<String>> shown = new ArrayList<>();
+        model.addTableModelListener(event -> shown.add(model.rowsNow()));
+        int loc = 0;
+        while (!model.getColumnId(loc).equals("method.loc")) {
+            loc++;
+        }
+
+        ColumnMenu.sort(table, table.convertColumnIndexToView(model.getElementColumn()), true);
+        ColumnMenu.sort(table, table.convertColumnIndexToView(loc), false);
+        ResultsUpdates.waitForShown();
+
+        final MetricTableModel atOnce = new MetricTableModel(largeMethodRun().getResults(MetricLevel.METHOD),
+                MetricLevel.METHOD, new MetricTableSpecification(), selectedProfile());
+        atOnce.changeSort(loc, false);
+        assertEquals(List.of(atOnce.rowsNow()), shown);
+        assertNull(display.getUpdatingLayer().getText());
+        // The sorted column stays selected, for the actions of a column, although the rows came later
+        assertEquals(table.convertColumnIndexToView(loc), table.getSelectedColumn());
+    }
+
+    // MTR-140: new results shown while the rows of a sort are worked out off the EDT drop them, in a new model or in
+    // the same one, and the loading state ends with the update. The rows are worked out here only when the test says.
+    public void testAnUpdateDropsTheRowsBeingWorkedOut() {
+        final MetricsDisplay display = new MetricsDisplay(getProject());
+        display.setMetricsResults(new MetricDisplaySpecification(), largeMethodRun(), selectedProfile());
+        ResultsUpdates.waitForShown();
+        for (boolean newCalculation : new boolean[]{true, false}) {
+            final ResultsTable table = display.getTable(MetricLevel.METHOD);
+            final MetricTableModel model = (MetricTableModel) table.getModel();
+            final List<String> before = model.rowsNow();
+            final List<Callable<Runnable>> work = new ArrayList<>();
+            final List<AsyncPromise<Object>> promises = new ArrayList<>();
+            model.workOffEdt((rows, failed) -> {
+                work.add(rows);
+                promises.add(new AsyncPromise<>());
+                return promises.get(promises.size() - 1);
+            }, () -> {
+            });
+            ColumnMenu.sort(table, table.convertColumnIndexToView(model.getElementColumn()), !newCalculation);
+            assertTrue(model.isWorkingOutRows());
+            final List<List<String>> shown = new ArrayList<>();
+            model.addTableModelListener(event -> shown.add(model.rowsNow()));
+
+            if (newCalculation) {
+                display.setMetricsResults(new MetricDisplaySpecification(), largeMethodRun(), selectedProfile());
+            } else {
+                display.updateMetricsResults(largeMethodRun());
+            }
+            ResultsUpdates.waitForShown();
+
+            assertFalse(model.isWorkingOutRows());
+            assertTrue(promises.get(0).isCancelled());
+            assertNull(display.getUpdatingLayer().getText());
+            final int events = shown.size();
+            // The rows come all the same, worked out off the EDT and given in it: they are not shown
+            final List<Runnable> late = new ArrayList<>();
+            ResultsUpdates.offTheEdt(() -> late.add(work.get(0).call()));
+            late.get(0).run();
+            assertEquals(events, shown.size());
+            if (newCalculation) {
+                assertNotSame(model, table.getModel());
+                assertEquals(List.of(), shown);   // the model replaced never shows the rows of the sort
+                assertEquals(before, model.rowsNow());
+            } else {
+                assertSame(model, table.getModel());
+                assertEquals(1, shown.size());    // the update, sorted at once as asked
+                assertEquals(before.stream().sorted(StringUtil::naturalCompare).toList(), model.rowsNow());
+            }
+        }
     }
 
     public void testTheTabOfALevelHoldsTheTableAndItsFooter() {

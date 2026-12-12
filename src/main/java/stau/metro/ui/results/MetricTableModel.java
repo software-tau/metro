@@ -1,11 +1,13 @@
 package stau.metro.ui.results;
 
 import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.text.StringUtil;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.concurrency.CancellablePromise;
 import stau.metro.catalog.Direction;
 import stau.metro.catalog.MetricCatalog;
 import stau.metro.catalog.MetricConcept;
@@ -28,6 +30,7 @@ import stau.metro.thresholds.ThresholdResolver;
 import javax.swing.*;
 import javax.swing.table.AbstractTableModel;
 import java.util.*;
+import java.util.concurrent.Callable;
 import java.util.function.Predicate;
 
 /// The table of one level of results: a column for the element and one for each metric, and a row for each measured
@@ -54,13 +57,19 @@ import java.util.function.Predicate;
 /// threshold, the number of metrics beyond one, and the name.
 ///
 /// The rows of a large run take a while to sort, so [MetricsDisplay] works them out off the EDT with [#rows] and gives
-/// them to the model in the EDT with [#show]; the columns, which are few, are made there.
+/// them to the model in the EDT with [#show]; the columns, which are few, are made there. A change of the sort or of
+/// the name filter of a large table is worked out off the EDT too, by the [RowsWorker] the display gives the model;
+/// until it is ready the table shows the rows of before, and the header the sort asked for (see [#ROWS_OFF_EDT]).
 class MetricTableModel extends AbstractTableModel implements MetricRows {
 
     @NonNls
     private static final String ELEMENT_ID = "@element";
     /** {@link #getSortColumn()} when the rows are in the default order */
     static final int NO_SORT_COLUMN = -1;
+    /// The rows of a table with at least this many elements are sorted and filtered off the EDT when the model has a
+    /// [RowsWorker]. Fewer take a few milliseconds, less than a frame, so they are sorted and filtered at once, in the
+    /// EDT: whoever changes the sort or the filter of a small table, a test too, reads its rows right after.
+    static final int ROWS_OFF_EDT = 2_000;
 
     private final MetricLevel level;
     private final MetricTableSpecification tableSpecification;
@@ -74,10 +83,23 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
     // the ids of the columns, in order, and the metric instance of each metric column (null for the element)
     private List<String> columnIds = List.of();
     private List<@Nullable MetricInstance> instances = List.of();
-    // Every row of the results, in order, and those of them that match the name filter
+    // Every row of the results, in order, and those of them that match the name filter; never changed in place, so
+    // that the rows being worked out off the EDT can read them
     private List<String> allRows = List.of();
     private List<String> rows = List.of();
+    // The name filter asked for; the rows above may still be those of another while they are worked out off the EDT
     private String nameFilter = "";
+    // The sort allRows are in, null when they are in none, and the name filter rows were left by
+    private @Nullable Sort rowsSort = null;
+    private String rowsFilter = "";
+    // What works the rows of a large table out off the EDT, null to work them out at once, and who hears that it starts
+    // or stops waiting for them
+    private @Nullable RowsWorker worker = null;
+    private Runnable workingChanged = () -> {
+    };
+    // The rows being worked out off the EDT, null when the table waits for none; only those asked for last are shown
+    private @Nullable CancellablePromise<?> working = null;
+    private int rowRequests = 0;
     // The metrics of the results that the profile has, in the order of the columns, whether they are shown or not
     private List<MetricInstance> available = List.of();
     // The ids of the metrics above whose column the model does not have, as the layout hid them when it was last read
@@ -161,9 +183,48 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         final boolean isColumn = ELEMENT_ID.equals(id)
                 || shown.stream().anyMatch(instance -> instance.getMetric().getId().equals(id));
         final Sort applied = isColumn ? sort : Sort.WORST_FIRST;
-        final List<String> order = elementsOf(results, snapshotResults);
-        sort(order, results, shown, applied);
-        return new Rows(results, snapshotResults, scopeResults, snapshotScopeResults, List.copyOf(order), applied);
+        final List<String> order = Ordering.of(applied, shown).sorted(elementsOf(results, snapshotResults), results);
+        return new Rows(results, snapshotResults, scopeResults, snapshotScopeResults, order, applied);
+    }
+
+    /// Works the rows of a large table out off the EDT, as [MetricsDisplay] works out its updates.
+    interface RowsWorker {
+        /// Runs the work off the EDT and then, in the EDT, what it returns. If it does not finish (cancelled, the
+        /// project closed, a bug), runs `failed` in the EDT instead. Either may come after it was cancelled: the model
+        /// ignores rows it no longer waits for.
+        ///
+        /// @return what cancels it
+        @NotNull CancellablePromise<?> submit(@NotNull Callable<@NotNull Runnable> work, @NotNull Runnable failed);
+    }
+
+    /// Works out the rows of a large table off the EDT from now on, when the sort or the name filter changes.
+    ///
+    /// @param workingChanged runs in the EDT when the model starts or stops waiting for rows ([#isWorkingOutRows()])
+    void workOffEdt(@NotNull RowsWorker worker, @NotNull Runnable workingChanged) {
+        this.worker = worker;
+        this.workingChanged = workingChanged;
+    }
+
+    /// @return whether a change of the sort or of the name filter is worked out off the EDT: the table has a worker
+    ///         and at least [#ROWS_OFF_EDT] rows
+    boolean worksOffEdt() {
+        return worker != null && allRows.size() >= ROWS_OFF_EDT;
+    }
+
+    /// @return whether the table waits for rows worked out off the EDT, showing the rows of before meanwhile
+    boolean isWorkingOutRows() {
+        return working != null;
+    }
+
+    /// Stops waiting for the rows being worked out off the EDT, if any: they are not shown.
+    void stopWorkingOutRows() {
+        if (working == null) {
+            return;
+        }
+        working.cancel();
+        working = null;
+        rowRequests++;
+        workingChanged.run();
     }
 
     /// Shows rows worked out by [#rows] with a profile. They are sorted again only if the specification asks now for
@@ -183,50 +244,134 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         snapshotIcons = snapshotResults == null ? null : new ElementIcons(snapshotResults, level);
         rebuildColumns();
         if (currentSort().equals(computed.sort())) {
-            allRows = new ArrayList<>(computed.order());
-            applyNameFilter();
+            allRows = computed.order();
+            rowsSort = computed.sort();
         } else {
             allRows = elementsOf(results, snapshotResults);
-            sortRows();
+            rowsSort = null;
         }
+        updateRowsNow();
     }
 
     /// Keeps only the rows whose element text matches the text: a part of it, in any case, or the initials of its
     /// camel humps as the platform matches them. The sort of the rows stays as it is. Nothing is filtered by an empty
-    /// text.
+    /// text. A large table filters off the EDT ([#worksOffEdt()]).
     void setNameFilter(@NotNull String text) {
         final String trimmed = text.trim();
         if (trimmed.equals(nameFilter)) {
             return;
         }
         nameFilter = trimmed;
-        applyNameFilter();
-        fireTableDataChanged();
+        rowsChanged();
     }
 
-    /// @return whether the element is a row of the results that the name filter leaves out
+    /// Filters by the text as [#setNameFilter] does, but at once, in the EDT, also a large table: the rows still being
+    /// worked out off it are dropped, and the sort asked for is applied too. For a row that must be shown now, where
+    /// the rows of the table are.
+    void setNameFilterNow(@NotNull String text) {
+        nameFilter = text.trim();
+        if (working != null || !nameFilter.equals(rowsFilter) || !currentSort().equals(rowsSort)) {
+            updateRowsNow();
+            fireTableDataChanged();
+        }
+    }
+
+    /// @return whether the element is a row of the results that the name filter of the rows shown leaves out
     boolean isHiddenByNameFilter(@NotNull String element) {
-        return !nameFilter.isEmpty() && !rows.contains(element) && allRows.contains(element);
+        return !rowsFilter.isEmpty() && !rows.contains(element) && allRows.contains(element);
     }
 
     @NotNull String getNameFilter() {
         return nameFilter;
     }
 
-    // The rows to show: those of allRows that match the name filter, in their order
-    private void applyNameFilter() {
-        if (nameFilter.isEmpty()) {
-            rows = allRows;
-            return;
+    // The sort or the name filter changed: the rows follow, off the EDT for a large table
+    private void rowsChanged() {
+        if (worksOffEdt()) {
+            workOutRowsOffEdt();
+        } else {
+            updateRowsNow();
+            fireTableDataChanged();
         }
-        final Predicate<String> matches = NameFilter.of(nameFilter);
+    }
+
+    // The rows of the sort and the name filter asked for, worked out in the EDT; those being worked out off it are
+    // dropped. The sort and the thresholds are read here, in the EDT, whatever thread sorts.
+    private void updateRowsNow() {
+        stopWorkingOutRows();
+        final Sort sort = currentSort();
+        takeRows(rowsOf(allRows, sort, sort.equals(rowsSort) ? null : Ordering.of(sort, available), nameFilter, level,
+                results, snapshotResults));
+    }
+
+    // The same, worked out off the EDT by the worker; the table shows the rows of before until they are ready. Only
+    // the request made last is shown: a newer one, or new rows given in the EDT meanwhile, leave this one out.
+    private void workOutRowsOffEdt() {
+        final RowsWorker rowsWorker = Objects.requireNonNull(worker);
+        final boolean wasWorking = working != null;
+        if (working != null) {
+            working.cancel();
+        }
+        final int request = ++rowRequests;
+        final Sort sort = currentSort();
+        // Taken in the EDT: the lists are never changed in place and the results not at all once shown
+        final List<String> elements = allRows;
+        final @Nullable Ordering ordering = sort.equals(rowsSort) ? null : Ordering.of(sort, available);
+        final String filter = nameFilter;
+        final MetricsResult shownResults = results;
+        final @Nullable MetricsResult shownSnapshot = snapshotResults;
+        working = rowsWorker.submit(() -> {
+            final ShownRows shown = rowsOf(elements, sort, ordering, filter, level, shownResults, shownSnapshot);
+            return () -> {
+                if (request == rowRequests) {
+                    working = null;
+                    takeRows(shown);
+                    fireTableDataChanged();
+                    workingChanged.run();
+                }
+            };
+        }, () -> {
+            if (request == rowRequests) {
+                working = null;
+                workingChanged.run();
+            }
+        });
+        if (!wasWorking) {
+            workingChanged.run();
+        }
+    }
+
+    // The rows of a sort and a name filter: every element in the order, and those the filter leaves
+    private record ShownRows(@NotNull List<String> all, @NotNull Sort sort, @NotNull List<String> shown,
+                             @NotNull String filter) {
+    }
+
+    private void takeRows(ShownRows shown) {
+        allRows = shown.all();
+        rowsSort = shown.sort();
+        rows = shown.shown();
+        rowsFilter = shown.filter();
+    }
+
+    /// Works out, in any thread, the rows of a sort and a name filter.
+    ///
+    /// @param elements the elements, in the order they are in
+    /// @param ordering what puts them in the sort, or null if they are in it already
+    private static ShownRows rowsOf(List<String> elements, Sort sort, @Nullable Ordering ordering, String filter,
+                                    MetricLevel level, MetricsResult results, @Nullable MetricsResult snapshot) {
+        final List<String> all = ordering == null ? elements : ordering.sorted(elements, results);
+        if (filter.isEmpty()) {
+            return new ShownRows(all, sort, all, filter);
+        }
+        final Predicate<String> matches = NameFilter.of(filter);
         final List<String> matching = new ArrayList<>();
-        for (String key : allRows) {
-            if (matches.test(ElementNames.of(level, results, snapshotResults, key))) {
+        for (String key : all) {
+            ProgressManager.checkCanceled();
+            if (matches.test(ElementNames.of(level, results, snapshot, key))) {
                 matching.add(key);
             }
         }
-        rows = matching;
+        return new ShownRows(all, sort, List.copyOf(matching), filter);
     }
 
     /// @return whether the model has no column for the metric of an id, one of the results, because the layout hides it
@@ -276,7 +421,7 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         sortColumn = column >= 0 ? column : NO_SORT_COLUMN;
         ascending = column < 0 || before.ascending();
         if (!currentSort().equals(before)) {
-            sortRows();
+            updateRowsNow();
         }
         fireTableStructureChanged();
     }
@@ -294,7 +439,7 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         final Sort before = currentSort();
         rebuildColumns();
         if (!currentSort().equals(before)) {
-            sortRows();
+            updateRowsNow();
         }
         fireTableStructureChanged();
     }
@@ -303,21 +448,21 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         return sortColumn == NO_SORT_COLUMN ? Sort.WORST_FIRST : new Sort(getColumnId(sortColumn), ascending);
     }
 
+    /// Sorts the rows by a column, off the EDT for a large table ([#worksOffEdt()]); the sort asked for is the one of
+    /// [#getSortColumn()] and [#isAscending()] at once, for the header.
     public void changeSort(int column, boolean ascending) {
         sortColumn = column;
         this.ascending = ascending;
         tableSpecification.setSort(column, getColumnId(column), ascending);
-        sortRows();
-        fireTableDataChanged();
+        rowsChanged();
     }
 
-    /** Forgets the sort column: the rows go back to the default order, worst first. */
+    /** Forgets the sort column: the rows go back to the default order, worst first, as {@link #changeSort} sorts. */
     void sortWorstFirst() {
         sortColumn = NO_SORT_COLUMN;
         ascending = true;
         tableSpecification.setSort(0, null, true);
-        sortRows();
-        fireTableDataChanged();
+        rowsChanged();
     }
 
     @Override
@@ -504,7 +649,8 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         return snapshotResults != null && hasValues(results, metric) && hasValues(snapshotResults, metric);
     }
 
-    /** @return the elements of the rows shown, in their order now, whatever the table shows later */
+    /// @return the elements of the rows shown, in their order now, whatever the table shows later: while the rows of
+    ///         another sort or name filter are worked out off the EDT, those of before, which the table shows
     @NotNull List<String> rowsNow() {
         return List.copyOf(rows);
     }
@@ -570,7 +716,8 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
     private void rebuild() {
         rebuildColumns();
         allRows = elementsOf(results, snapshotResults);
-        sortRows();
+        rowsSort = null;
+        updateRowsNow();
     }
 
     // The columns, in the saved order, and the sort column, from the saved one
@@ -640,35 +787,53 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         }
     }
 
-    // The order of the rows does not depend on the columns that are hidden: worst first looks at every metric
-    private void sortRows() {
-        sort(allRows, results, available, currentSort());
-        applyNameFilter();
-    }
-
-    /// Sorts the elements by a sort that is a column, or worst first. Missing values go first when ascending; elements
-    /// with the same value go by name, in either direction.
+    /// A sort that a column, or worst first, gives the elements, made from the metrics of the columns and the
+    /// thresholds of a profile, so that it can sort in any thread: in the EDT by the model, from the profile it shows,
+    /// which the EDT may change later; off it by [#rows], from a copy of the profile. Missing values go
+    /// first when ascending; elements with the same value go by name, in either direction. The order of the rows does
+    /// not depend on the columns that are hidden: worst first looks at every metric.
     ///
-    /// @param shown the metrics of the columns
-    private static void sort(List<String> elements, MetricsResult results, List<MetricInstance> shown, Sort sort) {
-        final Comparator<String> byName = StringUtil::naturalCompare;
-        final String id = sort.columnId();
-        if (id == null) {
-            elements.sort(worstFirst(elements, results, shown).thenComparing(byName));
-            return;
+    /// @param metric     the metric of the column, or null for the element column and worst first
+    /// @param withLimits for worst first, the metrics with thresholds and their limits
+    private record Ordering(@NotNull Sort sort, @Nullable Metric metric,
+                            @NotNull List<Pair<Metric, List<Limit>>> withLimits) {
+
+        /// @param shown the metrics of the columns, shown or not
+        static @NotNull Ordering of(@NotNull Sort sort, @NotNull List<MetricInstance> shown) {
+            final String id = sort.columnId();
+            if (id == null) {
+                final List<Pair<Metric, List<Limit>>> withLimits = new ArrayList<>();
+                for (MetricInstance instance : shown) {
+                    final List<Limit> limits = ThresholdResolver.effectiveLimits(instance);
+                    if (!limits.isEmpty()) {
+                        withLimits.add(Pair.create(instance.getMetric(), limits));
+                    }
+                }
+                return new Ordering(sort, null, List.copyOf(withLimits));
+            }
+            final Metric metric = ELEMENT_ID.equals(id) ? null : shown.stream().map(MetricInstance::getMetric)
+                    .filter(candidate -> candidate.getId().equals(id)).findFirst().orElseThrow();
+            return new Ordering(sort, metric, List.of());
         }
-        if (ELEMENT_ID.equals(id)) {
-            elements.sort(sort.ascending() ? byName : byName.reversed());
-            return;
+
+        /// @return the elements in this sort, a new list that does not change
+        @NotNull List<String> sorted(@NotNull List<String> elements, @NotNull MetricsResult results) {
+            final List<String> sorted = new ArrayList<>(elements);
+            final Comparator<String> byName = StringUtil::naturalCompare;
+            if (sort.columnId() == null) {
+                sorted.sort(worstFirst(sorted, results, withLimits).thenComparing(byName));
+            } else if (metric == null) {
+                sorted.sort(sort.ascending() ? byName : byName.reversed());
+            } else {
+                Comparator<String> byValue = Comparator.comparing(row -> results.getValueForMetric(metric, row),
+                        Comparator.nullsFirst(Comparator.<Double>naturalOrder()));
+                if (!sort.ascending()) {
+                    byValue = byValue.reversed();
+                }
+                sorted.sort(byValue.thenComparing(byName));
+            }
+            return Collections.unmodifiableList(sorted);
         }
-        final Metric metric = shown.stream().map(MetricInstance::getMetric)
-                .filter(candidate -> candidate.getId().equals(id)).findFirst().orElseThrow();
-        Comparator<String> byValue = Comparator.comparing(row -> results.getValueForMetric(metric, row),
-                Comparator.nullsFirst(Comparator.<Double>naturalOrder()));
-        if (!sort.ascending()) {
-            byValue = byValue.reversed();
-        }
-        elements.sort(byValue.thenComparing(byName));
     }
 
     // How bad a row is by its current values: a row only in the snapshot has none
@@ -677,16 +842,11 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
     }
 
     // Worst first, from the problems of each row computed once per sort
-    private static Comparator<String> worstFirst(List<String> rows, MetricsResult results, List<MetricInstance> shown) {
-        final List<Pair<Metric, List<Limit>>> withLimits = new ArrayList<>();
-        for (MetricInstance instance : shown) {
-            final List<Limit> limits = ThresholdResolver.effectiveLimits(instance);
-            if (!limits.isEmpty()) {
-                withLimits.add(Pair.create(instance.getMetric(), limits));
-            }
-        }
+    private static Comparator<String> worstFirst(List<String> rows, MetricsResult results,
+                                                 List<Pair<Metric, List<Limit>>> withLimits) {
         final Map<String, Problems> problems = new HashMap<>(rows.size());
         for (String row : rows) {
+            ProgressManager.checkCanceled();
             problems.put(row, problems(results, row, withLimits));
         }
         return Comparator.<String>comparingInt(row -> problems.get(row).severity()).reversed()

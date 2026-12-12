@@ -307,6 +307,7 @@ public final class MetricsView {
         subscribeToProfileChanges(newLifetime);
         subscribeToBaselineChanges(newLifetime);
         display.followLayouts(newLifetime);
+        display.setViewLifetime(newLifetime);
         return newLifetime;
     }
 

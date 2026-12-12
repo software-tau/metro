@@ -4,12 +4,16 @@ import com.intellij.icons.AllIcons;
 import com.intellij.ide.highlighter.JavaFileType;
 import com.intellij.openapi.module.ModuleType;
 import com.intellij.openapi.util.Pair;
+import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.psi.JavaPsiFacade;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiJavaFile;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.concurrency.AsyncPromise;
+import org.jetbrains.concurrency.CancellablePromise;
 import stau.metro.core.MetricLevel;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricDefinition;
@@ -30,6 +34,8 @@ import stau.metro.testutil.TestMetric;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.function.Consumer;
 
 public class MetricTableModelTest extends BasePlatformTestCase {
 
@@ -630,6 +636,214 @@ public class MetricTableModelTest extends BasePlatformTestCase {
         assertEquals(List.of("A.ok()", "B.warning()", "C.error()", "D.worse()"), rows(model));
         assertEquals(model.getElementColumn(), model.getSortColumn());
         assertTrue(model.isAscending());
+    }
+
+    // MTR-140: sorting and filtering a large table off the EDT
+
+    // Works out the rows of a model when the test says so, off the EDT, and keeps each request
+    private static final class ManualWorker implements MetricTableModel.RowsWorker {
+        final List<Job> jobs = new ArrayList<>();
+        int workingChanges = 0;
+
+        @Override
+        public @NotNull CancellablePromise<?> submit(@NotNull Callable<@NotNull Runnable> work,
+                                                     @NotNull Runnable failed) {
+            final Job job = new Job(work, failed, new AsyncPromise<>());
+            jobs.add(job);
+            return job.promise();
+        }
+
+        Job last() {
+            return jobs.get(jobs.size() - 1);
+        }
+    }
+
+    private record Job(Callable<Runnable> work, Runnable failed, AsyncPromise<Object> promise) {
+        // Works the rows out off the EDT and gives them to the model in it, whether it still waits for them or not
+        void finish() {
+            final List<Runnable> show = new ArrayList<>();
+            ResultsUpdates.offTheEdt(() -> show.add(work.call()));
+            show.get(0).run();
+        }
+    }
+
+    private static MetricTableModel largeModel(MetricTableSpecification specification, ManualWorker worker) {
+        final MetricTableModel model = new MetricTableModel(MetricsDisplayTestCase.largeMethodRun()
+                .getResults(MetricLevel.METHOD), MetricLevel.METHOD, specification, selectedProfile());
+        model.workOffEdt(worker, () -> worker.workingChanges++);
+        return model;
+    }
+
+    // The rows of the model after each table event
+    private static List<List<String>> events(MetricTableModel model) {
+        final List<List<String>> events = new ArrayList<>();
+        model.addTableModelListener(event -> events.add(model.rowsNow()));
+        return events;
+    }
+
+    // Every sort and name filter gives off the EDT the rows a model without a worker gives at once, in the EDT
+    public void testRowsWorkedOutOffTheEdtAreThoseWorkedOutAtOnce() {
+        final ManualWorker worker = new ManualWorker();
+        final MetricTableModel offEdt = largeModel(new MetricTableSpecification(), worker);
+        final MetricTableModel atOnce = new MetricTableModel(MetricsDisplayTestCase.largeMethodRun()
+                .getResults(MetricLevel.METHOD), MetricLevel.METHOD, new MetricTableSpecification(), selectedProfile());
+        assertTrue(offEdt.worksOffEdt());
+        assertFalse(atOnce.worksOffEdt());
+        final List<Consumer<MetricTableModel>> changes = List.of(
+                model -> model.changeSort(model.getElementColumn(), true),
+                model -> model.setNameFilter("parser1"),
+                model -> model.changeSort(columns(model).indexOf("method.cc"), true),
+                model -> model.setNameFilter("  m12 "),
+                model -> model.changeSort(columns(model).indexOf("method.loc"), false),
+                MetricTableModel::sortWorstFirst,
+                model -> model.setNameFilter("zzz"),
+                model -> model.changeSort(model.getElementColumn(), false),
+                model -> model.setNameFilter(""));
+        for (Consumer<MetricTableModel> change : changes) {
+            final List<String> before = offEdt.rowsNow();
+            change.accept(atOnce);
+            change.accept(offEdt);
+
+            assertTrue(offEdt.isWorkingOutRows());
+            assertEquals(before, offEdt.rowsNow());
+            assertEquals(atOnce.getSortColumn(), offEdt.getSortColumn());
+            assertEquals(atOnce.isAscending(), offEdt.isAscending());
+            worker.last().finish();
+            assertFalse(offEdt.isWorkingOutRows());
+            assertEquals(atOnce.rowsNow(), offEdt.rowsNow());
+        }
+        assertEquals(changes.size(), worker.jobs.size());
+        assertEquals(2 * changes.size(), worker.workingChanges);   // it started and stopped waiting for each one
+    }
+
+    // A newer sort or filter replaces the one in course, whose rows are never shown, even if they come
+    public void testANewerRequestReplacesTheOneInCourse() {
+        final ManualWorker worker = new ManualWorker();
+        final MetricTableModel model = largeModel(new MetricTableSpecification(), worker);
+        final List<String> before = model.rowsNow();
+        final List<List<String>> events = events(model);
+
+        model.changeSort(model.getElementColumn(), true);
+        final Job byName = worker.last();
+        model.setNameFilter("writer");
+
+        assertTrue(byName.promise().isCancelled());
+        assertEquals(1, worker.workingChanges);   // it waits all along
+        byName.finish();
+        assertEquals(before, model.rowsNow());
+        assertTrue(events.isEmpty());
+        assertTrue(model.isWorkingOutRows());
+
+        worker.last().finish();
+
+        final List<String> expected = before.stream().filter(NameFilter.of("writer"))
+                .sorted(StringUtil::naturalCompare).toList();
+        assertEquals(expected, model.rowsNow());
+        assertEquals(List.of(expected), events);
+        assertEquals(2, worker.workingChanges);
+    }
+
+    // New results, or a sort by another column given in the EDT, drop the rows being worked out off it
+    public void testRowsGivenInTheEdtDropTheOnesWorkedOutOffIt() {
+        final ManualWorker worker = new ManualWorker();
+        final MetricTableSpecification specification = new MetricTableSpecification();
+        final MetricTableModel model = largeModel(specification, worker);
+        final List<String> worstFirst = model.rowsNow();
+        model.changeSort(columns(model).indexOf("method.cc"), false);
+        final Job byComplexity = worker.last();
+
+        // Hiding the column it sorts by goes back to worst first, at once
+        model.setColumnHidden("method.cc", true);
+
+        assertFalse(model.isWorkingOutRows());
+        assertEquals(MetricTableModel.NO_SORT_COLUMN, model.getSortColumn());
+        assertEquals(worstFirst, model.rowsNow());
+        byComplexity.finish();
+        assertEquals(worstFirst, model.rowsNow());
+
+        model.setNameFilter("parse");
+        final Job filter = worker.last();
+        model.setResults(cyclomatic("A.ok()", 4, "B.parse()", 30));
+
+        assertFalse(model.isWorkingOutRows());
+        assertEquals(List.of("B.parse()"), model.rowsNow());   // the filter asked for, at once with so few rows
+        filter.finish();
+        assertEquals(List.of("B.parse()"), model.rowsNow());
+    }
+
+    // Rows that could not be worked out (a bug, the project closed) leave the rows of before; the table waits no more
+    public void testRowsThatFailLeaveTheRowsOfBefore() {
+        final ManualWorker worker = new ManualWorker();
+        final MetricTableModel model = largeModel(new MetricTableSpecification(), worker);
+        final List<String> before = model.rowsNow();
+
+        model.setNameFilter("parser");
+        worker.last().failed().run();
+
+        assertFalse(model.isWorkingOutRows());
+        assertEquals(before, model.rowsNow());
+        assertEquals("parser", model.getNameFilter());
+    }
+
+    // A table with fewer rows sorts and filters at once, in the EDT, even with a worker
+    public void testASmallTableSortsAndFiltersAtOnce() {
+        final ManualWorker worker = new ManualWorker();
+        final MetricTableModel model = complexityModel(new MetricTableSpecification(), fourSeverities());
+        model.workOffEdt(worker, () -> worker.workingChanges++);
+
+        assertFalse(model.worksOffEdt());
+        model.changeSort(model.getElementColumn(), true);
+        model.setNameFilter("r");
+
+        assertEquals(List.of("B.warning()", "C.error()", "D.worse()"), rows(model));
+        assertTrue(worker.jobs.isEmpty());
+        assertEquals(0, worker.workingChanges);
+    }
+
+    // The Summary shows an element in a table: whether the filter hides it is told by the rows shown
+    public void testTheRowsShownTellWhetherTheNameFilterHidesARow() {
+        final ManualWorker worker = new ManualWorker();
+        final MetricTableModel model = largeModel(new MetricTableSpecification(), worker);
+        final List<String> every = model.rowsNow();
+        final String writer = every.stream().filter(row -> row.startsWith("Writer")).findFirst().orElseThrow();
+        final String parser = every.stream().filter(row -> row.startsWith("Parser")).findFirst().orElseThrow();
+        model.setNameFilter("parser");
+        worker.last().finish();
+        assertTrue(model.isHiddenByNameFilter(writer));
+        assertFalse(model.isHiddenByNameFilter(parser));
+        model.setNameFilter("");
+        assertTrue(model.isHiddenByNameFilter(writer));   // until the rows of no filter are worked out
+        worker.last().finish();
+        assertFalse(model.isHiddenByNameFilter(writer));
+        assertFalse(model.isHiddenByNameFilter("Nowhere.m()"));
+    }
+
+    // For a row the Summary shows: the filter and the sort asked for are applied at once, the rows being worked out
+    // off the EDT dropped
+    public void testANameFilterSetNowAppliesTheSortAndTheFilterAskedFor() {
+        final ManualWorker worker = new ManualWorker();
+        final MetricTableModel model = largeModel(new MetricTableSpecification(), worker);
+        final List<String> every = model.rowsNow();
+        model.changeSort(model.getElementColumn(), true);
+        final Job byName = worker.last();
+        model.setNameFilter("writer");
+
+        model.setNameFilterNow("writer");
+
+        assertFalse(model.isWorkingOutRows());
+        assertTrue(byName.promise().isCancelled());
+        final List<String> expected = every.stream().filter(NameFilter.of("writer"))
+                .sorted(StringUtil::naturalCompare).toList();
+        assertEquals(expected, model.rowsNow());
+        worker.last().finish();   // dropped
+        assertEquals(expected, model.rowsNow());
+
+        model.changeSort(model.getElementColumn(), false);
+        model.setNameFilterNow("writer");   // the same text, but the sort asked for is applied
+        assertFalse(model.isWorkingOutRows());
+        assertEquals(expected.reversed(), model.rowsNow());
+        model.setNameFilterNow("");
+        assertEquals(every.stream().sorted(StringUtil::naturalCompare).toList().reversed(), model.rowsNow());
     }
 
     private static int rowOf(MetricTableModel model, String element) {

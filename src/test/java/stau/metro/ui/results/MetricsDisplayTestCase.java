@@ -53,6 +53,19 @@ public abstract class MetricsDisplayTestCase extends BasePlatformTestCase {
         return run;
     }
 
+    // More methods than a table sorts and filters at once, in the EDT: a table of them works its rows out off it. Half
+    // of them are in classes named Parser*, half in classes named Writer*
+    static MetricsRun largeMethodRun() {
+        final MetricsRun run = new MetricsRun();
+        final MetricsResult methods = run.getResults(MetricLevel.METHOD);
+        for (int i = 0; i < 2_500; i++) {
+            final String method = (i % 2 == 0 ? "Parser" : "Writer") + i / 100 + ".m" + i + "()";
+            methods.postValue(MethodMetrics.LINES_OF_CODE, method, (i * 37) % 200);
+            methods.postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, method, (i * 13) % 30);
+        }
+        return run;
+    }
+
     static int tabOf(MetricsDisplay display, MetricLevel level) {
         return display.getTabbedPane().indexOfComponent(display.tabOf(level));
     }

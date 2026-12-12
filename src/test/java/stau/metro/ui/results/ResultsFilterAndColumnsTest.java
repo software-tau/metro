@@ -1,10 +1,14 @@
 package stau.metro.ui.results;
 
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.actionSystem.DefaultActionGroup;
+import com.intellij.openapi.util.Disposer;
+import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.TestActionEvent;
 import com.intellij.ui.SearchTextField;
+import com.intellij.util.Alarm;
 import stau.metro.core.MetricLevel;
 import stau.metro.metrics.methods.MethodMetrics;
 import stau.metro.profile.MetricInstance;
@@ -244,6 +248,170 @@ public class ResultsFilterAndColumnsTest extends MetricsDisplayTestCase {
         assertEquals(3, rows().size());
         final JTable table = display.getTable(MetricLevel.METHOD);
         assertEquals("A.error()", table.getModel().getValueAt(table.getSelectedRow(), model().getElementColumn()));
+    }
+
+    // MTR-140: a large table filters its rows off the EDT, in the order they are in; meanwhile it shows those of before
+    public void testALargeTableFiltersOffTheEdt() {
+        show(largeMethodRun());
+        model().changeSort(indexOf(LOC), false);
+        ResultsUpdates.waitForShown();
+        final List<String> before = rows();
+
+        type("parser1");
+
+        assertNotNull(display.getUpdatingLayer().getText());
+        assertEquals(before, rows());
+        assertEquals(before, display.shown().rows().get(MetricLevel.METHOD));   // what Only the Rows Shown exports
+        ResultsUpdates.waitForShown();
+        assertNull(display.getUpdatingLayer().getText());
+        final List<String> filtered = before.stream().filter(NameFilter.of("parser1")).toList();
+        assertTrue(filtered.size() > 100 && filtered.size() < before.size());
+        assertEquals(filtered, rows());
+        assertEquals(filtered, display.shown().rows().get(MetricLevel.METHOD));
+    }
+
+    // MTR-140: the filter of a large table waits for the typing to pause, and then filters once, by the last text
+    public void testTheFilterOfALargeTableWaitsForTheTypingToPause() {
+        display.setViewLifetime(getTestRootDisposable());
+        show(largeMethodRun());
+        final List<String> before = rows();
+        final List<List<String>> shown = new ArrayList<>();
+        model().addTableModelListener(event -> shown.add(rows()));
+
+        type("w");
+        type("wr");
+        type("writer1");
+
+        assertEquals(before, rows());
+        assertFalse(model().isWorkingOutRows());
+        assertNull(display.getUpdatingLayer().getText());
+        final Alarm alarm = display.filterAlarm();
+        assertNotNull(alarm);
+        assertEquals(1, alarm.getActiveRequestCount());
+        alarm.drainRequestsInTest();
+        assertTrue(model().isWorkingOutRows());
+        ResultsUpdates.waitForShown();
+        assertEquals(List.of(before.stream().filter(NameFilter.of("writer1")).toList()), shown);
+    }
+
+    // A small table filters as each key is typed, also in a view; and a large one too once the view is gone
+    public void testTheFilterOfASmallTableDoesNotWait() {
+        final Disposable view = Disposer.newDisposable();
+        Disposer.register(getTestRootDisposable(), view);
+        display.setViewLifetime(view);
+        show(methods());
+
+        type("parse");
+
+        assertEquals(2, rows().size());
+        assertEquals(0, display.filterAlarm().getActiveRequestCount());
+        Disposer.dispose(view);
+        assertNull(display.filterAlarm());
+        show(largeMethodRun());
+        type("writer1");
+        assertTrue(model().isWorkingOutRows());
+        ResultsUpdates.waitForShown();
+        assertFalse(rows().isEmpty());
+        assertTrue(rows().stream().allMatch(NameFilter.of("writer1")));
+    }
+
+    // MTR-140: the Summary shows an element that the filter of a large table hides, also while the filter waits for
+    // the typing to pause: the filter is cleared at once and the row selected
+    public void testShowInTableClearsTheFilterOfALargeTableAtOnce() {
+        display.setViewLifetime(getTestRootDisposable());
+        show(largeMethodRun());
+        final HotSpotTable hotSpots = display.getSummaryPanel().hotSpotTable();
+        final HotSpotTableModel hotSpotRows = (HotSpotTableModel) hotSpots.getModel();
+        int row = 0;
+        while (hotSpotRows.levelAt(row) != MetricLevel.METHOD) {
+            row++;
+        }
+        final String element = hotSpotRows.elementAt(row);
+        for (boolean waited : new boolean[]{true, false}) {
+            type("zzz");
+            if (waited) {
+                display.filterAlarm().drainRequestsInTest();
+                ResultsUpdates.waitForShown();
+                assertEquals(List.of(), rows());
+            }
+
+            assertTrue(hotSpots.showInTable(row));
+
+            assertEquals("", display.getFilterField(MetricLevel.METHOD).getText());
+            assertFalse(model().isWorkingOutRows());
+            assertEquals(2_500, rows().size());
+            assertEquals(element, display.getTable(MetricLevel.METHOD).selectedElement());
+            ResultsUpdates.waitForShown();   // nothing left that filters again
+            assertEquals(2_500, rows().size());
+            assertEquals(element, display.getTable(MetricLevel.METHOD).selectedElement());
+        }
+    }
+
+    // The first hot spot of a method whose name matches one text and not the other
+    private int hotSpotOfAMethod(String matching, String notMatching) {
+        final HotSpotTableModel hotSpotRows = (HotSpotTableModel) display.getSummaryPanel().hotSpotTable().getModel();
+        for (int row = 0; row < hotSpotRows.getRowCount(); row++) {
+            final String element = hotSpotRows.levelAt(row) == MetricLevel.METHOD ? hotSpotRows.elementAt(row) : "";
+            if (NameFilter.of(matching).test(element) && !NameFilter.of(notMatching).test(element)) {
+                return row;
+            }
+        }
+        throw new AssertionError("No hot spot of a method that matches " + matching + " and not " + notMatching);
+    }
+
+    // MTR-140: the Summary shows an element that a broader text, which waits for the typing to pause or whose rows
+    // are worked out off the EDT, leaves: the text is applied at once and kept, not cleared
+    public void testShowInTableKeepsABroaderFilterThatIsNotShownYet() {
+        display.setViewLifetime(getTestRootDisposable());
+        show(largeMethodRun());
+        final HotSpotTable hotSpots = display.getSummaryPanel().hotSpotTable();
+        final int row = hotSpotOfAMethod("parser", "parser1");
+        final String element = ((HotSpotTableModel) hotSpots.getModel()).elementAt(row);
+        for (boolean waited : new boolean[]{false, true}) {
+            type("parser1");
+            display.filterAlarm().drainRequestsInTest();
+            ResultsUpdates.waitForShown();
+            final List<String> every = new ArrayList<>(rows());
+            type("parser");
+            if (waited) {
+                display.filterAlarm().drainRequestsInTest();
+                assertTrue(model().isWorkingOutRows());
+            }
+            assertFalse(rows().contains(element));
+
+            assertTrue(hotSpots.showInTable(row));
+
+            assertEquals("parser", display.getFilterField(MetricLevel.METHOD).getText());
+            assertFalse(model().isWorkingOutRows());
+            assertTrue(rows().contains(element));
+            assertTrue(rows().stream().allMatch(NameFilter.of("parser")));
+            assertTrue(rows().containsAll(every));
+            assertEquals(element, display.getTable(MetricLevel.METHOD).selectedElement());
+            ResultsUpdates.waitForShown();
+            assertEquals(element, display.getTable(MetricLevel.METHOD).selectedElement());
+        }
+    }
+
+    // MTR-140: the Summary shows an element while a sort is worked out off the EDT: the row is selected where the new
+    // sort puts it, sorted at once
+    public void testShowInTableSelectsTheRowWhereThePendingSortPutsIt() {
+        show(largeMethodRun());
+        final HotSpotTable hotSpots = display.getSummaryPanel().hotSpotTable();
+        final int row = hotSpotOfAMethod("m", "zzz");
+        final String element = ((HotSpotTableModel) hotSpots.getModel()).elementAt(row);
+        final List<String> byName = rows().stream().sorted(StringUtil::naturalCompare).toList();
+        model().changeSort(model().getElementColumn(), true);
+        assertTrue(model().isWorkingOutRows());
+
+        assertTrue(hotSpots.showInTable(row));
+
+        assertFalse(model().isWorkingOutRows());
+        assertEquals(byName, rows());
+        final JTable table = display.getTable(MetricLevel.METHOD);
+        assertEquals(byName.indexOf(element), table.getSelectedRow());
+        ResultsUpdates.waitForShown();
+        assertEquals(byName, rows());
+        assertEquals(byName.indexOf(element), table.getSelectedRow());
     }
 
     public void testEachTabHasItsOwnFilter() {

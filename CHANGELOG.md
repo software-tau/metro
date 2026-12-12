@@ -9,6 +9,9 @@
   returns or throws, the end of a function without a value is not reached and is no longer a return point, as in a
   Java method that ends with a switch over a sealed type. **Values change**: such a function goes down by 1. Compared
   with a run or a baseline of an earlier version, those functions show as changed with the same code.
+- Sorting a large results table by a column or by **Worst First**, and typing in its **Filter by name** field, no
+  longer freezes the IDE: the rows are worked out in the background, under the "Updating the results..." state, and the
+  filter waits until you pause typing.
 
 ### Fixed
 

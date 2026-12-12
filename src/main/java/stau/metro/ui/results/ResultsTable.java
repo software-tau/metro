@@ -91,16 +91,24 @@ final class ResultsTable extends NavigatableTable {
 
     @Override
     public void tableChanged(TableModelEvent e) {
+        final boolean structure = e == null || e.getFirstRow() == TableModelEvent.HEADER_ROW;
+        // The selected column, which JTable forgets with the rows when they all change, as after a sort worked out
+        // off the EDT: the actions of a column (Charts..., Learn More...) read it
+        final ListSelectionModel columnSelection = getColumnModel().getSelectionModel();
+        final int column = structure ? -1 : columnSelection.getLeadSelectionIndex();
         refreshing = true;
         try {
             restoreSelection(() -> {
                 super.tableChanged(e);   // clears the selection
                 reselectObjects();
+                if (column >= 0 && column < getColumnCount() && columnSelection.isSelectionEmpty()) {
+                    setColumnSelectionInterval(column, column);
+                }
             });
         } finally {
             refreshing = false;
         }
-        if ((e == null || e.getFirstRow() == TableModelEvent.HEADER_ROW) && structureListener != null) {
+        if (structure && structureListener != null) {
             structureListener.run();
         }
     }
