@@ -7,6 +7,7 @@ import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 import stau.metro.baseline.ProjectBaseline;
+import stau.metro.i18n.StauLocale;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.profile.MetricsProfileRepository;
 import stau.metro.run.MetricsRun;
@@ -20,6 +21,8 @@ import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 import static stau.metro.cli.MetricsCommandTest.command;
@@ -171,6 +174,16 @@ public class UpdateBaselineCommandTest extends BasePlatformTestCase {
             if (Files.exists(file)) {
                 Files.setPosixFilePermissions(file, filePermissions);
             }
+        }
+    }
+
+    // MTR-186: the usage of --update-baseline lists the exit code 4 that --fail-on-incomplete gives, as the table of
+    // the exit codes does
+    public void testTheUsageOfTheOptionMentionsExitCode4() {
+        for (final var expected : Map.of(Locale.ENGLISH, "or 4 with --fail-on-incomplete",
+                StauLocale.SPANISH, "o 4 con --fail-on-incomplete").entrySet()) {
+            final String usage = StauLocale.withOverride(expected.getKey(), HeadlessRun::usage);
+            assertTrue(usage, usage.contains(expected.getValue()));
         }
     }
 

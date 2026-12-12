@@ -96,7 +96,7 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
                 .addComponent(indentedGradle)
                 .addComponent(otherKotlinPlatformsBox)
                 .addComponent(note("settings.measure.kotlin.note"))
-                .addComponent(note("settings.measure.project.note"))
+                .addComponent(note("settings.measure.project.note", ProjectPageName.get()))
                 .addComponentFillVertically(new JPanel(), 0)
                 .getPanel();
     }
@@ -104,8 +104,8 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
     // A note under an option, in the small grey font of a comment and wrapped: in one line the longest ones were wider
     // than the page, which then had a horizontal scroll bar that hid their end (MTR-108). A label wraps its text only
     // as HTML of a given width, here the one of the first characters of the note
-    static JComponent note(@PropertyKey(resourceBundle = MetroBundle.BUNDLE) String key) {
-        final String text = MetroBundle.message(key);
+    static JComponent note(@PropertyKey(resourceBundle = MetroBundle.BUNDLE) String key, Object... params) {
+        final String text = MetroBundle.message(key, params);
         final JBLabel label = new JBLabel(text, UIUtil.ComponentStyle.SMALL, UIUtil.FontColor.BRIGHTER);
         if (text.length() > NOTE_LINE_LENGTH) {
             final int width = label.getFontMetrics(label.getFont()).stringWidth(text.substring(0, NOTE_LINE_LENGTH));

@@ -1,5 +1,8 @@
 package stau.metro.settings;
 
+import com.intellij.openapi.options.Configurable;
+import com.intellij.openapi.options.ConfigurableEP;
+import com.intellij.openapi.project.ProjectManager;
 import com.intellij.openapi.ui.ComboBox;
 import com.intellij.ui.JBIntSpinner;
 import com.intellij.ui.components.JBLabel;
@@ -12,6 +15,7 @@ import stau.metro.core.PrebuiltMetricProfile;
 import javax.swing.*;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 public class StauMetroConfigurableTest extends BasePlatformTestCase {
@@ -217,13 +221,38 @@ public class StauMetroConfigurableTest extends BasePlatformTestCase {
                                 "settings.include.generated.code.note", "settings.history.note",
                                 "settings.project.view.hot.spots.note", "settings.measure.kotlin.note",
                                 "settings.measure.project.note")
-                        .mapToInt(key -> new JBLabel(MetroBundle.message(key), UIUtil.ComponentStyle.SMALL,
+                        .mapToInt(key -> new JBLabel(MetroBundle.message(key, ProjectPageName.get()), UIUtil.ComponentStyle.SMALL,
                                 UIUtil.FontColor.BRIGHTER).getPreferredSize().width)
                         .max().orElseThrow();
                 final int width = panel.getPreferredSize().width;
                 assertTrue(language + ": " + width + " >= " + longestNoteInOneLine, width < longestNoteInOneLine);
                 // about 70 characters of the small font to a line, far less than the 180 of the longest note
                 assertTrue(language + ": " + width, width < longestNoteInOneLine * 2 / 3);
+            } finally {
+                configurable.disposeUIResources();
+            }
+        }
+    }
+
+    /// MTR-186: the note names the page as the Settings tree does, which shows it in the language of the IDE (the
+    /// platform resolves the `key` of the extension in its bundle), not in the one of the plugin. The test IDE has no
+    /// language pack, so it is in English: with the plugin in Spanish the note must still say Project, not Proyecto
+    public void testTheNoteOfTheProjectPageNamesItAsTheSettingsTreeDoes() {
+        final ConfigurableEP<Configurable> page = Configurable.PROJECT_CONFIGURABLE
+                .getExtensions(ProjectManager.getInstance().getDefaultProject()).stream()
+                .filter(ep -> "stau.metro.settings.project".equals(ep.id)).findFirst().orElseThrow();
+        final String inTheTree = page.getDisplayName();
+        assertEquals("Project", inTheTree);
+        for (final PluginLanguage language : List.of(PluginLanguage.EN, PluginLanguage.ES)) {
+            config.setLanguage(language);
+            final StauMetroConfigurable configurable = new StauMetroConfigurable();
+            try {
+                final String notes = UIUtil.findComponentsOfType(configurable.createComponent(), JBLabel.class)
+                        .stream().map(JLabel::getText).collect(Collectors.joining("\n"));
+                assertTrue(language + ": " + notes, notes.contains("in Stau Metro | " + inTheTree + ";")
+                        || notes.contains("en Stau Metro | " + inTheTree + ";"));
+                assertFalse(language + ": " + notes, notes.contains("Stau Metro | Proyecto"));
+                assertFalse(language + ": " + notes, notes.contains("{0}"));
             } finally {
                 configurable.disposeUIResources();
             }
