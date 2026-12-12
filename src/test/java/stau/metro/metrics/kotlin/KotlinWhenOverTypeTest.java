@@ -9,6 +9,7 @@ import stau.metro.testutil.MetricTestCase;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 /// The `when` expressions over each sealed or enum type ([KotlinWhenSubjects]), by the definitions of the plan
 /// (`docs/plans/2026-12-12-kotlin-when-over-type.md`), with values computed by hand. Every run is off the EDT, with
@@ -135,7 +136,7 @@ public class KotlinWhenOverTypeTest extends MetricTestCase {
         }
     }
 
-    // The compiler overflows the stack on a deep expression of a function where anything is resolved
+    // The compiler can overflow the stack on a deep expression of a function where anything is resolved
     // (KotlinCohesionTest), so the deep expression has no candidate and the walk goes through it, while the `when`
     // of the same file is resolved
     public void testAHugeExpressionDoesNotOverflowTheStack() {
@@ -144,9 +145,12 @@ public class KotlinWhenOverTypeTest extends MetricTestCase {
                 + "fun area(s: Shape): Int = when (s) { is Circle -> s.r; else -> 0 }"));
         assertEquals(Map.of("p.Shape", 1.0), values(KotlinMetrics.CLASS_WHEN_OVER_TYPE, files));
     }
+
     // The real risk: the compiler builds the whole function of a candidate, here one with an expression 2000 levels
-    // deep, and overflows the stack. The file counts nothing and the failure is logged, but the run goes on and the
-    // `when` of the other files count
+    // deep, and may overflow the stack. Whether it does depends on the size of the stack, the JIT, the version of the
+    // compiler and what the suite ran before, so both outcomes pass: the run ends, and either the compiler overflows,
+    // the file counts nothing and the failure is logged once, or it does not and the file counts its two `when`. The
+    // `when` of the other file counts in both. A failure made certain is testAFileOnWhichTheCompilerFailsCountsNothing
     public void testAWhenInTheFunctionOfAHugeExpressionDoesNotStopTheRun() {
         final PsiFile risky = kotlin("Risky", SHAPES
                 + "fun risky(s: Shape, a: Boolean): Int = if (a" + " || a".repeat(1_999)
@@ -156,11 +160,28 @@ public class KotlinWhenOverTypeTest extends MetricTestCase {
                 package p
                 fun other(s: Shape): Int = when (s) { Empty -> 0; else -> 1 }
                 """);
-        final LoggedErrors.Logged logged = LoggedErrors.capture(() -> assertEquals(Map.of("p.Shape", 1.0),
-                values(KotlinMetrics.CLASS_WHEN_OVER_TYPE, List.of(risky, other))));
-        assertEquals(1, logged.errors().size());
-        assertTrue(logged.errors().getFirst(), logged.errors().getFirst().endsWith("Risky.kt"));
-        assertTrue(logged.errorCauses().getFirst() instanceof StackOverflowError);
+        final AtomicReference<Map<String, Double>> counted = new AtomicReference<>();
+        final LoggedErrors.Logged logged = LoggedErrors.capture(
+                () -> counted.set(values(KotlinMetrics.CLASS_WHEN_OVER_TYPE, List.of(risky, other))));
+        assertTrue(logged.errors().toString(), logged.errors().size() <= 1);
+        if (logged.errors().isEmpty()) {
+            assertEquals(Map.of("p.Shape", 3.0), counted.get());
+        } else {
+            assertEquals(Map.of("p.Shape", 1.0), counted.get());
+            assertTrue(logged.errors().getFirst(), logged.errors().getFirst().endsWith("Risky.kt"));
+            // the compiler may wrap the overflow in an exception of its own
+            assertTrue(String.valueOf(logged.errorCauses().getFirst()),
+                    causedByStackOverflow(logged.errorCauses().getFirst()));
+        }
+    }
+
+    private static boolean causedByStackOverflow(Throwable failure) {
+        for (Throwable t = failure; t != null; t = t.getCause() == t ? null : t.getCause()) {
+            if (t instanceof StackOverflowError) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // A failure of the compiler on one file, made certain: that file counts nothing, the failure is logged once with

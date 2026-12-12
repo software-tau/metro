@@ -72,7 +72,7 @@ public class KotlinNestedItTest extends MetricTestCase {
         assertFalse(values.containsKey("p.Report.Base.f()"));
     }
 
-    // The compiler overflows the stack on a deep expression of a function where anything is resolved
+    // The compiler can overflow the stack on a deep expression of a function where anything is resolved
     // (KotlinCohesionTest): the deep expression has no `it` and is never resolved, while the lambdas of the same file
     // are
     public void testAHugeExpressionDoesNotOverflowTheStack() {

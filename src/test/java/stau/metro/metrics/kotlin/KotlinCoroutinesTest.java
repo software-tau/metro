@@ -401,7 +401,7 @@ public class KotlinCoroutinesTest extends MetricTestCase {
         assertEquals(Map.of("q.CKt.f()", 0.0), values(KotlinMetrics.METHOD_ASYNC_WITHOUT_AWAIT, file));
     }
 
-    // The compiler itself overflows the stack on a deep expression of a function where anything is resolved
+    // The compiler itself can overflow the stack on a deep expression of a function where anything is resolved
     // (KotlinCohesionTest), so the deep expression has no candidate and the walks go through it, while the 2000
     // references to the variable are the arguments of one call, each looked up in the tree
     public void testAHugeExpressionAndThousandsOfReferencesDoNotOverflowTheStack() {
