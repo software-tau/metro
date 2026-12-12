@@ -20,8 +20,9 @@ import java.util.stream.Stream;
 
 /**
  * Structural rules of the package layout, checked on the source tree (no libraries): the Kotlin integration and the
- * charts are isolated, the charts are optional content modules, the headless command has no user interface, the plugin
- * descriptors only name classes that exist, the forms are bound to their classes and the old packages are gone.
+ * charts are isolated, the charts are optional content modules, the headless command has no user interface and the
+ * exports do not depend on it, the plugin descriptors only name classes that exist, the forms are bound to their
+ * classes and the old packages are gone.
  */
 public class ArchitectureTest extends TestCase {
 
@@ -42,6 +43,7 @@ public class ArchitectureTest extends TestCase {
     private static final Path GIT_XML = RESOURCES.resolve("META-INF/stau.metro-git.xml");
     private static final String GIT_PACKAGE_DIR = "stau/metro/git/";
     private static final String CLI_PACKAGE_DIR = "stau/metro/cli/";
+    private static final String EXPORT_PACKAGE_DIR = "stau/metro/export/";
     private static final Pattern DESCRIPTOR_CLASS = Pattern.compile(
             "(?<![\\w-])(?:implementation|instance|factoryClass|class|interface)=\"(stau\\.metro\\.[^\"]+)\"");
     private static final Pattern PACKAGE_DECLARATION = Pattern.compile("^package\\s+([\\w.]+)\\s*;", Pattern.MULTILINE);
@@ -192,6 +194,19 @@ public class ArchitectureTest extends TestCase {
         }
         assertFalse("No sources in " + CLI_PACKAGE_DIR, sources.isEmpty());
         assertTrue("The headless command must not depend on the user interface: " + offenders, offenders.isEmpty());
+    }
+
+    // The exports serve the IDE and the headless command alike: the command uses them, never the other way round
+    public void testTheExportsDoNotDependOnTheHeadlessCommand() throws IOException {
+        final List<String> offenders = new ArrayList<>();
+        final List<Path> sources = files(MAIN_JAVA.resolve(EXPORT_PACKAGE_DIR), ".java");
+        for (final Path file : sources) {
+            if (Files.readString(file, StandardCharsets.UTF_8).contains("stau.metro.cli")) {
+                offenders.add(MAIN_JAVA.relativize(file).toString());
+            }
+        }
+        assertFalse("No sources in " + EXPORT_PACKAGE_DIR, sources.isEmpty());
+        assertTrue("The exports must not depend on the headless command: " + offenders, offenders.isEmpty());
     }
 
     public void testDescriptorClassesExist() throws Exception {

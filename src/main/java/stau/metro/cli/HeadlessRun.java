@@ -62,8 +62,8 @@ import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /// The headless command as a whole, over the given output and error streams: it reads the arguments, opens the project,
-/// calculates the metrics of the profile over the scope with the [MetricsRunner] of Calculate Metrics, writes the
-/// outputs, judges the values with the [QualityGate] and closes the project. [MetricsCommand] runs it in the IDE
+/// calculates the metrics of the profile over the scope with the [MetricsRunner] of Calculate Metrics, judges the
+/// values with the [QualityGate], writes the outputs and closes the project. [MetricsCommand] runs it in the IDE
 /// started from the command line; the tests run it in theirs.
 ///
 /// The report (what was measured, the failing values, the files written and the result) goes to the output stream;
@@ -88,7 +88,7 @@ public final class HeadlessRun {
 
     private static final Logger LOG = Logger.getInstance(HeadlessRun.class);
 
-    /// The failing values listed at most; the rest are counted
+    /// The failing values listed at most, on the output stream and in the Markdown summary; the rest are counted
     static final int MAX_LISTED = 50;
     // The ids of the metrics of a snapshot listed at most in a warning about what was left out of it
     private static final int MAX_LISTED_IDS = 6;
@@ -209,23 +209,21 @@ public final class HeadlessRun {
         // the failed and partial metrics, as the Summary lists them
         HotSpotTexts.incompleteMetrics(run, baseline).forEach(err::println);
         if (reference != null && run.getSourceFiles() == 0) {
-            return nothingChanged(project, run, profile, directory, options, reference);
+            return nothingChanged(project, run, profile, baseline, directory, options, reference);
         }
         if (!run.hasResults()) {
             throw new CommandException(MetroBundle.message("profile.metrics.got.no.values", profile.getName()));
         }
-        // the acceptances of .idea/stau-metro-baseline.xml, as the Summary of the IDE hides them
-        final Acceptances acceptances = ProjectBaseline.acceptancesOf(project);
-        final HotSpotReport report = HotSpotFinder.find(run, baseline, profile, acceptances, false, reference != null);
+        final JudgedRun judged = judge(project, run, profile, baseline, options);
+        final HotSpotReport report = judged.report();
         printHeading(run, profile);
         out.println(MetroBundle.message("cli.report.measured", NumberTexts.formatCount(report.elementCount()),
                 NumberTexts.formatCount(Objects.requireNonNullElse(run.getCalculatedMetrics(), Set.of()).size())));
         out.println(report.hasThresholds() && !report.hotSpots().isEmpty()
                 ? HotSpotTexts.globalLine(report) : HotSpotTexts.emptySummary(report));
 
-        final boolean written = writeOutputs(run, profile, acceptances, locator(run, directory), options.outputs());
-        final QualityGate.Verdict verdict =
-                QualityGate.judge(run, baseline, profile, options.failOnWarnings(), acceptances, reference != null);
+        final boolean written = writeOutputs(judged, locator(run, directory), options.outputs());
+        final QualityGate.Verdict verdict = judged.verdict();
         if (verdict.accepted() > 0) {
             out.println(MetroBundle.message("cli.report.accepted", NumberTexts.formatCount(verdict.accepted()),
                     ProjectBaseline.FILE_NAME));
@@ -281,16 +279,29 @@ public final class HeadlessRun {
         return MetroBundle.message(on ? "cli.settings.on" : "cli.settings.off");
     }
 
+    // The hot spots and the values that fail, with the acceptances of .idea/stau-metro-baseline.xml, as the Summary of
+    // the IDE hides them. A run of changed files judges only methods, classes and interfaces
+    private static @NotNull JudgedRun judge(@NotNull Project project, @NotNull MetricsRun run,
+                                            @NotNull MetricsProfile profile, @Nullable MetricsRun baseline,
+                                            @NotNull CommandOptions options) {
+        final Acceptances acceptances = ProjectBaseline.acceptancesOf(project);
+        final boolean partial = options.changedSince() != null;
+        return new JudgedRun(run, baseline, profile, acceptances, options,
+                HotSpotFinder.find(run, baseline, profile, acceptances, false, partial),
+                QualityGate.judge(run, baseline, profile, options.failOnWarnings(), acceptances, partial));
+    }
+
     // With --changed-since and no Java or Kotlin file among the changes: nothing to judge, which is no failure. The
     // outputs are written all the same, with no hot spots, so that a step that uploads them finds them. Measuring
     // nothing is not a failed metric either: only one that failed even so makes the run incomplete
     private @NotNull ExitCode nothingChanged(@NotNull Project project, @NotNull MetricsRun run,
-                                             @NotNull MetricsProfile profile, @NotNull Path directory,
-                                             @NotNull CommandOptions options, @NotNull String reference) {
+                                             @NotNull MetricsProfile profile, @Nullable MetricsRun baseline,
+                                             @NotNull Path directory, @NotNull CommandOptions options,
+                                             @NotNull String reference) {
         printHeading(run, profile);
         out.println(MetroBundle.message("scope.changed-files.nothing", reference));
-        final Acceptances acceptances = ProjectBaseline.acceptancesOf(project);
-        final boolean written = writeOutputs(run, profile, acceptances, locator(run, directory), options.outputs());
+        final boolean written = writeOutputs(judge(project, run, profile, baseline, options),
+                locator(run, directory), options.outputs());
         final ExitCode exitCode = exitCodeOf(written, ExitCode.OK, isIncomplete(run), options.failOnIncomplete());
         out.println(result(exitCode));
         return exitCode;
@@ -396,14 +407,13 @@ public final class HeadlessRun {
                 : shown + MetroBundle.message("snapshot.reading.and-more", entries.size() - MAX_LISTED_IDS);
     }
 
-    // Where the elements of the run are, relative to the project directory, for SARIF and SonarQube
+    // Where the elements of the run are, relative to the project directory, for SARIF, SonarQube and Markdown
     private static @NotNull SourceLocator locator(@NotNull MetricsRun run, @NotNull Path directory) {
         return new PsiSourceLocator(run, LocalFileSystem.getInstance().findFileByNioFile(directory));
     }
 
     /// @return whether every output was written; each failure is told on the error stream
-    private boolean writeOutputs(@NotNull MetricsRun run, @NotNull MetricsProfile profile,
-                                 @NotNull Acceptances acceptances, @NotNull SourceLocator locator,
+    private boolean writeOutputs(@NotNull JudgedRun judged, @NotNull SourceLocator locator,
                                  @NotNull List<CommandOptions.Output> outputs) {
         boolean written = true;
         for (CommandOptions.Output output : outputs) {
@@ -413,7 +423,7 @@ public final class HeadlessRun {
                 if (parent != null) {
                     Files.createDirectories(parent);
                 }
-                output.format().write(run, profile, acceptances, locator, file);
+                output.format().write(judged, locator, file);
                 out.println(MetroBundle.message("cli.report.written", file));
             } catch (IOException | RuntimeException e) {
                 LOG.warn("The headless metrics command could not write " + file, e);

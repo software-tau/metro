@@ -144,8 +144,8 @@ It needs:
 | `--profile <profile>`   | An included profile by id (`quick-health-check`, `complexity`, `lines-of-code`...) or by name, a project profile of `.idea/stau-metro-profiles.xml` or an IDE profile by name, or a profile file (`.xml`, or any path with a separator) | `quick-health-check` |
 | `--scope <scope>`       | `project`, `module:<name>` or `directory:<path>`, the path relative to the project directory            | `project`            |
 | `--changed-since <ref>` | Only the files changed since a branch, tag or commit (`origin/main`), and those not committed, within the scope; see [Only the files a pull request changes](#only-the-files-a-pull-request-changes) | the whole scope |
-| `--output <file>`       | A file to write, repeatable; the extension gives the format: `.csv`, `.xml`, `.html` (or `.htm`), `.sarif` (the hot spots for GitHub code scanning), `.sonar.json` (the hot spots as SonarQube external issues), `.met` (a snapshot) | none          |
-| `--format <format>`     | `csv`, `xml`, `html`, `sarif`, `sonar` or `snapshot`, for a single `--output` whose extension is another one | from the extension   |
+| `--output <file>`       | A file to write, repeatable; the extension gives the format: `.csv`, `.xml`, `.json` (the [JSON export](docs/json-export.md) of the IDE, with the tables and the Summary), `.html` (or `.htm`), `.sarif` (the hot spots for GitHub code scanning), `.sonar.json` (the hot spots as SonarQube external issues), `.met` (a snapshot), `.md` (or `.markdown`: a [summary in Markdown](#a-summary-for-the-job-and-the-pull-request)) | none          |
+| `--format <format>`     | `csv`, `xml`, `json`, `html`, `sarif`, `sonar`, `snapshot` or `markdown`, for a single `--output` whose extension is another one | from the extension   |
 | `--baseline <file.met>` | A snapshot to compare with: only the values that got worse than in it fail                              | none                 |
 | `--fail-on-warnings`    | Values beyond a warning threshold fail too, not only those beyond an error threshold                    | off                  |
 | `--fail-on-incomplete`  | A metric that failed or is partial in the run fails it too, with exit code 4                            | off                  |
@@ -370,6 +370,77 @@ jobs:
 A SARIF log of such a run has only the hot spots of the changed files. Code scanning compares the alerts of a pull
 request with those of its base branch in the same category, so the alerts of the files the run did not measure would
 show as fixed: upload it under a `category` of its own, not that of the runs of the whole project.
+
+### A summary for the job and the pull request
+
+With `--output <file>.md` the command writes a summary in Markdown of what it reports, to read in the summary of the
+job or in the pull request instead of opening the HTML report or the SARIF log. It has the project, the scope as
+`--scope` gives it and the profile (an included one by its English name); the global line of the Summary; the metrics
+that failed or are partial, if any, and whether the run fails on them with `--fail-on-incomplete`; and a table of the
+values that fail, worst first, the same ones (at most 50) that the command prints, with the metric, the element, the file and line
+of its method, class or interface (relative to the project directory, as `app/src/demo/app/Tangled.java:3`), the value
+and the threshold. With `--baseline` the values of elements that the baseline did not have are listed apart from those
+that went beyond a higher threshold than in it, and the values accepted in `.idea/stau-metro-baseline.xml` are counted,
+not listed. A `--changed-since` run says that it measured only the changed files and how many; one without a Java or
+Kotlin file to measure still writes the file, which then says only that. The summary is in English whatever the
+language of the IDE, its numbers do not depend on the locale, and it has no date, so the same code gives the same file.
+The paths are plain text: GitHub does not turn them into links. An `@` or a `#` in a name is followed by an invisible
+word joiner, so that the comment does not mention anyone or refer to an issue.
+
+Add it to the summary of the job, which GitHub shows on the page of the run:
+
+```yaml
+      - name: Calculate the metrics
+        env:
+          IDEA_PROPERTIES: ${{ runner.temp }}/idea.properties
+          JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
+        run: |
+          "$RUNNER_TEMP/idea/bin/idea.sh" stau-metro "$GITHUB_WORKSPACE" \
+            --profile "$GITHUB_WORKSPACE/config/metrics-profile.xml" \
+            --output "$GITHUB_WORKSPACE/build/metrics/summary.md" \
+            --output "$GITHUB_WORKSPACE/build/metrics/metrics.html"
+
+      - name: Add the metrics to the summary of the job
+        # also when the command fails the build, if it got to write the file
+        if: always() && hashFiles('build/metrics/summary.md') != ''
+        run: cat build/metrics/summary.md >> "$GITHUB_STEP_SUMMARY"
+```
+
+Or post it as a comment on the pull request with the GitHub CLI, which the runners have. The job then needs the
+permission to write pull requests. GitHub gives the workflows of pull requests from forks a token that can only read,
+so the step below runs only for pull requests from branches of the same repository; for the others the summary of the
+job is the place:
+
+```yaml
+on: pull_request
+
+jobs:
+  metrics:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      # ... checkout, JDK, IntelliJ IDEA and Stau Metro, and the command with --output build/metrics/summary.md
+
+      - name: Comment on the pull request
+        # not for pull requests from forks, whose token cannot comment
+        if: >-
+          always() && github.event.pull_request.head.repo.full_name == github.repository
+          && hashFiles('build/metrics/summary.md') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: gh pr comment "$PR_NUMBER" --body-file build/metrics/summary.md
+```
+
+Each run adds a comment. `gh pr comment --edit-last --create-if-none` (in recent versions of the GitHub CLI) edits
+instead the last comment of the same account on the pull request, or adds one if there is none; the account is that of
+the token, `github-actions[bot]`, so its last comment may be that of another workflow.
+
+With `--output <file>.json` the command writes the [JSON export](docs/json-export.md) of **Export Results...** with
+**Everything**: the tables of every level and the Summary, for scripts. A file whose name ends in `.sonar.json` is the
+SonarQube issues, not this export.
 
 ### Hot spots in GitHub code scanning
 

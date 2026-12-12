@@ -137,7 +137,8 @@ final class HotSpotIssues {
         return name != null ? name : metric.getDisplayName();
     }
 
-    private static String englishAbbreviation(Metric metric) {
+    /// The English abbreviation of the metric; its own for a metric the plugin has no texts of.
+    static @NonNls @NotNull String englishAbbreviation(@NotNull Metric metric) {
         final String abbreviation = MetricNamesBundle.english(metric.getId() + ".abbreviation");
         return abbreviation != null ? abbreviation : metric.getAbbreviation();
     }
@@ -159,14 +160,23 @@ final class HotSpotIssues {
     /// 20." The numbers do not depend on the locale; a ratio is a percentage, as the results table shows it.
     static @NonNls @NotNull String message(@NotNull Issue issue, @NotNull Rule rule) {
         final Crossing crossing = issue.crossing();
-        final boolean ratio = crossing.metric().getAggregation() == Aggregation.RATIO;
-        return issue.element() + ": " + rule.name() + " (" + rule.abbreviation() + ") is "
-                + (ratio ? ExportNumbers.percent(crossing.value())
-                : ExportNumbers.value(crossing.metric(), crossing.value())) + ", "
+        return issue.element() + ": " + rule.name() + " (" + rule.abbreviation() + ") is " + value(crossing) + ", "
                 + (crossing.limit().side() == Side.ABOVE ? "above" : "below")
                 + " the " + (crossing.severity() == Severity.ERROR ? "error" : "warning") + " threshold of "
-                + (ratio ? ExportNumbers.percent(crossing.limit().value())
-                : ExportNumbers.decimal(crossing.limit().value())) + ".";
+                + limit(crossing) + ".";
+    }
+
+    /// The value of the crossing for people to read, whatever the locale: a ratio as a percentage, as the results table
+    /// shows it.
+    static @NonNls @NotNull String value(@NotNull Crossing crossing) {
+        return crossing.metric().getAggregation() == Aggregation.RATIO ? ExportNumbers.percent(crossing.value())
+                : ExportNumbers.value(crossing.metric(), crossing.value());
+    }
+
+    /// The threshold the crossing goes beyond, as [#value] gives the value.
+    static @NonNls @NotNull String limit(@NotNull Crossing crossing) {
+        return crossing.metric().getAggregation() == Aggregation.RATIO ? ExportNumbers.percent(crossing.limit().value())
+                : ExportNumbers.decimal(crossing.limit().value());
     }
 
     /// The rule of the metric of the issue.

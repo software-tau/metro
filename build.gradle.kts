@@ -411,11 +411,13 @@ intellijPlatformTesting {
                 task {
                     val sample = cliRefreshDir.map { it.dir("sample").asFile.absolutePath }
                     val csv = cliRefreshDir.map { it.file("${run.lowercase()}.csv").asFile.absolutePath }
+                    val markdown = cliRefreshDir.map { it.file("${run.lowercase()}.md").asFile.absolutePath }
                     argumentProviders.add(CommandLineArgumentProvider {
                         listOf(
                             "stau-metro", sample.get(), "--profile", "${sample.get()}/gate-profile.xml",
                             "--output", csv.get(),
-                        ) + if (run == "Changed") listOf("--changed-since", "main") else listOf()
+                        ) + if (run == "Changed") listOf("--changed-since", "main", "--output", markdown.get())
+                        else listOf()
                     })
                     jvmArgs("-Djava.awt.headless=true")
                     // The second and third runs fail on the error of Tangled.knot: the check reads what they wrote
@@ -448,6 +450,12 @@ tasks.register("cliRefreshTest") {
         check("demo.app.Branchy.added" in changed) { "--changed-since did not measure a changed file:\n$changed" }
         check("demo.core.Later" in changed) { "--changed-since did not measure an uncommitted file:\n$changed" }
         check("demo.core.Steady" !in changed) { "--changed-since measured a file that did not change:\n$changed" }
+        // the summary of a partial run, with the place of the failing method relative to the project directory
+        val summary = dir.resolve("changed.md").readText()
+        check("Only the files changed since main" in summary) { "The summary does not say it is partial:\n$summary" }
+        check("| demo.app.Tangled.knot(int, int) | app/src/demo/app/Tangled.java:3 |" in summary) {
+            "The summary does not list the failing method at its place:\n$summary"
+        }
     }
 }
 

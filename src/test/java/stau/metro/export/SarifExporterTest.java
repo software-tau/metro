@@ -36,7 +36,7 @@ public class SarifExporterTest extends BasePlatformTestCase {
 
     private static final Metric CYCLOMATIC = MethodMetrics.CYCLOMATIC_COMPLEXITY;
     private static final Metric JAVADOCED = ClassMetrics.PERCENT_METHODS_JAVADOCED;
-    private static final Metric FILES = new TestMetric("Files", "Files of the package", "F", MetricLevel.PACKAGE);
+    static final Metric FILES = new TestMetric("Files", "Files of the package", "F", MetricLevel.PACKAGE);
 
     // v(G) warns above 10 and fails above 20; the Javadoc ratio warns below a half; the package files warn above 1
     static MetricsProfile profile() {

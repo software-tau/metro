@@ -16,6 +16,8 @@ import java.util.concurrent.TimeUnit;
 
 import static stau.metro.cli.MetricsCommandTest.TANGLED;
 import static stau.metro.cli.MetricsCommandTest.command;
+import static stau.metro.testutil.Languages.english;
+import static stau.metro.testutil.Languages.spanish;
 import static stau.metro.testutil.LoggedErrors.loggedErrors;
 
 /// The headless command with `--changed-since`, over a copy of the sample project of [MetricsCommandTest] made a Git
@@ -65,9 +67,10 @@ public class ChangedSinceCommandTest extends BasePlatformTestCase {
         commit("app/src/demo/app/Tangled.java", TANGLED);
         write("core/src/demo/core/Fresh.java", FRESH);
         final Path csv = workDir.resolve("changed.csv");
+        final Path summary = workDir.resolve("summary.md");
 
         final Result result = command(project.toString(), "--profile", profile(), "--changed-since", "main",
-                "--output", csv.toString());
+                "--output", csv.toString(), "--output", summary.toString());
 
         assertEquals(result.toString(), ExitCode.THRESHOLD_EXCEEDED, result.exitCode());
         final String values = Files.readString(csv);
@@ -77,6 +80,32 @@ public class ChangedSinceCommandTest extends BasePlatformTestCase {
         assertFalse(values, values.contains("demo.core.Simple"));
         assertTrue(result.out(), result.out().contains("Only files changed since main"));
         assertTrue(result.out(), result.out().contains("knot"));
+        // MTR-163: the Markdown summary says the run is partial, with the files it measured
+        final String markdown = Files.readString(summary);
+        assertTrue(markdown, markdown.contains("\nOnly the files changed since main, and those not committed, were "
+                + "measured: 2 files. "));
+        assertTrue(markdown,
+                markdown.contains(" | demo.app.Tangled.knot(int, int) | app/src/demo/app/Tangled.java:3 |"));
+    }
+
+    // MTR-163: the Markdown summary is the same file in every language of the plugin: an included profile by its
+    // English name, the scope as the command line gives it, and the run of the changed files said in English
+    public void testTheSummaryDoesNotDependOnTheLanguage() throws Exception {
+        commit("app/src/demo/app/Tangled.java", TANGLED);
+        final Path inEnglish = workDir.resolve("en.md");
+        final Path inSpanish = workDir.resolve("es.md");
+
+        final Result english = english(() -> command(project.toString(), "--profile", "complexity",
+                "--changed-since", "main", "--scope", "module:app", "--output", inEnglish.toString()));
+        final Result spanish = spanish(() -> command(project.toString(), "--profile", "complexity",
+                "--changed-since", "main", "--scope", "module:app", "--output", inSpanish.toString()));
+
+        assertTrue(english.toString(), english.exitCode() != ExitCode.ERROR);
+        assertEquals(spanish.toString(), english.exitCode(), spanish.exitCode());
+        final String summary = Files.readString(inSpanish);
+        assertEquals(Files.readString(inEnglish), summary);
+        assertTrue(summary, summary.contains("**Scope:** module:app \u00B7 **Profile:** Complexity metrics\n"));
+        assertTrue(summary, summary.contains("\nOnly the files changed since main, "));
     }
 
     public void testOnlyTheChangedFilesOfTheScope() throws Exception {
@@ -100,7 +129,7 @@ public class ChangedSinceCommandTest extends BasePlatformTestCase {
         commit("README.md", "The sample, changed.\n");
         final Path reports = workDir.resolve("reports");
         final List<String> files = List.of("metrics.sarif", "metrics.sonar.json", "metrics.csv", "metrics.xml",
-                "metrics.html", "metrics.met");
+                "metrics.html", "metrics.met", "metrics.json", "summary.md");
         final List<String> args = new ArrayList<>(List.of(project.toString(), "--profile", profile(),
                 "--changed-since", "main"));
         for (String file : files) {
@@ -118,6 +147,12 @@ public class ChangedSinceCommandTest extends BasePlatformTestCase {
         }
         assertEquals(0, JsonParser.parseString(Files.readString(reports.resolve("metrics.sarif"))).getAsJsonObject()
                 .getAsJsonArray("runs").get(0).getAsJsonObject().getAsJsonArray("results").size());
+        assertEquals(0, JsonParser.parseString(Files.readString(reports.resolve("metrics.json"))).getAsJsonObject()
+                .getAsJsonObject("summary").getAsJsonArray("hotSpots").size());
+        // MTR-163: the Markdown summary says only that nothing was measured
+        final String markdown = Files.readString(reports.resolve("summary.md"));
+        assertTrue(markdown, markdown.endsWith("\n\nNo Java or Kotlin file to measure has changed since main.\n"));
+        assertFalse(markdown, markdown.contains("|"));
     }
 
     // MTR-164: measuring nothing is no failed metric, so --fail-on-incomplete still passes; a metric that failed even so,

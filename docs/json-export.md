@@ -1,9 +1,10 @@
 # JSON export
 
-**Export Results...** writes a JSON file when the file name ends in `.json`. The file is meant for scripts: nothing in
-it depends on the language of the IDE or on the locale (the display names of the metrics, which are translated, are not
-written), the numbers are plain, and every metric has the stable identifier that the `id` of the XML export and the
-second header line of the CSV export have too.
+**Export Results...** writes a JSON file when the file name ends in `.json`, and so does the CI command with
+`--output <file>.json`, as an export of everything (see [Use in CI](../README.md#use-in-ci)). The file is meant for
+scripts: nothing in it depends on the language of the IDE or on the locale (the display names of the metrics, which are
+translated, are not written), the numbers are plain, and every metric has the stable identifier that the `id` of the
+XML export and the second header line of the CSV export have too.
 
 Try it with `jq`:
 

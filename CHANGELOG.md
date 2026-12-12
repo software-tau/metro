@@ -82,6 +82,11 @@
   (`runBlocking` outside test sources and a top-level `main`) and Async without await (an `async` whose result the
   function discards or keeps in a variable that it never awaits nor hands on). Each use makes its method and class a
   hot spot.
+- The CI command writes the JSON export of the IDE, with the tables and the Summary, with `--output metrics.json`
+  (`.sonar.json` is still the SonarQube issues), and a summary in Markdown with `--output summary.md`, to add to the
+  summary of a GitHub Actions job or post on the pull request: the global line of the Summary, the failing values
+  worst first with their file and line, new and worsened ones apart with `--baseline`, the accepted ones counted, and
+  whether the run measured only the changed files. The summary is in English whatever the language of the IDE.
 
 ### Fixed
 

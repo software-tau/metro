@@ -97,6 +97,13 @@ public class CommandOptionsTest extends TestCase {
         assertUsageError("everything", "p", "--scope", "everything");
     }
 
+    // MTR-163: the scope as the Markdown summary names it, in the words of the command line
+    public void testTheArgumentOfAScope() {
+        assertEquals("project", parse("p").scope().argument());
+        assertEquals("module:core", parse("p", "--scope", "module:core").scope().argument());
+        assertEquals("directory:app/src", parse("p", "--scope=directory:app/src").scope().argument());
+    }
+
     public void testTheFormatOfAnOutput() {
         assertEquals(OutputFormat.HTML, parse("p", "--output", "report.HTM").outputs().get(0).format());
         assertEquals(OutputFormat.XML,
@@ -104,6 +111,15 @@ public class CommandOptionsTest extends TestCase {
         assertEquals(OutputFormat.SNAPSHOT,
                 parse("p", "--format=snapshot", "--output", "latest").outputs().get(0).format());
         assertUsageError("metrics.txt", "p", "--output", "metrics.txt");
+        // MTR-163: the JSON export, the SonarQube issues by the longer extension, and the Markdown summary
+        assertEquals(List.of(new CommandOptions.Output("m.json", OutputFormat.JSON),
+                        new CommandOptions.Output("m.sonar.json", OutputFormat.SONAR),
+                        new CommandOptions.Output("summary.md", OutputFormat.MARKDOWN)),
+                parse("p", "--output", "m.json", "--output", "m.sonar.json", "--output", "summary.md").outputs());
+        assertEquals(OutputFormat.MARKDOWN,
+                parse("p", "--output", "summary.txt", "--format", "markdown").outputs().get(0).format());
+        assertEquals(OutputFormat.JSON,
+                parse("p", "--output", "m.sonar.json", "--format", "json").outputs().get(0).format());
         assertUsageError("pdf", "p", "--output", "m.csv", "--format", "pdf");
         assertUsageError("--format", "p", "--output", "a.csv", "--output", "b.xml", "--format", "csv");
         assertUsageError("--format", "p", "--format", "csv");

@@ -6,6 +6,7 @@ import org.jetbrains.annotations.Nullable;
 import stau.metro.baseline.Acceptances;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
+import stau.metro.export.MarkdownSummaryExporter;
 import stau.metro.hotspots.Crossing;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.run.MetricsResult;
@@ -65,7 +66,7 @@ public final class QualityGate {
     /// @param baseline how the value of the element compared with the thresholds in the baseline: [Severity#NONE] when
     ///                 the baseline has no value for it, or when there is no baseline
     public record Failure(@NotNull MetricLevel level, @NotNull String element, @NotNull Crossing crossing,
-                          @NotNull Severity baseline) {
+                          @NotNull Severity baseline) implements MarkdownSummaryExporter.FailingValue {
     }
 
     /// The outcome.

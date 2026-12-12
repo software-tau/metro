@@ -9,12 +9,27 @@ import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 import org.jetbrains.annotations.NotNull;
+import stau.metro.baseline.Acceptance;
+import stau.metro.baseline.Acceptances;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
 import stau.metro.core.MetricProvider;
 import stau.metro.core.PrebuiltMetricProfile;
+import stau.metro.export.CsvOptions;
+import stau.metro.export.ExportContent;
+import stau.metro.export.ExportFormat;
+import stau.metro.export.JsonExporter;
+import stau.metro.export.SourceLocator;
+import stau.metro.hotspots.HotSpotFinder;
+import stau.metro.metrics.methods.MethodMetrics;
+import stau.metro.profile.MetricInstance;
+import stau.metro.profile.MetricsProfile;
+import stau.metro.profile.Side;
+import stau.metro.profile.ThresholdLevel;
+import stau.metro.profile.ThresholdSetting;
 import stau.metro.run.MetricsRun;
 import stau.metro.run.SnapshotFile;
+import stau.metro.run.TimeStamp;
 import stau.metro.settings.StauMetroConfig;
 import stau.metro.testutil.TestMetric;
 
@@ -139,6 +154,69 @@ public class MetricsCommandTest extends BasePlatformTestCase {
         assertEquals("method.cc", sonar.getAsJsonArray("rules").get(0).getAsJsonObject().get("id").getAsString());
     }
 
+    // MTR-163: the JSON export of the IDE, with the tables and the Summary, and the Markdown summary with the failing
+    // value worst first and the place of its method relative to the project directory
+    public void testWritesTheJsonAndTheMarkdownSummary() throws IOException {
+        final Path out = workDir.resolve("reports");
+        final Result result = command(project.toString(), "--profile", profile(), "--fail-on-warnings",
+                "--output", out.resolve("metrics.json").toString(),
+                "--output", out.resolve("summary.md").toString());
+
+        assertEquals(result.toString(), ExitCode.THRESHOLD_EXCEEDED, result.exitCode());
+        final JsonObject json = JsonParser.parseString(Files.readString(out.resolve("metrics.json")))
+                .getAsJsonObject();
+        assertEquals(JsonExporter.FORMAT_NAME, json.getAsJsonObject("format").get("name").getAsString());
+        assertEquals("all", json.getAsJsonObject("run").get("content").getAsString());
+        assertEquals("Sample gate", json.getAsJsonObject("run").get("profile").getAsString());
+        assertTrue(json.toString(), json.getAsJsonArray("levels").toString().contains("demo.app.Branchy.grade(int)"));
+        assertEquals("demo.app.Branchy.grade(int)", json.getAsJsonObject("summary").getAsJsonArray("hotSpots").get(0)
+                .getAsJsonObject().get("element").getAsString());
+
+        final String summary = Files.readString(out.resolve("summary.md"));
+        assertTrue(summary, summary.startsWith("## Stau Metro "));
+        assertTrue(summary,
+                summary.contains("**Project:** sample \u00B7 **Scope:** project \u00B7 **Profile:** Sample gate\n"));
+        assertTrue(summary, summary.contains("### Values beyond a warning or an error threshold: 1\n"));
+        assertTrue(summary, summary.contains(" | method | demo.app.Branchy.grade(int) | "
+                + "app/src/demo/app/Branchy.java:8 | 3 | \\> 2 |\n"));
+        assertTrue(result.out(), result.out().contains(out.resolve("summary.md").toString()));
+    }
+
+    // MTR-163: the command writes the JSON file that Export Results... of the IDE writes with everything for the same
+    // run: the same exporter, with the Summary and the acceptances of the project
+    public void testTheJsonIsTheExportOfTheIde() throws IOException {
+        final Metric cyclomatic = MethodMetrics.CYCLOMATIC_COMPLEXITY;
+        final MetricInstance instance = new MetricInstance(cyclomatic);
+        instance.setEnabled(true);
+        instance.setThreshold(Side.ABOVE, ThresholdLevel.WARNING, new ThresholdSetting.Custom(10));
+        final MetricsProfile profile = new MetricsProfile("Gate", List.of(instance));
+        final MetricsRun run = new MetricsRun();
+        run.setProfileName("Gate");
+        run.setProjectName("shop");
+        run.setScopeName("Whole project");
+        run.setTimestamp(new TimeStamp());
+        run.getResults(MetricLevel.METHOD).postValue(cyclomatic, "p.Big.broken()", 31.0);
+        run.getResults(MetricLevel.METHOD).postValue(cyclomatic, "p.Big.slow(int)", 12.0);
+        run.getResults(MetricLevel.METHOD).postValue(cyclomatic, "p.Big.fine()", 3.0);
+        final Acceptances acceptances = Acceptances.of(List.of(new Acceptance(cyclomatic, "p.Big.slow(int)", 12,
+                null)));
+        final JudgedRun judged = new JudgedRun(run, null, profile, acceptances,
+                CommandOptions.parse(List.of("shop")),
+                HotSpotFinder.find(run, null, profile, acceptances, false),
+                QualityGate.judge(run, null, profile, false, acceptances));
+
+        final Path command = workDir.resolve("command.json");
+        OutputFormat.JSON.write(judged, SourceLocator.NONE, command);
+        final Path ide = workDir.resolve("ide.json");
+        ExportFormat.JSON.exporter(run, profile, ExportContent.ALL, CsvOptions.DEFAULT, acceptances,
+                SourceLocator.NONE).export(ide.toString());
+
+        assertEquals(Files.readString(ide), Files.readString(command));
+        assertTrue(Files.readString(command), Files.readString(command).contains("p.Big.broken()"));
+        assertEquals(1, JsonParser.parseString(Files.readString(command)).getAsJsonObject()
+                .getAsJsonObject("summary").get("acceptedCount").getAsInt());
+    }
+
     public void testWarningsFailWithTheOption() {
         final Result result = command(project.toString(), "--profile", profile(), "--fail-on-warnings");
 
@@ -170,10 +248,19 @@ public class MetricsCommandTest extends BasePlatformTestCase {
 
         // a new method beyond the error threshold is worse than the baseline
         Files.writeString(project.resolve("app/src/demo/app/Tangled.java"), TANGLED);
-        final Result worse = command(project.toString(), "--profile", profile(), "--baseline", baseline.toString());
+        final Path summary = workDir.resolve("summary.md");
+        final Result worse = command(project.toString(), "--profile", profile(), "--baseline", baseline.toString(),
+                "--output", summary.toString());
         assertEquals(worse.toString(), ExitCode.WORSE_THAN_BASELINE, worse.exitCode());
         assertTrue(worse.out(), worse.out().contains("knot"));
         assertTrue(worse.out(), worse.out().contains(HeadlessRun.result(ExitCode.WORSE_THAN_BASELINE)));
+        // MTR-163: the method the baseline did not have is new
+        final String markdown = Files.readString(summary);
+        assertTrue(markdown, markdown.contains("### Values beyond a threshold they were not beyond in the baseline: "
+                + "1\n\n#### New: 1\n"));
+        assertTrue(markdown,
+                markdown.contains(" | demo.app.Tangled.knot(int, int) | app/src/demo/app/Tangled.java:3 |"));
+        assertFalse(markdown, markdown.contains("Worsened"));
     }
 
     // MTR-121: a snapshot of the IDE without the test sources, as a baseline of the command, which includes them, gets
@@ -205,10 +292,17 @@ public class MetricsCommandTest extends BasePlatformTestCase {
                 </project>
                 """);
 
-        final Result accepted = command(project.toString(), "--profile", profile(), "--fail-on-warnings");
+        final Path summary = workDir.resolve("summary.md");
+        final Result accepted = command(project.toString(), "--profile", profile(), "--fail-on-warnings",
+                "--output", summary.toString());
         assertEquals(accepted.toString(), ExitCode.OK, accepted.exitCode());
         assertTrue(accepted.out(), accepted.out().contains("stau-metro-baseline.xml"));
         assertFalse(accepted.out(), accepted.out().contains("grade"));
+        // MTR-163: counted, not listed
+        final String markdown = Files.readString(summary);
+        assertTrue(markdown, markdown.contains("**No value fails.**"));
+        assertTrue(markdown, markdown.contains("stau-metro-baseline.xml accepts them, not listed: 1\n"));
+        assertFalse(markdown, markdown.contains("grade"));
 
         // a new method beyond the error threshold fails all the same
         Files.writeString(project.resolve("app/src/demo/app/Tangled.java"), TANGLED);

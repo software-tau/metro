@@ -8,6 +8,7 @@ import stau.metro.i18n.MetroBundle;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /// The arguments of the headless command, as [#parse] reads them from the command line (after the command name). Paths
 /// are kept as they were written: the command resolves them.
@@ -69,6 +70,11 @@ public record CommandOptions(@NotNull String project, @NotNull String profile, @
     public record Scope(@NotNull Kind kind, @Nullable String value) {
 
         public static final Scope PROJECT = new Scope(Kind.PROJECT, null);
+
+        /// @return the scope as the command line gives it: `project`, `module:<name>` or `directory:<path>`
+        public @NotNull @NonNls String argument() {
+            return value == null ? "project" : kind.name().toLowerCase(Locale.ROOT) + ':' + value;
+        }
 
         public enum Kind {
             PROJECT, MODULE, DIRECTORY

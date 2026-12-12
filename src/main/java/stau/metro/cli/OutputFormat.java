@@ -7,6 +7,8 @@ import stau.metro.baseline.Acceptances;
 import stau.metro.export.CSVExporter;
 import stau.metro.export.ExportContent;
 import stau.metro.export.HtmlExporter;
+import stau.metro.export.JsonExporter;
+import stau.metro.export.MarkdownSummaryExporter;
 import stau.metro.export.SarifExporter;
 import stau.metro.export.SonarIssuesExporter;
 import stau.metro.export.SourceLocator;
@@ -27,6 +29,8 @@ public enum OutputFormat {
     /// The CSV export, with the default options: a comma, no byte order mark, and the line of metric ids.
     CSV("csv", List.of("csv")),
     XML("xml", List.of("xml")),
+    /// The JSON export of the IDE with everything (`docs/json-export.md`): the tables of every level and the Summary.
+    JSON("json", List.of("json")),
     /// The self-contained HTML report, coloured by the thresholds of the profile.
     HTML("html", List.of("html", "htm")),
     /// The hot spots as a SARIF 2.1.0 log, for GitHub code scanning, with the files relative to the project directory.
@@ -35,7 +39,9 @@ public enum OutputFormat {
     /// project directory.
     SONAR("sonar", List.of("sonar.json")),
     /// A snapshot (`.met`), which a later run takes as its `--baseline`.
-    SNAPSHOT("snapshot", List.of("met"));
+    SNAPSHOT("snapshot", List.of("met")),
+    /// A summary in Markdown of what the command reports, for the summary of a CI job or a comment on a pull request.
+    MARKDOWN("markdown", List.of("md", "markdown"));
 
     private final @NonNls String formatName;
     private final List<String> extensions;
@@ -81,20 +87,26 @@ public enum OutputFormat {
 
     /// Writes the run to the file, through a temporary file beside it, as the export and snapshot actions do.
     ///
-    /// @param profile     the profile of the run: its thresholds colour the HTML report and tell the hot spots
-    /// @param acceptances the acceptances of the project: the Summary of the HTML report, SARIF and SonarQube leave
-    ///                    their values out, as the report of the command does not count them
-    /// @param locator     where the elements of the run are declared, for SARIF and SonarQube
-    public void write(@NotNull MetricsRun run, @NotNull MetricsProfile profile, @NotNull Acceptances acceptances,
-                      @NotNull SourceLocator locator, @NotNull Path file) throws IOException {
+    /// @param judged  the run with its profile, whose thresholds colour the HTML report and tell the hot spots, and
+    ///                the acceptances of the project: the Summary of the HTML report and the JSON export, SARIF and
+    ///                SonarQube leave their values out, as the report of the command does not count them
+    /// @param locator where the elements of the run are declared, for SARIF, SonarQube and the Markdown summary
+    public void write(@NotNull JudgedRun judged, @NotNull SourceLocator locator, @NotNull Path file)
+            throws IOException {
         final String fileName = file.toString();
+        final MetricsRun run = judged.run();
+        final MetricsProfile profile = judged.profile();
+        final Acceptances acceptances = judged.acceptances();
         switch (this) {
             case CSV -> new CSVExporter(run).export(fileName);
             case XML -> new XMLExporter(run).export(fileName);
+            case JSON -> new JsonExporter(run, profile, ExportContent.ALL, acceptances).export(fileName);
             case HTML -> new HtmlExporter(run, profile, ExportContent.ALL, acceptances).export(fileName);
             case SARIF -> new SarifExporter(run, profile, acceptances, locator).export(fileName);
             case SONAR -> new SonarIssuesExporter(run, profile, acceptances, locator).export(fileName);
             case SNAPSHOT -> SnapshotFile.write(run, fileName);
+            case MARKDOWN -> new MarkdownSummaryExporter(run, judged.baseline(), judged.origin(), judged.report(),
+                    judged.gate(), locator).export(fileName);
         }
     }
 }
