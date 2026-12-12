@@ -5,10 +5,12 @@ import com.intellij.openapi.progress.EmptyProgressIndicator;
 import com.intellij.openapi.progress.ProcessCanceledException;
 import com.intellij.openapi.progress.ProgressIndicator;
 import com.intellij.openapi.progress.ProgressManager;
+import com.intellij.pom.java.LanguageLevel;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiElementFinder;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.search.GlobalSearchScope;
+import com.intellij.testFramework.IdeaTestUtil;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.core.MetricDefinition;
 import stau.metro.core.RunContext;
@@ -514,6 +516,37 @@ public class MethodMetricValuesTest extends MetricTestCase {
         assertEquals(2.0, values.get("A.nullBefore"));
         // a guard makes the pattern conditional: its group and its guard are decisions
         assertEquals(3.0, values.get("A.guarded"));
+    }
+
+    public void testAnUnconditionalPrimitivePatternIsTheDefault() {
+        // primitive types in patterns (JEP 455, 488 and 507) are a preview feature: they only parse at a preview level
+        IdeaTestUtil.setModuleLanguageLevel(getModule(), LanguageLevel.JDK_25_PREVIEW);
+        final Map<String, Double> values;
+        try {
+            values = calculate(MethodMetrics.CYCLOMATIC_COMPLEXITY,
+                    """
+                    class A {
+                        int same(int i) { return switch (i) { case 0 -> 1; case int n -> 2; }; }
+                        int widening(int i) { return switch (i) { case 0 -> 1; case long l -> 2; }; }
+                        int boxed(int i) { return switch (i) { case 0 -> 1; case Integer n -> 2; }; }
+                        int object(int i) { return switch (i) { case 0 -> 1; case Object o -> 2; }; }
+                        int narrowing(int i) { return switch (i) { case byte b -> 1; case int n -> 2; }; }
+                        int guarded(int i) { return switch (i) { case int n when n > 0 -> 1; default -> 2; }; }
+                        int shorts(short s) { return switch (s) { case 0 -> 1; case int n -> 2; }; }
+                    }
+                    """);
+        } finally {
+            IdeaTestUtil.setModuleLanguageLevel(getModule(), LanguageLevel.JDK_21);
+        }
+        assertEquals(2.0, values.get("A.same"));
+        assertEquals(2.0, values.get("A.widening"));
+        assertEquals(2.0, values.get("A.boxed"));
+        assertEquals(2.0, values.get("A.object"));
+        // case byte b does not cover every int, so it is a decision; case int n after it is the default
+        assertEquals(2.0, values.get("A.narrowing"));
+        // a guard makes the pattern conditional: its group and its guard are decisions
+        assertEquals(3.0, values.get("A.guarded"));
+        assertEquals(2.0, values.get("A.shorts"));
     }
 
     public void testASwitchThatMayMatchNoCaseDecidesEveryGroup() {
