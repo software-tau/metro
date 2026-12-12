@@ -46,6 +46,31 @@ public class ExportersTest extends BasePlatformTestCase {
         return out.toString();
     }
 
+    // A PrintWriter takes its line separator from the system: this one is a Windows one, as the writer of a Windows
+    // runner is. Setting the line.separator property would change nothing, the JDK reads it once
+    private static String exportOnWindows(Exporter exporter) throws IOException {
+        final StringWriter out = new StringWriter();
+        try (PrintWriter writer = new PrintWriter(out) {
+            @Override
+            public void println() {
+                write("\r\n");
+            }
+        }) {
+            exporter.export(writer);
+        }
+        return out.toString();
+    }
+
+    // MTR-156: the reports that are versioned or compared in CI are the same bytes on every system
+    public void testCsvAndXmlLinesEndInLineFeedWhateverTheSystemSeparator() throws IOException {
+        final String csv = exportOnWindows(new CSVExporter(runWithARatio()));
+        assertFalse(csv, csv.contains("\r"));
+        assertTrue(csv, csv.contains("\n\n"));
+        final String xml = exportOnWindows(new XMLExporter(runWithARatio()));
+        assertFalse(xml, xml.contains("\r"));
+        assertTrue(xml, xml.endsWith("</METRICS>\n"));
+    }
+
     public void testExportToANameWithoutDirectoryUsesTheCurrentDirectory() throws IOException {
         final String name = "exporter-test-" + System.nanoTime() + ".csv";
         try {
@@ -148,7 +173,7 @@ public class ExportersTest extends BasePlatformTestCase {
 
         final String xml = export(new XMLExporter(run));
 
-        assertTrue(xml, xml.startsWith("<?xml version=\"1.0\" encoding=\"UTF-8\"?>" + System.lineSeparator()
+        assertTrue(xml, xml.startsWith("<?xml version=\"1.0\" encoding=\"UTF-8\"?>" + "\n"
                 + "<METRICS "));
         final String root = xml.substring(xml.indexOf("<METRICS "), xml.indexOf('>', xml.indexOf("<METRICS ")));
         assertTrue(root, root.contains(" profile=\"p\""));
@@ -299,7 +324,7 @@ public class ExportersTest extends BasePlatformTestCase {
         run.record(MethodMetrics.LINES_OF_CODE, key, file, 1.0, 1.0);
 
         final String csv = export(new CSVExporter(run));
-        assertTrue(csv, csv.contains("\"p.KKt.m(Map<String, Int>, (Int) -> Unit)\",1" + System.lineSeparator()));
+        assertTrue(csv, csv.contains("\"p.KKt.m(Map<String, Int>, (Int) -> Unit)\",1" + "\n"));
 
         final String xml = export(new XMLExporter(run));
         assertTrue(xml, xml.contains("measured=\"p.KKt.m(Map&lt;String, Int&gt;, (Int) -&gt; Unit)\""));
@@ -311,7 +336,7 @@ public class ExportersTest extends BasePlatformTestCase {
         final String csv = export(new CSVExporter(run));
 
         // The timestamp contains a comma: the first line still has two fields
-        final String firstLine = csv.substring(0, csv.indexOf(System.lineSeparator()));
+        final String firstLine = csv.substring(0, csv.indexOf('\n'));
         assertEquals("\"mine, really\",\"" + run.getTimestamp() + "\"", firstLine);
     }
 

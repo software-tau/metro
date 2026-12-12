@@ -18,6 +18,7 @@ import org.jetbrains.annotations.NotNull;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.run.MetricsRun;
 import stau.metro.run.SnapshotFile;
+import stau.metro.ui.ExportedFiles;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -59,13 +60,15 @@ class CreateSnapshotAction extends DumbAwareAction {
         final String fileName =
                 StringUtil.endsWithIgnoreCase(selected, '.' + SNAPSHOT_EXTENSION)
                         ? selected : selected + '.' + SNAPSHOT_EXTENSION;
-        new Task.Backgroundable(project, MetroBundle.message("snapshot.save.progress")) {
+        // Not cancellable: cancelling would skip onSuccess, and with it the dialog of a failure
+        new Task.Backgroundable(project, MetroBundle.message("snapshot.save.progress"), false) {
             private IOException failure = null;
 
             @Override
             public void run(@NotNull ProgressIndicator indicator) {
                 try {
                     SnapshotFile.write(currentResults, fileName);
+                    ExportedFiles.refresh(Path.of(fileName));
                 } catch (IOException e) {
                     failure = e;
                 }

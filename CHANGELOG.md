@@ -28,6 +28,10 @@
 - The CI command `stau-metro` waits at most 30 minutes for the project to open, import its build and index, and then
   ends with exit code 3 and says what it was waiting for, instead of holding the job until the CI service times it out.
   `--timeout <minutes>` gives another limit.
+- The CSV and XML exports end every line with a line feed on every system, as the HTML, JSON, SARIF and SonarQube
+  ones already did, instead of the line separator of the system: on Windows the files had `\r\n`, so a report that is
+  versioned or compared in CI changed with the runner. Files exported on Windows by an earlier version differ from the
+  new ones in those line ends only.
 
 ### Fixed
 
@@ -56,6 +60,9 @@
 - A metric that fails for a moment in the editor, for example while the IDE is indexing, no longer stays without hint
   or problem until you edit the file: it is calculated again in the next pass.
 - The editor no longer measures the decompiled file of a Kotlin library class, which got meaningless hints.
+- **Export Chart** encodes and writes the image in the background instead of freezing the IDE, and the files that
+  **Export Chart**, **Export Results**, **Save Snapshot** and the export of a profile write show up in the Project
+  view as soon as they are written, a file that is replaced included, which an editor that has it open now reloads.
 
 ## [0.1.4] - 2026-12-11
 

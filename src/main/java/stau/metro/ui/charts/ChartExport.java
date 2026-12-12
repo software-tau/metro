@@ -67,14 +67,34 @@ interface ChartExport {
     byte @NotNull [] png() throws IOException;
 
     /**
+     * What is left to do to write a chart once the part that needs the EDT is done: it holds no Swing component, so it
+     * can run in a background task.
+     */
+    @FunctionalInterface
+    interface Ready {
+
+        /**
+         * Encodes the chart and writes it to the file.
+         */
+        void writeTo(@NotNull Path file) throws IOException;
+    }
+
+    /**
+     * Does what the export needs the EDT for, and returns the rest of the work. A chart that is rendered without
+     * Swing, as the lets-plot ones are, has nothing to do here: all of it is left to the {@link Ready}.
+     *
+     * @param format the format the file will have
+     * @throws IOException when the chart cannot be built
+     */
+    default @NotNull Ready prepare(@NotNull Format format) throws IOException {
+        return file -> Files.write(file, format == Format.SVG ? svg().getBytes(StandardCharsets.UTF_8) : png());
+    }
+
+    /**
      * Writes the chart in the format the extension of the file names; the SVG in UTF-8.
      */
     default void write(@NotNull Path file) throws IOException {
-        if (Format.of(file.getFileName().toString()) == Format.SVG) {
-            Files.write(file, svg().getBytes(StandardCharsets.UTF_8));
-        } else {
-            Files.write(file, png());
-        }
+        prepare(Format.of(file.getFileName().toString())).writeTo(file);
     }
 
     /**

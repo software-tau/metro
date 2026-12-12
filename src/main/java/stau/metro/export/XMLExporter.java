@@ -79,14 +79,14 @@ public class XMLExporter implements Exporter {
         if (content != ExportContent.ALL) {
             appendIfKnown(root, "content", content.exportName());
         }
-        writer.println("<?xml version=\"1.0\" encoding=\"UTF-8\"?>");
-        writer.println(root.append('>'));
+        Exporter.line(writer, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>");
+        Exporter.line(writer, root.append('>'));
         if (content == ExportContent.SUMMARY) {
             hotSpots(writer);
         } else {
             metrics(writer);
         }
-        writer.println("</METRICS>");
+        Exporter.line(writer, "</METRICS>");
         writer.flush();
         Exporter.checkWritten(writer);
     }
@@ -96,18 +96,18 @@ public class XMLExporter implements Exporter {
             final MetricsResult results = run.getResults(level);
             final String[] measuredObjects = results.getMeasuredObjects();
             for (Metric metric : results.getMetrics()) {
-                writer.println("\t<METRIC id=\"" + escape(metric.getId()) + "\" category=\""
+                Exporter.line(writer, "\t<METRIC id=\"" + escape(metric.getId()) + "\" category=\""
                         + escape(level.exportName()) + "\" name=\""
                         + escape(metric.getDisplayName()) + "\" abbreviation=\""
                         + escape(metric.getAbbreviation()) + "\">");
                 for (String measured : measuredObjects) {
                     final Double value = results.getValueForMetric(metric, measured);
                     if (value != null) {
-                        writer.println("\t\t<VALUE measured=\"" + escape(measured) + "\" value=\""
+                        Exporter.line(writer, "\t\t<VALUE measured=\"" + escape(measured) + "\" value=\""
                                 + Double.toString(value) + "\"/>");
                     }
                 }
-                writer.println("\t</METRIC>");
+                Exporter.line(writer, "\t</METRIC>");
             }
         }
     }
@@ -116,18 +116,18 @@ public class XMLExporter implements Exporter {
         final HotSpotReport report =
                 HotSpotFinder.find(run, null, Objects.requireNonNull(profile), acceptances, false);
         for (HotSpot hotSpot : report.hotSpots()) {
-            writer.println("\t<HOTSPOT category=\"" + escape(hotSpot.level().exportName()) + "\" measured=\""
+            Exporter.line(writer, "\t<HOTSPOT category=\"" + escape(hotSpot.level().exportName()) + "\" measured=\""
                     + escape(hotSpot.element()) + "\" severity=\"" + lower(hotSpot.severity()) + "\">");
             for (Crossing crossing : hotSpot.crossings()) {
                 final Metric metric = crossing.metric();
-                writer.println("\t\t<CROSSING id=\"" + escape(metric.getId()) + "\" abbreviation=\""
+                Exporter.line(writer, "\t\t<CROSSING id=\"" + escape(metric.getId()) + "\" abbreviation=\""
                         + escape(metric.getAbbreviation()) + "\" value=\""
                         + Double.toString(crossing.value()) + "\" severity=\""
                         + lower(crossing.severity()) + "\" side=\"" + lower(crossing.limit().side())
                         + "\" limit=\"" + Double.toString(crossing.limit().value()) + "\" excess=\""
                         + Double.toString(crossing.excess()) + "\"/>");
             }
-            writer.println("\t</HOTSPOT>");
+            Exporter.line(writer, "\t</HOTSPOT>");
         }
     }
 

@@ -7,6 +7,8 @@ import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.fileChooser.FileChooserFactory;
 import com.intellij.openapi.fileChooser.FileSaverDescriptor;
+import com.intellij.openapi.progress.ProgressIndicator;
+import com.intellij.openapi.progress.Task;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.ComboBox;
 import com.intellij.openapi.ui.DialogWrapper;
@@ -29,6 +31,7 @@ import stau.metro.i18n.LevelNames;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.i18n.NumberTexts;
 import stau.metro.ui.AddedExtension;
+import stau.metro.ui.ExportedFiles;
 import stau.metro.ui.results.ChartData;
 import stau.metro.ui.results.ChartSource;
 
@@ -379,14 +382,57 @@ public final class ChartsDialog extends DialogWrapper {
                 Messages.getWarningIcon()) != Messages.YES) {
             return;
         }
-        final Path file = Path.of(fileName);
+        // What needs Swing is done here; encoding and writing are left to the background
+        final ChartExport.Ready ready;
         try {
-            export.write(file);
+            ready = export.prepare(ChartExport.Format.of(fileName));
         } catch (IOException e) {
-            LOG.warn("Stau Metro could not export the chart to " + file, e);
-            Messages.showErrorDialog(getContentPanel(), MetroBundle.message("charts.export.failed", file,
-                    Objects.toString(e.getMessage(), e.toString())), MetroBundle.message("charts.export.title"));
+            showExportFailure(getContentPanel(), Path.of(fileName), e);
+            return;
         }
+        writeInBackground(project, getContentPanel(), ready, Path.of(fileName));
+    }
+
+    /// Writes the chart and tells the VFS about the file, as the background task of the export does
+    static void writeAndRefresh(@NotNull ChartExport.Ready ready, @NotNull Path file) throws IOException {
+        ready.writeTo(file);
+        ExportedFiles.refresh(file);
+    }
+
+    /**
+     * Encodes and writes the chart in a background task, so that a large map or a PNG at twice the size does not
+     * freeze the IDE, then refreshes the file in the VFS so that the Project view shows it. A failure is shown as a
+     * dialog. The task cannot be cancelled: cancelling would drop that dialog and leave a half written export.
+     */
+    static void writeInBackground(@NotNull Project project, @NotNull JComponent parent,
+                                  @NotNull ChartExport.Ready ready, @NotNull Path file) {
+        new Task.Backgroundable(project, MetroBundle.message("charts.export.progress"), false) {
+            private IOException failure = null;
+
+            @Override
+            public void run(@NotNull ProgressIndicator indicator) {
+                try {
+                    writeAndRefresh(ready, file);
+                } catch (IOException e) {
+                    failure = e;
+                }
+            }
+
+            @Override
+            public void onSuccess() {
+                if (failure != null) {
+                    showExportFailure(parent, file, failure);
+                }
+            }
+        }.queue();
+    }
+
+    private static void showExportFailure(@NotNull JComponent parent, @NotNull Path file,
+                                          @NotNull IOException failure) {
+        LOG.warn("Stau Metro could not export the chart to " + file, failure);
+        Messages.showErrorDialog(parent, MetroBundle.message("charts.export.failed", file,
+                Objects.toString(failure.getMessage(), failure.toString())),
+                MetroBundle.message("charts.export.title"));
     }
 
     // The directory of the project, where the save dialog of Export Results opens too; the dialog decides without it

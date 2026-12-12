@@ -6,6 +6,10 @@ import com.google.gson.JsonParser;
 import com.intellij.analysis.AnalysisScope;
 import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.actionSystem.AnActionEvent;
+import com.intellij.openapi.util.io.NioFiles;
+import com.intellij.openapi.vfs.LocalFileSystem;
+import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.TestActionEvent;
 import org.jdom.Element;
 import stau.metro.baseline.Acceptance;
@@ -77,6 +81,26 @@ public class ExportRequestTest extends MetricsViewTestCase {
             return Files.readString(target, StandardCharsets.UTF_8);
         } finally {
             Files.delete(target);
+        }
+    }
+
+    // MTR-156: the file is written with java.nio, so the Project view shows it only if the VFS is told
+    public void testTheExportedFileIsInTheVfsRightAway() throws IOException {
+        final MetricsView view = viewShowing(false);
+        final Path directory = Files.createTempDirectory("stau-metro-vfs");
+        try {
+            final VirtualFile parent = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(directory);
+            assertNotNull(parent);
+            assertEquals(0, parent.getChildren().length);
+            final Path target = directory.resolve("report.csv");
+
+            ExportAction.Request.of(view, getProject(), ExportFormat.CSV, ExportContent.ALL, CsvOptions.DEFAULT)
+                    .writeTo(target.toString());
+
+            PlatformTestUtil.waitWithEventsDispatching("The exported file is not in the VFS",
+                    () -> LocalFileSystem.getInstance().findFileByNioFile(target) != null, 20);
+        } finally {
+            NioFiles.deleteRecursively(directory);
         }
     }
 

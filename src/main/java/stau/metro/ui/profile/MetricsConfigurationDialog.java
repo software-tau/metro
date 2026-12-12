@@ -40,6 +40,7 @@ import stau.metro.profile.MetricsProfileRepository;
 import stau.metro.profile.ProfileTransfer;
 import stau.metro.profile.ProjectProfiles;
 import stau.metro.settings.StauMetroConfig;
+import stau.metro.ui.ExportedFiles;
 import stau.metro.ui.help.DescriptionHyperlinkListener;
 import stau.metro.ui.help.HelpPane;
 import stau.metro.ui.thresholds.ThresholdEditorPanel;
@@ -463,6 +464,7 @@ public final class MetricsConfigurationDialog extends DialogWrapper {
     void exportProfile(final MetricsProfile profile, final Path file) {
         try {
             ProfileTransfer.export(session.savedVersionOf(profile), file);
+            ExportedFiles.refresh(file);
         } catch (IOException e) {
             Messages.showErrorDialog(project, MetroBundle.message("profile.export.failed", profile.getName(),
                     Objects.toString(e.getMessage(), e.toString())), MetroBundle.message("ui.profile.export.title"));

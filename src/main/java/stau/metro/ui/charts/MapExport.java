@@ -13,6 +13,7 @@ import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -153,6 +154,22 @@ record MapExport(@NotNull ChartData data, @NotNull MapGroup view, @Nullable Stri
 
     @Override
     public byte @NotNull [] png() throws IOException {
+        return encode(image());
+    }
+
+    // The PNG is the Swing panel of the tab painted: the panel is created and painted in the EDT, and only the
+    // encoding and the writing of the image are left to the background
+    @Override
+    public @NotNull Ready prepare(@NotNull Format format) throws IOException {
+        if (format == Format.SVG) {
+            return ChartExport.super.prepare(format);
+        }
+        final BufferedImage image = image();
+        return file -> Files.write(file, encode(image));
+    }
+
+    // Creates and paints Swing components: call it in the EDT
+    private @NotNull BufferedImage image() {
         final Font font = JBFont.label();
         final TreemapPanel map = new TreemapPanel(data, view, name -> true, name -> true);
         final JComponent legend = TreemapPanel.legend(MapTexts.legend(data.hasThresholds(), used()));
@@ -187,6 +204,10 @@ record MapExport(@NotNull ChartData data, @NotNull MapGroup view, @Nullable Stri
         } finally {
             graphics.dispose();
         }
+        return image;
+    }
+
+    private static byte @NotNull [] encode(@NotNull BufferedImage image) throws IOException {
         final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         if (!ImageIO.write(image, "png", bytes)) {
             throw new IOException("No PNG writer");

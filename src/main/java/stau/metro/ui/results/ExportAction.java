@@ -27,6 +27,7 @@ import stau.metro.profile.MetricsProfile;
 import stau.metro.run.MetricsRun;
 import stau.metro.settings.StauMetroConfig;
 import stau.metro.ui.AddedExtension;
+import stau.metro.ui.ExportedFiles;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -90,7 +91,8 @@ class ExportAction extends DumbAwareAction {
             config.rememberCsvOptions(csvOptions);
         }
         final Request request = Request.of(view, project, format, content, csvOptions);
-        new Task.Backgroundable(project, MetroBundle.message("export.progress")) {
+        // Not cancellable: cancelling would skip onSuccess, and with it the dialog of a failure
+        new Task.Backgroundable(project, MetroBundle.message("export.progress"), false) {
             private IOException failure = null;
 
             @Override
@@ -143,6 +145,8 @@ class ExportAction extends DumbAwareAction {
         void writeTo(@NotNull String fileName) throws IOException {
             final MetricsRun toExport = content.runToExport(run, shownRows);
             format.exporter(toExport, profile, content, csvOptions, acceptances, locator).export(fileName);
+            // The file was written with java.nio: the Project view shows it only once the VFS knows it
+            ExportedFiles.refresh(Path.of(fileName));
         }
     }
 

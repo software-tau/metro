@@ -52,6 +52,14 @@ public interface Exporter {
         });
     }
 
+    /**
+     * Writes a line that ends in {@code \n} on every system, not in the line separator of the system as
+     * {@link PrintWriter#println} does, so that a report is the same bytes wherever it is made.
+     */
+    static void line(@NotNull PrintWriter writer, @NotNull CharSequence text) {
+        writer.append(text).append('\n');
+    }
+
     static void checkWritten(@NotNull PrintWriter writer) throws IOException {
         if (writer.checkError()) {
             throw new IOException(MetroBundle.message("export.incomplete"));

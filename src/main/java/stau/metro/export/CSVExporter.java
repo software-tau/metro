@@ -101,7 +101,7 @@ public class CSVExporter implements Exporter {
         if (options.bom()) {
             writer.print(BYTE_ORDER_MARK);
         }
-        writer.println(escape(Objects.requireNonNull(run.getProfileName()), separator) + separator
+        Exporter.line(writer, escape(Objects.requireNonNull(run.getProfileName()), separator) + separator
                 + escape(Objects.requireNonNull(run.getTimestamp()).toString(), separator));
         if (content == ExportContent.SUMMARY) {
             summary(writer, separator);
@@ -125,13 +125,13 @@ public class CSVExporter implements Exporter {
                         + (metric.getAggregation() == Aggregation.RATIO ? FRACTION_SUFFIX : "");
                 header.append(separator).append(escape(name, separator));
             }
-            writer.println(header);
+            Exporter.line(writer, header);
             if (options.metricIds()) {
                 final StringBuilder ids = new StringBuilder(ID_LABEL);
                 for (Metric metric : metrics) {
                     ids.append(separator).append(escape(metric.getId(), separator));
                 }
-                writer.println(ids);
+                Exporter.line(writer, ids);
             }
             for (String measured : results.getMeasuredObjects()) {
                 final StringBuilder line = new StringBuilder(escape(measured, separator));
@@ -139,9 +139,9 @@ public class CSVExporter implements Exporter {
                     final Double value = results.getValueForMetric(metric, measured);
                     line.append(separator).append(value == null ? "n/a" : ExportNumbers.value(metric, value));
                 }
-                writer.println(line);
+                Exporter.line(writer, line);
             }
-            writer.println();
+            Exporter.line(writer, "");
         }
     }
 
@@ -149,11 +149,11 @@ public class CSVExporter implements Exporter {
     private void summary(final PrintWriter writer, final char separator) {
         final HotSpotReport report =
                 HotSpotFinder.find(run, null, Objects.requireNonNull(profile), acceptances, false);
-        writer.println(String.join(String.valueOf(separator), SUMMARY_HEADER));
+        Exporter.line(writer, String.join(String.valueOf(separator), SUMMARY_HEADER));
         for (HotSpot hotSpot : report.hotSpots()) {
             for (Crossing crossing : hotSpot.crossings()) {
                 // The numbers are not escaped: a negative one is not a formula
-                writer.println(String.join(String.valueOf(separator),
+                Exporter.line(writer, String.join(String.valueOf(separator),
                         escape(hotSpot.element(), separator), hotSpot.level().exportName(),
                         escape(crossing.metric().getId(), separator),
                         crossing.severity().name().toLowerCase(Locale.ROOT),
@@ -162,6 +162,6 @@ public class CSVExporter implements Exporter {
                         ExportNumbers.decimal(crossing.limit().value()), ExportNumbers.decimal(crossing.excess())));
             }
         }
-        writer.println();
+        Exporter.line(writer, "");
     }
 }

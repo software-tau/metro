@@ -1,6 +1,10 @@
 package stau.metro.ui.charts;
 
+import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.util.io.NioFiles;
+import com.intellij.openapi.vfs.LocalFileSystem;
+import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 import stau.metro.catalog.Direction;
 import stau.metro.core.MetricLevel;
@@ -15,15 +19,20 @@ import stau.metro.ui.results.ChartData;
 import stau.metro.ui.results.ChartElement;
 
 import javax.imageio.ImageIO;
+import javax.swing.JPanel;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.TimeUnit;
 
 import static stau.metro.thresholds.Severity.*;
 
@@ -249,6 +258,85 @@ public class ChartExportTest extends BasePlatformTestCase {
             final String png = directory.resolve("cc.png").toString();
             Files.writeString(Path.of(png), "png");
             assertFalse(AddedExtension.replacesAnotherFile(png, ChartExport.Format.withExtension(png)));
+        } finally {
+            NioFiles.deleteRecursively(directory);
+        }
+    }
+
+    public void testTheWrittenChartIsInTheVfsRightAway() throws IOException {
+        final Path directory = Files.createTempDirectory("charts-vfs");
+        try {
+            final VirtualFile parent = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(directory);
+            assertNotNull(parent);
+            assertEquals(0, parent.getChildren().length);
+            final Path file = directory.resolve("cc.svg");
+
+            ChartsDialog.writeAndRefresh(new DistributionTab(sample()).export().prepare(ChartExport.Format.SVG), file);
+
+            assertNotNull(LocalFileSystem.getInstance().findFileByNioFile(file));
+        } finally {
+            NioFiles.deleteRecursively(directory);
+        }
+    }
+
+    // MTR-156: the chart is encoded and written by a background task, not by the dialog on the EDT, and the file is
+    // then in the VFS, so that the Project view shows it
+    public void testTheExportedChartIsInTheVfsAndNotWrittenOnTheCaller() throws Exception {
+        final Path directory = Files.createTempDirectory("charts-vfs");
+        try {
+            final VirtualFile parent = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(directory);
+            assertNotNull(parent);
+            assertEquals(0, parent.getChildren().length);
+            final Path file = directory.resolve("cc.svg");
+            final List<Boolean> onEdt = new CopyOnWriteArrayList<>();
+            final ChartExport export = new ChartExport() {
+                @Override
+                public String svg() {
+                    onEdt.add(ApplicationManager.getApplication().isDispatchThread());
+                    return "<svg/>";
+                }
+
+                @Override
+                public byte[] png() {
+                    return new byte[0];
+                }
+            };
+
+            ChartsDialog.writeInBackground(getProject(), new JPanel(), export.prepare(ChartExport.Format.SVG), file);
+            PlatformTestUtil.waitWithEventsDispatching("The chart was not written",
+                    () -> LocalFileSystem.getInstance().findFileByNioFile(file) != null && !onEdt.isEmpty(), 20);
+
+            assertNotNull(LocalFileSystem.getInstance().findFileByNioFile(file));
+            assertEquals("<svg/>", Files.readString(file));
+            assertEquals(List.of(false), onEdt.stream().distinct().toList());
+        } finally {
+            NioFiles.deleteRecursively(directory);
+        }
+    }
+
+    // MTR-156: the Swing panel of the map is painted in the EDT, by prepare; what is left for the background is a
+    // finished image, which a thread that is not the EDT can encode and write, with the same bytes as png()
+    public void testTheMapPngIsPaintedInPrepareAndWrittenByAnotherThread() throws Exception {
+        final ChartData data = sample();
+        final MapExport export = new MapExport(data, map(data), "Whole map");
+        final Path directory = Files.createTempDirectory("charts-map");
+        try {
+            final ChartExport.Ready ready = export.prepare(ChartExport.Format.PNG);
+            final Path file = directory.resolve("map.png");
+
+            ApplicationManager.getApplication().executeOnPooledThread(() -> {
+                try {
+                    ready.writeTo(file);
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+            }).get(30, TimeUnit.SECONDS);
+
+            assertTrue(Arrays.equals(export.png(), Files.readAllBytes(file)));
+            // write() goes through prepare() too
+            final Path written = directory.resolve("again.png");
+            export.write(written);
+            assertTrue(Arrays.equals(Files.readAllBytes(file), Files.readAllBytes(written)));
         } finally {
             NioFiles.deleteRecursively(directory);
         }
