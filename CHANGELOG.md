@@ -2,27 +2,6 @@
 
 ## [Unreleased]
 
-### Changed
-
-- In Kotlin, the return points take a `when` without `else` over an enum, a sealed type or a `Boolean` with a branch
-  for each as exhaustive, as the cyclomatic and NPath complexity already did: when every branch of such a `when`
-  returns or throws, the end of a function without a value is not reached and is no longer a return point, as in a
-  Java method that ends with a switch over a sealed type. **Values change**: such a function goes down by 1. Compared
-  with a run or a baseline of an earlier version, those functions show as changed with the same code.
-- Sorting a large results table by a column or by **Worst First**, and typing in its **Filter by name** field, no
-  longer freezes the IDE: the rows are worked out in the background, under the "Updating the results..." state, and the
-  filter waits until you pause typing.
-- Snapshots, those of the history of runs included, are written and read without holding the whole file in memory,
-  and **Evolution...** reads only the column it shows from each earlier run: on large projects they take far less
-  memory, and **Evolution...** opens sooner. The format of the files does not change: earlier versions read the new
-  ones, and the other way round.
-- The design complexity counts a `case` of a `switch` or an entry of a `when` whose branch has a call in the condition
-  of an `if` or a loop inside it, as it already did for the branch of an `if`. **Values change**: the design complexity
-  of a method with such a `case` or entry may go up, and with it the totals, so compared with a run or a baseline of
-  an earlier version those methods show as worse with the same code.
-- **Faster**: the footer of the results tables, which no longer counts the elements of the whole run each time it is
-  painted, and the export of hot spots to SARIF and SonarQube, which no longer reads the whole file for each issue, on
-  large projects.
 ### Added
 
 - The CI command `stau-metro` waits at most 30 minutes for the project to open, import its build and index, and then
@@ -105,6 +84,27 @@
   expressions over type, per sealed or enum class and interface (the `when` expressions of the analysed Kotlin code
   that go through its cases, the places to visit when a case is added).
 
+### Changed
+
+- In Kotlin, the return points take a `when` without `else` over an enum, a sealed type or a `Boolean` with a branch
+  for each as exhaustive, as the cyclomatic and NPath complexity already did: when every branch of such a `when`
+  returns or throws, the end of a function without a value is not reached and is no longer a return point, as in a
+  Java method that ends with a switch over a sealed type. **Values change**: such a function goes down by 1. Compared
+  with a run or a baseline of an earlier version, those functions show as changed with the same code.
+- Sorting a large results table by a column or by **Worst First**, and typing in its **Filter by name** field, no
+  longer freezes the IDE: the rows are worked out in the background, under the "Updating the results..." state, and the
+  filter waits until you pause typing.
+- Snapshots, those of the history of runs included, are written and read without holding the whole file in memory,
+  and **Evolution...** reads only the column it shows from each earlier run: on large projects they take far less
+  memory, and **Evolution...** opens sooner. The format of the files does not change: earlier versions read the new
+  ones, and the other way round.
+- The design complexity counts a `case` of a `switch` or an entry of a `when` whose branch has a call in the condition
+  of an `if` or a loop inside it, as it already did for the branch of an `if`. **Values change**: the design complexity
+  of a method with such a `case` or entry may go up, and with it the totals, so compared with a run or a baseline of
+  an earlier version those methods show as worse with the same code.
+- **Faster**: the footer of the results tables, which no longer counts the elements of the whole run each time it is
+  painted, and the export of hot spots to SARIF and SonarQube, which no longer reads the whole file for each issue, on
+  large projects.
 ### Fixed
 
 - The CI command no longer walks every directory of the project before opening it, which took long in large
