@@ -86,6 +86,18 @@ public class JavaMetricProvider implements MetricProvider {
                 ClassMetrics.NUM_TRANSITIVE_DEPENDENTS, InterfaceMetrics.NUM_TRANSITIVE_DEPENDENTS);
     }
 
+    /// The metrics of the detection strategies of Lanza and Marinescu (God Class, Feature Envy, Brain Method,
+    /// Intensive and Dispersed Coupling); the rules that combine their thresholds are in the help of the profile.
+    private static PrebuiltMetricProfile createDesignSmellsProfile() {
+        return PrebuiltMetricProfile.of("design-smells",
+                ClassMetrics.ACCESS_TO_FOREIGN_DATA, ClassMetrics.WEIGHTED_METHOD_COMPLEXITY,
+                ClassMetrics.TIGHT_CLASS_COHESION, MethodMetrics.ACCESS_TO_FOREIGN_DATA,
+                MethodMetrics.LOCALITY_OF_ATTRIBUTE_ACCESSES, MethodMetrics.FOREIGN_DATA_PROVIDERS,
+                MethodMetrics.LINES_OF_CODE, MethodMetrics.CYCLOMATIC_COMPLEXITY, MethodMetrics.NESTING_DEPTH,
+                MethodMetrics.NUM_ACCESSED_VARIABLES, MethodMetrics.COUPLING_INTENSITY,
+                MethodMetrics.COUPLING_DISPERSION);
+    }
+
     private static PrebuiltMetricProfile createFileCountProfile() {
         return PrebuiltMetricProfile.of("file-count",
                 ModuleMetrics.NUM_JAVA_FILES, ProjectMetrics.NUM_JAVA_FILES);
@@ -149,6 +161,7 @@ public class JavaMetricProvider implements MetricProvider {
                 createCodeSizeProfile(),
                 createComplexityProfile(),
                 createDependencyProfile(),
+                createDesignSmellsProfile(),
                 createFileCountProfile(),
                 createJavadocProfile(),
                 createMartinProfile(),

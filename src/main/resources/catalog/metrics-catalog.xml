@@ -376,6 +376,10 @@
     <metric id="method.npath" warn="200" error="1000"/>
     <ref title="Nejmeh, B.A. — NPATH: A Measure of Execution Path Complexity and Its Applications (Communications of the ACM, 1988)" url="https://doi.org/10.1145/42372.42379"/>
   </concept>
+  <concept id="num-accessed-variables" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+    <metric id="method.noav" warn="7"/>
+    <ref title="Lanza, M. and Marinescu, R. — Object-Oriented Metrics in Practice (Springer, 2006)" url="https://doi.org/10.1007/3-540-39538-5"/>
+  </concept>
   <concept id="num-asserts" aspect="COMPLEXITY" direction="NEUTRAL">
     <metric id="method.assert-statements"/>
   </concept>
@@ -478,21 +482,37 @@
     <ref title="Wikipedia — Coupling (computer programming)" url="https://en.wikipedia.org/wiki/Coupling_(computer_programming)"/>
     <ref title="Chidamber, S.R. and Kemerer, C.F. — A Metrics Suite for Object Oriented Design (IEEE TSE, 1994)" url="https://doi.org/10.1109/32.295895"/>
   </concept>
+  <concept id="coupling-dispersion" aspect="COUPLING" direction="NEUTRAL">
+    <metric id="method.cdisp"/>
+    <ref title="Lanza, M. and Marinescu, R. — Object-Oriented Metrics in Practice (Springer, 2006)" url="https://doi.org/10.1007/3-540-39538-5"/>
+  </concept>
   <concept id="coupling-factor" aspect="COUPLING" direction="HIGHER_IS_WORSE">
     <metric id="project.cf"/>
     <ref title="Brito e Abreu, F. and Melo, W. — Evaluating the Impact of Object-Oriented Design on Software Quality (METRICS 1996)" url="https://doi.org/10.1109/METRIC.1996.492446"/>
     <ref title="Harrison, R., Counsell, S.J. and Nithi, R.V. — An Evaluation of the MOOD Set of Object-Oriented Software Metrics (IEEE TSE, 1998)" url="https://doi.org/10.1109/32.689404"/>
     <ref title="Wikipedia — Coupling (computer programming)" url="https://en.wikipedia.org/wiki/Coupling_(computer_programming)"/>
   </concept>
+  <concept id="coupling-intensity" aspect="COUPLING" direction="HIGHER_IS_WORSE">
+    <metric id="method.cint" warn="7"/>
+    <ref title="Lanza, M. and Marinescu, R. — Object-Oriented Metrics in Practice (Springer, 2006)" url="https://doi.org/10.1007/3-540-39538-5"/>
+  </concept>
   <concept id="efferent-coupling" aspect="COUPLING" direction="NEUTRAL">
     <metric id="package.ce"/>
     <ref title="Wikipedia — Software package metrics" url="https://en.wikipedia.org/wiki/Software_package_metrics"/>
     <ref title="Martin, R.C. — OO Design Quality Metrics: An Analysis of Dependencies (1994)" url="https://web.archive.org/web/2011id_/http://www.objectmentor.com/resources/articles/oodmetrc.pdf"/>
   </concept>
+  <concept id="foreign-data-providers" aspect="COUPLING" direction="HIGHER_IS_WORSE">
+    <metric id="method.fdp"/>
+    <ref title="Lanza, M. and Marinescu, R. — Object-Oriented Metrics in Practice (Springer, 2006)" url="https://doi.org/10.1007/3-540-39538-5"/>
+  </concept>
   <concept id="level-order" aspect="COUPLING" direction="NEUTRAL">
     <metric id="class.level-order"/>
     <metric id="interface.level-order"/>
     <metric id="package.level-order"/>
+  </concept>
+  <concept id="locality-of-attribute-accesses" aspect="COUPLING" direction="HIGHER_IS_BETTER">
+    <metric id="method.laa" warn="0.33"/>
+    <ref title="Lanza, M. and Marinescu, R. — Object-Oriented Metrics in Practice (Springer, 2006)" url="https://doi.org/10.1007/3-540-39538-5"/>
   </concept>
   <concept id="message-passing-coupling" aspect="COUPLING" direction="HIGHER_IS_WORSE">
     <metric id="class.mpc"/>

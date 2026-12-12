@@ -14,8 +14,10 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.core.LanguageSupport;
 
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /// What is an access to foreign data, for `method.atfd` and `class.atfd` (Access To Foreign Data, Lanza and
@@ -29,7 +31,10 @@ import java.util.Set;
 ///   or an anonymous or local class inside it. Nested and enclosing classes are foreign. The classes of the standard
 ///   library (`java.*`, `javax.*`, `kotlin.*`) are never foreign: their data is not that of the design.
 ///
-/// The value is the number of distinct attributes accessed.
+/// The value is the number of distinct attributes accessed. The same rules sort the attributes that a method accesses
+/// for `method.fdp` and `method.laa` ([#accessesOfMethod]): an attribute that is not foreign is **own** if its class
+/// is the class measured, one of its superclasses or an anonymous or local class inside it ([#isOwn]); the rest, of
+/// the standard library, is neither.
 public final class ForeignData {
 
     /// The packages of the standard library, whose data is never foreign.
@@ -41,6 +46,17 @@ public final class ForeignData {
     /// An attribute: `key` is the same for a field and for its accessors (the field, or the declaration of the other
     /// language for a class that Java sees of it); `owner` is the class that declares it.
     public record Attribute(@NotNull PsiElement key, @NotNull PsiClass owner) {
+    }
+
+    /// The distinct attributes that some code accesses, sorted: `foreign` maps the key of each foreign attribute to
+    /// the key of its class ([#classKey]); `own` holds the keys of the own ones. Those of the standard library that
+    /// are not own are in neither.
+    public record Accesses(@NotNull Map<PsiElement, PsiElement> foreign, @NotNull Set<PsiElement> own) {
+
+        /// The distinct classes of the foreign attributes (`method.fdp`).
+        public int providers() {
+            return new HashSet<>(foreign.values()).size();
+        }
     }
 
     /// Whether the class with that qualified name is of the standard library; `false` for `null`.
@@ -68,34 +84,65 @@ public final class ForeignData {
 
     /// Whether data declared in `owner` is foreign to code of `measured` (see the class comment).
     public static boolean isForeign(@NotNull PsiClass owner, @Nullable PsiClass measured) {
-        if (isStandardLibrary(owner.getQualifiedName())) {
-            return false;
-        }
-        if (measured == null) {
-            return true;
-        }
-        return !InheritanceUtil.isInheritorOrSelf(measured, owner, true)
-                && !(ClassTraits.isUnnamed(owner) && PsiTreeUtil.isAncestor(measured, owner, true));
+        return !isStandardLibrary(owner.getQualifiedName()) && !isOwn(owner, measured);
     }
 
-    /// `method.atfd`: the distinct foreign attributes that the code of the method refers to, that of its lambdas,
-    /// anonymous and local classes included. The class it is measured against is the class with a row that contains
-    /// it: for a method of an anonymous or local class, the class whose code that class is part of.
-    public static int ofMethod(@NotNull PsiMethod method) {
+    /// Whether data or operations declared in `owner` are own to code of `measured`: `owner` is that class, one of
+    /// its superclasses or interfaces, or an anonymous or local class inside it. Never for a `null` `measured`.
+    public static boolean isOwn(@NotNull PsiClass owner, @Nullable PsiClass measured) {
+        return measured != null && (InheritanceUtil.isInheritorOrSelf(measured, owner, true)
+                || ClassTraits.isUnnamed(owner) && PsiTreeUtil.isAncestor(measured, owner, true));
+    }
+
+    /// The class that code of the method is measured against: the class with a row that contains it; for a method
+    /// of an anonymous or local class, the class whose code that class is part of.
+    public static @Nullable PsiClass measuredClassOf(@NotNull PsiMethod method) {
         PsiClass measured = method.getContainingClass();
         while (measured != null && ClassTraits.isUnnamed(measured)) {
             measured = PsiTreeUtil.getParentOfType(measured, PsiClass.class);
         }
-        final Set<PsiElement> keys = new HashSet<>();
-        final PsiClass row = measured;
+        return measured;
+    }
+
+    /// What stands for the class in a set of classes: the class itself, or, for a class that Java sees of another
+    /// language (Kotlin), its declaration, which is the same however many times it is resolved.
+    public static @NotNull PsiElement classKey(@NotNull PsiClass aClass) {
+        if (aClass.isPhysical()) {
+            return aClass;
+        }
+        final PsiElement declaration = aClass.getNavigationElement();
+        return declaration != null ? declaration : aClass;
+    }
+
+    /// `method.atfd`: the distinct foreign attributes that the code of the method refers to, that of its lambdas,
+    /// anonymous and local classes included. The class it is measured against is [#measuredClassOf] the method.
+    public static int ofMethod(@NotNull PsiMethod method) {
+        return accessesOfMethod(method).foreign().size();
+    }
+
+    /// The distinct attributes that the code of the method refers to, as [#ofMethod] walks it, sorted into foreign
+    /// and own (`method.fdp`, `method.laa`).
+    public static @NotNull Accesses accessesOfMethod(@NotNull PsiMethod method) {
+        final PsiClass measured = measuredClassOf(method);
+        final Map<PsiElement, PsiElement> foreign = new HashMap<>();
+        final Set<PsiElement> own = new HashSet<>();
         method.accept(new JavaWalkingVisitor() {
             @Override
             public void visitReferenceExpression(@NotNull PsiReferenceExpression expression) {
                 super.visitReferenceExpression(expression);
-                add(expression, row, keys);
+                final PsiElement target = expression.resolve();
+                final Attribute attribute = target == null ? null : attributeOf(target);
+                if (attribute == null) {
+                    return;
+                }
+                if (isForeign(attribute.owner(), measured)) {
+                    foreign.put(attribute.key(), classKey(attribute.owner()));
+                } else if (isOwn(attribute.owner(), measured)) {
+                    own.add(attribute.key());
+                }
             }
         });
-        return keys.size();
+        return new Accesses(foreign, own);
     }
 
     /// `class.atfd`: the distinct foreign attributes that the code of the row of the class refers to

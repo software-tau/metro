@@ -44,6 +44,10 @@ public class MetricCatalogCompletenessTest extends BasePlatformTestCase {
             Map.entry("class.woc", Thresholds.warnOnly(0.33)),
             // Lanza and Marinescu's "one third" of TCC in the detection of God Classes
             Map.entry("class.tcc", Thresholds.warnOnly(0.33)),
+            // Lanza and Marinescu: CINT and NOAV above the short memory capacity (7), LAA below a third
+            Map.entry("method.cint", Thresholds.warnOnly(7)),
+            Map.entry("method.noav", Thresholds.warnOnly(7)),
+            Map.entry("method.laa", Thresholds.warnOnly(0.33)),
             // maintainability index: the bands of Visual Studio (below 20 and below 10)
             Map.entry("method.mi", Thresholds.of(20, 10)),
             Map.entry("class.mi-avg", Thresholds.of(20, 10)),

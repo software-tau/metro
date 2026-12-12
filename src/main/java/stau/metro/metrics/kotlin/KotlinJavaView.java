@@ -29,12 +29,14 @@ final class KotlinJavaView {
 
     /// The method, class and interface metrics whose Kotlin computation asks the light classes: the calls of a
     /// method, its overriding, the hierarchy, the operations (counted as Java sees them), the inherited attributes
-    /// and the sizes that add them, the access to foreign data (whose classes are the nodes of the graph) and the
-    /// tests (recognised by the methods and the supertypes that Java sees). The metrics of the dependency map are
-    /// found by their input ([#needs]).
+    /// and the sizes that add them, the access to foreign data and the foreign operations (whose classes are the
+    /// nodes of the graph) and the tests (recognised by the methods and the supertypes that Java sees). The metrics
+    /// of the dependency map are found by their input ([#needs]).
     private static final Set<String> MEASURES = ids(
             MethodMetrics.NUM_TIMES_CALLED, MethodMetrics.NUM_TIMES_CALLED_PRODUCT, MethodMetrics.NUM_TIMES_CALLED_TEST,
             MethodMetrics.NUM_OVERRIDES, MethodMetrics.NUM_IMPLEMENTATIONS, MethodMetrics.ACCESS_TO_FOREIGN_DATA,
+            MethodMetrics.FOREIGN_DATA_PROVIDERS, MethodMetrics.LOCALITY_OF_ATTRIBUTE_ACCESSES,
+            MethodMetrics.COUPLING_INTENSITY, MethodMetrics.COUPLING_DISPERSION,
             ClassMetrics.DEPTH_OF_INHERITANCE, ClassMetrics.NUM_CHILDREN, ClassMetrics.NUM_SUBCLASSES,
             ClassMetrics.NUM_INTERFACES_IMPLEMENTED, InterfaceMetrics.NUM_IMPLEMENTATIONS,
             InterfaceMetrics.NUM_SUBINTERFACES,

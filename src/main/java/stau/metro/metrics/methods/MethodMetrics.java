@@ -38,6 +38,12 @@ public final class MethodMetrics {
     public static final MetricDefinition CONTROL_DENSITY =
             define("method.control-density", RATIO, m -> new ControlDensityCalculator());
 
+    public static final MetricDefinition COUPLING_DISPERSION =
+            define("method.cdisp", RATIO, m -> new CouplingDispersionCalculator());
+
+    public static final MetricDefinition COUPLING_INTENSITY =
+            define("method.cint", NONE, m -> new CouplingIntensityCalculator());
+
     public static final MetricDefinition CYCLOMATIC_COMPLEXITY =
             define("method.cc", SUM, m -> new CyclomaticComplexityCalculator());
 
@@ -46,6 +52,9 @@ public final class MethodMetrics {
 
     public static final MetricDefinition ESSENTIAL_CYCLOMATIC_COMPLEXITY =
             define("method.ev", SUM, m -> new EssentialCyclomaticComplexityCalculator());
+
+    public static final MetricDefinition FOREIGN_DATA_PROVIDERS =
+            define("method.fdp", NONE, m -> new ForeignDataProvidersCalculator());
 
     public static final MetricDefinition HALSTEAD_BUGS =
             define("method.halstead-bugs", NONE, m -> new HalsteadMethodCalculator(HalsteadVisitor::getBugs));
@@ -73,6 +82,9 @@ public final class MethodMetrics {
     public static final MetricDefinition LINES_OF_CODE =
             define("method.loc", SUM, m -> new LinesOfCodeMethodCalculator());
 
+    public static final MetricDefinition LOCALITY_OF_ATTRIBUTE_ACCESSES =
+            define("method.laa", RATIO, m -> new LocalityOfAttributeAccessesCalculator());
+
     public static final MetricDefinition LOOP_NESTING_DEPTH =
             define("method.loop-nesting-depth", NONE, m -> new LoopNestingDepthCalculator());
 
@@ -84,6 +96,9 @@ public final class MethodMetrics {
 
     public static final MetricDefinition NPATH_COMPLEXITY =
             define("method.npath", NONE, m -> new NPathComplexityCalculator()).saturatingAt(PathCount.CAP);
+
+    public static final MetricDefinition NUM_ACCESSED_VARIABLES =
+            define("method.noav", NONE, m -> new NumAccessedVariablesCalculator());
 
     public static final MetricDefinition NUM_ASSERTS =
             define("method.assert-statements", SUM, m -> new NumAssertsCalculator());
@@ -168,10 +183,12 @@ public final class MethodMetrics {
 
     public static final List<MetricDefinition> ALL = List.of(
             ACCESS_TO_FOREIGN_DATA, COGNITIVE_COMPLEXITY, COMMENT_LINES_OF_CODE, COMMENT_RATIO,
-            CONDITIONAL_NESTING_DEPTH, CONTROL_DENSITY, CYCLOMATIC_COMPLEXITY, DESIGN_COMPLEXITY,
-            ESSENTIAL_CYCLOMATIC_COMPLEXITY, HALSTEAD_BUGS, HALSTEAD_DIFFICULTY, HALSTEAD_EFFORT, HALSTEAD_LENGTH,
-            HALSTEAD_VOCABULARY, HALSTEAD_VOLUME, JAVADOC_LINES_OF_CODE, LINES_OF_CODE, LOOP_NESTING_DEPTH,
-            MAINTAINABILITY_INDEX, NESTING_DEPTH, NPATH_COMPLEXITY, NUM_ASSERTS, NUM_BRANCH_STATEMENTS,
+            CONDITIONAL_NESTING_DEPTH, CONTROL_DENSITY, COUPLING_DISPERSION, COUPLING_INTENSITY,
+            CYCLOMATIC_COMPLEXITY, DESIGN_COMPLEXITY, ESSENTIAL_CYCLOMATIC_COMPLEXITY, FOREIGN_DATA_PROVIDERS,
+            HALSTEAD_BUGS, HALSTEAD_DIFFICULTY, HALSTEAD_EFFORT, HALSTEAD_LENGTH, HALSTEAD_VOCABULARY,
+            HALSTEAD_VOLUME, JAVADOC_LINES_OF_CODE, LINES_OF_CODE, LOCALITY_OF_ATTRIBUTE_ACCESSES,
+            LOOP_NESTING_DEPTH, MAINTAINABILITY_INDEX, NESTING_DEPTH, NPATH_COMPLEXITY, NUM_ACCESSED_VARIABLES,
+            NUM_ASSERTS, NUM_BRANCH_STATEMENTS,
             NUM_CONTROL_STATEMENTS, NUM_EXCEPTIONS_CAUGHT, NUM_EXCEPTIONS_THROWN, NUM_EXECUTABLE_STATEMENTS,
             NUM_EXPRESSIONS, NUM_IMPLEMENTATIONS, NUM_LOOPS, NUM_METHOD_CALLS, NUM_NULL_CHECKS, NUM_OVERRIDES,
             NUM_PARAMETERS, NUM_RETURN_POINTS, NUM_STATEMENTS, NUM_TIMES_CALLED, NUM_TIMES_CALLED_PRODUCT,

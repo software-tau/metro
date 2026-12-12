@@ -35,7 +35,7 @@ the five of them and ATFD always agree on what an attribute is and which class i
 |----|-------|-------------|------------|
 | `method.cint` | CINT | NONE | Coupling Intensity: the number of distinct foreign operations that the code of the method calls. |
 | `method.cdisp` | CDISP | RATIO | Coupling Dispersion: the number of distinct classes that declare the operations counted by CINT, divided by CINT. No value when CINT is 0. |
-| `method.noav` | NOAV | NONE | Number of Accessed Variables: the distinct variables that the code of the method uses: its parameters, its local variables (lambda, `catch`, loop and pattern variables included) and the attributes it accesses, own or foreign, of the standard library too. |
+| `method.noav` | NOAV | NONE | Number of Accessed Variables: the distinct variables that the code of the method uses: its parameters, its local variables (lambda, `catch`, loop and pattern variables included) and the attributes it accesses, own or foreign (not those of the standard library that are not own). |
 | `method.laa` | LAA | RATIO | Locality of Attribute Accesses: the distinct own attributes the method accesses, divided by the distinct own and foreign attributes it accesses. No value when it accesses none. |
 | `method.fdp` | FDP | NONE | Foreign Data Providers: the number of distinct classes that declare the foreign attributes counted by ATFD. |
 
@@ -76,8 +76,9 @@ thresholds in percent, as for `method.control-density`.
 All five are computed for Kotlin, with `KotlinRows`, `KotlinCode` and `KotlinTargets` as `method.atfd`
 (`KotlinComputations#codeMeasure`). CINT, CDISP, LAA and FDP decide what is foreign with the nodes of the dependency
 graph (`KotlinGraph#nodeOf`), so, as `method.atfd`, they go in `KotlinJavaView#MEASURES`: a script or a file of
-another platform has no value for them, and their help says so. NOAV needs no class and has a value for every Kotlin
-row with a body.
+another platform has no value for them, and their help says so. NOAV asks the nodes only to leave out the standard
+library; without them (a script) no attribute is own, but the rest count all the same, so it has a value for every
+Kotlin row with a body and is not in that list.
 
 `KotlinForeignData` is extended to sort each attribute access into foreign (with its class), own or of the standard
 library, so that ATFD, FDP and LAA come from one walk and agree; ATFD keeps its value.
@@ -122,8 +123,8 @@ The detection strategies, as its help states them (MAXNESTING is `method.nbd`, L
 - **Dispersed Coupling**: CINT > 7 and CDISP ≥ 50 % and MAXNESTING > 1.
 
 A composite metric (1 or 0 per element for God Class, Feature Envy or Brain Method) is left out. A metric computes
-one value from the code of one element; a composite one would compute WMC, TCC and ATFD again (or three for Brain
-Method) in both languages, or read the results of other metrics, which the run does not offer to a calculator. The
+one value from the code of one element; a composite one would compute WMC, TCC and ATFD again (LOC, CYCLO,
+nesting and NOAV for Brain Method) in both languages, or read the results of other metrics, which the run does not offer to a calculator. The
 rules above and the hot spots of the separate metrics give the same answer without a second implementation of each.
 
 ## Doubtful cases and decisions
@@ -134,8 +135,12 @@ rules above and the hot spots of the separate metrics give the same answer witho
   methods, see ATFD)". Its rationale for Feature Envy compares the method's own attributes with those of other classes,
   so the denominator is own plus foreign attributes, not NOAV; parameters and locals, and the standard library, are
   left out.
-- **NOAV and the standard library**: NOAV is a measure of how much a method juggles, not of coupling; the book counts
-  "global variables" too, so `System.out` is a variable. Constants are not.
+- **NOAV and the standard library**: the book counts "global variables" too, which would make `System.out` a
+  variable. But the Kotlin standard library is read from compiled stubs, where `String.length` or `Array.size` look
+  like properties with state while their Java twins (`length()`) are no accessors, so counting the standard library
+  would give the same code different values in each language. NOAV leaves it out, as ATFD and LAA do, unless the
+  class inherits the attribute; the own and foreign attributes it counts are those of the denominator of LAA.
+  Constants are not variables.
 - **Accessors in CINT**: a call of a getter or setter is an access to data (ATFD), not an operation, so a method that
   only reads a foreign object through its getters has CINT 0 and FDP 1.
 - **Enclosing and nested classes**: foreign, as for ATFD; an inner class calling a method of its outer class is
@@ -151,9 +156,10 @@ rules above and the hot spots of the separate metrics give the same answer witho
 
 - Java, in `stau.metro.metrics.methods`: one test class for the five metrics, with sample classes and values worked
   out by hand (the computation in a comment where it is not obvious): own, inherited, nested and anonymous classes,
-  accessors, constants, the standard library, lambdas, overloads, unresolved calls, abstract methods and the cases
+  accessors, constants, the standard library, lambdas, overloads, method references, abstract methods and the cases
   without a value.
 - Kotlin, in `stau.metro.metrics.kotlin`: the same cases in Kotlin, the `<init>` row, a companion object, top-level
   and extension functions, `it`, destructuring, and calls between Kotlin and Java.
-- The catalog, metadata reference, golden values and profile tests are extended with the new metrics and profile;
-  the golden values gain lines and none of the existing ones changes.
+- The profile, in `stau.metro.cli`: its metrics, and `--profile` resolving it by id and by name.
+- The documented thresholds of the catalog test, the metadata reference and the golden values are extended with the
+  new metrics; the golden values gain lines and none of the existing ones changes.

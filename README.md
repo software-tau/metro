@@ -27,6 +27,9 @@ The user help, in English and Spanish, is at [metro.stau.me](https://metro.stau.
   `actual` ones, has a row for each, named with its source set (`p.Platform [shared.commonMain]`). Java sees no classes
   for those files, so the metrics computed on those classes (coupling, inheritance, calls, tests...) have no value for
   them, as their help says.
+- The detection strategies of Lanza and Marinescu (_Object-Oriented Metrics in Practice_) in the **Design smells**
+  profile: the metrics of God Class, Feature Envy, Brain Method and intensive and dispersed coupling (ATFD, WMC, TCC,
+  LAA, FDP, NOAV, CINT and CDISP among them), with the rules that combine their thresholds in its help.
 - Metrics of Kotlin idioms, in the **Kotlin idioms** profile while the Kotlin plugin is enabled: `!!`, `?.` and `?:`
   per method and class, the density of `!!`, nested scope functions, lambdas and their nesting, `suspend` functions
   and extension functions.

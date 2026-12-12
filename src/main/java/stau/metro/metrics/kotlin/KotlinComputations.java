@@ -296,6 +296,16 @@ final class KotlinComputations {
                     () -> codeMeasure(KotlinForeignData::ofMethod)),
             Map.entry(ClassMetrics.ACCESS_TO_FOREIGN_DATA.getId(),
                     () -> classMeasure(KotlinComputations::isMeasuredClass, KotlinForeignData::ofClass)),
+            Map.entry(MethodMetrics.FOREIGN_DATA_PROVIDERS.getId(),
+                    () -> codeMeasure(method -> KotlinForeignData.accessesOfMethod(method).providers())),
+            Map.entry(MethodMetrics.LOCALITY_OF_ATTRIBUTE_ACCESSES.getId(),
+                    () -> codeMeasurement(KotlinForeignData::locality)),
+            Map.entry(MethodMetrics.COUPLING_INTENSITY.getId(),
+                    () -> codeMeasure(KotlinCoupling::intensity)),
+            Map.entry(MethodMetrics.COUPLING_DISPERSION.getId(),
+                    () -> codeMeasurement(KotlinCoupling::dispersion)),
+            Map.entry(MethodMetrics.NUM_ACCESSED_VARIABLES.getId(),
+                    () -> codeMeasure(KotlinVariables::accessed)),
             Map.entry(ClassMetrics.WEIGHT_OF_CLASS.getId(),
                     KotlinComputations::weightOfClassMeasure),
             Map.entry(ClassMetrics.TIGHT_CLASS_COHESION.getId(),
@@ -751,6 +761,29 @@ final class KotlinComputations {
                 if (!isAbstract(row.getKey())) {
                     out.value(row.getValue(), row.getKey(), value.of(row.getKey()));
                 }
+            }
+        };
+    }
+
+    /// A measure that lets every method row of the file that is not abstract report its value or its ratio, or
+    /// nothing, as a Java `MethodMeasure` does.
+    static @NotNull LanguageMeasure codeMeasurement(@NotNull BiConsumer<KtDeclaration, Measurement> metric) {
+        return (file, context, out) -> {
+            for (final Map.Entry<KtDeclaration, String> row : FileRows.of(file, context).methods().entrySet()) {
+                if (isAbstract(row.getKey())) {
+                    continue;
+                }
+                metric.accept(row.getKey(), new Measurement() {
+                    @Override
+                    public void value(double value) {
+                        out.value(row.getValue(), row.getKey(), value);
+                    }
+
+                    @Override
+                    public void ratio(double numerator, double denominator) {
+                        out.ratio(row.getValue(), row.getKey(), numerator, denominator);
+                    }
+                });
             }
         };
     }

@@ -22,10 +22,13 @@ import org.jetbrains.kotlin.psi.KtPrimaryConstructor;
 import org.jetbrains.kotlin.psi.KtProperty;
 import org.jetbrains.kotlin.psi.KtTypeReference;
 import org.jetbrains.kotlin.psi.KtValueArgumentName;
+import stau.metro.core.Measurement;
 import stau.metro.metrics.psi.ForeignData;
 
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
 
@@ -45,7 +48,26 @@ import java.util.function.Predicate;
 ///
 /// What is never an access: a parameter or a local variable (read from the tree, not resolved, as `KotlinCohesion`
 /// does), the name of a named argument (`Point(x = 1)`), and what is inside a type, an annotation or KDoc.
+///
+/// The same walk sorts the attributes that a method row accesses for `method.fdp` and `method.laa`
+/// ([#accessesOfMethod]), and the same classes decide whether a function is a foreign operation for `method.cint` and
+/// `method.cdisp` ([#placeOf]).
 final class KotlinForeignData {
+
+    /// Where a declaration belongs for the code measured: `FOREIGN` with the key of its class
+    /// (`ForeignData.classKey`, or the declaration of a compiled class or file), `OWN`, or `NEITHER` for the
+    /// standard library.
+    record Place(@NotNull Kind kind, @Nullable PsiElement classKey) {
+
+        enum Kind { FOREIGN, OWN, NEITHER }
+
+        private static final Place OWN = new Place(Kind.OWN, null);
+        private static final Place NEITHER = new Place(Kind.NEITHER, null);
+
+        boolean isForeign() {
+            return kind == Kind.FOREIGN;
+        }
+    }
 
     private KotlinForeignData() {
     }
@@ -53,21 +75,57 @@ final class KotlinForeignData {
     /// `method.atfd`: the code of the method row ([KotlinCode]), lambdas, local functions and object expressions
     /// included; for an `<init>` row, the initialization of its class, without the members that have rows of their own.
     static int ofMethod(@NotNull KtDeclaration method) {
+        return accessesOfMethod(method).foreign().size();
+    }
+
+    /// The distinct attributes that the code of the method row refers to, as [#ofMethod] walks it, sorted into
+    /// foreign and own (`method.fdp`, `method.laa`).
+    static @NotNull ForeignData.Accesses accessesOfMethod(@NotNull KtDeclaration method) {
         final KotlinCode code = KotlinCode.of(method);
-        return count(code.roots(), code::skips, designClass(KotlinGraph.nodeOf(method)));
+        return accesses(code.roots(), code::skips, measuredClassOf(method));
+    }
+
+    /// `method.laa`: the distinct own attributes that the code of the method row accesses, over the distinct own and
+    /// foreign ones; nothing when it accesses none.
+    static void locality(@NotNull KtDeclaration method, @NotNull Measurement out) {
+        final ForeignData.Accesses accesses = accessesOfMethod(method);
+        final int total = accesses.own().size() + accesses.foreign().size();
+        if (total > 0) {
+            out.ratio(accesses.own().size(), total);
+        }
     }
 
     /// `class.atfd`: the code of the class, with its object expressions, local classes and enum entries, without its
     /// nested classes with a row (as `class.mpc`).
     static int ofClass(@NotNull KtClassOrObject aClass) {
         final Set<KtClassOrObject> nested = Set.copyOf(KotlinRows.innerClassesWithRow(aClass));
-        return count(List.of(aClass), element -> element instanceof KtClassOrObject inner && nested.contains(inner),
-                designClass(KotlinGraph.nodeOf(aClass)));
+        return accesses(List.of(aClass), element -> element instanceof KtClassOrObject inner && nested.contains(inner),
+                designClass(KotlinGraph.nodeOf(aClass))).foreign().size();
     }
 
-    // The distinct foreign attributes that the roots refer to, without entering what `skipped` accepts
-    private static int count(List<PsiElement> roots, Predicate<PsiElement> skipped, @Nullable PsiClass measured) {
-        final Set<PsiElement> keys = new HashSet<>();
+    /// The class that the code of the method row is measured against: the node of its class, a companion object
+    /// standing for the class that contains it, or the file class for a top-level function; `null` without a node.
+    static @Nullable PsiClass measuredClassOf(@NotNull KtDeclaration method) {
+        return designClass(KotlinGraph.nodeOf(method));
+    }
+
+    /// Whether the target of a reference is an attribute of Kotlin: a property with state that is not local nor a
+    /// `const val`, or a `val` or `var` parameter of a primary constructor.
+    static boolean isKotlinAttribute(@NotNull PsiElement target) {
+        return switch (target) {
+            case KtParameter parameter -> parameter.hasValOrVar() && parameter.getParent() != null
+                    && parameter.getParent().getParent() instanceof KtPrimaryConstructor;
+            case KtProperty property -> !property.isLocal() && !property.hasModifier(KtTokens.CONST_KEYWORD)
+                    && KotlinMembers.isStored(property);
+            default -> false;
+        };
+    }
+
+    // The distinct attributes that the roots refer to, sorted, without entering what `skipped` accepts
+    private static ForeignData.Accesses accesses(List<PsiElement> roots, Predicate<PsiElement> skipped,
+                                                 @Nullable PsiClass measured) {
+        final Map<PsiElement, PsiElement> foreign = new HashMap<>();
+        final Set<PsiElement> own = new HashSet<>();
         final PsiRecursiveElementWalkingVisitor visitor = new PsiRecursiveElementWalkingVisitor() {
             @Override
             public void visitElement(@NotNull PsiElement element) {
@@ -77,10 +135,7 @@ final class KotlinForeignData {
                 }
                 if (element instanceof KtNameReferenceExpression name && !KotlinCohesion.isLocal(name)) {
                     for (final PsiElement target : KotlinTargets.of(name)) {
-                        final PsiElement key = foreignAttribute(target, measured);
-                        if (key != null) {
-                            keys.add(key);
-                        }
+                        add(target, measured, foreign, own);
                     }
                 }
                 super.visitElement(element);
@@ -89,41 +144,65 @@ final class KotlinForeignData {
         for (final PsiElement root : roots) {
             root.accept(visitor);
         }
-        return keys.size();
+        return new ForeignData.Accesses(foreign, own);
     }
 
-    // The attribute that the target is, if it is one and its class is foreign to `measured`; `null` otherwise
-    private static @Nullable PsiElement foreignAttribute(PsiElement target, @Nullable PsiClass measured) {
+    // Adds the target to the foreign or the own attributes, if it is an attribute of a class foreign or own to
+    // `measured`
+    private static void add(PsiElement target, @Nullable PsiClass measured, Map<PsiElement, PsiElement> foreign,
+                            Set<PsiElement> own) {
+        final PsiElement key;
+        final Place place;
         if (target instanceof PsiField || target instanceof PsiMethod) {
             final ForeignData.Attribute attribute = ForeignData.attributeOf(target);
-            return attribute != null && ForeignData.isForeign(attribute.owner(), measured) ? attribute.key() : null;
+            if (attribute == null) {
+                return;
+            }
+            key = attribute.key();
+            place = placeOf(attribute.owner(), measured);
+        } else if (isKotlinAttribute(target)) {
+            key = target;
+            place = placeOf((KtDeclaration) target, measured);
+        } else {
+            return;
         }
-        final boolean attribute = switch (target) {
-            case KtParameter parameter -> parameter.hasValOrVar() && parameter.getParent() != null
-                    && parameter.getParent().getParent() instanceof KtPrimaryConstructor;
-            case KtProperty property -> !property.isLocal() && !property.hasModifier(KtTokens.CONST_KEYWORD)
-                    && KotlinMembers.isStored(property);
-            default -> false;
-        };
-        return attribute && isForeign((KtDeclaration) target, measured) ? target : null;
+        switch (place.kind()) {
+            case FOREIGN -> foreign.put(key, place.classKey());
+            case OWN -> own.add(key);
+            case NEITHER -> {
+            }
+        }
     }
 
-    // Whether the class of the Kotlin attribute is foreign to `measured`
-    private static boolean isForeign(KtDeclaration attribute, @Nullable PsiClass measured) {
-        final PsiClass node = designClass(KotlinGraph.nodeOf(attribute));
+    /// Where a class of Java, or one that Java sees, belongs for code of `measured` (`ForeignData`).
+    static @NotNull Place placeOf(@NotNull PsiClass owner, @Nullable PsiClass measured) {
+        if (ForeignData.isForeign(owner, measured)) {
+            return new Place(Place.Kind.FOREIGN, ForeignData.classKey(owner));
+        }
+        return ForeignData.isOwn(owner, measured) ? Place.OWN : Place.NEITHER;
+    }
+
+    /// Where a Kotlin declaration belongs for code of `measured`, by the class of its node ([#designClass]); for one
+    /// of a compiled file, by its class, or as foreign, with its file as its class, if it is top-level or its class
+    /// is not found; never foreign if it is of the standard library.
+    static @NotNull Place placeOf(@NotNull KtDeclaration declaration, @Nullable PsiClass measured) {
+        final PsiClass node = designClass(KotlinGraph.nodeOf(declaration));
         if (node != null) {
-            return ForeignData.isForeign(node, measured);
+            return placeOf(node, measured);
         }
         // of a compiled file: its class, or its package for a top-level declaration
-        final KtClassOrObject owner = PsiTreeUtil.getParentOfType(attribute, KtClassOrObject.class);
-        final FqName name = owner != null ? owner.getFqName() : attribute.getContainingKtFile().getPackageFqName();
+        final KtClassOrObject owner = PsiTreeUtil.getParentOfType(declaration, KtClassOrObject.class);
+        final FqName name = owner != null ? owner.getFqName() : declaration.getContainingKtFile().getPackageFqName();
         if (name == null || ForeignData.isStandardLibrary(name.asString() + ".")) {
-            return false;
+            return Place.NEITHER;
         }
         final PsiClass compiled = owner == null ? null
-                : JavaPsiFacade.getInstance(attribute.getProject()).findClass(name.asString(),
-                        attribute.getResolveScope());
-        return compiled == null || ForeignData.isForeign(compiled, measured);
+                : JavaPsiFacade.getInstance(declaration.getProject()).findClass(name.asString(),
+                        declaration.getResolveScope());
+        if (compiled != null) {
+            return placeOf(compiled, measured);
+        }
+        return new Place(Place.Kind.FOREIGN, owner != null ? owner : declaration.getContainingKtFile());
     }
 
     // The node that stands for the class in the design: a companion object stands for the class that contains it

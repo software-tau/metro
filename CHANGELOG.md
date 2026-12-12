@@ -56,6 +56,12 @@
   name of each file, folder, package and module, the Project view shows how many hot spots the last metrics run found
   in it, in red when one of them is an error. Only the last run counts, so a run on a single file replaces the marks.
   Accepting a hot spot takes it away from the count.
+- Five method metrics of Lanza and Marinescu, for Java and Kotlin: Coupling intensity (CINT) and Coupling dispersion
+  (CDISP), the operations of other classes that a method calls and how spread they are; Number of accessed variables
+  (NOAV); and Locality of attribute accesses (LAA) and Foreign data providers (FDP), which tell whether a method uses
+  the data of its own class or that of a few others. A new prebuilt profile, **Design smells** (`design-smells`, also
+  for `--profile` in the CI command), gathers them with the metrics of God Class, and its help gives the rules that
+  combine their thresholds to find God Classes, Feature Envy, Brain Methods and intensive or dispersed coupling.
 
 ### Fixed
 

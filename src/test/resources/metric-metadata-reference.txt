@@ -111,6 +111,8 @@ method.assert-statements	Method	SUM	false	Assert Statements	Asserts	Sentencias a
 method.atfd	Method	NONE	false	Access to Foreign Data	ATFD	Acceso a datos ajenos	ATFD	AccessToForeignDataMethodCalculator
 method.branch-statements	Method	SUM	false	Branch Statements	BranchStmts	Sentencias de salto	BranchStmts	NumBranchStatementsCalculator
 method.cc	Method	SUM	false	Cyclomatic Complexity	v(G)	Complejidad ciclomática	v(G)	CyclomaticComplexityCalculator
+method.cdisp	Method	RATIO	false	Coupling Dispersion	CDISP	Dispersión del acoplamiento	CDISP	CouplingDispersionCalculator
+method.cint	Method	NONE	false	Coupling Intensity	CINT	Intensidad del acoplamiento	CINT	CouplingIntensityCalculator
 method.cloc	Method	SUM	false	Comment Lines of Code	CLOC	Líneas de comentarios	CLOC	CommentLinesOfCodeMethodCalculator
 method.cognitive-complexity	Method	SUM	false	Cognitive Complexity	CogC	Complejidad cognitiva	CogC	CognitiveComplexityCalculator
 method.comment-ratio	Method	RATIO	false	Comment Ratio	CmtRatio	Proporción de comentarios	CmtRatio	CommentRatioMethodCalculator
@@ -123,6 +125,7 @@ method.exceptions-caught	Method	NONE	false	Exceptions Caught	ExcCaught	Excepcion
 method.exceptions-thrown	Method	NONE	false	Exceptions Thrown	ExcThrown	Excepciones lanzadas	ExcThrown	NumExceptionsThrownCalculator
 method.executable-statements	Method	SUM	false	Executable Statements	ExecStmts	Sentencias ejecutables	ExecStmts	NumExecutableStatementsCalculator
 method.expressions	Method	SUM	false	Expressions	Exprs	Expresiones	Exprs	NumExpressionsCalculator
+method.fdp	Method	NONE	false	Foreign Data Providers	FDP	Proveedores de datos ajenos	FDP	ForeignDataProvidersCalculator
 method.halstead-bugs	Method	NONE	false	Halstead Bugs	HalBugs	Errores de Halstead	HalBugs	HalsteadMethodCalculator
 method.halstead-difficulty	Method	NONE	false	Halstead Difficulty	HalDiff	Dificultad de Halstead	HalDiff	HalsteadMethodCalculator
 method.halstead-effort	Method	NONE	false	Halstead Effort	HalEff	Esfuerzo de Halstead	HalEff	HalsteadMethodCalculator
@@ -132,6 +135,7 @@ method.halstead-volume	Method	NONE	false	Halstead Volume	HalVol	Volumen de Halst
 method.implementations	Method	NONE	false	Implementations	Impls	Implementaciones	Impls	NumImplementationsMethodCalculator
 method.iv	Method	SUM	false	Design Complexity	iv(G)	Complejidad de diseño	iv(G)	DesignComplexityCalculator
 method.jloc	Method	SUM	false	Javadoc Lines of Code	JLOC	Líneas de Javadoc	JLOC	JavadocLinesOfCodeMethodCalculator
+method.laa	Method	RATIO	false	Locality of Attribute Accesses	LAA	Localidad de los accesos a atributos	LAA	LocalityOfAttributeAccessesCalculator
 method.lambda-depth	Method	NONE	false	Lambda Nesting Depth	LambdaDepth	Profundidad de anidamiento de lambdas	LambdaDepth	KotlinOnlyMethodMeasure
 method.lambdas	Method	SUM	false	Lambdas	Lambdas	Lambdas	Lambdas	KotlinOnlyMethodMeasure
 method.loc	Method	SUM	false	Lines of Code	LOC	Líneas de código	LOC	LinesOfCodeMethodCalculator
@@ -141,6 +145,7 @@ method.method-calls	Method	SUM	false	Method Calls	Calls	Llamadas a métodos	Call
 method.mi	Method	NONE	false	Maintainability Index	MI	Índice de mantenibilidad	MI	MaintainabilityIndexCalculator
 method.nbd	Method	NONE	false	Nested Block Depth	NBD	Profundidad de bloques anidados	NBD	NestingDepthCalculator
 method.ncloc	Method	SUM	false	Source Lines of Code	NCLOC	Líneas de código fuente	NCLOC	SourceLinesOfCodeMethodCalculator
+method.noav	Method	NONE	false	Number of Accessed Variables	NOAV	Número de variables accedidas	NOAV	NumAccessedVariablesCalculator
 method.not-null-assertion-density	Method	RATIO	false	Not-Null Assertion Density	!!Density	Densidad de aserciones de no nulo	!!Density	KotlinOnlyMethodMeasure
 method.not-null-assertions	Method	SUM	false	Not-Null Assertions	!!	Aserciones de no nulo	!!	KotlinOnlyMethodMeasure
 method.npath	Method	NONE	false	NPath Complexity	NPath	Complejidad NPath	NPath	NPathComplexityCalculator

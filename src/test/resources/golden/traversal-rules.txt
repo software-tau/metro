@@ -830,6 +830,34 @@ Method	method.cc	tr.Point.norm()	1.0	1.0
 Method	method.cc	tr.Shape.half()	1.0	1.0
 Method	method.cc	tr.Shape.helper(double)	1.0	1.0
 Method	method.cc	tr.Shape.unit()	1.0	1.0
+Method	method.cdisp	tr.ImplTest.describes()	1.0	1.0
+Method	method.cint	tr.Base.describe()	0.0	1.0
+Method	method.cint	tr.Fields$1.run()	0.0	1.0
+Method	method.cint	tr.Fields$1.total()	0.0	1.0
+Method	method.cint	tr.Fields$2.run()	0.0	1.0
+Method	method.cint	tr.Fields$3.run()	0.0	1.0
+Method	method.cint	tr.Fields$4.run()	0.0	1.0
+Method	method.cint	tr.Fields.use()	0.0	1.0
+Method	method.cint	tr.Impl.describe()	0.0	1.0
+Method	method.cint	tr.Impl.label()	0.0	1.0
+Method	method.cint	tr.Impl.size()	0.0	1.0
+Method	method.cint	tr.ImplTest.assertEquals(String, String)	0.0	1.0
+Method	method.cint	tr.ImplTest.describes()	1.0	1.0
+Method	method.cint	tr.Locals.Level1.Level2.twice()	0.0	1.0
+Method	method.cint	tr.Locals.Level1.get()	0.0	1.0
+Method	method.cint	tr.Locals.run(int)	0.0	1.0
+Method	method.cint	tr.Op$1.apply(int, int)	0.0	1.0
+Method	method.cint	tr.Op$2.apply(int, int)	0.0	1.0
+Method	method.cint	tr.Op$2.neutral()	0.0	1.0
+Method	method.cint	tr.Op.neutral()	0.0	1.0
+Method	method.cint	tr.Op.of(char)	0.0	1.0
+Method	method.cint	tr.Pair.first()	0.0	1.0
+Method	method.cint	tr.Pair.pick(List<R>, int)	0.0	1.0
+Method	method.cint	tr.Point.Point(int, int)	0.0	1.0
+Method	method.cint	tr.Point.norm()	0.0	1.0
+Method	method.cint	tr.Shape.half()	0.0	1.0
+Method	method.cint	tr.Shape.helper(double)	0.0	1.0
+Method	method.cint	tr.Shape.unit()	0.0	1.0
 Method	method.cloc	tr.Base.describe()	1.0	1.0
 Method	method.cloc	tr.Base.label()	0.0	1.0
 Method	method.cloc	tr.Base.size()	0.0	1.0
@@ -1151,6 +1179,33 @@ Method	method.expressions	tr.Point.norm()	9.0	1.0
 Method	method.expressions	tr.Shape.half()	2.0	1.0
 Method	method.expressions	tr.Shape.helper(double)	3.0	1.0
 Method	method.expressions	tr.Shape.unit()	1.0	1.0
+Method	method.fdp	tr.Base.describe()	0.0	1.0
+Method	method.fdp	tr.Fields$1.run()	0.0	1.0
+Method	method.fdp	tr.Fields$1.total()	0.0	1.0
+Method	method.fdp	tr.Fields$2.run()	0.0	1.0
+Method	method.fdp	tr.Fields$3.run()	0.0	1.0
+Method	method.fdp	tr.Fields$4.run()	0.0	1.0
+Method	method.fdp	tr.Fields.use()	0.0	1.0
+Method	method.fdp	tr.Impl.describe()	0.0	1.0
+Method	method.fdp	tr.Impl.label()	0.0	1.0
+Method	method.fdp	tr.Impl.size()	0.0	1.0
+Method	method.fdp	tr.ImplTest.assertEquals(String, String)	0.0	1.0
+Method	method.fdp	tr.ImplTest.describes()	0.0	1.0
+Method	method.fdp	tr.Locals.Level1.Level2.twice()	0.0	1.0
+Method	method.fdp	tr.Locals.Level1.get()	0.0	1.0
+Method	method.fdp	tr.Locals.run(int)	0.0	1.0
+Method	method.fdp	tr.Op$1.apply(int, int)	0.0	1.0
+Method	method.fdp	tr.Op$2.apply(int, int)	0.0	1.0
+Method	method.fdp	tr.Op$2.neutral()	0.0	1.0
+Method	method.fdp	tr.Op.neutral()	0.0	1.0
+Method	method.fdp	tr.Op.of(char)	0.0	1.0
+Method	method.fdp	tr.Pair.first()	0.0	1.0
+Method	method.fdp	tr.Pair.pick(List<R>, int)	0.0	1.0
+Method	method.fdp	tr.Point.Point(int, int)	0.0	1.0
+Method	method.fdp	tr.Point.norm()	0.0	1.0
+Method	method.fdp	tr.Shape.half()	0.0	1.0
+Method	method.fdp	tr.Shape.helper(double)	0.0	1.0
+Method	method.fdp	tr.Shape.unit()	0.0	1.0
 Method	method.halstead-bugs	tr.Base.describe()	0.0	1.0
 Method	method.halstead-bugs	tr.Fields$1.run()	0.01737779579205337	1.0
 Method	method.halstead-bugs	tr.Fields$1.total()	9.425525573729414E-4	1.0
@@ -1383,6 +1438,16 @@ Method	method.jloc	tr.Shape.size()	0.0	1.0
 Method	method.jloc	tr.Shape.unit()	0.0	1.0
 Method	method.jloc	tr.Tag.level()	0.0	1.0
 Method	method.jloc	tr.Tag.name()	0.0	1.0
+Method	method.laa	tr.Fields$1.run()	1.0	1.0
+Method	method.laa	tr.Fields$1.total()	1.0	1.0
+Method	method.laa	tr.Fields$3.run()	1.0	1.0
+Method	method.laa	tr.Fields$4.run()	1.0	1.0
+Method	method.laa	tr.Fields.use()	3.0	3.0
+Method	method.laa	tr.Locals.Level1.Level2.twice()	1.0	1.0
+Method	method.laa	tr.Locals.Level1.get()	1.0	1.0
+Method	method.laa	tr.Locals.run(int)	3.0	3.0
+Method	method.laa	tr.Pair.first()	1.0	1.0
+Method	method.laa	tr.Point.norm()	2.0	2.0
 Method	method.loc	tr.Base.describe()	2.0	1.0
 Method	method.loc	tr.Base.label()	1.0	1.0
 Method	method.loc	tr.Base.size()	1.0	1.0
@@ -1588,6 +1653,33 @@ Method	method.ncloc	tr.Shape.size()	1.0	1.0
 Method	method.ncloc	tr.Shape.unit()	1.0	1.0
 Method	method.ncloc	tr.Tag.level()	1.0	1.0
 Method	method.ncloc	tr.Tag.name()	1.0	1.0
+Method	method.noav	tr.Base.describe()	0.0	1.0
+Method	method.noav	tr.Fields$1.run()	2.0	1.0
+Method	method.noav	tr.Fields$1.total()	1.0	1.0
+Method	method.noav	tr.Fields$2.run()	0.0	1.0
+Method	method.noav	tr.Fields$3.run()	1.0	1.0
+Method	method.noav	tr.Fields$4.run()	1.0	1.0
+Method	method.noav	tr.Fields.use()	3.0	1.0
+Method	method.noav	tr.Impl.describe()	0.0	1.0
+Method	method.noav	tr.Impl.label()	0.0	1.0
+Method	method.noav	tr.Impl.size()	0.0	1.0
+Method	method.noav	tr.ImplTest.assertEquals(String, String)	0.0	1.0
+Method	method.noav	tr.ImplTest.describes()	0.0	1.0
+Method	method.noav	tr.Locals.Level1.Level2.twice()	1.0	1.0
+Method	method.noav	tr.Locals.Level1.get()	1.0	1.0
+Method	method.noav	tr.Locals.run(int)	8.0	1.0
+Method	method.noav	tr.Op$1.apply(int, int)	2.0	1.0
+Method	method.noav	tr.Op$2.apply(int, int)	4.0	1.0
+Method	method.noav	tr.Op$2.neutral()	0.0	1.0
+Method	method.noav	tr.Op.neutral()	0.0	1.0
+Method	method.noav	tr.Op.of(char)	1.0	1.0
+Method	method.noav	tr.Pair.first()	1.0	1.0
+Method	method.noav	tr.Pair.pick(List<R>, int)	2.0	1.0
+Method	method.noav	tr.Point.Point(int, int)	1.0	1.0
+Method	method.noav	tr.Point.norm()	2.0	1.0
+Method	method.noav	tr.Shape.half()	0.0	1.0
+Method	method.noav	tr.Shape.helper(double)	1.0	1.0
+Method	method.noav	tr.Shape.unit()	0.0	1.0
 Method	method.npath	tr.Base.describe()	1.0	1.0
 Method	method.npath	tr.Fields$1.run()	2.0	1.0
 Method	method.npath	tr.Fields$1.total()	1.0	1.0
