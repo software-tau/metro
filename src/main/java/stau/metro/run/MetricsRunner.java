@@ -7,6 +7,7 @@ import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.progress.ProgressIndicator;
 import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.progress.Task;
+import com.intellij.openapi.module.ModuleManager;
 import com.intellij.openapi.project.DumbService;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.MessageType;
@@ -29,6 +30,8 @@ import stau.metro.profile.MetricInstance;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.scope.ChangedFilesException;
 import stau.metro.scope.ChangedFilesScope;
+import stau.metro.scope.ScopeKey;
+import stau.metro.settings.ProjectRunSettings;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -269,6 +272,10 @@ public class MetricsRunner {
             indicator.checkCanceled();
             indicator.setText(MetroBundle.message("ui.progress.listing-files"));
         }
+        // an acceptance added from now on may be of an element this run does not see
+        run.setStartedAt(System.nanoTime());
+        // the settings TraversedFiles reads as it lists the files, below
+        run.setSettingsSource(settingsSourceOf(project));
         // new for each run: the inputs the computations share live as long as it
         final RunContext context = new SimpleRunContext(project, scope);
         if (!isScopeValid()) {
@@ -290,8 +297,23 @@ public class MetricsRunner {
             indicator.setText(MetroBundle.message("ui.progress.collecting-results"));
             endPasses(passes, run, indicator);
         }
+        // what tells, at the end of the run, elements that exist but no run could measure
+        run.setUnloadedModules(!ModuleManager.getInstance(project).getUnloadedModuleDescriptions().isEmpty());
+        // only a run of the whole project can prune, so only it looks; any other stays unknown, which never prunes
+        if (ScopeKey.isWholeProject(ScopeKey.of(scope))) {
+            run.setUnmeasuredLanguage(SmartReadAction.compute(project, () -> UnmeasuredLanguages.inProject(project)));
+        }
         indicator.setIndeterminate(false);
         indicator.setFraction(1.0);
+    }
+
+    // Where the measurement settings of a run of the project come from, as RunSettings#effective picks them
+    static @NotNull MetricsRun.SettingsSource settingsSourceOf(@NotNull Project project) {
+        if (ProjectRunSettings.isAvailable(project) && ProjectRunSettings.getInstance(project).isReadOnly()) {
+            return MetricsRun.SettingsSource.SHARED_INEXACT;
+        }
+        return ProjectRunSettings.sharedOf(project) == null ? MetricsRun.SettingsSource.IDE
+                : MetricsRun.SettingsSource.SHARED;
     }
 
     // The only traversal of the scope: the files that the run visits, listed once and shared with the inputs through

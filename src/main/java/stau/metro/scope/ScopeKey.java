@@ -56,6 +56,9 @@ public final class ScopeKey {
     /// What the key of a scope that leaves out the test sources ends with.
     private static final @NonNls String WITHOUT_TESTS = ";no-tests";
 
+    // The key of the whole project, with its test sources
+    private static final @NonNls String PROJECT = "project";
+
     // What the key of a scope of the files changed since a reference starts with
     private static final @NonNls String CHANGED = "changed:";
 
@@ -76,11 +79,17 @@ public final class ScopeKey {
         return key != null && key.startsWith(CHANGED);
     }
 
+    /// Whether the key is that of the whole project with its test sources, as the CI command measures it without
+    /// `--scope`: not a module, a directory, the changed files or the project without its test sources.
+    public static boolean isWholeProject(@Nullable String key) {
+        return PROJECT.equals(key);
+    }
+
     @SuppressWarnings("HardCodedStringLiteral")
     private static @Nullable String keyOf(AnalysisScope scope) {
         if (scope instanceof ChangedFilesScope changed) {
             final AnalysisScope within = changed.getWithin();
-            final String inner = within == null ? "project" : keyOf(within);
+            final String inner = within == null ? PROJECT : keyOf(within);
             return inner == null ? null : CHANGED + changed.getReference() + ":" + inner;
         }
         final String key = kindKeyOf(scope);
@@ -91,7 +100,7 @@ public final class ScopeKey {
     private static @Nullable String kindKeyOf(AnalysisScope scope) {
         final Module module = scope.getModule();
         return switch (scope.getScopeType()) {
-            case AnalysisScope.PROJECT -> "project";
+            case AnalysisScope.PROJECT -> PROJECT;
             case AnalysisScope.MODULE -> module == null ? null : "module:" + module.getName();
             case AnalysisScope.MODULES -> "modules:" + String.join(",",
                     scope.getModules().stream().map(Module::getName).sorted().toList());

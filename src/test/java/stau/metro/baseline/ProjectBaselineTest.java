@@ -93,4 +93,80 @@ public class ProjectBaselineTest extends BasePlatformTestCase {
         assertEquals(List.of(new Acceptance(CC, "A.bad()", 25, null)), baseline.getAcceptances().all());
         assertEquals(1, told.get());
     }
+
+    // MTR-185: the acceptances of the elements a run of the whole project no longer finds are removed in one change,
+    // and restoring them gives back those that nothing replaced since
+    public void testRemoveMissingAndRestore() {
+        final Acceptance kept = new Acceptance(CC, "A.m()", 25, null);
+        final Acceptance gone = new Acceptance(CC, "Gone.m()", 30, "old");
+        final Acceptance renamed = new Acceptance(CC, "Renamed.m()", 40, null);
+        baseline.accept(List.of(kept, gone, renamed));
+        final MetricsRun run = wholeRun();
+        told.set(0);
+
+        final List<Acceptance> removed = baseline.removeMissing(run);
+
+        assertEquals(List.of(gone, renamed), removed);
+        assertEquals(List.of(kept), baseline.getAcceptances().all());
+        assertEquals(1, told.get());
+        assertEquals("nothing left to remove", List.of(), baseline.removeMissing(run));
+        assertEquals("nothing changed, nothing told", 1, told.get());
+
+        final Acceptance acceptedAgain = new Acceptance(CC, "Renamed.m()", 45, "new");
+        baseline.accept(List.of(acceptedAgain));
+        baseline.restore(removed);
+        assertEquals(List.of(kept, gone, acceptedAgain), baseline.getAcceptances().all());
+
+        final MetricsRun module = wholeRun();
+        module.setScopeKey("module:app");
+        assertEquals("not a run of the whole project", List.of(), baseline.removeMissing(module));
+        assertEquals(3, baseline.getAcceptances().size());
+    }
+
+    // MTR-185: a run of the whole project that measured A.m() only, as the IDE leaves it, begun now
+    private static MetricsRun wholeRun() {
+        final MetricsRun run = new MetricsRun();
+        run.setScopeKey("project");
+        run.setCalculatedMetrics(List.of(CC));
+        run.setSourceFiles(1);
+        run.setUnmeasuredLanguage(false);
+        run.setStartedAt(System.nanoTime());
+        run.getResults(CC.getLevel()).postValue(CC, "A.m()", 25);
+        return run;
+    }
+
+    // MTR-185: an acceptance added or changed after the run began, here or in the file on disk, may be of an element
+    // created since, so it is never missing for that run; those changed before it began are. A run that does not know
+    // when it began removes only acceptances of the first reading of the file, which a light project, read long before
+    // the test, no longer has
+    public void testAnAcceptanceAddedAfterTheRunBeganIsNeverMissing() throws Exception {
+        baseline.loadState(JDOMUtil.load("""
+                <state formatVersion="1">
+                  <accepted element="Read.m()" metric="method.cc" value="30" />
+                </state>"""));
+        final Acceptance before = new Acceptance(CC, "Before.m()", 30, null);
+        baseline.accept(List.of(before));
+        final MetricsRun run = wholeRun();
+        final Acceptance created = new Acceptance(CC, "New.m()", 22, null);
+        baseline.accept(List.of(created));
+        // accepted again, at another value, after the run began
+        final Acceptance changed = new Acceptance(CC, "Before.m()", 35, null);
+
+        assertEquals(List.of(before, new Acceptance(CC, "Read.m()", 30, null)), baseline.missingIn(run));
+
+        baseline.accept(List.of(changed));
+        // a pull brings an acceptance of another element after the run began
+        baseline.loadState(JDOMUtil.load("""
+                <state formatVersion="1">
+                  <accepted element="Before.m()" metric="method.cc" value="35" />
+                  <accepted element="New.m()" metric="method.cc" value="22" />
+                  <accepted element="Pulled.m()" metric="method.cc" value="9" />
+                  <accepted element="Read.m()" metric="method.cc" value="30" />
+                </state>"""));
+        assertEquals(List.of(new Acceptance(CC, "Read.m()", 30, null)), baseline.missingIn(run));
+
+        final MetricsRun notKnown = wholeRun();
+        notKnown.setStartedAt(null);
+        assertEquals(List.of(), baseline.missingIn(notKnown));
+    }
 }

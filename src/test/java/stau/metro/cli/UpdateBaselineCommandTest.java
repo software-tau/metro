@@ -4,9 +4,11 @@ import com.intellij.openapi.Disposable;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.io.FileUtil;
+import com.intellij.testFramework.ExtensionTestUtil;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 import stau.metro.baseline.ProjectBaseline;
+import stau.metro.core.LanguageSupport;
 import stau.metro.i18n.StauLocale;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.profile.MetricsProfileRepository;
@@ -14,12 +16,14 @@ import stau.metro.run.MetricsRun;
 import stau.metro.run.SnapshotFile;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -238,6 +242,226 @@ public class UpdateBaselineCommandTest extends BasePlatformTestCase {
         assertTrue(Files.readString(file), Files.readString(file).contains("demo.app.Tangled.knot(int, int)"));
     }
 
+    // MTR-185: acceptances of the method and the class that are gone, of a metric the profile does not calculate, and
+    // of an element that is there
+    private static final String WITH_MISSING = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <project version="4">
+              <component name="StauMetroBaseline" formatVersion="1">
+                <accepted element="demo.app.Branchy" metric="class.wmc" value="9" />
+                <accepted element="demo.app.Branchy.grade(int)" metric="method.cc" value="3" reason="Known" />
+                <accepted element="demo.gone.Old" metric="class.wmc" value="40" />
+                <accepted element="demo.gone.Old.run()" metric="method.cc" value="9" reason="Removed since" />
+                <accepted element="demo.gone.Old.run()" metric="method.nbd" value="6" />
+              </component>
+            </project>
+            """;
+
+    // MTR-185: with --prune-baseline, the acceptances of the elements the run of the whole project does not find are
+    // removed, for the metrics it calculated (class.wmc too, though it has no thresholds); without it they stay
+    public void testPruneBaselineRemovesTheAcceptancesOfMissingElements() throws IOException {
+        shareSettings(project);
+        final Path file = project.resolve(FILE);
+        Files.writeString(file, WITH_MISSING);
+
+        final MetricsCommandTest.Result kept = command(project.toString(), "--profile", profile(project),
+                "--update-baseline");
+        assertEquals(kept.toString(), ExitCode.OK, kept.exitCode());
+        assertTrue(Files.readString(file), Files.readString(file).contains("demo.gone.Old"));
+        assertFalse(kept.out(), kept.out().contains("no longer found"));
+
+        final MetricsCommandTest.Result pruned = command(project.toString(), "--profile", profile(project),
+                "--update-baseline", "--prune-baseline");
+
+        assertEquals(pruned.toString(), ExitCode.OK, pruned.exitCode());
+        assertTrue(pruned.out(), pruned.out().contains("Acceptances of elements that the run of the whole project "
+                + "no longer finds, removed: 2"));
+        assertTrue(pruned.out(), pruned.out().contains("acceptances in the file: 3"));
+        // which, by metric and element
+        assertTrue(pruned.out(), pruned.out().contains("removed: 2\n  class.wmc demo.gone.Old\n"
+                + "  method.cc demo.gone.Old.run()\n"));
+        assertFalse(pruned.err(), pruned.err().contains("were not removed"));
+        final String written = Files.readString(file);
+        assertTrue(written, written.contains(
+                "<accepted element=\"demo.app.Branchy\" metric=\"class.wmc\" value=\"9\" />"));
+        assertTrue(written, written.contains("<accepted element=\"demo.app.Branchy.grade(int)\" metric=\"method.cc\" "
+                + "value=\"3\" reason=\"Known\" />"));
+        // a metric the profile does not calculate says nothing about the element
+        assertTrue(written, written.contains("<accepted element=\"demo.gone.Old.run()\" metric=\"method.nbd\" "
+                + "value=\"6\" />"));
+        assertFalse(written, written.contains("metric=\"method.cc\" value=\"9\""));
+        assertFalse(written, written.contains("demo.gone.Old\" metric"));
+    }
+
+    // MTR-185: when nothing is missing the file is left byte for byte as it was
+    public void testPruneBaselineWithNothingMissingLeavesTheFileAsItWas() throws IOException {
+        shareSettings(project);
+        Files.writeString(project.resolve("app/src/demo/app/Tangled.java"), MetricsCommandTest.TANGLED);
+        final MetricsCommandTest.Result first = command(project.toString(), "--profile", profile(project),
+                "--update-baseline");
+        assertEquals(first.toString(), ExitCode.OK, first.exitCode());
+        final Path file = project.resolve(FILE);
+        final byte[] before = Files.readAllBytes(file);
+
+        final MetricsCommandTest.Result pruned = command(project.toString(), "--profile", profile(project),
+                "--update-baseline", "--prune-baseline");
+
+        assertEquals(pruned.toString(), ExitCode.OK, pruned.exitCode());
+        assertTrue(pruned.out(), pruned.out().contains("no longer finds, removed: 0"));
+        assertTrue(Arrays.equals(before, Files.readAllBytes(file)));
+    }
+
+    // MTR-185: a metric that failed leaves the elements of its level unknown, so their acceptances stay; with
+    // --fail-on-incomplete the file is not written at all
+    public void testPruneBaselineKeepsTheLevelOfAFailedMetric() throws IOException {
+        final String failing = MetricsCommandTest.profileWithAFailingMetric(workDir, getTestRootDisposable())
+                .toString();
+        shareSettings(project);
+        final Path file = project.resolve(FILE);
+        Files.writeString(file, ACCEPTANCES);
+        final MetricsCommandTest.Result[] results = new MetricsCommandTest.Result[2];
+        final String[] afterTheStrictRun = new String[1];
+
+        loggedErrors(() -> {
+            results[0] = command(project.toString(), "--profile", failing, "--update-baseline", "--prune-baseline",
+                    "--fail-on-incomplete");
+            try {
+                afterTheStrictRun[0] = Files.readString(file);
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+            results[1] = command(project.toString(), "--profile", failing, "--update-baseline", "--prune-baseline");
+        }, new ArrayList<>());
+
+        assertEquals(results[0].toString(), ExitCode.INCOMPLETE, results[0].exitCode());
+        assertEquals(ACCEPTANCES, afterTheStrictRun[0]);
+        assertEquals(results[1].toString(), ExitCode.OK, results[1].exitCode());
+        assertTrue(results[1].out(), results[1].out().contains("no longer finds, removed: 0"));
+        assertTrue(Files.readString(file), Files.readString(file).contains("demo.gone.Old.run()"));
+    }
+
+    // MTR-185: without measurement settings that the project shares, those of the IDE the command runs in decided what
+    // was measured, which may not be what the acceptances were made with: the baseline is updated, nothing is pruned,
+    // and the standard error says why
+    public void testPruneBaselineNeedsSharedMeasurementSettings() throws IOException {
+        final Path file = project.resolve(FILE);
+        Files.writeString(file, WITH_MISSING);
+
+        final MetricsCommandTest.Result result = command(project.toString(), "--profile", profile(project),
+                "--update-baseline", "--prune-baseline");
+
+        assertEquals(result.toString(), ExitCode.OK, result.exitCode());
+        assertTrue(result.err(), result.err().contains("The acceptances of missing elements were not removed "
+                + "(--prune-baseline): the project does not share its measurement settings in "
+                + ".idea/stau-metro-run.xml"));
+        assertTrue(result.out(), result.out().contains("Baseline updated in"));
+        assertFalse(result.out(), result.out().contains("no longer finds"));
+        assertTrue(Files.readString(file), Files.readString(file).contains("demo.gone.Old"));
+    }
+
+    // MTR-185: shared settings that this version did not read exactly may not be what the run measured
+    public void testPruneBaselineWithSettingsNotReadExactly() throws IOException {
+        Files.writeString(project.resolve(".idea/stau-metro-run.xml"), """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <project version="4">
+                  <component name="StauMetroRun" formatVersion="2">
+                    <option name="includeGeneratedCode" value="false" />
+                    <option name="measureEverything" value="true" />
+                  </component>
+                </project>
+                """);
+        final Path file = project.resolve(FILE);
+        Files.writeString(file, WITH_MISSING);
+
+        final MetricsCommandTest.Result result = command(project.toString(), "--profile", profile(project),
+                "--update-baseline", "--prune-baseline");
+
+        assertEquals(result.toString(), ExitCode.OK, result.exitCode());
+        assertTrue(result.err(), result.err().contains("were not removed (--prune-baseline): this version did not "
+                + "read .idea/stau-metro-run.xml exactly"));
+        assertFalse(result.out(), result.out().contains("no longer finds"));
+        assertTrue(Files.readString(file), Files.readString(file).contains("demo.gone.Old"));
+    }
+
+    // MTR-185: Kotlin files without the Kotlin support, as with the Kotlin plugin disabled, are not measured while
+    // the Java ones are: their elements would look missing, so nothing is pruned
+    public void testPruneBaselineWithFilesOfALanguageItCannotMeasure() throws IOException {
+        shareSettings(project);
+        Files.writeString(project.resolve("app/src/demo/app/Extra.kt"), "package demo.app\n\nclass Extra\n");
+        final Path file = project.resolve(FILE);
+        Files.writeString(file, WITH_MISSING);
+        ExtensionTestUtil.maskExtensions(LanguageSupport.EXTENSION_POINT_NAME, List.of(), getTestRootDisposable());
+
+        final MetricsCommandTest.Result result = command(project.toString(), "--profile", profile(project),
+                "--update-baseline", "--prune-baseline");
+
+        assertEquals(result.toString(), ExitCode.OK, result.exitCode());
+        assertTrue(result.err(), result.err().contains("were not removed (--prune-baseline): the project has files "
+                + "of a language this run could not measure"));
+        assertTrue(Files.readString(file), Files.readString(file).contains("demo.gone.Old"));
+    }
+
+    // MTR-185: at most 50 removed acceptances are listed, the rest counted
+    public void testTheRemovedAcceptancesAreListedUpTo50() throws IOException {
+        shareSettings(project);
+        final StringBuilder accepted = new StringBuilder();
+        for (int i = 0; i < 52; i++) {
+            accepted.append(String.format(Locale.ROOT,
+                    "    <accepted element=\"demo.gone.Old.m%02d()\" metric=\"method.cc\" value=\"9\" />\n", i));
+        }
+        Files.writeString(project.resolve(FILE), """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <project version="4">
+                  <component name="StauMetroBaseline" formatVersion="1">
+                """ + accepted + """
+                  </component>
+                </project>
+                """);
+
+        final MetricsCommandTest.Result result = command(project.toString(), "--profile", profile(project),
+                "--update-baseline", "--prune-baseline");
+
+        assertEquals(result.toString(), ExitCode.OK, result.exitCode());
+        assertTrue(result.out(), result.out().contains("removed: 52\n  method.cc demo.gone.Old.m00()\n"));
+        assertTrue(result.out(), result.out().contains("  method.cc demo.gone.Old.m49()\n  … and 2 more\n"));
+        assertFalse(result.out(), result.out().contains("m50()"));
+    }
+
+    // MTR-185: only with --update-baseline, and over the whole project: usage errors, before the project opens, that
+    // leave the file alone
+    public void testPruneBaselineNeedsAnUpdateOfTheWholeProject() throws IOException {
+        final Path file = project.resolve(FILE);
+        Files.writeString(file, ACCEPTANCES);
+
+        final MetricsCommandTest.Result alone = command(project.toString(), "--prune-baseline");
+        assertEquals(alone.toString(), ExitCode.ERROR, alone.exitCode());
+        assertTrue(alone.err(), alone.err().contains("it needs --update-baseline"));
+
+        final MetricsCommandTest.Result module = command(project.toString(), "--update-baseline",
+                "--prune-baseline", "--scope", "module:core");
+        assertEquals(module.toString(), ExitCode.ERROR, module.exitCode());
+        assertTrue(module.err(), module.err().contains("--scope module:core"));
+        assertFalse(module.err(), module.err().contains("Opening the project"));
+
+        final MetricsCommandTest.Result changed = command(project.toString(), "--update-baseline",
+                "--prune-baseline", "--changed-since", "HEAD");
+        assertEquals(changed.toString(), ExitCode.ERROR, changed.exitCode());
+        assertEquals(ACCEPTANCES, Files.readString(file));
+    }
+
+    // MTR-185: the usage of the option, in both languages
+    public void testTheUsageOfPruneBaseline() {
+        for (final var expected : Map.of(Locale.ENGLISH, "--prune-baseline",
+                StauLocale.SPANISH, "--prune-baseline").entrySet()) {
+            final String usage = StauLocale.withOverride(expected.getKey(), HeadlessRun::usage);
+            assertTrue(usage, usage.contains(expected.getValue()));
+        }
+        final String english = StauLocale.withOverride(Locale.ENGLISH, HeadlessRun::usage);
+        final String spanish = StauLocale.withOverride(StauLocale.SPANISH, HeadlessRun::usage);
+        assertTrue(english, english.contains("of the whole project"));
+        assertTrue(spanish, spanish.contains("del proyecto completo"));
+    }
+
     // Create Baseline from This Run in the IDE, with the run the command measured: the copy is opened as a project of
     // its own, its acceptances are taken from the run, and the platform saves them
     private void createBaselineInTheIde(Path directory, Path run, String profileFile) {
@@ -253,6 +477,21 @@ public class UpdateBaselineCommandTest extends BasePlatformTestCase {
         } finally {
             Disposer.dispose(lifetime);
         }
+    }
+
+    // MTR-185: the project shares its measurement settings, all off, as the IDE writes them
+    private static void shareSettings(Path copy) throws IOException {
+        Files.writeString(copy.resolve(".idea/stau-metro-run.xml"), """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <project version="4">
+                  <component name="StauMetroRun" formatVersion="1">
+                    <option name="includeGeneratedCode" value="false" />
+                    <option name="measureGradleScripts" value="false" />
+                    <option name="measureKotlinScripts" value="false" />
+                    <option name="measureOtherKotlinPlatforms" value="false" />
+                  </component>
+                </project>
+                """);
     }
 
     private static Path copyOfTheSample(Path parent) throws IOException {

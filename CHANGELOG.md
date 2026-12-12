@@ -4,6 +4,8 @@
 
 ### Added
 
+- **Remove Acceptances of Missing Elements**, and `--prune-baseline` with `--update-baseline`, take out of
+  `.idea/stau-metro-baseline.xml` the acceptances of elements that a run of the whole project no longer finds.
 - The CI command `stau-metro` waits at most 30 minutes for the project to open, import its build and index, and then
   ends with exit code 3 and says what it was waiting for, instead of holding the job until the CI service times it out.
   `--timeout <minutes>` gives another limit.

@@ -93,6 +93,7 @@ public final class MetricsView {
         group.add(compareWithPreviousAction);
         group.add(new RemoveDiffAction(this));
         group.add(new CreateBaselineAction(this, project));
+        group.add(new RemoveMissingAcceptancesAction(this, project));
         group.addSeparator();
         group.add(exportAction);
         group.add(new EditThresholdsAction(this));

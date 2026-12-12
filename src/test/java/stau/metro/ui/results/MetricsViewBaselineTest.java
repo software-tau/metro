@@ -4,7 +4,10 @@ import com.intellij.analysis.AnalysisScope;
 import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.actionSystem.DefaultActionGroup;
+import com.intellij.openapi.project.DumbService;
+import com.intellij.openapi.ui.Messages;
 import com.intellij.openapi.ui.TestDialogManager;
+import com.intellij.testFramework.DumbModeTestUtils;
 import com.intellij.testFramework.TestActionEvent;
 import org.jdom.Element;
 import stau.metro.baseline.Acceptance;
@@ -264,6 +267,178 @@ public class MetricsViewBaselineTest extends MetricsViewTestCase {
             assertTrue(ProjectBaseline.getInstance(getProject()).getAcceptances().isEmpty());
             assertEquals(List.of("A.bad()"), hotSpots(view));
         });
+    }
+
+    // MTR-185: a run of the whole project, as the IDE leaves it: it knows its scope, the metrics it calculated and the
+    // files it measured
+    private MetricsRun wholeRun(Map<String, Double> values, AnalysisScope scope) {
+        final MetricsRun run = run(values);
+        run.setScope(scope);
+        run.setCalculatedMetrics(List.of(cyclomatic));
+        run.setSourceFiles(1);
+        run.setUnmeasuredLanguage(false);
+        run.setStartedAt(System.nanoTime());
+        return run;
+    }
+
+    // MTR-185: Remove Acceptances of Missing Elements asks first, with how many, and removes only the acceptances of
+    // the elements the run of the whole project does not find; Cancel removes nothing
+    public void testRemoveAcceptancesOfMissingElements() {
+        english(() -> {
+            final Acceptance kept = new Acceptance(cyclomatic, "A.bad()", 25, null);
+            final Acceptance gone = new Acceptance(cyclomatic, "Gone.m()", 30, "old");
+            final Acceptance renamed = new Acceptance(cyclomatic, "Renamed.m()", 31, null);
+            ProjectBaseline.getInstance(getProject()).accept(List.of(kept, gone, renamed));
+            final MetricsView view = show(wholeRun(Map.of("A.bad()", 25.0, "A.ok()", 1.0),
+                    new AnalysisScope(getProject())), false);
+            final RemoveMissingAcceptancesAction action = new RemoveMissingAcceptancesAction(view, getProject());
+            assertEquals("Remove Acceptances of Missing Elements", action.getTemplatePresentation().getText());
+            final List<String> asked = new ArrayList<>();
+
+            TestDialogManager.setTestDialog(message -> {
+                asked.add(message);
+                return Messages.CANCEL;
+            }, getTestRootDisposable());
+            perform(action);
+            assertEquals(3, ProjectBaseline.getInstance(getProject()).getAcceptances().size());
+
+            TestDialogManager.setTestDialog(message -> {
+                asked.add(message);
+                return Messages.OK;
+            }, getTestRootDisposable());
+            perform(action);
+            assertEquals(List.of(kept), ProjectBaseline.getInstance(getProject()).getAcceptances().all());
+            assertEquals(2, asked.size());
+            assertTrue(asked.get(0), asked.get(0).contains("Remove 2 acceptances"));
+            // which, by metric and element, and which settings decided what the run measured
+            assertTrue(asked.get(0), asked.get(0).contains("\nmethod.cc Gone.m()\nmethod.cc Renamed.m()\n"));
+            assertTrue(asked.get(0), asked.get(0).contains("The project does not share its measurement settings"));
+
+            // nothing left to remove: nothing asked
+            perform(action);
+            assertEquals(2, asked.size());
+            assertEquals(List.of(kept), ProjectBaseline.getInstance(getProject()).getAcceptances().all());
+
+            // Undo of the balloon gives them back
+            action.restore(List.of(gone, renamed));
+            assertEquals(List.of(kept, gone, renamed),
+                    ProjectBaseline.getInstance(getProject()).getAcceptances().all());
+        });
+    }
+
+    // MTR-185: a tab that keeps an older run of the whole project does not take as missing an acceptance added after
+    // that run began, as one of a class created since and accepted from a newer run: only the older ones are listed
+    // and removed
+    public void testAnAcceptanceAddedAfterTheRunIsNeverMissing() {
+        english(() -> {
+            final Acceptance gone = new Acceptance(cyclomatic, "Gone.m()", 30, null);
+            ProjectBaseline.getInstance(getProject()).accept(List.of(gone));
+            final MetricsView stale = show(wholeRun(Map.of("A.bad()", 25.0), new AnalysisScope(getProject())), false);
+            final Acceptance created = new Acceptance(cyclomatic, "New.m()", 22, null);
+            // a newer run, in another tab, measured New and accepted its hot spot
+            ProjectBaseline.getInstance(getProject()).accept(List.of(created));
+            final List<String> asked = new ArrayList<>();
+            TestDialogManager.setTestDialog(message -> {
+                asked.add(message);
+                return Messages.OK;
+            }, getTestRootDisposable());
+
+            perform(new RemoveMissingAcceptancesAction(stale, getProject()));
+
+            assertEquals(1, asked.size());
+            assertTrue(asked.get(0), asked.get(0).contains("Remove 1 acceptance "));
+            assertTrue(asked.get(0), asked.get(0).contains("method.cc Gone.m()"));
+            assertFalse(asked.get(0), asked.get(0).contains("New.m()"));
+            assertEquals(List.of(created), ProjectBaseline.getInstance(getProject()).getAcceptances().all());
+        });
+    }
+
+    // MTR-185: the question lists the first 10 acceptances and counts the rest; with settings the project shares, it
+    // says that those decided what was measured
+    public void testTheQuestionListsTheFirstTenWithSharedSettings() {
+        english(() -> {
+            final List<Acceptance> gone = new ArrayList<>();
+            for (int i = 0; i < 12; i++) {
+                gone.add(new Acceptance(cyclomatic, String.format(java.util.Locale.ROOT, "Gone.m%02d()", i), 30, null));
+            }
+            ProjectBaseline.getInstance(getProject()).accept(gone);
+            final MetricsRun run = wholeRun(Map.of("A.bad()", 25.0), new AnalysisScope(getProject()));
+            run.setSettingsSource(MetricsRun.SettingsSource.SHARED);
+            final MetricsView view = show(run, false);
+            final List<String> asked = new ArrayList<>();
+            TestDialogManager.setTestDialog(message -> {
+                asked.add(message);
+                return Messages.CANCEL;
+            }, getTestRootDisposable());
+
+            perform(new RemoveMissingAcceptancesAction(view, getProject()));
+
+            assertEquals(1, asked.size());
+            final String question = asked.get(0);
+            assertTrue(question, question.contains("Remove 12 acceptances"));
+            assertTrue(question, question.contains("method.cc Gone.m09()\n\u2026 and 2 more"));
+            assertFalse(question, question.contains("Gone.m10()"));
+            assertTrue(question, question.contains("The measurement settings that the project shares"));
+            assertFalse(question, question.contains("does not share"));
+        });
+    }
+
+    // MTR-185: a run of the whole project that could not measure every element that exists, as it recorded when it
+    // ended, disables the action, and its description says why
+    public void testRemoveAcceptancesOfMissingElementsIsDisabledForARunThatCouldNotMeasureEverything() {
+        english(() -> {
+            final MetricsRun kotlinOff = wholeRun(Map.of("A.bad()", 25.0), new AnalysisScope(getProject()));
+            kotlinOff.setUnmeasuredLanguage(true);
+            final MetricsRun unloaded = wholeRun(Map.of("A.bad()", 25.0), new AnalysisScope(getProject()));
+            unloaded.setUnloadedModules(true);
+            final MetricsRun inexact = wholeRun(Map.of("A.bad()", 25.0), new AnalysisScope(getProject()));
+            inexact.setSettingsSource(MetricsRun.SettingsSource.SHARED_INEXACT);
+            for (var expected : Map.of(kotlinOff, "Kotlin plugin disabled", unloaded, "unloaded modules",
+                    inexact, "did not read .idea/stau-metro-run.xml exactly").entrySet()) {
+                final RemoveMissingAcceptancesAction action =
+                        new RemoveMissingAcceptancesAction(show(expected.getKey(), false), getProject());
+                final AnActionEvent event = TestActionEvent.createTestEvent(action);
+                action.update(event);
+                assertFalse(event.getPresentation().isEnabled());
+                assertTrue(event.getPresentation().getDescription(),
+                        event.getPresentation().getDescription().contains(expected.getValue()));
+            }
+        });
+    }
+
+    // MTR-185: a run of part of the project does not measure elements that still exist, and a run without what it
+    // calculated (a snapshot, a run from the history) cannot tell: the action is disabled for them
+    public void testRemoveAcceptancesOfMissingElementsNeedsARunOfTheWholeProject() {
+        final AnalysisScope withoutTests = new AnalysisScope(getProject());
+        withoutTests.setIncludeTestSource(false);
+        for (AnalysisScope scope : List.of(new AnalysisScope(getModule()), withoutTests)) {
+            final MetricsView view = show(wholeRun(Map.of("A.bad()", 25.0), scope), false);
+            assertFalse(scope.getDisplayName(), isEnabled(new RemoveMissingAcceptancesAction(view, getProject())));
+        }
+        final MetricsView snapshot = show(run(Map.of("A.bad()", 25.0)), false);
+        assertFalse(isEnabled(new RemoveMissingAcceptancesAction(snapshot, getProject())));
+    }
+
+    // MTR-185: it reads the run and the acceptances only, not the code, so it works the same while indexing
+    public void testRemoveAcceptancesOfMissingElementsWhileIndexing() {
+        ProjectBaseline.getInstance(getProject()).accept(List.of(new Acceptance(cyclomatic, "A.bad()", 25, null),
+                new Acceptance(cyclomatic, "Gone.m()", 30, null)));
+        final MetricsView view = show(wholeRun(Map.of("A.bad()", 25.0), new AnalysisScope(getProject())), false);
+        TestDialogManager.setTestDialog(message -> Messages.OK, getTestRootDisposable());
+        final RemoveMissingAcceptancesAction action = new RemoveMissingAcceptancesAction(view, getProject());
+        final DumbModeTestUtils.EternalTaskShutdownToken token =
+                DumbModeTestUtils.startEternalDumbModeTask(getProject());
+        try {
+            assertTrue(DumbService.isDumb(getProject()));
+            assertTrue(action.isDumbAware());
+            assertTrue(isEnabled(action));
+            action.actionPerformed(TestActionEvent.createTestEvent(action));
+        } finally {
+            DumbModeTestUtils.endEternalDumbModeTaskAndWaitForSmartMode(getProject(), token);
+        }
+        ResultsUpdates.waitForShown();
+        assertEquals(List.of(new Acceptance(cyclomatic, "A.bad()", 25, null)),
+                ProjectBaseline.getInstance(getProject()).getAcceptances().all());
     }
 
     private static int columnOf(MetricTableModel model, Metric metric) {

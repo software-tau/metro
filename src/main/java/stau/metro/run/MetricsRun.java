@@ -51,6 +51,15 @@ public class MetricsRun implements ResultSink {
     private @Nullable Set<Metric> calculatedMetrics = null;
     // the source files the traversal measured; -1 when unknown (snapshot, hand-built run)
     private int sourceFiles = -1;
+    // whether the project had files of a language the run could not measure (Kotlin without its plugin); null when not
+    // looked for (a run of part of the project, a snapshot, a hand-built run)
+    private @Nullable Boolean unmeasuredLanguage = null;
+    // when the run began, by System.nanoTime(); null when unknown (snapshot, hand-built run)
+    private @Nullable Long startedAt = null;
+    // whether the project had unloaded modules when the run ended
+    private boolean unloadedModules = false;
+    // where the measurement settings of the run came from; null when unknown (snapshot, hand-built run)
+    private @Nullable SettingsSource settingsSource = null;
     // the metrics that failed on some file, whose values may be partial
     private Set<Metric> partialMetrics = Set.of();
     // the metrics that failed in a step of the whole run (prepare, begin or end), which have no values
@@ -216,6 +225,61 @@ public class MetricsRun implements ResultSink {
 
     public void setSourceFiles(int count) {
         sourceFiles = count;
+    }
+
+    /// Whether the project had files of a language that the plugin measures through an optional language support, but
+    /// that no support of this run could measure: Kotlin files with the Kotlin plugin disabled, say. Their elements are
+    /// not in the run though they exist. Only a run of the whole project looks for them; `true` when it is not known
+    /// (a run of part of the project, a snapshot, a run built by hand), so that the run is never taken to have measured
+    /// every element. Kept in memory only: a snapshot file does not store it.
+    public boolean hasUnmeasuredLanguage() {
+        return !Boolean.FALSE.equals(unmeasuredLanguage);
+    }
+
+    public void setUnmeasuredLanguage(boolean unmeasuredLanguage) {
+        this.unmeasuredLanguage = unmeasuredLanguage;
+    }
+
+    /// When the run began, by [System#nanoTime]: an acceptance added or changed after then may be of an element the run
+    /// did not see, as one created since, and is never taken as missing. `null` when it is not known (a snapshot, a
+    /// run built by hand). Kept in memory only, and comparable only within the process that measured.
+    public @Nullable Long getStartedAt() {
+        return startedAt;
+    }
+
+    public void setStartedAt(@Nullable Long startedAt) {
+        this.startedAt = startedAt;
+    }
+
+    /// Whether the project had unloaded modules when the run ended: no run measures their elements. `false` when it is
+    /// not known (a snapshot, a run built by hand). Kept in memory only: a snapshot file does not store it.
+    public boolean hasUnloadedModules() {
+        return unloadedModules;
+    }
+
+    public void setUnloadedModules(boolean unloadedModules) {
+        this.unloadedModules = unloadedModules;
+    }
+
+    /// Where the measurement settings of the run (generated code, scripts...) came from, when it began; `null` when it
+    /// is not known (a snapshot, a run built by hand). Kept in memory only: a snapshot file does not store it.
+    public @Nullable SettingsSource getSettingsSource() {
+        return settingsSource;
+    }
+
+    public void setSettingsSource(@Nullable SettingsSource settingsSource) {
+        this.settingsSource = settingsSource;
+    }
+
+    /// Where the measurement settings of a run came from ([stau.metro.settings.RunSettings#effective]).
+    public enum SettingsSource {
+        /// The project shares them in `.idea/stau-metro-run.xml`, and this version read the file exactly.
+        SHARED,
+        /// The project shares them in a file this version did not read exactly (a newer format, an unknown option):
+        /// the run may not measure what the file says.
+        SHARED_INEXACT,
+        /// The project shares none: those of this IDE.
+        IDE
     }
 
     /// The metrics that failed on some file of this run: their values were posted without that file. A metric that
@@ -458,6 +522,10 @@ public class MetricsRun implements ResultSink {
         out.profileName = profileName;
         out.timestamp = timestamp;
         out.sourceFiles = sourceFiles;
+        out.unmeasuredLanguage = unmeasuredLanguage;
+        out.startedAt = startedAt;
+        out.unloadedModules = unloadedModules;
+        out.settingsSource = settingsSource;
         return out;
     }
 

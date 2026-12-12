@@ -41,6 +41,7 @@ public class CommandOptionsTest extends TestCase {
         assertFalse(options.failOnWarnings());
         assertFalse(options.failOnIncomplete());
         assertFalse(options.updateBaseline());
+        assertFalse(options.pruneBaseline());
         assertEquals(CommandOptions.DEFAULT_TIMEOUT_MINUTES, options.timeoutMinutes());
         assertNull(options.linkBase());
         assertFalse(options.help());
@@ -164,6 +165,22 @@ public class CommandOptionsTest extends TestCase {
         // named last in the message, after --update-baseline
         assertUsageError("--baseline.", "p", "--update-baseline", "--baseline", "a.met");
         assertUsageError("--changed-since", "--changed-since=origin/main", "p", "--update-baseline");
+    }
+
+    // MTR-185: a flag that goes with --update-baseline, over the whole project: a module, a directory or the changed
+    // files do not measure elements that still exist. --scope project is the whole project
+    public void testPruneBaseline() {
+        assertTrue(parse("p", "--update-baseline", "--prune-baseline").pruneBaseline());
+        assertTrue(parse("--prune-baseline", "p", "--scope", "project", "--update-baseline").pruneBaseline());
+        assertFalse(parse("p", "--update-baseline").pruneBaseline());
+
+        assertUsageError("--prune-baseline", "p", "--update-baseline", "--prune-baseline=true");
+        assertUsageError("it needs --update-baseline", "p", "--prune-baseline");
+        assertUsageError("it needs --update-baseline", "p", "--prune-baseline", "--changed-since", "main");
+        assertUsageError("--scope module:app", "p", "--update-baseline", "--prune-baseline", "--scope", "module:app");
+        assertUsageError("--scope directory:src", "p", "--prune-baseline", "--update-baseline",
+                "--scope=directory:src");
+        assertUsageError("--changed-since", "p", "--update-baseline", "--prune-baseline", "--changed-since", "main");
     }
 
     public void testScopes() {

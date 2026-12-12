@@ -60,9 +60,18 @@ The user help, in English and Spanish, is at [metro.stau.me](https://metro.stau.
   (see [Use in CI](#use-in-ci)). An acceptance names the element by the key of its row, so a renamed or moved element,
   or one whose signature changes, no longer matches it and shows up again. A new baseline replaces the acceptances of
   the elements its run measured, accepting their values again and removing those now within the thresholds, and keeps
-  the others: the entry of an element that no longer exists stays in the file until you delete it by hand, and so do
-  those of a metric without thresholds in the profile of the run, which a baseline skips: turning the thresholds of a
-  metric off does not clean its acceptances, and they hide its values again if the thresholds come back.
+  the others: the entry of an element that no longer exists stays in the file, and so do those of a metric without
+  thresholds in the profile of the run, which a baseline skips: turning the thresholds of a metric off does not clean
+  its acceptances, and they hide its values again if the thresholds come back. **Remove Acceptances of Missing
+  Elements**, in the toolbar of the results of a run of the whole project, removes the entries of the elements that the
+  run no longer finds (renamed, moved or deleted), for the metrics it calculated (never one accepted after the run
+  began, which may be of an element created since), after listing the first of them and how many; the balloon that
+  follows has an **Undo** link. It is disabled, and its description says why, for a run of changed files, a module, a
+  directory or any other part of the project, which does not measure elements that still exist, and for a run that had
+  unloaded modules, Kotlin files it could not measure (the Kotlin plugin disabled) or a `.idea/stau-metro-run.xml` this
+  version did not read exactly; it keeps the entries of a level where a metric failed or is partial. An element that the
+  measurement settings of the run leave out (generated code, scripts) counts as missing: when the project does not share
+  its settings, the question says that those of the IDE decided.
 - Metrics in the editor, without a run: hints above each method and class with its cyclomatic and cognitive
   complexity or its weighted method complexity (others can be switched on, or all off, in
   **Settings | Editor | Inlay Hints | Other**), and the inspection *Stau Metro: threshold exceeded*, which reports the
@@ -158,6 +167,7 @@ It needs:
 | `--fail-on-warnings`    | Values beyond a warning threshold fail too, not only those beyond an error threshold                    | off                  |
 | `--fail-on-incomplete`  | A metric that failed or is partial in the run fails it too, with exit code 4                            | off                  |
 | `--update-baseline`     | Accepts every value of the run beyond a threshold in `.idea/stau-metro-baseline.xml`, as **Create Baseline from This Run** does in the IDE, instead of judging the values; not with `--baseline` or `--changed-since`; see [Writing the accepted hot spots](#writing-the-accepted-hot-spots) | off |
+| `--prune-baseline`      | With `--update-baseline`, also removes the acceptances of the elements that the run of the whole project no longer finds, as **Remove Acceptances of Missing Elements** does in the IDE, when the project shares its measurement settings; not with a `--scope` other than `project`, nor with `--changed-since`; see [Writing the accepted hot spots](#writing-the-accepted-hot-spots) | off |
 | `--link-base <url>`     | Where the files of the [summary in Markdown](#a-summary-for-the-job-and-the-pull-request) link to: the address up to the commit (`https://github.com/org/repo/blob/<sha>`), or `none` for plain text; no `?` or `#` | from `GITHUB_SERVER_URL`, `GITHUB_REPOSITORY` and `GITHUB_SHA` when all three are set, else none |
 | `--timeout <minutes>`   | How long to wait at most for the project to open, import and index; then exit code 3                    | `30`                 |
 | `-h`, `--help`          | Prints the usage                                                                                         |                      |
@@ -334,17 +344,17 @@ idea.sh stau-metro <project> --profile "CI gate" --update-baseline
 It does what **Create Baseline from This Run** does in the IDE, and leaves the same file for the same run: every value
 beyond a threshold of the profile is accepted at its value, keeping the reason of an acceptance it had; the acceptances
 of the elements the run measured that are now within the thresholds are removed; and those of the elements and metrics
-the run did not measure stay, an element that no longer exists among them. So do the acceptances of a metric that has
-no thresholds in the profile: a baseline does not look at it, so turning its thresholds off and running
-`--update-baseline` does not clean them, and they hide its values again if the thresholds come back; delete them by
-hand. The thresholds are not judged then, since every value beyond them was just accepted: the command ends with 0
-once the file is written, and with 3 if it cannot be, which it checks before opening the project (the file and
-`.idea` must be writable; in a project stored in an `.ipr` file, that file). If the file cannot be written after all,
-the project keeps the acceptances it had, also when it is closed. A 3 can also come from an `--output` that could not
-be written while the file was: the standard output says which were written. It says too how many values were
-accepted, how many acceptances the file holds and where it is. The outputs given with `--output` are written after
-the update, so they follow the new acceptances, as an export of the IDE right after the baseline would; the summary
-in Markdown says that the file was updated.
+the run did not measure stay, an element that no longer exists among them (see `--prune-baseline` below). So do the
+acceptances of a metric that has no thresholds in the profile: a baseline does not look at it, so turning its thresholds
+off and running `--update-baseline` does not clean them, and they hide its values again if the thresholds come back;
+delete them by hand. The thresholds are not judged then, since every value beyond them was just accepted: the command
+ends with 0 once the file is written, and with 3 if it cannot be, which it checks before opening the project (the file
+and `.idea` must be writable; in a project stored in an `.ipr` file, that file). If the file cannot be written after
+all, the project keeps the acceptances it had, also when it is closed. A 3 can also come from an `--output` that could
+not be written while the file was: the standard output says which were written. It says too how many values were
+accepted, how many acceptances the file holds and where it is. The outputs given with `--output` are written after the
+update, so they follow the new acceptances, as an export of the IDE right after the baseline would; the summary in
+Markdown says that the file was updated.
 
 It cannot be combined with `--baseline`, which compares with a snapshot instead, nor with `--changed-since`, whose
 values of packages, modules and the project cover only the changed files and would be accepted as theirs: both are
@@ -358,6 +368,24 @@ The values of the packages, the modules and the project are those of the scope o
 `--scope module:app`, the value of the project that the run gives covers only that module, and is accepted as the
 value of the project. Run `--update-baseline` with the same scope as the CI job that checks it, and do not write the
 file from runs of different scopes.
+
+`--prune-baseline`, with `--update-baseline`, also removes the acceptances of the elements that the run no longer finds
+(renamed, moved or deleted), as **Remove Acceptances of Missing Elements** does in the IDE, in the same write of the
+file: an acceptance goes when the run calculated its metric and no metric of its level measured the element. Those of a
+metric the profile does not calculate stay, and so do all those of a level where a metric failed or is partial, or that
+measured no element; when none goes, the file is left as it was. The standard output says how many were removed and
+lists them by metric and element, up to 50. Only a run of the whole project can tell an element that is gone from one it
+did not measure, so `--prune-baseline` without `--update-baseline`, or with a `--scope` other than `project`, is a usage
+error, with exit code 3 (and `--changed-since` is already one with `--update-baseline`).
+
+The command prunes only when what the run measured is what the acceptances were made with. It updates the baseline
+without pruning, and says why on the standard error, when the project does not share its measurement settings in
+`.idea/stau-metro-run.xml` (those of the IDE would decide whether generated code or scripts are measured), when this
+version did not read that file exactly, when the project has unloaded modules, when it has Kotlin files the run could
+not measure (an IDE without the Kotlin plugin), or when the run measured no Java or Kotlin file. It cannot tell a module
+that the build import left out from one that was deleted, though: if the Gradle or Maven import of the CI job is
+partial, the elements of the modules it misses look missing. Review the diff of `.idea/stau-metro-baseline.xml` before
+committing it, as any change of what the gate lets through.
 
 Run it on your machine (with the IDE closed, or another configuration directory) or in a job started by hand, commit
 the file and review its diff in a pull request, as any change of what the gate lets through. Do not run it on every

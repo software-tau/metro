@@ -28,6 +28,9 @@ import java.util.regex.Pattern;
 /// @param updateBaseline   whether the values of the run beyond a threshold are accepted in
 ///                         `.idea/stau-metro-baseline.xml` instead of judged ([BaselineUpdate]); never with a
 ///                         `baseline` or a `changedSince`
+/// @param pruneBaseline    whether, with `updateBaseline`, the acceptances of the elements that the run no longer finds
+///                         are removed too ([BaselineUpdate]); only with `updateBaseline` and the whole project as
+///                         the scope
 /// @param timeoutMinutes   how long the command waits at most for the project to open, import and index, in minutes
 /// @param linkBase         the address up to the commit that the file and line of the Markdown summary link to
 ///                         (`https://github.com/org/repo/blob/<sha>`), without a final `/`: what `--link-base` gives
@@ -39,8 +42,8 @@ import java.util.regex.Pattern;
 public record CommandOptions(@NotNull String project, @NotNull String profile, @NotNull Scope scope,
                              @Nullable String changedSince, @NotNull List<Output> outputs, @Nullable String baseline,
                              boolean failOnWarnings, boolean failOnIncomplete, boolean updateBaseline,
-                             int timeoutMinutes, @Nullable String linkBase, boolean linkBaseGiven,
-                             boolean help) {
+                             boolean pruneBaseline, int timeoutMinutes, @Nullable String linkBase,
+                             boolean linkBaseGiven, boolean help) {
 
     /// The id of the command, as registered in `plugin.xml` and given to the IDE launcher.
     public static final @NonNls String COMMAND = "stau-metro";
@@ -68,6 +71,8 @@ public record CommandOptions(@NotNull String project, @NotNull String profile, @
     private static final String FAIL_ON_INCOMPLETE = "--fail-on-incomplete";
     @NonNls
     private static final String UPDATE_BASELINE = "--update-baseline";
+    @NonNls
+    private static final String PRUNE_BASELINE = "--prune-baseline";
     @NonNls
     private static final String TIMEOUT = "--timeout";
     @NonNls
@@ -136,13 +141,14 @@ public record CommandOptions(@NotNull String project, @NotNull String profile, @
     ///
     /// @throws UsageException if an option is unknown, lacks its value or is repeated, a value is not valid, the format
     ///                        of an output cannot be told, there is no project directory or more than one,
-    ///                        `--link-base` is not `none` or a web address, or `--update-baseline` comes with
-    ///                        `--baseline` or `--changed-since`
+    ///                        `--link-base` is not `none` or a web address, `--update-baseline` comes with
+    ///                        `--baseline` or `--changed-since`, or `--prune-baseline` comes without
+    ///                        `--update-baseline` or with a scope other than the project
     public static @NotNull CommandOptions parse(@NotNull List<String> args,
                                                 @NotNull UnaryOperator<String> environment) {
         if (args.contains("-h") || args.contains("--help")) {
             return new CommandOptions("", DEFAULT_PROFILE, Scope.PROJECT, null, List.of(), null, false, false,
-                    false, DEFAULT_TIMEOUT_MINUTES, null, false, true);
+                    false, false, DEFAULT_TIMEOUT_MINUTES, null, false, true);
         }
         String project = null;
         String profile = null;
@@ -155,6 +161,7 @@ public record CommandOptions(@NotNull String project, @NotNull String profile, @
         boolean failOnWarnings = false;
         boolean failOnIncomplete = false;
         boolean updateBaseline = false;
+        boolean pruneBaseline = false;
         final List<String> outputFiles = new ArrayList<>();
         for (int i = 0; i < args.size(); i++) {
             final String arg = args.get(i);
@@ -167,13 +174,15 @@ public record CommandOptions(@NotNull String project, @NotNull String profile, @
             }
             final int equals = arg.indexOf('=');
             final String name = equals < 0 ? arg : arg.substring(0, equals);
-            if (name.equals(FAIL_ON_WARNINGS) || name.equals(FAIL_ON_INCOMPLETE) || name.equals(UPDATE_BASELINE)) {
+            if (name.equals(FAIL_ON_WARNINGS) || name.equals(FAIL_ON_INCOMPLETE) || name.equals(UPDATE_BASELINE)
+                    || name.equals(PRUNE_BASELINE)) {
                 if (equals >= 0) {
                     throw new UsageException(MetroBundle.message("cli.error.no-value-taken", name));
                 }
                 switch (name) {
                     case FAIL_ON_WARNINGS -> failOnWarnings = true;
                     case FAIL_ON_INCOMPLETE -> failOnIncomplete = true;
+                    case PRUNE_BASELINE -> pruneBaseline = true;
                     default -> updateBaseline = true;
                 }
                 continue;
@@ -218,9 +227,19 @@ public record CommandOptions(@NotNull String project, @NotNull String profile, @
             throw new UsageException(MetroBundle.message("cli.error.update-baseline.with-changed-since",
                     UPDATE_BASELINE, CHANGED_SINCE));
         }
-        return new CommandOptions(project, profile == null ? DEFAULT_PROFILE : profile,
-                scope == null ? Scope.PROJECT : Scope.parse(scope), changedSince, outputs(outputFiles, format),
-                baseline, failOnWarnings, failOnIncomplete, updateBaseline,
+        final Scope parsedScope = scope == null ? Scope.PROJECT : Scope.parse(scope);
+        // Only a run of the whole project tells an element that is gone from one it did not measure; --changed-since
+        // needs --update-baseline, which already refuses it
+        if (pruneBaseline && !updateBaseline) {
+            throw new UsageException(MetroBundle.message("cli.error.prune-baseline.without-update", PRUNE_BASELINE,
+                    UPDATE_BASELINE));
+        }
+        if (pruneBaseline && parsedScope.kind() != Scope.Kind.PROJECT) {
+            throw new UsageException(MetroBundle.message("cli.error.prune-baseline.with-scope", PRUNE_BASELINE,
+                    SCOPE + ' ' + parsedScope.argument()));
+        }
+        return new CommandOptions(project, profile == null ? DEFAULT_PROFILE : profile, parsedScope, changedSince,
+                outputs(outputFiles, format), baseline, failOnWarnings, failOnIncomplete, updateBaseline, pruneBaseline,
                 timeout == null ? DEFAULT_TIMEOUT_MINUTES : minutes(timeout),
                 linkBase == null ? linkBaseOf(environment) : linkBase(linkBase), linkBase != null, false);
     }

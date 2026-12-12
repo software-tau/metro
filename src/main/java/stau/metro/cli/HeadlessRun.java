@@ -20,6 +20,7 @@ import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.baseline.Acceptances;
+import stau.metro.baseline.Acceptance;
 import stau.metro.baseline.ProjectBaseline;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
@@ -212,6 +213,10 @@ public final class HeadlessRun {
         }
         err.println(MetroBundle.message("cli.progress.calculating", metrics.size(),
                 ScopeName.of(scope)));
+        if (options.pruneBaseline() && ProjectBaseline.isAvailable(project)) {
+            // the file read before the run: its acceptances are older than the run, which may then prune them
+            ProjectBaseline.getInstance(project);
+        }
         try {
             new MetricsRunner(project, scope).calculateMetrics(metrics, run);
         } catch (ChangedFilesException e) {
@@ -237,10 +242,16 @@ public final class HeadlessRun {
         }
         final boolean incomplete = isIncomplete(run);
         BaselineUpdate.Result updated = null;
+        boolean pruned = false;
         if (options.updateBaseline()) {
             if (updatesBaseline(options, run)) {
+                final String notPruned = options.pruneBaseline() ? BaselineUpdate.whyNotPruned(run) : null;
+                if (notPruned != null) {
+                    err.println(MetroBundle.message("cli.warning.prune-baseline.skipped", notPruned));
+                }
+                pruned = options.pruneBaseline() && notPruned == null;
                 // before judging, so that the outputs follow the acceptances of the file
-                updated = BaselineUpdate.apply(project, directory, run, profile);
+                updated = BaselineUpdate.apply(project, directory, run, profile, pruned);
             } else {
                 err.println(MetroBundle.message("cli.warning.baseline-not-updated"));
             }
@@ -263,6 +274,9 @@ public final class HeadlessRun {
                         : MetroBundle.message("cli.report.baseline-updated",
                         NumberTexts.formatCount(updated.accepted()), updated.file(),
                         NumberTexts.formatCount(updated.total())));
+                if (pruned) {
+                    printRemoved(updated.removed());
+                }
             }
             final ExitCode exitCode = exitCodeOf(written, ExitCode.OK, incomplete, options.failOnIncomplete());
             out.println(exitCode == ExitCode.OK ? MetroBundle.message("cli.result.baseline-updated", exitCode.code())
@@ -281,6 +295,18 @@ public final class HeadlessRun {
         final ExitCode exitCode = exitCodeOf(written, verdict.exitCode(), incomplete, options.failOnIncomplete());
         out.println(result(exitCode));
         return exitCode;
+    }
+
+    // How many acceptances --prune-baseline removed, and which, by metric and element, up to MAX_LISTED
+    private void printRemoved(@NotNull List<Acceptance> removed) {
+        out.println(MetroBundle.message("cli.report.baseline-pruned", NumberTexts.formatCount(removed.size())));
+        for (Acceptance acceptance : removed.subList(0, Math.min(removed.size(), MAX_LISTED))) {
+            out.println(INDENT + acceptance.metricId() + " " + acceptance.element());
+        }
+        if (removed.size() > MAX_LISTED) {
+            out.println(INDENT + MetroBundle.message("cli.report.failures.more",
+                    NumberTexts.formatCount(removed.size() - MAX_LISTED)));
+        }
     }
 
     /// The exit code of a run that was judged, the first that applies: [ExitCode#ERROR] if an output was not written,
@@ -558,6 +584,7 @@ public final class HeadlessRun {
                 option("--fail-on-warnings", MetroBundle.message("cli.usage.fail-on-warnings")),
                 option("--fail-on-incomplete", MetroBundle.message("cli.usage.fail-on-incomplete")),
                 option("--update-baseline", MetroBundle.message("cli.usage.update-baseline")),
+                option("--prune-baseline", MetroBundle.message("cli.usage.prune-baseline")),
                 option("--link-base <url>", MetroBundle.message("cli.usage.link-base")),
                 option("--timeout <minutes>", MetroBundle.message("cli.usage.timeout",
                         CommandOptions.DEFAULT_TIMEOUT_MINUTES)),

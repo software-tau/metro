@@ -2,6 +2,7 @@ package stau.metro.baseline;
 
 import junit.framework.TestCase;
 import stau.metro.core.Metric;
+import stau.metro.metrics.classes.ClassMetrics;
 import stau.metro.metrics.methods.MethodMetrics;
 import stau.metro.profile.MetricInstance;
 import stau.metro.profile.MetricsProfile;
@@ -22,6 +23,7 @@ public class AcceptancesTest extends TestCase {
     private static final Metric CC = MethodMetrics.CYCLOMATIC_COMPLEXITY;
     private static final Metric NESTING = MethodMetrics.NESTING_DEPTH;
     private static final Metric LOC = MethodMetrics.LINES_OF_CODE;
+    private static final Metric WMC = ClassMetrics.WEIGHTED_METHOD_COMPLEXITY;
 
     private static final Limit ERROR_ABOVE_20 = new Limit(Side.ABOVE, ThresholdLevel.ERROR, 20, Source.REFERENCE);
     private static final Limit WARNING_BELOW_HALF = new Limit(Side.BELOW, ThresholdLevel.WARNING, 0.5, Source.PROFILE);
@@ -136,5 +138,158 @@ public class AcceptancesTest extends TestCase {
 
         assertEquals(0, baseline.accepted());
         assertSame(Acceptances.NONE, baseline.acceptances());
+    }
+
+    // MTR-185: a run of the whole project, as the IDE and the CI command leave it, that calculated v(G) and NBD of the
+    // methods and WMC of the classes, but not LOC: A.m() has both method values, B.n() only NBD, and class A has WMC
+    private static MetricsRun wholeRun() {
+        final MetricsRun run = new MetricsRun();
+        run.setScopeKey("project");
+        run.setCalculatedMetrics(List.of(CC, NESTING, WMC));
+        run.setSourceFiles(2);
+        run.setUnmeasuredLanguage(false);
+        run.getResults(CC.getLevel()).postValue(CC, "A.m()", 25);
+        run.getResults(NESTING.getLevel()).postValue(NESTING, "A.m()", 1);
+        run.getResults(NESTING.getLevel()).postValue(NESTING, "B.n()", 4);
+        run.getResults(WMC.getLevel()).postValue(WMC, "A", 60);
+        return run;
+    }
+
+    // Every way an acceptance can be of something measured, or of something the run did not look at
+    private static final Acceptances MIXED = accepted(
+            new Acceptance(CC, "A.m()", 25, null),          // measured: kept
+            new Acceptance(CC, "B.n()", 12, null),          // measured by another metric of its level: kept
+            new Acceptance(CC, "Gone.m()", 30, "old"),      // not found: removed
+            new Acceptance(NESTING, "Gone.m()", 5, null),   // not found: removed
+            new Acceptance(LOC, "Gone.m()", 900, null),     // a metric the run did not calculate: kept
+            new Acceptance("no.such.metric", "Gone.m()", 1, null), // a metric this version does not know: kept
+            new Acceptance(WMC, "A", 60, null),             // measured: kept
+            new Acceptance(WMC, "A.m()", 60, null),         // a method, but WMC is a class metric: not found, removed
+            new Acceptance(WMC, "Gone", 70, null));         // not found: removed
+
+    public void testARunOfTheWholeProjectFindsTheAcceptancesOfMissingElements() {
+        final MetricsRun run = wholeRun();
+        assertTrue(Acceptances.findsMissingElements(run));
+        assertNull(Acceptances.undecidable(run));
+
+        assertEquals(List.of(
+                new Acceptance(WMC, "A.m()", 60, null),
+                new Acceptance(WMC, "Gone", 70, null),
+                new Acceptance(CC, "Gone.m()", 30, "old"),
+                new Acceptance(NESTING, "Gone.m()", 5, null)), MIXED.missingIn(run));
+        assertEquals(List.of(), accepted(new Acceptance(CC, "A.m()", 25, null)).missingIn(run));
+        assertEquals(List.of(), Acceptances.NONE.missingIn(run));
+    }
+
+    // A run of part of the project does not measure elements that still exist: one of changed files, of a module, of a
+    // directory, without the test sources, of a scope without a key; a snapshot or a run from the history, which do
+    // not know what they calculated; and a run that measured no source file
+    public void testOnlyARunOfTheWholeProjectFindsMissingElements() {
+        for (String scope : new String[]{"changed:origin/main:project", "module:app", "directory:app/src",
+                "project;no-tests", "custom:Production", null}) {
+            final MetricsRun run = wholeRun();
+            run.setScopeKey(scope);
+            assertFalse(scope, Acceptances.findsMissingElements(run));
+            assertEquals(scope, Acceptances.Undecidable.PART_OF_THE_PROJECT, Acceptances.undecidable(run));
+            assertEquals(scope, List.of(), MIXED.missingIn(run));
+        }
+        final MetricsRun unknown = new MetricsRun();
+        unknown.setScopeKey("project");
+        unknown.setSourceFiles(2);
+        unknown.getResults(CC.getLevel()).postValue(CC, "A.m()", 25);
+        assertFalse(Acceptances.findsMissingElements(unknown));
+        assertEquals(Acceptances.Undecidable.METRICS_NOT_KNOWN, Acceptances.undecidable(unknown));
+        assertEquals(List.of(), MIXED.missingIn(unknown));
+
+        final MetricsRun noFiles = wholeRun();
+        noFiles.setSourceFiles(0);
+        assertFalse(Acceptances.findsMissingElements(noFiles));
+        assertEquals(Acceptances.Undecidable.NO_SOURCE_FILES, Acceptances.undecidable(noFiles));
+        assertEquals(List.of(), MIXED.missingIn(noFiles));
+        final MetricsRun filesNotKnown = wholeRun();
+        filesNotKnown.setSourceFiles(-1);
+        assertFalse(Acceptances.findsMissingElements(filesNotKnown));
+    }
+
+    // A metric that failed on a file may lack the elements of that file, and one that failed in the whole run has no
+    // values: every acceptance of their level stays, those of the other levels are still looked at
+    public void testALevelWithAFailedOrPartialMetricKeepsItsAcceptances() {
+        final MetricsRun partial = wholeRun();
+        partial.setPartialMetrics(List.of(NESTING));
+        assertEquals(List.of(new Acceptance(WMC, "A.m()", 60, null), new Acceptance(WMC, "Gone", 70, null)),
+                MIXED.missingIn(partial));
+
+        final MetricsRun failed = wholeRun();
+        failed.setFailedMetrics(List.of(WMC));
+        assertEquals(List.of(new Acceptance(CC, "Gone.m()", 30, "old"), new Acceptance(NESTING, "Gone.m()", 5, null)),
+                MIXED.missingIn(failed));
+    }
+
+    // A level whose metrics measured no element at all says nothing about which of its elements are gone
+    public void testALevelWithoutElementsKeepsItsAcceptances() {
+        final MetricsRun run = new MetricsRun();
+        run.setScopeKey("project");
+        run.setCalculatedMetrics(List.of(CC, WMC));
+        run.setSourceFiles(1);
+        run.setUnmeasuredLanguage(false);
+        run.getResults(CC.getLevel()).postValue(CC, "A.m()", 3);
+        run.getResults(CC.getLevel()).postValue(CC, "B.n()", 3);
+
+        assertEquals(List.of(new Acceptance(CC, "Gone.m()", 30, "old")), MIXED.missingIn(run));
+    }
+
+    // The key of a row is matched as it is: an acceptance of a key qualified with its module, now that the clash is
+    // gone and the row has its plain key, matches no row and is of a missing element
+    public void testAnAcceptanceOfAKeyNoRowHasIsOfAMissingElement() {
+        final String qualified = RowKeys.qualified("A.m()", "app");
+        final Acceptance old = new Acceptance(CC, qualified, 25, null);
+
+        assertEquals(List.of(old), accepted(old, new Acceptance(CC, "A.m()", 25, null)).missingIn(wholeRun()));
+    }
+
+    // MTR-185: a run of the whole project that could not measure every element that exists decides nothing: files of a
+    // language without its support (Kotlin with the Kotlin plugin disabled), unloaded modules, shared measurement
+    // settings this version did not read exactly. Settings of the IDE, or shared ones read exactly, do not stop it here
+    // (the CI command asks for shared ones, the IDE says which applied)
+    public void testARunThatCouldNotMeasureEveryElementFindsNoMissingElements() {
+        final MetricsRun kotlinOff = wholeRun();
+        kotlinOff.setUnmeasuredLanguage(true);
+        // not looked for, as in a run of part of the project: never taken as all measured
+        final MetricsRun notLookedFor = new MetricsRun();
+        notLookedFor.setScopeKey("project");
+        notLookedFor.setCalculatedMetrics(List.of(CC));
+        notLookedFor.setSourceFiles(1);
+        notLookedFor.getResults(CC.getLevel()).postValue(CC, "A.m()", 25);
+        assertTrue(notLookedFor.hasUnmeasuredLanguage());
+        assertEquals(Acceptances.Undecidable.UNMEASURED_LANGUAGE, Acceptances.undecidable(notLookedFor));
+        final MetricsRun unloaded = wholeRun();
+        unloaded.setUnloadedModules(true);
+        final MetricsRun inexact = wholeRun();
+        inexact.setSettingsSource(MetricsRun.SettingsSource.SHARED_INEXACT);
+        for (var expected : java.util.Map.of(kotlinOff, Acceptances.Undecidable.UNMEASURED_LANGUAGE,
+                unloaded, Acceptances.Undecidable.UNLOADED_MODULES,
+                inexact, Acceptances.Undecidable.INEXACT_SETTINGS).entrySet()) {
+            final MetricsRun run = expected.getKey();
+            assertEquals(expected.getValue(), Acceptances.undecidable(run));
+            assertFalse(Acceptances.findsMissingElements(run));
+            assertEquals(List.of(), MIXED.missingIn(run));
+            // a copy, as the view makes when the profile changes, keeps what the run recorded
+            assertEquals(expected.getValue(), Acceptances.undecidable(run.withMetrics(metric -> true)));
+        }
+        for (MetricsRun.SettingsSource source : List.of(MetricsRun.SettingsSource.SHARED,
+                MetricsRun.SettingsSource.IDE)) {
+            final MetricsRun run = wholeRun();
+            run.setSettingsSource(source);
+            assertNull(Acceptances.undecidable(run));
+            assertEquals(4, MIXED.missingIn(run).size());
+        }
+        // the scope goes first
+        final MetricsRun partial = wholeRun();
+        partial.setScopeKey("module:app");
+        partial.setUnmeasuredLanguage(true);
+        assertEquals(Acceptances.Undecidable.PART_OF_THE_PROJECT, Acceptances.undecidable(partial));
+        for (Acceptances.Undecidable undecidable : Acceptances.Undecidable.values()) {
+            assertFalse(undecidable.text().isBlank());
+        }
     }
 }

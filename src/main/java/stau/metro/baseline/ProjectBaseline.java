@@ -16,6 +16,9 @@ import stau.metro.profile.MetricsProfile;
 import stau.metro.run.MetricsRun;
 
 import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /// The acceptances of a project ([Acceptances]): stored by the platform in `.idea/stau-metro-baseline.xml`
 /// ([BaselineXml]), so that everyone who opens the project, and a CI job that checks it out, hides the same known hot
@@ -24,6 +27,10 @@ import java.util.Collection;
 ///
 /// The acceptances are changed in the EDT; [#getAcceptances] may be called from any thread. Each change asks the
 /// platform to save the project soon and is told on [BaselineListener#TOPIC].
+///
+/// When an acceptance is added or changed, here or in the file on disk after it was first read, is kept in memory
+/// (not in the file), so that a run that began before then never takes it as of a missing element ([#missingIn]): it
+/// may be of an element created since, which that run did not see.
 @Service(Service.Level.PROJECT)
 @State(name = ProjectBaseline.COMPONENT_NAME, storages = @Storage(ProjectBaseline.FILE_NAME))
 public final class ProjectBaseline implements PersistentStateComponent<Element> {
@@ -35,6 +42,10 @@ public final class ProjectBaseline implements PersistentStateComponent<Element> 
 
     private final Project project;
     private volatile Acceptances acceptances = Acceptances.NONE;
+    // when each acceptance was last added or changed, by System.nanoTime(); none for those of the first reading
+    private final Map<Acceptance.Key, Long> changedAt = new ConcurrentHashMap<>();
+    // whether the file was read once: the acceptances it had then are older than any run of the project
+    private volatile boolean loaded = false;
 
     public ProjectBaseline(@NotNull Project project) {
         this.project = project;
@@ -82,11 +93,41 @@ public final class ProjectBaseline implements PersistentStateComponent<Element> 
         return baseline.accepted();
     }
 
+    /// The acceptances of the elements that the run no longer finds, as [Acceptances#missingIn] says, but for those
+    /// added or changed after the run began ([MetricsRun#getStartedAt]), which may be of elements created since; when
+    /// it is not known when the run began, only those of the first reading of the file. None when the run cannot tell
+    /// ([Acceptances#undecidable]).
+    public @NotNull List<Acceptance> missingIn(@NotNull MetricsRun run) {
+        final Long startedAt = run.getStartedAt();
+        return acceptances.missingIn(run).stream().filter(acceptance -> {
+            final Long changed = changedAt.get(acceptance.key());
+            return changed == null || startedAt != null && changed - startedAt < 0;
+        }).toList();
+    }
+
+    /// Removes the acceptances of the elements that a run of the whole project no longer finds ([#missingIn]);
+    /// nothing for any other run.
+    ///
+    /// @return the acceptances removed, by element and then by metric id
+    public @NotNull List<Acceptance> removeMissing(@NotNull MetricsRun run) {
+        final List<Acceptance> missing = missingIn(run);
+        change(acceptances.without(missing.stream().map(Acceptance::key).toList()));
+        return missing;
+    }
+
+    /// Gives back acceptances removed before, but for those of a metric and element accepted again since then, which
+    /// stay as they are now.
+    public void restore(@NotNull Collection<Acceptance> removed) {
+        change(acceptances.with(removed.stream().filter(acceptance -> acceptances.get(acceptance.key()) == null)
+                .toList()));
+    }
+
     private void change(@NotNull Acceptances changed) {
         ThreadingAssertions.assertEventDispatchThread();
         if (changed.equals(acceptances)) {
             return;
         }
+        stampChanges(acceptances, changed);
         acceptances = changed;
         // A test saves the project when it wants to look at the file
         if (!project.isDefault() && !ApplicationManager.getApplication().isUnitTestMode()) {
@@ -105,8 +146,13 @@ public final class ProjectBaseline implements PersistentStateComponent<Element> 
     @Override
     public void loadState(@NotNull Element state) {
         final Acceptances read = BaselineXml.read(state, project.toString());
+        final boolean firstReading = !loaded;
+        loaded = true;
         if (read.equals(acceptances)) {
             return;
+        }
+        if (!firstReading) {
+            stampChanges(acceptances, read);
         }
         acceptances = read;
         if (ApplicationManager.getApplication().isDispatchThread()) {
@@ -119,6 +165,16 @@ public final class ProjectBaseline implements PersistentStateComponent<Element> 
     @Override
     public void noStateLoaded() {
         loadState(new Element("state"));
+    }
+
+    // The acceptances added or changed from one to the other are stamped with now
+    private void stampChanges(@NotNull Acceptances before, @NotNull Acceptances after) {
+        final long now = System.nanoTime();
+        for (Acceptance acceptance : after.all()) {
+            if (!acceptance.equals(before.get(acceptance.key()))) {
+                changedAt.put(acceptance.key(), now);
+            }
+        }
     }
 
     private void publish() {
