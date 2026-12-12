@@ -23,6 +23,7 @@ import java.util.Map;
 import java.util.TreeSet;
 import java.util.concurrent.Callable;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 
 /// The list of the files changed with respect to a reference, over repositories created with the `git` command.
 public class GitChangedFilesProviderTest extends BasePlatformTestCase {
@@ -41,6 +42,9 @@ public class GitChangedFilesProviderTest extends BasePlatformTestCase {
     protected void tearDown() throws Exception {
         try {
             ProjectLevelVcsManager.getInstance(getProject()).setDirectoryMappings(List.of());
+            // the project is shared by the tests and Git drops the repository in the background: the next test must
+            // not find the one of this test still registered
+            waitUntil(() -> !provider.isAvailable(getProject()), "The Git repository was not unregistered");
             FileUtil.delete(dir);
         } finally {
             super.tearDown();
@@ -372,12 +376,16 @@ public class GitChangedFilesProviderTest extends BasePlatformTestCase {
     }
 
     private void waitForRepositories() throws Exception {
+        waitUntil(() -> provider.isAvailable(getProject()), "The Git repository was not registered");
+    }
+
+    private static void waitUntil(BooleanSupplier condition, String failure) throws Exception {
         final long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
-        while (!provider.isAvailable(getProject()) && System.nanoTime() < deadline) {
+        while (!condition.getAsBoolean() && System.nanoTime() < deadline) {
             com.intellij.testFramework.PlatformTestUtil.dispatchAllEventsInIdeEventQueue();
             Thread.sleep(50);
         }
-        assertTrue("The Git repository was not registered", provider.isAvailable(getProject()));
+        assertTrue(failure, condition.getAsBoolean());
     }
 
     private List<String> changedSince(String reference) throws Exception {
