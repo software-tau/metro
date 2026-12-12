@@ -34,14 +34,16 @@ final class ResultsComputation {
     /// @param sorts        the sort of the table of each level
     /// @param acceptances  the acceptances of the project, which the Summary and "only warnings" leave out
     /// @param showAccepted whether they show what is accepted all the same, the Summary marking it
+    /// @param partial      whether the run measured only some of the files ([MetricsRun#isPartial]): the Summary then
+    ///                     resolves only the elements it measured, and no aggregate
     record Input(@NotNull MetricsRun run, @Nullable MetricsRun snapshot, @NotNull MetricsProfile profile,
                  boolean onlyWarnings, @NotNull Map<MetricLevel, MetricTableModel.Sort> sorts,
-                 @NotNull Acceptances acceptances, boolean showAccepted) {
+                 @NotNull Acceptances acceptances, boolean showAccepted, boolean partial) {
 
         /// Without acceptances
         Input(@NotNull MetricsRun run, @Nullable MetricsRun snapshot, @NotNull MetricsProfile profile,
               boolean onlyWarnings, @NotNull Map<MetricLevel, MetricTableModel.Sort> sorts) {
-            this(run, snapshot, profile, onlyWarnings, sorts, Acceptances.NONE, false);
+            this(run, snapshot, profile, onlyWarnings, sorts, Acceptances.NONE, false, false);
         }
     }
 
@@ -76,8 +78,8 @@ final class ResultsComputation {
                     input.sorts().getOrDefault(level, MetricTableModel.Sort.WORST_FIRST)));
         }
         // The Summary looks at the whole runs
-        final HotSpotReport report =
-                HotSpotFinder.find(run, snapshot, input.profile(), input.acceptances(), input.showAccepted());
+        final HotSpotReport report = HotSpotFinder.find(run, snapshot, input.profile(), input.acceptances(),
+                input.showAccepted(), input.partial());
         ProgressManager.checkCanceled();
         return new Output(rows, report, HotSpotGroups.group(report.hotSpots(), HotSpotGroups.typesOf(run)),
                 HotSpotTexts.incompleteMetrics(run, snapshot));

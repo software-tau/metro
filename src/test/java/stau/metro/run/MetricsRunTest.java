@@ -18,6 +18,7 @@ import stau.metro.metrics.methods.MethodMetrics;
 import stau.metro.metrics.project.ProjectMetrics;
 import stau.metro.metrics.psi.MethodSignatures;
 import stau.metro.profile.MetricsProfile;
+import stau.metro.scope.ChangedFilesScope;
 
 import java.util.List;
 import java.util.Set;
@@ -251,6 +252,28 @@ public class MetricsRunTest extends BasePlatformTestCase {
 
         assertTrue(english.sameOriginAs(spanish));
         assertTrue(spanish.sameOriginAs(english));
+    }
+
+    // MTR-178: the run of the files changed since a reference measured only some of the files of its scope
+    public void testOnlyARunOverChangedFilesIsPartial() {
+        assertTrue(runOver(new ChangedFilesScope(getProject(), "main", null)).isPartial());
+        assertTrue(runOver(new ChangedFilesScope(getProject(), "main", new AnalysisScope(getProject()))).isPartial());
+        assertFalse(runOver(new AnalysisScope(getProject())).isPartial());
+        assertFalse(new MetricsRun().isPartial());
+    }
+
+    // MTR-178: a snapshot has no scope, only the key it was written with
+    public void testARunWithTheKeyOfChangedFilesIsPartial() {
+        final MetricsRun changed = new MetricsRun();
+        changed.setScopeKey("changed:origin/main:module:app;no-tests");
+        final MetricsRun project = new MetricsRun();
+        project.setScopeKey("project");
+        final MetricsRun old = new MetricsRun();
+        old.setScopeName("Whole project");
+
+        assertTrue(changed.isPartial());
+        assertFalse(project.isPartial());
+        assertFalse(old.isPartial());
     }
 
     // MTR-36

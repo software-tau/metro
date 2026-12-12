@@ -8,8 +8,10 @@ import stau.metro.core.MetricLevel;
 import stau.metro.i18n.LevelNames;
 import stau.metro.metrics.classes.ClassMetrics;
 import stau.metro.metrics.methods.MethodMetrics;
+import stau.metro.metrics.packages.PackageMetrics;
 import stau.metro.run.MetricsResult;
 import stau.metro.run.MetricsRun;
+import stau.metro.scope.ChangedFilesScope;
 import stau.metro.settings.MetricDisplaySpecification;
 import stau.metro.settings.MetricTableSpecification;
 
@@ -234,6 +236,32 @@ public class MetricsDisplayTest extends MetricsDisplayTestCase {
             assertEquals("Resumen", display.getTabbedPane().getTitleAt(0));
             assertEquals("Elemento", display.getSummaryPanel().hotSpotTable().getColumnName(HotSpotTableModel.ELEMENT_COLUMN));
         });
+    }
+
+    // MTR-178: compared with an earlier run, a run of the files changed since a reference does not resolve the hot
+    // spots of the files it did not measure, nor those of a package, whose value covers only those files
+    public void testTheSummaryOfAPartialRunResolvesOnlyWhatItMeasured() {
+        final MetricsRun snapshot = cyclomaticRun(23, 12, 4);
+        snapshot.getResults(MetricLevel.METHOD).postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "B.untouched()", 30);
+        snapshot.getResults(MetricLevel.PACKAGE).postValue(PackageMetrics.NUM_CYCLIC_DEPENDENCIES, "demo", 1);
+        final MetricsRun full = cyclomaticRun(2, 12, 4);
+        full.getResults(MetricLevel.PACKAGE).postValue(PackageMetrics.NUM_CYCLIC_DEPENDENCIES, "demo", 0);
+        final MetricsRun partial = cyclomaticRun(2, 12, 4);
+        partial.getResults(MetricLevel.PACKAGE).postValue(PackageMetrics.NUM_CYCLIC_DEPENDENCIES, "demo", 0);
+        partial.setScope(new ChangedFilesScope(getProject(), "main", null));
+
+        english(() -> {
+            assertTrue(resolvedLineOf(full, snapshot).endsWith("no longer hot spots: 3"));
+            assertTrue(resolvedLineOf(partial, snapshot).endsWith("no longer hot spots: 1"));
+        });
+    }
+
+    private String resolvedLineOf(MetricsRun run, MetricsRun snapshot) {
+        final MetricsDisplay display = new MetricsDisplay(getProject());
+        display.setMetricsResults(new MetricDisplaySpecification(), run, selectedProfile());
+        display.overlayWithDiff(snapshot);
+        ResultsUpdates.waitForShown();
+        return display.getSummaryPanel().globalLineText();
     }
 
     // R-01: the Summary names the metrics that failed or were partial, in the run and in the snapshot compared

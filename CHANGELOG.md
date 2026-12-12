@@ -107,6 +107,8 @@
   large projects.
 ### Fixed
 
+- In the IDE, comparing a run of **Only files changed since** with an earlier run no longer counts the hot spots of
+  the files it did not measure, or those of packages, file types, modules and the project, as no longer hot spots.
 - The CI command no longer walks every directory of the project before opening it, which took long in large
   repositories: only those that the file caches of an earlier start of the IDE know, never `.git`, `.gradle` or
   `node_modules`; the rest is read from disk when it is needed.

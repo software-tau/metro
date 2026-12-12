@@ -370,7 +370,8 @@ public final class MetricsDisplay {
         }
         // A copy of the profile: its thresholds may be edited in the EDT meanwhile
         final ResultsComputation.Input input = new ResultsComputation.Input(currentRun, snapshotRun,
-                new MetricsProfile(profile), showOnlyWarnings, sorts, acceptanceActions.acceptances(), showAccepted);
+                new MetricsProfile(profile), showOnlyWarnings, sorts, acceptanceActions.acceptances(), showAccepted,
+                currentRun.isPartial());
         if (pending != null) {
             pending.cancel();
         }

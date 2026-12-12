@@ -16,6 +16,7 @@ import stau.metro.core.MetricLevel;
 import stau.metro.core.ResultSink;
 import stau.metro.metrics.psi.MethodSignatures;
 import stau.metro.profile.MetricsProfile;
+import stau.metro.scope.ChangedFilesScope;
 import stau.metro.scope.ScopeKey;
 import stau.metro.scope.ScopeName;
 
@@ -334,6 +335,16 @@ public class MetricsRun implements ResultSink {
 
     public void setScopeKey(@Nullable String scopeKey) {
         this.scopeKey = scopeKey;
+    }
+
+    /// Whether the run measured only some of the files of its scope, those changed since a reference
+    /// ([ChangedFilesScope]): the elements of the other files are not in it though they are not gone, and the values of
+    /// its packages, modules, file types and project cover only those files. Known from the scope; for a snapshot or
+    /// a run read from the history, from its key, which says so only if the scope within which the files were
+    /// changed had a key too ([ScopeKey]). `false` when it is not known: a snapshot of before the key, or a scope
+    /// without one.
+    public boolean isPartial() {
+        return scope != null ? scope instanceof ChangedFilesScope : ScopeKey.isChangedFiles(scopeKey);
     }
 
     /// Whether this run and the other can be compared without surprises.

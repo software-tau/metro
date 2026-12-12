@@ -56,6 +56,9 @@ public final class ScopeKey {
     /// What the key of a scope that leaves out the test sources ends with.
     private static final @NonNls String WITHOUT_TESTS = ";no-tests";
 
+    // What the key of a scope of the files changed since a reference starts with
+    private static final @NonNls String CHANGED = "changed:";
+
     // AnalysisScope.PACKAGE is protected
     private static final int PACKAGE = 5;
 
@@ -68,12 +71,17 @@ public final class ScopeKey {
         return ReadAction.computeBlocking(() -> keyOf(scope));
     }
 
+    /// Whether the key is that of a scope of the files changed since a reference ([ChangedFilesScope]).
+    public static boolean isChangedFiles(@Nullable String key) {
+        return key != null && key.startsWith(CHANGED);
+    }
+
     @SuppressWarnings("HardCodedStringLiteral")
     private static @Nullable String keyOf(AnalysisScope scope) {
         if (scope instanceof ChangedFilesScope changed) {
             final AnalysisScope within = changed.getWithin();
             final String inner = within == null ? "project" : keyOf(within);
-            return inner == null ? null : "changed:" + changed.getReference() + ":" + inner;
+            return inner == null ? null : CHANGED + changed.getReference() + ":" + inner;
         }
         final String key = kindKeyOf(scope);
         return key == null || scope.isIncludeTestSource() ? key : key + WITHOUT_TESTS;

@@ -72,6 +72,17 @@ public class RunHistoryTest extends BasePlatformTestCase {
                 .getValueForMetric(registered(), "A.m()"));
     }
 
+    // MTR-178: a run reopened from the history is still partial if it measured only the files changed since a reference
+    public void testARunOfChangedFilesIsPartialOnceReadFromTheHistory() throws IOException {
+        final Path partial = history.save(run(1, 0, "changed:origin/main:project", PROFILE));
+        final Path full = history.save(run(2));
+
+        assertNotNull(partial);
+        assertNotNull(full);
+        assertTrue(SnapshotFile.read(partial.toFile()).run().isPartial());
+        assertFalse(SnapshotFile.read(full.toFile()).run().isPartial());
+    }
+
     public void testWithSavingOffNothingIsWritten() throws IOException {
         enabled.set(false);
 

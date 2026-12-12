@@ -6,8 +6,10 @@ import com.intellij.openapi.progress.util.ProgressIndicatorBase;
 import com.intellij.openapi.progress.ProcessCanceledException;
 import com.intellij.openapi.progress.ProgressIndicator;
 import com.intellij.openapi.progress.ProgressManager;
+import stau.metro.baseline.Acceptances;
 import stau.metro.core.MetricLevel;
 import stau.metro.hotspots.HotSpot;
+import stau.metro.metrics.methods.MethodMetrics;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.run.MetricsRun;
 
@@ -23,6 +25,13 @@ public class ResultsComputationTest extends MetricsDisplayTestCase {
     private static ResultsComputation.Input input(MetricsRun run, MetricsRun snapshot, boolean onlyWarnings) {
         return new ResultsComputation.Input(run, snapshot, new MetricsProfile(selectedProfile()), onlyWarnings,
                 Map.of(MetricLevel.METHOD, new MetricTableModel.Sort("@element", true)));
+    }
+
+    private static ResultsComputation.Input input(MetricsRun run, MetricsRun snapshot, boolean onlyWarnings,
+                                                  boolean partial) {
+        return new ResultsComputation.Input(run, snapshot, new MetricsProfile(selectedProfile()), onlyWarnings,
+                Map.of(MetricLevel.METHOD, new MetricTableModel.Sort("@element", true)), Acceptances.NONE, false,
+                partial);
     }
 
     private static <T> T offTheEdt(Callable<T> computation) throws Exception {
@@ -62,6 +71,21 @@ public class ResultsComputationTest extends MetricsDisplayTestCase {
         assertEquals(1, methods.snapshotResults().getMeasuredObjects().length);
         assertTrue(output.report().hasSnapshot());
         assertEquals(1, output.report().resolvedCount());
+    }
+
+    // MTR-178: the run of the files changed since a reference did not measure the other files, whose hot spots are not
+    // resolved; one it measured within the thresholds is
+    public void testAPartialRunResolvesOnlyWhatItMeasured() throws Exception {
+        final MetricsRun snapshot = cyclomaticRun(23, 12, 4);
+        snapshot.getResults(MetricLevel.METHOD).postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "B.untouched()", 30);
+        final MetricsRun run = cyclomaticRun(2, 12, 4);
+
+        final ResultsComputation.Output full = offTheEdt(() -> ResultsComputation.compute(input(run, snapshot, false)));
+        final ResultsComputation.Output partial =
+                offTheEdt(() -> ResultsComputation.compute(input(run, snapshot, false, true)));
+
+        assertEquals(2, full.report().resolvedCount());
+        assertEquals(1, partial.report().resolvedCount());
     }
 
     // A computation whose update was cancelled stops instead of running to its end
