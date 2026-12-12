@@ -185,6 +185,55 @@ public class MetricTableModelTest extends BasePlatformTestCase {
         assertFalse(model.hasSummaryRows());
     }
 
+    // MTR-153: the footer asks for the rows on every paint, and the elements of the scope are not counted again for each
+    public void testTheScopeIsCountedOnceForTheResultsItIsCountedOn() {
+        final int[] reads = {0};
+        final MetricsResult scope = new MetricsResult() {
+            @Override
+            public String[] getMeasuredObjects() {
+                reads[0]++;
+                return super.getMeasuredObjects();
+            }
+        };
+        scope.postValue(MethodMetrics.LINES_OF_CODE, "A.a()", 3.0);
+        scope.postValue(MethodMetrics.LINES_OF_CODE, "A.b()", 5.0);
+        final MetricsResult shown = new MetricsResult();
+        shown.postValue(MethodMetrics.LINES_OF_CODE, "A.b()", 5.0);
+        final MetricTableModel model = new MetricTableModel(shown, scope, MetricLevel.METHOD,
+                new MetricTableSpecification(), selectedProfile());
+
+        assertTrue(model.hasSummaryRows());
+        final int afterFirst = reads[0];
+        for (int i = 0; i < 50; i++) {
+            assertTrue(model.hasSummaryRows());
+        }
+        assertEquals(afterFirst, reads[0]);
+
+        // a name filter, a sort and a hidden column leave the scope as it is
+        model.setNameFilter("zzz");
+        assertFalse(model.hasSummaryRows());
+        model.setNameFilter("");
+        assertTrue(model.hasSummaryRows());
+
+        // other results or another scope are counted again
+        final MetricsResult one = new MetricsResult();
+        one.postValue(MethodMetrics.LINES_OF_CODE, "A.b()", 5.0);
+        model.setResults(shown, null, one, null);
+        assertFalse(model.hasSummaryRows());
+        model.setResults(shown, null, scope, null);
+        assertTrue(model.hasSummaryRows());
+
+        // a snapshot with other elements widens the scope
+        final MetricsResult same = new MetricsResult();
+        same.postValue(MethodMetrics.LINES_OF_CODE, "A.b()", 5.0);
+        model.setResults(shown, null, same, null);
+        assertFalse(model.hasSummaryRows());
+        final MetricsResult snapshot = new MetricsResult();
+        snapshot.postValue(MethodMetrics.LINES_OF_CODE, "A.old()", 1.0);
+        model.setSnapshotResults(snapshot);
+        assertTrue(model.hasSummaryRows());
+    }
+
     public void testElementIconsOfFileTypesAndModules() {
         final MetricsResult fileTypes = new MetricsResult();
         fileTypes.postValue(FileTypeMetrics.NUM_FILES, "JAVA", 3.0);

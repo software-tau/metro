@@ -80,6 +80,9 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
     // when the rows are all of them
     private @Nullable MetricsResult scopeResults = null;
     private @Nullable MetricsResult snapshotScopeResults = null;
+    // The number of elements of the whole run and the whole snapshot, worked out when the model is given them, not
+    // when its footer asks for it, which it does on every paint; only meaningful while there is a scope or a snapshot
+    private int scopeCount = 0;
     // the ids of the columns, in order, and the metric instance of each metric column (null for the element)
     private List<String> columnIds = List.of();
     private List<@Nullable MetricInstance> instances = List.of();
@@ -126,6 +129,7 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         this.tableSpecification = tableSpecification;
         this.profile = profile;
         this.icons = new ElementIcons(results, level);
+        countScope();
         rebuild();
     }
 
@@ -148,9 +152,10 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
     /// @param scopeResults         the whole run of the level when the results are only some of its elements, or null
     /// @param snapshotScopeResults the whole snapshot of the level when its results are only some of its elements, or null
     /// @param sort                 the sort the elements are in: worst first when the one asked for is not a column
+    /// @param scopeCount           the elements of the whole run and the whole snapshot, counted off the EDT
     record Rows(@NotNull MetricsResult results, @Nullable MetricsResult snapshotResults,
                 @Nullable MetricsResult scopeResults, @Nullable MetricsResult snapshotScopeResults,
-                @NotNull List<String> order, @NotNull Sort sort) {
+                @NotNull List<String> order, @NotNull Sort sort, int scopeCount) {
     }
 
     /// A model with rows worked out by [#rows]; it sorts them again only if its specification asks for another sort.
@@ -184,7 +189,10 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
                 || shown.stream().anyMatch(instance -> instance.getMetric().getId().equals(id));
         final Sort applied = isColumn ? sort : Sort.WORST_FIRST;
         final List<String> order = Ordering.of(applied, shown).sorted(elementsOf(results, snapshotResults), results);
-        return new Rows(results, snapshotResults, scopeResults, snapshotScopeResults, order, applied);
+        final int scopeCount = scopeResults == null && snapshotScopeResults == null ? 0
+                : countScopeElements(scopeResults != null ? scopeResults : results,
+                snapshotScopeResults != null ? snapshotScopeResults : snapshotResults);
+        return new Rows(results, snapshotResults, scopeResults, snapshotScopeResults, order, applied, scopeCount);
     }
 
     /// Works the rows of a large table out off the EDT, as [MetricsDisplay] works out its updates.
@@ -241,6 +249,7 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         snapshotResults = computed.snapshotResults();
         scopeResults = computed.scopeResults();
         snapshotScopeResults = computed.snapshotScopeResults();
+        scopeCount = computed.scopeCount();
         snapshotIcons = snapshotResults == null ? null : new ElementIcons(snapshotResults, level);
         rebuildColumns();
         if (currentSort().equals(computed.sort())) {
@@ -518,11 +527,17 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
 
     // The elements of the whole run and of the whole snapshot, if any
     private int scopeElementCount() {
-        if (scopeResults == null && snapshotScopeResults == null) {
-            return allRows.size();
-        }
-        final Set<String> keys = new HashSet<>(Arrays.asList(getScopeResults().getMeasuredObjects()));
-        final MetricsResult snapshotScope = snapshotScopeResults != null ? snapshotScopeResults : snapshotResults;
+        return scopeResults == null && snapshotScopeResults == null ? allRows.size() : scopeCount;
+    }
+
+    // Counts them again, for results given in the EDT, which sorts its rows at once as well
+    private void countScope() {
+        scopeCount = scopeResults == null && snapshotScopeResults == null ? 0
+                : countScopeElements(getScopeResults(), getSnapshotScopeResults());
+    }
+
+    private static int countScopeElements(@NotNull MetricsResult scope, @Nullable MetricsResult snapshotScope) {
+        final Set<String> keys = new HashSet<>(Arrays.asList(scope.getMeasuredObjects()));
         if (snapshotScope != null) {
             keys.addAll(Arrays.asList(snapshotScope.getMeasuredObjects()));
         }
@@ -579,6 +594,7 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         results = newResults;
         scopeResults = null;
         icons = new ElementIcons(newResults, level);
+        countScope();
         refresh();
     }
 
@@ -681,6 +697,7 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         snapshotResults = newSnapshotResults;
         snapshotScopeResults = null;
         snapshotIcons = newSnapshotResults == null ? null : new ElementIcons(newSnapshotResults, level);
+        countScope();
         refresh();
     }
 
@@ -703,6 +720,7 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         snapshotIcons = newSnapshotResults == null ? null : new ElementIcons(newSnapshotResults, level);
         scopeResults = newScopeResults;
         snapshotScopeResults = newSnapshotScopeResults;
+        countScope();
         refresh();
     }
 

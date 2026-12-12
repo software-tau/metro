@@ -5,19 +5,24 @@ import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.project.ProjectUtil;
 import com.intellij.openapi.util.TextRange;
-import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.vfs.VfsUtilCore;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiComment;
 import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
+import com.intellij.psi.PsiManager;
 import com.intellij.psi.PsiWhiteSpace;
 import com.intellij.psi.SmartPsiElementPointer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.core.MetricLevel;
 import stau.metro.run.MetricsRun;
+
+import java.util.Arrays;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 
 /// Finds where the methods, classes and interfaces of a run are declared, from the elements the run keeps for
 /// navigation: the file of the element relative to a root directory, and the lines from the start of the declaration
@@ -29,16 +34,26 @@ import stau.metro.run.MetricsRun;
 /// element of a run read from a snapshot, which keeps no elements.
 ///
 /// Each call reads the PSI in a read action of its own; it may be called from any thread but not from inside a write
-/// action.
+/// action. The line starts of each file are worked out once and kept while the PSI does not change, so that a file with
+/// many hot spots is not read again for each of them; use a locator for one export, not for longer.
 public final class PsiSourceLocator implements SourceLocator {
 
     private final MetricsRun run;
     private final @Nullable VirtualFile root;
+    private final Map<VirtualFile, FileLines> lines = new ConcurrentHashMap<>();
+    private final Function<PsiFile, CharSequence> texts;
 
     /// @param root the directory the paths are relative to; `null` locates nothing
     public PsiSourceLocator(@NotNull MetricsRun run, @Nullable VirtualFile root) {
+        this(run, root, PsiSourceLocator::textOf);
+    }
+
+    // What reads the text of a file can be replaced, to count how often it is read
+    PsiSourceLocator(@NotNull MetricsRun run, @Nullable VirtualFile root,
+                     @NotNull Function<PsiFile, CharSequence> texts) {
         this.run = run;
         this.root = root;
+        this.texts = texts;
     }
 
     /// The locator of a run of the project, with the paths relative to the directory of the project.
@@ -57,7 +72,7 @@ public final class PsiSourceLocator implements SourceLocator {
     }
 
     // In a read action
-    private static @Nullable SourceLocation locate(@NotNull SmartPsiElementPointer<?> pointer,
+    private @Nullable SourceLocation locate(@NotNull SmartPsiElementPointer<?> pointer,
                                                    @NotNull VirtualFile root) {
         final PsiElement element = pointer.getElement();
         if (element == null || !element.isValid()) {
@@ -76,8 +91,71 @@ public final class PsiSourceLocator implements SourceLocator {
         }
         final int start = declarationStart(source, range);
         final int end = Math.max(start, range.getEndOffset() - 1);
-        final CharSequence text = textOf(file);
-        return new SourceLocation(path, lineOf(text, start), lineOf(text, end));
+        final FileLines fileLines = linesOf(virtualFile, file);
+        return new SourceLocation(path, fileLines.lineOf(start), fileLines.lineOf(end));
+    }
+
+    // The line starts of the file, kept while nothing in the PSI of the project has changed since they were worked out
+    private @NotNull FileLines linesOf(@NotNull VirtualFile virtualFile, @NotNull PsiFile file) {
+        final long stamp = PsiManager.getInstance(file.getProject()).getModificationTracker().getModificationCount();
+        final FileLines known = lines.get(virtualFile);
+        if (known != null && known.stamp == stamp) {
+            return known;
+        }
+        final FileLines made = new FileLines(stamp, LineStarts.of(texts.apply(file)));
+        lines.put(virtualFile, made);
+        return made;
+    }
+
+    private record FileLines(long stamp, @NotNull LineStarts starts) {
+        int lineOf(int offset) {
+            return starts.lineOf(offset);
+        }
+    }
+
+    /// Where the lines of a text start, to find the line of an offset by binary search. Lines end with `\n`, `\r` or
+    /// `\r\n`, as `StringUtil.offsetToLineNumber` does.
+    static final class LineStarts {
+
+        private final int[] starts;   // the offset after each line feed
+        private final int length;
+
+        private LineStarts(int[] starts, int length) {
+            this.starts = starts;
+            this.length = length;
+        }
+
+        static @NotNull LineStarts of(@NotNull CharSequence text) {
+            int[] starts = new int[16];
+            int count = 0;
+            for (int i = 0; i < text.length(); i++) {
+                final char c = text.charAt(i);
+                // \r\n is one break, which the platform counts at its \r
+                if (c == '\r' || c == '\n' && (i == 0 || text.charAt(i - 1) != '\r')) {
+                    if (count == starts.length) {
+                        starts = Arrays.copyOf(starts, count * 2);
+                    }
+                    starts[count++] = i + 1;
+                }
+            }
+            return new LineStarts(Arrays.copyOf(starts, count), text.length());
+        }
+
+        /// The line of the offset, from 1; an offset past the end is the end
+        int lineOf(int offset) {
+            final int at = Math.min(offset, length);
+            int low = 0;
+            int high = starts.length;   // the line feeds that end before the offset
+            while (low < high) {
+                final int middle = (low + high) >>> 1;
+                if (starts[middle] <= at) {
+                    low = middle + 1;
+                } else {
+                    high = middle;
+                }
+            }
+            return low + 1;
+        }
     }
 
     // The start of the first child that is not a comment or blank: the declaration without its documentation comment
@@ -96,10 +174,5 @@ public final class PsiSourceLocator implements SourceLocator {
         final Document document = documents.getCachedDocument(file);
         return document != null && documents.isCommitted(document)
                 ? document.getImmutableCharSequence() : file.getText();
-    }
-
-    // The line of the offset, from 1
-    private static int lineOf(@NotNull CharSequence text, int offset) {
-        return StringUtil.offsetToLineNumber(text, Math.min(offset, text.length())) + 1;
     }
 }

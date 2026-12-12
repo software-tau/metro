@@ -3,7 +3,11 @@ package stau.metro.export;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.intellij.analysis.AnalysisScope;
+import com.intellij.openapi.command.WriteCommandAction;
+import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.roots.ModuleRootManager;
+import com.intellij.openapi.util.text.StringUtil;
+import com.intellij.psi.PsiDocumentManager;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiFile;
 import stau.metro.core.Metric;
@@ -172,5 +176,72 @@ public class PsiSourceLocatorTest extends MetricTestCase {
         final String text = log.toString();
         assertTrue(text, text.contains("\"uri\":\"src/p/Big.java\""));
         assertTrue(text, text.contains("\"startLine\":11,\"endLine\":17"));
+    }
+
+    // MTR-153: the lines come from a table of line starts, the same as the platform counts them
+    public void testTheLineStartsGiveTheLineThatTheTextGives() {
+        for (String text : new String[]{"", "\n", "a", "a\nb", "a\n\n\nb\n", "a\r\nb\rc\n", "\n\nx"}) {
+            final PsiSourceLocator.LineStarts starts = PsiSourceLocator.LineStarts.of(text);
+            for (int offset = 0; offset <= text.length() + 2; offset++) {
+                assertEquals(text.replace("\n", "\\n") + " at " + offset,
+                        StringUtil.offsetToLineNumber(text, Math.min(offset, text.length())) + 1,
+                        starts.lineOf(offset));
+            }
+        }
+    }
+
+    // A file without a document loaded is located again, and the same, for each of its elements
+    public void testAFileWithoutADocumentIsLocatedTheSameForEachElement() {
+        final PsiFile file = myFixture.addFileToProject("p/Big.java", JAVA);
+        assertNull(PsiDocumentManager.getInstance(getProject()).getCachedDocument(file));
+        final MetricsRun run = run(List.of(file), MethodMetrics.LINES_OF_CODE);
+        final SourceLocator locator = new PsiSourceLocator(run, projectRoot());
+
+        for (int times = 0; times < 3; times++) {
+            assertEquals(new SourceLocation("src/p/Big.java", 11, 17),
+                    locator.locate(MetricLevel.METHOD, "p.Big.broken(int)"));
+            assertEquals(new SourceLocation("src/p/Big.java", 19, 19),
+                    locator.locate(MetricLevel.METHOD, "p.Big.plain()"));
+        }
+    }
+
+    // MTR-153: the text of a file is read once for all the issues in it, not once for each
+    public void testTheTextOfAFileIsReadOnceForManyIssues() {
+        final PsiFile file = myFixture.addFileToProject("p/Big.java", JAVA);
+        assertNull(PsiDocumentManager.getInstance(getProject()).getCachedDocument(file));
+        final MetricsRun run = run(List.of(file), MethodMetrics.LINES_OF_CODE);
+        final int[] reads = {0};
+        final SourceLocator locator = new PsiSourceLocator(run, projectRoot(), psi -> {
+            reads[0]++;
+            return psi.getText();
+        });
+
+        for (int times = 0; times < 5; times++) {
+            assertEquals(new SourceLocation("src/p/Big.java", 11, 17),
+                    locator.locate(MetricLevel.METHOD, "p.Big.broken(int)"));
+            assertEquals(new SourceLocation("src/p/Big.java", 19, 19),
+                    locator.locate(MetricLevel.METHOD, "p.Big.plain()"));
+        }
+
+        assertEquals(1, reads[0]);
+    }
+
+    // What a locator worked out for a file is not used once the file has changed
+    public void testALocatorFollowsAnEditOfTheFile() {
+        final PsiFile file = myFixture.addFileToProject("p/Big.java", JAVA);
+        final MetricsRun run = run(List.of(file), MethodMetrics.LINES_OF_CODE);
+        final SourceLocator locator = new PsiSourceLocator(run, projectRoot());
+        assertEquals(new SourceLocation("src/p/Big.java", 19, 19),
+                locator.locate(MetricLevel.METHOD, "p.Big.plain()"));
+
+        final Document document = PsiDocumentManager.getInstance(getProject()).getDocument(file);
+        assertNotNull(document);
+        WriteCommandAction.runWriteCommandAction(getProject(), () -> {
+            document.insertString(0, "// one\n// two\n");
+            PsiDocumentManager.getInstance(getProject()).commitDocument(document);
+        });
+
+        assertEquals(new SourceLocation("src/p/Big.java", 21, 21),
+                locator.locate(MetricLevel.METHOD, "p.Big.plain()"));
     }
 }

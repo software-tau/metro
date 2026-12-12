@@ -20,6 +20,9 @@
   of an `if` or a loop inside it, as it already did for the branch of an `if`. **Values change**: the design complexity
   of a method with such a `case` or entry may go up, and with it the totals, so compared with a run or a baseline of
   an earlier version those methods show as worse with the same code.
+- **Faster**: the footer of the results tables, which no longer counts the elements of the whole run each time it is
+  painted, and the export of hot spots to SARIF and SonarQube, which no longer reads the whole file for each issue, on
+  large projects.
 ### Added
 
 - The CI command `stau-metro` waits at most 30 minutes for the project to open, import its build and index, and then
