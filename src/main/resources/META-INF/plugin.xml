@@ -141,8 +141,9 @@
     </extensions>
 
     <!--
-        Keyboard shortcuts: the chord Ctrl+Alt+Shift+9 followed by a letter. On macOS it is Command+Option+Shift+9,
-        because that keymap turns the Control of $default into Command, which also makes it free there.
+        Keyboard shortcuts: the chord Ctrl+Alt+Shift+9 followed by a letter, or Shift and a letter. On macOS it is
+        Command+Option+Shift+9, because that keymap turns the Control of $default into Command, which also makes it
+        free there.
         Almost every Ctrl+Alt+Shift+letter is taken in the default, macOS, XWin, GNOME and KDE keymaps or by a bundled
         plugin, but this first stroke is free in all of them, so the chords shadow nothing.
         ShortcutsTest checks it against the keymaps of the test classpath.
@@ -183,6 +184,15 @@
         <action id="StauMetro.ExportResults"
                 class="stau.metro.ui.results.ExportResultsAction">
             <keyboard-shortcut keymap="$default" first-keystroke="control alt shift 9" second-keystroke="E"/>
+        </action>
+        <!-- Go through the hot spots of the Summary of the selected tab and open them -->
+        <action id="StauMetro.NextHotSpot"
+                class="stau.metro.ui.results.NextHotSpotAction">
+            <keyboard-shortcut keymap="$default" first-keystroke="control alt shift 9" second-keystroke="N"/>
+        </action>
+        <action id="StauMetro.PreviousHotSpot"
+                class="stau.metro.ui.results.PreviousHotSpotAction">
+            <keyboard-shortcut keymap="$default" first-keystroke="control alt shift 9" second-keystroke="shift N"/>
         </action>
     </actions>
 

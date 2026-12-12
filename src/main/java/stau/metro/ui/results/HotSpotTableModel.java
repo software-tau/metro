@@ -160,6 +160,42 @@ final class HotSpotTableModel extends AbstractTableModel {
         return -1;
     }
 
+    /**
+     * @return the hot spots in the order of the rows with every class expanded: each group that is a hot spot itself,
+     * then its methods. Context rows are left out. Next Hot Spot and Previous Hot Spot go through them in this order.
+     */
+    @NotNull List<HotSpot> hotSpotsInOrder() {
+        final List<HotSpot> hotSpots = new ArrayList<>();
+        for (int group : groupOrder) {
+            final HotSpot hotSpot = groups.get(group).hotSpot();
+            if (hotSpot != null) {
+                hotSpots.add(hotSpot);
+            }
+            for (int method : methodOrder.get(group)) {
+                hotSpots.add(groups.get(group).methods().get(method));
+            }
+        }
+        return hotSpots;
+    }
+
+    /**
+     * @return the position in {@link #hotSpotsInOrder} of the hot spot of the row; for a context row, the position of
+     * its first method, which comes right after it
+     */
+    int orderOf(int row) {
+        final Row at = rows.get(row);
+        int position = 0;
+        for (int group : groupOrder) {
+            final List<Integer> methods = methodOrder.get(group);
+            final boolean hotSpot = groups.get(group).hotSpot() != null;
+            if (group == at.group()) {
+                return at.isChild() ? position + (hotSpot ? 1 : 0) + methods.indexOf(at.method()) : position;
+            }
+            position += (hotSpot ? 1 : 0) + methods.size();
+        }
+        throw new IllegalArgumentException("No row " + row);
+    }
+
     /** Expands or collapses a group row with methods; does nothing for any other row */
     void setExpanded(int row, boolean expand) {
         if (methodCount(row) == 0 || isExpanded(row) == expand) {

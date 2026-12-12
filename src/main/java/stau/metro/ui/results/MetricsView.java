@@ -279,6 +279,16 @@ public final class MetricsView {
         return display.isSummarySelected();
     }
 
+    /// @return whether the Summary lists hot spots, which Next Hot Spot and Previous Hot Spot go through
+    boolean hasHotSpots() {
+        return display.hasHotSpots();
+    }
+
+    /// Selects in the Summary, and opens, the hot spot after its selected row, or before it.
+    void goToHotSpot(final boolean next) {
+        display.goToHotSpot(next);
+    }
+
     boolean isSubscribedToProfileChanges() {
         return !released;
     }

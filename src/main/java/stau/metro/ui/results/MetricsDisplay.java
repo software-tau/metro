@@ -668,6 +668,20 @@ public final class MetricsDisplay {
         return summaryPanel;
     }
 
+    /// @return whether the Summary lists hot spots, which Next Hot Spot and Previous Hot Spot go through
+    boolean hasHotSpots() {
+        return summaryPanel.hasHotSpots();
+    }
+
+    /// Next Hot Spot and Previous Hot Spot: shows the Summary, if another tab is selected, and selects and opens the
+    /// hot spot after or before its selected row.
+    void goToHotSpot(boolean next) {
+        if (summaryPanel.hasHotSpots()) {
+            tabbedPane.setSelectedComponent(summaryPanel.getComponent());
+            summaryPanel.goToHotSpot(next);
+        }
+    }
+
     private @Nullable Supplier<@Nullable Navigatable> locate(@NotNull MetricLevel level, @NotNull String element) {
         final MetricsRun run = currentRun;               // read in the EDT
         return run == null ? null : NavigatableTable.elementOf(run.getResults(level), element);

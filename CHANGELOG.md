@@ -43,6 +43,10 @@
   shallow clone without the branch or the history it needs with exit code 3 and a hint to fetch it (`fetch-depth: 0`),
   and with `--baseline` the elements the run did not measure are not taken as gone. In the IDE too, **Only files
   changed since** now says that a branch missing from a shallow clone has to be fetched.
+- **Next Hot Spot** and **Previous Hot Spot** (the chord Ctrl+Alt+Shift+9 and then `N` or `Shift+N`, also in Find
+  Action) open the hot spots of the Summary one after another, in the order it lists them and with the level chosen,
+  and select each one there. The **Next Occurrence** and **Previous Occurrence** of the IDE do the same while the
+  Summary is the selected tab of the results, also from the editor when Stau Metro is the last tool window used.
 
 ### Fixed
 

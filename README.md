@@ -77,8 +77,8 @@ The user help, in English and Spanish, is at [metro.stau.me](https://metro.stau.
   [Use in CI](#use-in-ci)).
 - Keyboard shortcuts, the chord Ctrl+Alt+Shift+9 (Command+Option+Shift+9 on macOS) and then `C` to calculate, `R` to
   recalculate, `D` to recalculate and compare, `S` to compare with a snapshot, `P` to compare with the previous run, `E`
-  to export and `L` to repeat the last calculation; they can be changed in **Settings | Keymap**, and every action is
-  also found with Find Action.
+  to export, `L` to repeat the last calculation, and `N` and `Shift+N` to open the next and the previous hot spot of the
+  Summary; they can be changed in **Settings | Keymap**, and every action is also found with Find Action.
 - Help texts for every metric, in English and Spanish.
 
 ## Installation

@@ -1,6 +1,8 @@
 package stau.metro.ui.results;
 
 import com.intellij.icons.AllIcons;
+import com.intellij.ide.OccurenceNavigator;
+import com.intellij.openapi.actionSystem.ActionUpdateThread;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.wm.IdeFocusManager;
 import com.intellij.pom.Navigatable;
@@ -51,13 +53,17 @@ import java.util.stream.Collectors;
  * interfaces of the run. With a level chosen the list is flat. When the hot spots are of two levels or more, links
  * to the right of the global line count them by level and show only those of one level; the chosen level stays
  * across refreshes while it has hot spots.
+ * <p>
+ * Next Hot Spot and Previous Hot Spot go through the hot spots listed. Its component is the navigator of the Next
+ * Occurrence and Previous Occurrence of the IDE: they go through the same hot spots while the Summary is the selected
+ * tab of the selected results tab, also from the editor when Stau Metro is the last tool window used.
  */
 final class SummaryPanel {
 
     /** The border of the message without the focus: as wide as the focus line, so the text does not move */
     static final Border MESSAGE_BORDER = JBUI.Borders.empty(1);
 
-    private final JPanel root = new JPanel(new BorderLayout());
+    private final JPanel root = new Root();
     // The notice of the failed and partial metrics above what the Summary shows
     private final JPanel north = new JPanel(new BorderLayout());
     private final JBLabel notice = new JBLabel(AllIcons.General.Warning);
@@ -125,6 +131,74 @@ final class SummaryPanel {
 
     @NotNull JComponent getComponent() {
         return root;
+    }
+
+    /** @return whether the Summary lists hot spots, which Next Hot Spot and Previous Hot Spot go through */
+    boolean hasHotSpots() {
+        // every row is a hot spot or a class whose methods are
+        return scrollPane.getParent() == root && hotSpotTable.getRowCount() > 0;
+    }
+
+    /**
+     * Selects the hot spot after the selected row, or before it, as {@link HotSpotTable#selectHotSpot} does, and opens
+     * it with the focus, as a double click does.
+     * @return its position, counted from 1, and the number of hot spots; null when the Summary lists none
+     */
+    @Nullable OccurenceNavigator.OccurenceInfo goToHotSpot(boolean next) {
+        final HotSpotTable.HotSpotPosition position = hasHotSpots() ? hotSpotTable.selectHotSpot(next) : null;
+        if (position == null) {
+            return null;
+        }
+        hotSpotTable.open(hotSpotTable.getSelectedRow(), true);
+        // opened already: the platform only shows the position in the status bar
+        return OccurenceNavigator.OccurenceInfo.position(position.index() + 1, position.count());
+    }
+
+    /**
+     * The component of the Summary, the navigator of Next Occurrence and Previous Occurrence while the Summary is the
+     * selected tab: they go through its hot spots as Next Hot Spot and Previous Hot Spot do, round at the ends.
+     */
+    private final class Root extends JPanel implements OccurenceNavigator {
+
+        Root() {
+            super(new BorderLayout());
+        }
+
+        @Override
+        public boolean hasNextOccurence() {
+            return hasHotSpots();
+        }
+
+        @Override
+        public boolean hasPreviousOccurence() {
+            return hasHotSpots();
+        }
+
+        @Override
+        public @Nullable OccurenceInfo goNextOccurence() {
+            return goToHotSpot(true);
+        }
+
+        @Override
+        public @Nullable OccurenceInfo goPreviousOccurence() {
+            return goToHotSpot(false);
+        }
+
+        @Override
+        public @NotNull String getNextOccurenceActionName() {
+            return MetroBundle.message("action.StauMetro.NextHotSpot.text");
+        }
+
+        @Override
+        public @NotNull String getPreviousOccurenceActionName() {
+            return MetroBundle.message("action.StauMetro.PreviousHotSpot.text");
+        }
+
+        // The rows are Swing state
+        @Override
+        public @NotNull ActionUpdateThread getActionUpdateThread() {
+            return ActionUpdateThread.EDT;
+        }
     }
 
     /** A report of a run without class or interface rows: a flat list */
@@ -214,6 +288,7 @@ final class SummaryPanel {
 
     private void choose(@Nullable MetricLevel level) {
         chosenLevel = level;
+        hotSpotTable.forgetHotSpotPosition();
         updateBold();
         hotSpotTable.show(shownGroups(), snapshot);
         keepSelectionInView();

@@ -60,6 +60,12 @@ final class HotSpotTable extends NavigatableTable {
     private final @Nullable AcceptanceActions acceptances;
     // The last press was on an arrow and the button is still down
     private boolean arrowPressed = false;
+    // The position among the hot spots of the one Next Hot Spot or Previous Hot Spot selected last; -1 for none
+    private int lastHotSpot = -1;
+
+    /** The position of a hot spot among those Next Hot Spot and Previous Hot Spot go through, counted from 0 */
+    record HotSpotPosition(int index, int count) {
+    }
 
     /** @param locate finds, in the EDT, what opens the element of a level from any thread; null when it has none */
     HotSpotTable(@NotNull BiFunction<MetricLevel, String, @Nullable Supplier<@Nullable Navigatable>> locate,
@@ -241,6 +247,56 @@ final class HotSpotTable extends NavigatableTable {
         } else if (tableAction != null) {
             tableAction.actionPerformed(event);
         }
+    }
+
+    /**
+     * Selects the hot spot after the selected row, or before it, in the order of the rows with every class expanded,
+     * going round at the ends. With no row selected, as when the hot spot selected last was accepted and left the
+     * rows, it goes on from the position of the hot spot selected last, where the one after it now is; without one,
+     * from the first hot spot or the last one. The class of a method is expanded to show it. The row is scrolled into
+     * view; autoscroll does not follow this selection, the caller opens it.
+     * @return the position of the hot spot selected; null when there are none
+     */
+    @Nullable HotSpotPosition selectHotSpot(boolean next) {
+        if (!(getModel() instanceof HotSpotTableModel model)) {
+            return null;
+        }
+        final List<HotSpot> hotSpots = model.hotSpotsInOrder();
+        if (hotSpots.isEmpty()) {
+            return null;
+        }
+        final int selected = getSelectedRow();
+        final int position;
+        if (selected >= 0) {
+            // a context row stands right before its first method
+            final int at = model.orderOf(selected);
+            final boolean context = model.hotSpotAt(selected) == null;
+            position = Math.floorMod(next ? (context ? at : at + 1) : at - 1, hotSpots.size());
+        } else if (lastHotSpot >= 0) {
+            position = Math.floorMod(next ? lastHotSpot : lastHotSpot - 1, hotSpots.size());
+        } else {
+            position = next ? 0 : hotSpots.size() - 1;
+        }
+        final HotSpot target = hotSpots.get(position);
+        restoreSelection(() -> {
+            int row = model.rowOf(target.level(), target.element());
+            if (model.hotSpotAt(row) != target) {
+                model.setExpanded(row, true);   // a method of a collapsed class
+                row = model.rowOf(target.level(), target.element());
+            }
+            setRowSelectionInterval(row, row);
+            scrollRectToVisible(getCellRect(row, 0, true));
+        });
+        lastHotSpot = position;
+        return new HotSpotPosition(position, hotSpots.size());
+    }
+
+    /**
+     * Forgets the hot spot selected last, as the rows become those of another level: with no row selected, Next Hot
+     * Spot and Previous Hot Spot start again from the first hot spot or the last one.
+     */
+    void forgetHotSpotPosition() {
+        lastHotSpot = -1;
     }
 
     boolean showInTable(int viewRow) {

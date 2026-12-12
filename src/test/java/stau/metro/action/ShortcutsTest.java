@@ -21,20 +21,22 @@ public class ShortcutsTest extends BasePlatformTestCase {
 
     private static final String PREFIX = "alt shift 9";
 
-    // The action ids, and the letter that follows the prefix of the chord
-    private static final Map<String, Character> SHORTCUTS = Map.of(
-            "StauMetro.CalculateMetrics", 'C',
-            "StauMetro.Recalculate", 'R',
-            "StauMetro.RecalculateAndCompare", 'D',
-            "StauMetro.CompareWithSnapshot", 'S',
-            "StauMetro.CompareWithPrevious", 'P',
-            "StauMetro.ExportResults", 'E',
-            "StauMetro.RepeatLastCalculation", 'L');
+    // The action ids, and the keystroke that follows the prefix of the chord
+    private static final Map<String, String> SHORTCUTS = Map.ofEntries(
+            Map.entry("StauMetro.CalculateMetrics", "C"),
+            Map.entry("StauMetro.Recalculate", "R"),
+            Map.entry("StauMetro.RecalculateAndCompare", "D"),
+            Map.entry("StauMetro.CompareWithSnapshot", "S"),
+            Map.entry("StauMetro.CompareWithPrevious", "P"),
+            Map.entry("StauMetro.ExportResults", "E"),
+            Map.entry("StauMetro.RepeatLastCalculation", "L"),
+            Map.entry("StauMetro.NextHotSpot", "N"),
+            Map.entry("StauMetro.PreviousHotSpot", "shift N"));
 
     public void testCalculateRecalculateCompareAndExportHaveAShortcutInTheDefaultKeymap() {
         final Keymap keymap = KeymapManagerEx.getInstanceEx().getKeymap("$default");
         assertNotNull(keymap);
-        for (final Map.Entry<String, Character> entry : SHORTCUTS.entrySet()) {
+        for (final Map.Entry<String, String> entry : SHORTCUTS.entrySet()) {
             assertChord(keymap, entry.getKey(), entry.getValue());
         }
     }
@@ -45,7 +47,7 @@ public class ShortcutsTest extends BasePlatformTestCase {
         final Set<String> names = new HashSet<>();
         for (final Keymap keymap : KeymapManagerEx.getInstanceEx().getAllKeymaps()) {
             names.add(keymap.getName());
-            for (final Map.Entry<String, Character> entry : SHORTCUTS.entrySet()) {
+            for (final Map.Entry<String, String> entry : SHORTCUTS.entrySet()) {
                 assertChord(keymap, entry.getKey(), entry.getValue());
             }
         }
@@ -86,14 +88,14 @@ public class ShortcutsTest extends BasePlatformTestCase {
     }
 
     // The keymaps of macOS turn the Control of the default keymap into Command, so either is right
-    private static void assertChord(Keymap keymap, String actionId, char letter) {
+    private static void assertChord(Keymap keymap, String actionId, String second) {
         final List<Shortcut> shortcuts = keyboardShortcuts(keymap, actionId);
         final String where = keymap.getName() + ": " + actionId + " " + shortcuts;
         assertEquals(where, 1, shortcuts.size());
         final KeyboardShortcut chord = (KeyboardShortcut) shortcuts.get(0);
         assertTrue(where, List.of(KeyStroke.getKeyStroke("control " + PREFIX), KeyStroke.getKeyStroke("meta " + PREFIX))
                 .contains(chord.getFirstKeyStroke()));
-        assertEquals(where, KeyStroke.getKeyStroke(letter, 0), chord.getSecondKeyStroke());
+        assertEquals(where, KeyStroke.getKeyStroke(second), chord.getSecondKeyStroke());
     }
 
     private static KeyStroke firstStroke(Keymap keymap, String actionId) {

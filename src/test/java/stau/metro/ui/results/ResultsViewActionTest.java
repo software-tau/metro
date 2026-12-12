@@ -134,6 +134,26 @@ public class ResultsViewActionTest extends MetricsViewTestCase {
         }
     }
 
+    // Next Hot Spot and Previous Hot Spot have no toolbar button: while indexing they are as available as the Next
+    // Occurrence and Previous Occurrence of the IDE, which go through the same hot spots while the Summary is selected
+    public void testWhileIndexingTheHotSpotActionsAreAvailableAsNextAndPreviousOccurrence() {
+        showViewOf(profile, enabledCyclomatic(profile));
+        final DumbModeTestUtils.EternalTaskShutdownToken token =
+                DumbModeTestUtils.startEternalDumbModeTask(getProject());
+        try {
+            assertTrue(DumbService.isDumb(getProject()));
+            final String[] ids = {"StauMetro.NextHotSpot", "StauMetro.PreviousHotSpot"};
+            final String[] occurrences = {"NextOccurence", "PreviousOccurence"};
+            for (int i = 0; i < ids.length; i++) {
+                assertEquals(ids[i], action(occurrences[i]).isDumbAware(), action(ids[i]).isDumbAware());
+                assertTrue(ids[i], action(ids[i]).isDumbAware());
+                assertTrue(ids[i], update(ids[i]).getPresentation().isEnabled());
+            }
+        } finally {
+            DumbModeTestUtils.endEternalDumbModeTaskAndWaitForSmartMode(getProject(), token);
+        }
+    }
+
     private AnActionEvent event(AnAction action) {
         final DataContext context = SimpleDataContext.builder().add(CommonDataKeys.PROJECT, getProject()).build();
         return TestActionEvent.createTestEvent(action, context);
