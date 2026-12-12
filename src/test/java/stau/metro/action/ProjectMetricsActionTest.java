@@ -13,6 +13,7 @@ import stau.metro.profile.MetricsProfile;
 import stau.metro.profile.MetricsProfileRepository;
 import stau.metro.run.MetricsRun;
 import stau.metro.settings.StauMetroConfig;
+import stau.metro.testutil.FakeChangedFilesProvider;
 import stau.metro.testutil.MetricTestCase;
 import stau.metro.ui.results.MetricsView;
 import stau.metro.ui.results.ResultsUpdates;
@@ -146,6 +147,33 @@ public class ProjectMetricsActionTest extends MetricTestCase {
                     new ProjectMetricsAction().getDialogTitle());
             return null;
         });
+    }
+
+    /// MTR-137: the action is one instance for the whole IDE; a cancelled dialog never reaches analyze(), so the row
+    /// of the dialog, which leads to the project, stayed in the action until the next dialog. The platform calls
+    /// canceled() when the dialog is closed without accepting it (BaseAnalysisAction.actionPerformed); a test cannot
+    /// go through it, as the dialogs of a headless test are not modal and showAndGet() refuses them.
+    public void testCancellingTheDialogLeavesNothingOfItInTheAction() {
+        new FakeChangedFilesProvider(List.of()).install(getTestRootDisposable());
+        final ProjectMetricsAction action = new ProjectMetricsAction();
+
+        assertNotNull(action.getAdditionalActionSettings(getProject(), null));
+        assertTrue(action.holdsDialogState());
+        action.canceled();
+
+        assertFalse(action.holdsDialogState());
+    }
+
+    public void testAcceptingTheDialogLeavesNothingOfItInTheActionEither() {
+        new FakeChangedFilesProvider(List.of()).install(getTestRootDisposable());
+        final ProjectMetricsAction action = new ProjectMetricsAction();
+        action.getAdditionalActionSettings(getProject(), null);
+
+        action.analyze(getProject(), new AnalysisScope(getProject()));
+        PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+        ResultsUpdates.waitForShown();
+
+        assertFalse(action.holdsDialogState());
     }
 
     private void analyze() {

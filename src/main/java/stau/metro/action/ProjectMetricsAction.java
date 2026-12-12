@@ -32,7 +32,9 @@ import java.util.List;
 /// says why instead.
 public class ProjectMetricsAction extends BaseAnalysisAction {
 
-    // The row "only files changed since" of the dialog being shown; its state is read when the dialog is accepted
+    // The row "only files changed since" of the dialog being shown; its state is read when the dialog is accepted.
+    // The action is one instance for the whole IDE and the row reaches the project through its panel, so the field
+    // is emptied as soon as the dialog is over, accepted ([#analyze]) or not ([#canceled]).
     private @Nullable ChangedFilesChoice changedFilesChoice = null;
 
     public ProjectMetricsAction() {
@@ -77,17 +79,29 @@ public class ProjectMetricsAction extends BaseAnalysisAction {
 
     @Override
     protected void analyze(@NotNull Project project, @NotNull AnalysisScope analysisScope) {
+        // The row of the dialog that was just closed: the next dialog has its own
+        final ChangedFilesChoice changedFiles = changedFilesChoice;
+        changedFilesChoice = null;
         final MetricsProfile profile = MetricsProfileRepository.getInstance().getSelectedProfile(project);
         if (profile == null) {
             return;
         }
-        // The row of the dialog that was just closed: the next dialog has its own
-        final ChangedFilesChoice changedFiles = changedFilesChoice;
-        changedFilesChoice = null;
         final AnalysisScope scope = changedFiles != null && changedFiles.isSelected()
                 ? new ChangedFilesScope(project, changedFiles.getReference(), analysisScope)
                 : analysisScope;
         MetricsLauncher.launch(project, scope, profile, StauMetroConfig.getInstance().isShowOnlyWarnings());
+    }
+
+    // The platform calls it when the dialog is closed without accepting it, and never calls analyze() then. It cannot
+    // be done with a disposer of the dialog: the dialog is disposed when it closes, before analyze() reads the row.
+    @Override
+    protected void canceled() {
+        changedFilesChoice = null;
+        super.canceled();
+    }
+
+    boolean holdsDialogState() {
+        return changedFilesChoice != null;
     }
 
     // The profile, with its description and the button of the profiles dialog, the files changed since a branch or a

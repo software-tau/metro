@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Cancelling the **Calculate Metrics...** dialog no longer keeps the project in memory after it is closed, until the
+  dialog is opened again.
+
 ## [0.1.4] - 2026-12-11
 
 ### Changed
