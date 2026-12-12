@@ -690,7 +690,7 @@ public class MetricTableModelTest extends BasePlatformTestCase {
     // MTR-140: sorting and filtering a large table off the EDT
 
     // Works out the rows of a model when the test says so, off the EDT, and keeps each request
-    private static final class ManualWorker implements MetricTableModel.RowsWorker {
+    static final class ManualWorker implements MetricTableModel.RowsWorker {
         final List<Job> jobs = new ArrayList<>();
         int workingChanges = 0;
 
@@ -707,7 +707,7 @@ public class MetricTableModelTest extends BasePlatformTestCase {
         }
     }
 
-    private record Job(Callable<Runnable> work, Runnable failed, AsyncPromise<Object> promise) {
+    record Job(Callable<Runnable> work, Runnable failed, AsyncPromise<Object> promise) {
         // Works the rows out off the EDT and gives them to the model in it, whether it still waits for them or not
         void finish() {
             final List<Runnable> show = new ArrayList<>();

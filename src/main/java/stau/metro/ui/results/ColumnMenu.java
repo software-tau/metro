@@ -24,6 +24,7 @@ import java.awt.*;
  * lead cell. Hide Column, the Columns submenu and Reset Layout change the layout of the table, which is saved. Charts...,
  * Evolution... and Learn More... need a metric column, and Charts... and Evolution... an IDE with charts
  * ({@link ChartsProvider}), Evolution... also a run with a total, a mean or a selected row to follow; the sort items, and Worst First, are on every column, so that the keyboard can sort too.
+ * In a comparison a metric column also offers Sort by Change and Sort by Relative Change.
  */
 final class ColumnMenu {
     private ColumnMenu() {
@@ -53,6 +54,12 @@ final class ColumnMenu {
         }
         menu.add(sortAction("column.sort.ascending", table, viewColumn, true));
         menu.add(sortAction("column.sort.descending", table, viewColumn, false));
+        if (!model.isElementColumn(modelColumn) && model.hasSnapshot()) {
+            menu.add(DumbAwareAction.create(MetroBundle.message("column.sort.change"),
+                    e -> sortByChange(table, viewColumn, false)));
+            menu.add(DumbAwareAction.create(MetroBundle.message("column.sort.relative-change"),
+                    e -> sortByChange(table, viewColumn, true)));
+        }
         menu.add(DumbAwareAction.create(MetroBundle.message("column.sort.worst.first"), e -> sortWorstFirst(table)));
         menu.addSeparator();
         if (!model.isElementColumn(modelColumn)) {
@@ -134,6 +141,15 @@ final class ColumnMenu {
     static void sort(@NotNull JTable table, int viewColumn, boolean ascending) {
         final MetricTableModel model = (MetricTableModel) table.getModel();
         model.changeSort(table.convertColumnIndexToModel(viewColumn), ascending);
+        table.getTableHeader().repaint();
+        table.setColumnSelectionInterval(viewColumn, viewColumn);
+        table.repaint();
+    }
+
+    /** Sorts by the change of the values of the column in the comparison, worst first, as {@link #sort} sorts */
+    static void sortByChange(@NotNull JTable table, int viewColumn, boolean relative) {
+        final MetricTableModel model = (MetricTableModel) table.getModel();
+        model.sortByChange(table.convertColumnIndexToModel(viewColumn), relative);
         table.getTableHeader().repaint();
         table.setColumnSelectionInterval(viewColumn, viewColumn);
         table.repaint();

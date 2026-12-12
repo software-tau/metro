@@ -62,6 +62,13 @@
   the data of its own class or that of a few others. A new prebuilt profile, **Design smells** (`design-smells`, also
   for `--profile` in the CI command), gathers them with the metrics of God Class, and its help gives the rules that
   combine their thresholds to find God Classes, Feature Envy, Brain Methods and intensive or dispersed coupling.
+- When the results are compared with a snapshot or an earlier run, **Show Only Changed Rows** in the toolbar hides the
+  rows whose values did not change, together with **Show Only Rows That Exceed a Threshold** and the filter by name; a
+  change in a hidden column counts, and a metric with values in only one of the runs, such as one turned on since,
+  does not, although its cells are coloured. **Sort by Change** and **Sort by Relative Change** in the menu of a metric
+  column put first the rows that got worse the most, by the direction of the metric or else of its thresholds; new and
+  removed rows go last. The tooltip of a changed value gives the change, as `+3 (+25%)`, and an export of the rows
+  shown, **Copy** and **Copy as Markdown** take only the rows shown.
 
 ### Fixed
 

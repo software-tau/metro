@@ -10,12 +10,14 @@ import com.intellij.ui.SimpleTextAttributes;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import stau.metro.core.Aggregation;
 import stau.metro.core.Metric;
 import stau.metro.profile.MetricInstance;
 import stau.metro.thresholds.Assessment;
 import stau.metro.thresholds.ThresholdResolver;
 import stau.metro.i18n.MetricValueFormat;
 import stau.metro.i18n.MetroBundle;
+import stau.metro.i18n.NumberTexts;
 
 import javax.accessibility.AccessibleContext;
 import javax.swing.*;
@@ -81,8 +83,8 @@ class MetricCellRenderer extends ColoredTableCellRenderer {
     }
 
     /**
-     * @return the state of a cell of a comparison with its values (new, removed or changed), or null for a cell
-     * without a change, without a comparison or without values
+     * @return the state of a cell of a comparison with its values (new, removed or changed, with the change, as
+     * "+3 (+25%)"), or null for a cell without a change, without a comparison or without values
      */
     static @Nullable @Nls String diffText(@NotNull Metric metric, @Nullable Object value, boolean average) {
         if (!(value instanceof Pair<?, ?> pair)) {
@@ -99,8 +101,39 @@ class MetricCellRenderer extends ColoredTableCellRenderer {
         if (current == null) {
             return MetroBundle.message("cell.diff.removed", MetricValueFormat.format(metric, previous, average));
         }
-        return MetroBundle.message("cell.diff.changed", MetricValueFormat.format(metric, current, average),
-                MetricValueFormat.format(metric, previous, average));
+        final String change = changeText(metric, current, previous);
+        return change == null
+                ? MetroBundle.message("cell.diff.changed", MetricValueFormat.format(metric, current, average),
+                MetricValueFormat.format(metric, previous, average))
+                : MetroBundle.message("cell.diff.changed-by", MetricValueFormat.format(metric, current, average),
+                MetricValueFormat.format(metric, previous, average), change);
+    }
+
+    /**
+     * @return the change from the previous value to the current one with its sign, in percentage points for a ratio,
+     * and how much it is relative to the previous value, as "+3 (+25%)"; for a change from 0, which has no relative
+     * change, only the change. Null when a value is not finite or is at the saturation of the metric, shown as more
+     * than it, and when the change is too small to show ("+0").
+     */
+    static @Nullable String changeText(@NotNull Metric metric, double current, double previous) {
+        final Double saturation = metric.getSaturation();
+        if (!Double.isFinite(current) || !Double.isFinite(previous)
+                || saturation != null && (current >= saturation || previous >= saturation)) {
+            return null;
+        }
+        final double delta = current - previous;
+        final boolean ratio = metric.getAggregation() == Aggregation.RATIO;
+        final String change = NumberTexts.formatDelta(delta, ratio);
+        final String zero = NumberTexts.formatDelta(0, ratio);
+        if (change.equals("+" + zero) || change.equals("-" + zero)) {
+            return null;
+        }
+        if (previous == 0) {
+            return change;
+        }
+        final double relative = delta / Math.abs(previous);
+        final String sign = relative > 0 ? "+" : relative < 0 ? "-" : "";
+        return change + " (" + sign + NumberTexts.format(Math.abs(relative), true) + ')';
     }
 
     // The platform names a cell by its text and the tooltip of its icon, which is not where the severity is

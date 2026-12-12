@@ -49,8 +49,8 @@ import java.util.function.Supplier;
 /// for an update; meanwhile the tabs show the previous results under a loading state ([UpdatingLayer]). A newer update
 /// cancels the one in course, and only the last one is shown, in the EDT, where the Swing models take it.
 ///
-/// A large table works out off the EDT, in the same way, the rows of another sort or name filter (see
-/// [MetricTableModel#ROWS_OFF_EDT]), under the same loading state; its name filter waits for the typing to pause.
+/// A large table works out off the EDT, in the same way, the rows of another sort, name filter or "only changed rows"
+/// (see [MetricTableModel#ROWS_OFF_EDT]), under the same loading state; its name filter waits for the typing to pause.
 public final class MetricsDisplay {
 
     private static final Logger LOG = Logger.getInstance(MetricsDisplay.class);
@@ -81,6 +81,8 @@ public final class MetricsDisplay {
     private final ResultsAutoscroll autoscroll = new ResultsAutoscroll();
     // "Only warnings": the tables show the rows with a warning; the runs kept here, and the Summary, are whole
     private boolean showOnlyWarnings = false;
+    // "Only changed rows": in a comparison, the tables show the rows with a change; off when the comparison ends
+    private boolean showOnlyChanged = false;
     // Whether the Summary and "only warnings" show what the acceptances of the project cover
     private boolean showAccepted = false;
     private @Nullable MetricsRun currentRun = null;
@@ -240,6 +242,7 @@ public final class MetricsDisplay {
         this.displaySpecification = displaySpecification;
         currentRun = run;
         snapshotRun = null;
+        showOnlyChanged = false;
         newModels = true;
         update(TabChange.RESET);
     }
@@ -287,8 +290,9 @@ public final class MetricsDisplay {
         if (currentRun == null) {
             return;
         }
-        // Without the snapshot, the rows with a warning only there leave the tables
+        // Without the snapshot, the rows with a warning only there leave the tables, and every row is shown again
         snapshotRun = null;
+        showOnlyChanged = false;
         update(TabChange.KEEP_SELECTION);
     }
 
@@ -297,8 +301,8 @@ public final class MetricsDisplay {
     /// @param run     the run of the rows of the tables: while an update is worked out, the run shown until now
     /// @param profile a copy of the profile the rows were worked out with
     /// @param rows    the elements each table shows, which filters of the tables ("only warnings", accepted hot spots,
-    ///                name) have left; while a table works out the rows of another sort or name filter off the EDT,
-    ///                those it shows until they are ready
+    ///                name, "only changed rows") have left; while a table works out the rows of another sort or filter
+    ///                off the EDT, those it shows until they are ready
     record Shown(@NotNull MetricsRun run, @NotNull MetricsProfile profile,
                  @NotNull Map<MetricLevel, List<String>> rows) {
     }
@@ -408,6 +412,7 @@ public final class MetricsDisplay {
                         new MetricTableModel(rows, level, specification.getSpecification(level), shownProfile);
                 // The text typed stays across a new calculation; the new model filters by it before it has rows to show
                 model.setNameFilter(filterFields.get(level).getText());
+                model.setChangedOnly(showOnlyChanged);
                 model.workOffEdt(this::workOutRows, this::refreshUpdatingLayer);
                 if (tables.get(level).getModel() instanceof MetricTableModel replaced) {
                     replaced.stopWorkingOutRows();
@@ -415,6 +420,8 @@ public final class MetricsDisplay {
                 tables.get(level).setModel(model);
             } else {
                 modelOf(level).show(rows, shownProfile);
+                // After the rows: without a comparison now, turning it off filters nothing again
+                modelOf(level).setChangedOnly(showOnlyChanged);
             }
         }
         newModels = false;
@@ -537,6 +544,23 @@ public final class MetricsDisplay {
 
     boolean isShowOnlyWarnings() {
         return showOnlyWarnings;
+    }
+
+    /// Whether the tables show, in a comparison, only the rows with a change: an element in only one of the runs, or
+    /// with another value of a metric. It combines with "only warnings" and with the name filter of each table, and
+    /// takes effect at once, off the EDT for a large table. Without a comparison it stays off, and removing the
+    /// comparison turns it off.
+    void setShowOnlyChanged(boolean showOnlyChanged) {
+        this.showOnlyChanged = showOnlyChanged && snapshotRun != null;
+        for (ResultsTable table : tables.values()) {
+            if (table.getModel() instanceof MetricTableModel model) {
+                model.setChangedOnly(this.showOnlyChanged);
+            }
+        }
+    }
+
+    boolean isShowOnlyChanged() {
+        return showOnlyChanged;
     }
 
     /**
@@ -703,6 +727,11 @@ public final class MetricsDisplay {
                 filterAlarm.cancelRequest(filter);
             }
             modelOf(level).setNameFilterNow("");
+        }
+        // Nor does "only changed rows" hide it: it is turned off, in every table
+        if (modelOf(level).isHiddenByChangedFilter(element)) {
+            modelOf(level).setChangedOnlyNow(false);
+            setShowOnlyChanged(false);
         }
         if (!ResultsTableNavigator.selectAndReveal(table, element)) {
             return false;

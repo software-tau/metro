@@ -68,7 +68,9 @@ The user help, in English and Spanish, is at [metro.stau.me](https://metro.stau.
   default, set in **Settings | Tools | Stau Metro**): **Compare with Previous Run** compares the results with the
   latest earlier run of the same scope and profile, and **Evolution...** in the menu of a metric column charts its
   total, its mean or the value of the selected row over those runs (IntelliJ IDEA only). A scope measured with
-  **Include test sources** unchecked is another scope, whose name says "without test sources".
+  **Include test sources** unchecked is another scope, whose name says "without test sources". In a comparison,
+  **Show Only Changed Rows** hides the rows that did not change, and **Sort by Change** and **Sort by Relative Change**
+  in the menu of a metric column put first the rows that got worse the most.
 - Export of the results to CSV, XML, JSON and a self-contained HTML report, all of them of everything, of only the
   rows the tables show (with the filter on, only those that exceed a threshold) or of only the Summary. The JSON is
   meant for scripts: stable metric identifiers, plain numbers, the thresholds applied and the severity of each value,

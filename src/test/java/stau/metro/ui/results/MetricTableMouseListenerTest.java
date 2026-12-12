@@ -117,8 +117,9 @@ public class MetricTableMouseListenerTest extends BasePlatformTestCase {
         model.setSnapshotResults(previous);
         assertTrue(model.hasSnapshot());
         final DefaultActionGroup menu = ColumnMenu.create(getProject(), table, 0);
-        assertEquals(List.of("Charts...", "Explain This Metric", "Sort Ascending", "Sort Descending", "Worst First",
-                "Hide Column", "Columns", "Reset Layout"), texts(menu));
+        assertEquals(List.of("Charts...", "Explain This Metric", "Sort Ascending", "Sort Descending",
+                "Sort by Change", "Sort by Relative Change", "Worst First", "Hide Column", "Columns", "Reset Layout"),
+                texts(menu));
     }
 
     // In an IDE without the charts module (Android Studio, or the Charts plugin disabled) no charts provider loads

@@ -7,9 +7,9 @@ import javax.swing.table.JTableHeader;
 import java.awt.*;
 import java.awt.event.MouseEvent;
 
-/// The mouse on the header of a results table: a click sorts by the column (the other way when it already sorts; the
-/// first time, high to low unless higher values of the metric are better), and the popup menu offers the actions of
-/// the column.
+/// The mouse on the header of a results table: a click sorts by the values of the column (the other way when it already
+/// sorts by them; the first time, and after a sort by their change, high to low unless higher values of the metric are
+/// better), and the popup menu offers the actions of the column.
 class MetricTableHeaderMouseListener extends PopupHandler {
 
     private final Project project;
@@ -31,7 +31,8 @@ class MetricTableHeaderMouseListener extends PopupHandler {
         }
         final MetricTableModel model = (MetricTableModel) table.getModel();
         final int modelColumn = table.convertColumnIndexToModel(column);
-        final boolean sortedByColumn = model.getSortColumn() == modelColumn;
+        final boolean sortedByColumn = model.getSortColumn() == modelColumn
+                && model.getSortBy() == MetricTableModel.SortBy.VALUE;
         ColumnMenu.sort(table, column, sortedByColumn ? !model.isAscending() : model.sortsAscendingFirst(modelColumn));
     }
 

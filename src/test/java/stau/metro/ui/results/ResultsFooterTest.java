@@ -125,9 +125,9 @@ public class ResultsFooterTest extends MetricsDisplayTestCase {
             assertEquals(Pair.create(4.0, 1.5), footer.getValueAt(1, c));
             assertEquals("8/3 bold bg=" + modified(), look(footer, 0, c));
             assertEquals("4.00/1.50 bg=" + modified(), look(footer, 1, c));
-            assertEquals("Changed, value 8, in the snapshot 3", tooltip(footer, 0, c));
-            assertEquals("Changed, value 4.00, in the snapshot 1.50", tooltip(footer, 1, c));
-            assertEquals("Changed, value 8, in the snapshot 3",
+            assertEquals("Changed by +5 (+166.7%), value 8, in the snapshot 3", tooltip(footer, 0, c));
+            assertEquals("Changed by +2.5 (+166.7%), value 4.00, in the snapshot 1.50", tooltip(footer, 1, c));
+            assertEquals("Changed by +5 (+166.7%), value 8, in the snapshot 3",
                     rendered(footer, 0, c).getAccessibleContext().getAccessibleDescription());
         });
     }

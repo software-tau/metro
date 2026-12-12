@@ -2,6 +2,7 @@ package stau.metro.thresholds;
 
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import stau.metro.catalog.Direction;
 import stau.metro.catalog.MetricCatalog;
 import stau.metro.catalog.MetricConcept;
 import stau.metro.catalog.Thresholds;
@@ -130,6 +131,27 @@ public final class ThresholdResolver {
             return null;
         }
         return level == ThresholdLevel.WARNING ? thresholds.warn() : thresholds.error();
+    }
+
+    /**
+     * The direction of a metric: that of its concept in the catalog; for a metric whose higher values are neither worse
+     * nor better there, or one the catalog does not know, the one its limits give when they are all on one side, as the
+     * reference side of a concept gives its limits ({@link #referenceSide}): worse higher when they are all above,
+     * better higher when they are all below; neutral without limits or with limits on both sides.
+     *
+     * @param limits the limits that apply to the metric ({@link #effectiveLimits})
+     */
+    public static @NotNull Direction direction(@NotNull Metric metric, @NotNull List<Limit> limits) {
+        final MetricConcept concept = MetricCatalog.getInstance().conceptFor(metric.getId());
+        if (concept != null && concept.direction() != Direction.NEUTRAL) {
+            return concept.direction();
+        }
+        final boolean above = limits.stream().anyMatch(limit -> limit.side() == Side.ABOVE);
+        final boolean below = limits.stream().anyMatch(limit -> limit.side() == Side.BELOW);
+        if (above == below) {
+            return Direction.NEUTRAL;
+        }
+        return above ? Direction.HIGHER_IS_WORSE : Direction.HIGHER_IS_BETTER;
     }
 
     private static @Nullable Side referenceSide(MetricConcept concept) {

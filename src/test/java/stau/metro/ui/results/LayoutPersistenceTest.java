@@ -26,6 +26,24 @@ public class LayoutPersistenceTest extends BasePlatformTestCase {
         assertEquals("method.cc", restored.getSortColumnId());
     }
 
+    // MTR-168: a sort by change is saved with the layout; a sort by values writes nothing new, as earlier builds did
+    public void testASortByChangeSurvivesAnXmlRoundTrip() {
+        final MetricTableSpecification specification = new MetricTableSpecification();
+        specification.setSort(1, "method.cc", false, "relative_change");
+
+        final Element serialized = XmlSerializer.serialize(specification);
+        final MetricTableSpecification restored =
+                XmlSerializer.deserialize(serialized, MetricTableSpecification.class);
+
+        assertEquals("relative_change", restored.getSortBy());
+        assertEquals("method.cc", restored.getSortColumnId());
+        specification.setSort(1, "method.cc", false);
+        assertNull(XmlSerializer.serialize(specification).getAttribute("sort_by"));
+        specification.setSort(1, "method.cc", false, "change");
+        specification.reset();
+        assertNull(specification.getSortBy());
+    }
+
     // The layouts saved by earlier builds name the level of each table as Method, FileType...
     public void testTheLayoutKeepsTheLevelNamesOfEarlierBuilds() {
         final MetricDisplaySpecification specification = new MetricDisplaySpecification();

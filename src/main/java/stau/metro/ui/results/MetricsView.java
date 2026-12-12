@@ -98,6 +98,7 @@ public final class MetricsView {
         group.add(new EditThresholdsAction(this));
         group.add(new ToggleAutoscrollAction());
         group.add(new ToggleOnlyWarningsAction(this));
+        group.add(new ToggleOnlyChangedAction(this));
         group.add(new ToggleShowAcceptedAction(this));
         group.add(new ColumnsAction(this));
         final ActionToolbar toolbar = ActionManager.getInstance().createActionToolbar(TOOL_WINDOW_ID, group, false);
@@ -162,6 +163,17 @@ public final class MetricsView {
         if (currentRun != null) {
             display.updateMetricsResults(currentRun);
         }
+    }
+
+    /// Whether the tables show, in a comparison, only the rows that changed.
+    public boolean isShowOnlyChanged() {
+        return display.isShowOnlyChanged();
+    }
+
+    /// Shows, in a comparison, only the rows that changed, or every row again, without calculating again. It is not
+    /// remembered: removing the comparison turns it off.
+    public void setShowOnlyChanged(final boolean showOnlyChanged) {
+        display.setShowOnlyChanged(showOnlyChanged);
     }
 
     /// Whether the Summary and "only warnings" show the values that the acceptances of the project cover.

@@ -146,7 +146,7 @@ public class MetricCellRendererTest extends MetricsDisplayTestCase {
             final ColoredTableCellRenderer gone = rendered(table, rowOf(table, "A.gone()"), column);
             assertNull(gone.getIcon());
             assertEquals("Removed, value in the snapshot 30", tooltip(table, rowOf(table, "A.gone()"), column));
-            assertEquals("Changed, value 23, in the snapshot 5. 23 > error 20 · reference value",
+            assertEquals("Changed by +18 (+360%), value 23, in the snapshot 5. 23 > error 20 · reference value",
                     tooltip(table, rowOf(table, "A.error()"), column));
         }));
     }
@@ -189,9 +189,9 @@ public class MetricCellRendererTest extends MetricsDisplayTestCase {
             final int column = metricColumn(table);
 
             final int changed = rowOf(table, "A.error()");
-            assertEquals("Changed, value 23, in the snapshot 5. 23 > error 20 · reference value",
+            assertEquals("Changed by +18 (+360%), value 23, in the snapshot 5. 23 > error 20 · reference value",
                     tooltip(table, changed, column));
-            assertEquals("Changed, value 23, in the snapshot 5, Error",
+            assertEquals("Changed by +18 (+360%), value 23, in the snapshot 5, Error",
                     rendered(table, changed, column).getAccessibleContext().getAccessibleName());
             final int added = rowOf(table, "A.ok()");
             assertEquals("New, value 4, not in the snapshot. OK · warning > 10, error > 20",

@@ -9,8 +9,13 @@ import org.jetbrains.annotations.Nullable;
 import javax.swing.*;
 
 /// The header of a column of a results table: its name, aligned as the cells under it, with an arrow when the rows are
-/// sorted by it, and the help of the metric as its tooltip.
+/// sorted by it, and the help of the metric as its tooltip. When they are sorted by the change of its values in a
+/// comparison, the name is followed by "Δ", or "Δ%" for the relative change.
 class HeaderRenderer extends ColoredTableCellRenderer {
+
+    // After the name of a column the rows are sorted by the change of, or by the relative change of
+    private static final String CHANGE_MARK = " \u0394";
+    private static final String RELATIVE_CHANGE_MARK = " \u0394%";
 
     private final @Nullable String toolTipText;
     private final MetricTableModel model;
@@ -29,10 +34,15 @@ class HeaderRenderer extends ColoredTableCellRenderer {
                                          final int column) {
         setToolTipText(toolTipText);
         final int modelColumn = column < 0 ? -1 : table.convertColumnIndexToModel(column);
-        if (modelColumn >= 0 && modelColumn == model.getSortColumn()) {
+        final boolean sorted = modelColumn >= 0 && modelColumn == model.getSortColumn();
+        if (sorted) {
             setIcon(model.isAscending() ? AllIcons.General.ArrowUp : AllIcons.General.ArrowDown);
             setIconOnTheRight(true);
         }
         append(value == null ? "" : value.toString(), SimpleTextAttributes.REGULAR_BOLD_ATTRIBUTES);
+        if (sorted && model.getSortBy() != MetricTableModel.SortBy.VALUE) {
+            append(model.getSortBy() == MetricTableModel.SortBy.RELATIVE_CHANGE ? RELATIVE_CHANGE_MARK : CHANGE_MARK,
+                    SimpleTextAttributes.GRAYED_BOLD_ATTRIBUTES);
+        }
     }
 }

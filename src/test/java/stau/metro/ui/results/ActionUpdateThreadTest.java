@@ -5,6 +5,8 @@ import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.actionSystem.Presentation;
 import com.intellij.testFramework.TestActionEvent;
 import stau.metro.action.ProjectMetricsAction;
+import stau.metro.core.MetricLevel;
+import stau.metro.settings.MetricDisplaySpecification;
 
 import java.io.IOException;
 import java.lang.reflect.Modifier;
@@ -48,19 +50,52 @@ public class ActionUpdateThreadTest extends MetricsViewTestCase {
         final MetricsView view = new MetricsView(getProject());
         final AnAction autoscroll = new ToggleAutoscrollAction();
         final AnAction onlyWarnings = new ToggleOnlyWarningsAction(view);
+        final AnAction onlyChanged = new ToggleOnlyChangedAction(view);
 
         spanish(() -> {
             assertEquals("Seguir la selección en el editor", updated(autoscroll).getText());
             assertEquals("Mostrar solo las filas que superan un umbral", updated(onlyWarnings).getText());
             assertTrue(updated(autoscroll).getDescription().startsWith("Abrir en el editor"));
             assertTrue(updated(onlyWarnings).getDescription().startsWith("Ocultar las filas"));
+            assertEquals("Mostrar solo las filas cambiadas", updated(onlyChanged).getText());
+            assertTrue(updated(onlyChanged).getDescription().startsWith("Ocultar las filas cuyos valores"));
         });
         english(() -> {
             assertEquals("Follow Selection in Editor", updated(autoscroll).getText());
             assertEquals("Show Only Rows That Exceed a Threshold", updated(onlyWarnings).getText());
             assertTrue(updated(autoscroll).getDescription().startsWith("Open the source"));
             assertTrue(updated(onlyWarnings).getDescription().startsWith("Hide the rows"));
+            assertEquals("Show Only Changed Rows", updated(onlyChanged).getText());
+            assertTrue(updated(onlyChanged).getDescription().startsWith("Hide the rows whose values"));
         });
+    }
+
+    // MTR-168: Show Only Changed Rows is in the toolbar only while the view compares its results
+    public void testShowOnlyChangedRowsIsThereOnlyInAComparison() {
+        final MetricsView view = new MetricsView(getProject());
+        final AnAction onlyChanged = new ToggleOnlyChangedAction(view);
+        assertFalse(updated(onlyChanged).isVisible());
+
+        final MetricsDisplay display = view.getMetricsDisplay();
+        display.setMetricsResults(new MetricDisplaySpecification(), MetricsDisplayTestCase.cyclomaticRun(23, 12, 4),
+                MetricsDisplayTestCase.selectedProfile());
+        ResultsUpdates.waitForShown();
+        assertFalse(updated(onlyChanged).isVisible());
+        display.overlayWithDiff(MetricsDisplayTestCase.cyclomaticRun(23, 11, 4));
+        ResultsUpdates.waitForShown();
+
+        assertTrue(updated(onlyChanged).isVisible());
+        assertTrue(updated(onlyChanged).isEnabled());
+        assertFalse(view.isShowOnlyChanged());
+        ((ToggleOnlyChangedAction) onlyChanged).setSelected(TestActionEvent.createTestEvent(onlyChanged), true);
+        assertTrue(view.isShowOnlyChanged());
+        assertEquals(List.of("A.warning()"), ((MetricTableModel) display.getTable(MetricLevel.METHOD).getModel())
+                .rowsNow());
+
+        display.removeDiffOverlay();
+        ResultsUpdates.waitForShown();
+        assertFalse(updated(onlyChanged).isVisible());
+        assertFalse(view.isShowOnlyChanged());
     }
 
     private static Presentation updated(final AnAction action) {

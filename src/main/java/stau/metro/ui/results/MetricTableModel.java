@@ -56,9 +56,17 @@ import java.util.function.Predicate;
 /// first: by the worst severity of their current values (error, warning, then none), the largest excess over a
 /// threshold, the number of metrics beyond one, and the name.
 ///
+/// In a comparison a metric column may sort by change instead ([#sortByChange]): by how much its value worsened since
+/// the snapshot, or by how much relative to the value of the snapshot, the worst first (see [SortBy]). The sort is
+/// saved with the layout; without a comparison, a table sorted so is in the default order, and sorts by change again
+/// when it is compared again. "Only changed rows" ([#setChangedOnly]) keeps, in a comparison, only the rows with a
+/// change ([#changedElements]); like the name filter, with which it combines, it is a view of the rows, and it does
+/// nothing without a comparison.
+///
 /// The rows of a large run take a while to sort, so [MetricsDisplay] works them out off the EDT with [#rows] and gives
-/// them to the model in the EDT with [#show]; the columns, which are few, are made there. A change of the sort or of
-/// the name filter of a large table is worked out off the EDT too, by the [RowsWorker] the display gives the model;
+/// them to the model in the EDT with [#show]; the columns, which are few, are made there. A change of the sort, of
+/// the name filter or of "only changed rows" of a large table is worked out off the EDT too, by the [RowsWorker] the
+/// display gives the model;
 /// until it is ready the table shows the rows of before, and the header the sort asked for (see [#ROWS_OFF_EDT]).
 class MetricTableModel extends AbstractTableModel implements MetricRows {
 
@@ -111,6 +119,12 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
     private @Nullable ElementIcons snapshotIcons = null;
     private int sortColumn = NO_SORT_COLUMN;
     private boolean ascending = true;
+    private SortBy sortBy = SortBy.VALUE;
+    // The elements with a change in the comparison, worked out with the rows; empty without a snapshot
+    private Set<String> changed = Set.of();
+    // Whether only the changed rows are asked for, and whether the rows above were left by that filter
+    private boolean changedOnly = false;
+    private boolean rowsChangedOnly = false;
 
     MetricTableModel(@NotNull MetricsResult results, @NotNull MetricLevel level,
                      @NotNull MetricTableSpecification tableSpecification, @NotNull MetricsProfile profile) {
@@ -133,16 +147,71 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         rebuild();
     }
 
-    /// How the rows of a table are sorted: by the column of an id, or worst first when the id is null
-    record Sort(@Nullable String columnId, boolean ascending) {
+    /// What a column sorts the rows by.
+    ///
+    /// The change of a row is that of its value since the snapshot, taken as worse or better by the direction of the
+    /// metric in the catalog, or, for a metric whose higher values are neither worse nor better there (or one the
+    /// catalog does not know), by the side of its thresholds when they are all on one side
+    /// ([ThresholdResolver#direction]); without that, by the size of the change, of either sign. A change sort puts
+    /// first the rows that worsened most, then those that did not change, then those that improved; after them the
+    /// rows with a value only now (new), then those with one only in the snapshot (removed), then those with no value.
+    /// By relative change, a change from 0 counts as infinite: one that worsens goes before every finite one, one that
+    /// improves after them, and 0 to 0 is no change. Rows with the same change go by the change itself, the worst
+    /// first, then by name.
+    enum SortBy {
+        /// By the value, ascending or descending
+        VALUE(null),
+        /// By how much the value worsened since the snapshot
+        CHANGE("change"),
+        /// By how much the value worsened since the snapshot, relative to the value of the snapshot
+        RELATIVE_CHANGE("relative_change");
+
+        private final @Nullable @NonNls String key;
+
+        SortBy(@Nullable @NonNls String key) {
+            this.key = key;
+        }
+
+        /// @return what a table specification saves for it, null for the value
+        @Nullable @NonNls String key() {
+            return key;
+        }
+
+        /// @return what a table specification saved; the value for anything else
+        static @NotNull SortBy of(@Nullable String key) {
+            for (SortBy by : values()) {
+                if (by.key != null && by.key.equals(key)) {
+                    return by;
+                }
+            }
+            return VALUE;
+        }
+    }
+
+    /// How the rows of a table are sorted: by the column of an id, or worst first when the id is null. A sort by change
+    /// is always worst first: its `ascending` is false.
+    record Sort(@Nullable String columnId, boolean ascending, @NotNull SortBy by) {
         static final Sort WORST_FIRST = new Sort(null, true);
+
+        /// By the values of a column
+        Sort(@Nullable String columnId, boolean ascending) {
+            this(columnId, ascending, SortBy.VALUE);
+        }
 
         /// @return the sort a table specification asks for, read in the EDT for a sort off it; worst first when it sorts
         ///         by a column that is hidden
         static @NotNull Sort of(@NotNull MetricTableSpecification specification) {
             final String id = specification.getSortColumnId();
-            return id == null || specification.getHiddenColumns().contains(id)
-                    ? WORST_FIRST : new Sort(id, specification.isAscending());
+            if (id == null || specification.getHiddenColumns().contains(id)) {
+                return WORST_FIRST;
+            }
+            final SortBy by = ELEMENT_ID.equals(id) ? SortBy.VALUE : SortBy.of(specification.getSortBy());
+            return new Sort(id, by == SortBy.VALUE && specification.isAscending(), by);
+        }
+
+        /// @return whether the rows can be in this sort: one by change needs a snapshot to compare with
+        boolean appliesTo(@Nullable MetricsResult snapshotResults) {
+            return by == SortBy.VALUE || snapshotResults != null;
         }
     }
 
@@ -151,11 +220,13 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
     ///
     /// @param scopeResults         the whole run of the level when the results are only some of its elements, or null
     /// @param snapshotScopeResults the whole snapshot of the level when its results are only some of its elements, or null
-    /// @param sort                 the sort the elements are in: worst first when the one asked for is not a column
+    /// @param sort                 the sort the elements are in: worst first when the one asked for is not a column,
+    ///                             or is by change without a snapshot
     /// @param scopeCount           the elements of the whole run and the whole snapshot, counted off the EDT
+    /// @param changed              the elements with a change in the comparison ([#changedElements]), found off the EDT
     record Rows(@NotNull MetricsResult results, @Nullable MetricsResult snapshotResults,
                 @Nullable MetricsResult scopeResults, @Nullable MetricsResult snapshotScopeResults,
-                @NotNull List<String> order, @NotNull Sort sort, int scopeCount) {
+                @NotNull List<String> order, @NotNull Sort sort, int scopeCount, @NotNull Set<String> changed) {
     }
 
     /// A model with rows worked out by [#rows]; it sorts them again only if its specification asks for another sort.
@@ -187,12 +258,50 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         final String id = sort.columnId();
         final boolean isColumn = ELEMENT_ID.equals(id)
                 || shown.stream().anyMatch(instance -> instance.getMetric().getId().equals(id));
-        final Sort applied = isColumn ? sort : Sort.WORST_FIRST;
-        final List<String> order = Ordering.of(applied, shown).sorted(elementsOf(results, snapshotResults), results);
+        final Sort applied = isColumn && sort.appliesTo(snapshotResults) ? sort : Sort.WORST_FIRST;
+        final List<String> order = Ordering.of(applied, shown)
+                .sorted(elementsOf(results, snapshotResults), results, snapshotResults);
         final int scopeCount = scopeResults == null && snapshotScopeResults == null ? 0
                 : countScopeElements(scopeResults != null ? scopeResults : results,
                 snapshotScopeResults != null ? snapshotScopeResults : snapshotResults);
-        return new Rows(results, snapshotResults, scopeResults, snapshotScopeResults, order, applied, scopeCount);
+        return new Rows(results, snapshotResults, scopeResults, snapshotScopeResults, order, applied, scopeCount,
+                changedElements(results, snapshotResults, profile));
+    }
+
+    /// Works out, in any thread, the elements with a change in a comparison: those in only one of the results, and
+    /// those with another value of a metric of the profile in each. A metric with values in only one of the results,
+    /// as one turned on since the snapshot, is left out: it would make every row a change.
+    ///
+    /// @return the elements, none without a snapshot
+    static @NotNull Set<String> changedElements(@NotNull MetricsResult results, @Nullable MetricsResult snapshotResults,
+                                                @NotNull MetricsProfile profile) {
+        if (snapshotResults == null) {
+            return Set.of();
+        }
+        final List<Metric> compared = new ArrayList<>();
+        for (Metric metric : metricsOf(results, snapshotResults)) {
+            if (profile.getMetricInstance(metric) != null && hasSnapshotFor(results, snapshotResults, metric)) {
+                compared.add(metric);
+            }
+        }
+        final Set<String> current = new HashSet<>(Arrays.asList(results.getMeasuredObjects()));
+        final Set<String> previous = new HashSet<>(Arrays.asList(snapshotResults.getMeasuredObjects()));
+        final Set<String> changed = new HashSet<>();
+        for (String element : elementsOf(results, snapshotResults)) {
+            ProgressManager.checkCanceled();
+            if (current.contains(element) != previous.contains(element)) {
+                changed.add(element);
+                continue;
+            }
+            for (Metric metric : compared) {
+                if (!Objects.equals(results.getValueForMetric(metric, element),
+                        snapshotResults.getValueForMetric(metric, element))) {
+                    changed.add(element);
+                    break;
+                }
+            }
+        }
+        return Collections.unmodifiableSet(changed);
     }
 
     /// Works the rows of a large table out off the EDT, as [MetricsDisplay] works out its updates.
@@ -250,6 +359,7 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         scopeResults = computed.scopeResults();
         snapshotScopeResults = computed.snapshotScopeResults();
         scopeCount = computed.scopeCount();
+        changed = computed.changed();
         snapshotIcons = snapshotResults == null ? null : new ElementIcons(snapshotResults, level);
         rebuildColumns();
         if (currentSort().equals(computed.sort())) {
@@ -279,7 +389,13 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
     /// the rows of the table are.
     void setNameFilterNow(@NotNull String text) {
         nameFilter = text.trim();
-        if (working != null || !nameFilter.equals(rowsFilter) || !currentSort().equals(rowsSort)) {
+        updateRowsNowIfAskedFor();
+    }
+
+    // The rows asked for at once, in the EDT, unless they are those shown
+    private void updateRowsNowIfAskedFor() {
+        if (working != null || !nameFilter.equals(rowsFilter) || !currentSort().equals(rowsSort)
+                || appliedChangedOnly() != rowsChangedOnly) {
             updateRowsNow();
             fireTableDataChanged();
         }
@@ -287,7 +403,44 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
 
     /// @return whether the element is a row of the results that the name filter of the rows shown leaves out
     boolean isHiddenByNameFilter(@NotNull String element) {
-        return !rowsFilter.isEmpty() && !rows.contains(element) && allRows.contains(element);
+        return !rowsFilter.isEmpty() && !rows.contains(element) && allRows.contains(element)
+                && !NameFilter.of(rowsFilter).test(ElementNames.of(level, results, snapshotResults, element));
+    }
+
+    /// Keeps, in a comparison, only the rows with a change, or every row again; with the name filter, both apply. The
+    /// sort of the rows stays as it is. Without a comparison it does nothing until there is one. A large table filters
+    /// off the EDT ([#worksOffEdt()]).
+    void setChangedOnly(boolean changedOnly) {
+        if (this.changedOnly == changedOnly) {
+            return;
+        }
+        this.changedOnly = changedOnly;
+        if (snapshotResults != null) {
+            rowsChanged();
+        }
+    }
+
+    /// Asks for the changed rows only, or every row, as [#setChangedOnly] does, but at once, in the EDT, also a large
+    /// table, as [#setNameFilterNow] does.
+    void setChangedOnlyNow(boolean changedOnly) {
+        this.changedOnly = changedOnly;
+        updateRowsNowIfAskedFor();
+    }
+
+    boolean isChangedOnly() {
+        return changedOnly;
+    }
+
+    /// @return whether the element is a row of the results that "only changed rows" leaves out of the rows shown, and
+    ///         the name filter does not
+    boolean isHiddenByChangedFilter(@NotNull String element) {
+        return rowsChangedOnly && !rows.contains(element) && allRows.contains(element)
+                && !isHiddenByNameFilter(element);
+    }
+
+    // Only the changed rows apply in a comparison
+    private boolean appliedChangedOnly() {
+        return changedOnly && snapshotResults != null;
     }
 
     @NotNull String getNameFilter() {
@@ -309,8 +462,8 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
     private void updateRowsNow() {
         stopWorkingOutRows();
         final Sort sort = currentSort();
-        takeRows(rowsOf(allRows, sort, sort.equals(rowsSort) ? null : Ordering.of(sort, available), nameFilter, level,
-                results, snapshotResults));
+        takeRows(rowsOf(allRows, sort, sort.equals(rowsSort) ? null : Ordering.of(sort, available), nameFilter,
+                appliedChangedOnly() ? changed : null, level, results, snapshotResults));
     }
 
     // The same, worked out off the EDT by the worker; the table shows the rows of before until they are ready. Only
@@ -327,10 +480,12 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         final List<String> elements = allRows;
         final @Nullable Ordering ordering = sort.equals(rowsSort) ? null : Ordering.of(sort, available);
         final String filter = nameFilter;
+        final @Nullable Set<String> changedRows = appliedChangedOnly() ? changed : null;
         final MetricsResult shownResults = results;
         final @Nullable MetricsResult shownSnapshot = snapshotResults;
         working = rowsWorker.submit(() -> {
-            final ShownRows shown = rowsOf(elements, sort, ordering, filter, level, shownResults, shownSnapshot);
+            final ShownRows shown =
+                    rowsOf(elements, sort, ordering, filter, changedRows, level, shownResults, shownSnapshot);
             return () -> {
                 if (request == rowRequests) {
                     working = null;
@@ -350,9 +505,10 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         }
     }
 
-    // The rows of a sort and a name filter: every element in the order, and those the filter leaves
+    // The rows of a sort, a name filter and "only changed rows": every element in the order, and those the filters
+    // leave
     private record ShownRows(@NotNull List<String> all, @NotNull Sort sort, @NotNull List<String> shown,
-                             @NotNull String filter) {
+                             @NotNull String filter, boolean changedOnly) {
     }
 
     private void takeRows(ShownRows shown) {
@@ -360,27 +516,31 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         rowsSort = shown.sort();
         rows = shown.shown();
         rowsFilter = shown.filter();
+        rowsChangedOnly = shown.changedOnly();
     }
 
-    /// Works out, in any thread, the rows of a sort and a name filter.
+    /// Works out, in any thread, the rows of a sort, a name filter and "only changed rows".
     ///
     /// @param elements the elements, in the order they are in
     /// @param ordering what puts them in the sort, or null if they are in it already
+    /// @param changed  the elements with a change, to keep only those, or null to keep every element
     private static ShownRows rowsOf(List<String> elements, Sort sort, @Nullable Ordering ordering, String filter,
-                                    MetricLevel level, MetricsResult results, @Nullable MetricsResult snapshot) {
-        final List<String> all = ordering == null ? elements : ordering.sorted(elements, results);
-        if (filter.isEmpty()) {
-            return new ShownRows(all, sort, all, filter);
+                                    @Nullable Set<String> changed, MetricLevel level, MetricsResult results,
+                                    @Nullable MetricsResult snapshot) {
+        final List<String> all = ordering == null ? elements : ordering.sorted(elements, results, snapshot);
+        if (filter.isEmpty() && changed == null) {
+            return new ShownRows(all, sort, all, filter, false);
         }
-        final Predicate<String> matches = NameFilter.of(filter);
-        final List<String> matching = new ArrayList<>();
+        final @Nullable Predicate<String> matches = filter.isEmpty() ? null : NameFilter.of(filter);
+        final List<String> kept = new ArrayList<>();
         for (String key : all) {
             ProgressManager.checkCanceled();
-            if (matches.test(ElementNames.of(level, results, snapshot, key))) {
-                matching.add(key);
+            if ((changed == null || changed.contains(key))
+                    && (matches == null || matches.test(ElementNames.of(level, results, snapshot, key)))) {
+                kept.add(key);
             }
         }
-        return new ShownRows(all, sort, List.copyOf(matching), filter);
+        return new ShownRows(all, sort, List.copyOf(kept), filter, changed != null);
     }
 
     /// @return whether the model has no column for the metric of an id, one of the results, because the layout hides it
@@ -429,6 +589,7 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         final int column = before.columnId() == null ? -1 : columnIds.indexOf(before.columnId());
         sortColumn = column >= 0 ? column : NO_SORT_COLUMN;
         ascending = column < 0 || before.ascending();
+        sortBy = column < 0 ? SortBy.VALUE : before.by();
         if (!currentSort().equals(before)) {
             updateRowsNow();
         }
@@ -454,22 +615,44 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
     }
 
     private Sort currentSort() {
-        return sortColumn == NO_SORT_COLUMN ? Sort.WORST_FIRST : new Sort(getColumnId(sortColumn), ascending);
+        return sortColumn == NO_SORT_COLUMN ? Sort.WORST_FIRST : new Sort(getColumnId(sortColumn), ascending, sortBy);
     }
 
-    /// Sorts the rows by a column, off the EDT for a large table ([#worksOffEdt()]); the sort asked for is the one of
-    /// [#getSortColumn()] and [#isAscending()] at once, for the header.
+    /// Sorts the rows by the values of a column, off the EDT for a large table ([#worksOffEdt()]); the sort asked for
+    /// is the one of [#getSortColumn()] and [#isAscending()] at once, for the header.
     public void changeSort(int column, boolean ascending) {
         sortColumn = column;
         this.ascending = ascending;
+        sortBy = SortBy.VALUE;
         tableSpecification.setSort(column, getColumnId(column), ascending);
         rowsChanged();
+    }
+
+    /// Sorts the rows by the change of the values of a metric column since the snapshot, the worst first, as
+    /// [#changeSort] sorts by its values; nothing without a snapshot or on the element column.
+    ///
+    /// @param relative by the change relative to the value of the snapshot, rather than by the change itself
+    void sortByChange(int column, boolean relative) {
+        if (snapshotResults == null || isElementColumn(column)) {
+            return;
+        }
+        sortColumn = column;
+        ascending = false;
+        sortBy = relative ? SortBy.RELATIVE_CHANGE : SortBy.CHANGE;
+        tableSpecification.setSort(column, getColumnId(column), false, sortBy.key());
+        rowsChanged();
+    }
+
+    /// @return what the sort column sorts by: its values, or their change in a comparison
+    @NotNull SortBy getSortBy() {
+        return sortColumn == NO_SORT_COLUMN ? SortBy.VALUE : sortBy;
     }
 
     /** Forgets the sort column: the rows go back to the default order, worst first, as {@link #changeSort} sorts. */
     void sortWorstFirst() {
         sortColumn = NO_SORT_COLUMN;
         ascending = true;
+        sortBy = SortBy.VALUE;
         tableSpecification.setSort(0, null, true);
         rowsChanged();
     }
@@ -595,6 +778,7 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         scopeResults = null;
         icons = new ElementIcons(newResults, level);
         countScope();
+        findChanges();
         refresh();
     }
 
@@ -698,6 +882,7 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         snapshotScopeResults = null;
         snapshotIcons = newSnapshotResults == null ? null : new ElementIcons(newSnapshotResults, level);
         countScope();
+        findChanges();
         refresh();
     }
 
@@ -721,7 +906,13 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         scopeResults = newScopeResults;
         snapshotScopeResults = newSnapshotScopeResults;
         countScope();
+        findChanges();
         refresh();
+    }
+
+    // Finds them again, for results given in the EDT, which sorts its rows at once as well
+    private void findChanges() {
+        changed = changedElements(results, snapshotResults, profile);
     }
 
     // Rebuilds the columns and rows. The table creates its columns again, so that their headers, which explain the
@@ -792,16 +983,19 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         return new ArrayList<>(keys);
     }
 
-    // The saved column wins by its id; without one that is still a column, the rows are in the default order
+    // The saved column wins by its id; without one that is still a column, or with a sort by change and no snapshot,
+    // the rows are in the default order
     private void resolveSort() {
-        final String id = tableSpecification.getSortColumnId();
-        final int column = id == null ? -1 : columnIds.indexOf(id);
-        if (column >= 0) {
+        final Sort saved = Sort.of(tableSpecification);
+        final int column = saved.columnId() == null ? -1 : columnIds.indexOf(saved.columnId());
+        if (column >= 0 && saved.appliesTo(snapshotResults)) {
             sortColumn = column;
-            ascending = tableSpecification.isAscending();
+            ascending = saved.ascending();
+            sortBy = saved.by();
         } else {
             sortColumn = NO_SORT_COLUMN;
             ascending = true;
+            sortBy = SortBy.VALUE;
         }
     }
 
@@ -809,12 +1003,15 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
     /// thresholds of a profile, so that it can sort in any thread: in the EDT by the model, from the profile it shows,
     /// which the EDT may change later; off it by [#rows], from a copy of the profile. Missing values go
     /// first when ascending; elements with the same value go by name, in either direction. The order of the rows does
-    /// not depend on the columns that are hidden: worst first looks at every metric.
+    /// not depend on the columns that are hidden: worst first looks at every metric. A sort by change is described in
+    /// [SortBy].
     ///
     /// @param metric     the metric of the column, or null for the element column and worst first
     /// @param withLimits for worst first, the metrics with thresholds and their limits
+    /// @param direction  for a sort by change, whether higher values of the metric are worse, better or neither, as its
+    ///                   thresholds tell for a metric that the catalog does not say ([ThresholdResolver#direction])
     private record Ordering(@NotNull Sort sort, @Nullable Metric metric,
-                            @NotNull List<Pair<Metric, List<Limit>>> withLimits) {
+                            @NotNull List<Pair<Metric, List<Limit>>> withLimits, @NotNull Direction direction) {
 
         /// @param shown the metrics of the columns, shown or not
         static @NotNull Ordering of(@NotNull Sort sort, @NotNull List<MetricInstance> shown) {
@@ -827,19 +1024,30 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
                         withLimits.add(Pair.create(instance.getMetric(), limits));
                     }
                 }
-                return new Ordering(sort, null, List.copyOf(withLimits));
+                return new Ordering(sort, null, List.copyOf(withLimits), Direction.NEUTRAL);
             }
-            final Metric metric = ELEMENT_ID.equals(id) ? null : shown.stream().map(MetricInstance::getMetric)
-                    .filter(candidate -> candidate.getId().equals(id)).findFirst().orElseThrow();
-            return new Ordering(sort, metric, List.of());
+            final MetricInstance instance = ELEMENT_ID.equals(id) ? null : shown.stream()
+                    .filter(candidate -> candidate.getMetric().getId().equals(id)).findFirst().orElseThrow();
+            final Metric metric = instance == null ? null : instance.getMetric();
+            final Direction direction = instance == null || sort.by() == SortBy.VALUE ? Direction.NEUTRAL
+                    : ThresholdResolver.direction(instance.getMetric(), ThresholdResolver.effectiveLimits(instance));
+            return new Ordering(sort, metric, List.of(), direction);
         }
 
+        /// @param snapshot the results the change of a sort by change is from; without them such a sort keeps the
+        ///                 elements in the order they are in, as [#rows] and the model never ask for it then
         /// @return the elements in this sort, a new list that does not change
-        @NotNull List<String> sorted(@NotNull List<String> elements, @NotNull MetricsResult results) {
+        @NotNull List<String> sorted(@NotNull List<String> elements, @NotNull MetricsResult results,
+                                     @Nullable MetricsResult snapshot) {
             final List<String> sorted = new ArrayList<>(elements);
             final Comparator<String> byName = StringUtil::naturalCompare;
             if (sort.columnId() == null) {
                 sorted.sort(worstFirst(sorted, results, withLimits).thenComparing(byName));
+            } else if (metric != null && sort.by() != SortBy.VALUE) {
+                if (snapshot != null) {
+                    sorted.sort(byChange(sorted, metric, direction, sort.by() == SortBy.RELATIVE_CHANGE, results,
+                            snapshot).thenComparing(byName));
+                }
             } else if (metric == null) {
                 sorted.sort(sort.ascending() ? byName : byName.reversed());
             } else {
@@ -852,6 +1060,62 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
             }
             return Collections.unmodifiableList(sorted);
         }
+    }
+
+    // How a row goes in a sort by change: by its group, then by how much it worsened, most first, then by how much
+    // its value worsened, for the same relative change
+    private record Change(int group, double worsening, double absolute) {
+        // A value in both results
+        static final int COMPARED = 0;
+        static final int ONLY_CURRENT = 1;
+        static final int ONLY_PREVIOUS = 2;
+        static final int NO_VALUE = 3;
+    }
+
+    // By change, from the change of each row computed once per sort
+    private static Comparator<String> byChange(List<String> rows, Metric metric, Direction direction,
+                                               boolean relative, MetricsResult results, MetricsResult snapshot) {
+        final Map<String, Change> changes = new HashMap<>(rows.size());
+        for (String row : rows) {
+            ProgressManager.checkCanceled();
+            changes.put(row, change(results.getValueForMetric(metric, row), snapshot.getValueForMetric(metric, row),
+                    direction, relative));
+        }
+        return Comparator.<String>comparingInt(row -> changes.get(row).group())
+                .thenComparing(Comparator.<String>comparingDouble(row -> changes.get(row).worsening()).reversed())
+                .thenComparing(Comparator.<String>comparingDouble(row -> changes.get(row).absolute()).reversed());
+    }
+
+    // How a value and the one of the snapshot go in a sort by change (SortBy); NaN is no value
+    private static Change change(@Nullable Double current, @Nullable Double previous, Direction direction,
+                                 boolean relative) {
+        final boolean hasCurrent = current != null && !current.isNaN();
+        final boolean hasPrevious = previous != null && !previous.isNaN();
+        if (!hasCurrent || !hasPrevious) {
+            return new Change(hasCurrent ? Change.ONLY_CURRENT : hasPrevious ? Change.ONLY_PREVIOUS : Change.NO_VALUE,
+                    0, 0);
+        }
+        final double delta = current.equals(previous) ? 0 : current - previous;
+        final double absolute = worsening(delta, direction);
+        if (!relative || delta == 0) {
+            return new Change(Change.COMPARED, absolute, absolute);
+        }
+        // From 0 a change is infinitely large; from an infinite value, an infinite change has no size to speak of
+        final double ratio = previous == 0 ? Math.copySign(Double.POSITIVE_INFINITY, delta)
+                : delta / Math.abs(previous);
+        return new Change(Change.COMPARED, Double.isNaN(ratio) ? 0 : worsening(ratio, direction), absolute);
+    }
+
+    // How much a change worsens a value of a metric: negative for an improvement; its size when neither is worse
+    private static double worsening(double delta, Direction direction) {
+        if (delta == 0) {
+            return 0;   // the same zero, not -0.0, for every row without a change, whatever the direction
+        }
+        return switch (direction) {
+            case HIGHER_IS_WORSE -> delta;
+            case HIGHER_IS_BETTER -> -delta;
+            case NEUTRAL -> Math.abs(delta);
+        };
     }
 
     // How bad a row is by its current values: a row only in the snapshot has none

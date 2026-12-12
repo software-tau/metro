@@ -22,6 +22,12 @@ public final class MetricTableSpecification {
     @Nullable
     private String sortColumnId = null;
 
+    // What a metric column sorts by in a comparison: null (not saved, so that a file of an earlier version does not
+    // change) for its value, "change" or "relative_change" for how much it worsened since the snapshot
+    @Attribute("sort_by")
+    @Nullable
+    private String sortBy = null;
+
     @XCollection(propertyElementName = "column_order", elementName = "c", valueAttributeName = "", style = XCollection.Style.v2)
     private List<String> columnOrder = new ArrayList<>();
 
@@ -73,6 +79,15 @@ public final class MetricTableSpecification {
     public void setSortColumnId(@Nullable String sortColumnId) {
         synchronized (StauMetroConfig.LOCK) {
             this.sortColumnId = sortColumnId;
+        }
+    }
+
+    /// What the sort column sorts by: null for its values, "change" or "relative_change" for how much they worsened
+    /// in a comparison.
+    @Nullable
+    public String getSortBy() {
+        synchronized (StauMetroConfig.LOCK) {
+            return sortBy;
         }
     }
 
@@ -129,6 +144,7 @@ public final class MetricTableSpecification {
             sortColumn = 0;
             ascending = true;
             sortColumnId = null;
+            sortBy = null;
             columnOrder = new ArrayList<>();
             columnWidths = new ArrayList<>();
             columnWidthScale = null;
@@ -136,12 +152,20 @@ public final class MetricTableSpecification {
         }
     }
 
-    /// Sets the sort column, its id and the direction at once, so that a save never sees only some of them.
+    /// Sets the sort column, its id and the direction at once, so that a save never sees only some of them; the column
+    /// sorts by its values.
     public void setSort(int sortColumn, @Nullable String sortColumnId, boolean ascending) {
+        setSort(sortColumn, sortColumnId, ascending, null);
+    }
+
+    /// Sets the sort column, its id, the direction and what it sorts by ([#getSortBy()]) at once, so that a save never
+    /// sees only some of them.
+    public void setSort(int sortColumn, @Nullable String sortColumnId, boolean ascending, @Nullable String sortBy) {
         synchronized (StauMetroConfig.LOCK) {
             this.sortColumn = sortColumn;
             this.sortColumnId = sortColumnId;
             this.ascending = ascending;
+            this.sortBy = sortBy;
         }
     }
 
@@ -172,6 +196,7 @@ public final class MetricTableSpecification {
             copy.sortColumn = sortColumn;
             copy.ascending = ascending;
             copy.sortColumnId = sortColumnId;
+            copy.sortBy = sortBy;
             copy.columnOrder = new ArrayList<>(columnOrder);
             copy.columnWidths = new ArrayList<>(columnWidths);
             copy.columnWidthScale = columnWidthScale;
