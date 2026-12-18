@@ -15,10 +15,16 @@ import java.awt.*;
 
 /// Chooses the profile to calculate with: a list of the profiles, the button of the profiles dialog and, under them,
 /// the description of the profile chosen. The description wraps in a fixed width, so that a long one does not widen the
-/// panel.
+/// panel. Nor does a long profile: the list asks for the width of its longest one, the question of a prebuilt profile
+/// with its name, up to a fixed width, and takes less when the dialog is narrower. It then cuts the profile chosen, and
+/// its popup still shows each one whole.
 public final class ProfileSelectionPanel extends JPanel {
 
     private static final int DESCRIPTION_WIDTH = 420;
+    /// The narrowest the list of profiles gets, and the widest it asks for, with which the dialog in English fits in
+    /// the 782 points of its screenshot in the user help
+    private static final int MINIMUM_PROFILES_WIDTH = 200;
+    private static final int MAXIMUM_PROFILES_WIDTH = 600;
 
     private final MetricsProfileRepository repository = MetricsProfileRepository.getInstance();
     private final Project project;
@@ -28,8 +34,22 @@ public final class ProfileSelectionPanel extends JPanel {
     public ProfileSelectionPanel(final Project project) {
         super(new BorderLayout(0, JBUI.scale(6)));
         this.project = project;
-        profiles = new ComboBox<>(repository.getProfiles(project));
+        // The list was as wide as its longest profile, and the dialog with it: a longer question of a prebuilt profile,
+        // or its translation, made the dialog wider
+        profiles = new ComboBox<>(repository.getProfiles(project)) {
+            @Override
+            public Dimension getPreferredSize() {
+                final Dimension size = super.getPreferredSize();
+                size.width = Math.min(size.width, JBUI.scale(MAXIMUM_PROFILES_WIDTH));
+                return size;
+            }
+        };
         profiles.setRenderer(new ProfileListCellRenderer());
+        // That width was its minimum width too, and with it that of the panel: a dialog narrower than the longest
+        // profile cut the list, the button and the description on the right
+        profiles.setUsePreferredSizeAsMinimum(false);
+        profiles.setMinimumSize(
+                new Dimension(JBUI.scale(MINIMUM_PROFILES_WIDTH), profiles.getPreferredSize().height));
         profiles.setSelectedItem(repository.getSelectedProfile(project));
         profiles.addActionListener(event -> {
             if (profiles.getSelectedItem() instanceof MetricsProfile profile) {

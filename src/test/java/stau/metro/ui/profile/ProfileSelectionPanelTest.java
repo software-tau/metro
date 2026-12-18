@@ -1,6 +1,8 @@
 package stau.metro.ui.profile;
 
+import com.intellij.openapi.ui.ComboBox;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.intellij.util.ui.JBUI;
 import stau.metro.i18n.StauLocale;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.profile.MetricsProfileRepository;
@@ -55,6 +57,30 @@ public class ProfileSelectionPanelTest extends BasePlatformTestCase {
         } finally {
             repository.deleteProfile(user);
         }
+    }
+
+    // A long question of a prebuilt profile, or its translation, does not widen the dialog: the list of profiles asks
+    // for the width of its longest profile only up to a fixed width, the same in every language, and its popup still
+    // shows each profile whole
+    public void testALongProfileDoesNotWidenThePanel() {
+        for (Locale locale : List.of(Locale.ENGLISH, StauLocale.SPANISH)) {
+            StauLocale.withOverride(locale, () -> {
+                final ComboBox<MetricsProfile> list = new ProfileSelectionPanel(getProject()).profilesCombo();
+                assertEquals(locale + ": the list", JBUI.scale(600), list.getPreferredSize().width);
+                assertTrue(locale + ": the popup is " + list.getMinimumPopupWidth() + " px",
+                        list.getMinimumPopupWidth() > JBUI.scale(600));
+                return null;
+            });
+        }
+    }
+
+    // The width the list of profiles asks for is not the least it takes: a dialog narrower than that does not cut the
+    // panel on the right
+    public void testThePanelCanBeNarrowerThanItsListOfProfiles() {
+        final ProfileSelectionPanel panel = new ProfileSelectionPanel(getProject());
+        final int narrowest = panel.getMinimumSize().width;
+        assertTrue("the panel takes at least " + narrowest + " px", narrowest < JBUI.scale(480));
+        assertTrue(panel.getPreferredSize().width + " px", panel.getPreferredSize().width > JBUI.scale(600));
     }
 
     // The profiles dialog creates and deletes at once and Cancel replaces edited profiles: whatever the result, the

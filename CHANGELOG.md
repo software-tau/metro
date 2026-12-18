@@ -177,6 +177,10 @@
   the selected hot spot in view when it was in view.
 - The **Metrics Profiles** dialog can be made narrower again: the list of profiles was as wide as the longest question
   of a prebuilt profile and kept the dialog wider than the size it opens at.
+- The **Calculate Metrics...** dialog no longer gets wider with the longest question of a prebuilt profile, which made
+  it wider in Spanish than in English, nor cuts its list of profiles, **Metrics Profiles...** and the description of the
+  profile on the right when it is made narrower: the list takes the width there is, cutting the profile chosen when it
+  does not fit, and its popup still shows each profile whole.
 
 ## [0.1.4] - 2026-12-11
 
