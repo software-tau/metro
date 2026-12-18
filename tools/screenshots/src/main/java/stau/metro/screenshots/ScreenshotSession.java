@@ -118,9 +118,11 @@ final class ScreenshotSession {
     private static final int SETTLE_MS = 1500;
 
     // Sizes of the published images, in points (the PNG is twice as large). A tool window image is its decorator, which
-    // holds the island and the gap around it; a dialog image is the whole window.
+    // holds the island and the gap around it; a dialog image is the whole window. The height is the one at which the
+    // toolbar of the results shows every action, those of a comparison included: in a lower tool window the IDE hides
+    // the last ones behind the chevron of the toolbar.
     private static final int TOOL_WINDOW_WIDTH = 984;
-    private static final int TOOL_WINDOW_HEIGHT = 450;
+    private static final int TOOL_WINDOW_HEIGHT = 500;
 
     private final Project project;
     private final Path out;

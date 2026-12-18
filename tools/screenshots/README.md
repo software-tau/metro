@@ -41,7 +41,10 @@ They are taken in the light theme of the IDE with the plugin in English, at twic
 and with the sizes of the published images: a dialog is the whole window with its title drawn in the title strip; a
 tool window is its island and the gap around it; the IDE frame is its window without the native title bar. The shots
 that change the code or accept hot spots put them back when they are done. A window does not get smaller than its
-minimum size: when it cannot take the size of its shot, `idea.log` has a warning with that minimum. `profiles-dialog`
+minimum size: when it cannot take the size of its shot, `idea.log` has a warning with that minimum. The shots of the
+tool window (`summary`, `results-table`, `comparison` and `baseline`) are 984 x 500, the height at which the toolbar of
+the results shows every action, those of a comparison included; in a lower tool window the IDE hides the last ones
+behind the chevron of the toolbar, as it did at the 450 of the images published with 0.1.4. `profiles-dialog`
 is 924 x 647, the width Metrics Profiles opens at; the image published with 0.1.4 was 952 wide because the list of
 profiles kept the dialog from being narrower.
 
