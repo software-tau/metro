@@ -108,7 +108,7 @@ issue. A hot spot without a file whose every value is accepted is not counted in
       "tool": {
         "driver": {
           "name": "Stau Metro",
-          "version": "0.1.4",
+          "version": "0.1.5",
           "informationUri": "https://github.com/software-tau/metro",
           "rules": [
             {

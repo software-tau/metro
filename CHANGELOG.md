@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-19
+
 ### Added
 
 - **Remove Acceptances of Missing Elements**, and `--prune-baseline` with `--update-baseline`, take out of
@@ -356,7 +358,8 @@
 - Export of the results to CSV and XML.
 - Help texts for every metric, in English and Spanish.
 
-[Unreleased]: https://github.com/software-tau/metro/compare/release/0.1.4...HEAD
+[Unreleased]: https://github.com/software-tau/metro/compare/release/0.1.5...HEAD
+[0.1.5]: https://github.com/software-tau/metro/compare/release/0.1.4...release/0.1.5
 [0.1.4]: https://github.com/software-tau/metro/compare/release/0.1.3...release/0.1.4
 [0.1.3]: https://github.com/software-tau/metro/compare/release/0.1.2...release/0.1.3
 [0.1.2]: https://github.com/software-tau/metro/compare/release/0.1.1...release/0.1.2
