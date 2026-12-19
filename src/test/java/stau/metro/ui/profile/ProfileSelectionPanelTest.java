@@ -1,12 +1,17 @@
 package stau.metro.ui.profile;
 
 import com.intellij.openapi.ui.ComboBox;
+import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 import com.intellij.ui.components.JBScrollPane;
 import com.intellij.util.ui.JBUI;
+import stau.metro.help.MetricHelpRenderer;
 import stau.metro.i18n.StauLocale;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.profile.MetricsProfileRepository;
+import stau.metro.ui.help.HelpPane;
+
+import javax.swing.JEditorPane;
 
 import java.io.IOException;
 import java.util.Arrays;
@@ -88,8 +93,9 @@ public class ProfileSelectionPanelTest extends BasePlatformTestCase {
 
     // The dialog of the scope keeps its content in a scroll pane as high as the content was when it opened: with a
     // profile of a longer description the panel says how much height the dialog lacks, which the dialog grows by
-    // instead of scrolling its content and leaving what is under the description out of view
-    public void testALongerDescriptionSaysTheHeightTheDialogLacks() {
+    // instead of scrolling its content and leaving what is under the description out of view, and back on a shorter
+    // one how much it has left over, which the dialog gives back instead of leaving a gap above the list of profiles
+    public void testTheDescriptionSaysTheHeightTheDialogLacksOrHasLeftOver() {
         final MetricsProfile[] byHeight = Arrays.stream(repository.getProfiles())
                 .filter(MetricsProfile::isPrebuilt)
                 .sorted(Comparator.comparingInt(profile -> {
@@ -101,23 +107,63 @@ public class ProfileSelectionPanelTest extends BasePlatformTestCase {
         final MetricsProfile longest = byHeight[byHeight.length - 1];
         repository.setSelectedProfile(shortest);
         final ProfileSelectionPanel panel = new ProfileSelectionPanel(getProject());
-        assertEquals(0, panel.heightLacking());
+        assertEquals(0, panel.heightChange());
         final int opened = panel.getPreferredSize().height;
         final JBScrollPane content = new JBScrollPane(panel);
         content.setBorder(null);
         content.setSize(panel.getPreferredSize());
         content.doLayout();
-        assertEquals(0, panel.heightLacking());
+        assertEquals(0, panel.heightChange());
 
         panel.profilesCombo().setSelectedItem(longest);
 
         final int grown = panel.getPreferredSize().height;
         assertTrue(longest.getName() + ": " + grown + " px, " + shortest.getName() + ": " + opened + " px",
                 grown > opened);
-        assertEquals(grown - opened, panel.heightLacking());
+        assertEquals(grown - opened, panel.heightChange());
+
+        // The dialog grew by that height
+        content.setSize(panel.getPreferredSize());
+        content.doLayout();
+        assertEquals(0, panel.heightChange());
 
         panel.profilesCombo().setSelectedItem(shortest);
-        assertEquals(0, panel.heightLacking());
+
+        final int shrunk = panel.getPreferredSize().height;
+        assertTrue(shortest.getName() + ": " + shrunk + " px, " + longest.getName() + ": " + grown + " px",
+                shrunk < grown);
+        assertEquals(shrunk - grown, panel.heightChange());
+    }
+
+    // Measured in the fixed width it asks for, a description shown wider kept the height of more lines than it has and
+    // left a gap under it: once laid out, it is as high as its text in the width it is shown in
+    public void testTheDescriptionIsAsHighAsItsTextInTheWidthItIsShownIn() {
+        final MetricsProfile longest = Arrays.stream(repository.getProfiles())
+                .filter(MetricsProfile::isPrebuilt)
+                .max(Comparator.comparingInt(profile -> {
+                    repository.setSelectedProfile(profile);
+                    return new ProfileSelectionPanel(getProject()).getPreferredSize().height;
+                }))
+                .orElseThrow();
+        repository.setSelectedProfile(longest);
+        final ProfileSelectionPanel panel = new ProfileSelectionPanel(getProject());
+        final JEditorPane description = panel.descriptionPane();
+        final int inTheFixedWidth = description.getPreferredSize().height;
+
+        panel.setSize(JBUI.scale(1000), panel.getPreferredSize().height);
+        panel.doLayout();
+        PlatformTestUtil.dispatchAllEventsInIdeEventQueue();
+
+        final int shown = description.getWidth();
+        final int inTheWidthShown = description.getPreferredSize().height;
+        assertTrue(inTheWidthShown + " px in " + shown + " px, " + inTheFixedWidth + " px in the fixed width",
+                inTheWidthShown < inTheFixedWidth);
+        final JEditorPane text = new JEditorPane();
+        HelpPane.configure(text);
+        text.setText(MetricHelpRenderer.profileDescription(longest));
+        text.setSize(shown, Short.MAX_VALUE);
+        assertEquals(text.getPreferredSize().height, inTheWidthShown);
+        assertEquals(JBUI.scale(420), description.getPreferredSize().width);
     }
 
     // The profiles dialog creates and deletes at once and Cancel replaces edited profiles: whatever the result, the

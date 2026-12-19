@@ -13,12 +13,14 @@ import stau.metro.ui.help.HelpPane;
 
 import javax.swing.*;
 import java.awt.*;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 
 /// Chooses the profile to calculate with: a list of the profiles, the button of the profiles dialog and, under them,
-/// the description of the profile chosen. The description wraps in a fixed width, so that a long one does not widen the
-/// panel. Nor does a long profile: the list asks for the width of its longest one, the question of a prebuilt profile
-/// with its name, up to a fixed width, and takes less when the dialog is narrower. It then cuts the profile chosen, and
-/// its popup still shows each one whole.
+/// the description of the profile chosen. The description asks for a fixed width, so that a long one does not widen the
+/// panel, and is as high as its text in the width it is shown in. Nor does a long profile widen it: the list asks for
+/// the width of its longest one, the question of a prebuilt profile with its name, up to a fixed width, and takes less
+/// when the dialog is narrower. It then cuts the profile chosen, and its popup still shows each one whole.
 public final class ProfileSelectionPanel extends JPanel {
 
     private static final int DESCRIPTION_WIDTH = 420;
@@ -31,6 +33,8 @@ public final class ProfileSelectionPanel extends JPanel {
     private final Project project;
     private final ComboBox<MetricsProfile> profiles;
     private final JEditorPane description = new JEditorPane();
+    /// The width the height of the description was measured in, 0 before the panel is laid out
+    private int measuredWidth;
 
     public ProfileSelectionPanel(final Project project) {
         super(new BorderLayout(0, JBUI.scale(6)));
@@ -71,6 +75,22 @@ public final class ProfileSelectionPanel extends JPanel {
         add(row, BorderLayout.NORTH);
         add(description, BorderLayout.CENTER);
         showDescription(repository.getSelectedProfile(project));
+        // Measured before the panel is laid out, in the fixed width, a description shown wider kept the height of more
+        // lines than it has, and left a gap under it. Once it is shown it is measured in its width, again when the
+        // width changes, and the dialog fits it the first time.
+        description.addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(final ComponentEvent event) {
+                if (description.getWidth() > 0 && description.getWidth() != measuredWidth) {
+                    final boolean first = measuredWidth == 0;
+                    measureDescription();
+                    revalidate();
+                    if (first) {
+                        fitWindow();
+                    }
+                }
+            }
+        });
     }
 
     // OK or Cancel: profiles were created, deleted or replaced meanwhile (Cancel puts the edited ones back as new
@@ -87,6 +107,11 @@ public final class ProfileSelectionPanel extends JPanel {
         return profiles;
     }
 
+    @TestOnly
+    JEditorPane descriptionPane() {
+        return description;
+    }
+
     private void showDescription(final MetricsProfile profile) {
         final String html = profile == null ? "" : MetricHelpRenderer.profileDescription(profile);
         if (html.isEmpty()) {
@@ -94,34 +119,42 @@ public final class ProfileSelectionPanel extends JPanel {
         } else {
             description.setText(html);
         }
-        // The height the text needs in the width it is given
+        measureDescription();
+        revalidate();
+        fitWindow();
+    }
+
+    // The height the text needs in the width it is shown in, or in the fixed width before the panel is laid out. The
+    // pane is given that width to measure it and its size back, so that the measure is not taken for a new width.
+    private void measureDescription() {
+        final Dimension shown = description.getSize();
+        measuredWidth = shown.width;
         description.setPreferredSize(null);
-        description.setSize(JBUI.scale(DESCRIPTION_WIDTH), Short.MAX_VALUE);
+        description.setSize(measuredWidth > 0 ? measuredWidth : JBUI.scale(DESCRIPTION_WIDTH), Short.MAX_VALUE);
         description.setPreferredSize(
                 new Dimension(JBUI.scale(DESCRIPTION_WIDTH), description.getPreferredSize().height));
-        revalidate();
-        growWindow();
+        description.setSize(shown);
     }
 
-    /// The height the content of the dialog lacks to show the panel whole. The dialog of the scope puts its content in
-    /// a scroll pane as high as that content was when the dialog was created, so a profile with a longer description
-    /// than the one it opened with scrolled the content and left what is under the description out of view.
-    int heightLacking() {
+    /// The height the content of the dialog lacks to show the panel whole, or, when negative, the height it has left
+    /// over. The dialog of the scope puts its content in a scroll pane as high as that content was when the dialog was
+    /// created, so a profile with a longer description than the one it opened with scrolled the content and left what
+    /// is under the description out of view, and one with a shorter description left the room of the longer one as a
+    /// gap above the list of profiles.
+    int heightChange() {
         final JViewport viewport = (JViewport) SwingUtilities.getAncestorOfClass(JViewport.class, this);
-        return viewport == null ? 0
-                : Math.max(0, viewport.getView().getPreferredSize().height - viewport.getHeight());
+        return viewport == null ? 0 : viewport.getView().getPreferredSize().height - viewport.getHeight();
     }
 
-    // The dialog grows by the height it lacks, kept in its screen, and never shrinks: a shorter description leaves
-    // the room it had
-    private void growWindow() {
+    // The dialog grows by the height it lacks, kept in its screen, and gives back the height it has left over
+    private void fitWindow() {
         final Window window = SwingUtilities.getWindowAncestor(this);
-        final int lacking = heightLacking();
-        if (window == null || !window.isShowing() || lacking == 0) {
+        final int change = heightChange();
+        if (window == null || !window.isShowing() || change == 0) {
             return;
         }
         final Rectangle bounds = window.getBounds();
-        bounds.height += lacking;
+        bounds.height = Math.max(bounds.height + change, window.getMinimumSize().height);
         ScreenUtil.fitToScreen(bounds);
         window.setBounds(bounds);
     }
