@@ -166,7 +166,26 @@ public final class ThresholdEditorPanel extends JPanel {
         percentLabels.add(percent);
         modes.put(slot, mode);
         fields.put(slot, field);
-        final JPanel cell = new JPanel(new FlowLayout(FlowLayout.LEFT, JBUI.scale(4), 0));
+        // The least a cell takes is the room of its mode, its value and the sign of the ratios, shown or not: with the
+        // little its parts say they can do with, an editor given less width than it asks for put the value under the
+        // mode, out of view, and a splitter gave it that width. The sign counts always, so that the editor does not
+        // change its width from a metric to the next.
+        final int gap = JBUI.scale(4);
+        final JPanel cell = new JPanel(new FlowLayout(FlowLayout.LEFT, gap, 0)) {
+            @Override
+            public Dimension getPreferredSize() {
+                final Dimension size = super.getPreferredSize();
+                if (!percent.isVisible()) {
+                    size.width += percent.getPreferredSize().width + gap;
+                }
+                return size;
+            }
+
+            @Override
+            public Dimension getMinimumSize() {
+                return getPreferredSize();
+            }
+        };
         cell.add(mode);
         cell.add(field);
         cell.add(percent);

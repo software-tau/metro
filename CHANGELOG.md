@@ -116,6 +116,10 @@
 - The IDE no longer freezes when the first metrics run of a project that already has accepted hot spots in
   `.idea/stau-metro-baseline.xml` finishes: the results were told of the acceptances while these were still being
   read, and waited for them forever. The CI command was not affected.
+- The **Calculate Metrics...** dialog grows when a profile with a longer description is chosen, instead of scrolling
+  its content and leaving **Only files changed since** and **Show only results that exceed a threshold** out of view.
+- The **Metrics Profiles** dialog shows the value of each threshold next to its mode at the size it opens with, also in
+  Spanish: the values were out of view until the dialog was made wider.
 - In the IDE, comparing a run of **Only files changed since** with an earlier run no longer counts the hot spots of
   the files it did not measure, or those of packages, file types, modules and the project, as no longer hot spots.
 - In the IDE, comparing a run of **Only files changed since** with an earlier run no longer shows the methods, classes

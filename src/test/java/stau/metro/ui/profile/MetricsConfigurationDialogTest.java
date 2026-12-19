@@ -25,6 +25,8 @@ import javax.swing.text.html.HTMLEditorKit;
 import javax.swing.tree.DefaultMutableTreeNode;
 import javax.swing.tree.TreePath;
 import java.awt.Component;
+import java.awt.Container;
+import java.awt.Rectangle;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -543,5 +545,49 @@ public class MetricsConfigurationDialogTest extends ConfigurationDialogTestCase 
         final ComboBoxWithWidePopup<?> chooser = (ComboBoxWithWidePopup<?>) dialog.profilesDropdown();
         assertTrue(chooser.getMinimumPopupWidth() + " <= " + JBUI.scale(400),
                 chooser.getMinimumPopupWidth() > JBUI.scale(400));
+    }
+
+    // At the size the dialog opens with, the editor of the thresholds shows each value next to its mode, in English and
+    // in Spanish: the details were given less width than the editor needs, which left the values out of view
+    public void testTheThresholdValuesShowAtTheSizeTheDialogOpensWith() {
+        for (final Locale locale : List.of(Locale.ENGLISH, StauLocale.SPANISH)) {
+            StauLocale.withOverride(locale, () -> {
+                final MetricsConfigurationDialog opened = new MetricsConfigurationDialog(getProject(), repository);
+                try {
+                    Component content = opened.profilesDropdown();
+                    while (content.getParent() != null) {
+                        content = content.getParent();
+                    }
+                    content.setSize(content.getPreferredSize());
+                    layOut(content);
+                    final JComponent editor = opened.thresholdEditor();
+                    for (final Side side : Side.values()) {
+                        for (final ThresholdLevel level : ThresholdLevel.values()) {
+                            final JTextField value = ThresholdEditorAccess.valueField(
+                                    opened.thresholdEditor(), side, level);
+                            final Component cell = value.getParent();
+                            final String where = locale + " " + side + " " + level + ": the value at "
+                                    + value.getBounds() + " in a cell at " + cell.getBounds() + " of an editor of "
+                                    + editor.getSize();
+                            assertTrue(where, new Rectangle(cell.getSize()).contains(value.getBounds()));
+                            assertTrue(where, new Rectangle(editor.getSize()).contains(cell.getBounds()));
+                            assertTrue(where, value.getWidth() >= value.getPreferredSize().width);
+                        }
+                    }
+                } finally {
+                    Disposer.dispose(opened.getDisposable());
+                }
+                return null;
+            });
+        }
+    }
+
+    private static void layOut(Component component) {
+        component.doLayout();
+        if (component instanceof Container container) {
+            for (final Component child : container.getComponents()) {
+                layOut(child);
+            }
+        }
     }
 }

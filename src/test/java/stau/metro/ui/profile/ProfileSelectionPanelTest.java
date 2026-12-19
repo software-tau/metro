@@ -2,12 +2,15 @@ package stau.metro.ui.profile;
 
 import com.intellij.openapi.ui.ComboBox;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.intellij.ui.components.JBScrollPane;
 import com.intellij.util.ui.JBUI;
 import stau.metro.i18n.StauLocale;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.profile.MetricsProfileRepository;
 
 import java.io.IOException;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
@@ -81,6 +84,40 @@ public class ProfileSelectionPanelTest extends BasePlatformTestCase {
         final int narrowest = panel.getMinimumSize().width;
         assertTrue("the panel takes at least " + narrowest + " px", narrowest < JBUI.scale(480));
         assertTrue(panel.getPreferredSize().width + " px", panel.getPreferredSize().width > JBUI.scale(600));
+    }
+
+    // The dialog of the scope keeps its content in a scroll pane as high as the content was when it opened: with a
+    // profile of a longer description the panel says how much height the dialog lacks, which the dialog grows by
+    // instead of scrolling its content and leaving what is under the description out of view
+    public void testALongerDescriptionSaysTheHeightTheDialogLacks() {
+        final MetricsProfile[] byHeight = Arrays.stream(repository.getProfiles())
+                .filter(MetricsProfile::isPrebuilt)
+                .sorted(Comparator.comparingInt(profile -> {
+                    repository.setSelectedProfile(profile);
+                    return new ProfileSelectionPanel(getProject()).getPreferredSize().height;
+                }))
+                .toArray(MetricsProfile[]::new);
+        final MetricsProfile shortest = byHeight[0];
+        final MetricsProfile longest = byHeight[byHeight.length - 1];
+        repository.setSelectedProfile(shortest);
+        final ProfileSelectionPanel panel = new ProfileSelectionPanel(getProject());
+        assertEquals(0, panel.heightLacking());
+        final int opened = panel.getPreferredSize().height;
+        final JBScrollPane content = new JBScrollPane(panel);
+        content.setBorder(null);
+        content.setSize(panel.getPreferredSize());
+        content.doLayout();
+        assertEquals(0, panel.heightLacking());
+
+        panel.profilesCombo().setSelectedItem(longest);
+
+        final int grown = panel.getPreferredSize().height;
+        assertTrue(longest.getName() + ": " + grown + " px, " + shortest.getName() + ": " + opened + " px",
+                grown > opened);
+        assertEquals(grown - opened, panel.heightLacking());
+
+        panel.profilesCombo().setSelectedItem(shortest);
+        assertEquals(0, panel.heightLacking());
     }
 
     // The profiles dialog creates and deletes at once and Cancel replaces edited profiles: whatever the result, the

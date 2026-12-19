@@ -2,6 +2,7 @@ package stau.metro.ui.profile;
 
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.ComboBox;
+import com.intellij.ui.ScreenUtil;
 import com.intellij.util.ui.JBUI;
 import org.jetbrains.annotations.TestOnly;
 import stau.metro.help.MetricHelpRenderer;
@@ -99,5 +100,29 @@ public final class ProfileSelectionPanel extends JPanel {
         description.setPreferredSize(
                 new Dimension(JBUI.scale(DESCRIPTION_WIDTH), description.getPreferredSize().height));
         revalidate();
+        growWindow();
+    }
+
+    /// The height the content of the dialog lacks to show the panel whole. The dialog of the scope puts its content in
+    /// a scroll pane as high as that content was when the dialog was created, so a profile with a longer description
+    /// than the one it opened with scrolled the content and left what is under the description out of view.
+    int heightLacking() {
+        final JViewport viewport = (JViewport) SwingUtilities.getAncestorOfClass(JViewport.class, this);
+        return viewport == null ? 0
+                : Math.max(0, viewport.getView().getPreferredSize().height - viewport.getHeight());
+    }
+
+    // The dialog grows by the height it lacks, kept in its screen, and never shrinks: a shorter description leaves
+    // the room it had
+    private void growWindow() {
+        final Window window = SwingUtilities.getWindowAncestor(this);
+        final int lacking = heightLacking();
+        if (window == null || !window.isShowing() || lacking == 0) {
+            return;
+        }
+        final Rectangle bounds = window.getBounds();
+        bounds.height += lacking;
+        ScreenUtil.fitToScreen(bounds);
+        window.setBounds(bounds);
     }
 }
