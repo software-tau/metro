@@ -141,8 +141,12 @@ public final class ProjectBaseline implements PersistentStateComponent<Element> 
         return BaselineXml.write(acceptances);
     }
 
-    /// Takes the acceptances of the file; when they differ from those in use (the file changed on disk), the
-    /// listeners are told, in the EDT.
+    /// Takes the acceptances of the file; when they differ from those in use after the first reading (the file changed
+    /// on disk), the listeners are told, in the EDT.
+    ///
+    /// The first reading tells nobody: the platform does it while it creates the service, which nobody has yet, so
+    /// there is nothing to bring up to date, and a listener told then, in the EDT, would ask for the service inside its
+    /// own creation and wait for itself forever.
     @Override
     public void loadState(@NotNull Element state) {
         final Acceptances read = BaselineXml.read(state, project.toString());
@@ -151,9 +155,11 @@ public final class ProjectBaseline implements PersistentStateComponent<Element> 
         if (read.equals(acceptances)) {
             return;
         }
-        if (!firstReading) {
-            stampChanges(acceptances, read);
+        if (firstReading) {
+            acceptances = read;
+            return;
         }
+        stampChanges(acceptances, read);
         acceptances = read;
         if (ApplicationManager.getApplication().isDispatchThread()) {
             publish();

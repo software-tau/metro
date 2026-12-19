@@ -82,6 +82,27 @@ public class ProjectBaselineTest extends BasePlatformTestCase {
         assertTrue(baseline.getAcceptances().isEmpty());
     }
 
+    // The first reading is part of the creation of the service, which the first to ask for it starts: a listener told
+    // then, in the EDT, asked for the service inside its own creation and the IDE waited for itself forever, so only
+    // the readings after it are told
+    public void testTheFirstReadingIsNotTold() throws Exception {
+        final ProjectBaseline created = new ProjectBaseline(getProject());
+
+        created.loadState(JDOMUtil.load("""
+                <state formatVersion="1">
+                  <accepted element="A.m()" metric="method.cc" value="30" />
+                </state>"""));
+
+        assertEquals(0, told.get());
+        assertEquals(30.0, created.getAcceptances().get(CC, "A.m()").value());
+
+        created.loadState(JDOMUtil.load("""
+                <state formatVersion="1">
+                  <accepted element="A.m()" metric="method.cc" value="31" />
+                </state>"""));
+        assertEquals(1, told.get());
+    }
+
     public void testCreateFromARun() {
         final MetricsRun run = new MetricsRun();
         run.getResults(CC.getLevel()).postValue(CC, "A.bad()", 25);

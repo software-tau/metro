@@ -113,6 +113,9 @@
 
 ### Fixed
 
+- The IDE no longer freezes when the first metrics run of a project that already has accepted hot spots in
+  `.idea/stau-metro-baseline.xml` finishes: the results were told of the acceptances while these were still being
+  read, and waited for them forever. The CI command was not affected.
 - In the IDE, comparing a run of **Only files changed since** with an earlier run no longer counts the hot spots of
   the files it did not measure, or those of packages, file types, modules and the project, as no longer hot spots.
 - In the IDE, comparing a run of **Only files changed since** with an earlier run no longer shows the methods, classes
