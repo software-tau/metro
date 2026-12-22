@@ -192,5 +192,5 @@ For `summary`:
   `excess`). The numbers are written as the `value` of a `VALUE` is.
 - **HTML**: the Summary section, with the commits and the priority when they were counted and the design smells when there are some, and no tables; for `shown-rows`, the tables and no Summary. The header says which.
 
-The hot spots can also be written as issues for other tools, in SARIF or in the format of SonarQube: see
-[issues-export.md](issues-export.md).
+The hot spots can also be written as issues for other tools, in SARIF or in the formats of SonarQube and GitLab Code
+Quality: see [issues-export.md](issues-export.md).

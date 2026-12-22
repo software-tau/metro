@@ -40,6 +40,17 @@ public class OutputFormatTest extends TestCase {
         assertSame(OutputFormat.SARIF, OutputFormat.named("SARIF"));
     }
 
+    // MTR-197: nor is it the GitLab report, not even with the name that GitLab gives it in its examples
+    public void testOnlyTheWholeDoubleExtensionTellsGitLab() {
+        assertSame(OutputFormat.CODE_QUALITY, OutputFormat.forFileName("build/metrics.codequality.json"));
+        assertSame(OutputFormat.CODE_QUALITY, OutputFormat.forFileName("build/metrics.CodeQuality.JSON"));
+        assertSame(OutputFormat.CODE_QUALITY, OutputFormat.named("codequality"));
+        assertSame(OutputFormat.JSON, OutputFormat.forFileName("gl-code-quality-report.json"));
+        assertSame(OutputFormat.JSON, OutputFormat.forFileName("codequality.json"));
+        assertSame(OutputFormat.JSON, OutputFormat.forFileName("build/x.codequality.json/metrics.json"));
+        assertSame(OutputFormat.SONAR, OutputFormat.forFileName("x.codequality.sonar.json"));
+    }
+
     public void testNoExtensionTellsNothing() {
         assertNull(OutputFormat.forFileName("metrics"));
         assertNull(OutputFormat.forFileName("metrics.txt"));

@@ -6,6 +6,7 @@ import stau.metro.export.CsvOptions;
 import stau.metro.export.ExportContent;
 import stau.metro.export.ExportFormat;
 import stau.metro.export.CSVExporter;
+import stau.metro.export.GitLabCodeQualityExporter;
 import stau.metro.export.HtmlExporter;
 import stau.metro.export.JsonExporter;
 import stau.metro.export.SarifExporter;
@@ -26,6 +27,7 @@ public class ExportActionTest extends TestCase {
         assertEquals("/tmp/metrics.json", ExportAction.withExportExtension("/tmp/metrics.json"));
         assertEquals("/tmp/metrics.sarif", ExportAction.withExportExtension("/tmp/metrics.sarif"));
         assertEquals("/tmp/metrics.sonar.json", ExportAction.withExportExtension("/tmp/metrics.sonar.json"));
+        assertEquals("/tmp/m.codequality.json", ExportAction.withExportExtension("/tmp/m.codequality.json"));
     }
 
     public void testAddsCsvWhenTheNameHasNoSupportedExtension() {
@@ -39,6 +41,7 @@ public class ExportActionTest extends TestCase {
         assertEquals("/tmp/x.sarif", ExportAction.withExportExtension("/tmp/x.sarif.csv"));
         assertEquals("/tmp/x.json", ExportAction.withExportExtension("/tmp/x.json.csv"));
         assertEquals("/tmp/x.sonar.json", ExportAction.withExportExtension("/tmp/x.sonar.json.csv"));
+        assertEquals("/tmp/x.codequality.json", ExportAction.withExportExtension("/tmp/x.codequality.json.csv"));
         assertEquals("/tmp/x.XML", ExportAction.withExportExtension("/tmp/x.XML.csv"));
         assertEquals("/tmp/x.csv", ExportAction.withExportExtension("/tmp/x.csv.csv"));
         assertEquals(ExportFormat.SARIF, ExportFormat.of(ExportAction.withExportExtension("/tmp/x.sarif.csv")));
@@ -77,6 +80,9 @@ public class ExportActionTest extends TestCase {
         assertEquals(ExportFormat.SONAR, ExportFormat.of("/tmp/m.Sonar.JSON"));
         assertEquals(ExportFormat.JSON, ExportFormat.of("/tmp/sonar.json/m.json"));
         assertEquals(ExportFormat.JSON, ExportFormat.of("/tmp/mysonar.json"));
+        assertEquals(ExportFormat.CODE_QUALITY, ExportFormat.of("/tmp/m.codequality.json"));
+        assertEquals(ExportFormat.CODE_QUALITY, ExportFormat.of("/tmp/m.CodeQuality.JSON"));
+        assertEquals(ExportFormat.JSON, ExportFormat.of("/tmp/gl-code-quality-report.json"));
     }
 
     // The save dialog filters by the last extension only: .sonar.json files are among the .json ones
@@ -101,6 +107,8 @@ public class ExportActionTest extends TestCase {
                     instanceof SarifExporter);
             assertTrue(ExportFormat.SONAR.exporter(run, profile, content, CsvOptions.DEFAULT, Acceptances.NONE, none)
                     instanceof SonarIssuesExporter);
+            assertTrue(ExportFormat.CODE_QUALITY.exporter(run, profile, content, CsvOptions.DEFAULT, Acceptances.NONE,
+                    none) instanceof GitLabCodeQualityExporter);
         }
     }
 }

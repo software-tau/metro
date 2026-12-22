@@ -545,7 +545,7 @@ public final class HeadlessRun {
         return links;
     }
 
-    // Where the elements of the run are, relative to the project directory, for SARIF, SonarQube and Markdown
+    // Where the elements of the run are, relative to the project directory, for the formats of issues and Markdown
     private static @NotNull SourceLocator locator(@NotNull MetricsRun run, @NotNull Path directory) {
         return new PsiSourceLocator(run, LocalFileSystem.getInstance().findFileByNioFile(directory));
     }

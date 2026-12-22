@@ -21,6 +21,7 @@ import stau.metro.export.ExportFormat;
 import stau.metro.export.JsonExporter;
 import stau.metro.export.SourceLocator;
 import stau.metro.hotspots.HotSpotFinder;
+import stau.metro.i18n.StauLocale;
 import stau.metro.metrics.methods.MethodMetrics;
 import stau.metro.profile.MetricInstance;
 import stau.metro.profile.MetricsProfile;
@@ -43,6 +44,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.Future;
 import java.util.function.UnaryOperator;
 
@@ -153,6 +155,40 @@ public class MetricsCommandTest extends BasePlatformTestCase {
         assertTrue(location.get("message").getAsString(),
                 location.get("message").getAsString().startsWith("demo.app.Branchy.grade(int): "));
         assertEquals("method.cc", sonar.getAsJsonArray("rules").get(0).getAsJsonObject().get("id").getAsString());
+    }
+
+    // MTR-197: the same warning in the report of GitLab, with the file relative to the root of the repository, which is
+    // above the project; the SARIF log and the SonarQube issues of the same run stay relative to the project
+    public void testWritesTheHotSpotsForGitLabFromTheRootOfTheRepository() throws IOException {
+        Files.createDirectory(workDir.resolve(".git"));
+        final Path out = workDir.resolve("reports");
+        final Result result = command(project.toString(), "--profile", profile(),
+                "--output", out.resolve("metrics.codequality.json").toString(),
+                "--output", out.resolve("metrics.sarif").toString(),
+                "--output", out.resolve("metrics.sonar.json").toString());
+
+        assertEquals(result.toString(), ExitCode.OK, result.exitCode());
+        final JsonArray issues = JsonParser.parseString(Files.readString(out.resolve("metrics.codequality.json")))
+                .getAsJsonArray();
+        assertEquals(issues.toString(), 1, issues.size());
+        final JsonObject issue = issues.get(0).getAsJsonObject();
+        assertTrue(issue.toString(),
+                issue.get("description").getAsString().startsWith("demo.app.Branchy.grade(int): "));
+        assertEquals("method.cc", issue.get("check_name").getAsString());
+        assertEquals("minor", issue.get("severity").getAsString());
+        final JsonObject location = issue.getAsJsonObject("location");
+        assertEquals("sample/app/src/demo/app/Branchy.java", location.get("path").getAsString());
+        assertEquals(8, location.getAsJsonObject("lines").get("begin").getAsInt());
+        final JsonObject sonar = JsonParser.parseString(Files.readString(out.resolve("metrics.sonar.json")))
+                .getAsJsonObject().getAsJsonArray("issues").get(0).getAsJsonObject();
+        assertEquals("app/src/demo/app/Branchy.java",
+                sonar.getAsJsonObject("primaryLocation").get("filePath").getAsString());
+        final JsonObject sarif = JsonParser.parseString(Files.readString(out.resolve("metrics.sarif")))
+                .getAsJsonObject().getAsJsonArray("runs").get(0).getAsJsonObject().getAsJsonArray("results").get(0)
+                .getAsJsonObject();
+        assertEquals("app/src/demo/app/Branchy.java",
+                sarif.getAsJsonArray("locations").get(0).getAsJsonObject().getAsJsonObject("physicalLocation")
+                        .getAsJsonObject("artifactLocation").get("uri").getAsString());
     }
 
     // MTR-163: the JSON export of the IDE, with the tables and the Summary, and the Markdown summary with the failing
@@ -475,6 +511,27 @@ public class MetricsCommandTest extends BasePlatformTestCase {
         assertTrue(team.err(), team.err().contains("method.cyclomatic"));
         final Result clean = command(project.toString(), "--profile", profile());
         assertFalse(clean.err(), clean.err().contains("gnored in the profile"));
+    }
+
+    // The help and the errors list the formats by hand, in the two languages
+    public void testTheHelpAndTheErrorsNameEveryFormat() {
+        for (Locale locale : List.of(Locale.ENGLISH, StauLocale.SPANISH)) {
+            StauLocale.withOverride(locale, () -> {
+                final String usage = HeadlessRun.usage();
+                final String badFormat = command(project.toString(), "--output", "m.csv", "--format", "pdf").err();
+                final String unknownExtension = command(project.toString(), "--output", "m.pdf").err();
+                for (OutputFormat format : OutputFormat.values()) {
+                    assertTrue(usage, usage.contains(format.formatName()));
+                    assertTrue(badFormat, badFormat.contains(format.formatName()));
+                }
+                for (String extension : List.of(".csv", ".xml", ".json", ".html", ".sarif", ".sonar.json",
+                        ".codequality.json", ".met", ".md")) {
+                    assertTrue(usage, usage.contains(extension));
+                    assertTrue(unknownExtension, unknownExtension.contains(extension));
+                }
+                return null;
+            });
+        }
     }
 
     public void testUsageAndErrorsBeforeOpening() {

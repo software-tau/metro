@@ -39,8 +39,8 @@
             <li>A history of the runs of each project, kept by the IDE outside the project: compare with the previous
                 run of the same scope and profile in one click, and chart the evolution of a metric over the runs.</li>
             <li>Export of the results to CSV, XML, JSON (for scripts) and HTML, all of them or only the rows shown or
-                only the Summary, and of the hot spots as SARIF 2.1.0, for GitHub code scanning, and as external
-                issues of SonarQube.</li>
+                only the Summary, and of the hot spots as SARIF 2.1.0, for GitHub code scanning, as external
+                issues of SonarQube and as a report of GitLab Code Quality.</li>
             <li>A headless command for continuous integration, <code>idea.sh stau-metro &lt;project&gt;</code>, that
                 writes the results to files and fails the build when values go beyond the thresholds or get worse
                 than a baseline snapshot.</li>

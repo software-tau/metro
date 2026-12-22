@@ -3,7 +3,8 @@ package stau.metro.export;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 
-/// Where an element is declared in the sources, for the exports of the hot spots as issues (SARIF and SonarQube).
+/// Where an element is declared in the sources, for the exports of the hot spots as issues (SARIF, SonarQube and
+/// GitLab Code Quality).
 ///
 /// @param path      the file, relative to the root of the project, with `/` between the directories and no leading `/`
 /// @param startLine the first line of the declaration, from 1, without the comment that documents it

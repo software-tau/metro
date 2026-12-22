@@ -119,10 +119,11 @@ The user help, in English and Spanish, is at [metro.stau.me](https://metro.stau.
 - **Copy as Markdown** in the context menu of the rows of a results table and of the Summary, to paste the selected
   rows as a table in a pull request, an issue or any other Markdown document, with the values beyond a threshold
   marked with ⚠️ or ⛔.
-- Export of the hot spots as issues for other tools: SARIF 2.1.0, for GitHub code scanning and the SARIF viewers, and
-  the generic format of external issues of SonarQube. Each metric beyond a threshold is an issue with the stable id of
-  the metric as its rule, its level, a message with the value and the threshold, and the file (relative to the project)
-  and the lines of its element; see [docs/issues-export.md](docs/issues-export.md).
+- Export of the hot spots as issues for other tools: SARIF 2.1.0, for GitHub code scanning and the SARIF viewers, the
+  generic format of external issues of SonarQube, and the report of GitLab Code Quality. Each metric beyond a threshold
+  is an issue with the stable id of the metric as its rule, its level, a message with the value and the threshold, and
+  the file (relative to the project, or to the repository for GitLab) and the lines of its element; see
+  [docs/issues-export.md](docs/issues-export.md).
 - A headless command for continuous integration, `idea.sh stau-metro`, that writes the results to files and fails the
   build when values go beyond the thresholds of a profile or get worse than a baseline snapshot (see
   [Use in CI](#use-in-ci)).
@@ -181,8 +182,8 @@ It needs:
 | `--profile <profile>`   | An included profile by id (`quick-health-check`, `complexity`, `lines-of-code`...) or by name, a project profile of `.idea/stau-metro-profiles.xml` or an IDE profile by name, or a profile file (`.xml`, or any path with a separator) | `quick-health-check` |
 | `--scope <scope>`       | `project`, `module:<name>` or `directory:<path>`, the path relative to the project directory            | `project`            |
 | `--changed-since <ref>` | Only the files changed since a branch, tag or commit (`origin/main`), and those not committed, within the scope; see [Only the files a pull request changes](#only-the-files-a-pull-request-changes) | the whole scope |
-| `--output <file>`       | A file to write, repeatable; the extension gives the format: `.csv`, `.xml`, `.json` (the [JSON export](docs/json-export.md) of the IDE, with the tables and the Summary), `.html` (or `.htm`), `.sarif` (the hot spots for GitHub code scanning), `.sonar.json` (the hot spots as SonarQube external issues), `.met` (a snapshot), `.md` (or `.markdown`: a [summary in Markdown](#a-summary-for-the-job-and-the-pull-request)) | none          |
-| `--format <format>`     | `csv`, `xml`, `json`, `html`, `sarif`, `sonar`, `snapshot` or `markdown`, for a single `--output` whose extension is another one | from the extension   |
+| `--output <file>`       | A file to write, repeatable; the extension gives the format: `.csv`, `.xml`, `.json` (the [JSON export](docs/json-export.md) of the IDE, with the tables and the Summary), `.html` (or `.htm`), `.sarif` (the hot spots for GitHub code scanning), `.sonar.json` (the hot spots as SonarQube external issues), `.codequality.json` (the hot spots for [GitLab Code Quality](#hot-spots-in-gitlab-code-quality)), `.met` (a snapshot), `.md` (or `.markdown`: a [summary in Markdown](#a-summary-for-the-job-and-the-pull-request)) | none          |
+| `--format <format>`     | `csv`, `xml`, `json`, `html`, `sarif`, `sonar`, `codequality`, `snapshot` or `markdown`, for a single `--output` whose extension is another one | from the extension   |
 | `--baseline <file.met>` | A snapshot to compare with: only the values that got worse than in it fail                              | none                 |
 | `--fail-on-warnings`    | Values beyond a warning threshold fail too, not only those beyond an error threshold                    | off                  |
 | `--fail-on-incomplete`  | A metric that failed or is partial in the run fails it too, with exit code 4                            | off                  |
@@ -247,9 +248,9 @@ that of another `--output`: it is an error, with exit code 3, before the project
 The command also reads the accepted hot spots of the project, `.idea/stau-metro-baseline.xml` (written by **Accept...**
 and **Create Baseline from This Run** in the IDE), with or without `--baseline`: a value covered by an acceptance does
 not fail and is not counted as a hot spot, and the report says how many values were accepted. A value worse than the one
-accepted is judged as any other. The outputs follow the acceptances too: the SARIF log, the SonarQube issues and the
-Summary of the HTML report leave the accepted values out. Unlike a `--baseline` snapshot, which travels with the CI
-job, the file is part of the project and is reviewed in its pull requests. The command writes it too, with
+accepted is judged as any other. The outputs follow the acceptances too: the SARIF log, the SonarQube issues, the GitLab
+report and the Summary of the HTML report leave the accepted values out. Unlike a `--baseline` snapshot, which travels
+with the CI job, the file is part of the project and is reviewed in its pull requests. The command writes it too, with
 `--update-baseline`: see [Writing the accepted hot spots](#writing-the-accepted-hot-spots).
 
 Which files are measured depends on four options of **Settings | Tools | Stau Metro**: **Measure generated code**,
@@ -480,7 +481,8 @@ jobs:
 
 A SARIF log of such a run has only the hot spots of the changed files. Code scanning compares the alerts of a pull
 request with those of its base branch in the same category, so the alerts of the files the run did not measure would
-show as fixed: upload it under a `category` of its own, not that of the runs of the whole project.
+show as fixed: upload it under a `category` of its own, not that of the runs of the whole project. The report of GitLab
+Code Quality has no categories: write it from a run of the whole project.
 
 ### A summary for the job and the pull request
 
@@ -586,7 +588,7 @@ the token, `github-actions[bot]`, so its last comment may be that of another wor
 
 With `--output <file>.json` the command writes the [JSON export](docs/json-export.md) of **Export Results...** with
 **Everything**: the tables of every level and the Summary, for scripts. A file whose name ends in `.sonar.json` is the
-SonarQube issues, not this export.
+SonarQube issues, and one in `.codequality.json` the GitLab report, not this export.
 
 ### Hot spots in GitHub code scanning
 
@@ -630,6 +632,64 @@ jobs:
 `--output build/metrics/metrics.sonar.json` and pass it to the analysis with
 `-Dsonar.externalIssuesReportPaths=build/metrics/metrics.sonar.json`. Both formats are described in
 [docs/issues-export.md](docs/issues-export.md).
+
+### Hot spots in GitLab Code Quality
+
+With `--output <file>.codequality.json` the command writes the hot spots as a report of [GitLab Code
+Quality](https://docs.gitlab.com/ci/testing/code_quality/), which shows in a merge request the issues that it adds and
+those that it resolves. The issues are those of the SARIF log, `major` beyond an error threshold and `minor` beyond a
+warning one, with the paths from the root of the repository, even if the project is in a subdirectory. This
+`.gitlab-ci.yml` job measures the merge requests and the default branch, whose report GitLab compares them with: until
+the default branch has one, a merge request shows every hot spot as new, or none if the branch has no pipeline yet. The
+report needs a version of Stau Metro later than 0.1.6:
+
+```yaml
+code_metrics:
+  image: eclipse-temurin:21-jdk   # The JDK that the Gradle or Maven import uses
+  # Above the 30 minutes of --timeout, as the job also installs the IDE
+  timeout: 60 minutes
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  variables:
+    IDEA_VERSION: "2026.2.6"
+    # The plugin ZIP from JetBrains Marketplace: put the version you use
+    STAU_METRO_ZIP: "https://plugins.jetbrains.com/plugin/download?pluginId=stau.metro&version=<version>"
+    IDEA_PROPERTIES: /opt/ide/idea.properties
+    JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
+  before_script:
+    - apt-get update && apt-get install -y curl unzip
+    - mkdir -p /opt/idea /opt/ide/plugins
+    - curl -fsSL -o /tmp/idea.tar.gz "https://download.jetbrains.com/idea/idea-${IDEA_VERSION}.tar.gz"
+    - tar -xzf /tmp/idea.tar.gz -C /opt/idea --strip-components=1
+    - curl -fsSL -o /tmp/stau-metro.zip "$STAU_METRO_ZIP"
+    - unzip -q /tmp/stau-metro.zip -d /opt/ide/plugins
+    - |
+      {
+        echo "idea.config.path=/opt/ide/config"
+        echo "idea.system.path=/opt/ide/system"
+        echo "idea.plugins.path=/opt/ide/plugins"
+        echo "idea.log.path=/opt/ide/log"
+      } > "$IDEA_PROPERTIES"
+  script:
+    - |
+      /opt/idea/bin/idea.sh stau-metro "$CI_PROJECT_DIR" \
+        --profile "$CI_PROJECT_DIR/config/metrics-profile.xml" \
+        --output "$CI_PROJECT_DIR/build/metrics/metrics.codequality.json" \
+        --output "$CI_PROJECT_DIR/build/metrics/metrics.html"
+  artifacts:
+    when: always
+    paths:
+      - build/metrics/
+    reports:
+      codequality: build/metrics/metrics.codequality.json
+```
+
+GitLab reads the report also when the command fails the job on a threshold; `when: always` keeps the other files then.
+The name of the file is free, but one that does not end in `.codequality.json`, such as `gl-code-quality-report.json`,
+needs `--format codequality`, which allows a single `--output`, or it is the JSON export of the results. What GitLab
+takes for the same issue, and what it does not show, is in
+[docs/issues-export.md](docs/issues-export.md#how-gitlab-compares-the-reports).
 
 ## Building and testing
 

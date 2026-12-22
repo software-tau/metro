@@ -1,12 +1,9 @@
 package stau.metro.export;
 
-import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 
 /// The address of a file of the project and a line of it in a repository hosted online, for the cells of the summary in
@@ -18,8 +15,6 @@ import java.nio.file.Path;
 /// not end the link in Markdown.
 public final class FileLinks {
 
-    @NonNls
-    private static final String DOT_GIT = ".git";
     // The characters that need no encoding in a path (RFC 3986, unreserved), besides the separator
     private static final String UNRESERVED = "-._~";
     // What a base given by the user may hold that ends or breaks the destination of a Markdown link
@@ -41,32 +36,10 @@ public final class FileLinks {
     /// @param base       the address up to the commit, or `null` for no links
     /// @param projectDir the project directory
     /// @return the links of the files of the project, or `null` when there is no base or the project is not in a Git
-    ///         working tree: the directory itself or the nearest one above it with a `.git` (a directory, or a file in
-    ///         a linked worktree or a submodule), as the CI command finds the repository of `--changed-since`
+    ///         working tree ([RepositoryPath#of])
     public static @Nullable FileLinks of(@Nullable String base, @NotNull Path projectDir) {
-        // The search for .git mirrors GitChangedFilesProvider.rootOf: the Git plugin is optional, so this class, which
-        // the command uses with or without it, cannot call that one
-        if (base == null) {
-            return null;
-        }
-        final Path directory;
-        try {
-            directory = projectDir.toRealPath();
-        } catch (IOException e) {
-            return null;
-        }
-        for (Path path = directory; path != null; path = path.getParent()) {
-            if (Files.exists(path.resolve(DOT_GIT))) {
-                final StringBuilder relative = new StringBuilder();
-                for (Path name : path.relativize(directory)) {
-                    if (!name.toString().isEmpty()) {
-                        relative.append(relative.isEmpty() ? "" : "/").append(name);
-                    }
-                }
-                return new FileLinks(base, relative.toString());
-            }
-        }
-        return null;
+        final String path = base == null ? null : RepositoryPath.of(projectDir);
+        return path == null ? null : new FileLinks(base, path);
     }
 
     /// @return the address of the line where the element is declared

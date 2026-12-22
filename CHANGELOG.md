@@ -16,6 +16,10 @@
 - A value beyond a threshold can be accepted from the editor, without a metrics run: the quick fix **Accept ...** of the
   inspection *Stau Metro: threshold exceeded* asks for an optional reason and writes the same entry as **Accept...** in
   the results. In the results of **Code | Inspect Code** it accepts all the problems selected with one reason.
+- The hot spots can be written as a report of GitLab Code Quality, which GitLab shows in the merge requests: with
+  `--output <file>.codequality.json` or `--format codequality` in the CI command, and in **Export Results...**. The paths
+  start at the root of the Git repository, also for a project in a subdirectory of it. The README has a job for
+  `.gitlab-ci.yml`.
 
 ### Changed
 

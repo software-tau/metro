@@ -1,5 +1,6 @@
 package stau.metro.export;
 
+import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.core.MetricLevel;
@@ -16,4 +17,12 @@ public interface SourceLocator {
     /// @return where the element is declared, or `null` when it has no file of its own (a package, a module, a file
     /// type or the project), its file is outside the root of the project, or it can no longer be found
     @Nullable SourceLocation locate(@NotNull MetricLevel level, @NotNull String element);
+
+    /// The directory that the paths of the locations are relative to, from the root of its Git repository, with `/`
+    /// between the directories: `services/shop` for a project in that subdirectory. For the readers that look for the
+    /// files from the root of the repository and take no other base (GitLab). Empty when the directory is the root of a
+    /// repository or is in none, and here.
+    default @NonNls @NotNull String directoryInRepository() {
+        return "";
+    }
 }

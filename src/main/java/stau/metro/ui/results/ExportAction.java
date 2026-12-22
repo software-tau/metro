@@ -79,7 +79,8 @@ class ExportAction extends DumbAwareAction {
             return;
         }
         // The choices are asked for after the file, once its format is known; cancelling them cancels the export. For
-        // a JSON file the dialog also asks which JSON: the export of the results or the SonarQube issues
+        // a JSON file the dialog also asks which JSON: the export of the results, or the hot spots for
+        // SonarQube or GitLab
         final StauMetroConfig config = StauMetroConfig.getInstance();
         final ExportDialog dialog = new ExportDialog(project, ExportFormat.of(fileName), config.lastCsvOptions());
         if (!dialog.showAndGet()) {
@@ -124,9 +125,10 @@ class ExportAction extends DumbAwareAction {
      * worked out off the EDT, the run and the profile of the rows they still show, not those of the update.
      *
      * @param profile    a copy of the profile of the results
-     * @param acceptances the acceptances of the project: the Summary, SARIF and SonarQube leave their values out
+     * @param acceptances the acceptances of the project: the Summary and the formats of issues leave their
+     *                    values out
      * @param shownRows  the elements each table shows, whatever its filters hide: the rows of "only the rows shown"
-     * @param locator    where the elements of the run are declared, for SARIF and SonarQube, relative to the
+     * @param locator    where the elements of the run are declared, for the formats of issues, relative to the
      *                   directory of the project
      * @param frequency  the commits of the hot spots that the Summary shows, for its part in JSON and HTML
      */

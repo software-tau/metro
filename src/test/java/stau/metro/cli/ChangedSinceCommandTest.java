@@ -191,8 +191,8 @@ public class ChangedSinceCommandTest extends BasePlatformTestCase {
     public void testAChangeWithoutSourceFilesPasses() throws Exception {
         commit("README.md", "The sample, changed.\n");
         final Path reports = workDir.resolve("reports");
-        final List<String> files = List.of("metrics.sarif", "metrics.sonar.json", "metrics.csv", "metrics.xml",
-                "metrics.html", "metrics.met", "metrics.json", "summary.md");
+        final List<String> files = List.of("metrics.sarif", "metrics.sonar.json", "metrics.codequality.json",
+                "metrics.csv", "metrics.xml", "metrics.html", "metrics.met", "metrics.json", "summary.md");
         final List<String> args = new ArrayList<>(List.of(project.toString(), "--profile", profile(),
                 "--changed-since", "main"));
         for (String file : files) {
@@ -212,6 +212,7 @@ public class ChangedSinceCommandTest extends BasePlatformTestCase {
                 .getAsJsonArray("runs").get(0).getAsJsonObject().getAsJsonArray("results").size());
         assertEquals(0, JsonParser.parseString(Files.readString(reports.resolve("metrics.json"))).getAsJsonObject()
                 .getAsJsonObject("summary").getAsJsonArray("hotSpots").size());
+        assertEquals("[]\n", Files.readString(reports.resolve("metrics.codequality.json")));
         // MTR-163: the Markdown summary says only that nothing was measured
         final String markdown = Files.readString(reports.resolve("summary.md"));
         assertTrue(markdown, markdown.endsWith("\n\nNo Java or Kotlin file to measure has changed since main.\n"));

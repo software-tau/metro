@@ -1,5 +1,6 @@
 package stau.metro.ui.results;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -9,6 +10,9 @@ import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.util.io.NioFiles;
 import com.intellij.openapi.vfs.LocalFileSystem;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.psi.PsiFile;
+import com.intellij.psi.PsiMethod;
+import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.TestActionEvent;
 import org.jdom.Element;
@@ -68,7 +72,7 @@ public class ExportRequestTest extends MetricsViewTestCase {
         return view;
     }
 
-    // The formats of the results; SARIF and SonarQube write the hot spots of the code, which this run has none of
+    // The formats of the results; those of issues write the hot spots of the code, which this run has none of
     private static List<ExportFormat> resultFormats() {
         return Arrays.stream(ExportFormat.values()).filter(format -> !format.isIssues()).toList();
     }
@@ -206,7 +210,7 @@ public class ExportRequestTest extends MetricsViewTestCase {
     }
 
     // The request of the view, with the methods of the run placed in a file: they are not in the code of the project
-    private JsonObject exportIssues(MetricsView view, ExportFormat format) throws IOException {
+    private JsonElement exportIssues(MetricsView view, ExportFormat format) throws IOException {
         final ExportAction.Request taken =
                 ExportAction.Request.of(view, getProject(), format, ExportContent.ALL, CsvOptions.DEFAULT);
         final SourceLocator locator = (level, element) -> new SourceLocation("src/A.java", 1, 2);
@@ -216,7 +220,7 @@ public class ExportRequestTest extends MetricsViewTestCase {
         final Path target = Files.createTempFile("export", "." + format.extension());
         try {
             request.writeTo(target.toString());
-            return JsonParser.parseString(Files.readString(target, StandardCharsets.UTF_8)).getAsJsonObject();
+            return JsonParser.parseString(Files.readString(target, StandardCharsets.UTF_8));
         } finally {
             Files.delete(target);
         }
@@ -224,7 +228,7 @@ public class ExportRequestTest extends MetricsViewTestCase {
 
     // MTR-117: SARIF gets no result for a value the baseline of the project accepts; one gone worse is a result
     public void testSarifLeavesOutTheHotSpotsAcceptedInTheBaseline() throws IOException {
-        final JsonObject sarif = exportIssues(viewWithAcceptances(false), ExportFormat.SARIF);
+        final JsonObject sarif = exportIssues(viewWithAcceptances(false), ExportFormat.SARIF).getAsJsonObject();
 
         final JsonObject run = sarif.getAsJsonArray("runs").get(0).getAsJsonObject();
         final List<String> texts = new ArrayList<>();
@@ -239,7 +243,7 @@ public class ExportRequestTest extends MetricsViewTestCase {
 
     // MTR-117: SonarQube gets no issue for a value the baseline of the project accepts; one gone worse is an issue
     public void testSonarQubeLeavesOutTheHotSpotsAcceptedInTheBaseline() throws IOException {
-        final JsonObject sonar = exportIssues(viewWithAcceptances(false), ExportFormat.SONAR);
+        final JsonObject sonar = exportIssues(viewWithAcceptances(false), ExportFormat.SONAR).getAsJsonObject();
 
         final List<String> messages = new ArrayList<>();
         for (JsonElement issue : sonar.getAsJsonArray("issues")) {
@@ -247,6 +251,48 @@ public class ExportRequestTest extends MetricsViewTestCase {
         }
         assertEquals(messages.toString(), 1, messages.size());
         assertTrue(messages.get(0), messages.get(0).startsWith("A.worse(): "));
+    }
+
+    // MTR-197: and so does the report of GitLab
+    public void testGitLabLeavesOutTheHotSpotsAcceptedInTheBaseline() throws IOException {
+        final JsonElement report = exportIssues(viewWithAcceptances(false), ExportFormat.CODE_QUALITY);
+
+        assertEquals(report.toString(), 1, report.getAsJsonArray().size());
+        final JsonObject issue = report.getAsJsonArray().get(0).getAsJsonObject();
+        assertTrue(issue.toString(), issue.get("description").getAsString().startsWith("A.worse(): "));
+        assertEquals("src/A.java", issue.getAsJsonObject("location").get("path").getAsString());
+    }
+
+    // The issues of a method of the code of the project, with the places that the export of the IDE itself finds
+    public void testTheIssuesAreAtThePlacesOfTheCodeOfTheProject() throws IOException {
+        final PsiFile file = myFixture.addFileToProject("p/A.java", """
+                package p;
+
+                class A {
+                    void bad() {
+                    }
+                }
+                """);
+        final Metric cyclomatic = enabledCyclomatic(profile).getMetric();
+        final MetricsRun run = badAndOkRun(profile.getName(), cyclomatic);
+        run.getResults(MetricLevel.METHOD).setElementForMeasuredObject("A.bad()",
+                PsiTreeUtil.findChildOfType(file, PsiMethod.class));
+        final MetricsView view = new MetricsView(getProject());
+        view.show(run, profile, new AnalysisScope(getProject()), false);
+        ResultsUpdates.waitForShown();
+
+        final JsonArray gitLab = JsonParser.parseString(export(view, ExportFormat.CODE_QUALITY, ExportContent.ALL))
+                .getAsJsonArray();
+        final JsonArray sonar = JsonParser.parseString(export(view, ExportFormat.SONAR, ExportContent.ALL))
+                .getAsJsonObject().getAsJsonArray("issues");
+
+        assertEquals(gitLab.toString(), 1, gitLab.size());
+        final JsonObject place = gitLab.get(0).getAsJsonObject().getAsJsonObject("location");
+        assertEquals("p/A.java", place.get("path").getAsString());
+        assertEquals(4, place.getAsJsonObject("lines").get("begin").getAsInt());
+        assertEquals(sonar.toString(), 1, sonar.size());
+        assertEquals("p/A.java", sonar.get(0).getAsJsonObject().getAsJsonObject("primaryLocation").get("filePath")
+                .getAsString());
     }
 
     // MTR-117: only the Summary leaves out what the baseline of the project accepts, as the Summary tab does

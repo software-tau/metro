@@ -72,7 +72,7 @@ public class ExportDialogTest extends BasePlatformTestCase {
         }
     }
 
-    // SARIF and SonarQube write the hot spots: there is no content to choose, and a note says what they have
+    // The formats of issues write the hot spots: there is no content to choose, and a note says what they have
     public void testTheFormatsOfIssuesAskForNoContent() {
         dialog = new ExportDialog(getProject(), ExportFormat.SARIF, CsvOptions.DEFAULT);
 
@@ -119,11 +119,33 @@ public class ExportDialogTest extends BasePlatformTestCase {
         assertEquals(ExportContent.SUMMARY, dialog.content());
     }
 
+    // MTR-197
+    public void testAJsonFileCanBeTheGitLabReportToo() {
+        dialog = new ExportDialog(getProject(), ExportFormat.JSON, CsvOptions.DEFAULT);
+
+        dialog.layoutButton(ExportFormat.CODE_QUALITY).doClick();
+
+        assertEquals(ExportFormat.CODE_QUALITY, dialog.format());
+        assertFalse(dialog.layoutButton(ExportFormat.JSON).isSelected());
+        assertFalse(dialog.contentButton(ExportContent.ALL).isEnabled());
+        assertTrue(dialog.issuesNote().isVisible());
+    }
+
+    public void testACodeQualityJsonFileStartsAsTheGitLabReport() {
+        dialog = new ExportDialog(getProject(), ExportFormat.CODE_QUALITY, CsvOptions.DEFAULT);
+
+        assertEquals(ExportFormat.CODE_QUALITY, dialog.format());
+        assertTrue(dialog.layoutButton(ExportFormat.CODE_QUALITY).isSelected());
+        assertEquals(ExportContent.SUMMARY, dialog.content());
+        assertSame(dialog.layoutButton(ExportFormat.CODE_QUALITY), dialog.getPreferredFocusedComponent());
+    }
+
     public void testOnlyAJsonFileOffersTheLayouts() {
         for (ExportFormat format : ExportFormat.values()) {
             final ExportDialog shown = new ExportDialog(getProject(), format, CsvOptions.DEFAULT);
             try {
                 assertEquals(format.name(), format.isJson(), shown.layoutButton(ExportFormat.SONAR) != null);
+                assertEquals(format.name(), format.isJson(), shown.layoutButton(ExportFormat.CODE_QUALITY) != null);
             } finally {
                 Disposer.dispose(shown.getDisposable());
             }
@@ -131,8 +153,10 @@ public class ExportDialogTest extends BasePlatformTestCase {
     }
 
     public void testTheJsonLayoutsAreOfferedByNameInBothLanguages() {
-        assertEquals(List.of("Stau Metro JSON", "SonarQube external issues"), layoutLabels(Locale.ENGLISH));
-        assertEquals(List.of("JSON de Stau Metro", "Incidencias externas de SonarQube"),
+        assertEquals(List.of("Stau Metro JSON", "SonarQube external issues", "GitLab Code Quality report"),
+                layoutLabels(Locale.ENGLISH));
+        assertEquals(List.of("JSON de Stau Metro", "Incidencias externas de SonarQube",
+                        "Informe de GitLab Code Quality"),
                 layoutLabels(StauLocale.SPANISH));
     }
 
@@ -141,7 +165,8 @@ public class ExportDialogTest extends BasePlatformTestCase {
             final ExportDialog shown = new ExportDialog(getProject(), ExportFormat.JSON, CsvOptions.DEFAULT);
             try {
                 return List.of(shown.layoutButton(ExportFormat.JSON).getText(),
-                        shown.layoutButton(ExportFormat.SONAR).getText());
+                        shown.layoutButton(ExportFormat.SONAR).getText(),
+                        shown.layoutButton(ExportFormat.CODE_QUALITY).getText());
             } finally {
                 Disposer.dispose(shown.getDisposable());
             }
@@ -151,6 +176,7 @@ public class ExportDialogTest extends BasePlatformTestCase {
     public void testTheTitleOfAnIssuesExportNamesTheTypeOfFile() {
         assertEquals("Export to SARIF", titleOf(ExportFormat.SARIF));
         assertEquals("Export to JSON", titleOf(ExportFormat.SONAR));
+        assertEquals("Export to JSON", titleOf(ExportFormat.CODE_QUALITY));
     }
 
     private String titleOf(ExportFormat format) {

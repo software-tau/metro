@@ -7,6 +7,7 @@ import stau.metro.baseline.Acceptances;
 import stau.metro.export.CSVExporter;
 import stau.metro.export.ExportContent;
 import stau.metro.export.FileLinks;
+import stau.metro.export.GitLabCodeQualityExporter;
 import stau.metro.export.HtmlExporter;
 import stau.metro.export.JsonExporter;
 import stau.metro.export.MarkdownSummaryExporter;
@@ -39,6 +40,9 @@ public enum OutputFormat {
     /// The hot spots as SonarQube external issues (`sonar.externalIssuesReportPaths`), with the files relative to the
     /// project directory.
     SONAR("sonar", List.of("sonar.json")),
+    /// The hot spots as a report of GitLab Code Quality (`artifacts:reports:codequality`), with the files relative to
+    /// the root of the repository.
+    CODE_QUALITY("codequality", List.of("codequality.json")),
     /// A snapshot (`.met`), which a later run takes as its `--baseline`.
     SNAPSHOT("snapshot", List.of("met")),
     /// A summary in Markdown of what the command reports, for the summary of a CI job or a comment on a pull request.
@@ -89,9 +93,9 @@ public enum OutputFormat {
     /// Writes the run to the file, through a temporary file beside it, as the export and snapshot actions do.
     ///
     /// @param judged  the run with its profile, whose thresholds colour the HTML report and tell the hot spots, and
-    ///                the acceptances of the project: the Summary of the HTML report and the JSON export, SARIF and
-    ///                SonarQube leave their values out, as the report of the command does not count them
-    /// @param locator where the elements of the run are declared, for SARIF, SonarQube and the Markdown summary
+    ///                the acceptances of the project: the Summary of the HTML report and the JSON export, SARIF,
+    ///                SonarQube and GitLab leave their values out, as the report of the command does not count them
+    /// @param locator where the elements of the run are declared, for SARIF, SonarQube, GitLab and the Markdown summary
     /// @param links where the files of the Markdown summary link to, the commit measured, or `null` to write them as
     ///              plain text
     public void write(@NotNull JudgedRun judged, @NotNull SourceLocator locator, @Nullable FileLinks links,
@@ -107,6 +111,8 @@ public enum OutputFormat {
             case HTML -> new HtmlExporter(run, profile, ExportContent.ALL, acceptances).export(fileName);
             case SARIF -> new SarifExporter(run, profile, acceptances, locator).export(fileName);
             case SONAR -> new SonarIssuesExporter(run, profile, acceptances, locator).export(fileName);
+            case CODE_QUALITY ->
+                    new GitLabCodeQualityExporter(run, profile, acceptances, locator).export(fileName);
             case SNAPSHOT -> SnapshotFile.write(run, fileName);
             case MARKDOWN -> new MarkdownSummaryExporter(run, judged.baseline(), judged.origin(), judged.report(),
                     judged.gate(), locator, links).export(fileName);

@@ -19,26 +19,30 @@ import stau.metro.profile.Side;
 import stau.metro.run.MetricsRun;
 import stau.metro.thresholds.Severity;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/// The hot spots of a run as issues, what the SARIF and the SonarQube exports write: one issue for each metric of each
-/// hot spot that goes beyond a threshold, worst first, at the place where the element is declared, and one rule for
-/// each metric that has an issue. The texts are in English whatever the language of the plugin, since the files are
-/// read by tools and shared with people who use other languages.
+/// The hot spots of a run as issues, what the SARIF, the SonarQube and the GitLab Code Quality exports write: one issue
+/// for each metric of each hot spot that goes beyond a threshold, worst first, at the place where the element is
+/// declared, and one rule for each metric that has an issue. The texts are in English whatever the language of the
+/// plugin, since the files are read by tools and shared with people who use other languages.
 ///
 /// The acceptances of the project (the baseline, `.idea/stau-metro-baseline.xml`) are applied as the Summary applies
-/// them ([HotSpotFinder]): a value they cover is left out, and a value worse than the one accepted is an issue. Both
-/// formats leave the accepted values out: GitHub code scanning ignores the suppressions of a SARIF result and would
-/// open an alert for each, and SonarQube has no way to mark them.
+/// them ([HotSpotFinder]): a value they cover is left out, and a value worse than the one accepted is an issue. Every
+/// format leaves the accepted values out: GitHub code scanning ignores the suppressions of a SARIF result and would
+/// open an alert for each, and SonarQube and GitLab have no way to mark them.
 ///
 /// A hot spot that the [SourceLocator] does not locate (a package, a module, a file type, the project, or an element
-/// whose file is outside the project) has no issue: both formats place every issue in a file. It is counted in
+/// whose file is outside the project) has no issue: the formats place every issue in a file. It is counted in
 /// [#unlocated()].
 final class HotSpotIssues {
 
@@ -59,6 +63,13 @@ final class HotSpotIssues {
 
         @NotNull Severity severity() {
             return crossing.severity();
+        }
+
+        /// What tells the issue from any other of the run and is the same from one run to the next: the metric, the
+        /// level and the element (`method.cc|Method|p.C.m()`), not the lines nor the value. The element is the row of
+        /// the results: it has its module in brackets while another module has an element of the same name.
+        @NonNls @NotNull String identity() {
+            return metric().getId() + "|" + level.exportName() + "|" + element;
         }
     }
 
@@ -177,6 +188,18 @@ final class HotSpotIssues {
     static @NonNls @NotNull String limit(@NotNull Crossing crossing) {
         return crossing.metric().getAggregation() == Aggregation.RATIO ? ExportNumbers.percent(crossing.limit().value())
                 : ExportNumbers.decimal(crossing.limit().value());
+    }
+
+    /// The SHA-256, in 64 hexadecimal digits, of an [Issue#identity], alone or after what a format puts before it. The
+    /// fingerprints of the formats are made from it and never change once released: the readers would take every issue
+    /// for a new one.
+    static @NonNls @NotNull String hash(@NotNull String identity) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(identity.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is in every Java platform", e);
+        }
     }
 
     /// The rule of the metric of the issue.

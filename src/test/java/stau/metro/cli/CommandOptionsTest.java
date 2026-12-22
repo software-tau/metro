@@ -219,6 +219,14 @@ public class CommandOptionsTest extends TestCase {
                 parse("p", "--output", "summary.txt", "--format", "markdown").outputs().get(0).format());
         assertEquals(OutputFormat.JSON,
                 parse("p", "--output", "m.sonar.json", "--format", "json").outputs().get(0).format());
+        // MTR-197: the GitLab report by its extension, or by --format for the name of the examples of GitLab
+        assertEquals(List.of(new CommandOptions.Output("m.json", OutputFormat.JSON),
+                        new CommandOptions.Output("m.sonar.json", OutputFormat.SONAR),
+                        new CommandOptions.Output("m.codequality.json", OutputFormat.CODE_QUALITY)),
+                parse("p", "--output", "m.json", "--output", "m.sonar.json", "--output", "m.codequality.json")
+                        .outputs());
+        assertEquals(OutputFormat.CODE_QUALITY, parse("p", "--output", "gl-code-quality-report.json",
+                "--format", "codequality").outputs().get(0).format());
         assertUsageError("pdf", "p", "--output", "m.csv", "--format", "pdf");
         assertUsageError("--format", "p", "--output", "a.csv", "--output", "b.xml", "--format", "csv");
         assertUsageError("--format", "p", "--format", "csv");

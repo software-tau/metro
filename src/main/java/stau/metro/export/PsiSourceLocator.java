@@ -14,11 +14,13 @@ import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiManager;
 import com.intellij.psi.PsiWhiteSpace;
 import com.intellij.psi.SmartPsiElementPointer;
+import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.core.MetricLevel;
 import stau.metro.run.MetricsRun;
 
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -69,6 +71,15 @@ public final class PsiSourceLocator implements SourceLocator {
         }
         final SmartPsiElementPointer<?> pointer = run.getResults(level).getElementPointerForMeasuredObject(element);
         return pointer == null ? null : ReadAction.computeBlocking(() -> locate(pointer, root));
+    }
+
+    /// Looks for the repository on the disk each time that it is called.
+    @Override
+    public @NonNls @NotNull String directoryInRepository() {
+        // null for a file system that is not on the disk, where toNioPath would throw
+        final Path directory = root == null ? null : root.getFileSystem().getNioPath(root);
+        final String inRepository = directory == null ? null : RepositoryPath.of(directory);
+        return inRepository == null ? "" : inRepository;
     }
 
     // In a read action

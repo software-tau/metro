@@ -27,13 +27,15 @@ import java.util.Map;
 /// Asks for the choices of an export, once the file is chosen: what to write (everything, only the rows the tables
 /// show, or only the Summary), which every format of the results offers, and, for a CSV file, the separator, the byte
 /// order mark for Excel and the line of metric identifiers. For a JSON file it first asks which JSON to write: the
-/// results (Stau Metro JSON) or the hot spots as SonarQube external issues. The formats of issues (SARIF and SonarQube)
-/// write the hot spots only, so the content is not asked for them, and a note says what they have. The CSV options
-/// start from the ones given, which are those of the last export; the content always starts as everything.
+/// results (Stau Metro JSON), or the hot spots as SonarQube external issues or as a GitLab Code Quality report. The
+/// formats of issues (SARIF, SonarQube and GitLab) write the hot spots only, so the content is not asked for them, and a
+/// note says what they have. The CSV options start from the ones given, which are those of the last export; the content
+/// always starts as everything.
 final class ExportDialog extends DialogWrapper {
 
     // The layouts of a JSON file
-    private static final List<ExportFormat> JSON_LAYOUTS = List.of(ExportFormat.JSON, ExportFormat.SONAR);
+    private static final List<ExportFormat> JSON_LAYOUTS = List.of(ExportFormat.JSON, ExportFormat.SONAR,
+            ExportFormat.CODE_QUALITY);
 
     private final ExportFormat format;
     private final Map<ExportFormat, JBRadioButton> layoutButtons = new EnumMap<>(ExportFormat.class);
@@ -79,10 +81,9 @@ final class ExportDialog extends DialogWrapper {
         final FormBuilder form = FormBuilder.createFormBuilder();
         if (format.isJson()) {
             form.addComponent(new JBLabel(MetroBundle.message("export.json.layout")));
-            form.addComponent(layoutButtons.get(ExportFormat.JSON))
-                    .addComponentToRightColumn(note("export.json.layout.results.note"));
-            form.addComponent(layoutButtons.get(ExportFormat.SONAR))
-                    .addComponentToRightColumn(note("export.json.layout.sonar.note"));
+            for (ExportFormat layout : JSON_LAYOUTS) {
+                form.addComponent(layoutButtons.get(layout)).addComponentToRightColumn(note(layoutNoteKey(layout)));
+            }
             form.addVerticalGap(UIUtil.DEFAULT_VGAP * 2);
         }
         for (ExportContent content : ExportContent.values()) {
@@ -129,8 +130,19 @@ final class ExportDialog extends DialogWrapper {
     }
 
     private static @Nls String layoutLabel(ExportFormat layout) {
-        return layout == ExportFormat.SONAR
-                ? MetroBundle.message("export.json.layout.sonar") : MetroBundle.message("export.json.layout.results");
+        return switch (layout) {
+            case SONAR -> MetroBundle.message("export.json.layout.sonar");
+            case CODE_QUALITY -> MetroBundle.message("export.json.layout.codequality");
+            default -> MetroBundle.message("export.json.layout.results");
+        };
+    }
+
+    private static String layoutNoteKey(ExportFormat layout) {
+        return switch (layout) {
+            case SONAR -> "export.json.layout.sonar.note";
+            case CODE_QUALITY -> "export.json.layout.codequality.note";
+            default -> "export.json.layout.results.note";
+        };
     }
 
     private static @Nls String label(ExportContent content) {

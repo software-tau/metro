@@ -1,4 +1,4 @@
-# Hot spots as issues: SARIF and SonarQube
+# Hot spots as issues: SARIF, SonarQube and GitLab
 
 Stau Metro can write its hot spots, the values beyond a threshold, as issues that other tools show next to the rest of
 their analysis:
@@ -8,11 +8,14 @@ their analysis:
 - **The generic format of external issues of SonarQube**, the JSON file that the analysis property
   `sonar.externalIssuesReportPaths` imports, in its layout of SonarQube 10.3 and later (with `rules`). The file name
   ends in `.sonar.json`; a `.json` file can be one too, chosen in the export dialog.
+- **The report of GitLab Code Quality**, the JSON file that a job declares in `artifacts:reports:codequality`. The file
+  name ends in `.codequality.json`; a `.json` file can be one too, chosen in the export dialog.
 
-Both are written by **Export Results...** in the results tool window, and by the headless command with
-`--output <file>.sarif` and `--output <file>.sonar.json` (or `--format sarif` and `--format sonar`; see
-[Use in CI](../README.md#use-in-ci)). They have only the hot spots, the same as the Summary: the export dialog asks for
-no content (everything, the rows shown or the Summary), and the filter of the tables makes no difference.
+They are written by **Export Results...** in the results tool window, and by the headless command with `--output
+<file>.sarif`, `--output <file>.sonar.json` and `--output <file>.codequality.json` (or `--format sarif`, `--format
+sonar` and `--format codequality`; see [Use in CI](../README.md#use-in-ci)). They have only the hot spots, the same as
+the Summary: the export dialog asks for no content (everything, the rows shown or the Summary), and the filter of the
+tables makes no difference.
 
 The hot spots accepted in the baseline of the project (`.idea/stau-metro-baseline.xml`) are not open issues, as the
 Summary does not show them (see [Accepted hot spots](#accepted-hot-spots)).
@@ -21,12 +24,13 @@ Summary does not show them (see [Accepted hot spots](#accepted-hot-spots)).
 
 Each metric of each hot spot beyond a threshold is an issue, in the order of the Summary (worst first):
 
-| | SARIF | SonarQube |
-| --- | --- | --- |
-| Rule | `ruleId` and `ruleIndex`: a rule of `tool.driver.rules` | `ruleId`: a rule of `rules` |
-| Level | `level`: `error` beyond an error threshold, `warning` beyond a warning one | The severity of the rule (see below) |
-| Message | `message.text` | `primaryLocation.message` |
-| Place | `locations[0].physicalLocation`: `artifactLocation.uri` with `uriBaseId` `%SRCROOT%`, and `region.startLine` and `endLine` | `primaryLocation.filePath` and `textRange.startLine` and `endLine` |
+| | SARIF | SonarQube | GitLab |
+| --- | --- | --- | --- |
+| Rule | `ruleId` and `ruleIndex`: a rule of `tool.driver.rules` | `ruleId`: a rule of `rules` | `check_name` |
+| Level | `level`: `error` beyond an error threshold, `warning` beyond a warning one | The severity of the rule (see below) | `severity`: `major` beyond an error threshold, `minor` beyond a warning one |
+| Message | `message.text` | `primaryLocation.message` | `description` |
+| Place | `locations[0].physicalLocation`: `artifactLocation.uri` with `uriBaseId` `%SRCROOT%`, and `region.startLine` and `endLine` | `primaryLocation.filePath` and `textRange.startLine` and `endLine` | `location.path` and `location.lines.begin` |
+| Identity | `partialFingerprints` | None: SonarQube tracks the issues itself | `fingerprint` |
 
 The message says the element, the metric, the value and the threshold, in English:
 
@@ -48,6 +52,7 @@ as in the XML, CSV and JSON exports, and its texts are in English, whatever the 
   `Class`...) and the tags `maintainability` and `metrics`.
 - SonarQube: `name` and `description` are the same texts, `engineId` is `stau-metro`, and the rule is a maintainability
   issue (`impacts`, for the Multi-Quality Rule mode; `type` `CODE_SMELL`, for the Standard Experience).
+- GitLab: the format has no rules, only the id in the `check_name` of each issue.
 
 The format of SonarQube puts the severity in the rule, not in each issue. The rule of a metric is of high severity
 (`HIGH`; `CRITICAL` in the Standard Experience) when one of its issues is beyond an error threshold, and of medium
@@ -56,8 +61,8 @@ which threshold it is beyond.
 
 ### Places
 
-The file of an issue is relative to the root of the project, the directory that the IDE opened, or the one given to
-the headless command, with `/` between directories:
+In SARIF and SonarQube the file of an issue is relative to the root of the project, the directory that the IDE opened,
+or the one given to the headless command, with `/` between directories:
 
 - In SARIF the path is a relative URI (`src/main/java/shop/Cart.java`, with spaces and other characters
   percent-encoded) against the base `%SRCROOT%`. The run declares the base in `originalUriBaseIds`, but does not say
@@ -69,17 +74,23 @@ So the project should be opened at the root of the repository (or of the SonarQu
 subdirectory, the paths are relative to that subdirectory, and the readers will not find the files: point
 `checkout_path` of the GitHub upload, or `sonar.projectBaseDir`, at that subdirectory.
 
+GitLab has no such option: it looks for the files from the root of the repository only. So in its report the path starts
+at **the root of the Git repository** that the project is in, the nearest directory with a `.git` from that of the
+project up: `services/shop/src/main/java/shop/Cart.java` for a project in `services/shop`. If the project is in no Git
+repository, as in a copy of the sources without `.git`, the path is relative to the project, as in the other formats.
+
 The lines go from the start of the declaration of the element (its annotations and modifiers, not the comment that
-documents it) to its end: the whole method, the whole class. A Kotlin declaration is placed where it is written; the
-top-level functions of a Kotlin file (the class `KKt` of `K.kt`) are placed in the whole file.
+documents it) to its end: the whole method, the whole class. The report of GitLab has the first one only. A Kotlin
+declaration is placed where it is written; the top-level functions of a Kotlin file (the class `KKt` of `K.kt`) are
+placed in the whole file.
 
 ### What is left out
 
-Both formats place each issue in a file, so **the hot spots that have no file of their own are left out**: those of
+The three formats place each issue in a file, so **the hot spots that have no file of their own are left out**: those of
 packages, modules, file types and the project. (They could have been placed in a file that stands for them, such as
-`package-info.java`, but most packages have none, and an issue placed in an arbitrary file of a package or of the project
-would be misleading.) The SARIF run counts them in `properties.hotSpotsWithoutLocation`; the Summary, the HTML report and
-the JSON export still have them.
+`package-info.java`, but most packages have none, and an issue placed in an arbitrary file of a package or of the
+project would be misleading.) The SARIF run counts them in `properties.hotSpotsWithoutLocation`; the Summary, the HTML
+report and the JSON export still have them. The files of SonarQube and GitLab have no place to count them.
 
 Also left out are the elements whose file is outside the root of the project, and every hot spot of results that were
 opened from a snapshot, which do not keep the elements of the code: export the results of a calculation.
@@ -87,15 +98,17 @@ opened from a snapshot, which do not keep the elements of the code: export the r
 ### Accepted hot spots
 
 A value that an acceptance of the project covers, written by **Accept...** or **Create Baseline from This Run** in
-`.idea/stau-metro-baseline.xml`, is left out of both formats, as the Summary leaves it out, whether the file is
+`.idea/stau-metro-baseline.xml`, is left out of the three formats, as the Summary leaves it out, whether the file is
 written by **Export Results...** or by the headless command, which both read the acceptances of the project. A metric
 whose every issue is accepted has no rule, and the severity of a rule counts only the issues that are left.
 
 SARIF has `suppressions` for this, but GitHub code scanning ignores them and would open an alert for a suppressed
-result; without the result, it closes as fixed the alert that a value had before it was accepted.
+result; without the result, it closes as fixed the alert that a value had before it was accepted. GitLab shows it as
+resolved in the merge request that accepts it.
 
-A value worse than the one accepted is a hot spot again, as in the Summary: it is a SARIF result and a SonarQube
-issue. A hot spot without a file whose every value is accepted is not counted in `hotSpotsWithoutLocation`.
+A value worse than the one accepted is a hot spot again, as in the Summary: it is a SARIF result and an issue of
+SonarQube and GitLab. A hot spot without a file whose every value is accepted is not counted in
+`hotSpotsWithoutLocation`.
 
 ## SARIF
 
@@ -247,3 +260,70 @@ sonar-scanner -Dsonar.externalIssuesReportPaths=build/metrics/metrics.sonar.json
 or `sonar.externalIssuesReportPaths=build/metrics/metrics.sonar.json` in `sonar-project.properties` (with Gradle or
 Maven, the property of the same name of the SonarQube plugin). SonarQube shows the issues of files it analyses; it
 ignores those of files it does not index.
+
+## GitLab Code Quality
+
+```json
+[
+  {
+    "description": "shop.Cart.total(): Cyclomatic Complexity (v(G)) is 31, above the error threshold of 20.",
+    "check_name": "method.cc",
+    "fingerprint": "fe3e86cb1d380718f1555554a132d5fd8c30ea7a019b119ee2fbfdf297727656",
+    "severity": "major",
+    "location": {
+      "path": "src/main/java/shop/Cart.java",
+      "lines": {"begin": 12}
+    }
+  }
+]
+```
+
+A run without hot spots writes an empty array, `[]`. The
+[format of GitLab](https://docs.gitlab.com/ci/testing/code_quality/#code-quality-report-format) has five severities;
+`info`, `critical` and `blocker` are not used, since a threshold has only two levels.
+
+A job of `.gitlab-ci.yml` declares the file as its report, and GitLab reads it when the job ends, also when the command
+fails the job because of a threshold:
+
+```yaml
+  artifacts:
+    reports:
+      codequality: build/metrics/metrics.codequality.json
+```
+
+The README has the whole job in [Hot spots in GitLab Code Quality](../README.md#hot-spots-in-gitlab-code-quality). The
+name of the file is free. With one that does not end in `.codequality.json`, such as the `gl-code-quality-report.json`
+of the examples of GitLab, give `--format codequality`, which allows a single `--output`: by its extension alone it
+would be the [JSON export](json-export.md) of the results, which GitLab cannot read.
+
+### How GitLab compares the reports
+
+A merge request shows the issues that its report has and that of the target branch does not, and those that are gone.
+GitLab takes the report of the target branch from [its
+pipeline](https://docs.gitlab.com/ci/testing/#baseline-pipeline-selection) at the commit where the branch left it, or at
+its tip with merged results pipelines, so the job has to run on the target branch too:
+
+- When that pipeline has no report, every issue shows as new. That happens in the merge request that adds the job, and
+  in the branches that left before it until they are rebased.
+- When there is no pipeline at all to compare with, as in a repository whose first job is this one, GitLab shows no
+  issue.
+
+Two issues are the same when their `fingerprint` is the same, and nothing else counts. It is a hash of the metric, the
+level and the element (`method.cc|Method|shop.Cart.total()`), the identity that SARIF has in `stauMetroElement/v1`, with
+the directory of the project in the repository before it when it is not the root (`services/shop|method.cc|...`):
+
+- An issue is the same when the lines of the element move, its text changes or its file goes to another module. It is a
+  new one, and the old one is resolved, when the name, the class, the package or the types of the parameters of the
+  element change, or the directory of the project.
+- An element of the same name in another module or source root changes it too, when it appears or goes away: while there
+  are two, each has its module in its name (`shop.Cart.total() [app]`). So does an anonymous or local class before
+  another one in the same class, since they are told apart by a number (`shop.Cart$1`).
+- An issue is also the same when its value gets worse: the merge request does not show it. The command fails the job
+  when a warning becomes an error, with the thresholds or with `--baseline`. A value that grows without going beyond
+  another threshold shows only if it had been accepted (see [Accepted hot spots](#accepted-hot-spots)): worse than
+  accepted, it is an issue again, and a new one for GitLab.
+- A report of only part of the project, as that of `--changed-since`, shows as resolved every issue of the files that it
+  did not measure: write the report from runs of the whole project, on the branch and on its target.
+
+GitLab puts together the reports of all the jobs of a pipeline, so a repository with several projects can have a job for
+each one.

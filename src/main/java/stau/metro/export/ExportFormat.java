@@ -21,7 +21,10 @@ public enum ExportFormat {
     SARIF("sarif", "SARIF"),
     /// The hot spots as external issues of SonarQube. A JSON file too: `.sonar.json`, or a `.json` file for which the
     /// export dialog is told so.
-    SONAR("sonar.json", "JSON");
+    SONAR("sonar.json", "JSON"),
+    /// The hot spots as a report of GitLab Code Quality. A JSON file too, as the SonarQube issues: `.codequality.json`,
+    /// or a `.json` file for which the export dialog is told so.
+    CODE_QUALITY("codequality.json", "JSON");
 
     private final @NonNls @NotNull String extension;
     private final @NonNls @NotNull String fileType;
@@ -31,12 +34,13 @@ public enum ExportFormat {
         this.fileType = fileType;
     }
 
-    /// The extension of the files of the format, without the dot; `sonar.json` has two parts.
+    /// The extension of the files of the format, without the dot; `sonar.json` and `codequality.json` have two parts.
     public @NonNls @NotNull String extension() {
         return extension;
     }
 
-    /// The name of the type of the files, for the title of the export dialog: `JSON` for the SonarQube issues too.
+    /// The name of the type of the files, for the title of the export dialog: `JSON` for the SonarQube and the GitLab
+    /// issues too.
     public @NonNls @NotNull String fileType() {
         return fileType;
     }
@@ -44,12 +48,12 @@ public enum ExportFormat {
     /// Whether the format writes only the hot spots, as issues placed in the files of the elements, with nothing to
     /// choose about the tables.
     public boolean isIssues() {
-        return this == SARIF || this == SONAR;
+        return this == SARIF || this == SONAR || this == CODE_QUALITY;
     }
 
-    /// Whether the file is JSON, so that the export dialog offers the two JSON layouts.
+    /// Whether the file is JSON, so that the export dialog offers the JSON layouts.
     public boolean isJson() {
-        return this == JSON || this == SONAR;
+        return this == JSON || this == SONAR || this == CODE_QUALITY;
     }
 
     /// @return the format the extension of the file names, without regard to case, the longest extension first
@@ -99,7 +103,7 @@ public enum ExportFormat {
     /// @param profile    the profile the run was calculated with
     /// @param content    what to write, which the issue formats ignore: they write the hot spots
     /// @param csvOptions  the choices of a CSV export, which the other formats ignore
-    /// @param acceptances the acceptances of the project: the Summary, SARIF and SonarQube leave their values out
+    /// @param acceptances the acceptances of the project: the Summary and the issue formats leave their values out
     /// @param locator     where the elements of the run are declared, which only the issue formats need
     public @NotNull Exporter exporter(@NotNull MetricsRun run, @NotNull MetricsProfile profile,
                                       @NotNull ExportContent content, @NotNull CsvOptions csvOptions,
@@ -122,6 +126,7 @@ public enum ExportFormat {
             case JSON -> new JsonExporter(run, profile, content, acceptances, frequency);
             case SARIF -> new SarifExporter(run, profile, acceptances, locator);
             case SONAR -> new SonarIssuesExporter(run, profile, acceptances, locator);
+            case CODE_QUALITY -> new GitLabCodeQualityExporter(run, profile, acceptances, locator);
         };
     }
 }

@@ -13,9 +13,6 @@ import stau.metro.thresholds.Severity;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.HexFormat;
 import java.util.Locale;
 
 /// Writes the hot spots of a run as a SARIF 2.1.0 log (Static Analysis Results Interchange Format, OASIS), the format
@@ -160,7 +157,7 @@ public class SarifExporter implements Exporter {
         json.endArray();
         json.endObject();
         json.endArray();
-        final String identity = rule.id() + "|" + issue.level().exportName() + "|" + issue.element();
+        final String identity = issue.identity();
         json.name("partialFingerprints").beginObject(true)
                 .name(GITHUB_FINGERPRINT).value(lineHash(identity))
                 .name(FINGERPRINT).value(identity)
@@ -182,13 +179,7 @@ public class SarifExporter implements Exporter {
     /// A hash of what identifies a result, in the form of the ones that the upload to GitHub computes: 16 hexadecimal
     /// digits, `:` and which of the results with that hash it is, always the first, as no two have the same identity.
     static @NonNls @NotNull String lineHash(@NotNull String identity) {
-        try {
-            final byte[] digest = MessageDigest.getInstance("SHA-256")
-                    .digest(identity.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(digest, 0, 8) + ":1";
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 is in every Java platform", e);
-        }
+        return HotSpotIssues.hash(identity).substring(0, 16) + ":1";
     }
 
     private void properties(JsonWriter json, HotSpotIssues issues) {
