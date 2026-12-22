@@ -6,6 +6,7 @@ import com.intellij.openapi.project.DumbAwareAction;
 import com.intellij.openapi.ui.MessageType;
 import com.intellij.openapi.ui.popup.Balloon;
 import com.intellij.openapi.ui.popup.JBPopupFactory;
+import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.pom.Navigatable;
 import com.intellij.ui.PopupHandler;
 import com.intellij.ui.TableSpeedSearch;
@@ -43,6 +44,7 @@ import java.util.function.BiFunction;
 import java.util.function.BiPredicate;
 import java.util.function.IntFunction;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import static stau.metro.ui.results.HotSpotTableModel.CHANGE_COLUMN;
@@ -54,6 +56,7 @@ import static stau.metro.ui.results.HotSpotTableModel.EXPLANATION_COLUMN;
 import static stau.metro.ui.results.HotSpotTableModel.LEVEL_COLUMN;
 import static stau.metro.ui.results.HotSpotTableModel.PRIORITY_COLUMN;
 import static stau.metro.ui.results.HotSpotTableModel.SEVERITY_COLUMN;
+import static stau.metro.ui.results.HotSpotTableModel.SMELLS_COLUMN;
 
 /**
  * The hot spots of the Summary, worst first, with the methods of a class folded under it: opens them, shows them in
@@ -63,9 +66,11 @@ import static stau.metro.ui.results.HotSpotTableModel.SEVERITY_COLUMN;
 final class HotSpotTable extends NavigatableTable {
 
     private static final int BALLOON_FADEOUT_MS = 3000;
+    private static final int EXPLANATION_WIDTH = 420;
+    private static final int SMELLS_WIDTH = 150;
     // The columns from left to right, those that the results have
-    private static final int[] COLUMNS_IN_ORDER = {SEVERITY_COLUMN, ELEMENT_COLUMN, LEVEL_COLUMN, EXCESS_COLUMN,
-            COMMITS_COLUMN, PRIORITY_COLUMN, COUNT_COLUMN, EXPLANATION_COLUMN, CHANGE_COLUMN};
+    private static final int[] COLUMNS_IN_ORDER = {SEVERITY_COLUMN, ELEMENT_COLUMN, LEVEL_COLUMN, SMELLS_COLUMN,
+            EXCESS_COLUMN, COMMITS_COLUMN, PRIORITY_COLUMN, COUNT_COLUMN, EXPLANATION_COLUMN, CHANGE_COLUMN};
 
     private final BiFunction<MetricLevel, String, @Nullable Supplier<@Nullable Navigatable>> locate;
     private final BiPredicate<MetricLevel, String> showInTable;
@@ -145,10 +150,10 @@ final class HotSpotTable extends NavigatableTable {
 
     /**
      * Replaces the rows. While the columns stay the same (the Change column appears only with a snapshot, and Commits
-     * and Priority only with commits counted) the model is reused, so widths, column order, sort and expanded classes
-     * stay. Otherwise the new model takes the expanded classes of the previous one and is sorted by its keys whose
-     * column still exists. The selected element is selected again when it is still there, or the row of its class
-     * when that is collapsed.
+     * and Priority only with commits counted, and Smells only with some design smell) the model is reused, so widths,
+     * column order, sort and expanded classes stay. Otherwise the new model takes the expanded classes of the previous
+     * one and is sorted by its keys whose column still exists. The selected element is selected again when it is still
+     * there, or the row of its class when that is collapsed.
      */
     void show(@NotNull List<HotSpotGroup> groups, boolean snapshot, @NotNull ChangeFrequency frequency) {
         changeRows(() -> replaceRows(groups, snapshot, frequency), false);
@@ -228,7 +233,7 @@ final class HotSpotTable extends NavigatableTable {
 
     private void replaceRows(@NotNull List<HotSpotGroup> groups, boolean snapshot,
                              @NotNull ChangeFrequency frequency) {
-        if (getModel() instanceof HotSpotTableModel model && model.hasColumnsOf(snapshot, frequency)) {
+        if (getModel() instanceof HotSpotTableModel model && model.hasColumnsOf(groups, snapshot, frequency)) {
             model.setGroups(groups, frequency);
             // in the language of the plugin, which may have changed; a new model brings new columns
             getColumnModel().getColumns().asIterator().forEachRemaining(
@@ -575,6 +580,9 @@ final class HotSpotTable extends NavigatableTable {
             }
         });
         column(LEVEL_COLUMN).setPreferredWidth(JBUI.scale(95));
+        if (model().hasColumn(SMELLS_COLUMN)) {
+            configureSmellsColumn();
+        }
         column(EXCESS_COLUMN).setPreferredWidth(JBUI.scale(80));
         column(EXCESS_COLUMN).setCellRenderer(new DefaultTableCellRenderer() {
             // The excess of the worst metric, with the crossing that gives it in the tooltip
@@ -595,12 +603,30 @@ final class HotSpotTable extends NavigatableTable {
             configureFrequencyColumns();
         }
         column(COUNT_COLUMN).setPreferredWidth(JBUI.scale(90));
-        column(EXPLANATION_COLUMN).setPreferredWidth(JBUI.scale(420));
+        // The Smells take their width from the longest texts, so that they do not cut the numbers and the headers
+        column(EXPLANATION_COLUMN).setPreferredWidth(
+                JBUI.scale(EXPLANATION_WIDTH - (model().hasColumn(SMELLS_COLUMN) ? SMELLS_WIDTH : 0)));
         column(EXPLANATION_COLUMN).setCellRenderer(new DefaultTableCellRenderer() {
             @Override
             protected void setValue(Object value) {
                 super.setValue(value);
                 setToolTipText(value == null ? null : value.toString());
+            }
+        });
+    }
+
+    // The names of the smells, with the values that show each one in the tooltip, a line for each
+    private void configureSmellsColumn() {
+        column(SMELLS_COLUMN).setPreferredWidth(JBUI.scale(SMELLS_WIDTH));
+        column(SMELLS_COLUMN).setCellRenderer(new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
+                                                           boolean hasFocus, int row, int column) {
+                super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
+                final List<String> lines = model().smellExplanationsAt(row);
+                setToolTipText(lines.isEmpty() ? null : lines.stream().map(StringUtil::escapeXmlEntities)
+                        .collect(Collectors.joining("<br>", "<html>", "</html>")));
+                return this;
             }
         });
     }

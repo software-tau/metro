@@ -31,7 +31,8 @@ import java.util.function.Predicate;
 /**
  * Finds the elements beyond a threshold in a metrics run, with the same rule and profile as the icons of the results
  * table, and compares them with a snapshot. The values covered by an acceptance of the project are left out, or
- * marked, as the caller asks.
+ * marked, as the caller asks. Each one says the design smells of its element ({@link DesignSmell}), which do not make a
+ * hot spot of an element that is within its thresholds.
  */
 public final class HotSpotFinder {
 
@@ -104,6 +105,7 @@ public final class HotSpotFinder {
         final Set<Metric> compared = new HashSet<>(withThresholds);
         compared.retainAll(withThresholdsBefore);
         final Map<Key, List<Crossing>> comparedBefore = restrict(before, compared);
+        final SmellFinder smells = new SmellFinder(current);
         final List<HotSpot> hotSpots = new ArrayList<>(now.size());
         int accepted = 0;
         for (Map.Entry<Key, List<Crossing>> entry : now.entrySet()) {
@@ -126,7 +128,8 @@ public final class HotSpotFinder {
                     ? Change.NONE : change(keptCompared, comparedBefore.get(key), crossing -> covered(found, crossing));
             final Map<Metric, Acceptance> ofKept = new HashMap<>(found);
             ofKept.keySet().retainAll(kept.stream().map(Crossing::metric).toList());
-            hotSpots.add(new HotSpot(key.level(), key.element(), crossings, change, ofKept));
+            hotSpots.add(new HotSpot(key.level(), key.element(), crossings, change, ofKept,
+                    smells.smellsOf(key.level(), key.element())));
         }
         hotSpots.sort(HOT_SPOT_ORDER);
         final int resolved =

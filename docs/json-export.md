@@ -149,7 +149,7 @@ Only in `all` and `summary`.
 | `elementCount` | The number of elements measured, in every level. |
 | `acceptedCount` | The number of elements beyond a threshold whose every value beyond one is accepted in the baseline of the project (`.idea/stau-metro-baseline.xml`), and so are not in `hotSpots`. |
 | `commitsSince` | Only when the commits that changed the files of the hot spots were counted: the day they are counted from, as `2025-12-22`. The Summary counts them in a project that uses Git, unless its settings say not to, and the export writes those it shows at that moment. The CI command does not count them. |
-| `hotSpots` | The elements beyond a threshold, worst first: by severity, then by how far beyond. Each has `level`, `element` (its name, as in `levels`), the worst `severity` (`warning` or `error`) and its `crossings`, worst first. As in the Summary, a value accepted in the baseline of the project is left out, and an element left without crossings with it; a value worse than the one accepted is kept. With `commitsSince`, `commits` is the number of commits that changed the file of the element since that day, without the merges; an element without a count, such as a package or a file that is not in a repository, does not have it. |
+| `hotSpots` | The elements beyond a threshold, worst first: by severity, then by how far beyond. Each has `level`, `element` (its name, as in `levels`), the worst `severity` (`warning` or `error`) and its `crossings`, worst first. As in the Summary, a value accepted in the baseline of the project is left out, and an element left without crossings with it; a value worse than the one accepted is kept. With `commitsSince`, `commits` is the number of commits that changed the file of the element since that day, without the merges; an element without a count, such as a package or a file that is not in a repository, does not have it. `smells`, only in an element that has some, is the list of the ids of its [design smells](#design-smells). |
 
 A crossing is one metric of the element beyond a threshold: `metric` (its id), `value` (with `nonFinite`, as above),
 `severity`, `side` and `limit` of the threshold it crosses, and `excess`, the distance beyond the limit relative to it:
@@ -157,6 +157,26 @@ A crossing is one metric of the element beyond a threshold: `metric` (its id), `
 is 0 (`null` when it is not finite).
 
 The **Priority** of the Summary is not written: it is the largest `excess` of the crossings by the `commits`.
+
+### Design smells
+
+The ids in `smells`, which never change once released, by the detection strategies of Lanza and Marinescu
+(_Object-Oriented Metrics in Practice_). The limits are always these, whatever the thresholds of the profile:
+
+| Id | Level | Rule |
+| --- | --- | --- |
+| `god-class` | `Class` | `class.atfd` > 5, `class.wmc` ≥ 47 and `class.tcc` < 0.33 |
+| `feature-envy` | `Method` | `method.atfd` > 5, `method.laa` < 0.33 and `method.fdp` ≤ 5 |
+| `brain-method` | `Method` | `method.loc` > 65, `method.cc` ≥ 4, `method.nbd` ≥ 3 and `method.noav` > 7 |
+| `intensive-coupling` | `Method` | `method.cint` > 7 and `method.cdisp` < 0.5, or `method.cint` > 5 and `method.cdisp` < 0.25; with `method.nbd` > 1 |
+| `dispersed-coupling` | `Method` | `method.cint` > 7, `method.cdisp` ≥ 0.5 and `method.nbd` > 1 |
+
+A rule is judged only when the run has all its metrics and none of them failed or is partial. The included profile that
+measures them all is **Design smells** (`design-smells`). For example, the God Classes:
+
+```sh
+jq -r '.summary.hotSpots[] | select(.smells // [] | index("god-class")) | .element' metrics.json
+```
 
 ## The other formats
 
@@ -170,7 +190,7 @@ For `summary`:
 - **XML**: instead of the `METRIC` elements, a `HOTSPOT` for each hot spot (`category`, `measured` and the worst
   `severity`) with a `CROSSING` for each crossing (`id`, `abbreviation`, `value`, `severity`, `side`, `limit` and
   `excess`). The numbers are written as the `value` of a `VALUE` is.
-- **HTML**: the Summary section, with the commits and the priority when they were counted, and no tables; for `shown-rows`, the tables and no Summary. The header says which.
+- **HTML**: the Summary section, with the commits and the priority when they were counted and the design smells when there are some, and no tables; for `shown-rows`, the tables and no Summary. The header says which.
 
 The hot spots can also be written as issues for other tools, in SARIF or in the format of SonarQube: see
 [issues-export.md](issues-export.md).

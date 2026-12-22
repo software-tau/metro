@@ -212,6 +212,24 @@ public class HtmlExporterTest extends BasePlatformTestCase {
         assertTrue(html, html.contains("<td>methods beyond thresholds: 2 · in error: 1</td>"));
     }
 
+    // MTR-195: the rules of the smells found above the table, and the values in the title of the cell
+    public void testTheSummaryNamesTheDesignSmellsWhenThereAreSome() {
+        final MetricsRun run = sampleRun();
+        SmellyRun.postFeatureEnvyAndBrainMethod(run, "p.Big.broken()");
+        final String html = englishHtml(run);
+
+        assertTrue(html, html.contains("<ul>\n<li>Feature Envy: ATFD &gt; 5, LAA &lt; 33.00%, FDP ≤ 5</li>\n"
+                + "<li>Brain Method: LOC &gt; 65, v(G) ≥ 4, NBD ≥ 3, NOAV &gt; 7</li>\n</ul>\n"));
+        assertTrue(html, html.contains("<th scope=\"col\">Category</th><th scope=\"col\">Smells</th>"));
+        assertTrue(html, html.contains("broken()</th><td>method</td><td title=\"Feature Envy: ATFD 6 &gt; 5, LAA 10.00%"
+                + " &lt; 33.00%, FDP 2 ≤ 5\nBrain Method: LOC 90 &gt; 65, v(G) 12 ≥ 4, NBD 4 ≥ 3, NOAV 11 &gt; 7\">"
+                + "Feature Envy, Brain Method</td>"));
+        assertTrue(html, html.contains("<th scope=\"row\">p.Big</th><td>class</td><td title=\"In its methods: Feature"
+                + " Envy 1, Brain Method 1\">in methods: 2</td>"));
+        assertTrue(html, html.contains("slow()</th><td>method</td><td></td>"));
+        assertFalse(englishHtml(sampleRun()).contains("Smells"));
+    }
+
     // MTR-194: slow() was not counted, and the class is listed only for its methods
     public void testTheSummaryHasTheCommitsAndThePriorityWhenTheyWereCounted() {
         final ChangeFrequency frequency = new ChangeFrequency(LocalDate.of(2025, 12, 22),

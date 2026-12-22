@@ -6,7 +6,9 @@ import org.jetbrains.annotations.Nullable;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
 import stau.metro.hotspots.Crossing;
+import stau.metro.hotspots.DesignSmell;
 import stau.metro.hotspots.HotSpotReport;
+import stau.metro.hotspots.SmellTexts;
 import stau.metro.run.MetricsRun;
 import stau.metro.run.PluginVersion;
 import stau.metro.thresholds.Severity;
@@ -16,6 +18,7 @@ import java.io.PrintWriter;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
@@ -30,6 +33,9 @@ import java.util.stream.Collectors;
 /// (worsened); with a baseline of the files changed since a reference, those of the files it did not measure, which
 /// were judged by the thresholds alone, are listed apart. The values that an acceptance of the project covers are
 /// counted, not listed.
+///
+/// When the run has design smells ([DesignSmell]) it says how many hot spots have each one, and the tables name those
+/// of the elements they list. They make no value fail.
 ///
 /// The texts are in English whatever the language of the plugin and the numbers do not depend on the locale, as in the
 /// SARIF log ([HotSpotIssues]). The scope and the profile are named as the caller gives them ([Origin]), in English:
@@ -132,6 +138,11 @@ public final class MarkdownSummaryExporter implements Exporter {
     private final Gate gate;
     private final SourceLocator locator;
     private final @Nullable FileLinks links;
+    // The English names of the design smells of each hot spot that has some
+    private final Map<ElementKey, String> smells;
+
+    private record ElementKey(MetricLevel level, String element) {
+    }
 
     /// @param baseline the snapshot the run was compared with, or `null`
     /// @param report   the hot spots of the run, compared with the baseline: its global line is written
@@ -149,6 +160,10 @@ public final class MarkdownSummaryExporter implements Exporter {
         this.report = report;
         this.gate = gate;
         this.locator = locator;
+        smells = report.hotSpots().stream().filter(hotSpot -> !hotSpot.smells().isEmpty())
+                .collect(Collectors.toMap(hotSpot -> new ElementKey(hotSpot.level(), hotSpot.element()),
+                        hotSpot -> hotSpot.smells().stream().map(smell -> SmellTexts.englishName(smell.smell()))
+                                .collect(Collectors.joining(", "))));
     }
 
     @Override
@@ -163,6 +178,12 @@ public final class MarkdownSummaryExporter implements Exporter {
         }
         if (!nothingMeasured) {
             paragraph(writer, MarkdownTable.paragraph(globalLine()));
+            final Map<DesignSmell, Integer> counts = SmellTexts.count(report.hotSpots());
+            if (!counts.isEmpty()) {
+                paragraph(writer, MarkdownTable.paragraph("Design smells: " + counts.entrySet().stream()
+                        .map(entry -> SmellTexts.englishName(entry.getKey()) + " " + entry.getValue())
+                        .collect(Collectors.joining(SEPARATOR))));
+            }
         }
         final List<String> incomplete = incompleteMetrics();
         if (!incomplete.isEmpty()) {
@@ -339,10 +360,15 @@ public final class MarkdownSummaryExporter implements Exporter {
             if (withBaseline) {
                 header.add("In the baseline");
             }
+            final boolean withSmells = listed.stream().anyMatch(failure -> !smellsOf(failure).isEmpty());
+            if (withSmells) {
+                header.add("Smells");
+            }
             final boolean[] alignedRight = new boolean[header.size()];
             alignedRight[5] = true;
             alignedRight[6] = true;
-            final List<String[]> rows = listed.stream().map(failure -> row(failure, withBaseline)).toList();
+            final List<String[]> rows = listed.stream().map(failure -> row(failure, withBaseline, withSmells))
+                    .toList();
             Exporter.line(writer, "");
             final boolean[] markdown = new boolean[header.size()];
             markdown[4] = links != null;
@@ -353,7 +379,12 @@ public final class MarkdownSummaryExporter implements Exporter {
         }
     }
 
-    private String[] row(FailingValue failure, boolean withBaseline) {
+    // The English names of the design smells of the element; empty when it has none
+    private String smellsOf(FailingValue failure) {
+        return smells.getOrDefault(new ElementKey(failure.level(), failure.element()), "");
+    }
+
+    private String[] row(FailingValue failure, boolean withBaseline, boolean withSmells) {
         final Crossing crossing = failure.crossing();
         final SourceLocation location = locator.locate(failure.level(), failure.element());
         final List<String> cells = new ArrayList<>(List.of(
@@ -367,6 +398,9 @@ public final class MarkdownSummaryExporter implements Exporter {
                 crossing.limit().side().operator() + " " + HotSpotIssues.limit(crossing)));
         if (withBaseline) {
             cells.add(severity(failure.baseline()));
+        }
+        if (withSmells) {
+            cells.add(smellsOf(failure));
         }
         return cells.toArray(String[]::new);
     }

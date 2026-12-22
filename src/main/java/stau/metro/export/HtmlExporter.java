@@ -10,6 +10,7 @@ import stau.metro.core.MetricLevel;
 import stau.metro.frequency.ChangeFrequency;
 import stau.metro.frequency.FrequencyTexts;
 import stau.metro.hotspots.Crossing;
+import stau.metro.hotspots.DesignSmell;
 import stau.metro.hotspots.HotSpot;
 import stau.metro.baseline.Acceptances;
 import stau.metro.hotspots.HotSpotFinder;
@@ -17,6 +18,7 @@ import stau.metro.hotspots.HotSpotGroup;
 import stau.metro.hotspots.HotSpotGroups;
 import stau.metro.hotspots.HotSpotReport;
 import stau.metro.hotspots.HotSpotTexts;
+import stau.metro.hotspots.SmellTexts;
 import stau.metro.i18n.LevelNames;
 import stau.metro.i18n.MetricValueFormat;
 import stau.metro.i18n.MetroBundle;
@@ -41,6 +43,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
 
 /// Writes a run as one self-contained HTML file: a header (project, scope, profile, date and plugin version), the
@@ -280,10 +283,18 @@ public class HtmlExporter implements Exporter {
             line("<p>" + escape(FrequencyTexts.commitsMeaning(frequency)) + " "
                     + escape(MetroBundle.message("summary.priority.meaning")) + "</p>");
         }
+        final Set<DesignSmell> smells = SmellTexts.count(report.hotSpots()).keySet();
+        if (!smells.isEmpty()) {
+            // the rules of the smells found; the values of each element are in the title of its cell
+            line("<ul>");
+            smells.forEach(smell -> line("<li>" + escape(SmellTexts.rule(smell)) + "</li>"));
+            line("</ul>");
+        }
         line("<div class=\"scroll\" role=\"region\" tabindex=\"0\" aria-labelledby=\"summary\">");
         line("<table>");
         line("<thead><tr><th scope=\"col\">" + escape(MetroBundle.message("html.column.severity")) + "</th>"
                 + header("summary.column.element") + header("summary.column.category")
+                + (smells.isEmpty() ? "" : header("summary.column.smells"))
                 + numberHeader("summary.column.excess")
                 + (frequency.isEmpty() ? "" : numberHeader("summary.column.commits")
                 + numberHeader("summary.column.priority"))
@@ -293,9 +304,12 @@ public class HtmlExporter implements Exporter {
         for (HotSpotGroup group : HotSpotGroups.group(report.hotSpots(), HotSpotGroups.typesOf(run))) {
             final HotSpot hotSpot = group.hotSpot();
             hotSpotRow(group.level(), elementText(group.level(), group.element()), hotSpot,
+                    smells.isEmpty() ? null : smellsCell(SmellTexts.names(group), SmellTexts.explanations(group)),
                     HotSpotTexts.explanation(group), false);
             for (HotSpot method : group.methods()) {
                 hotSpotRow(method.level(), HotSpotGroups.nameIn(method.element(), group.element()), method,
+                        smells.isEmpty() ? null : smellsCell(SmellTexts.names(method.smells()),
+                                SmellTexts.explanations(method.smells())),
                         HotSpotTexts.explanation(method), true);
             }
         }
@@ -313,9 +327,16 @@ public class HtmlExporter implements Exporter {
         return "<th scope=\"col\" class=\"num\">" + escape(MetroBundle.message(key)) + "</th>";
     }
 
-    // A class listed only for its methods has no hot spot of its own: no severity, excess, commits or count
+    // The names of the smells, with the values that show each one in the title, a line for each
+    private static String smellsCell(final String names, final List<String> explanations) {
+        return (explanations.isEmpty() ? "<td>"
+                : "<td title=\"" + escape(String.join("\n", explanations)) + "\">") + escape(names) + "</td>";
+    }
+
+    // A class listed only for its methods has no hot spot of its own: no severity, excess, commits or count. The cell
+    // of the smells is null when the table has no column for them
     private void hotSpotRow(final MetricLevel level, final String element, final @Nullable HotSpot hotSpot,
-                            final String explanation, final boolean child) {
+                            final @Nullable String smellsCell, final String explanation, final boolean child) {
         final StringBuilder row = new StringBuilder("<tr>");
         if (hotSpot == null) {
             row.append("<td></td>");
@@ -326,6 +347,9 @@ public class HtmlExporter implements Exporter {
         row.append("<th scope=\"row\"").append(child ? " class=\"child\"" : "").append(">")
                 .append(escape(element)).append("</th>");
         row.append("<td>").append(escape(HotSpotTexts.level(level))).append("</td>");
+        if (smellsCell != null) {
+            row.append(smellsCell);
+        }
         row.append("<td class=\"num\">")
                 .append(hotSpot == null ? "" : escape(HotSpotTexts.excess(hotSpot.mostExceeded()))).append("</td>");
         if (!frequency.isEmpty()) {

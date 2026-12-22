@@ -8,6 +8,11 @@
   and a **Priority**, the excess by the commits, to sort by what is complex and changes often. The order by default does
   not change. The months, and whether to count, are set in **Settings | Tools | Stau Metro**, and the JSON and HTML
   exports include the commits.
+- The Summary names the design smells of Lanza and Marinescu that a hot spot has, **God Class**, **Feature Envy**,
+  **Brain Method**, **Intensive Coupling** or **Dispersed Coupling**, in a **Smells** column with the values that show
+  each one in the tooltip. It appears when the profile measures the metrics of the rule, as **Design smells** does. The
+  JSON and HTML exports and the Markdown summary of the CI command include them. The hot spots and the exit codes do not
+  change.
 
 ## [0.1.6] - 2026-12-22
 

@@ -31,7 +31,10 @@ The user help, in English and Spanish, is at [metro.stau.me](https://metro.stau.
   that everyone who opens the project and the CI command measure the same files (see [Use in CI](#use-in-ci)).
 - The detection strategies of Lanza and Marinescu (_Object-Oriented Metrics in Practice_) in the **Design smells**
   profile: the metrics of God Class, Feature Envy, Brain Method and intensive and dispersed coupling (ATFD, WMC, TCC,
-  LAA, FDP, NOAV, CINT and CDISP among them), with the rules that combine their thresholds in its help.
+  LAA, FDP, NOAV, CINT and CDISP among them), with the rules that combine their thresholds in its help. The Summary
+  names these smells in its **Smells** column, with the values that show each one in the tooltip, and so do the JSON and
+  HTML exports and the Markdown summary of the CI command. A smell does not make a hot spot of an element that is within
+  its thresholds, nor makes the CI command fail.
 - Design and robustness smells for Java and Kotlin: manual type dispatch outside sealed hierarchies, mutable fields
   and mutable static fields, and the `catch` blocks that swallow an exception or lose its cause, the last ones in the
   **Exception handling** profile.

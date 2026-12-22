@@ -200,8 +200,10 @@ public class HotSpotTableModelTest extends BasePlatformTestCase {
         assertFalse(without.hasColumn(HotSpotTableModel.CHANGE_COLUMN));
         assertFalse(without.hasColumn(HotSpotTableModel.COMMITS_COLUMN));
         assertFalse(without.hasColumn(HotSpotTableModel.PRIORITY_COLUMN));
-        assertTrue(without.hasColumnsOf(false, ChangeFrequency.NONE));
-        assertFalse(without.hasColumnsOf(false, frequency()));
+        assertFalse(without.hasColumn(HotSpotTableModel.SMELLS_COLUMN));
+        assertTrue(without.hasColumnsOf(nestedGroups(), false, ChangeFrequency.NONE));
+        assertFalse(without.hasColumnsOf(nestedGroups(), false, frequency()));
+        assertFalse(without.hasColumnsOf(smellyGroups(), false, ChangeFrequency.NONE));
 
         final HotSpotTableModel with = new HotSpotTableModel(nestedGroups(), true, frequency(), Set.of());
         assertTrue(with.hasColumn(HotSpotTableModel.CHANGE_COLUMN));
@@ -233,6 +235,47 @@ public class HotSpotTableModelTest extends BasePlatformTestCase {
         model.sort(List.of(key(HotSpotTableModel.COMMITS_COLUMN, SortOrder.DESCENDING)));
         assertEquals(often, rows(model));
         model.sort(List.of(key(HotSpotTableModel.PRIORITY_COLUMN, SortOrder.ASCENDING)));
+        assertEquals(List.of("p.KKt.top()", "p.Util", "p.Util.format()", "p.Util.parse()", "p.Big",
+                "p.Big.verify()", "p.Big.sign()"), rows(model));
+    }
+
+    private static List<HotSpotGroup> smellyGroups() {
+        return HotSpotGroups.group(HotSpotFixture.smelly(), HotSpotFixture.TYPES);
+    }
+
+    // MTR-195: the methods are folded, so their class says how many smells they have
+    public void testTheRowsNameTheirSmellsAndCountThoseOfTheMethods() {
+        english(() -> {
+            final HotSpotTableModel model = new HotSpotTableModel(smellyGroups(), false, Set.of());
+            assertTrue(model.hasColumn(HotSpotTableModel.SMELLS_COLUMN));
+            assertEquals(List.of("in methods: 2", "God Class · in methods: 1", "Dispersed Coupling"), smells(model));
+
+            model.expandAll();
+            assertEquals(List.of("p.Util", "p.Util.parse()", "p.Util.format()", "p.Big", "p.Big.sign()",
+                    "p.Big.verify()", "p.KKt.top()"), rows(model));
+            assertEquals(List.of("in methods: 2", "Feature Envy, Brain Method", "", "God Class · in methods: 1",
+                    "Feature Envy", "", "Dispersed Coupling"), smells(model));
+            assertEquals(List.of(), model.smellExplanationsAt(2));
+            assertEquals(List.of("In its methods: Feature Envy 1, Brain Method 1"), model.smellExplanationsAt(0));
+        });
+    }
+
+    private static List<Object> smells(HotSpotTableModel model) {
+        final List<Object> smells = new ArrayList<>();
+        for (int row = 0; row < model.getRowCount(); row++) {
+            smells.add(model.getValueAt(row, HotSpotTableModel.SMELLS_COLUMN));
+        }
+        return smells;
+    }
+
+    // Those of the methods count for their class; with the same number, the default order
+    public void testSortingBySmellsPutsTheMostFirst() {
+        final HotSpotTableModel model = new HotSpotTableModel(smellyGroups(), false, Set.of());
+        model.expandAll();
+        model.sort(List.of(key(HotSpotTableModel.SMELLS_COLUMN, SortOrder.DESCENDING)));
+        assertEquals(List.of("p.Util", "p.Util.parse()", "p.Util.format()", "p.Big", "p.Big.sign()",
+                "p.Big.verify()", "p.KKt.top()"), rows(model));
+        model.sort(List.of(key(HotSpotTableModel.SMELLS_COLUMN, SortOrder.ASCENDING)));
         assertEquals(List.of("p.KKt.top()", "p.Util", "p.Util.format()", "p.Util.parse()", "p.Big",
                 "p.Big.verify()", "p.Big.sign()"), rows(model));
     }

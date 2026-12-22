@@ -17,15 +17,24 @@ import java.util.Map;
  * @param crossings   worst first
  * @param acceptances the acceptances of the project for the metrics of the crossings, by metric, whether they cover
  *                    the value or it got worse
+ * @param smells      the design smells of the element, whatever its crossings and acceptances are
  */
 public record HotSpot(@NotNull MetricLevel level, @NotNull String element, @NotNull List<Crossing> crossings,
-                      @NotNull Change change, @NotNull Map<Metric, Acceptance> acceptances) {
+                      @NotNull Change change, @NotNull Map<Metric, Acceptance> acceptances,
+                      @NotNull List<DetectedSmell> smells) {
 
     public HotSpot {
         acceptances = Map.copyOf(acceptances);
+        smells = List.copyOf(smells);
     }
 
-    /** A hot spot without acceptances */
+    /** A hot spot without design smells */
+    public HotSpot(@NotNull MetricLevel level, @NotNull String element, @NotNull List<Crossing> crossings,
+                   @NotNull Change change, @NotNull Map<Metric, Acceptance> acceptances) {
+        this(level, element, crossings, change, acceptances, List.of());
+    }
+
+    /** A hot spot without acceptances or design smells */
     public HotSpot(@NotNull MetricLevel level, @NotNull String element, @NotNull List<Crossing> crossings,
                    @NotNull Change change) {
         this(level, element, crossings, change, Map.of());

@@ -192,7 +192,8 @@ public final class HotSpotTexts {
         return LevelNames.shortName(level);
     }
 
-    private static String value(Metric metric, double value) {
+    // "25", "18.00%", "∞"
+    static @Nls String value(Metric metric, double value) {
         if (Double.isInfinite(value)) {
             return MetroBundle.message(value > 0 ? "summary.infinity" : "summary.minus.infinity");
         }

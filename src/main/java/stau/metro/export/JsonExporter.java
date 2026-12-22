@@ -43,7 +43,7 @@ import java.util.stream.Collectors;
 /// level with the values and their severity) and `summary` (the hot spots). `levels` is missing from an export of
 /// only the Summary, and `summary` from one of only the rows shown. The hot spots of `summary` leave out the values
 /// that an acceptance of the project covers, as the Summary does by default, and have the commits that changed their
-/// files when they were counted.
+/// files when they were counted and the design smells of the element.
 public class JsonExporter implements Exporter {
 
     /// The name of the layout, in `format.name`.
@@ -256,6 +256,11 @@ public class JsonExporter implements Exporter {
             final Integer commits = frequency.commitsOf(hotSpot);
             if (commits != null) {
                 json.name("commits").value(commits);
+            }
+            if (!hotSpot.smells().isEmpty()) {
+                json.name("smells").beginArray(true);
+                hotSpot.smells().forEach(smell -> json.value(smell.smell().id()));
+                json.endArray();
             }
             json.name("crossings").beginArray();
             for (Crossing crossing : hotSpot.crossings()) {

@@ -425,6 +425,45 @@ public class HotSpotTableTest extends BasePlatformTestCase {
         });
     }
 
+    // MTR-195
+    public void testTheSmellsHaveAColumnOnlyWhenThereAreSome() {
+        english(() -> {
+            final HotSpotTable table = nested(false);
+            pressArrow(table, 0);   // p.Util
+            table.show(HotSpotGroups.group(HotSpotFixture.smelly(), HotSpotFixture.TYPES), false);
+
+            assertEquals(List.of("Element", "Category", "Smells", "Excess", "Beyond thresholds", "Explanation"),
+                    columnNames(table).subList(1, 7));
+            assertEquals(5, table.getRowCount());   // p.Util is still expanded
+            final int smells = table.convertColumnIndexToView(HotSpotTableModel.SMELLS_COLUMN);
+            assertEquals("Feature Envy, Brain Method", cell(table, 1, smells).getText());
+            assertEquals("<html>Feature Envy: ATFD 6 &gt; 5, LAA 0.00% &lt; 33.00%, FDP 1 ≤ 5<br>Brain Method: LOC"
+                    + " 90 &gt; 65, v(G) 60 ≥ 4, NBD 4 ≥ 3, NOAV 11 &gt; 7</html>", cell(table, 1, smells).getToolTipText());
+            assertEquals("", cell(table, 2, smells).getText());
+            assertNull(cell(table, 2, smells).getToolTipText());
+            assertEquals("<html>God Class: ATFD 12 &gt; 5, WMC 61 ≥ 47, TCC 18.00% &lt; 33.00%<br>In its methods:"
+                    + " Feature Envy 1</html>", cell(table, 3, smells).getToolTipText());
+            assertTrue(table.allAsMarkdown(), table.allAsMarkdown().contains("| God Class · in methods: 1 |"));
+
+            // the first click puts the most smells first, and the sort goes with the column
+            table.getRowSorter().toggleSortOrder(HotSpotTableModel.SMELLS_COLUMN);
+            assertEquals(new RowSorter.SortKey(HotSpotTableModel.SMELLS_COLUMN, SortOrder.DESCENDING),
+                    table.getRowSorter().getSortKeys().get(0));
+            table.show(groups(), false);
+            assertEquals(6, table.getColumnCount());
+            assertEquals(List.of(), table.getRowSorter().getSortKeys());
+        });
+    }
+
+    public void testTheCommitsGoAfterTheSmells() {
+        english(() -> {
+            final HotSpotTable table = nested(false);
+            table.showFrequency(HotSpotGroups.group(HotSpotFixture.smelly(), HotSpotFixture.TYPES), true, commits(10));
+            assertEquals(List.of("Element", "Category", "Smells", "Excess", "Commits", "Priority", "Beyond thresholds",
+                    "Explanation", "Change"), columnNames(table).subList(1, 10));
+        });
+    }
+
     private static JScrollPane scrolled(HotSpotTable table, int rows) {
         final JScrollPane scrollPane = new JScrollPane();
         scrollPane.setBorder(null);

@@ -280,6 +280,18 @@ public class JsonExporterTest extends BasePlatformTestCase {
         assertFalse(object(json(ExportContent.ALL), "summary").has("commitsSince"));
     }
 
+    // MTR-195: the ids of the smells of a hot spot, and nothing in one without them
+    public void testTheSummaryHasTheIdsOfTheDesignSmells() {
+        final MetricsRun run = sampleRun();
+        SmellyRun.postFeatureEnvyAndBrainMethod(run, "p.Big.broken()");
+        final JsonArray hotSpots =
+                object(json(run, profile(), ExportContent.SUMMARY), "summary").getAsJsonArray("hotSpots");
+
+        assertEquals("[\"feature-envy\",\"brain-method\"]", hotSpots.get(0).getAsJsonObject().get("smells").toString());
+        assertEquals("p.Big.broken()", hotSpots.get(0).getAsJsonObject().get("element").getAsString());
+        assertFalse(hotSpots.get(1).getAsJsonObject().has("smells"));
+    }
+
     public void testWithoutThresholdsTheSummaryHasNoHotSpotsAndSaysSo() {
         final MetricInstance size = new MetricInstance(SIZE);
         size.setEnabled(true);

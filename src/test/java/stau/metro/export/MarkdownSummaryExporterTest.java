@@ -118,6 +118,25 @@ public class MarkdownSummaryExporterTest extends BasePlatformTestCase {
         assertTrue(summary, summary.contains(" | package | p |  | 2 | \\> 1 |\n"));
     }
 
+    // MTR-195: how many there are, and their names next to the values that fail, in English whatever the language
+    public void testTheDesignSmellsAreCountedAndNamedNextToTheValuesThatFail() {
+        final MetricsRun run = SarifExporterTest.sampleRun();
+        SmellyRun.postFeatureEnvyAndBrainMethod(run, "p.Big.slow(int)");
+        final String summary = spanish(() -> summary(run, true));
+
+        assertTrue(summary, summary.contains("\n\nDesign smells: Feature Envy 1 · Brain Method 1\n\n"));
+        assertTrue(summary, summary.contains("| Severity | Metric | Level | Element | File | Value | Threshold |"
+                + " Smells |\n| --- | --- | --- | --- | --- | ---: | ---: | --- |\n"));
+        assertTrue(summary, summary.contains("| p.Big.slow(int) | src/main/java/p/Big.java:42 | 12 | \\> 10 |"
+                + " Feature Envy, Brain Method |\n"));
+        assertTrue(summary, summary.contains("| p.Big.broken() | src/main/java/p/Big.java:12 | 31 | \\> 20 |  |\n"));
+        // they make nothing fail: without the warnings slow() is not listed, nor is there a column for it
+        final String errors = summary(run, false);
+        assertTrue(errors, errors.contains("Design smells: Feature Envy 1 · Brain Method 1\n"));
+        assertTrue(errors, errors.contains("### Values beyond an error threshold: 1\n\n" + TABLE_HEADER));
+        assertFalse(summary(SarifExporterTest.sampleRun(), true).contains("mells"));
+    }
+
     // Without a base the summary is what it was
     public void testWithoutABaseTheSummaryIsTheSame() {
         final MetricsRun run = SarifExporterTest.sampleRun();
