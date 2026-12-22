@@ -12,12 +12,14 @@ import com.intellij.openapi.project.DumbAwareAction;
 import com.intellij.openapi.project.DumbAwareToggleAction;
 import com.intellij.openapi.project.Project;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.PropertyKey;
 import stau.metro.core.Metric;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.profile.MetricInstance;
 
 import javax.swing.*;
 import java.awt.*;
+import java.util.function.IntConsumer;
 
 /**
  * The menu of a column of a results table, from the header or a cell, with the mouse or with Show Context Menu on the
@@ -31,40 +33,40 @@ final class ColumnMenu {
     }
 
     /**
-     * @param viewColumn the column, already selected by the caller: ShowChartsAction and ShowExplanationAction read the
-     *                   selected column when they run
+     * The items act on the column wherever it is when they run, and do nothing if it is gone: the columns may change
+     * while the menu is open, as when another view of the same profile hides one.
      */
     static @NotNull DefaultActionGroup create(@NotNull Project project, @NotNull JTable table, int viewColumn) {
         final MetricTableModel model = (MetricTableModel) table.getModel();
         final int modelColumn = table.convertColumnIndexToModel(viewColumn);
+        final String id = model.getColumnId(modelColumn);
         final DefaultActionGroup menu = new DefaultActionGroup();
         if (!model.isElementColumn(modelColumn)) {
             final ChartsProvider charts = ChartsProvider.getInstance();
             if (charts != null && ShowChartsAction.isAvailable(charts, model, modelColumn)) {
-                menu.add(new ShowChartsAction(project, table, charts));
+                menu.add(new ShowChartsAction(project, table, id, charts));
             }
             if (charts != null && table instanceof ResultsTable results
                     && ShowEvolutionAction.isAvailable(results, modelColumn)) {
-                menu.add(new ShowEvolutionAction(project, results, charts));
+                menu.add(new ShowEvolutionAction(project, results, id, charts));
             }
-            menu.add(new ShowExplanationAction(project, table));
+            menu.add(new ShowExplanationAction(project, table, id));
             if (menu.getChildrenCount() > 0) {
                 menu.addSeparator();
             }
         }
-        menu.add(sortAction("column.sort.ascending", table, viewColumn, true));
-        menu.add(sortAction("column.sort.descending", table, viewColumn, false));
+        menu.add(columnAction("column.sort.ascending", table, id, column -> sort(table, column, true)));
+        menu.add(columnAction("column.sort.descending", table, id, column -> sort(table, column, false)));
         if (!model.isElementColumn(modelColumn) && model.hasSnapshot()) {
-            menu.add(DumbAwareAction.create(MetroBundle.message("column.sort.change"),
-                    e -> sortByChange(table, viewColumn, false)));
-            menu.add(DumbAwareAction.create(MetroBundle.message("column.sort.relative-change"),
-                    e -> sortByChange(table, viewColumn, true)));
+            menu.add(columnAction("column.sort.change", table, id, column -> sortByChange(table, column, false)));
+            menu.add(columnAction("column.sort.relative-change", table, id,
+                    column -> sortByChange(table, column, true)));
         }
         menu.add(DumbAwareAction.create(MetroBundle.message("column.sort.worst.first"), e -> sortWorstFirst(table)));
         menu.addSeparator();
         if (!model.isElementColumn(modelColumn)) {
-            final String id = model.getColumnId(modelColumn);
-            menu.add(DumbAwareAction.create(MetroBundle.message("column.hide"), e -> model.setColumnHidden(id, true)));
+            menu.add(columnAction("column.hide", table, id,
+                    column -> ((MetricTableModel) table.getModel()).setColumnHidden(id, true)));
         }
         final DefaultActionGroup columns = columns(table, false);
         columns.setPopup(true);
@@ -162,7 +164,14 @@ final class ColumnMenu {
         table.repaint();
     }
 
-    private static AnAction sortAction(String key, JTable table, int viewColumn, boolean ascending) {
-        return DumbAwareAction.create(MetroBundle.message(key), e -> sort(table, viewColumn, ascending));
+    // An item that acts on the column of an id, given where it is in the table when the item runs
+    private static AnAction columnAction(@PropertyKey(resourceBundle = MetroBundle.BUNDLE) String key, JTable table,
+                                         String id, IntConsumer action) {
+        return DumbAwareAction.create(MetroBundle.message(key), e -> {
+            final int modelColumn = ((MetricTableModel) table.getModel()).columnOf(id);
+            if (modelColumn >= 0) {
+                action.accept(table.convertColumnIndexToView(modelColumn));
+            }
+        });
     }
 }

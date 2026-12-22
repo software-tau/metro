@@ -167,6 +167,26 @@ public class ProjectRunSettingsConfigurableTest extends BasePlatformTestCase {
         assertTrue(configurable.isModified());
     }
 
+    // The platform does not reset the page after Apply, which leaves the dialog open: the page still follows the file
+    public void testAPageFollowsTheFileAfterApply() throws Exception {
+        final JCheckBox share = box("Share the measurement options with the project");
+        final JCheckBox generated = box("Measure generated code");
+        configurable.reset();
+        share.setSelected(true);
+        generated.setSelected(false);
+        configurable.apply();
+        assertFalse(configurable.isModified());
+
+        store.loadState(JDOMUtil.load("""
+                <state formatVersion="1">
+                  <option name="includeGeneratedCode" value="true" />
+                </state>"""));
+        configurable.resetIfUnchanged();
+
+        assertTrue(generated.isSelected());
+        assertFalse(configurable.isModified());
+    }
+
     // The platform puts the page under that of the IDE, for each project but the default one, and gives it the project
     public void testThePlatformOpensThePageForTheProject() {
         final ConfigurableEP<Configurable> extension = Configurable.PROJECT_CONFIGURABLE.getExtensions(getProject())

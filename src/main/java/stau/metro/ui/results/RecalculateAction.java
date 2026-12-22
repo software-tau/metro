@@ -5,6 +5,8 @@ import com.intellij.openapi.actionSystem.ActionUpdateThread;
 import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.ui.MessageType;
+import com.intellij.openapi.wm.ToolWindowManager;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.run.MetricsRun;
@@ -17,7 +19,8 @@ import javax.swing.*;
 import java.util.function.Supplier;
 
 /**
- * Calculates the scope and the profile of the view again and shows the new run. Not dumb-aware: the run needs the
+ * Calculates the scope and the profile of the view again and shows the new run. A run with nothing to show
+ * ({@link NoResults}) leaves the results of the view as they are and only says why. Not dumb-aware: the run needs the
  * indexes.
  */
 abstract class RecalculateAction extends AnAction {
@@ -68,15 +71,22 @@ abstract class RecalculateAction extends AnAction {
             @Override
             public void onFinish() {
                 metricsRun.setOrigin(profile, scope);
+                // getScope(): for a scope of changed files, the one with the files listed for this run
+                final String noResults = NoResults.reason(metricsRun, profile, getScope());
+                if (noResults != null) {
+                    if (view.isOpen()) {
+                        ToolWindowManager.getInstance(project).notifyByBalloon(MetricsView.TOOL_WINDOW_ID,
+                                MessageType.INFO, noResults);
+                    }
+                    return;
+                }
                 RunHistory.getInstance(project).saveInBackground(metricsRun);
                 // The run is kept in the history all the same; a tab closed meanwhile shows nothing
                 if (view.isOpen()) {
                     show(metricsRun);
                 }
-                // last, as Calculate Metrics does, and not a run without results, which the history does not keep
-                if (metricsRun.hasResults()) {
-                    MetricsRunListener.publish(project, metricsRun, profile);
-                }
+                // last, as Calculate Metrics does
+                MetricsRunListener.publish(project, metricsRun, profile);
             }
         }.execute(profile, metricsRun);
     }

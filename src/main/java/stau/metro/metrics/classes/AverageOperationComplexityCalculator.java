@@ -20,7 +20,7 @@ class AverageOperationComplexityCalculator implements ClassMeasure {
         int numMethods = 0;
         for (PsiMethod method : ClassMembers.declaredMethods(aClass)) {
             if (method.getBody() != null) {
-                complexity += CyclomaticComplexity.calculateBranches(method);
+                complexity += CyclomaticComplexity.branchesOfMethod(method, context);
                 numMethods++;
             }
         }

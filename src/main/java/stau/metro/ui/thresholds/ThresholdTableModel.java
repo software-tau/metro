@@ -8,7 +8,10 @@ import stau.metro.profile.MetricInstance;
 import stau.metro.run.MetricsResult;
 import stau.metro.ui.profile.MetricFilter;
 import javax.swing.table.AbstractTableModel;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
 
 /// The metrics whose thresholds are edited, one per row: name, abbreviation, the smallest and the largest value of the
 /// results and the thresholds in force. Read-only: the thresholds are edited below the table. A filter leaves out the
@@ -23,6 +26,9 @@ public class ThresholdTableModel extends AbstractTableModel {
 
     private final List<MetricInstance> all;
     private final MetricsResult result;
+    // The smallest and the largest value of each metric, kept as the table asks for them on every paint
+    private final Map<Metric, Double> minimums = new HashMap<>();
+    private final Map<Metric, Double> maximums = new HashMap<>();
     private List<MetricInstance> metrics;
 
     public ThresholdTableModel(final List<MetricInstance> metrics, final MetricsResult result) {
@@ -83,10 +89,21 @@ public class ThresholdTableModel extends AbstractTableModel {
         return switch (columnNum) {
             case NAME_COLUMN -> metric.getDisplayName();
             case ABBREVIATION_COLUMN -> metric.getAbbreviation();
-            case MINIMUM_COLUMN -> MetricValueFormat.format(metric, result.getMinimumForMetric(metric));
-            case MAXIMUM_COLUMN -> MetricValueFormat.format(metric, result.getMaximumForMetric(metric));
+            case MINIMUM_COLUMN ->
+                    MetricValueFormat.format(metric, known(minimums, metric, result::getMinimumForMetric));
+            case MAXIMUM_COLUMN ->
+                    MetricValueFormat.format(metric, known(maximums, metric, result::getMaximumForMetric));
             default -> ThresholdTexts.limitsSummary(instance);
         };
+    }
+
+    // A metric without values is known too, as null
+    private static Double known(final Map<Metric, Double> values, final Metric metric,
+                                final Function<Metric, Double> find) {
+        if (!values.containsKey(metric)) {
+            values.put(metric, find.apply(metric));
+        }
+        return values.get(metric);
     }
 
     public MetricInstance getMetricInstance(final int row) {

@@ -218,19 +218,19 @@ final class KotlinCognitiveComplexity {
     }
 
     // Whether the function takes that number of arguments: at least its parameters without a default value, at most
-    // all of them, any number with a vararg
+    // all of them, with no upper limit with a vararg (the parameters after it are needed too, by name)
     private static boolean acceptsArguments(KtNamedFunction function, int arguments) {
         int required = 0;
         int all = 0;
+        boolean vararg = false;
         for (final KtParameter parameter : function.getValueParameters()) {
-            if (parameter.isVarArg()) {
-                return arguments >= required;
-            }
             all++;
-            if (!parameter.hasDefaultValue()) {
+            if (parameter.isVarArg()) {
+                vararg = true;
+            } else if (!parameter.hasDefaultValue()) {
                 required++;
             }
         }
-        return arguments >= required && arguments <= all;
+        return arguments >= required && (vararg || arguments <= all);
     }
 }

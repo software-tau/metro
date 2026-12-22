@@ -1,6 +1,12 @@
 package stau.metro.metrics.kotlin;
 
+import com.intellij.openapi.command.WriteCommandAction;
+import com.intellij.openapi.editor.Document;
+import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiFile;
+import com.intellij.psi.util.PsiTreeUtil;
+import org.jetbrains.kotlin.psi.KtCallExpression;
+import org.jetbrains.kotlin.psi.KtNameReferenceExpression;
 import stau.metro.metrics.methods.MethodMetrics;
 import stau.metro.testutil.MetricTestCase;
 
@@ -29,6 +35,52 @@ public class KotlinExpressionsTest extends MetricTestCase {
 
     private void assertExpressions(double expected, String code) {
         assertEquals(code, Double.valueOf(expected), of(code));
+    }
+
+    // The declaration that the name of each `use(x)` of the function is, by its text, or `none`
+    private static List<String> declarationsOfUses(PsiFile file) {
+        return PsiTreeUtil.findChildrenOfType(file, KtCallExpression.class).stream()
+                .filter(call -> call.getText().startsWith("use("))
+                .map(call -> KotlinExpressions.Constants.localDeclarationOf(
+                        (KtNameReferenceExpression) call.getValueArguments().getFirst().getArgumentExpression()))
+                .map(declaration -> declaration == null ? "none" : declaration.getText()).toList();
+    }
+
+    public void testALocalIsTheOneDeclaredBeforeTheNameInItsBlock() {
+        assertEquals(List.of("none", "a", "val a = 1", "val a = 1", "val a = 1", "val b = 5", "b: Int"),
+                declarationsOfUses(myFixture.addFileToProject("p/L.kt", """
+                        package p
+                        fun m(b: Int) {
+                            use(a)
+                            val (a, c) = duo()
+                            use(a)
+                            val a = 1
+                            use(a)
+                            val a = 2
+                            use(a)
+                            run { use(a); val b = 5; val a = 3; use(b) }
+                            use(b)
+                        }
+                        """)));
+    }
+
+    // The locals of a block are not those that it had before a change
+    public void testTheLocalsOfABlockFollowItsChanges() {
+        final PsiFile file = myFixture.addFileToProject("p/L.kt", "package p\nfun m() {\n    use(a)\n    use(c)\n}\n");
+        assertEquals(List.of("none", "none"), declarationsOfUses(file));
+        final PsiDocumentManager documents = PsiDocumentManager.getInstance(getProject());
+        final Document document = documents.getDocument(file);
+        WriteCommandAction.runWriteCommandAction(getProject(), () -> {
+            document.insertString(document.getText().indexOf("    use(a)"), "    val a = 1\n");
+            documents.commitDocument(document);
+        });
+        assertEquals(List.of("val a = 1", "none"), declarationsOfUses(file));
+        WriteCommandAction.runWriteCommandAction(getProject(), () -> {
+            final int start = document.getText().indexOf("val a");
+            document.replaceString(start, start + "val a".length(), "val c");
+            documents.commitDocument(document);
+        });
+        assertEquals(List.of("none", "val c = 1"), declarationsOfUses(file));
     }
 
     public void testAFunctionWithoutExpressions() {

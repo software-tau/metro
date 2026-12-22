@@ -1,7 +1,9 @@
 package stau.metro.export;
 
+import com.intellij.openapi.util.JDOMUtil;
 import com.intellij.psi.PsiFile;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import org.jdom.Element;
 import stau.metro.core.Metric;
 import stau.metro.testutil.TestMetric;
 import stau.metro.core.MetricLevel;
@@ -116,6 +118,19 @@ public class ExportersTest extends BasePlatformTestCase {
         final String xml = export(new XMLExporter(run("p")));
         assertTrue(xml, xml.contains("name=\"Size &amp; &quot;weight&quot;\""));
         assertTrue(xml, xml.contains("abbreviation=\"S&lt;W&gt;\""));
+    }
+
+    // XML 1.0 has no way to write them, and a file with one cannot be read
+    public void testXmlReplacesTheCharactersThatXmlDoesNotAllow() throws Exception {
+        final MetricsRun run = run("a\u0001b\uFFFF");
+        run.getResults(MetricLevel.CLASS).postValue(STRANGE_METRIC, "p.\u001B[1m\uD800<\uD83D\uDE00>\u00E9", 2.0);
+
+        final String xml = export(new XMLExporter(run));
+
+        assertTrue(xml, xml.contains("profile=\"a\uFFFDb\uFFFD\""));
+        final Element metric = JDOMUtil.load(xml).getChild("METRIC");
+        assertEquals(List.of("a.B", "p.\uFFFD[1m\uFFFD<\uD83D\uDE00>\u00E9"), metric.getChildren("VALUE").stream()
+                .map(value -> value.getAttributeValue("measured")).toList());
     }
 
     public void testXmlWritesTheCategoryOfAClassMetric() throws IOException {

@@ -16,22 +16,24 @@ record QCPCounts(int halsteadLength, double halsteadDifficulty, int cyclomaticCo
     /// The counts of the method, worked out once per method for the three profiles.
     static QCPCounts of(final @NotNull PsiMethod method, final @NotNull RunContext context) {
         return context.get(CurrentFileCache.INPUT).methodValue(method, QCPCounts.class,
-                m -> countsOf(m, FileHalstead.ofMethod(m, context)));
+                m -> countsOf(m, FileHalstead.ofMethod(m, context),
+                        CyclomaticComplexity.branchesOfMethod(m, context)));
     }
 
-    // the Halstead counts of the method come from the traversal that the Halstead measures share
-    private static QCPCounts countsOf(final @NotNull PsiMethod method, final @NotNull HalsteadVisitor halstead) {
+    // the Halstead counts and the cyclomatic complexity of the method come from the traversals that other metrics share
+    private static QCPCounts countsOf(final @NotNull PsiMethod method, final @NotNull HalsteadVisitor halstead,
+                                      final int cyclomaticComplexity) {
         final ControlStatementCounter control = new ControlStatementCounter();
         method.accept(control);
         final BranchCounter branches = new BranchCounter();
         method.accept(branches);
         return new QCPCounts(halstead.getLength(), halstead.getDifficulty(),
-                CyclomaticComplexity.calculateBranches(method), control.controlStatements,
+                cyclomaticComplexity, control.controlStatements,
                 NumExecutableStatementsCalculator.count(method), branches.branches,
                 NestingDepthCalculator.depthOf(method, false));
     }
 
-    // continue and break, but not the break that ends a switch group
+    // continue and break, as Number of branch statements counts them
     private static final class BranchCounter extends JavaRecursiveElementWalkingVisitor {
 
         private int branches = 0;
@@ -44,7 +46,7 @@ record QCPCounts(int halsteadLength, double halsteadDifficulty, int cyclomaticCo
 
         @Override
         public void visitBreakStatement(final @NotNull PsiBreakStatement statement) {
-            if (!ControlFlow.isSwitchBreak(statement)) {
+            if (ControlFlow.isBranch(statement)) {
                 branches++;
             }
             super.visitBreakStatement(statement);

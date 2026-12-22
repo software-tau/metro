@@ -1018,6 +1018,57 @@ public class MetricTableModelTest extends BasePlatformTestCase {
         assertEquals(every.stream().sorted(StringUtil::naturalCompare).toList().reversed(), model.rowsNow());
     }
 
+    /// Results that count how many times a total or a mean is worked out
+    private static final class CountedTotals extends MetricsResult {
+        int count = 0;
+
+        CountedTotals(double... values) {
+            for (int i = 0; i < values.length; i++) {
+                postValue(MethodMetrics.LINES_OF_CODE, "A.m" + i + "()", values[i]);
+            }
+        }
+
+        @Override
+        public Double getTotalForMetric(Metric metric) {
+            count++;
+            return super.getTotalForMetric(metric);
+        }
+
+        @Override
+        public Double getAverageForMetric(Metric metric) {
+            count++;
+            return super.getAverageForMetric(metric);
+        }
+    }
+
+    // The footer asks for them on every paint
+    public void testTheTotalAndTheAverageAreWorkedOutOnceForEachResults() {
+        final CountedTotals results = new CountedTotals(10, 20);
+        final MetricTableModel model = new MetricTableModel(results, MetricLevel.METHOD,
+                new MetricTableSpecification(), selectedProfile());
+        final int column = model.getElementColumn() == 0 ? 1 : 0;
+        for (int paint = 0; paint < 3; paint++) {
+            assertEquals(30.0, model.getSummaryValueAt(column, true));
+            assertEquals(15.0, model.getSummaryValueAt(column, false));
+        }
+        assertEquals(2, results.count);
+
+        final CountedTotals snapshot = new CountedTotals(1, 3);
+        model.setSnapshotResults(snapshot);
+        for (int paint = 0; paint < 3; paint++) {
+            assertEquals(Pair.create(30.0, 4.0), model.getSummaryValueAt(column, true));
+            assertEquals(Pair.create(15.0, 2.0), model.getSummaryValueAt(column, false));
+        }
+        assertEquals(2, snapshot.count);
+
+        model.setResults(new CountedTotals(40, 60));
+        assertEquals(Pair.create(100.0, 4.0), model.getSummaryValueAt(column, true));
+        model.show(MetricTableModel.rows(new CountedTotals(5, 7), null, null, null, selectedProfile(),
+                MetricTableModel.Sort.WORST_FIRST), selectedProfile());
+        assertEquals(12.0, model.getSummaryValueAt(column, true));
+        assertEquals(6.0, model.getSummaryValueAt(column, false));
+    }
+
     private static int rowOf(MetricTableModel model, String element) {
         return rows(model).indexOf(element);
     }

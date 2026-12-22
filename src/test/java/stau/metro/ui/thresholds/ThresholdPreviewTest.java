@@ -27,6 +27,7 @@ import javax.swing.*;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
@@ -212,6 +213,34 @@ public class ThresholdPreviewTest extends BasePlatformTestCase {
         // The zone of each value follows the lines: 5, 12 and 15 are in warning, 25 in error
         assertEquals(3, charts.last().elements().stream().filter(e -> e.currentZone() == Severity.WARNING).count());
         assertEquals(1, charts.last().elements().stream().filter(e -> e.currentZone() == Severity.ERROR).count());
+    }
+
+    public void testTheValuesOfAMetricAreCollectedOnceForItsEdits() {
+        final RecordingCharts charts = new RecordingCharts();
+        ExtensionTestUtil.maskExtensions(ChartsProvider.EP_NAME, List.of(charts), getTestRootDisposable());
+        final int[] collected = {0};
+        final MetricsResult run = new MetricsResult() {
+            @Override
+            public Map<String, Double> getValuesByElement(@NotNull Metric metric) {
+                collected[0]++;
+                return super.getValuesByElement(metric);
+            }
+        };
+        wholeRun().getValuesByElement(MethodMetrics.CYCLOMATIC_COMPLEXITY).forEach(
+                (method, value) -> run.postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, method, value));
+        final MetricInstance instance = cyclomatic();
+        final ThresholdEditorPanel editor = editor(run, instance);
+        final int shown = collected[0];
+
+        editor.modeBox(Side.ABOVE, ThresholdLevel.WARNING).setSelectedItem(ThresholdEditorPanel.Mode.CUSTOM);
+        for (String text : List.of("4", "40", "4")) {
+            editor.valueField(Side.ABOVE, ThresholdLevel.WARNING).setText(text);
+        }
+        editor.preview().flushHistogram();
+
+        assertEquals("while the metric is the same", shown, collected[0]);
+        assertEquals(1, shown);
+        assertEquals(6, charts.last().valued().size());
     }
 
     public void testWithoutChartsTheCountsStayAndThereIsNoHistogram() {

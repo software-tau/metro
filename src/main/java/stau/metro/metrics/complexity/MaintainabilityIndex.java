@@ -28,8 +28,8 @@ public final class MaintainabilityIndex {
     /// per method while its file is in progress, for the method metric and the class metrics that read it.
     public static double ofMethod(@NotNull PsiMethod method, @NotNull RunContext context) {
         return context.get(CurrentFileCache.INPUT).methodValue(method, Index.class,
-                m -> new Index(of(FileHalstead.ofMethod(m, context).getVolume(), CyclomaticComplexity.calculate(m),
-                        LineCounts.countLines(m)))).value();
+                m -> new Index(of(FileHalstead.ofMethod(m, context).getVolume(),
+                        CyclomaticComplexity.ofMethod(m, context), LineCounts.countLines(m)))).value();
     }
 
     // The type of the values in the cache of the run

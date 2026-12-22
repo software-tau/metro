@@ -22,6 +22,8 @@ import stau.metro.run.MetricsRun;
 import stau.metro.run.MetricsRunListener;
 import stau.metro.run.RunningScopes;
 import stau.metro.run.TimeStamp;
+import stau.metro.scope.ChangedFilesScope;
+import stau.metro.testutil.FakeChangedFilesProvider;
 import stau.metro.testutil.Profiles;
 
 import javax.swing.*;
@@ -143,10 +145,13 @@ public class MetricsViewTest extends MetricsViewTestCase {
 
     // U-04: the actions mark the view while their run lasts and clear it when it ends
     public void testAnUpdateMarksTheViewUntilItsRunEnds() {
+        // A run with results, which the view shows
+        myFixture.addFileToProject("A.java", "class A {}");
+        profile.getMetricInstance("project.files").setEnabled(true);
         final MetricsView view = new MetricsView(getProject());
         final MetricsRun earlier = sampleRun();
         earlier.setTimestamp(new TimeStamp("Sat, 14 Nov 2026 12:00:00 UTC"));
-        view.show(earlier, new MetricsProfile("p", List.of()), new AnalysisScope(getProject()), false);
+        view.show(earlier, profile, new AnalysisScope(getProject()), false);
         ResultsUpdates.waitForShown();
         final Content content = contentManager().getContents()[0];
         for (AnAction action : List.of(new UpdateMetricsViewAction(view, getProject()),
@@ -199,6 +204,33 @@ public class MetricsViewTest extends MetricsViewTestCase {
         assertSame(views.get(0).getCurrentRun(), told.get(0));
         assertSame(told.get(0), shownWhenTold.get(0));
         assertTrue(told.get(0).hasResults());
+    }
+
+    // As Calculate Metrics, which opens no tab for them: without a metric to calculate, or without a changed file
+    public void testARecalculationWithoutResultsKeepsThePreviousOnes() {
+        new FakeChangedFilesProvider(List.of()).install(getTestRootDisposable());
+        myFixture.addFileToProject("A.java", "class A {}");
+        profile.getMetricInstance("project.files").setEnabled(true);
+        for (boolean withDiff : new boolean[]{false, true}) {
+            for (boolean changedFiles : new boolean[]{false, true}) {
+                final MetricsView view = new MetricsView(getProject());
+                final MetricsRun shown = sampleRun();
+                view.show(shown, changedFiles ? profile : new MetricsProfile("nothing enabled", List.of()),
+                        changedFiles ? new ChangedFilesScope(getProject(), "main", null)
+                                : new AnalysisScope(getProject()), false);
+                ResultsUpdates.waitForShown();
+                final AnAction action = withDiff ? new UpdateWithDiffAction(view, getProject())
+                        : new UpdateMetricsViewAction(view, getProject());
+
+                action.actionPerformed(TestActionEvent.createTestEvent(action));
+                PlatformTestUtil.waitWithEventsDispatching("the run did not end", () -> !view.isCalculating(), 30);
+                ResultsUpdates.waitForShown();
+
+                assertSame(shown, view.getCurrentRun());
+                assertFalse(view.hasDiffOverlay());
+                assertSame(shown, view.shown().run());
+            }
+        }
     }
 
     // MTR-138: the scope of a view is the one of the calculation that opened it, which Repeat Last Calculation and the

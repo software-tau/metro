@@ -135,6 +135,24 @@ public class ScopeKeyTest extends LightJavaCodeInsightFixtureTestCase {
         assertNull(ScopeKey.referenceOf(null));
     }
 
+    public void testAColonInTheReferenceIsNotTheEndOfIt() {
+        for (String reference : List.of("main@{2026-12-01 10:00}", "HEAD^{/fix: a\\.b}", ":/fix: it", "a\\:b", "::")) {
+            final String key = key(new ChangedFilesScope(getProject(), reference, new AnalysisScope(getModule())));
+
+            assertEquals(key, reference, ScopeKey.referenceOf(key));
+            assertEquals(key, "module:" + getModule().getName(), ScopeKey.withinOf(key));
+        }
+    }
+
+    // Those that snapshots and the history already have, a reference with a colon among them
+    public void testTheKeysOfBeforeTheEscapeAreReadAsBefore() {
+        assertEquals("project", ScopeKey.withinOf("changed:origin/main~2:project"));
+        assertEquals("HEAD^{/a\\.b}", ScopeKey.referenceOf("changed:HEAD^{/a\\.b}:directory:src/a:b"));
+        assertEquals("directory:src/a:b", ScopeKey.withinOf("changed:HEAD^{/a\\.b}:directory:src/a:b"));
+        assertEquals("main@{2026-12-01 10", ScopeKey.referenceOf("changed:main@{2026-12-01 10:00}:project"));
+        assertEquals("00}:project", ScopeKey.withinOf("changed:main@{2026-12-01 10:00}:project"));
+    }
+
     public void testChangedFilesHaveTheSameKeyOnceResolved() {
         new FakeChangedFilesProvider(List.of(a.getVirtualFile())).install(getTestRootDisposable());
         final ChangedFilesScope scope = new ChangedFilesScope(getProject(), "main", null);

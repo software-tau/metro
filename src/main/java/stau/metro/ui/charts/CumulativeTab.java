@@ -4,7 +4,6 @@ import com.intellij.openapi.Disposable;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.i18n.MetroBundle;
-import stau.metro.i18n.NumberTexts;
 import stau.metro.ui.results.ChartData;
 
 import javax.swing.*;
@@ -79,9 +78,8 @@ final class CumulativeTab implements ChartTab {
         if (ecdf == null) {
             return List.of();
         }
-        final boolean percent = data.isRatio();
         return List.of(MetroBundle.message("charts.cumulative.summary",
-                NumberTexts.format(ecdf.quantile(0.5), percent), NumberTexts.format(ecdf.quantile(0.9), percent),
-                NumberTexts.format(ecdf.max(), percent)));
+                ChartTexts.value(data.metric(), ecdf.quantile(0.5)),
+                ChartTexts.value(data.metric(), ecdf.quantile(0.9)), ChartTexts.value(data.metric(), ecdf.max())));
     }
 }

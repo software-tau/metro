@@ -164,13 +164,17 @@ class TreemapPanel extends JPanel {
     /// What a click of the left button does. One click selects the element at the point, or nothing outside the
     /// rectangles, and gives the keyboard the rectangle it hit when that is one of the shown group, as the title of a
     /// package or file is. A double click on a title zooms into its group; on an element it asks the results table
-    /// for it, and warns when it is no longer there.
+    /// for it, and warns when it is no longer there. The clicks that follow a double click do nothing: the map under
+    /// them may be another one.
     void click(int x, int y, int clickCount) {
+        if (clickCount > 2) {
+            return;
+        }
         final MapLayout now = layoutNow();
         final MapLayout.Cell cell = now.cellAt(x, y);
         final MapLayout.Box title = now.titleAt(x, y);
         final String name = cell == null ? null : cell.item().element().name();
-        if (clickCount >= 2 && title != null && zoomTo(title.group())) {
+        if (clickCount == 2 && title != null && zoomTo(title.group())) {
             return;
         }
         if (clickCount == 1 || name != null) {
@@ -182,7 +186,7 @@ class TreemapPanel extends JPanel {
             requestFocusInWindow();
             repaint();
         }
-        if (clickCount >= 2 && name != null && !navigator.test(name)) {
+        if (clickCount == 2 && name != null && !navigator.test(name)) {
             sayMissing(new Point(x, y), "charts.navigate.missing");
         }
     }

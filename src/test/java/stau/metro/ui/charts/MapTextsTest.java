@@ -109,6 +109,19 @@ public class MapTextsTest extends BasePlatformTestCase {
                 english(() -> MapTexts.accessibleDescription(plain, root)));
     }
 
+    public void testTheAccessibleTextsOfOneElementAreInTheSingular() {
+        final List<ChartElement> one = List.of(el("p.A.big()", 23.0, Severity.ERROR));
+        final MapGroup root = root(one);
+        assertEquals("1 element: 1 beyond the error limit, 0 beyond the warning limit",
+                english(() -> MapTexts.accessibleDescription(data(CC_LIMITS, one), root)));
+        assertEquals("1 elemento: 1 por encima del límite de error, 0 del de aviso",
+                spanish(() -> MapTexts.accessibleDescription(data(CC_LIMITS, one), root)));
+        assertEquals("1 element, coloured from the lowest to the highest value",
+                english(() -> MapTexts.accessibleDescription(data(List.of(), one), root)));
+        assertEquals("p: 1 element, 12 lines. Press Enter to zoom in.",
+                english(() -> MapTexts.focusDescription(data(CC_LIMITS, one), root.groups().get(0))));
+    }
+
     public void testWhatAScreenReaderSaysOfTheNodeTheKeyboardIsOn() {
         final ChartData data = data(CC_LIMITS, THREE);
         final MapGroup root = root(THREE);

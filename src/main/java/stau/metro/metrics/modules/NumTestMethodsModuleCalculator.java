@@ -27,7 +27,7 @@ final class NumTestMethodsModuleCalculator extends RowCountAccumulator {
         return new JavaWalkingVisitor() {
             @Override
             public void visitMethod(@NotNull PsiMethod method) {
-                super.visitMethod(method);
+                // not into the body: a method declared there is part of this one
                 final int tests = JUnitElements.testCount(method);
                 if (tests > 0) {
                     counts.add(method, tests);

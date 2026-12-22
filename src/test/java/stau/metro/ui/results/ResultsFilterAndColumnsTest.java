@@ -117,6 +117,38 @@ public class ResultsFilterAndColumnsTest extends MetricsDisplayTestCase {
         return display.getTable(MetricLevel.METHOD).convertColumnIndexToView(indexOf(id));
     }
 
+    // The footer
+
+    public void testTheFooterFollowsTheRowsThatTheFilterLeaves() {
+        show(methods());
+        final JComponent footer = display.getFooter(MetricLevel.METHOD).getPane();
+        assertTrue(footer.isVisible());
+
+        type("zzz");
+        assertFalse(footer.isVisible());
+        type("");
+        assertTrue(footer.isVisible());
+
+        // An update while the filter leaves no row
+        type("zzz");
+        display.updateMetricsResults(methods());
+        ResultsUpdates.waitForShown();
+        assertFalse(footer.isVisible());
+        type("");
+        assertTrue(footer.isVisible());
+    }
+
+    public void testTheFooterThatComesAndGoesKeepsTheSelectedColumn() {
+        show(methods());
+        final JTable table = display.getTable(MetricLevel.METHOD);
+        table.setColumnSelectionInterval(1, 1);
+
+        type("zzz");
+        type("");
+
+        assertEquals(1, table.getSelectedColumn());
+    }
+
     // The filter
 
     public void testTheTextKeepsTheRowsWithANameThatContainsItInAnyCase() {
@@ -570,6 +602,42 @@ public class ResultsFilterAndColumnsTest extends MetricsDisplayTestCase {
 
         assertFalse(shownColumns().contains(CC));
         assertTrue(shownColumns().contains(LOC));
+        assertEquals(List.of(CC), saved().getHiddenColumns());
+    }
+
+    // The columns may change while a menu is open, as when another view of the same profile hides one
+    public void testTheItemsOfAMenuSortByTheirColumnWhereverItIsNow() {
+        show(methods());
+        final DefaultActionGroup menu = menu(viewColumnOf(CC));
+
+        model().setColumnHidden(LOC, true);
+        run(menu, "Sort Descending");
+        assertEquals(CC, saved().getSortColumnId());
+        assertEquals(List.of("B.render()", "A.parseCustomer()", "A.parseOrder()"), rows());
+
+        model().setColumnHidden(LOC, false);
+        final JTable table = display.getTable(MetricLevel.METHOD);
+        table.moveColumn(viewColumnOf(CC), viewColumnOf(LOC));
+        run(menu, "Sort Ascending");
+        assertEquals(CC, saved().getSortColumnId());
+        assertEquals(viewColumnOf(CC), table.getSelectedColumn());
+    }
+
+    public void testTheItemsOfAMenuDoNothingOnceTheirColumnIsHidden() {
+        show(methods());
+        display.overlayWithDiff(methods());
+        ResultsUpdates.waitForShown();
+        final DefaultActionGroup menu = menu(viewColumnOf(CC));
+        model().changeSort(indexOf(LOC), true);
+        model().setColumnHidden(CC, true);
+
+        for (String item : List.of("Sort Ascending", "Sort Descending", "Sort by Change", "Sort by Relative Change",
+                "Explain This Metric", "Hide Column")) {
+            run(menu, item);
+        }
+
+        assertEquals(LOC, saved().getSortColumnId());
+        assertTrue(saved().isAscending());
         assertEquals(List.of(CC), saved().getHiddenColumns());
     }
 

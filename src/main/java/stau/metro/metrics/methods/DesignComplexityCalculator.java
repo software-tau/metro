@@ -1,9 +1,7 @@
 package stau.metro.metrics.methods;
 
 import com.intellij.psi.*;
-import com.intellij.psi.util.PsiTreeUtil;
 import org.jetbrains.annotations.NotNull;
-import stau.metro.metrics.psi.PsiTreeWalk;
 
 /// A decision is reducible when its branch calls nothing: a method, a constructor (not of an array) or a method
 /// reference (not an array constructor). The condition does not count as part of the branch, except that the
@@ -12,61 +10,37 @@ import stau.metro.metrics.psi.PsiTreeWalk;
 class DesignComplexityCalculator extends AbstractComplexityCalculator {
 
     @Override
-    public boolean isReducible(final PsiElement element) {
-        return switch (element) {
-            case PsiIfStatement statement -> !calls(statement.getThenBranch()) && !calls(statement.getElseBranch());
-            case PsiLoopStatement loop -> !calls(loop.getBody());
+    protected boolean isReducible(final @NotNull PsiElement decision, final @NotNull Holders calls) {
+        return switch (decision) {
+            case PsiIfStatement statement ->
+                    !calls.contain(statement.getThenBranch()) && !calls.contain(statement.getElseBranch());
+            case PsiLoopStatement loop -> !calls.contain(loop.getBody());
             case PsiConditionalExpression conditional ->
-                    !calls(conditional.getThenExpression()) && !calls(conditional.getElseExpression());
-            case PsiCatchSection section -> !calls(section.getCatchBlock());
+                    !calls.contain(conditional.getThenExpression()) && !calls.contain(conditional.getElseExpression());
+            case PsiCatchSection section -> !calls.contain(section.getCatchBlock());
             case PsiPolyadicExpression chain -> {
                 final PsiExpression[] operands = chain.getOperands();
                 for (int i = 1; i < operands.length; i++) {
-                    if (calls(operands[i])) {
+                    if (calls.contain(operands[i])) {
                         yield false;
                     }
                 }
                 yield true;
             }
-            case PsiSwitchLabeledRuleStatement rule -> !calls(rule.getBody());
-            case PsiSwitchLabelStatement label -> {
-                for (PsiStatement next = PsiTreeUtil.getNextSiblingOfType(label, PsiStatement.class);
-                     next != null && !(next instanceof PsiSwitchLabelStatement);
-                     next = PsiTreeUtil.getNextSiblingOfType(next, PsiStatement.class)) {
-                    if (calls(next)) {
-                        yield false;
-                    }
-                }
-                yield true;
-            }
+            case PsiSwitchLabeledRuleStatement rule -> !calls.contain(rule.getBody());
+            case PsiSwitchLabelStatement label -> !calls.containBranchOf(label);
             default -> true;
         };
     }
 
-    // A walk without recursion, so that a deep tree (a chain of thousands of calls) does not overflow the stack; it
-    // stops at the first call.
-    private static boolean calls(final PsiElement element) {
-        if (element == null) {
-            return false;
-        }
-        final boolean[] found = {false};
-        PsiTreeWalk.walk(element, new PsiTreeWalk.Walker() {
-            @Override
-            public boolean enter(final @NotNull PsiElement part) {
-                if (found[0]) {
-                    return false;
-                }
-                switch (part) {
-                    case PsiMethodCallExpression ignored -> found[0] = true;
-                    case PsiNewExpression expression -> found[0] = !expression.isArrayCreation();
-                    case PsiMethodReferenceExpression expression -> found[0] = !isArrayConstructor(expression);
-                    default -> {
-                    }
-                }
-                return !found[0];
-            }
-        });
-        return found[0];
+    @Override
+    protected boolean keepsDecisions(final @NotNull PsiElement element) {
+        return switch (element) {
+            case PsiMethodCallExpression ignored -> true;
+            case PsiNewExpression expression -> !expression.isArrayCreation();
+            case PsiMethodReferenceExpression expression -> !isArrayConstructor(expression);
+            default -> false;
+        };
     }
 
     // The constructor of an array (`int[]::new`) calls nothing

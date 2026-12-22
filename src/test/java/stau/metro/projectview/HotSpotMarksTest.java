@@ -424,6 +424,19 @@ public class HotSpotMarksTest extends LightJavaCodeInsightFixtureTestCase {
         assertTrue(service().getMarks().isEmpty());
     }
 
+    // The marks of a run are still being worked out when the next one ends without hot spots
+    public void testTheMarksOfAnOlderRunAreDropped() throws Exception {
+        config.setMarkHotSpotsInProjectView(true);
+        assertTrue(service().getMarks().isEmpty());
+        final HotSpotPlaces older = ReadAction.computeBlocking(() -> HotSpotPlaces.of(getProject(), run, profile));
+
+        service().placed(older);
+        service().placed(HotSpotPlaces.NONE);
+        waitForMarks();
+
+        assertTrue(service().getMarks().isEmpty());
+    }
+
     private static PresentationData decorate(ProjectViewNode<?> node) {
         final PresentationData data = new PresentationData();
         data.setPresentableText(node.getVirtualFile() == null ? "" : node.getVirtualFile().getName());

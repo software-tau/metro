@@ -55,7 +55,8 @@ import java.util.function.Predicate;
 /// is a view of the rows: the Total and the Average, and the results, are those of the whole run, as with "only
 /// warnings".
 ///
-/// The rows sort by the saved sort column; without one that is still a column, they are in the default order, worst
+/// The rows sort by the saved sort column, until the table is sorted by another: then it keeps its own across updates,
+/// whatever another view of the profile saves. Without one that is still a column, they are in the default order, worst
 /// first: by the worst severity of their current values (error, warning, then none), the largest excess over a
 /// threshold, the number of metrics beyond one, and the name.
 ///
@@ -128,6 +129,9 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
     private Set<String> hiddenIds = Set.of();
     private ElementIcons icons;
     private @Nullable ElementIcons snapshotIcons = null;
+    // The sort asked for in this table, which the layout saves for the next results; another view of the profile saves
+    // its own there without changing this one. The one below is it when its column is shown and it applies
+    private Sort wanted;
     private int sortColumn = NO_SORT_COLUMN;
     private boolean ascending = true;
     private SortBy sortBy = SortBy.VALUE;
@@ -138,6 +142,9 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
     // Whether the footer shows the Total and the Average of the run alone, given with the rows: they are not compared
     // with those of a snapshot of only some files, nor, for an aggregate level, with those of a run of only some
     private boolean totalsNotCompared = false;
+    // The Total and the Average of each metric, as the footer shows them, kept as it asks for them on every paint
+    private final Map<Metric, Object> totals = new HashMap<>();
+    private final Map<Metric, Object> averages = new HashMap<>();
     // Whether only the changed rows are asked for, and whether the rows above were left by that filter
     private boolean changedOnly = false;
     private boolean rowsChangedOnly = false;
@@ -159,6 +166,7 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         this.tableSpecification = tableSpecification;
         this.profile = profile;
         this.icons = new ElementIcons(results, level);
+        wanted = Sort.saved(tableSpecification);
         countScope();
         rebuild();
     }
@@ -218,12 +226,22 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         /// @return the sort a table specification asks for, read in the EDT for a sort off it; worst first when it sorts
         ///         by a column that is hidden
         static @NotNull Sort of(@NotNull MetricTableSpecification specification) {
+            return saved(specification).unlessHidden(specification);
+        }
+
+        /// @return the sort a table specification saves, also by a column that is hidden
+        static @NotNull Sort saved(@NotNull MetricTableSpecification specification) {
             final String id = specification.getSortColumnId();
-            if (id == null || specification.getHiddenColumns().contains(id)) {
+            if (id == null) {
                 return WORST_FIRST;
             }
             final SortBy by = ELEMENT_ID.equals(id) ? SortBy.VALUE : SortBy.of(specification.getSortBy());
             return new Sort(id, by == SortBy.VALUE && specification.isAscending(), by);
+        }
+
+        /// @return this sort, or worst first when it is by a column that the specification hides
+        @NotNull Sort unlessHidden(@NotNull MetricTableSpecification specification) {
+            return columnId != null && specification.getHiddenColumns().contains(columnId) ? WORST_FIRST : this;
         }
 
         /// @return whether the rows can be in this sort: one by change needs a snapshot to compare with
@@ -293,6 +311,7 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         this.workingChanged = workingChanged;
         nameFilter = rows.filter();
         changedOnly = rows.changedOnly();
+        wanted = Sort.saved(tableSpecification);
         take(rows);
     }
 
@@ -447,6 +466,7 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         notCompared = computed.notCompared();
         totalsNotCompared = computed.totalsNotCompared();
         snapshotIcons = snapshotResults == null ? null : new ElementIcons(snapshotResults, level);
+        forgetSummaryValues();
         rebuildColumns();
         // Those being worked out are of the results of before
         stopWorkingOutRows();
@@ -690,6 +710,7 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
     /// ones. The name filter is not part of it.
     void resetLayout() {
         tableSpecification.reset();
+        wanted = Sort.saved(tableSpecification);
         columnsChanged();
         publishLayoutChange(tableSpecification, this);
     }
@@ -701,18 +722,9 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
 
     /// Another view changed the layout the model shows: the table gets its columns again, which it hides, in which
     /// order and how wide. The rows keep the sort the table has, unless it was by a column that is now hidden; they
-    /// go back to the default order then.
+    /// go back to the default order then, and sort by it again when it is shown.
     void layoutChangedElsewhere() {
-        final Sort before = currentSort();
-        rebuildColumns();
-        final int column = before.columnId() == null ? -1 : columnIds.indexOf(before.columnId());
-        sortColumn = column >= 0 ? column : NO_SORT_COLUMN;
-        ascending = column < 0 || before.ascending();
-        sortBy = column < 0 ? SortBy.VALUE : before.by();
-        if (!currentSort().equals(before)) {
-            followRowsAskedFor();
-        }
-        fireTableStructureChanged();
+        columnsChanged();
     }
 
     /// Tells the views of the same profile that a table changed its layout, so that they show it too.
@@ -738,12 +750,19 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         return sortColumn == NO_SORT_COLUMN ? Sort.WORST_FIRST : new Sort(getColumnId(sortColumn), ascending, sortBy);
     }
 
+    /// @return the sort asked for in this table, whatever another view of the profile saved, for rows worked out off
+    ///         the EDT ([#rows]); worst first when it is by a column that is hidden
+    @NotNull Sort getSort() {
+        return wanted.unlessHidden(tableSpecification);
+    }
+
     /// Sorts the rows by the values of a column, off the EDT for a large table ([#worksOffEdt()]); the sort asked for
     /// is the one of [#getSortColumn()] and [#isAscending()] at once, for the header.
     public void changeSort(int column, boolean ascending) {
         sortColumn = column;
         this.ascending = ascending;
         sortBy = SortBy.VALUE;
+        wanted = currentSort();
         tableSpecification.setSort(column, getColumnId(column), ascending);
         rowsChanged();
     }
@@ -759,6 +778,7 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         sortColumn = column;
         ascending = false;
         sortBy = relative ? SortBy.RELATIVE_CHANGE : SortBy.CHANGE;
+        wanted = currentSort();
         tableSpecification.setSort(column, getColumnId(column), false, sortBy.key());
         rowsChanged();
     }
@@ -773,6 +793,7 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         sortColumn = NO_SORT_COLUMN;
         ascending = true;
         sortBy = SortBy.VALUE;
+        wanted = currentSort();
         tableSpecification.setSort(0, null, true);
         rowsChanged();
     }
@@ -799,6 +820,11 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
     /** @return whether the id names the element column or a metric of the profile, shown or not */
     boolean isKnownColumn(@NotNull String id) {
         return ELEMENT_ID.equals(id) || profile.getMetricInstance(id) != null;
+    }
+
+    /** @return the column of an id, or -1 if the table does not show it */
+    int columnOf(@NotNull String id) {
+        return columnIds.indexOf(id);
     }
 
     public int getElementColumn() {
@@ -945,6 +971,15 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
             return MetroBundle.message(total ? "ui.table.row-total" : "ui.table.row-mean");
         }
         final Metric metric = instances.get(column).getMetric();
+        final Map<Metric, Object> known = total ? totals : averages;
+        // a metric without a total or an average is known too, as null
+        if (!known.containsKey(metric)) {
+            known.put(metric, summaryValue(metric, total));
+        }
+        return known.get(metric);
+    }
+
+    private @Nullable Object summaryValue(Metric metric, boolean total) {
         final MetricsResult scope = getScopeResults();
         final Double current = total ? scope.getTotalForMetric(metric) : scope.getAverageForMetric(metric);
         final MetricsResult snapshotScope = getSnapshotScopeResults();
@@ -953,6 +988,12 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         }
         return Pair.create(current,
                 total ? snapshotScope.getTotalForMetric(metric) : snapshotScope.getAverageForMetric(metric));
+    }
+
+    // The results are others: the Total and the Average are worked out again when the footer asks for them
+    private void forgetSummaryValues() {
+        totals.clear();
+        averages.clear();
     }
 
     public boolean hasSnapshot() {
@@ -1089,13 +1130,14 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
     // The rows of results given in the EDT, sorted and filtered at once, in it, also a large table: the display gives
     // the rows of its updates worked out off the EDT ([#show]), and only a model made with results, and tests, come here
     private void rebuild() {
+        forgetSummaryValues();
         rebuildColumns();
         allRows = elementsOf(results, snapshotResults);
         rowsSort = null;
         updateRowsNow();
     }
 
-    // The columns, in the saved order, and the sort column, from the saved one
+    // The columns, in the saved order, and the sort column, from the sort asked for
     private void rebuildColumns() {
         final Map<String, MetricInstance> byId = new LinkedHashMap<>();
         metricsOf(results, snapshotResults).stream().sorted(new MetricAbbreviationComparator()).forEach(metric -> {
@@ -1149,15 +1191,14 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         return new ArrayList<>(keys);
     }
 
-    // The saved column wins by its id; without one that is still a column, or with a sort by change and no snapshot,
-    // the rows are in the default order
+    // The column of the sort asked for wins by its id; without one that is still a column, or with a sort by change and
+    // no snapshot, the rows are in the default order
     private void resolveSort() {
-        final Sort saved = Sort.of(tableSpecification);
-        final int column = saved.columnId() == null ? -1 : columnIds.indexOf(saved.columnId());
-        if (column >= 0 && saved.appliesTo(snapshotResults)) {
+        final int column = wanted.columnId() == null ? -1 : columnIds.indexOf(wanted.columnId());
+        if (column >= 0 && wanted.appliesTo(snapshotResults)) {
             sortColumn = column;
-            ascending = saved.ascending();
-            sortBy = saved.by();
+            ascending = wanted.ascending();
+            sortBy = wanted.by();
         } else {
             sortColumn = NO_SORT_COLUMN;
             ascending = true;

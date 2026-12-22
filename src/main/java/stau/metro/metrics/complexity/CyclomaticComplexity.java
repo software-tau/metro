@@ -6,7 +6,9 @@ import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.psi.util.TypeConversionUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import stau.metro.core.RunContext;
 import stau.metro.metrics.psi.ControlFlow;
+import stau.metro.metrics.psi.CurrentFileCache;
 
 import java.util.function.Predicate;
 
@@ -36,6 +38,27 @@ public final class CyclomaticComplexity {
     /// and without the `catch` sections.
     public static int calculateBranches(@Nullable PsiElement element) {
         return count(element, false, null);
+    }
+
+    /// The cyclomatic complexity of the method, [#calculate(PsiElement)], computed once per method while its file is in
+    /// progress, for the method metric and the metrics that read it.
+    public static int ofMethod(@NotNull PsiMethod method, @NotNull RunContext context) {
+        return context.get(CurrentFileCache.INPUT).methodValue(method, Complexity.class,
+                m -> new Complexity(calculate(m))).value();
+    }
+
+    /// 1 plus the branches of the method, [#calculateBranches], computed once per method while its file is in progress,
+    /// for the class metrics and the quality criteria profiles that read it.
+    public static int branchesOfMethod(@NotNull PsiMethod method, @NotNull RunContext context) {
+        return context.get(CurrentFileCache.INPUT).methodValue(method, Branches.class,
+                m -> new Branches(calculateBranches(m))).value();
+    }
+
+    // The types of the values in the cache of the run
+    record Complexity(int value) {
+    }
+
+    record Branches(int value) {
     }
 
     /// 1 plus the decision points of the element for which `filter` holds. The filter receives the element of each

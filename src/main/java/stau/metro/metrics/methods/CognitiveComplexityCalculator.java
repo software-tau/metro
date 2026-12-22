@@ -13,8 +13,7 @@ class CognitiveComplexityCalculator implements MethodMeasure {
     @Override
     public void measure(@NotNull PsiMethod method, @NotNull RunContext context, @NotNull Measurement out) {
         if (!MethodTraits.isAbstract(method)) {
-            // the body, not the method: visitMethod nests, so every increment would get one level more
-            out.value(CognitiveComplexity.calculate(method.getBody()));
+            out.value(CognitiveComplexity.ofMethod(method, context));
         }
     }
 }

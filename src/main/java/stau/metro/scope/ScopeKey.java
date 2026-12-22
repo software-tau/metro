@@ -42,6 +42,9 @@ import java.util.Set;
 /// | files changed since a reference | `changed:`, the reference, `:` and the key of the scope it is within |
 /// | a named scope | `custom:` and its name |
 ///
+/// A `:` in a reference, as in `main@{2026-12-01 10:00}`, is written `\:` in the key, which tells it from the one after
+/// the reference.
+///
 /// The name of a named scope is the one its user gave it, except for the scopes the IDE comes with, whose name is
 /// translated: their key follows the language, and a comparison involving it is no better than one by name. A
 /// path outside the project is its URL. The paths are those of the virtual file system, with `/` as the separator.
@@ -61,6 +64,10 @@ public final class ScopeKey {
 
     // What the key of a scope of the files changed since a reference starts with
     private static final @NonNls String CHANGED = "changed:";
+
+    // How a `:` of the reference is written in the key, so that it is not taken for the one after the reference; the
+    // name of a branch or a tag has neither character, so the key of one is the reference as it is
+    private static final @NonNls String ESCAPED_COLON = "\\:";
 
     // AnalysisScope.PACKAGE is protected
     private static final int PACKAGE = 5;
@@ -86,23 +93,32 @@ public final class ScopeKey {
     }
 
     /// The key of the scope within which the files of a scope of changed files changed, from its key
-    /// (`changed:<reference>:<key within>`, a reference of Git having no `:`); `null` for the key of another scope.
+    /// (`changed:<reference>:<key within>`); `null` for the key of another scope.
     public static @Nullable String withinOf(@Nullable String key) {
         if (!isChangedFiles(key)) {
             return null;
         }
-        final int end = key.indexOf(':', CHANGED.length());
+        final int end = endOfReference(key);
         return end < 0 ? null : key.substring(end + 1);
     }
 
     /// The reference since which the files of a scope of changed files changed, from its key
-    /// (`changed:<reference>:<key within>`, a reference of Git having no `:`); `null` for the key of another scope.
+    /// (`changed:<reference>:<key within>`); `null` for the key of another scope.
     public static @Nullable String referenceOf(@Nullable String key) {
         if (!isChangedFiles(key)) {
             return null;
         }
-        final int end = key.indexOf(':', CHANGED.length());
-        return end < 0 ? key.substring(CHANGED.length()) : key.substring(CHANGED.length(), end);
+        final int end = endOfReference(key);
+        return key.substring(CHANGED.length(), end < 0 ? key.length() : end).replace(ESCAPED_COLON, ":");
+    }
+
+    // Where the reference of a key of changed files ends: at the first `:` that is not escaped; -1 if there is none
+    private static int endOfReference(@NotNull String key) {
+        int end = key.indexOf(':', CHANGED.length());
+        while (end > CHANGED.length() && key.charAt(end - 1) == '\\') {
+            end = key.indexOf(':', end + 1);
+        }
+        return end;
     }
 
     @SuppressWarnings("HardCodedStringLiteral")
@@ -110,7 +126,8 @@ public final class ScopeKey {
         if (scope instanceof ChangedFilesScope changed) {
             final AnalysisScope within = changed.getWithin();
             final String inner = within == null ? PROJECT : keyOf(within);
-            return inner == null ? null : CHANGED + changed.getReference() + ":" + inner;
+            return inner == null ? null
+                    : CHANGED + changed.getReference().replace(":", ESCAPED_COLON) + ":" + inner;
         }
         final String key = kindKeyOf(scope);
         return key == null || scope.isIncludeTestSource() ? key : key + WITHOUT_TESTS;

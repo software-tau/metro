@@ -11,6 +11,9 @@
 - **Create Baseline from This Run** is not available for a run of the changed files, as `--update-baseline` already was
   not with `--changed-since`: it replaced or removed what was accepted of the packages, modules and project with the
   values of those files only.
+- The SARIF export also writes the fingerprint that GitHub code scanning matches its alerts by, made from the metric and
+  the element, so that an alert is meant to stay the same while the code around it changes. The first upload with this
+  version may close the open alerts and open them again.
 
 ### Fixed
 
@@ -39,6 +42,49 @@
   Class size (operations and attributes), Operations inherited, and Method and Attribute inheritance factor counted it.
 - A hot spot with an accepted value is marked as worse than the snapshot when another of its metrics goes beyond a
   threshold, or when the accepted one gets worse than what was accepted.
+- In Java, a labelled `break` out of a `switch` counts in Number of branch statements and in the quality criteria
+  profiles, `a == null == b` is one null check and not two, a constant cast such as `(byte) 1` is a single operand of the
+  Halstead metrics, and a cast to a type other than a primitive one or `String` is not a constant in Number of
+  expressions.
+- The test methods of a module do not include those of the classes declared inside a method, as those of the package and
+  the project already did not, and a method without a return type, in code being written, is not a query of its
+  interface.
+- Constants defined from one another in long chains do not slow down nor cut short the Halstead metrics and Number of
+  expressions, and the long `else if` chains, the cohesion metrics and the inheritor searches are measured with less
+  work.
+- The help of the profiles of complexity, class count, JUnit tests and Javadoc coverage names the metrics that they
+  have, and that of Number of dependencies says that the classes of a `permits` clause count, as they do.
+- In Kotlin, a `set` with an expression body (`set(value) = update(value)`) has one return point and not two, and a call
+  that leaves out a required parameter written after a `vararg` is not taken for recursion in Cognitive complexity.
+- The initializer of an explicit backing field of Kotlin (`field = MutableStateFlow(0)`) is part of the initialization
+  of its class (`<init>`), and a destructuring declaration at the top level of a script (`val (a, b) = load()`) is part
+  of its code: no row had them.
+- The CI command does not hang, nor changes its exit code, when the project does not close: it waits a minute at most.
+- The CI command ends with an error when the project argument is empty, as an unset variable leaves it, instead of
+  measuring the current directory.
+- The page of the settings of the project follows the changes of its file after **Apply** too.
+- A comparison with a run of the files changed since a reference with a colon, such as a date, does not warn of another
+  scope.
+- The XML export replaces the characters that XML does not allow, so that the file can always be read.
+- The logarithmic axes of the charts show whole numbers only when the values are.
+- The map of the charts counts the lines again after a failure when it is built again, **Export Chart** is not available
+  when there is no map to export, the exported image does not cut its texts when the IDE is zoomed, and a triple click
+  zooms once.
+- An NPath complexity beyond its maximum is `>10⁹`, without a difference, in the Cumulative and Changes charts too.
+- The Project view does not show the marks of an older run when the last one has no hot spots.
+- **Recalculate** and **Recalculate and Compare** keep the results shown, and say why, when the new run has nothing to
+  show.
+- The items of the menu of a column, and **Show in Table** in the Summary, act on the column or the hot spot they were
+  opened on, also when the table changes meanwhile: they acted on another one, or failed.
+- Each results tab keeps its own sort when it is updated, also when another tab of the same profile was sorted by
+  another column.
+- The Total and Average rows come back when a filter that left no rows is cleared.
+- **Charts** and **Evolution** do not open for a results tab that was closed meanwhile.
+- **Next Hot Spot** goes on from the hot spot selected with a click, also after it leaves the list.
+- The link to all the levels and the columns of the Summary follow a change of the language of the plugin.
+- The notice of **Create Baseline from This Run**, and other texts with a number, are in the singular for one.
+- Typing in the editor does not start again the update of the results shown, and the results table and the thresholds
+  dialog do not work out their totals and extremes at each paint.
 
 ## [0.1.5] - 2026-12-19
 

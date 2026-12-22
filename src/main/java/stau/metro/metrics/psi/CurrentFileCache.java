@@ -19,12 +19,13 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 
 /// Values that several metrics need about the file in progress (whether it has TODO items, the lines that only hold
-/// comments and the Halstead counts of its methods and classes), computed once per file instead of once per metric
-/// and element. A run visits the files one after another and every metric within each, so only the data of the
-/// current file is kept: when a different file is asked about, all of it is dropped (and asking again about the
-/// earlier one computes it again), so that no PSI of earlier files stays reachable. The file in progress is the one
-/// of the last question. The data is dropped too when PSI has changed since it was computed ([FileInProgress]): a
-/// write action interrupts the read action of the file, which is then processed again.
+/// comments, the constant expressions, and the Halstead counts and the complexity of its methods and classes), computed
+/// once per file instead of once per metric and element. A run visits the files one after another and every metric
+/// within each, so only the data of the current file is kept: when a different file is asked about, all of it is
+/// dropped (and asking again about the earlier one computes it again), so that no PSI of earlier files stays
+/// reachable. The file in progress is the one of the last question. The data is dropped too when PSI has changed
+/// since it was computed ([FileInProgress]): a write action interrupts the read action of the file, which is then
+/// processed again.
 ///
 /// Every question reads PSI and the TODO index, so it comes from inside the read action of a computation, in smart
 /// mode, in the thread of the run. Not thread-safe: the calculators of a run work in a single thread.
@@ -43,6 +44,7 @@ public final class CurrentFileCache {
     private Integer todoItemsInFile = null;
     private int[] todoStarts = null;
     private Integer fileCommentLines = null;
+    private ConstantExpressions constantExpressions = null;
 
     private CurrentFileCache(@NotNull RunContext context) {
         todoSearchHelper = PsiTodoSearchHelper.getInstance(context.getProject());
@@ -131,6 +133,16 @@ public final class CurrentFileCache {
         return methodCommentLines.computeIfAbsent(method, LineCounts::countCommentOnlyLines);
     }
 
+    /// The answers about constant expressions of the code of the file, which remember the constants already followed.
+    /// To be used while the file is in progress: a caller asks for them again for each element, and does not keep them.
+    public @NotNull ConstantExpressions constantExpressions(@NotNull PsiFile file) {
+        enter(file);
+        if (constantExpressions == null) {
+            constantExpressions = new ConstantExpressions();
+        }
+        return constantExpressions;
+    }
+
     /// A value of the method that several metrics need (the counts of the quality criteria profiles, say), computed
     /// by `compute` the first time and kept while the method's file is in progress. The values are told apart by their
     /// type, so one type holds one kind of value.
@@ -181,6 +193,7 @@ public final class CurrentFileCache {
             todoItemsInFile = null;
             todoStarts = null;
             fileCommentLines = null;
+            constantExpressions = null;
             classCommentLines.clear();
             methodCommentLines.clear();
             methodValues.clear();

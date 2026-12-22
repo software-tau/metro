@@ -6,14 +6,17 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.kotlin.lexer.KtTokens;
 import org.jetbrains.kotlin.psi.KtAnonymousInitializer;
+import org.jetbrains.kotlin.psi.KtBackingField;
 import org.jetbrains.kotlin.psi.KtBlockExpression;
 import org.jetbrains.kotlin.psi.KtClass;
 import org.jetbrains.kotlin.psi.KtClassBody;
 import org.jetbrains.kotlin.psi.KtClassOrObject;
 import org.jetbrains.kotlin.psi.KtDeclaration;
 import org.jetbrains.kotlin.psi.KtDelegatedSuperTypeEntry;
+import org.jetbrains.kotlin.psi.KtDestructuringDeclaration;
 import org.jetbrains.kotlin.psi.KtElement;
 import org.jetbrains.kotlin.psi.KtEnumEntry;
+import org.jetbrains.kotlin.psi.KtExpression;
 import org.jetbrains.kotlin.psi.KtFile;
 import org.jetbrains.kotlin.psi.KtNamedFunction;
 import org.jetbrains.kotlin.psi.KtObjectDeclaration;
@@ -184,12 +187,13 @@ final class KotlinRows {
         return !topLevelCode(file).isEmpty();
     }
 
-    /// The top-level functions and properties of the file, and the statements of a script, in document order: the
-    /// code of its file class.
+    /// The top-level functions and properties of the file, and the destructuring declarations (`val (a, b) = f()`)
+    /// and statements of a script, in document order: the code of its file class.
     static @NotNull List<KtDeclaration> topLevelCode(@NotNull KtFile file) {
         final List<KtDeclaration> code = new ArrayList<>();
         for (final KtDeclaration declaration : declarationsOf(file)) {
             if (declaration instanceof KtNamedFunction || declaration instanceof KtProperty
+                    || declaration instanceof KtDestructuringDeclaration
                     || declaration instanceof KtScriptInitializer) {
                 code.add(declaration);
             }
@@ -252,7 +256,8 @@ final class KotlinRows {
 
     /// The pieces of the initialization code of the class, in document order: its primary constructor if written,
     /// the supertype calls with arguments and the delegations (`I by d`) of its header, its `init` blocks and the
-    /// properties of its body with an initializer or a delegate that are not `const`.
+    /// properties of its body with an initializer, a delegate or an explicit backing field with an initializer
+    /// ([#fieldInitializerOf]) that are not `const`.
     static @NotNull List<KtElement> initializationOf(@NotNull KtClassOrObject aClass) {
         final List<KtElement> pieces = new ArrayList<>();
         final KtPrimaryConstructor primary = aClass.getPrimaryConstructor();
@@ -267,12 +272,19 @@ final class KotlinRows {
         }
         for (final KtDeclaration declaration : aClass.getDeclarations()) {
             if (declaration instanceof KtAnonymousInitializer || declaration instanceof KtProperty property
-                    && (property.hasInitializer() || property.hasDelegate())
+                    && (property.hasInitializer() || property.hasDelegate() || fieldInitializerOf(property) != null)
                     && !property.hasModifier(KtTokens.CONST_KEYWORD)) {
                 pieces.add(declaration);
             }
         }
         return pieces;
+    }
+
+    /// The initializer of the explicit backing field of the property (`val city: State` with `field = Mutable()`), or
+    /// `null` if it has none.
+    static @Nullable KtExpression fieldInitializerOf(@NotNull KtProperty property) {
+        final KtBackingField field = property.getFieldDeclaration();
+        return field == null ? null : field.getInitializer();
     }
 
     /// Whether the element is a member that is a method of the kind of the rows ([#isMethodKind]) of the body of a
@@ -378,12 +390,16 @@ final class KotlinRows {
 
     // What a declaration of the file, of a class body or of an enum entry body adds: itself, if it is a method; the
     // accessors with a body of a property; and the members of the object expressions and local classes of the
-    // initializer, the delegate or the init block, which come before the accessors
+    // initializer (of a property, of its explicit backing field or of a destructuring declaration), the delegate or the
+    // init block, which come before the accessors
     private static void addRows(KtDeclaration declaration, Container container, List<KtDeclaration> methods,
                                 Map<KtClassOrObject, Unnamed> unnamed) {
         if (declaration instanceof KtProperty property) {
             addUnnamedRows(property.getInitializer(), container, methods, unnamed);
             addUnnamedRows(property.getDelegate(), container, methods, unnamed);
+            addUnnamedRows(fieldInitializerOf(property), container, methods, unnamed);
+        } else if (declaration instanceof KtDestructuringDeclaration destructuring) {
+            addUnnamedRows(destructuring.getInitializer(), container, methods, unnamed);
         } else if (declaration instanceof KtAnonymousInitializer initializer) {
             addUnnamedRows(initializer.getBody(), container, methods, unnamed);
         }

@@ -7,6 +7,7 @@ import stau.metro.core.Measurement;
 import stau.metro.core.MethodMeasure;
 import stau.metro.core.RunContext;
 import stau.metro.metrics.psi.ConstantExpressions;
+import stau.metro.metrics.psi.CurrentFileCache;
 import stau.metro.metrics.psi.JavaWalkingVisitor;
 import stau.metro.metrics.psi.MethodTraits;
 
@@ -20,14 +21,20 @@ class NumExpressionsCalculator implements MethodMeasure {
         if (MethodTraits.isAbstract(method)) {
             return;
         }
-        final Visitor visitor = new Visitor();
+        final Visitor visitor = new Visitor(
+                context.get(CurrentFileCache.INPUT).constantExpressions(method.getContainingFile()));
         method.accept(visitor);
         out.value(visitor.expressions);
     }
 
     private static final class Visitor extends JavaWalkingVisitor {
 
+        private final ConstantExpressions constants;
         private int expressions = 0;
+
+        Visitor(ConstantExpressions constants) {
+            this.constants = constants;
+        }
 
         @Override
         public void visitAnnotation(@NotNull PsiAnnotation annotation) {
@@ -42,7 +49,7 @@ class NumExpressionsCalculator implements MethodMeasure {
                 return;
             }
             expressions++;
-            if (!ConstantExpressions.isEvaluatedAtCompileTime(expression)) {
+            if (!constants.isConstant(expression)) {
                 super.visitExpression(expression);
             }
         }

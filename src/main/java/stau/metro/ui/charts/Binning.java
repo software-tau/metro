@@ -5,6 +5,7 @@ import stau.metro.profile.Side;
 import stau.metro.profile.ThresholdLevel;
 import stau.metro.thresholds.Limit;
 import stau.metro.thresholds.Severity;
+import stau.metro.ui.results.ChartData;
 import stau.metro.ui.results.ChartElement;
 
 import java.util.ArrayList;
@@ -127,6 +128,14 @@ public final class Binning {
     /** @return whether a value is a whole number up to floating point noise: the one test the charts share */
     static boolean isWhole(double value) {
         return Math.abs(value - Math.rint(value)) < INTEGRAL_TOLERANCE;
+    }
+
+    /**
+     * @return whether the ticks of an axis of the data are whole numbers: every value is, and the metric is not a
+     * ratio. Asked of the data as they are, not of their positions on a logarithmic scale
+     */
+    static boolean isIntegral(@NotNull ChartData data) {
+        return !data.isRatio() && data.valued().stream().allMatch(element -> isWhole(element.current()));
     }
 
     private static Result unitBins(List<ChartElement> valued, long min, long max) {

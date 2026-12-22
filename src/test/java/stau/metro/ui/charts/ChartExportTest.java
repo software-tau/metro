@@ -6,6 +6,8 @@ import com.intellij.openapi.vfs.LocalFileSystem;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.intellij.ui.scale.JBUIScale;
+import com.intellij.util.ui.JBFont;
 import stau.metro.catalog.Direction;
 import stau.metro.core.MetricLevel;
 import stau.metro.metrics.methods.MethodMetrics;
@@ -20,6 +22,9 @@ import stau.metro.ui.results.ChartElement;
 
 import javax.imageio.ImageIO;
 import javax.swing.JPanel;
+import javax.swing.UIManager;
+import java.awt.Font;
+import java.awt.FontMetrics;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -33,6 +38,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static stau.metro.thresholds.Severity.*;
 
@@ -232,6 +239,35 @@ public class ChartExportTest extends BasePlatformTestCase {
         final BufferedImage image = ImageIO.read(new ByteArrayInputStream(captioned.png()));
         assertEquals(MapExport.WIDTH, image.getWidth());
         assertEquals(MapExport.HEIGHT, image.getHeight());
+    }
+
+    // At 200% the text is taller than the rows of the legend and the caption are at 100%
+    public void testTheLegendAndTheCaptionAreNotCutWhenTheIdeIsZoomed() throws IOException {
+        final ChartData data = sample();
+        final Font font = UIManager.getFont("Label.font");
+        final float scale = JBUIScale.scale(1f);
+        final MapExport export = new MapExport(data, map(data), "Whole map › p");
+        try {
+            JBUIScale.setUserScaleFactorForTest(2f);
+            UIManager.put("Label.font", font.deriveFont(font.getSize2D() * 2));
+            final FontMetrics metrics = new JPanel().getFontMetrics(JBFont.label());
+
+            final Matcher texts = Pattern.compile("(?s)<text x=\"\\d+\" y=\"(\\d+)\"").matcher(export.svg());
+            final List<Integer> baselines = texts.results().map(text -> Integer.parseInt(text.group(1))).toList();
+            assertTrue(baselines.get(0) >= metrics.getAscent());
+            assertTrue(baselines.getLast() + metrics.getDescent() <= MapExport.HEIGHT);
+
+            // text that is cut reaches the edge of the image
+            final BufferedImage image = ImageIO.read(new ByteArrayInputStream(export.png()));
+            for (int x = 0; x < image.getWidth(); x++) {
+                assertEquals("top " + x, image.getRGB(image.getWidth() - 1, 0), image.getRGB(x, 0));
+                assertEquals("bottom " + x, image.getRGB(image.getWidth() - 1, MapExport.HEIGHT - 1),
+                        image.getRGB(x, MapExport.HEIGHT - 1));
+            }
+        } finally {
+            UIManager.put("Label.font", font);
+            JBUIScale.setUserScaleFactorForTest(scale);
+        }
     }
 
     public void testAMapThatIsNotCountedHasNoExport() {

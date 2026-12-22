@@ -183,4 +183,11 @@ public class InterfaceMetricValuesTest extends MetricTestCase {
                 "COMMENT_RATIO", Map.of("Outer", 2.0 / 3.0, "Outer.Inner", 0.5),
                 "TRUE_COMMENT_RATIO", Map.of("Outer", 1.25, "Outer.Inner", 1.0)), actual);
     }
+
+    // Half-written code: a method without a return type is neither a command nor a query, as in a class
+    public void testAMethodWithoutAReturnTypeIsNotAQuery() {
+        final Map<String, Double> values = calculate(InterfaceMetrics.NUM_QUERIES,
+                "interface I { int size(); void clear(); foo(); }");
+        assertEquals(1.0, values.get("I"));
+    }
 }

@@ -20,7 +20,7 @@ class MaximumOperationComplexityCalculator implements ClassMeasure {
         int numMethods = 0;
         for (PsiMethod method : ClassMembers.declaredMethods(aClass)) {
             if (method.getBody() != null) {
-                maxComplexity = Math.max(maxComplexity, CyclomaticComplexity.calculateBranches(method));
+                maxComplexity = Math.max(maxComplexity, CyclomaticComplexity.branchesOfMethod(method, context));
                 numMethods++;
             }
         }

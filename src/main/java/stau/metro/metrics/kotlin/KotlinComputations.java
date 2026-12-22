@@ -36,7 +36,6 @@ import stau.metro.core.MethodMeasure;
 import stau.metro.core.MetricLevel;
 import stau.metro.core.RunContext;
 import stau.metro.core.RunInput;
-import stau.metro.metrics.classes.AttributeUses;
 import stau.metro.metrics.classes.ClassMetrics;
 import stau.metro.metrics.complexity.MaintainabilityIndex;
 import stau.metro.metrics.dependency.DependencyMap;
@@ -291,8 +290,7 @@ final class KotlinComputations {
                             InterfaceMetrics.INTERFACE_SIZE_OPERATIONS)),
             // a companion object is part of its class: its row takes the value of the class
             Map.entry(ClassMetrics.LACK_OF_COHESION_OF_METHODS.getId(),
-                    () -> classMeasure(aClass -> isMeasuredClass(KotlinGraph.ownerOf(aClass)),
-                            aClass -> KotlinCohesion.lcom(KotlinGraph.ownerOf(aClass)))),
+                    () -> cohesionMeasure((cohesion, out) -> out.value(cohesion.lcom()))),
             Map.entry(MethodMetrics.ACCESS_TO_FOREIGN_DATA.getId(),
                     () -> usesMeasure((uses, out) -> out.value(uses.accesses().foreign().size()))),
             Map.entry(ClassMetrics.ACCESS_TO_FOREIGN_DATA.getId(),
@@ -310,11 +308,11 @@ final class KotlinComputations {
             Map.entry(ClassMetrics.WEIGHT_OF_CLASS.getId(),
                     KotlinComputations::weightOfClassMeasure),
             Map.entry(ClassMetrics.TIGHT_CLASS_COHESION.getId(),
-                    () -> cohesionMeasure(AttributeUses::tightClassCohesion)),
+                    () -> cohesionMeasure((cohesion, out) -> cohesion.uses().tightClassCohesion(out))),
             Map.entry(ClassMetrics.LOOSE_CLASS_COHESION.getId(),
-                    () -> cohesionMeasure(AttributeUses::looseClassCohesion)),
+                    () -> cohesionMeasure((cohesion, out) -> cohesion.uses().looseClassCohesion(out))),
             Map.entry(ClassMetrics.LACK_OF_COHESION_HENDERSON_SELLERS.getId(),
-                    () -> cohesionMeasure(AttributeUses::lackOfCohesionHendersonSellers)),
+                    () -> cohesionMeasure((cohesion, out) -> cohesion.uses().lackOfCohesionHendersonSellers(out))),
             Map.entry(MethodMetrics.MAINTAINABILITY_INDEX.getId(),
                     () -> methodComplexityMeasure(FileComplexity::maintainability)),
             Map.entry(MethodMetrics.NPATH_COMPLEXITY.getId(),
@@ -757,16 +755,17 @@ final class KotlinComputations {
         };
     }
 
-    /// A measure of TCC, LCC or LCOM-HS ([KotlinCohesion#uses]) for the class rows, which reports what the metric
+    /// A measure of LCOM, TCC, LCC or LCOM-HS ([FileCohesion]) for the class rows, which reports what the metric
     /// gives, if anything. A companion object is part of its class: its row takes the value of the class.
-    private static @NotNull LanguageMeasure cohesionMeasure(@NotNull BiConsumer<AttributeUses, Measurement> metric) {
+    private static @NotNull LanguageMeasure cohesionMeasure(@NotNull BiConsumer<KotlinCohesion, Measurement> metric) {
         return (file, context, out) -> {
+            final FileCohesion cohesion = FileCohesion.of(file, context);
             for (final Map.Entry<KtClassOrObject, String> row : FileRows.of(file, context).classes().entrySet()) {
                 final KtClassOrObject owner = KotlinGraph.ownerOf(row.getKey());
                 if (!isMeasuredClass(owner)) {
                     continue;
                 }
-                metric.accept(KotlinCohesion.uses(owner), new Measurement() {
+                metric.accept(cohesion.ofClass(owner), new Measurement() {
                     @Override
                     public void value(double value) {
                         out.value(row.getValue(), row.getKey(), value);
@@ -1398,6 +1397,34 @@ final class KotlinComputations {
         /// Those of a method row of the file.
         @NotNull KotlinMethodUses ofMethod(@NotNull KtDeclaration method) {
             return methods.computeIfAbsent(method, KotlinMethodUses::of);
+        }
+    }
+
+    /// The cohesion of the classes of the file in progress ([KotlinCohesion]), found once per file and run for the four
+    /// metrics that read it and for the rows of a class and of its companion object. Only the file in progress is
+    /// kept, as [FileHalstead] does.
+    static final class FileCohesion {
+
+        static final RunInput<FileCohesion> INPUT = RunInput.of("KotlinFileCohesion", context -> new FileCohesion());
+
+        private final FileInProgress inProgress = new FileInProgress();
+        private final Map<KtClassOrObject, KotlinCohesion> classes = new HashMap<>();
+
+        private FileCohesion() {
+        }
+
+        /// The cohesion of the file, from the context of the run.
+        static @NotNull FileCohesion of(@NotNull PsiFile file, @NotNull RunContext context) {
+            final FileCohesion cohesion = context.get(INPUT);
+            if (cohesion.inProgress.enter(file)) {
+                cohesion.classes.clear();
+            }
+            return cohesion;
+        }
+
+        /// That of a class of the file.
+        @NotNull KotlinCohesion ofClass(@NotNull KtClassOrObject aClass) {
+            return classes.computeIfAbsent(aClass, KotlinCohesion::of);
         }
     }
 

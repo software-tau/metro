@@ -3,8 +3,6 @@ package stau.metro.ui.results;
 import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ModalityState;
-import com.intellij.openapi.application.NonBlockingReadAction;
-import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Disposer;
@@ -15,7 +13,6 @@ import com.intellij.ui.ScrollPaneFactory;
 import com.intellij.ui.SearchTextField;
 import com.intellij.ui.TableSpeedSearch;
 import com.intellij.util.Alarm;
-import com.intellij.util.concurrency.AppExecutorUtil;
 import com.intellij.util.concurrency.ThreadingAssertions;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -171,6 +168,7 @@ public final class MetricsDisplay {
                 }
                 footer.refresh();
             });
+            table.setRowsListener(footer::rowsChanged);
         }
     }
 
@@ -389,9 +387,14 @@ public final class MetricsDisplay {
         // model, which filters by it
         final Map<MetricLevel, String> nameFilters = new EnumMap<>(MetricLevel.class);
         for (MetricLevel level : MetricLevel.values()) {
-            sorts.put(level, MetricTableModel.Sort.of(specification.getSpecification(level)));
-            nameFilters.put(level, !newModels && tables.get(level).getModel() instanceof MetricTableModel model
-                    ? model.getNameFilter() : filterFields.get(level).getText().trim());
+            if (!newModels && tables.get(level).getModel() instanceof MetricTableModel model) {
+                // its own sort: the one saved may be that of another view of the profile
+                sorts.put(level, model.getSort());
+                nameFilters.put(level, model.getNameFilter());
+            } else {
+                sorts.put(level, MetricTableModel.Sort.of(specification.getSpecification(level)));
+                nameFilters.put(level, filterFields.get(level).getText().trim());
+            }
         }
         // A copy of the profile: its thresholds may be edited in the EDT meanwhile
         final ResultsComputation.Input input = new ResultsComputation.Input(currentRun, snapshotRun,
@@ -403,19 +406,13 @@ public final class MetricsDisplay {
         }
         final int update = ++requested;
         final ModalityState modality = ModalityState.defaultModalityState();
-        NonBlockingReadAction<ResultsComputation.Output> action =
-                ReadAction.nonBlocking(() -> ResultsComputation.compute(input)).expireWhen(project::isDisposed);
-        if (viewLifetime != null) {
-            // Closing the tab stops the update: nothing is shown in its components once they are released
-            action = action.expireWith(viewLifetime);
-        }
-        pending = action
-                .finishOnUiThread(modality, output -> {
+        // Closing the tab stops the update: nothing is shown in its components once they are released
+        pending = BackgroundWork.submit(project, viewLifetime, modality, () -> ResultsComputation.compute(input),
+                output -> {
                     if (update == requested) {
                         show(input, output);
                     }
-                })
-                .submit(AppExecutorUtil.getAppExecutorService());
+                });
         pending.onError(error -> ApplicationManager.getApplication().invokeLater(() -> {
             if (update == requested) {
                 failed(error);
@@ -517,13 +514,8 @@ public final class MetricsDisplay {
                                                        @NotNull Consumer<@NotNull Throwable> failed) {
         final ModalityState modality = ModalityState.defaultModalityState();
         final @Nullable Disposable lifetime = viewLifetime;
-        NonBlockingReadAction<Runnable> action = ReadAction.nonBlocking(work).expireWhen(project::isDisposed);
-        if (lifetime != null) {
-            action = action.expireWith(lifetime);
-        }
-        final CancellablePromise<Runnable> rows = action
-                .finishOnUiThread(modality, Runnable::run)
-                .submit(AppExecutorUtil.getAppExecutorService());
+        final CancellablePromise<Runnable> rows =
+                BackgroundWork.submit(project, lifetime, modality, work, Runnable::run);
         rows.onError(error -> {
             logFailure(error);
             // Once the view is closed even a bug only cancels them: a table there works nothing out in the EDT

@@ -28,7 +28,7 @@ public final class TotalCyclomaticComplexityCalculator extends RowCountAccumulat
                     return;
                 }
                 counts.addRows(method);
-                counts.add(method, CyclomaticComplexity.calculate(method));
+                counts.add(method, CyclomaticComplexity.ofMethod(method, context));
             }
         };
     }

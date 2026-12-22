@@ -1,13 +1,23 @@
 package stau.metro.ui.results;
 
 import com.intellij.ide.highlighter.JavaFileType;
+import com.intellij.openapi.Disposable;
+import com.intellij.openapi.actionSystem.AnAction;
+import com.intellij.openapi.actionSystem.DefaultActionGroup;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.DialogWrapper;
+import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.wm.ToolWindow;
 import com.intellij.openapi.wm.ToolWindowManager;
 import com.intellij.psi.PsiJavaFile;
 import com.intellij.psi.SmartPsiElementPointer;
+import com.intellij.testFramework.ExtensionTestUtil;
+import com.intellij.testFramework.TestActionEvent;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 import com.intellij.ui.content.Content;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
 import stau.metro.core.MetricDefinition;
 import stau.metro.metrics.filetypes.FileTypeMetrics;
@@ -17,11 +27,17 @@ import stau.metro.profile.MetricsProfile;
 import stau.metro.profile.MetricsProfileRepository;
 import stau.metro.run.MetricsResult;
 import stau.metro.run.MetricsRun;
+import stau.metro.run.TimeStamp;
 import stau.metro.settings.MetricDisplaySpecification;
 import stau.metro.settings.MetricTableSpecification;
 
 import javax.swing.*;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Function;
+import java.util.function.Predicate;
+
+import static stau.metro.testutil.Languages.english;
 
 public class ShowChartsActionTest extends BasePlatformTestCase {
 
@@ -172,5 +188,134 @@ public class ShowChartsActionTest extends BasePlatformTestCase {
         assertEquals(1, data.elements().size());
         assertEquals("JAVA", data.elements().get(0).name());
         assertEquals(JavaFileType.INSTANCE.getDescription(), data.elements().get(0).shownName());
+    }
+
+    /// A charts provider whose dialogs only remember what they were made for and whether they were shown
+    private final class RecordingCharts implements ChartsProvider {
+
+        final List<Metric> created = new ArrayList<>();
+        final List<Metric> shown = new ArrayList<>();
+
+        private DialogWrapper dialog(Metric metric) {
+            created.add(metric);
+            final DialogWrapper dialog = new DialogWrapper(getProject(), false) {
+                {
+                    init();
+                }
+
+                @Override
+                protected @Nullable JComponent createCenterPanel() {
+                    return new JPanel();
+                }
+
+                @Override
+                public void show() {
+                    shown.add(metric);
+                }
+            };
+            Disposer.register(getTestRootDisposable(), dialog.getDisposable());
+            return dialog;
+        }
+
+        @Override
+        public boolean hasCharts(@NotNull Metric metric, boolean hasSnapshot) {
+            return true;
+        }
+
+        @Override
+        public @NotNull DialogWrapper createDialog(@NotNull Project project, @NotNull ChartSource source,
+                                                   @NotNull Predicate<String> navigator,
+                                                   @NotNull Function<String, @Nullable SmartPsiElementPointer<?>>
+                                                           pointers) {
+            return dialog(source.initial());
+        }
+
+        @Override
+        public @NotNull JComponent createHistogram(@NotNull ChartData data, @NotNull Disposable parent) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public @NotNull DialogWrapper createEvolutionDialog(@NotNull Project project, @NotNull EvolutionData data) {
+            return dialog(data.metric());
+        }
+    }
+
+    private RecordingCharts recordCharts() {
+        final RecordingCharts charts = new RecordingCharts();
+        ExtensionTestUtil.maskExtensions(ChartsProvider.EP_NAME, List.of(charts), getTestRootDisposable());
+        return charts;
+    }
+
+    // The results of a run with its date, which Evolution... needs, with two metrics
+    private MetricsDisplay displayWithTwoMetrics() {
+        final MetricsRun run = new MetricsRun();
+        run.setTimestamp(new TimeStamp());
+        run.getResults(MetricLevel.METHOD).postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "A.a()", 1.0);
+        run.getResults(MetricLevel.METHOD).postValue(MethodMetrics.LINES_OF_CODE, "A.a()", 3.0);
+        final MetricsDisplay display = new MetricsDisplay(getProject());
+        display.setMetricsResults(new MetricDisplaySpecification(), run, selectedProfile());
+        ResultsUpdates.waitForShown();
+        return display;
+    }
+
+    // The menu of the column of a metric, selected as whoever shows the menu does
+    private DefaultActionGroup menuOf(JTable table, Metric metric) {
+        final MetricTableModel model = (MetricTableModel) table.getModel();
+        for (int column = 0; column < model.getColumnCount(); column++) {
+            if (model.getColumnId(column).equals(metric.getId())) {
+                final int viewColumn = table.convertColumnIndexToView(column);
+                table.setColumnSelectionInterval(viewColumn, viewColumn);
+                return ColumnMenu.create(getProject(), table, viewColumn);
+            }
+        }
+        throw new AssertionError("No column " + metric.getId());
+    }
+
+    private static void perform(DefaultActionGroup menu, String text) {
+        for (AnAction item : menu.getChildActionsOrStubs()) {
+            if (text.equals(item.getTemplatePresentation().getText())) {
+                item.actionPerformed(TestActionEvent.createTestEvent(item));
+                return;
+            }
+        }
+        throw new AssertionError("No item " + text);
+    }
+
+    // Another view of the same profile may hide a column while the menu is open
+    public void testTheChartsOfAMenuAreThoseOfItsColumnWhereverItIsNow() {
+        final RecordingCharts charts = recordCharts();
+        final ToolWindow toolWindow = resultsToolWindow();
+        final MetricsDisplay display = displayWithTwoMetrics();
+        toolWindow.getContentManager().addContent(toolWindow.getContentManager().getFactory()
+                .createContent(display.getComponent(), "", true));
+        final JTable table = display.getTable(MetricLevel.METHOD);
+        final MetricTableModel model = (MetricTableModel) table.getModel();
+        final Metric cc = MethodMetrics.CYCLOMATIC_COMPLEXITY;
+        final DefaultActionGroup menu = english(() -> menuOf(table, cc));
+
+        model.setColumnHidden(MethodMetrics.LINES_OF_CODE.getId(), true);
+        perform(menu, "Charts...");
+        perform(menu, "Evolution...");
+        assertEquals(List.of(cc, cc), charts.shown);
+
+        model.setColumnHidden(MethodMetrics.LINES_OF_CODE.getId(), false);
+        model.setColumnHidden(cc.getId(), true);
+        perform(menu, "Charts...");
+        perform(menu, "Evolution...");
+        assertEquals("nothing for a column that is gone", List.of(cc, cc), charts.created);
+    }
+
+    // As when the tab is closed while the runs of the history are read
+    public void testNoChartsOfATableWhoseResultsTabIsGone() {
+        final RecordingCharts charts = recordCharts();
+        resultsToolWindow();
+        final JTable table = displayWithTwoMetrics().getTable(MetricLevel.METHOD);
+        final DefaultActionGroup menu = english(() -> menuOf(table, MethodMetrics.CYCLOMATIC_COMPLEXITY));
+
+        perform(menu, "Evolution...");
+        perform(menu, "Charts...");
+
+        assertEquals(List.of(), charts.created);
     }
 }

@@ -34,7 +34,8 @@ import java.util.Set;
 /// Only the classes that the run counts are inheritors: named, non-compiled Java classes and interfaces, and the
 /// classes of the graph of a file that a language support handles ([#isSupportClass]), declared in a file the run
 /// traverses ([TraversedFiles#isTraversed]). The search itself covers the whole project, so a class of the scope has
-/// inheritors through ancestors outside the scope.
+/// inheritors through ancestors outside the scope. The anonymous and local ones are inheritors only for
+/// [#getInheritorsWithAnonymousAndLocal].
 ///
 /// The searches run lazily, when a query asks, inside the read action of the computation, in the thread of the run,
 /// and check the cancellation of the run's indicator. Not thread-safe. The answers are kept only while the run stays
@@ -50,8 +51,15 @@ public final class InheritorMap {
     private final AnalysisScope scope;
     private final GlobalSearchScope searchScope;
     private final Map<PsiClass, List<PsiClass>> inheritorsPerClass = new HashMap<>();
+    // with the anonymous and local ones, of the classes searched with them
+    private final Map<PsiClass, List<PsiClass>> allInheritorsPerClass = new HashMap<>();
+    // whether a class has a direct subclass, if it was searched for that alone
+    private final Map<PsiClass, Boolean> directSubclassPerClass = new HashMap<>();
     private final Map<VirtualFile, Boolean> traversedPerFile = new HashMap<>();
+    // whether some metric of the run asks for the anonymous and local inheritors
+    private boolean withAnonymousAndLocal = false;
     private int searches;
+    private int directSearches;
     private final FileInProgress currentFile = new FileInProgress();
 
     private InheritorMap(@NotNull RunContext context) {
@@ -68,35 +76,65 @@ public final class InheritorMap {
     /// @param aClass a valid class
     /// @return a list the map keeps: the caller must not modify it; never `null`
     public @NotNull List<PsiClass> getInheritors(@NotNull PsiClass aClass) {
+        enterFileOf(aClass);
+        if (!inheritorsPerClass.containsKey(aClass)) {
+            search(aClass);
+        }
+        return inheritorsPerClass.get(aClass);
+    }
+
+    /// The classes of [#getInheritors] and also the anonymous and local ones, with the same conditions otherwise (the
+    /// bodies of the constants of an enum are anonymous). Once a metric asks, every search of the run finds them, so
+    /// that the search of a class serves this question and [#getInheritors]; until then no search pays for them.
+    ///
+    /// @param aClass a valid class
+    /// @return a list the map keeps: the caller must not modify it; never `null`
+    public @NotNull List<PsiClass> getInheritorsWithAnonymousAndLocal(@NotNull PsiClass aClass) {
+        enterFileOf(aClass);
+        if (!allInheritorsPerClass.containsKey(aClass)) {
+            withAnonymousAndLocal = true;
+            search(aClass);
+        }
+        return allInheritorsPerClass.get(aClass);
+    }
+
+    // only the PSI of the file in progress is kept, and only while PSI does not change
+    private void enterFileOf(PsiClass aClass) {
         // the file of the declaration: the node of a Kotlin class has a fake file of its own
-        final PsiFile file = aClass.getNavigationElement().getContainingFile();
-        if (currentFile.enter(file)) {
-            // only the PSI of the file in progress is kept, and only while PSI does not change
+        if (currentFile.enter(aClass.getNavigationElement().getContainingFile())) {
             inheritorsPerClass.clear();
+            allInheritorsPerClass.clear();
+            directSubclassPerClass.clear();
         }
-        final List<PsiClass> cached = inheritorsPerClass.get(aClass);
-        if (cached != null) {
-            return cached;
-        }
+    }
+
+    private void search(PsiClass aClass) {
         ProgressManager.checkCanceled();
         searches++;
         final List<PsiClass> inheritors = new ArrayList<>();
-        ClassInheritorsSearch.search(aClass, searchScope, true, true, false).forEach(inheritor -> {
+        final List<PsiClass> allInheritors = new ArrayList<>();
+        ClassInheritorsSearch.search(aClass, searchScope, true, true, withAnonymousAndLocal).forEach(inheritor -> {
             ProgressManager.checkCanceled();
-            if (isCounted(inheritor)) {
-                inheritors.add(inheritor);
+            if (isMeasured(inheritor)) {
+                allInheritors.add(inheritor);
+                if (!ClassTraits.isAnonymousOrLocal(inheritor)) {
+                    inheritors.add(inheritor);
+                }
             }
             return true;
         });
         inheritorsPerClass.put(aClass, inheritors);
-        return inheritors;
+        if (withAnonymousAndLocal) {
+            allInheritorsPerClass.put(aClass, allInheritors);
+        }
     }
 
     /// Whether some class that [#getInheritors] returns extends or implements `aClass` directly: the same test as
     /// Number of children. Uses the inheritors already found, if any; otherwise it searches only the direct
     /// inheritors, over the same scope, and stops at the first one that counts, so a class with many subclasses is
-    /// not searched in full.
+    /// not searched in full. Remembered per class as the inheritors are.
     public boolean hasDirectSubclass(@NotNull PsiClass aClass) {
+        enterFileOf(aClass);
         final List<PsiClass> cached = inheritorsPerClass.get(aClass);
         if (cached != null) {
             for (PsiClass inheritor : cached) {
@@ -106,11 +144,18 @@ public final class InheritorMap {
             }
             return false;
         }
+        final Boolean known = directSubclassPerClass.get(aClass);
+        if (known != null) {
+            return known;
+        }
         ProgressManager.checkCanceled();
-        return !DirectClassInheritorsSearch.search(aClass, searchScope, true).forEach(inheritor -> {
+        directSearches++;
+        final boolean found = !DirectClassInheritorsSearch.search(aClass, searchScope, true).forEach(inheritor -> {
             ProgressManager.checkCanceled();
             return !(isCounted(inheritor) && inheritor.isInheritor(aClass, false));
         });
+        directSubclassPerClass.put(aClass, found);
+        return found;
     }
 
     /// The methods that override `method`, directly or not, as `OverridingMethodsSearch` finds them, but only those
@@ -140,6 +185,11 @@ public final class InheritorMap {
         return searches;
     }
 
+    /// The number of searches of direct subclasses that the map has done, for the tests.
+    public int directSearches() {
+        return directSearches;
+    }
+
     /// Whether the class is one that a language support measures: a class of the graph
     /// ([LanguageSupport#graphClasses]) of the file of its navigation element, if a support handles that file;
     /// `false` for a Java class and for a class without a file.
@@ -153,10 +203,13 @@ public final class InheritorMap {
     }
 
     private boolean isCounted(@Nullable PsiClass aClass) {
-        if (aClass == null || ClassTraits.isAnonymousOrLocal(aClass) || aClass instanceof PsiCompiledElement) {
-            return false;
-        }
-        return (aClass.getLanguage().isKindOf(JavaLanguage.INSTANCE) || isSupportClass(aClass)) && isTraversed(aClass);
+        return aClass != null && !ClassTraits.isAnonymousOrLocal(aClass) && isMeasured(aClass);
+    }
+
+    private boolean isMeasured(@NotNull PsiClass aClass) {
+        return !(aClass instanceof PsiCompiledElement)
+                && (aClass.getLanguage().isKindOf(JavaLanguage.INSTANCE) || isSupportClass(aClass))
+                && isTraversed(aClass);
     }
 
     private boolean isTraversed(@NotNull PsiClass aClass) {

@@ -1233,4 +1233,92 @@ public class MethodMetricValuesTest extends MetricTestCase {
                 "class A { Object m() { return new Object() { int f; { f = 1; } }; } }");
         assertEquals(2.0, calculate(MethodMetrics.NESTING_DEPTH, files).get("A.m"));
     }
+
+    public void testALabelledBreakOutOfASwitchIsABranchStatement() {
+        final List<PsiFile> files = addClasses(
+                """
+                class A {
+                    void labelled(int k, boolean a) { sw: switch (k) { case 1: while (a) { break sw; } } }
+                    void unlabelled(int k) { switch (k) { case 1: break; default: break; } }
+                    void outOfTheLoop(int k, boolean a) { out: while (a) { switch (k) { case 1: break out; } } }
+                }
+                """);
+        assertEquals(Map.of("A.labelled", 1.0, "A.unlabelled", 0.0, "A.outOfTheLoop", 1.0),
+                calculate(MethodMetrics.NUM_BRANCH_STATEMENTS, files));
+        // the quality criteria profiles add up the same count
+        final Map<String, Double> withLabel = calculate(MethodMetrics.QCP_RELIABILITY, addClasses(
+                "class B { void m(int k, boolean a) { sw: switch (k) { case 1: while (a) { break sw; } } } }"));
+        final Map<String, Double> withContinue = calculate(MethodMetrics.QCP_RELIABILITY, addClasses(
+                "class C { void m(int k, boolean a) { sw: switch (k) { case 1: while (a) { continue; } } } }"));
+        assertEquals(withContinue.get("C.m"), withLabel.get("B.m"));
+        // leaving a switch, with a label or without, keeps the control flow structured
+        assertEquals(1.0, calculate(MethodMetrics.ESSENTIAL_CYCLOMATIC_COMPLEXITY, files).get("A.labelled"));
+    }
+
+    public void testANullInTheMiddleOfAChainOfComparisonsIsOneNullCheck() {
+        final Map<String, Double> values = calculate(MethodMetrics.NUM_NULL_CHECKS,
+                """
+                class A {
+                    boolean middle(Object a, boolean b) { return a == null == b; }
+                    boolean first(Object a, boolean b) { return null != a == b; }
+                    boolean both(Object a, Object b) { return a == null == (b == null); }
+                    boolean last(Object a, Object b) { return a == b == null; }
+                }
+                """);
+        assertEquals(Map.of("A.middle", 1.0, "A.first", 1.0, "A.both", 2.0, "A.last", 1.0), values);
+    }
+
+    public void testAConstantCastIsOneOperandAndOneExpression() {
+        final List<PsiFile> files = addClasses(
+                """
+                class A {
+                    byte constant() { return (byte) 1; }
+                    byte variable(int i) { return (byte) i; }
+                    Object notConstant() { return (Object) "a"; }
+                }
+                """);
+        final Map<String, Double> length = calculate(MethodMetrics.HALSTEAD_LENGTH, files);
+        // operators: byte, return   operand: (byte) 1
+        assertEquals(3.0, length.get("A.constant"));
+        // operators: byte, int, return, byte   operand: i
+        assertEquals(5.0, length.get("A.variable"));
+        // operator: return   operand: "a"
+        assertEquals(2.0, length.get("A.notConstant"));
+        // JLS 15.29: a cast to a type other than a primitive one or String is no constant, so its operand counts too
+        assertEquals(Map.of("A.constant", 1.0, "A.variable", 2.0, "A.notConstant", 2.0),
+                calculate(MethodMetrics.NUM_EXPRESSIONS, files));
+    }
+
+    // One call or jump at the end of a long chain is in the branch of every if of the chain, and none is without it
+    public void testEssentialAndDesignComplexityOfALongElseIfChain() {
+        final int branches = 200;
+        final StringBuilder chain = new StringBuilder("if (k == 0) { x = 0; }");
+        for (int i = 1; i < branches; i++) {
+            chain.append(" else if (k == ").append(i).append(") { x = ").append(i).append("; }");
+        }
+        final List<PsiFile> files = addClasses("class A { int x; void f() {} void plain(int k) { " + chain
+                + " } void calls(int k) { " + chain + " else { f(); } } void jumps(int k) { " + chain
+                + " else { return; } } }");
+        final Map<String, Double> design = calculate(MethodMetrics.DESIGN_COMPLEXITY, files);
+        assertEquals(1.0, design.get("A.plain"));
+        assertEquals(1.0 + branches, design.get("A.calls"));
+        assertEquals(1.0, design.get("A.jumps"));
+        final Map<String, Double> essential = calculate(MethodMetrics.ESSENTIAL_CYCLOMATIC_COMPLEXITY, files);
+        assertEquals(1.0, essential.get("A.plain"));
+        assertEquals(1.0, essential.get("A.calls"));
+        assertEquals(1.0 + branches, essential.get("A.jumps"));
+    }
+
+    public void testTheJumpsOfLambdasAndClassesDoNotKeepTheDecisionsAroundThem() {
+        final Map<String, Double> essential = calculate(MethodMetrics.ESSENTIAL_CYCLOMATIC_COMPLEXITY,
+                """
+                class A {
+                    void lambda(boolean a) { if (a) { Runnable r = () -> { return; }; } }
+                    void anonymous(boolean a) { if (a) { new Object() { void f() { return; } }; } }
+                    void insideTheLambda(boolean a) { if (a) { Runnable r = () -> { if (a) { return; } }; } }
+                    void both(boolean a) { if (a) { Runnable r = () -> { return; }; return; } }
+                }
+                """);
+        assertEquals(Map.of("A.lambda", 1.0, "A.anonymous", 1.0, "A.insideTheLambda", 2.0, "A.both", 2.0), essential);
+    }
 }

@@ -65,7 +65,8 @@ final class HotSpotTable extends NavigatableTable {
     private Supplier<@Nullable String> markdownHeading = () -> null;
     // The last press was on an arrow and the button is still down
     private boolean arrowPressed = false;
-    // The position among the hot spots of the one Next Hot Spot or Previous Hot Spot selected last; -1 for none
+    // The position among the hot spots of the row selected last, by the user or by Next Hot Spot and Previous Hot Spot,
+    // kept once it leaves the rows; -1 for none
     private int lastHotSpot = -1;
 
     /** The position of a hot spot among those Next Hot Spot and Previous Hot Spot go through, counted from 0 */
@@ -86,6 +87,12 @@ final class HotSpotTable extends NavigatableTable {
         this.acceptances = acceptances;
         setShowGrid(false);
         setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        getSelectionModel().addListSelectionListener(event -> {
+            final int row = getSelectedRow();
+            if (row >= 0 && row < getRowCount() && getModel() instanceof HotSpotTableModel model) {
+                lastHotSpot = model.orderOf(row);
+            }
+        });
         TableSpeedSearch.installOn(this);
         addMouseListener(new PopupHandler() {
             @Override
@@ -181,6 +188,10 @@ final class HotSpotTable extends NavigatableTable {
     private void replaceRows(@NotNull List<HotSpotGroup> groups, boolean snapshot) {
         if (getModel() instanceof HotSpotTableModel model && model.hasSnapshot() == snapshot) {
             model.setGroups(groups);
+            // in the language of the plugin, which may have changed; a new model brings new columns
+            getColumnModel().getColumns().asIterator().forEachRemaining(
+                    column -> column.setHeaderValue(model.getColumnName(column.getModelIndex())));
+            getTableHeader().repaint();
             return;
         }
         final HotSpotTableModel previous = getModel() instanceof HotSpotTableModel model ? model : null;
@@ -322,14 +333,18 @@ final class HotSpotTable extends NavigatableTable {
         lastHotSpot = -1;
     }
 
+    // For tests: what Show in Table of the menu of a row does
     boolean showInTable(int viewRow) {
         return showInTable.test(model().levelAt(viewRow), model().elementAt(viewRow));
     }
 
+    // The items act on the element of the row, wherever it is when they run: the rows may change while the menu is open
     @NotNull DefaultActionGroup menu(int viewRow, @NotNull Point point) {
+        final MetricLevel level = model().levelAt(viewRow);
+        final String element = model().elementAt(viewRow);
         final DefaultActionGroup menu = new DefaultActionGroup();
         menu.add(DumbAwareAction.create(MetroBundle.message("summary.show.in.table"), event -> {
-            if (!showInTable(viewRow)) {
+            if (!showInTable.test(level, element)) {
                 warnNotInTable(point);
             }
         }));
@@ -344,12 +359,11 @@ final class HotSpotTable extends NavigatableTable {
                     hotSpot.crossings().stream().map(Crossing::metric).toList()));
         }
         if (model().isNested()) {
-            final HotSpotTableModel model = model();
             menu.addSeparator();
             menu.add(DumbAwareAction.create(MetroBundle.message("expand.all"),
-                    event -> changeRows(model::expandAll)));
+                    event -> changeRows(() -> model().expandAll())));
             menu.add(DumbAwareAction.create(MetroBundle.message("collapse.all"),
-                    event -> changeRows(model::collapseAll)));
+                    event -> changeRows(() -> model().collapseAll())));
         }
         return menu;
     }

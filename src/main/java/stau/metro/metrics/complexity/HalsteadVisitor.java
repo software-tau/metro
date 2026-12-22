@@ -30,10 +30,21 @@ import java.util.Set;
 /// instance is for one traversal.
 public class HalsteadVisitor extends JavaWalkingVisitor {
 
+    private final ConstantExpressions constants;
     private final Set<String> operators = new HashSet<>();
     private final Set<String> operands = new HashSet<>();
     private int operatorCount = 0;
     private int operandCount = 0;
+
+    /// A visitor that works out the constants of the code on its own.
+    public HalsteadVisitor() {
+        this(new ConstantExpressions());
+    }
+
+    /// A visitor that shares the answers about constants with others of the same file.
+    public HalsteadVisitor(@NotNull ConstantExpressions constants) {
+        this.constants = constants;
+    }
 
     private void addOperator(final String operator) {
         operatorCount++;
@@ -47,7 +58,7 @@ public class HalsteadVisitor extends JavaWalkingVisitor {
 
     // A constant expression counts as one operand and its parts count for nothing
     private boolean addIfConstant(final PsiExpression expression) {
-        if (!ConstantExpressions.isEvaluatedAtCompileTime(expression)) {
+        if (!constants.isConstant(expression)) {
             return false;
         }
         addOperand(CodeText.withoutLayout(expression));
@@ -125,6 +136,14 @@ public class HalsteadVisitor extends JavaWalkingVisitor {
         }
         addOperator(expression.getOperationSign().getText());
         super.visitUnaryExpression(expression);
+    }
+
+    @Override
+    public void visitTypeCastExpression(@NotNull PsiTypeCastExpression expression) {
+        if (addIfConstant(expression)) {
+            return;
+        }
+        super.visitTypeCastExpression(expression);
     }
 
     @Override

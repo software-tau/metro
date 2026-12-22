@@ -19,7 +19,7 @@ class WeightedMethodComplexityCalculator implements ClassMeasure {
         int complexity = 0;
         for (PsiMethod method : ClassMembers.declaredMethods(aClass)) {
             if (!method.hasModifierProperty(PsiModifier.ABSTRACT)) {
-                complexity += CyclomaticComplexity.calculateBranches(method);
+                complexity += CyclomaticComplexity.branchesOfMethod(method, context);
             }
         }
         out.value(complexity);

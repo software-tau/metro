@@ -43,11 +43,14 @@ final class EcdfSpec {
         final List<Object> x = list();
         final List<Object> y = list();
         final List<Object> tip = list();
-        boolean integral = !percent;
+        final boolean integral = Binning.isIntegral(data);
         boolean first = true;
         for (Ecdf.Point point : ecdf.points()) {
+            final double value = valueScale.value(point.value());
+            // a whole value comes back from its position with floating point noise
             final String pointTip = MetroBundle.message("charts.cumulative.tip",
-                    NumberTexts.format(point.percent() / 100, true), NumberTexts.format(valueScale.value(point.value()), percent));
+                    NumberTexts.format(point.percent() / 100, true),
+                    ChartTexts.value(data.metric(), integral ? Math.rint(value) : value));
             if (first) {
                 // A single starting point at 0% so the step rises from 0 instead of a zero-length path.
                 x.add(point.value());
@@ -58,7 +61,6 @@ final class EcdfSpec {
             x.add(point.value());
             y.add(point.percent());
             tip.add(pointTip);
-            integral &= Binning.isWhole(point.value());
         }
         // The axis follows the data: a limit far from it is shown at the edge, not by stretching the axis
         final double min = ecdf.quantile(0);

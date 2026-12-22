@@ -1,6 +1,7 @@
 package stau.metro.ui.results;
 
 import com.intellij.openapi.actionSystem.AnAction;
+import com.intellij.openapi.actionSystem.DefaultActionGroup;
 import com.intellij.pom.Navigatable;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.TestActionEvent;
@@ -867,6 +868,76 @@ public class SummaryPanelTest extends BasePlatformTestCase {
 
             assertEquals(List.of("A.small()"), shown);
         });
+    }
+
+    // The rows may change while the menu is open, as when a calculation of the same results ends
+    public void testShowInTableFromTheMenuShowsTheHotSpotItWasOpenedOn() {
+        english(() -> {
+            final SummaryPanel panel = panel();
+            panel.show(report(false));
+            final AnAction showInTable = panel.hotSpotTable().menu(1, new Point(0, 0)).getChildActionsOrStubs()[0];
+
+            panel.show(new HotSpotReport(List.of(hotSpot("A.worse()", 40, Change.NONE),
+                    hotSpot("A.big()", 30, Change.NONE), hotSpot("A.small()", 12, Change.NONE)), 850, true, false, 0));
+            showInTable.actionPerformed(TestActionEvent.createTestEvent(showInTable));
+            panel.show(new HotSpotReport(List.of(hotSpot("A.big()", 30, Change.NONE)), 850, true, false, 0));
+            showInTable.actionPerformed(TestActionEvent.createTestEvent(showInTable));
+
+            assertEquals(List.of("A.small()", "A.small()"), shown);
+        });
+    }
+
+    // A comparison that starts or ends while the menu is open gives the table another model
+    public void testExpandAllFromTheMenuExpandsTheRowsShownNow() {
+        english(() -> {
+            final SummaryPanel panel = panel();
+            panel.show(nestedReport(false), HotSpotFixture.TYPES);
+            final DefaultActionGroup menu = panel.hotSpotTable().menu(0, new Point(0, 0));
+            final int collapsed = panel.hotSpotTable().getRowCount();
+
+            panel.show(nestedReport(true), HotSpotFixture.TYPES);
+            perform(menu, "Expand All");
+            assertEquals(collapsed + 4, panel.hotSpotTable().getRowCount());
+            perform(menu, "Collapse All");
+            assertEquals(collapsed, panel.hotSpotTable().getRowCount());
+        });
+    }
+
+    private static void perform(DefaultActionGroup menu, String text) {
+        for (AnAction item : menu.getChildActionsOrStubs()) {
+            if (text.equals(item.getTemplatePresentation().getText())) {
+                item.actionPerformed(TestActionEvent.createTestEvent(item));
+                return;
+            }
+        }
+        throw new AssertionError("No item " + text);
+    }
+
+    public void testTheTextsFollowTheLanguageOfThePlugin() {
+        final SummaryPanel panel = panel();
+        english(() -> panel.show(nestedReport(false), HotSpotFixture.TYPES));
+        assertEquals("All", panel.levelLink(null).getText());
+        assertEquals("Element", headers(panel).get(HotSpotTableModel.ELEMENT_COLUMN));
+
+        StauLocale.withOverride(StauLocale.SPANISH, () -> {
+            panel.show(nestedReport(false), HotSpotFixture.TYPES);
+            assertEquals("Todos", panel.levelLink(null).getText());
+            final HotSpotTable table = panel.hotSpotTable();
+            final List<Object> names = new ArrayList<>();
+            for (int column = 0; column < table.getColumnCount(); column++) {
+                names.add(table.getModel().getColumnName(table.convertColumnIndexToModel(column)));
+            }
+            assertEquals(names, headers(panel));
+            assertEquals("Elemento", headers(panel).get(HotSpotTableModel.ELEMENT_COLUMN));
+            return null;
+        });
+    }
+
+    private static List<Object> headers(SummaryPanel panel) {
+        final List<Object> headers = new ArrayList<>();
+        panel.hotSpotTable().getColumnModel().getColumns().asIterator()
+                .forEachRemaining(column -> headers.add(column.getHeaderValue()));
+        return headers;
     }
 
     // Tab in a JTable moves to the next cell; in the Summary it moves to the next component

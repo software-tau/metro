@@ -96,12 +96,12 @@ final class MapTexts {
         final List<MapItem> items = root.allItems();
         final String count = NumberTexts.formatCount(items.size());
         if (!data.hasThresholds()) {
-            return MetroBundle.message("charts.map.accessible.plain", count);
+            return MetroBundle.message("charts.map.accessible.plain", count, items.size());
         }
         final long errors = items.stream().filter(item -> item.fill() == MapFill.ERROR).count();
         final long warnings = items.stream().filter(item -> item.fill() == MapFill.WARNING).count();
         return MetroBundle.message("charts.map.accessible.zones", count, NumberTexts.formatCount(errors),
-                NumberTexts.formatCount(warnings));
+                NumberTexts.formatCount(warnings), items.size());
     }
 
     /// @return what a screen reader says when the keyboard is on a rectangle: an element as its tooltip does, a group
@@ -112,7 +112,8 @@ final class MapTexts {
         }
         final MapGroup group = (MapGroup) node;
         return MetroBundle.message("charts.map.accessible.group", groupTitle(group),
-                NumberTexts.formatCount(group.allItems().size()), NumberTexts.formatCount(group.lines()));
+                NumberTexts.formatCount(group.allItems().size()), NumberTexts.formatCount(group.lines()),
+                group.allItems().size(), group.lines());
     }
 
     /// @return where the map is zoomed in: the whole map, then each group down to the one shown

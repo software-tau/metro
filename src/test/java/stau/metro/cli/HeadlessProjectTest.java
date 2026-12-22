@@ -5,6 +5,7 @@ import com.intellij.openapi.progress.EmptyProgressIndicator;
 import com.intellij.openapi.progress.ProcessCanceledException;
 import com.intellij.openapi.progress.ProgressIndicator;
 import com.intellij.openapi.progress.ProgressManager;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.openapi.vfs.LocalFileSystem;
 import com.intellij.openapi.vfs.VirtualFile;
@@ -16,14 +17,17 @@ import com.intellij.util.TimeoutUtil;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.PrintStream;
+import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
 /// The parts of [HeadlessProject] that can be checked without opening a project: the limit of the time it waits for
@@ -167,6 +171,40 @@ public class HeadlessProjectTest extends BasePlatformTestCase {
 
         assertInstanceOf(failure, ProcessCanceledException.class);
         assertEquals("", log.toString(StandardCharsets.UTF_8));
+    }
+
+    // This thread is the EDT, which does not respond while it waits: the command goes on at the limit
+    public void testAProjectThatDoesNotCloseInTimeIsGivenUp() throws Exception {
+        final Project project = project(() -> true);
+        final Future<?> closing = ApplicationManager.getApplication().executeOnPooledThread(
+                () -> HeadlessProject.close(project, Duration.ofMillis(200)));
+
+        closing.get(TIMEOUT_MS, TimeUnit.MILLISECONDS);
+    }
+
+    // The exit code of the command is the one of the run, whatever a listener of the platform or of a plugin throws
+    public void testAFailureToCloseTheProjectIsOnlyLogged() {
+        final AtomicBoolean asked = new AtomicBoolean();
+        final Project project = project(() -> {
+            asked.set(true);
+            throw new IllegalStateException("a listener failed");
+        });
+
+        assertNull(inBackground(new EmptyProgressIndicator(), () -> {
+            HeadlessProject.close(project);
+            return null;
+        }));
+        assertTrue(asked.get());
+    }
+
+    // A project that is only asked its name and whether it is closed already
+    private static Project project(BooleanSupplier disposed) {
+        return (Project) Proxy.newProxyInstance(HeadlessProjectTest.class.getClassLoader(),
+                new Class<?>[]{Project.class}, (proxy, method, args) -> switch (method.getName()) {
+                    case "isDisposed" -> disposed.getAsBoolean();
+                    case "getName", "toString" -> "a test project";
+                    default -> throw new UnsupportedOperationException(method.getName());
+                });
     }
 
     public void testTheReasonOfAFailedImport() {

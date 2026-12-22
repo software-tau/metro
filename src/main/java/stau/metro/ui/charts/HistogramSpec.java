@@ -112,7 +112,7 @@ final class HistogramSpec {
                 limit -> ChartTexts.limit(limit, percent), xMin, xMax, labelTop, labelStep, Double.NaN));
         return plot(layers, list(
                 scale("x", valueScale.axisTitle(data.metric()),
-                        valueScale.ticks(xMin, xMax, X_TICKS, bins.integral(), percent)),
+                        valueScale.ticks(xMin, xMax, X_TICKS, Binning.isIntegral(data), percent)),
                 countScale(ChartTexts.elements(data.metric().getLevel()), height),
                 fill(presentZones(data), compact)));
     }

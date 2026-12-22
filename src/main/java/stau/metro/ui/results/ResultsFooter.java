@@ -106,6 +106,19 @@ final class ResultsFooter extends JBTable {
         pane.setVisible(getRowCount() > 0);
     }
 
+    /**
+     * After the rows of the table changed and its columns did not: whether it shows, as a filter that leaves no rows
+     * leaves no summary rows either. The model tells nothing, which would clear the selected column, shared with the
+     * table.
+     */
+    void rowsChanged() {
+        final boolean shown = getRowCount() > 0;
+        if (pane.isVisible() != shown) {
+            resizeAndRepaint();
+            pane.setVisible(shown);
+        }
+    }
+
     // The viewport asks for the height of the two rows, not for that of a JBTable
     @Override
     public Dimension getPreferredScrollableViewportSize() {

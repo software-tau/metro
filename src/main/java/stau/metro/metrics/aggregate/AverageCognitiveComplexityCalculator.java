@@ -28,8 +28,7 @@ public final class AverageCognitiveComplexityCalculator extends RowRatioAccumula
                     return;
                 }
                 ratios.addRows(method);
-                // the body, not the method, as the metric of the method does
-                ratios.addNumerator(method, CognitiveComplexity.calculate(method.getBody()));
+                ratios.addNumerator(method, CognitiveComplexity.ofMethod(method, context));
                 ratios.addDenominator(method, 1);
             }
         };

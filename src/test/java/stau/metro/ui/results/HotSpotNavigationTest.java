@@ -11,6 +11,7 @@ import com.intellij.pom.Navigatable;
 import com.intellij.testFramework.TestActionEvent;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 import stau.metro.core.MetricLevel;
+import stau.metro.hotspots.HotSpot;
 import stau.metro.hotspots.HotSpotReport;
 import stau.metro.testutil.HotSpotFixture;
 
@@ -111,6 +112,24 @@ public class HotSpotNavigationTest extends BasePlatformTestCase {
         assertEquals("p.Util.parse()", selected(panel));
         table.setRowSelectionInterval(0, 0);
         go(panel, false, 1);
+        assertEquals("p.KKt.top()", selected(panel));
+    }
+
+    // As when the hot spot clicked is accepted, or fixed and calculated again: the next one is the one in its place
+    public void testTheyGoOnFromAHotSpotSelectedWithAClickThatLeftTheRows() {
+        final SummaryPanel panel = nestedPanel();
+        panel.levelLink(MetricLevel.METHOD).doClick();   // parse(), sign(), verify(), top() and format()
+        go(panel, true, 1);
+        assertEquals("p.Util.parse()", selected(panel));
+
+        panel.hotSpotTable().setRowSelectionInterval(2, 2);
+        assertEquals("p.Big.verify()", selected(panel));
+        final List<HotSpot> left = HotSpotFixture.nested().stream()
+                .filter(hotSpot -> !hotSpot.element().equals("p.Big.verify()")).toList();
+        panel.show(new HotSpotReport(left, 850, true, false, 0), HotSpotFixture.TYPES);
+        assertEquals(-1, panel.hotSpotTable().getSelectedRow());
+
+        go(panel, true, 1);
         assertEquals("p.KKt.top()", selected(panel));
     }
 

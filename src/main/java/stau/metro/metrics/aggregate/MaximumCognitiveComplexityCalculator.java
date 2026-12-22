@@ -28,8 +28,7 @@ public final class MaximumCognitiveComplexityCalculator extends RowMaximumAccumu
                     return;
                 }
                 maxima.addRows(method);
-                // the body, not the method, as the metric of the method does
-                maxima.offer(method, CognitiveComplexity.calculate(method.getBody()));
+                maxima.offer(method, CognitiveComplexity.ofMethod(method, context));
             }
         };
     }

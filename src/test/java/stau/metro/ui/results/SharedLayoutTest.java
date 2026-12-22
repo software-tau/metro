@@ -213,4 +213,49 @@ public class SharedLayoutTest extends MetricsDisplayTestCase {
 
         assertTrue(shownColumns(closed).contains(CC));
     }
+
+    private static String sortOf(MetricsDisplay display) {
+        final MetricTableModel model = model(display);
+        return model.getSortColumn() == MetricTableModel.NO_SORT_COLUMN ? "worst first"
+                : model.getColumnId(model.getSortColumn()) + (model.isAscending() ? " ascending" : " descending");
+    }
+
+    // The sort of the table and the one saved, which the view sorted last changed for the next results
+    public void testAnUpdateKeepsTheSortOfEachView() {
+        model(first).changeSort(viewColumnOf(first, LOC), false);
+        model(second).changeSort(viewColumnOf(second, CC), true);
+
+        first.updateMetricsResults(methodsAndClasses());
+        second.updateMetricsResults(methodsAndClasses());
+        ResultsUpdates.waitForShown();
+        assertEquals(LOC + " descending", sortOf(first));
+        assertEquals(List.of("A.b()", "A.a()"), model(first).rowsNow());
+        assertEquals(CC + " ascending", sortOf(second));
+
+        // nor a change of the columns, here or in the other view
+        final String loc = LOC + " descending";
+        model(first).setColumnHidden(CC, true);
+        assertEquals(loc, sortOf(first));
+        assertEquals("worst first", sortOf(second));
+        model(second).setColumnHidden(CC, false);
+        assertEquals(loc, sortOf(first));
+
+        first.baselineChanged();
+        ResultsUpdates.waitForShown();
+        assertEquals(loc, sortOf(first));
+
+        // new results come in the sort saved last
+        show(first, specification);
+        assertEquals(CC + " ascending", sortOf(first));
+    }
+
+    public void testAnUpdateKeepsTheDefaultOrderOfAViewWhenAnotherIsSorted() {
+        model(first).sortWorstFirst();
+        model(second).changeSort(viewColumnOf(second, LOC), true);
+
+        first.updateMetricsResults(methodsAndClasses());
+        ResultsUpdates.waitForShown();
+
+        assertEquals("worst first", sortOf(first));
+    }
 }

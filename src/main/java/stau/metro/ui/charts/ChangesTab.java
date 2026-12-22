@@ -7,6 +7,7 @@ import com.intellij.ui.components.JBLabel;
 import com.intellij.util.ui.JBUI;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import stau.metro.core.Metric;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.i18n.NumberTexts;
 import stau.metro.thresholds.Severity;
@@ -88,13 +89,13 @@ final class ChangesTab implements ChartTab {
                         NumberTexts.formatCount(added.error()), NumberTexts.formatCount(added.warning())));
             }
         } else if (summary.statsBefore() != null && summary.statsAfter() != null) {
-            final boolean percent = data.isRatio();
+            final Metric metric = data.metric();
             final ChangeSummary.Stats before = summary.statsBefore();
             final ChangeSummary.Stats after = summary.statsAfter();
             lines.add(MetroBundle.message("charts.changes.stats",
-                    NumberTexts.format(before.mean(), percent), NumberTexts.format(after.mean(), percent),
-                    NumberTexts.format(before.median(), percent), NumberTexts.format(after.median(), percent),
-                    NumberTexts.format(before.max(), percent), NumberTexts.format(after.max(), percent)));
+                    ChartTexts.value(metric, before.mean()), ChartTexts.value(metric, after.mean()),
+                    ChartTexts.value(metric, before.median()), ChartTexts.value(metric, after.median()),
+                    ChartTexts.value(metric, before.max()), ChartTexts.value(metric, after.max())));
         }
         return lines;
     }
@@ -110,7 +111,7 @@ final class ChangesTab implements ChartTab {
                     ? "charts.changes.none.changed" : "charts.changes.none.worse")), BorderLayout.CENTER);
             return panel;
         }
-        final boolean percent = data.isRatio();
+        final Metric metric = data.metric();
         final List<RankingRow> rows = new ArrayList<>(summary.ranking().size());
         final Map<String, String> shown = data.shownNames();
         for (ChangeSummary.Row row : summary.ranking()) {
@@ -118,8 +119,9 @@ final class ChangesTab implements ChartTab {
                     && row.zoneBefore() != Severity.NONE && row.zoneAfter() != Severity.NONE;
             rows.add(new RankingRow(row.name(), shown.getOrDefault(row.name(), row.name()), row.delta(),
                     row.zoneAfter(), List.of(
-                    NumberTexts.format(row.before(), percent), NumberTexts.format(row.after(), percent),
-                    NumberTexts.formatDelta(row.delta(), percent),
+                    ChartTexts.value(metric, row.before()), ChartTexts.value(metric, row.after()),
+                    ChartTexts.isSaturated(metric, row.before()) || ChartTexts.isSaturated(metric, row.after())
+                            ? "" : NumberTexts.formatDelta(row.delta(), data.isRatio()),
                     zoneChanged ? ChartTexts.zoneChange(row.zoneBefore(), row.zoneAfter()) : "")));
         }
         final RankingTable table = new RankingTable(ChartTexts.elements(data.metric().getLevel()),

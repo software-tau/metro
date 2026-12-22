@@ -88,6 +88,29 @@ public class KotlinScriptsTest extends MetricTestCase {
         assertEquals(Map.of(), values(MethodMetrics.LINES_OF_CODE, statements));
     }
 
+    // `val (a, b) = ...` is code of the class of the script, as `val a = ...` is
+    public void testADestructuringDeclarationIsCodeOfTheScript() {
+        final PsiFile script = myFixture.addFileToProject("scripts/q/duo.kts", """
+                package q
+
+                val (a, b) = twice(object : Runnable {
+                    override fun run() {}
+                })
+                """);
+        assertEquals(Map.of("q.Duo", 3.0), values(ClassMetrics.LINES_OF_CODE, script));
+        assertEquals(Map.of("q.Duo$1.run()", 1.0), values(MethodMetrics.LINES_OF_CODE, script));
+        final PsiFile mixed = myFixture.addFileToProject("scripts/q/mixed.kts", """
+                package q
+
+                data class Two(val x: Int, val y: Int)
+                println("a")
+                val (a, b) = Two(1, 2)
+                """);
+        assertEquals(2.0, values(ClassMetrics.LINES_OF_CODE, mixed).get("q.Mixed"));
+        // the constructor of Two; println does not resolve without the standard library
+        assertEquals(1.0, values(ClassMetrics.RESPONSE_FOR_CLASS, mixed).get("q.Mixed"));
+    }
+
     // Java sees no class for a script: the metrics computed on those classes leave it out, without failing
     public void testTheMetricsOfTheJavaViewHaveNoValueForAScript() {
         assertEquals(Map.of(), values(ClassMetrics.COUPLING_BETWEEN_OBJECTS, tool));

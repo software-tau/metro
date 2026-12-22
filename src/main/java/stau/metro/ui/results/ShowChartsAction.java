@@ -23,18 +23,22 @@ import javax.swing.*;
 import java.util.function.Function;
 
 /**
- * Opens the charts of the selected column, through the {@link ChartsProvider} of the IDE.
+ * Opens the charts of a column, through the {@link ChartsProvider} of the IDE. Nothing once the table no longer has the
+ * column or its results tab is closed.
  */
 class ShowChartsAction extends DumbAwareAction {
 
     private final Project project;
     private final JTable table;
+    private final String columnId;
     private final ChartsProvider charts;
 
-    ShowChartsAction(@NotNull Project project, @NotNull JTable table, @NotNull ChartsProvider charts) {
+    ShowChartsAction(@NotNull Project project, @NotNull JTable table, @NotNull String columnId,
+                     @NotNull ChartsProvider charts) {
         super(MetroBundle.message("charts.action"));
         this.project = project;
         this.table = table;
+        this.columnId = columnId;
         this.charts = charts;
     }
 
@@ -51,7 +55,10 @@ class ShowChartsAction extends DumbAwareAction {
     @Override
     public void actionPerformed(@NotNull AnActionEvent e) {
         final MetricTableModel model = (MetricTableModel) table.getModel();
-        final int modelColumn = table.convertColumnIndexToModel(table.getSelectedColumn());
+        final int modelColumn = model.columnOf(columnId);
+        if (modelColumn < 0 || !hasResultsTab(project, table)) {
+            return;
+        }
         final ChartSource source = new TableChartSource(model, modelColumn, charts::hasCharts);
         final DialogWrapper dialog = charts.createDialog(project, source, element -> navigate(project, table, element),
                 pointersOf(model));
@@ -82,6 +89,15 @@ class ShowChartsAction extends DumbAwareAction {
         toolWindow.activate(null);
         toolWindow.getContentManager().setSelectedContent(content, true);
         return ResultsTableNavigator.selectAndReveal(table, element);
+    }
+
+    /**
+     * @return whether the results tab of the table is open: without it a dialog of the table would find its elements
+     * nowhere, and nothing would close it
+     */
+    static boolean hasResultsTab(@NotNull Project project, @NotNull JTable table) {
+        final ToolWindow toolWindow = resultsToolWindow(project);
+        return toolWindow != null && resultsTabOf(toolWindow, table) != null;
     }
 
     /**

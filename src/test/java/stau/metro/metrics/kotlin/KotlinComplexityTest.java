@@ -309,6 +309,16 @@ public class KotlinComplexityTest extends MetricTestCase {
         assertEquals(1.0, cognitive("fun f(a: Int) { fun g() { f(a) } }"));
     }
 
+    // The parameters after a vararg are named in the call, and those without a default value are needed too
+    public void testAParameterAfterAVarargIsNeededForRecursion() {
+        final Map<String, Double> values = calculate(MethodMetrics.COGNITIVE_COMPLEXITY,
+                "fun log(vararg xs: Any, level: Int) { log() }\nfun log() {}");
+        assertEquals(Map.of("p.KKt.log(vararg Any, Int)", 0.0, "p.KKt.log()", 0.0), values);
+        assertEquals(1.0, cognitive("fun f(vararg xs: Int, level: Int) { f(1, 2, 3, level = 4) }"));
+        assertEquals(1.0, cognitive("fun f(vararg xs: Int, level: Int = 0) { f() }"));
+        assertEquals(0.0, cognitive("fun f(a: Int, vararg xs: Int, level: Int) { f(1) }"));
+    }
+
     public void testAnExternalFunctionIsWorthWhatANativeMethodIs() {
         final String code = "abstract class A { external fun n(); fun m() {}; abstract fun a() }";
         for (final Metric metric : List.of(MethodMetrics.COGNITIVE_COMPLEXITY, MethodMetrics.NESTING_DEPTH,

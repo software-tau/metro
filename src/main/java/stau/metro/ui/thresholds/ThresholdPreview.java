@@ -46,6 +46,8 @@ final class ThresholdPreview extends JPanel {
     private final JPanel hole = new JPanel(new BorderLayout());
     private @Nullable Disposable histogramLife;
     private @Nullable MetricInstance instance;
+    // The values of the metric shown, by element, the same for every edit of its thresholds; none without a run
+    private Map<String, Double> values = Map.of();
 
     /// @param run    the run to preview on, or `null` when there is none
     /// @param parent what the histograms are disposed with; only needed with a run
@@ -68,6 +70,7 @@ final class ThresholdPreview extends JPanel {
     /// The metric whose thresholds are shown; `null` for none.
     void show(final @Nullable MetricInstance shown) {
         instance = shown;
+        values = shown == null || run == null ? Map.of() : run.getValuesByElement(shown.getMetric());
         update(true);
     }
 
@@ -84,7 +87,6 @@ final class ThresholdPreview extends JPanel {
             showCounts(null);
             showText(MetroBundle.message("threshold.preview.no-run"));
         } else {
-            final Map<String, Double> values = run.getValuesByElement(instance.getMetric());
             if (values.isEmpty()) {
                 showCounts(null);
                 showText(MetroBundle.message("threshold.preview.no-values"));
@@ -153,8 +155,7 @@ final class ThresholdPreview extends JPanel {
             return;
         }
         final List<Limit> limits = ThresholdResolver.effectiveLimits(instance);
-        final ChartData data = ChartData.ofValues(instance.getMetric(), limits,
-                run.getValuesByElement(instance.getMetric()));
+        final ChartData data = ChartData.ofValues(instance.getMetric(), limits, values);
         clearHole();
         histogramLife = Disposer.newDisposable(parent, "StauMetro.ThresholdHistogram");
         hole.add(charts.createHistogram(data, histogramLife), BorderLayout.CENTER);
@@ -186,7 +187,7 @@ final class ThresholdPreview extends JPanel {
         if (alarm != null) {
             alarm.cancelAllRequests();
         }
-        if (instance != null && run != null && !run.getValuesByElement(instance.getMetric()).isEmpty()) {
+        if (instance != null && !values.isEmpty()) {
             updateHistogram(true);
         }
     }

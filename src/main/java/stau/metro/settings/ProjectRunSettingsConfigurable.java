@@ -34,8 +34,8 @@ public final class ProjectRunSettingsConfigurable implements SearchableConfigura
     private @Nullable JBCheckBox gradleScriptsBox;
     private @Nullable JBCheckBox otherKotlinPlatformsBox;
     private @Nullable JComponent readOnlyNote;
-    // What the page showed when it was last reset: shown again, a page left as it was follows the file, which may have
-    // changed on disk meanwhile
+    // What the page showed when it was last reset or applied: shown again, a page left as it was follows the file,
+    // which may have changed on disk meanwhile
     private @Nullable RunSettings shownShared;
 
     public ProjectRunSettingsConfigurable(@NotNull Project project) {
@@ -160,6 +160,8 @@ public final class ProjectRunSettingsConfigurable implements SearchableConfigura
         final ProjectRunSettings store = ProjectRunSettings.getInstance(project);
         if (shareBox != null && !store.isReadOnly()) {
             store.setShared(onPage());
+            // the platform does not reset the page after Apply, which leaves the dialog open
+            shownShared = onPage();
         }
     }
 

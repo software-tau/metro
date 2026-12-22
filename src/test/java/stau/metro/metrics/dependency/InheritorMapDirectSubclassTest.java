@@ -71,4 +71,53 @@ public class InheritorMapDirectSubclassTest extends MetricTestCase {
         assertTrue(map.hasDirectSubclass(base));
         assertFalse(map.hasDirectSubclass(leaf));
     }
+
+    public void testASecondQuestionDoesNotSearchAgain() {
+        final PsiClass base = myFixture.addClass("package p; public class Base {}");
+        final PsiClass sub = myFixture.addClass("package p; public class Sub extends Base {}");
+        final InheritorMap map = mapOf(new AnalysisScope(getProject()));
+        for (int i = 0; i < 3; i++) {
+            assertTrue(map.hasDirectSubclass(base));
+        }
+        assertEquals(1, map.directSearches());
+        assertFalse(map.hasDirectSubclass(sub));
+        assertFalse(map.hasDirectSubclass(sub));
+        assertEquals(2, map.directSearches());
+    }
+
+    // A write action between two questions about the same file, as when it interrupts the read action of the run
+    public void testAClassAddedSinceTheLastQuestionCounts() {
+        final PsiClass searched = myFixture.addClass("package p; public class Searched {}");
+        final PsiClass asked = myFixture.addClass("package p; public class Asked {}");
+        final InheritorMap searchedMap = mapOf(new AnalysisScope(getProject()));
+        final InheritorMap askedMap = mapOf(new AnalysisScope(getProject()));
+        assertEquals(List.of(), searchedMap.getInheritors(searched));
+        assertFalse(searchedMap.hasDirectSubclass(searched));
+        assertFalse(askedMap.hasDirectSubclass(asked));
+
+        myFixture.addClass("package p; public class One extends Searched {}");
+        myFixture.addClass("package p; public class Two extends Asked {}");
+
+        assertTrue(searchedMap.hasDirectSubclass(searched));
+        assertTrue(askedMap.hasDirectSubclass(asked));
+    }
+
+    public void testTheAnonymousAndLocalInheritorsAreFoundInTheSameSearchAsTheOthers() {
+        final PsiClass base = myFixture.addClass("package p; public class Base {}");
+        final PsiClass sub = myFixture.addClass("package p; public class Sub extends Base {}");
+        myFixture.addClass(
+                "package p; public class User { Object o = new Base() {}; void m() { class L extends Sub {} } }");
+        final InheritorMap map = mapOf(new AnalysisScope(getProject()));
+
+        assertEquals(3, map.getInheritorsWithAnonymousAndLocal(base).size());
+        assertEquals(List.of(sub), map.getInheritors(base));
+        assertTrue(map.hasDirectSubclass(base));
+        assertEquals(1, map.searches());
+        // the first metric that asks about another class of the run does not matter
+        assertEquals(List.of(), map.getInheritors(sub));
+        assertEquals(1, map.getInheritorsWithAnonymousAndLocal(sub).size());
+        assertFalse(map.hasDirectSubclass(sub));
+        assertEquals(2, map.searches());
+        assertEquals(0, map.directSearches());
+    }
 }

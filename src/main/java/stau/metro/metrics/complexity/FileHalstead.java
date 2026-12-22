@@ -18,8 +18,9 @@ public final class FileHalstead {
 
     /// The counts of the code of the method.
     public static @NotNull HalsteadVisitor ofMethod(@NotNull PsiMethod method, @NotNull RunContext context) {
-        return context.get(CurrentFileCache.INPUT).methodValue(method, HalsteadVisitor.class, m -> {
-            final HalsteadVisitor visitor = new HalsteadVisitor();
+        final CurrentFileCache cache = context.get(CurrentFileCache.INPUT);
+        return cache.methodValue(method, HalsteadVisitor.class, m -> {
+            final HalsteadVisitor visitor = new HalsteadVisitor(cache.constantExpressions(m.getContainingFile()));
             m.accept(visitor);
             return visitor;
         });
@@ -28,8 +29,9 @@ public final class FileHalstead {
     /// The counts of the code of the class, without its nested classes: those are counted on their own (the unnamed
     /// ones, anonymous and local, are part of the code that contains them).
     public static @NotNull HalsteadVisitor ofClass(@NotNull PsiClass aClass, @NotNull RunContext context) {
-        return context.get(CurrentFileCache.INPUT).classValue(aClass, HalsteadVisitor.class, c -> {
-            final HalsteadVisitor visitor = new HalsteadVisitor() {
+        final CurrentFileCache cache = context.get(CurrentFileCache.INPUT);
+        return cache.classValue(aClass, HalsteadVisitor.class, c -> {
+            final HalsteadVisitor visitor = new HalsteadVisitor(cache.constantExpressions(c.getContainingFile())) {
                 @Override
                 public void visitClass(@NotNull PsiClass nested) {
                     if (nested == c || ClassTraits.isUnnamed(nested)) {

@@ -21,7 +21,7 @@ class NumQueriesInterfaceCalculator implements ClassMeasure {
         int numQueries = 0;
         for (final PsiMethod method : aClass.getMethods()) {
             final PsiType returnType = method.getReturnType();
-            if (!PsiTypes.voidType().equals(returnType)) {
+            if (returnType != null && !PsiTypes.voidType().equals(returnType)) {
                 numQueries++;
             }
         }

@@ -5,7 +5,9 @@ import com.intellij.psi.tree.IElementType;
 import com.intellij.psi.util.PsiTreeUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import stau.metro.core.RunContext;
 import stau.metro.metrics.psi.ControlFlow;
+import stau.metro.metrics.psi.CurrentFileCache;
 import stau.metro.metrics.psi.PsiTreeWalk;
 
 import java.util.Arrays;
@@ -48,6 +50,18 @@ public final class CognitiveComplexity {
                 new ComplexityWalker(element, PsiTreeUtil.getParentOfType(element, PsiMethod.class, false));
         PsiTreeWalk.walk(element, walker);
         return walker.complexity + (walker.recursive ? 1 : 0);
+    }
+
+    /// The cognitive complexity of the body of the method (0 without body), the value of its row, computed once per
+    /// method while its file is in progress, for the method metric and the class and aggregate metrics that read it.
+    /// The body, not the method, which would nest every increment one level deeper.
+    public static int ofMethod(@NotNull PsiMethod method, @NotNull RunContext context) {
+        return context.get(CurrentFileCache.INPUT).methodValue(method, Complexity.class,
+                m -> new Complexity(calculate(m.getBody()))).value();
+    }
+
+    // The type of the values in the cache of the run
+    record Complexity(int value) {
     }
 
     // Not walked into: a child of a structure that is none of its parts (the parameter of a catch, a for-each or a

@@ -39,6 +39,7 @@ final class ResultsTable extends NavigatableTable {
 
     // Null while the JBTable constructor runs (it sets the model, which calls tableChanged)
     private @Nullable Runnable structureListener = null;
+    private @Nullable Runnable rowsListener = null;
     // The selected elements, to select them again when sorting or new results rebuild the rows
     private List<String> selectedObjects = List.of();
     // The element of the lead row, selected last so that it stays the lead (what autoscroll and the keys move from)
@@ -93,6 +94,13 @@ final class ResultsTable extends NavigatableTable {
         structureListener = listener;
     }
 
+    /**
+     * @param listener runs after the rows changed and the columns did not, as when the table is filtered or sorted
+     */
+    void setRowsListener(@Nullable Runnable listener) {
+        rowsListener = listener;
+    }
+
     @Override
     public void tableChanged(TableModelEvent e) {
         final boolean structure = e == null || e.getFirstRow() == TableModelEvent.HEADER_ROW;
@@ -112,8 +120,9 @@ final class ResultsTable extends NavigatableTable {
         } finally {
             refreshing = false;
         }
-        if (structure && structureListener != null) {
-            structureListener.run();
+        final Runnable listener = structure ? structureListener : rowsListener;
+        if (listener != null) {
+            listener.run();
         }
     }
 

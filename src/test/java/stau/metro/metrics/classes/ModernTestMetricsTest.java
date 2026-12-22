@@ -379,4 +379,19 @@ public class ModernTestMetricsTest extends MetricTestCase {
         assertEquals(1.0, calculate(PackageMetrics.NUM_TEST_CASES, own).get("t"));
         assertEquals(1.0, calculate(ClassMetrics.NUM_TEST_METHODS, own).get("t.OnlyFactory"));
     }
+
+    public void testATestMethodDeclaredInsideAnotherMethodIsPartOfItAtEveryLevel() {
+        final List<PsiFile> own = addSources(
+                """
+                package t;
+                import org.junit.jupiter.api.Test;
+                class LocalTest {
+                    @Test void a() { class Local { @Test void x() {} } }
+                }
+                """).subList(STUBS.length, STUBS.length + 1);
+        assertEquals(1.0, calculate(ClassMetrics.NUM_TEST_METHODS, own).get("t.LocalTest"));
+        assertEquals(1.0, calculate(PackageMetrics.NUM_TEST_METHODS, own).get("t"));
+        assertEquals(1.0, calculate(ModuleMetrics.NUM_TEST_METHODS, own).get(getModule().getName()));
+        assertEquals(1.0, calculate(ProjectMetrics.NUM_TEST_METHODS, own).get("project"));
+    }
 }

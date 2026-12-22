@@ -16,6 +16,7 @@ import stau.metro.settings.StauMetroConfig;
 import stau.metro.testutil.FakeChangedFilesProvider;
 import stau.metro.testutil.MetricTestCase;
 import stau.metro.ui.results.MetricsView;
+import stau.metro.ui.results.NoResults;
 import stau.metro.ui.results.ResultsUpdates;
 import stau.metro.ui.results.ResultsToolWindow;
 
@@ -68,13 +69,13 @@ public class ProjectMetricsActionTest extends MetricTestCase {
             final MetricsRun nothingCalculated = new MetricsRun();
             nothingCalculated.setCalculatedMetrics(List.of());
             assertEquals("Profile '" + profile.getName() + "' has no enabled metrics",
-                    MetricsLauncher.noResultsMessage(nothingCalculated, profile, new AnalysisScope(getProject())));
+                    NoResults.reason(nothingCalculated, profile, new AnalysisScope(getProject())));
 
             final MetricsRun noValues = new MetricsRun();
             noValues.setCalculatedMetrics(List.of(MethodMetrics.LINES_OF_CODE));
             assertEquals("None of the metrics of profile '" + profile.getName()
                             + "' got values in the analyzed scope",
-                    MetricsLauncher.noResultsMessage(noValues, profile, new AnalysisScope(getProject())));
+                    NoResults.reason(noValues, profile, new AnalysisScope(getProject())));
             return null;
         });
     }

@@ -107,6 +107,7 @@ public final class HotSpotFinder {
         final List<HotSpot> hotSpots = new ArrayList<>(now.size());
         int accepted = 0;
         for (Map.Entry<Key, List<Crossing>> entry : now.entrySet()) {
+            ProgressManager.checkCanceled();
             final Key key = entry.getKey();
             final Map<Metric, Acceptance> found = acceptancesOf(acceptances, key.element(), entry.getValue());
             if (!found.isEmpty() && entry.getValue().stream().allMatch(crossing -> covered(found, crossing))) {

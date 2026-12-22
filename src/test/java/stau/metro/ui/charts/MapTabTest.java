@@ -1,6 +1,7 @@
 package stau.metro.ui.charts;
 
 import com.intellij.openapi.Disposable;
+import com.intellij.openapi.project.IndexNotReadyException;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.psi.PsiJavaFile;
 import com.intellij.psi.SmartPointerManager;
@@ -15,9 +16,11 @@ import stau.metro.ui.results.ChartElement;
 
 import javax.swing.*;
 import java.awt.*;
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 
 import static stau.metro.testutil.Languages.english;
@@ -215,6 +218,59 @@ public class MapTabTest extends BasePlatformTestCase {
         tab.startCounting(parent, () -> { });
         PlatformTestUtil.waitWithEventsDispatching("the map did not count the lines", tab::isCounted, 10);
         assertEquals("Methods: 1 · lines: 4", english(tab::summary).get(0));
+    }
+
+    // A pointer that fails as one does while the project is indexed, until it is told not to
+    private SmartPsiElementPointer<?> failingWhile(AtomicBoolean failing) {
+        return (SmartPsiElementPointer<?>) Proxy.newProxyInstance(MapTabTest.class.getClassLoader(),
+                new Class<?>[]{SmartPsiElementPointer.class}, (proxy, method, args) -> {
+                    if (failing.get()) {
+                        throw IndexNotReadyException.create();
+                    }
+                    return method.invoke(pointer, args);
+                });
+    }
+
+    public void testACountThatFailedIsTriedAgainWhenTheTabIsBuiltAgain() {
+        final AtomicBoolean failing = new AtomicBoolean(true);
+        final SmartPsiElementPointer<?> flaky = failingWhile(failing);
+        final MapTab tab = tab(data("p.A.m()"), name -> flaky);
+        assertTrue(tab.exportable());
+        final AtomicBoolean ended = new AtomicBoolean();
+        tab.startCounting(parent, () -> ended.set(true));
+        PlatformTestUtil.waitWithEventsDispatching("the count did not end", ended::get, 10);
+        assertFalse(tab.isCounted());
+        assertFalse(tab.exportable());
+
+        failing.set(false);
+        assertTrue(english(() -> saysCounting(tab.build(parent))));
+        assertTrue(tab.exportable());
+        tab.startCounting(parent, () -> { });
+        PlatformTestUtil.waitWithEventsDispatching("the map did not count the lines", tab::isCounted, 10);
+        assertNotNull(tab.export());
+    }
+
+    public void testAMapWithoutCodeHasNothingToExport() {
+        final MapTab tab = tab(data("p.A.m()"), name -> pointer);
+        tab.counted(Map.of());
+        assertFalse(tab.exportable());
+        assertNull(tab.export());
+    }
+
+    // The dialog offers the export while the lines are counted, and is told how that ended
+    public void testTheEndOfACountIsTold() {
+        final AtomicBoolean failing = new AtomicBoolean(true);
+        final SmartPsiElementPointer<?> flaky = failingWhile(failing);
+        final MapTab tab = tab(data("p.A.m()"), name -> flaky);
+        final List<Boolean> told = new ArrayList<>();
+        tab.setWhenCounted(() -> told.add(tab.exportable()));
+        for (boolean fails : new boolean[]{true, false}) {
+            failing.set(fails);
+            told.clear();
+            tab.startCounting(parent, () -> { });
+            PlatformTestUtil.waitWithEventsDispatching("the end was not told", () -> !told.isEmpty(), 10);
+            assertEquals(List.of(!fails), told);
+        }
     }
 
     public void testACountWhoseTabIsDisposedIsDropped() throws InterruptedException {

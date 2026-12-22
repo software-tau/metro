@@ -212,6 +212,29 @@ public class ValueScaleTest extends BasePlatformTestCase {
         assertTrue(last, last.contains("–99:"));            // to the real maximum
     }
 
+    private static List<String> ticksOnTheLogScale(boolean histogram, ChartData data) {
+        final ChartData on = ValueScale.LOG.apply(data);
+        final Map<String, Object> spec = english(() -> histogram
+                ? HistogramSpec.build(data, Binning.of(on.elements(), on.limits(), data.isRatio(), true),
+                ValueScale.LOG)
+                : EcdfSpec.build(data, Ecdf.of(on.elements()), ValueScale.LOG));
+        return (List<String>) scale(spec, "x").get("labels");
+    }
+
+    // The positions of whole numbers are not whole: the ticks follow the values
+    public void testTheLogTicksOfCountsAreWholeNumbers() {
+        for (boolean histogram : new boolean[]{true, false}) {
+            assertEquals(List.of("0", "1", "2", "5", "10", "20", "50", "100"),
+                    ticksOnTheLogScale(histogram, lines(0.0, 3.0, 40.0, 100.0)));
+            assertEquals(List.of("0", "1", "2", "5"), ticksOnTheLogScale(histogram, lines(0.0, 1.0, 3.0, 5.0)));
+            // no round value in the range
+            final List<String> narrow = ticksOnTheLogScale(histogram, lines(30.0, 31.0, 33.0, 34.0));
+            assertTrue(narrow.toString(), narrow.stream().allMatch(label -> label.matches("[0-9]+")));
+            // values that are not whole keep the ticks between whole numbers
+            assertTrue(ticksOnTheLogScale(histogram, lines(0.0, 0.5, 3.0, 5.0)).contains("0.5"));
+        }
+    }
+
     public void testAllZerosStillMakeAHistogram() {
         final ChartData data = lines(0.0, 0.0, 0.0);
         final ChartData on = ValueScale.LOG.apply(data);

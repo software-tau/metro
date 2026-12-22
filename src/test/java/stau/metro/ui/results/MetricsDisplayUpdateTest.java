@@ -1,13 +1,18 @@
 package stau.metro.ui.results;
 
 import com.intellij.openapi.Disposable;
+import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.testFramework.LoggedErrorProcessor;
 import com.intellij.testFramework.PlatformTestUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.concurrency.AsyncPromise;
 import org.jetbrains.concurrency.CancellablePromise;
+import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
+import stau.metro.run.MetricsResult;
+import stau.metro.run.MetricsRun;
 import stau.metro.settings.MetricDisplaySpecification;
 
 import java.util.ArrayList;
@@ -15,6 +20,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CancellationException;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 import static stau.metro.testutil.Languages.english;
@@ -229,6 +236,80 @@ public class MetricsDisplayUpdateTest extends MetricsDisplayTestCase {
         assertNull(display.getUpdatingLayer().getText());
     }
 
+    /// The methods of [#largeMethodRun()], which tell whether they were read off the EDT and whether in a read action
+    private static final class ReadsOffTheEdt extends MetricsRun {
+        volatile boolean read = false;
+        volatile boolean inReadAction = false;
+        private final MetricsResult methods = new MetricsResult() {
+            @Override
+            public Double getValueForMetric(Metric metric, String measured) {
+                if (!ApplicationManager.getApplication().isDispatchThread()) {
+                    read = true;
+                    inReadAction |= ApplicationManager.getApplication().isReadAccessAllowed();
+                }
+                return super.getValueForMetric(metric, measured);
+            }
+        };
+
+        ReadsOffTheEdt() {
+            final MetricsResult large = largeMethodRun().getResults(MetricLevel.METHOD);
+            for (Metric metric : large.getMetrics()) {
+                large.getValuesByElement(metric).forEach((method, value) -> methods.postValue(metric, method, value));
+            }
+        }
+
+        @Override
+        public MetricsResult getResults(@NotNull MetricLevel level) {
+            return level == MetricLevel.METHOD ? methods : super.getResults(level);
+        }
+    }
+
+    // They read only the results: a read action would start them again at every write action, as each key typed in an
+    // editor, and make it wait
+    public void testTheRowsAreWorkedOutWithoutAReadAction() {
+        final MetricsDisplay display = new MetricsDisplay(getProject());
+        final ReadsOffTheEdt run = new ReadsOffTheEdt();
+        display.setMetricsResults(new MetricDisplaySpecification(), run, selectedProfile());
+        ResultsUpdates.waitForShown();
+        assertTrue(run.read);
+        assertFalse("the update", run.inReadAction);
+
+        run.read = false;
+        final MetricTableModel model = (MetricTableModel) display.getTable(MetricLevel.METHOD).getModel();
+        model.changeSort(model.getElementColumn() == 0 ? 1 : 0, true);
+        assertTrue(model.isWorkingOutRows());
+        ResultsUpdates.waitForShown();
+        assertFalse(model.isWorkingOutRows());
+        assertTrue(run.read);
+        assertFalse("the rows of another sort", run.inReadAction);
+    }
+
+    public void testCancellingTheRowsStopsTheirWork() throws InterruptedException {
+        final MetricsDisplay display = new MetricsDisplay(getProject());
+        final CountDownLatch started = new CountDownLatch(1);
+        final CountDownLatch stopped = new CountDownLatch(1);
+        final List<Throwable> failures = new ArrayList<>();
+        final CancellablePromise<?> rows = display.workOutRows(() -> {
+            started.countDown();
+            try {
+                while (true) {
+                    ProgressManager.checkCanceled();
+                    Thread.onSpinWait();
+                }
+            } finally {
+                stopped.countDown();
+            }
+        }, failures::add);
+        assertTrue(started.await(10, TimeUnit.SECONDS));
+
+        rows.cancel();
+
+        assertTrue(stopped.await(10, TimeUnit.SECONDS));
+        ResultsUpdates.waitForShown();
+        assertEquals(1, failures.size());
+        assertTrue(MetricTableModel.isCancellation(failures.get(0)));
+    }
+
     // What the display logs of a bug in an update or in the rows of a table
     private static final String LOGGED = "Stau Metro could not update the results shown";
 
@@ -253,7 +334,7 @@ public class MetricsDisplayUpdateTest extends MetricsDisplayTestCase {
                 display.workOutRows(() -> {
                     throw new IllegalStateException("A bug");
                 }, failures::add);
-                // The display logs the bug off the EDT, as the platform does too, and then asks the EDT to tell the table
+                // The display logs the bug off the EDT and then asks the EDT to tell the table
                 final long end = System.currentTimeMillis() + 10_000;
                 while (!errors.contains(LOGGED) && System.currentTimeMillis() < end) {
                     Thread.onSpinWait();

@@ -114,7 +114,7 @@ final class SummaryPanel {
             }
         });
         globalLine.setBorder(JBUI.Borders.empty(8, 8, 4, 8));
-        allLink = new LevelLink(MetroBundle.message("summary.level.all"), (ActionListener) e -> choose(null));
+        allLink = new LevelLink("", (ActionListener) e -> choose(null));
         levelLinks.add(allLink);
         for (MetricLevel level : MetricLevel.values()) {
             final LevelLink link = new LevelLink("", (ActionListener) e -> choose(level));
@@ -346,6 +346,7 @@ final class SummaryPanel {
                         LevelNames.pluralName(entry.getKey()), NumberTexts.formatCount(count)));
             }
         }
+        allLink.setText(MetroBundle.message("summary.level.all"));   // the language may have changed, as for the others
         levelLinks.setVisible(counts.size() >= 2);
         updateBold();
     }

@@ -23,7 +23,7 @@ class MaximumCognitiveComplexityClassCalculator implements ClassMeasure {
         int numMethods = 0;
         for (PsiMethod method : ClassMembers.declaredMethods(aClass)) {
             if (method.getBody() != null) {
-                maxComplexity = Math.max(maxComplexity, CognitiveComplexity.calculate(method.getBody()));
+                maxComplexity = Math.max(maxComplexity, CognitiveComplexity.ofMethod(method, context));
                 numMethods++;
             }
         }

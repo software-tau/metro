@@ -7,6 +7,7 @@ import com.intellij.openapi.project.DumbAwareAction;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.MessageType;
 import com.intellij.openapi.wm.ToolWindowManager;
+import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.baseline.ProjectBaseline;
 import stau.metro.i18n.MetroBundle;
@@ -58,6 +59,12 @@ class CreateBaselineAction extends DumbAwareAction {
         // the views of the project follow the change (BaselineListener)
         final int accepted = ProjectBaseline.getInstance(project).createFrom(run, profile);
         ToolWindowManager.getInstance(project).notifyByBalloon(MetricsView.TOOL_WINDOW_ID, MessageType.INFO,
-                MetroBundle.message("baseline.created", NumberTexts.formatCount(accepted), ProjectBaseline.FILE_NAME));
+                createdText(accepted));
+    }
+
+    // The formatted number is shown; the plain one chooses the singular or the plural
+    static @NotNull @Nls String createdText(int accepted) {
+        return MetroBundle.message("baseline.created", NumberTexts.formatCount(accepted), ProjectBaseline.FILE_NAME,
+                accepted);
     }
 }

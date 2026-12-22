@@ -1286,4 +1286,28 @@ public class ClassMetricValuesTest extends MetricTestCase {
         assertEquals(Map.of("q.Base", 2.0, "q.Near", 2.0, "p.Far", 1.0, "q.Back", 1.0),
                 calculate(ClassMetrics.CLASS_SIZE_OPERATIONS, sources));
     }
+
+    // A nested annotation type has no row, and the class around it leaves its lines, comments and code out as it does
+    // for the nested classes with one; a class nested in the annotation type has its own row
+    public void testTheLinesOfANestedAnnotationTypeCountForNoClass() {
+        final List<PsiFile> files = addClasses(
+                """
+                class A {
+                    int x;
+                    /** doc */
+                    @interface N {
+                        // comment
+                        int value() default 1;
+                        class InN {
+                            int y;
+                        }
+                    }
+                }
+                """);
+        assertEquals(Map.of("A", 3.0, "A.N.InN", 3.0), calculate(ClassMetrics.LINES_OF_CODE, files));
+        assertEquals(Map.of("A", 3.0, "A.N.InN", 3.0), calculate(ClassMetrics.SOURCE_LINES_OF_CODE, files));
+        assertEquals(Map.of("A", 0.0, "A.N.InN", 0.0), calculate(ClassMetrics.COMMENT_LINES_OF_CODE, files));
+        assertEquals(Map.of("A", 0.0, "A.N.InN", 0.0), calculate(ClassMetrics.JAVADOC_LINES_OF_CODE, files));
+        assertEquals(Map.of(), calculate(InterfaceMetrics.LINES_OF_CODE, files));
+    }
 }

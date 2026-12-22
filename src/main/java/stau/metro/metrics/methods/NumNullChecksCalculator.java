@@ -30,8 +30,9 @@ class NumNullChecksCalculator implements MethodMeasure {
             final IElementType operation = expression.getOperationTokenType();
             if (operation == JavaTokenType.EQEQ || operation == JavaTokenType.NE) {
                 final PsiExpression[] operands = expression.getOperands();
+                // each operator compares what is on its left, a boolean from the second one on, with its right operand
                 for (int i = 1; i < operands.length; i++) {
-                    if (isNull(operands[i - 1]) || isNull(operands[i])) {
+                    if (isNull(operands[i]) || i == 1 && isNull(operands[0])) {
                         count++;
                     }
                 }

@@ -26,8 +26,10 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static stau.metro.testutil.Languages.english;
 import static stau.metro.testutil.Languages.spanish;
@@ -287,6 +289,22 @@ public class SarifExporterTest extends BasePlatformTestCase {
         assertEquals(before.get("partialFingerprints"), after.get("partialFingerprints"));
         assertEquals("method.cc|Method|p.Big.broken()",
                 before.getAsJsonObject("partialFingerprints").get("stauMetroElement/v1").getAsString());
+    }
+
+    // GitHub code scanning matches its alerts by this fingerprint only: it has the form of those that the upload
+    // computes, and it changes only with the metric and the element
+    public void testTheFingerprintOfGitHubIsTheOneOfTheMetricAndTheElement() {
+        final Set<String> hashes = new HashSet<>();
+        for (JsonObject result : results(log())) {
+            final JsonObject fingerprints = result.getAsJsonObject("partialFingerprints");
+            final String hash = fingerprints.get("primaryLocationLineHash").getAsString();
+            assertTrue(hash, hash.matches("[0-9a-f]{16}:1"));
+            assertEquals(SarifExporter.lineHash(fingerprints.get("stauMetroElement/v1").getAsString()), hash);
+            assertTrue(hash, hashes.add(hash));
+        }
+        assertTrue(hashes.size() > 1);
+        // it never changes once released: the alerts of a repository would all be closed and opened again
+        assertEquals("65812b67179a69f7:1", SarifExporter.lineHash("method.cc|Method|p.Big.broken()"));
     }
 
     // The messages give a ratio as the results table does, in percent, but without the locale

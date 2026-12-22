@@ -34,7 +34,7 @@ class NumBranchStatementsCalculator implements MethodMeasure {
         @Override
         public void visitBreakStatement(@NotNull PsiBreakStatement statement) {
             super.visitBreakStatement(statement);
-            if (!ControlFlow.isSwitchBreak(statement)) {
+            if (ControlFlow.isBranch(statement)) {
                 branchStatements++;
             }
         }

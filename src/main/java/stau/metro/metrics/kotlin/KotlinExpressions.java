@@ -6,6 +6,9 @@ import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiField;
 import com.intellij.psi.PsiPackage;
 import com.intellij.psi.PsiRecursiveElementWalkingVisitor;
+import com.intellij.psi.util.CachedValueProvider;
+import com.intellij.psi.util.CachedValuesManager;
+import com.intellij.psi.util.PsiModificationTracker;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.kotlin.lexer.KtTokens;
@@ -65,6 +68,7 @@ import org.jetbrains.kotlin.psi.KtWhenExpression;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -449,19 +453,15 @@ final class KotlinExpressions {
         // destructuring declaration of that name
         private static @Nullable PsiElement declaredBefore(KtBlockExpression block, PsiElement child, String text,
                                                            boolean every) {
-            PsiElement found = null;
-            for (final KtExpression statement : block.getStatements()) {
-                if (statement == child) {
-                    break;
-                }
-                if (statement instanceof KtProperty property && text.equals(property.getName())) {
-                    return property;
-                }
-                if (every && found == null && statement instanceof KtDestructuringDeclaration destructuring) {
-                    found = entryNamed(destructuring, text);
-                }
+            final BlockLocals locals = BlockLocals.of(block);
+            // what is not a statement comes after them all
+            final int position = locals.positions.getOrDefault(child, Integer.MAX_VALUE);
+            final PsiElement property = locals.properties.get(text);
+            if (property != null && locals.positions.get(property) < position) {
+                return property;
             }
-            return found;
+            final KtDestructuringDeclarationEntry entry = every ? locals.entries.get(text) : null;
+            return entry != null && locals.positions.get(entry.getParent()) < position ? entry : null;
         }
 
         private static @Nullable PsiElement entryNamed(@Nullable KtDestructuringDeclaration destructuring,
@@ -486,6 +486,36 @@ final class KotlinExpressions {
                 }
             }
             return false;
+        }
+    }
+
+    /// The local variables that the statements of a block declare: the position of each statement, and the first
+    /// property and the first entry of a destructuring declaration of each name.
+    private record BlockLocals(@NotNull Map<PsiElement, Integer> positions, @NotNull Map<String, KtProperty> properties,
+                               @NotNull Map<String, KtDestructuringDeclarationEntry> entries) {
+
+        /// Those of the block, worked out once and kept until the PSI changes: a walk asks about the block for each
+        /// name inside it.
+        static @NotNull BlockLocals of(@NotNull KtBlockExpression block) {
+            return CachedValuesManager.getCachedValue(block, () -> CachedValueProvider.Result.create(
+                    compute(block), PsiModificationTracker.MODIFICATION_COUNT));
+        }
+
+        private static BlockLocals compute(KtBlockExpression block) {
+            final Map<PsiElement, Integer> positions = new HashMap<>();
+            final Map<String, KtProperty> properties = new HashMap<>();
+            final Map<String, KtDestructuringDeclarationEntry> entries = new HashMap<>();
+            for (final KtExpression statement : block.getStatements()) {
+                positions.put(statement, positions.size());
+                if (statement instanceof KtProperty property) {
+                    properties.putIfAbsent(property.getName(), property);
+                } else if (statement instanceof KtDestructuringDeclaration destructuring) {
+                    for (final KtDestructuringDeclarationEntry entry : destructuring.getEntries()) {
+                        entries.putIfAbsent(entry.getName(), entry);
+                    }
+                }
+            }
+            return new BlockLocals(positions, properties, entries);
         }
     }
 }

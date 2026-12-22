@@ -29,8 +29,7 @@ public final class TotalCognitiveComplexityCalculator extends RowCountAccumulato
                     return;
                 }
                 counts.addRows(method);
-                // the body, not the method, as the metric of the method does
-                counts.add(method, CognitiveComplexity.calculate(method.getBody()));
+                counts.add(method, CognitiveComplexity.ofMethod(method, context));
             }
         };
     }

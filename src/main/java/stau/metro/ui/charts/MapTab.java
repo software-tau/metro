@@ -46,6 +46,7 @@ final class MapTab implements ChartTab {
     // where the user is in the map, which a map built again keeps
     private @Nullable MapNavigation navigation;
     private @Nullable String failure;
+    private @NotNull Runnable whenCounted = () -> { };
 
     /// Called in the EDT: asks for the pointer of every element at once
     MapTab(@NotNull ChartData data, @NotNull Predicate<String> navigator,
@@ -73,9 +74,11 @@ final class MapTab implements ChartTab {
         if (!isCounted() && shared.spans() != null) {
             counted(shared.spans());
         }
-        if (isCounted() || failure != null) {
+        if (isCounted()) {
             return map();
         }
+        // built again after a count that failed, while indexing say: it is tried again
+        failure = null;
         final JPanel holder = new JPanel(new BorderLayout());
         holder.add(ChartTab.message(MetroBundle.message("charts.map.counting")), BorderLayout.CENTER);
         holder.addHierarchyListener(new HierarchyListener() {
@@ -93,6 +96,12 @@ final class MapTab implements ChartTab {
             }
         });
         return holder;
+    }
+
+    /// Runs the action in the EDT when a count ends, also when it fails: whether there is a map to export
+    /// ([#exportable]) is known then
+    void setWhenCounted(@NotNull Runnable action) {
+        whenCounted = action;
     }
 
     /// The map, once counted; the reason when the count failed
@@ -172,6 +181,7 @@ final class MapTab implements ChartTab {
                 inEdt(released, modality, () -> {
                     counted(spans);
                     whenDone.run();
+                    whenCounted.run();
                 });
             } catch (ProcessCanceledException e) {
                 // the tab was closed or rebuilt: nobody waits for the map
@@ -180,6 +190,7 @@ final class MapTab implements ChartTab {
                 inEdt(released, modality, () -> {
                     failure = e.toString();
                     whenDone.run();
+                    whenCounted.run();
                 });
             }
         });
@@ -205,9 +216,11 @@ final class MapTab implements ChartTab {
         return root != null;
     }
 
+    /// Also while the lines are being counted, when there is no map yet ([#export]) but there will be; not once the
+    /// count failed or found no code
     @Override
     public boolean exportable() {
-        return !shared.pointers().isEmpty();
+        return !shared.pointers().isEmpty() && failure == null && (root == null || !root.allItems().isEmpty());
     }
 
     @Override

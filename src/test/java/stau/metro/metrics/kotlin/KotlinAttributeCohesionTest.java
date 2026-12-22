@@ -1,7 +1,12 @@
 package stau.metro.metrics.kotlin;
 
+import com.intellij.analysis.AnalysisScope;
 import com.intellij.psi.PsiFile;
+import org.jetbrains.kotlin.psi.KtClassOrObject;
+import org.jetbrains.kotlin.psi.KtFile;
 import stau.metro.core.Metric;
+import stau.metro.core.RunContext;
+import stau.metro.core.SimpleRunContext;
 import stau.metro.metrics.classes.ClassMetrics;
 import stau.metro.testutil.MetricTestCase;
 
@@ -133,5 +138,32 @@ public class KotlinAttributeCohesionTest extends MetricTestCase {
                         class Named(val x: Int) { fun total() = x; fun report(total: Int) { if (total < 0) total() } }
                         """)));
         assertEquals(Map.of("u.Infix", 1.0, "u.Named", 1.0), values);
+    }
+
+    // The four metrics, and the rows of the class and of its companion object, read the same walk of the class
+    public void testAClassIsWalkedOncePerFileInProgress() {
+        final PsiFile file = myFixture.addFileToProject("k/K.kt", K);
+        final PsiFile other = myFixture.addFileToProject("o/O.kt", "package o\nclass O(val x: Int) { fun f() = x }\n");
+        final RunContext context = new SimpleRunContext(getProject(), new AnalysisScope(getProject()));
+        final KtClassOrObject aClass = KotlinRows.classes((KtFile) file).getFirst();
+        final KotlinCohesion cohesion = KotlinComputations.FileCohesion.of(file, context).ofClass(aClass);
+        assertSame(cohesion, KotlinComputations.FileCohesion.of(file, context).ofClass(aClass));
+        KotlinComputations.FileCohesion.of(other, context);
+        assertNotSame(cohesion, KotlinComputations.FileCohesion.of(file, context).ofClass(aClass));
+    }
+
+    // LCOM links the accessors of a property through `field`; for TCC, using it calls none of them
+    public void testTheBackingFieldLinksTheAccessorsForLcomOnly() {
+        final List<PsiFile> file = List.of(myFixture.addFileToProject("u/U.kt", """
+                package u
+                class Computed(val y: Int) {
+                    var x: Int
+                        get() = y
+                        set(v) { field = v }
+                    fun useY() = y
+                }
+                """));
+        assertEquals(Map.of("u.Computed", 1.0), calculate(ClassMetrics.LACK_OF_COHESION_OF_METHODS, file));
+        assertValues(of("u.Computed", 1.0 / 3), calculate(ClassMetrics.TIGHT_CLASS_COHESION, file));
     }
 }

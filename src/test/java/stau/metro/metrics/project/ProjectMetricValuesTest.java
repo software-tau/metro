@@ -15,11 +15,18 @@ import com.intellij.testFramework.PsiTestUtil;
 import com.intellij.workspaceModel.ide.ProjectRootEntityKt;
 import org.jetbrains.jps.model.java.JavaResourceRootType;
 import stau.metro.core.Metric;
+import stau.metro.core.RunContext;
+import stau.metro.core.SimpleRunContext;
+import stau.metro.metrics.classes.ClassMetrics;
+import stau.metro.metrics.dependency.InheritorMap;
 import stau.metro.metrics.filetypes.FileTypeMetrics;
 import stau.metro.metrics.modules.ModuleMetrics;
 import stau.metro.metrics.packages.PackageMetrics;
+import stau.metro.run.FileElements;
+import stau.metro.run.MetricPass;
 import stau.metro.run.TraversedFiles;
 import stau.metro.testutil.MetricTestCase;
+import stau.metro.testutil.RecordingResultSink;
 
 import java.io.File;
 import java.io.IOException;
@@ -827,5 +834,30 @@ public class ProjectMetricValuesTest extends MetricTestCase {
         // Base: hook and s; Near: both inherited; Far: none. The field alike
         assertEquals(2.0 / 4.0, calculate(ProjectMetrics.METHOD_INHERITANCE_FACTOR, files).get("project"), 1e-9);
         assertEquals(1.0 / 2.0, calculate(ProjectMetrics.ATTRIBUTE_INHERITANCE_FACTOR, files).get("project"), 1e-9);
+    }
+
+    public void testPolymorphismFactorSharesTheSearchesOfInheritorsWithTheOtherMetrics() {
+        final List<PsiFile> files = addClasses(
+                "public class A { public void m() {} public void n() {} }",
+                "public class B extends A { public void m() {} Object o = new A() {};"
+                        + " void f() { class L extends A {} } }",
+                "public enum E { X { }, Y; public void g() {} }");
+        final RunContext context = new SimpleRunContext(getProject(), new AnalysisScope(getProject()));
+        final RecordingResultSink sink = new RecordingResultSink();
+        final List<MetricPass> passes =
+                List.of(MetricPass.of(ProjectMetrics.POLYMORPHISM_FACTOR), MetricPass.of(ClassMetrics.NUM_CHILDREN));
+        passes.forEach(pass -> pass.prepare(context));
+        passes.forEach(pass -> pass.begin(sink, context));
+        for (PsiFile file : files) {
+            passes.forEach(pass -> pass.processFile(file, FileElements.of(file)));
+        }
+        passes.forEach(MetricPass::end);
+
+        // B.m overrides; A.m and A.n could be overridden in B, the anonymous class and L, E.g in the body of X, and
+        // B.f in none: 1 of 7
+        assertEquals(1.0 / 7.0, sink.getValues().get("project"), 1e-9);
+        assertEquals(1.0, sink.getValues().get("A"));
+        // A, B and E, once each
+        assertEquals(3, context.get(InheritorMap.INPUT).searches());
     }
 }

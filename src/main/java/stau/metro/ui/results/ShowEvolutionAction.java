@@ -16,7 +16,7 @@ import stau.metro.run.MetricsRun;
 import stau.metro.run.RunHistory;
 
 /**
- * Evolution...: the chart of the selected column over the runs of the history with the scope and the profile of the
+ * Evolution...: the chart of a column over the runs of the history with the scope and the profile of the
  * results, through the {@link ChartsProvider} of the IDE: the total and the mean of the column, and the value of the
  * element of the selected row when one is selected.
  */
@@ -24,12 +24,15 @@ final class ShowEvolutionAction extends DumbAwareAction {
 
     private final Project project;
     private final ResultsTable table;
+    private final String columnId;
     private final ChartsProvider charts;
 
-    ShowEvolutionAction(@NotNull Project project, @NotNull ResultsTable table, @NotNull ChartsProvider charts) {
+    ShowEvolutionAction(@NotNull Project project, @NotNull ResultsTable table, @NotNull String columnId,
+                        @NotNull ChartsProvider charts) {
         super(MetroBundle.message("evolution.action"));
         this.project = project;
         this.table = table;
+        this.columnId = columnId;
         this.charts = charts;
     }
 
@@ -59,7 +62,7 @@ final class ShowEvolutionAction extends DumbAwareAction {
             return;
         }
         final MetricTableModel model = (MetricTableModel) table.getModel();
-        final int modelColumn = table.convertColumnIndexToModel(table.getSelectedColumn());
+        final int modelColumn = model.columnOf(columnId);
         if (modelColumn < 0 || model.isElementColumn(modelColumn)) {
             return;
         }
@@ -75,7 +78,8 @@ final class ShowEvolutionAction extends DumbAwareAction {
 
             @Override
             public void onSuccess() {
-                if (data == null || project.isDisposed()) {
+                // the results tab may have been closed while the runs were read
+                if (data == null || project.isDisposed() || !ShowChartsAction.hasResultsTab(project, table)) {
                     return;
                 }
                 final DialogWrapper dialog = charts.createEvolutionDialog(project, data);

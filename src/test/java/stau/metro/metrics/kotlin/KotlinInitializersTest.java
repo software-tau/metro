@@ -168,6 +168,42 @@ public class KotlinInitializersTest extends MetricTestCase {
                 """));
     }
 
+    // `field = ...` gives the property its value, as the initializer of a private property for it does
+    public void testAnExplicitBackingFieldIsInitializationCode() {
+        final String code = """
+                open class State
+                class Mutable(val v: Int) : State()
+                fun load() = 1
+                class A {
+                    val city: State
+                        field = Mutable(if (ready()) load() else 2)
+                }
+                class B {
+                    private val _city = Mutable(if (ready()) load() else 2)
+                    val city: State get() = _city
+                }
+                """;
+        assertEquals(2.0, complexity(code).get("p.A.<init>()"));
+        for (final Metric metric : List.of(MethodMetrics.LINES_OF_CODE, MethodMetrics.CYCLOMATIC_COMPLEXITY,
+                MethodMetrics.COGNITIVE_COMPLEXITY, MethodMetrics.NUM_METHOD_CALLS, MethodMetrics.HALSTEAD_LENGTH,
+                MethodMetrics.NUM_EXPRESSIONS, MethodMetrics.NUM_ACCESSED_VARIABLES)) {
+            final Map<String, Double> values = calculate(metric, code);
+            assertNotNull(metric.getId(), values.get("p.B.<init>()"));
+            assertEquals(metric.getId(), values.get("p.B.<init>()"), values.get("p.A.<init>()"));
+        }
+        // B has its getter too
+        final Map<String, Double> weights = calculate(ClassMetrics.WEIGHTED_METHOD_COMPLEXITY, code);
+        assertEquals(2.0, weights.get("p.A"));
+        assertEquals(3.0, weights.get("p.B"));
+    }
+
+    public void testTheMembersOfAnObjectOfAnExplicitBackingFieldHaveRows() {
+        final String object = "field = object : Runnable { override fun run() { if (c) go() } }";
+        assertEquals(Map.of("p.A.<init>()", 1.0, "p.A$1.run()", 2.0),
+                complexity("class A {\n    val r: Any\n        " + object + "\n}"));
+        assertEquals(Map.of("p.KKt$1.run()", 2.0), complexity("val r: Any\n    " + object));
+    }
+
     public void testTheLinesOfTheInitializationAreThoseOfItsPieces() {
         final String code = """
                 class S(val a: Int) {

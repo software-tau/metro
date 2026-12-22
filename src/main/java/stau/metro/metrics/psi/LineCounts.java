@@ -145,7 +145,8 @@ public final class LineCounts {
 
     /// The lines of a class that are its own: those of [#countLinesOutside] with its inner classes as the nested
     /// elements. A line shared with an inner class (`class A { class B {} }`) still counts for the outer class when
-    /// it holds code of it.
+    /// it holds code of it. The nested annotation types are inner classes too, although they have no row
+    /// ([ClassTraits#hasRow]): their lines count for no class.
     public static int countLinesWithoutInnerClasses(PsiClass aClass) {
         return countLinesOutside(aClass, List.of(aClass.getInnerClasses()));
     }
@@ -229,7 +230,7 @@ public final class LineCounts {
     }
 
     /// The lines of the comments of the code that belongs to the row of a class (see [OwnCodeVisitor]), doc comments
-    /// included.
+    /// included. Those of a nested annotation type count for no class, as its lines do.
     public static int countOwnCommentLines(PsiClass aClass) {
         final int[] lines = {0};
         aClass.accept(new OwnCodeVisitor() {

@@ -23,7 +23,7 @@ class AverageCognitiveComplexityClassCalculator implements ClassMeasure {
         int numMethods = 0;
         for (PsiMethod method : ClassMembers.declaredMethods(aClass)) {
             if (method.getBody() != null) {
-                complexity += CognitiveComplexity.calculate(method.getBody());
+                complexity += CognitiveComplexity.ofMethod(method, context);
                 numMethods++;
             }
         }

@@ -2,8 +2,10 @@ package stau.metro.ui.charts;
 
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
+import stau.metro.core.Aggregation;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
+import stau.metro.i18n.MetricValueFormat;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.i18n.NumberTexts;
 import stau.metro.profile.ThresholdLevel;
@@ -39,6 +41,23 @@ public final class ChartTexts {
      */
     public static @NotNull @Nls String axisTitle(@NotNull Metric metric) {
         return MetroBundle.message("charts.axis.metric", metric.getDisplayName(), metric.getAbbreviation());
+    }
+
+    /**
+     * @return a value of the metric; at its saturation, more than it, as the results table shows it (">10⁹")
+     */
+    static @NotNull @Nls String value(@NotNull Metric metric, double value) {
+        return isSaturated(metric, value) ? MetricValueFormat.format(metric, value)
+                : NumberTexts.format(value, metric.getAggregation() == Aggregation.RATIO);
+    }
+
+    /**
+     * @return whether the value is the one the metric saturates at, which stands for any greater one: a change from or
+     * to it is not known
+     */
+    static boolean isSaturated(@NotNull Metric metric, double value) {
+        final Double saturation = metric.getSaturation();
+        return saturation != null && value >= saturation;
     }
 
     public static @NotNull @Nls String zone(@NotNull Severity zone) {

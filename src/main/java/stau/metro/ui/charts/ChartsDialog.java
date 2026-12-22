@@ -145,10 +145,16 @@ public final class ChartsDialog extends DialogWrapper {
                 case CUMULATIVE -> new CumulativeTab(forData);
                 case CONCENTRATION -> new ConcentrationTab(forData, navigator);
                 case CHANGES -> new ChangesTab(forData, navigator);
-                case MAP -> new MapTab(forData, navigator, mapSpans(forData));
+                case MAP -> mapTab(forData);
             });
         }
         return List.copyOf(created);
+    }
+
+    private MapTab mapTab(ChartData forData) {
+        final MapTab map = new MapTab(forData, navigator, mapSpans(forData));
+        map.setWhenCounted(this::updateExportAction);
+        return map;
     }
 
     // The elements and their code are the same for every metric of the table: the map counts the lines once
@@ -299,6 +305,7 @@ public final class ChartsDialog extends DialogWrapper {
             }
         }
         buildSelected();
+        updateExportAction();
     }
 
     /**

@@ -2,6 +2,7 @@ package stau.metro.ui.charts;
 
 import com.intellij.openapi.util.Disposer;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.intellij.util.ui.UIUtil;
 import stau.metro.catalog.Direction;
 import stau.metro.core.Metric;
 import stau.metro.i18n.StauLocale;
@@ -16,6 +17,7 @@ import stau.metro.ui.results.ChartElement;
 
 import javax.swing.*;
 import java.util.List;
+import java.util.Map;
 
 import static stau.metro.testutil.Languages.english;
 import static stau.metro.thresholds.Severity.*;
@@ -93,6 +95,45 @@ public class ChartTabsTest extends BasePlatformTestCase {
 
         assertEquals(List.of("Methods: 2 · new: 0 · removed: 0", "Mean 4 → 5 · median 2 → 4 · max. 6 → 6"),
                 english(() -> new ChangesTab(data, name -> true).summary()));
+    }
+
+    private static ChartData paths(List<ChartElement> elements) {
+        return new ChartData(MethodMetrics.NPATH_COMPLEXITY, Direction.HIGHER_IS_WORSE, List.of(), true, elements);
+    }
+
+    // The value NPath saturates at stands for any greater one, as the results table shows it
+    public void testASaturatedValueIsShownAsMoreThanItInTheCumulativeTab() {
+        final ChartData data = paths(List.of(now("a", 5, NONE), now("b", 1000, NONE), now("c", 1e9, NONE)));
+
+        assertEquals(List.of("Median 1,000 · P90 >10⁹ · max. >10⁹"),
+                english(() -> new CumulativeTab(data).summary()));
+        for (ValueScale scale : List.of(ValueScale.LINEAR, ValueScale.LOG)) {
+            final Map<String, Object> spec = english(() -> EcdfSpec.build(data,
+                    Ecdf.of(scale.apply(data).elements()), scale));
+            final Map<?, ?> step = (Map<?, ?>) ((List<?>) spec.get("layers")).get(0);
+            final List<?> tips = (List<?>) ((Map<?, ?>) step.get("data")).get("tip");
+            assertTrue(tips.toString(), tips.get(2).toString().endsWith("1,000"));
+            assertTrue(tips.toString(), tips.get(3).toString().endsWith(">10⁹"));
+        }
+    }
+
+    public void testAChangeToASaturatedValueHasNoDelta() {
+        final ChartData data = paths(List.of(both("a", 1000.0, 1e9, NONE, NONE), both("b", 6.0, 8.0, NONE, NONE)));
+        final var parent = Disposer.newDisposable();
+        try {
+            final ChangesTab tab = new ChangesTab(data, name -> true);
+            final JTable table = UIUtil.findComponentOfType(english(() -> tab.build(parent)), RankingTable.class);
+            assertNotNull(table);
+
+            assertEquals(List.of("1,000", ">10⁹", ""), List.of(table.getValueAt(0, 2), table.getValueAt(0, 3),
+                    table.getValueAt(0, 4)));
+            assertEquals(List.of("6", "8", "+2"), List.of(table.getValueAt(1, 2), table.getValueAt(1, 3),
+                    table.getValueAt(1, 4)));
+            final String stats = english(tab::summary).get(1);
+            assertTrue(stats, stats.endsWith("max. 1,000 → >10⁹"));
+        } finally {
+            Disposer.dispose(parent);
+        }
     }
 
     public void testEmptyDataShowsAMessage() {

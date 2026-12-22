@@ -68,8 +68,8 @@ final class HeadlessProject {
     private static final int VERBOSITY = 1;
     // How often the end of the startup activities, of an import or of the events left in the EDT is checked
     private static final long POLL_MS = 100;
-    // How long the command waits for the project to close after the opening failed
-    private static final long CLOSE_LIMIT_SECONDS = 60;
+    // How long the command waits for the project to close
+    private static final Duration CLOSE_LIMIT = Duration.ofSeconds(60);
     // The directories whose children are never loaded, wherever they are: version control metadata, the Gradle cache
     // of a build and the packages of Node.js, which hold no sources to measure
     private static final Set<String> NOT_LOADED = Set.of(".git", ".gradle", "node_modules");
@@ -153,7 +153,7 @@ final class HeadlessProject {
             // A failure of its own is the one reported, not the limit passing while the project closes
             timeout.stop();
             // Also when the command was cancelled, by its time limit among others
-            closeAfterFailure(project);
+            close(project);
             throw e;
         }
     }
@@ -284,9 +284,16 @@ final class HeadlessProject {
                 }, continuation));
     }
 
-    // Closes the project after the opening failed, cancelled or not, without waiting for long: when the time limit
-    // passed, the EDT may be what does not respond, and the command still has to end with its message and exit code
-    private static void closeAfterFailure(@NotNull Project project) {
+    /// Closes the project, in the EDT, after the run or after the opening failed, cancelled or not. A project already
+    /// closed is left alone. Never throws nor waits for long, and only logs a project that does not close: the EDT may
+    /// be what does not respond, and the command still has to end with its message and exit code. What it writes is
+    /// saved before: the outputs, and the acceptances of `--update-baseline` ([BaselineUpdate#apply]).
+    static void close(@NotNull Project project) {
+        close(project, CLOSE_LIMIT);
+    }
+
+    /// @param limit how long to wait at most for the project to close
+    static void close(@NotNull Project project, @NotNull Duration limit) {
         final CompletableFuture<Void> closed = new CompletableFuture<>();
         ApplicationManager.getApplication().invokeLater(() -> {
             try {
@@ -299,23 +306,14 @@ final class HeadlessProject {
             }
         }, ModalityState.nonModal());
         try {
-            closed.get(CLOSE_LIMIT_SECONDS, TimeUnit.SECONDS);
+            closed.get(limit.toMillis(), TimeUnit.MILLISECONDS);
         } catch (TimeoutException e) {
-            LOG.warn("The project " + project.getName() + " did not close in " + CLOSE_LIMIT_SECONDS + " s");
+            LOG.warn("The project " + project.getName() + " did not close in " + limit.toSeconds() + " s");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         } catch (ExecutionException e) {
             LOG.warn("The project " + project.getName() + " could not be closed", e.getCause());
         }
-    }
-
-    /// Closes the project, in the EDT. A project already closed is left alone.
-    static void close(@NotNull Project project) {
-        ApplicationManager.getApplication().invokeAndWait(() -> {
-            if (!project.isDisposed()) {
-                ProjectManager.getInstance().closeAndDispose(project);
-            }
-        }, ModalityState.nonModal());
     }
 
     // What the configurators see of the command: the project directory, every file of it, and where to report

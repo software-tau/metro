@@ -18,6 +18,7 @@ import stau.metro.baseline.BaselineXml;
 import stau.metro.baseline.ProjectBaseline;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
+import stau.metro.i18n.NumberTexts;
 import stau.metro.profile.MetricInstance;
 import stau.metro.run.MetricsRun;
 import stau.metro.run.TimeStamp;
@@ -30,6 +31,7 @@ import java.util.Map;
 import java.util.function.Supplier;
 
 import static stau.metro.testutil.Languages.english;
+import static stau.metro.testutil.Languages.spanish;
 
 /// MTR-89: accepting hot spots from the results, the Summary and "only warnings" hiding them, the toggle that shows
 /// them, a value that gets worse coming back, and a baseline created from a run.
@@ -223,6 +225,25 @@ public class MetricsViewBaselineTest extends MetricsViewTestCase {
             view.update(run(Map.of("A.bad()", 25.0, "A.warn()", 12.0, "A.ok()", 14.0)));
             ResultsUpdates.waitForShown();
             assertEquals(List.of("A.ok()"), hotSpots(view));
+        });
+    }
+
+    public void testTheNoticeOfABaselineAgreesWithItsNumberOfValues() {
+        english(() -> {
+            assertEquals("Baseline created: 1 value beyond a threshold accepted in .idea/stau-metro-baseline.xml",
+                    CreateBaselineAction.createdText(1));
+            assertEquals("Baseline created: 0 values beyond a threshold accepted in .idea/stau-metro-baseline.xml",
+                    CreateBaselineAction.createdText(0));
+            assertEquals("Baseline created: " + NumberTexts.formatCount(12345)
+                            + " values beyond a threshold accepted in .idea/stau-metro-baseline.xml",
+                    CreateBaselineAction.createdText(12345));
+        });
+        spanish(() -> {
+            assertEquals("Línea base creada: 1 valor que supera un umbral aceptado en .idea/stau-metro-baseline.xml",
+                    CreateBaselineAction.createdText(1));
+            assertEquals("Línea base creada: " + NumberTexts.formatCount(12345)
+                            + " valores que superan un umbral aceptados en .idea/stau-metro-baseline.xml",
+                    CreateBaselineAction.createdText(12345));
         });
     }
 

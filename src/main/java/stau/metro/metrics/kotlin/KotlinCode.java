@@ -27,7 +27,8 @@ import java.util.Set;
 /// - For a function, a secondary constructor or an accessor: its declaration, whole.
 /// - For an `<init>` row ([KotlinRows#isInitRow]): the initialization code of its class
 ///   ([KotlinRows#initializationOf]), in document order: the primary constructor, the supertype calls and delegations
-///   of the header and the `init` blocks, whole, and the initializer or the delegate of each property (not the rest
+///   of the header and the `init` blocks, whole, and the initializer or the delegate of each property, or the
+///   initializer of its explicit backing field (`field = ...`, [KotlinRows#fieldInitializerOf]) (not the rest
 ///   of the property: its modifiers, name, type, KDoc or accessors). The members of the object expressions and local
 ///   classes inside it ([KotlinRows#isMemberMethod]) have rows of their own, and the code leaves them out
 ///   ([#skips]); the rest of those classes, as the lambdas and local functions, is part of it.
@@ -71,6 +72,7 @@ final class KotlinCode {
             if (piece instanceof KtProperty property) {
                 addRoot(roots, property.getInitializer());
                 addRoot(roots, property.getDelegate());
+                addRoot(roots, KotlinRows.fieldInitializerOf(property));
             } else {
                 roots.add(piece);
             }

@@ -143,7 +143,10 @@ issue. A hot spot without a file whose every value is accepted is not counted in
               ]
             }
           ],
-          "partialFingerprints": {"stauMetroElement/v1": "method.cc|Method|shop.Cart.total()"},
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fe3e86cb1d380718:1",
+            "stauMetroElement/v1": "method.cc|Method|shop.Cart.total()"
+          },
           "properties": {"value": 31, "threshold": 20, "side": "above", "metricLevel": "Method"}
         }
       ],
@@ -158,8 +161,10 @@ issue. A hot spot without a file whose every value is accepted is not counted in
 }
 ```
 
-- `partialFingerprints.stauMetroElement/v1` is the metric, the level and the element: it identifies a hot spot across
-  runs whatever its lines, so that GitHub keeps one alert for it while the code around it changes.
+- `partialFingerprints` identifies a hot spot across runs whatever its lines: `stauMetroElement/v1` is the metric, the
+  level and the element, and `primaryLocationLineHash`, the only one that GitHub code scanning matches its alerts by, is
+  a hash of it, so that an alert is meant to stay the same while the code around it changes. The upload action may warn
+  that it is not the hash it would compute from the lines.
 - `properties` of a result has the value and the threshold as plain numbers (a ratio as a fraction, as in the JSON
   export), the side of the threshold (`above` or `below`) and the level of the element. A value that is not a finite
   number has `value` `null` and `nonFinite` (`Infinity`, `-Infinity` or `NaN`).
@@ -187,6 +192,9 @@ appear as code scanning alerts and as annotations of the pull requests. The job 
 ```
 
 `if: always()` uploads the alerts also when the command fails the build because of a threshold.
+
+GitHub rejects a file with more than 25,000 results and shows only the 5,000 most severe: a project with more hot spots
+needs a smaller scope or higher thresholds.
 
 ## SonarQube
 

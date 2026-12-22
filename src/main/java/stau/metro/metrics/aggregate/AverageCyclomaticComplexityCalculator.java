@@ -28,7 +28,7 @@ public final class AverageCyclomaticComplexityCalculator extends RowRatioAccumul
                     return;
                 }
                 ratios.addRows(method);
-                ratios.addNumerator(method, CyclomaticComplexity.calculate(method));
+                ratios.addNumerator(method, CyclomaticComplexity.ofMethod(method, context));
                 ratios.addDenominator(method, 1);
             }
         };

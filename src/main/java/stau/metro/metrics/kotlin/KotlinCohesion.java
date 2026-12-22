@@ -16,84 +16,35 @@ import org.jetbrains.kotlin.psi.KtNameReferenceExpression;
 import org.jetbrains.kotlin.psi.KtNamedFunction;
 import org.jetbrains.kotlin.psi.KtObjectDeclaration;
 import org.jetbrains.kotlin.psi.KtOperationReferenceExpression;
-import org.jetbrains.kotlin.psi.KtProperty;
 import org.jetbrains.kotlin.psi.KtPropertyAccessor;
 import org.jetbrains.kotlin.psi.KtQualifiedExpression;
 import stau.metro.metrics.classes.AttributeUses;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/// LCOM4 of a Kotlin class, the twin of `LackOfCohesionOfMethodsClassCalculator`, by "Cohesión" of the design.
-/// Resolves with [KotlinTargets], and not the names that [KotlinExpressions.Constants#isLocal] tells are local; the
-/// walk uses no recursion. The functions, accessors and stored properties of the companion object are those of the
-/// class, as the static members of a Java class are ([KotlinGraph#ownerOf]). The same methods and attributes give the
-/// [AttributeUses] of TCC, LCC and LCOM-HS ([#uses]).
-final class KotlinCohesion {
+/// What the cohesion metrics of a Kotlin class read, found in one walk of its methods: LCOM4 (`lcom`), the twin of
+/// `LackOfCohesionOfMethodsClassCalculator`, by "Cohesión" of the design, and the [AttributeUses] of TCC, LCC and
+/// LCOM-HS (`uses`). Resolves with [KotlinTargets], and not the names that [KotlinExpressions.Constants#isLocal] tells
+/// are local; the walk uses no recursion. The functions, accessors and stored properties of the companion object are
+/// those of the class, as the static members of a Java class are ([KotlinGraph#ownerOf]).
+///
+/// @param uses what the methods access and call: a stored property is an attribute, and naming it accesses it; naming a
+///             property whose accessors have code calls them too, as `getFull()` does in Java, except for the `field`
+///             of an accessor, which is only its backing field. A method is visible when neither it nor, for an
+///             accessor, its property is `private`
+/// @param lcom the number of groups that the methods form, 0 without methods; for it, the `field` of an accessor links
+///             the accessors of the property
+record KotlinCohesion(@NotNull AttributeUses uses, int lcom) {
 
     private static final Set<String> BOILERPLATE =
             Set.of("toString", "equals", "hashCode", "finalize", "clone", "readObject", "writeObject");
 
-    private KotlinCohesion() {
-    }
-
-    /// The number of groups that the methods of the class and of its companion object form; 0 without methods.
-    static int lcom(@NotNull KtClassOrObject aClass) {
-        final List<KtDeclarationWithBody> methods = methods(aClass);
-        final Set<PsiElement> fields = new HashSet<>(KotlinMembers.attributes(aClass));
-        for (final KtObjectDeclaration companion : aClass.getCompanionObjects()) {
-            methods.addAll(methods(companion));
-            fields.addAll(KotlinMembers.attributes(companion));
-        }
-        final Map<KtProperty, List<Integer>> accessors = new HashMap<>();
-        final Map<PsiElement, Integer> indices = new HashMap<>();
-        final int[] parent = new int[methods.size()];
-        for (int i = 0; i < parent.length; i++) {
-            parent[i] = i;
-            indices.put(methods.get(i), i);
-            if (methods.get(i) instanceof KtPropertyAccessor accessor) {
-                accessors.computeIfAbsent(accessor.getProperty(), property -> new ArrayList<>()).add(i);
-            }
-        }
-        final Map<PsiElement, Integer> fieldUsers = new HashMap<>();
-        int clusters = methods.size();
-        for (int i = 0; i < methods.size(); i++) {
-            final List<Integer> others = new ArrayList<>();
-            for (final PsiElement target : targets(methods.get(i))) {
-                if (fields.contains(target)) {
-                    others.add(fieldUsers.putIfAbsent(target, i));
-                }
-                if (target instanceof KtProperty property && accessors.containsKey(property)) {
-                    // reading the property is calling its accessors, as `getFull()` is in Java
-                    others.addAll(accessors.get(property));
-                } else if (target instanceof KtNamedFunction) {
-                    others.add(indices.get(target));
-                }
-            }
-            for (final Integer other : others) {
-                if (other != null) {
-                    final int a = find(parent, i);
-                    final int b = find(parent, other);
-                    if (a != b) {
-                        parent[a] = b;
-                        clusters--;
-                    }
-                }
-            }
-        }
-        return clusters;
-    }
-
-    /// What the methods of the class and of its companion object (those of [#lcom]) access and call, for TCC, LCC
-    /// and LCOM-HS: a stored property is an attribute, and naming it accesses it; naming a property whose accessors
-    /// have code calls them too, as `getFull()` does in Java, except for the `field` of an accessor, which is only its
-    /// backing field. A method is visible when neither it nor, for an accessor, its property is `private`.
-    static @NotNull AttributeUses uses(@NotNull KtClassOrObject aClass) {
+    /// The cohesion of the class and of its companion object.
+    static @NotNull KotlinCohesion of(@NotNull KtClassOrObject aClass) {
         final List<KtDeclarationWithBody> methods = methods(aClass);
         final List<KtDeclaration> attributes = new ArrayList<>(KotlinMembers.attributes(aClass));
         for (final KtObjectDeclaration companion : aClass.getCompanionObjects()) {
@@ -111,6 +62,8 @@ final class KotlinCohesion {
             methodIndices.computeIfAbsent(called, key -> new ArrayList<>()).add(i);
         }
         final AttributeUses uses = new AttributeUses(methods.size(), attributes.size());
+        // as `uses`, with the accessors that `field` links
+        final AttributeUses links = new AttributeUses(methods.size(), attributes.size());
         for (int i = 0; i < methods.size(); i++) {
             final KtDeclarationWithBody method = methods.get(i);
             if (isVisible(method)) {
@@ -125,25 +78,32 @@ final class KotlinCohesion {
                 @Override
                 public void visitElement(@NotNull PsiElement element) {
                     if (namesAMember(element)) {
-                        final boolean backingField = method instanceof KtPropertyAccessor
-                                && element instanceof KtNameReferenceExpression name
-                                && KotlinMembers.isBackingField(name);
-                        for (final PsiElement target : KotlinTargets.of(element)) {
-                            final Integer attribute = attributeIndices.get(target);
-                            if (attribute != null) {
-                                uses.access(index, attribute);
-                            }
-                            final List<Integer> callees = methodIndices.get(target);
-                            if (callees != null && !backingField) {
-                                callees.forEach(callee -> uses.call(index, callee));
-                            }
-                        }
+                        addUses(element);
                     }
                     super.visitElement(element);
                 }
+
+                private void addUses(PsiElement element) {
+                    final boolean backingField = method instanceof KtPropertyAccessor
+                            && element instanceof KtNameReferenceExpression name
+                            && KotlinMembers.isBackingField(name);
+                    for (final PsiElement target : KotlinTargets.of(element)) {
+                        final Integer attribute = attributeIndices.get(target);
+                        if (attribute != null) {
+                            uses.access(index, attribute);
+                            links.access(index, attribute);
+                        }
+                        for (final int callee : methodIndices.getOrDefault(target, List.of())) {
+                            links.call(index, callee);
+                            if (!backingField) {
+                                uses.call(index, callee);
+                            }
+                        }
+                    }
+                }
             });
         }
-        return uses;
+        return new KotlinCohesion(uses, links.linkedClusters());
     }
 
     // Not private, nor the accessor of a private property
@@ -174,29 +134,10 @@ final class KotlinCohesion {
         return body != null && !(body instanceof KtBlockExpression block && block.getStatements().isEmpty());
     }
 
-    // What the names of the body resolve to, those of its lambdas, local functions and object expressions too. An
-    // unqualified name of a parameter or a local in scope is not resolved: it cannot be a field, and resolving inside
-    // an expression of thousands of operands makes the compiler recurse as deep as the expression.
-    private static Set<PsiElement> targets(KtDeclarationWithBody method) {
-        final Set<PsiElement> targets = new LinkedHashSet<>();
-        final KtExpression body = method.getBodyExpression();
-        if (body == null) {
-            return targets;
-        }
-        body.accept(new PsiRecursiveElementWalkingVisitor() {
-            @Override
-            public void visitElement(@NotNull PsiElement element) {
-                if (namesAMember(element)) {
-                    targets.addAll(KotlinTargets.of(element));
-                }
-                super.visitElement(element);
-            }
-        });
-        return targets;
-    }
-
     // Whether the element may name a member, so that it is resolved: a name that is not of a local, or the function of
-    // an infix call (`this plus 2`). The other operators are not resolved: an expression may have thousands
+    // an infix call (`this plus 2`). An unqualified name of a parameter or a local in scope is not resolved: it cannot
+    // be a field, and resolving inside an expression of thousands of operands makes the compiler recurse as deep as the
+    // expression. Nor are the other operators: an expression may have thousands
     private static boolean namesAMember(PsiElement element) {
         return element instanceof KtNameReferenceExpression name && !isLocal(name)
                 || element instanceof KtOperationReferenceExpression operation
@@ -219,13 +160,5 @@ final class KotlinCohesion {
             case KtCallableReferenceExpression reference -> reference.getCallableReference() == name;
             case null, default -> false;
         };
-    }
-
-    private static int find(final int[] parent, int i) {
-        while (parent[i] != i) {
-            parent[i] = parent[parent[i]];
-            i = parent[i];
-        }
-        return i;
     }
 }

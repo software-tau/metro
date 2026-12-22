@@ -23,8 +23,7 @@ class TotalCognitiveComplexityClassCalculator implements ClassMeasure {
         int complexity = 0;
         for (PsiMethod method : ClassMembers.declaredMethods(aClass)) {
             if (!MethodTraits.isAbstract(method)) {
-                // the body, not the method, as the metric of the method does
-                complexity += CognitiveComplexity.calculate(method.getBody());
+                complexity += CognitiveComplexity.ofMethod(method, context);
             }
         }
         out.value(complexity);

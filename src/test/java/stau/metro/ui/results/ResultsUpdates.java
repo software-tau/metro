@@ -20,6 +20,9 @@ public final class ResultsUpdates {
 
     /** In the EDT: waits until the updates asked for so far are shown, or were cancelled by a newer one. */
     public static void waitForShown() {
+        PlatformTestUtil.waitWithEventsDispatching("The results are not shown yet",
+                () -> !BackgroundWork.isAnyInCourse(), 30);
+        // The hot spots that the Project view marks follow the results in a read action
         NonBlockingReadActionImpl.waitForAsyncTaskCompletion();
         PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
     }

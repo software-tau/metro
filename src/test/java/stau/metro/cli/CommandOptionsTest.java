@@ -1,6 +1,7 @@
 package stau.metro.cli;
 
 import junit.framework.TestCase;
+import stau.metro.i18n.MetroBundle;
 
 import java.util.HashMap;
 import java.util.List;
@@ -240,6 +241,15 @@ public class CommandOptionsTest extends TestCase {
         assertUsageError("--profile", "p", "--profile", "a", "--profile", "b");
         assertUsageError("--baseline", "p", "--baseline", "a.met", "--baseline=b.met");
         assertUsageError("--fail-on-warnings", "p", "--fail-on-warnings=true");
+    }
+
+    // stau-metro "$UNSET" would measure the current directory
+    public void testABlankProjectIsAMissingOne() {
+        final String missing = MetroBundle.message("cli.error.no-project");
+        assertUsageError(missing);
+        assertUsageError(missing, "");
+        assertUsageError(missing, " ", "--update-baseline");
+        assertEquals(".", parse(".").project());
     }
 
     public void testOutputsKeepTheirOrderAndRepeat() {

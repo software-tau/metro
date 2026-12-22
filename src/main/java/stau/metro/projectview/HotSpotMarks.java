@@ -78,11 +78,16 @@ public final class HotSpotMarks implements Disposable {
                 .finishOnUiThread(ModalityState.defaultModalityState(), found -> {
                     // the option went off meanwhile
                     if (isOn()) {
-                        places = found;
-                        filter();
+                        placed(found);
                     }
                 })
                 .submit(AppExecutorUtil.getAppExecutorService());
+    }
+
+    // The hot spots of a run and their nodes were found, in the EDT; empty when it has none
+    void placed(@NotNull HotSpotPlaces found) {
+        places = found;
+        filter();
     }
 
     /// The option was switched on or off in the settings: off, the marks go at once; on, the next run brings them.
@@ -118,11 +123,12 @@ public final class HotSpotMarks implements Disposable {
     private void filter() {
         ThreadingAssertions.assertEventDispatchThread();
         final HotSpotPlaces current = places;
+        // before returning too: with nothing to mark, one still in progress has the marks of an older run
+        final int request = ++filtering;
         if (disposed || current.isEmpty() && marks.isEmpty()) {
             return;
         }
         final Acceptances acceptances = ProjectBaseline.acceptancesOf(project);
-        final int request = ++filtering;
         final ModalityState modality = ModalityState.defaultModalityState();
         filterTask = AppExecutorUtil.getAppExecutorService().submit(() -> {
             final Marks computed = current.marks(acceptances);

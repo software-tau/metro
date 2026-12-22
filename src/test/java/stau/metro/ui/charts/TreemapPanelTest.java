@@ -325,6 +325,23 @@ public class TreemapPanelTest extends BasePlatformTestCase {
         assertEquals("A.java", ((MapGroup) panel.focus()).name());
     }
 
+    public void testAThirdClickDoesNothingMore() {
+        panel.click(5, 5, 1);
+        panel.click(5, 5, 2);
+        assertEquals("p", panel.view().name());
+        final MapNode focus = panel.focus();
+
+        // the title of a file is under the pointer now
+        panel.click(5, 5, 3);
+        assertEquals("p", panel.view().name());
+        assertSame(focus, panel.focus());
+
+        final Point big = centre("p.A.big()");
+        panel.click(big.x, big.y, 3);
+        assertTrue(asked.isEmpty());
+        assertNull(panel.selected());
+    }
+
     public void testADoubleClickOnTheTitleOfAFileZoomsIntoItInOneStepFromTheTop() {
         final MapLayout.Box file = panel.layoutNow().root().boxes().get(0).boxes().get(0);
         assertEquals("A.java", file.group().name());

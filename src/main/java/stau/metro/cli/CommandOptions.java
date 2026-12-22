@@ -214,7 +214,8 @@ public record CommandOptions(@NotNull String project, @NotNull String profile, @
                 default -> throw new IllegalStateException(name);
             }
         }
-        if (project == null) {
+        // Blank is what an unset variable of a script gives; as a path, it would be the current directory
+        if (project == null || project.isBlank()) {
             throw new UsageException(MetroBundle.message("cli.error.no-project"));
         }
         // The acceptances are taken from the run, not compared with a snapshot; and a run of changed files has values

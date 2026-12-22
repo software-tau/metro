@@ -1,10 +1,7 @@
 package stau.metro.metrics.project;
 
 import com.intellij.lang.java.JavaLanguage;
-import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.psi.*;
-import com.intellij.psi.search.GlobalSearchScope;
-import com.intellij.psi.search.searches.ClassInheritorsSearch;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.core.LanguageSupport;
 import stau.metro.core.Metric;
@@ -96,19 +93,13 @@ class PolymorphismFactorProjectCalculator extends VisitingAccumulator {
         if (aClass instanceof PsiAnonymousClass) {
             return 0;
         }
-        final int[] count = {0};
-        ClassInheritorsSearch.search(aClass, GlobalSearchScope.projectScope(aClass.getProject()), true, true, true)
-                .forEach(inheritor -> {
-                    ProgressManager.checkCanceled();
-                    if (!inheritor.isInterface() && !(inheritor instanceof PsiCompiledElement)
-                            && (inheritor.getLanguage().isKindOf(JavaLanguage.INSTANCE)
-                            || InheritorMap.isSupportClass(inheritor))
-                            && TraversedFiles.isTraversed(context.getScope(), inheritor)) {
-                        count[0]++;
-                    }
-                    return true;
-                });
-        return count[0];
+        int count = 0;
+        for (final PsiClass inheritor : context.get(InheritorMap.INPUT).getInheritorsWithAnonymousAndLocal(aClass)) {
+            if (!inheritor.isInterface()) {
+                count++;
+            }
+        }
+        return count;
     }
 
     @Override

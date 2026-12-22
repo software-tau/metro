@@ -354,6 +354,23 @@ public class KotlinCountsTest extends MetricTestCase {
         assertEquals(1.0, returnPoints("fun f(a: Int) { if (a > 0) return else throw IllegalStateException() }"));
     }
 
+    // As `fun f(v: Int) = update(v)`: the end of the setter is the return point of its expression body
+    public void testASetterWithAnExpressionBodyHasOneReturnPoint() {
+        final Map<String, Double> values = calculate(MethodMetrics.NUM_RETURN_POINTS, """
+                class A {
+                    fun update(v: Int) {}
+                    var x = 0
+                        set(value) = update(value)
+                    var y = 0
+                        set(value) { update(value) }
+                    var z = 0
+                        set(value) { if (value < 0) return; update(value) }
+                }""");
+        assertEquals(1.0, values.get("p.A.x.set()"));
+        assertEquals(1.0, values.get("p.A.y.set()"));
+        assertEquals(2.0, values.get("p.A.z.set()"));
+    }
+
     public void testTryAndFinally() {
         assertEquals(1.0, returnPoints("fun f() { try { return } finally { } }"));
         assertEquals(2.0, returnPoints("fun f() { try { return } catch (e: Exception) { } }"));

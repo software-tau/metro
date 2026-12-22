@@ -10,16 +10,19 @@ import stau.metro.ui.help.ExplanationDialog;
 
 import javax.swing.*;
 
-/// Learn More...: the explanation of the metric of the selected column of the table.
+/// Learn More...: the explanation of the metric of a column of the table; nothing once the table no longer has the
+/// column.
 class ShowExplanationAction extends DumbAwareAction {
 
     private final Project project;
     private final JTable table;
+    private final String columnId;
 
-    ShowExplanationAction(final Project project, final JTable table) {
+    ShowExplanationAction(final Project project, final JTable table, final String columnId) {
         super(MetroBundle.message("ui.explanation.open-action"));
         this.project = project;
         this.table = table;
+        this.columnId = columnId;
     }
 
     @Override
@@ -30,7 +33,10 @@ class ShowExplanationAction extends DumbAwareAction {
     @Override
     public void actionPerformed(@NotNull final AnActionEvent e) {
         final MetricTableModel model = (MetricTableModel) table.getModel();
-        final int modelColumn = table.convertColumnIndexToModel(table.getSelectedColumn());
+        final int modelColumn = model.columnOf(columnId);
+        if (modelColumn < 0) {
+            return;
+        }
         new ExplanationDialog(project).show(model.getMetricForColumn(modelColumn).getMetric());
     }
 }

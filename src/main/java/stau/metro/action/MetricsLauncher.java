@@ -14,8 +14,8 @@ import stau.metro.run.MetricsRun;
 import stau.metro.run.MetricsRunListener;
 import stau.metro.run.MetricsRunner;
 import stau.metro.run.RunHistory;
-import stau.metro.scope.ChangedFilesScope;
 import stau.metro.ui.results.MetricsView;
+import stau.metro.ui.results.NoResults;
 
 /// Starts a calculation and opens its results in the tool window, or says why there is nothing to show. What
 /// Calculate Metrics does once the user has chosen, and what Repeat Last Calculation does with what was chosen.
@@ -35,10 +35,9 @@ final class MetricsLauncher {
             public void onFinish() {
                 run.setOrigin(profile, scope);
                 // getScope(): for a scope of changed files, the one with the files listed for this run
-                if (!run.hasResults() || isWithoutFiles(getScope())) {
-                    // a run without values opens no tab, has nothing to compare and stays out of the history,
-                    // where it would push out a run with values
-                    tell(project, noResultsMessage(run, profile, getScope()));
+                final String noResults = NoResults.reason(run, profile, getScope());
+                if (noResults != null) {
+                    tell(project, noResults);
                     return;
                 }
                 RunHistory.getInstance(project).saveInBackground(run);
@@ -51,26 +50,6 @@ final class MetricsLauncher {
                 MetricsRunListener.publish(project, run, profile);
             }
         }.execute(profile, run);
-    }
-
-    // A scope of changed files that listed none: the project measures as zero files, which is not worth a tab
-    private static boolean isWithoutFiles(AnalysisScope scope) {
-        return scope instanceof ChangedFilesScope changed && changed.getFiles().isEmpty();
-    }
-
-    /// Why a run has no values to show: the profile blames itself only when no metric was calculated at all, and a
-    /// scope of changed files that listed none, or none to measure (only a `README.md`, say), says that nothing has
-    /// changed.
-    @NotNull
-    static String noResultsMessage(@NotNull MetricsRun run, @NotNull MetricsProfile profile,
-                                   @NotNull AnalysisScope scope) {
-        final var calculated = run.getCalculatedMetrics();
-        if (calculated != null && calculated.isEmpty()) {
-            return MetroBundle.message("profile.has.no.enabled.metrics", profile.getName());
-        }
-        return scope instanceof ChangedFilesScope changed && (isWithoutFiles(changed) || run.getSourceFiles() == 0)
-                ? MetroBundle.message("scope.changed-files.nothing", changed.getReference())
-                : MetroBundle.message("profile.metrics.got.no.values", profile.getName());
     }
 
     /// The profile as it is now: a prebuilt one is the same object, a user one may have been reloaded; `null` if it

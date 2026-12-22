@@ -30,6 +30,7 @@ import stau.metro.testutil.FakeChangedFilesProvider;
 import stau.metro.testutil.MetricTestCase;
 import stau.metro.testutil.ShownNotices;
 import stau.metro.ui.results.MetricsView;
+import stau.metro.ui.results.NoResults;
 import stau.metro.ui.results.ResultsToolWindow;
 
 import java.util.ArrayList;
@@ -287,7 +288,7 @@ public class RepeatLastCalculationActionTest extends MetricTestCase {
             final var run = new stau.metro.run.MetricsRun();
             run.setCalculatedMetrics(List.of(stau.metro.metrics.project.ProjectMetrics.NUM_FILES));
             assertEquals("No Java or Kotlin file to measure has changed since 'main'",
-                    MetricsLauncher.noResultsMessage(run, profile, new ChangedFilesScope(getProject(), "main", null)));
+                    NoResults.reason(run, profile, new ChangedFilesScope(getProject(), "main", null)));
             return null;
         });
     }
@@ -306,7 +307,7 @@ public class RepeatLastCalculationActionTest extends MetricTestCase {
             run.setSourceFiles(0);
             assertEquals("No Java or Kotlin file to measure has changed since 'main'",
                     // the scope as the run lists it: with the README
-                    MetricsLauncher.noResultsMessage(run, profile,
+                    NoResults.reason(run, profile,
                             new ChangedFilesScope(getProject(), "main", null).resolve()));
             return null;
         });

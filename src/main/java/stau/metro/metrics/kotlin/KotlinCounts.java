@@ -181,8 +181,9 @@ final class KotlinCounts {
     }
 
     /// The `return` of the function by the rule of its lambdas (see [#returns]), one more for an expression body, plus
-    /// the end of a function without a value if the code can reach it. An `external` function is the `native` method of
-    /// Kotlin: with no body, its end is reached.
+    /// the end of a function without a value if the code can reach it; not that of an expression body (of a `set`),
+    /// which is counted already. An `external` function is the `native` method of Kotlin: with no body, its end is
+    /// reached.
     static int returnPoints(@NotNull KtDeclaration method) {
         if (method instanceof KtClassOrObject aClass) {
             return initializationReturnPoints(aClass);
@@ -195,8 +196,8 @@ final class KotlinCounts {
             }
             points += returns(method, body);
         }
-        if (hasNoValue(method) && (!(body instanceof KtBlockExpression block)
-                || KotlinControlFlow.blockMayCompleteNormally(block))) {
+        if (hasNoValue(method) && (body == null || body instanceof KtBlockExpression block
+                && KotlinControlFlow.blockMayCompleteNormally(block))) {
             points++;
         }
         return points;

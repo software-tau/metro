@@ -149,8 +149,13 @@ final class ValueScale {
             values = thinned;
         }
         if (values.isEmpty()) {
-            // no round value inside, a very narrow range: the ends are the ticks
-            values = List.of(Math.max(0, value(min)), Math.max(0, value(max)));
+            // no round value inside, a very narrow range: the ends are the ticks, or the whole numbers next to them
+            final double first = Math.max(0, value(min));
+            final double last = Math.max(0, value(max));
+            final double firstWhole = Math.ceil(first - TOLERANCE);
+            final double lastWhole = Math.floor(last + TOLERANCE);
+            values = !integral || firstWhole > lastWhole ? List.of(first, last)
+                    : firstWhole == lastWhole ? List.of(firstWhole) : List.of(firstWhole, lastWhole);
         }
         final List<Double> positions = new ArrayList<>(values.size());
         final List<String> labels = new ArrayList<>(values.size());
