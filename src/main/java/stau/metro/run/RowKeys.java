@@ -1,6 +1,7 @@
 package stau.metro.run;
 
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -74,6 +75,22 @@ public final class RowKeys {
         return Stream.of(join(origin.module()), join(origin.module(), origin.sourceRoot()),
                         join(origin.module(), origin.sourceRoot(), origin.path()))
                 .filter(qualifier -> !qualifier.isEmpty()).distinct().toList();
+    }
+
+    /// Every key that the row of an element can have in some run, given its plain key and where it is declared: the
+    /// plain one first, then the one with each qualifier that the origin can get. An acceptance under any of them is
+    /// of that element, as far as its file alone can tell.
+    ///
+    /// @param origin `null` if not known: only the plain key
+    public static @NotNull List<String> possibleKeys(@NotNull String plain, @Nullable RowOrigin origin) {
+        final List<String> keys = new ArrayList<>();
+        keys.add(plain);
+        if (origin != null) {
+            for (String qualifier : possibleQualifiers(origin)) {
+                keys.add(qualified(plain, qualifier));
+            }
+        }
+        return keys;
     }
 
     private static String qualifier(RowOrigin origin, Collection<RowOrigin> origins) {

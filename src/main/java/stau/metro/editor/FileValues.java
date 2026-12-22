@@ -12,10 +12,12 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.TestOnly;
 import stau.metro.core.Metric;
+import stau.metro.core.MetricLevel;
 import stau.metro.core.ResultSink;
 import stau.metro.core.RunContext;
 import stau.metro.core.SimpleRunContext;
 import stau.metro.run.FileElements;
+import stau.metro.run.FileRowKeys;
 import stau.metro.run.MetricPass;
 
 import java.util.ArrayList;
@@ -52,6 +54,8 @@ final class FileValues {
     // by metric id; each map has the value of each element, in document order for methods and with nested classes
     // first for classes, and is unmodifiable
     private final Map<String, Map<PsiElement, Double>> values = new ConcurrentHashMap<>();
+    // the key of the row of each element, by level; each map is unmodifiable
+    private final Map<MetricLevel, Map<PsiElement, String>> keys = new ConcurrentHashMap<>();
     // the metrics whose failure is already in the log for this version of the file, so that the retries of the daemon
     // do not repeat it
     private final Set<String> reported = ConcurrentHashMap.newKeySet();
@@ -71,6 +75,22 @@ final class FileValues {
         final FileValues fresh = new FileValues(file, stamp);
         file.putUserData(KEY, fresh);
         return fresh;
+    }
+
+    /// The key of the row of an element in the level, as a run of the file alone gives it ([FileRowKeys]); the keys of
+    /// a level are computed once per version of the file, the first time that one is asked for. `null` if the element
+    /// has no row of the level, or while the IDE is indexing.
+    @Nullable String keyOf(@NotNull MetricLevel level, @NotNull PsiElement element) {
+        Map<PsiElement, String> known = keys.get(level);
+        if (known == null) {
+            try {
+                known = FileRowKeys.of(file, level);
+            } catch (IndexNotReadyException e) {
+                return null;
+            }
+            keys.putIfAbsent(level, known);
+        }
+        return known.get(element);
     }
 
     /// Forgets the values of the file, so that the next call to [#of] computes them again.

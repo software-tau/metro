@@ -81,6 +81,15 @@ final class KotlinKeys {
         return qualified(aClass.getContainingKtFile(), key.toString());
     }
 
+    /// The key of each class row of the file, nested classes first, interfaces and annotation classes included.
+    static @NotNull Map<KtClassOrObject, String> ofClasses(@NotNull KtFile file) {
+        final Map<KtClassOrObject, String> keys = new LinkedHashMap<>();
+        for (final KtClassOrObject aClass : KotlinRows.classes(file)) {
+            keys.put(aClass, ofClass(aClass));
+        }
+        return keys;
+    }
+
     /// The key of the file class row of the file: the qualified name of its facade class, read from the file without
     /// resolving anything (`JvmFileClassUtil.getFileClassInfoNoResolve`), which applies `@file:JvmName` and
     /// `@file:JvmMultifileClass`; for a script, the name of its class.

@@ -18,6 +18,12 @@ project metric.</p>
 <p>Java files are checked, and Kotlin (JVM) files when the Kotlin plugin is enabled. A problem is suppressed in the
 usual way, for example with <code>@SuppressWarnings("StauMetroThreshold")</code> in Java or
 <code>@Suppress("StauMetroThreshold")</code> in Kotlin.</p>
-<p>Use <b>Only error thresholds</b> to leave out the values that only go beyond a warning threshold.</p>
+<p>A value accepted in <code>.idea/stau-metro-baseline.xml</code>, with <b>Accept...</b> in the results or in a baseline,
+is not reported until it gets worse than accepted; then the problem says at which value it was accepted. The quick fix
+<b>Accept ...</b> of a problem accepts its value from here, with an optional reason, as <b>Accept...</b> does. In the
+results of <b>Code | Inspect Code</b> it accepts all the problems selected with one reason. <b>Remove Acceptance</b>, in
+the results of <b>Calculate Metrics</b>, undoes it.</p>
+<p>Use <b>Only error thresholds</b> to leave out the values that only go beyond a warning threshold, and <b>Report
+accepted values</b> to report the accepted ones too, marked as such.</p>
 </body>
 </html>

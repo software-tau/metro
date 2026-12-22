@@ -150,6 +150,7 @@
     <projectListeners>
         <listener class="stau.metro.projectview.HotSpotMarksRunListener" topic="stau.metro.run.MetricsRunListener"/>
         <listener class="stau.metro.editor.RunSettingsRefresh" topic="stau.metro.settings.RunSettingsListener"/>
+        <listener class="stau.metro.editor.BaselineRefresh" topic="stau.metro.baseline.BaselineListener"/>
     </projectListeners>
 
     <extensions defaultExtensionNs="org.jetbrains.kotlin">

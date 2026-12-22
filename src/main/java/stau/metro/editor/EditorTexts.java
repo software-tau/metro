@@ -3,6 +3,7 @@ package stau.metro.editor;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import stau.metro.baseline.Acceptance;
 import stau.metro.core.Metric;
 import stau.metro.help.ThresholdTexts;
 import stau.metro.i18n.MetricValueFormat;
@@ -60,16 +61,31 @@ final class EditorTexts {
 
     /// The description of a problem: `Cyclomatic Complexity is 23: beyond the error threshold (> 20)`; for the
     /// initialization of a class (the `<init>` row of a Kotlin class), `Cyclomatic Complexity of the initialization of
-    /// the class is 23: beyond the error threshold (> 20)`.
+    /// the class is 23: beyond the error threshold (> 20)`. A value that was accepted goes on with `; accepted` and the
+    /// reason, if it has one, and one worse than accepted with `; accepted at 21`.
+    ///
+    /// @param acceptance the acceptance of the metric of the element, or `null`
+    /// @param accepted   whether it covers the value
     static @NotNull @Nls String problem(@NotNull Metric metric, double value, @NotNull Limit crossed,
-                                        @NotNull Severity severity, boolean initialization) {
+                                        @NotNull Severity severity, boolean initialization,
+                                        @Nullable Acceptance acceptance, boolean accepted) {
         final boolean error = severity == Severity.ERROR;
         final String key = initialization
                 ? error ? "inspection.threshold.problem.init.error" : "inspection.threshold.problem.init.warning"
                 : error ? "inspection.threshold.problem.error" : "inspection.threshold.problem.warning";
-        return MetroBundle.message(key,
+        final String problem = MetroBundle.message(key,
                 metric.getDisplayName(), MetricValueFormat.format(metric, value), crossed.side().operator(),
                 ThresholdTexts.formatLimit(metric, crossed.value()));
+        if (acceptance == null) {
+            return problem;
+        }
+        if (!accepted) {
+            return MetroBundle.message("inspection.threshold.problem.over.accepted", problem,
+                    MetricValueFormat.format(metric, acceptance.value()));
+        }
+        return acceptance.reason() == null
+                ? MetroBundle.message("inspection.threshold.problem.accepted", problem)
+                : MetroBundle.message("inspection.threshold.problem.accepted.reason", problem, acceptance.reason());
     }
 
     private static @Nls String join(List<String> parts) {

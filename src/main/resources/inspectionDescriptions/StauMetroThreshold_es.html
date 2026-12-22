@@ -18,6 +18,12 @@ acoplamiento y las dependencias, y todas las métricas de paquete, módulo y pro
 <p>Se comprueban los ficheros Java, y los de Kotlin (JVM) cuando el plugin de Kotlin está activo. Un problema se
 suprime de la forma habitual, por ejemplo con <code>@SuppressWarnings("StauMetroThreshold")</code> en Java o
 <code>@Suppress("StauMetroThreshold")</code> en Kotlin.</p>
-<p>Con <b>Solo los umbrales de error</b> se dejan fuera los valores que solo rebasan un umbral de aviso.</p>
+<p>Un valor aceptado en <code>.idea/stau-metro-baseline.xml</code>, con <b>Aceptar...</b> en los resultados o en una
+línea base, no se señala hasta que empeora respecto a lo aceptado; entonces el problema dice en qué valor se aceptó. El
+arreglo rápido <b>Aceptar ...</b> de un problema acepta su valor desde aquí, con un motivo opcional, como hace
+<b>Aceptar...</b>. En los resultados de <b>Code | Inspect Code</b> acepta con un solo motivo todos los problemas
+seleccionados. <b>Quitar aceptación</b>, en los resultados de <b>Calcular métricas</b>, lo deshace.</p>
+<p>Con <b>Solo los umbrales de error</b> se dejan fuera los valores que solo rebasan un umbral de aviso, y con
+<b>Señalar los valores aceptados</b> se señalan también los aceptados, marcados como tales.</p>
 </body>
 </html>

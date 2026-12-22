@@ -121,7 +121,7 @@ public class MetricsRun implements ResultSink {
             // The name does not depend on the IDE language, unlike the description shown in the table
             case FILE_TYPE -> ((FileType) element).getName();
             // Null for a class without a qualified name (an anonymous one): nothing is recorded
-            case CLASS, INTERFACE -> ((PsiClass) element).getQualifiedName();
+            case CLASS, INTERFACE -> FileRowKeys.of((PsiClass) element);
             case METHOD -> methodKey((PsiMethod) element);
         };
         if (key == null) {
@@ -183,7 +183,7 @@ public class MetricsRun implements ResultSink {
             forgetCurrentFile();
             signatureFile = file;
         }
-        return signatures.computeIfAbsent(method, MethodSignatures::of);
+        return signatures.computeIfAbsent(method, FileRowKeys::of);
     }
 
     // Drops the signatures and the origin kept for the file in progress, so that no PSI of it stays reachable from

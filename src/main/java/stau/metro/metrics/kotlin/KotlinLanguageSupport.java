@@ -26,13 +26,16 @@ import stau.metro.core.DependencySink;
 import stau.metro.core.LanguageMeasure;
 import stau.metro.core.LanguageSupport;
 import stau.metro.core.Metric;
+import stau.metro.core.MetricLevel;
 import stau.metro.core.RowContribution;
 import stau.metro.i18n.MetricHelpBundle;
 import stau.metro.settings.RunSettings;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /// Kotlin: a `KtFile` that is not a script and whose platform is the JVM, and, when the settings ask for them, the
 /// scripts and the files of the other platforms of a multiplatform project ([KotlinFiles]). Two files may declare the
@@ -75,6 +78,27 @@ public final class KotlinLanguageSupport implements LanguageSupport {
         final RowContribution contribution = KotlinContributions.contribution(metric.getId());
         return contribution != null && KotlinJavaView.needs(metric)
                 ? KotlinJavaView.contributionWithJavaView(contribution) : contribution;
+    }
+
+    /// The keys of [KotlinKeys], those that every computation uses: the functions, constructors, accessors and `<init>`
+    /// rows; the classes and objects, with the file for its file class row; or the interfaces.
+    @Override
+    public @NotNull Map<PsiElement, String> rowKeys(@NotNull PsiFile file, @NotNull MetricLevel level) {
+        final KtFile kotlinFile = (KtFile) file;
+        if (level == MetricLevel.METHOD) {
+            return new LinkedHashMap<>(KotlinKeys.ofMethods(kotlinFile));
+        }
+        final Map<PsiElement, String> keys = new LinkedHashMap<>();
+        KotlinKeys.ofClasses(kotlinFile).forEach((aClass, key) -> {
+            if (level == MetricLevel.CLASS && KotlinComputations.isMeasuredClass(aClass)
+                    || level == MetricLevel.INTERFACE && KotlinComputations.isMeasuredInterface(aClass)) {
+                keys.put(aClass, key);
+            }
+        });
+        if (level == MetricLevel.CLASS && KotlinRows.hasFileClassRow(kotlinFile)) {
+            keys.put(kotlinFile, KotlinKeys.ofFileClass(kotlinFile));
+        }
+        return keys;
     }
 
     /// A file without the classes that Java sees has no node, so nothing to collect: its references are not resolved.

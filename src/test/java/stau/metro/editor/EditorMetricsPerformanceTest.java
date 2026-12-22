@@ -3,11 +3,16 @@ package stau.metro.editor;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
+import stau.metro.baseline.Acceptance;
+import stau.metro.baseline.Acceptances;
 import stau.metro.core.Metric;
+import stau.metro.core.MetricLevel;
 import stau.metro.core.PrebuiltMetricProfile;
+import stau.metro.run.FileRowKeys;
 import stau.metro.testutil.MetricTestCase;
 import stau.metro.testutil.Profiles;
 
+import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
@@ -50,6 +55,20 @@ public class EditorMetricsPerformanceTest extends MetricTestCase {
     public void testKotlinInspection() {
         final PsiFile file = bigFile("Big.kt", EditorTestSupport.bigKotlinFile(CLASSES, METHODS));
         assertUnderTheLimit("Kotlin inspection", file, () -> problems(file));
+    }
+
+    public void testJavaInspectionWithEveryValueAccepted() {
+        final PsiFile file = bigFile("Big.java", EditorTestSupport.bigJavaFile(CLASSES, METHODS));
+        final Acceptances accepted = everyValueAccepted(file);
+        assertUnderTheLimit("Java inspection, all accepted", file,
+                () -> problems(file, EditorAcceptances.of(file, accepted)));
+    }
+
+    public void testKotlinInspectionWithEveryValueAccepted() {
+        final PsiFile file = bigFile("Big.kt", EditorTestSupport.bigKotlinFile(CLASSES, METHODS));
+        final Acceptances accepted = everyValueAccepted(file);
+        assertUnderTheLimit("Kotlin inspection, all accepted", file,
+                () -> problems(file, EditorAcceptances.of(file, accepted)));
     }
 
     public void testASecondCollectionReusesTheValues() {
@@ -100,9 +119,34 @@ public class EditorMetricsPerformanceTest extends MetricTestCase {
         return count[0];
     }
 
+    // Every value of the file that the inspection can report, accepted
+    private static Acceptances everyValueAccepted(PsiFile file) {
+        final List<Acceptance> accepted = new ArrayList<>();
+        for (final MetricLevel level : List.of(MetricLevel.METHOD, MetricLevel.CLASS)) {
+            for (final String key : keys(file, level)) {
+                for (final Metric metric : ProfileLimits.of(Profiles.prebuilt(PrebuiltMetricProfile.QUICK_HEALTH_CHECK))
+                        .enabledLocalMetricsWithLimits()) {
+                    if (metric.getLevel() == level) {
+                        accepted.add(new Acceptance(metric, key, 1_000_000, null));
+                    }
+                }
+            }
+        }
+        return Acceptances.of(accepted);
+    }
+
+    private static List<String> keys(PsiFile file, MetricLevel level) {
+        return EditorTestSupport.inBackground(() -> List.copyOf(FileRowKeys.of(file, level).values()));
+    }
+
     private static int problems(PsiFile file) {
+        return problems(file, EditorAcceptances.of(file, Acceptances.NONE));
+    }
+
+    private static int problems(PsiFile file, EditorAcceptances acceptances) {
         final ProfileLimits limits = ProfileLimits.of(Profiles.prebuilt(PrebuiltMetricProfile.QUICK_HEALTH_CHECK));
         return EditorTestSupport.inBackground(() -> ThresholdInspection.problems(file,
-                limits.enabledLocalMetricsWithLimits(), limits, false).values().stream().mapToInt(List::size).sum());
+                limits.enabledLocalMetricsWithLimits(), limits, false, acceptances, true)
+                .values().stream().mapToInt(List::size).sum());
     }
 }

@@ -292,4 +292,20 @@ public class AcceptancesTest extends TestCase {
             assertFalse(undecidable.text().isBlank());
         }
     }
+
+    // The reason that Accept... and the quick fix of the editor offer again
+    public void testTheReasonThatSeveralAcceptancesShare() {
+        final Acceptance.Key complexity = Acceptance.Key.of(CC, "A.a()");
+        final Acceptance.Key nesting = Acceptance.Key.of(NESTING, "A.a()");
+        final Acceptance.Key lines = Acceptance.Key.of(LOC, "A.a()");
+        final Acceptances acceptances = accepted(new Acceptance(CC, "A.a()", 23, "Known"),
+                new Acceptance(NESTING, "A.a()", 6, "Known"), new Acceptance(LOC, "A.a()", 90, "Generated"));
+        assertEquals("Known", AcceptanceReason.sharedBy(acceptances, List.of(complexity)));
+        assertEquals("Known", AcceptanceReason.sharedBy(acceptances, List.of(complexity, nesting)));
+        assertNull("they differ", AcceptanceReason.sharedBy(acceptances, List.of(complexity, lines)));
+        assertNull("one is not accepted", AcceptanceReason.sharedBy(acceptances,
+                List.of(complexity, Acceptance.Key.of(CC, "A.b()"))));
+        assertNull("without a reason", AcceptanceReason.sharedBy(accepted(new Acceptance(CC, "A.a()", 23, null)),
+                List.of(complexity)));
+    }
 }

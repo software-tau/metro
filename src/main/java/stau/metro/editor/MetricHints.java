@@ -32,7 +32,9 @@ final class MetricHints {
     private MetricHints() {
     }
 
-    /// The hints of the file for the options, with the thresholds of the profile, in the order of their offsets.
+    /// The hints of the file for the options, with the thresholds of the profile, in the order of their offsets. When
+    /// only the values beyond a threshold are shown, one that the project accepted ([EditorAcceptances]) does not count
+    /// as such until it gets worse; otherwise every value is shown, accepted or not.
     static @NotNull List<Hint> collect(@NotNull PsiFile file, @NotNull Set<HintOption> options,
                                        @NotNull ProfileLimits limits) {
         final List<Metric> metrics = metricsOf(options);
@@ -40,6 +42,7 @@ final class MetricHints {
             return List.of();
         }
         final boolean onlyBeyond = options.contains(HintOption.ONLY_BEYOND_THRESHOLDS);
+        final EditorAcceptances acceptances = onlyBeyond ? EditorAcceptances.of(file, false) : null;
         final Map<Metric, Map<PsiElement, Double>> values = FileValues.of(file).of(metrics);
         final LanguageSupport support = LanguageSupport.forFile(file);
         final List<Hint> hints = new ArrayList<>();
@@ -57,7 +60,8 @@ final class MetricHints {
                     continue;
                 }
                 final Assessment assessment = limits.assess(metric, value);
-                if (onlyBeyond && !assessment.severity().isProblem()) {
+                if (acceptances != null && (assessment.crossed() == null
+                        || acceptances.covers(metric, row, value, assessment.crossed()))) {
                     continue;
                 }
                 parts.add(EditorTexts.hintPart(metric, value, assessment));

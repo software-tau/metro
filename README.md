@@ -88,7 +88,13 @@ The user help, in English and Spanish, is at [metro.stau.me](https://metro.stau.
   *Stau Metro metrics* in **Settings | Editor | Inlay Hints | Other**, for Java and for Kotlin: uncheck it to remove
   them, or switch on the nested block depth and the source lines of methods, classes and interfaces, or show only
   the values beyond a threshold. The hints always take their thresholds from the last used profile; the inspection
-  does by default, and can check any other profile from its options in **Settings | Editor | Inspections**. Both
+  does by default, and can check any other profile from its options in **Settings | Editor | Inspections**. What is
+  accepted in `.idea/stau-metro-baseline.xml` is not reported, nor shown among the values beyond a threshold, until it
+  gets worse (the option **Report accepted values** of the inspection reports it, marked), and the quick fix **Accept
+  ...** of a problem accepts its value without a run, as **Accept...** does in the results; in those of **Inspect
+  Code**, all the problems selected at once. An element is matched by its name and its own module and source root, so
+  one accepted before another module had an element with the same name is accepted in both here, while a run reports
+  them again. Both
   give only the metrics that an element's own code gives; the ones that need the rest of the project (callers,
   inheritors, coupling, dependencies) stay with Calculate Metrics. The help page
   [Metrics in the editor](https://metro.stau.me/en/guide/editor) describes every option.

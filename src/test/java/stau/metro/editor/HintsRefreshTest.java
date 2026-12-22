@@ -7,13 +7,17 @@ import com.intellij.openapi.editor.Editor;
 import com.intellij.psi.PsiFile;
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase;
 import com.intellij.util.ui.UIUtil;
+import stau.metro.baseline.Acceptance;
+import stau.metro.baseline.ProjectBaseline;
 import stau.metro.core.PrebuiltMetricProfile;
+import stau.metro.metrics.methods.MethodMetrics;
 import stau.metro.profile.MetricsProfileRepository;
 import stau.metro.settings.ProjectRunSettings;
 import stau.metro.settings.RunSettings;
 import stau.metro.testutil.Profiles;
 import stau.metro.testutil.SharedRunSettings;
 
+import java.util.List;
 import java.util.concurrent.ExecutionException;
 
 /// The hints of an open editor are computed again without an edit when what they show changes. The platform makes no
@@ -74,6 +78,17 @@ public class HintsRefreshTest extends LightJavaCodeInsightFixtureTestCase {
         SharedRunSettings.share(getProject(), RunSettings.DEFAULT, getTestRootDisposable());
         highlight();
         ProjectRunSettings.getInstance(getProject()).setShared(new RunSettings(true, false, false, false));
+        assertTrue(computesHints());
+    }
+
+    public void testTheAcceptedHotSpotsOfTheProjectComputeTheHintsAgain() {
+        final ProjectBaseline baseline = ProjectBaseline.getInstance(getProject());
+        final Acceptance acceptance = new Acceptance(MethodMetrics.CYCLOMATIC_COMPLEXITY, "A.m(int)", 2, null);
+        highlight();
+        baseline.accept(List.of(acceptance));
+        assertTrue(computesHints());
+        highlight();
+        baseline.remove(List.of(acceptance.key()));
         assertTrue(computesHints());
     }
 

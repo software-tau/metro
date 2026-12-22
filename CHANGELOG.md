@@ -13,6 +13,16 @@
   each one in the tooltip. It appears when the profile measures the metrics of the rule, as **Design smells** does. The
   JSON and HTML exports and the Markdown summary of the CI command include them. The hot spots and the exit codes do not
   change.
+- A value beyond a threshold can be accepted from the editor, without a metrics run: the quick fix **Accept ...** of the
+  inspection *Stau Metro: threshold exceeded* asks for an optional reason and writes the same entry as **Accept...** in
+  the results. In the results of **Code | Inspect Code** it accepts all the problems selected with one reason.
+
+### Changed
+
+- The inspection *Stau Metro: threshold exceeded* no longer reports the values accepted in
+  `.idea/stau-metro-baseline.xml` until they get worse than accepted, as the Summary does, and the hints of **Only values
+  beyond a threshold** leave them out. The new option **Report accepted values** of the inspection reports them, marked
+  as accepted. The open files follow the acceptances as they change.
 
 ## [0.1.6] - 2026-12-22
 

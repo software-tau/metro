@@ -51,7 +51,6 @@ import stau.metro.metrics.psi.LineCounts;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -1287,11 +1286,7 @@ final class KotlinComputations {
         /// The class rows of the file and their keys, nested ones first.
         @NotNull Map<KtClassOrObject, String> classes() {
             if (classes == null) {
-                final Map<KtClassOrObject, String> keys = new LinkedHashMap<>();
-                for (final KtClassOrObject aClass : KotlinRows.classes(file)) {
-                    keys.put(aClass, KotlinKeys.ofClass(aClass));
-                }
-                classes = keys;
+                classes = KotlinKeys.ofClasses(file);
             }
             return classes;
         }

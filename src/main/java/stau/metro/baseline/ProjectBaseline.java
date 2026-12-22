@@ -87,6 +87,12 @@ public final class ProjectBaseline implements PersistentStateComponent<Element> 
         return isAvailable(project) ? getInstance(project).getAcceptances() : Acceptances.NONE;
     }
 
+    /// Whether the file of a project that can hold acceptances ([#isAvailable]) was read already, so that asking for
+    /// the acceptances does not wait for it. It does not ask for them.
+    public static boolean isRead(@NotNull Project project) {
+        return project.getServiceIfCreated(ProjectBaseline.class) != null;
+    }
+
     /// Whether the acceptances of the project can change here: it can hold them ([#isAvailable]) and its file is not
     /// one that is kept as it is ([#isReadOnly]).
     public static boolean isWritable(@Nullable Project project) {

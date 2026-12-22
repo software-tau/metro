@@ -5,12 +5,11 @@ import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.project.DumbAwareAction;
 import com.intellij.openapi.project.Project;
-import com.intellij.openapi.ui.Messages;
-import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.PropertyKey;
 import stau.metro.baseline.Acceptance;
+import stau.metro.baseline.AcceptanceReason;
 import stau.metro.baseline.Acceptances;
 import stau.metro.baseline.ProjectBaseline;
 import stau.metro.core.Metric;
@@ -99,21 +98,6 @@ final class AcceptanceActions {
         return crossings;
     }
 
-    /// The reason the acceptances of the crossings share, to offer it again; null when they have none or differ.
-    private @Nullable String currentReason(@NotNull String element, @NotNull List<Crossing> crossings) {
-        final Acceptances current = acceptances();
-        String reason = null;
-        for (Crossing crossing : crossings) {
-            final Acceptance acceptance = current.get(crossing.metric(), element);
-            final String each = acceptance == null ? null : acceptance.reason();
-            if (each == null || reason != null && !reason.equals(each)) {
-                return null;
-            }
-            reason = each;
-        }
-        return reason;
-    }
-
     // Disabled too when the file of the acceptances is kept as it is, which the description says
     private void updateItem(@NotNull AnActionEvent event, boolean hasSomethingToDo,
                             @NotNull @PropertyKey(resourceBundle = MetroBundle.BUNDLE) String hint) {
@@ -150,9 +134,10 @@ final class AcceptanceActions {
             if (crossings.isEmpty()) {
                 return;
             }
-            final @Nls String prompt = MetroBundle.message("baseline.accept.prompt", name);
-            final String reason = Messages.showInputDialog(project, prompt,
-                    MetroBundle.message("baseline.accept.title"), null, currentReason(element, crossings), null);
+            final List<Acceptance.Key> keys = crossings.stream()
+                    .map(crossing -> Acceptance.Key.of(crossing.metric(), element)).toList();
+            final String reason = AcceptanceReason.ask(project, name,
+                    AcceptanceReason.sharedBy(acceptances(), keys));
             if (reason != null) {   // null: cancelled
                 accept(element, crossings, reason);
             }

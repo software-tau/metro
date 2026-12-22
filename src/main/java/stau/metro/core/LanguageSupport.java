@@ -16,6 +16,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 
 /// What a language other than Java gives a run. Implementations are registered at `stau.metro.languageSupport`.
 ///
@@ -56,6 +57,14 @@ public interface LanguageSupport {
     /// A new computation of a method, class or interface metric for this language, for one run; `null` if the
     /// metric is not covered.
     @Nullable LanguageMeasure measure(@NotNull Metric metric);
+
+    /// The key that the computations of this support ([#measure]) file the value of each element of the file under, for
+    /// a level of methods, classes or interfaces; none by default. An element can have a key in two levels, such as a
+    /// class whose initialization is measured as a method. Called inside a read action, for a file that this support
+    /// handles.
+    default @NotNull Map<PsiElement, String> rowKeys(@NotNull PsiFile file, @NotNull MetricLevel level) {
+        return Map.of();
+    }
 
     /// What the files of this language add to the rows of a package, module or project metric, for one run;
     /// `null` if the metric has no contribution, so that its accumulator visits the file as any other.
