@@ -108,10 +108,14 @@ final class ResultsFooter extends JBTable {
 
     /**
      * After the rows of the table changed and its columns did not: whether it shows, as a filter that leaves no rows
-     * leaves no summary rows either. The model tells nothing, which would clear the selected column, shared with the
-     * table.
+     * leaves no summary rows either, and the height of its rows, which the table may have worked out only now. The
+     * model tells nothing, which would clear the selected column, shared with the table.
      */
     void rowsChanged() {
+        final int height = table.getRowHeight();
+        if (getRowHeight() != height) {
+            setRowHeight(height);
+        }
         final boolean shown = getRowCount() > 0;
         if (pane.isVisible() != shown) {
             resizeAndRepaint();

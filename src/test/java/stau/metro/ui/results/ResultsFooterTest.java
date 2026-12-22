@@ -45,6 +45,7 @@ public class ResultsFooterTest extends MetricsDisplayTestCase {
             table.installRenderers();
             footer.refresh();
         });
+        table.setRowsListener(footer::rowsChanged);
         return footer;
     }
 
@@ -95,6 +96,48 @@ public class ResultsFooterTest extends MetricsDisplayTestCase {
         model.setResults(loc("A.a()", 3));
         assertEquals(0, footer.getRowCount());
         assertFalse(footer.getPane().isVisible());
+    }
+
+    // As when the IDE opens a tool window that was hidden while its theme changed: the look and feel is installed again
+    // in the tables, which have no rows yet
+    public void testTheRowsHaveTheirHeightWhenTheLookAndFeelIsInstalledBeforeTheResults() {
+        show(loc("A.a()", 3, "A.b()", 5));
+        final int height = table.getRowHeight();
+        assertEquals(height, cellHeight(table));
+        assertEquals(height, footer.getRowHeight());
+
+        table = newTable();
+        footer = footerOf(table);
+        SwingUtilities.updateComponentTreeUI(table);
+        table.setModel(new MetricTableModel(loc("A.a()", 3, "A.b()", 5), MetricLevel.METHOD,
+                new MetricTableSpecification(), selectedProfile()));
+        assertEquals(height, table.getRowHeight());
+        assertEquals(height, footer.getRowHeight());
+    }
+
+    public void testTheRowsHaveTheirHeightWhenTheyComeAfterTheColumns() {
+        show(loc("A.a()", 3, "A.b()", 5));
+        final int height = table.getRowHeight();
+
+        table = newTable();
+        footer = footerOf(table);
+        SwingUtilities.updateComponentTreeUI(table);
+        model = new MetricTableModel(loc("A.a()", 3, "A.b()", 5), MetricLevel.METHOD, new MetricTableSpecification(),
+                selectedProfile());
+        model.setNameFilter("nothing");
+        table.setModel(model);
+        assertEquals(0, table.getRowCount());
+        model.setNameFilter("");
+        assertEquals(2, table.getRowCount());
+        assertEquals(height, table.getRowHeight());
+        assertEquals(height, footer.getRowHeight());
+    }
+
+    // What the first cell of the table asks for
+    private static int cellHeight(ResultsTable table) {
+        return table.getCellRenderer(0, 0)
+                .getTableCellRendererComponent(table, table.getValueAt(0, 0), true, true, 0, 0)
+                .getPreferredSize().height;
     }
 
     public void testTheFooterShowsTheTotalAndTheAverage() {

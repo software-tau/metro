@@ -120,6 +120,9 @@ final class ResultsTable extends NavigatableTable {
         } finally {
             refreshing = false;
         }
+        if (!structure) {
+            fitRowHeight();   // the rows may be the first ones; after a change of the columns installRenderers does it
+        }
         final Runnable listener = structure ? structureListener : rowsListener;
         if (listener != null) {
             listener.run();
@@ -188,6 +191,29 @@ final class ResultsTable extends NavigatableTable {
                 column.setHeaderRenderer(new HeaderRenderer(MetricHelpRenderer.headerTooltip(metricInstance), model,
                         SwingConstants.RIGHT));
             }
+        }
+        fitRowHeight();
+    }
+
+    /**
+     * Makes the rows as high as their cells need. A JBTable works that out by itself, but not when the look and feel is
+     * installed again before it has rows, as the IDE does when it opens a tool window that was hidden while the theme
+     * changed: it then keeps the height JTable starts with, which is too low. Every row has the same kind of cells, so
+     * the first one is enough.
+     */
+    private void fitRowHeight() {
+        if (getRowCount() == 0 || !(getModel() instanceof MetricTableModel)) {
+            return;
+        }
+        int height = 0;
+        for (int column = 0; column < getColumnCount(); column++) {
+            // Selected and focused, as JBTable measures them: the border of the focus is the highest
+            height = Math.max(height, getCellRenderer(0, column)
+                    .getTableCellRendererComponent(this, getValueAt(0, column), true, true, 0, column)
+                    .getPreferredSize().height);
+        }
+        if (height > getRowHeight()) {
+            setRowHeight(height);
         }
     }
 

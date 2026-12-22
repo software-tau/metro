@@ -79,6 +79,8 @@
 - Each results tab keeps its own sort when it is updated, also when another tab of the same profile was sorted by
   another column.
 - The Total and Average rows come back when a filter that left no rows is cleared.
+- The rows of the results tables have their height when the theme of the IDE was changed with the **Stau Metro** tool
+  window closed: they were too low, one against the next, until the next calculation.
 - **Charts** and **Evolution** do not open for a results tab that was closed meanwhile.
 - **Next Hot Spot** goes on from the hot spot selected with a click, also after it leaves the list.
 - The link to all the levels and the columns of the Summary follow a change of the language of the plugin.
