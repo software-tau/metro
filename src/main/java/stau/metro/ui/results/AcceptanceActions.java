@@ -9,6 +9,7 @@ import com.intellij.openapi.ui.Messages;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.PropertyKey;
 import stau.metro.baseline.Acceptance;
 import stau.metro.baseline.Acceptances;
 import stau.metro.baseline.ProjectBaseline;
@@ -113,6 +114,14 @@ final class AcceptanceActions {
         return reason;
     }
 
+    // Disabled too when the file of the acceptances is kept as it is, which the description says
+    private void updateItem(@NotNull AnActionEvent event, boolean hasSomethingToDo,
+                            @NotNull @PropertyKey(resourceBundle = MetroBundle.BUNDLE) String hint) {
+        final boolean writable = ProjectBaseline.isWritable(project);
+        event.getPresentation().setEnabled(hasSomethingToDo && writable);
+        event.getPresentation().setDescription(writable ? MetroBundle.message(hint) : ProjectBaseline.readOnlyText());
+    }
+
     private final class AcceptAction extends DumbAwareAction {
 
         private final String name;
@@ -133,7 +142,7 @@ final class AcceptanceActions {
 
         @Override
         public void update(@NotNull AnActionEvent event) {
-            event.getPresentation().setEnabled(!crossings.isEmpty());
+            updateItem(event, !crossings.isEmpty(), "baseline.accept.hint");
         }
 
         @Override
@@ -166,7 +175,7 @@ final class AcceptanceActions {
 
         @Override
         public void update(@NotNull AnActionEvent event) {
-            event.getPresentation().setEnabled(!keys.isEmpty());
+            updateItem(event, !keys.isEmpty(), "baseline.remove.hint");
         }
 
         @Override

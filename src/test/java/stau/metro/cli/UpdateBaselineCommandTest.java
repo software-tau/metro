@@ -138,6 +138,20 @@ public class UpdateBaselineCommandTest extends BasePlatformTestCase {
         assertTrue(result.out(), result.out().contains("no acceptance is left, so " + file + " does not exist"));
     }
 
+    // Writing a newer format in this one would lose what this version does not know
+    public void testAFileOfANewerFormatIsAnErrorAndStaysAsItWas() throws IOException {
+        final Path file = project.resolve(FILE);
+        final String newer = ACCEPTANCES.replace("formatVersion=\"1\"", "formatVersion=\"2\"");
+        Files.writeString(file, newer);
+
+        final MetricsCommandTest.Result result = command(project.toString(), "--profile", profile(project),
+                "--update-baseline");
+
+        assertEquals(result.toString(), ExitCode.ERROR, result.exitCode());
+        assertTrue(result.err(), result.err().contains(ProjectBaseline.FILE_NAME + " has a format"));
+        assertEquals(newer, Files.readString(file));
+    }
+
     // Checked before the project opens: a read-only file in a read-only directory, and a read-only directory without
     // the file. The file is left as it was
     public void testAFileThatCannotBeWrittenIsAnError() throws IOException {

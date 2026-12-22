@@ -118,4 +118,48 @@ public class ProfileStorageTest extends BasePlatformTestCase {
         assertTrue(fileNames().toString(), fileNames().getFirst().equalsIgnoreCase("X.xml"));
         assertEquals(List.of("X"), load(new ArrayList<>()));
     }
+
+    private MetricsProfile profileNamed(String name) {
+        return ProfileStorage.loadAll(directory.toFile(), id -> null).stream()
+                .filter(profile -> profile.getName().equals(name)).findFirst().orElseThrow();
+    }
+
+    // Files whose names were swapped by hand: each profile stays in the file that holds it
+    public void testSavingAProfileKeepsAnotherInTheFileOfItsName() throws IOException {
+        profileFile("A.xml", "B");
+        profileFile("B.xml", "A");
+
+        ProfileStorage.save(directory.toFile(), profileNamed("A"));
+        ProfileStorage.save(directory.toFile(), profileNamed("B"));
+
+        assertEquals(List.of("A.xml", "B.xml"), fileNames());
+        assertEquals(List.of("A", "B"), load(new ArrayList<>()));
+    }
+
+    public void testDeletingAProfileKeepsAnotherInTheFileOfItsName() throws IOException {
+        profileFile("A.xml", "B");
+        profileFile("B.xml", "A");
+
+        ProfileStorage.delete(directory.toFile(), profileNamed("A"));
+
+        assertEquals(List.of("A.xml"), fileNames());
+        assertEquals(List.of("B"), load(new ArrayList<>()));
+    }
+
+    // A file with a mistake made by hand is not loaded, so its name is free for a new profile, but the file is kept
+    public void testANewProfileDoesNotReplaceAFileThatCannotBeRead() throws IOException {
+        final Path broken = directory.resolve("X.xml");
+        Files.writeString(broken, "<METRICS_PROFILE name=\"X\">");
+        final MetricsProfile profile = new MetricsProfile("X", List.of());
+
+        ProfileStorage.save(directory.toFile(), profile);
+        ProfileStorage.save(directory.toFile(), profile);
+
+        assertEquals(List.of("X (2).xml", "X.xml"), fileNames());
+        assertEquals("<METRICS_PROFILE name=\"X\">", Files.readString(broken));
+        assertEquals(List.of("X"), load(new ArrayList<>()));
+
+        ProfileStorage.delete(directory.toFile(), profile);
+        assertEquals(List.of("X.xml"), fileNames());
+    }
 }

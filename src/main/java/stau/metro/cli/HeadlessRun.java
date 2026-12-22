@@ -57,6 +57,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -174,6 +175,7 @@ public final class HeadlessRun {
             throw new CommandException(MetroBundle.message("cli.error.not-a-directory", directory));
         }
         // What can fail without the project is checked before opening it, which takes long
+        checkOutputs(options);
         final MetricsRun baseline = options.baseline() == null ? null : readBaseline(path(options.baseline()));
         if (options.updateBaseline()) {
             BaselineUpdate.checkWritable(directory);
@@ -204,6 +206,9 @@ public final class HeadlessRun {
     private @NotNull ExitCode measure(@NotNull Project project, @NotNull Path directory,
                                       @NotNull CommandOptions options, @NotNull MetricsProfile profile,
                                       @NotNull List<Metric> metrics, @Nullable MetricsRun baseline) {
+        if (options.updateBaseline()) {
+            BaselineUpdate.checkFormat(project);
+        }
         final AnalysisScope within = scope(project, directory, options.scope());
         final String reference = options.changedSince();
         final AnalysisScope scope = reference == null ? within : new ChangedFilesScope(project, reference, within,
@@ -488,6 +493,38 @@ public final class HeadlessRun {
                             .map(entry -> entry.getKey() + " (" + entry.getValue() + ")").toList())));
         }
         return baseline;
+    }
+
+    /// Checks that no output would replace a file that the command reads, the baseline or the profile, or another
+    /// output: a baseline replaced by the run it was compared with accepts in the next run what fails in this one.
+    ///
+    /// @throws CommandException if one would
+    private static void checkOutputs(@NotNull CommandOptions options) {
+        final Map<Path, String> taken = new LinkedHashMap<>();
+        if (options.baseline() != null) {
+            taken.put(path(options.baseline()), "--baseline");
+        }
+        if (ProfileArgument.isPath(options.profile())) {
+            taken.put(path(options.profile()), "--profile");
+        }
+        for (CommandOptions.Output output : options.outputs()) {
+            final Path file = path(output.file());
+            taken.forEach((other, option) -> {
+                if (isSameFile(file, other)) {
+                    throw new CommandException(MetroBundle.message("cli.error.output-taken", file, option));
+                }
+            });
+            taken.put(file, "--output");
+        }
+    }
+
+    // Also by another name: a link, or another case where the file system ignores it
+    private static boolean isSameFile(@NotNull Path file, @NotNull Path other) {
+        try {
+            return file.equals(other) || Files.exists(file) && Files.exists(other) && Files.isSameFile(file, other);
+        } catch (IOException e) {
+            return false;
+        }
     }
 
     // The first few, then how many more

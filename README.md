@@ -225,7 +225,8 @@ their module and source root too, and a metric that the baseline has no values o
 which. Write the baseline with `--output baseline.met` on
 the main branch, or with **Save Snapshot...** in the results of the IDE. The command measures the test sources too, so
 it warns of a snapshot of another scope or project, and of one saved in the IDE with **Include test sources**
-unchecked, whose test methods would all be new.
+unchecked, whose test methods would all be new. An `--output` cannot be the file of `--baseline` or `--profile`, nor
+that of another `--output`: it is an error, with exit code 3, before the project opens.
 
 The command also reads the accepted hot spots of the project, `.idea/stau-metro-baseline.xml` (written by **Accept...**
 and **Create Baseline from This Run** in the IDE), with or without `--baseline`: a value covered by an acceptance does
@@ -358,7 +359,8 @@ off and running `--update-baseline` does not clean them, and they hide its value
 delete them by hand. The thresholds are not judged then, since every value beyond them was just accepted: the command
 ends with 0 once the file is written, and with 3 if it cannot be, which it checks before opening the project (the file
 and `.idea` must be writable; in a project stored in an `.ipr` file, that file). If the file cannot be written after
-all, the project keeps the acceptances it had, also when it is closed. A 3 can also come from an `--output` that could
+all, the project keeps the acceptances it had, also when it is closed. A file written by a newer version, in a format
+this one does not know, is never changed, here or in the IDE: the command ends with 3 before measuring. A 3 can also come from an `--output` that could
 not be written while the file was: the standard output says which were written. It says too how many values were
 accepted, how many acceptances the file holds and where it is. The outputs given with `--output` are written after the
 update, so they follow the new acceptances, as an export of the IDE right after the baseline would; the summary in

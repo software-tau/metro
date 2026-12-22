@@ -7,6 +7,7 @@ import com.intellij.openapi.actionSystem.DefaultActionGroup;
 import com.intellij.openapi.project.DumbService;
 import com.intellij.openapi.ui.Messages;
 import com.intellij.openapi.ui.TestDialogManager;
+import com.intellij.openapi.util.JDOMUtil;
 import com.intellij.testFramework.DumbModeTestUtils;
 import com.intellij.testFramework.TestActionEvent;
 import org.jdom.Element;
@@ -240,6 +241,29 @@ public class MetricsViewBaselineTest extends MetricsViewTestCase {
 
             run.setScopeKey("project");
             assertTrue(isEnabled(create));
+        });
+    }
+
+    // The file of a newer version is kept as it is, and the actions say so
+    public void testNoChangeOfAFileOfANewerFormat() throws Exception {
+        final Element newer = JDOMUtil.load("""
+                <state formatVersion="2">
+                  <accepted element="A.gone()" metric="method.cc" value="30" />
+                </state>""");
+        english(() -> {
+            final MetricsView view = show(run(Map.of("A.bad()", 25.0)), false);
+            final AnAction create = new CreateBaselineAction(view, getProject());
+            assertTrue(isEnabled(create));
+
+            ProjectBaseline.getInstance(getProject()).loadState(newer);
+            ResultsUpdates.waitForShown();
+
+            for (AnAction action : List.of(create, new RemoveMissingAcceptancesAction(view, getProject()))) {
+                final AnActionEvent event = TestActionEvent.createTestEvent(action);
+                action.update(event);
+                assertFalse(event.getPresentation().isEnabled());
+                assertTrue(event.getPresentation().getDescription().contains("has a format"));
+            }
         });
     }
 

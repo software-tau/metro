@@ -21,6 +21,14 @@
   as the creation it is in Message passing coupling, Response for class and the Halstead metrics.
 - The metrics shown above classes and methods in the editor follow a change of the thresholds, the profile, the language
   or the measurement settings at once, not after the next edit.
+- An `--output` of the CI command that is also the file of `--baseline` or `--profile`, or of another `--output`, is an
+  error: it replaced that file, and the next run passed against its own values.
+- The project profiles and the accepted hot spots that cannot be read, such as a profile with a name that is not valid,
+  stay in their file of `.idea` when another one changes, instead of being removed. A file in the format of a newer
+  version is not changed: the actions that would do it are disabled or say why, and `--update-baseline` ends with exit
+  code 3.
+- Saving or deleting a profile of the IDE no longer replaces or deletes the file of another one, or one that cannot be
+  read, when the files were renamed or edited by hand.
 
 ## [0.1.5] - 2026-12-19
 

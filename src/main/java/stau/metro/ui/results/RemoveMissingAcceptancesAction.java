@@ -56,16 +56,18 @@ class RemoveMissingAcceptancesAction extends DumbAwareAction {
     public void update(@NotNull AnActionEvent event) {
         final MetricsRun run = view.getCurrentRun();
         final Acceptances.Undecidable undecidable = run == null ? null : Acceptances.undecidable(run);
-        event.getPresentation().setEnabled(ProjectBaseline.isAvailable(project) && run != null
+        event.getPresentation().setEnabled(ProjectBaseline.isWritable(project) && run != null
                 && !view.isCalculating() && undecidable == null);
-        event.getPresentation().setDescription(undecidable == null ? MetroBundle.message("baseline.prune.hint")
+        final boolean readOnly = ProjectBaseline.isAvailable(project) && !ProjectBaseline.isWritable(project);
+        event.getPresentation().setDescription(readOnly ? ProjectBaseline.readOnlyText()
+                : undecidable == null ? MetroBundle.message("baseline.prune.hint")
                 : MetroBundle.message("baseline.prune.disabled", undecidable.text()));
     }
 
     @Override
     public void actionPerformed(@NotNull AnActionEvent event) {
         final MetricsRun run = view.getCurrentRun();
-        if (run == null || view.isCalculating() || !ProjectBaseline.isAvailable(project)) {
+        if (run == null || view.isCalculating() || !ProjectBaseline.isWritable(project)) {
             return;
         }
         final ProjectBaseline baseline = ProjectBaseline.getInstance(project);

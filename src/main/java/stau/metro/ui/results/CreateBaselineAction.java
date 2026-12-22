@@ -18,7 +18,8 @@ import stau.metro.run.MetricsRun;
 /// that the Summary shows only what is new or worse from then on ([ProjectBaseline#createFrom]). Not for a run of the
 /// files changed since a reference ([MetricsRun#isPartial]), as `--update-baseline` in the CI command: its packages,
 /// modules, file types and project have the values of those files only, which would replace what is accepted of them or
-/// remove it. The description of the disabled action says so.
+/// remove it. Nor when the file of the acceptances is kept as it is ([ProjectBaseline#isReadOnly]). The description of
+/// the disabled action says why.
 class CreateBaselineAction extends DumbAwareAction {
 
     private final MetricsView view;
@@ -40,17 +41,18 @@ class CreateBaselineAction extends DumbAwareAction {
     public void update(@NotNull AnActionEvent event) {
         final MetricsRun run = view.getCurrentRun();
         final boolean partial = run != null && run.isPartial();
-        event.getPresentation().setEnabled(ProjectBaseline.isAvailable(project) && run != null && !partial
+        event.getPresentation().setEnabled(ProjectBaseline.isWritable(project) && run != null && !partial
                 && view.getCurrentProfile() != null && !view.isCalculating());
-        event.getPresentation().setDescription(MetroBundle.message(
-                partial ? "baseline.create.disabled" : "baseline.create.hint"));
+        final boolean readOnly = ProjectBaseline.isAvailable(project) && !ProjectBaseline.isWritable(project);
+        event.getPresentation().setDescription(readOnly ? ProjectBaseline.readOnlyText()
+                : MetroBundle.message(partial ? "baseline.create.disabled" : "baseline.create.hint"));
     }
 
     @Override
     public void actionPerformed(@NotNull AnActionEvent event) {
         final MetricsRun run = view.getCurrentRun();
         final MetricsProfile profile = view.getCurrentProfile();
-        if (run == null || run.isPartial() || profile == null || !ProjectBaseline.isAvailable(project)) {
+        if (run == null || run.isPartial() || profile == null || !ProjectBaseline.isWritable(project)) {
             return;
         }
         // the views of the project follow the change (BaselineListener)

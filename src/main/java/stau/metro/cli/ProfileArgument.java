@@ -97,7 +97,8 @@ final class ProfileArgument {
                 ProjectProfiles.FILE_NAME));
     }
 
-    private static boolean isPath(@NotNull String argument) {
+    /// Whether the argument is the path of a profile file, not a name.
+    static boolean isPath(@NotNull String argument) {
         return argument.toLowerCase(Locale.ROOT).endsWith(".xml") || argument.indexOf('/') >= 0
                 || argument.indexOf('\\') >= 0 || argument.indexOf(File.separatorChar) >= 0;
     }

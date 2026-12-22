@@ -13,7 +13,9 @@ import org.jdom.Element;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import stau.metro.i18n.MetroBundle;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -30,6 +32,10 @@ import java.util.concurrent.ConcurrentHashMap;
 /// The file is meant to be reviewed in diffs: the profiles are sorted by name and the metrics of each by id, and a
 /// metric that is disabled and inherits its thresholds is left out (see [MetricsProfileXml#compactElement]). The
 /// metrics no provider offers now are written back as they were read.
+///
+/// Nothing in the file is lost when it is written: until a profile is saved or deleted here, the platform gets back
+/// what it read; then, what was not read as a profile, such as one whose name is not valid, goes after the profiles as it
+/// was. A file in a format this version does not know is never written ([#checkWritable]).
 ///
 /// What the platform saves is the state of each profile when it was last saved ([#save]), not the live profile: the
 /// profile dialog edits profiles in place until Apply, and a background save must not write edits that Cancel undoes.
@@ -53,6 +59,13 @@ public final class ProjectProfiles implements PersistentStateComponent<Element>,
     private final Object lock = new Object();
     // The elements of the profiles as last saved, by name: what getState writes. Guarded by the lock
     private final Map<String, Element> saved = new TreeMap<>();
+    // Guarded by the lock: the state as read from the file, which the platform gets back until a profile is saved or
+    // deleted here; null without a file or once one was
+    private @Nullable Element loaded = null;
+    // Guarded by the lock: what the file has and is not a profile of this store
+    private final List<Element> unread = new ArrayList<>();
+    // Guarded by the lock: whether the file has a format this version does not know
+    private boolean readOnly = false;
     // The live profiles by name, built from the saved elements the first time they are asked for
     private volatile @Nullable Map<String, MetricsProfile> profiles = null;
 
@@ -99,11 +112,15 @@ public final class ProjectProfiles implements PersistentStateComponent<Element>,
     @Override
     public @NotNull Element getState() {
         synchronized (lock) {
+            if (loaded != null) {
+                return loaded.clone();
+            }
             final Element state = new Element("state");
-            if (!saved.isEmpty()) {
+            if (!saved.isEmpty() || !unread.isEmpty()) {
                 // Without profiles the state stays empty, and the platform deletes the file
                 state.setAttribute(FORMAT_VERSION_ATTRIBUTE, String.valueOf(FORMAT_VERSION));
                 saved.values().forEach(element -> state.addContent(element.clone()));
+                unread.forEach(element -> state.addContent(element.clone()));
             }
             return state;
         }
@@ -114,22 +131,30 @@ public final class ProjectProfiles implements PersistentStateComponent<Element>,
     @Override
     public void loadState(@NotNull Element state) {
         final String version = state.getAttributeValue(FORMAT_VERSION_ATTRIBUTE);
-        if (version != null && ProfileTransfer.parseVersion(version) != FORMAT_VERSION) {
+        final boolean unknownFormat = version != null && ProfileTransfer.parseVersion(version) != FORMAT_VERSION;
+        if (unknownFormat) {
             LOG.warn("The project profiles of " + project + " have format version " + version + "; this version of "
-                    + "Stau Metro reads version " + FORMAT_VERSION + ", as far as it can");
+                    + "Stau Metro reads version " + FORMAT_VERSION + ", as far as it can, and does not write the file");
         }
         final Map<String, Element> read = new TreeMap<>();
         final Map<String, String> lowerCase = new TreeMap<>();
-        for (Element element : state.getChildren(MetricsProfileXml.ROOT_ELEMENT)) {
+        final List<Element> left = new ArrayList<>();
+        for (Element element : state.getChildren()) {
+            if (!MetricsProfileXml.ROOT_ELEMENT.equals(element.getName())) {
+                left.add(element.clone());
+                continue;
+            }
             final String name = element.getAttributeValue("name");
             if (name == null || !ProfileNames.isValid(name)) {
                 LOG.warn("Project profile '" + name + "' of " + project + " not loaded: the name is not valid");
+                left.add(element.clone());
                 continue;
             }
             final String other = lowerCase.putIfAbsent(name.toLowerCase(Locale.ROOT), name);
             if (other != null) {
                 LOG.warn("Project profile '" + name + "' of " + project + " not loaded: '" + other
                         + "' has the same name");
+                left.add(element.clone());
                 continue;
             }
             read.put(name, element.clone());
@@ -138,6 +163,10 @@ public final class ProjectProfiles implements PersistentStateComponent<Element>,
         synchronized (lock) {
             saved.clear();
             saved.putAll(read);
+            unread.clear();
+            unread.addAll(left);
+            loaded = state.getChildren().isEmpty() && !unknownFormat ? null : state.clone();
+            readOnly = unknownFormat;
             inUse = profiles != null;
         }
         if (inUse) {
@@ -164,26 +193,46 @@ public final class ProjectProfiles implements PersistentStateComponent<Element>,
         return current == null ? List.of() : new ArrayList<>(current.values());
     }
 
+    /// Checks that the profiles of the project can be changed here: the file is not in a format that this version does
+    /// not know, which writing it would lose.
+    ///
+    /// @throws IOException if they cannot, with the reason in the language of the plugin
+    private void checkWritable() throws IOException {
+        synchronized (lock) {
+            if (readOnly) {
+                throw new IOException(MetroBundle.message("project.file.unknown-format", FILE_NAME));
+            }
+        }
+    }
+
     /// Adds the profile to the project and saves it.
-    void add(@NotNull MetricsProfile profile) {
+    ///
+    /// @throws IOException if the file is not to be written ([#checkWritable]); nothing changes then, as when the
+    ///                     profile is saved or deleted
+    void add(@NotNull MetricsProfile profile) throws IOException {
+        checkWritable();
         profile.setProjectStore(this);
         profiles().put(profile.getName(), profile);
         save(profile);
     }
 
     /// Makes the profile, as it is now, what the platform saves, and asks the platform to save the project soon.
-    void save(@NotNull MetricsProfile profile) {
+    void save(@NotNull MetricsProfile profile) throws IOException {
+        checkWritable();
         final Element element = MetricsProfileXml.compactElement(profile, profile.storedName());
         synchronized (lock) {
             saved.put(profile.getName(), element);
+            loaded = null;
         }
         scheduleSave();
     }
 
-    void delete(@NotNull MetricsProfile profile) {
+    void delete(@NotNull MetricsProfile profile) throws IOException {
+        checkWritable();
         profiles().values().removeIf(each -> each == profile || each.getName().equals(profile.getName()));
         synchronized (lock) {
             saved.remove(profile.getName());
+            loaded = null;
         }
         scheduleSave();
     }

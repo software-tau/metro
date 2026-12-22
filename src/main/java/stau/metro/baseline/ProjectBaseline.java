@@ -6,12 +6,15 @@ import com.intellij.openapi.components.PersistentStateComponent;
 import com.intellij.openapi.components.Service;
 import com.intellij.openapi.components.State;
 import com.intellij.openapi.components.Storage;
+import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.project.Project;
 import com.intellij.util.concurrency.ThreadingAssertions;
 import org.jdom.Element;
+import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import stau.metro.i18n.MetroBundle;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.run.MetricsRun;
 
@@ -28,6 +31,10 @@ import java.util.concurrent.ConcurrentHashMap;
 /// The acceptances are changed in the EDT; [#getAcceptances] may be called from any thread. Each change asks the
 /// platform to save the project soon and is told on [BaselineListener#TOPIC].
 ///
+/// Nothing in the file is lost when it is written: until the acceptances change here, the platform gets back what it
+/// read; then, the entries that could not be read go after the acceptances as they were. A file in a format this
+/// version does not know is never written: its acceptances apply, but they do not change here ([#isReadOnly]).
+///
 /// When an acceptance is added or changed, here or in the file on disk after it was first read, is kept in memory
 /// (not in the file), so that a run that began before then never takes it as of a missing element ([#missingIn]): it
 /// may be of an element created since, which that run did not see.
@@ -40,12 +47,27 @@ public final class ProjectBaseline implements PersistentStateComponent<Element> 
     /// The name of the component in the file, whose element holds the acceptances ([BaselineXml]).
     public static final @NonNls String COMPONENT_NAME = "StauMetroBaseline";
 
+    private static final Logger LOG = Logger.getInstance(ProjectBaseline.class);
+
     private final Project project;
     private volatile Acceptances acceptances = Acceptances.NONE;
+    // what else the file has; changed with the acceptances, in the EDT or by the platform when it reads the file
+    private volatile FileContent content = FileContent.NONE;
     // when each acceptance was last added or changed, by System.nanoTime(); none for those of the first reading
     private final Map<Acceptance.Key, Long> changedAt = new ConcurrentHashMap<>();
     // whether the file was read once: the acceptances it had then are older than any run of the project
     private volatile boolean loaded = false;
+
+    /// What the file has besides the acceptances.
+    ///
+    /// @param loaded   the state as it was read, which the platform gets back until the acceptances change here; `null`
+    ///                 without a file or once they did
+    /// @param unread   the entries that could not be read
+    /// @param readOnly whether the file has a format this version does not know
+    private record FileContent(@Nullable Element loaded, @NotNull List<Element> unread, boolean readOnly) {
+
+        static final FileContent NONE = new FileContent(null, List.of(), false);
+    }
 
     public ProjectBaseline(@NotNull Project project) {
         this.project = project;
@@ -63,6 +85,23 @@ public final class ProjectBaseline implements PersistentStateComponent<Element> 
     /// @return the acceptances of the project; none when it cannot hold them ([#isAvailable])
     public static @NotNull Acceptances acceptancesOf(@Nullable Project project) {
         return isAvailable(project) ? getInstance(project).getAcceptances() : Acceptances.NONE;
+    }
+
+    /// Whether the acceptances of the project can change here: it can hold them ([#isAvailable]) and its file is not
+    /// one that is kept as it is ([#isReadOnly]).
+    public static boolean isWritable(@Nullable Project project) {
+        return isAvailable(project) && !getInstance(project).isReadOnly();
+    }
+
+    /// Whether the file has a format this version does not know: writing it could lose something, so every change of
+    /// the acceptances is ignored. The callers ask first, to say why ([#readOnlyText]).
+    public boolean isReadOnly() {
+        return content.readOnly();
+    }
+
+    /// Why the acceptances of a project that [#isReadOnly] do not change, in the language of the plugin.
+    public static @NotNull @Nls String readOnlyText() {
+        return MetroBundle.message("project.file.unknown-format", FILE_NAME);
     }
 
     public @NotNull Acceptances getAcceptances() {
@@ -127,6 +166,12 @@ public final class ProjectBaseline implements PersistentStateComponent<Element> 
         if (changed.equals(acceptances)) {
             return;
         }
+        if (isReadOnly()) {
+            LOG.warn("The acceptances of " + project + " are not changed: " + FILE_NAME + " has a format that this "
+                    + "version of Stau Metro does not know, so it is kept as it is");
+            return;
+        }
+        content = new FileContent(null, content.unread(), false);
         stampChanges(acceptances, changed);
         acceptances = changed;
         // A test saves the project when it wants to look at the file
@@ -138,7 +183,9 @@ public final class ProjectBaseline implements PersistentStateComponent<Element> 
 
     @Override
     public @NotNull Element getState() {
-        return BaselineXml.write(acceptances);
+        final FileContent current = content;
+        return current.loaded() != null ? current.loaded().clone()
+                : BaselineXml.write(acceptances, current.unread());
     }
 
     /// Takes the acceptances of the file; when they differ from those in use after the first reading (the file changed
@@ -149,7 +196,10 @@ public final class ProjectBaseline implements PersistentStateComponent<Element> 
     /// own creation and wait for itself forever.
     @Override
     public void loadState(@NotNull Element state) {
-        final Acceptances read = BaselineXml.read(state, project.toString());
+        final BaselineXml.Reading reading = BaselineXml.reading(state, project.toString());
+        final Acceptances read = reading.acceptances();
+        content = new FileContent(state.getChildren().isEmpty() && !reading.unknownFormat() ? null : state.clone(),
+                reading.unread(), reading.unknownFormat());
         final boolean firstReading = !loaded;
         loaded = true;
         if (read.equals(acceptances)) {

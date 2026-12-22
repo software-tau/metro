@@ -2,6 +2,7 @@ package stau.metro.profile;
 
 import com.intellij.openapi.util.JDOMUtil;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.intellij.util.ThrowableRunnable;
 import com.intellij.util.xmlb.XmlSerializer;
 import org.jdom.Element;
 import stau.metro.core.PrebuiltMetricProfile;
@@ -38,6 +39,7 @@ public class ProjectProfilesTest extends BasePlatformTestCase {
     @Override
     protected void tearDown() throws Exception {
         try {
+            store.loadState(new Element("state"));   // also a file that is not changed here
             for (MetricsProfile profile : store.getProfiles()) {
                 repository.deleteProfile(profile);
             }
@@ -239,6 +241,37 @@ public class ProjectProfilesTest extends BasePlatformTestCase {
         assertEquals(warnings.toString(), 3, warnings.size());
     }
 
+    // What is not read as a profile stays in the file when another profile is saved or deleted
+    public void testWhatIsNotReadIsWrittenBack() throws Exception {
+        final Element state = element("""
+                <component name="StauMetroProfiles" formatVersion="1">
+                  <METRICS_PROFILE name="project test Twice" />
+                  <METRICS_PROFILE name="project test twice"><METRIC metricId="method.cc" enabled="true" /></METRICS_PROFILE>
+                  <METRICS_PROFILE name="a/b" />
+                  <group name="parsers" />
+                </component>""");
+        store.loadState(state);
+        assertEquals("as it was read until a profile changes", JDOMUtil.write(state), stateText());
+
+        final MetricsProfile added = projectProfile("project test added");
+        final String unread = """
+                  <METRICS_PROFILE name="project test twice">
+                    <METRIC metricId="method.cc" enabled="true" />
+                  </METRICS_PROFILE>
+                  <METRICS_PROFILE name="a/b" />
+                  <group name="parsers" />
+                </state>""";
+        assertEquals("""
+                <state formatVersion="1">
+                  <METRICS_PROFILE name="project test Twice" />
+                  <METRICS_PROFILE name="project test added" />
+                """ + unread, stateText());
+
+        repository.deleteProfile(added);
+        repository.deleteProfile(store.getProfile("project test Twice"));
+        assertEquals("<state formatVersion=\"1\">\n" + unread, stateText());
+    }
+
     public void testANewerFormatIsReadAsFarAsPossible() throws Exception {
         final Element state = element("""
                 <component name="StauMetroProfiles" formatVersion="2">
@@ -250,6 +283,32 @@ public class ProjectProfilesTest extends BasePlatformTestCase {
 
         assertTrue(store.getProfile("project test newer").getMetricInstance(CYCLOMATIC).isEnabled());
         assertEquals(warnings.toString(), 1, warnings.size());
+    }
+
+    // Writing a newer format in this one would lose what this version does not know
+    public void testANewerFormatIsNeverWritten() throws Exception {
+        final Element state = element("""
+                <component name="StauMetroProfiles" formatVersion="2">
+                  <METRICS_PROFILE name="project test newer" owner="core" />
+                </component>""");
+        store.loadState(state);
+        final MetricsProfile profile = store.getProfile("project test newer");
+
+        for (ThrowableRunnable<IOException> change : List.<ThrowableRunnable<IOException>>of(
+                () -> MetricsProfileRepository.persistProfile(profile),
+                () -> repository.deleteProfile(profile),
+                () -> projectProfile("project test other"))) {
+            try {
+                change.run();
+                fail("The file was changed");
+            } catch (IOException e) {
+                assertTrue(e.getMessage(), e.getMessage().contains(ProjectProfiles.FILE_NAME));
+            }
+        }
+
+        assertSame(profile, store.getProfile("project test newer"));
+        assertNull(store.getProfile("project test other"));
+        assertEquals(JDOMUtil.write(state), stateText());
     }
 
     public void testWithoutProfilesTheStateIsEmpty() throws IOException {

@@ -692,4 +692,26 @@ public class MetricsCommandTest extends BasePlatformTestCase {
             return exitCode + "\n--- out\n" + out + "--- err\n" + err;
         }
     }
+
+    // An output that replaced the baseline would make the next run pass; nothing is written
+    public void testAnOutputThatIsAnotherFileOfTheCommandIsAnError() throws IOException {
+        final Path baseline = workDir.resolve("same.met");
+        Files.writeString(baseline, "the baseline");
+        final String again = workDir.resolve("x").resolve("..").resolve("same.met").toString();
+        final Path twice = workDir.resolve("twice.json");
+        final String profile = profile();
+
+        for (List<String> options : List.of(
+                List.of("--profile", profile, "--baseline", baseline.toString(), "--output", again),
+                List.of("--profile", baseline.toString(), "--output", again),
+                List.of("--profile", profile, "--output", twice.toString(), "--output", twice.toString()))) {
+            final List<String> args = new ArrayList<>(List.of(project.toString()));
+            args.addAll(options);
+            final Result result = command(args.toArray(String[]::new));
+            assertEquals(result.toString(), ExitCode.ERROR, result.exitCode());
+            assertTrue(result.err(), result.err().contains("it would replace it"));
+        }
+        assertEquals("the baseline", Files.readString(baseline));
+        assertFalse(Files.exists(twice));
+    }
 }

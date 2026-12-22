@@ -19,7 +19,8 @@ import java.util.Map;
 
 /**
  * The files of the user profiles: one {@code <name>.xml} per profile in the {@code stau-metro-profiles} directory of
- * the IDE configuration.
+ * the IDE configuration. A file renamed or copied by hand may hold a profile of another name, and one edited by hand
+ * may not be read: a file is only written over or deleted for the profile it holds.
  */
 final class ProfileStorage {
 
@@ -45,18 +46,42 @@ final class ProfileStorage {
 
     /**
      * Writes the profile to its own file and removes the one it was loaded from when that was another (a copy renamed
-     * by hand), so that only one file holds it.
+     * by hand), so that only one file holds it. When its own file holds something else, the profile stays in the file
+     * it was loaded from, or goes to the first free one of {@code <name> (2).xml}, {@code <name> (3).xml}...
      */
     static void save(File directory, MetricsProfile profile) throws IOException {
         Files.createDirectories(directory.toPath());
-        final File file = fileFor(directory, profile.getName());
-        MetricsProfileXml.write(profile, file);
         final File source = profile.getStoredFile();
+        final File file = fileToWrite(directory, profile);
+        MetricsProfileXml.write(profile, file);
         // On a file system that ignores case, x.xml is X.xml: the file just written
-        if (source != null && source.exists() && !Files.isSameFile(source.toPath(), file.toPath())) {
+        if (source != null && source.exists() && !holdsOther(source, profile)
+                && !Files.isSameFile(source.toPath(), file.toPath())) {
             Files.delete(source.toPath());
         }
         profile.setStoredFile(file);
+    }
+
+    private static File fileToWrite(File directory, MetricsProfile profile) {
+        final File own = fileFor(directory, profile.getName());
+        if (!holdsOther(own, profile)) {
+            return own;
+        }
+        final File source = profile.getStoredFile();
+        final File file = source != null && !holdsOther(source, profile) ? source
+                : fileFor(directory, ProfileNames.nextFree(profile.getName(),
+                        name -> fileFor(directory, name).exists()));
+        LOG.warn("Profile '" + profile.getName() + "' is saved in " + file + ": " + own + " holds something else");
+        return file;
+    }
+
+    /** Whether there is a file and it does not hold a profile of this name, ignoring case: another one, or a mistake */
+    private static boolean holdsOther(File file, MetricsProfile profile) {
+        if (!file.isFile()) {
+            return false;
+        }
+        final MetricsProfile held = MetricsProfileXml.read(file, id -> null);
+        return held == null || !held.getName().equalsIgnoreCase(profile.getName());
     }
 
     /**
@@ -130,12 +155,18 @@ final class ProfileStorage {
         delete(new File(DIRECTORY), profile);
     }
 
-    /** Deletes the file the profile was loaded from and its own file, so that it does not come back on a restart */
+    /**
+     * Deletes the file the profile was loaded from and its own file, so that it does not come back on a restart; not
+     * the one of them that holds something else.
+     */
     static void delete(File directory, MetricsProfile profile) throws IOException {
         final File source = profile.getStoredFile();
-        if (source != null) {
+        if (source != null && !holdsOther(source, profile)) {
             Files.deleteIfExists(source.toPath());
         }
-        Files.deleteIfExists(fileFor(directory, profile.getName()).toPath());
+        final File own = fileFor(directory, profile.getName());
+        if (!holdsOther(own, profile)) {
+            Files.deleteIfExists(own.toPath());
+        }
     }
 }

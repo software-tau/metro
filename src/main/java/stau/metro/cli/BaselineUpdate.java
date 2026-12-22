@@ -107,6 +107,15 @@ final class BaselineUpdate {
         }
     }
 
+    /// Checks, before the run, that the acceptances of the project can change.
+    ///
+    /// @throws CommandException if their file has a format this version does not know ([ProjectBaseline#isReadOnly])
+    static void checkFormat(@NotNull Project project) {
+        if (ProjectBaseline.isAvailable(project) && ProjectBaseline.getInstance(project).isReadOnly()) {
+            throw new CommandException(ProjectBaseline.readOnlyText());
+        }
+    }
+
     private static boolean isWritableFile(@NotNull Path file) {
         return Files.isRegularFile(file) && Files.isWritable(file);
     }

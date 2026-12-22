@@ -103,6 +103,49 @@ public class ProjectBaselineTest extends BasePlatformTestCase {
         assertEquals(1, told.get());
     }
 
+    // What cannot be read stays in the file when the acceptances change
+    public void testWhatIsNotReadIsWrittenBack() throws Exception {
+        final Element state = JDOMUtil.load("""
+                <state formatVersion="1">
+                  <accepted element="A.o()" metric="method.cc" value="many" />
+                  <accepted element="A.m()" metric="method.cc" value="30" />
+                  <group name="parsers" />
+                </state>""");
+        baseline.loadState(state);
+        assertEquals("as it was read until they change", JDOMUtil.write(state), JDOMUtil.write(baseline.getState()));
+
+        baseline.accept(List.of(new Acceptance(CC, "A.n()", 25, null)));
+        assertEquals("""
+                        <state formatVersion="1">
+                          <accepted element="A.m()" metric="method.cc" value="30" />
+                          <accepted element="A.n()" metric="method.cc" value="25" />
+                          <accepted element="A.o()" metric="method.cc" value="many" />
+                          <group name="parsers" />
+                        </state>""",
+                JDOMUtil.write(baseline.getState()));
+    }
+
+    // Writing a newer format in this one would lose what this version does not know
+    public void testANewerFormatIsNeverWritten() throws Exception {
+        final Element state = JDOMUtil.load("""
+                <state formatVersion="2">
+                  <accepted element="A.m()" metric="method.cc" value="30" since="2027" />
+                </state>""");
+        baseline.loadState(state);
+        assertTrue(baseline.isReadOnly());
+        assertFalse(ProjectBaseline.isWritable(getProject()));
+        assertEquals(30.0, baseline.getAcceptances().get(CC, "A.m()").value());
+
+        baseline.accept(List.of(new Acceptance(CC, "A.n()", 25, null)));
+        baseline.remove(List.of(Acceptance.Key.of(CC, "A.m()")));
+
+        assertEquals(1, baseline.getAcceptances().size());
+        assertEquals(JDOMUtil.write(state), JDOMUtil.write(baseline.getState()));
+
+        baseline.noStateLoaded();   // the file was deleted
+        assertTrue(ProjectBaseline.isWritable(getProject()));
+    }
+
     public void testCreateFromARun() {
         final MetricsRun run = new MetricsRun();
         run.getResults(CC.getLevel()).postValue(CC, "A.bad()", 25);

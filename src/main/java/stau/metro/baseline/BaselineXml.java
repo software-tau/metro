@@ -37,10 +37,24 @@ public final class BaselineXml {
     private BaselineXml() {
     }
 
+    /// What the state of the component holds.
+    ///
+    /// @param acceptances   the acceptances that could be read
+    /// @param unread        the elements that could not, as they are, to be written back
+    /// @param unknownFormat whether the format is one this version does not know, so that writing it back could lose
+    ///                      something
+    record Reading(@NotNull Acceptances acceptances, @NotNull List<Element> unread, boolean unknownFormat) {
+    }
+
     /// @return the state of the component: empty when there are no acceptances, so that the platform deletes the file
     public static @NotNull Element write(@NotNull Acceptances acceptances) {
+        return write(acceptances, List.of());
+    }
+
+    /// @param unread what goes after the acceptances as it is ([Reading#unread])
+    static @NotNull Element write(@NotNull Acceptances acceptances, @NotNull List<Element> unread) {
         final Element state = new Element("state");
-        if (acceptances.isEmpty()) {
+        if (acceptances.isEmpty() && unread.isEmpty()) {
             return state;
         }
         state.setAttribute(FORMAT_VERSION_ATTRIBUTE, String.valueOf(FORMAT_VERSION));
@@ -54,6 +68,7 @@ public final class BaselineXml {
             }
             state.addContent(element);
         }
+        unread.forEach(element -> state.addContent(element.clone()));
         return state;
     }
 
@@ -62,24 +77,37 @@ public final class BaselineXml {
     ///
     /// @param origin what the state comes from, for the log
     public static @NotNull Acceptances read(@NotNull Element state, @NotNull String origin) {
+        return reading(state, origin).acceptances();
+    }
+
+    /// Reads the state as [#read] does, with what is left out.
+    static @NotNull Reading reading(@NotNull Element state, @NotNull String origin) {
         final String version = state.getAttributeValue(FORMAT_VERSION_ATTRIBUTE);
-        if (version != null && !String.valueOf(FORMAT_VERSION).equals(version.strip())) {
+        final boolean unknownFormat = version != null
+                && !String.valueOf(FORMAT_VERSION).equals(version.strip());
+        if (unknownFormat) {
             LOG.warn("The baseline of " + origin + " has format version " + version + "; this version of Stau Metro "
                     + "reads version " + FORMAT_VERSION + ", as far as it can");
         }
         final List<Acceptance> read = new ArrayList<>();
-        for (Element child : state.getChildren(ACCEPTED)) {
+        final List<Element> unread = new ArrayList<>();
+        for (Element child : state.getChildren()) {
+            if (!ACCEPTED.equals(child.getName())) {
+                unread.add(child.clone());
+                continue;
+            }
             final String element = child.getAttributeValue(ELEMENT);
             final String metric = child.getAttributeValue(METRIC);
             final Double value = parseValue(child.getAttributeValue(VALUE));
             if (element == null || element.isEmpty() || metric == null || metric.isBlank() || value == null) {
                 LOG.warn("An acceptance of the baseline of " + origin + " is left out: element " + element
                         + ", metric " + metric + ", value " + child.getAttributeValue(VALUE));
+                unread.add(child.clone());
                 continue;
             }
             read.add(new Acceptance(metric.strip(), element, value, child.getAttributeValue(REASON)));
         }
-        return Acceptances.of(read);
+        return new Reading(Acceptances.of(read), List.copyOf(unread), unknownFormat);
     }
 
     /// @return a whole value without decimals (`23`, `-1`), any other one as Java writes a double, which reads back to
