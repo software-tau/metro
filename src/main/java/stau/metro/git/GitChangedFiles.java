@@ -120,14 +120,16 @@ final class GitChangedFiles {
         }
     }
 
-    private static GitCommandResult run(Project project, VirtualFile root, GitCommand command, String... parameters) {
+    /// Runs a command in the repository, without showing it in the Git console.
+    static GitCommandResult run(Project project, VirtualFile root, GitCommand command, String... parameters) {
         final GitLineHandler handler = new GitLineHandler(project, root, command);
         handler.setSilent(true);
         handler.addParameters(parameters);
         return Git.getInstance().runCommand(handler);
     }
 
-    private static ChangedFilesException failed(VirtualFile root, GitCommandResult result) {
+    /// The failure of a command, with what Git said.
+    static ChangedFilesException failed(VirtualFile root, GitCommandResult result) {
         final String details = result.getErrorOutputAsJoinedString();
         return new ChangedFilesException(MetroBundle.message("scope.changed-files.git-failed", root.getPath(),
                 details.isBlank() ? String.valueOf(result.getExitCode()) : details));

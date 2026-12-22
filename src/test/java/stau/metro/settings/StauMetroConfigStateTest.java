@@ -365,6 +365,30 @@ public class StauMetroConfigStateTest extends TestCase {
         assertEquals(StauMetroConfig.MAX_HISTORY_LIMIT, config.getHistoryLimit());
     }
 
+    // MTR-194: the commits of the last 12 months are counted by default
+    public void testTheCommitsOfAYearAreCountedByDefaultAndTheOptionsAreSaved() throws Exception {
+        final StauMetroConfig config = newConfig();
+        assertTrue(config.isCountCommits());
+        assertEquals(12, config.getCommitMonths());
+
+        config.setCountCommits(false);
+        config.setCommitMonths(6);
+        final StauMetroConfig reloaded = newConfig();
+        reloaded.loadState(XmlSerializer.deserialize(JDOMUtil.load(xml(config.getState())), StauMetroConfig.class));
+        assertFalse(reloaded.isCountCommits());
+        assertEquals(6, reloaded.getCommitMonths());
+    }
+
+    public void testTheMonthsOfCommitsStayInTheirRange() throws Exception {
+        final StauMetroConfig config = newConfig();
+        config.loadState(XmlSerializer.deserialize(JDOMUtil.load(
+                "<StauMetroConfig><option name=\"commitMonths\" value=\"-3\" /></StauMetroConfig>"),
+                StauMetroConfig.class));
+        assertEquals(StauMetroConfig.MIN_COMMIT_MONTHS, config.getCommitMonths());
+        config.setCommitMonths(100_000);
+        assertEquals(StauMetroConfig.MAX_COMMIT_MONTHS, config.getCommitMonths());
+    }
+
     // The constructor is private: the configuration is an application service, but these tests need instances of
     // their own
     private static StauMetroConfig newConfig() throws ReflectiveOperationException {
@@ -436,5 +460,7 @@ public class StauMetroConfigStateTest extends TestCase {
               <option name="measureGradleScripts" value="false" />
               <option name="measureOtherKotlinPlatforms" value="true" />
               <option name="markHotSpotsInProjectView" value="true" />
+              <option name="countCommits" value="true" />
+              <option name="commitMonths" value="12" />
             </StauMetroConfig>""";
 }

@@ -211,7 +211,8 @@ public class ExportRequestTest extends MetricsViewTestCase {
                 ExportAction.Request.of(view, getProject(), format, ExportContent.ALL, CsvOptions.DEFAULT);
         final SourceLocator locator = (level, element) -> new SourceLocation("src/A.java", 1, 2);
         final ExportAction.Request request = new ExportAction.Request(taken.run(), taken.profile(),
-                taken.shownRows(), format, taken.content(), taken.csvOptions(), taken.acceptances(), locator);
+                taken.shownRows(), format, taken.content(), taken.csvOptions(), taken.acceptances(), locator,
+                taken.frequency());
         final Path target = Files.createTempFile("export", "." + format.extension());
         try {
             request.writeTo(target.toString());

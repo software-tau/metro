@@ -4,6 +4,7 @@ import com.intellij.openapi.util.text.StringUtil;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.baseline.Acceptances;
+import stau.metro.frequency.ChangeFrequency;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.run.MetricsRun;
 
@@ -103,11 +104,22 @@ public enum ExportFormat {
     public @NotNull Exporter exporter(@NotNull MetricsRun run, @NotNull MetricsProfile profile,
                                       @NotNull ExportContent content, @NotNull CsvOptions csvOptions,
                                       @NotNull Acceptances acceptances, @NotNull SourceLocator locator) {
+        return exporter(run, profile, content, csvOptions, acceptances, locator, ChangeFrequency.NONE);
+    }
+
+    /// As above, with how often the hot spots change.
+    ///
+    /// @param frequency   the commits that changed the files of the hot spots, for the Summary of the JSON and the HTML;
+    ///                    the other formats have no place for them
+    public @NotNull Exporter exporter(@NotNull MetricsRun run, @NotNull MetricsProfile profile,
+                                      @NotNull ExportContent content, @NotNull CsvOptions csvOptions,
+                                      @NotNull Acceptances acceptances, @NotNull SourceLocator locator,
+                                      @NotNull ChangeFrequency frequency) {
         return switch (this) {
             case CSV -> new CSVExporter(run, csvOptions, content, profile, acceptances);
             case XML -> new XMLExporter(run, content, profile, acceptances);
-            case HTML -> new HtmlExporter(run, profile, content, acceptances);
-            case JSON -> new JsonExporter(run, profile, content, acceptances);
+            case HTML -> new HtmlExporter(run, profile, content, acceptances, frequency);
+            case JSON -> new JsonExporter(run, profile, content, acceptances, frequency);
             case SARIF -> new SarifExporter(run, profile, acceptances, locator);
             case SONAR -> new SonarIssuesExporter(run, profile, acceptances, locator);
         };

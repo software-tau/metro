@@ -5,8 +5,10 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import stau.metro.baseline.Acceptances;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
+import stau.metro.frequency.ChangeFrequency;
 import stau.metro.metrics.classes.ClassMetrics;
 import stau.metro.metrics.methods.MethodMetrics;
 import stau.metro.profile.MetricInstance;
@@ -27,6 +29,7 @@ import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -257,6 +260,24 @@ public class JsonExporterTest extends BasePlatformTestCase {
                 + "\"limit\":20,\"excess\":0.55}]}", hotSpots.get(0).toString());
         assertEquals("p.Big.slow()", hotSpots.get(1).getAsJsonObject().get("element").getAsString());
         assertEquals("warning", hotSpots.get(1).getAsJsonObject().get("severity").getAsString());
+    }
+
+    // MTR-194: slow() was not counted, as a file outside the repositories
+    public void testTheSummaryHasTheCommitsOfTheHotSpotsThatWereCounted() throws IOException {
+        final ChangeFrequency frequency = new ChangeFrequency(LocalDate.of(2025, 12, 22),
+                Map.of(MetricLevel.METHOD, Map.of("p.Big.broken()", 7)), List.of());
+        final StringWriter out = new StringWriter();
+        try (PrintWriter writer = new PrintWriter(out)) {
+            new JsonExporter(sampleRun(), profile(), ExportContent.ALL, Acceptances.NONE, frequency).export(writer);
+        }
+        final JsonObject summary = object(JsonParser.parseString(out.toString()).getAsJsonObject(), "summary");
+
+        assertEquals("2025-12-22", summary.get("commitsSince").getAsString());
+        final JsonArray hotSpots = summary.getAsJsonArray("hotSpots");
+        assertEquals(7, hotSpots.get(0).getAsJsonObject().get("commits").getAsInt());
+        assertFalse(hotSpots.get(1).getAsJsonObject().has("commits"));
+        // and nothing of it when they were not counted
+        assertFalse(object(json(ExportContent.ALL), "summary").has("commitsSince"));
     }
 
     public void testWithoutThresholdsTheSummaryHasNoHotSpotsAndSaysSo() {

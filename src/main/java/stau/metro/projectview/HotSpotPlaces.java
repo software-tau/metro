@@ -8,9 +8,6 @@ import com.intellij.openapi.roots.ModuleRootManager;
 import com.intellij.openapi.roots.PackageIndex;
 import com.intellij.openapi.roots.ProjectFileIndex;
 import com.intellij.openapi.vfs.VirtualFile;
-import com.intellij.psi.PsiElement;
-import com.intellij.psi.SmartPsiElementPointer;
-import com.intellij.psi.util.PsiUtilCore;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.baseline.Acceptances;
@@ -18,6 +15,7 @@ import stau.metro.hotspots.Crossing;
 import stau.metro.hotspots.HotSpot;
 import stau.metro.hotspots.HotSpotFinder;
 import stau.metro.profile.MetricsProfile;
+import stau.metro.run.ElementFiles;
 import stau.metro.run.MetricsResult;
 import stau.metro.run.MetricsRun;
 import stau.metro.thresholds.Severity;
@@ -124,7 +122,8 @@ final class HotSpotPlaces {
             final String element = hotSpot.element();
             switch (hotSpot.level()) {
                 case METHOD, CLASS, INTERFACE -> {
-                    final VirtualFile file = fileOf(results.getElementPointerForMeasuredObject(element));
+                    final VirtualFile file =
+                            ElementFiles.fileOf(results.getElementPointerForMeasuredObject(element));
                     if (file != null && index.isInContent(file)) {
                         files.add(file);
                         addFolder(file.getParent(), files, packages, packagesInModules, modules);
@@ -193,23 +192,6 @@ final class HotSpotPlaces {
                     break;
                 }
             }
-        }
-
-        // The file of the element: from the pointer, or from the element (a light class that stands for Kotlin code)
-        private static @Nullable VirtualFile fileOf(@Nullable SmartPsiElementPointer<?> pointer) {
-            if (pointer == null) {
-                return null;
-            }
-            final VirtualFile file = pointer.getVirtualFile();
-            if (file != null) {
-                return file;
-            }
-            final PsiElement element = pointer.getElement();
-            if (element == null) {
-                return null;
-            }
-            final VirtualFile own = PsiUtilCore.getVirtualFile(element);
-            return own != null ? own : PsiUtilCore.getVirtualFile(element.getNavigationElement());
         }
     }
 }

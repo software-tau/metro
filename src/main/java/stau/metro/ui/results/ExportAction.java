@@ -22,6 +22,7 @@ import stau.metro.export.ExportContent;
 import stau.metro.export.ExportFormat;
 import stau.metro.export.PsiSourceLocator;
 import stau.metro.export.SourceLocator;
+import stau.metro.frequency.ChangeFrequency;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.run.MetricsRun;
@@ -127,24 +128,28 @@ class ExportAction extends DumbAwareAction {
      * @param shownRows  the elements each table shows, whatever its filters hide: the rows of "only the rows shown"
      * @param locator    where the elements of the run are declared, for SARIF and SonarQube, relative to the
      *                   directory of the project
+     * @param frequency  the commits of the hot spots that the Summary shows, for its part in JSON and HTML
      */
     record Request(@NotNull MetricsRun run, @NotNull MetricsProfile profile,
                    @NotNull Map<MetricLevel, List<String>> shownRows, @NotNull ExportFormat format,
                    @NotNull ExportContent content, @NotNull CsvOptions csvOptions,
-                   @NotNull Acceptances acceptances, @NotNull SourceLocator locator) {
+                   @NotNull Acceptances acceptances, @NotNull SourceLocator locator,
+                   @NotNull ChangeFrequency frequency) {
 
         static @NotNull Request of(@NotNull MetricsView view, @NotNull Project project, @NotNull ExportFormat format,
                                    @NotNull ExportContent content, @NotNull CsvOptions csvOptions) {
             // The action is enabled only once the tables show results, and they show results from then on
             final MetricsDisplay.Shown shown = Objects.requireNonNull(view.shown(), "Nothing shown to export");
             return new Request(shown.run(), shown.profile(), shown.rows(), format, content, csvOptions,
-                    ProjectBaseline.acceptancesOf(project), PsiSourceLocator.of(project, shown.run()));
+                    ProjectBaseline.acceptancesOf(project), PsiSourceLocator.of(project, shown.run()),
+                    shown.frequency());
         }
 
         /** Picks the rows the tables show, if that is what is asked for, and writes the file */
         void writeTo(@NotNull String fileName) throws IOException {
             final MetricsRun toExport = content.runToExport(run, shownRows);
-            format.exporter(toExport, profile, content, csvOptions, acceptances, locator).export(fileName);
+            format.exporter(toExport, profile, content, csvOptions, acceptances, locator, frequency)
+                    .export(fileName);
             // The file was written with java.nio: the Project view shows it only once the VFS knows it
             ExportedFiles.refresh(Path.of(fileName));
         }

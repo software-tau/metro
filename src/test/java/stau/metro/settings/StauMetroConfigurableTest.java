@@ -11,6 +11,7 @@ import com.intellij.util.ui.UIUtil;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.i18n.PluginLanguage;
 import stau.metro.core.PrebuiltMetricProfile;
+import stau.metro.testutil.FakeCommitCountProvider;
 
 import javax.swing.*;
 import java.util.List;
@@ -150,6 +151,57 @@ public class StauMetroConfigurableTest extends BasePlatformTestCase {
         }
     }
 
+    // MTR-194: the commits that changed the files of the hot spots
+    public void testTheCommitOptionsAreApplied() {
+        new FakeCommitCountProvider(Map.of()).install(getTestRootDisposable());
+        final boolean savedCount = config.isCountCommits();
+        final int savedMonths = config.getCommitMonths();
+        config.setLanguage(PluginLanguage.EN);
+        final StauMetroConfigurable configurable = new StauMetroConfigurable();
+        try {
+            config.setCountCommits(true);
+            config.setCommitMonths(12);
+            final JComponent panel = configurable.createComponent();
+            final JCheckBox box = box(UIUtil.findComponentsOfType(panel, JCheckBox.class),
+                    "Count the commits that changed the files of the hot spots");
+            final JBIntSpinner months = UIUtil.findComponentsOfType(panel, JBIntSpinner.class).get(1);
+            configurable.reset();
+            assertTrue(box.isSelected());
+            assertEquals(12, months.getNumber());
+            assertFalse(configurable.isModified());
+
+            months.setNumber(6);
+            assertTrue(configurable.isModified());
+            box.setSelected(false);
+            assertFalse(months.isEnabled());
+            configurable.apply();
+
+            assertFalse(config.isCountCommits());
+            assertEquals(6, config.getCommitMonths());
+            assertFalse(configurable.isModified());
+        } finally {
+            configurable.disposeUIResources();
+            config.setCountCommits(savedCount);
+            config.setCommitMonths(savedMonths);
+        }
+    }
+
+    // Without the Git plugin the options would do nothing
+    public void testTheCommitOptionsAreNotShownWithoutAProvider() {
+        FakeCommitCountProvider.installNone(getTestRootDisposable());
+        config.setLanguage(PluginLanguage.EN);
+        final StauMetroConfigurable configurable = new StauMetroConfigurable();
+        try {
+            final JComponent panel = configurable.createComponent();
+            configurable.reset();
+            assertEquals(1, UIUtil.findComponentsOfType(panel, JBIntSpinner.class).size());
+            assertFalse(configurable.isModified());
+            configurable.apply();
+        } finally {
+            configurable.disposeUIResources();
+        }
+    }
+
     private static JCheckBox box(List<JCheckBox> boxes, String text) {
         for (JCheckBox box : boxes) {
             if (text.equals(box.getText())) {
@@ -219,7 +271,8 @@ public class StauMetroConfigurableTest extends BasePlatformTestCase {
                 final JComponent panel = configurable.createComponent();
                 final int longestNoteInOneLine = Stream.of("settings.language.note",
                                 "settings.include.generated.code.note", "settings.history.note",
-                                "settings.project.view.hot.spots.note", "settings.measure.kotlin.note",
+                                "settings.project.view.hot.spots.note", "settings.commits.note",
+                                "settings.measure.kotlin.note",
                                 "settings.measure.project.note")
                         .mapToInt(key -> new JBLabel(MetroBundle.message(key, ProjectPageName.get()), UIUtil.ComponentStyle.SMALL,
                                 UIUtil.FontColor.BRIGHTER).getPreferredSize().width)

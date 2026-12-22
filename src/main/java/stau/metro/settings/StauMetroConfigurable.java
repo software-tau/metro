@@ -18,6 +18,7 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.PropertyKey;
 import org.jetbrains.annotations.TestOnly;
 import stau.metro.editor.EditorRefresh;
+import stau.metro.frequency.CommitCountProvider;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.i18n.PluginLanguage;
 import stau.metro.projectview.HotSpotMarks;
@@ -38,6 +39,9 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
     private @Nullable JBCheckBox saveHistoryBox;
     private @Nullable JBIntSpinner historyLimitSpinner;
     private @Nullable JBCheckBox projectViewHotSpotsBox;
+    // Null without a version control system that counts commits: the options would do nothing
+    private @Nullable JBCheckBox countCommitsBox;
+    private @Nullable JBIntSpinner commitMonthsSpinner;
     private @Nullable JBCheckBox kotlinScriptsBox;
     private @Nullable JBCheckBox gradleScriptsBox;
     private @Nullable JBCheckBox otherKotlinPlatformsBox;
@@ -81,7 +85,7 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
         final JPanel indentedGradle = new JPanel(new BorderLayout());
         indentedGradle.setBorder(JBUI.Borders.emptyLeft(UIUtil.getCheckBoxTextHorizontalOffset(scripts)));
         indentedGradle.add(gradle, BorderLayout.CENTER);
-        return FormBuilder.createFormBuilder()
+        final FormBuilder form = FormBuilder.createFormBuilder()
                 .addLabeledComponent(MetroBundle.message("settings.language"), languageCombo)
                 .addComponentToRightColumn(note("settings.language.note"))
                 .addComponent(includeGeneratedCodeBox)
@@ -90,8 +94,11 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
                 .addLabeledComponent(MetroBundle.message("settings.history.limit"), historyLimitSpinner)
                 .addComponent(note("settings.history.note"))
                 .addComponent(projectViewHotSpotsBox)
-                .addComponent(note("settings.project.view.hot.spots.note"))
-                .addComponent(new TitledSeparator(MetroBundle.message("settings.kotlin")))
+                .addComponent(note("settings.project.view.hot.spots.note"));
+        if (!CommitCountProvider.EP_NAME.getExtensionList().isEmpty()) {
+            addCommitOptions(form);
+        }
+        return form.addComponent(new TitledSeparator(MetroBundle.message("settings.kotlin")))
                 .addComponent(kotlinScriptsBox)
                 .addComponent(indentedGradle)
                 .addComponent(otherKotlinPlatformsBox)
@@ -99,6 +106,18 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
                 .addComponent(note("settings.measure.project.note", ProjectPageName.get()))
                 .addComponentFillVertically(new JPanel(), 0)
                 .getPanel();
+    }
+
+    private void addCommitOptions(@NotNull FormBuilder form) {
+        final JBCheckBox count = new JBCheckBox(MetroBundle.message("settings.commits.count"));
+        final JBIntSpinner months = new JBIntSpinner(StauMetroConfig.DEFAULT_COMMIT_MONTHS,
+                StauMetroConfig.MIN_COMMIT_MONTHS, StauMetroConfig.MAX_COMMIT_MONTHS);
+        count.addItemListener(event -> months.setEnabled(count.isSelected()));
+        form.addComponent(count)
+                .addLabeledComponent(MetroBundle.message("settings.commits.months"), months)
+                .addComponent(note("settings.commits.note"));
+        countCommitsBox = count;
+        commitMonthsSpinner = months;
     }
 
     // A note under an option, in the small grey font of a comment and wrapped: in one line the longest ones were wider
@@ -132,6 +151,8 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
                 || (historyLimitSpinner != null && historyLimitSpinner.getNumber() != config.getHistoryLimit())
                 || (projectViewHotSpotsBox != null
                 && projectViewHotSpotsBox.isSelected() != config.isMarkHotSpotsInProjectView())
+                || (countCommitsBox != null && countCommitsBox.isSelected() != config.isCountCommits())
+                || (commitMonthsSpinner != null && commitMonthsSpinner.getNumber() != config.getCommitMonths())
                 || isKotlinModified(config);
     }
 
@@ -159,6 +180,12 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
             config.setMarkHotSpotsInProjectView(projectViewHotSpotsBox.isSelected());
             // off, the marks go from the Project view at once; on, the next run brings them
             HotSpotMarks.optionChangedInOpenProjects();
+        }
+        if (countCommitsBox != null) {
+            config.setCountCommits(countCommitsBox.isSelected());
+        }
+        if (commitMonthsSpinner != null) {
+            config.setCommitMonths(commitMonthsSpinner.getNumber());
         }
         final boolean kotlinChanged = isKotlinModified(config);
         boolean languageChanged = false;
@@ -204,6 +231,13 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
         if (projectViewHotSpotsBox != null) {
             projectViewHotSpotsBox.setSelected(config.isMarkHotSpotsInProjectView());
         }
+        if (countCommitsBox != null) {
+            countCommitsBox.setSelected(config.isCountCommits());
+        }
+        if (commitMonthsSpinner != null) {
+            commitMonthsSpinner.setNumber(config.getCommitMonths());
+            commitMonthsSpinner.setEnabled(config.isCountCommits());
+        }
         if (kotlinScriptsBox != null) {
             kotlinScriptsBox.setSelected(config.isMeasureKotlinScripts());
         }
@@ -223,6 +257,8 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
         saveHistoryBox = null;
         historyLimitSpinner = null;
         projectViewHotSpotsBox = null;
+        countCommitsBox = null;
+        commitMonthsSpinner = null;
         kotlinScriptsBox = null;
         gradleScriptsBox = null;
         otherKotlinPlatformsBox = null;

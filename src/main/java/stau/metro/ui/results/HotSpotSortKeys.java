@@ -30,7 +30,7 @@ final class HotSpotSortKeys extends RowSorter<HotSpotTableModel> {
 
     /**
      * The sort of the column is inverted when it is the first key; otherwise the column becomes the first key, the
-     * largest Excess first and any other column ascending, keeping the other keys up to three.
+     * largest Excess, Commits or Priority first and any other column ascending, keeping the other keys up to three.
      */
     @Override
     public void toggleSortOrder(int column) {
@@ -42,8 +42,9 @@ final class HotSpotSortKeys extends RowSorter<HotSpotTableModel> {
             sorted.add(new SortKey(column, order));
             sorted.addAll(keys.subList(1, keys.size()));
         } else {
-            sorted.add(new SortKey(column, column == HotSpotTableModel.EXCESS_COLUMN
-                    ? SortOrder.DESCENDING : SortOrder.ASCENDING));
+            final boolean largestFirst = column == HotSpotTableModel.EXCESS_COLUMN
+                    || column == HotSpotTableModel.COMMITS_COLUMN || column == HotSpotTableModel.PRIORITY_COLUMN;
+            sorted.add(new SortKey(column, largestFirst ? SortOrder.DESCENDING : SortOrder.ASCENDING));
             keys.stream().filter(key -> key.getColumn() != column).limit(MAX_SORT_KEYS - 1).forEach(sorted::add);
         }
         setSortKeys(sorted);

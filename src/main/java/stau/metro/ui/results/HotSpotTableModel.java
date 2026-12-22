@@ -4,6 +4,7 @@ import com.intellij.openapi.util.text.StringUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.core.MetricLevel;
+import stau.metro.frequency.ChangeFrequency;
 import stau.metro.hotspots.Change;
 import stau.metro.hotspots.HotSpot;
 import stau.metro.hotspots.HotSpotGroup;
@@ -22,16 +23,19 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * The rows of the Summary's hot-spot table; the Change column exists only when there is a snapshot.
+ * The rows of the Summary's hot-spot table. Each column has a fixed number, whatever others there are: the Change
+ * column exists only when there is a snapshot, and Commits and Priority only when the commits that changed the files of
+ * the hot spots were counted ({@link #hasColumn}); the table makes only the columns that exist.
  * <p>
  * The rows are the visible ones: a row per group (an element, or a class or interface with its methods beyond a
  * threshold) and, while a group is expanded, the rows of its methods right after it. A group that is no hot spot
- * itself is a context row: no severity, excess, count or change of its own.
+ * itself is a context row: no severity, excess, commits, priority, count or change of its own.
  * <p>
  * The model sorts its own rows, so a view row is a model row. The groups sort by the value of their row and the
  * methods by the same column inside their group, so that a method never leaves its class; a context row sorts by its
- * worst method (its first one) and by the worst change of its methods. Ties, and the rows without sort keys, keep
- * the order given: the groups as they come and the methods as their group lists them.
+ * worst method (its first one) and by the worst change of its methods. A row without commits counted sorts below one
+ * with none. Ties, and the rows without sort keys, keep the order given: the groups as they come and the methods as
+ * their group lists them.
  */
 final class HotSpotTableModel extends AbstractTableModel {
 
@@ -41,8 +45,12 @@ final class HotSpotTableModel extends AbstractTableModel {
     static final int EXCESS_COLUMN = 3;
     static final int COUNT_COLUMN = 4;
     static final int EXPLANATION_COLUMN = 5;
-    // The last one, only with a snapshot
+    // Only with a snapshot
     static final int CHANGE_COLUMN = 6;
+    // Only with the commits counted
+    static final int COMMITS_COLUMN = 7;
+    static final int PRIORITY_COLUMN = 8;
+    private static final int COLUMN_COUNT = 9;
 
     // A row: a group (method < 0) or one of its methods
     private record Row(int group, int method) {
@@ -52,6 +60,7 @@ final class HotSpotTableModel extends AbstractTableModel {
     }
 
     private final boolean snapshot;
+    private ChangeFrequency frequency;
     // The keys of the expanded classes, also those that are no longer a group
     private final Set<String> expanded;
     private List<RowSorter.SortKey> sortKeys = List.of();
@@ -63,8 +72,16 @@ final class HotSpotTableModel extends AbstractTableModel {
     private List<List<Integer>> methodOrder;
     private List<Row> rows;
 
+    /** Without the commits */
     HotSpotTableModel(@NotNull List<HotSpotGroup> groups, boolean snapshot, @NotNull Set<String> expanded) {
+        this(groups, snapshot, ChangeFrequency.NONE, expanded);
+    }
+
+    /** @param frequency the commits that changed the file of each hot spot; an empty one leaves its columns out */
+    HotSpotTableModel(@NotNull List<HotSpotGroup> groups, boolean snapshot, @NotNull ChangeFrequency frequency,
+                      @NotNull Set<String> expanded) {
         this.snapshot = snapshot;
+        this.frequency = frequency;
         this.expanded = new HashSet<>(expanded);
         load(groups);
     }
@@ -77,14 +94,33 @@ final class HotSpotTableModel extends AbstractTableModel {
         order();
     }
 
-    /** Replaces the rows, keeping the columns, the sort and the expanded classes */
-    void setGroups(@NotNull List<HotSpotGroup> groups) {
+    /**
+     * Replaces the rows, keeping the columns, the sort and the expanded classes
+     *
+     * @param frequency empty if and only if the one before was, as the columns are the same
+     */
+    void setGroups(@NotNull List<HotSpotGroup> groups, @NotNull ChangeFrequency frequency) {
+        this.frequency = frequency;
         load(groups);
         fireTableDataChanged();
     }
 
-    boolean hasSnapshot() {
-        return snapshot;
+    /** @return whether the columns are those of results with a snapshot or without one, with commits or without them */
+    boolean hasColumnsOf(boolean snapshot, @NotNull ChangeFrequency frequency) {
+        return this.snapshot == snapshot && this.frequency.isEmpty() == frequency.isEmpty();
+    }
+
+    /** @return whether the results have the column of that number; the table makes only those that do */
+    boolean hasColumn(int column) {
+        return switch (column) {
+            case CHANGE_COLUMN -> snapshot;
+            case COMMITS_COLUMN, PRIORITY_COLUMN -> !frequency.isEmpty();
+            default -> true;
+        };
+    }
+
+    @NotNull ChangeFrequency frequency() {
+        return frequency;
     }
 
     /** @return some group has methods */
@@ -222,7 +258,7 @@ final class HotSpotTableModel extends AbstractTableModel {
                 all.add(group.element());
             }
         }
-        final HotSpotTableModel copy = new HotSpotTableModel(groups, snapshot, all);
+        final HotSpotTableModel copy = new HotSpotTableModel(groups, snapshot, frequency, all);
         copy.sortKeys = sortKeys;
         copy.order();
         return copy;
@@ -295,7 +331,7 @@ final class HotSpotTableModel extends AbstractTableModel {
     private Comparator<Row> comparator() {
         Comparator<Row> comparator = (first, second) -> 0;
         for (RowSorter.SortKey key : sortKeys) {
-            if (key.getSortOrder() == SortOrder.UNSORTED || key.getColumn() >= getColumnCount()) {
+            if (key.getSortOrder() == SortOrder.UNSORTED || !hasColumn(key.getColumn())) {
                 continue;
             }
             final Comparator<Row> byColumn = byColumn(key.getColumn());
@@ -311,6 +347,10 @@ final class HotSpotTableModel extends AbstractTableModel {
             case EXCESS_COLUMN -> Comparator.comparingDouble(row -> ranked(row).maxExcess());
             case COUNT_COLUMN -> Comparator.comparingInt(row -> ranked(row).count());
             case CHANGE_COLUMN -> Comparator.comparing(this::change);
+            case COMMITS_COLUMN -> Comparator.comparing(row -> frequency.commitsOf(ranked(row)),
+                    Comparator.nullsFirst(Integer::compare));
+            case PRIORITY_COLUMN ->
+                    Comparator.comparing(row -> frequency.priorityOf(ranked(row)), Comparator.nullsFirst(Double::compare));
             default -> Comparator.comparing(row -> (String) value(row, column), StringUtil::naturalCompare);
         };
     }
@@ -337,9 +377,10 @@ final class HotSpotTableModel extends AbstractTableModel {
         return rows.size();
     }
 
+    /** @return how many numbers the columns have, whether the results have each of them or not */
     @Override
     public int getColumnCount() {
-        return snapshot ? CHANGE_COLUMN + 1 : CHANGE_COLUMN;
+        return COLUMN_COUNT;
     }
 
     @Override
@@ -351,6 +392,8 @@ final class HotSpotTableModel extends AbstractTableModel {
             case EXCESS_COLUMN -> MetroBundle.message("summary.column.excess");
             case COUNT_COLUMN -> MetroBundle.message("summary.column.count");
             case EXPLANATION_COLUMN -> MetroBundle.message("summary.column.explanation");
+            case COMMITS_COLUMN -> MetroBundle.message("summary.column.commits");
+            case PRIORITY_COLUMN -> MetroBundle.message("summary.column.priority");
             default -> MetroBundle.message("summary.column.change");   // CHANGE_COLUMN
         };
     }
@@ -359,8 +402,8 @@ final class HotSpotTableModel extends AbstractTableModel {
     public Class<?> getColumnClass(int column) {
         return switch (column) {
             case SEVERITY_COLUMN -> Severity.class;
-            case EXCESS_COLUMN -> Double.class;
-            case COUNT_COLUMN -> Integer.class;
+            case EXCESS_COLUMN, PRIORITY_COLUMN -> Double.class;
+            case COUNT_COLUMN, COMMITS_COLUMN -> Integer.class;
             default -> String.class;
         };
     }
@@ -380,7 +423,7 @@ final class HotSpotTableModel extends AbstractTableModel {
                 case LEVEL_COLUMN -> HotSpotTexts.level(group.level());
                 case EXPLANATION_COLUMN -> groupExplanations.get(row.group());
                 case CHANGE_COLUMN -> "";
-                default -> null;   // SEVERITY_COLUMN, EXCESS_COLUMN and COUNT_COLUMN
+                default -> null;   // the columns of the values beyond a threshold, and those of the commits
             };
         }
         return switch (column) {
@@ -392,6 +435,9 @@ final class HotSpotTableModel extends AbstractTableModel {
             // a number, so that the rows sort by it; the renderer writes it as HotSpotTexts#excess
             case EXCESS_COLUMN -> hotSpot.maxExcess();
             case COUNT_COLUMN -> hotSpot.count();
+            // null, an empty cell, without a count
+            case COMMITS_COLUMN -> frequency.commitsOf(hotSpot);
+            case PRIORITY_COLUMN -> frequency.priorityOf(hotSpot);
             case EXPLANATION_COLUMN -> row.isChild()
                     ? methodExplanations.get(row.group()).get(row.method()) : groupExplanations.get(row.group());
             default -> HotSpotTexts.change(hotSpot.change());   // CHANGE_COLUMN

@@ -23,7 +23,7 @@ import java.util.List;
 import java.util.Set;
 
 /// The files changed since a branch or a commit in the Git repositories of the project. Registered by the optional
-/// descriptor that depends on the Git plugin; the only class of the plugin, with its package, that uses it.
+/// descriptor that depends on the Git plugin; its package is the only one of the plugin that uses it.
 public final class GitChangedFilesProvider implements ChangedFilesProvider {
 
     @NonNls
@@ -118,7 +118,8 @@ public final class GitChangedFilesProvider implements ChangedFilesProvider {
         }
     }
 
-    private static List<VirtualFile> roots(Project project) {
+    /// The roots of the repositories the project has registered. Cheap, and safe to call in the EDT.
+    static List<VirtualFile> roots(Project project) {
         final List<VirtualFile> roots = new ArrayList<>();
         for (GitRepository repository : repositories(project)) {
             roots.add(repository.getRoot());

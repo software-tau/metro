@@ -6,6 +6,7 @@ import org.jetbrains.annotations.Nullable;
 import stau.metro.baseline.Acceptances;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
+import stau.metro.frequency.ChangeFrequency;
 import stau.metro.hotspots.Crossing;
 import stau.metro.hotspots.HotSpot;
 import stau.metro.hotspots.HotSpotFinder;
@@ -41,7 +42,8 @@ import java.util.stream.Collectors;
 /// metrics that failed or are partial), `metrics` (each metric with its thresholds), `levels` (the elements of each
 /// level with the values and their severity) and `summary` (the hot spots). `levels` is missing from an export of
 /// only the Summary, and `summary` from one of only the rows shown. The hot spots of `summary` leave out the values
-/// that an acceptance of the project covers, as the Summary does by default.
+/// that an acceptance of the project covers, as the Summary does by default, and have the commits that changed their
+/// files when they were counted.
 public class JsonExporter implements Exporter {
 
     /// The name of the layout, in `format.name`.
@@ -56,6 +58,7 @@ public class JsonExporter implements Exporter {
     private final MetricsProfile profile;
     private final ExportContent content;
     private final Acceptances acceptances;
+    private final ChangeFrequency frequency;
 
     /// An export of everything.
     ///
@@ -76,10 +79,20 @@ public class JsonExporter implements Exporter {
     /// @param acceptances the acceptances of the project, whose values the hot spots leave out
     public JsonExporter(final @NotNull MetricsRun run, final @NotNull MetricsProfile profile,
                         final @NotNull ExportContent content, final @NotNull Acceptances acceptances) {
+        this(run, profile, content, acceptances, ChangeFrequency.NONE);
+    }
+
+    /// As above, with how often the hot spots change.
+    ///
+    /// @param frequency the commits that changed the files of the hot spots, written only when some were counted
+    public JsonExporter(final @NotNull MetricsRun run, final @NotNull MetricsProfile profile,
+                        final @NotNull ExportContent content, final @NotNull Acceptances acceptances,
+                        final @NotNull ChangeFrequency frequency) {
         this.run = run;
         this.profile = profile;
         this.content = content;
         this.acceptances = acceptances;
+        this.frequency = frequency;
     }
 
     @Override
@@ -231,12 +244,19 @@ public class JsonExporter implements Exporter {
         json.name("hasThresholds").value(report.hasThresholds());
         json.name("elementCount").value(report.elementCount());
         json.name("acceptedCount").value(report.acceptedCount());
+        if (!frequency.isEmpty() && frequency.since() != null) {
+            json.name("commitsSince").value(frequency.since().toString());
+        }
         json.name("hotSpots").beginArray();
         for (HotSpot hotSpot : report.hotSpots()) {
             json.beginObject();
             json.name("level").value(hotSpot.level().exportName());
             json.name("element").value(hotSpot.element());
             json.name("severity").value(lower(hotSpot.severity()));
+            final Integer commits = frequency.commitsOf(hotSpot);
+            if (commits != null) {
+                json.name("commits").value(commits);
+            }
             json.name("crossings").beginArray();
             for (Crossing crossing : hotSpot.crossings()) {
                 json.beginObject(true);

@@ -93,6 +93,18 @@ public final class StauMetroConfig implements PersistentStateComponent<StauMetro
     /// (`stau.metro.projectview`). Off by default. Read by the Project view for each node it shows, from any thread.
     public volatile boolean markHotSpotsInProjectView = false;
 
+    /// The months of history whose commits the Summary counts by default, and the range the settings accept.
+    public static final int DEFAULT_COMMIT_MONTHS = 12;
+    public static final int MIN_COMMIT_MONTHS = 1;
+    public static final int MAX_COMMIT_MONTHS = 120;
+
+    /// Whether the Summary shows how many commits changed the file of each hot spot (`stau.metro.frequency`), in the
+    /// projects with a version control system that can count them. On by default.
+    public boolean countCommits = true;
+
+    /// The months of history whose commits are counted.
+    public int commitMonths = DEFAULT_COMMIT_MONTHS;
+
     public static StauMetroConfig getInstance() {
         return ApplicationManager.getApplication().getService(StauMetroConfig.class);
     }
@@ -211,6 +223,36 @@ public final class StauMetroConfig implements PersistentStateComponent<StauMetro
     // A hand-edited file may hold any number
     private static int clampHistoryLimit(int limit) {
         return Math.max(MIN_HISTORY_LIMIT, Math.min(MAX_HISTORY_LIMIT, limit));
+    }
+
+    public boolean isCountCommits() {
+        synchronized (LOCK) {
+            return countCommits;
+        }
+    }
+
+    public void setCountCommits(boolean countCommits) {
+        synchronized (LOCK) {
+            this.countCommits = countCommits;
+        }
+    }
+
+    /// The months of history whose commits are counted, within the range the settings accept.
+    public int getCommitMonths() {
+        synchronized (LOCK) {
+            return clampCommitMonths(commitMonths);
+        }
+    }
+
+    public void setCommitMonths(int commitMonths) {
+        synchronized (LOCK) {
+            this.commitMonths = clampCommitMonths(commitMonths);
+        }
+    }
+
+    // A hand-edited file may hold any number
+    private static int clampCommitMonths(int months) {
+        return Math.max(MIN_COMMIT_MONTHS, Math.min(MAX_COMMIT_MONTHS, months));
     }
 
     public boolean isMeasureKotlinScripts() {
@@ -357,6 +399,8 @@ public final class StauMetroConfig implements PersistentStateComponent<StauMetro
         measureGradleScripts = state.measureGradleScripts;
         measureOtherKotlinPlatforms = state.measureOtherKotlinPlatforms;
         markHotSpotsInProjectView = state.markHotSpotsInProjectView;
+        countCommits = state.countCommits;
+        commitMonths = clampCommitMonths(state.commitMonths);
         if (state != this) {
             displaySpecifications.clear();
             state.displaySpecifications.forEach((name, layout) -> displaySpecifications.put(name, layout.copy()));

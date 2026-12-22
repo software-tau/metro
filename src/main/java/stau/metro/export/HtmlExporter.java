@@ -7,6 +7,8 @@ import org.jetbrains.annotations.Nullable;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricAbbreviationComparator;
 import stau.metro.core.MetricLevel;
+import stau.metro.frequency.ChangeFrequency;
+import stau.metro.frequency.FrequencyTexts;
 import stau.metro.hotspots.Crossing;
 import stau.metro.hotspots.HotSpot;
 import stau.metro.baseline.Acceptances;
@@ -105,6 +107,7 @@ public class HtmlExporter implements Exporter {
     private final MetricsProfile profile;
     private final ExportContent content;
     private final Acceptances acceptances;
+    private final ChangeFrequency frequency;
     private PrintWriter out;
 
     /// A report of everything.
@@ -127,10 +130,20 @@ public class HtmlExporter implements Exporter {
     /// @param acceptances the acceptances of the project, whose values the Summary leaves out
     public HtmlExporter(final @NotNull MetricsRun run, final @NotNull MetricsProfile profile,
                         final @NotNull ExportContent content, final @NotNull Acceptances acceptances) {
+        this(run, profile, content, acceptances, ChangeFrequency.NONE);
+    }
+
+    /// As above, with how often the hot spots change.
+    ///
+    /// @param frequency the commits that changed the files of the hot spots, written only when some were counted
+    public HtmlExporter(final @NotNull MetricsRun run, final @NotNull MetricsProfile profile,
+                        final @NotNull ExportContent content, final @NotNull Acceptances acceptances,
+                        final @NotNull ChangeFrequency frequency) {
         this.run = run;
         this.profile = profile;
         this.content = content;
         this.acceptances = acceptances;
+        this.frequency = frequency;
     }
 
     /// Escapes a text for HTML, in content or in a quoted attribute: `&`, `<`, `>`, `"` and `'` become entities, and a
@@ -262,12 +275,19 @@ public class HtmlExporter implements Exporter {
             return;
         }
         line("<p>" + escape(HotSpotTexts.globalLine(report)) + "</p>");
+        if (!frequency.isEmpty()) {
+            // what the tooltips of the Summary tab say
+            line("<p>" + escape(FrequencyTexts.commitsMeaning(frequency)) + " "
+                    + escape(MetroBundle.message("summary.priority.meaning")) + "</p>");
+        }
         line("<div class=\"scroll\" role=\"region\" tabindex=\"0\" aria-labelledby=\"summary\">");
         line("<table>");
         line("<thead><tr><th scope=\"col\">" + escape(MetroBundle.message("html.column.severity")) + "</th>"
                 + header("summary.column.element") + header("summary.column.category")
-                + "<th scope=\"col\" class=\"num\">" + escape(MetroBundle.message("summary.column.excess")) + "</th>"
-                + "<th scope=\"col\" class=\"num\">" + escape(MetroBundle.message("summary.column.count")) + "</th>"
+                + numberHeader("summary.column.excess")
+                + (frequency.isEmpty() ? "" : numberHeader("summary.column.commits")
+                + numberHeader("summary.column.priority"))
+                + numberHeader("summary.column.count")
                 + header("summary.column.explanation") + "</tr></thead>");
         line("<tbody>");
         for (HotSpotGroup group : HotSpotGroups.group(report.hotSpots(), HotSpotGroups.typesOf(run))) {
@@ -289,7 +309,11 @@ public class HtmlExporter implements Exporter {
         return "<th scope=\"col\">" + escape(MetroBundle.message(key)) + "</th>";
     }
 
-    // A class listed only for its methods has no hot spot of its own: no severity, excess or count
+    private static String numberHeader(final String key) {
+        return "<th scope=\"col\" class=\"num\">" + escape(MetroBundle.message(key)) + "</th>";
+    }
+
+    // A class listed only for its methods has no hot spot of its own: no severity, excess, commits or count
     private void hotSpotRow(final MetricLevel level, final String element, final @Nullable HotSpot hotSpot,
                             final String explanation, final boolean child) {
         final StringBuilder row = new StringBuilder("<tr>");
@@ -304,6 +328,13 @@ public class HtmlExporter implements Exporter {
         row.append("<td>").append(escape(HotSpotTexts.level(level))).append("</td>");
         row.append("<td class=\"num\">")
                 .append(hotSpot == null ? "" : escape(HotSpotTexts.excess(hotSpot.mostExceeded()))).append("</td>");
+        if (!frequency.isEmpty()) {
+            row.append("<td class=\"num\">")
+                    .append(hotSpot == null ? "" : escape(FrequencyTexts.commits(frequency.commitsOf(hotSpot))))
+                    .append("</td><td class=\"num\">")
+                    .append(hotSpot == null ? "" : escape(FrequencyTexts.priority(frequency.priorityOf(hotSpot))))
+                    .append("</td>");
+        }
         row.append("<td class=\"num\">")
                 .append(hotSpot == null ? "" : escape(String.valueOf(hotSpot.count()))).append("</td>");
         row.append("<td>").append(escape(explanation)).append("</td></tr>");

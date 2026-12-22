@@ -15,6 +15,7 @@ import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.core.MetricLevel;
+import stau.metro.frequency.ChangeFrequency;
 import stau.metro.hotspots.HotSpot;
 import stau.metro.hotspots.HotSpotGroup;
 import stau.metro.hotspots.HotSpotTexts;
@@ -39,6 +40,7 @@ import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -49,8 +51,9 @@ import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /**
- * The Summary tab of the results window: a notice naming the metrics that failed or were partial, if any, the global
- * line, then one row per element beyond a threshold, worst first.
+ * The Summary tab of the results window: a notice naming the metrics that failed or were partial and saying why the
+ * commits of some files were not counted, if any, the global line, then one row per element beyond a threshold, worst
+ * first.
  * While no level is chosen, the methods beyond a threshold are folded under their class, which is listed without a
  * severity of its own when it goes beyond no threshold; the class of a method is told by the keys of the classes and
  * interfaces of the run. With a level chosen the list is flat. When the hot spots are of two levels or more, links
@@ -82,6 +85,8 @@ final class SummaryPanel {
     // All the hot spots, with the methods under their class: what is shown while no level is chosen
     private List<HotSpotGroup> grouped = List.of();
     private boolean snapshot = false;
+    // The commits of the hot spots, those of the results before until the ones of the results shown are counted
+    private ChangeFrequency frequency = ChangeFrequency.NONE;
     private final HotSpotTable hotSpotTable;
     // Created once: a new scroll pane on each refresh would start again at the top of the list
     private final JScrollPane scrollPane;
@@ -291,10 +296,7 @@ final class SummaryPanel {
         this.notices = List.copyOf(notices);
         root.removeAll();
         north.removeAll();
-        if (!notices.isEmpty()) {
-            notice.setText(noticeText(notices));
-            north.add(notice, BorderLayout.NORTH);
-        }
+        showNotice();
         if (!report.hasThresholds() || hotSpots.isEmpty()) {
             message.setText(HotSpotTexts.emptySummary(report));
             chosenLevel = null;   // no hot spots left in it
@@ -303,7 +305,7 @@ final class SummaryPanel {
             globalLine.setText(HotSpotTexts.globalLine(report));
             updateLevelLinks();
             north.add(top, BorderLayout.CENTER);
-            hotSpotTable.show(shownGroups(), snapshot);
+            hotSpotTable.show(shownGroups(), snapshot, frequency);
             root.add(scrollPane, BorderLayout.CENTER);
         }
         if (north.getComponentCount() > 0) {
@@ -315,6 +317,49 @@ final class SummaryPanel {
         final Component toFocus = focusToRestore(focused);
         if (toFocus != null) {
             IdeFocusManager.getGlobalInstance().requestFocus(toFocus, true);
+        }
+    }
+
+    /**
+     * The commits that changed the files of the hot spots shown, which are counted once these are shown: their columns
+     * appear with the first ones, and a notice says why some have none. They stay until the next ones come, also while
+     * other results are shown, so that the columns do not come and go.
+     */
+    void showFrequency(@NotNull ChangeFrequency frequency) {
+        if (frequency.equals(this.frequency)) {
+            return;
+        }
+        this.frequency = frequency;
+        if (scrollPane.getParent() != root) {
+            return;   // no hot spots: the next ones take it
+        }
+        showNotice();
+        hotSpotTable.showFrequency(shownGroups(), snapshot, frequency);
+        root.revalidate();
+        root.repaint();
+    }
+
+    @NotNull ChangeFrequency frequency() {
+        return frequency;
+    }
+
+    // The metrics that failed or are partial and, with hot spots, why the commits of some were not counted
+    private List<String> shownNotices() {
+        if (hotSpots.isEmpty() || frequency.problems().isEmpty()) {
+            return notices;
+        }
+        final List<String> lines = new ArrayList<>(notices);
+        lines.addAll(frequency.problems());
+        return lines;
+    }
+
+    private void showNotice() {
+        final List<String> lines = shownNotices();
+        if (lines.isEmpty()) {
+            north.remove(notice);
+        } else {
+            notice.setText(noticeText(lines));
+            north.add(notice, BorderLayout.NORTH);
         }
     }
 
@@ -355,7 +400,7 @@ final class SummaryPanel {
         chosenLevel = level;
         hotSpotTable.forgetHotSpotPosition();
         updateBold();
-        hotSpotTable.show(shownGroups(), snapshot);
+        hotSpotTable.show(shownGroups(), snapshot, frequency);
         keepSelectionInView();
     }
 
@@ -477,9 +522,9 @@ final class SummaryPanel {
         return globalLine.getText();
     }
 
-    /** The lines of the notice of failed and partial metrics, in plain text; empty when it is not shown */
+    /** The lines of the notice above the hot spots, in plain text; empty when it is not shown */
     @NotNull List<String> noticeLines() {
-        return notice.getParent() == north && north.getParent() == root ? notices : List.of();
+        return notice.getParent() == north && north.getParent() == root ? shownNotices() : List.of();
     }
 
     @Nullable String messageText() {

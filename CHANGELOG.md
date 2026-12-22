@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Added
+
+- In a project that uses Git, the Summary shows how many commits changed the file of each hot spot in the last 12 months
+  and a **Priority**, the excess by the commits, to sort by what is complex and changes often. The order by default does
+  not change. The months, and whether to count, are set in **Settings | Tools | Stau Metro**, and the JSON and HTML
+  exports include the commits.
+
 ## [0.1.6] - 2026-12-22
 
 ### Changed

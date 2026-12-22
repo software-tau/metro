@@ -17,6 +17,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.core.MetricLevel;
 import stau.metro.export.MarkdownTable;
+import stau.metro.frequency.ChangeFrequency;
+import stau.metro.frequency.FrequencyTexts;
 import stau.metro.hotspots.Crossing;
 import stau.metro.hotspots.HotSpot;
 import stau.metro.hotspots.HotSpotGroup;
@@ -27,8 +29,9 @@ import stau.metro.thresholds.Severity;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableCellRenderer;
-import javax.swing.table.TableModel;
+import javax.swing.table.TableColumn;
 import javax.swing.table.TableColumnModel;
+import javax.swing.table.TableModel;
 import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
@@ -42,11 +45,14 @@ import java.util.function.IntFunction;
 import java.util.function.Supplier;
 import java.util.stream.IntStream;
 
+import static stau.metro.ui.results.HotSpotTableModel.CHANGE_COLUMN;
+import static stau.metro.ui.results.HotSpotTableModel.COMMITS_COLUMN;
 import static stau.metro.ui.results.HotSpotTableModel.COUNT_COLUMN;
 import static stau.metro.ui.results.HotSpotTableModel.ELEMENT_COLUMN;
 import static stau.metro.ui.results.HotSpotTableModel.EXCESS_COLUMN;
 import static stau.metro.ui.results.HotSpotTableModel.EXPLANATION_COLUMN;
 import static stau.metro.ui.results.HotSpotTableModel.LEVEL_COLUMN;
+import static stau.metro.ui.results.HotSpotTableModel.PRIORITY_COLUMN;
 import static stau.metro.ui.results.HotSpotTableModel.SEVERITY_COLUMN;
 
 /**
@@ -57,6 +63,9 @@ import static stau.metro.ui.results.HotSpotTableModel.SEVERITY_COLUMN;
 final class HotSpotTable extends NavigatableTable {
 
     private static final int BALLOON_FADEOUT_MS = 3000;
+    // The columns from left to right, those that the results have
+    private static final int[] COLUMNS_IN_ORDER = {SEVERITY_COLUMN, ELEMENT_COLUMN, LEVEL_COLUMN, EXCESS_COLUMN,
+            COMMITS_COLUMN, PRIORITY_COLUMN, COUNT_COLUMN, EXPLANATION_COLUMN, CHANGE_COLUMN};
 
     private final BiFunction<MetricLevel, String, @Nullable Supplier<@Nullable Navigatable>> locate;
     private final BiPredicate<MetricLevel, String> showInTable;
@@ -129,14 +138,46 @@ final class HotSpotTable extends NavigatableTable {
         registerKeyboardAction(event -> left(event, tableLeft), left, WHEN_FOCUSED);
     }
 
-    /**
-     * Replaces the rows. While the columns stay the same (the Change column appears only with a snapshot) the model
-     * is reused, so widths, column order, sort and expanded classes stay. Otherwise the new model takes the expanded
-     * classes of the previous one and is sorted by its keys whose column still exists. The selected element is
-     * selected again when it is still there, or the row of its class when that is collapsed.
-     */
+    /** Without the commits that changed the files of the hot spots */
     void show(@NotNull List<HotSpotGroup> groups, boolean snapshot) {
-        changeRows(() -> replaceRows(groups, snapshot), false);
+        show(groups, snapshot, ChangeFrequency.NONE);
+    }
+
+    /**
+     * Replaces the rows. While the columns stay the same (the Change column appears only with a snapshot, and Commits
+     * and Priority only with commits counted) the model is reused, so widths, column order, sort and expanded classes
+     * stay. Otherwise the new model takes the expanded classes of the previous one and is sorted by its keys whose
+     * column still exists. The selected element is selected again when it is still there, or the row of its class
+     * when that is collapsed.
+     */
+    void show(@NotNull List<HotSpotGroup> groups, boolean snapshot, @NotNull ChangeFrequency frequency) {
+        changeRows(() -> replaceRows(groups, snapshot, frequency), false);
+    }
+
+    /**
+     * The commits of the hot spots shown, which are counted after they are shown: as {@link #show}, and the selected
+     * row stays in view when it was, as another sort would move it.
+     */
+    void showFrequency(@NotNull List<HotSpotGroup> groups, boolean snapshot, @NotNull ChangeFrequency frequency) {
+        changeRows(() -> replaceRows(groups, snapshot, frequency));
+    }
+
+    // The columns that the results have, whose numbers in the model are always the same
+    @Override
+    public void createDefaultColumnsFromModel() {
+        if (!(getModel() instanceof HotSpotTableModel model)) {
+            super.createDefaultColumnsFromModel();
+            return;
+        }
+        final TableColumnModel columns = getColumnModel();
+        while (columns.getColumnCount() > 0) {
+            columns.removeColumn(columns.getColumn(0));
+        }
+        for (int column : COLUMNS_IN_ORDER) {
+            if (model.hasColumn(column)) {
+                addColumn(new TableColumn(column));
+            }
+        }
     }
 
     // The model sorts its own rows: the sorter only keeps the keys for the header
@@ -185,9 +226,10 @@ final class HotSpotTable extends NavigatableTable {
                 && getVisibleRect().intersects(getCellRect(row, 0, true));
     }
 
-    private void replaceRows(@NotNull List<HotSpotGroup> groups, boolean snapshot) {
-        if (getModel() instanceof HotSpotTableModel model && model.hasSnapshot() == snapshot) {
-            model.setGroups(groups);
+    private void replaceRows(@NotNull List<HotSpotGroup> groups, boolean snapshot,
+                             @NotNull ChangeFrequency frequency) {
+        if (getModel() instanceof HotSpotTableModel model && model.hasColumnsOf(snapshot, frequency)) {
+            model.setGroups(groups, frequency);
             // in the language of the plugin, which may have changed; a new model brings new columns
             getColumnModel().getColumns().asIterator().forEachRemaining(
                     column -> column.setHeaderValue(model.getColumnName(column.getModelIndex())));
@@ -195,11 +237,10 @@ final class HotSpotTable extends NavigatableTable {
             return;
         }
         final HotSpotTableModel previous = getModel() instanceof HotSpotTableModel model ? model : null;
-        final HotSpotTableModel model = new HotSpotTableModel(groups, snapshot,
+        final HotSpotTableModel model = new HotSpotTableModel(groups, snapshot, frequency,
                 previous == null ? Set.of() : previous.expanded());
         if (previous != null) {
-            final int columnCount = model.getColumnCount();
-            model.sort(previous.sortKeys().stream().filter(key -> key.getColumn() < columnCount).toList());
+            model.sort(previous.sortKeys().stream().filter(key -> model.hasColumn(key.getColumn())).toList());
         }
         setModel(model);
         configureColumns();
@@ -394,6 +435,8 @@ final class HotSpotTable extends NavigatableTable {
                 final Crossing crossing = hotSpot == null ? null : hotSpot.mostExceeded();
                 yield crossing == null ? "" : HotSpotTexts.excess(crossing);
             }
+            case COMMITS_COLUMN -> FrequencyTexts.commits((Integer) value);
+            case PRIORITY_COLUMN -> FrequencyTexts.priority((Double) value);
             default -> value == null ? "" : value.toString();
         };
     }
@@ -442,7 +485,8 @@ final class HotSpotTable extends NavigatableTable {
     @Override
     protected boolean isNumberColumn(int viewColumn) {
         final int column = convertColumnIndexToModel(viewColumn);
-        return column == EXCESS_COLUMN || column == COUNT_COLUMN;
+        return column == EXCESS_COLUMN || column == COUNT_COLUMN || column == COMMITS_COLUMN
+                || column == PRIORITY_COLUMN;
     }
 
     @Override
@@ -468,11 +512,15 @@ final class HotSpotTable extends NavigatableTable {
         return Math.max(UIUtil.getTreeCollapsedIcon().getIconHeight(), UIUtil.getTreeExpandedIcon().getIconHeight());
     }
 
+    // The column of that number, wherever it is
+    private TableColumn column(int number) {
+        return getColumnModel().getColumn(convertColumnIndexToView(number));
+    }
+
     private void configureColumns() {
-        final TableColumnModel columns = getColumnModel();
-        columns.getColumn(SEVERITY_COLUMN).setPreferredWidth(JBUI.scale(24));
-        columns.getColumn(SEVERITY_COLUMN).setMaxWidth(JBUI.scale(28));
-        columns.getColumn(SEVERITY_COLUMN).setCellRenderer(new DefaultTableCellRenderer() {
+        column(SEVERITY_COLUMN).setPreferredWidth(JBUI.scale(24));
+        column(SEVERITY_COLUMN).setMaxWidth(JBUI.scale(28));
+        column(SEVERITY_COLUMN).setCellRenderer(new DefaultTableCellRenderer() {
             @Override
             protected void setValue(Object value) {
                 // the renderer is reused: a context row clears what the previous row left
@@ -492,8 +540,8 @@ final class HotSpotTable extends NavigatableTable {
                 getAccessibleContext().setAccessibleName(text);
             }
         });
-        columns.getColumn(ELEMENT_COLUMN).setPreferredWidth(JBUI.scale(320));
-        columns.getColumn(ELEMENT_COLUMN).setCellRenderer(new DefaultTableCellRenderer() {
+        column(ELEMENT_COLUMN).setPreferredWidth(JBUI.scale(320));
+        column(ELEMENT_COLUMN).setCellRenderer(new DefaultTableCellRenderer() {
             // A long name is cut at the start, with the whole name in the tooltip and the accessible name. A method is
             // shown inside its class, one level in; a class with methods has an arrow
             @Override
@@ -526,9 +574,9 @@ final class HotSpotTable extends NavigatableTable {
                 return this;
             }
         });
-        columns.getColumn(LEVEL_COLUMN).setPreferredWidth(JBUI.scale(90));
-        columns.getColumn(EXCESS_COLUMN).setPreferredWidth(JBUI.scale(80));
-        columns.getColumn(EXCESS_COLUMN).setCellRenderer(new DefaultTableCellRenderer() {
+        column(LEVEL_COLUMN).setPreferredWidth(JBUI.scale(95));
+        column(EXCESS_COLUMN).setPreferredWidth(JBUI.scale(80));
+        column(EXCESS_COLUMN).setCellRenderer(new DefaultTableCellRenderer() {
             // The excess of the worst metric, with the crossing that gives it in the tooltip
             @Override
             public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
@@ -543,14 +591,52 @@ final class HotSpotTable extends NavigatableTable {
                 return this;
             }
         });
-        columns.getColumn(COUNT_COLUMN).setPreferredWidth(JBUI.scale(90));
-        columns.getColumn(EXPLANATION_COLUMN).setPreferredWidth(JBUI.scale(420));
-        columns.getColumn(EXPLANATION_COLUMN).setCellRenderer(new DefaultTableCellRenderer() {
+        if (model().hasColumn(COMMITS_COLUMN)) {
+            configureFrequencyColumns();
+        }
+        column(COUNT_COLUMN).setPreferredWidth(JBUI.scale(90));
+        column(EXPLANATION_COLUMN).setPreferredWidth(JBUI.scale(420));
+        column(EXPLANATION_COLUMN).setCellRenderer(new DefaultTableCellRenderer() {
             @Override
             protected void setValue(Object value) {
                 super.setValue(value);
                 setToolTipText(value == null ? null : value.toString());
             }
         });
+    }
+
+    // The tooltips say what the numbers are: the commits are those of the file, not of the element
+    private void configureFrequencyColumns() {
+        column(COMMITS_COLUMN).setPreferredWidth(JBUI.scale(92));
+        column(COMMITS_COLUMN).setCellRenderer(new NumberCellRenderer() {
+            @Override
+            @Nullable String tooltip(@NotNull HotSpot hotSpot, @NotNull ChangeFrequency frequency) {
+                return FrequencyTexts.commitsMeaning(frequency);
+            }
+        });
+        column(PRIORITY_COLUMN).setPreferredWidth(JBUI.scale(80));
+        column(PRIORITY_COLUMN).setCellRenderer(new NumberCellRenderer() {
+            @Override
+            @Nullable String tooltip(@NotNull HotSpot hotSpot, @NotNull ChangeFrequency frequency) {
+                return FrequencyTexts.priorityOf(hotSpot, frequency);
+            }
+        });
+    }
+
+    // A number of a hot spot as Copy writes it, to the right; empty and without a tooltip when it has none
+    private abstract class NumberCellRenderer extends DefaultTableCellRenderer {
+
+        @Override
+        public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
+                                                       boolean hasFocus, int row, int column) {
+            super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
+            final HotSpot hotSpot = value == null ? null : hotSpotAt(row);
+            setText(cellText(row, column));
+            setHorizontalAlignment(RIGHT);
+            setToolTipText(hotSpot == null ? null : tooltip(hotSpot, model().frequency()));
+            return this;
+        }
+
+        abstract @Nullable String tooltip(@NotNull HotSpot hotSpot, @NotNull ChangeFrequency frequency);
     }
 }

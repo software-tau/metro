@@ -6,6 +6,7 @@ import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.TestActionEvent;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 import stau.metro.core.MetricLevel;
+import stau.metro.frequency.ChangeFrequency;
 import stau.metro.hotspots.HotSpotGroup;
 import stau.metro.hotspots.HotSpotGroups;
 import stau.metro.settings.StauMetroConfig;
@@ -19,9 +20,11 @@ import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseListener;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 
@@ -339,6 +342,89 @@ public class HotSpotTableTest extends BasePlatformTestCase {
 
     // The table in a scroll pane of the given number of rows, at the top. The viewport lays out before it scrolls, as
     // the one of a window does when it validates; here no window does, so the rows that a change adds would not count.
+    private static ChangeFrequency commits(int ofBig) {
+        return new ChangeFrequency(LocalDate.of(2025, 12, 22), Map.of(MetricLevel.CLASS, Map.of("p.Big", ofBig),
+                MetricLevel.METHOD, Map.of("p.Util.parse()", 2, "p.Util.format()", 2, "p.Big.sign()", ofBig,
+                        "p.Big.verify()", ofBig)), List.of());
+    }
+
+    private static List<String> columnNames(JTable table) {
+        final List<String> names = new ArrayList<>();
+        for (int column = 0; column < table.getColumnCount(); column++) {
+            names.add(table.getColumnName(column));
+        }
+        return names;
+    }
+
+    // MTR-194: the columns come with the counts, which are ready after the hot spots are shown
+    public void testTheCommitsAddTheirColumnsAndKeepTheSortTheExpandedClassesAndTheSelection() {
+        english(() -> {
+            final HotSpotTable table = nested(true);
+            pressArrow(table, 0);   // p.Util
+            table.getRowSorter().toggleSortOrder(HotSpotTableModel.CHANGE_COLUMN);
+            final List<String> before = rows(table);
+            final int format = before.indexOf("p.Util.format()");
+            table.setRowSelectionInterval(format, format);
+
+            table.showFrequency(groups(), true, commits(10));
+
+            assertEquals(List.of("Excess", "Commits", "Priority", "Beyond thresholds", "Explanation", "Change"),
+                    columnNames(table).subList(3, 9));
+            assertEquals(before, rows(table));
+            assertEquals(format, table.getSelectedRow());
+            assertEquals(new RowSorter.SortKey(HotSpotTableModel.CHANGE_COLUMN, SortOrder.ASCENDING),
+                    table.getRowSorter().getSortKeys().get(0));
+        });
+    }
+
+    public void testNewCommitsKeepTheWidthsAndTheOrderOfTheColumnsAndSortAgain() {
+        final HotSpotTable table = nested(false);
+        table.showFrequency(groups(), false, commits(10));
+        table.getRowSorter().toggleSortOrder(HotSpotTableModel.PRIORITY_COLUMN);
+        assertEquals(List.of("p.Big", "p.Util", "p.KKt.top()"), rows(table));
+        table.moveColumn(table.convertColumnIndexToView(HotSpotTableModel.PRIORITY_COLUMN), 0);
+        final var moved = table.getColumnModel().getColumn(0);
+
+        table.showFrequency(groups(), false, commits(1));
+
+        assertSame(moved, table.getColumnModel().getColumn(0));
+        assertEquals(List.of("p.Util", "p.Big", "p.KKt.top()"), rows(table));   // +200% by 2 before +100% by 1
+    }
+
+    public void testASortByTheCommitsIsDroppedWithTheirColumns() {
+        final HotSpotTable table = nested(false);
+        table.showFrequency(groups(), false, commits(10));
+        table.getRowSorter().toggleSortOrder(HotSpotTableModel.COMMITS_COLUMN);
+
+        table.showFrequency(groups(), false, ChangeFrequency.NONE);
+
+        assertEquals(6, table.getColumnCount());
+        assertEquals(List.of(), table.getRowSorter().getSortKeys());
+        assertEquals(List.of("p.Util", "p.Big", "p.KKt.top()"), rows(table));
+    }
+
+    public void testTheTooltipsSayWhatTheCommitsAndThePriorityAre() {
+        english(() -> {
+            final HotSpotTable table = nested(false);
+            table.showFrequency(groups(), false, commits(10));
+            final int commits = table.convertColumnIndexToView(HotSpotTableModel.COMMITS_COLUMN);
+            final int priority = table.convertColumnIndexToView(HotSpotTableModel.PRIORITY_COLUMN);
+
+            assertEquals("10", cell(table, 1, commits).getText());
+            assertEquals("Commits: those since December 22, 2025 that changed the file of the element, in any part"
+                    + " of it.", cell(table, 1, commits).getToolTipText());
+            assertEquals("10", cell(table, 1, priority).getText());
+            assertEquals("Excess × commits: +100% × 10", cell(table, 1, priority).getToolTipText());
+            // a class listed only for its methods, and an element that was not counted
+            for (int row : new int[]{0, 2}) {
+                for (int column : new int[]{commits, priority}) {
+                    assertEquals("", cell(table, row, column).getText());
+                    assertNull(cell(table, row, column).getToolTipText());
+                }
+            }
+        });
+    }
+
     private static JScrollPane scrolled(HotSpotTable table, int rows) {
         final JScrollPane scrollPane = new JScrollPane();
         scrollPane.setBorder(null);

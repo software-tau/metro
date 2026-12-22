@@ -11,6 +11,7 @@ Try it with `jq`:
 ```sh
 jq . metrics.json                                        # is it valid JSON?
 jq -r '.summary.hotSpots[] | "\(.severity) \(.element)"' metrics.json
+jq -r '.summary.hotSpots | map(select(.commits)) | sort_by(-.commits)[] | "\(.commits) \(.element)"' metrics.json
 jq '.levels[] | select(.level == "Method") | .elements[] | select(.values["method.cc"].severity == "error") | .name' metrics.json
 ```
 
@@ -147,12 +148,15 @@ Only in `all` and `summary`.
 | `hasThresholds` | Whether some metric of the run has thresholds. When it is `false` the list of hot spots is empty because nothing can be beyond a threshold, not because the code is fine. |
 | `elementCount` | The number of elements measured, in every level. |
 | `acceptedCount` | The number of elements beyond a threshold whose every value beyond one is accepted in the baseline of the project (`.idea/stau-metro-baseline.xml`), and so are not in `hotSpots`. |
-| `hotSpots` | The elements beyond a threshold, worst first: by severity, then by how far beyond. Each has `level`, `element` (its name, as in `levels`), the worst `severity` (`warning` or `error`) and its `crossings`, worst first. As in the Summary, a value accepted in the baseline of the project is left out, and an element left without crossings with it; a value worse than the one accepted is kept. |
+| `commitsSince` | Only when the commits that changed the files of the hot spots were counted: the day they are counted from, as `2025-12-22`. The Summary counts them in a project that uses Git, unless its settings say not to, and the export writes those it shows at that moment. The CI command does not count them. |
+| `hotSpots` | The elements beyond a threshold, worst first: by severity, then by how far beyond. Each has `level`, `element` (its name, as in `levels`), the worst `severity` (`warning` or `error`) and its `crossings`, worst first. As in the Summary, a value accepted in the baseline of the project is left out, and an element left without crossings with it; a value worse than the one accepted is kept. With `commitsSince`, `commits` is the number of commits that changed the file of the element since that day, without the merges; an element without a count, such as a package or a file that is not in a repository, does not have it. |
 
 A crossing is one metric of the element beyond a threshold: `metric` (its id), `value` (with `nonFinite`, as above),
 `severity`, `side` and `limit` of the threshold it crosses, and `excess`, the distance beyond the limit relative to it:
 `(value - limit) / |limit|` for `above` and `(limit - value) / |limit|` for `below`, or the plain distance when the limit
 is 0 (`null` when it is not finite).
+
+The **Priority** of the Summary is not written: it is the largest `excess` of the crossings by the `commits`.
 
 ## The other formats
 
@@ -166,7 +170,7 @@ For `summary`:
 - **XML**: instead of the `METRIC` elements, a `HOTSPOT` for each hot spot (`category`, `measured` and the worst
   `severity`) with a `CROSSING` for each crossing (`id`, `abbreviation`, `value`, `severity`, `side`, `limit` and
   `excess`). The numbers are written as the `value` of a `VALUE` is.
-- **HTML**: the Summary section and no tables; for `shown-rows`, the tables and no Summary. The header says which.
+- **HTML**: the Summary section, with the commits and the priority when they were counted, and no tables; for `shown-rows`, the tables and no Summary. The header says which.
 
 The hot spots can also be written as issues for other tools, in SARIF or in the format of SonarQube: see
 [issues-export.md](issues-export.md).

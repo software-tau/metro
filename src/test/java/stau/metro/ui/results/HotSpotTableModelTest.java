@@ -2,6 +2,7 @@ package stau.metro.ui.results;
 
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 import stau.metro.core.MetricLevel;
+import stau.metro.frequency.ChangeFrequency;
 import stau.metro.hotspots.Change;
 import stau.metro.hotspots.Crossing;
 import stau.metro.hotspots.HotSpot;
@@ -18,6 +19,7 @@ import stau.metro.thresholds.Source;
 
 import javax.swing.RowSorter;
 import javax.swing.SortOrder;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -130,11 +132,11 @@ public class HotSpotTableModelTest extends BasePlatformTestCase {
     public void testTheExpandedClassesSurviveNewRows() {
         final HotSpotTableModel model = nested(false);
         model.setExpanded(0, true);
-        model.setGroups(nestedGroups());
+        model.setGroups(nestedGroups(), ChangeFrequency.NONE);
         assertEquals(5, model.getRowCount());
         assertEquals(5, new HotSpotTableModel(nestedGroups(), true, model.expanded()).getRowCount());
-        model.setGroups(HotSpotGroups.group(HotSpotFixture.nested(), Map.of()));
-        model.setGroups(nestedGroups());
+        model.setGroups(HotSpotGroups.group(HotSpotFixture.nested(), Map.of()), ChangeFrequency.NONE);
+        model.setGroups(nestedGroups(), ChangeFrequency.NONE);
         assertEquals(5, model.getRowCount());
     }
 
@@ -182,6 +184,57 @@ public class HotSpotTableModelTest extends BasePlatformTestCase {
         assertEquals(List.of("p.KKt.top()", "p.Util", "p.Big"), rows(withSnapshot));
         withSnapshot.sort(List.of(key(HotSpotTableModel.CHANGE_COLUMN, SortOrder.ASCENDING)));
         assertEquals(List.of("p.Big", "p.Util", "p.KKt.top()"), rows(withSnapshot));
+    }
+
+    // Util.java has 2 commits, Big.java 10, and KKt.kt was not counted
+    private static ChangeFrequency frequency() {
+        return new ChangeFrequency(LocalDate.of(2025, 12, 22), Map.of(
+                MetricLevel.CLASS, Map.of("p.Big", 10),
+                MetricLevel.METHOD, Map.of("p.Util.parse()", 2, "p.Util.format()", 2, "p.Big.sign()", 10,
+                        "p.Big.verify()", 10)), List.of());
+    }
+
+    public void testTheColumnsAreThoseOfTheResults() {
+        final HotSpotTableModel without = nested(false);
+        assertTrue(without.hasColumn(HotSpotTableModel.EXPLANATION_COLUMN));
+        assertFalse(without.hasColumn(HotSpotTableModel.CHANGE_COLUMN));
+        assertFalse(without.hasColumn(HotSpotTableModel.COMMITS_COLUMN));
+        assertFalse(without.hasColumn(HotSpotTableModel.PRIORITY_COLUMN));
+        assertTrue(without.hasColumnsOf(false, ChangeFrequency.NONE));
+        assertFalse(without.hasColumnsOf(false, frequency()));
+
+        final HotSpotTableModel with = new HotSpotTableModel(nestedGroups(), true, frequency(), Set.of());
+        assertTrue(with.hasColumn(HotSpotTableModel.CHANGE_COLUMN));
+        assertTrue(with.hasColumn(HotSpotTableModel.COMMITS_COLUMN));
+        assertTrue(with.hasColumn(HotSpotTableModel.PRIORITY_COLUMN));
+    }
+
+    public void testAHotSpotHasTheCommitsOfItsFileAndAPriority() {
+        final HotSpotTableModel model = new HotSpotTableModel(nestedGroups(), false, frequency(), Set.of());
+        // p.Util is listed only for its methods, and p.KKt.top() was not counted
+        for (int row : new int[]{0, 2}) {
+            assertNull(model.getValueAt(row, HotSpotTableModel.COMMITS_COLUMN));
+            assertNull(model.getValueAt(row, HotSpotTableModel.PRIORITY_COLUMN));
+        }
+        assertEquals(10, model.getValueAt(1, HotSpotTableModel.COMMITS_COLUMN));
+        assertEquals(10.0, model.getValueAt(1, HotSpotTableModel.PRIORITY_COLUMN));   // +100% by 10
+    }
+
+    // The default order is that of the excess; by priority, what changes often goes first, and what was not counted last
+    public void testSortingByCommitsOrPriorityKeepsTheMethodsUnderTheirClass() {
+        final HotSpotTableModel model = new HotSpotTableModel(nestedGroups(), false, frequency(), Set.of());
+        assertEquals(List.of("p.Util", "p.Big", "p.KKt.top()"), rows(model));
+        model.expandAll();
+        // p.Util ranks as parse(): +200% by 2 commits
+        final List<String> often = List.of("p.Big", "p.Big.sign()", "p.Big.verify()", "p.Util", "p.Util.parse()",
+                "p.Util.format()", "p.KKt.top()");
+        model.sort(List.of(key(HotSpotTableModel.PRIORITY_COLUMN, SortOrder.DESCENDING)));
+        assertEquals(often, rows(model));
+        model.sort(List.of(key(HotSpotTableModel.COMMITS_COLUMN, SortOrder.DESCENDING)));
+        assertEquals(often, rows(model));
+        model.sort(List.of(key(HotSpotTableModel.PRIORITY_COLUMN, SortOrder.ASCENDING)));
+        assertEquals(List.of("p.KKt.top()", "p.Util", "p.Util.format()", "p.Util.parse()", "p.Big",
+                "p.Big.verify()", "p.Big.sign()"), rows(model));
     }
 
     public void testAFlatListIsNotNested() {

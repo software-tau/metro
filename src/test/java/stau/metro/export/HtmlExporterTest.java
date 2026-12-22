@@ -1,8 +1,10 @@
 package stau.metro.export;
 
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import stau.metro.baseline.Acceptances;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
+import stau.metro.frequency.ChangeFrequency;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.profile.MetricInstance;
 import stau.metro.profile.MetricsProfile;
@@ -21,7 +23,9 @@ import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Pattern;
 
 import static stau.metro.testutil.Languages.english;
@@ -206,6 +210,32 @@ public class HtmlExporterTest extends BasePlatformTestCase {
                 + "Error</td><th scope=\"row\" class=\"child\">broken()</th><td>method</td><td class=\"num\">+55%</td>"
                 + "<td class=\"num\">1</td><td>CX 31 &gt; error 20</td>"));
         assertTrue(html, html.contains("<td>methods beyond thresholds: 2 · in error: 1</td>"));
+    }
+
+    // MTR-194: slow() was not counted, and the class is listed only for its methods
+    public void testTheSummaryHasTheCommitsAndThePriorityWhenTheyWereCounted() {
+        final ChangeFrequency frequency = new ChangeFrequency(LocalDate.of(2025, 12, 22),
+                Map.of(MetricLevel.METHOD, Map.of("p.Big.broken()", 20)), List.of());
+        final String html = english(() -> {
+            final StringWriter out = new StringWriter();
+            try (PrintWriter writer = new PrintWriter(out)) {
+                new HtmlExporter(sampleRun(), profile(), ExportContent.ALL, Acceptances.NONE, frequency)
+                        .export(writer);
+            } catch (IOException e) {
+                throw new AssertionError(e);
+            }
+            return out.toString();
+        });
+
+        assertTrue(html, html.contains("<p>Commits: those since December 22, 2025 that changed the file of the"
+                + " element, in any part of it. Priority: the excess by the commits.</p>"));
+        assertTrue(html, html.contains("<th scope=\"col\" class=\"num\">Excess</th><th scope=\"col\" class=\"num\">"
+                + "Commits</th><th scope=\"col\" class=\"num\">Priority</th>"));
+        assertTrue(html, html.contains("broken()</th><td>method</td><td class=\"num\">+55%</td><td class=\"num\">20</td>"
+                + "<td class=\"num\">11</td><td class=\"num\">1</td>"));
+        assertTrue(html, html.contains("slow()</th><td>method</td><td class=\"num\">+20%</td><td class=\"num\"></td>"
+                + "<td class=\"num\"></td><td class=\"num\">1</td>"));
+        assertFalse(englishHtml(sampleRun()).contains("Priority"));
     }
 
     public void testTheSummaryExplainsWhyItHasNoHotSpots() {

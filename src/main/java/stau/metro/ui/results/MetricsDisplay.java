@@ -19,6 +19,8 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.concurrency.CancellablePromise;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
+import stau.metro.frequency.ChangeFrequency;
+import stau.metro.frequency.ChangeFrequencyCounter;
 import stau.metro.hotspots.HotSpotReport;
 import stau.metro.i18n.LevelNames;
 import stau.metro.i18n.MetroBundle;
@@ -26,11 +28,13 @@ import stau.metro.profile.MetricsProfile;
 import stau.metro.run.MetricsRun;
 import stau.metro.settings.MetricDisplaySpecification;
 import stau.metro.settings.MetricTableSpecification;
+import stau.metro.settings.StauMetroConfig;
 
 import javax.swing.*;
 import javax.swing.event.DocumentEvent;
 import javax.swing.table.*;
 import java.awt.*;
+import java.time.LocalDate;
 import java.util.*;
 import java.util.List;
 import java.util.concurrent.Callable;
@@ -105,6 +109,8 @@ public final class MetricsDisplay {
     private @Nullable ResultsComputation.Input shownInput = null;
     // The update being worked out off the EDT, null when the tabs show the state above
     private @Nullable CancellablePromise<ResultsComputation.Output> pending = null;
+    // The commits of the hot spots shown, being counted off the EDT; null when none are
+    private @Nullable CancellablePromise<ChangeFrequency> pendingFrequency = null;
     // The number of updates asked for: only the last one is shown
     private int requested = 0;
     // What the next update shown does besides giving the tables their rows. An update cancelled by a newer one leaves
@@ -321,8 +327,9 @@ public final class MetricsDisplay {
     /// @param rows    the elements each table shows, which filters of the tables ("only warnings", accepted hot spots,
     ///                name, "only changed rows") have left; while a table works out the rows of another sort or filter
     ///                off the EDT, those it shows until they are ready
+    /// @param frequency the commits of the hot spots that the Summary shows, none until they are counted
     record Shown(@NotNull MetricsRun run, @NotNull MetricsProfile profile,
-                 @NotNull Map<MetricLevel, List<String>> rows) {
+                 @NotNull Map<MetricLevel, List<String>> rows, @NotNull ChangeFrequency frequency) {
     }
 
     /// @return what the tables show now, or null if they show nothing yet, before the first update is shown. Only in
@@ -337,7 +344,7 @@ public final class MetricsDisplay {
         for (MetricLevel level : MetricLevel.values()) {
             rows.put(level, modelOf(level).rowsNow());
         }
-        return new Shown(input.run(), new MetricsProfile(input.profile()), rows);
+        return new Shown(input.run(), new MetricsProfile(input.profile()), rows, summaryPanel.frequency());
     }
 
     /// @return whether the tables show the rows of an update, which they do not before the first one is shown
@@ -460,6 +467,36 @@ public final class MetricsDisplay {
             selectInitialTab = false;
             selectInitialTab();
         }
+        countCommits(input.run(), output.report());
+    }
+
+    // How often the hot spots shown change is counted only now, off the EDT, and shown when it is ready: reading the
+    // history of a large repository takes a while, and the results do not wait for it. The Summary keeps the counts it
+    // had meanwhile.
+    private void countCommits(@NotNull MetricsRun run, @NotNull HotSpotReport report) {
+        if (pendingFrequency != null) {
+            pendingFrequency.cancel();
+            pendingFrequency = null;
+        }
+        final StauMetroConfig config = StauMetroConfig.getInstance();
+        if (!config.isCountCommits() || !ChangeFrequencyCounter.isAvailable(project)) {
+            summaryPanel.showFrequency(ChangeFrequency.NONE);
+            return;
+        }
+        if (report.hotSpots().isEmpty()) {
+            return;
+        }
+        final LocalDate since = LocalDate.now().minusMonths(config.getCommitMonths());
+        final CancellablePromise<ChangeFrequency> counting = BackgroundWork.submit(project, viewLifetime,
+                ModalityState.defaultModalityState(),
+                () -> ChangeFrequencyCounter.count(project, run, report.hotSpots(), since),
+                summaryPanel::showFrequency);
+        counting.onError(error -> {
+            if (!MetricTableModel.isCancellation(error)) {
+                LOG.error("Stau Metro could not count the commits of the hot spots", error);
+            }
+        });
+        pendingFrequency = counting;
     }
 
     // Gives each table its rows of the update, in a new model after a new calculation
