@@ -1273,4 +1273,17 @@ public class ClassMetricValuesTest extends MetricTestCase {
         assertEquals(Map.of("Outer.Port", 1.0),
                 calculate(InterfaceMetrics.TODO_COMMENT_COUNT, files));
     }
+
+    // JLS 8.2: hook is inherited in its package only, and not through a class of another package
+    public void testAMethodWithPackageAccessIsInheritedInItsPackageOnly() {
+        final List<PsiFile> sources = addClasses(
+                "package q; public class Base { void hook() {} public void open() {} }",
+                "package q; public class Near extends Base {}",
+                "package p; public class Far extends q.Base {}",
+                "package q; public class Back extends p.Far {}");
+        assertEquals(Map.of("q.Base", 0.0, "q.Near", 2.0, "p.Far", 1.0, "q.Back", 1.0),
+                calculate(ClassMetrics.NUM_OPERATIONS_INHERITED, sources));
+        assertEquals(Map.of("q.Base", 2.0, "q.Near", 2.0, "p.Far", 1.0, "q.Back", 1.0),
+                calculate(ClassMetrics.CLASS_SIZE_OPERATIONS, sources));
+    }
 }

@@ -817,4 +817,15 @@ public class ProjectMetricValuesTest extends MetricTestCase {
         // A (used from q) and M count, M as encapsulated; the local class L does not: 1 of 2
         assertEquals(0.5, values.get("p"), 1e-9);
     }
+
+    public void testMembersWithPackageAccessAreInheritedInTheirPackageOnly() {
+        final List<PsiFile> files = addClasses(
+                "package q; public class Base { void hook() {} static void s() {} int field; }",
+                "package q; public class Near extends Base {}",
+                "package p; public class Far extends q.Base {}");
+
+        // Base: hook and s; Near: both inherited; Far: none. The field alike
+        assertEquals(2.0 / 4.0, calculate(ProjectMetrics.METHOD_INHERITANCE_FACTOR, files).get("project"), 1e-9);
+        assertEquals(1.0 / 2.0, calculate(ProjectMetrics.ATTRIBUTE_INHERITANCE_FACTOR, files).get("project"), 1e-9);
+    }
 }

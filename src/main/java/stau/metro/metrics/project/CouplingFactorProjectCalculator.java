@@ -37,11 +37,12 @@ class CouplingFactorProjectCalculator extends VisitingAccumulator {
     }
 
     /// Counts each class of the graph of the file once in the run: files with `@JvmMultifileClass` share their file
-    /// class.
+    /// class. A class that its language folds into another ([LanguageSupport#dependencyNodeOf]: a Kotlin companion
+    /// object) is part of that one, as in the dependency map, and does not count on its own.
     @Override
     protected void processSupportFile(@NotNull PsiFile file, @NotNull LanguageSupport support) {
         for (final PsiClass aClass : support.graphClasses(file)) {
-            if (countedSupportClasses.add(aClass)) {
+            if (support.dependencyNodeOf(aClass).equals(aClass) && countedSupportClasses.add(aClass)) {
                 processClass(aClass);
             }
         }

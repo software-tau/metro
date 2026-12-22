@@ -123,4 +123,15 @@ public class KotlinAttributeCohesionTest extends MetricTestCase {
         KotlinFixtures.addStdlib(getModule(), getTestRootDisposable());
         testTightClassCohesion();
     }
+
+    // TCC: `twice` uses `x` through the infix function, and `report` through a function named as its parameter
+    public void testAnInfixCallAndACallNamedAsAParameterUseTheirFields() {
+        final Map<String, Double> values = calculate(ClassMetrics.TIGHT_CLASS_COHESION,
+                List.of(myFixture.addFileToProject("u/U.kt", """
+                        package u
+                        class Infix(val x: Int) { infix fun add(k: Int) = x + k; fun twice() = this add 2 }
+                        class Named(val x: Int) { fun total() = x; fun report(total: Int) { if (total < 0) total() } }
+                        """)));
+        assertEquals(Map.of("u.Infix", 1.0, "u.Named", 1.0), values);
+    }
 }

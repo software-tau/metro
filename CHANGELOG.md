@@ -29,6 +29,16 @@
   code 3.
 - Saving or deleting a profile of the IDE no longer replaces or deletes the file of another one, or one that cannot be
   read, when the files were renamed or edited by hand.
+- A Kotlin `companion object` is part of its class in Coupling factor, Abstractness and Distance from the main sequence,
+  as it already was in Number of dependencies: it counted as one more concrete class, which lowered Coupling factor and
+  Abstractness.
+- In Kotlin, calling a function that has the name of a parameter or a local variable in scope, or calling one as an
+  infix function (`a add b`), links the methods in Lack of cohesion of methods, TCC, LCC and LCOM-HS; and the first one
+  counts in Coupling intensity and dispersion, and not as an access to the variable.
+- A method or field with package access of a superclass of another package is not inherited: Class size (operations),
+  Class size (operations and attributes), Operations inherited, and Method and Attribute inheritance factor counted it.
+- A hot spot with an accepted value is marked as worse than the snapshot when another of its metrics goes beyond a
+  threshold, or when the accepted one gets worse than what was accepted.
 
 ## [0.1.5] - 2026-12-19
 

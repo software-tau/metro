@@ -11,6 +11,7 @@ import stau.metro.core.LanguageSupport;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -49,15 +50,15 @@ public final class ClassMembers {
     }
 
     /**
-     * Member methods (JLS 8.4.8, 9.4.1): the methods the class declares, plus each inherited method once per
-     * signature (the most specific one). The constructors the class declares count as its own methods; inherited
-     * constructors, the private and static methods of supertypes and the methods of {@code java.lang.Object} are
-     * left out. The methods of {@code java.lang.Enum} (name, ordinal, compareTo and so on) and the abstract equals,
-     * hashCode and toString of {@code java.lang.Record} are left out too: an enum or a record gets them from the
-     * language, and they are not counted. A method that the language of a supported class generated
-     * ({@link #isGenerated}) is no member either, but one of the class still hides the inherited ones of its
-     * signature; and an inherited one is left out after the most specific of its signature is chosen, so that the
-     * one it hides does not come back.
+     * Member methods (JLS 8.4.8, 9.4.1): the methods the class declares, plus each inherited method once per signature
+     * (the most specific one). The constructors the class declares count as its own methods; inherited constructors,
+     * the private and static methods of supertypes, those with package access of another package ({@link
+     * #isInherited}) and the methods of {@code java.lang.Object} are left out. The methods of {@code java.lang.Enum}
+     * (name, ordinal, compareTo and so on) and the abstract equals, hashCode and toString of {@code java.lang.Record}
+     * are left out too: an enum or a record gets them from the language, and they are not counted. A method that the
+     * language of a supported class generated ({@link #isGenerated}) is no member either, but one of the class still
+     * hides the inherited ones of its signature; and an inherited one is left out after the most specific of its
+     * signature is chosen, so that the one it hides does not come back.
      */
     public static List<PsiMethod> memberMethods(@NotNull PsiClass aClass) {
         final PsiMethod[] own = declaredMethods(aClass);
@@ -86,7 +87,7 @@ public final class ClassMembers {
             final PsiMethod method = pair.getFirst();
             final PsiClass owner = method.getContainingClass();
             if (owner == null || owner.equals(aClass) || method.isConstructor() ||
-                    method.hasModifierProperty(PsiModifier.PRIVATE) || method.hasModifierProperty(PsiModifier.STATIC) ||
+                    !isInherited(method, aClass) || method.hasModifierProperty(PsiModifier.STATIC) ||
                     CommonClassNames.JAVA_LANG_OBJECT.equals(owner.getQualifiedName()) ||
                     CommonClassNames.JAVA_LANG_RECORD.equals(owner.getQualifiedName()) ||
                     CommonClassNames.JAVA_LANG_ENUM.equals(owner.getQualifiedName())) {
@@ -105,6 +106,27 @@ public final class ClassMembers {
             }
         }
         return result;
+    }
+
+    /// Whether the access of a member of a supertype lets the class inherit it (JLS 8.2): not a private one; one with
+    /// package access, only if the class and every class between it and the owner are of the package of the owner.
+    public static boolean isInherited(@NotNull PsiMember member, @NotNull PsiClass aClass) {
+        if (member.hasModifierProperty(PsiModifier.PRIVATE)) {
+            return false;
+        }
+        final PsiClass owner = member.getContainingClass();
+        if (owner == null || !member.hasModifierProperty(PsiModifier.PACKAGE_LOCAL)) {
+            return true;
+        }
+        final String ownerPackage = ElementLocation.packageNameOf(owner);
+        final Set<PsiClass> visited = new HashSet<>();
+        for (PsiClass heir = aClass; heir != null && !heir.equals(owner) && visited.add(heir);
+             heir = heir.getSuperClass()) {
+            if (!ownerPackage.equals(ElementLocation.packageNameOf(heir))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**

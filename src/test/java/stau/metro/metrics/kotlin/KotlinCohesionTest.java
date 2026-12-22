@@ -233,4 +233,24 @@ public class KotlinCohesionTest extends MetricTestCase {
             assertEquals(0, values.get());
         }
     }
+
+    // The function that is called or referred to is not the parameter of its name
+    public void testACallOfAFunctionNamedAsAParameterLinks() {
+        final Map<String, Double> values = lcom(List.of(myFixture.addFileToProject("n/N.kt", """
+                package n
+                class Call { fun total() = 1; fun report(total: Int) { if (total < 0) total() } }
+                class Reference { fun total() = 1; fun report(total: Int) { listOf(::total, total) } }
+                class Lambda { fun total() = 1; fun report(total: () -> Int) { total() } }
+                """)));
+        assertEquals(of("n.Call", 1, "n.Reference", 1, "n.Lambda", 2), new TreeMap<>(values));
+    }
+
+    public void testAnInfixCallLinks() {
+        final Map<String, Double> values = lcom(List.of(myFixture.addFileToProject("i/I.kt", """
+                package i
+                class Infix { infix fun add(k: Int) = k; fun twice() = this add 2 }
+                class Dot { infix fun add(k: Int) = k; fun twice() = this.add(2) }
+                """)));
+        assertEquals(of("i.Infix", 1, "i.Dot", 1), new TreeMap<>(values));
+    }
 }

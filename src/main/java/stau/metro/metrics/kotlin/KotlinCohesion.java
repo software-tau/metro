@@ -4,7 +4,10 @@ import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiRecursiveElementWalkingVisitor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.kotlin.lexer.KtTokens;
+import org.jetbrains.kotlin.psi.KtBinaryExpression;
 import org.jetbrains.kotlin.psi.KtBlockExpression;
+import org.jetbrains.kotlin.psi.KtCallExpression;
+import org.jetbrains.kotlin.psi.KtCallableReferenceExpression;
 import org.jetbrains.kotlin.psi.KtClassOrObject;
 import org.jetbrains.kotlin.psi.KtDeclaration;
 import org.jetbrains.kotlin.psi.KtDeclarationWithBody;
@@ -12,6 +15,7 @@ import org.jetbrains.kotlin.psi.KtExpression;
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression;
 import org.jetbrains.kotlin.psi.KtNamedFunction;
 import org.jetbrains.kotlin.psi.KtObjectDeclaration;
+import org.jetbrains.kotlin.psi.KtOperationReferenceExpression;
 import org.jetbrains.kotlin.psi.KtProperty;
 import org.jetbrains.kotlin.psi.KtPropertyAccessor;
 import org.jetbrains.kotlin.psi.KtQualifiedExpression;
@@ -120,10 +124,11 @@ final class KotlinCohesion {
             body.accept(new PsiRecursiveElementWalkingVisitor() {
                 @Override
                 public void visitElement(@NotNull PsiElement element) {
-                    if (element instanceof KtNameReferenceExpression name && !isLocal(name)) {
+                    if (namesAMember(element)) {
                         final boolean backingField = method instanceof KtPropertyAccessor
+                                && element instanceof KtNameReferenceExpression name
                                 && KotlinMembers.isBackingField(name);
-                        for (final PsiElement target : KotlinTargets.of(name)) {
+                        for (final PsiElement target : KotlinTargets.of(element)) {
                             final Integer attribute = attributeIndices.get(target);
                             if (attribute != null) {
                                 uses.access(index, attribute);
@@ -181,8 +186,8 @@ final class KotlinCohesion {
         body.accept(new PsiRecursiveElementWalkingVisitor() {
             @Override
             public void visitElement(@NotNull PsiElement element) {
-                if (element instanceof KtNameReferenceExpression name && !isLocal(name)) {
-                    targets.addAll(KotlinTargets.of(name));
+                if (namesAMember(element)) {
+                    targets.addAll(KotlinTargets.of(element));
                 }
                 super.visitElement(element);
             }
@@ -190,11 +195,30 @@ final class KotlinCohesion {
         return targets;
     }
 
-    /// Whether the name is that of a parameter or a local variable in scope, read from the tree: a selector (`this.v`,
-    /// `x.o`) is a member, whatever the locals in scope are called.
+    // Whether the element may name a member, so that it is resolved: a name that is not of a local, or the function of
+    // an infix call (`this plus 2`). The other operators are not resolved: an expression may have thousands
+    private static boolean namesAMember(PsiElement element) {
+        return element instanceof KtNameReferenceExpression name && !isLocal(name)
+                || element instanceof KtOperationReferenceExpression operation
+                && operation.getParent() instanceof KtBinaryExpression binary
+                && binary.getOperationToken() == KtTokens.IDENTIFIER;
+    }
+
+    /// Whether the name is that of a parameter or a local variable in scope, read from the tree.
     static boolean isLocal(KtNameReferenceExpression name) {
-        return !(name.getParent() instanceof KtQualifiedExpression qualified
-                && qualified.getSelectorExpression() == name) && KotlinExpressions.Constants.isLocal(name);
+        return !mayNameAMember(name) && KotlinExpressions.Constants.isLocal(name);
+    }
+
+    /// Whether the name can be that of a member whatever the locals in scope are called: a selector (`this.v`, `x.o`)
+    /// is one, and what is called (`total()`) or referred to (`::total`) may be a function with the name of a local
+    /// that is not one, which only resolving it tells.
+    static boolean mayNameAMember(@NotNull KtNameReferenceExpression name) {
+        return switch (name.getParent()) {
+            case KtQualifiedExpression qualified -> qualified.getSelectorExpression() == name;
+            case KtCallExpression call -> call.getCalleeExpression() == name;
+            case KtCallableReferenceExpression reference -> reference.getCallableReference() == name;
+            case null, default -> false;
+        };
     }
 
     private static int find(final int[] parent, int i) {

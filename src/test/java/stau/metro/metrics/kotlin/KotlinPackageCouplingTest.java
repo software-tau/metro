@@ -130,4 +130,28 @@ public class KotlinPackageCouplingTest extends MetricTestCase {
         // X uses M and M uses B1: two of the 4 * 3 ordered pairs of M, X, I and B1
         assertEquals(2.0 / 12.0, calculate(ProjectMetrics.COUPLING_FACTOR, files).get("project"), 1e-9);
     }
+
+    // A companion object is part of its class, as the static members of a Java class are: it is no class of its own
+    // in the counts, nor does it use or is used apart from its class
+    public void testACompanionObjectIsPartOfItsClass() {
+        final List<PsiFile> plain = List.of(
+                myFixture.addFileToProject("p/K.kt", "package p\nclass A { val b: q.B? = null }\ninterface I\n"),
+                myFixture.addFileToProject("q/B.kt", "package q\nclass B\n"));
+        final List<PsiFile> companions = List.of(
+                myFixture.addFileToProject("pc/K.kt", "package pc\n"
+                        + "class A { val b: qc.B? = null; companion object { val c: qc.B? = null } }\n"
+                        + "interface I { companion object }\n"),
+                myFixture.addFileToProject("qc/B.kt", "package qc\nclass B { companion object }\n"));
+        // A with B, out of the 3 * 2 ordered pairs of A, I and B
+        assertEquals(1.0 / 6.0, calculate(ProjectMetrics.COUPLING_FACTOR, plain).get("project"), 1e-9);
+        assertEquals(1.0 / 6.0, calculate(ProjectMetrics.COUPLING_FACTOR, companions).get("project"), 1e-9);
+        for (final Metric metric : PACKAGE_METRICS) {
+            final Map<String, Double> expected = calculate(metric, plain);
+            final Map<String, Double> values = calculate(metric, companions);
+            assertEquals(metric.getId(), expected.get("p"), values.get("pc"));
+            assertEquals(metric.getId(), expected.get("q"), values.get("qc"));
+        }
+        assertPackage(calculate(PackageMetrics.ABSTRACTNESS, companions), "pc", 0.5);
+        assertPackage(calculate(PackageMetrics.EFFERENT_COUPLING, companions), "pc", 1);
+    }
 }

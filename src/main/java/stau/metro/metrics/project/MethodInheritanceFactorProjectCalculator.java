@@ -92,7 +92,7 @@ class MethodInheritanceFactorProjectCalculator extends VisitingAccumulator {
             final PsiMethod method = pair.getFirst();
             final PsiClass owner = method.getContainingClass();
             if (owner == null || owner.equals(aClass) || method.isConstructor()
-                    || method.hasModifierProperty(PsiModifier.PRIVATE)
+                    || !ClassMembers.isInherited(method, aClass)
                     || method.hasModifierProperty(PsiModifier.STATIC)) {
                 continue;
             }
@@ -114,16 +114,16 @@ class MethodInheritanceFactorProjectCalculator extends VisitingAccumulator {
         return result;
     }
 
-    // The static methods of the superclasses are inherited too (mostDerivedInherited leaves them out): the
-    // non-private ones of the ancestor classes whose source is in the project. A static method is hidden, not
-    // overridden, so one with the same signature in the class or a nearer ancestor does not remove it
+    // The static methods of the superclasses are inherited too (mostDerivedInherited leaves them out): those of the
+    // ancestor classes whose source is in the project, if their access lets the class inherit them. A static method is
+    // hidden, not overridden, so one with the same signature in the class or a nearer ancestor does not remove it
     private void countInheritedStatics(PsiClass aClass) {
         final Set<PsiClass> visited = new HashSet<>();
         for (PsiClass ancestor = aClass.getSuperClass(); ancestor != null && !ClassTraits.isCompiled(ancestor)
                 && visited.add(ancestor); ancestor = ancestor.getSuperClass()) {
             for (final PsiMethod method : ClassMembers.declaredMethods(ancestor)) {
                 if (method.hasModifierProperty(PsiModifier.STATIC)
-                        && !method.hasModifierProperty(PsiModifier.PRIVATE)) {
+                        && ClassMembers.isInherited(method, aClass)) {
                     inherited.increment();
                     available.increment();
                 }

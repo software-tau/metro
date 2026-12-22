@@ -162,13 +162,10 @@ record KotlinMethodUses(@NotNull ForeignData.Accesses accesses, @NotNull Map<Obj
         return Access.READ;
     }
 
-    // The parameter or local in scope that the name is, read from the tree; never for a selector (`this.v`, `x.o`),
-    // which is a member whatever the locals in scope are called
+    // The parameter or local in scope that the name is, read from the tree; never for a name that may be of a member
+    // whatever the locals in scope are called, which is resolved
     private static @Nullable PsiElement localOf(KtNameReferenceExpression name) {
-        if (name.getParent() instanceof KtQualifiedExpression qualified && qualified.getSelectorExpression() == name) {
-            return null;
-        }
-        return KotlinExpressions.Constants.localDeclarationOf(name);
+        return KotlinCohesion.mayNameAMember(name) ? null : KotlinExpressions.Constants.localDeclarationOf(name);
     }
 
     private static boolean isCallee(KtNameReferenceExpression name) {

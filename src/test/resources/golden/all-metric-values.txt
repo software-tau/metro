@@ -9469,14 +9469,14 @@ Package	package.a		0.0	1.0
 Package	package.a	a	0.0	1.0
 Package	package.a	a.b	0.0	1.0
 Package	package.a	a.b.c	0.0	1.0
-Package	package.a	com.acme.core	7.0	22.0
+Package	package.a	com.acme.core	7.0	21.0
 Package	package.a	com.acme.doc	0.0	3.0
 Package	package.a	com.acme.idioms	2.0	7.0
 Package	package.a	com.acme.lib	1.0	2.0
-Package	package.a	com.acme.smells	0.0	3.0
+Package	package.a	com.acme.smells	0.0	2.0
 Package	package.a	com.acme.spec	2.0	2.0
 Package	package.a	com.acme.sub	1.0	3.0
-Package	package.a	com.acme.tree	2.0	10.0
+Package	package.a	com.acme.tree	2.0	9.0
 Package	package.abstract-classes		0.0	1.0
 Package	package.abstract-classes	a	0.0	1.0
 Package	package.abstract-classes	a.b	0.0	1.0
@@ -9697,7 +9697,7 @@ Package	package.cyclic-dependencies	org.junit.jupiter.api	0.0	1.0
 Package	package.d		0.0	1.0
 Package	package.d	a	0.5	1.0
 Package	package.d	a.b	0.5	1.0
-Package	package.d	com.acme.core	0.6818181818181819	1.0
+Package	package.d	com.acme.core	0.6666666666666667	1.0
 Package	package.d	com.acme.sub	0.3333333333333333	1.0
 Package	package.dependent-packages		0.0	1.0
 Package	package.dependent-packages	a	1.0	1.0
@@ -10209,7 +10209,7 @@ Project	project.annotation-interfaces	project	4.0	1.0
 Project	project.async-without-await	project	0.0	1.0
 Project	project.cc-avg	project	101.0	82.0
 Project	project.cc-total	project	101.0	1.0
-Project	project.cf	project	26.0	3660.0
+Project	project.cf	project	26.0	3306.0
 Project	project.classes	project	58.0	1.0
 Project	project.cloc	project	28.0	1.0
 Project	project.cognitive-avg	project	24.0	82.0

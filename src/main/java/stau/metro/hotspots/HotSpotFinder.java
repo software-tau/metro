@@ -122,7 +122,7 @@ public final class HotSpotFinder {
                     kept.stream().filter(crossing -> compared.contains(crossing.metric())).toList();
             final Change change = previous == null || noAggregates && key.level().isAggregate()
                     || measuredBefore != null && !measuredBefore.measuredFileOf(key.level(), key.element())
-                    ? Change.NONE : change(keptCompared.isEmpty() ? null : keptCompared, comparedBefore.get(key));
+                    ? Change.NONE : change(keptCompared, comparedBefore.get(key), crossing -> covered(found, crossing));
             final Map<Metric, Acceptance> ofKept = new HashMap<>(found);
             ofKept.keySet().retainAll(kept.stream().map(Crossing::metric).toList());
             hotSpots.add(new HotSpot(key.level(), key.element(), crossings, change, ofKept));
@@ -249,14 +249,22 @@ public final class HotSpotFinder {
         return crossings.stream().map(Crossing::severity).max(Comparator.naturalOrder()).orElse(Severity.NONE);
     }
 
-    private static Change change(@Nullable List<Crossing> now, @Nullable List<Crossing> before) {
-        if (now == null) {
+    // An accepted crossing of the snapshot must not stand for one that is not accepted now: without a change of all the
+    // crossings, those that no acceptance covers are compared on their own
+    private static Change change(List<Crossing> now, @Nullable List<Crossing> before, Predicate<Crossing> accepted) {
+        if (now.isEmpty()) {
             return Change.NONE;   // it only crosses metrics the snapshot does not have
         }
         if (before == null) {
             return Change.NEW;
         }
-        return worst(now).compareTo(worst(before)) > 0 || now.size() > before.size()
+        final Predicate<Crossing> open = accepted.negate();
+        return isWorse(now, before)
+                || isWorse(now.stream().filter(open).toList(), before.stream().filter(open).toList())
                 ? Change.WORSE : Change.NONE;
+    }
+
+    private static boolean isWorse(List<Crossing> now, List<Crossing> before) {
+        return worst(now).compareTo(worst(before)) > 0 || now.size() > before.size();
     }
 }

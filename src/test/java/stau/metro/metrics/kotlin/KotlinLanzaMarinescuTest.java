@@ -476,4 +476,15 @@ public class KotlinLanzaMarinescuTest extends MetricTestCase {
             assertNoValue(metric, "p.A.m(String)", files);
         }
     }
+
+    // The foreign function that is called is not the parameter of its name, which is not accessed; one of function type
+    // is, and calls nothing foreign
+    public void testACallOfAFunctionNamedAsAParameter() {
+        final List<PsiFile> files = kotlin("fun total() = 1",
+                "class A { fun f(total: Int) { total() }\n fun g(total: () -> Int) { total() } }");
+        assertValue(1, MethodMetrics.COUPLING_INTENSITY, "p.A.f(Int)", files);
+        assertValue(0, MethodMetrics.NUM_ACCESSED_VARIABLES, "p.A.f(Int)", files);
+        assertValue(0, MethodMetrics.COUPLING_INTENSITY, "p.A.g(() -> Int)", files);
+        assertValue(1, MethodMetrics.NUM_ACCESSED_VARIABLES, "p.A.g(() -> Int)", files);
+    }
 }

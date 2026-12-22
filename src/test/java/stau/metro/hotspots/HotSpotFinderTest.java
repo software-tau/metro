@@ -611,4 +611,38 @@ public class HotSpotFinderTest extends TestCase {
 
         assertEquals(Change.NONE, spot(report, "A.m()").change());
     }
+
+    // The accepted crossing of the snapshot does not stand for the new one, whether the accepted are shown or not
+    public void testANewCrossingNextToAnAcceptedOneIsWorse() {
+        final MetricsRun before = new MetricsRun();
+        post(before, CC, "A.m()", 25);
+        post(before, NESTING, "A.m()", 1);
+        final MetricsRun now = new MetricsRun();
+        post(now, CC, "A.m()", 25);
+        post(now, NESTING, "A.m()", 4);
+        final Acceptances acceptances = accepted(new Acceptance(CC, "A.m()", 25, null));
+
+        for (boolean showAccepted : new boolean[]{true, false}) {
+            assertEquals(Change.WORSE, spot(HotSpotFinder.find(now, before, profile(CC, NESTING), acceptances,
+                    showAccepted), "A.m()").change());
+        }
+        assertEquals(Change.NONE, spot(HotSpotFinder.find(now, now, profile(CC, NESTING), acceptances, false),
+                "A.m()").change());
+    }
+
+    // Beyond what was accepted, of the same severity as in the snapshot
+    public void testAValueWorseThanAcceptedIsWorseThanTheSnapshot() {
+        final MetricsRun before = new MetricsRun();
+        post(before, CC, "A.m()", 25);
+        final MetricsRun now = new MetricsRun();
+        post(now, CC, "A.m()", 30);
+        final Acceptances acceptances = accepted(new Acceptance(CC, "A.m()", 25, null));
+
+        assertEquals(Change.WORSE,
+                spot(HotSpotFinder.find(now, before, profile(CC), acceptances, false), "A.m()").change());
+        assertEquals(Change.WORSE,
+                spot(HotSpotFinder.find(now, before, profile(CC), acceptances, true), "A.m()").change());
+        assertEquals("already beyond it", Change.NONE,
+                spot(HotSpotFinder.find(now, now, profile(CC), acceptances, false), "A.m()").change());
+    }
 }

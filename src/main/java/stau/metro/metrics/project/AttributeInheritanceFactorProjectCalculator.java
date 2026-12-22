@@ -10,6 +10,7 @@ import stau.metro.core.ResultSink;
 import stau.metro.metrics.StagedCount;
 import stau.metro.metrics.StagedSet;
 import stau.metro.metrics.VisitingAccumulator;
+import stau.metro.metrics.psi.ClassMembers;
 import stau.metro.metrics.psi.ClassTraits;
 import stau.metro.metrics.psi.JavaWalkingVisitor;
 
@@ -65,7 +66,7 @@ class AttributeInheritanceFactorProjectCalculator extends VisitingAccumulator {
                 final List<PsiMember> attributes = supportAttributes(ancestor);
                 final List<PsiMember> members = attributes != null ? attributes : List.of(ancestor.getFields());
                 for (final PsiMember member : members) {
-                    if (!member.hasModifierProperty(PsiModifier.PRIVATE)) {
+                    if (ClassMembers.isInherited(member, aClass)) {
                         inherited.increment();
                         available.increment();
                     }
@@ -90,7 +91,7 @@ class AttributeInheritanceFactorProjectCalculator extends VisitingAccumulator {
         for (final PsiField field : aClass.getAllFields()) {
             final PsiClass owner = field.getContainingClass();
             if (owner == null || owner.equals(aClass) || ClassTraits.isCompiled(owner)
-                    || field.hasModifierProperty(PsiModifier.PRIVATE)) {
+                    || !ClassMembers.isInherited(field, aClass)) {
                 continue;
             }
             inherited.increment();
