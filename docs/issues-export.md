@@ -163,8 +163,7 @@ issue. A hot spot without a file whose every value is accepted is not counted in
 
 - `partialFingerprints` identifies a hot spot across runs whatever its lines: `stauMetroElement/v1` is the metric, the
   level and the element, and `primaryLocationLineHash`, the only one that GitHub code scanning matches its alerts by, is
-  a hash of it, so that an alert is meant to stay the same while the code around it changes. The upload action may warn
-  that it is not the hash it would compute from the lines.
+  a hash of it. See [how the alerts are matched](#how-github-matches-the-alerts).
 - `properties` of a result has the value and the threshold as plain numbers (a ratio as a fraction, as in the JSON
   export), the side of the threshold (`above` or `below`) and the level of the element. A value that is not a finite
   number has `value` `null` and `nonFinite` (`Infinity`, `-Infinity` or `NaN`).
@@ -195,6 +194,19 @@ appear as code scanning alerts and as annotations of the pull requests. The job 
 
 GitHub rejects a file with more than 25,000 results and shows only the 5,000 most severe: a project with more hot spots
 needs a smaller scope or higher thresholds.
+
+#### How GitHub matches the alerts
+
+An alert is the same in the next upload when its rule and its `primaryLocationLineHash` are the same, so it stays, and
+stays dismissed if it was, when the lines of the element move or its text changes. It is another alert when the name,
+the class, the package or the types of the parameters of the element change.
+
+- The upload action computes its own hash from the text where the element starts and warns, for each result, "Calculated
+  fingerprint of ... but found existing inconsistent fingerprint value". It keeps the one of the file, and the upload is
+  right.
+- Up to version 0.1.5 the file had no `primaryLocationLineHash`, and GitHub used the hash of the action. The first
+  upload with a later version closes those alerts and opens them again as new ones, the dismissed ones too: dismiss them
+  again.
 
 ## SonarQube
 

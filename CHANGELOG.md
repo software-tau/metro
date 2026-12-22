@@ -12,8 +12,10 @@
   not with `--changed-since`: it replaced or removed what was accepted of the packages, modules and project with the
   values of those files only.
 - The SARIF export also writes the fingerprint that GitHub code scanning matches its alerts by, made from the metric and
-  the element, so that an alert is meant to stay the same while the code around it changes. The first upload with this
-  version may close the open alerts and open them again.
+  the element, so that an alert stays the same, and dismissed if it was, while the code around it changes. The first
+  upload with this version closes the alerts that there were and opens them again as new ones: dismiss again those that
+  you had dismissed. The upload action now warns about each hot spot that the fingerprint is not the one it computes;
+  the upload is right.
 
 ### Fixed
 
