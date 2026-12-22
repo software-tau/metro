@@ -53,7 +53,7 @@ The user help, in English and Spanish, is at [metro.stau.me](https://metro.stau.
 - Accepted hot spots and a baseline, so that on an existing project the Summary shows only what is new: **Accept...**
   in the context menu of a hot spot of the Summary or of a cell of a table accepts its values as they are, with an
   optional reason, and **Create Baseline from This Run** in the toolbar of the results accepts every value beyond a
-  threshold of the run. The Summary and **Show Only Rows That Exceed a Threshold** hide what is accepted (**Show
+  threshold of the run, unless it measured only the changed files. The Summary and **Show Only Rows That Exceed a Threshold** hide what is accepted (**Show
   Accepted Hot Spots** shows it again, marked), until a value gets worse than accepted: then it is a hot spot again.
   **Remove Acceptance** undoes it. The acceptances are kept in `.idea/stau-metro-baseline.xml`, sorted and readable, to
   be shared through version control; the headless command respects them, and writes them with `--update-baseline`
@@ -194,14 +194,17 @@ write one by hand:
 ```
 
 A metric without its own thresholds takes those of the catalog, as in the IDE; the metrics a file leaves out are not
-calculated.
+calculated. A threshold is a number with a decimal point, or `off`, and `enabled` is `true` or `false`: any other value
+is an error, with exit code 3, as the run would be judged without it. A metric or an attribute that this version does
+not know, or a metric without `enabled`, is ignored, and the command says so on the standard error, also for a project
+or an IDE profile.
 
 | Exit code | Meaning                                                                                                    |
 |-----------|------------------------------------------------------------------------------------------------------------|
 | 0         | No value fails; with `--changed-since`, also when no Java or Kotlin file has changed; with `--update-baseline`, the file of the accepted hot spots was written |
 | 1         | A value is beyond an error threshold (with `--fail-on-warnings`, a warning threshold too), and no value that fails was compared with a baseline: there is no `--baseline`, or it is a run of `--changed-since` and the values that fail are in files it did not measure |
 | 2         | With `--baseline`: a value is beyond a threshold it was not beyond in the baseline                         |
-| 3         | A usage or execution error: a wrong argument; a project, profile, module, directory or baseline that cannot be found or read; a profile without enabled metrics; a project not ready within `--timeout`; a run without values; a `--changed-since` reference that Git does not have or cannot compare with, as in a shallow clone; an output that cannot be written; with `--update-baseline`, a file of the accepted hot spots that cannot be written |
+| 3         | A usage or execution error: a wrong argument; a project, profile, module, directory or baseline that cannot be found or read; a profile without enabled metrics or with a value that cannot be read; a project not ready within `--timeout`; a run without values; a `--changed-since` reference that Git does not have or cannot compare with, as in a shallow clone; an output that cannot be written; with `--update-baseline`, a file of the accepted hot spots that cannot be written |
 | 4         | With `--fail-on-incomplete`: a metric failed or is partial in the run, and no value fails (with `--update-baseline`: the file of the accepted hot spots was not updated) |
 
 When more than one applies, 3 goes first, then 1 or 2, then 4: a failing value says more than a metric that could not
@@ -217,8 +220,9 @@ A baseline replaces the check of the thresholds alone, so that the gate can be a
 beyond them: a value that was already beyond a threshold in the baseline does not fail however much it grows, and one
 that goes beyond a higher threshold than it did there (from within the thresholds or from a warning to an error; to a
 warning too, with `--fail-on-warnings`) fails with 2. Both runs are judged with the thresholds of the profile of this
-run, elements are matched by their qualified names (a renamed or moved element is a new one), and a metric that the
-baseline has no values of is not compared; the command says which. Write the baseline with `--output baseline.met` on
+run, elements are matched by their qualified names (a renamed or moved element is a new one), those that share one by
+their module and source root too, and a metric that the baseline has no values of is not compared; the command says
+which. Write the baseline with `--output baseline.met` on
 the main branch, or with **Save Snapshot...** in the results of the IDE. The command measures the test sources too, so
 it warns of a snapshot of another scope or project, and of one saved in the IDE with **Include test sources**
 unchecked, whose test methods would all be new.

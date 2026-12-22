@@ -1,6 +1,5 @@
 package stau.metro.editor;
 
-import com.intellij.codeInsight.daemon.DaemonCodeAnalyzer;
 import com.intellij.openapi.project.Project;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
@@ -22,7 +21,7 @@ public final class RunSettingsRefresh implements RunSettingsListener {
     @Override
     public void runSettingsChanged() {
         if (!project.isDisposed()) {
-            DaemonCodeAnalyzer.getInstance(project).restart(REASON);
+            EditorRefresh.restart(project, REASON);
         }
     }
 }

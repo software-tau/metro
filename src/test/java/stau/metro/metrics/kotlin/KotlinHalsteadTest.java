@@ -467,4 +467,13 @@ public class KotlinHalsteadTest extends MetricTestCase {
             assertEquals(0, values.get());
         }
     }
+
+    // The creation is an operator, as by the name of the class
+    public void testCreatingAnObjectThroughATypeAlias() {
+        final PsiFile file = add("typealias B = A\nfun direct() { A(1) }\nfun alias() { B(1) }");
+        for (Metric metric : METHOD_METRICS) {
+            assertEquals(metric.getId(), value(metric, file, "h.HKt.direct()"), value(metric, file, "h.HKt.alias()"));
+        }
+        assertEquals(3.0, value(MethodMetrics.HALSTEAD_LENGTH, file, "h.HKt.alias()"));
+    }
 }

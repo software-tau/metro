@@ -437,6 +437,46 @@ public class MetricsCommandTest extends BasePlatformTestCase {
         assertTrue(unknown.err(), unknown.err().contains("quick-health-check"));
     }
 
+    // Read as the threshold of the catalog, or as a disabled metric, it would pass the gate
+    public void testAProfileValueThatCannotBeReadIsAnError() throws IOException {
+        final Path wrong = workDir.resolve("wrong.xml");
+        Files.writeString(wrong, """
+                <METRICS_PROFILE name="Wrong">
+                  <METRIC metricId="method.cc" enabled="true" errorAbove="20,5" />
+                  <METRIC metricId="class.wmc" enabled="True" />
+                </METRICS_PROFILE>
+                """);
+
+        final Result result = command(project.toString(), "--profile", wrong.toString());
+
+        assertEquals(result.toString(), ExitCode.ERROR, result.exitCode());
+        assertTrue(result.err(), result.err().contains("Wrong"));
+        assertTrue(result.err(), result.err().contains("method.cc: errorAbove=\"20,5\""));
+        assertTrue(result.err(), result.err().contains("class.wmc: enabled=\"True\""));
+    }
+
+    // Also in a project profile. The rest of the profile is judged: a profile of a newer version has other metrics
+    public void testWhatAProfileIgnoresIsTold() throws IOException {
+        Files.writeString(project.resolve(".idea/stau-metro-profiles.xml"), """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <project version="4">
+                  <component name="StauMetroProfiles" formatVersion="1">
+                    <METRICS_PROFILE name="Team gate">
+                      <METRIC metricId="method.cc" enabled="true" warnAbove="1" errorAbove="2" />
+                      <METRIC metricId="method.cyclomatic" enabled="true" errorAbove="2" />
+                    </METRICS_PROFILE>
+                  </component>
+                </project>
+                """);
+
+        final Result team = command(project.toString(), "--profile", "Team gate");
+
+        assertEquals(team.toString(), ExitCode.THRESHOLD_EXCEEDED, team.exitCode());
+        assertTrue(team.err(), team.err().contains("method.cyclomatic"));
+        final Result clean = command(project.toString(), "--profile", profile());
+        assertFalse(clean.err(), clean.err().contains("gnored in the profile"));
+    }
+
     public void testUsageAndErrorsBeforeOpening() {
         final Result help = command("--help");
         assertEquals(ExitCode.OK, help.exitCode());

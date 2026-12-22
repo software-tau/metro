@@ -9,6 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Stream;
 
 /// The keys of rows whose elements share a name. When elements of different origins ([RowOrigin]) are recorded under
 /// the same key, each row gets that key followed by a qualifier in brackets, `com.acme.Util [app]`: the module of
@@ -65,6 +66,14 @@ public final class RowKeys {
             qualifiers.replaceAll((origin, qualifier) -> join(origin.module(), origin.sourceRoot(), origin.path()));
         }
         return qualifiers;
+    }
+
+    /// The qualifiers that an origin can get among others ([#qualifiers]), the shortest first: which one depends on the
+    /// others, so a run that measured only some of the elements cannot tell the one that a run of all of them gives.
+    static @NotNull List<String> possibleQualifiers(@NotNull RowOrigin origin) {
+        return Stream.of(join(origin.module()), join(origin.module(), origin.sourceRoot()),
+                        join(origin.module(), origin.sourceRoot(), origin.path()))
+                .filter(qualifier -> !qualifier.isEmpty()).distinct().toList();
     }
 
     private static String qualifier(RowOrigin origin, Collection<RowOrigin> origins) {

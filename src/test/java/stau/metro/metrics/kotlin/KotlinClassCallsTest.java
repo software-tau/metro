@@ -48,6 +48,32 @@ public class KotlinClassCallsTest extends MetricTestCase {
         assertMessages(1, "p.Q", "class P\nclass Q { fun m() { P(); n() }; fun n() {} }");
     }
 
+    // Also through another alias, and that of a generic class
+    public void testCreatingAnObjectThroughATypeAliasIsNotAMessage() {
+        assertMessages(1, "p.Q", "class P(val x: Int)\ntypealias R = P\ntypealias S = R\nclass G<T>\n"
+                + "typealias H<T> = G<T>\nclass Q { fun m() { R(1); S(2); H<Int>(); n() }; fun n() {} }");
+    }
+
+    // `IllegalStateException` and `ArrayList` are aliases of the standard library for the classes of Java
+    public void testCreatingAJavaObjectThroughAnAliasOfTheStandardLibraryIsNotAMessage() {
+        KotlinFixtures.addStdlib(getModule(), getTestRootDisposable());
+        assertMessages(0, "p.Q", "class Q { fun m() { ArrayList<Int>(); throw IllegalStateException() } }");
+        assertResponse(3, "p.Q", "class Q { fun m() { ArrayList<Int>(); throw IllegalStateException() } }");
+    }
+
+    // The same constructor, so it is once in the response
+    public void testATypeAliasAddsTheConstructorOfItsClassToTheResponse() {
+        assertResponse(2, "p.Q", "class P(val x: Int)\ntypealias R = P\nclass Q { fun m() { R(1); P(2) } }");
+        assertResponse(2, "p.Q", "class P\ntypealias R = P\nclass Q { fun m() { R(); P() } }");
+    }
+
+    // An alias of a function type is no class: calling a value of it is a message, and so is the alias of an object
+    public void testATypeAliasOfWhatIsNotCreatedIsAMessage() {
+        assertMessages(1, "p.Q", "typealias F = () -> Unit\nclass Q { fun m(f: F) { f() } }");
+        assertMessages(1, "p.Q", "object O { operator fun invoke() {} }\ntypealias A = O\n"
+                + "class Q { fun m() { A() } }");
+    }
+
     public void testASupertypeCallWithArgumentsIsAMessage() {
         assertMessages(1, "p.B", "open class A(x: Int)\nclass B(x: Int) : A(x)");
     }

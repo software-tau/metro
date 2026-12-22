@@ -2,6 +2,7 @@ package stau.metro.profile;
 
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.util.JDOMUtil;
+import org.jdom.Attribute;
 import org.jdom.Element;
 import org.jdom.JDOMException;
 import org.jetbrains.annotations.NonNls;
@@ -12,9 +13,12 @@ import stau.metro.core.Metric;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.TreeMap;
 
 /**
@@ -31,6 +35,10 @@ final class MetricsProfileXml {
     static final String ROOT_ELEMENT = "METRICS_PROFILE";
     @NonNls
     private static final String METRIC_ELEMENT = "METRIC";
+    @NonNls
+    private static final String METRIC_ID = "metricId";
+    @NonNls
+    private static final String ENABLED = "enabled";
 
     private MetricsProfileXml() {
     }
@@ -51,7 +59,8 @@ final class MetricsProfileXml {
     }
 
     /// The profile of a `METRICS_PROFILE` element. The metrics that the repository does not know are kept apart, as
-    /// their elements, to be written back as they were.
+    /// their elements, to be written back as they were. What is not read as it is written goes with the profile
+    /// ([MetricsProfile#getProblems]).
     ///
     /// @return `null` if the element is not a profile with a name
     @SuppressWarnings("HardCodedStringLiteral")
@@ -62,7 +71,9 @@ final class MetricsProfileXml {
         }
         final List<MetricInstance> profileMetrics = new ArrayList<>(200);
         final Map<String, Element> unloaded = new LinkedHashMap<>();
+        final List<ProfileProblem> problems = new ArrayList<>();
         for (Element metricElement : profileRoot.getChildren(METRIC_ELEMENT)) {
+            problems.addAll(problemsOf(metricElement, metrics));
             final MetricInstance metric = parseMetric(metricElement, metrics);
             if (metric != null) {
                 profileMetrics.add(metric);
@@ -73,7 +84,46 @@ final class MetricsProfileXml {
                 }
             }
         }
-        return new MetricsProfile(profileName, profileMetrics, unloaded);
+        return new MetricsProfile(profileName, profileMetrics, unloaded, problems);
+    }
+
+    // What parseMetric does not read as it is written; of a metric that is not known, only that
+    @SuppressWarnings("HardCodedStringLiteral")
+    private static List<ProfileProblem> problemsOf(Element metricElement, MetricRepository metrics) {
+        final String metricId = Objects.requireNonNullElse(metricElement.getAttributeValue(METRIC_ID), "");
+        if (metrics.getMetric(metricId) == null) {
+            return List.of(new ProfileProblem(ProfileProblem.Kind.UNKNOWN_METRIC, metricId, "", ""));
+        }
+        final List<ProfileProblem> problems = new ArrayList<>();
+        if (metricElement.getAttribute(ENABLED) == null) {
+            problems.add(new ProfileProblem(ProfileProblem.Kind.NO_ENABLED, metricId, ENABLED, ""));
+        }
+        final Set<String> thresholds = thresholdAttributes();
+        for (Attribute attribute : metricElement.getAttributes()) {
+            final String name = attribute.getName();
+            final String value = attribute.getValue();
+            if (name.equals(METRIC_ID)) {
+                continue;
+            }
+            final boolean threshold = thresholds.contains(name);
+            if (!threshold && !name.equals(ENABLED)) {
+                problems.add(new ProfileProblem(ProfileProblem.Kind.UNKNOWN_ATTRIBUTE, metricId, name, ""));
+            } else if (threshold ? !OFF.equals(value) && parseDouble(value) == null
+                    : !"true".equals(value) && !"false".equals(value)) {
+                problems.add(new ProfileProblem(ProfileProblem.Kind.INVALID_VALUE, metricId, name, value));
+            }
+        }
+        return problems;
+    }
+
+    private static Set<String> thresholdAttributes() {
+        final Set<String> names = new HashSet<>();
+        for (Side side : Side.values()) {
+            for (ThresholdLevel level : ThresholdLevel.values()) {
+                names.add(attributeName(side, level));
+            }
+        }
+        return names;
     }
 
     /// The profile as a `METRICS_PROFILE` element meant to be read by people, in a diff: the metrics sorted by id,

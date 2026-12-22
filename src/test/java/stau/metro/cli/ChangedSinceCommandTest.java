@@ -332,6 +332,29 @@ public class ChangedSinceCommandTest extends BasePlatformTestCase {
         assertTrue(worse.out(), worse.out().contains("knot"));
     }
 
+    // The run of the whole project measures demo.shared.Tangled in app and in core, and tells them apart by their module;
+    // the one of the changed files measures only that of app, which must still match the baseline and the acceptances
+    public void testAnElementWithTheNameOfOneOfAnotherModuleMatchesTheReferences() throws Exception {
+        final String shared = TANGLED.replace("package demo.app;", "package demo.shared;");
+        commit("app/src/demo/shared/Tangled.java", shared);
+        commit("core/src/demo/shared/Tangled.java", shared);
+        final Path baseline = workDir.resolve("baseline.met");
+        assertEquals(ExitCode.THRESHOLD_EXCEEDED, command(project.toString(), "--profile", profile(),
+                "--output", baseline.toString()).exitCode());
+        write("app/src/demo/shared/Tangled.java", shared + "// changed\n");
+
+        final Result compared = command(project.toString(), "--profile", profile(), "--changed-since", "HEAD",
+                "--baseline", baseline.toString());
+        assertEquals(compared.toString(), ExitCode.OK, compared.exitCode());
+
+        assertEquals(ExitCode.THRESHOLD_EXCEEDED, command(project.toString(), "--profile", profile(),
+                "--changed-since", "HEAD").exitCode());
+        assertEquals(ExitCode.OK, command(project.toString(), "--profile", profile(),
+                "--update-baseline").exitCode());
+        final Result accepted = command(project.toString(), "--profile", profile(), "--changed-since", "HEAD");
+        assertEquals(accepted.toString(), ExitCode.OK, accepted.exitCode());
+    }
+
     // MTR-190: a baseline of a run of changed files, a .met of --changed-since: the average complexity of demo.core in
     // it is 3, that of the one changed file, Knotty.java, beyond the error threshold of 2. The whole run of the module
     // has 8/4 = 2 for the package, within the threshold, but it did not resolve a hot spot of the package

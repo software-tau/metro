@@ -36,6 +36,7 @@ import stau.metro.i18n.MetroBundle;
 import stau.metro.i18n.NumberTexts;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.profile.MetricsProfileRepository;
+import stau.metro.profile.ProfileProblem;
 import stau.metro.profile.ProjectProfiles;
 import stau.metro.run.ElementNames;
 import stau.metro.run.MetricsRun;
@@ -57,6 +58,7 @@ import java.time.Duration;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CancellationException;
@@ -226,6 +228,8 @@ public final class HeadlessRun {
                     ? MetroBundle.message("cli.error.shallow-clone", e.getMessage()) : e.getMessage(), e);
         }
         run.setOrigin(profile.getName(), scope);
+        // a run of some files does not know that an element shares its name with one it did not measure
+        run.alignKeys(baseline, ProjectBaseline.acceptancesOf(project));
         // a run of changed files measures part of its scope, which is what a baseline measured, or the same files; a
         // baseline of changed files, part of the scope of the run, which it says below
         final MetricsRun origin = run.withinOrigin();
@@ -407,14 +411,21 @@ public final class HeadlessRun {
 
     /// The profile that the resolution gives in the EDT, with its enabled metrics; `null` if it gives none.
     ///
-    /// @throws CommandException if the profile has no enabled metric
-    private static @Nullable Profile profile(@NotNull Supplier<MetricsProfile> resolution) {
+    /// What the profile has that this version does not follow, such as a metric it does not know, is told on the error
+    /// stream. A value that cannot be read is an error, as the run would be judged with another threshold, or without
+    /// the metric, and pass.
+    ///
+    /// @throws CommandException if the profile has a value that cannot be read, or no enabled metric
+    private @Nullable Profile profile(@NotNull Supplier<MetricsProfile> resolution) {
         final AtomicReference<Profile> profileRef = new AtomicReference<>();
         inEdt(() -> {
             final MetricsProfile profile = resolution.get();
             profileRef.set(profile == null ? null : new Profile(profile, MetricsRunner.enabledMetrics(profile)));
         });
         final Profile profile = profileRef.get();
+        if (profile != null) {
+            checkProblems(profile.profile());
+        }
         if (profile != null && profile.metrics().isEmpty()) {
             throw new CommandException(MetroBundle.message("profile.has.no.enabled.metrics",
                     profile.profile().getName()));
@@ -642,6 +653,20 @@ public final class HeadlessRun {
 
     private static @NotNull String names(@NotNull Collection<Metric> metrics) {
         return metrics.stream().map(Metric::getDisplayName).sorted().collect(Collectors.joining(", "));
+    }
+
+    private void checkProblems(@NotNull MetricsProfile profile) {
+        final Map<Boolean, List<ProfileProblem>> problems = profile.getProblems().stream()
+                .collect(Collectors.partitioningBy(problem -> problem.kind() == ProfileProblem.Kind.INVALID_VALUE));
+        if (!problems.get(false).isEmpty()) {
+            err.println(MetroBundle.message("cli.warning.profile-ignored", profile.getName()));
+            problems.get(false).forEach(problem -> err.println(INDENT + problem.text()));
+        }
+        if (!problems.get(true).isEmpty()) {
+            throw new CommandException(problems.get(true).stream().map(problem -> "\n" + INDENT + problem.text())
+                    .collect(Collectors.joining("",
+                            MetroBundle.message("cli.error.profile-invalid", profile.getName()), "")));
+        }
     }
 
     // Relative to the current directory of the process, as an export to a bare file name

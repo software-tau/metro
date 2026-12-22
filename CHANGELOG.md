@@ -2,6 +2,26 @@
 
 ## [Unreleased]
 
+### Changed
+
+- The CI command `stau-metro` ends with exit code 3 when the profile has a threshold that is not a number nor `off`, or
+  an `enabled` that is not `true` nor `false`, such as `errorAbove="20,5"`: it took the threshold of the catalog, or left
+  the metric out, and could pass. It also says on the standard error which metrics and attributes of the profile it does
+  not know.
+- **Create Baseline from This Run** is not available for a run of the changed files, as `--update-baseline` already was
+  not with `--changed-since`: it replaced or removed what was accepted of the packages, modules and project with the
+  values of those files only.
+
+### Fixed
+
+- A run of the CI command over part of the project, with `--changed-since` or `--scope`, matches the baseline and the
+  accepted hot spots for a class whose name another module or source root has too, instead of failing with values that
+  were already there.
+- Creating an object in Kotlin by the name of a type alias, such as `IllegalStateException()` or `ArrayList()`, counts
+  as the creation it is in Message passing coupling, Response for class and the Halstead metrics.
+- The metrics shown above classes and methods in the editor follow a change of the thresholds, the profile, the language
+  or the measurement settings at once, not after the next edit.
+
 ## [0.1.5] - 2026-12-19
 
 ### Added

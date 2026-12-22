@@ -225,6 +225,24 @@ public class MetricsViewBaselineTest extends MetricsViewTestCase {
         });
     }
 
+    // The packages, modules and project of a run of changed files have the values of those files only
+    public void testNoBaselineFromARunOfChangedFiles() {
+        english(() -> {
+            final MetricsRun run = run(Map.of("A.bad()", 25.0));
+            run.setScopeKey("changed:main:project");
+            final AnAction create = new CreateBaselineAction(show(run, false), getProject());
+            final AnActionEvent event = TestActionEvent.createTestEvent(create);
+            create.update(event);
+            assertFalse(event.getPresentation().isEnabled());
+            assertTrue(event.getPresentation().getDescription().startsWith("Not available"));
+            create.actionPerformed(event);
+            assertTrue(ProjectBaseline.getInstance(getProject()).getAcceptances().isEmpty());
+
+            run.setScopeKey("project");
+            assertTrue(isEnabled(create));
+        });
+    }
+
     public void testOnlyWarningsHidesTheAcceptedRows() {
         final MetricsView view = show(run(Map.of("A.bad()", 25.0, "A.warn()", 12.0, "A.ok()", 1.0)), true);
         final Supplier<Integer> rows = () -> view.getMetricsDisplay().getTable(MetricLevel.METHOD).getRowCount();

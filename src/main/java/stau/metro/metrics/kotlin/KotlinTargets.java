@@ -12,21 +12,27 @@ import org.jetbrains.kotlin.idea.references.KtReference;
 import org.jetbrains.kotlin.psi.KtArrayAccessExpression;
 import org.jetbrains.kotlin.psi.KtBinaryExpression;
 import org.jetbrains.kotlin.psi.KtCallExpression;
+import org.jetbrains.kotlin.psi.KtClass;
 import org.jetbrains.kotlin.psi.KtClassOrObject;
 import org.jetbrains.kotlin.psi.KtConstructor;
 import org.jetbrains.kotlin.psi.KtCollectionLiteralExpression;
 import org.jetbrains.kotlin.psi.KtConstructorDelegationCall;
 import org.jetbrains.kotlin.psi.KtDestructuringDeclarationEntry;
 import org.jetbrains.kotlin.psi.KtForExpression;
+import org.jetbrains.kotlin.psi.KtNameReferenceExpression;
 import org.jetbrains.kotlin.psi.KtNamedFunction;
 import org.jetbrains.kotlin.psi.KtObjectDeclaration;
 import org.jetbrains.kotlin.psi.KtPropertyDelegate;
 import org.jetbrains.kotlin.psi.KtReferenceExpression;
 import org.jetbrains.kotlin.psi.KtSimpleNameExpression;
 import org.jetbrains.kotlin.psi.KtSuperTypeCallEntry;
+import org.jetbrains.kotlin.psi.KtTypeAlias;
+import org.jetbrains.kotlin.psi.KtTypeReference;
+import org.jetbrains.kotlin.psi.KtUserType;
 import org.jetbrains.kotlin.psi.KtValueArgument;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -79,8 +85,8 @@ final class KotlinTargets {
     }
 
     /// What a call ([KotlinCalls#isCall]) calls: the targets of its name that are a function, a constructor or a
-    /// class; if the name is a variable (`block()`) or an `object` (`Obj()`, which is not constructed), the `invoke`
-    /// that the call resolves to. Empty if unresolved.
+    /// class, a type alias standing for what it creates ([#createdBy]); if the name is a variable (`block()`) or an
+    /// `object` (`Obj()`, which is not constructed), the `invoke` that the call resolves to. Empty if unresolved.
     static @NotNull List<PsiElement> called(@NotNull PsiElement call) {
         return called(call, KotlinTargets::of);
     }
@@ -90,11 +96,10 @@ final class KotlinTargets {
     static @NotNull List<PsiElement> called(@NotNull PsiElement call,
                                             @NotNull Function<PsiElement, List<PsiElement>> targets) {
         final PsiElement name = nameOf(call);
-        final List<PsiElement> called = name == null ? new ArrayList<>()
-                : callable(new ArrayList<>(targets.apply(name)));
+        final List<PsiElement> called = name == null ? new ArrayList<>() : callable(targets.apply(name));
         if (called.isEmpty() && call instanceof KtCallExpression) {
             // the call of a variable or of an expression: what resolves is the `invoke` of the call itself
-            return callable(new ArrayList<>(targets.apply(call)));
+            return callable(targets.apply(call));
         }
         return called;
     }
@@ -121,11 +126,47 @@ final class KotlinTargets {
         };
     }
 
-    // The targets that are a function, a constructor or a class; an `object` is not one, as it is never constructed
+    // The targets that are a function, a constructor or a class, that of a type alias being its class; an `object` is
+    // not one, as it is never constructed
     private static List<PsiElement> callable(List<PsiElement> targets) {
-        targets.removeIf(target -> !(target instanceof KtNamedFunction || target instanceof KtConstructor<?>
-                || target instanceof KtClassOrObject && !(target instanceof KtObjectDeclaration)
-                || target instanceof PsiMethod || target instanceof PsiClass));
-        return targets;
+        final Set<PsiElement> callable = new LinkedHashSet<>();
+        for (final PsiElement target : targets) {
+            final PsiElement called = target instanceof KtTypeAlias alias ? createdBy(alias) : target;
+            if (called instanceof KtNamedFunction || called instanceof KtConstructor<?>
+                    || called instanceof KtClassOrObject && !(called instanceof KtObjectDeclaration)
+                    || called instanceof PsiMethod || called instanceof PsiClass) {
+                callable.add(called);
+            }
+        }
+        return new ArrayList<>(callable);
+    }
+
+    /// What a call of the name of the alias creates (`IllegalStateException()`, an alias of the class of Java): the
+    /// class it names, through other aliases. The reference of the call stops at the alias and does not tell the
+    /// constructor, so that is the primary one of a Kotlin class that writes it, as a call by the name of the class
+    /// gives, and the class otherwise. `null` if the alias names no class.
+    private static @Nullable PsiElement createdBy(KtTypeAlias alias) {
+        final Set<KtTypeAlias> seen = new HashSet<>();
+        KtTypeAlias current = alias;
+        while (seen.add(current)) {
+            final KtTypeReference type = current.getTypeReference();
+            final KtNameReferenceExpression name = type != null && type.getTypeElement() instanceof KtUserType user
+                    && user.getReferenceExpression() instanceof KtNameReferenceExpression reference ? reference : null;
+            KtTypeAlias next = null;
+            for (final PsiElement target : name == null ? List.<PsiElement>of() : of(name)) {
+                if (target instanceof KtTypeAlias other) {
+                    next = other;
+                } else if (target instanceof KtClass aClass) {
+                    return aClass.getPrimaryConstructor() != null ? aClass.getPrimaryConstructor() : aClass;
+                } else if (target instanceof PsiClass) {
+                    return target;
+                }
+            }
+            if (next == null) {
+                return null;
+            }
+            current = next;
+        }
+        return null;
     }
 }

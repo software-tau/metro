@@ -10,6 +10,7 @@ import com.intellij.psi.PsiMethod;
 import com.intellij.psi.PsiPackage;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import stau.metro.baseline.Acceptance;
 import stau.metro.baseline.Acceptances;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
@@ -518,6 +519,31 @@ public class MetricsRun implements ResultSink {
         }
 
         return out;
+    }
+
+    /// Gives the classes, interfaces and methods of a run of part of the project the keys they have in a snapshot and in
+    /// the acceptances of the project, which are matched by key. A run qualifies the key of an element only when it
+    /// measures another one of the same name ([RowKeys]), so a class of two modules is `com.acme.Util [app]` in a run
+    /// of the project and `com.acme.Util` in one of the files changed in `app`. The snapshot goes first when they
+    /// differ. A run of the whole project has the keys that count, and keeps them.
+    ///
+    /// To be called once the run has ended and has its origin ([#setOrigin]), before anyone reads it.
+    public void alignKeys(@Nullable MetricsRun snapshot, @NotNull Acceptances acceptances) {
+        if (ScopeKey.isWholeProject(getScopeKey())) {
+            return;
+        }
+        for (MetricLevel level : List.of(MetricLevel.CLASS, MetricLevel.INTERFACE, MetricLevel.METHOD)) {
+            final MetricsResult results = getResults(level);
+            final List<Set<String>> references = new ArrayList<>(2);
+            if (snapshot != null) {
+                references.add(Set.of(snapshot.getResults(level).getMeasuredObjects()));
+            }
+            final Set<String> metricIds = Arrays.stream(results.getMetrics()).map(Metric::getId)
+                    .collect(Collectors.toSet());
+            references.add(acceptances.all().stream().filter(acceptance -> metricIds.contains(acceptance.metricId()))
+                    .map(Acceptance::element).collect(Collectors.toSet()));
+            results.alignKeys(references);
+        }
     }
 
     /// A copy with only the rows of the given elements of each level, keeping what [#filterRowsWithoutWarnings] keeps:

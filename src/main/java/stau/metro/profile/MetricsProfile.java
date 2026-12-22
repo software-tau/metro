@@ -30,6 +30,8 @@ public final class MetricsProfile {
     private final Map<String, MetricInstance> instances = new LinkedHashMap<>();
     // the elements of the metrics that no provider offers now, by metric id
     private final Map<String, Element> unloaded = new LinkedHashMap<>();
+    // what was not read as it is written in the XML the profile comes from
+    private final List<ProfileProblem> problems = new ArrayList<>();
     // the instances in order; computed when asked for and dropped when they change, or the language does
     private @Nullable List<MetricInstance> sorted = null;
     private @Nullable Locale sortedIn = null;
@@ -41,9 +43,11 @@ public final class MetricsProfile {
         }
     }
 
-    MetricsProfile(String name, Collection<MetricInstance> metrics, Map<String, Element> unloadedMetrics) {
+    MetricsProfile(String name, Collection<MetricInstance> metrics, Map<String, Element> unloadedMetrics,
+                   Collection<ProfileProblem> problems) {
         this(name, metrics);
         unloaded.putAll(unloadedMetrics);
+        this.problems.addAll(problems);
     }
 
     /// A copy that shares nothing with the original. It is not stored: it has no file and is not in a project, so
@@ -111,6 +115,14 @@ public final class MetricsProfile {
                 addMetricInstance(new MetricInstance(source));
             }
         }
+    }
+
+    /// What the XML that the profile was read from has and the profile does not follow, such as a threshold that is not a
+    /// number, in the order of the XML; empty for a profile made otherwise, a copy too. A metric whose provider came
+    /// later is no longer unknown.
+    public @NotNull List<ProfileProblem> getProblems() {
+        return problems.stream().filter(problem -> problem.kind() != ProfileProblem.Kind.UNKNOWN_METRIC
+                || !instances.containsKey(problem.metricId())).toList();
     }
 
     public boolean isPrebuilt() {

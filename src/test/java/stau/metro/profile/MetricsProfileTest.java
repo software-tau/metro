@@ -102,6 +102,51 @@ public class MetricsProfileTest extends TestCase {
         assertEquals(ThresholdSetting.INHERIT, instance.getThreshold(Side.ABOVE, ThresholdLevel.ERROR));
     }
 
+    private static List<String> problems(MetricsProfile profile) {
+        return profile.getProblems().stream()
+                .map(problem -> problem.kind() + " " + problem.attribute() + " " + problem.value()).toList();
+    }
+
+    public void testWhatIsNotReadAsItIsWrittenIsKept() throws IOException {
+        final MetricsProfile profile = MetricsProfileXml.read(profileWith(
+                "warnAbove = \"20,5\" errorAbove = \"off\" warnBelow = \"1.5\" errorabove = \"30\""), repository);
+
+        assertNotNull(profile);
+        assertEquals(List.of("INVALID_VALUE warnAbove 20,5", "UNKNOWN_ATTRIBUTE errorabove "), problems(profile));
+        assertEquals(List.of(), new MetricsProfile(profile).getProblems());
+    }
+
+    public void testAnEnabledThatIsNotABooleanOrIsMissingIsKept() throws IOException {
+        for (final String enabled : List.of("enabled=\"True\"", "")) {
+            final File file = tempFile();
+            Files.writeString(file.toPath(), "<METRICS_PROFILE name=\"mine\"><METRIC metricId=\"" + metric.getId()
+                    + "\" " + enabled + "/></METRICS_PROFILE>");
+            final MetricsProfile profile = MetricsProfileXml.read(file, repository);
+            assertNotNull(profile);
+            assertFalse(profile.getMetricInstance(metric).isEnabled());
+            assertEquals(List.of(enabled.isEmpty() ? "NO_ENABLED enabled " : "INVALID_VALUE enabled True"),
+                    problems(profile));
+        }
+    }
+
+    // Until a provider offers it, as that of the Kotlin metrics may do later
+    public void testAMetricThatIsNotKnownIsKept() throws IOException {
+        final MetricsProfile profile = loadProfileWithUnknownMetric();
+        assertEquals(List.of(OUTSIDE), profile.getProblems().stream().map(ProfileProblem::metricId).toList());
+
+        profile.addMetricInstance(new MetricInstance(TestMetric.outsideCatalog(MetricLevel.METHOD)));
+        assertEquals(List.of(), profile.getProblems());
+    }
+
+    public void testASavedProfileHasNoProblems() throws IOException {
+        final MetricInstance instance = new MetricInstance(metric);
+        instance.setThreshold(Side.ABOVE, ThresholdLevel.ERROR, ThresholdSetting.OFF);
+        instance.setThreshold(Side.BELOW, ThresholdLevel.WARNING, new ThresholdSetting.Custom(1.5));
+        final MetricsProfile loaded = MetricsProfileXml.read(save(instance), repository);
+        assertNotNull(loaded);
+        assertEquals(List.of(), loaded.getProblems());
+    }
+
     public void testNameWithXmlSpecialCharactersSurvivesRoundTrip() throws IOException {
         final String name = "Tamaño & \"complejidad\" <2>";
         final File file = tempFile();

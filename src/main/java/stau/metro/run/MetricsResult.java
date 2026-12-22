@@ -102,6 +102,57 @@ public class MetricsResult {
         return qualified;
     }
 
+    /// Gives the rows the keys that their elements have in results of more files, for a result that did not measure
+    /// every element: `com.acme.Util` is `com.acme.Util [app]` where the one of another module was measured too. For
+    /// each row, the first set of keys that has its key, or its plain key with a qualifier its origin can get
+    /// ([RowKeys#possibleQualifiers]), decides; a row that none of them has keeps its key. So do two rows that would
+    /// get the same one, as it cannot be told which of them is the one of the reference.
+    ///
+    /// To be called once every value is posted: [#keyFor] does not know the new keys.
+    ///
+    /// @param references the keys of the elements of this level in each reference, in order of precedence
+    void alignKeys(@NotNull List<Set<String>> references) {
+        final Map<String, String> aligned = new HashMap<>();
+        final Map<String, Integer> uses = new HashMap<>();
+        originsByKey().forEach((key, origin) -> {
+            final String other = keyIn(references, key, origin);
+            if (!other.equals(key)) {
+                aligned.put(key, other);
+                uses.merge(other, 1, Integer::sum);
+            }
+        });
+        aligned.values().removeIf(key -> uses.get(key) > 1 || keys.containsKey(key));
+        if (!aligned.isEmpty()) {
+            renameRows(aligned);
+        }
+    }
+
+    // The origin of each row whose element was given a key by keyFor
+    private Map<String, RowOrigin> originsByKey() {
+        final Map<String, RowOrigin> byKey = new HashMap<>(origins);
+        for (Map<RowOrigin, String> clash : clashes.values()) {
+            clash.forEach((origin, key) -> byKey.put(key, origin));
+        }
+        byKey.keySet().retainAll(keys.keySet());
+        return byKey;
+    }
+
+    private static String keyIn(List<Set<String>> references, String key, RowOrigin origin) {
+        final String plain = RowKeys.plain(key);
+        for (Set<String> reference : references) {
+            if (reference.contains(key)) {
+                return key;
+            }
+            for (String qualifier : RowKeys.possibleQualifiers(origin)) {
+                final String qualified = RowKeys.qualified(plain, qualifier);
+                if (reference.contains(qualified)) {
+                    return qualified;
+                }
+            }
+        }
+        return key;
+    }
+
     // Moves each row to its new key, all of them at once, so that a new key may be the old key of another row
     private void renameRows(Map<String, String> renames) {
         final List<String> renamed = new ArrayList<>(renames.size());

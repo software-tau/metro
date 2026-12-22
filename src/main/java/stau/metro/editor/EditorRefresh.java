@@ -1,6 +1,11 @@
 package stau.metro.editor;
 
 import com.intellij.codeInsight.daemon.DaemonCodeAnalyzer;
+import com.intellij.codeInsight.hints.declarative.impl.DeclarativeInlayHintsPassFactory;
+import com.intellij.openapi.application.Application;
+import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.editor.Editor;
+import com.intellij.openapi.editor.EditorFactory;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.project.ProjectManager;
 import org.jetbrains.annotations.NonNls;
@@ -37,7 +42,28 @@ public final class EditorRefresh implements ProfileChangeListener, ProfileSelect
     public static void restartHighlighting(@NotNull Predicate<Project> filter) {
         for (final Project project : ProjectManager.getInstance().getOpenProjects()) {
             if (!project.isDisposed() && filter.test(project)) {
-                DaemonCodeAnalyzer.getInstance(project).restart(REASON);
+                restart(project, REASON);
+            }
+        }
+    }
+
+    /// Restarts the highlighting of the project, hints included; from any thread. The platform computes the hints of an
+    /// editor again only when the code has changed since the last time, whatever restarts the highlighting, so each
+    /// editor has to be told to forget that.
+    static void restart(@NotNull Project project, @NonNls @NotNull String reason) {
+        DaemonCodeAnalyzer.getInstance(project).restart(reason);
+        final Application application = ApplicationManager.getApplication();
+        if (application.isDispatchThread()) {
+            recomputeHints(project);
+        } else {
+            application.invokeLater(() -> recomputeHints(project), project.getDisposed());
+        }
+    }
+
+    private static void recomputeHints(Project project) {
+        for (final Editor editor : EditorFactory.getInstance().getAllEditors()) {
+            if (editor.getProject() == project && !editor.isDisposed()) {
+                DeclarativeInlayHintsPassFactory.Companion.scheduleRecompute(editor, project);
             }
         }
     }

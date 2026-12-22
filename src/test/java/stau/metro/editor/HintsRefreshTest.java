@@ -1,0 +1,88 @@
+package stau.metro.editor;
+
+import com.intellij.codeInsight.hints.declarative.impl.DeclarativeInlayHintsPassFactory;
+import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.editor.Editor;
+import com.intellij.psi.PsiFile;
+import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase;
+import com.intellij.util.ui.UIUtil;
+import stau.metro.core.PrebuiltMetricProfile;
+import stau.metro.profile.MetricsProfileRepository;
+import stau.metro.settings.ProjectRunSettings;
+import stau.metro.settings.RunSettings;
+import stau.metro.testutil.Profiles;
+import stau.metro.testutil.SharedRunSettings;
+
+import java.util.concurrent.ExecutionException;
+
+/// The hints of an open editor are computed again without an edit when what they show changes. The platform makes no
+/// pass for the hints of an editor whose code has not changed since the last one, so that the pass is there tells it.
+public class HintsRefreshTest extends LightJavaCodeInsightFixtureTestCase {
+
+    @Override
+    protected void setUp() throws Exception {
+        super.setUp();
+        myFixture.configureByText("A.java", "class A { int m(int a) { return a > 0 ? a : -a; } }");
+    }
+
+    @Override
+    protected void tearDown() throws Exception {
+        try {
+            ProjectRunSettings.getInstance(getProject()).noStateLoaded();
+        } catch (Throwable t) {
+            addSuppressedException(t);
+        } finally {
+            super.tearDown();
+        }
+    }
+
+    // The platform makes the passes in the background
+    private boolean computesHints() {
+        final PsiFile file = getFile();
+        final Editor editor = getEditor();
+        try {
+            return ApplicationManager.getApplication().executeOnPooledThread(() -> ReadAction.computeBlocking(
+                    () -> new DeclarativeInlayHintsPassFactory().createHighlightingPass(file, editor) != null)).get();
+        } catch (InterruptedException | ExecutionException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    private void highlight() {
+        myFixture.doHighlighting();
+        assertFalse("the hints are up to date", computesHints());
+    }
+
+    public void testRestartingTheHighlightingComputesTheHintsAgain() {
+        highlight();
+        EditorRefresh.restartHighlighting(project -> false);
+        assertFalse(computesHints());
+        EditorRefresh.restartHighlighting();
+        assertTrue(computesHints());
+    }
+
+    public void testSelectingAnotherProfileComputesTheHintsAgain() {
+        Profiles.withSelected(Profiles.prebuilt(PrebuiltMetricProfile.QUICK_HEALTH_CHECK), () -> {
+            highlight();
+            MetricsProfileRepository.getInstance().setSelectedProfile(Profiles.prebuilt("complexity"));
+            assertTrue(computesHints());
+        });
+    }
+
+    public void testTheMeasurementSettingsOfTheProjectComputeTheHintsAgain() {
+        SharedRunSettings.share(getProject(), RunSettings.DEFAULT, getTestRootDisposable());
+        highlight();
+        ProjectRunSettings.getInstance(getProject()).setShared(new RunSettings(true, false, false, false));
+        assertTrue(computesHints());
+    }
+
+    public void testFromAnotherThread() throws Exception {
+        highlight();
+        final Thread thread = new Thread(EditorRefresh::restartHighlighting);
+        thread.start();
+        thread.join();
+        UIUtil.dispatchAllInvocationEvents();
+        assertTrue(computesHints());
+    }
+}

@@ -15,7 +15,9 @@ import stau.metro.profile.Side;
 import stau.metro.profile.ThresholdLevel;
 import stau.metro.profile.ThresholdSetting;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 public class MetricsResultTest extends BasePlatformTestCase {
 
@@ -95,6 +97,53 @@ public class MetricsResultTest extends BasePlatformTestCase {
         assertEquals(1.0, results.getValueForMetric(loc, "p.A [app, main]"));
         assertEquals(3.0, results.getValueForMetric(loc, "p.A [app, test]"));
         assertEquals(2.0, results.getValueForMetric(loc, "p.A [lib]"));
+    }
+
+    @SafeVarargs
+    private static List<String> aligned(MetricsResult results, List<String>... references) {
+        final List<Set<String>> keys = new ArrayList<>();
+        for (List<String> reference : references) {
+            keys.add(Set.copyOf(reference));
+        }
+        results.alignKeys(keys);
+        return List.of(results.getMeasuredObjects());
+    }
+
+    private static MetricsResult measured(RowOrigin... origins) {
+        final MetricsResult results = new MetricsResult();
+        double value = 1.0;
+        for (RowOrigin origin : origins) {
+            results.postValue(ClassMetrics.LINES_OF_CODE, results.keyFor("p.A", origin), value++);
+        }
+        return results;
+    }
+
+    // A run of some files measures one of two elements of the same name: it takes the key that tells them apart
+    public void testAnElementTakesTheKeyItHasInAReference() {
+        final MetricsResult results = measured(origin("app"));
+        assertEquals(List.of("p.A [app]"), aligned(results, List.of("p.A [app]", "p.A [lib]")));
+        assertEquals(1.0, results.getValueForMetric(ClassMetrics.LINES_OF_CODE, "p.A [app]"));
+
+        assertEquals("by the source root", List.of("p.A [app, src]"),
+                aligned(measured(origin("app")), List.of("p.A [app, src]", "p.A [app, test]")));
+        assertEquals("a qualified key too", List.of("p.A [app, src]", "p.A [lib]"),
+                aligned(measured(origin("app"), origin("lib")),
+                        List.of("p.A [app, src]", "p.A [app, test]", "p.A [lib]")));
+    }
+
+    public void testAnElementKeepsItsKeyWhenNoReferenceTellsAnother() {
+        assertEquals(List.of("p.A"), aligned(measured(origin("app"))));
+        assertEquals("the key as it is", List.of("p.A"), aligned(measured(origin("app")), List.of("p.A")));
+        assertEquals("only others of the name", List.of("p.A"),
+                aligned(measured(origin("app")), List.of("p.A [core]", "p.A [lib]")));
+        assertEquals("the first reference goes first", List.of("p.A"),
+                aligned(measured(origin("app")), List.of("p.A"), List.of("p.A [app]", "p.A [lib]")));
+        assertEquals("the second one decides when the first has none", List.of("p.A [app]"),
+                aligned(measured(origin("app")), List.of("p.B"), List.of("p.A [app]", "p.A [lib]")));
+        // one of the two is new, and it cannot be told which
+        final RowOrigin test = new RowOrigin("temp:///app/test/p/A.java", "app", "test", "p/A.java");
+        assertEquals(List.of("p.A [app, src]", "p.A [app, test]"),
+                aligned(measured(origin("app"), test), List.of("p.A [app]", "p.A [lib]")));
     }
 
     // A copy with fewer metrics, as a run makes when it drops the values of a metric that failed, keeps the origins of

@@ -15,7 +15,10 @@ import stau.metro.profile.MetricsProfile;
 import stau.metro.run.MetricsRun;
 
 /// Create Baseline from This Run: accepts every value of the run of the view beyond a threshold of its profile, so
-/// that the Summary shows only what is new or worse from then on ([ProjectBaseline#createFrom]).
+/// that the Summary shows only what is new or worse from then on ([ProjectBaseline#createFrom]). Not for a run of the
+/// files changed since a reference ([MetricsRun#isPartial]), as `--update-baseline` in the CI command: its packages,
+/// modules, file types and project have the values of those files only, which would replace what is accepted of them or
+/// remove it. The description of the disabled action says so.
 class CreateBaselineAction extends DumbAwareAction {
 
     private final MetricsView view;
@@ -35,15 +38,19 @@ class CreateBaselineAction extends DumbAwareAction {
 
     @Override
     public void update(@NotNull AnActionEvent event) {
-        event.getPresentation().setEnabled(ProjectBaseline.isAvailable(project) && view.getCurrentRun() != null
+        final MetricsRun run = view.getCurrentRun();
+        final boolean partial = run != null && run.isPartial();
+        event.getPresentation().setEnabled(ProjectBaseline.isAvailable(project) && run != null && !partial
                 && view.getCurrentProfile() != null && !view.isCalculating());
+        event.getPresentation().setDescription(MetroBundle.message(
+                partial ? "baseline.create.disabled" : "baseline.create.hint"));
     }
 
     @Override
     public void actionPerformed(@NotNull AnActionEvent event) {
         final MetricsRun run = view.getCurrentRun();
         final MetricsProfile profile = view.getCurrentProfile();
-        if (run == null || profile == null || !ProjectBaseline.isAvailable(project)) {
+        if (run == null || run.isPartial() || profile == null || !ProjectBaseline.isAvailable(project)) {
             return;
         }
         // the views of the project follow the change (BaselineListener)
