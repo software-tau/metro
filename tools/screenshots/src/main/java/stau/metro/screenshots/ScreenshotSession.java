@@ -83,7 +83,7 @@ import java.awt.KeyboardFocusManager;
 import java.awt.Window;
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.lang.reflect.Constructor;
+import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -277,15 +277,14 @@ final class ScreenshotSession {
     private void charts(@NotNull String name, int tab, @NotNull Runnable done) {
         final JTable table = selectColumn(classTab(), "WMC");
         dialog(name, wrapper("ChartsDialog"), 784, 607, root -> selectTab(root, tab), done);
-        later(0, () -> perform(chartsAction(table), table, PLACE));
+        later(0, () -> perform(columnMenuItem(table, "ShowChartsAction"), table, PLACE));
     }
 
     /// Learn More... of the class WMC column: the help of the metric
     private void metricHelp(@NotNull Runnable done) {
         final JTable table = selectColumn(classTab(), "WMC");
         dialog("metric-help", wrapper("ExplanationDialog"), 544, 487, null, done);
-        later(0, () -> perform(resultsAction("ShowExplanationAction", new Class<?>[]{Project.class, JTable.class},
-                project, table), table, PLACE));
+        later(0, () -> perform(columnMenuItem(table, "ShowExplanationAction"), table, PLACE));
     }
 
     /// Metrics Profiles..., on the quick health check, with the tree filtered to WMC and WMC selected
@@ -504,7 +503,7 @@ final class ScreenshotSession {
                         restoreCode();
                         done.run();
                     }, ModalityState.nonModal()));
-            later(0, () -> perform(evolutionAction(table), table, PLACE));
+            later(0, () -> perform(columnMenuItem(table, "ShowEvolutionAction"), table, PLACE));
         });
     }
 
@@ -871,58 +870,24 @@ final class ScreenshotSession {
         throw new IllegalStateException("No column " + header + " in tab " + tabs.getTitleAt(tab));
     }
 
-    /// The Charts... action of the column menu, which acts on the selected column of the table
-    private @NotNull AnAction chartsAction(@NotNull JTable table) {
+    /// The item of that class in the menu of the selected column, which is the menu the plugin itself builds
+    private @NotNull AnAction columnMenuItem(@NotNull JTable table, @NotNull String simpleClassName) {
         try {
-            final ClassLoader loader = MetricsView.class.getClassLoader();
-            final Class<?> actionClass = Class.forName("stau.metro.ui.results.ShowChartsAction", true, loader);
-            final Class<?> providerClass = Class.forName("stau.metro.ui.results.ChartsProvider", true, loader);
-            final java.lang.reflect.Method getInstance = providerClass.getDeclaredMethod("getInstance");
-            getInstance.setAccessible(true);
-            final Object provider = getInstance.invoke(null);
-            if (provider == null) {
-                throw new IllegalStateException("This IDE has no charts");
-            }
-            final Constructor<?> constructor =
-                    actionClass.getDeclaredConstructor(Project.class, JTable.class, providerClass);
-            constructor.setAccessible(true);
-            return (AnAction) constructor.newInstance(project, table, provider);
-        } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException("Cannot build the Charts... action", e);
-        }
-    }
-
-    /// An action of the column menu of the results, built as the menu builds it
-    private static @NotNull AnAction resultsAction(@NotNull String simpleClassName, @NotNull Class<?>[] parameters,
-                                                   Object... arguments) {
-        try {
-            final Class<?> actionClass = Class.forName("stau.metro.ui.results." + simpleClassName, true,
+            final Class<?> menuClass = Class.forName("stau.metro.ui.results.ColumnMenu", true,
                     MetricsView.class.getClassLoader());
-            final Constructor<?> constructor = actionClass.getDeclaredConstructor(parameters);
-            constructor.setAccessible(true);
-            return (AnAction) constructor.newInstance(arguments);
-        } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException("Cannot build " + simpleClassName, e);
-        }
-    }
-
-    /// The Evolution... action of the column menu, which acts on the selected column and row of the table
-    private @NotNull AnAction evolutionAction(@NotNull JTable table) {
-        try {
-            final ClassLoader loader = MetricsView.class.getClassLoader();
-            final Class<?> tableClass = Class.forName("stau.metro.ui.results.ResultsTable", true, loader);
-            final Class<?> providerClass = Class.forName("stau.metro.ui.results.ChartsProvider", true, loader);
-            final java.lang.reflect.Method getInstance = providerClass.getDeclaredMethod("getInstance");
-            getInstance.setAccessible(true);
-            final Object provider = getInstance.invoke(null);
-            if (provider == null) {
-                throw new IllegalStateException("This IDE has no charts");
+            final Method create = menuClass.getDeclaredMethod("create", Project.class, JTable.class, int.class);
+            create.setAccessible(true);
+            final DefaultActionGroup menu =
+                    (DefaultActionGroup) create.invoke(null, project, table, table.getSelectedColumn());
+            for (AnAction item : menu.getChildActionsOrStubs()) {
+                if (simpleClassName.equals(item.getClass().getSimpleName())) {
+                    return item;
+                }
             }
-            return resultsAction("ShowEvolutionAction", new Class<?>[]{Project.class, tableClass, providerClass},
-                    project, table, provider);
         } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException("Cannot build the Evolution... action", e);
+            throw new IllegalStateException("Cannot build the menu of the column", e);
         }
+        throw new IllegalStateException("No " + simpleClassName + " in the menu of the column");
     }
 
     /// Selects the first row of the table whose element ends with that name, keeping the selected column
