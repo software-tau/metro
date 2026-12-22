@@ -268,8 +268,8 @@ final class ScreenshotSession {
     /// Code | Calculate Metrics..., with the quick health check selected
     private void calculateDialog(@NotNull Runnable done) {
         MetricsProfileRepository.getInstance().setSelectedProfile(quickHealthCheck());
-        dialog("calculate-dialog", wrapper("BaseAnalysisActionDialog"),
-                782, 410, null, done);
+        // At the size it opens with, which fits its content: a higher one leaves a gap above the list of profiles
+        dialog("calculate-dialog", wrapper("BaseAnalysisActionDialog"), 0, 0, null, done);
         later(0, () -> perform(action("StauMetro.CalculateMetrics"), frame().getRootPane(), ActionPlaces.MAIN_MENU));
     }
 
