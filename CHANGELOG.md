@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-22
+
 ### Changed
 
 - The CI command `stau-metro` ends with exit code 3 when the profile has a threshold that is not a number nor `off`, or
@@ -448,7 +450,8 @@
 - Export of the results to CSV and XML.
 - Help texts for every metric, in English and Spanish.
 
-[Unreleased]: https://github.com/software-tau/metro/compare/release/0.1.5...HEAD
+[Unreleased]: https://github.com/software-tau/metro/compare/release/0.1.6...HEAD
+[0.1.6]: https://github.com/software-tau/metro/compare/release/0.1.5...release/0.1.6
 [0.1.5]: https://github.com/software-tau/metro/compare/release/0.1.4...release/0.1.5
 [0.1.4]: https://github.com/software-tau/metro/compare/release/0.1.3...release/0.1.4
 [0.1.3]: https://github.com/software-tau/metro/compare/release/0.1.2...release/0.1.3
