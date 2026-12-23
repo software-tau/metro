@@ -28,6 +28,11 @@
   beyond a threshold** leave them out. The new option **Report accepted values** of the inspection reports them, marked
   as accepted. The open files follow the acceptances as they change.
 
+### Fixed
+
+- In 2026.3, Stau Metro loads with the Git plugin disabled, without what needs Git: **Only files changed since** and the
+  commits of the hot spots. Before, the IDE left the whole plugin out.
+
 ## [0.1.6] - 2026-12-22
 
 ### Changed

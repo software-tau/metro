@@ -1,0 +1,12 @@
+<!-- What needs the Git plugin: the files changed since a branch or commit, and the commits of the hot spots. A content
+     module of plugin.xml, optional: with the Git plugin disabled it does not load, and the rest of the plugin works. -->
+<idea-plugin package="stau.metro.git">
+    <dependencies>
+        <plugin id="Git4Idea"/>
+    </dependencies>
+
+    <extensions defaultExtensionNs="stau.metro">
+        <changedFilesProvider implementation="stau.metro.git.GitChangedFilesProvider"/>
+        <commitCountProvider implementation="stau.metro.git.GitCommitCountProvider"/>
+    </extensions>
+</idea-plugin>

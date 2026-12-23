@@ -55,10 +55,8 @@
 
     <depends>com.intellij.java</depends>
     <depends optional="true" config-file="stau.metro-kotlin.xml">org.jetbrains.kotlin</depends>
-    <!-- "Only files changed since" in the scope dialog: without the Git plugin the option does not appear -->
-    <depends optional="true" config-file="stau.metro-git.xml">Git4Idea</depends>
     <!-- From 2026.3 on the version control types that the Git plugin extends are in a plugin of their own; the
-         descriptor is empty, the dependency makes them visible to the classes of the Git descriptor -->
+         descriptor is empty, and without the dependency verifyPlugin does not find them for the Git module below -->
     <depends optional="true" config-file="stau.metro-vcs.xml">com.intellij.platform.vcs</depends>
 
     <!-- The charts (package stau.metro.ui.charts) are optional content modules, loaded only with the charts module of
@@ -67,6 +65,10 @@
     <content>
         <module name="stau.metro.charts.platform"/>
         <module name="stau.metro.charts.plugin"/>
+        <!-- What needs the Git plugin (package stau.metro.git): "Only files changed since" in the scope dialog and the
+             commits of the hot spots. A module and not an optional <depends>, with which 2026.3 does not load the
+             whole plugin when the Git plugin is disabled. -->
+        <module name="stau.metro.git"/>
     </content>
     <extensionPoints>
         <extensionPoint name="metricProvider" interface="stau.metro.core.MetricProvider" dynamic="true"/>

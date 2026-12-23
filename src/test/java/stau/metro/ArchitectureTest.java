@@ -40,7 +40,8 @@ public class ArchitectureTest extends TestCase {
     private static final Path KOTLIN_XML = RESOURCES.resolve("META-INF/stau.metro-kotlin.xml");
     // One for each place the charts module of the IDE has been: a platform module, then a module of a plugin
     private static final Set<String> CHARTS_MODULES = Set.of("stau.metro.charts.platform", "stau.metro.charts.plugin");
-    private static final Path GIT_XML = RESOURCES.resolve("META-INF/stau.metro-git.xml");
+    private static final String GIT_MODULE = "stau.metro.git";
+    private static final Path GIT_XML = RESOURCES.resolve(GIT_MODULE + ".xml");
     private static final String GIT_PACKAGE_DIR = "stau/metro/git/";
     private static final String CLI_PACKAGE_DIR = "stau/metro/cli/";
     private static final String EXPORT_PACKAGE_DIR = "stau/metro/export/";
@@ -105,6 +106,7 @@ public class ArchitectureTest extends TestCase {
         for (final Element content : children(plugin, "content")) {
             for (final Element module : children(content, "module")) {
                 final String name = module.getAttribute("name");
+                if (name.equals(GIT_MODULE)) continue;
                 modules.add(name);
                 final String loading = module.getAttribute("loading");
                 if (!loading.isEmpty() && !loading.equals("optional")) {
@@ -172,13 +174,37 @@ public class ArchitectureTest extends TestCase {
         assertTrue("Only stau.metro.git may use the Git plugin: " + offenders, offenders.isEmpty());
     }
 
-    public void testTheGitPluginIsAnOptionalDependency() throws IOException {
-        final String plugin = Files.readString(PLUGIN_XML);
-        assertTrue(plugin, plugin.contains(
-                "<depends optional=\"true\" config-file=\"stau.metro-git.xml\">Git4Idea</depends>"));
-        assertFalse("The main descriptor must not name Git classes", plugin.contains("stau.metro.git."));
-        final String git = Files.readString(GIT_XML);
-        assertTrue(git, git.contains("stau.metro.git.GitChangedFilesProvider"));
+    // An optional <depends> on the Git plugin is not enough: from 2026.3 on the IDE leaves the whole plugin out when the
+    // Git plugin is disabled. A content module is left out on its own
+    public void testTheGitPartIsAnOptionalContentModule() throws Exception {
+        final Element plugin = parse(PLUGIN_XML);
+        final List<String> depends = children(plugin, "depends").stream().map(Element::getTextContent).toList();
+        assertEquals(List.of("com.intellij.java", "org.jetbrains.kotlin", "com.intellij.platform.vcs"), depends);
+        final List<String> loading = new ArrayList<>();
+        for (final Element content : children(plugin, "content")) {
+            for (final Element module : children(content, "module")) {
+                if (module.getAttribute("name").equals(GIT_MODULE)) loading.add(module.getAttribute("loading"));
+            }
+        }
+        assertTrue("Declared once, and optional: " + loading,
+                loading.equals(List.of("")) || loading.equals(List.of("optional")));
+        assertFalse("The main descriptor must not name Git classes",
+                Files.readString(PLUGIN_XML).contains("=\"" + GIT_MODULE + "."));
+
+        final Element module = parse(GIT_XML);
+        assertEquals(GIT_MODULE, module.getAttribute("package"));
+        final List<String> dependencies = new ArrayList<>();
+        for (final Element element : children(module, "dependencies")) {
+            for (final Element dependency : children(element, "plugin")) dependencies.add(dependency.getAttribute("id"));
+            for (final Element dependency : children(element, "module")) dependencies.add(dependency.getAttribute("name"));
+        }
+        assertEquals(List.of("Git4Idea"), dependencies);
+        final List<String> classes = new ArrayList<>();
+        final Matcher matcher = DESCRIPTOR_CLASS.matcher(Files.readString(GIT_XML));
+        while (matcher.find()) classes.add(matcher.group(1));
+        assertFalse("No class in " + GIT_XML, classes.isEmpty());
+        assertTrue("Only classes of its package: " + classes,
+                classes.stream().allMatch(name -> name.startsWith(GIT_MODULE + ".")));
     }
 
     // The headless command runs without a user interface: it reuses the runner, the exports and the snapshots, never
