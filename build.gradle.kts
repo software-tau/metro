@@ -3,6 +3,8 @@ import org.jetbrains.intellij.platform.gradle.IntelliJPlatformType
 import org.jetbrains.intellij.platform.gradle.TestFrameworkType
 import org.jetbrains.intellij.platform.gradle.models.ProductRelease
 import org.jetbrains.intellij.platform.gradle.tasks.VerifyPluginTask
+import java.time.Duration
+import java.time.Instant
 
 plugins {
     id("java")
@@ -263,7 +265,10 @@ val screenshotsJar = tasks.register<Jar>("screenshotsJar") {
     from("tools/screenshots/src/main/resources")
 }
 // The project the shots are taken on, laid out again on every run, so a shot that changes its code (the comparison)
-// starts from the same sources
+// starts from the same sources. It is a Git repository, for the Summary to show the commits that changed the files of
+// the hot spots and their priority. Its history is made up, not that of Commons Collections: a first commit too old to
+// be counted and then, up to today, as many commits as said below for each file. A commit takes one of the empty lines
+// that the first one has at the end of the file, so the last one leaves the sources as they are in the library.
 val screenshotsProjectDir = layout.buildDirectory.dir("screenshots/commons-collections4")
 val screenshotsProject = tasks.register<Sync>("screenshotsProject") {
     dependsOn(unpackBenchmarkCorpus)
@@ -277,6 +282,69 @@ val screenshotsProject = tasks.register<Sync>("screenshotsProject") {
         rename { "commons-collections4.iml" }
     }
     into(screenshotsProjectDir)
+
+    // The dates of the commits are relative to today
+    outputs.upToDateWhen { false }
+    // Locals, so that the action does not capture the build script (configuration cache)
+    val dir = screenshotsProjectDir.get().asFile
+    val noConfig = temporaryDir.resolve("empty.gitconfig")
+    val commitsByFile = mapOf(
+        "CollectionUtils" to 14,
+        "IteratorUtils" to 3,
+        "ListUtils" to 6,
+        "MapUtils" to 8,
+        "PredicateUtils" to 1,
+        "bidimap/TreeBidiMap" to 5,
+        "list/TreeList" to 7,
+        "map/AbstractHashedMap" to 4,
+        "map/Flat3Map" to 2,
+        "trie/AbstractPatriciaTrie" to 9,
+    )
+    doLast {
+        noConfig.writeText("")
+        fun git(daysAgo: Long, vararg arguments: String) {
+            val builder = ProcessBuilder(
+                listOf("git", "-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false",
+                    "-c", "core.autocrlf=false") + arguments
+            ).directory(dir).inheritIO()
+            val date = "${Instant.now().minus(Duration.ofDays(daysAgo)).epochSecond} +0000"
+            builder.environment().putAll(mapOf(
+                "GIT_CONFIG_NOSYSTEM" to "1", "GIT_CONFIG_GLOBAL" to noConfig.absolutePath,
+                "GIT_AUTHOR_DATE" to date, "GIT_COMMITTER_DATE" to date,
+            ))
+            val process = try {
+                builder.start()
+            } catch (e: java.io.IOException) {
+                throw GradleException("runIdeScreenshots needs the git command on the PATH", e)
+            }
+            check(process.waitFor() == 0) { "git ${arguments.toList()} failed in $dir" }
+        }
+        // Sync leaves the repository of the run before, which Gradle excludes by default
+        val repository = dir.resolve(".git")
+        check(repository.deleteRecursively()) { "Cannot delete $repository" }
+        val sources = commitsByFile.mapKeys { (name, _) ->
+            dir.resolve("src/main/java/org/apache/commons/collections4/$name.java")
+        }
+        val texts = sources.keys.associateWith { it.readBytes() }
+        fun write(file: File, emptyLines: Int) =
+            file.writeBytes(texts.getValue(file) + ByteArray(emptyLines) { '\n'.code.toByte() })
+        sources.forEach { (file, commits) -> write(file, commits) }
+        // init -b main would need Git 2.28
+        git(0, "init", "-q")
+        git(0, "symbolic-ref", "HEAD", "refs/heads/main")
+        // What the IDE writes is not of the repository, so it does not offer to add it
+        repository.resolve("info").mkdirs()
+        repository.resolve("info/exclude").writeText("/.idea/\n/*.iml\n")
+        git(1000, "add", "src")
+        git(1000, "commit", "-q", "-m", "Commons Collections 4.5.0")
+        val last = commitsByFile.values.max()
+        for (commit in 1..last) {
+            sources.filterValues { it >= commit }.forEach { (file, commits) -> write(file, commits - commit) }
+            // One every 20 days: the first is within the 12 months that the Summary counts by default
+            val daysAgo = 20L * (last - commit) + 1
+            git(daysAgo, "commit", "-q", "-a", "-m", "Change $commit")
+        }
+    }
 }
 val screenshotsOnly = providers.gradleProperty("screenshotsOnly").orElse("")
 val screenshotsOut = layout.buildDirectory.dir("screenshots")

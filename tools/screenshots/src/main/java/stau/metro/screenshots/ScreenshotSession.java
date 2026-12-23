@@ -14,7 +14,9 @@ import com.intellij.openapi.application.ModalityState;
 import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.diagnostic.Logger;
+import com.intellij.codeInsight.codeVision.settings.CodeVisionSettings;
 import com.intellij.codeInsight.daemon.impl.HighlightInfo;
+import com.intellij.codeInsight.hints.VcsCodeVisionProvider;
 import com.intellij.diagnostic.MessagePool;
 import com.intellij.openapi.application.AccessToken;
 import com.intellij.openapi.editor.Document;
@@ -58,6 +60,7 @@ import org.jetbrains.annotations.Nullable;
 import stau.metro.baseline.Acceptance;
 import stau.metro.baseline.ProjectBaseline;
 import stau.metro.core.PrebuiltMetricProfile;
+import stau.metro.frequency.ChangeFrequencyCounter;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.profile.MetricsProfileRepository;
@@ -145,7 +148,7 @@ final class ScreenshotSession {
         steps.add(new Step("setup", false, this::setUp));
         steps.add(new Step("calculate-dialog", true, this::calculateDialog));
         steps.add(new Step("quick-health-check", false, done -> calculate(quickHealthCheck(), false, done)));
-        steps.add(new Step("summary", true, done -> toolWindowTab(0, "summary", done)));
+        steps.add(new Step("summary", true, done -> summary("summary", done)));
         steps.add(new Step("results-table", true, done -> toolWindowTab(classTab(), "results-table", done)));
         steps.add(new Step("charts-distribution", true, done -> charts("charts-distribution", 0, done)));
         steps.add(new Step("charts-cumulative", true, done -> charts("charts-cumulative", 1, done)));
@@ -156,6 +159,7 @@ final class ScreenshotSession {
         steps.add(new Step("threshold-editor", true, this::thresholdEditor));
         steps.add(new Step("comparison", true, this::comparison));
         steps.add(new Step("baseline", true, this::baseline));
+        steps.add(new Step("summary-smells", true, this::summarySmells));
         steps.add(new Step("history-evolution", true, this::historyEvolution));
         steps.add(new Step("ide-overview", true, this::ideOverview));
         steps.add(new Step("editor-hints", true, this::editorHints));
@@ -219,7 +223,7 @@ final class ScreenshotSession {
     }
 
     /// The light theme of the IDE, the JDK the IDE runs on as the JDK of the project, the IDE frame with only the Stau
-    /// Metro tool window, and the indexing finished.
+    /// Metro tool window, the indexing finished and the Git repository of the project registered.
     private void setUp(@NotNull Runnable done) {
         final LafManager lafs = LafManager.getInstance();
         if (lafs.getAutodetect()) {
@@ -239,13 +243,18 @@ final class ScreenshotSession {
             }
             ProjectRootManager.getInstance(project).setProjectSdk(jdk);
         });
-        // The comparison changes the code and puts it back; if a run stopped in between, ./gradlew
-        // screenshotsProject has laid out the original sources again, and the IDE would keep the changed ones it
-        // remembers and ask in a dialog which to keep when the comparison changes them, and the run would hang
+        // ./gradlew screenshotsProject lays out the sources again before every run, and a run that stopped halfway may
+        // have left changed ones behind. The IDE would keep the ones it remembers and ask in a dialog which to keep
+        // when the comparison changes them, and the run would hang. Refreshing the directory is not enough: that leaves
+        // out the files that the IDE has not loaded in this session
         final VirtualFile projectDir = ProjectUtil.guessProjectDir(project);
-        if (projectDir != null) {
-            VfsUtil.markDirtyAndRefresh(false, true, true, projectDir);
+        final VirtualFile sources = projectDir == null ? null : projectDir.findChild("src");
+        if (sources != null) {
+            VfsUtil.markDirtyAndRefresh(false, false, false,
+                    VfsUtil.toVirtualFileArray(VfsUtil.collectChildrenRecursively(sources)));
         }
+        // No author of the made-up commits over every method of the editor, beside the hints of the plugin
+        CodeVisionSettings.getInstance().setProviderEnabled(VcsCodeVisionProvider.id, false);
         final JFrame frame = frame();
         frame.setExtendedState(Frame.NORMAL);
         frame.setSize(1200, 780);
@@ -261,8 +270,11 @@ final class ScreenshotSession {
                 com.intellij.openapi.editor.colors.EditorColorsManager.getInstance().getGlobalScheme();
         LOG.info("Screenshots: editor scheme " + scheme.getName() + ", modified lines "
                 + scheme.getColor(com.intellij.openapi.editor.colors.EditorColors.MODIFIED_LINES_COLOR));
+        // The IDE registers the Git repository of the project in the background, and a run shown before has no commits
         later(3000, () -> poll("the indexing", () -> DumbService.isDumb(project) ? null : Boolean.TRUE,
-                indexed -> done.run()));
+                indexed -> poll("the Git repository", WINDOW_TIMEOUT_MS,
+                        () -> ChangeFrequencyCounter.isAvailable(project) ? Boolean.TRUE : null,
+                        registered -> done.run())));
     }
 
     /// Code | Calculate Metrics..., with the quick health check selected
@@ -443,12 +455,18 @@ final class ScreenshotSession {
             LOG.info("Screenshots: baseline, " + accepted + " values accepted");
             toolWindow().getContentManager().removeAllContents(true);
             change(this::worsenCode, () -> calculate(quickHealthCheck(), false,
-                    () -> toolWindowTab(0, "baseline", () -> ApplicationManager.getApplication().invokeLater(() -> {
+                    () -> summary("baseline", () -> ApplicationManager.getApplication().invokeLater(() -> {
                         restoreCode();
                         clearBaseline();
                         done.run();
                     }, ModalityState.nonModal()))));
         });
+    }
+
+    /// The Summary of a run of the design smells profile, which measures the metrics of the Smells column
+    private void summarySmells(@NotNull Runnable done) {
+        toolWindow().getContentManager().removeAllContents(true);
+        calculate(prebuiltProfile("design-smells"), false, () -> summary("summary-smells", done));
     }
 
     private void clearBaseline() {
@@ -722,11 +740,14 @@ final class ScreenshotSession {
 
     // ------------------------------------------------------------------------------------------------ runs and tabs
 
-    private @NotNull MetricsProfile quickHealthCheck() {
-        final MetricsProfile profile =
-                MetricsProfileRepository.getInstance().getPrebuiltProfile(PrebuiltMetricProfile.QUICK_HEALTH_CHECK);
+    private static @NotNull MetricsProfile quickHealthCheck() {
+        return prebuiltProfile(PrebuiltMetricProfile.QUICK_HEALTH_CHECK);
+    }
+
+    private static @NotNull MetricsProfile prebuiltProfile(@NotNull String id) {
+        final MetricsProfile profile = MetricsProfileRepository.getInstance().getPrebuiltProfile(id);
         if (profile == null) {
-            throw new IllegalStateException("No quick health check profile");
+            throw new IllegalStateException("No prebuilt profile " + id);
         }
         return profile;
     }
@@ -819,6 +840,22 @@ final class ScreenshotSession {
             }
         }
         throw new IllegalStateException("No class tab in the results");
+    }
+
+    /// Paints the Summary once it shows the commits of the hot spots, which are counted after the results are shown
+    private void summary(@NotNull String name, @NotNull Runnable done) {
+        final String commits = MetroBundle.message("summary.column.commits");
+        poll("the commits of the hot spots", WINDOW_TIMEOUT_MS, () -> {
+            final JComponent tab = (JComponent) levelTabs().getComponentAt(0);
+            for (JTable table : UIUtil.findComponentsOfType(tab, JTable.class)) {
+                for (int column = 0; column < table.getColumnCount(); column++) {
+                    if (commits.equals(table.getColumnName(column))) {
+                        return Boolean.TRUE;
+                    }
+                }
+            }
+            return null;
+        }, counted -> toolWindowTab(0, name, done));
     }
 
     /// Selects a level tab and paints the tool window, sized as the published images
