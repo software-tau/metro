@@ -7,7 +7,8 @@ package stau.metro.core;
 public enum Aggregation {
 
     /// A count of elements (methods per class, lines per file) that adds up: the total over a set of rows is the sum
-    /// of their values. Shown as an integer; values are not negative. Counts are the only ones a result totals.
+    /// of their values. Shown as an integer; values are not negative. Counts are the only ones a result totals, but
+    /// for the recursive ones, whose rows include one another.
     SUM,
 
     /// A value that is the mean of something else, such as the average complexity of the methods of a class. Rows

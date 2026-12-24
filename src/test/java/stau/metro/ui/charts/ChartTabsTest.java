@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 
 import static stau.metro.testutil.Languages.english;
+import static stau.metro.testutil.Languages.spanish;
 import static stau.metro.thresholds.Severity.*;
 
 public class ChartTabsTest extends BasePlatformTestCase {
@@ -95,6 +96,49 @@ public class ChartTabsTest extends BasePlatformTestCase {
 
         assertEquals(List.of("Methods: 2 · new: 0 · removed: 0", "Mean 4 → 5 · median 2 → 4 · max. 6 → 6"),
                 english(() -> new ChangesTab(data, name -> true).summary()));
+    }
+
+    private static ChartElement notCompared(String name, double value, Severity zone) {
+        return new ChartElement(name, value, null, zone, NONE, null, true);
+    }
+
+    // As against a snapshot of the files changed since a reference: one method compared, which did not change, and two
+    // of files the snapshot did not measure
+    public void testChangesSummarySaysHowManyElementsAreNotCompared() {
+        final List<ChartElement> elements = List.of(both("same", 25.0, 25.0, ERROR, ERROR),
+                notCompared("a", 30.0, ERROR), notCompared("b", 12.0, WARNING));
+        final ChangesTab zones = new ChangesTab(complexity(elements, true), name -> true);
+
+        assertEquals(List.of("Methods: 1 · new: 0 · removed: 0", "OK 0 → 0 · Warning 0 → 0 · Error 1 → 1",
+                "Left out, not compared with the snapshot: 2"), english(zones::summary));
+        assertEquals(List.of("Métodos: 1 · nuevos: 0 · eliminados: 0", "Dentro 0 → 0 · Aviso 0 → 0 · Error 1 → 1",
+                "Fuera del recuento, sin comparar con la instantánea: 2"), spanish(zones::summary));
+        assertTrue(zones.exportable());
+
+        final ChangesTab statistics = new ChangesTab(new ChartData(MethodMetrics.CYCLOMATIC_COMPLEXITY,
+                Direction.HIGHER_IS_WORSE, List.of(), true, elements.subList(0, 2)), name -> true);
+        assertEquals(List.of("Methods: 1 · new: 0 · removed: 0", "Mean 25 → 25 · median 25 → 25 · max. 25 → 25",
+                "Left out, not compared with the snapshot: 1"), english(statistics::summary));
+    }
+
+    // As when the name filter of the table leaves only elements of files the snapshot did not measure: a chart of
+    // zeros, and no element that worsened, would tell of a comparison there was not
+    public void testChangesWithNoElementCompared() {
+        final ChangesTab tab = new ChangesTab(complexity(List.of(notCompared("a", 30.0, ERROR)), true), name -> true);
+        final var parent = Disposer.newDisposable();
+        try {
+            assertEquals(List.of("Methods: 0 · new: 0 · removed: 0", "Left out, not compared with the snapshot: 1"),
+                    english(tab::summary));
+            final JComponent content = english(() -> tab.build(parent));
+            final List<String> texts = UIUtil.findComponentsOfType(content, JLabel.class).stream()
+                    .map(JLabel::getText).toList();
+            assertTrue(texts.toString(), texts.contains("None of these elements is compared with the snapshot"));
+            assertFalse(texts.toString(), texts.contains("No element has worsened"));
+            assertFalse(tab.exportable());
+            assertNull(tab.export());
+        } finally {
+            Disposer.dispose(parent);
+        }
     }
 
     private static ChartData paths(List<ChartElement> elements) {

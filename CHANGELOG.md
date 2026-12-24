@@ -39,6 +39,10 @@
   Coupling Dispersion, Coupling Between Objects and Dependencies go down, and Locality of Attribute Accesses goes up;
   Coupling Dispersion and Locality may also be left without a value. Transitive Dependencies and Level Order may go down
   too, also in the classes that depend on that code.
+- The **Total** and **Average** rows, the HTML report and **Evolution...** no longer add up the metrics of a package that
+  include its subpackages, which counted the same code once for each package above it: those cells are blank.
+- In a comparison, the **Average** row is not marked as changed when no value changed, and the **Changes** tab of the
+  charts counts apart the elements that a run of the changed files did not measure.
 
 ## [0.1.6] - 2026-12-22
 

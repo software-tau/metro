@@ -5,6 +5,7 @@ import stau.metro.catalog.Direction;
 import stau.metro.thresholds.Severity;
 import stau.metro.ui.results.ChartElement;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import static stau.metro.thresholds.Severity.*;
@@ -35,6 +36,7 @@ public class ChangeSummaryTest extends TestCase {
         final ChangeSummary summary = ChangeSummary.of(elements(), Direction.HIGHER_IS_WORSE);
 
         assertEquals(7, summary.total());
+        assertEquals(0, summary.notCompared());
         assertEquals(2, summary.added());
         assertEquals(1, summary.removed());
         assertEquals(new ZoneCounts(4, 1, 0), summary.before());
@@ -74,17 +76,47 @@ public class ChangeSummaryTest extends TestCase {
         assertTrue(summary.ranking().isEmpty());
         assertNull(summary.statsBefore());
         assertEquals(1, summary.added());
+        assertFalse(summary.noneCompared());
+    }
+
+    private static ChartElement notCompared(String name, Double now, Severity zone) {
+        return new ChartElement(name, now, null, zone, NONE, null, true);
     }
 
     // MTR-192: an element that a snapshot of the files changed since a reference did not measure is not new, only not
-    // compared: it is not added, while its value now still counts
-    public void testAnElementNotComparedIsNotAdded() {
-        final ChangeSummary summary = ChangeSummary.of(List.of(element("new", null, 25.0, NONE, ERROR),
-                new ChartElement("untouched", 30.0, null, ERROR, NONE, null, true)), Direction.HIGHER_IS_WORSE);
+    // compared. Its value now has none to compare with, so it is on neither side: the snapshot and now are the same
+    // elements, but for those added and removed
+    public void testAnElementNotComparedIsOnNeitherSide() {
+        final List<ChartElement> compared = List.of(element("new", null, 25.0, NONE, ERROR),
+                element("same", 21.0, 21.0, ERROR, ERROR), element("up", 5.0, 12.0, OK, WARNING));
+        final List<ChartElement> elements = new ArrayList<>(compared);
+        elements.add(1, notCompared("untouched", 30.0, ERROR));
+        elements.add(notCompared("withoutValue", null, NONE));
 
+        final ChangeSummary summary = ChangeSummary.of(elements, Direction.HIGHER_IS_WORSE);
+
+        assertEquals(3, summary.total());
+        assertEquals(2, summary.notCompared());
+        assertFalse(summary.noneCompared());
         assertEquals(1, summary.added());
-        assertEquals(1, summary.addedZones().error());
-        assertEquals(2, summary.after().error());
-        assertEquals(30.0, summary.statsAfter().max(), 1e-9);
+        assertEquals(new ZoneCounts(0, 0, 1), summary.addedZones());
+        assertEquals(new ZoneCounts(1, 0, 1), summary.before());
+        assertEquals(new ZoneCounts(0, 1, 2), summary.after());
+        assertEquals(25.0, summary.statsAfter().max(), 1e-9);
+        assertEquals(ChangeSummary.of(compared, Direction.HIGHER_IS_WORSE).statsAfter(), summary.statsAfter());
+        assertEquals(List.of("up"), names(summary));
+    }
+
+    public void testNoElementCompared() {
+        final ChangeSummary summary = ChangeSummary.of(List.of(notCompared("a", 30.0, ERROR),
+                notCompared("b", 3.0, OK)), Direction.HIGHER_IS_WORSE);
+
+        assertEquals(0, summary.total());
+        assertEquals(2, summary.notCompared());
+        assertTrue(summary.noneCompared());
+        assertEquals(0, summary.added());
+        assertEquals(new ZoneCounts(0, 0, 0), summary.after());
+        assertNull(summary.statsAfter());
+        assertTrue(summary.ranking().isEmpty());
     }
 }

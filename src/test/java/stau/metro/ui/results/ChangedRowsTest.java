@@ -675,6 +675,9 @@ public class ChangedRowsTest extends MetricsDisplayTestCase {
             final ChartData chart = new TableChartSource(model, cc, (metric, snapshot) -> true).data(CC);
             final ChangeSummary summary = ChangeSummary.of(chart.elements(), Direction.HIGHER_IS_WORSE);
             assertEquals(partialSnapshot ? 1 : 2, summary.added());
+            // the zones of now and the total leave out the method that is not compared: the snapshot has no value of it
+            assertEquals(partialSnapshot ? 1 : 2, summary.after().error());
+            assertEquals(chart.elements().size() - (partialSnapshot ? 1 : 0), summary.total());
             assertTrue(chart.hasSnapshot());
             assertTrue(model.hasSnapshotFor(CC));
             final ChartElement untouched = chart.elements().stream()
@@ -812,6 +815,8 @@ public class ChangedRowsTest extends MetricsDisplayTestCase {
                 if (!compared) {
                     assertEquals(combination, List.of(), summary.ranking());
                     assertNull(combination, summary.statsBefore());
+                    assertNull(combination, summary.statsAfter());
+                    assertEquals(combination, 0, summary.total());
                     assertTrue(combination, chart.elements().stream().allMatch(ChartElement::notCompared));
                 }
                 // The sort by change

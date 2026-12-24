@@ -239,11 +239,24 @@ public class MetricsResult {
         return maximum;
     }
 
-    /// The sum of the values of a count metric; `null` for the other aggregations, which a result does not add up,
-    /// and when there are no values.
+    /// Whether the values of the metric add up to a total: only those of a count, and not those of a recursive one,
+    /// where the row of a package includes its subpackages: their sum would count each file once for every package
+    /// above it.
+    public static boolean hasTotal(@NotNull Metric metric) {
+        return metric.getAggregation() == Aggregation.SUM && !metric.isRecursive();
+    }
+
+    /// Whether the values of the metric have an average: not those of a metric without aggregation, nor those of a
+    /// recursive one, which would weigh each file by how deep its package is.
+    public static boolean hasAverage(@NotNull Metric metric) {
+        return metric.getAggregation() != Aggregation.NONE && !metric.isRecursive();
+    }
+
+    /// The sum of the values of a metric that adds up ([#hasTotal]); `null` for the others and when there are no
+    /// values.
     @Nullable
     public Double getTotalForMetric(Metric metric) {
-        if (metric.getAggregation() != Aggregation.SUM) {
+        if (!hasTotal(metric)) {
             return null;
         }
         final List<Double> all = valuesOf(metric);
@@ -251,9 +264,16 @@ public class MetricsResult {
     }
 
     /// The mean of the values; for a ratio, the quotient of the sums of numerators and denominators. `null` for a
-    /// metric without aggregation and when there are no values.
+    /// metric without an average ([#hasAverage]) and when there are no values.
+    ///
+    /// The same values have the same mean to the last bit, whatever the order they were posted in, which is that of the
+    /// traversal in a run and that of the rows in its snapshot, and whatever the names of their rows
+    /// ([CompensatedSum]): a comparison takes any difference for a change.
     @Nullable
     public Double getAverageForMetric(Metric metric) {
+        if (!hasAverage(metric)) {
+            return null;
+        }
         return switch (metric.getAggregation()) {
             case NONE -> null;
             case RATIO -> {
@@ -261,9 +281,12 @@ public class MetricsResult {
                 double numerator = 0.0;
                 double denominator = 0.0;
                 if (ofMetric != null) {
-                    for (Fraction fraction : ofMetric.values()) {
-                        numerator += fraction.numerator();
-                        denominator += fraction.denominator();
+                    for (String key : keys.keySet()) {
+                        final Fraction fraction = ofMetric.get(key);
+                        if (fraction != null) {
+                            numerator += fraction.numerator();
+                            denominator += fraction.denominator();
+                        }
                     }
                 }
                 yield denominator == 0.0 ? null : numerator / denominator;
@@ -282,10 +305,11 @@ public class MetricsResult {
         final Map<String, Fraction> ofMetric = values.get(metric);
         final Map<String, Double> byElement = new LinkedHashMap<>();
         if (ofMetric != null) {
-            for (Map.Entry<String, Fraction> entry : ofMetric.entrySet()) {
-                final Double value = entry.getValue().value();
+            for (String key : keys.keySet()) {
+                final Fraction fraction = ofMetric.get(key);
+                final Double value = fraction == null ? null : fraction.value();
                 if (value != null) {
-                    byElement.put(entry.getKey(), value);
+                    byElement.put(key, value);
                 }
             }
         }
@@ -298,11 +322,11 @@ public class MetricsResult {
     }
 
     private static double sum(List<Double> all) {
-        double total = 0.0;
+        final CompensatedSum sum = new CompensatedSum();
         for (Double value : all) {
-            total += value;
+            sum.add(value);
         }
-        return total;
+        return sum.value();
     }
 
     public void setElementForMeasuredObject(String measuredObject, PsiElement element) {

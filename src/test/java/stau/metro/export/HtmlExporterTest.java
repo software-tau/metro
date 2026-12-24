@@ -6,11 +6,13 @@ import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
 import stau.metro.frequency.ChangeFrequency;
 import stau.metro.i18n.MetroBundle;
+import stau.metro.metrics.packages.PackageMetrics;
 import stau.metro.profile.MetricInstance;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.profile.Side;
 import stau.metro.profile.ThresholdLevel;
 import stau.metro.profile.ThresholdSetting;
+import stau.metro.run.MetricsResult;
 import stau.metro.run.MetricsRun;
 import stau.metro.run.PluginVersion;
 import stau.metro.run.TimeStamp;
@@ -295,6 +297,24 @@ public class HtmlExporterTest extends BasePlatformTestCase {
         assertTrue(html, html.contains("<tfoot>"));
         assertTrue(html, html.contains("<tr><th scope=\"row\">Total</th><td class=\"num\">1,239</td></tr>"));
         assertTrue(html, html.contains("<tr><th scope=\"row\">Average</th><td class=\"num\">619.50</td></tr>"));
+    }
+
+    // Its rows count the same code once for each package it is in: they are not added up
+    public void testARecursiveMetricHasNoTotalNorAverage() {
+        final MetricsRun run = sampleRun();
+        final MetricsResult packages = run.getResults(MetricLevel.PACKAGE);
+        packages.postValue(PackageMetrics.LINES_OF_CODE, "com.acme.app", 60.0);
+        packages.postValue(PackageMetrics.LINES_OF_CODE, "com.acme.lib", 41.0);
+        packages.postValue(PackageMetrics.LINES_OF_CODE_RECURSIVE, "com.acme", 101.0);
+        packages.postValue(PackageMetrics.LINES_OF_CODE_RECURSIVE, "com.acme.app", 60.0);
+        packages.postValue(PackageMetrics.LINES_OF_CODE_RECURSIVE, "com.acme.lib", 41.0);
+
+        final String html = englishHtml(run);
+
+        assertTrue(html, html.contains(
+                "<tr><th scope=\"row\">Total</th><td class=\"num\">101</td><td class=\"num\"></td></tr>"));
+        assertTrue(html, html.contains(
+                "<tr><th scope=\"row\">Average</th><td class=\"num\">50.50</td><td class=\"num\"></td></tr>"));
     }
 
     public void testTheReportIsInTheLanguageOfThePlugin() {

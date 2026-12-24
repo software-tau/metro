@@ -117,7 +117,7 @@ The metrics that have values, by level and then by id. For `summary` only those 
 | `id` | The stable identifier of the metric, such as `method.cc`; it never changes once released. It is unique: it says the level too. |
 | `level` | The level of the metric: `Method`, `Class`, `Interface`, `Package`, `Module`, `FileType` or `Project`. |
 | `abbreviation` | The short name of the metric, such as `v(G)`. Several metrics of different levels can have the same one. |
-| `aggregation` | How the values of several rows combine: `sum` (counts), `average`, `ratio` or `none`. The values of a `ratio` metric are fractions, `0.25`, not percentages. |
+| `aggregation` | How the values of several rows combine: `sum` (counts), `average`, `ratio` or `none`. The values of a `ratio` metric are fractions, `0.25`, not percentages. The rows of a `package-recursive.*` metric do not combine: each package already includes its subpackages. |
 | `thresholds` | The thresholds the profile applies to the metric, in the units of its values (a fraction for a `ratio`); empty when it has none. |
 
 Each threshold has `level` (`warning` or `error`), `side` (`above`: a value greater than the threshold crosses it;

@@ -9,6 +9,7 @@ import stau.metro.core.Metric;
 import stau.metro.core.MetricDefinition;
 import stau.metro.metrics.classes.ClassMetrics;
 import stau.metro.metrics.methods.MethodMetrics;
+import stau.metro.metrics.packages.PackageMetrics;
 import stau.metro.profile.MetricInstance;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.profile.Side;
@@ -276,6 +277,57 @@ public class MetricsResultTest extends BasePlatformTestCase {
         assertNull(result.getMaximumForMetric(loc));
         assertNull(result.getTotalForMetric(loc));
         assertNull(result.getAverageForMetric(loc));
+    }
+
+    // The rows of com.acme and com include those of com.acme.app and com.acme.lib: adding them up would count the same
+    // lines three times, and an average would weigh each file by the depth of its package
+    public void testARecursiveMetricHasNoTotalNorAverage() {
+        final MetricsResult result = new MetricsResult();
+        result.postValue(PackageMetrics.LINES_OF_CODE, "com.acme.app", 60.0);
+        result.postValue(PackageMetrics.LINES_OF_CODE, "com.acme.lib", 40.0);
+        result.postValue(PackageMetrics.LINES_OF_CODE_RECURSIVE, "com", 100.0);
+        result.postValue(PackageMetrics.LINES_OF_CODE_RECURSIVE, "com.acme", 100.0);
+        result.postValue(PackageMetrics.LINES_OF_CODE_RECURSIVE, "com.acme.app", 60.0);
+        result.postValue(PackageMetrics.LINES_OF_CODE_RECURSIVE, "com.acme.lib", 40.0);
+        result.postValue(PackageMetrics.COMMENT_RATIO, "com.acme.app", 6.0, 60.0);
+        result.postValue(PackageMetrics.COMMENT_RATIO, "com.acme.lib", 10.0, 40.0);
+        result.postValue(PackageMetrics.COMMENT_RATIO_RECURSIVE, "com.acme", 16.0, 100.0);
+        result.postValue(PackageMetrics.COMMENT_RATIO_RECURSIVE, "com.acme.app", 6.0, 60.0);
+        result.postValue(PackageMetrics.COMMENT_RATIO_RECURSIVE, "com.acme.lib", 10.0, 40.0);
+
+        assertEquals(100.0, result.getTotalForMetric(PackageMetrics.LINES_OF_CODE));
+        assertEquals(50.0, result.getAverageForMetric(PackageMetrics.LINES_OF_CODE));
+        assertEquals(0.16, result.getAverageForMetric(PackageMetrics.COMMENT_RATIO));
+        for (Metric recursive : List.of(PackageMetrics.LINES_OF_CODE_RECURSIVE,
+                PackageMetrics.COMMENT_RATIO_RECURSIVE)) {
+            assertNull(recursive.getId(), result.getTotalForMetric(recursive));
+            assertNull(recursive.getId(), result.getAverageForMetric(recursive));
+        }
+        // the values of the rows and their extremes stay
+        assertEquals(100.0, result.getMaximumForMetric(PackageMetrics.LINES_OF_CODE_RECURSIVE));
+        assertEquals(40.0, result.getMinimumForMetric(PackageMetrics.LINES_OF_CODE_RECURSIVE));
+    }
+
+    // 0.1 + 0.2 + 0.3 and 0.3 + 0.2 + 0.1 differ in the last bit: a run posts its values in the order the code is
+    // traversed, and a snapshot gives them back in the order of the rows
+    public void testTheSumsDoNotDependOnTheOrderTheValuesArrived() {
+        final Metric average = ClassMetrics.AVERAGE_COGNITIVE_COMPLEXITY;
+        final Metric ratio = ClassMetrics.PERCENT_METHODS_JAVADOCED;
+        final MetricsResult inOrder = new MetricsResult();
+        final MetricsResult reversed = new MetricsResult();
+        final List<String> elements = List.of("A", "B", "C");
+        final List<Double> values = List.of(0.1, 0.2, 0.3);
+        for (int i = 0; i < elements.size(); i++) {
+            inOrder.postValue(average, elements.get(i), values.get(i));
+            inOrder.postValue(ratio, elements.get(i), values.get(i), 1.0);
+            final int last = elements.size() - 1 - i;
+            reversed.postValue(average, elements.get(last), values.get(last));
+            reversed.postValue(ratio, elements.get(last), values.get(last), 1.0);
+        }
+
+        assertEquals(elements, List.copyOf(reversed.getValuesByElement(average).keySet()));
+        assertEquals(inOrder.getAverageForMetric(average), reversed.getAverageForMetric(average));
+        assertEquals(inOrder.getAverageForMetric(ratio), reversed.getAverageForMetric(ratio));
     }
 
     public void testRatioWithoutDenominatorHasNoValueAndNoWarning() {

@@ -9,9 +9,9 @@ import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.DialogWrapper;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import stau.metro.core.Aggregation;
 import stau.metro.core.Metric;
 import stau.metro.i18n.MetroBundle;
+import stau.metro.run.MetricsResult;
 import stau.metro.run.MetricsRun;
 import stau.metro.run.RunHistory;
 
@@ -47,7 +47,7 @@ final class ShowEvolutionAction extends DumbAwareAction {
         }
         final MetricTableModel model = (MetricTableModel) table.getModel();
         final Metric metric = model.getMetricForColumn(modelColumn).getMetric();
-        return metric.getAggregation() != Aggregation.NONE || table.selectedElement() != null;
+        return MetricsResult.hasTotal(metric) || MetricsResult.hasAverage(metric) || table.selectedElement() != null;
     }
 
     @Override

@@ -4,7 +4,9 @@ import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
+import stau.metro.metrics.classes.ClassMetrics;
 import stau.metro.metrics.methods.MethodMetrics;
+import stau.metro.metrics.packages.PackageMetrics;
 import stau.metro.profile.MetricsProfileRepository;
 
 import java.io.IOException;
@@ -208,6 +210,57 @@ public class SnapshotFileStreamingTest extends BasePlatformTestCase {
 
         assertColumnsOfAFullReading(lines, "a", "b", "c");
         assertColumnsOfAFullReading(comments, "a", "b");
+    }
+
+    // A package includes its subpackages: neither reading adds up its rows, whether they come in order or not, and the
+    // value of a package is still read
+    public void testTheColumnOfARecursiveMetricHasNoTotalNorAverage() throws IOException {
+        final Metric lines = registered(PackageMetrics.LINES_OF_CODE_RECURSIVE.getId());
+        final Metric comments = registered(PackageMetrics.COMMENT_RATIO_RECURSIVE.getId());
+        for (List<String> packages : List.of(List.of("com", "com.acme"), List.of("com.acme", "com"))) {
+            final StringBuilder xml = new StringBuilder("<SNAPSHOT profile=\"p\" timestamp=\"")
+                    .append(new TimeStamp()).append("\">\n");
+            for (Metric metric : List.of(lines, comments)) {
+                xml.append("<METRIC metric_id=\"").append(metric.getId()).append("\">\n");
+                for (String name : packages) {
+                    xml.append("<VALUE measured=\"").append(name).append("\" numerator=\"30\" denominator=\"")
+                            .append(metric.equals(lines) ? 1 : 60).append("\"/>\n");
+                }
+                xml.append("</METRIC>\n");
+            }
+            Files.writeString(file, xml.append("</SNAPSHOT>\n"));
+
+            for (Metric metric : List.of(lines, comments)) {
+                final SnapshotFile.Column column = SnapshotFile.readColumn(file, metric, "com");
+                assertNotNull(column);
+                assertNull(packages + " " + metric.getId(), column.total());
+                assertNull(packages + " " + metric.getId(), column.average());
+                assertEquals(metric.equals(lines) ? 30.0 : 0.5, column.value());
+                assertColumnsOfAFullReading(metric, "com", "com.acme");
+            }
+        }
+    }
+
+    // The values of a run come in the order the code is traversed, and those of its snapshot in the order of the rows
+    public void testTheAveragesOfARunAreThoseOfItsSnapshot() throws IOException {
+        final Metric average = registered(ClassMetrics.AVERAGE_COGNITIVE_COMPLEXITY.getId());
+        final MetricsRun run = new MetricsRun();
+        run.setProfileName("p");
+        run.setTimestamp(new TimeStamp());
+        final MetricsResult classes = run.getResults(MetricLevel.CLASS);
+        classes.postValue(average, "C", 0.3);
+        classes.postValue(average, "B", 0.2);
+        classes.postValue(average, "A", 0.1);
+
+        SnapshotFile.write(run, file.toString());
+
+        final MetricsRun read = SnapshotFile.read(file.toFile()).run();
+        assertNotNull(read);
+        assertEquals(classes.getAverageForMetric(average),
+                read.getResults(MetricLevel.CLASS).getAverageForMetric(average));
+        final SnapshotFile.Column column = SnapshotFile.readColumn(file, average, null);
+        assertNotNull(column);
+        assertEquals(classes.getAverageForMetric(average), column.average());
     }
 
     public void testTheColumnLeavesOutTheMalformedValuesAsAFullReadingDoes() throws IOException {
