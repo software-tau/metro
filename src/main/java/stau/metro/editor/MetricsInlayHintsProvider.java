@@ -11,6 +11,7 @@ import com.intellij.psi.PsiFile;
 import kotlin.Unit;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import stau.metro.ui.LiteralText;
 
 import java.util.EnumSet;
 import java.util.Set;
@@ -39,8 +40,8 @@ public final class MetricsInlayHintsProvider implements InlayHintsProvider {
             }
             final ProfileLimits limits = ProfileLimits.of(ProfileLimits.LAST_USED, file.getProject());
             for (final MetricHints.Hint hint : MetricHints.collect(file, enabled, limits)) {
-                sink.addPresentation(new AboveLineIndentedPosition(hint.offset(), 0, 0), null, hint.tooltip(),
-                        HintFormat.Companion.getDefault(), builder -> {
+                sink.addPresentation(new AboveLineIndentedPosition(hint.offset(), 0, 0), null,
+                        LiteralText.html(hint.tooltip()), HintFormat.Companion.getDefault(), builder -> {
                             builder.text(hint.text(), null);
                             return Unit.INSTANCE;
                         });

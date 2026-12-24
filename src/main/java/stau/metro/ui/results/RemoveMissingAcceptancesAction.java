@@ -17,6 +17,7 @@ import stau.metro.baseline.ProjectBaseline;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.i18n.NumberTexts;
 import stau.metro.run.MetricsRun;
+import stau.metro.ui.LiteralText;
 
 import javax.swing.event.HyperlinkEvent;
 import java.util.ArrayList;
@@ -99,7 +100,8 @@ class RemoveMissingAcceptancesAction extends DumbAwareAction {
                 });
     }
 
-    // How many, the first of them by metric and element, and, without shared settings, that those of the IDE decided
+    // How many, the first of them by metric and element, and, without shared settings, that those of the IDE decided.
+    // The dialog reads HTML, and the elements are those written in the baseline file, which may come from anyone
     private static @NotNull @Nls String question(@NotNull MetricsRun run, @NotNull List<Acceptance> missing) {
         final List<String> lines = new ArrayList<>();
         lines.add(MetroBundle.message("baseline.prune.confirm", NumberTexts.formatCount(missing.size()),
@@ -115,7 +117,7 @@ class RemoveMissingAcceptancesAction extends DumbAwareAction {
         lines.add("");
         lines.add(MetroBundle.message(run.getSettingsSource() == MetricsRun.SettingsSource.SHARED
                 ? "baseline.prune.settings.shared" : "baseline.prune.settings.not-shared"));
-        return String.join("\n", lines);
+        return LiteralText.html(lines);
     }
 
     /// Undo: gives back the acceptances removed, but for those accepted again since then.

@@ -76,6 +76,11 @@ public final class HotSpotTexts {
                 MetroBundle.message("summary.group.methods", NumberTexts.formatCount(methods)));
     }
 
+    /** "This column sorts it by its method sign(): +800%", for a class that sorts by the value of one of its methods */
+    public static @NotNull @Nls String placedByMethod(@NotNull String method, @NotNull String value) {
+        return MetroBundle.message("summary.group.placed.by.method", method, value);
+    }
+
     private static String methodCount(List<HotSpot> methods) {
         return MetroBundle.message("summary.group.methods", NumberTexts.formatCount(methods.size()));
     }

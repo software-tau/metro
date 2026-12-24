@@ -11,8 +11,10 @@ import com.intellij.ui.components.ActionLink;
 import com.intellij.ui.speedSearch.SpeedSearchSupply;
 import stau.metro.core.MetricLevel;
 import stau.metro.core.MetricDefinition;
+import stau.metro.frequency.ChangeFrequency;
 import stau.metro.hotspots.Change;
 import stau.metro.hotspots.Crossing;
+import stau.metro.hotspots.DesignSmell;
 import stau.metro.hotspots.HotSpot;
 import stau.metro.hotspots.HotSpotReport;
 import stau.metro.i18n.StauLocale;
@@ -21,6 +23,7 @@ import stau.metro.profile.Side;
 import stau.metro.profile.ThresholdLevel;
 import stau.metro.settings.StauMetroConfig;
 import stau.metro.testutil.HotSpotFixture;
+import stau.metro.testutil.Tooltips;
 import stau.metro.thresholds.Limit;
 import stau.metro.thresholds.Severity;
 import stau.metro.thresholds.Source;
@@ -30,6 +33,7 @@ import javax.accessibility.AccessibleState;
 import javax.swing.*;
 import javax.swing.border.Border;
 import javax.swing.plaf.FontUIResource;
+import javax.swing.table.TableColumn;
 import static stau.metro.testutil.Languages.english;
 
 import java.awt.Dimension;
@@ -44,8 +48,10 @@ import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseListener;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -186,6 +192,43 @@ public class SummaryPanelTest extends BasePlatformTestCase {
         });
     }
 
+    // Only methods have smells: with the classes chosen none is shown, but the table is still that of the same report
+    public void testALevelKeepsTheColumnsTheirWidthsAndTheSort() {
+        english(() -> {
+            final SummaryPanel panel = laidOutPanel();
+            panel.show(new HotSpotReport(HotSpotFixture.nested().stream().map(hotSpot ->
+                    hotSpot.element().equals("p.Util.parse()") ? HotSpotFixture.smelling(hotSpot,
+                            DesignSmell.FEATURE_ENVY, 6, 0, 1) : hotSpot).toList(), 850, true, false, 0),
+                    HotSpotFixture.TYPES);
+            final HotSpotTable table = panel.hotSpotTable();
+            table.getColumnModel().getColumn(table.convertColumnIndexToView(HotSpotTableModel.ELEMENT_COLUMN))
+                    .setPreferredWidth(123);
+            table.moveColumn(table.convertColumnIndexToView(HotSpotTableModel.SMELLS_COLUMN), 0);
+            table.getRowSorter().toggleSortOrder(HotSpotTableModel.SMELLS_COLUMN);
+            final List<TableColumn> columns = Collections.list(table.getColumnModel().getColumns());
+            final var sort = table.getRowSorter().getSortKeys();
+
+            for (MetricLevel level : new MetricLevel[]{MetricLevel.CLASS, MetricLevel.METHOD, null}) {
+                panel.levelLink(level).doClick();
+                assertEquals(columns, Collections.list(table.getColumnModel().getColumns()));
+                assertEquals(sort, table.getRowSorter().getSortKeys());
+                assertEquals(123, table.getColumnModel().getColumn(table.convertColumnIndexToView(
+                        HotSpotTableModel.ELEMENT_COLUMN)).getPreferredWidth());
+            }
+
+            panel.levelLink(MetricLevel.CLASS).doClick();
+            panel.showFrequency(new ChangeFrequency(LocalDate.of(2025, 12, 22),
+                    Map.of(MetricLevel.CLASS, Map.of("p.Big", 10)), List.of()));   // counted with a level chosen
+            assertEquals(0, table.convertColumnIndexToView(HotSpotTableModel.SMELLS_COLUMN));
+
+            // the smells of the report are gone, as when the last hot spot that had one is accepted
+            panel.show(nestedReport(false), HotSpotFixture.TYPES);
+            assertEquals(-1, table.convertColumnIndexToView(HotSpotTableModel.SMELLS_COLUMN));
+            assertTrue(Collections.list(table.getColumnModel().getColumns()).containsAll(columns.subList(1,
+                    columns.size())));
+        });
+    }
+
     public void testTheExpandedClassesSurviveALevelAndARefresh() {
         english(() -> {
             final SummaryPanel panel = laidOutPanel();
@@ -247,7 +290,7 @@ public class SummaryPanelTest extends BasePlatformTestCase {
                     .getTableCellRendererComponent(table, table.getValueAt(0, c), false, false, 0, c);
             assertTrue(label.getText(), label.getText().startsWith("…"));
             assertTrue(label.getText(), label.getText().endsWith("method()"));
-            assertEquals(name, label.getToolTipText());
+            assertEquals(name, Tooltips.shown(label.getToolTipText()));
         });
     }
 
@@ -410,7 +453,7 @@ public class SummaryPanelTest extends BasePlatformTestCase {
             final JLabel cell = (JLabel) table.prepareRenderer(table.getCellRenderer(0, column), 0, column);
             assertEquals("+50%", cell.getText());
             assertEquals(SwingConstants.RIGHT, cell.getHorizontalAlignment());
-            assertEquals("v(G) 30 > error 20", cell.getToolTipText());
+            assertEquals("v(G) 30 > error 20", Tooltips.shown(cell.getToolTipText()));
         });
     }
 

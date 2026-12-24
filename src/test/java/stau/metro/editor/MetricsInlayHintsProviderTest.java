@@ -1,18 +1,39 @@
 package stau.metro.editor;
 
+import com.intellij.codeInsight.hints.declarative.HintFormat;
+import com.intellij.codeInsight.hints.declarative.InlayPayload;
+import com.intellij.codeInsight.hints.declarative.InlayPosition;
+import com.intellij.codeInsight.hints.declarative.InlayTreeSink;
+import com.intellij.codeInsight.hints.declarative.OwnBypassCollector;
+import com.intellij.codeInsight.hints.declarative.PresentationTreeBuilder;
 import com.intellij.codeInsight.hints.declarative.impl.DeclarativeHintsPreviewProvider;
 import com.intellij.lang.Language;
 import com.intellij.lang.java.JavaLanguage;
+import com.intellij.psi.PsiFile;
 import com.intellij.testFramework.LightProjectDescriptor;
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase;
 import com.intellij.testFramework.utils.inlays.declarative.DeclarativeInlayHintsProviderTestCase;
+import kotlin.Unit;
+import kotlin.jvm.functions.Function0;
+import kotlin.jvm.functions.Function1;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.kotlin.idea.KotlinLanguage;
 import stau.metro.core.PrebuiltMetricProfile;
+import stau.metro.metrics.methods.MethodMetrics;
+import stau.metro.profile.MetricInstance;
+import stau.metro.profile.MetricsProfile;
+import stau.metro.profile.MetricsProfileRepository;
+import stau.metro.profile.Side;
+import stau.metro.profile.ThresholdLevel;
+import stau.metro.profile.ThresholdSetting;
 import stau.metro.testutil.Languages;
 import stau.metro.testutil.Profiles;
+import stau.metro.testutil.Tooltips;
 
+import java.io.IOException;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /// The hints in the editor, through the platform: the provider puts each hint above its declaration, in Java and in
@@ -83,6 +104,50 @@ public class MetricsInlayHintsProviderTest extends DeclarativeInlayHintsProvider
         final Map<String, Boolean> options = defaults();
         options.replaceAll((id, enabled) -> false);
         doTest("A.java", "class A {\n    int simple() { return 1; }\n}\n", options);
+    }
+
+    // The platform reads the tooltip of a hint as HTML: neither the < of a limit below nor the name of the profile are
+    public void testTheTooltipShowsTheLimitsAndTheProfileAsTheyAre() throws IOException {
+        final MetricsProfileRepository repository = MetricsProfileRepository.getInstance();
+        final MetricsProfile profile = repository.createEmptyProfile("R &amp; D");
+        try {
+            final MetricInstance complexity = profile.getMetricInstance(MethodMetrics.CYCLOMATIC_COMPLEXITY.getId());
+            complexity.setEnabled(true);
+            complexity.setThreshold(Side.BELOW, ThresholdLevel.WARNING, new ThresholdSetting.Custom(5));
+            final PsiFile file = myFixture.configureByText("A.java", "class A {\n    int simple() { return 1; }\n}\n");
+            Languages.english(() -> Profiles.withSelected(profile, () -> assertEquals(
+                    List.of("Stau Metro, thresholds of the profile 'R &amp; D': Cyclomatic Complexity 1, beyond the"
+                            + " warning threshold < 5"),
+                    tooltips(file).stream().map(Tooltips::shown).toList())));
+        } finally {
+            repository.deleteProfile(profile);
+        }
+    }
+
+    // The tooltips that the provider gives the platform for the hints of the cyclomatic complexity
+    private List<String> tooltips(PsiFile file) {
+        final OwnBypassCollector collector = (OwnBypassCollector) new MetricsInlayHintsProvider()
+                .createCollector(file, myFixture.getEditor());
+        final List<String> tooltips = new ArrayList<>();
+        EditorTestSupport.inBackground(() -> {
+            collector.collectHintsForFile(file, new InlayTreeSink() {
+                @Override
+                public void addPresentation(@NotNull InlayPosition position, List<InlayPayload> payloads,
+                                            String tooltip, @NotNull HintFormat format,
+                                            @NotNull Function1<? super PresentationTreeBuilder, Unit> builder) {
+                    tooltips.add(tooltip);
+                }
+
+                @Override
+                public void whenOptionEnabled(@NotNull String id, @NotNull Function0<Unit> block) {
+                    if (id.equals(HintOption.CYCLOMATIC_COMPLEXITY.id())) {
+                        block.invoke();
+                    }
+                }
+            });
+            return null;
+        });
+        return tooltips;
     }
 
     public void testJavaPreviewShowsHints() {

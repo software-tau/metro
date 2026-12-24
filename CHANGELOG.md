@@ -27,6 +27,9 @@
   `.idea/stau-metro-baseline.xml` until they get worse than accepted, as the Summary does, and the hints of **Only values
   beyond a threshold** leave them out. The new option **Report accepted values** of the inspection reports them, marked
   as accepted. The open files follow the acceptances as they change.
+- In the Summary, sorting by **Excess** places a class by the largest value among its own and those of its methods, as
+  sorting by **Priority** does, so that a method far beyond a threshold is not buried in a folded class. The tooltip of
+  the cell names the method and its value.
 - The messages of the SARIF and SonarQube issues and the Markdown summary of the CI command have values with two
   decimals at most, or as many as tell a value from its threshold.
 

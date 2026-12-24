@@ -18,12 +18,14 @@ import stau.metro.thresholds.ThresholdResolver;
 import stau.metro.i18n.MetricValueFormat;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.i18n.NumberTexts;
+import stau.metro.ui.LiteralText;
 
 import javax.accessibility.AccessibleContext;
 import javax.swing.*;
 import javax.swing.border.Border;
 import javax.swing.table.TableColumnModel;
 import java.awt.*;
+import java.util.List;
 import java.util.Objects;
 
 import static com.intellij.ui.speedSearch.SpeedSearchUtil.appendFragmentsForSpeedSearch;
@@ -57,7 +59,7 @@ class MetricCellRenderer extends ColoredTableCellRenderer {
         assessment = null;
         describedTable = null;
         cellName = null;
-        setToolTipText(null);
+        LiteralText.setToolTip(this, List.of());
         customize(table, value, selected, row, column);
         if (metricInstance != null) {
             describe(table, value, row, column);
@@ -197,7 +199,7 @@ class MetricCellRenderer extends ColoredTableCellRenderer {
         final String shown = LeftEllipsis.fit(whole, textWidth(cellWidth(table, column), icon), metrics::stringWidth);
         appendFragmentsForSpeedSearch(table, shown, attributes, selected, this);
         if (!shown.equals(whole)) {
-            setToolTipText(whole);
+            LiteralText.setToolTip(this, whole);
         }
         cellName = whole;
     }

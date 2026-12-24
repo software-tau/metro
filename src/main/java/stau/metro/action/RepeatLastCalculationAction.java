@@ -8,6 +8,8 @@ import com.intellij.openapi.actionSystem.Presentation;
 import com.intellij.openapi.fileEditor.FileDocumentManager;
 import com.intellij.openapi.project.DumbService;
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.util.text.StringUtil;
+import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.profile.MetricsProfile;
@@ -53,10 +55,15 @@ public class RepeatLastCalculationAction extends AnAction {
         }
         final MetricsProfile profile = MetricsLauncher.currentVersionOf(last.profile());
         if (profile == null) {
-            MetricsLauncher.tell(project, MetroBundle.message("repeat.profile.deleted", last.profile().getName()));
+            MetricsLauncher.tell(project, deleted(last.profile()));
             return;
         }
         FileDocumentManager.getInstance().saveAllDocuments();
         MetricsLauncher.launch(project, last.scope(), profile, StauMetroConfig.getInstance().isShowOnlyWarnings());
+    }
+
+    // The balloon that shows it reads HTML
+    static @NotNull @Nls String deleted(@NotNull MetricsProfile profile) {
+        return MetroBundle.message("repeat.profile.deleted", StringUtil.escapeXmlEntities(profile.getName()));
     }
 }

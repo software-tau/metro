@@ -7,6 +7,7 @@ import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.i18n.MetroBundle;
+import stau.metro.ui.LiteralText;
 
 import javax.accessibility.AccessibleContext;
 import javax.swing.*;
@@ -133,12 +134,12 @@ final class ResultsFooter extends JBTable {
     public @Nullable String getToolTipText(@NotNull MouseEvent event) {
         final Point point = event.getPoint();
         final String tooltip = cellTooltip(rowAtPoint(point), columnAtPoint(point));
-        return tooltip != null ? tooltip : super.getToolTipText(event);
+        return tooltip != null ? LiteralText.html(tooltip) : super.getToolTipText(event);
     }
 
     /**
-     * @return the state of the cell in a comparison, as in the table; null for the element column and for a cell
-     * without a change
+     * @return in plain text, the state of the cell in a comparison, as in the table; null for the element column and
+     * for a cell without a change
      */
     @Nullable @Nls String cellTooltip(int row, int column) {
         if (row < 0 || column < 0 || !(table.getModel() instanceof MetricTableModel model)) {

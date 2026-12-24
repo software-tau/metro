@@ -16,6 +16,7 @@ import stau.metro.profile.MetricsProfile;
 import stau.metro.profile.MetricsProfileRepository;
 import stau.metro.run.MetricsResult;
 import stau.metro.run.MetricsRun;
+import stau.metro.testutil.Tooltips;
 
 import javax.swing.*;
 import java.awt.Rectangle;
@@ -147,10 +148,11 @@ public abstract class MetricsDisplayTestCase extends BasePlatformTestCase {
                 .getTableCellRendererComponent(table, table.getValueAt(row, column), false, false, row, column);
     }
 
+    // As the user reads it
     static @Nullable String tooltip(JTable table, int row, int column) {
         final Rectangle cell = table.getCellRect(row, column, true);
-        return table.getToolTipText(new MouseEvent(table, MouseEvent.MOUSE_MOVED, System.currentTimeMillis(), 0,
-                cell.x + cell.width / 2, cell.y + cell.height / 2, 0, false));
+        return Tooltips.shown(table.getToolTipText(new MouseEvent(table, MouseEvent.MOUSE_MOVED,
+                System.currentTimeMillis(), 0, cell.x + cell.width / 2, cell.y + cell.height / 2, 0, false)));
     }
 
     // The text of a rendered cell, whether it is bold and its background

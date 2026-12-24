@@ -119,12 +119,12 @@ class DiffSnapshotAction extends DumbAwareAction {
         }
     }
 
-    // The dialog reads plain text
+    // The dialog reads HTML: the path is of any file and the format comes from the snapshot file, so they are escaped
     static @Nls String failureMessage(@NotNull SnapshotReading reading, @NotNull String path) {
         return reading.failure() == SnapshotReading.Failure.UNSUPPORTED_FORMAT
-                ? MetroBundle.message("snapshot.read.unsupported-format", path,
-                Objects.toString(reading.format(), "?"), SnapshotFile.FORMAT)
-                : MetroBundle.message("snapshot.read.failed", path);
+                ? MetroBundle.message("snapshot.read.unsupported-format", escaped(path), escaped(reading.format()),
+                SnapshotFile.FORMAT)
+                : MetroBundle.message("snapshot.read.failed", escaped(path));
     }
 
     /// What was left out of the snapshot, one line per kind; none if nothing was. The balloon reads HTML, and the

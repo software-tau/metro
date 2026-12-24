@@ -1,6 +1,5 @@
 package stau.metro.ui.charts;
 
-import com.intellij.openapi.util.text.StringUtil;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.core.Metric;
@@ -10,13 +9,13 @@ import stau.metro.i18n.MetroBundle;
 import stau.metro.i18n.NumberTexts;
 import stau.metro.thresholds.Severity;
 import stau.metro.thresholds.ThresholdResolver;
+import stau.metro.ui.LiteralText;
 import stau.metro.ui.results.ChartData;
 import stau.metro.ui.results.ChartElement;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 /// The texts of the map: tooltip, legend, summary and what a screen reader says of it.
 final class MapTexts {
@@ -51,8 +50,7 @@ final class MapTexts {
 
     /// @return the lines of the tooltip as HTML, each one escaped
     static @NotNull @Nls String tooltip(@NotNull ChartData data, @NotNull MapItem item) {
-        return tooltipLines(data, item).stream().map(StringUtil::escapeXmlEntities)
-                .collect(Collectors.joining("<br>", "<html>", "</html>"));
+        return LiteralText.html(tooltipLines(data, item));
     }
 
     /// @return the zones, or the five tones with a text on the first and the last; "No value" last when it is used

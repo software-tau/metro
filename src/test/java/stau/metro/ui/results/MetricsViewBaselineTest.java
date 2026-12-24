@@ -22,6 +22,7 @@ import stau.metro.i18n.NumberTexts;
 import stau.metro.profile.MetricInstance;
 import stau.metro.run.MetricsRun;
 import stau.metro.run.TimeStamp;
+import stau.metro.testutil.Tooltips;
 
 import javax.swing.*;
 import java.awt.Point;
@@ -375,7 +376,8 @@ public class MetricsViewBaselineTest extends MetricsViewTestCase {
             assertEquals(2, asked.size());
             assertTrue(asked.get(0), asked.get(0).contains("Remove 2 acceptances"));
             // which, by metric and element, and which settings decided what the run measured
-            assertTrue(asked.get(0), asked.get(0).contains("\nmethod.cc Gone.m()\nmethod.cc Renamed.m()\n"));
+            final String question = Tooltips.shown(asked.get(0));
+            assertTrue(question, question.contains("\nmethod.cc Gone.m()\nmethod.cc Renamed.m()\n"));
             assertTrue(asked.get(0), asked.get(0).contains("The project does not share its measurement settings"));
 
             // nothing left to remove: nothing asked
@@ -438,12 +440,36 @@ public class MetricsViewBaselineTest extends MetricsViewTestCase {
             perform(new RemoveMissingAcceptancesAction(view, getProject()));
 
             assertEquals(1, asked.size());
-            final String question = asked.get(0);
+            final String question = Tooltips.shown(asked.get(0));
             assertTrue(question, question.contains("Remove 12 acceptances"));
             assertTrue(question, question.contains("method.cc Gone.m09()\n\u2026 and 2 more"));
             assertFalse(question, question.contains("Gone.m10()"));
             assertTrue(question, question.contains("The measurement settings that the project shares"));
             assertFalse(question, question.contains("does not share"));
+        });
+    }
+
+    // The dialog reads HTML, and the elements are those written in the baseline file, which anyone may have edited
+    public void testTheQuestionShowsTheElementsAsTheyAre() {
+        english(() -> {
+            final String constructor = "p.Config.<init>(java.util.List<String>)";
+            final String image = "p.Gone.m() <img src='x.png'>";
+            ProjectBaseline.getInstance(getProject()).accept(List.of(new Acceptance(cyclomatic, constructor, 30, null),
+                    new Acceptance(cyclomatic, image, 30, null)));
+            final MetricsView view = show(wholeRun(Map.of("A.bad()", 25.0), new AnalysisScope(getProject())), false);
+            final List<String> asked = new ArrayList<>();
+            TestDialogManager.setTestDialog(message -> {
+                asked.add(message);
+                return Messages.CANCEL;
+            }, getTestRootDisposable());
+
+            perform(new RemoveMissingAcceptancesAction(view, getProject()));
+
+            assertEquals(1, asked.size());
+            assertFalse(asked.get(0), asked.get(0).contains("<img"));
+            final String question = Tooltips.shown(asked.get(0));
+            assertTrue(question, question.contains("\nmethod.cc " + constructor + "\n"));
+            assertTrue(question, question.contains("\nmethod.cc " + image + "\n"));
         });
     }
 

@@ -14,6 +14,7 @@ import stau.metro.run.MetricsRun;
 import stau.metro.thresholds.Limit;
 import stau.metro.thresholds.Severity;
 import stau.metro.thresholds.ThresholdResolver;
+import stau.metro.ui.LiteralText;
 
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingConstants;
@@ -279,12 +280,12 @@ final class ResultsTable extends NavigatableTable {
     public @Nullable String getToolTipText(@NotNull MouseEvent event) {
         final Point point = event.getPoint();
         final String tooltip = cellTooltip(rowAtPoint(point), columnAtPoint(point));
-        return tooltip != null ? tooltip : super.getToolTipText(event);
+        return tooltip != null ? LiteralText.html(tooltip) : super.getToolTipText(event);
     }
 
     /**
-     * @return the state of the cell in a comparison, then the assessment of the current value; null for the element
-     * column, an empty cell and a metric without thresholds
+     * @return in plain text, the state of the cell in a comparison, then the assessment of the current value; null for
+     * the element column, an empty cell and a metric without thresholds
      */
     @Nullable @Nls String cellTooltip(int row, int column) {
         if (row < 0 || column < 0 || !(getModel() instanceof MetricTableModel model)) {

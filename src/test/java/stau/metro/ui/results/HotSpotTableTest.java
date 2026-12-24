@@ -6,13 +6,27 @@ import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.TestActionEvent;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 import stau.metro.core.MetricLevel;
+import stau.metro.baseline.Acceptance;
 import stau.metro.frequency.ChangeFrequency;
+import stau.metro.hotspots.Change;
+import stau.metro.hotspots.Crossing;
+import stau.metro.hotspots.DesignSmell;
+import stau.metro.hotspots.HotSpot;
 import stau.metro.hotspots.HotSpotGroup;
 import stau.metro.hotspots.HotSpotGroups;
+import stau.metro.metrics.methods.MethodMetrics;
+import stau.metro.profile.Side;
+import stau.metro.profile.ThresholdLevel;
 import stau.metro.settings.StauMetroConfig;
 import stau.metro.testutil.HotSpotFixture;
+import stau.metro.testutil.Tooltips;
+import stau.metro.thresholds.Limit;
+import stau.metro.thresholds.Severity;
+import stau.metro.thresholds.Source;
 
 import javax.swing.*;
+import javax.swing.table.JTableHeader;
+import javax.swing.table.TableColumn;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
@@ -23,6 +37,7 @@ import java.awt.event.MouseListener;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -247,7 +262,6 @@ public class HotSpotTableTest extends BasePlatformTestCase {
 
         final JLabel excess = cell(table, 0, table.convertColumnIndexToView(HotSpotTableModel.EXCESS_COLUMN));
         assertEquals("", excess.getText());
-        assertNull(excess.getToolTipText());
         assertEquals("", cell(table, 0, table.convertColumnIndexToView(HotSpotTableModel.COUNT_COLUMN)).getText());
     }
 
@@ -256,7 +270,7 @@ public class HotSpotTableTest extends BasePlatformTestCase {
         pressArrow(table, 0);
         final JLabel method = element(table, 1);
         assertEquals("parse()", method.getText());
-        assertEquals("p.Util.parse()", method.getToolTipText());
+        assertEquals("p.Util.parse()", Tooltips.shown(method.getToolTipText()));
         assertEquals("p.Util.parse()", method.getAccessibleContext().getAccessibleName());
         assertEquals("p.Util.parse()", table.getValueAt(1, HotSpotTableModel.ELEMENT_COLUMN));
 
@@ -366,7 +380,7 @@ public class HotSpotTableTest extends BasePlatformTestCase {
             final int format = before.indexOf("p.Util.format()");
             table.setRowSelectionInterval(format, format);
 
-            table.showFrequency(groups(), true, commits(10));
+            table.showFrequency(groups(), true, false, commits(10));
 
             assertEquals(List.of("Excess", "Commits", "Priority", "Beyond thresholds", "Explanation", "Change"),
                     columnNames(table).subList(3, 9));
@@ -379,13 +393,13 @@ public class HotSpotTableTest extends BasePlatformTestCase {
 
     public void testNewCommitsKeepTheWidthsAndTheOrderOfTheColumnsAndSortAgain() {
         final HotSpotTable table = nested(false);
-        table.showFrequency(groups(), false, commits(10));
+        table.showFrequency(groups(), false, false, commits(10));
         table.getRowSorter().toggleSortOrder(HotSpotTableModel.PRIORITY_COLUMN);
         assertEquals(List.of("p.Big", "p.Util", "p.KKt.top()"), rows(table));
         table.moveColumn(table.convertColumnIndexToView(HotSpotTableModel.PRIORITY_COLUMN), 0);
         final var moved = table.getColumnModel().getColumn(0);
 
-        table.showFrequency(groups(), false, commits(1));
+        table.showFrequency(groups(), false, false, commits(1));
 
         assertSame(moved, table.getColumnModel().getColumn(0));
         assertEquals(List.of("p.Util", "p.Big", "p.KKt.top()"), rows(table));   // +200% by 2 before +100% by 1
@@ -393,10 +407,10 @@ public class HotSpotTableTest extends BasePlatformTestCase {
 
     public void testASortByTheCommitsIsDroppedWithTheirColumns() {
         final HotSpotTable table = nested(false);
-        table.showFrequency(groups(), false, commits(10));
+        table.showFrequency(groups(), false, false, commits(10));
         table.getRowSorter().toggleSortOrder(HotSpotTableModel.COMMITS_COLUMN);
 
-        table.showFrequency(groups(), false, ChangeFrequency.NONE);
+        table.showFrequency(groups(), false, false, ChangeFrequency.NONE);
 
         assertEquals(6, table.getColumnCount());
         assertEquals(List.of(), table.getRowSorter().getSortKeys());
@@ -406,22 +420,92 @@ public class HotSpotTableTest extends BasePlatformTestCase {
     public void testTheTooltipsSayWhatTheCommitsAndThePriorityAre() {
         english(() -> {
             final HotSpotTable table = nested(false);
-            table.showFrequency(groups(), false, commits(10));
+            table.showFrequency(groups(), false, false, commits(10));
             final int commits = table.convertColumnIndexToView(HotSpotTableModel.COMMITS_COLUMN);
             final int priority = table.convertColumnIndexToView(HotSpotTableModel.PRIORITY_COLUMN);
 
             assertEquals("10", cell(table, 1, commits).getText());
             assertEquals("Commits: those since December 22, 2025 that changed the file of the element, in any part"
-                    + " of it.", cell(table, 1, commits).getToolTipText());
+                    + " of it.", Tooltips.shown(cell(table, 1, commits).getToolTipText()));
             assertEquals("10", cell(table, 1, priority).getText());
-            assertEquals("Excess × commits: +100% × 10", cell(table, 1, priority).getToolTipText());
+            assertEquals("Excess × commits: +100% × 10", Tooltips.shown(cell(table, 1, priority).getToolTipText()));
             // a class listed only for its methods, and an element that was not counted
             for (int row : new int[]{0, 2}) {
-                for (int column : new int[]{commits, priority}) {
-                    assertEquals("", cell(table, row, column).getText());
-                    assertNull(cell(table, row, column).getToolTipText());
-                }
+                assertEquals("", cell(table, row, commits).getText());
+                assertNull(cell(table, row, commits).getToolTipText());
+                assertEquals("", cell(table, row, priority).getText());
             }
+            assertNull(cell(table, 2, priority).getToolTipText());
+        });
+    }
+
+    // p.Util has no value of its own; p.Big is barely beyond a threshold, and its method sign() far beyond another
+    private static List<HotSpotGroup> placedByMethods() {
+        return HotSpotGroups.group(List.of(HotSpotFixture.method("p.Big.sign()", 60, Change.NONE),
+                HotSpotFixture.method("p.Util.parse()", 30, Change.NONE),
+                HotSpotFixture.type(MetricLevel.CLASS, "p.Big", 11)), HotSpotFixture.TYPES);
+    }
+
+    // The number of the row does not explain its place: the tooltip says which method gives it, and its value
+    public void testTheTooltipNamesTheMethodThatPlacesItsClass() {
+        english(() -> {
+            final HotSpotTable table = table();
+            table.show(placedByMethods(), false, false, commits(10));
+            final int excess = table.convertColumnIndexToView(HotSpotTableModel.EXCESS_COLUMN);
+            final int priority = table.convertColumnIndexToView(HotSpotTableModel.PRIORITY_COLUMN);
+            assertEquals(List.of("p.Big", "p.Util"), rows(table));
+
+            assertEquals("+10%", cell(table, 0, excess).getText());
+            assertTooltip("v(G) 11 > warning 10\nThis column sorts it by its method sign(): +200%",
+                    cell(table, 0, excess));
+            assertEquals("1", cell(table, 0, priority).getText());
+            assertTooltip("Excess × commits: +10% × 10\nThis column sorts it by its method sign(): 20",
+                    cell(table, 0, priority));
+            assertEquals("", cell(table, 1, excess).getText());
+            assertTooltip("This column sorts it by its method parse(): +50%", cell(table, 1, excess));
+            assertTooltip("This column sorts it by its method parse(): 1", cell(table, 1, priority));
+
+            pressArrow(table, 0);
+            assertTooltip("v(G) 60 > error 20", cell(table, 1, excess));   // sign() itself
+        });
+        spanish(() -> {
+            final HotSpotTable table = table();
+            table.show(placedByMethods(), false, false, commits(10));
+            assertTooltip("Esta columna la ordena por su método parse(): +50%",
+                    cell(table, 1, table.convertColumnIndexToView(HotSpotTableModel.EXCESS_COLUMN)));
+        });
+    }
+
+    // What the tooltip shows, and the same for a screen reader, in one line
+    private static void assertTooltip(String expected, JLabel cell) {
+        assertEquals(expected, Tooltips.shown(cell.getToolTipText()));
+        assertEquals(expected.replace("\n", "; "), cell.getAccessibleContext().getAccessibleDescription());
+    }
+
+    // The platform reads the tooltips as HTML: a limit below has a <, a constructor of Kotlin is <init>, and the reason
+    // of an accepted value comes from a file of the project, which anyone may have written
+    public void testTheTooltipsShowNamesLimitsAndReasonsAsTheyAre() {
+        english(() -> {
+            final String constructor = "demo.Config.<init>(java.util.List<String>)";
+            final String reason = "legacy <T> & co <img src='x.png'>";
+            final Crossing below = new Crossing(MethodMetrics.LOCALITY_OF_ATTRIBUTE_ACCESSES, 0.1,
+                    new Limit(Side.BELOW, ThresholdLevel.WARNING, 0.33, Source.REFERENCE), Severity.WARNING, 0.7);
+            final HotSpot hotSpot = new HotSpot(MetricLevel.METHOD, constructor, List.of(below), Change.NONE,
+                    Map.of(below.metric(), new Acceptance(below.metric().getId(), constructor, 0.1, reason)));
+            final HotSpotTable table = table();
+            table.show(HotSpotGroups.group(List.of(HotSpotFixture.smelling(hotSpot, DesignSmell.FEATURE_ENVY, 8, 0.1,
+                    2)), Map.of()), false);
+            table.getColumnModel().getColumn(elementColumn(table)).setWidth(80);   // the name is cut
+
+            assertTooltip(constructor, element(table, 0));
+            assertTooltip("LAA 10.00% < warning 33.00%",
+                    cell(table, 0, table.convertColumnIndexToView(HotSpotTableModel.EXCESS_COLUMN)));
+            final JLabel explanation = cell(table, 0, table.convertColumnIndexToView(
+                    HotSpotTableModel.EXPLANATION_COLUMN));
+            assertTooltip("LAA 10.00% < warning 33.00% (accepted: " + reason + ")", explanation);
+            assertFalse(explanation.getToolTipText(), explanation.getToolTipText().contains("<img"));
+            assertTooltip("Feature Envy: ATFD 8 > 5, LAA 10.00% < 33.00%, FDP 2 ≤ 5",
+                    cell(table, 0, table.convertColumnIndexToView(HotSpotTableModel.SMELLS_COLUMN)));
         });
     }
 
@@ -437,12 +521,12 @@ public class HotSpotTableTest extends BasePlatformTestCase {
             assertEquals(5, table.getRowCount());   // p.Util is still expanded
             final int smells = table.convertColumnIndexToView(HotSpotTableModel.SMELLS_COLUMN);
             assertEquals("Feature Envy, Brain Method", cell(table, 1, smells).getText());
-            assertEquals("<html>Feature Envy: ATFD 6 &gt; 5, LAA 0.00% &lt; 33.00%, FDP 1 ≤ 5<br>Brain Method: LOC"
-                    + " 90 &gt; 65, v(G) 60 ≥ 4, NBD 4 ≥ 3, NOAV 11 &gt; 7</html>", cell(table, 1, smells).getToolTipText());
+            assertTooltip("Feature Envy: ATFD 6 > 5, LAA 0.00% < 33.00%, FDP 1 ≤ 5\nBrain Method: LOC"
+                    + " 90 > 65, v(G) 60 ≥ 4, NBD 4 ≥ 3, NOAV 11 > 7", cell(table, 1, smells));
             assertEquals("", cell(table, 2, smells).getText());
             assertNull(cell(table, 2, smells).getToolTipText());
-            assertEquals("<html>God Class: ATFD 12 &gt; 5, WMC 61 ≥ 47, TCC 18.00% &lt; 33.00%<br>In its methods:"
-                    + " Feature Envy 1</html>", cell(table, 3, smells).getToolTipText());
+            assertTooltip("God Class: ATFD 12 > 5, WMC 61 ≥ 47, TCC 18.00% < 33.00%\nIn its methods:"
+                    + " Feature Envy 1", cell(table, 3, smells));
             assertTrue(table.allAsMarkdown(), table.allAsMarkdown().contains("| God Class · in methods: 1 |"));
 
             // the first click puts the most smells first, and the sort goes with the column
@@ -458,10 +542,150 @@ public class HotSpotTableTest extends BasePlatformTestCase {
     public void testTheCommitsGoAfterTheSmells() {
         english(() -> {
             final HotSpotTable table = nested(false);
-            table.showFrequency(HotSpotGroups.group(HotSpotFixture.smelly(), HotSpotFixture.TYPES), true, commits(10));
+            table.showFrequency(HotSpotGroups.group(HotSpotFixture.smelly(), HotSpotFixture.TYPES), true, true,
+                    commits(10));
             assertEquals(List.of("Element", "Category", "Smells", "Excess", "Commits", "Priority", "Beyond thresholds",
                     "Explanation", "Change"), columnNames(table).subList(1, 10));
         });
+    }
+
+    private static List<HotSpotGroup> smelly() {
+        return HotSpotGroups.group(HotSpotFixture.smelly(), HotSpotFixture.TYPES);
+    }
+
+    // As the user leaves the table: Element narrower, Excess first and the rows sorted by Element
+    private static List<TableColumn> arrange(HotSpotTable table) {
+        table.getColumnModel().getColumn(elementColumn(table)).setPreferredWidth(123);
+        table.moveColumn(table.convertColumnIndexToView(HotSpotTableModel.EXCESS_COLUMN), 0);
+        table.getRowSorter().toggleSortOrder(HotSpotTableModel.ELEMENT_COLUMN);
+        return Collections.list(table.getColumnModel().getColumns());
+    }
+
+    private static List<String> shownNames(List<TableColumn> columns) {
+        return columns.stream().map(column -> String.valueOf(column.getHeaderValue())).toList();
+    }
+
+    // The columns that stay are the same ones, in the same order, with the width and the sort the user gave them
+    private static void assertArranged(HotSpotTable table, List<TableColumn> before, String... names) {
+        final List<TableColumn> now = Collections.list(table.getColumnModel().getColumns());
+        assertEquals(List.of(names), shownNames(now));
+        assertEquals(before.stream().filter(now::contains).toList(), now.stream().filter(before::contains).toList());
+        assertEquals(123, table.getColumnModel().getColumn(elementColumn(table)).getPreferredWidth());
+        assertEquals(List.of(new RowSorter.SortKey(HotSpotTableModel.ELEMENT_COLUMN, SortOrder.ASCENDING)),
+                table.getRowSorter().getSortKeys());
+        assertEquals(List.of("p.Big", "p.KKt.top()", "p.Util"), rows(table));
+    }
+
+    // Each new column goes after the one it follows by default, wherever the user put that one
+    public void testColumnsThatComeAndGoLeaveTheOthersAsTheyWere() {
+        english(() -> {
+            final HotSpotTable table = nested(false);
+            final List<TableColumn> before = arrange(table);
+            assertArranged(table, before, "Excess", "", "Element", "Category", "Beyond thresholds", "Explanation");
+
+            table.showFrequency(groups(), false, false, commits(10));
+            assertArranged(table, before, "Excess", "Commits", "Priority", "", "Element", "Category",
+                    "Beyond thresholds", "Explanation");
+            assertTrue(Collections.list(table.getColumnModel().getColumns()).containsAll(before));
+
+            table.show(groups(), true, false, commits(10));
+            assertArranged(table, before, "Excess", "Commits", "Priority", "", "Element", "Category",
+                    "Beyond thresholds", "Explanation", "Change");
+            table.show(smelly(), true, true, commits(10));
+            assertArranged(table, before, "Excess", "Commits", "Priority", "", "Element", "Category", "Smells",
+                    "Beyond thresholds", "Explanation", "Change");
+
+            final List<TableColumn> all = Collections.list(table.getColumnModel().getColumns());
+            table.show(groups(), false, false, ChangeFrequency.NONE);
+            assertArranged(table, all, "Excess", "", "Element", "Category", "Beyond thresholds", "Explanation");
+            assertEquals(before, Collections.list(table.getColumnModel().getColumns()));
+        });
+    }
+
+    public void testAColumnThatComesHasItsRendererAndItsWidth() {
+        final HotSpotTable fresh = table();
+        fresh.show(smelly(), true, true, commits(10));
+        final HotSpotTable table = nested(false);
+        table.show(smelly(), true, true, commits(10));
+        for (int number : new int[]{HotSpotTableModel.SMELLS_COLUMN, HotSpotTableModel.COMMITS_COLUMN,
+                HotSpotTableModel.PRIORITY_COLUMN, HotSpotTableModel.CHANGE_COLUMN}) {
+            final TableColumn expected = fresh.getColumnModel().getColumn(fresh.convertColumnIndexToView(number));
+            final TableColumn column = table.getColumnModel().getColumn(table.convertColumnIndexToView(number));
+            assertEquals(expected.getPreferredWidth(), column.getPreferredWidth());
+            assertEquals(expected.getCellRenderer() == null, column.getCellRenderer() == null);
+        }
+    }
+
+    // The columns that stay are not made again, so their headers need the language of the plugin
+    public void testTheHeadersFollowTheLanguageWhenColumnsCome() {
+        final HotSpotTable table = english(() -> nested(false));
+        spanish(() -> table.showFrequency(groups(), false, false, commits(10)));
+        assertEquals("Elemento", table.getColumnModel().getColumn(elementColumn(table)).getHeaderValue());
+        assertEquals("Prioridad", table.getColumnModel().getColumn(
+                table.convertColumnIndexToView(HotSpotTableModel.PRIORITY_COLUMN)).getHeaderValue());
+    }
+
+    private static void header(HotSpotTable table, int id, int x) {
+        final JTableHeader header = table.getTableHeader();
+        header.dispatchEvent(new MouseEvent(header, id, System.currentTimeMillis(), InputEvent.BUTTON1_DOWN_MASK, x,
+                header.getHeight() / 2, 1, false, MouseEvent.BUTTON1));
+    }
+
+    // Presses the header of the column in its middle and drags it 10 pixels to the right
+    private static int drag(HotSpotTable table, int number) {
+        table.setSize(1400, 400);
+        table.doLayout();
+        final JTableHeader header = table.getTableHeader();
+        header.setSize(1400, 30);
+        final int x = (int) header.getHeaderRect(table.convertColumnIndexToView(number)).getCenterX();
+        header(table, MouseEvent.MOUSE_PRESSED, x);
+        header(table, MouseEvent.MOUSE_DRAGGED, x + 10);
+        assertEquals(number, header.getDraggedColumn().getModelIndex());
+        return x + 10;
+    }
+
+    // The commits are counted in the background, and their columns come while the user moves another
+    public void testAColumnCanBeDraggedWhileOthersCome() {
+        final HotSpotTable table = nested(false);
+        final int x = drag(table, HotSpotTableModel.ELEMENT_COLUMN);
+        final int place = elementColumn(table);
+
+        table.showFrequency(groups(), false, false, commits(10));
+        table.doLayout();
+        for (int step = 1; step <= 40; step++) {
+            header(table, MouseEvent.MOUSE_DRAGGED, x + step * 10);
+        }
+        header(table, MouseEvent.MOUSE_RELEASED, x + 400);
+
+        assertTrue(columnNames(table).toString(), elementColumn(table) > place);
+        assertNull(table.getTableHeader().getDraggedColumn());
+        assertEquals(8, table.getColumnCount());
+    }
+
+    public void testTheDragOfAColumnThatGoesEnds() {
+        final HotSpotTable table = nested(false);
+        table.showFrequency(groups(), false, false, commits(10));
+        final int x = drag(table, HotSpotTableModel.PRIORITY_COLUMN);
+
+        table.showFrequency(groups(), false, false, ChangeFrequency.NONE);
+        assertNull(table.getTableHeader().getDraggedColumn());
+        final List<String> names = columnNames(table);
+        header(table, MouseEvent.MOUSE_DRAGGED, x + 100);
+        header(table, MouseEvent.MOUSE_DRAGGED, x - 300);
+        header(table, MouseEvent.MOUSE_RELEASED, x - 300);
+        assertEquals(names, columnNames(table));
+    }
+
+    public void testTheResizeOfAColumnThatGoesEnds() {
+        final HotSpotTable table = nested(false);
+        table.showFrequency(groups(), false, false, commits(10));
+        final JTableHeader header = table.getTableHeader();
+        header.setResizingColumn(table.getColumnModel().getColumn(
+                table.convertColumnIndexToView(HotSpotTableModel.PRIORITY_COLUMN)));
+
+        table.showFrequency(groups(), false, false, ChangeFrequency.NONE);
+
+        assertNull(header.getResizingColumn());
     }
 
     private static JScrollPane scrolled(HotSpotTable table, int rows) {

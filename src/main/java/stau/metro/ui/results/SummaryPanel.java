@@ -3,7 +3,6 @@ package stau.metro.ui.results;
 import com.intellij.icons.AllIcons;
 import com.intellij.ide.OccurenceNavigator;
 import com.intellij.openapi.actionSystem.ActionUpdateThread;
-import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.wm.IdeFocusManager;
 import com.intellij.pom.Navigatable;
 import com.intellij.ui.ScrollPaneFactory;
@@ -24,6 +23,7 @@ import stau.metro.hotspots.HotSpotReport;
 import stau.metro.i18n.LevelNames;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.i18n.NumberTexts;
+import stau.metro.ui.LiteralText;
 
 import javax.accessibility.AccessibleContext;
 import javax.accessibility.AccessibleRole;
@@ -48,7 +48,6 @@ import java.util.Set;
 import java.util.function.BiFunction;
 import java.util.function.BiPredicate;
 import java.util.function.Supplier;
-import java.util.stream.Collectors;
 
 /**
  * The Summary tab of the results window: a notice naming the metrics that failed or were partial and saying why the
@@ -85,6 +84,8 @@ final class SummaryPanel {
     // All the hot spots, with the methods under their class: what is shown while no level is chosen
     private List<HotSpotGroup> grouped = List.of();
     private boolean snapshot = false;
+    // Some hot spot has a design smell, whatever the chosen level: a level link does not change the columns
+    private boolean smells = false;
     // The commits of the hot spots, those of the results before until the ones of the results shown are counted
     private ChangeFrequency frequency = ChangeFrequency.NONE;
     private final HotSpotTable hotSpotTable;
@@ -272,8 +273,7 @@ final class SummaryPanel {
      * that come from the data, such as a branch or a metric.
      */
     static @NotNull @Nls String noticeText(@NotNull List<String> lines) {
-        return lines.stream().map(StringUtil::escapeXmlEntities)
-                .collect(Collectors.joining("<br>", "<html>", "</html>"));
+        return LiteralText.html(lines);
     }
 
     /** @param types the classes and interfaces of the run, by key: where the methods nest while no level is chosen */
@@ -293,6 +293,7 @@ final class SummaryPanel {
         hotSpots = report.hotSpots();
         this.grouped = grouped;
         snapshot = report.hasSnapshot();
+        smells = hotSpots.stream().anyMatch(hotSpot -> !hotSpot.smells().isEmpty());
         this.notices = List.copyOf(notices);
         root.removeAll();
         north.removeAll();
@@ -305,7 +306,7 @@ final class SummaryPanel {
             globalLine.setText(HotSpotTexts.globalLine(report));
             updateLevelLinks();
             north.add(top, BorderLayout.CENTER);
-            hotSpotTable.show(shownGroups(), snapshot, frequency);
+            hotSpotTable.show(shownGroups(), snapshot, smells, frequency);
             root.add(scrollPane, BorderLayout.CENTER);
         }
         if (north.getComponentCount() > 0) {
@@ -334,7 +335,7 @@ final class SummaryPanel {
             return;   // no hot spots: the next ones take it
         }
         showNotice();
-        hotSpotTable.showFrequency(shownGroups(), snapshot, frequency);
+        hotSpotTable.showFrequency(shownGroups(), snapshot, smells, frequency);
         root.revalidate();
         root.repaint();
     }
@@ -400,7 +401,7 @@ final class SummaryPanel {
         chosenLevel = level;
         hotSpotTable.forgetHotSpotPosition();
         updateBold();
-        hotSpotTable.show(shownGroups(), snapshot, frequency);
+        hotSpotTable.show(shownGroups(), snapshot, smells, frequency);
         keepSelectionInView();
     }
 

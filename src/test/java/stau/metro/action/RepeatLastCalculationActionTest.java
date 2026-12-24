@@ -29,10 +29,12 @@ import stau.metro.settings.StauMetroConfig;
 import stau.metro.testutil.FakeChangedFilesProvider;
 import stau.metro.testutil.MetricTestCase;
 import stau.metro.testutil.ShownNotices;
+import stau.metro.testutil.Tooltips;
 import stau.metro.ui.results.MetricsView;
 import stau.metro.ui.results.NoResults;
 import stau.metro.ui.results.ResultsToolWindow;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -291,6 +293,31 @@ public class RepeatLastCalculationActionTest extends MetricTestCase {
                     NoResults.reason(run, profile, new ChangedFilesScope(getProject(), "main", null)));
             return null;
         });
+    }
+
+    // The balloons that show these messages read HTML
+    public void testTheMessagesShowTheNamesAsTheyAre() throws IOException {
+        final MetricsProfile named = repository.createEmptyProfile("R &amp; D");
+        try {
+            StauLocale.withOverride(Locale.ENGLISH, () -> {
+                final var scope = new ChangedFilesScope(getProject(), "<b>main</b>", null);
+                final var run = new stau.metro.run.MetricsRun();
+                run.setCalculatedMetrics(List.of(stau.metro.metrics.project.ProjectMetrics.NUM_FILES));
+                run.setSourceFiles(0);
+                assertEquals("No Java or Kotlin file to measure has changed since '<b>main</b>'",
+                        Tooltips.shown(NoResults.reason(run, named, scope)));
+                assertEquals("None of the metrics of profile 'R &amp; D' got values in the analyzed scope",
+                        Tooltips.shown(NoResults.reason(run, named, new AnalysisScope(getProject()))));
+                run.setCalculatedMetrics(List.of());
+                assertEquals("Profile 'R &amp; D' has no enabled metrics",
+                        Tooltips.shown(NoResults.reason(run, named, new AnalysisScope(getProject()))));
+                final String deleted = Tooltips.shown(RepeatLastCalculationAction.deleted(named));
+                assertTrue(deleted, deleted.contains("'R &amp; D'"));
+                return null;
+            });
+        } finally {
+            repository.deleteProfile(named);
+        }
     }
 
     // MTR-119: only a README changed: no tab, and the reason is that nothing to measure changed

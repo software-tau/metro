@@ -26,19 +26,22 @@ import java.util.Set;
 /**
  * The rows of the Summary's hot-spot table. Each column has a fixed number, whatever others there are: the Change
  * column exists only when there is a snapshot, Commits and Priority only when the commits that changed the files of
- * the hot spots were counted, and Smells only when some hot spot has a design smell ({@link #hasColumn}); the table
- * makes only the columns that exist.
+ * the hot spots were counted, and Smells only when some hot spot of the report has a design smell, shown here or not
+ * ({@link #hasColumn}); the table makes only the columns that exist.
  * <p>
  * The rows are the visible ones: a row per group (an element, or a class or interface with its methods beyond a
  * threshold) and, while a group is expanded, the rows of its methods right after it. A group that is no hot spot
  * itself is a context row: no severity, excess, commits, priority, count or change of its own. The Smells of a group
  * also say how many its methods have, as they may be folded.
  * <p>
- * The model sorts its own rows, so a view row is a model row. The groups sort by the value of their row and the methods
- * by the same column inside their group, so that a method never leaves its class; a context row sorts by its worst
- * method (its first one) and by the worst change of its methods. A row without commits counted sorts below one with
- * none. Smells sorts by how many the row has, those of the methods of a group included. Ties, and the rows without sort
- * keys, keep the order given: the groups as they come and the methods as their group lists them.
+ * The model sorts its own rows, so a view row is a model row. The groups sort among them and the methods by the same
+ * column inside their group, so that a method never leaves its class. By Excess and by Priority a group sorts by the
+ * largest value among its own and those of its methods, so that a class barely beyond a threshold does not bury the
+ * worst method, which may be folded; {@link #placingMethodAt} says which one gives it its place. Smells sorts by how
+ * many the row has, those of the methods of a group included. By the other columns a group sorts by the value of its
+ * row, and a context row by that of its worst method (its first one) and by the worst change of its methods. A row
+ * without commits counted sorts below one with none. Ties, and the rows without sort keys, keep the order given: the
+ * groups as they come and the methods as their group lists them.
  */
 final class HotSpotTableModel extends AbstractTableModel {
 
@@ -78,23 +81,22 @@ final class HotSpotTableModel extends AbstractTableModel {
     private List<List<Integer>> methodOrder;
     private List<Row> rows;
 
-    /** Without the commits */
+    /** Without the commits, of groups that are all those of the report */
     HotSpotTableModel(@NotNull List<HotSpotGroup> groups, boolean snapshot, @NotNull Set<String> expanded) {
-        this(groups, snapshot, ChangeFrequency.NONE, expanded);
+        this(groups, snapshot, hasSmells(groups), ChangeFrequency.NONE, expanded);
     }
 
-    /** @param frequency the commits that changed the file of each hot spot; an empty one leaves its columns out */
-    HotSpotTableModel(@NotNull List<HotSpotGroup> groups, boolean snapshot, @NotNull ChangeFrequency frequency,
-                      @NotNull Set<String> expanded) {
+    /**
+     * @param smells    whether some hot spot of the report has a design smell, also when none of these groups does
+     * @param frequency the commits that changed the file of each hot spot; an empty one leaves its columns out
+     */
+    HotSpotTableModel(@NotNull List<HotSpotGroup> groups, boolean snapshot, boolean smells,
+                      @NotNull ChangeFrequency frequency, @NotNull Set<String> expanded) {
         this.snapshot = snapshot;
-        this.smells = hasSmells(groups);
+        this.smells = smells;
         this.frequency = frequency;
         this.expanded = new HashSet<>(expanded);
         load(groups);
-    }
-
-    private static boolean hasSmells(List<HotSpotGroup> groups) {
-        return groups.stream().anyMatch(group -> SmellTexts.count(group) > 0);
     }
 
     private void load(List<HotSpotGroup> groups) {
@@ -105,9 +107,14 @@ final class HotSpotTableModel extends AbstractTableModel {
         order();
     }
 
+    /** Whether some hot spot of the groups has a design smell */
+    static boolean hasSmells(@NotNull List<HotSpotGroup> groups) {
+        return groups.stream().anyMatch(group -> SmellTexts.count(group) > 0);
+    }
+
     /**
-     * Replaces the rows, keeping the columns, the sort and the expanded classes: only with the rows and commits that
-     * have the columns of this model ({@link #hasColumnsOf})
+     * Replaces the rows, keeping the columns, the sort and the expanded classes: only with those of results that have
+     * the columns of this model ({@link #hasColumnsOf})
      */
     void setGroups(@NotNull List<HotSpotGroup> groups, @NotNull ChangeFrequency frequency) {
         this.frequency = frequency;
@@ -119,9 +126,8 @@ final class HotSpotTableModel extends AbstractTableModel {
      * @return whether the columns are those of these results: with a snapshot or without one, with commits or without
      * them, with some design smell or without any
      */
-    boolean hasColumnsOf(@NotNull List<HotSpotGroup> groups, boolean snapshot, @NotNull ChangeFrequency frequency) {
-        return this.snapshot == snapshot && this.frequency.isEmpty() == frequency.isEmpty()
-                && smells == hasSmells(groups);
+    boolean hasColumnsOf(boolean snapshot, boolean smells, @NotNull ChangeFrequency frequency) {
+        return this.snapshot == snapshot && this.smells == smells && this.frequency.isEmpty() == frequency.isEmpty();
     }
 
     /** @return whether the results have the column of that number; the table makes only those that do */
@@ -171,6 +177,18 @@ final class HotSpotTableModel extends AbstractTableModel {
         final HotSpotGroup group = groups.get(at.group());
         return at.isChild() ? SmellTexts.explanations(group.methods().get(at.method()).smells())
                 : SmellTexts.explanations(group);
+    }
+
+    /**
+     * The method that gives a class its place when the rows are sorted by Excess or by Priority, because its value is
+     * larger than the one of the class, or the class has none: the number of the row does not explain the place then.
+     *
+     * @param column {@link #EXCESS_COLUMN} or {@link #PRIORITY_COLUMN}
+     * @return null when the row sorts by its own value
+     */
+    @Nullable HotSpot placingMethodAt(int row, int column) {
+        final HotSpot placing = placing(rows.get(row), column);
+        return placing == hotSpotAt(row) ? null : placing;
     }
 
     boolean isChild(int row) {
@@ -281,7 +299,7 @@ final class HotSpotTableModel extends AbstractTableModel {
                 all.add(group.element());
             }
         }
-        final HotSpotTableModel copy = new HotSpotTableModel(groups, snapshot, frequency, all);
+        final HotSpotTableModel copy = new HotSpotTableModel(groups, snapshot, smells, frequency, all);
         copy.sortKeys = sortKeys;
         copy.order();
         return copy;
@@ -367,19 +385,49 @@ final class HotSpotTableModel extends AbstractTableModel {
     private Comparator<Row> byColumn(int column) {
         return switch (column) {
             case SEVERITY_COLUMN -> Comparator.comparing(row -> ranked(row).severity());
-            case EXCESS_COLUMN -> Comparator.comparingDouble(row -> ranked(row).maxExcess());
+            case EXCESS_COLUMN, PRIORITY_COLUMN -> byLargest(column);
             case COUNT_COLUMN -> Comparator.comparingInt(row -> ranked(row).count());
             case CHANGE_COLUMN -> Comparator.comparing(this::change);
             case COMMITS_COLUMN -> Comparator.comparing(row -> frequency.commitsOf(ranked(row)),
                     Comparator.nullsFirst(Integer::compare));
-            case PRIORITY_COLUMN ->
-                    Comparator.comparing(row -> frequency.priorityOf(ranked(row)), Comparator.nullsFirst(Double::compare));
             case SMELLS_COLUMN -> Comparator.comparingInt(this::smellCount);
             default -> Comparator.comparing(row -> (String) value(row, column), StringUtil::naturalCompare);
         };
     }
 
-    // The hot spot a row sorts by: its own, or the worst method of a context row
+    // The largest value of each group is worked out once, not in every comparison
+    private Comparator<Row> byLargest(int column) {
+        final List<Double> ofGroups = new ArrayList<>(groups.size());
+        for (int group = 0; group < groups.size(); group++) {
+            final HotSpot placing = placing(new Row(group, -1), column);
+            ofGroups.add(placing == null ? null : number(placing, column));
+        }
+        return Comparator.comparing(row -> row.isChild() ? number(ranked(row), column) : ofGroups.get(row.group()),
+                Comparator.nullsFirst(Double::compare));
+    }
+
+    // The hot spot whose Excess or Priority gives the row its place: a method, by its own; a group, by the largest
+    // among its own and those of its methods, its own when it is as large. Null when none has a value
+    private @Nullable HotSpot placing(Row row, int column) {
+        final HotSpot own = hotSpot(row);
+        HotSpot placing = own == null || number(own, column) == null ? null : own;
+        if (row.isChild()) {
+            return placing;
+        }
+        for (HotSpot method : groups.get(row.group()).methods()) {
+            final Double number = number(method, column);
+            if (number != null && (placing == null || number > number(placing, column))) {
+                placing = method;
+            }
+        }
+        return placing;
+    }
+
+    private @Nullable Double number(HotSpot hotSpot, int column) {
+        return column == PRIORITY_COLUMN ? frequency.priorityOf(hotSpot) : Double.valueOf(hotSpot.maxExcess());
+    }
+
+    // The hot spot a row sorts by in the other columns: its own, or the worst method of a context row
     private HotSpot ranked(Row row) {
         final HotSpot hotSpot = hotSpot(row);
         return hotSpot == null ? groups.get(row.group()).methods().get(0) : hotSpot;

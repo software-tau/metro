@@ -4,6 +4,7 @@ import junit.framework.TestCase;
 import stau.metro.run.MetricsRun;
 import stau.metro.run.SnapshotFile;
 import stau.metro.run.SnapshotReading;
+import stau.metro.testutil.Tooltips;
 
 import java.util.List;
 import java.util.Map;
@@ -89,6 +90,20 @@ public class DiffSnapshotActionTest extends TestCase {
         assertTrue(message, message.contains("/x/a.met"));
         assertTrue(message, message.contains("format 7"));
         assertTrue(message, message.contains("format " + SnapshotFile.FORMAT));
+    }
+
+    // The dialog reads HTML, and the format is whatever the file says
+    public void testTheMessageShowsThePathAndTheFormatAsTheyAre() {
+        final String format = "<img src='x.png'>";
+        final String message = DiffSnapshotAction.failureMessage(new SnapshotReading(null,
+                SnapshotReading.Failure.UNSUPPORTED_FORMAT, format, List.of(), 0, Map.of()), "/x/a <b>&amp;</b>.met");
+        assertFalse(message, message.contains("<"));
+        final String shown = Tooltips.shown(message);
+        assertTrue(shown, shown.contains("/x/a <b>&amp;</b>.met"));
+        assertTrue(shown, shown.contains("format " + format));
+        final String unreadable = Tooltips.shown(DiffSnapshotAction.failureMessage(new SnapshotReading(null,
+                SnapshotReading.Failure.UNREADABLE, null, List.of(), 0, Map.of()), "/x/a <b>&amp;</b>.met"));
+        assertTrue(unreadable, unreadable.contains("/x/a <b>&amp;</b>.met"));
     }
 
     public void testTheMessageOfAnUnreadableFileNamesIt() {

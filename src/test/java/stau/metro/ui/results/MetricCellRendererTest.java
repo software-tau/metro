@@ -10,6 +10,12 @@ import com.intellij.ui.SimpleColoredComponent;
 import com.intellij.ui.SimpleTextAttributes;
 import stau.metro.core.MetricLevel;
 import stau.metro.metrics.methods.MethodMetrics;
+import stau.metro.profile.MetricInstance;
+import stau.metro.profile.MetricsProfile;
+import stau.metro.profile.MetricsProfileRepository;
+import stau.metro.profile.Side;
+import stau.metro.profile.ThresholdLevel;
+import stau.metro.profile.ThresholdSetting;
 import stau.metro.run.MetricsResult;
 import stau.metro.run.MetricsRun;
 import stau.metro.settings.MetricDisplaySpecification;
@@ -20,6 +26,7 @@ import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
+import java.io.IOException;
 
 import static stau.metro.testutil.Languages.english;
 import static stau.metro.testutil.Languages.spanish;
@@ -74,6 +81,39 @@ public class MetricCellRendererTest extends MetricsDisplayTestCase {
             assertEquals(LONG_NAME, rendered(table, row, c).getCharSequence(false).toString());
             assertNull(tooltip(table, row, c));
         });
+    }
+
+    // The platform reads the tooltips as HTML, where a constructor of Kotlin and a type argument would be tags
+    public void testTheTooltipOfACutNameShowsItAsItIs() {
+        english(() -> {
+            final String constructor = "com.example.operations.Config.<init>(java.util.List<String>)";
+            final JTable names = longNameTable(new MetricsDisplay(getProject()), constructor);
+            final int c = elementColumn(names);
+            names.getColumnModel().getColumn(c).setWidth(120);
+            assertEquals(constructor, tooltip(names, rowOf(names, constructor), c));
+            assertEquals(constructor, rendered(names, rowOf(names, constructor), c).getAccessibleContext()
+                    .getAccessibleDescription());
+        });
+    }
+
+    public void testTheTooltipOfAValueShowsALimitBelowAsItIs() throws IOException {
+        final MetricsProfileRepository repository = MetricsProfileRepository.getInstance();
+        final MetricsProfile profile = repository.createEmptyProfile(repository.generateNewProfileName("limit below"));
+        try {
+            final MetricInstance complexity = profile.getMetricInstance(MethodMetrics.CYCLOMATIC_COMPLEXITY.getId());
+            complexity.setEnabled(true);
+            complexity.setThreshold(Side.BELOW, ThresholdLevel.WARNING, new ThresholdSetting.Custom(5));
+            Profiles.withSelected(profile, () -> english(() -> {
+                final JTable table = longNameTable(new MetricsDisplay(getProject()));   // its value is 4
+                final int row = rowOf(table, LONG_NAME);
+                final String shown = tooltip(table, row, metricColumn(table));
+                assertTrue(shown, shown.startsWith("4 < warning 5"));
+                assertEquals(shown, rendered(table, row, metricColumn(table)).getAccessibleContext()
+                        .getAccessibleDescription());
+            }));
+        } finally {
+            repository.deleteProfile(profile);
+        }
     }
 
     public void testACutNameFitsInTheCellWithAColumnMargin() {

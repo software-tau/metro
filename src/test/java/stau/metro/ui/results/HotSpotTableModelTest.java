@@ -21,6 +21,7 @@ import javax.swing.RowSorter;
 import javax.swing.SortOrder;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -201,18 +202,28 @@ public class HotSpotTableModelTest extends BasePlatformTestCase {
         assertFalse(without.hasColumn(HotSpotTableModel.COMMITS_COLUMN));
         assertFalse(without.hasColumn(HotSpotTableModel.PRIORITY_COLUMN));
         assertFalse(without.hasColumn(HotSpotTableModel.SMELLS_COLUMN));
-        assertTrue(without.hasColumnsOf(nestedGroups(), false, ChangeFrequency.NONE));
-        assertFalse(without.hasColumnsOf(nestedGroups(), false, frequency()));
-        assertFalse(without.hasColumnsOf(smellyGroups(), false, ChangeFrequency.NONE));
+        assertTrue(without.hasColumnsOf(false, false, ChangeFrequency.NONE));
+        assertFalse(without.hasColumnsOf(true, false, ChangeFrequency.NONE));
+        assertFalse(without.hasColumnsOf(false, false, frequency()));
+        assertFalse(without.hasColumnsOf(false, true, ChangeFrequency.NONE));
 
-        final HotSpotTableModel with = new HotSpotTableModel(nestedGroups(), true, frequency(), Set.of());
+        final HotSpotTableModel with = new HotSpotTableModel(nestedGroups(), true, false, frequency(), Set.of());
         assertTrue(with.hasColumn(HotSpotTableModel.CHANGE_COLUMN));
         assertTrue(with.hasColumn(HotSpotTableModel.COMMITS_COLUMN));
         assertTrue(with.hasColumn(HotSpotTableModel.PRIORITY_COLUMN));
     }
 
+    // With a level chosen, the smells of the report may be all of other levels
+    public void testTheSmellsColumnIsThatOfTheReport() {
+        final HotSpotTableModel model = new HotSpotTableModel(nestedGroups(), false, true, ChangeFrequency.NONE,
+                Set.of());
+        assertTrue(model.hasColumn(HotSpotTableModel.SMELLS_COLUMN));
+        assertEquals("", model.getValueAt(1, HotSpotTableModel.SMELLS_COLUMN));
+        assertTrue(model.expandedCopy().hasColumn(HotSpotTableModel.SMELLS_COLUMN));
+    }
+
     public void testAHotSpotHasTheCommitsOfItsFileAndAPriority() {
-        final HotSpotTableModel model = new HotSpotTableModel(nestedGroups(), false, frequency(), Set.of());
+        final HotSpotTableModel model = new HotSpotTableModel(nestedGroups(), false, false, frequency(), Set.of());
         // p.Util is listed only for its methods, and p.KKt.top() was not counted
         for (int row : new int[]{0, 2}) {
             assertNull(model.getValueAt(row, HotSpotTableModel.COMMITS_COLUMN));
@@ -224,7 +235,7 @@ public class HotSpotTableModelTest extends BasePlatformTestCase {
 
     // The default order is that of the excess; by priority, what changes often goes first, and what was not counted last
     public void testSortingByCommitsOrPriorityKeepsTheMethodsUnderTheirClass() {
-        final HotSpotTableModel model = new HotSpotTableModel(nestedGroups(), false, frequency(), Set.of());
+        final HotSpotTableModel model = new HotSpotTableModel(nestedGroups(), false, false, frequency(), Set.of());
         assertEquals(List.of("p.Util", "p.Big", "p.KKt.top()"), rows(model));
         model.expandAll();
         // p.Util ranks as parse(): +200% by 2 commits
@@ -237,6 +248,127 @@ public class HotSpotTableModelTest extends BasePlatformTestCase {
         model.sort(List.of(key(HotSpotTableModel.PRIORITY_COLUMN, SortOrder.ASCENDING)));
         assertEquals(List.of("p.KKt.top()", "p.Util", "p.Util.format()", "p.Util.parse()", "p.Big",
                 "p.Big.verify()", "p.Big.sign()"), rows(model));
+    }
+
+    // p.Big is barely beyond the threshold, +10%, and its method sign() is at +200%; p.Util is listed only for its
+    // methods, an error at +50% that goes first and a warning at +100%; p.KKt.top() is at +75%
+    private static List<HotSpotGroup> uneven() {
+        return HotSpotGroups.group(List.of(HotSpotFixture.method("p.Big.sign()", 60, Change.NONE),
+                HotSpotFixture.method("p.KKt.top()", 35, Change.NONE),
+                HotSpotFixture.method("p.Util.parse()", 30, Change.NONE),
+                HotSpotFixture.method("p.Util.format()", 20, Change.NONE),
+                type(MetricLevel.CLASS, "p.Big", 11)), HotSpotFixture.TYPES);
+    }
+
+    // The commits of the files of p.Big, p.Util and p.KKt.top(); null when they were not counted
+    private static HotSpotTableModel uneven(Integer big, Integer util, Integer top) {
+        final Map<String, Integer> types = new HashMap<>();
+        final Map<String, Integer> methods = new HashMap<>();
+        if (big != null) {
+            types.put("p.Big", big);
+            methods.put("p.Big.sign()", big);
+        }
+        if (util != null) {
+            methods.put("p.Util.parse()", util);
+            methods.put("p.Util.format()", util);
+        }
+        if (top != null) {
+            methods.put("p.KKt.top()", top);
+        }
+        return new HotSpotTableModel(uneven(), false, false, new ChangeFrequency(LocalDate.of(2025, 12, 22),
+                Map.of(MetricLevel.CLASS, types, MetricLevel.METHOD, methods), List.of()), Set.of());
+    }
+
+    private static String placing(HotSpotTableModel model, String element, int column) {
+        final HotSpot method = model.placingMethodAt(rows(model).indexOf(element), column);
+        return method == null ? null : method.element();
+    }
+
+    // A method far beyond a threshold is not buried because its class, folded, is barely beyond another; a class listed
+    // only for its methods goes by the largest of them, which is not always the first
+    public void testAClassSortsByTheLargestExcessAmongItsOwnAndThoseOfItsMethods() {
+        final HotSpotTableModel model = new HotSpotTableModel(uneven(), false, Set.of());
+        model.sort(List.of(key(HotSpotTableModel.EXCESS_COLUMN, SortOrder.DESCENDING)));
+        assertEquals(List.of("p.Big", "p.Util", "p.KKt.top()"), rows(model));
+        assertEquals(0.1, (Double) model.getValueAt(0, HotSpotTableModel.EXCESS_COLUMN), 1e-9);   // still its own
+        model.sort(List.of(key(HotSpotTableModel.EXCESS_COLUMN, SortOrder.ASCENDING)));
+        assertEquals(List.of("p.KKt.top()", "p.Util", "p.Big"), rows(model));
+
+        assertEquals("p.Big.sign()", placing(model, "p.Big", HotSpotTableModel.EXCESS_COLUMN));
+        assertEquals("p.Util.format()", placing(model, "p.Util", HotSpotTableModel.EXCESS_COLUMN));
+        assertNull(placing(model, "p.KKt.top()", HotSpotTableModel.EXCESS_COLUMN));
+    }
+
+    public void testAClassSortsByTheLargestPriorityAmongItsOwnAndThoseOfItsMethods() {
+        final HotSpotTableModel model = uneven(2, 3, 5);   // the largest: 4, 3 and 3.75
+        model.sort(List.of(key(HotSpotTableModel.PRIORITY_COLUMN, SortOrder.DESCENDING)));
+        assertEquals(List.of("p.Big", "p.KKt.top()", "p.Util"), rows(model));
+        model.sort(List.of(key(HotSpotTableModel.PRIORITY_COLUMN, SortOrder.ASCENDING)));
+        assertEquals(List.of("p.Util", "p.KKt.top()", "p.Big"), rows(model));
+
+        assertEquals("p.Big.sign()", placing(model, "p.Big", HotSpotTableModel.PRIORITY_COLUMN));
+        assertEquals("p.Util.format()", placing(model, "p.Util", HotSpotTableModel.PRIORITY_COLUMN));
+        assertNull(placing(model, "p.KKt.top()", HotSpotTableModel.PRIORITY_COLUMN));
+    }
+
+    // The methods keep the order of their own values, whatever the one that places their class
+    public void testTheMethodsOfAClassSortByTheirOwnValue() {
+        final HotSpotTableModel model = uneven(2, 3, 5);
+        model.expandAll();
+        for (int column : new int[]{HotSpotTableModel.EXCESS_COLUMN, HotSpotTableModel.PRIORITY_COLUMN}) {
+            model.sort(List.of(key(column, SortOrder.DESCENDING)));
+            final int util = rows(model).indexOf("p.Util");
+            assertEquals(List.of("p.Util.format()", "p.Util.parse()"), rows(model).subList(util + 1, util + 3));
+            model.sort(List.of(key(column, SortOrder.ASCENDING)));
+            final int again = rows(model).indexOf("p.Util");
+            assertEquals(List.of("p.Util.parse()", "p.Util.format()"), rows(model).subList(again + 1, again + 3));
+            assertNull(placing(model, "p.Util.format()", column));
+        }
+    }
+
+    public void testAClassWithTheLargestValueKeepsItsPlaceByIt() {
+        final HotSpotTableModel model = nested(false);   // p.Big at +100%, and its methods at +50% and +20%
+        assertNull(placing(model, "p.Big", HotSpotTableModel.EXCESS_COLUMN));
+        final HotSpotTableModel tied = new HotSpotTableModel(HotSpotGroups.group(List.of(
+                HotSpotFixture.method("p.Big.sign()", 40, Change.NONE), type(MetricLevel.CLASS, "p.Big", 40)),
+                HotSpotFixture.TYPES), false, Set.of());
+        assertNull(placing(tied, "p.Big", HotSpotTableModel.EXCESS_COLUMN));
+    }
+
+    // Without commits counted there is no priority, neither its own nor of its methods; one of 0 goes before
+    public void testARowWithoutPriorityGoesLastFromTheLargest() {
+        final HotSpotTableModel model = uneven(null, 0, 5);
+        model.sort(List.of(key(HotSpotTableModel.PRIORITY_COLUMN, SortOrder.DESCENDING)));
+        assertEquals(List.of("p.KKt.top()", "p.Util", "p.Big"), rows(model));
+        model.sort(List.of(key(HotSpotTableModel.PRIORITY_COLUMN, SortOrder.ASCENDING)));
+        assertEquals(List.of("p.Big", "p.Util", "p.KKt.top()"), rows(model));
+        assertNull(placing(model, "p.Big", HotSpotTableModel.PRIORITY_COLUMN));
+    }
+
+    // The class was not counted and its method was
+    public void testAClassWithoutPriorityTakesThatOfItsMethod() {
+        final HotSpotTableModel model = new HotSpotTableModel(uneven(), false, false,
+                new ChangeFrequency(LocalDate.of(2025, 12, 22), Map.of(MetricLevel.METHOD,
+                        Map.of("p.Big.sign()", 2, "p.KKt.top()", 5)), List.of()), Set.of());
+        model.sort(List.of(key(HotSpotTableModel.PRIORITY_COLUMN, SortOrder.DESCENDING)));
+        assertEquals(List.of("p.Big", "p.KKt.top()", "p.Util"), rows(model));
+        assertEquals("p.Big.sign()", placing(model, "p.Big", HotSpotTableModel.PRIORITY_COLUMN));
+    }
+
+    public void testAnInfiniteExcessOfAMethodPutsItsClassFirst() {
+        final List<HotSpotGroup> groups = HotSpotGroups.group(List.of(
+                HotSpotFixture.method("p.KKt.top()", 60, Change.NONE), type(MetricLevel.CLASS, "p.Big", 11),
+                HotSpotFixture.method("p.Big.sign()", Double.POSITIVE_INFINITY, Change.NONE)), HotSpotFixture.TYPES);
+        final HotSpotTableModel model = new HotSpotTableModel(groups, false, false, new ChangeFrequency(
+                LocalDate.of(2025, 12, 22), Map.of(MetricLevel.CLASS, Map.of("p.Big", 1), MetricLevel.METHOD,
+                Map.of("p.Big.sign()", 1, "p.KKt.top()", 9)), List.of()), Set.of());
+        for (int column : new int[]{HotSpotTableModel.EXCESS_COLUMN, HotSpotTableModel.PRIORITY_COLUMN}) {
+            model.sort(List.of(key(column, SortOrder.DESCENDING)));
+            assertEquals(List.of("p.Big", "p.KKt.top()"), rows(model));
+            model.sort(List.of(key(column, SortOrder.ASCENDING)));
+            assertEquals(List.of("p.KKt.top()", "p.Big"), rows(model));
+            assertEquals("p.Big.sign()", placing(model, "p.Big", column));
+        }
     }
 
     private static List<HotSpotGroup> smellyGroups() {
