@@ -44,8 +44,8 @@ public record ChangeFrequency(@Nullable LocalDate since, @NotNull Map<MetricLeve
         return commits.getOrDefault(hotSpot.level(), Map.of()).get(hotSpot.element());
     }
 
-    /// @return the largest excess of the hot spot by the commits that changed its file, 0 for a file that none changed
-    ///         even if the excess is infinite; null when they were not counted
+    /// @return the largest excess of the hot spot multiplied by the commits that changed its file, 0 for a file that
+    ///         none changed even if the excess is infinite; null when they were not counted
     public @Nullable Double priorityOf(@NotNull HotSpot hotSpot) {
         final Integer count = commitsOf(hotSpot);
         if (count == null) {

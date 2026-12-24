@@ -19,7 +19,7 @@ class ColumnsAction extends DumbAwareAction {
 
     ColumnsAction(@NotNull MetricsView view) {
         super(MetroBundle.messagePointer("ui.columns.action"), MetroBundle.messagePointer("ui.columns.hint"),
-                AllIcons.Actions.Show);
+                AllIcons.Nodes.DataColumn);
         this.view = view;
     }
 

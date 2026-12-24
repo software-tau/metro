@@ -60,7 +60,11 @@ public class BundleParityTest extends BasePlatformTestCase {
         final List<Pattern> forbidden = List.of(
                 Pattern.compile("archivo", Pattern.CASE_INSENSITIVE),
                 Pattern.compile("librer[ií]a", Pattern.CASE_INSENSITIVE),
-                Pattern.compile("\\bun API\\b"));
+                Pattern.compile("\\bun API\\b"),
+                // the settings page calls them "opciones de medición"
+                Pattern.compile("ajustes? de medi", Pattern.CASE_INSENSITIVE),
+                // the texts say "tú"
+                Pattern.compile("\\bdesactívela\\b", Pattern.CASE_INSENSITIVE));
         for (String bundle : BUNDLES) {
             final Properties spanish = BundleFiles.properties(bundle, "es");
             for (String key : spanish.stringPropertyNames()) {
@@ -69,6 +73,30 @@ public class BundleParityTest extends BasePlatformTestCase {
                             term.matcher(spanish.getProperty(key)).find());
                 }
             }
+        }
+    }
+
+    // The scope of a run is its "ámbito"; "alcance" is only how far something reaches, as in "the reach of a change"
+    public void testTheSpanishBundlesCallTheScopeAmbito() {
+        final Pattern scope = Pattern.compile("\\bscope\\b", Pattern.CASE_INSENSITIVE);
+        final Pattern reach = Pattern.compile("\\balcance", Pattern.CASE_INSENSITIVE);
+        for (String bundle : BUNDLES) {
+            final Properties english = BundleFiles.properties(bundle, null);
+            final Properties spanish = BundleFiles.properties(bundle, "es");
+            for (String key : english.stringPropertyNames()) {
+                if (scope.matcher(english.getProperty(key)).find()) {
+                    assertFalse(bundle + ": " + key + " calls the scope \"alcance\": " + spanish.getProperty(key),
+                            reach.matcher(spanish.getProperty(key)).find());
+                }
+            }
+        }
+    }
+
+    // "The excess by the commits" would read as the excess that the commits cause
+    public void testThePriorityIsTheExcessMultipliedByTheCommits() {
+        final Properties english = BundleFiles.properties("MetroBundle", null);
+        for (String key : List.of("settings.commits.note", "summary.priority.meaning")) {
+            assertTrue(key, english.getProperty(key).contains("the excess multiplied by the commits"));
         }
     }
 

@@ -248,7 +248,7 @@ public class HtmlExporterTest extends BasePlatformTestCase {
         });
 
         assertTrue(html, html.contains("<p>Commits: those since December 22, 2025 that changed the file of the"
-                + " element, in any part of it. Priority: the excess by the commits.</p>"));
+                + " element, in any part of it. Priority: the excess multiplied by the commits.</p>"));
         assertTrue(html, html.contains("<th scope=\"col\" class=\"num\">Excess</th><th scope=\"col\" class=\"num\">"
                 + "Commits</th><th scope=\"col\" class=\"num\">Priority</th>"));
         assertTrue(html, html.contains("broken()</th><td>method</td><td class=\"num\">+55%</td><td class=\"num\">20</td>"
@@ -323,7 +323,7 @@ public class HtmlExporterTest extends BasePlatformTestCase {
         assertTrue(html, html.startsWith("<!DOCTYPE html>\n<html lang=\"es\">"));
         assertTrue(html, html.contains("<h1>Informe de Stau Metro</h1>"));
         assertTrue(html, html.contains("<dt>Proyecto</dt><dd>shop</dd>"));
-        assertTrue(html, html.contains("<dt>Alcance</dt>"));
+        assertTrue(html, html.contains("<dt>Ámbito</dt>"));
         assertTrue(html, html.contains("<dt>Perfil</dt>"));
         assertTrue(html, html.contains("<dt>Versión del plugin</dt>"));
         assertTrue(html, html.contains("<h2 id=\"summary\">" + spanish(() -> MetroBundle.message("summary.tab"))

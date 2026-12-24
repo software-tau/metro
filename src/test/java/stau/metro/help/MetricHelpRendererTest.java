@@ -15,6 +15,7 @@ import stau.metro.i18n.MetricHelpBundle;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.i18n.StauLocale;
 import stau.metro.metrics.classes.ClassMetrics;
+import stau.metro.metrics.interfaces.InterfaceMetrics;
 import stau.metro.metrics.methods.MethodMetrics;
 import stau.metro.profile.MetricInstance;
 import stau.metro.profile.MetricsProfile;
@@ -183,13 +184,38 @@ public class MetricHelpRendererTest extends BasePlatformTestCase {
         final Metric metric = MethodMetrics.COGNITIVE_COMPLEXITY;
         final String english = english(() -> MetricHelpRenderer.explanation(metric));
         assertTrue(english, english.contains("not comparable with SonarQube"));
-        assertTrue(english, english.contains("<code>if (a ? b : c)</code>"));
-        assertTrue(english, english.contains("once per method, not once per recursive call"));
+        assertTrue(english, english.contains("<code>if (a ? b : c)</code> adds 3 here and 2 there"));
+        assertTrue(english, english.contains("<code>return n &lt; 2 ? n : fib(n - 1) + fib(n - 2)</code> adds 2 here"
+                + " and 1 there"));
+        assertTrue(english, english.contains("<code>a &amp;&amp; (b &amp;&amp; c)</code> adds 2 here and 1 there"));
         assertTrue(english, english.contains("cannot be carried over"));
         final String spanish = spanish(() -> MetricHelpRenderer.explanation(metric));
         assertTrue(spanish, spanish.contains("no sean comparables con los de SonarQube"));
-        assertTrue(spanish, spanish.contains("<code>if (a ? b : c)</code>"));
-        assertTrue(spanish, spanish.contains("una sola vez por método, no una vez por cada llamada recursiva"));
+        assertTrue(spanish, spanish.contains("<code>if (a ? b : c)</code> suma 3 aquí y 2 allí"));
+        assertTrue(spanish, spanish.contains("<code>return n &lt; 2 ? n : fib(n - 1) + fib(n - 2)</code> suma 2 aquí"
+                + " y 1 allí"));
+        assertTrue(spanish, spanish.contains("<code>a &amp;&amp; (b &amp;&amp; c)</code> suma 2 aquí y 1 allí"));
         assertTrue(spanish, spanish.contains("no se pueden trasladar tal cual"));
+    }
+
+    // Two if statements in a row have v(G) = 3 and 4 paths: that many test cases are enough for the branches, and not
+    // for the paths, which NPath complexity counts
+    public void testCyclomaticComplexityHelpPromisesTheBranchesAndNotThePaths() {
+        final Metric metric = MethodMetrics.CYCLOMATIC_COMPLEXITY;
+        final String english = english(() -> MetricHelpRenderer.explanation(metric));
+        assertTrue(english, english.contains("every branch of the method at least once, not every path"));
+        assertFalse(english, english.contains("cover every path"));
+        final String spanish = spanish(() -> MetricHelpRenderer.explanation(metric));
+        assertTrue(spanish, spanish.contains("cada rama del método al menos una vez, no todos sus caminos"));
+        assertFalse(spanish, spanish.contains("cubrir todos los caminos"));
+    }
+
+    // KotlinHierarchyTest has the values: the interfaces written in Kotlin are among those that descend from another
+    public void testSubinterfacesHelpSaysThatTheKotlinOnesCount() {
+        final Metric metric = InterfaceMetrics.NUM_SUBINTERFACES;
+        final String english = english(() -> MetricHelpRenderer.explanation(metric));
+        assertTrue(english, english.contains("Kotlin interfaces count like those of Java; "));
+        final String spanish = spanish(() -> MetricHelpRenderer.explanation(metric));
+        assertTrue(spanish, spanish.contains("Las interfaces de Kotlin cuentan como las de Java; "));
     }
 }

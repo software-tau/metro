@@ -5,9 +5,9 @@
 ### Added
 
 - In a project that uses Git, the Summary shows how many commits changed the file of each hot spot in the last 12 months
-  and a **Priority**, the excess by the commits, to sort by what is complex and changes often. The order by default does
-  not change. The months, and whether to count, are set in **Settings | Tools | Stau Metro**, and the JSON and HTML
-  exports include the commits.
+  and a **Priority**, the excess multiplied by the commits, to sort by what is complex and changes often. The order by
+  default does not change. The months, and whether to count, are set in **Settings | Tools | Stau Metro**, and the JSON
+  and HTML exports include the commits.
 - The Summary names the design smells of Lanza and Marinescu that a hot spot has, **God Class**, **Feature Envy**,
   **Brain Method**, **Intensive Coupling** or **Dispersed Coupling**, in a **Smells** column with the values that show
   each one in the tooltip. It appears when the profile measures the metrics of the rule, as **Design smells** does. The
@@ -60,6 +60,9 @@
   charts counts apart the elements that a run of the changed files did not measure.
 - **Recalculate** and **Recalculate and Compare** save the open files first, so that a run of the changed files includes
   those just edited.
+- Other minor fixes: tooltips and hints show whole the names with a `<`, such as `<init>`; the help of Cognitive
+  complexity says how its values differ from those of SonarQube, and that of Cyclomatic complexity what its number of
+  tests covers; two buttons of the toolbar no longer have the icon of the one next to them.
 
 ## [0.1.6] - 2026-12-22
 

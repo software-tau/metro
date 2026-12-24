@@ -156,7 +156,8 @@ A crossing is one metric of the element beyond a threshold: `metric` (its id), `
 `(value - limit) / |limit|` for `above` and `(limit - value) / |limit|` for `below`, or the plain distance when the limit
 is 0 (`null` when it is not finite).
 
-The **Priority** of the Summary is not written: it is the largest `excess` of the crossings by the `commits`.
+The **Priority** of the Summary is not written: it is the largest `excess` of the crossings multiplied by the
+`commits`.
 
 ### Design smells
 

@@ -1,9 +1,12 @@
 package stau.metro.ui.results;
 
 import com.intellij.analysis.AnalysisScope;
+import com.intellij.openapi.actionSystem.ActionToolbar;
 import com.intellij.openapi.actionSystem.ActionUpdateThread;
 import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.actionSystem.AnActionEvent;
+import com.intellij.openapi.actionSystem.DefaultActionGroup;
+import com.intellij.openapi.actionSystem.Separator;
 import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.fileEditor.FileDocumentManager;
@@ -12,6 +15,8 @@ import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.TestActionEvent;
 import com.intellij.ui.content.Content;
+import com.intellij.util.ui.UIUtil;
+import stau.metro.action.RepeatLastCalculationAction;
 import stau.metro.core.MetricLevel;
 import stau.metro.i18n.StauLocale;
 import stau.metro.metrics.methods.MethodMetrics;
@@ -39,8 +44,10 @@ import java.beans.PropertyChangeListener;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 public class MetricsViewTest extends MetricsViewTestCase {
@@ -62,6 +69,34 @@ public class MetricsViewTest extends MetricsViewTestCase {
         });
         assertTrue(contentManager().getContents()[0].getDisplayName(),
                 contentManager().getContents()[0].getDisplayName().startsWith("Perfil: p · "));
+    }
+
+    // The buttons show only their icon, so two with the same one could be told apart only by their tooltips
+    public void testNoTwoButtonsOfTheToolbarShareAnIcon() {
+        final MetricsView view = new MetricsView(getProject());
+        view.show(sampleRun(), new MetricsProfile("p", List.of()), new AnalysisScope(getProject()), false);
+        ResultsUpdates.waitForShown();
+        final ActionToolbar toolbar = UIUtil.uiTraverser(contentManager().getContents()[0].getComponent())
+                .filter(ActionToolbar.class)
+                .filter(candidate -> MetricsView.TOOL_WINDOW_ID.equals(candidate.getPlace()))
+                .first();
+        assertNotNull(toolbar);
+
+        final Map<Icon, Class<?>> buttons = new HashMap<>();
+        final List<String> shared = new ArrayList<>();
+        for (AnAction action : ((DefaultActionGroup) toolbar.getActionGroup()).getChildActionsOrStubs()) {
+            if (action instanceof Separator) {
+                continue;
+            }
+            final Icon icon = action.getTemplatePresentation().getIcon();
+            assertNotNull(action.getClass().getSimpleName(), icon);
+            final Class<?> other = buttons.putIfAbsent(icon, action.getClass());
+            if (other != null) {
+                shared.add(other.getSimpleName() + " and " + action.getClass().getSimpleName());
+            }
+        }
+        assertEquals(List.of(), shared);
+        assertTrue(buttons.toString(), buttons.containsValue(RepeatLastCalculationAction.class));
     }
 
     // U-11: Update keeps saying which snapshot the cells are compared with

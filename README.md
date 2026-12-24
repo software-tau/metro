@@ -51,12 +51,12 @@ The user help, in English and Spanish, is at [metro.stau.me](https://metro.stau.
   calculates again with the last scope and profile, without the dialog.
 - A Summary tab with the hot spots: the elements that go beyond a threshold, worst first.
 - What to fix first: in a project that uses Git, the Summary also shows how many commits changed the file of each hot
-  spot in the last 12 months, and a **Priority**, the excess by the commits. Click its header to see first what is
-  complex and changes often. The commits are those of the whole file, not of the class or method, without the merges
-  and following its renames; packages, modules and the project have none. They are counted after the results are shown,
-  and never download anything: a shallow clone has no counts, and a notice says why. The months, and whether to count
-  at all, are in **Settings | Tools | Stau Metro**. The JSON and HTML exports include them; the CI command does not
-  count commits.
+  spot in the last 12 months, and a **Priority**, the excess multiplied by the commits. Click its header to see first
+  what is complex and changes often. The commits are those of the whole file, not of the class or method, without the
+  merges and following its renames; packages, modules and the project have none. They are counted after the results are
+  shown, and never download anything: a shallow clone has no counts, and a notice says why. The months, and whether to
+  count at all, are in **Settings | Tools | Stau Metro**. The JSON and HTML exports include them; the CI command does
+  not count commits.
 - Hot spots in the Project view, if switched on in **Settings | Tools | Stau Metro**: after the name of each file,
   folder, package and module, how many hot spots the last run found in it, without the accepted ones. Only the last
   run counts, whatever its scope: a run on a single file replaces the marks.
@@ -206,8 +206,8 @@ that project, `shop.app`, but in `shop.app.main` and `shop.app.test`: give `--sc
 an included profile by name. A project profile goes before an IDE profile of the same name: it is the one the team and
 the CI share, so the command measures the same on every machine. To share a profile with the CI, make it a project
 profile and commit `.idea/stau-metro-profiles.xml`, or keep it as a file. A profile file has the form of the profiles
-that the IDE stores in `<config>/stau-metro-profiles`: export one you made in **Settings | Tools | Stau Metro**, or
-write one by hand:
+that the IDE stores in `<config>/stau-metro-profiles`: export one you made (**Export...** in **Metrics Profiles...**, a
+button of the dialog of **Code | Calculate Metrics...**), or write one by hand:
 
 ```xml
 <METRICS_PROFILE name="CI gate">
@@ -325,11 +325,11 @@ jobs:
 
       - name: Install IntelliJ IDEA and Stau Metro
         run: |
-          curl -fsSL -o idea.tar.gz "https://download.jetbrains.com/idea/idea-${IDEA_VERSION}.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/idea.tar.gz" "https://download.jetbrains.com/idea/idea-${IDEA_VERSION}.tar.gz"
           mkdir -p "$RUNNER_TEMP/idea" "$RUNNER_TEMP/ide/plugins"
-          tar -xzf idea.tar.gz -C "$RUNNER_TEMP/idea" --strip-components=1
-          curl -fsSL -o stau-metro.zip "$STAU_METRO_ZIP"
-          unzip -q stau-metro.zip -d "$RUNNER_TEMP/ide/plugins"
+          tar -xzf "$RUNNER_TEMP/idea.tar.gz" -C "$RUNNER_TEMP/idea" --strip-components=1
+          curl -fsSL -o "$RUNNER_TEMP/stau-metro.zip" "$STAU_METRO_ZIP"
+          unzip -q "$RUNNER_TEMP/stau-metro.zip" -d "$RUNNER_TEMP/ide/plugins"
           {
             echo "idea.config.path=$RUNNER_TEMP/ide/config"
             echo "idea.system.path=$RUNNER_TEMP/ide/system"
@@ -632,17 +632,17 @@ jobs:
             --output "$GITHUB_WORKSPACE/build/metrics/metrics.html"
 
       - name: Upload the hot spots to code scanning
-        if: always()
+        if: always() && hashFiles('build/metrics/metrics.sarif') != ''
         uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: build/metrics/metrics.sarif
           category: stau-metro
 ```
 
-`if: always()` uploads the alerts also when the command fails the build on a threshold. For SonarQube, write
-`--output build/metrics/metrics.sonar.json` and pass it to the analysis with
-`-Dsonar.externalIssuesReportPaths=build/metrics/metrics.sonar.json`. Both formats are described in
-[docs/issues-export.md](docs/issues-export.md).
+`always()` uploads the alerts also when the command fails the build on a threshold, and `hashFiles` skips the step when
+the command ended without writing the file. For SonarQube, write `--output build/metrics/metrics.sonar.json` and pass it
+to the analysis with `-Dsonar.externalIssuesReportPaths=build/metrics/metrics.sonar.json`. Both formats are described
+in [docs/issues-export.md](docs/issues-export.md).
 
 ### Hot spots in GitLab Code Quality
 

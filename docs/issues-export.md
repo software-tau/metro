@@ -202,14 +202,15 @@ appear as code scanning alerts and as annotations of the pull requests. The job 
             --output "$GITHUB_WORKSPACE/build/metrics/metrics.sarif"
 
       - name: Upload the hot spots to code scanning
-        if: always()
+        if: always() && hashFiles('build/metrics/metrics.sarif') != ''
         uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: build/metrics/metrics.sarif
           category: stau-metro
 ```
 
-`if: always()` uploads the alerts also when the command fails the build because of a threshold.
+`always()` uploads the alerts also when the command fails the build because of a threshold, and `hashFiles` skips the
+step when the command ended without writing the file.
 
 GitHub rejects a file with more than 25,000 results and shows only the 5,000 most severe: a project with more hot spots
 needs a smaller scope or higher thresholds.

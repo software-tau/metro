@@ -10,7 +10,7 @@ class UpdateWithDiffAction extends RecalculateAction {
 
     UpdateWithDiffAction(MetricsView view, Project project) {
         super(view, project, MetroBundle.messagePointer("ui.rerun.diff-action"),
-                MetroBundle.messagePointer("ui.rerun.diff-hint"), AllIcons.Actions.Rerun);
+                MetroBundle.messagePointer("ui.rerun.diff-hint"), AllIcons.Actions.SwapPanels);
     }
 
     @Override
