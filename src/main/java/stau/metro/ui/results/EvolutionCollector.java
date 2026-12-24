@@ -19,7 +19,7 @@ import java.util.List;
  * Works out the evolution of a column ({@link EvolutionData}) from the runs of the history with the scope and the
  * profile of the run shown, and that run, which the history may not have (saving off, or not saved yet). Off the
  * EDT: it reads the files of the history one at a time, and of each only the column
- * ({@link SnapshotFile#readColumn}).
+ * ({@link SnapshotFile#readColumnOfAny}).
  */
 final class EvolutionCollector {
 
@@ -33,13 +33,16 @@ final class EvolutionCollector {
     static @NotNull EvolutionData collect(@NotNull RunHistory history, @NotNull MetricsRun current,
                                           @NotNull Metric metric, @Nullable String element) {
         final List<EvolutionData.Point> points = new ArrayList<>();
+        // the runs of part of the project may name the element in more than one way, as the acceptances change
+        final List<String> keys =
+                element == null ? List.of() : current.possibleKeys(metric.getLevel(), element);
         for (RunHistory.Entry entry : history.seriesOf(current)) {
             ProgressManager.checkCanceled();
             // the run shown is taken as it is, with the metrics its profile still has
             if (RunHistory.isEntryOf(entry, current)) {
                 continue;
             }
-            final SnapshotFile.Column column = SnapshotFile.readColumn(entry.file(), metric, element);
+            final SnapshotFile.Column column = SnapshotFile.readColumnOfAny(entry.file(), metric, keys);
             if (column != null) {
                 points.add(new EvolutionData.Point(entry.moment(), column.timestamp().toDisplayString(), false,
                         column.total(), column.average(), column.value()));

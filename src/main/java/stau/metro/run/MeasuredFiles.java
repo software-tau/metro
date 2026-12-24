@@ -4,6 +4,7 @@ import org.jetbrains.annotations.NotNull;
 import stau.metro.core.MetricLevel;
 
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.List;
@@ -37,12 +38,29 @@ public final class MeasuredFiles {
         for (MetricLevel level : MetricLevel.values()) {
             elements.put(level, Set.copyOf(Arrays.asList(partial.getResults(level).getMeasuredObjects())));
         }
-        // the classes and interfaces with a plain key in both runs: one element of that name in each
-        for (MetricLevel level : List.of(MetricLevel.CLASS, MetricLevel.INTERFACE)) {
+        // the classes and interfaces with a plain key in both runs, which no other row of either shares: one element of
+        // that name in each
+        final List<MetricLevel> levels = List.of(MetricLevel.CLASS, MetricLevel.INTERFACE);
+        for (MetricLevel level : levels) {
             for (String type : other.getResults(level).getMeasuredObjects()) {
-                if (RowKeys.qualifierStart(type) == type.length() && elements.get(level).contains(type)) {
+                if (RowKeys.plain(type).equals(type) && elements.get(level).contains(type)) {
                     types.add(type);
                 }
+            }
+        }
+        for (MetricLevel level : levels) {
+            removeQualified(elements.get(level));
+            removeQualified(List.of(other.getResults(level).getMeasuredObjects()));
+        }
+    }
+
+    // A run of part of the project gives a snapshot compared with it the plain key of its own class, and that of
+    // another module stays qualified (MetricsRun#withKeysOf)
+    private void removeQualified(Collection<String> keys) {
+        for (String key : keys) {
+            final String plain = RowKeys.plain(key);
+            if (!plain.equals(key)) {
+                types.remove(plain);
             }
         }
     }

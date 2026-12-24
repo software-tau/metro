@@ -189,6 +189,26 @@ public class SnapshotFileStreamingTest extends BasePlatformTestCase {
         return element == null ? null : results.getValueForMetric(metric, element);
     }
 
+    // An element that may have more than one key, in a column in order and in one that is read again
+    public void testTheColumnGivesTheValueOfTheFirstKeyItHas() throws IOException {
+        final Metric lines = registered(MethodMetrics.LINES_OF_CODE.getId());
+        for (List<String> order : List.of(List.of("a", "a [app]", "b"), List.of("b", "a", "a [app]"))) {
+            final StringBuilder values = new StringBuilder();
+            for (String element : order) {
+                values.append("<VALUE measured=\"").append(element).append("\" numerator=\"").append(element.length())
+                        .append("\" denominator=\"1\"/>\n");
+            }
+            Files.writeString(file, "<SNAPSHOT profile=\"p\" timestamp=\"" + new TimeStamp() + "\">\n"
+                    + "<METRIC metric_id=\"" + lines.getId() + "\">\n" + values + "</METRIC>\n</SNAPSHOT>\n");
+
+            assertEquals(1.0, SnapshotFile.readColumnOfAny(file, lines, List.of("a", "a [app]")).value());
+            assertEquals(7.0, SnapshotFile.readColumnOfAny(file, lines, List.of("a [app]", "a")).value());
+            assertEquals(7.0, SnapshotFile.readColumnOfAny(file, lines, List.of("a [lib]", "a [app]")).value());
+            assertNull(SnapshotFile.readColumnOfAny(file, lines, List.of("a [lib]")).value());
+            assertNull(SnapshotFile.readColumnOfAny(file, lines, List.of()).value());
+        }
+    }
+
     // No version writes them, but a full reading takes them: the last value of an element, in the place of its first
     public void testTheColumnOfValuesOutOfOrderOrRepeatedIsThatOfAFullReading() throws IOException {
         final Metric lines = registered(MethodMetrics.LINES_OF_CODE.getId());

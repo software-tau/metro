@@ -21,10 +21,14 @@ import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /// The acceptances of a project, by metric and element; immutable, so any thread can read it.
 ///
@@ -36,6 +40,11 @@ import java.util.Set;
 /// The element is matched by its key as it is, so a renamed or moved element, or one whose key gets qualified because
 /// another module now has an element of that name, no longer matches its acceptance. Such acceptances stay until a
 /// run of the whole project removes them ([#missingIn]).
+///
+/// The keys that count are those of a run of the whole project. A run of a part of it may give an element another one,
+/// as it does not know that a module it did not measure has an element of that name: whoever judges or shows its values
+/// reads the acceptances with its keys ([#withKeysOf]), and a baseline taken from it is written with those of the
+/// project ([#withBaselineOf(MetricsRun, MetricsProfile, Map)]).
 public final class Acceptances {
 
     /// No acceptance: every value beyond a threshold counts.
@@ -115,6 +124,106 @@ public final class Acceptances {
         return map.size() == byKey.size() ? this : map.isEmpty() ? NONE : new Acceptances(Map.copyOf(map));
     }
 
+    /// The acceptance of a metric for an element that can have any of the keys ([MetricsRun#possibleKeys]), as the
+    /// editor finds the one of an element of its file: one that covers the value, or else the one of the first key that
+    /// has one; `null` when none has.
+    ///
+    /// @param value   the value of the element, or `null` if it has none
+    /// @param crossed the limit the value is beyond, or `null` if it is within the thresholds
+    public @Nullable Acceptance find(@NotNull Metric metric, @NotNull List<String> keys, @Nullable Double value,
+                                     @Nullable Limit crossed) {
+        Acceptance found = null;
+        for (String key : keys) {
+            final Acceptance acceptance = get(metric, key);
+            if (acceptance != null) {
+                if (value != null && crossed != null && covers(acceptance, value, crossed)) {
+                    return acceptance;
+                }
+                found = found == null ? acceptance : found;
+            }
+        }
+        return found;
+    }
+
+    /// These acceptances as the rows of the run have them, to judge or show its values: those of a run of part of the
+    /// project that are accepted under another key of their element ([MetricsRun#possibleKeys]), as the class of a name
+    /// that a module it did not measure has too, are also under the one it has in the run. When several are of the
+    /// element, the one that covers its value counts. Only to be read: what the project keeps is never written from it.
+    ///
+    /// @param profile the profile whose thresholds judge the values
+    /// @return these same acceptances for a run of the whole project, whose keys are theirs
+    public @NotNull Acceptances withKeysOf(@NotNull MetricsRun run, @NotNull MetricsProfile profile) {
+        if (byKey.isEmpty() || run.hasKeysOfProject()) {
+            return this;
+        }
+        final Set<String> accepted = new HashSet<>();
+        byKey.keySet().forEach(key -> accepted.add(key.element()));
+        final List<Acceptance> found = new ArrayList<>();
+        for (MetricLevel level : MetricLevel.values()) {
+            final MetricsResult results = run.getResults(level);
+            for (String element : results.getMeasuredObjects()) {
+                final List<String> keys = results.possibleKeys(element);
+                if (keys.stream().skip(1).noneMatch(accepted::contains)) {
+                    continue;
+                }
+                ProgressManager.checkCanceled();
+                for (Metric metric : results.getMetrics()) {
+                    final Double value = results.getValueForMetric(metric, element);
+                    final Limit crossed = ThresholdResolver.assess(
+                            ThresholdResolver.warningLimits(profile.getMetricInstance(metric)), value).crossed();
+                    final Acceptance acceptance = find(metric, keys, value, crossed);
+                    if (acceptance != null && !acceptance.element().equals(element)) {
+                        found.add(new Acceptance(metric, element, acceptance.value(), acceptance.reason()));
+                    }
+                }
+            }
+        }
+        return with(found);
+    }
+
+    /// These acceptances as the rows of the run have them, for a gate, which must not let a value pass for an
+    /// acceptance that a run of the whole project does not find: the one of each value beyond a threshold is that
+    /// under the key the project gives its element, and no other. The one that [#withKeysOf] finds may be of the
+    /// element of another module, or left from before another module had the name or from when one did.
+    ///
+    /// @param projectKeys gives the keys in the whole project of some rows of the run, by level, as
+    ///                    [stau.metro.run.ProjectRowKeys#ofRows]; asked once, for the rows beyond a threshold with
+    ///                    something accepted under a key that their element can have
+    /// @return these same acceptances for a run of the whole project, whose keys are theirs
+    public @NotNull Acceptances withProjectKeysOf(
+            @NotNull MetricsRun run, @NotNull MetricsProfile profile,
+            @NotNull Function<Map<MetricLevel, Set<String>>, Map<MetricLevel, Map<String, String>>> projectKeys) {
+        if (byKey.isEmpty() || run.hasKeysOfProject()) {
+            return this;
+        }
+        final Set<String> accepted = new HashSet<>();
+        byKey.keySet().forEach(key -> accepted.add(key.element()));
+        final Map<MetricLevel, Set<String>> rows = new EnumMap<>(MetricLevel.class);
+        beyondThresholds(run, profile).forEach((level, elements) -> {
+            final Set<String> ofLevel = elements.stream()
+                    .filter(element -> run.possibleKeys(level, element).stream().anyMatch(accepted::contains))
+                    .collect(Collectors.toSet());
+            if (!ofLevel.isEmpty()) {
+                rows.put(level, ofLevel);
+            }
+        });
+        if (rows.isEmpty()) {
+            return this;
+        }
+        final List<Acceptance> found = new ArrayList<>();
+        final List<Acceptance.Key> ofOthers = new ArrayList<>();
+        projectKeys.apply(rows).forEach((level, keys) -> keys.forEach((element, key) -> {
+            for (Metric metric : run.getResults(level).getMetrics()) {
+                ofOthers.add(Acceptance.Key.of(metric, element));
+                final Acceptance acceptance = get(metric, key);
+                if (acceptance != null) {
+                    found.add(new Acceptance(metric, element, acceptance.value(), acceptance.reason()));
+                }
+            }
+        }));
+        return without(ofOthers).with(found);
+    }
+
     /// What creating a baseline from a run gives.
     ///
     /// @param acceptances the acceptances after it
@@ -127,11 +236,27 @@ public final class Acceptances {
     /// measured with a metric of thresholds, and that are within them now, are removed. The acceptances of the
     /// elements and metrics the run did not measure stay.
     public @NotNull Baseline withBaselineOf(@NotNull MetricsRun run, @NotNull MetricsProfile profile) {
+        return withBaselineOf(run, profile, Map.of());
+    }
+
+    /// The acceptances with a baseline taken from a run, as [#withBaselineOf(MetricsRun, MetricsProfile)] says, that
+    /// writes the values of a run of part of the project under the keys that a run of the whole project gives their
+    /// elements. The acceptances an element had under another of its keys ([MetricsRun#possibleKeys]) are replaced or
+    /// removed with it, as they would go on covering the value they had in the next run of that part.
+    ///
+    /// @param projectKeys by level, the key in the whole project of each element beyond a threshold
+    ///                    ([#beyondThresholds]) that has another one in the run
+    public @NotNull Baseline withBaselineOf(@NotNull MetricsRun run, @NotNull MetricsProfile profile,
+                                            @NotNull Map<MetricLevel, Map<String, String>> projectKeys) {
         final Map<Acceptance.Key, Acceptance> map = new HashMap<>(byKey);
+        final boolean keysOfProject = run.hasKeysOfProject();
         int accepted = 0;
         for (MetricLevel level : MetricLevel.values()) {
             final MetricsResult results = run.getResults(level);
             final String[] elements = results.getMeasuredObjects();
+            final Map<String, String> ofLevel = projectKeys.getOrDefault(level, Map.of());
+            // the same for every metric of the element
+            final Map<String, List<String>> possible = new HashMap<>();
             for (Metric metric : results.getMetrics()) {
                 final List<Limit> limits = ThresholdResolver.warningLimits(profile.getMetricInstance(metric));
                 if (limits.isEmpty()) {
@@ -143,19 +268,35 @@ public final class Acceptances {
                     if (value == null) {
                         continue;
                     }
-                    final Acceptance.Key key = Acceptance.Key.of(metric, element);
                     final Assessment assessment = ThresholdResolver.assess(limits, value);
+                    final List<String> keys = keysOfProject ? List.of(element)
+                            : possible.computeIfAbsent(element, results::possibleKeys);
+                    final Acceptance before = find(metric, keys, value, assessment.crossed());
+                    if (before != null) {
+                        keys.forEach(key -> map.remove(Acceptance.Key.of(metric, key)));
+                    }
                     if (assessment.severity().isProblem()) {
-                        final Acceptance before = map.get(key);
-                        map.put(key, new Acceptance(metric, element, value, before == null ? null : before.reason()));
+                        final String key = ofLevel.getOrDefault(element, element);
+                        map.put(Acceptance.Key.of(metric, key),
+                                new Acceptance(metric, key, value, before == null ? null : before.reason()));
                         accepted++;
-                    } else {
-                        map.remove(key);
                     }
                 }
             }
         }
         return new Baseline(map.isEmpty() ? NONE : new Acceptances(Map.copyOf(map)), accepted);
+    }
+
+    /// The elements of the run with some value beyond a threshold of the profile, which a baseline taken from it
+    /// accepts, by level.
+    public static @NotNull Map<MetricLevel, Set<String>> beyondThresholds(@NotNull MetricsRun run,
+                                                                          @NotNull MetricsProfile profile) {
+        final Map<MetricLevel, Set<String>> beyond = new EnumMap<>(MetricLevel.class);
+        for (MetricLevel level : MetricLevel.values()) {
+            final MetricsResult results = run.getResults(level).filterRowsWithoutWarnings(profile);
+            beyond.put(level, new LinkedHashSet<>(List.of(results.getMeasuredObjects())));
+        }
+        return beyond;
     }
 
     /// Why a run cannot tell which acceptances are of elements that no longer exist ([#missingIn]).

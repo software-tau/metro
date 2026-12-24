@@ -251,6 +251,19 @@ public class HotSpotMarksTest extends LightJavaCodeInsightFixtureTestCase {
         assertEquals(mark(Severity.ERROR, 1), worse.ofFile(a.getVirtualFile()));
     }
 
+    // The run is not one of the whole project, so it does not know whether another module has a method of that name:
+    // one accepted under the key that the project gives it then is accepted, and that of the other module is not
+    public void testAValueAcceptedUnderTheKeyOfTheProjectIsNotMarked() {
+        final VirtualFile file = b.getVirtualFile();
+        final String key = methodKey("warm");
+        assertEquals(mark(Severity.WARNING, 1), marks(Acceptances.NONE).ofFile(file));
+
+        assertNull(marks(Acceptances.of(List.of(new Acceptance(METHOD, key + " [" + getModule().getName() + "]", 12,
+                null)))).ofFile(file));
+        assertEquals(mark(Severity.WARNING, 1), marks(Acceptances.of(List.of(
+                new Acceptance(METHOD, key + " [" + LIB + "]", 12, null)))).ofFile(file));
+    }
+
     public void testWithoutHotSpotsNothingIsMarked() {
         final MetricsRun quiet = new MetricsRun();
         quiet.record(METHOD, method(c, "cool"), 3);

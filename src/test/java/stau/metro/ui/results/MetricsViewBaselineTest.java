@@ -308,7 +308,8 @@ public class MetricsViewBaselineTest extends MetricsViewTestCase {
             final ResultsTable table = view.getMetricsDisplay().getTable(MetricLevel.METHOD);
             final MetricTableModel model = (MetricTableModel) table.getModel();
             final MetricTableMouseListener listener =
-                    new MetricTableMouseListener(getProject(), table, new AcceptanceActions(getProject()));
+                    new MetricTableMouseListener(getProject(), table,
+                            new AcceptanceActions(getProject(), table::run));
             final int bad = model.getRowOfMeasuredObject("A.bad()");
             final int ok = model.getRowOfMeasuredObject("A.ok()");
             final int metricColumn = table.convertColumnIndexToView(columnOf(model, cyclomatic));

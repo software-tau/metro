@@ -204,11 +204,18 @@ public final class SnapshotFile {
     /// @param element the key of the element whose value is wanted, or `null`
     /// @return `null` if [#read] would give no run for the file
     public static @Nullable Column readColumn(@NotNull Path file, @NotNull Metric metric, @Nullable String element) {
-        ColumnContent column = parse(file, () -> new ColumnContent(metric, element, false));
+        return readColumnOfAny(file, metric, element == null ? List.of() : List.of(element));
+    }
+
+    /// Reads one column of the snapshot, as [#readColumn(Path, Metric, String)], with the value of an element that the
+    /// snapshot may have under any of the keys ([MetricsRun#possibleKeys]): that of the first one it has.
+    public static @Nullable Column readColumnOfAny(@NotNull Path file, @NotNull Metric metric,
+                                                   @NotNull List<String> keys) {
+        ColumnContent column = parse(file, () -> new ColumnContent(metric, keys, false));
         if (column.failure == null && !column.ordered) {
             // the values of the metric repeat an element, or are out of order, which no version writes: read again,
             // with each value kept by its element, as the run of a full reading has them
-            column = parse(file, () -> new ColumnContent(metric, element, true));
+            column = parse(file, () -> new ColumnContent(metric, keys, true));
         }
         return column.failure != null ? null : column.column();
     }
@@ -584,7 +591,9 @@ public final class SnapshotFile {
     private static final class ColumnContent extends Content {
 
         private final Metric metric;
-        private final @Nullable String element;
+        // the keys that the element asked for may have, and the place among them of the one found first so far
+        private final List<String> keys;
+        private int found;
         private final @Nullable MetricsResult exact;
         private @Nullable TimeStamp timestamp = null;
         /// Whether the values of the metric came, so far, in one element and in the order of their keys
@@ -599,9 +608,10 @@ public final class SnapshotFile {
         private double denominators = 0.0;
         private @Nullable Double value = null;
 
-        ColumnContent(@NotNull Metric metric, @Nullable String element, boolean exact) {
+        ColumnContent(@NotNull Metric metric, @NotNull List<String> keys, boolean exact) {
             this.metric = metric;
-            this.element = element;
+            this.keys = keys;
+            found = keys.size();
             this.exact = exact ? new MetricsResult() : null;
         }
 
@@ -648,7 +658,9 @@ public final class SnapshotFile {
                 sum.add(quotient);
                 count++;
             }
-            if (measured.equals(element)) {
+            final int place = keys.indexOf(measured);
+            if (place >= 0 && place < found) {
+                found = place;
                 value = quotient;
             }
         }
@@ -661,7 +673,8 @@ public final class SnapshotFile {
             final TimeStamp read = Objects.requireNonNull(timestamp);
             if (exact != null) {
                 return new Column(read, exact.getTotalForMetric(metric), exact.getAverageForMetric(metric),
-                        element == null ? null : exact.getValueForMetric(metric, element));
+                        keys.stream().map(key -> exact.getFractionForMetric(metric, key)).filter(Objects::nonNull)
+                                .findFirst().map(MetricsResult.Fraction::value).orElse(null));
             }
             final Double total = MetricsResult.hasTotal(metric) && count > 0 ? sum.value() : null;
             final Double average = !MetricsResult.hasAverage(metric) ? null : switch (metric.getAggregation()) {

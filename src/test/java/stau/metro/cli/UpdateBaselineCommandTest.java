@@ -138,6 +138,71 @@ public class UpdateBaselineCommandTest extends BasePlatformTestCase {
         assertTrue(result.out(), result.out().contains("no acceptance is left, so " + file + " does not exist"));
     }
 
+    // A run of a module does not know that another one has a class of the same name: what it accepts is written as a
+    // run of the whole project names it, in place of what was accepted under the name alone, and both find it
+    public void testTheValuesOfAModuleAreWrittenWithTheKeysOfTheProject() throws IOException {
+        final Path file = project.resolve(FILE);
+        Files.writeString(file, ACCEPTANCES);
+        final Path namesake = project.resolve("core/src/demo/app/Branchy.java");
+        Files.createDirectories(namesake.getParent());
+        Files.copy(project.resolve("app/src/demo/app/Branchy.java"), namesake);
+
+        final MetricsCommandTest.Result result = command(project.toString(), "--profile", profile(project),
+                "--scope", "module:app", "--update-baseline");
+
+        assertEquals(result.toString(), ExitCode.OK, result.exitCode());
+        final String written = Files.readString(file);
+        assertTrue(written, written.contains("<accepted element=\"demo.app.Branchy.grade(int) [app]\" "
+                + "metric=\"method.cc\" value=\"3\" reason=\"Known\" />"));
+        assertFalse(written, written.contains("\"demo.app.Branchy.grade(int)\""));
+
+        final MetricsCommandTest.Result module = command(project.toString(), "--profile", profile(project),
+                "--scope", "module:app", "--fail-on-warnings");
+        assertEquals(module.toString(), ExitCode.OK, module.exitCode());
+        final MetricsCommandTest.Result whole = command(project.toString(), "--profile", profile(project),
+                "--fail-on-warnings");
+        assertEquals(whole.toString(), ExitCode.THRESHOLD_EXCEEDED, whole.exitCode());
+        assertTrue(whole.out(), whole.out().contains("demo.app.Branchy.grade(int) [core]"));
+        assertFalse(whole.out(), whole.out().contains("demo.app.Branchy.grade(int) [app]"));
+    }
+
+    // Compared with a snapshot of the module, the run keeps the name alone that the element has in it, and what the
+    // project accepted of the element under its own key, with the module as core has the class too, counts all the
+    // same: its value, now beyond a threshold, does not fail
+    public void testWhatTheProjectAcceptedCountsInAModuleComparedWithItsSnapshot() throws IOException {
+        final Path branchy = project.resolve("app/src/demo/app/Branchy.java");
+        final String branches = Files.readString(branchy);
+        final Path namesake = project.resolve("core/src/demo/app/Branchy.java");
+        Files.createDirectories(namesake.getParent());
+        Files.writeString(namesake, branches);
+        Files.writeString(branchy, """
+                package demo.app;
+
+                public class Branchy {
+                    int grade(int mark) {
+                        return mark;
+                    }
+                }
+                """);
+        final Path snapshot = workDir.resolve("module.met");
+        final MetricsCommandTest.Result before = command(project.toString(), "--profile", profile(project),
+                "--scope", "module:app", "--output", snapshot.toString());
+        assertEquals(before.toString(), ExitCode.OK, before.exitCode());
+        Files.writeString(branchy, branches);
+
+        for (String module : List.of("core", "app")) {
+            Files.writeString(project.resolve(FILE), ACCEPTANCES.replace(
+                    "\"demo.app.Branchy.grade(int)\" metric=\"method.cc\" value=\"2\"",
+                    "\"demo.app.Branchy.grade(int) [" + module + "]\" metric=\"method.cc\" value=\"3\""));
+
+            final MetricsCommandTest.Result result = command(project.toString(), "--profile", profile(project),
+                    "--scope", "module:app", "--baseline", snapshot.toString(), "--fail-on-warnings");
+
+            assertEquals(module + ": " + result,
+                    module.equals("app") ? ExitCode.OK : ExitCode.WORSE_THAN_BASELINE, result.exitCode());
+        }
+    }
+
     // Writing a newer format in this one would lose what this version does not know
     public void testAFileOfANewerFormatIsAnErrorAndStaysAsItWas() throws IOException {
         final Path file = project.resolve(FILE);

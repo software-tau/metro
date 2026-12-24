@@ -49,8 +49,14 @@ The quick fix must write the key that a run of the whole project gives, or the S
 is affordable, as it happens once, on request and with a progress that can be cancelled: the files with the name of the
 outermost declaration (from the word index), of the same package, that a run would visit (`TraversedFiles`) and that
 have a row of the same level with the same key. With none, the key is the plain one; otherwise, the one that
-`RowKeys#qualifiers` gives among them. The file class of Kotlin is left out: its row is of the file, which has no name to
-look for, and the editor marks no problem on it.
+`RowKeys#qualifiers` gives among them. The file class of Kotlin has no name in the code to look for: it is looked for
+among the files with its name, and those that write it, as `@file:JvmName` does.
+
+What is accepted from the results of a run of part of the project (a module, a directory, the changed files) goes
+through the same search, as such a run does not know the elements it did not measure: **Accept...**, **Create Baseline
+from This Run** and `--update-baseline` with a scope (`ProjectRowKeys#ofRows`). It takes the place of what was accepted
+under the other keys the element can have. While the IDE indexes, the two actions wait for it to end, and say so. A run
+of the whole project already has those keys.
 
 ## Reading the file of the acceptances
 

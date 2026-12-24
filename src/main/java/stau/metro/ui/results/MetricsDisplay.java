@@ -144,7 +144,7 @@ public final class MetricsDisplay {
 
     public MetricsDisplay(@NotNull Project project) {
         this.project = project;
-        acceptanceActions = new AcceptanceActions(project);
+        acceptanceActions = new AcceptanceActions(project, () -> currentRun);
         summaryPanel = new SummaryPanel(this::locate, this::showInTable, acceptanceActions);
         tabbedPane.add(MetroBundle.message("summary.tab"), summaryPanel.getComponent());
         for (Map.Entry<MetricLevel, String> initialTab : INITIAL_TABS) {

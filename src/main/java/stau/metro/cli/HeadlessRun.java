@@ -44,6 +44,7 @@ import stau.metro.run.ElementNames;
 import stau.metro.run.MetricsRun;
 import stau.metro.run.MetricsRunner;
 import stau.metro.run.PluginVersion;
+import stau.metro.run.ProjectRowKeys;
 import stau.metro.run.SnapshotFile;
 import stau.metro.run.SnapshotReading;
 import stau.metro.run.TraversedFiles;
@@ -384,7 +385,8 @@ public final class HeadlessRun {
     private static @NotNull JudgedRun judge(@NotNull Project project, @NotNull MetricsRun run,
                                             @NotNull MetricsProfile profile, @Nullable MetricsRun baseline,
                                             @NotNull CommandOptions options) {
-        final Acceptances acceptances = ProjectBaseline.acceptancesOf(project);
+        final Acceptances acceptances = ProjectBaseline.acceptancesOf(project).withProjectKeysOf(run, profile,
+                rows -> ProjectRowKeys.ofRows(project, run, rows));
         final boolean partial = options.changedSince() != null;
         return new JudgedRun(run, baseline, profile, acceptances, options,
                 HotSpotFinder.find(run, baseline, profile, acceptances, false, partial,

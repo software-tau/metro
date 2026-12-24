@@ -46,9 +46,9 @@ final class HotSpotPlaces {
     /// No hot spot.
     static final HotSpotPlaces NONE = new HotSpotPlaces(List.of());
 
-    // A hot spot: the key of its row and its values beyond a threshold, which the acceptances are checked against, and
-    // the nodes it is in, none twice
-    private record Placed(@NotNull String element, @NotNull List<Crossing> crossings,
+    // A hot spot: the keys that its element can have in the acceptances (MetricsRun#possibleKeys) and its values beyond
+    // a threshold, which the acceptances are checked against, and the nodes it is in, none twice
+    private record Placed(@NotNull List<String> keys, @NotNull List<Crossing> crossings,
                           @NotNull List<VirtualFile> files, @NotNull List<String> packages,
                           @NotNull List<Marks.PackageInModule> packagesInModules, @NotNull List<String> modules) {
     }
@@ -67,9 +67,12 @@ final class HotSpotPlaces {
                                      @NotNull MetricsProfile profile) {
         final Locator locator = new Locator(project);
         final List<Placed> placed = new ArrayList<>();
+        final boolean keysOfProject = run.hasKeysOfProject();
         for (HotSpot hotSpot : HotSpotFinder.find(run, null, profile, Acceptances.NONE, false).hotSpots()) {
             ProgressManager.checkCanceled();
-            final Placed one = locator.place(run.getResults(hotSpot.level()), hotSpot);
+            final MetricsResult results = run.getResults(hotSpot.level());
+            final Placed one = locator.place(results, hotSpot,
+                    keysOfProject ? List.of(hotSpot.element()) : results.possibleKeys(hotSpot.element()));
             if (one != null) {
                 placed.add(one);
             }
@@ -88,7 +91,8 @@ final class HotSpotPlaces {
         for (Placed one : placed) {
             Severity worst = null;
             for (Crossing crossing : one.crossings()) {
-                if (!acceptances.covers(crossing.metric(), one.element(), crossing.value(), crossing.limit())
+                if (one.keys().stream().noneMatch(key -> acceptances.covers(crossing.metric(), key, crossing.value(),
+                        crossing.limit()))
                         && (worst == null || crossing.severity().compareTo(worst) > 0)) {
                     worst = crossing.severity();
                 }
@@ -114,7 +118,7 @@ final class HotSpotPlaces {
         }
 
         // Null for a hot spot that is in no node
-        @Nullable Placed place(@NotNull MetricsResult results, @NotNull HotSpot hotSpot) {
+        @Nullable Placed place(@NotNull MetricsResult results, @NotNull HotSpot hotSpot, @NotNull List<String> keys) {
             final Set<VirtualFile> files = new LinkedHashSet<>();
             final Set<String> packages = new LinkedHashSet<>();
             final Set<Marks.PackageInModule> packagesInModules = new LinkedHashSet<>();
@@ -152,7 +156,7 @@ final class HotSpotPlaces {
             if (files.isEmpty() && packages.isEmpty() && modules.isEmpty()) {
                 return null;
             }
-            return new Placed(element, hotSpot.crossings(), List.copyOf(files), List.copyOf(packages),
+            return new Placed(keys, hotSpot.crossings(), List.copyOf(files), List.copyOf(packages),
                     List.copyOf(packagesInModules), List.copyOf(modules));
         }
 

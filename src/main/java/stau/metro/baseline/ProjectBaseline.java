@@ -14,6 +14,7 @@ import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import stau.metro.core.MetricLevel;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.run.MetricsRun;
@@ -119,6 +120,12 @@ public final class ProjectBaseline implements PersistentStateComponent<Element> 
         change(acceptances.with(accepted));
     }
 
+    /// Accepts the values given, as [#accept(Collection)], and removes in the same change the acceptances that they
+    /// take the place of: those that the same elements had under another key ([MetricsRun#possibleKeys]).
+    public void accept(@NotNull Collection<Acceptance> accepted, @NotNull Collection<Acceptance.Key> replaced) {
+        change(acceptances.without(replaced).with(accepted));
+    }
+
     /// Removes the acceptances of the metrics and elements given.
     public void remove(@NotNull Collection<Acceptance.Key> removed) {
         change(acceptances.without(removed));
@@ -133,7 +140,17 @@ public final class ProjectBaseline implements PersistentStateComponent<Element> 
     ///
     /// @return the values accepted
     public int createFrom(@NotNull MetricsRun run, @NotNull MetricsProfile profile) {
-        final Acceptances.Baseline baseline = acceptances.withBaselineOf(run, profile);
+        return createFrom(run, profile, Map.of());
+    }
+
+    /// Accepts every value of the run beyond a threshold of the profile under the key that its element has in the whole
+    /// project, as [Acceptances#withBaselineOf(MetricsRun, MetricsProfile, Map)] says.
+    ///
+    /// @param projectKeys the keys of [stau.metro.run.ProjectRowKeys#ofRows] for the elements beyond a threshold
+    /// @return the values accepted
+    public int createFrom(@NotNull MetricsRun run, @NotNull MetricsProfile profile,
+                          @NotNull Map<MetricLevel, Map<String, String>> projectKeys) {
+        final Acceptances.Baseline baseline = acceptances.withBaselineOf(run, profile, projectKeys);
         change(baseline.acceptances());
         return baseline.accepted();
     }

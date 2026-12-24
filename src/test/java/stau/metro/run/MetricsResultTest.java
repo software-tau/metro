@@ -147,6 +147,63 @@ public class MetricsResultTest extends BasePlatformTestCase {
                 aligned(measured(origin("app"), test), List.of("p.A [app]", "p.A [lib]")));
     }
 
+    // The first one is the key of the row, whichever it has
+    public void testThePossibleKeysOfARow() {
+        final List<String> qualified = List.of("p.A [app]", "p.A [app, src]", "p.A [app, src, p/A.java]");
+        final MetricsResult results = measured(origin("app"));
+        results.postValue(ClassMetrics.LINES_OF_CODE, "p.B", 1.0);
+        assertEquals("p.A", results.possibleKeys("p.A").getFirst());
+        assertEquals(qualified, results.possibleKeys("p.A").subList(1, 4));
+        assertEquals("not known where it is", List.of("p.B"), results.possibleKeys("p.B"));
+        assertEquals("no such row", List.of("p.A [lib]"), results.possibleKeys("p.A [lib]"));
+
+        aligned(results, List.of("p.A [app, src]"));
+        assertEquals("a row with the key of a reference",
+                List.of("p.A [app, src]", "p.A", "p.A [app]", "p.A [app, src, p/A.java]"),
+                results.possibleKeys("p.A [app, src]"));
+        assertEquals("the key it had is of no row now", List.of("p.A"), results.possibleKeys("p.A"));
+        assertEquals("a copy knows it too", results.possibleKeys("p.A [app, src]"),
+                results.withMetrics(metric -> true).possibleKeys("p.A [app, src]"));
+    }
+
+    // What both could be called is of neither
+    public void testThePossibleKeysOfRowsWithTheSameName() {
+        assertEquals(List.of("p.A [app]", "p.A [app, src]", "p.A [app, src, p/A.java]"),
+                measured(origin("app"), origin("lib")).possibleKeys("p.A [app]"));
+        final RowOrigin test = new RowOrigin("temp:///app/test/p/A.java", "app", "test", "p/A.java");
+        assertEquals(List.of("p.A [app, test]", "p.A [app, test, p/A.java]"),
+                measured(origin("app"), test).possibleKeys("p.A [app, test]"));
+    }
+
+    // A snapshot compared with a run of some files takes the keys of the run, for the elements of both
+    public void testASnapshotTakesTheKeysOfTheRunItIsComparedWith() {
+        final Metric loc = ClassMetrics.LINES_OF_CODE;
+        final MetricsResult snapshot = measured(origin("app"), origin("lib"));
+
+        final MetricsResult compared = snapshot.withKeysOf(measured(origin("lib")));
+
+        assertEquals(List.of("p.A", "p.A [app]"), List.of(compared.getMeasuredObjects()));
+        assertEquals("the value of its own module", 2.0, compared.getValueForMetric(loc, "p.A"));
+        assertEquals("a copy", List.of("p.A [app]", "p.A [lib]"), List.of(snapshot.getMeasuredObjects()));
+
+        // the other way round: the run took the key of an acceptance, and the snapshot has the plain one
+        final MetricsResult run = measured(origin("app"));
+        aligned(run, List.of("p.A [app]"));
+        assertEquals(List.of("p.A [app]"),
+                List.of(measured(origin("app")).withKeysOf(run).getMeasuredObjects()));
+        assertSame("nothing to rename", snapshot, snapshot.withKeysOf(snapshot));
+        assertSame("not the class of another module", snapshot, snapshot.withKeysOf(measured(origin("core"))));
+    }
+
+    public void testANameThatTheOtherResultHasSeveralElementsOfIsNotCompared() {
+        final MetricsResult partial = measured(origin("app"));
+        partial.postValue(ClassMetrics.LINES_OF_CODE, "p.B", 1.0);
+
+        assertEquals(List.of("p.B"), List.of(partial.withoutNamesSharedIn(measured(origin("app"), origin("lib")))
+                .getMeasuredObjects()));
+        assertSame(partial, partial.withoutNamesSharedIn(measured(origin("app"))));
+    }
+
     // A copy with fewer metrics, as a run makes when it drops the values of a metric that failed, keeps the origins of
     // the keys: an element recorded later gets the key it would have got in the original
     public void testACopyWithFewerMetricsKeepsTheOriginsOfTheKeys() {

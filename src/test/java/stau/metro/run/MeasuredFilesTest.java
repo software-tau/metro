@@ -7,6 +7,8 @@ import stau.metro.metrics.interfaces.InterfaceMetrics;
 import stau.metro.metrics.methods.MethodMetrics;
 import stau.metro.metrics.packages.PackageMetrics;
 
+import java.util.List;
+
 /// MTR-190: which elements of a snapshot a run of changed files measured the file of.
 public class MeasuredFilesTest extends TestCase {
 
@@ -68,6 +70,22 @@ public class MeasuredFilesTest extends TestCase {
         assertFalse(measured.covers(MetricLevel.METHOD, "p.A.jvmOnly()"));
         assertFalse(measured.covers(MetricLevel.CLASS, "p.A$1"));
         assertTrue(measured.covers(MetricLevel.CLASS, "p.A"));
+    }
+
+    // A snapshot compared with a run of part of the project has the plain key of the class of the run, and keeps the
+    // one of the other module qualified: a method that only that one has is not gone from the run
+    public void testAClassWithThePlainKeyAndAQualifiedNamesakeTellsNoFile() {
+        final MetricsRun snapshot = types();
+        snapshot.getResults(MetricLevel.CLASS).postValue(ClassMetrics.WEIGHTED_METHOD_COMPLEXITY, "p.A [lib]", 1);
+        snapshot.getResults(MetricLevel.INTERFACE).postValue(InterfaceMetrics.COMMENT_RATIO, "p.I [lib]", 1);
+
+        for (MeasuredFiles measured : List.of(new MeasuredFiles(types(), snapshot),
+                new MeasuredFiles(snapshot, types()))) {
+            assertFalse(measured.covers(MetricLevel.METHOD, "p.A.onlyInLib()"));
+            assertFalse(measured.covers(MetricLevel.METHOD, "p.I.onlyInLib()"));
+            assertTrue(measured.covers(MetricLevel.CLASS, "p.A"));
+            assertTrue(measured.covers(MetricLevel.METHOD, "p.K.gone()"));
+        }
     }
 
     // Only a class or interface of both runs tells the file of an element of the snapshot

@@ -4,10 +4,12 @@ import com.intellij.analysis.AnalysisScope;
 import com.intellij.openapi.actionSystem.ActionUpdateThread;
 import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.actionSystem.AnActionEvent;
+import com.intellij.openapi.fileEditor.FileDocumentManager;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.MessageType;
 import com.intellij.openapi.wm.ToolWindowManager;
 import org.jetbrains.annotations.NotNull;
+import stau.metro.baseline.ProjectBaseline;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.run.MetricsRun;
 import stau.metro.run.MetricsRunListener;
@@ -60,6 +62,8 @@ abstract class RecalculateAction extends AnAction {
         final AnalysisScope scope = view.getCurrentScope();
         final MetricsProfile profile = view.getCurrentProfile();
         final MetricsRun metricsRun = new MetricsRun();
+        // The files that changed since a reference are found on disk, as Repeat Last Calculation finds them
+        FileDocumentManager.getInstance().saveAllDocuments();
         view.setCalculating(true);
         new MetricsRunner(project, scope) {
 
@@ -71,6 +75,8 @@ abstract class RecalculateAction extends AnAction {
             @Override
             public void onFinish() {
                 metricsRun.setOrigin(profile, scope);
+                // as Calculate Metrics does: the elements get the keys that the acceptances of the project have
+                metricsRun.alignKeys(null, ProjectBaseline.acceptancesOf(project));
                 // getScope(): for a scope of changed files, the one with the files listed for this run
                 final String noResults = NoResults.reason(metricsRun, profile, getScope());
                 if (noResults != null) {

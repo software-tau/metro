@@ -82,13 +82,15 @@ final class ResultsComputation {
     static @NotNull Output compute(@NotNull Input input) {
         ThreadingAssertions.assertBackgroundThread();
         final MetricsRun run = input.run();
-        final MetricsRun snapshot = input.snapshot();
+        // The run and its view keep their keys; the snapshot and the acceptances are read with them
+        final MetricsRun snapshot = input.snapshot() == null ? null : input.snapshot().withKeysOf(run);
+        final Acceptances acceptances = input.acceptances().withKeysOf(run, input.profile());
         // A run of changed files did not measure the other files: the tables compare it with what it measured. Either
         // run of changed files makes the aggregates of one side cover only some files: the tables compare none
         final boolean partialComparison = snapshot != null && (input.partial() || input.snapshotPartial());
         final MetricsRun compared = !partialComparison ? snapshot : measuredOnly(snapshot, run, input.partial());
         // With "only warnings" both sides keep the rows with a warning in either run that is not accepted
-        final Acceptances hidden = input.showAccepted() ? Acceptances.NONE : input.acceptances();
+        final Acceptances hidden = input.showAccepted() ? Acceptances.NONE : acceptances;
         final MetricsRun shownRun = input.onlyWarnings()
                 ? run.filterRowsWithoutWarnings(input.profile(), compared, hidden) : run;
         ProgressManager.checkCanceled();
@@ -125,7 +127,7 @@ final class ResultsComputation {
                     input.onlyChanged()));
         }
         // The Summary looks at the whole runs
-        final HotSpotReport report = HotSpotFinder.find(run, snapshot, input.profile(), input.acceptances(),
+        final HotSpotReport report = HotSpotFinder.find(run, snapshot, input.profile(), acceptances,
                 input.showAccepted(), input.partial(), input.snapshotPartial());
         ProgressManager.checkCanceled();
         return new Output(rows, report, HotSpotGroups.group(report.hotSpots(), HotSpotGroups.typesOf(run)),

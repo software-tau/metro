@@ -4,7 +4,11 @@ import com.intellij.analysis.AnalysisScope;
 import com.intellij.openapi.actionSystem.ActionUpdateThread;
 import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.actionSystem.AnActionEvent;
+import com.intellij.openapi.command.WriteCommandAction;
+import com.intellij.openapi.editor.Document;
+import com.intellij.openapi.fileEditor.FileDocumentManager;
 import com.intellij.openapi.project.DumbAware;
+import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.TestActionEvent;
 import com.intellij.ui.content.Content;
@@ -37,6 +41,7 @@ import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 public class MetricsViewTest extends MetricsViewTestCase {
 
@@ -230,6 +235,32 @@ public class MetricsViewTest extends MetricsViewTestCase {
                 assertFalse(view.hasDiffOverlay());
                 assertSame(shown, view.shown().run());
             }
+        }
+    }
+
+    // The files changed since a reference are listed as they are on disk: a file only edited would not be one of them
+    public void testARecalculationSavesTheDocumentsFirst() {
+        final VirtualFile file = myFixture.addFileToProject("A.java", "class A {}").getVirtualFile();
+        profile.getMetricInstance("project.files").setEnabled(true);
+        final FileDocumentManager documents = FileDocumentManager.getInstance();
+        final Document document = documents.getDocument(file);
+        final List<Boolean> unsaved = new CopyOnWriteArrayList<>();
+        new FakeChangedFilesProvider(List.of(file)).install(getTestRootDisposable()).whenAsked =
+                () -> unsaved.add(documents.isDocumentUnsaved(document));
+        final MetricsView view = new MetricsView(getProject());
+        view.show(sampleRun(), profile, new ChangedFilesScope(getProject(), "main", null), false);
+        ResultsUpdates.waitForShown();
+        for (AnAction action : List.of(new UpdateMetricsViewAction(view, getProject()),
+                new UpdateWithDiffAction(view, getProject()))) {
+            unsaved.clear();
+            WriteCommandAction.runWriteCommandAction(getProject(), () -> document.insertString(0, "// edited\n"));
+            assertTrue(documents.isDocumentUnsaved(document));
+
+            action.actionPerformed(TestActionEvent.createTestEvent(action));
+            PlatformTestUtil.waitWithEventsDispatching("the run did not end", () -> !view.isCalculating(), 30);
+            ResultsUpdates.waitForShown();
+
+            assertEquals("unsaved when the changed files were listed", List.of(false), unsaved);
         }
     }
 

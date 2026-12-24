@@ -150,8 +150,9 @@ class ExportAction extends DumbAwareAction {
         /** Picks the rows the tables show, if that is what is asked for, and writes the file */
         void writeTo(@NotNull String fileName) throws IOException {
             final MetricsRun toExport = content.runToExport(run, shownRows);
-            format.exporter(toExport, profile, content, csvOptions, acceptances, locator, frequency)
-                    .export(fileName);
+            // The acceptances as the Summary reads them, with the keys of the whole run
+            format.exporter(toExport, profile, content, csvOptions, acceptances.withKeysOf(run, profile), locator,
+                    frequency).export(fileName);
             // The file was written with java.nio: the Project view shows it only once the VFS knows it
             ExportedFiles.refresh(Path.of(fileName));
         }

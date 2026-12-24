@@ -68,7 +68,9 @@ The user help, in English and Spanish, is at [metro.stau.me](https://metro.stau.
   **Remove Acceptance** undoes it. The acceptances are kept in `.idea/stau-metro-baseline.xml`, sorted and readable, to
   be shared through version control; the headless command respects them, and writes them with `--update-baseline`
   (see [Use in CI](#use-in-ci)). An acceptance names the element by the key of its row, so a renamed or moved element,
-  or one whose signature changes, no longer matches it and shows up again. A new baseline replaces the acceptances of
+  or one whose signature changes, no longer matches it and shows up again. The key is that of a run of the whole
+  project, with the module of the element if another one has an element of the same name, also when a value is accepted
+  from a run of a module, a directory or the changed files. A new baseline replaces the acceptances of
   the elements its run measured, accepting their values again and removing those now within the thresholds, and keeps
   the others: the entry of an element that no longer exists stays in the file, and so do those of a metric without
   thresholds in the profile of the run, which a baseline skips: turning the thresholds of a metric off does not clean
@@ -93,8 +95,8 @@ The user help, in English and Spanish, is at [metro.stau.me](https://metro.stau.
   gets worse (the option **Report accepted values** of the inspection reports it, marked), and the quick fix **Accept
   ...** of a problem accepts its value without a run, as **Accept...** does in the results; in those of **Inspect
   Code**, all the problems selected at once. An element is matched by its name and its own module and source root, so
-  one accepted before another module had an element with the same name is accepted in both here, while a run reports
-  them again. Both
+  one accepted before another module had an element with the same name is accepted in both here, while a run of the
+  whole project reports them again. Both
   give only the metrics that an element's own code gives; the ones that need the rest of the project (callers,
   inheritors, coupling, dependencies) stay with Calculate Metrics. The help page
   [Metrics in the editor](https://metro.stau.me/en/guide/editor) describes every option.
@@ -398,7 +400,8 @@ stay as they were.
 The values of the packages, the modules and the project are those of the scope of the run: with
 `--scope module:app`, the value of the project that the run gives covers only that module, and is accepted as the
 value of the project. Run `--update-baseline` with the same scope as the CI job that checks it, and do not write the
-file from runs of different scopes.
+file from runs of different scopes. The classes and their members do have the same key in every scope: that of a run of
+the whole project, with their module if another one has an element of the same name.
 
 `--prune-baseline`, with `--update-baseline`, also removes the acceptances of the elements that the run no longer finds
 (renamed, moved or deleted), as **Remove Acceptances of Missing Elements** does in the IDE, in the same write of the

@@ -9,18 +9,24 @@ import com.intellij.openapi.ui.MessageType;
 import com.intellij.openapi.wm.ToolWindowManager;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
+import stau.metro.baseline.Acceptances;
 import stau.metro.baseline.ProjectBaseline;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.i18n.NumberTexts;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.run.MetricsRun;
 
+import java.util.Map;
+
 /// Create Baseline from This Run: accepts every value of the run of the view beyond a threshold of its profile, so
-/// that the Summary shows only what is new or worse from then on ([ProjectBaseline#createFrom]). Not for a run of the
-/// files changed since a reference ([MetricsRun#isPartial]), as `--update-baseline` in the CI command: its packages,
-/// modules, file types and project have the values of those files only, which would replace what is accepted of them or
-/// remove it. Nor when the file of the acceptances is kept as it is ([ProjectBaseline#isReadOnly]). The description of
-/// the disabled action says why.
+/// that the Summary shows only what is new or worse from then on ([ProjectBaseline#createFrom]). Those of a run of a
+/// module or a directory are accepted under the keys of the whole project, looked for under a progress that can be
+/// cancelled ([AcceptanceActions#withProjectKeys]).
+///
+/// Not for a run of the files changed since a reference ([MetricsRun#isPartial]), as `--update-baseline` in the CI
+/// command: its packages, modules, file types and project have the values of those files only, which would replace what
+/// is accepted of them or remove it. Nor when the file of the acceptances is kept as it is
+/// ([ProjectBaseline#isReadOnly]). The description of the disabled action says why.
 class CreateBaselineAction extends DumbAwareAction {
 
     private final MetricsView view;
@@ -56,10 +62,14 @@ class CreateBaselineAction extends DumbAwareAction {
         if (run == null || run.isPartial() || profile == null || !ProjectBaseline.isWritable(project)) {
             return;
         }
-        // the views of the project follow the change (BaselineListener)
-        final int accepted = ProjectBaseline.getInstance(project).createFrom(run, profile);
-        ToolWindowManager.getInstance(project).notifyByBalloon(MetricsView.TOOL_WINDOW_ID, MessageType.INFO,
-                createdText(accepted));
+        // a run of a module or a directory does not know the elements of the same name out of it
+        AcceptanceActions.withProjectKeys(project, run,
+                run.hasKeysOfProject() ? Map.of() : Acceptances.beyondThresholds(run, profile), projectKeys -> {
+                    // the views of the project follow the change (BaselineListener)
+                    final int accepted = ProjectBaseline.getInstance(project).createFrom(run, profile, projectKeys);
+                    ToolWindowManager.getInstance(project).notifyByBalloon(MetricsView.TOOL_WINDOW_ID,
+                            MessageType.INFO, createdText(accepted));
+                });
     }
 
     // The formatted number is shown; the plain one chooses the singular or the plural

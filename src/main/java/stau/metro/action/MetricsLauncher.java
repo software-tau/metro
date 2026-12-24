@@ -7,6 +7,7 @@ import com.intellij.openapi.wm.ToolWindowManager;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import stau.metro.baseline.ProjectBaseline;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.profile.MetricsProfileRepository;
@@ -34,6 +35,8 @@ final class MetricsLauncher {
             @Override
             public void onFinish() {
                 run.setOrigin(profile, scope);
+                // a run of part of the project does not know that an element shares its name with one out of it
+                run.alignKeys(null, ProjectBaseline.acceptancesOf(project));
                 // getScope(): for a scope of changed files, the one with the files listed for this run
                 final String noResults = NoResults.reason(run, profile, getScope());
                 if (noResults != null) {

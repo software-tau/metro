@@ -34,6 +34,9 @@
 
 - In 2026.3, Stau Metro loads with the Git plugin disabled, without what needs Git: **Only files changed since** and the
   commits of the hot spots. Before, the IDE left the whole plugin out.
+- What is accepted from a run of a module, a directory or the changed files is stored by the name that a run of the whole
+  project gives to each element, and such a run finds what was accepted, and what to compare with, also when another
+  module has an element of the same name. Before, those elements could show up again as hot spots, as new or as removed.
 - The CI command with `--changed-since` ends with exit code 3 when the `--scope` has no Java or Kotlin file at all,
   instead of passing whatever changes. For a module of a Gradle build, such as `shop.app`, the message names those inside
   it that have the code, such as `shop.app.main`.
@@ -52,6 +55,8 @@
   include its subpackages, which counted the same code once for each package above it: those cells are blank.
 - In a comparison, the **Average** row is not marked as changed when no value changed, and the **Changes** tab of the
   charts counts apart the elements that a run of the changed files did not measure.
+- **Recalculate** and **Recalculate and Compare** save the open files first, so that a run of the changed files includes
+  those just edited.
 
 ## [0.1.6] - 2026-12-22
 
