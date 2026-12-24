@@ -195,6 +195,23 @@ public class ProjectRowKeysTest extends LightJavaCodeInsightFixtureTestCase {
         assertFalse(keys.toString(), keys.stream().anyMatch(key -> key.contains("inner()") || key.contains(" [")));
     }
 
+    // Complexity 25 and 1: with one key for both, the run had the values of one of them only
+    public void testJavaOverloadsThatDifferAfterTheSeventhParameter() {
+        final String seven = "String a, String b, String c, String d, String e, String f, String g, ";
+        final PsiFile file = myFixture.addFileToProject("p/Report.java", "package p;\n\npublic class Report {\n"
+                + "Report(" + seven + "int h) {\n" + "if (h > 0) h--;\n".repeat(24) + "}\n"
+                + "Report(" + seven + "int h, int i) { }\n}\n");
+        final String complex = "p.Report.Report(String, String, String, String, String, String, String, int)";
+        final String simple = "p.Report.Report(String, String, String, String, String, String, String, int, int)";
+
+        assertSameElements(check(file), "p.Report", complex, simple);
+
+        final MetricsRun run = BackgroundRun.calculate(getProject(), new AnalysisScope(getProject()),
+                BackgroundRun.enabledProfile("p", MethodMetrics.CYCLOMATIC_COMPLEXITY), 60_000);
+        assertEquals(Map.of(complex, 25.0, simple, 1.0), run.getResults(MetricLevel.METHOD)
+                .getValuesByElement(MethodMetrics.CYCLOMATIC_COMPLEXITY));
+    }
+
     public void testKotlinElements() {
         final List<String> keys = check(myFixture.addFileToProject("p/Tills.kt", KOTLIN));
 

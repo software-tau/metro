@@ -129,6 +129,55 @@ public class LanzaMarinescuMethodMetricsTest extends MetricTestCase {
         assertValue(3, "Outer.Inner.task", values(MethodMetrics.NUM_ACCESSED_VARIABLES, files));
     }
 
+    // As Array.size and Array.clone() of Kotlin: length and clone() of an array are of no class of the design
+    public void testTheLengthOfAnArrayIsNotAnAttribute() {
+        final List<PsiFile> files = addClasses(SERVICE, """
+                class Sums {
+                    int own;
+                    static int sum(int[] a) { int s = 0; for (int i = 0; i < a.length; i++) s += a[i]; return s; }
+                    int scaled(int[] a) { return own * a.length; }
+                    int named(Service[] services) { return services[0].name.length() + services.length; }
+                }
+                """);
+        final Map<String, Double> foreign = values(MethodMetrics.ACCESS_TO_FOREIGN_DATA, files);
+        assertValue(0, "Sums.sum", foreign);
+        assertValue(0, "Sums.scaled", foreign);
+        // Service.name
+        assertValue(1, "Sums.named", foreign);
+        final Map<String, Double> providers = values(MethodMetrics.FOREIGN_DATA_PROVIDERS, files);
+        assertValue(0, "Sums.sum", providers);
+        assertValue(0, "Sums.scaled", providers);
+        assertValue(1, "Sums.named", providers);
+        final Map<String, Double> locality = values(MethodMetrics.LOCALITY_OF_ATTRIBUTE_ACCESSES, files);
+        assertFalse(locality.toString(), locality.containsKey("Sums.sum"));
+        assertValue(1, "Sums.scaled", locality);
+        assertValue(0, "Sums.named", locality);
+        final Map<String, Double> variables = values(MethodMetrics.NUM_ACCESSED_VARIABLES, files);
+        // a, s and i; a and own; services and name
+        assertValue(3, "Sums.sum", variables);
+        assertValue(2, "Sums.scaled", variables);
+        assertValue(2, "Sums.named", variables);
+    }
+
+    public void testTheMembersOfAnArrayInAnInterfaceARecordAndAnEnum() {
+        final List<PsiFile> files = addClasses(
+                "interface Sized { default int size(int[] a) { return a.length + a.clone().length; } }",
+                "record Cells(int[] cells) { int size() { return cells.length + cells.clone().length; } }",
+                "enum Kind { ONE; int size(int[] a) { return a.length + a.clone().length; } }");
+        for (final Metric metric : List.of(MethodMetrics.ACCESS_TO_FOREIGN_DATA, MethodMetrics.FOREIGN_DATA_PROVIDERS,
+                MethodMetrics.COUPLING_INTENSITY)) {
+            final Map<String, Double> values = values(metric, files);
+            assertValue(0, "Sized.size", values);
+            assertValue(0, "Cells.size", values);
+            assertValue(0, "Kind.size", values);
+        }
+        // the component of the record is its own
+        assertEquals(Map.of("Cells.size", 1.0), values(MethodMetrics.LOCALITY_OF_ATTRIBUTE_ACCESSES, files));
+        assertEquals(Map.of(), values(MethodMetrics.COUPLING_DISPERSION, files));
+        assertEquals(Map.of("Sized.size", 1.0, "Cells.size", 1.0, "Kind.size", 1.0),
+                values(MethodMetrics.NUM_ACCESSED_VARIABLES, files));
+    }
+
     public void testEveryKindOfLocalVariableIsAVariableAndADeclarationAloneIsNoUse() {
         final Map<String, Double> values = calculate(MethodMetrics.NUM_ACCESSED_VARIABLES, """
                 class V {
@@ -209,6 +258,22 @@ public class LanzaMarinescuMethodMetricsTest extends MetricTestCase {
         final List<PsiFile> files = addClasses("class A { void a() { b(); } void b() { } }");
         assertValue(0, "A.a", values(MethodMetrics.COUPLING_INTENSITY, files));
         assertFalse(values(MethodMetrics.COUPLING_DISPERSION, files).containsKey("A.a"));
+    }
+
+    public void testCloningAnArrayIsNotAForeignOperation() {
+        final List<PsiFile> files = addClasses(SERVICE, """
+                class Copies {
+                    int[] copy(int[] a) { return a.clone(); }
+                    int[] copyAndCall(int[] a, Service s) { s.a(); s.b(); return a.clone(); }
+                }
+                """);
+        final Map<String, Double> intensity = values(MethodMetrics.COUPLING_INTENSITY, files);
+        assertValue(0, "Copies.copy", intensity);
+        // Service.a and Service.b
+        assertValue(2, "Copies.copyAndCall", intensity);
+        final Map<String, Double> dispersion = values(MethodMetrics.COUPLING_DISPERSION, files);
+        assertFalse(dispersion.toString(), dispersion.containsKey("Copies.copy"));
+        assertValue(0.5, "Copies.copyAndCall", dispersion);
     }
 
     public void testAnInheritedOperationBelongsToTheClassThatDeclaresIt() {

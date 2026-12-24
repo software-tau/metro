@@ -32,6 +32,13 @@
 
 - In 2026.3, Stau Metro loads with the Git plugin disabled, without what needs Git: **Only files changed since** and the
   commits of the hot spots. Before, the IDE left the whole plugin out.
+- Java overloads that differ only after the seventh parameter, or only in the bound of a type parameter, have a row each.
+  Before, one replaced the other, and accepting one accepted both: accept those values again.
+- In Java, `array.length`, `array.clone()` and `int[]::new` no longer count as the use of another class. In the code
+  that has them, Access to Foreign Data, Foreign Data Providers, Number of Accessed Variables, Coupling Intensity,
+  Coupling Dispersion, Coupling Between Objects and Dependencies go down, and Locality of Attribute Accesses goes up;
+  Coupling Dispersion and Locality may also be left without a value. Transitive Dependencies and Level Order may go down
+  too, also in the classes that depend on that code.
 
 ## [0.1.6] - 2026-12-22
 

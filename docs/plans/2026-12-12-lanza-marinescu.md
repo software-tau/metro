@@ -26,7 +26,8 @@ the five of them and ATFD always agree on what an attribute is and which class i
   anonymous or local class inside it. **Foreign** ones are those of any other class, nested and enclosing classes
   included, except the standard library (`java.*`, `javax.*`, `kotlin.*`), which is neither own nor foreign: its data
   and services are not those of the design. A class of the standard library that the measured class extends is a
-  superclass, so its inherited fields are own.
+  superclass, so its inherited fields are own. The members of a Java array, `length` and `clone()`, are of the
+  standard library too, as `size` and `clone()` of `kotlin.Array` are.
 - **An abstract method has no value** for any of the five.
 
 ## Definitions

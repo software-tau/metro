@@ -161,7 +161,7 @@ final class KotlinForeignData {
         if (ForeignData.isOwn(owner, measured)) {
             return Place.OWN;
         }
-        return ForeignData.isStandardLibrary(owner.getQualifiedName()) ? Place.NEITHER
+        return ForeignData.isStandardLibrary(owner) ? Place.NEITHER
                 : new Place(Place.Kind.FOREIGN, ForeignData.classKey(owner));
     }
 

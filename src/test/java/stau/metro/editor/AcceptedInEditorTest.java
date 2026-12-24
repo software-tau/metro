@@ -174,6 +174,19 @@ public class AcceptedInEditorTest extends MetricTestCase {
         assertEquals(List.of(), problems());
     }
 
+    public void testAnAcceptanceIsOfOneOverloadOnly() {
+        final String seven = "String b, String c, String d, String e, String f, String g, String h, ";
+        final String branches = MetricHintsTest.javaBranches("branchy", 11);
+        final String text = "package p;\n\npublic class Shop {\n" + branches.replace("(int a", "(" + seven + "int a")
+                + branches.replace("(int a", "(" + seven + "long i, int a") + "}\n";
+        myFixture.configureByText("Shop.java", text);
+        assertSize(2, problems().stream().filter(BRANCHY::equals).toList());
+
+        accept(complexity("p.Shop.branchy(String, String, String, String, String, String, String, int)", 12, null));
+
+        assertSize(1, problems().stream().filter(BRANCHY::equals).toList());
+    }
+
     // A run that also measured a namesake in another module gives a qualified key
     public void testAnAcceptanceUnderAQualifiedKey() {
         myFixture.configureByText("Shop.java", JAVA);

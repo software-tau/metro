@@ -20,8 +20,8 @@ import java.util.Map;
 /// not a run: the editor, which looks up what is accepted of it. They are the plain keys, before a run qualifies
 /// those that several elements share ([RowKeys]): one file does not tell whether another one has the same.
 ///
-/// Reads PSI, so it needs a read action. It resolves nothing but the types of the overloads that only differ in the
-/// package of a parameter type, as [MethodSignatures] does.
+/// Reads PSI, so it needs a read action. It resolves nothing but the types of the overloads whose first seven
+/// parameters have the same short types, as [MethodSignatures] does.
 public final class FileRowKeys {
 
     private FileRowKeys() {

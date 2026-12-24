@@ -84,6 +84,24 @@ public class ForeignDataAndWeightTest extends MetricTestCase {
         assertEquals(values.toString(), 1.0, values.get("R.m"));
     }
 
+    public void testTheLengthOfAnArrayIsNotForeignData() {
+        final Map<String, Double> values = calculate(ClassMetrics.ACCESS_TO_FOREIGN_DATA, PERSON,
+                """
+                class R {
+                    int size(Person[] people) { return people.length; }
+                    String first(Person[] people) { return people.length == 0 ? "" : people[0].nick; }
+                    Runnable task(int[] a) { return new Runnable() { public void run() { print(a.length); } }; }
+                    void print(int size) { }
+                }
+                """,
+                "record Cells(int[] cells) { int size() { return cells.length; } }",
+                "enum Kind { ONE; int size(int[] a) { return a.length; } }");
+        // Person.nick
+        assertEquals(values.toString(), 1.0, values.get("R"));
+        assertEquals(values.toString(), 0.0, values.get("Cells"));
+        assertEquals(values.toString(), 0.0, values.get("Kind"));
+    }
+
     public void testANestedClassIsForeignAndHasItsOwnRow() {
         final Map<String, Double> values = calculate(ClassMetrics.ACCESS_TO_FOREIGN_DATA,
                 "class Outer { int n; class Inner { int k; int m() { return n; } } int k(Inner i) { return i.k; } }");

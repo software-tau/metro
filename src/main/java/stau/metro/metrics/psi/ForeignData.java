@@ -12,6 +12,7 @@ import com.intellij.psi.PsiParameter;
 import com.intellij.psi.PsiReferenceExpression;
 import com.intellij.psi.util.InheritanceUtil;
 import com.intellij.psi.util.PsiTreeUtil;
+import com.intellij.psi.util.PsiUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.core.LanguageSupport;
@@ -33,7 +34,8 @@ import java.util.Set;
 ///   ([LanguageSupport#attributes]).
 /// - The class of an attribute is **foreign** to the class measured unless it is that class, one of its superclasses,
 ///   or an anonymous or local class inside it. Nested and enclosing classes are foreign. The classes of the standard
-///   library (`java.*`, `javax.*`, `kotlin.*`) are never foreign: their data is not that of the design.
+///   library (`java.*`, `javax.*`, `kotlin.*`) are never foreign: their data is not that of the design. Nor is the
+///   class of arrays, to which `array.length` and `array.clone()` belong ([#isStandardLibrary(PsiClass)]).
 ///
 /// The value is the number of distinct attributes accessed. The same rules sort the attributes that a method accesses
 /// for `method.fdp` and `method.laa` ([#accessesOfMethod]): an attribute that is not foreign is **own** if its class
@@ -94,6 +96,12 @@ public final class ForeignData {
         return false;
     }
 
+    /// Whether the class is of the standard library: by its name, or because it is the class of arrays, which the
+    /// platform makes up for `array.length` and `array.clone()` and whose twin in Kotlin is `kotlin.Array`.
+    public static boolean isStandardLibrary(@NotNull PsiClass aClass) {
+        return PsiUtil.isArrayClass(aClass) || isStandardLibrary(aClass.getQualifiedName());
+    }
+
     /// The attribute that a target of a reference of Java is, if it is a field that is not a constant or one of its
     /// accessors; `null` otherwise.
     public static @Nullable Attribute attributeOf(@NotNull PsiElement target) {
@@ -106,7 +114,7 @@ public final class ForeignData {
 
     /// Whether data declared in `owner` is foreign to code of `measured` (see the class comment).
     public static boolean isForeign(@NotNull PsiClass owner, @Nullable PsiClass measured) {
-        return !isStandardLibrary(owner.getQualifiedName()) && !isOwn(owner, measured);
+        return !isStandardLibrary(owner) && !isOwn(owner, measured);
     }
 
     /// Whether data or operations declared in `owner` are own to code of `measured`: `owner` is that class, one of
@@ -187,7 +195,7 @@ public final class ForeignData {
                 }
                 if (isOwn(attribute.owner(), measured)) {
                     own.add(attribute.key());
-                } else if (!isStandardLibrary(attribute.owner().getQualifiedName())) {
+                } else if (!isStandardLibrary(attribute.owner())) {
                     foreign.put(attribute.key(), classKey(attribute.owner()));
                 }
             }
