@@ -72,6 +72,20 @@ public class GeneratedCodeTest extends MetricsRunnerTestCase {
         });
     }
 
+    // A scope with nothing but generated code has a file to measure only when the settings include it
+    public void testAScopeOfGeneratedCodeHasSourcesOnlyWhenTheSettingsIncludeIt() {
+        underGeneratedRoot("gen/G.java", "package gen; public class G {}", file -> {
+            assertFalse(TraversedFiles.hasSource(new AnalysisScope(getProject())));
+
+            config.setIncludeGeneratedCode(true);
+            final AnalysisScope scope = new AnalysisScope(getProject());
+            assertTrue(TraversedFiles.hasSource(scope));
+            // also once the scope has listed its files, without the generated ones
+            scope.getFileCount();
+            assertTrue(TraversedFiles.hasSource(scope));
+        });
+    }
+
     public void testClassesAnnotatedWithTheKnownGeneratedAnnotationsAreNotTraversed() {
         // all three are of retention SOURCE, as the real ones
         for (String annotationPackage : new String[]{"javax.annotation", "javax.annotation.processing",

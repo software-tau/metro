@@ -39,7 +39,11 @@ shop.Cart.total(): Cyclomatic Complexity (v(G)) is 31, above the error threshold
 shop.Cart: Javadoc Method Coverage (JdocMthCov) is 25%, below the warning threshold of 50%.
 ```
 
-A ratio is a percentage in the message, as the results table shows it, and the numbers do not depend on the locale.
+The message is for people: its values have two decimals at most, and a ratio is a percentage, as in the results table.
+A value so near its threshold that it would read as the threshold itself has the decimals that tell them apart
+(`20.004, above the warning threshold of 20`), and one at the limit up to which its metric counts is more than that
+limit (`NPath Complexity (NPath) is more than 1000000000`). The numbers do not depend on the locale. SARIF has the exact
+value apart, in the `properties` of the result.
 
 ### Rules
 
@@ -51,7 +55,9 @@ as in the XML, CSV and JSON exports, and its texts are in English, whatever the 
   `defaultConfiguration.level` is `warning`, and `properties` has the level of the metric (`metricLevel`: `Method`,
   `Class`...) and the tags `maintainability` and `metrics`.
 - SonarQube: `name` and `description` are the same texts, `engineId` is `stau-metro`, and the rule is a maintainability
-  issue (`impacts`, for the Multi-Quality Rule mode; `type` `CODE_SMELL`, for the Standard Experience).
+  issue (`impacts`, for the Multi-Quality Rule mode; `type` `CODE_SMELL`, for the Standard Experience). Its
+  `cleanCodeAttribute` is `FOCUSED` for every metric: size, complexity and coupling beyond a threshold say that a piece
+  of code does too much. SonarQube 10.3 to 10.7 require the field; it is optional in later versions.
 - GitLab: the format has no rules, only the id in the `check_name` of each issue.
 
 The format of SonarQube puts the severity in the rule, not in each issue. The rule of a metric is of high severity
@@ -231,6 +237,7 @@ the class, the package or the types of the parameters of the element change.
       "name": "Cyclomatic Complexity (v(G))",
       "description": "Number of independent paths through the method.",
       "engineId": "stau-metro",
+      "cleanCodeAttribute": "FOCUSED",
       "type": "CODE_SMELL",
       "severity": "CRITICAL",
       "impacts": [

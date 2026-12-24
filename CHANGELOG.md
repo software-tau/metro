@@ -27,11 +27,20 @@
   `.idea/stau-metro-baseline.xml` until they get worse than accepted, as the Summary does, and the hints of **Only values
   beyond a threshold** leave them out. The new option **Report accepted values** of the inspection reports them, marked
   as accepted. The open files follow the acceptances as they change.
+- The messages of the SARIF and SonarQube issues and the Markdown summary of the CI command have values with two
+  decimals at most, or as many as tell a value from its threshold.
 
 ### Fixed
 
 - In 2026.3, Stau Metro loads with the Git plugin disabled, without what needs Git: **Only files changed since** and the
   commits of the hot spots. Before, the IDE left the whole plugin out.
+- The CI command with `--changed-since` ends with exit code 3 when the `--scope` has no Java or Kotlin file at all,
+  instead of passing whatever changes. For a module of a Gradle build, such as `shop.app`, the message names those inside
+  it that have the code, such as `shop.app.main`.
+- SonarQube 10.3 to 10.7 import the `.sonar.json` export, whose rules lacked the `cleanCodeAttribute` that those versions
+  require.
+- **Export Results...** writes the SARIF and SonarQube issues with the same paths as the CI command, relative to the
+  directory of the project, also when one of its modules is outside it.
 - Java overloads that differ only after the seventh parameter, or only in the bound of a type parameter, have a row each.
   Before, one replaced the other, and accepting one accepted both: accept those values again.
 - In Java, `array.length`, `array.clone()` and `int[]::new` no longer count as the use of another class. In the code

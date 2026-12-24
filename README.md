@@ -196,6 +196,10 @@ It needs:
 An option takes its value as the next argument or after `=` (`--scope=module:app`). Relative paths of outputs, baselines
 and profile files are resolved against the current directory; when in doubt, give absolute ones.
 
+A Gradle build is imported with a module for each source set, so the code of its project `app` is not in the module of
+that project, `shop.app`, but in `shop.app.main` and `shop.app.test`: give `--scope module:shop.app.main`, or
+`--scope directory:app` for both.
+
 `--profile` looks first for a profile file, then for an included profile by id, a project profile, an IDE profile and
 an included profile by name. A project profile goes before an IDE profile of the same name: it is the one the team and
 the CI share, so the command measures the same on every machine. To share a profile with the CI, make it a project
@@ -221,7 +225,7 @@ or an IDE profile.
 | 0         | No value fails; with `--changed-since`, also when no Java or Kotlin file has changed; with `--update-baseline`, the file of the accepted hot spots was written |
 | 1         | A value is beyond an error threshold (with `--fail-on-warnings`, a warning threshold too), and no value that fails was compared with a baseline: there is no `--baseline`, or it is a run of `--changed-since` and the values that fail are in files it did not measure |
 | 2         | With `--baseline`: a value is beyond a threshold it was not beyond in the baseline                         |
-| 3         | A usage or execution error: a wrong argument; a project, profile, module, directory or baseline that cannot be found or read; a profile without enabled metrics or with a value that cannot be read; a project not ready within `--timeout`; a run without values; a `--changed-since` reference that Git does not have or cannot compare with, as in a shallow clone; an output that cannot be written; with `--update-baseline`, a file of the accepted hot spots that cannot be written |
+| 3         | A usage or execution error: a wrong argument; a project, profile, module, directory or baseline that cannot be found or read; a profile without enabled metrics or with a value that cannot be read; a project not ready within `--timeout`; a run without values; with `--changed-since`, a scope without any Java or Kotlin file, changed or not; a `--changed-since` reference that Git does not have or cannot compare with, as in a shallow clone; an output that cannot be written; with `--update-baseline`, a file of the accepted hot spots that cannot be written |
 | 4         | With `--fail-on-incomplete`: a metric failed or is partial in the run, and no value fails (with `--update-baseline`: the file of the accepted hot spots was not updated) |
 
 When more than one applies, 3 goes first, then 1 or 2, then 4: a failing value says more than a metric that could not
@@ -433,7 +437,11 @@ since origin/main`). The outputs have those values, as the IDE shows them, but t
 methods, classes and interfaces are judged against the thresholds. A change without a Java or Kotlin file to measure,
 such as a pull request that only edits a `README.md`, is no failure: the command prints `No Java or Kotlin file to
 measure has changed since 'origin/main'`, still writes its outputs, for the steps that upload them, and ends with exit
-code 0, also with `--fail-on-incomplete` unless a metric failed even so (4).
+code 0, also with `--fail-on-incomplete` unless a metric failed even so (4). A `--scope` without any Java or Kotlin file
+to measure, changed or not, is an error instead, with exit code 3, as every change would pass over it. For a module, the
+message names those inside it that have some, as `shop.app.main` for the module `shop.app` of a Gradle build. When the
+Gradle scripts are measured, with **Measure Kotlin scripts (.kts)** and **Include Gradle scripts (.gradle.kts)** on, the
+`build.gradle.kts` of `shop.app` is a file of that module, so it is no error, and only a change of the script can fail.
 
 With `--baseline`, write the baseline with a run of the whole scope, on the main branch: only the elements that this run
 measured are compared with it. An element of the baseline that is not in a changed file is not counted as gone, and the

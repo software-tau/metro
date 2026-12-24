@@ -31,6 +31,10 @@ public class SonarIssuesExporterTest extends BasePlatformTestCase {
     private static final Set<String> ROOT_FIELDS = Set.of("rules", "issues");
     private static final Set<String> RULE_FIELDS = Set.of("id", "name", "description", "engineId",
             "cleanCodeAttribute", "type", "severity", "impacts");
+    // Those of the Clean Code taxonomy of SonarQube, which rejects the file for any other
+    private static final Set<String> CLEAN_CODE_ATTRIBUTES = Set.of("CONVENTIONAL", "FORMATTED", "IDENTIFIABLE",
+            "CLEAR", "COMPLETE", "EFFICIENT", "LOGICAL", "DISTINCT", "FOCUSED", "MODULAR", "TESTED", "LAWFUL",
+            "RESPECTFUL", "TRUSTWORTHY");
     private static final Set<String> ISSUE_FIELDS = Set.of("ruleId", "effortMinutes", "primaryLocation",
             "secondaryLocations");
     private static final Set<String> LOCATION_FIELDS = Set.of("message", "filePath", "textRange");
@@ -75,14 +79,17 @@ public class SonarIssuesExporterTest extends BasePlatformTestCase {
         }
     }
 
-    // Every field is one of the format, and those it requires are there
+    // Every field is one of the format, and those it requires are there: SonarQube 10.3 to 10.7 stop the analysis at a
+    // rule without cleanCodeAttribute
     public void testTheReportKeepsToTheFormat() {
         final JsonObject report = report();
         assertFields(ROOT_FIELDS, report, "rules", "issues");
         final Set<String> ruleIds = new HashSet<>();
         for (JsonObject rule : list(report, "rules")) {
-            assertFields(RULE_FIELDS, rule, "id", "name", "description", "engineId", "impacts");
+            assertFields(RULE_FIELDS, rule, "id", "name", "description", "engineId", "cleanCodeAttribute",
+                    "impacts");
             assertTrue(ruleIds.add(rule.get("id").getAsString()));
+            assertTrue(rule.toString(), CLEAN_CODE_ATTRIBUTES.contains(rule.get("cleanCodeAttribute").getAsString()));
             for (JsonElement impact : rule.getAsJsonArray("impacts")) {
                 assertEquals("MAINTAINABILITY", impact.getAsJsonObject().get("softwareQuality").getAsString());
                 assertTrue(Set.of("INFO", "LOW", "MEDIUM", "HIGH", "BLOCKER")
@@ -126,6 +133,8 @@ public class SonarIssuesExporterTest extends BasePlatformTestCase {
         final JsonObject javadoced = rules.get(0);
         final JsonObject cyclomatic = rules.get(1);
         assertEquals("stau-metro", cyclomatic.get("engineId").getAsString());
+        assertEquals("FOCUSED", cyclomatic.get("cleanCodeAttribute").getAsString());
+        assertEquals("FOCUSED", javadoced.get("cleanCodeAttribute").getAsString());
         assertEquals("CODE_SMELL", cyclomatic.get("type").getAsString());
         assertEquals("CRITICAL", cyclomatic.get("severity").getAsString());
         assertEquals("HIGH", impactSeverity(cyclomatic));

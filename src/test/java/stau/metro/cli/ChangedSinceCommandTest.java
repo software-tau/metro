@@ -239,6 +239,95 @@ public class ChangedSinceCommandTest extends BasePlatformTestCase {
         assertTrue(incomplete[0].err(), incomplete[0].err().contains("Always fails"));
     }
 
+    // A gate over a directory without a file to measure would pass whatever changed: an error, as without
+    // --changed-since. A scope with sources of which none changed has nothing to fail on
+    public void testADirectoryWithoutSourceFilesIsAnError() throws Exception {
+        commit("app/docs/notes.md", "# Notes");
+        commit("app/src/demo/app/Tangled.java", TANGLED);
+        final Path summary = workDir.resolve("summary.md");
+
+        final Result docs = command(project.toString(), "--profile", profile(), "--changed-since", "main",
+                "--scope", "directory:app/docs", "--output", summary.toString());
+        final Result core = command(project.toString(), "--profile", profile(), "--changed-since", "main",
+                "--scope", "directory:core");
+
+        assertEquals(docs.toString(), ExitCode.ERROR, docs.exitCode());
+        assertTrue(docs.err(), docs.err().contains(
+                "The scope directory:app/docs has no Java or Kotlin file to measure."));
+        assertFalse(docs.out(), docs.out().contains("No Java or Kotlin file to measure has changed"));
+        assertFalse(Files.exists(summary));
+        assertEquals(core.toString(), ExitCode.OK, core.exitCode());
+        assertTrue(core.out(), core.out().contains("No Java or Kotlin file to measure has changed since 'main'"));
+    }
+
+    // The modules of a Gradle build: app has the directory of the project, and the sources are in the modules of its
+    // source sets, app.main and app.test, in directories inside it. app.docs is inside it too, without sources
+    public void testAModuleWhoseSourcesAreInTheModulesOfItsSourceSetsIsAnError() throws Exception {
+        git(project, "checkout", "-q", "main");
+        Files.createDirectories(project.resolve("app/src/main/java"));
+        Files.move(project.resolve("app/src/demo"), project.resolve("app/src/main/java/demo"));
+        write("app/src/test/java/demo/app/FreshTest.java", FRESH.replace("demo.core", "demo.app")
+                .replace("class Fresh", "class FreshTest"));
+        write("app/docs/notes.md", "# Notes");
+        writeModule("app", "app", "");
+        writeModule("app.main", "app/src/main", SOURCE_FOLDER.formatted("java", false));
+        writeModule("app.test", "app/src/test", SOURCE_FOLDER.formatted("java", true));
+        writeModule("app.docs", "app/docs", "");
+        write(".idea/modules.xml", Files.readString(project.resolve(".idea/modules.xml")).replace("</modules>",
+                module("app.main", "app/src/main") + module("app.test", "app/src/test") + module("app.docs", "app/docs")
+                        + "</modules>"));
+        git(project, "add", "-A");
+        git(project, "commit", "-q", "-m", "a module for each source set");
+        git(project, "checkout", "-q", "-B", "feature");
+        commit("app/src/main/java/demo/app/Tangled.java", TANGLED);
+
+        final Result app = changedIn("module:app");
+        final Result main = changedIn("module:app.main");
+        final Result test = changedIn("module:app.test");
+        final Result directory = changedIn("directory:app");
+        final Result docs = changedIn("module:app.docs");
+
+        assertEquals(app.toString(), ExitCode.ERROR, app.exitCode());
+        assertTrue(app.err(), app.err().contains("The scope module:app has no Java or Kotlin file to measure. "
+                + "These modules inside it have some: app.main, app.test\n"));
+        assertEquals(main.toString(), ExitCode.THRESHOLD_EXCEEDED, main.exitCode());
+        // the tests are sources, and none has changed
+        assertEquals(test.toString(), ExitCode.OK, test.exitCode());
+        // the directory has the files of every module in it
+        assertEquals(directory.toString(), ExitCode.THRESHOLD_EXCEEDED, directory.exitCode());
+        assertEquals(docs.toString(), ExitCode.ERROR, docs.exitCode());
+        assertTrue(docs.err(), docs.err().contains(
+                "The scope module:app.docs has no Java or Kotlin file to measure.\n"));
+    }
+
+    private Result changedIn(String scope) {
+        return command(project.toString(), "--profile", profile(), "--changed-since", "main", "--scope", scope);
+    }
+
+    private static final String SOURCE_FOLDER =
+            "<sourceFolder url=\"file://$MODULE_DIR$/%s\" isTestSource=\"%s\" />";
+
+    // The file of a module whose content root is the directory it is in, with those source folders
+    private void writeModule(String name, String directory, String sourceFolders) throws IOException {
+        write(directory + "/" + name + ".iml", """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <module type="JAVA_MODULE" version="4">
+                  <component name="NewModuleRootManager" inherit-compiler-output="true">
+                    <exclude-output />
+                    <content url="file://$MODULE_DIR$">%s</content>
+                    <orderEntry type="inheritedJdk" />
+                    <orderEntry type="sourceFolder" forTests="false" />
+                  </component>
+                </module>
+                """.formatted(sourceFolders));
+    }
+
+    // Its entry in .idea/modules.xml
+    private static String module(String name, String directory) {
+        final String file = "$PROJECT_DIR$/" + directory + "/" + name + ".iml";
+        return "<module fileurl=\"file://" + file + "\" filepath=\"" + file + "\" />\n";
+    }
+
     public void testAReferenceThatDoesNotExistIsAnError() {
         final Result result = command(project.toString(), "--profile", profile(), "--changed-since", "no-such-branch");
 

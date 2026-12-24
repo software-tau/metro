@@ -309,11 +309,35 @@ public class SarifExporterTest extends BasePlatformTestCase {
 
     // The messages give a ratio as the results table does, in percent, but without the locale
     public void testARatioIsAPercentageInTheMessage() {
-        assertEquals("25%", ExportNumbers.percent(0.25));
-        assertEquals("10%", ExportNumbers.percent(0.1));
-        assertEquals("33.33%", ExportNumbers.percent(1.0 / 3));
-        assertEquals("0.5%", ExportNumbers.percent(0.005));
-        assertEquals("Infinity", ExportNumbers.percent(Double.POSITIVE_INFINITY));
+        assertEquals("25%", ExportNumbers.beyond(0.25, 0.5, true));
+        assertEquals("10%", ExportNumbers.beyond(0.1, 0.5, true));
+        assertEquals("33.33%", ExportNumbers.beyond(1.0 / 3, 0.5, true));
+        assertEquals("0.5%", ExportNumbers.beyond(0.005, 0.5, true));
+        assertEquals("Infinity", ExportNumbers.beyond(Double.POSITIVE_INFINITY, 0.5, true));
+    }
+
+    // The message has the value for people; the properties, the exact one for tools
+    public void testTheMessageIsRoundedAndThePropertiesAreExact() {
+        final MetricsRun run = new MetricsRun();
+        run.getResults(MetricLevel.CLASS).postValue(JAVADOCED, "p.Big", 1.0, 3.0);
+        run.getResults(MetricLevel.METHOD).postValue(MethodMetrics.MAINTAINABILITY_INDEX, "p.Big.broken()",
+                14.241420267669056);
+        final MetricInstance index = new MetricInstance(MethodMetrics.MAINTAINABILITY_INDEX);
+        index.setEnabled(true);
+        index.setThreshold(Side.BELOW, ThresholdLevel.WARNING, new ThresholdSetting.Custom(20));
+        final MetricInstance javadoced = new MetricInstance(JAVADOCED);
+        javadoced.setEnabled(true);
+        javadoced.setThreshold(Side.BELOW, ThresholdLevel.WARNING, new ThresholdSetting.Custom(50));
+
+        final JsonObject log = JsonParser.parseString(text(run, new MetricsProfile("Gate", List.of(index, javadoced)),
+                locator())).getAsJsonObject();
+
+        final JsonObject broken = resultOf(log, "p.Big.broken()");
+        final String message = broken.getAsJsonObject("message").get("text").getAsString();
+        assertTrue(message, message.contains(" is 14.24, below the warning threshold of 20."));
+        assertEquals("14.241420267669056", broken.getAsJsonObject("properties").get("value").getAsString());
+        assertEquals("0.3333333333333333",
+                resultOf(log, "p.Big").getAsJsonObject("properties").get("value").getAsString());
     }
 
     public void testPathsAreEncodedAsUris() {

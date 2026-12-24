@@ -12,7 +12,11 @@ import stau.metro.hotspots.HotSpotReport;
 import stau.metro.hotspots.HotSpotTexts;
 import stau.metro.metrics.classes.ClassMetrics;
 import stau.metro.metrics.methods.MethodMetrics;
+import stau.metro.profile.MetricInstance;
 import stau.metro.profile.MetricsProfile;
+import stau.metro.profile.Side;
+import stau.metro.profile.ThresholdLevel;
+import stau.metro.profile.ThresholdSetting;
 import stau.metro.run.MetricsRun;
 import stau.metro.run.PluginVersion;
 import stau.metro.run.TimeStamp;
@@ -116,6 +120,31 @@ public class MarkdownSummaryExporterTest extends BasePlatformTestCase {
                 + "/src/main/java/p/Big.java#L42) |"));
         // an element without a place has no link
         assertTrue(summary, summary.contains(" | package | p |  | 2 | \\> 1 |\n"));
+    }
+
+    // The values of the messages of the issues: two decimals at most, and more than its limit for one that saturates
+    public void testTheValuesOfTheTableAreForPeople() throws IOException {
+        final MetricInstance index = new MetricInstance(MethodMetrics.MAINTAINABILITY_INDEX);
+        index.setEnabled(true);
+        index.setThreshold(Side.BELOW, ThresholdLevel.WARNING, new ThresholdSetting.Custom(20));
+        final MetricInstance paths = new MetricInstance(MethodMetrics.NPATH_COMPLEXITY);
+        paths.setEnabled(true);
+        paths.setThreshold(Side.ABOVE, ThresholdLevel.ERROR, new ThresholdSetting.Custom(1000));
+        final MetricsProfile profile = new MetricsProfile("Gate", List.of(index, paths));
+        final MetricsRun run = new MetricsRun();
+        run.getResults(MetricLevel.METHOD).postValue(index.getMetric(), "p.Big.broken()", 14.241420267669056);
+        run.getResults(MetricLevel.METHOD).postValue(paths.getMetric(), "p.Big.broken()", 1e9);
+        final StringWriter out = new StringWriter();
+
+        exporter(run, null, new MarkdownSummaryExporter.Origin("project", null, "Gate"),
+                HotSpotFinder.find(run, null, profile, Acceptances.NONE, false),
+                new MarkdownSummaryExporter.Gate(QualityGate.judge(run, null, profile, true, Acceptances.NONE)
+                        .failures(), 50, 0, List.of(), true, false)).export(new PrintWriter(out));
+
+        final String summary = out.toString();
+        assertTrue(summary, summary.contains(" | src/main/java/p/Big.java:12 | 14.24 | \\< 20 |\n"));
+        assertTrue(summary, summary.contains(
+                " | src/main/java/p/Big.java:12 | more than 1000000000 | \\> 1000 |\n"));
     }
 
     // MTR-195: how many there are, and their names next to the values that fail, in English whatever the language

@@ -11,8 +11,10 @@ import com.intellij.openapi.module.ModuleManager;
 import com.intellij.openapi.progress.ProgressIndicator;
 import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.roots.ModuleRootManager;
 import com.intellij.openapi.roots.ProjectFileIndex;
 import com.intellij.openapi.vfs.LocalFileSystem;
+import com.intellij.openapi.vfs.VfsUtilCore;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiDirectory;
 import com.intellij.psi.PsiManager;
@@ -44,6 +46,7 @@ import stau.metro.run.MetricsRunner;
 import stau.metro.run.PluginVersion;
 import stau.metro.run.SnapshotFile;
 import stau.metro.run.SnapshotReading;
+import stau.metro.run.TraversedFiles;
 import stau.metro.scope.ChangedFilesException;
 import stau.metro.scope.ChangedFilesScope;
 import stau.metro.scope.ScopeName;
@@ -81,9 +84,11 @@ import java.util.stream.Collectors;
 /// changed since** does in the IDE ([ChangedFilesScope]), in the Git repositories of the project and the one the
 /// project directory is in, which the IDE may not have registered yet. A change without a Java or Kotlin file to
 /// measure is no error: the command says so and ends with [ExitCode#OK], so that a pull request that only changes a
-/// `README.md` does not fail. Only methods, classes and interfaces are judged: the values of packages, modules, file
-/// types and the project cover only the changed files. A baseline is then a run of the whole scope: an element that
-/// this run did not measure is not counted as gone, and the baseline is not reported as one of another scope.
+/// `README.md` does not fail. A scope without any file to measure, changed or not, is an error ([ExitCode#ERROR]), as
+/// it is without the option: over it, every change would pass. Only methods, classes and interfaces are judged: the
+/// values of packages, modules, file types and the project cover only the changed files. A baseline is then a run of
+/// the whole scope: an element that this run did not measure is not counted as gone, and the baseline is not reported
+/// as one of another scope.
 ///
 /// The files measured follow the measurement settings that the project shares ([ProjectRunSettings]), or else those of
 /// the IDE ([RunSettings#effective]), as in the IDE; the command says which. With `--fail-on-incomplete`, a
@@ -250,6 +255,7 @@ public final class HeadlessRun {
         // the failed and partial metrics, as the Summary lists them
         HotSpotTexts.incompleteMetrics(run, baseline).forEach(err::println);
         if (reference != null && run.getSourceFiles() == 0) {
+            checkHasSource(project, within, options.scope());
             return nothingChanged(project, run, profile, baseline, directory, options, reference);
         }
         if (!run.hasResults()) {
@@ -384,6 +390,37 @@ public final class HeadlessRun {
                 HotSpotFinder.find(run, baseline, profile, acceptances, false, partial,
                         baseline != null && baseline.isPartial()),
                 QualityGate.judge(run, baseline, profile, options.failOnWarnings(), acceptances, partial));
+    }
+
+    // A scope without any file to measure passes whatever changes in it, as a gate that checks nothing: it is an error,
+    // not a change without files to measure. The message of a module names those inside it that have some, as the
+    // sources of a Gradle project are in the modules of its source sets
+    private static void checkHasSource(@NotNull Project project, @NotNull AnalysisScope within,
+                                       @NotNull CommandOptions.Scope scope) {
+        if (TraversedFiles.hasSource(within)) {
+            return;
+        }
+        final Module module = within.getModule();
+        final String inside = module == null ? "" : modulesInside(project, module).stream()
+                .filter(other -> TraversedFiles.hasSource(new AnalysisScope(other)))
+                .map(Module::getName).sorted().collect(Collectors.joining(", "));
+        throw new CommandException(inside.isEmpty()
+                ? MetroBundle.message("cli.error.scope-without-sources", scope.argument())
+                : MetroBundle.message("cli.error.scope-without-sources.modules", scope.argument(), inside));
+    }
+
+    // The other modules with a content root in the directories of the module: shop.app.main and shop.app.test, the
+    // source sets of the Gradle project shop.app, or the modules of a Maven parent
+    private static @NotNull List<Module> modulesInside(@NotNull Project project, @NotNull Module module) {
+        return ReadAction.computeBlocking(() -> {
+            final Set<VirtualFile> roots = Set.copyOf(Arrays.asList(
+                    ModuleRootManager.getInstance(module).getContentRoots()));
+            return Arrays.stream(ModuleManager.getInstance(project).getModules())
+                    .filter(other -> !other.equals(module)
+                            && Arrays.stream(ModuleRootManager.getInstance(other).getContentRoots())
+                            .anyMatch(root -> VfsUtilCore.isUnder(root, roots)))
+                    .toList();
+        });
     }
 
     // With --changed-since and no Java or Kotlin file among the changes: nothing to judge, which is no failure. The
