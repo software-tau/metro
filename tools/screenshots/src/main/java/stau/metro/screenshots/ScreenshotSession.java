@@ -428,16 +428,11 @@ final class ScreenshotSession {
                         finished = true;
                         run.setOrigin(profile, scope);
                         view.updateWithDiff(run);
-                        // The toolbar shows the actions of a comparison, such as Show Only Changed Rows, once it
-                        // updates, which it does not do by itself while nobody touches the IDE
-                        waitForResults(() -> {
-                            resultsToolbar().updateActionsAsync();
-                            later(SETTLE_MS, () -> toolWindowTab(classTab(), "comparison",
-                                    () -> ApplicationManager.getApplication().invokeLater(() -> {
-                                        restoreCode();
-                                        done.run();
-                                    }, ModalityState.nonModal())));
-                        });
+                        waitForResults(() -> toolWindowTab(classTab(), "comparison",
+                                () -> ApplicationManager.getApplication().invokeLater(() -> {
+                                    restoreCode();
+                                    done.run();
+                                }, ModalityState.nonModal())));
                     }
                 }.execute(profile, run);
             });
@@ -862,12 +857,17 @@ final class ScreenshotSession {
     private void toolWindowTab(int tab, @NotNull String name, @NotNull Runnable done) {
         levelTabs().setSelectedIndex(tab);
         final ToolWindow window = toolWindow();
-        window.activate(() -> sizeToolWindow(0, () -> {
-            final JComponent island = ((ToolWindowEx) window).getDecorator();
-            clearErrors();
-            Painter.region(island, 0, out.resolve(name + ".png"));
-            done.run();
-        }));
+        window.activate(() -> {
+            // The toolbar has the actions of the tab, such as Columns, and those of a comparison, such as Show Only
+            // Changed Rows, once it updates, which it does not do by itself while nobody touches the IDE
+            resultsToolbar().updateActionsAsync();
+            sizeToolWindow(0, () -> {
+                final JComponent island = ((ToolWindowEx) window).getDecorator();
+                clearErrors();
+                Painter.region(island, 0, out.resolve(name + ".png"));
+                done.run();
+            });
+        });
     }
 
     /// Resizes the IDE frame and stretches the tool window until its island has the size of the published images
