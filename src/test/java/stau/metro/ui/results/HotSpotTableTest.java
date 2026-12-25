@@ -33,6 +33,7 @@ import stau.metro.thresholds.Source;
 import javax.swing.*;
 import javax.swing.table.JTableHeader;
 import javax.swing.table.TableColumn;
+import java.awt.Font;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
@@ -499,10 +500,14 @@ public class HotSpotTableTest extends BasePlatformTestCase {
         spanish(check::run);
     }
 
-    // "…ncurrentReferenceHashMap" could be another class: without room for everything, the Explanation gives its own
+    // "…ncurrentReferenceHashMap" could be another class: without room for everything, the Explanation and the headers
+    // give theirs, also with the wider fonts of other systems
     public void testTheNamesOfTheClassesAreNotCutInsideInAToolWindow() {
-        english(() -> {
+        english(() -> List.of(1f, 1.1f, 1.2f, 1.3f).forEach(scale -> {
             final HotSpotTable table = table();
+            final Font font = table.getFont().deriveFont(table.getFont().getSize2D() * scale);
+            table.setFont(font);
+            table.getTableHeader().setFont(font);
             table.show(HotSpotGroups.group(List.of(
                     HotSpotFixture.type(MetricLevel.CLASS, "org.example.collections.map.ConcurrentHashMap", 30),
                     HotSpotFixture.method("org.example.collections.map.ConcurrentHashMap.get()", 30, Change.NONE)),
@@ -513,7 +518,8 @@ public class HotSpotTableTest extends BasePlatformTestCase {
                     .getText();
             assertTrue(shown, shown.startsWith("…") && shown.endsWith("ConcurrentHashMap"));
             assertTrue(shown, shown.equals("…ConcurrentHashMap") || shown.contains("."));
-        });
+            assertTrue(table.getColumnModel().getTotalColumnWidth() <= table.getWidth());
+        }));
     }
 
     // The header over its numbers, which end before the text of the next column starts

@@ -754,8 +754,8 @@ final class HotSpotTable extends NavigatableTable {
     /**
      * When the columns do not fit, a table takes width from all of them, so that the headers of the numbers are cut
      * while Element and Explanation still have width to give. Here a column keeps the width of its header, and Excess
-     * and Smells that of their cells, unless the user made it narrower; when not even that fits, every column gives in
-     * proportion.
+     * and Smells that of their cells, unless the user made it narrower; when not even that fits, see
+     * {@link #takeWhatDoesNotFit}.
      */
     @Override
     public void doLayout() {
@@ -772,15 +772,39 @@ final class HotSpotTable extends NavigatableTable {
         }
         final int[] floors = columns.stream().mapToInt(this::floorOf).toArray();
         final int[] minimums = columns.stream().mapToInt(TableColumn::getMinWidth).toArray();
-        final double share = Math.min(1, getWidth() / (double) Math.max(1, IntStream.of(floors).sum()));
+        takeWhatDoesNotFit(columns, floors);
         for (int i = 0; i < floors.length; i++) {
-            columns.get(i).setMinWidth(Math.max(minimums[i], (int) (floors[i] * share)));
+            columns.get(i).setMinWidth(Math.max(minimums[i], floors[i]));
         }
         try {
             super.doLayout();
         } finally {
             for (int i = 0; i < minimums.length; i++) {
                 columns.get(i).setMinWidth(minimums[i]);
+            }
+        }
+    }
+
+    // Takes from the floors what the table has no room for: first from the Explanation, down to its header, and then
+    // from every column in proportion but the icon and Element, which keeps up to half of the table. A header that is
+    // cut has its tooltip, while the name of a class cut inside could be that of another one
+    private void takeWhatDoesNotFit(@NotNull List<TableColumn> columns, int @NotNull [] floors) {
+        final int missing = IntStream.of(floors).sum() - getWidth();
+        if (missing <= 0) {
+            return;
+        }
+        final int explanation = convertColumnIndexToView(EXPLANATION_COLUMN);
+        floors[explanation] = Math.max(Math.min(floors[explanation], headerWidth(columns.get(explanation))),
+                floors[explanation] - missing);
+        final int icon = convertColumnIndexToView(SEVERITY_COLUMN);
+        final int element = convertColumnIndexToView(ELEMENT_COLUMN);
+        final int width = getWidth() - floors[icon];
+        final int others = IntStream.of(floors).sum() - floors[icon] - floors[element];
+        floors[element] = Math.min(floors[element], Math.max(width / 2, width - others));
+        final double share = Math.min(1, (width - floors[element]) / (double) Math.max(1, others));
+        for (int i = 0; i < floors.length; i++) {
+            if (i != icon && i != element) {
+                floors[i] = (int) (floors[i] * share);
             }
         }
     }
