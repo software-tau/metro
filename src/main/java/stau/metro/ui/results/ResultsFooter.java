@@ -121,6 +121,8 @@ final class ResultsFooter extends JBTable {
         if (pane.isVisible() != shown) {
             resizeAndRepaint();
             pane.setVisible(shown);
+        } else if (shown) {
+            repaint();   // the names of the rows say whether a filter hides rows that they count
         }
     }
 
@@ -149,8 +151,8 @@ final class ResultsFooter extends JBTable {
         if (model.isElementColumn(modelColumn)) {
             return null;
         }
-        return MetricCellRenderer.diffText(model.getMetricForColumn(modelColumn).getMetric(), getValueAt(row, column),
-                row == AVERAGE_ROW);
+        return MetricCellRenderer.diffText(model.getMetricForColumn(modelColumn), getValueAt(row, column),
+                row == TOTAL_ROW, row == AVERAGE_ROW);
     }
 
     // There is no header to announce it
@@ -201,6 +203,11 @@ final class ResultsFooter extends JBTable {
         @Override
         public @Nullable Object getValueAt(int row, int column) {
             final MetricTableModel model = model();
+            if (model != null && model.isElementColumn(column)
+                    && model.getElementRowCount() < model.getUnfilteredRowCount()) {
+                // The rows in sight do not add up to them
+                return MetroBundle.message(row == TOTAL_ROW ? "ui.table.row-total.all" : "ui.table.row-mean.all");
+            }
             return model == null ? null : model.getSummaryValueAt(column, row == TOTAL_ROW);
         }
 

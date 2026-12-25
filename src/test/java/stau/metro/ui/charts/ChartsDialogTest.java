@@ -5,6 +5,7 @@ import com.intellij.ide.ui.LafManagerListener;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import stau.metro.i18n.MetroBundle;
 import stau.metro.catalog.Direction;
 import stau.metro.core.Metric;
 import stau.metro.i18n.StauLocale;
@@ -41,6 +42,24 @@ public class ChartsDialogTest extends BasePlatformTestCase {
             assertEquals("Elements in the table: 2 · without value: 1",
                     StauLocale.withOverride(Locale.ENGLISH, dialog::contextLine));
             assertTrue(dialog.getTitle(), dialog.getTitle().startsWith("Charts: Cyclomatic Complexity (method) · "));
+        } finally {
+            Disposer.dispose(dialog.getDisposable());
+        }
+    }
+
+    // CMP-12: the names of the tabs are terms of statistics; the tooltip of each one is the question it answers
+    public void testEachTabHasTheQuestionItAnswersAsItsTooltip() {
+        final ChartsDialog dialog = open(new ChartData(MethodMetrics.CYCLOMATIC_COMPLEXITY, Direction.HIGHER_IS_WORSE,
+                List.of(), true, List.of(element("a", 1.0, 2.0))));
+        try {
+            final List<String> tooltips = new ArrayList<>();
+            for (int i = 0; i < dialog.tabTitles().size(); i++) {
+                tooltips.add(dialog.tabTooltip(i));
+            }
+            assertEquals(List.of("How are the values spread, and how many are beyond a threshold?",
+                    "What share of the elements is at or below a value?",
+                    "Which elements add up to most of the total?", "What changed since the earlier results?",
+                    "Where is the code, and how is the metric there?"), tooltips);
         } finally {
             Disposer.dispose(dialog.getDisposable());
         }
@@ -130,8 +149,11 @@ public class ChartsDialogTest extends BasePlatformTestCase {
             for (int i = 0; i < titles.size(); i++) {
                 dialog.selectTab(i);
                 // the map has no code to draw here: the pointers find nothing
-                assertEquals(titles.get(i), List.of("Distribution", "Cumulative").contains(titles.get(i)),
-                        dialog.canExport());
+                final boolean chart = List.of("Distribution", "Cumulative").contains(titles.get(i));
+                assertEquals(titles.get(i), chart, dialog.canExport());
+                // a disabled button says why
+                assertEquals(titles.get(i), MetroBundle.message(chart ? "charts.export.hint" : "charts.export.unavailable"),
+                        dialog.exportHint());
             }
         } finally {
             Disposer.dispose(dialog.getDisposable());

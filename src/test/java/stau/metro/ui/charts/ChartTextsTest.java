@@ -35,7 +35,7 @@ public class ChartTextsTest extends BasePlatformTestCase {
 
         assertEquals("Warning > 10 (reference)", english(() -> ChartTexts.limit(warning, false)));
         assertEquals("Aviso > 10 (referencia)", spanish(() -> ChartTexts.limit(warning, false)));
-        assertEquals("Error < 20% (profile)", english(() -> ChartTexts.limit(ratio, true)));
+        assertEquals("Error < 20% (custom)", english(() -> ChartTexts.limit(ratio, true)));
     }
 
     // G-10: a custom limit of 12.25 % is not labelled 12.2 %
@@ -43,14 +43,14 @@ public class ChartTextsTest extends BasePlatformTestCase {
         final Limit percent = new Limit(Side.ABOVE, ThresholdLevel.WARNING, 0.1225, Source.PROFILE);
         final Limit count = new Limit(Side.ABOVE, ThresholdLevel.WARNING, 10.125, Source.PROFILE);
 
-        assertEquals("Warning > 12.25% (profile)", english(() -> ChartTexts.limit(percent, true)));
-        assertEquals("Warning > 10.125 (profile)", english(() -> ChartTexts.limit(count, false)));
-        assertEquals("Aviso > 10,125 (perfil)", spanish(() -> ChartTexts.limit(count, false)));
+        assertEquals("Warning > 12.25% (custom)", english(() -> ChartTexts.limit(percent, true)));
+        assertEquals("Warning > 10.125 (custom)", english(() -> ChartTexts.limit(count, false)));
+        assertEquals("Aviso > 10,125 (propio)", spanish(() -> ChartTexts.limit(count, false)));
     }
 
     public void testZones() {
         assertEquals("OK → Warning", english(() -> ChartTexts.zoneChange(Severity.OK, Severity.WARNING)));
-        assertEquals("Dentro", spanish(() -> ChartTexts.zone(Severity.OK)));
+        assertEquals("Correcto", spanish(() -> ChartTexts.zone(Severity.OK)));
         assertEquals("", english(() -> ChartTexts.zone(Severity.NONE)));
     }
 }

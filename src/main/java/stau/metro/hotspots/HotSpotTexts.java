@@ -4,6 +4,7 @@ import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.baseline.Acceptance;
+import stau.metro.baseline.Acceptances;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
 import stau.metro.help.ThresholdTexts;
@@ -38,12 +39,55 @@ public final class HotSpotTexts {
 
     /** "v(G) 25 > error 20 (accepted: reason)", "v(G) 31 > error 20 (accepted at 25)" or the plain crossing */
     public static @NotNull @Nls String crossing(@NotNull HotSpot hotSpot, @NotNull Crossing crossing) {
-        final String text = crossing(crossing);
-        final Acceptance acceptance = hotSpot.acceptanceOf(crossing);
+        return withAcceptance(hotSpot, crossing, crossing(crossing));
+    }
+
+    /**
+     * The lines of the tooltip of an Explanation: each crossing of the hot spot by the full name of its metric
+     * ({@link #namedCrossing}), with its acceptance if it has one, as {@link #crossing(HotSpot, Crossing)} says it.
+     */
+    public static @NotNull List<String> explanationLines(@NotNull HotSpot hotSpot) {
+        return hotSpot.crossings().stream()
+                .map(crossing -> withAcceptance(hotSpot, crossing, namedCrossing(crossing))).toList();
+    }
+
+    /** The same for a row of a group: after its crossings, the count of its methods; for a context row, methods(…) */
+    public static @NotNull List<String> explanationLines(@NotNull HotSpotGroup group) {
+        final HotSpot hotSpot = group.hotSpot();
+        if (hotSpot == null) {
+            return List.of(methods(group.methods()));
+        }
+        final List<String> lines = new ArrayList<>(explanationLines(hotSpot));
+        if (!group.methods().isEmpty()) {
+            lines.add(methodCount(group.methods()));
+        }
+        return lines;
+    }
+
+    /** The crossing by the full name of its metric: "Cyclomatic Complexity 25, beyond the error threshold > 20" */
+    public static @NotNull @Nls String namedCrossing(@NotNull Crossing crossing) {
+        final Metric metric = crossing.metric();
+        return MetroBundle.message(crossing.severity() == Severity.ERROR
+                        ? "summary.crossing.named.error" : "summary.crossing.named.warning",
+                metric.getDisplayName(), value(metric, crossing.value()), crossing.limit().side().operator(),
+                ThresholdTexts.formatLimit(metric, crossing.limit().value()));
+    }
+
+    // The text of a crossing with its acceptance, if it has one: covered, with its reason, or worse than accepted
+    private static @Nls String withAcceptance(HotSpot hotSpot, Crossing crossing, String text) {
+        return withAcceptance(text, crossing, hotSpot.acceptanceOf(crossing));
+    }
+
+    /**
+     * The text of a value beyond a threshold with its acceptance, if it has one: "(accepted: reason)" when it covers
+     * the value, "(accepted at 25)" when the value is worse
+     */
+    public static @NotNull @Nls String withAcceptance(@NotNull @Nls String text, @NotNull Crossing crossing,
+                                                      @Nullable Acceptance acceptance) {
         if (acceptance == null) {
             return text;
         }
-        if (!hotSpot.isAccepted(crossing)) {
+        if (!Acceptances.covers(acceptance, crossing.value(), crossing.limit())) {
             return MetroBundle.message("summary.crossing.over.accepted", text,
                     value(crossing.metric(), acceptance.value()));
         }
@@ -51,7 +95,7 @@ public final class HotSpotTexts {
                 : MetroBundle.message("summary.crossing.accepted.reason", text, acceptance.reason());
     }
 
-    /** "methods beyond thresholds: 2 · in error: 1"; without the errors when there are none */
+    /** "methods beyond thresholds: 2 · errors: 1"; without the errors when there are none */
     public static @NotNull @Nls String methods(@NotNull List<HotSpot> methods) {
         final String count = methodCount(methods);
         final long errors = methods.stream().filter(method -> method.severity() == Severity.ERROR).count();
@@ -76,9 +120,14 @@ public final class HotSpotTexts {
                 MetroBundle.message("summary.group.methods", NumberTexts.formatCount(methods)));
     }
 
-    /** "This column sorts it by its method sign(): +800%", for a class that sorts by the value of one of its methods */
-    public static @NotNull @Nls String placedByMethod(@NotNull String method, @NotNull String value) {
-        return MetroBundle.message("summary.group.placed.by.method", method, value);
+    /** "In gray, that of its worst method, sign(): v(G) 25 > error 20", for a class that shows the value of a method */
+    public static @NotNull @Nls String ofWorstMethod(@NotNull String method, @NotNull String meaning) {
+        return MetroBundle.message("summary.group.of.worst.method", method, meaning);
+    }
+
+    /** "Error in its method sign()", for a class that shows the severity of a method */
+    public static @NotNull @Nls String ofMethod(@NotNull String severity, @NotNull String method) {
+        return MetroBundle.message("summary.group.severity.of.method", severity, method);
     }
 
     private static String methodCount(List<HotSpot> methods) {
@@ -93,22 +142,34 @@ public final class HotSpotTexts {
                 ThresholdTexts.formatLimit(metric, crossing.limit().value()));
     }
 
-    /** "+50%" above a limit, "-75%" below one; the plain distance for a limit of 0 ("+3"); "∞" for an infinite value */
+    /**
+     * "+50%" above a limit, "-75%" below one; the plain distance for a limit of 0, which has no percentage, with words
+     * that tell it from one ("3 over 0"); "∞" for an infinite value
+     */
     public static @NotNull @Nls String excess(@NotNull Crossing crossing) {
         final double excess = crossing.excess();
         if (Double.isInfinite(excess)) {
             return MetroBundle.message("summary.infinity");
         }
-        final String sign = crossing.limit().side() == Side.ABOVE ? "+" : "-";
-        return sign + NumberTexts.format(Math.abs(excess), crossing.limit().value() != 0);
+        final boolean above = crossing.limit().side() == Side.ABOVE;
+        final String size = NumberTexts.format(Math.abs(excess), crossing.isRelative());
+        if (!crossing.isRelative()) {
+            return MetroBundle.message(above ? "summary.excess.over.zero" : "summary.excess.under.zero", size);
+        }
+        return (above ? "+" : "-") + size;
     }
 
     public static @NotNull @Nls String globalLine(@NotNull HotSpotReport report) {
+        return withAccepted(globalCounts(report), report);
+    }
+
+    /** The global line without the count of the accepted elements ({@link #accepted}), a link in the Summary */
+    public static @NotNull @Nls String globalCounts(@NotNull HotSpotReport report) {
         final String hotSpots = NumberTexts.formatCount(report.hotSpots().size());
         final String elements = NumberTexts.formatCount(report.elementCount());
         final String errors = NumberTexts.formatCount(report.errorCount());
         final String line = MetroBundle.message("summary.global", hotSpots, elements, errors);
-        return withAccepted(withResolved(line, report, report.hasSnapshot()), report);
+        return withResolved(line, report, report.hasSnapshot());
     }
 
     /**
@@ -132,14 +193,30 @@ public final class HotSpotTexts {
         return withAccepted(withResolved(line, report, report.hasSnapshot() && report.resolvedCount() > 0), report);
     }
 
-    // The elements whose every value beyond a threshold is accepted, hidden or shown; nothing when there are none
     private static String withAccepted(String line, HotSpotReport report) {
-        if (report.acceptedCount() == 0) {
-            return line;
-        }
-        final String count = NumberTexts.formatCount(report.acceptedCount());
-        return MetroBundle.message("summary.joined", line, MetroBundle.message(
-                report.acceptedShown() ? "summary.accepted.shown" : "summary.accepted.hidden", count));
+        final String accepted = accepted(report);
+        return accepted == null ? line : MetroBundle.message("summary.joined", line, accepted);
+    }
+
+    /**
+     * @return the count of the elements whose every value beyond a threshold is accepted, "accepted, hidden: 3" or,
+     * when the report has them, "accepted: 3"; null when there are none
+     */
+    public static @Nullable @Nls String accepted(@NotNull HotSpotReport report) {
+        return report.acceptedCount() == 0 ? null : MetroBundle.message(
+                report.acceptedShown() ? "summary.accepted.shown" : "summary.accepted.hidden",
+                NumberTexts.formatCount(report.acceptedCount()));
+    }
+
+    /** "Error" or "Warning", with "(accepted)" when acceptances cover every value of the hot spot beyond a threshold */
+    public static @NotNull @Nls String severity(@NotNull HotSpot hotSpot) {
+        final String severity = severity(hotSpot.severity());
+        return hotSpot.isAccepted() ? MetroBundle.message("summary.crossing.accepted", severity) : severity;
+    }
+
+    /** "Error" or "Warning" */
+    public static @NotNull @Nls String severity(@NotNull Severity severity) {
+        return MetroBundle.message(severity == Severity.ERROR ? "summary.severity.error" : "summary.severity.warning");
     }
 
     public static @NotNull @Nls String noThresholds(@NotNull HotSpotReport report) {

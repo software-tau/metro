@@ -1,8 +1,8 @@
 package stau.metro.core;
 
-import junit.framework.TestCase;
 import stau.metro.catalog.CatalogTestSupport;
 import stau.metro.testutil.BundleFiles;
+import stau.metro.testutil.PlainTestCase;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Properties;
 import java.util.Set;
 
-public class MetricDefinitionTest extends TestCase {
+public class MetricDefinitionTest extends PlainTestCase {
 
     public void testIdsAreUnique() {
         final Set<String> seen = new HashSet<>();

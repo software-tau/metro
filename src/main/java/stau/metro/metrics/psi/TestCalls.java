@@ -42,13 +42,15 @@ public final class TestCalls {
             "org.mockito.Mockito.verifyZeroInteractions",
             "org.mockito.BDDMockito.then",
             "org.mockito.InOrder.verify",
+            "org.mockito.InOrder.verifyNoMoreInteractions",
             "org.mockito.MockedStatic.verify",
             "org.mockito.MockedStatic.verifyNoMoreInteractions",
             "org.mockito.MockedStatic.verifyNoInteractions",
             "org.mockito.kotlin.verify",
             "org.mockito.kotlin.verifyNoMoreInteractions",
             "org.mockito.kotlin.verifyNoInteractions",
-            "org.mockito.kotlin.verifyBlocking");
+            "org.mockito.kotlin.verifyBlocking",
+            "org.mockito.kotlin.then");
 
     /// The packages whose functions starting with `should` are assertions: those of Kotest's matchers and assertions
     /// (`io.kotest.matchers.shouldBe`, `io.kotest.assertions.throwables.shouldThrow`), their subpackages included.

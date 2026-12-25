@@ -190,12 +190,20 @@ public class CognitiveComplexityAggregatesTest extends MetricTestCase {
                 calculate(PackageMetrics.MAXIMUM_COGNITIVE_COMPLEXITY, files).get("p"));
     }
 
-    public void testAPackageWithoutMethodsHasNoRowAndTheProjectHasOneWithZero() {
-        final List<PsiFile> files = addClasses("package p; public class E { }");
+    public void testWithoutMethodsThereIsNoMaximumAtAnyLevelAndTheTotalOfTheProjectIsZero() {
+        final List<PsiFile> files = addClasses("package p; public class E { }",
+                "package p; public interface I { void a(); }");
         assertEquals(Map.of(), calculate(PackageMetrics.TOTAL_COGNITIVE_COMPLEXITY, files));
-        assertEquals(Map.of(), calculate(PackageMetrics.MAXIMUM_COGNITIVE_COMPLEXITY, files));
         assertEquals(0.0, calculate(ProjectMetrics.TOTAL_COGNITIVE_COMPLEXITY, files).get("project"));
-        assertEquals(0.0, calculate(ProjectMetrics.MAXIMUM_COGNITIVE_COMPLEXITY, files).get("project"));
+        assertEquals(Map.of(), calculate(PackageMetrics.MAXIMUM_COGNITIVE_COMPLEXITY, files));
+        assertEquals(Map.of(), calculate(ModuleMetrics.MAXIMUM_COGNITIVE_COMPLEXITY, files));
+        assertEquals(Map.of(), calculate(ProjectMetrics.MAXIMUM_COGNITIVE_COMPLEXITY, files));
+    }
+
+    public void testTheMaximumOfAProjectWhoseMethodsAreAllSimpleIsZero() {
+        final List<PsiFile> files = addClasses("package p; public class E { void m() { } }");
+        assertEquals(0.0, calculate(PackageMetrics.MAXIMUM_COGNITIVE_COMPLEXITY, files).get("p"));
+        assertEquals(Map.of("project", 0.0), calculate(ProjectMetrics.MAXIMUM_COGNITIVE_COMPLEXITY, files));
     }
 
     public void testTheAggregatesTakeTheSameMethodsAsTheCyclomaticOnes() {

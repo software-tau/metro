@@ -74,6 +74,16 @@ public class ProjectRunSettingsConfigurableTest extends BasePlatformTestCase {
                 .orElseThrow(() -> new AssertionError("No note with " + part));
     }
 
+    // A project stored in a file, as that of the test, has no .idea to commit
+    public void testTheSharedFileIsThatOfTheProject() {
+        assertEquals(".idea/stau-metro-run.xml", SharedFiles.pathOf(null, ProjectRunSettings.FILE_NAME));
+        final String projectFile = getProject().getProjectFilePath();
+        assertNotNull(projectFile);
+        assertTrue(projectFile, projectFile.endsWith(".ipr"));
+        assertTrue(projectFile,
+                projectFile.endsWith("/" + SharedFiles.pathOf(getProject(), ProjectRunSettings.FILE_NAME)));
+    }
+
     // Unshared, the options of the IDE are shown, as they apply, and cannot be edited; shared, they are those of the
     // project, apart from those of the IDE
     public void testSharingAndUnsharing() {
@@ -83,7 +93,7 @@ public class ProjectRunSettingsConfigurableTest extends BasePlatformTestCase {
         final JCheckBox scripts = box("Measure Kotlin scripts (.kts)");
         final JCheckBox gradle = box("Include Gradle scripts (.gradle.kts)");
         final JCheckBox platforms = box("Measure Kotlin of other platforms (common, JS, Wasm, native)");
-        assertTrue(note(".idea/stau-metro-run.xml").isVisible());
+        assertTrue(note(SharedFiles.pathOf(getProject(), "stau-metro-run.xml")).isVisible());
         configurable.reset();
         assertFalse(share.isSelected());
         assertTrue(scripts.isSelected());

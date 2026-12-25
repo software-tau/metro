@@ -32,8 +32,13 @@ final class TableCopy implements Transferable {
     /** @return the header row and the selected rows of the table, with the text its {@code cellText} gives */
     static @NotNull TableCopy of(@NotNull NavigatableTable table) {
         final ShownRows shown = ShownRows.of(table, table.getSelectedRows(),
-                column -> row -> table.cellText(row, column));
+                column -> row -> withPlainPercentSign(table.cellText(row, column)));
         return new TableCopy(text(shown.header(), shown.rows()), html(shown.header(), shown.rows()));
+    }
+
+    // In Spanish the table writes "25,00 %" with a no-break space, which a spreadsheet may not read as a number
+    private static String withPlainPercentSign(String cell) {
+        return cell.replace("\u00A0%", "%");
     }
 
     static @NotNull String text(@NotNull String[] header, @NotNull List<String[]> rows) {

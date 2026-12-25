@@ -94,8 +94,8 @@ public class ThresholdPreviewTest extends BasePlatformTestCase {
         StauLocale.withOverride(Locale.ENGLISH, () -> {
             final ThresholdPreview preview = editor(wholeRun(), cyclomatic()).preview();
 
-            assertEquals("3 of 6 elements exceed the warning", preview.warningCountText());
-            assertEquals("1 of 6 elements exceeds the error", preview.errorCountText());
+            assertEquals("3 of 6 elements are beyond the warning threshold", preview.warningCountText());
+            assertEquals("1 of 6 elements is beyond the error threshold", preview.errorCountText());
             return null;
         });
     }
@@ -104,8 +104,8 @@ public class ThresholdPreviewTest extends BasePlatformTestCase {
         StauLocale.withOverride(StauLocale.SPANISH, () -> {
             final ThresholdPreview preview = editor(wholeRun(), cyclomatic()).preview();
 
-            assertEquals("3 de 6 elementos superan el aviso", preview.warningCountText());
-            assertEquals("1 de 6 elementos supera el error", preview.errorCountText());
+            assertEquals("3 de 6 elementos rebasan el umbral de aviso", preview.warningCountText());
+            assertEquals("1 de 6 elementos rebasa el umbral de error", preview.errorCountText());
             return null;
         });
     }
@@ -115,16 +115,16 @@ public class ThresholdPreviewTest extends BasePlatformTestCase {
             final ThresholdEditorPanel editor = editor(wholeRun(), cyclomatic());
             final ThresholdPreview preview = editor.preview();
             editor.modeBox(Side.ABOVE, ThresholdLevel.WARNING).setSelectedItem(ThresholdEditorPanel.Mode.CUSTOM);
-            assertEquals("3 of 6 elements exceed the warning", preview.warningCountText());
+            assertEquals("3 of 6 elements are beyond the warning threshold", preview.warningCountText());
 
             editor.valueField(Side.ABOVE, ThresholdLevel.WARNING).setText("4");
-            assertEquals("4 of 6 elements exceed the warning", preview.warningCountText());
+            assertEquals("4 of 6 elements are beyond the warning threshold", preview.warningCountText());
             editor.valueField(Side.ABOVE, ThresholdLevel.WARNING).setText("1");
-            assertEquals("5 of 6 elements exceed the warning", preview.warningCountText());
+            assertEquals("5 of 6 elements are beyond the warning threshold", preview.warningCountText());
 
             // A text that is not a number leaves the last valid value
             editor.valueField(Side.ABOVE, ThresholdLevel.WARNING).setText("1x");
-            assertEquals("5 of 6 elements exceed the warning", preview.warningCountText());
+            assertEquals("5 of 6 elements are beyond the warning threshold", preview.warningCountText());
 
             editor.modeBox(Side.ABOVE, ThresholdLevel.ERROR).setSelectedItem(ThresholdEditorPanel.Mode.OFF);
             assertEquals("There is no error threshold", preview.errorCountText());
@@ -147,7 +147,7 @@ public class ThresholdPreviewTest extends BasePlatformTestCase {
         editor.valueField(Side.BELOW, ThresholdLevel.WARNING).setText("50");
 
         StauLocale.withOverride(Locale.ENGLISH, () -> {
-            assertEquals("1 of 3 elements exceeds the warning", editor.preview().warningCountText());
+            assertEquals("1 of 3 elements is beyond the warning threshold", editor.preview().warningCountText());
             return null;
         });
     }
@@ -171,14 +171,14 @@ public class ThresholdPreviewTest extends BasePlatformTestCase {
 
             assertNull(preview.warningCountText());
             assertNull(preview.errorCountText());
-            assertTrue(preview.holeText(), preview.holeText().startsWith("No results to preview on"));
+            assertTrue(preview.holeText(), preview.holeText().startsWith("The number of elements beyond each threshold is not shown here."));
             assertFalse(preview.isHistogramShown());
             return null;
         });
         StauLocale.withOverride(StauLocale.SPANISH, () -> {
             final ThresholdPreview preview = editor(null, cyclomatic()).preview();
 
-            assertTrue(preview.holeText(), preview.holeText().startsWith("No hay resultados para previsualizar"));
+            assertTrue(preview.holeText(), preview.holeText().startsWith("Aquí no se muestra cuántos elementos rebasan cada umbral."));
             return null;
         });
     }
@@ -250,7 +250,7 @@ public class ThresholdPreviewTest extends BasePlatformTestCase {
         final ThresholdPreview preview = editor.preview();
 
         StauLocale.withOverride(Locale.ENGLISH, () -> {
-            assertEquals("3 of 6 elements exceed the warning", preview.warningCountText());
+            assertEquals("3 of 6 elements are beyond the warning threshold", preview.warningCountText());
             return null;
         });
         assertFalse(preview.isHistogramShown());

@@ -3,6 +3,7 @@ package stau.metro.ui.results;
 import com.intellij.icons.AllIcons;
 import com.intellij.openapi.actionSystem.ActionUpdateThread;
 import com.intellij.openapi.actionSystem.AnActionEvent;
+import com.intellij.openapi.actionSystem.ex.TooltipDescriptionProvider;
 import com.intellij.openapi.fileChooser.FileChooser;
 import com.intellij.openapi.fileChooser.FileChooserDescriptor;
 import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory;
@@ -13,23 +14,26 @@ import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.MessageType;
 import com.intellij.openapi.ui.Messages;
 import com.intellij.openapi.util.text.StringUtil;
+import com.intellij.openapi.vfs.LocalFileSystem;
 import com.intellij.openapi.vfs.VfsUtilCore;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.wm.ToolWindowManager;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.PropertyKey;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.run.MetricsRun;
 import stau.metro.run.SnapshotFile;
 import stau.metro.run.SnapshotReading;
 
 import java.io.File;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-class DiffSnapshotAction extends DumbAwareAction {
+class DiffSnapshotAction extends DumbAwareAction implements TooltipDescriptionProvider {
 
     private static final int MAX_LISTED = 6;
 
@@ -54,11 +58,16 @@ class DiffSnapshotAction extends DumbAwareAction {
                 .withTitle(MetroBundle.message("ui.snapshot.compare-action"))
                 .withExtensionFilter(MetroBundle.message("snapshot.files.description"),
                         CreateSnapshotAction.SNAPSHOT_EXTENSION);
-        final VirtualFile selected = FileChooser.chooseFile(descriptor, project, null);
+        // Where the last snapshot was saved
+        final Path directory = CreateSnapshotAction.directory(project);
+        final VirtualFile selected = FileChooser.chooseFile(descriptor, project,
+                directory == null ? null : LocalFileSystem.getInstance().refreshAndFindFileByNioFile(directory));
         if (selected == null) {
             return;
         }
-        new SnapshotComparison(view, project, view.getCurrentRun(), VfsUtilCore.virtualToIoFile(selected)).queue();
+        final File file = VfsUtilCore.virtualToIoFile(selected);
+        CreateSnapshotAction.rememberDirectory(project, file.toPath());
+        new SnapshotComparison(view, project, view.getCurrentRun(), file).queue();
     }
 
     /// Reads the snapshot file in the background and then compares the run shown when it was chosen with it, if the
@@ -93,11 +102,11 @@ class DiffSnapshotAction extends DumbAwareAction {
             }
             final MetricsRun snapshot = reading.run();
             if (snapshot == null) {
-                Messages.showErrorDialog(project, failureMessage(reading, file.getPath()),
+                Messages.showErrorDialog(project, failureMessage(reading, file.getPath(), "snapshot.read.failed"),
                         MetroBundle.message("ui.snapshot.compare-action"));
                 return;
             }
-            view.reloadAsDiff(snapshot);
+            view.reloadAsDiff(snapshot, ComparisonNotice.Origin.snapshot(file.getName()));
             warn(project, current, snapshot, reading);
         }
     }
@@ -119,12 +128,17 @@ class DiffSnapshotAction extends DumbAwareAction {
         }
     }
 
-    // The dialog reads HTML: the path is of any file and the format comes from the snapshot file, so they are escaped
-    static @Nls String failureMessage(@NotNull SnapshotReading reading, @NotNull String path) {
+    /// Why the file could not be compared with. The dialog reads HTML: the path is of any file and the format comes
+    /// from the snapshot file, so they are escaped.
+    ///
+    /// @param unreadable the text for a file that cannot be read, which says what to do: that depends on whether the
+    ///                   user chose the file or it is of the history
+    static @Nls String failureMessage(@NotNull SnapshotReading reading, @NotNull String path,
+                                      @NotNull @PropertyKey(resourceBundle = MetroBundle.BUNDLE) String unreadable) {
         return reading.failure() == SnapshotReading.Failure.UNSUPPORTED_FORMAT
                 ? MetroBundle.message("snapshot.read.unsupported-format", escaped(path), escaped(reading.format()),
                 SnapshotFile.FORMAT)
-                : MetroBundle.message("snapshot.read.failed", escaped(path));
+                : MetroBundle.message(unreadable, escaped(path));
     }
 
     /// What was left out of the snapshot, one line per kind; none if nothing was. The balloon reads HTML, and the

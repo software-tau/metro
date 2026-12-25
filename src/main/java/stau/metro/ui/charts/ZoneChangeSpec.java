@@ -34,7 +34,7 @@ final class ZoneChangeSpec {
     }
 
     static @NotNull Map<String, Object> build(@NotNull ChartData data, @NotNull ChangeSummary summary) {
-        final String snapshot = MetroBundle.message("charts.series.snapshot");
+        final String snapshot = MetroBundle.message("charts.series.before");
         final String now = MetroBundle.message("charts.series.now");
         final List<Object> zone = list();
         final List<Object> periodKey = list();

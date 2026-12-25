@@ -41,7 +41,7 @@ public class MetricsViewProfileChangeTest extends MetricsViewTestCase {
             persist(profile);
 
             assertTrue(headerTooltip(root, "v(G)"),
-                    headerTooltip(root, "v(G)").contains("Warning &gt; 12 (your profile)"));
+                    headerTooltip(root, "v(G)").contains("Warning &gt; 12 (custom threshold)"));
         });
     }
 
@@ -57,12 +57,12 @@ public class MetricsViewProfileChangeTest extends MetricsViewTestCase {
             view.refreshThresholds();
             ResultsUpdates.waitForShown();
             assertTrue(headerTooltip(root, "v(G)"),
-                    headerTooltip(root, "v(G)").contains("Warning &gt; 15 (your profile)"));
+                    headerTooltip(root, "v(G)").contains("Warning &gt; 15 (custom threshold)"));
             repository.reloadProfileFromStorage(profile);
             ResultsUpdates.waitForShown();
 
             assertTrue(headerTooltip(root, "v(G)"),
-                    headerTooltip(root, "v(G)").contains("Warning &gt; 12 (your profile)"));
+                    headerTooltip(root, "v(G)").contains("Warning &gt; 12 (custom threshold)"));
         });
     }
 
@@ -80,7 +80,7 @@ public class MetricsViewProfileChangeTest extends MetricsViewTestCase {
 
             ResultsUpdates.waitForNoticesShown();
             assertTrue(headerTooltip(root, "v(G)"),
-                    headerTooltip(root, "v(G)").contains("Warning &gt; 12 (your profile)"));
+                    headerTooltip(root, "v(G)").contains("Warning &gt; 12 (custom threshold)"));
         });
     }
 

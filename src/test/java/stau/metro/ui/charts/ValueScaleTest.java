@@ -208,6 +208,9 @@ public class ValueScaleTest extends BasePlatformTestCase {
         final List<Object> tips = (List<Object>) ((Map<String, Object>) rects.get("data")).get("tip");
         final String first = (String) tips.get(0);
         final String last = (String) tips.get(tips.size() - 1);
+        for (Object tip : tips) {
+            assertFalse("no element has 2.6 lines: " + tip, tip.toString().contains("."));
+        }
         assertTrue(first, first.startsWith("0:"));          // the bar of the zeros: only 0 is in it
         assertTrue(last, last.contains("–99:"));            // to the real maximum
     }
@@ -286,7 +289,7 @@ public class ValueScaleTest extends BasePlatformTestCase {
         }
         // 3 of 4 values are ≤ 99, the warning limit; all of them are ≤ 999, the error limit
         // In the rows chosen so that no line crosses a label (MTR-7)
-        assertEquals(Set.of("75% ≤ 99", "100% ≤ 999"), labels.stream().map(Object::toString)
+        assertEquals(Set.of("Warning: 75% ≤ 99", "Error: 100% ≤ 999"), labels.stream().map(Object::toString)
                 .map(label -> label.replace(" →", "")).collect(Collectors.toSet()));
         assertEquals(2, labels.size());
     }

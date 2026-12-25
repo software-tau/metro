@@ -1,12 +1,12 @@
 package stau.metro.catalog;
 
-import junit.framework.TestCase;
 import stau.metro.metrics.methods.MethodMetrics;
+import stau.metro.testutil.PlainTestCase;
 
 import java.util.List;
 import java.util.Map;
 
-public class MetricCatalogTest extends TestCase {
+public class MetricCatalogTest extends PlainTestCase {
 
     private MetricCatalog catalog;
 

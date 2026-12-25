@@ -91,6 +91,26 @@ public interface LanguageSupport {
         return List.of();
     }
 
+    /// The classes of the file without a qualified name, as `PsiClass`: those that this language has for the anonymous
+    /// and local classes of Java, and the classes declared inside them; none by default. They are not in the dependency
+    /// graph ([#graphClasses]). Called inside a read action, for a file that this support handles.
+    default @NotNull List<PsiClass> unnamedClasses(@NotNull PsiFile file) {
+        return List.of();
+    }
+
+    /// For one of the [#unnamedClasses] of this language: the classes and interfaces that it extends, directly or not,
+    /// of any language, as `PsiClass`; none by default. The view that Java has of the class may leave out some.
+    default @NotNull List<PsiClass> superclassesOf(@NotNull PsiClass unnamed) {
+        return List.of();
+    }
+
+    /// For a method that Java sees of one of the [#unnamedClasses] of this language: the declarations that it overrides
+    /// directly, of any language, when the view that Java has of its class may leave out some supertype; none by default,
+    /// and when `PsiMethod#findSuperMethods` gives them all.
+    default @NotNull List<PsiElement> unseenSuperMethods(@NotNull PsiMethod method) {
+        return List.of();
+    }
+
     /// Whether the element is the declaration of a class of this language, whatever the metrics that give it a row: a
     /// class has rows for the metrics of its level and, in a language whose classes have initialization code, also for
     /// the metrics of a method (the `<init>` row of a Kotlin class is the class itself). A `PsiClass` by default.
@@ -141,7 +161,8 @@ public interface LanguageSupport {
     }
 
     /// A note for the help of the metric about the files of this language, as trusted HTML of the help bundle in the
-    /// language of the plugin; `null` (the default) if there is nothing to say.
+    /// language of the plugin; `null` (the default) if there is nothing to say. The help shows it in its Kotlin part,
+    /// which it has only while a support is registered.
     default @Nullable String helpNote(@NotNull Metric metric) {
         return null;
     }

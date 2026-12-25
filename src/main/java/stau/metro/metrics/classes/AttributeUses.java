@@ -100,9 +100,9 @@ public final class AttributeUses {
     }
 
     /// LCOM-HS, the lack of cohesion of Henderson-Sellers: `(mean of the methods using each attribute - m) / (1 - m)`,
-    /// with `m` the number of methods, visible or not. From 0, every method uses every attribute, to 1, each attribute
-    /// is used by a single method; above 1 when some attribute is used by none. No value with fewer than two methods
-    /// or without attributes.
+    /// with `m` the number of methods, visible or not. From 0, every method uses every attribute, to 1, an attribute is
+    /// used by one method on average; above 1, up to 2, only when some attribute is used by none. No value with fewer
+    /// than two methods or without attributes.
     public void lackOfCohesionHendersonSellers(@NotNull Measurement out) {
         final int methods = visible.length;
         if (methods < 2 || attributes == 0) {

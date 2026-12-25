@@ -1,9 +1,11 @@
 package stau.metro.metrics.psi;
 
+import com.intellij.lang.java.JavaLanguage;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiEnumConstant;
 import com.intellij.psi.PsiField;
+import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiLocalVariable;
 import com.intellij.psi.PsiMember;
 import com.intellij.psi.PsiMethod;
@@ -19,6 +21,7 @@ import stau.metro.core.LanguageSupport;
 import stau.metro.core.Measurement;
 import stau.metro.core.RunContext;
 
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -31,26 +34,31 @@ import java.util.Set;
 /// - An **attribute** is a field that is not a constant (an enum constant, or a `static final` field with a constant
 ///   value), read or written directly or through one of its accessors ([Accessors]). A field and its accessors are
 ///   one attribute. Of a class of another language that Java sees (Kotlin), its getter and setter are its attribute
-///   ([LanguageSupport#attributes]).
-/// - The class of an attribute is **foreign** to the class measured unless it is that class, one of its superclasses,
-///   or an anonymous or local class inside it. Nested and enclosing classes are foreign. The classes of the standard
-///   library (`java.*`, `javax.*`, `kotlin.*`) are never foreign: their data is not that of the design. Nor is the
-///   class of arrays, to which `array.length` and `array.clone()` belong ([#isStandardLibrary(PsiClass)]).
+///   ([LanguageSupport#attributes]), those that `@JvmStatic` adds to the class for an attribute of its companion too,
+///   and the field through which Java names an object of that language (`Companion`, `INSTANCE`) is none.
+/// - The class of an attribute is **foreign** to the class measured unless it is that class, one of its superclasses or
+///   interfaces, or an anonymous or local class inside it. Nested and enclosing classes are foreign, but the companion
+///   object of a Kotlin class is that class ([#designClassOf]). The classes of the standard library (`java.*`,
+///   `javax.*`, `kotlin.*`) are never foreign: their data is not that of the design. Nor is the class of arrays, to
+///   which `array.length` and `array.clone()` belong ([#isStandardLibrary(PsiClass)]).
 ///
 /// The value is the number of distinct attributes accessed. The same rules sort the attributes that a method accesses
 /// for `method.fdp` and `method.laa` ([#accessesOfMethod]): an attribute that is not foreign is **own** if its class
-/// is the class measured, one of its superclasses or an anonymous or local class inside it ([#isOwn]); the rest, of
-/// the standard library, is neither.
+/// is the class measured, one of its superclasses or interfaces, or an anonymous or local class inside it ([#isOwn]);
+/// the rest, of the standard library, is neither.
 public final class ForeignData {
 
     /// The packages of the standard library, whose data is never foreign.
     private static final List<String> STANDARD_LIBRARY = List.of("java.", "javax.", "kotlin.");
 
+    // The annotation that the Kotlin compiler puts on every class
+    private static final String KOTLIN_METADATA = "kotlin.Metadata";
+
     private ForeignData() {
     }
 
     /// An attribute: `key` is the same for a field and for its accessors (the field, or the declaration of the other
-    /// language for a class that Java sees of it); `owner` is the class that declares it.
+    /// language for a class that Java sees of it); `owner` is the class that declares it ([#designClassOf]).
     public record Attribute(@NotNull PsiElement key, @NotNull PsiClass owner) {
     }
 
@@ -132,6 +140,29 @@ public final class ForeignData {
             measured = PsiTreeUtil.getParentOfType(measured, PsiClass.class);
         }
         return measured;
+    }
+
+    /// The class whose part the class is in the design: for the companion object of a Kotlin class, which Java sees as a
+    /// class nested in it, that class, whose statics it holds; for any other class, the class itself. That of source
+    /// code is the node of the dependency graph ([LanguageSupport#dependencyNodeOf]); that of a library is known by the
+    /// constant with its name that Kotlin adds to the class that contains it.
+    public static @NotNull PsiClass designClassOf(@NotNull PsiClass aClass) {
+        final PsiClass outer = aClass.getContainingClass();
+        if (outer == null) {
+            return aClass;
+        }
+        if (ClassTraits.isCompiled(aClass)) {
+            final String name = aClass.getQualifiedName();
+            final PsiField constant = name == null ? null : outer.findFieldByName(aClass.getName(), false);
+            return constant != null && constant.hasModifierProperty(PsiModifier.STATIC)
+                    && constant.getType().equalsToText(name) && outer.hasAnnotation(KOTLIN_METADATA) ? outer : aClass;
+        }
+        if (aClass.getLanguage().isKindOf(JavaLanguage.INSTANCE)) {
+            return aClass;
+        }
+        final PsiFile file = aClass.getNavigationElement().getContainingFile();
+        final LanguageSupport support = file == null ? null : LanguageSupport.forFile(file);
+        return support == null ? aClass : support.dependencyNodeOf(aClass);
     }
 
     /// What stands for the class in a set of classes: the class itself, or, for a class that Java sees of another
@@ -230,10 +261,48 @@ public final class ForeignData {
 
     private static @Nullable Attribute fieldAttribute(PsiField field) {
         final PsiClass owner = field.getContainingClass();
-        if (owner == null || isConstant(field)) {
+        if (owner == null || isConstant(field) || isNameOfAnObject(field)) {
             return null;
         }
-        return new Attribute(field.isPhysical() ? field : field.getNavigationElement(), owner);
+        return new Attribute(field.isPhysical() ? field : field.getNavigationElement(), designClassOf(owner));
+    }
+
+    // Whether the field, of a class of another language that Java sees, holds an object that the language declares: its
+    // declaration is that of a class. In a library, the constant that Kotlin adds for one
+    private static boolean isNameOfAnObject(PsiField field) {
+        if (ClassTraits.isCompiled(field)) {
+            return isNameOfACompiledObject(field);
+        }
+        if (field.isPhysical()) {
+            return false;
+        }
+        final PsiElement declaration = field.getNavigationElement();
+        final PsiFile file = declaration == field ? null : declaration.getContainingFile();
+        final LanguageSupport support = file == null ? null : LanguageSupport.forFile(file);
+        return support != null && support.isClassDeclaration(declaration);
+    }
+
+    // The constant with the name of the companion object of its class, or `INSTANCE`, of the class itself, in an object;
+    // an object has no companion, and in the class of a companion `INSTANCE` is a property of it (`@JvmField`)
+    private static boolean isNameOfACompiledObject(PsiField field) {
+        final PsiClass owner = field.getContainingClass();
+        if (owner == null || !field.hasModifierProperty(PsiModifier.STATIC)
+                || !field.hasModifierProperty(PsiModifier.FINAL)) {
+            return false;
+        }
+        final PsiClass inner = owner.findInnerClassByName(field.getName(), false);
+        if (inner != null && designClassOf(inner).equals(owner)) {
+            return true;
+        }
+        final String name = owner.getQualifiedName();
+        return "INSTANCE".equals(field.getName()) && name != null && field.getType().equalsToText(name)
+                && isCompiledKotlin(owner)
+                && Arrays.stream(owner.getInnerClasses()).allMatch(nested -> designClassOf(nested).equals(nested));
+    }
+
+    /// Whether the class is one of a library that is written in Kotlin.
+    static boolean isCompiledKotlin(@NotNull PsiClass aClass) {
+        return ClassTraits.isCompiled(aClass) && aClass.hasAnnotation(KOTLIN_METADATA);
     }
 
     private static boolean isConstant(PsiField field) {
@@ -260,14 +329,28 @@ public final class ForeignData {
             if (attributes == null) {
                 continue;
             }
-            for (final PsiMember attribute : attributes) {
-                final PsiElement key = attribute.getNavigationElement();
-                if (key == declaration || key == declaration.getParent()) {
-                    return attribute instanceof PsiField constant && isConstant(constant)
-                            ? null : new Attribute(key, owner);
+            PsiMember attribute = declaredBy(declaration, attributes);
+            if (attribute == null && method.hasModifierProperty(PsiModifier.STATIC)) {
+                // the accessor that `@JvmStatic` adds to the class, for an attribute of its companion
+                for (final PsiClass inner : owner.getInnerClasses()) {
+                    if (attribute == null && designClassOf(inner).equals(owner)) {
+                        attribute = declaredBy(declaration, support.attributes(inner));
+                    }
                 }
             }
-            return null;
+            return attribute == null || attribute instanceof PsiField constant && isConstant(constant)
+                    ? null : new Attribute(attribute.getNavigationElement(), designClassOf(owner));
+        }
+        return null;
+    }
+
+    // The one of the attributes that the declaration, or the one that contains it (that of an accessor), declares
+    private static @Nullable PsiMember declaredBy(PsiElement declaration, @Nullable List<PsiMember> attributes) {
+        for (final PsiMember attribute : attributes == null ? List.<PsiMember>of() : attributes) {
+            final PsiElement key = attribute.getNavigationElement();
+            if (key == declaration || key == declaration.getParent()) {
+                return attribute;
+            }
         }
         return null;
     }

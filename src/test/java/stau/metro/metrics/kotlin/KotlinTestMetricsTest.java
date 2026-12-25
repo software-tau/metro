@@ -290,6 +290,41 @@ public class KotlinTestMetricsTest extends MetricTestCase {
         });
     }
 
+    public void testTheThenOfMockitoKotlinAndTheChecksOfInOrderCount() {
+        underTestRoot(() -> {
+            addModernStubs();
+            myFixture.addFileToProject("tests/org/mockito/InOrder.java", """
+                    package org.mockito;
+                    public interface InOrder { <T> T verify(T mock); void verifyNoMoreInteractions(); }
+                    """);
+            myFixture.addFileToProject("tests/org/mockito/kotlin/BDDMockito.kt", """
+                    package org.mockito.kotlin
+                    fun <T> then(mock: T): T = mock
+                    fun <T> given(call: T): T = call
+                    """);
+            final List<PsiFile> files = List.of(myFixture.addFileToProject("tests/kn/K.kt", """
+                    package kn
+                    import org.junit.jupiter.api.Test
+                    import org.mockito.InOrder
+                    import org.mockito.kotlin.given
+                    import org.mockito.kotlin.then
+                    class Service { fun run() {} }
+                    class BddK {
+                        @Test fun a() {
+                            given(Service().run())
+                            then(Service()).run()
+                        }
+                        @Test fun b(order: InOrder) {
+                            order.verify(Service()).run()
+                            order.verifyNoMoreInteractions()
+                        }
+                    }"""));
+            assertEquals(3.0, calculate(ClassMetrics.NUM_TEST_ASSERTS, files).get("kn.BddK"));
+            assertAllLevels(3.0, files, PackageMetrics.NUM_TEST_ASSERTS, PackageMetrics.NUM_TEST_ASSERTS_RECURSIVE,
+                    ModuleMetrics.NUM_TEST_ASSERTS, ProjectMetrics.NUM_TEST_ASSERTS, "kn");
+        });
+    }
+
     public void testAVerifyThatIsNotMockitoDoesNotCountInKotlin() {
         underTestRoot(() -> {
             addModernStubs();

@@ -2,27 +2,39 @@
 <body>
 Reports methods, classes and interfaces with a metric value beyond a threshold of a Stau Metro profile.
 <!-- tooltip end -->
-<p>The thresholds are those of the profile chosen below: by default, the profile last used in
-<b>Code | Calculate Metrics...</b>. One problem is reported for each value beyond a threshold, on the name of the
-element, with the metric, the value and the threshold, for example:</p>
+<p>Each value beyond a threshold is a problem on the name of the element, with the metric, the value and the threshold,
+for example:</p>
 <pre><code>Cyclomatic Complexity is 23: beyond the error threshold (&gt; 20)</code></pre>
+<p>A value beyond a warning threshold is a weak warning. One beyond an error threshold has the severity of the
+inspection, which is a warning by default. Uncheck <b>Report values beyond a warning threshold as weak warnings</b> to
+give both the severity of the inspection.</p>
+<p>The thresholds are those of the profile chosen below. By default it is <b>Last selected</b>, the profile selected in
+<b>Code | Calculate Metrics...</b>. If that profile enables none of the metrics that the editor calculates, as <b>Dependency metrics</b>
+does, the inspection uses <b>Quick health check</b>. The hints above methods and classes use the same profile, also
+while the inspection is switched off.</p>
+<p>To change a threshold you need a profile of your own, because the built-in ones are read-only. Open <b>Code |
+Metrics Profiles...</b>, click <b>Add</b>, choose <b>Duplicate Current Profile</b> and edit the thresholds of the copy.
+The copy becomes the selected profile, so the editor follows it unless another profile is chosen below.</p>
 <p>In Kotlin, the initialization of a class (its primary constructor, <code>init</code> blocks and property
-initializers) is measured as a method; its problems are reported on the name of the class and say so, for example
+initializers) is measured as a method. Its problems are reported on the name of the class and say so, for example
 <code>Cyclomatic Complexity of the initialization of the class is 22</code>.</p>
-<p>Only the metrics that the profile enables and that have a threshold in it are checked, and only those computed
-from the code of the element itself, which are cheap enough to compute while you type: complexity, nesting, size,
-comments and documentation, statements, Halstead and the like. The metrics that need the rest of the project are left
-to <b>Calculate Metrics</b>: callers and overriding methods, the inheritance tree (depth of inheritance, children,
-inherited and overridden operations), the test metrics, coupling and dependencies, and every package, module and
-project metric.</p>
-<p>Java files are checked, and Kotlin (JVM) files when the Kotlin plugin is enabled. A problem is suppressed in the
-usual way, for example with <code>@SuppressWarnings("StauMetroThreshold")</code> in Java or
-<code>@Suppress("StauMetroThreshold")</code> in Kotlin.</p>
-<p>A value accepted in <code>.idea/stau-metro-baseline.xml</code>, with <b>Accept...</b> in the results or in a baseline,
-is not reported until it gets worse than accepted; then the problem says at which value it was accepted. The quick fix
-<b>Accept ...</b> of a problem accepts its value from here, with an optional reason, as <b>Accept...</b> does. In the
-results of <b>Code | Inspect Code</b> it accepts all the problems selected with one reason. <b>Remove Acceptance</b>, in
-the results of <b>Calculate Metrics</b>, undoes it.</p>
+<p>Only the metrics that the profile enables and gives a threshold are checked, and only those calculated from the code
+of the element itself. They are cheap enough to calculate while you type: complexity, nesting, size, comments and
+documentation, statements, Halstead and the like. The metrics that need the rest of the project are left to
+<b>Calculate Metrics</b>. They are those of callers and overriding methods, the inheritance tree, the tests, coupling
+and dependencies, and every package, module and project metric.</p>
+<p>Java files are checked, and Kotlin files when the Kotlin plugin is enabled. Kotlin scripts and the Kotlin of
+platforms other than the JVM are checked only if the measurement options of Stau Metro include them.</p>
+<p>A problem is suppressed in the usual way, for example with <code>@SuppressWarnings("StauMetroThreshold")</code> in
+Java or <code>@Suppress("StauMetroThreshold")</code> in Kotlin.</p>
+<p>In the editor, the quick fix <b>Explain …</b> of a problem names its metric, as in <b>Explain Cyclomatic
+Complexity</b>. It opens the help of that metric: what it measures, how to read it and what to do about it.</p>
+<p>A value that the project accepts, in <code>.idea/stau-metro-baseline.xml</code>, is not reported until it gets
+worse. Then the problem says at which value it was accepted. The quick fix <b>Accept …</b> of a problem names the metric
+and the value, as in <b>Accept Cyclomatic Complexity 23...</b>. It accepts that value from here, with an optional
+reason, as <b>Accept...</b> does in the results of <b>Calculate Metrics</b>. In the results of <b>Code | Inspect
+Code</b> it accepts all the problems selected with one reason. <b>Remove Acceptance</b>, in the results of <b>Calculate
+Metrics</b>, undoes it.</p>
 <p>Use <b>Only error thresholds</b> to leave out the values that only go beyond a warning threshold, and <b>Report
 accepted values</b> to report the accepted ones too, marked as such.</p>
 </body>

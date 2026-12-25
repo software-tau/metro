@@ -3,6 +3,7 @@ package stau.metro.cli;
 import com.intellij.analysis.AnalysisScope;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ModalityState;
+import com.intellij.openapi.application.PathManager;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.diagnostic.ControlFlowException;
 import com.intellij.openapi.diagnostic.Logger;
@@ -16,9 +17,11 @@ import com.intellij.openapi.roots.ProjectFileIndex;
 import com.intellij.openapi.vfs.LocalFileSystem;
 import com.intellij.openapi.vfs.VfsUtilCore;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.util.PathUtil;
 import com.intellij.psi.PsiDirectory;
 import com.intellij.psi.PsiManager;
 import org.jetbrains.annotations.Nls;
+import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.PropertyKey;
@@ -48,11 +51,13 @@ import stau.metro.run.ProjectRowKeys;
 import stau.metro.run.SnapshotFile;
 import stau.metro.run.SnapshotReading;
 import stau.metro.run.TraversedFiles;
+import stau.metro.run.UnmeasuredLanguages;
 import stau.metro.scope.ChangedFilesException;
 import stau.metro.scope.ChangedFilesScope;
 import stau.metro.scope.ScopeName;
 import stau.metro.settings.ProjectRunSettings;
 import stau.metro.settings.RunSettings;
+import stau.metro.settings.SharedFiles;
 
 import java.io.IOException;
 import java.io.PrintStream;
@@ -79,7 +84,10 @@ import java.util.stream.Collectors;
 ///
 /// The report (what was measured, the failing values, the files written and the result) goes to the output stream;
 /// progress, warnings and errors to the error stream. Every output is written before the exit code is decided, so a
-/// build that fails still has its reports. Texts are in the language of the plugin.
+/// build that fails still has its reports. Texts are in the language of the plugin. A failure whose details are in
+/// the log of the IDE says where that log is ([#logFile]). A run that judged nothing, as no metric with values has
+/// thresholds, says so in its result; and the first run that fails for its values says how to go on
+/// ([#suggestsAccepting]).
 ///
 /// With `--changed-since`, the run measures the files changed since the reference within the scope, as **Only files
 /// changed since** does in the IDE ([ChangedFilesScope]), in the Git repositories of the project and the one the
@@ -91,6 +99,9 @@ import java.util.stream.Collectors;
 /// the whole scope: an element that this run did not measure is not counted as gone, and the baseline is not reported
 /// as one of another scope.
 ///
+/// A project without source roots on disk, as when its build was not imported, is an error too if the scope has Java or
+/// Kotlin code: only its scripts could be measured, and the run would pass without checking that code.
+///
 /// The files measured follow the measurement settings that the project shares ([ProjectRunSettings]), or else those of
 /// the IDE ([RunSettings#effective]), as in the IDE; the command says which. With `--fail-on-incomplete`, a
 /// metric that failed or is partial ends the command with [ExitCode#INCOMPLETE], unless an error or a failing value
@@ -101,7 +112,9 @@ import java.util.stream.Collectors;
 /// ends with [ExitCode#OK] once the file is written, and with [ExitCode#ERROR] if it cannot be written, which is checked
 /// before the project opens. The outputs are written after the update, with the acceptances of the file, as an export
 /// of the IDE right after the baseline would be. With `--fail-on-incomplete`, a run where a metric failed or is partial
-/// does not update the file and ends with [ExitCode#INCOMPLETE].
+/// does not update the file and ends with [ExitCode#INCOMPLETE]. The option takes no file: a snapshot or an XML file
+/// given where the project directory goes gets the error of a file given to the option
+/// ([CommandOptions#fileGivenToUpdateBaseline]).
 ///
 /// To be run outside the EDT, which it waits for; not in a read action.
 public final class HeadlessRun {
@@ -114,8 +127,19 @@ public final class HeadlessRun {
     private static final int MAX_LISTED_IDS = 6;
     // Of the lines listed under a heading
     private static final String INDENT = "  ";
-    // The column where the description of an option starts in the usage
-    private static final int OPTION_WIDTH = 24;
+    // The column where the description of an option starts in the usage: two spaces after the widest one,
+    // "--compare-with <fichero.met>"
+    private static final int OPTION_WIDTH = 30;
+    // The launcher of the IDE, as the usage and its examples name it
+    @NonNls
+    private static final String LAUNCHER = "idea.sh";
+    /// The arguments of the examples of the usage, in its order: each one is a whole command that works as it is in
+    /// the project directory.
+    @NonNls
+    static final List<String> EXAMPLES = List.of(
+            ". --output build/metrics/summary.md",
+            ". --changed-since origin/main --output build/metrics/summary.md",
+            ". --update-baseline");
 
     private final PrintStream out;
     private final PrintStream err;
@@ -159,9 +183,7 @@ public final class HeadlessRun {
         try {
             return execute(options);
         } catch (CommandException e) {
-            if (!e.isReported()) {
-                err.println(e.getMessage());
-            }
+            err.println(failureLine(e));
         } catch (RuntimeException | Error e) {
             if (e instanceof ControlFlowException || e instanceof CancellationException) {
                 LOG.warn("The headless metrics command was cancelled", e);
@@ -170,19 +192,37 @@ public final class HeadlessRun {
             }
             err.println(MetroBundle.message("metrics.run.failed",
                     Objects.toString(e.getMessage(), e.getClass().getSimpleName())));
+            err.println(MetroBundle.message("cli.error.see-log", logFile()));
         }
         err.println(result(ExitCode.ERROR));
         return ExitCode.ERROR;
     }
 
+    /// The log of the IDE the command runs in, which has the details of a failure that the command tells in a line.
+    static @NotNull Path logFile() {
+        return PathManager.getLogDir().resolve("idea.log");
+    }
+
+    /// What the command prints for a failure of its own: its message or, for the time limit, whose message was
+    /// printed when it passed ([CommandException#isReported]), where the log is, which has the place the command
+    /// hung at.
+    static @NotNull @Nls String failureLine(@NotNull CommandException e) {
+        return e.isReported() ? MetroBundle.message("cli.error.see-log", logFile()) : e.getMessage();
+    }
+
     private @NotNull ExitCode execute(@NotNull CommandOptions options) {
         final Path directory = Path.of(options.project()).toAbsolutePath().normalize();
         if (!Files.isDirectory(directory)) {
-            throw new CommandException(MetroBundle.message("cli.error.not-a-directory", directory));
+            // "--update-baseline baseline.xml" without a project directory: the file was read as the project
+            throw new CommandException(options.updateBaseline() && Files.isRegularFile(directory)
+                    && CommandOptions.isSnapshotOrXmlName(options.project())
+                    ? CommandOptions.fileGivenToUpdateBaseline(options.project(), CommandOptions.COMPARE_WITH)
+                    : MetroBundle.message("cli.error.not-a-directory", directory));
         }
         // What can fail without the project is checked before opening it, which takes long
         checkOutputs(options);
-        final MetricsRun baseline = options.baseline() == null ? null : readBaseline(path(options.baseline()));
+        final MetricsRun baseline = options.baseline() == null ? null
+                : readBaseline(path(options.baseline()), options.baselineOption());
         if (options.updateBaseline()) {
             BaselineUpdate.checkWritable(directory);
         }
@@ -216,6 +256,7 @@ public final class HeadlessRun {
             BaselineUpdate.checkFormat(project);
         }
         final AnalysisScope within = scope(project, directory, options.scope());
+        checkMeasuresItsCode(project, directory, within);
         final String reference = options.changedSince();
         final AnalysisScope scope = reference == null ? within : new ChangedFilesScope(project, reference, within,
                 LocalFileSystem.getInstance().refreshAndFindFileByNioFile(directory));
@@ -223,7 +264,7 @@ public final class HeadlessRun {
         err.println(runSettingsLine(ProjectRunSettings.sharedOf(project)));
         if (ProjectRunSettings.isAvailable(project) && ProjectRunSettings.getInstance(project).isReadOnly()) {
             // a file of a newer version, or one that holds no options it can read: the line above is not all of it
-            err.println(MetroBundle.message("cli.warning.run-settings.inexact"));
+            err.println(MetroBundle.message("cli.warning.run-settings.inexact", logFile()));
         }
         err.println(MetroBundle.message("cli.progress.calculating", metrics.size(),
                 ScopeName.of(scope)));
@@ -256,18 +297,19 @@ public final class HeadlessRun {
         // the failed and partial metrics, as the Summary lists them
         HotSpotTexts.incompleteMetrics(run, baseline).forEach(err::println);
         if (reference != null && run.getSourceFiles() == 0) {
-            checkHasSource(project, within, options.scope());
+            checkHasSource(project, directory, within, options.scope());
             return nothingChanged(project, run, profile, baseline, directory, options, reference);
         }
         if (!run.hasResults()) {
-            throw new CommandException(MetroBundle.message("profile.metrics.got.no.values", profile.getName()));
+            throw nothingToMeasure(project, directory, within, MetroBundle.message("profile.metrics.got.no.values.hint",
+                    MetroBundle.message("profile.metrics.got.no.values", profile.getName())));
         }
         final boolean incomplete = isIncomplete(run);
         BaselineUpdate.Result updated = null;
         boolean pruned = false;
         if (options.updateBaseline()) {
             if (updatesBaseline(options, run)) {
-                final String notPruned = options.pruneBaseline() ? BaselineUpdate.whyNotPruned(run) : null;
+                final String notPruned = options.pruneBaseline() ? BaselineUpdate.whyNotPruned(project, run) : null;
                 if (notPruned != null) {
                     err.println(MetroBundle.message("cli.warning.prune-baseline.skipped", notPruned));
                 }
@@ -291,11 +333,7 @@ public final class HeadlessRun {
         if (options.updateBaseline()) {
             // the thresholds are not judged: every value beyond them was just accepted
             if (updated != null) {
-                out.println(updated.total() == 0
-                        ? MetroBundle.message("cli.report.baseline-emptied", updated.file())
-                        : MetroBundle.message("cli.report.baseline-updated",
-                        NumberTexts.formatCount(updated.accepted()), updated.file(),
-                        NumberTexts.formatCount(updated.total())));
+                out.println(baselineLine(updated));
                 if (pruned) {
                     printRemoved(updated.removed());
                 }
@@ -308,15 +346,48 @@ public final class HeadlessRun {
         final QualityGate.Verdict verdict = judged.verdict();
         if (verdict.accepted() > 0) {
             out.println(MetroBundle.message("cli.report.accepted", NumberTexts.formatCount(verdict.accepted()),
-                    ProjectBaseline.FILE_NAME));
+                    SharedFiles.pathOf(project, ProjectBaseline.FILE_NAME)));
         }
         if (!verdict.notCompared().isEmpty()) {
             err.println(MetroBundle.message("cli.warning.not-compared", names(verdict.notCompared())));
         }
         printFailures(run, verdict, baseline != null, options.failOnWarnings());
         final ExitCode exitCode = exitCodeOf(written, verdict.exitCode(), incomplete, options.failOnIncomplete());
-        out.println(result(exitCode));
+        // without thresholds nothing was judged: "no value fails" would read as a check that passed
+        out.println(exitCode == ExitCode.OK && !report.hasThresholds()
+                ? MetroBundle.message("cli.result.nothing-judged", exitCode.code()) : result(exitCode));
+        if (suggestsAccepting(exitCode, options, ProjectBaseline.isWritable(project),
+                ProjectBaseline.acceptancesOf(project))) {
+            err.println(MetroBundle.message("cli.hint.accept-existing"));
+            err.println(MetroBundle.message("cli.hint.compare-with-snapshot"));
+        }
         return exitCode;
+    }
+
+    /// Whether the run ends by saying how to go on when the values that fail were already in the code: accept them in
+    /// the baseline of the project with `--update-baseline`, or compare with a snapshot with `--compare-with`. Only the
+    /// run that fails for its values ([ExitCode#THRESHOLD_EXCEEDED]) in a project that has taken neither way: it was
+    /// not compared with a snapshot, and the project has no acceptance yet, in a file that `--update-baseline` could
+    /// write. With acceptances or a snapshot, what fails is new or worse, and is to be fixed.
+    ///
+    /// @param exitCode    the exit code of the run
+    /// @param writable    whether the acceptances of the project can change ([ProjectBaseline#isWritable])
+    /// @param acceptances the acceptances of the project
+    static boolean suggestsAccepting(@NotNull ExitCode exitCode, @NotNull CommandOptions options, boolean writable,
+                                     @NotNull Acceptances acceptances) {
+        return exitCode == ExitCode.THRESHOLD_EXCEEDED && options.baseline() == null && writable
+                && acceptances.isEmpty();
+    }
+
+    // What --update-baseline left. Without acceptances the platform deletes the file, unless it has entries that could
+    // not be read, which stay in it, or it is the .ipr file of the project
+    private static @Nls String baselineLine(@NotNull BaselineUpdate.Result updated) {
+        if (updated.total() > 0) {
+            return MetroBundle.message("cli.report.baseline-updated", NumberTexts.formatCount(updated.accepted()),
+                    updated.file(), NumberTexts.formatCount(updated.total()));
+        }
+        return MetroBundle.message(Files.exists(updated.file()) ? "cli.report.baseline-emptied.file-kept"
+                : "cli.report.baseline-emptied", updated.file());
     }
 
     // How many acceptances --prune-baseline removed, and which, by metric and element, up to MAX_LISTED
@@ -394,11 +465,20 @@ public final class HeadlessRun {
                 QualityGate.judge(run, baseline, profile, options.failOnWarnings(), acceptances, partial));
     }
 
+    // Without source roots only the scripts are measured. With other code in the scope, a run that measures them would
+    // pass, or write the baseline, as if it had checked that code
+    private static void checkMeasuresItsCode(@NotNull Project project, @NotNull Path directory,
+                                             @NotNull AnalysisScope within) {
+        if (!HeadlessProject.hasSourceRoots(project) && codeIn(within, directory) != null) {
+            throw noSourceRoots(project, directory, within);
+        }
+    }
+
     // A scope without any file to measure passes whatever changes in it, as a gate that checks nothing: it is an error,
     // not a change without files to measure. The message of a module names those inside it that have some, as the
     // sources of a Gradle project are in the modules of its source sets
-    private static void checkHasSource(@NotNull Project project, @NotNull AnalysisScope within,
-                                       @NotNull CommandOptions.Scope scope) {
+    private static void checkHasSource(@NotNull Project project, @NotNull Path directory,
+                                       @NotNull AnalysisScope within, @NotNull CommandOptions.Scope scope) {
         if (TraversedFiles.hasSource(within)) {
             return;
         }
@@ -406,9 +486,40 @@ public final class HeadlessRun {
         final String inside = module == null ? "" : modulesInside(project, module).stream()
                 .filter(other -> TraversedFiles.hasSource(new AnalysisScope(other)))
                 .map(Module::getName).sorted().collect(Collectors.joining(", "));
-        throw new CommandException(inside.isEmpty()
+        throw nothingToMeasure(project, directory, within, inside.isEmpty()
                 ? MetroBundle.message("cli.error.scope-without-sources", scope.argument())
                 : MetroBundle.message("cli.error.scope-without-sources.modules", scope.argument(), inside));
+    }
+
+    // Why a scope has nothing to measure: the given message, unless it is the whole project that has no source roots,
+    // where no other scope or profile helps
+    private static @NotNull CommandException nothingToMeasure(@NotNull Project project, @NotNull Path directory,
+                                                              @NotNull AnalysisScope within,
+                                                              @NotNull @Nls String message) {
+        return HeadlessProject.hasSourceRoots(project) ? new CommandException(message)
+                : noSourceRoots(project, directory, within);
+    }
+
+    // The failure of a project without source roots: one that it declares and is not on disk or, if it declares none, a
+    // file that is not measured, if the scope has one, whether a build was imported, and what to do in each case
+    private static @NotNull CommandException noSourceRoots(@NotNull Project project, @NotNull Path directory,
+                                                           @NotNull AnalysisScope within) {
+        final List<String> declared = HeadlessProject.sourceRootUrls(project);
+        if (!declared.isEmpty()) {
+            return new CommandException(MetroBundle.message("cli.error.source-roots-missing", directory,
+                    PathUtil.toPresentableUrl(declared.getFirst())));
+        }
+        final VirtualFile code = codeIn(within, directory);
+        final String reason = code == null ? MetroBundle.message("cli.error.no-source-roots", directory)
+                : MetroBundle.message("cli.error.no-source-roots.code", directory, code.getPresentableUrl());
+        final Set<String> tools = HeadlessProject.linkedBuildTools(project);
+        return new CommandException(tools.isEmpty() ? MetroBundle.message("cli.error.no-source-roots.no-build", reason)
+                : MetroBundle.message("cli.error.no-source-roots.imported", reason, String.join(", ", tools)));
+    }
+
+    private static @Nullable VirtualFile codeIn(@NotNull AnalysisScope within, @NotNull Path directory) {
+        return HeadlessProject.codeIn(within,
+                Objects.requireNonNull(LocalFileSystem.getInstance().refreshAndFindFileByNioFile(directory)));
     }
 
     // The other modules with a content root in the directories of the module: shop.app.main and shop.app.test, the
@@ -433,7 +544,8 @@ public final class HeadlessRun {
                                              @NotNull Path directory, @NotNull CommandOptions options,
                                              @NotNull String reference) {
         printHeading(run, profile);
-        out.println(MetroBundle.message("scope.changed-files.nothing", reference));
+        out.println(MetroBundle.message(UnmeasuredLanguages.mayLackKotlin(run)
+                ? "scope.changed-files.nothing.without-kotlin" : "scope.changed-files.nothing", reference));
         final boolean written = writeOutputs(judge(project, run, profile, baseline, options),
                 locator(run, directory), links(options, directory), options.outputs());
         final ExitCode exitCode = exitCodeOf(written, ExitCode.OK, isIncomplete(run), options.failOnIncomplete());
@@ -489,7 +601,8 @@ public final class HeadlessRun {
                 if (module == null) {
                     final String names = ReadAction.computeBlocking(() -> Arrays.stream(modules.getModules())
                             .map(Module::getName).sorted().collect(Collectors.joining(", ")));
-                    throw new CommandException(MetroBundle.message("cli.error.unknown-module", name, names));
+                    throw nothingToMeasure(project, directory, new AnalysisScope(project),
+                            MetroBundle.message("cli.error.unknown-module", name, names));
                 }
                 yield new AnalysisScope(module);
             }
@@ -507,10 +620,11 @@ public final class HeadlessRun {
         };
     }
 
-    // The snapshot to compare with, and a warning for each kind of entry left out of it, as the compare action gives
-    private @NotNull MetricsRun readBaseline(@NotNull Path file) {
+    // The snapshot to compare with, and a warning for each kind of entry left out of it, as the compare action gives.
+    // A file that is not a snapshot, the baseline of the project among them, is told which file the option takes
+    private @NotNull MetricsRun readBaseline(@NotNull Path file, @NotNull @NonNls String option) {
         if (!Files.isRegularFile(file)) {
-            throw new CommandException(MetroBundle.message("cli.error.baseline-missing", file));
+            throw new CommandException(MetroBundle.message("cli.error.baseline-missing", file, option));
         }
         final SnapshotReading reading = SnapshotFile.read(file.toFile());
         final MetricsRun baseline = reading.run();
@@ -518,7 +632,7 @@ public final class HeadlessRun {
             throw new CommandException(reading.failure() == SnapshotReading.Failure.UNSUPPORTED_FORMAT
                     ? MetroBundle.message("snapshot.read.unsupported-format", file,
                     Objects.toString(reading.format(), "?"), SnapshotFile.FORMAT)
-                    : MetroBundle.message("snapshot.read.failed", file));
+                    : MetroBundle.message("cli.error.baseline-unreadable", file, option));
         }
         if (!reading.unknownMetrics().isEmpty()) {
             err.println(MetroBundle.message("snapshot.reading.unknown-metrics", idList(reading.unknownMetrics())));
@@ -541,7 +655,7 @@ public final class HeadlessRun {
     private static void checkOutputs(@NotNull CommandOptions options) {
         final Map<Path, String> taken = new LinkedHashMap<>();
         if (options.baseline() != null) {
-            taken.put(path(options.baseline()), "--baseline");
+            taken.put(path(options.baseline()), options.baselineOption());
         }
         if (ProfileArgument.isPath(options.profile())) {
             taken.put(path(options.profile()), "--profile");
@@ -675,30 +789,55 @@ public final class HeadlessRun {
         return MetroBundle.message("cli.report.failure.with-baseline", line, before);
     }
 
-    /// The text of `--help`: the options are not translated, their descriptions are.
+    /// The text of `--help`: the options in groups, some examples, the exit codes and where the guide is. The names of
+    /// the options and the commands of the examples are not translated; the descriptions are, and so is what stands
+    /// for the value of an option, which the other texts name the same way. The texts bring their own line breaks, so
+    /// that an option takes a few lines and no line is long; the lines after the first one of an option start at
+    /// the column of its description.
     static @NotNull @Nls String usage() {
         final String command = CommandOptions.COMMAND;
         return String.join("\n",
                 MetroBundle.message("cli.usage.synopsis", command),
                 "",
                 MetroBundle.message("cli.usage.description"),
+                MetroBundle.message("cli.usage.headless"),
                 "",
-                option("<project>", MetroBundle.message("cli.usage.project")),
-                option("--profile <profile>", MetroBundle.message("cli.usage.profile",
+                option(MetroBundle.message("cli.usage.arg.project"), MetroBundle.message("cli.usage.project")),
+                "",
+                MetroBundle.message("cli.usage.group.measure"),
+                option("--profile", "cli.usage.arg.profile", MetroBundle.message("cli.usage.profile",
                         CommandOptions.DEFAULT_PROFILE)),
-                option("--scope <scope>", MetroBundle.message("cli.usage.scope")),
-                option("--changed-since <ref>", MetroBundle.message("cli.usage.changed-since")),
-                option("--output <file>", MetroBundle.message("cli.usage.output")),
-                option("--format <format>", MetroBundle.message("cli.usage.format")),
-                option("--baseline <file.met>", MetroBundle.message("cli.usage.baseline")),
+                option("--scope", "cli.usage.arg.scope", MetroBundle.message("cli.usage.scope")),
+                option("--changed-since", "cli.usage.arg.ref", MetroBundle.message("cli.usage.changed-since")),
+                note(MetroBundle.message("cli.usage.note.run-settings")),
+                "",
+                MetroBundle.message("cli.usage.group.gate"),
+                note(MetroBundle.message("cli.usage.note.gate")),
                 option("--fail-on-warnings", MetroBundle.message("cli.usage.fail-on-warnings")),
                 option("--fail-on-incomplete", MetroBundle.message("cli.usage.fail-on-incomplete")),
+                "",
+                MetroBundle.message("cli.usage.group.reports"),
+                option("--output", "cli.usage.arg.file", MetroBundle.message("cli.usage.output")),
+                option("--format", "cli.usage.arg.format", MetroBundle.message("cli.usage.format")),
+                option("--link-base", "cli.usage.arg.url", MetroBundle.message("cli.usage.link-base")),
+                "",
+                MetroBundle.message("cli.usage.group.baseline"),
+                note(MetroBundle.message("cli.usage.note.project-baseline")),
+                note(MetroBundle.message("cli.usage.note.snapshot")),
+                option(CommandOptions.COMPARE_WITH, "cli.usage.arg.snapshot",
+                        MetroBundle.message("cli.usage.compare-with")),
                 option("--update-baseline", MetroBundle.message("cli.usage.update-baseline")),
                 option("--prune-baseline", MetroBundle.message("cli.usage.prune-baseline")),
-                option("--link-base <url>", MetroBundle.message("cli.usage.link-base")),
-                option("--timeout <minutes>", MetroBundle.message("cli.usage.timeout",
+                "",
+                MetroBundle.message("cli.usage.group.other"),
+                option("--timeout", "cli.usage.arg.minutes", MetroBundle.message("cli.usage.timeout",
                         CommandOptions.DEFAULT_TIMEOUT_MINUTES)),
                 option("-h, --help", MetroBundle.message("cli.usage.help")),
+                "",
+                MetroBundle.message("cli.usage.examples"),
+                example(MetroBundle.message("cli.usage.example.summary"), EXAMPLES.get(0)),
+                example(MetroBundle.message("cli.usage.example.changed"), EXAMPLES.get(1)),
+                example(MetroBundle.message("cli.usage.example.update-baseline"), EXAMPLES.get(2)),
                 "",
                 MetroBundle.message("cli.usage.exit-codes"),
                 exitCode(ExitCode.OK, MetroBundle.message("cli.usage.exit.0")),
@@ -706,15 +845,36 @@ public final class HeadlessRun {
                 exitCode(ExitCode.WORSE_THAN_BASELINE, MetroBundle.message("cli.usage.exit.2")),
                 exitCode(ExitCode.ERROR, MetroBundle.message("cli.usage.exit.3")),
                 exitCode(ExitCode.INCOMPLETE, MetroBundle.message("cli.usage.exit.4")),
-                INDENT + MetroBundle.message("cli.usage.exit-order"));
+                note(MetroBundle.message("cli.usage.exit-order")),
+                "",
+                MetroBundle.message("cli.usage.guide"));
     }
 
+    // An option with what stands for its value, in the language of the usage, and its description
+    private static @NotNull String option(@NotNull @NonNls String name, @NotNull @PropertyKey(
+            resourceBundle = MetroBundle.BUNDLE) String value, @NotNull String description) {
+        return option(name + ' ' + MetroBundle.message(value), description);
+    }
+
+    // An option and its description, in two columns
     private static @NotNull String option(@NotNull String option, @NotNull String description) {
-        return INDENT + option + " ".repeat(Math.max(1, OPTION_WIDTH - option.length())) + description;
+        final String start = INDENT + option + " ".repeat(OPTION_WIDTH - option.length());
+        return start + description.replace("\n", "\n" + " ".repeat(start.length()));
+    }
+
+    // A sentence or two about the options of a group, under its title
+    private static @NotNull String note(@NotNull String text) {
+        return INDENT + text.replace("\n", "\n" + INDENT);
+    }
+
+    // What a command does, as a comment of the shell, and the command
+    private static @NotNull String example(@NotNull String comment, @NotNull String arguments) {
+        return INDENT + "# " + comment + "\n" + INDENT + LAUNCHER + ' ' + CommandOptions.COMMAND + ' ' + arguments;
     }
 
     private static @NotNull String exitCode(@NotNull ExitCode exitCode, @NotNull String description) {
-        return INDENT + exitCode.code() + INDENT + description;
+        final String code = INDENT + exitCode.code() + INDENT;
+        return code + description.replace("\n", "\n" + " ".repeat(code.length()));
     }
 
     static @NotNull @Nls String result(@NotNull ExitCode exitCode) {

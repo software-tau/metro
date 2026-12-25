@@ -63,8 +63,8 @@ final class KotlinJavaView {
             ProjectMetrics.NUM_TEST_ASSERTS);
 
     /// The package and project metrics that only Java computes, which see Kotlin through the classes of the graph
-    /// (`LanguageSupport.graphClasses`) and do not declare the dependency map: the abstractness of a package and the
-    /// MOOD factors.
+    /// (`LanguageSupport.graphClasses`; the polymorphism factor, through `unnamedClasses` too) and do not declare the
+    /// dependency map: the abstractness of a package and the MOOD factors.
     private static final Set<String> JAVA = ids(PackageMetrics.ABSTRACTNESS,
             ProjectMetrics.METHOD_HIDING_FACTOR, ProjectMetrics.ATTRIBUTE_HIDING_FACTOR,
             ProjectMetrics.METHOD_INHERITANCE_FACTOR, ProjectMetrics.ATTRIBUTE_INHERITANCE_FACTOR,

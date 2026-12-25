@@ -52,6 +52,11 @@ public final class EditorRefresh implements ProfileChangeListener, ProfileSelect
     /// editor has to be told to forget that.
     static void restart(@NotNull Project project, @NonNls @NotNull String reason) {
         DaemonCodeAnalyzer.getInstance(project).restart(reason);
+        refreshHints(project);
+    }
+
+    /// Computes the hints of the open editors of the project again; from any thread.
+    static void refreshHints(@NotNull Project project) {
         final Application application = ApplicationManager.getApplication();
         if (application.isDispatchThread()) {
             recomputeHints(project);

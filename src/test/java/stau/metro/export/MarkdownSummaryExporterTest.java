@@ -1,10 +1,12 @@
 package stau.metro.export;
 
+import com.intellij.testFramework.ExtensionTestUtil;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.baseline.Acceptance;
 import stau.metro.baseline.Acceptances;
 import stau.metro.cli.QualityGate;
+import stau.metro.core.LanguageSupport;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
 import stau.metro.hotspots.HotSpotFinder;
@@ -220,7 +222,7 @@ public class MarkdownSummaryExporterTest extends BasePlatformTestCase {
     public void testTheErrorsWorstFirst() {
         assertEquals(HEADING + """
 
-                Elements with problems: 4 of 5 · in error: 1
+                Hot spots: 4 of 5 elements · errors: 1
 
                 ### Values beyond an error threshold: 1
 
@@ -264,7 +266,7 @@ public class MarkdownSummaryExporterTest extends BasePlatformTestCase {
 
         assertEquals(HEADING + """
 
-                Elements with problems: 3 of 5 · in error: 0 · accepted, hidden: 1
+                Hot spots: 3 of 5 elements · errors: 0 · accepted, hidden: 1
 
                 **No value fails.**
 
@@ -282,7 +284,7 @@ public class MarkdownSummaryExporterTest extends BasePlatformTestCase {
 
         assertEquals(HEADING + """
 
-                No value exceeds the thresholds · elements: 5
+                No value is beyond a threshold · elements: 5
 
                 **No value fails.**
                 """, summary(run, true));
@@ -299,11 +301,11 @@ public class MarkdownSummaryExporterTest extends BasePlatformTestCase {
 
         final String summary = summary(run, baseline, null, true, Acceptances.NONE, 50);
 
-        assertTrue(summary, summary.contains("Elements with problems: 5 of 6 · in error: 2 · "
+        assertTrue(summary, summary.contains("Hot spots: 5 of 6 elements · errors: 2 · "
                 + "no longer hot spots: 0\n"));
         assertTrue(summary, summary.contains("""
 
-                ### Values beyond a threshold they were not beyond in the baseline: 3
+                ### Values beyond a threshold they were not beyond in the snapshot: 3
 
                 #### New: 1
 
@@ -314,7 +316,7 @@ public class MarkdownSummaryExporterTest extends BasePlatformTestCase {
 
                 #### Worsened: 2
 
-                | Severity | Metric | Level | Element | File | Value | Threshold | In the baseline |
+                | Severity | Metric | Level | Element | File | Value | Threshold | In the snapshot |
                 | --- | --- | --- | --- | --- | ---: | ---: | --- |
                 | ⛔ error | Cyclomatic Complexity (v(G)) | method | p.Big.broken() | src/main/java/p/Big.java:12 \
                 | 31 | \\> 20 | within the thresholds |
@@ -376,7 +378,7 @@ public class MarkdownSummaryExporterTest extends BasePlatformTestCase {
                 methods, classes and interfaces are judged: the values of packages, modules, file types and the \
                 project cover only those files.
 
-                Elements with problems: 4 of 5"""));
+                Hot spots: 4 of 5"""));
         run.setSourceFiles(1);
         assertTrue(summary(run, null, "origin/main", false, Acceptances.NONE, 50).contains("were measured: 1 file."));
     }
@@ -394,12 +396,22 @@ public class MarkdownSummaryExporterTest extends BasePlatformTestCase {
 
                 No Java or Kotlin file to measure has changed since feature\\_base.
                 """, summary(run, null, "feature_base", false, Acceptances.NONE, 50));
+
+        // with the Kotlin plugin disabled, and Kotlin files among the changed ones
+        ExtensionTestUtil.maskExtensions(LanguageSupport.EXTENSION_POINT_NAME, List.of(), getTestRootDisposable());
+        run.setUnmeasuredLanguage(true);
+        assertEquals(HEADING + """
+
+                No Java file to measure has changed since feature\\_base, and the Kotlin files that changed are not \
+                measured while the Kotlin plugin is disabled.
+                """, summary(run, null, "feature_base", false, Acceptances.NONE, 50));
     }
 
-    // MTR-164: the metrics that failed or are partial, in the run and in the baseline, as the Summary lists them
+    // MTR-164: the metrics that failed or are partial, in the run and in the snapshot, as the Summary lists them
     public void testIncompleteMetrics() {
         final MetricsRun baseline = SarifExporterTest.sampleRun();
         baseline.setPartialMetrics(List.of(JAVADOCED));
+        baseline.setFailedMetrics(List.of(MethodMetrics.LOOP_NESTING_DEPTH));
         final MetricsRun run = SarifExporterTest.sampleRun();
         run.setFailedMetrics(List.of(MethodMetrics.NPATH_COMPLEXITY, MethodMetrics.LOOP_NESTING_DEPTH));
         run.setPartialMetrics(List.of(CYCLOMATIC));
@@ -411,7 +423,8 @@ public class MarkdownSummaryExporterTest extends BasePlatformTestCase {
                 - Metrics that failed in this run, without values: Loop Nesting Depth, NPath Complexity
                 - Metrics that failed on some files in this run, with values that may be partial: Cyclomatic \
                 Complexity
-                - Metrics that failed on some files in the baseline, with values that may be partial in it: \
+                - Metrics that failed in the snapshot, without values in it: Loop Nesting Depth
+                - Metrics that failed on some files in the snapshot, with values that may be partial in it: \
                 Javadoc Method Coverage
 
                 **No value fails.**
@@ -487,7 +500,7 @@ public class MarkdownSummaryExporterTest extends BasePlatformTestCase {
     }
 
     // The global line in English is the one of the Summary of the IDE in English, in every case: hot spots, with what
-    // was resolved and accepted; none; no thresholds; metrics not calculated, where "calculate again" says nothing to
+    // was resolved and accepted; none; no thresholds; metrics not calculated, where "Calculate them again" says nothing to
     // a CI job; and metrics without values
     public void testTheGlobalLineIsTheOneOfTheSummaryInEnglish() {
         final MetricsRun run = SarifExporterTest.sampleRun();
@@ -507,7 +520,7 @@ public class MarkdownSummaryExporterTest extends BasePlatformTestCase {
             final String line = spanish(() -> exporter(run, null, origin, report, gate).globalLine());
             final String expected = english(() -> report.hasThresholds() && !report.hotSpots().isEmpty()
                     ? HotSpotTexts.globalLine(report) : HotSpotTexts.emptySummary(report));
-            assertEquals(report.toString(), expected.replace("; calculate again", ""), line);
+            assertEquals(report.toString(), expected.replace(". Calculate them again", ""), line);
         }
     }
 }

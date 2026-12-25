@@ -1,6 +1,5 @@
 package stau.metro.hotspots;
 
-import junit.framework.TestCase;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
 import stau.metro.metrics.classes.ClassMetrics;
@@ -8,6 +7,7 @@ import stau.metro.metrics.interfaces.InterfaceMetrics;
 import stau.metro.metrics.methods.MethodMetrics;
 import stau.metro.run.MetricsRun;
 import stau.metro.testutil.HotSpotFixture;
+import stau.metro.testutil.PlainTestCase;
 
 import java.util.List;
 import java.util.Map;
@@ -19,7 +19,7 @@ import static stau.metro.hotspots.HotSpotGroups.ownerOf;
 import static stau.metro.testutil.HotSpotFixture.method;
 import static stau.metro.testutil.HotSpotFixture.type;
 
-public class HotSpotGroupsTest extends TestCase {
+public class HotSpotGroupsTest extends PlainTestCase {
 
     private static List<String> elements(List<HotSpot> hotSpots) {
         return hotSpots.stream().map(HotSpot::element).toList();

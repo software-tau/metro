@@ -41,8 +41,9 @@ import java.util.function.Function;
 /// (`KotlinExpressions.Constants#localDeclarationOf`) is that variable and is not resolved, as for `class.atfd` and
 /// the cohesion: resolving inside an expression of thousands of operands makes the compiler recurse as deep as the
 /// expression. Every other name is resolved once and serves all six metrics; what `method.atfd` alone would not
-/// resolve is only the `invoke` of a call whose name is not a function and the receiver type of an extension, once
-/// per row. In an `<init>` row, the attributes that the initialization gives a value are accessed too
+/// resolve is only the `invoke` of a call whose name is not a function, the receiver type of an extension, once per
+/// row, and, until that receiver is known to be used, the implicit receiver of a name that may take it or another.
+/// In an `<init>` row, the attributes that the initialization gives a value are accessed too
 /// ([KotlinVariables]).
 record KotlinMethodUses(@NotNull ForeignData.Accesses accesses, @NotNull Map<Object, PsiElement> operations) {
 
@@ -97,7 +98,7 @@ record KotlinMethodUses(@NotNull ForeignData.Accesses accesses, @NotNull Map<Obj
                         KotlinCoupling.addProperty(target, measured, access != Access.WRITE,
                                 access != Access.READ, operations);
                     }
-                    if (receiver != null && receiver.isUsedBy(name, target)) {
+                    if (receiver != null && !locals.contains(receiver.key()) && receiver.isUsedBy(name, target)) {
                         locals.add(receiver.key());
                     }
                 }

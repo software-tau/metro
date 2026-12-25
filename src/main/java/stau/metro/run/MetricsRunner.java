@@ -297,9 +297,13 @@ public class MetricsRunner {
         }
         // what tells, at the end of the run, elements that exist but no run could measure
         run.setUnloadedModules(!ModuleManager.getInstance(project).getUnloadedModuleDescriptions().isEmpty());
-        // only a run of the whole project can prune, so only it looks; any other stays unknown, which never prunes
+        // only a run of the whole project can prune, so only it looks in the project; one of changed files looks among
+        // them, to say why it measured none, and any other stays unknown. Neither prunes
         if (ScopeKey.isWholeProject(ScopeKey.of(scope))) {
             run.setUnmeasuredLanguage(SmartReadAction.compute(project, () -> UnmeasuredLanguages.inProject(project)));
+        } else if (scope instanceof ChangedFilesScope changed) {
+            run.setUnmeasuredLanguage(SmartReadAction.compute(project,
+                    () -> UnmeasuredLanguages.among(project, changed.getFiles())));
         }
         indicator.setIndeterminate(false);
         indicator.setFraction(1.0);
@@ -536,23 +540,30 @@ public class MetricsRunner {
         failures.clear();
     }
 
-    // The balloon reads HTML: the text of the exception is escaped
+    // The balloon reads HTML: the text of the exception is escaped. A failure to list the changed files is not in the
+    // log: its text says what to do
     static @Nls String runFailedMessage(Throwable error) {
-        return MetroBundle.message("metrics.run.failed", StringUtil.escapeXmlEntities(
+        final String message = MetroBundle.message("metrics.run.failed", StringUtil.escapeXmlEntities(
                 Objects.toString(error.getMessage(), error.getClass().getSimpleName())));
+        return error instanceof ChangedFilesException ? message
+                : message + "<br>" + MetroBundle.message("metrics.failed.see-log");
     }
 
-    /// The warning of a run with failed or partial metrics, a line for each kind; `null` if it has none. The balloon
-    /// reads HTML: the names of the metrics are escaped.
+    /// The warning of a run with failed or partial metrics, a line for each kind and where the details are; `null` if
+    /// it has none. The balloon reads HTML: the names of the metrics are escaped.
     static @Nullable @Nls String incompleteResultsMessage(Collection<Metric> failed, Collection<Metric> partial) {
-        final List<String> lines = new ArrayList<>(2);
+        final List<String> lines = new ArrayList<>(3);
         if (!failed.isEmpty()) {
             lines.add(MetroBundle.message("metrics.failed.results", escapedNames(failed)));
         }
         if (!partial.isEmpty()) {
             lines.add(MetroBundle.message("metrics.partial.results", escapedNames(partial)));
         }
-        return lines.isEmpty() ? null : String.join("<br>", lines);
+        if (lines.isEmpty()) {
+            return null;
+        }
+        lines.add(MetroBundle.message("metrics.failed.see-log"));
+        return String.join("<br>", lines);
     }
 
     private static String escapedNames(Collection<Metric> metrics) {

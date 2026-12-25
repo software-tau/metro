@@ -1,16 +1,26 @@
 package stau.metro.editor;
 
+import com.intellij.codeInsight.hints.ImmediateConfigurable;
 import com.intellij.codeInsight.hints.declarative.HintFormat;
+import com.intellij.codeInsight.hints.declarative.InlayHintsProviderExtensionBean;
 import com.intellij.codeInsight.hints.declarative.InlayPayload;
 import com.intellij.codeInsight.hints.declarative.InlayPosition;
 import com.intellij.codeInsight.hints.declarative.InlayTreeSink;
 import com.intellij.codeInsight.hints.declarative.OwnBypassCollector;
 import com.intellij.codeInsight.hints.declarative.PresentationTreeBuilder;
 import com.intellij.codeInsight.hints.declarative.impl.DeclarativeHintsPreviewProvider;
+import com.intellij.codeInsight.hints.declarative.impl.DeclarativeHintsProviderSettingsModel;
+import com.intellij.codeInsight.hints.declarative.impl.inlayRenderer.DeclarativeInlayRendererBase;
+import com.intellij.codeInsight.hints.declarative.impl.views.TextInlayPresentationEntry;
 import com.intellij.lang.Language;
 import com.intellij.lang.java.JavaLanguage;
+import com.intellij.openapi.editor.Document;
+import com.intellij.openapi.editor.Editor;
+import com.intellij.openapi.editor.EditorFactory;
+import com.intellij.openapi.editor.Inlay;
 import com.intellij.psi.PsiFile;
 import com.intellij.testFramework.LightProjectDescriptor;
+import com.intellij.testFramework.UsefulTestCase;
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase;
 import com.intellij.testFramework.utils.inlays.declarative.DeclarativeInlayHintsProviderTestCase;
 import kotlin.Unit;
@@ -32,17 +42,44 @@ import stau.metro.testutil.Tooltips;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 /// The hints in the editor, through the platform: the provider puts each hint above its declaration, in Java and in
-/// Kotlin, with the options of Settings | Editor | Inlay Hints, and its previews show hints.
+/// Kotlin, with the options of Settings | Editor | Inlay Hints, and its previews there show hints.
 public class MetricsInlayHintsProviderTest extends DeclarativeInlayHintsProviderTestCase {
 
     @Override
     protected @NotNull LightProjectDescriptor getProjectDescriptor() {
         return LightJavaCodeInsightFixtureTestCase.JAVA_21;
+    }
+
+    // v(G) 5 is half of the lowest threshold, 10; v(G) 1 and 2 and WMC 18 of 31 tell which declarations are skipped
+    public void testByDefaultTheDeclarationsFarFromTheirThresholdsHaveNoHint() {
+        doTest("A.java", """
+                /*<# block [WMC 18] #>*/
+                class A {
+                    int simple() { return 1; }
+
+                    int twice(int x) { return x > 0 ? 2 : 0; }
+
+                    /*<# block [v(G) 5 · CogC 4] #>*/
+                """ + MetricHintsTest.javaBranches("half", 4) + """
+
+                    /*<# block [v(G) 10 · CogC 9] #>*/
+                """ + MetricHintsTest.javaBranches("near", 9) + """
+                }
+                """, defaults());
+        doTest("A.kt", """
+                class A {
+                    fun simple() = 1
+
+                    /*<# block [v(G) 12 > warning 10 · CogC 11] #>*/
+                """ + MetricHintsTest.kotlinBranches("branchy", 11) + """
+                }
+                """, defaults());
     }
 
     public void testJavaHintsAboveTheDeclarations() {
@@ -56,7 +93,7 @@ public class MetricsInlayHintsProviderTest extends DeclarativeInlayHintsProvider
                     /*<# block [v(G) 12 > warning 10 · CogC 11] #>*/
                 """ + MetricHintsTest.javaBranches("branchy", 11) + """
                 }
-                """, defaults());
+                """, ofEveryDeclaration());
     }
 
     public void testKotlinHintsAboveTheDeclarations() {
@@ -70,7 +107,7 @@ public class MetricsInlayHintsProviderTest extends DeclarativeInlayHintsProvider
                     /*<# block [v(G) 12 > warning 10 · CogC 11] #>*/
                 """ + MetricHintsTest.kotlinBranches("branchy", 11) + """
                 }
-                """, defaults());
+                """, ofEveryDeclaration());
     }
 
     // The file class of the top-level functions has a class row in a run, whose element is the file: no hint for it
@@ -83,7 +120,19 @@ public class MetricsInlayHintsProviderTest extends DeclarativeInlayHintsProvider
 
                 /*<# block [v(G) 2 · CogC 2] #>*/
                 fun twice(x: Int) = if (x > 0) 2 else 0
-                """, defaults());
+                """, ofEveryDeclaration());
+    }
+
+    // What a click on each value opens (ExplainMetricHandler): its metric, for the declaration at that column
+    public void testEachValueHasItsActionAndTheSeparatorNone() {
+        doTest("A.java", """
+                /*<# block [[class.wmc:0:stau.metro.explain]WMC 12] #>*/
+                class A {
+                    /*<# block [[method.cc:4:stau.metro.explain]v(G) 12 > warning 10| · |\
+                [method.cognitive-complexity:4:stau.metro.explain]CogC 11] #>*/
+                """ + MetricHintsTest.javaBranches("branchy", 11) + """
+                }
+                """, ofEveryDeclaration(), ProviderTestMode.DETAILED);
     }
 
     public void testOptionsChooseTheMetrics() {
@@ -115,10 +164,35 @@ public class MetricsInlayHintsProviderTest extends DeclarativeInlayHintsProvider
             complexity.setEnabled(true);
             complexity.setThreshold(Side.BELOW, ThresholdLevel.WARNING, new ThresholdSetting.Custom(5));
             final PsiFile file = myFixture.configureByText("A.java", "class A {\n    int simple() { return 1; }\n}\n");
-            Languages.english(() -> Profiles.withSelected(profile, () -> assertEquals(
-                    List.of("Stau Metro, thresholds of the profile 'R &amp; D': Cyclomatic Complexity 1, beyond the"
-                            + " warning threshold < 5"),
-                    tooltips(file).stream().map(Tooltips::shown).toList())));
+            Languages.english(() -> Profiles.withSelected(profile, () -> {
+                final String shown = Tooltips.shown(UsefulTestCase.assertOneElement(tooltips(file)));
+                final List<String> lines = shown.lines().toList();
+                assertEquals("Cyclomatic Complexity (v(G)) 1: beyond the warning threshold (< 5)", lines.getFirst());
+                assertEquals("Thresholds of the profile 'R &amp; D' · Stau Metro", lines.get(3));
+                assertEquals("the value, what it measures, an empty line, the profile and the click", 5, lines.size());
+            }));
+        } finally {
+            repository.deleteProfile(profile);
+        }
+    }
+
+    public void testTheThresholdsAreThoseOfTheProfileOfTheInspection() throws IOException {
+        final MetricsProfileRepository repository = MetricsProfileRepository.getInstance();
+        final MetricsProfile profile = repository.createEmptyProfile(repository.generateNewProfileName("hints"));
+        try {
+            final MetricInstance complexity = profile.getMetricInstance(MethodMetrics.CYCLOMATIC_COMPLEXITY.getId());
+            complexity.setEnabled(true);
+            complexity.setThreshold(Side.ABOVE, ThresholdLevel.WARNING, new ThresholdSetting.Custom(3));
+            final ThresholdInspection inspection = new ThresholdInspection();
+            inspection.profile = ProfileLimits.keyOf(profile);
+            myFixture.enableInspections(inspection);
+            // with the Quick health check, the last used profile, it has none
+            doTest("A.java", """
+                    class A {
+                        /*<# block [v(G) 4 > warning 3] #>*/
+                    """ + MetricHintsTest.javaBranches("some", 3) + """
+                    }
+                    """, onlyOf(HintOption.CYCLOMATIC_COMPLEXITY, HintOption.ONLY_BEYOND_THRESHOLDS));
         } finally {
             repository.deleteProfile(profile);
         }
@@ -150,33 +224,115 @@ public class MetricsInlayHintsProviderTest extends DeclarativeInlayHintsProvider
         return tooltips;
     }
 
-    public void testJavaPreviewShowsHints() {
-        assertPreview(JavaLanguage.INSTANCE, "stau.metro.java", "preview.java", 4);
+    public void testJavaPreviewsShowTheHintsOfTheirCode() {
+        assertPreviews(JavaLanguage.INSTANCE, "stau.metro.java", "java");
     }
 
-    public void testKotlinPreviewShowsHints() {
-        assertPreview(KotlinLanguage.INSTANCE, "stau.metro.kotlin", "preview.kt", 5);
+    public void testKotlinPreviewsShowTheHintsOfTheirCode() {
+        assertPreviews(KotlinLanguage.INSTANCE, "stau.metro.kotlin", "kt");
     }
 
-    // The preview of Settings | Editor | Inlay Hints shows the hints of the default options: the platform passes the
-    // options to the preview, unlike doTestPreview of the test case, which passes none. WMC adds up the branches of the
-    // methods, without the operands of `&&` and `||`, as a run does, and in Kotlin the <init> row of the class, which
-    // adds 1
-    private void assertPreview(Language language, String providerId, String fileName, int wmc) {
+    // Settings | Editor | Inlay Hints draws the hints written in the preview itself, without asking the provider for
+    // them: the ones written are those that the provider shows for that code, with the default options in the preview of
+    // the provider and with the option alone, or added to them if it is a filter, in the one of each option
+    private void assertPreviews(Language language, String providerId, String extension) {
+        final DeclarativeHintsPreviewProvider previews = DeclarativeHintsPreviewProvider.INSTANCE;
         final MetricsInlayHintsProvider provider = new MetricsInlayHintsProvider();
-        final String preview = DeclarativeHintsPreviewProvider.INSTANCE.getPreview(language, providerId, provider);
-        assertNotNull(providerId + " has a preview", preview);
-        final String withHints = preview
-                .replaceFirst("(?m)^(class Inventory)", "/*<# block [WMC " + wmc + "] #>*/\n$1")
-                .replaceFirst("(?m)^([ \\t]*)((int|fun) reserve)", "$1/*<# block [v(G) 5 · CogC 5] #>*/\n$1$2");
-        assertFalse(withHints, withHints.equals(preview));
-        doTest(fileName, withHints, defaults());
+        doTest("preview." + extension, withoutOptions(previews.getPreview(language, providerId, provider)),
+                defaults());
+        for (final HintOption option : HintOption.values()) {
+            final Map<String, Boolean> options = defaults();
+            if (!option.metricIds().isEmpty()) {
+                options.replaceAll((id, enabled) -> false);
+            }
+            options.put(option.id(), true);
+            doTest(option.id() + "." + extension,
+                    withoutOptions(previews.getOptionPreview(language, providerId, option.id(), provider)), options);
+        }
     }
 
+    // The preview without the marks that say which option the next hints are of, such as `opt:end`
+    private static String withoutOptions(String preview) {
+        assertNotNull(preview);
+        assertTrue(preview, preview.contains("/*<# block ["));
+        return preview.replaceAll("(?m)^\\s*/\\*<# block opt:\\S+ #>\\*/\\R", "");
+    }
+
+    public void testTheSettingsDrawTheHintsOfThePreviews() {
+        assertDrawn("JAVA", "stau.metro.java", List.of("v(G) 5 · CogC 5", "v(G) 11 > warning 10 · CogC 10"));
+        assertDrawn("kotlin", "stau.metro.kotlin", List.of("v(G) 5 · CogC 5", "v(G) 11 > warning 10 · CogC 11"));
+    }
+
+    // Through the model of the settings page: every preview has hints, struck out when the option of their metric is
+    // off, but not when a filter is
+    private void assertDrawn(String languageId, String providerId, List<String> hints) {
+        final Language language = Language.findLanguageByID(languageId);
+        final InlayHintsProviderExtensionBean bean = InlayHintsProviderExtensionBean.Companion.getEP()
+                .getExtensionList().stream()
+                .filter(each -> providerId.equals(each.getProviderId()))
+                .findFirst()
+                .orElseThrow();
+        final DeclarativeHintsProviderSettingsModel model =
+                new DeclarativeHintsProviderSettingsModel(bean, true, language, getProject());
+        assertEquals(hints, drawn(model, language, model.getPreviewText(), null));
+        for (final ImmediateConfigurable.Case option : model.getCases()) {
+            final boolean filter = HintOption.values()[model.getCases().indexOf(option)].metricIds().isEmpty();
+            option.setValue(true);
+            final List<String> on = drawn(model, language, model.getCasePreview(option), option.getId());
+            assertEquals(option.getId(), 1, on.size());
+            assertFalse(on.toString(), on.getFirst().endsWith(" (off)"));
+            option.setValue(false);
+            assertEquals(option.getId(), filter ? on : List.of(on.getFirst() + " (off)"),
+                    drawn(model, language, model.getCasePreview(option), option.getId()));
+        }
+    }
+
+    // The texts of the hints that the settings page draws over the preview, from top to bottom
+    private List<String> drawn(DeclarativeHintsProviderSettingsModel model, Language language, String preview,
+                               String optionId) {
+        final EditorFactory editors = EditorFactory.getInstance();
+        final Document document = editors.createDocument(preview);
+        final Editor editor = editors.createEditor(document, getProject());
+        try {
+            final PsiFile file = model.createFile(getProject(), language.getAssociatedFileType(), document, optionId);
+            EditorTestSupport.inBackground(() -> model.collectData(editor, file)).run();
+            return editor.getInlayModel().getBlockElementsInRange(0, document.getTextLength()).stream()
+                    .sorted(Comparator.comparingInt(Inlay::getOffset))
+                    .flatMap(inlay -> ((DeclarativeInlayRendererBase<?>) inlay.getRenderer()).getPresentationLists()
+                            .stream())
+                    .map(hint -> ((TextInlayPresentationEntry) hint.getEntries()[0]).getText()
+                            + (hint.getModel().getDisabled() ? " (off)" : ""))
+                    .toList();
+        } finally {
+            editors.releaseEditor(editor);
+        }
+    }
+
+    // Compares the hints as they are read
     private void doTest(String fileName, String text, Map<String, Boolean> options) {
+        doTest(fileName, text, options, ProviderTestMode.SIMPLE);
+    }
+
+    private void doTest(String fileName, String text, Map<String, Boolean> options, ProviderTestMode mode) {
         Languages.english(() -> Profiles.withSelected(
                 Profiles.prebuilt(PrebuiltMetricProfile.QUICK_HEALTH_CHECK),
-                () -> doTestProvider(fileName, text, new MetricsInlayHintsProvider(), options)));
+                () -> doTestProvider(fileName, text, new MetricsInlayHintsProvider(), options, null, false, mode)));
+    }
+
+    // The default options without the filter that skips the declarations far from their thresholds
+    private static Map<String, Boolean> ofEveryDeclaration() {
+        final Map<String, Boolean> options = defaults();
+        options.put(HintOption.SKIP_FAR_FROM_THRESHOLDS.id(), false);
+        return options;
+    }
+
+    private static Map<String, Boolean> onlyOf(HintOption... enabled) {
+        final Map<String, Boolean> options = defaults();
+        options.replaceAll((id, on) -> false);
+        for (final HintOption option : enabled) {
+            options.put(option.id(), true);
+        }
+        return options;
     }
 
     // The options with their default state, as plugin.xml declares them

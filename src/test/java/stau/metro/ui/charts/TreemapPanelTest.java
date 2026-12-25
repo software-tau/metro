@@ -133,13 +133,41 @@ public class TreemapPanelTest extends BasePlatformTestCase {
         }
     }
 
+    // The color alone does not say it to everybody
+    public void testWhatIsBeyondTheErrorThresholdHasItsCornerMarked() {
+        final BufferedImage image = new BufferedImage(600, 400, BufferedImage.TYPE_INT_RGB);
+        final Graphics2D graphics = image.createGraphics();
+        try {
+            panel.paint(graphics);
+        } finally {
+            graphics.dispose();
+        }
+        for (String name : List.of("p.A.big()", "p.A.ok()")) {
+            final MapLayout.Cell cell = panel.layoutNow().cellOf(name);
+            final int corner = image.getRGB((int) (cell.x() + cell.width()) - 3, (int) cell.y() + 2) & 0xFFFFFF;
+            final int fill = ChartTheme.color(cell.item().fill()).getRGB() & 0xFFFFFF;
+            assertEquals(name, name.equals("p.A.big()"), corner != fill);
+        }
+    }
+
+    // The start of a name says more than nothing; one that fits is whole
+    public void testANameThatDoesNotFitIsCutWithAnEllipsis() {
+        final FontMetrics metrics = panel.getFontMetrics(panel.getFont());
+        assertEquals("CollectionUtils",
+                TreemapPanel.cutEnd("CollectionUtils", metrics.stringWidth("CollectionUtils"), metrics));
+        final String cut = TreemapPanel.cutEnd("CollectionUtils", metrics.stringWidth("Collection"), metrics);
+        assertTrue(cut, cut.startsWith("Coll") && cut.endsWith("…"));
+        assertTrue(metrics.stringWidth(cut) <= metrics.stringWidth("Collection"));
+        assertEquals("", TreemapPanel.cutEnd("CollectionUtils", 2, metrics));
+    }
+
     public void testTheTooltipIsTheOneOfTheElementUnderTheMouse() {
         english(() -> {
             final Point big = centre("p.A.big()");
             assertEquals(MapTexts.tooltip(data, panel.layoutNow().cellOf("p.A.big()").item()),
                     panel.tooltipAt(big.x, big.y));
             assertTrue(panel.tooltipAt(big.x, big.y).contains("23 &gt; error 20"));
-            assertNull(panel.tooltipAt(5, 5));          // the title of a package
+            assertEquals("<html>p</html>", panel.tooltipAt(5, 5));          // the title of a package, which may be cut
         });
     }
 
@@ -179,7 +207,7 @@ public class TreemapPanelTest extends BasePlatformTestCase {
         english(() -> {
             final TreemapPanel described = newPanel(name -> true);
             assertEquals("Map of Cyclomatic Complexity", described.getAccessibleContext().getAccessibleName());
-            assertEquals("3 elements: 1 beyond the error limit, 0 beyond the warning limit",
+            assertEquals("3 elements: 1 beyond the error threshold, 0 beyond the warning threshold",
                     described.getAccessibleContext().getAccessibleDescription());
             assertTrue(described.isFocusable());
         });
@@ -383,7 +411,7 @@ public class TreemapPanelTest extends BasePlatformTestCase {
 
     public void testTheKeyboardIsDescribedToAScreenReader() {
         english(() -> {
-            assertEquals("3 elements: 1 beyond the error limit, 0 beyond the warning limit",
+            assertEquals("3 elements: 1 beyond the error threshold, 0 beyond the warning threshold",
                     panel.getAccessibleContext().getAccessibleDescription());
             press("RIGHT");
             assertEquals(MapTexts.focusDescription(data, group("p")),
@@ -427,7 +455,8 @@ public class TreemapPanelTest extends BasePlatformTestCase {
     }
 
     public void testTheLegendHasOneLabelPerEntry() {
-        final JComponent legend = english(() -> TreemapPanel.legend(MapTexts.legend(true, Set.of(MapFill.INSIDE))));
+        final JComponent legend =
+                english(() -> TreemapPanel.legend(MapTexts.legend(true, Set.of(MapFill.INSIDE)), true));
         final List<String> texts = new ArrayList<>();
         for (Component child : legend.getComponents()) {
             final JLabel label = (JLabel) child;

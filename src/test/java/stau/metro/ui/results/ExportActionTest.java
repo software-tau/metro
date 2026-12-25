@@ -1,6 +1,5 @@
 package stau.metro.ui.results;
 
-import junit.framework.TestCase;
 import stau.metro.baseline.Acceptances;
 import stau.metro.export.CsvOptions;
 import stau.metro.export.ExportContent;
@@ -15,55 +14,90 @@ import stau.metro.export.SourceLocator;
 import stau.metro.export.XMLExporter;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.run.MetricsRun;
+import stau.metro.testutil.PlainTestCase;
+import stau.metro.ui.results.ExportAction.Target;
 
 import java.util.List;
 
-public class ExportActionTest extends TestCase {
+public class ExportActionTest extends PlainTestCase {
 
-    public void testKeepsTheExtensionOfASupportedFormat() {
-        assertEquals("/tmp/metrics.xml", ExportAction.withExportExtension("/tmp/metrics.xml"));
-        assertEquals("/tmp/metrics.csv", ExportAction.withExportExtension("/tmp/metrics.csv"));
-        assertEquals("/tmp/metrics.html", ExportAction.withExportExtension("/tmp/metrics.html"));
-        assertEquals("/tmp/metrics.json", ExportAction.withExportExtension("/tmp/metrics.json"));
-        assertEquals("/tmp/metrics.sarif", ExportAction.withExportExtension("/tmp/metrics.sarif"));
-        assertEquals("/tmp/metrics.sonar.json", ExportAction.withExportExtension("/tmp/metrics.sonar.json"));
-        assertEquals("/tmp/m.codequality.json", ExportAction.withExportExtension("/tmp/m.codequality.json"));
+    public void testTheExtensionOfTheFormatChosenIsKept() {
+        for (ExportFormat format : ExportFormat.values()) {
+            final String fileName = "/tmp/metrics." + format.extension();
+            assertEquals(new Target(fileName, format), Target.of(fileName, format));
+        }
     }
 
-    public void testAddsCsvWhenTheNameHasNoSupportedExtension() {
-        assertEquals("/tmp/metrics.csv", ExportAction.withExportExtension("/tmp/metrics"));
-        assertEquals("/tmp/metrics.txt.csv", ExportAction.withExportExtension("/tmp/metrics.txt"));
+    public void testANameWithoutAKnownExtensionGetsTheOneOfTheFormatChosen() {
+        assertEquals(new Target("/tmp/metrics.csv", ExportFormat.CSV),
+                Target.of("/tmp/metrics", ExportFormat.CSV));
+        assertEquals(new Target("/tmp/metrics.txt.csv", ExportFormat.CSV),
+                Target.of("/tmp/metrics.txt", ExportFormat.CSV));
+        assertEquals(new Target("/tmp/metrics.html", ExportFormat.HTML),
+                Target.of("/tmp/metrics", ExportFormat.HTML));
+        assertEquals(new Target("/tmp/metrics.sonar.json", ExportFormat.SONAR),
+                Target.of("/tmp/metrics", ExportFormat.SONAR));
     }
 
-    /// MTR-109: the native save panel of macOS adds `.csv`, the first extension of its filter, to a name that
-    /// already has the extension of another format
-    public void testDropsTheCsvExtensionAddedToANameOfAnotherFormat() {
-        assertEquals("/tmp/x.sarif", ExportAction.withExportExtension("/tmp/x.sarif.csv"));
-        assertEquals("/tmp/x.json", ExportAction.withExportExtension("/tmp/x.json.csv"));
-        assertEquals("/tmp/x.sonar.json", ExportAction.withExportExtension("/tmp/x.sonar.json.csv"));
-        assertEquals("/tmp/x.codequality.json", ExportAction.withExportExtension("/tmp/x.codequality.json.csv"));
-        assertEquals("/tmp/x.XML", ExportAction.withExportExtension("/tmp/x.XML.csv"));
-        assertEquals("/tmp/x.csv", ExportAction.withExportExtension("/tmp/x.csv.csv"));
-        assertEquals(ExportFormat.SARIF, ExportFormat.of(ExportAction.withExportExtension("/tmp/x.sarif.csv")));
-        assertEquals(ExportFormat.JSON, ExportFormat.of(ExportAction.withExportExtension("/tmp/x.json.csv")));
+    /// Typing the name of another format has worked since before the list of formats, and still does
+    public void testAnotherKnownExtensionTypedIsTheFormat() {
+        assertEquals(new Target("/tmp/m.xml", ExportFormat.XML), Target.of("/tmp/m.xml", ExportFormat.CSV));
+        assertEquals(new Target("/tmp/m.csv", ExportFormat.CSV), Target.of("/tmp/m.csv", ExportFormat.SARIF));
+        assertEquals(new Target("/tmp/m.sonar.json", ExportFormat.SONAR),
+                Target.of("/tmp/m.sonar.json", ExportFormat.JSON));
+        assertEquals(new Target("/tmp/m.sonar.json", ExportFormat.SONAR),
+                Target.of("/tmp/m.sonar.json", ExportFormat.CODE_QUALITY));
+        assertEquals(new Target("/tmp/m.json", ExportFormat.JSON), Target.of("/tmp/m.json", ExportFormat.HTML));
+    }
+
+    /// The report of GitLab is often `gl-code-quality-report.json`: `.json` alone does not say which JSON it is
+    public void testAPlainJsonNameKeepsTheFormatChosen() {
+        assertEquals(new Target("/tmp/gl-code-quality-report.json", ExportFormat.CODE_QUALITY),
+                Target.of("/tmp/gl-code-quality-report.json", ExportFormat.CODE_QUALITY));
+        assertEquals(new Target("/tmp/issues.JSON", ExportFormat.SONAR),
+                Target.of("/tmp/issues.JSON", ExportFormat.SONAR));
+        assertEquals(new Target("/tmp/m.json", ExportFormat.JSON), Target.of("/tmp/m.json", ExportFormat.JSON));
+    }
+
+    /// MTR-109: the native save panel of macOS adds the extension of the filter, `.csv`, to a name that already has
+    /// the extension of another format
+    public void testDropsTheExtensionThePanelAddedToANameOfAnotherFormat() {
+        assertEquals(new Target("/tmp/x.sarif", ExportFormat.SARIF), Target.of("/tmp/x.sarif.csv", ExportFormat.CSV));
+        assertEquals(new Target("/tmp/x.json", ExportFormat.JSON), Target.of("/tmp/x.json.csv", ExportFormat.CSV));
+        assertEquals(new Target("/tmp/x.sonar.json", ExportFormat.SONAR),
+                Target.of("/tmp/x.sonar.json.csv", ExportFormat.CSV));
+        assertEquals(new Target("/tmp/x.codequality.json", ExportFormat.CODE_QUALITY),
+                Target.of("/tmp/x.codequality.json.csv", ExportFormat.CSV));
+        assertEquals(new Target("/tmp/x.XML", ExportFormat.XML), Target.of("/tmp/x.XML.csv", ExportFormat.CSV));
+        assertEquals(new Target("/tmp/x.csv", ExportFormat.CSV), Target.of("/tmp/x.csv.csv", ExportFormat.CSV));
+        assertEquals(new Target("/tmp/x.sarif", ExportFormat.SARIF),
+                Target.of("/tmp/x.sarif.json", ExportFormat.SONAR));
         // a name that only looks like it: no other format before the .csv
-        assertEquals("/tmp/x.txt.csv", ExportAction.withExportExtension("/tmp/x.txt.csv"));
-        assertEquals("/tmp/sarif.csv", ExportAction.withExportExtension("/tmp/sarif.csv"));
+        assertEquals(new Target("/tmp/x.txt.csv", ExportFormat.CSV),
+                Target.of("/tmp/x.txt.csv", ExportFormat.CSV));
+        assertEquals(new Target("/tmp/sarif.csv", ExportFormat.CSV), Target.of("/tmp/sarif.csv", ExportFormat.CSV));
     }
 
-    public void testTheSaveDialogIsOfferedANameAfterTheProject() {
-        assertEquals("commons-collections-metrics.csv", ExportAction.suggestedFileName("commons-collections"));
-        assertEquals("metrics.csv", ExportAction.suggestedFileName(""));
-        assertEquals(ExportFormat.CSV, ExportFormat.of(ExportAction.suggestedFileName("a.b")));
-        assertFalse(ExportAction.suggestedFileName("a/b:c").contains("/"));
+    public void testTheSaveDialogIsOfferedANameAfterTheProjectAndTheFormat() {
+        assertEquals("commons-collections-metrics.csv",
+                ExportAction.suggestedFileName("commons-collections", ExportFormat.CSV));
+        assertEquals("commons-collections-metrics.codequality.json",
+                ExportAction.suggestedFileName("commons-collections", ExportFormat.CODE_QUALITY));
+        assertEquals("metrics.html", ExportAction.suggestedFileName("", ExportFormat.HTML));
+        for (ExportFormat format : ExportFormat.values()) {
+            assertEquals(format, ExportFormat.of(ExportAction.suggestedFileName("a.b", format)));
+        }
+        assertFalse(ExportAction.suggestedFileName("a/b:c", ExportFormat.CSV).contains("/"));
     }
 
     // The platform's save dialog matches extensions without case
     public void testKeepsASupportedExtensionWrittenInAnotherCase() {
-        assertEquals("/tmp/metrics.XML", ExportAction.withExportExtension("/tmp/metrics.XML"));
-        assertEquals("/tmp/metrics.Csv", ExportAction.withExportExtension("/tmp/metrics.Csv"));
-        assertEquals("/tmp/metrics.HTML", ExportAction.withExportExtension("/tmp/metrics.HTML"));
-        assertEquals("/tmp/metrics.Json", ExportAction.withExportExtension("/tmp/metrics.Json"));
+        assertEquals(new Target("/tmp/metrics.XML", ExportFormat.XML),
+                Target.of("/tmp/metrics.XML", ExportFormat.XML));
+        assertEquals(new Target("/tmp/metrics.Csv", ExportFormat.CSV),
+                Target.of("/tmp/metrics.Csv", ExportFormat.CSV));
+        assertEquals(new Target("/tmp/metrics.HTML", ExportFormat.HTML),
+                Target.of("/tmp/metrics.HTML", ExportFormat.CSV));
     }
 
     public void testTheExtensionPicksTheFormat() {
@@ -86,8 +120,12 @@ public class ExportActionTest extends TestCase {
     }
 
     // The save dialog filters by the last extension only: .sonar.json files are among the .json ones
-    public void testTheFilterOfTheSaveDialogHasEachLastExtensionOnce() {
-        assertEquals(List.of("csv", "xml", "html", "json", "sarif"), List.of(ExportFormat.filterExtensions()));
+    public void testTheFilterOfTheSaveDialogHasTheLastExtensionOfTheFormat() {
+        assertEquals("csv", ExportFormat.CSV.filterExtension());
+        assertEquals("sarif", ExportFormat.SARIF.filterExtension());
+        assertEquals("json", ExportFormat.JSON.filterExtension());
+        assertEquals("json", ExportFormat.SONAR.filterExtension());
+        assertEquals("json", ExportFormat.CODE_QUALITY.filterExtension());
     }
 
     public void testEachFormatHasItsExporter() {

@@ -1,13 +1,13 @@
 package stau.metro.baseline;
 
 import com.intellij.openapi.util.JDOMUtil;
-import junit.framework.TestCase;
 import org.jdom.Element;
+import stau.metro.testutil.PlainTestCase;
 
 import java.util.List;
 
 /// The XML of `.idea/stau-metro-baseline.xml`: stable, sorted and readable, and read back to the same acceptances.
-public class BaselineXmlTest extends TestCase {
+public class BaselineXmlTest extends PlainTestCase {
 
     private static final String ORIGIN = "test";
 

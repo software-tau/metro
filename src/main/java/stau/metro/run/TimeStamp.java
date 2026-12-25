@@ -1,6 +1,8 @@
 package stau.metro.run;
 
 import org.jetbrains.annotations.NonNls;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import stau.metro.i18n.StauLocale;
 
 import java.time.ZonedDateTime;
@@ -10,7 +12,8 @@ import java.time.temporal.ChronoUnit;
 import java.util.Locale;
 
 /// The moment a run was made. [#toString()] is the form kept in snapshot files, always in English; [#toDisplayString()]
-/// is the form shown to the user, in the language of the plugin, and [#toIsoString()] the one of JSON.
+/// is the form shown to the user, in the language of the plugin, [#toShortDisplayString()] the one of a title, and
+/// [#toIsoString()] the one of JSON.
 public class TimeStamp {
 
     /// The form shown to the user, with the short name of the zone. Files written before the zone was kept in full
@@ -21,6 +24,23 @@ public class TimeStamp {
     /// The form of the files: the offset and the id of the zone, which a short name such as CET or PST does not tell.
     @NonNls
     private static final String FILE_PATTERN = "EEE, d MMM yyyy HH:mm:ss xxx '['VV']'";
+
+    /// The form of a title: the day and the time, which tell two runs apart, and the year only when it is another.
+    @NonNls
+    private static final String SHORT_PATTERN = "d MMM HH:mm";
+
+    @NonNls
+    private static final String SHORT_PATTERN_WITH_YEAR = "d MMM yyyy HH:mm";
+
+    /// After the pattern of a day and time, or of a time, for two runs of the same minute.
+    @NonNls
+    private static final String SECONDS = ":ss";
+
+    @NonNls
+    private static final String TIME_PATTERN = "HH:mm";
+
+    @NonNls
+    private static final String FILE_NAME_PATTERN = "yyyy-MM-dd-HHmm";
 
     private static final DateTimeFormatter FILE_FORMAT = DateTimeFormatter.ofPattern(FILE_PATTERN, Locale.ENGLISH);
 
@@ -66,7 +86,49 @@ public class TimeStamp {
         return DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(moment.truncatedTo(ChronoUnit.SECONDS));
     }
 
+    /// The form of a file name, to the minute and in the order of time: `2026-12-24-1015`. It does not depend on the
+    /// language or on the locale.
+    public String toFileNameString() {
+        return DateTimeFormatter.ofPattern(FILE_NAME_PATTERN, Locale.ENGLISH).format(moment);
+    }
+
     public String toDisplayString() {
         return DateTimeFormatter.ofPattern(TIMESTAMP_FORMAT, StauLocale.current()).format(moment);
+    }
+
+    /// The day and the time in the language of the plugin, such as `24 Dec 10:15`, with the year if it is not this one.
+    public String toShortDisplayString() {
+        return toShortDisplayString(ZonedDateTime.now().getYear());
+    }
+
+    /// The short form beside that of another run: with the seconds when to the minute both would read the same, as they
+    /// do when the user recalculates after a small change.
+    public String toShortDisplayString(@Nullable TimeStamp beside) {
+        return toShortDisplayString(ZonedDateTime.now().getYear(), beside);
+    }
+
+    /// The short form after that of an earlier run, "24 Dec 10:15 → 10:42": only the time when it is of the same day.
+    public String toShortDisplayStringAfter(@NotNull TimeStamp earlier) {
+        return moment.toLocalDate().equals(earlier.moment.toLocalDate())
+                ? format(isSameMinute(earlier) ? TIME_PATTERN + SECONDS : TIME_PATTERN) : toShortDisplayString();
+    }
+
+    // for the tests
+    String toShortDisplayString(int thisYear) {
+        return toShortDisplayString(thisYear, null);
+    }
+
+    private String toShortDisplayString(int thisYear, @Nullable TimeStamp beside) {
+        final String pattern = moment.getYear() == thisYear ? SHORT_PATTERN : SHORT_PATTERN_WITH_YEAR;
+        return format(beside != null && isSameMinute(beside) ? pattern + SECONDS : pattern);
+    }
+
+    private boolean isSameMinute(TimeStamp other) {
+        return moment.toLocalDateTime().truncatedTo(ChronoUnit.MINUTES)
+                .equals(other.moment.toLocalDateTime().truncatedTo(ChronoUnit.MINUTES));
+    }
+
+    private String format(String pattern) {
+        return DateTimeFormatter.ofPattern(pattern, StauLocale.current()).format(moment);
     }
 }

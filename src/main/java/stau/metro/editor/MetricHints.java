@@ -24,9 +24,21 @@ final class MetricHints {
     /// The hint of an element.
     ///
     /// @param offset  where it hangs from: it goes above the line of the offset, indented as that line
-    /// @param text    `v(G) 12 > warning 10 · CogC 8`
-    /// @param tooltip the same with the full names of the metrics and the profile of the thresholds
-    record Hint(@NotNull PsiElement element, int offset, @NotNull @Nls String text, @NotNull @Nls String tooltip) {
+    /// @param values  the metrics that it shows, in the order of the options
+    /// @param tooltip the lines of the tooltip ([EditorTexts#tooltip]): each metric by its full name, with its
+    ///                thresholds, the profile they come from and how to open the help of a metric
+    record Hint(@NotNull PsiElement element, int offset, @NotNull List<Value> values, @NotNull List<String> tooltip) {
+
+        /// The hint as it is read: `v(G) 12 > warning 10 · CogC 8`
+        @NotNull @Nls String text() {
+            return EditorTexts.hint(values.stream().map(Value::text).toList());
+        }
+    }
+
+    /// The value of a metric in a hint.
+    ///
+    /// @param text `v(G) 12 > warning 10`
+    record Value(@NotNull Metric metric, @NotNull @Nls String text) {
     }
 
     private MetricHints() {
@@ -34,7 +46,8 @@ final class MetricHints {
 
     /// The hints of the file for the options, with the thresholds of the profile, in the order of their offsets. When
     /// only the values beyond a threshold are shown, one that the project accepted ([EditorAcceptances]) does not count
-    /// as such until it gets worse; otherwise every value is shown, accepted or not.
+    /// as such until it gets worse; otherwise every value is shown, accepted or not, except those of an element whose
+    /// values are all far from their thresholds, if the options skip it.
     static @NotNull List<Hint> collect(@NotNull PsiFile file, @NotNull Set<HintOption> options,
                                        @NotNull ProfileLimits limits) {
         final List<Metric> metrics = metricsOf(options);
@@ -42,15 +55,17 @@ final class MetricHints {
             return List.of();
         }
         final boolean onlyBeyond = options.contains(HintOption.ONLY_BEYOND_THRESHOLDS);
+        final boolean skipFar = !onlyBeyond && options.contains(HintOption.SKIP_FAR_FROM_THRESHOLDS);
         final EditorAcceptances acceptances = onlyBeyond ? EditorAcceptances.of(file, false) : null;
         final Map<Metric, Map<PsiElement, Double>> values = FileValues.of(file).of(metrics);
         final LanguageSupport support = LanguageSupport.forFile(file);
         final List<Hint> hints = new ArrayList<>();
         for (final PsiElement row : FileValues.rows(values)) {
             ProgressManager.checkCanceled();
-            final List<String> parts = new ArrayList<>();
-            final List<String> tooltip = new ArrayList<>();
+            final List<Value> shown = new ArrayList<>();
+            final List<List<String>> tooltip = new ArrayList<>();
             final boolean isClass = EditorElements.isClass(row, support);
+            boolean far = skipFar;
             for (final Metric metric : metrics) {
                 final Double value = values.get(metric).get(row);
                 // The <init> row of a Kotlin class is the class itself, and its method values are those of its
@@ -64,11 +79,12 @@ final class MetricHints {
                         || acceptances.covers(metric, row, value, assessment.crossed()))) {
                     continue;
                 }
-                parts.add(EditorTexts.hintPart(metric, value, assessment));
+                shown.add(new Value(metric, EditorTexts.hintPart(metric, value, assessment)));
                 tooltip.add(EditorTexts.tooltipPart(metric, value, assessment));
+                far = far && limits.isFar(metric, value);
             }
-            if (!parts.isEmpty()) {
-                hints.add(new Hint(row, EditorElements.hintOffset(row), EditorTexts.hint(parts),
+            if (!shown.isEmpty() && !far) {
+                hints.add(new Hint(row, EditorElements.hintOffset(row), List.copyOf(shown),
                         EditorTexts.tooltip(tooltip, limits.profileName())));
             }
         }

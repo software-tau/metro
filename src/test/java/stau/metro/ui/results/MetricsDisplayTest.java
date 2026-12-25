@@ -39,7 +39,7 @@ import java.util.concurrent.Callable;
 public class MetricsDisplayTest extends MetricsDisplayTestCase {
 
     private static void assertElementColumnFirst(JTable table) {
-        assertEquals(LevelNames.shortName(MetricLevel.METHOD), table.getColumnName(0));
+        assertEquals(StringUtil.capitalize(LevelNames.shortName(MetricLevel.METHOD)), table.getColumnName(0));
         assertEquals(METHOD, table.getValueAt(0, 0));
     }
 
@@ -237,7 +237,7 @@ public class MetricsDisplayTest extends MetricsDisplayTestCase {
 
             display.updateMetricsResults(cyclomaticRun(5, 4, 3));
             ResultsUpdates.waitForShown();
-            assertEquals("No value exceeds the thresholds · elements: 3", display.getSummaryPanel().messageText());
+            assertEquals("No value is beyond a threshold · elements: 3", display.getSummaryPanel().messageText());
         });
         spanish(() -> {
             display.updateMetricsResults(cyclomaticRun(23, 12, 4));
@@ -347,7 +347,7 @@ public class MetricsDisplayTest extends MetricsDisplayTestCase {
             snapshot.setFailedMetrics(List.of(MethodMetrics.CYCLOMATIC_COMPLEXITY));
             display.overlayWithDiff(snapshot);
             ResultsUpdates.waitForShown();
-            assertEquals("Metrics that failed in the snapshot, without values in it: "
+            assertEquals("Metrics that failed in the results compared with, so they have no values there: "
                             + MethodMetrics.CYCLOMATIC_COMPLEXITY.getDisplayName(),
                     display.getSummaryPanel().noticeLines().get(2));
 
@@ -361,7 +361,7 @@ public class MetricsDisplayTest extends MetricsDisplayTestCase {
             display.updateMetricsResults(healthy);
             ResultsUpdates.waitForShown();
             assertEquals(1, display.getSummaryPanel().noticeLines().size());
-            assertEquals("No value exceeds the thresholds · elements: 3", display.getSummaryPanel().messageText());
+            assertEquals("No value is beyond a threshold · elements: 3", display.getSummaryPanel().messageText());
         });
         spanish(() -> {
             display.updateMetricsResults(run);
@@ -468,7 +468,7 @@ public class MetricsDisplayTest extends MetricsDisplayTestCase {
         final HotSpotTable table = display.getSummaryPanel().hotSpotTable();
         assertEquals(1, table.getRowCount());                                  // A, collapsed
         assertEquals("A", table.getValueAt(0, HotSpotTableModel.ELEMENT_COLUMN));
-        assertEquals("Elements with problems: 2 of 4 · in error: 1", display.getSummaryPanel().globalLineText());
+        assertEquals("Hot spots: 2 of 4 elements · errors: 1", display.getSummaryPanel().globalLineText());
         assertTrue(table.showInTable(0));
         final JTable classes = display.getTable(MetricLevel.CLASS);
         assertEquals("A", classes.getModel().getValueAt(classes.convertRowIndexToModel(classes.getSelectedRow()),

@@ -1,19 +1,19 @@
 package stau.metro.profile;
 
 import com.intellij.openapi.util.JDOMUtil;
-import junit.framework.TestCase;
 import org.jdom.Element;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
 import stau.metro.testutil.TestMetric;
 import stau.metro.metrics.methods.MethodMetrics;
+import stau.metro.testutil.PlainTestCase;
 
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.List;
 
-public class MetricsProfileTest extends TestCase {
+public class MetricsProfileTest extends PlainTestCase {
 
     private final Metric metric = MethodMetrics.CYCLOMATIC_COMPLEXITY;
     private final MetricRepository repository =

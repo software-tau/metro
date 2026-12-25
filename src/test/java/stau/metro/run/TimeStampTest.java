@@ -57,4 +57,38 @@ public class TimeStampTest extends TestCase {
 
         assertEquals(ZonedDateTime.of(2026, 11, 14, 12, 0, 0, 0, ZoneId.of("UTC")).toInstant(), back.toInstant());
     }
+
+    // RES-09: the form of the titles tells two runs apart in little room
+    public void testTheShortFormHasTheYearOnlyWhenItIsAnother() {
+        final TimeStamp timestamp = new TimeStamp(ZonedDateTime.of(2026, 11, 4, 9, 5, 30, 0, ZoneId.of("Europe/Madrid")));
+
+        assertEquals("4 Nov 09:05",
+                StauLocale.withOverride(Locale.ENGLISH, () -> timestamp.toShortDisplayString(2026)));
+        assertEquals("4 nov 09:05",
+                StauLocale.withOverride(StauLocale.SPANISH, () -> timestamp.toShortDisplayString(2026)));
+        assertEquals("4 Nov 2026 09:05",
+                StauLocale.withOverride(Locale.ENGLISH, () -> timestamp.toShortDisplayString(2027)));
+    }
+
+    // Two runs of the same minute, as when the user recalculates after a change, would read as the same run
+    public void testTheShortFormsOfTwoRunsTellThemApart() {
+        final ZonedDateTime moment = ZonedDateTime.of(2020, 11, 4, 9, 5, 30, 0, ZoneId.of("Europe/Madrid"));
+        final TimeStamp first = new TimeStamp(moment);
+
+        StauLocale.withOverride(Locale.ENGLISH, () -> {
+            final TimeStamp sameMinute = new TimeStamp(moment.plusSeconds(20));
+            assertEquals("4 Nov 2020 09:05:30", first.toShortDisplayString(sameMinute));
+            assertEquals("09:05:50", sameMinute.toShortDisplayStringAfter(first));
+
+            final TimeStamp sameDay = new TimeStamp(moment.plusHours(2));
+            assertEquals("4 Nov 2020 09:05", first.toShortDisplayString(sameDay));
+            assertEquals("11:05", sameDay.toShortDisplayStringAfter(first));
+
+            final TimeStamp nextDay = new TimeStamp(moment.plusDays(1));
+            assertEquals("4 Nov 2020 09:05", first.toShortDisplayString(nextDay));
+            assertEquals("5 Nov 2020 09:05", nextDay.toShortDisplayStringAfter(first));
+            assertEquals("4 Nov 2020 09:05", first.toShortDisplayString(null));
+            return null;
+        });
+    }
 }

@@ -1,14 +1,14 @@
 package stau.metro.i18n;
 
-import junit.framework.TestCase;
 import stau.metro.i18n.StauLocale;
 import stau.metro.metrics.classes.ClassMetrics;
 import stau.metro.metrics.methods.MethodMetrics;
+import stau.metro.testutil.PlainTestCase;
 
 import java.text.NumberFormat;
 import java.util.Locale;
 
-public class MetricValueFormatTest extends TestCase {
+public class MetricValueFormatTest extends PlainTestCase {
 
     public void testFractionalScoreKeepsDecimals() {
         final NumberFormat expected = NumberFormat.getNumberInstance(Locale.ENGLISH);
@@ -49,7 +49,7 @@ public class MetricValueFormatTest extends TestCase {
     public void testRatioUsesPluginLanguage() {
         assertEquals("50.00%", StauLocale.withOverride(Locale.ENGLISH,
                 () -> MetricValueFormat.format(ClassMetrics.COMMENT_RATIO, 0.5)));
-        assertEquals("50,00%", StauLocale.withOverride(StauLocale.SPANISH,
+        assertEquals("50,00\u00A0%", StauLocale.withOverride(StauLocale.SPANISH,
                 () -> MetricValueFormat.format(ClassMetrics.COMMENT_RATIO, 0.5)));
     }
 

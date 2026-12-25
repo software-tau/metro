@@ -73,8 +73,10 @@ final class ResultsComputation {
     /// @param report  the hot spots of the run, compared with the snapshot
     /// @param grouped the hot spots of the report with the methods under their class
     /// @param notices the lines that name the failed and partial metrics, in plain text
+    /// @param changed whether some element compared with the snapshot changed, also one that "only warnings" leaves
+    ///                out of the tables; false without a snapshot
     record Output(@NotNull Map<MetricLevel, MetricTableModel.Rows> rows, @NotNull HotSpotReport report,
-                  @NotNull List<HotSpotGroup> grouped, @NotNull List<String> notices) {
+                  @NotNull List<HotSpotGroup> grouped, @NotNull List<String> notices, boolean changed) {
     }
 
     /// Works out what the display shows. Never in the EDT; it stops with a [com.intellij.openapi.progress.ProcessCanceledException]
@@ -100,6 +102,7 @@ final class ResultsComputation {
         final MeasuredFiles measuredBefore =
                 snapshot == null || !input.snapshotPartial() ? null : new MeasuredFiles(snapshot, run);
         final Map<MetricLevel, MetricTableModel.Rows> rows = new EnumMap<>(MetricLevel.class);
+        boolean changed = false;
         for (MetricLevel level : MetricLevel.values()) {
             ProgressManager.checkCanceled();
             final MetricTableModel.Sort sort = input.sorts().getOrDefault(level, MetricTableModel.Sort.WORST_FIRST);
@@ -125,13 +128,19 @@ final class ResultsComputation {
             }
             rows.put(level, levelRows.filtered(level, input.nameFilters().getOrDefault(level, ""),
                     input.onlyChanged()));
+            // The elements not compared, all those of an aggregate level of a partial comparison, did not change
+            changed = changed || !levelRows.changed().isEmpty()
+                    || compared != null && input.onlyWarnings() && !(partialComparison && level.isAggregate())
+                    && !MetricTableModel.changedElements(run.getResults(level), compared.getResults(level),
+                    input.profile(), measuredBefore == null ? Set.of() : notCompared(run, level, measuredBefore))
+                    .isEmpty();
         }
         // The Summary looks at the whole runs
         final HotSpotReport report = HotSpotFinder.find(run, snapshot, input.profile(), acceptances,
                 input.showAccepted(), input.partial(), input.snapshotPartial());
         ProgressManager.checkCanceled();
         return new Output(rows, report, HotSpotGroups.group(report.hotSpots(), HotSpotGroups.typesOf(run)),
-                HotSpotTexts.incompleteMetrics(run, snapshot));
+                HotSpotTexts.incompleteMetrics(run, snapshot), changed);
     }
 
     /// The methods, classes or interfaces of the run whose file a snapshot of changed files did not measure

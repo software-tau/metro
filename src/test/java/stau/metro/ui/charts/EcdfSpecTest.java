@@ -131,8 +131,8 @@ public class EcdfSpecTest extends BasePlatformTestCase {
         final ChartData data = data(MethodMetrics.CYCLOMATIC_COMPLEXITY, List.of(warning), 1, 2, 3, 4, 5, 6, 7, 8, 9, 10);
 
         assertEquals(7.0, layer(english(() -> build(data)), "segment").get("x"));
-        assertTrue(labels(english(() -> build(data))).contains("70% ≤ 7"));
-        assertTrue(labels(StauLocale.withOverride(StauLocale.SPANISH, () -> build(data))).contains("el 70% ≤ 7"));
+        assertTrue(labels(english(() -> build(data))).contains("Warning: 70% ≤ 7"));
+        assertTrue(labels(StauLocale.withOverride(StauLocale.SPANISH, () -> build(data))).contains("Aviso: el 70\u00A0% ≤ 7"));
     }
 
     // G-11: with four limits the labels stay inside the scale (0 to 100) and apart from each other
@@ -174,7 +174,7 @@ public class EcdfSpecTest extends BasePlatformTestCase {
         final Limit below = new Limit(Side.BELOW, ThresholdLevel.WARNING, 0.3, Source.REFERENCE);
         final ChartData data = data(ClassMetrics.PERCENT_METHODS_JAVADOCED, List.of(below), 0.1, 0.2, 0.3, 0.4);
 
-        assertTrue(labels(english(() -> build(data))).contains("50% < 30%"));
+        assertTrue(labels(english(() -> build(data))).contains("Warning: 50% < 30%"));
     }
 
     public void testBreaksAreDoublesAndTheSpecCanBeDrawn() {
@@ -203,7 +203,7 @@ public class EcdfSpecTest extends BasePlatformTestCase {
         final Map<String, Object> text = layer(spec, "text");
         assertEquals(40.0, text.get("x"));
         assertEquals("right", text.get("hjust"));
-        assertEquals("100% ≤ 1,000 →", text.get("label"));
+        assertEquals("Error: 100% ≤ 1,000 →", text.get("label"));
         assertNull(PlotRenderer.validate(spec));
     }
 

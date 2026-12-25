@@ -1,24 +1,29 @@
 package stau.metro.ui.results;
 
 import com.intellij.analysis.AnalysisScope;
+import com.intellij.openapi.actionSystem.ActionManager;
 import com.intellij.openapi.actionSystem.AnAction;
+import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.actionSystem.DefaultActionGroup;
 import com.intellij.openapi.actionSystem.Separator;
 import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.testFramework.ExtensionTestUtil;
+import com.intellij.testFramework.TestActionEvent;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 import stau.metro.core.MetricLevel;
 import stau.metro.export.CSVExporter;
 import stau.metro.export.Exporter;
 import stau.metro.metrics.methods.MethodMetrics;
 import stau.metro.profile.MetricsProfile;
+import stau.metro.profile.MetricsProfileRepository;
 import stau.metro.run.MetricsRun;
 import stau.metro.run.SnapshotFile;
 import stau.metro.settings.MetricDisplaySpecification;
 import stau.metro.testutil.BackgroundRun;
 
 import javax.swing.*;
+import java.awt.Point;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
@@ -84,5 +89,28 @@ public class WithoutChartsTest extends BasePlatformTestCase {
             }
         }
         return texts;
+    }
+
+    // CMP-08: nothing in this IDE would make a button of charts work, so there is none, nor in the menu of a name
+    public void testThereIsNoChartsButtonNorItem() {
+        final MetricsRun run = new MetricsRun();
+        run.getResults(MetricLevel.METHOD).postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, METHOD, 25.0);
+        final MetricsView view = new MetricsView(getProject());
+        final MetricsDisplay display = view.getMetricsDisplay();
+        display.setMetricsResults(new MetricDisplaySpecification(), run,
+                MetricsProfileRepository.getInstance().getSelectedProfile());
+        ResultsUpdates.waitForShown();
+
+        for (AnAction action : List.of(view.chartsAction(),
+                ActionManager.getInstance().getAction("StauMetro.ShowCharts"))) {
+            final AnActionEvent event = TestActionEvent.createTestEvent(action);
+            action.update(event);
+            assertFalse(event.getPresentation().isVisible());
+        }
+        final JTable table = display.getTable(MetricLevel.METHOD);
+        final int name = table.convertColumnIndexToView(((MetricTableModel) table.getModel()).getElementColumn());
+        assertFalse(texts(ColumnMenu.create(getProject(), table, name)).contains("Charts..."));
+        assertFalse(texts(display.getSummaryPanel().hotSpotTable().menu(0, new Point())).contains("Charts..."));
+        assertFalse(texts(display.getSummaryPanel().hotSpotTable().menu(0, new Point())).contains("Evolution..."));
     }
 }

@@ -11,7 +11,7 @@ import stau.metro.i18n.MetroBundle;
 /// in `plugin.xml` with a bundle and a `key`, so the platform resolves its name in the language of the IDE, not in the
 /// one of the plugin ([ConfigurableEP#getDisplayName]); asking the registered extension gives the same text as the
 /// tree, whatever the two languages are.
-final class ProjectPageName {
+public final class ProjectPageName {
 
     // The id of the page in plugin.xml
     static final String PAGE_ID = "stau.metro.settings.project";
@@ -19,7 +19,7 @@ final class ProjectPageName {
     private ProjectPageName() {
     }
 
-    static @NotNull @Nls String get() {
+    public static @NotNull @Nls String get() {
         for (final ConfigurableEP<Configurable> page
                 : Configurable.PROJECT_CONFIGURABLE.getExtensions(ProjectManager.getInstance().getDefaultProject())) {
             if (PAGE_ID.equals(page.id)) {

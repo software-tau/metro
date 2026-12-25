@@ -3,6 +3,7 @@ package stau.metro.ui.results;
 import com.intellij.ide.highlighter.JavaFileType;
 import com.intellij.openapi.Disposable;
 import com.intellij.openapi.actionSystem.AnAction;
+import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.actionSystem.DefaultActionGroup;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.DialogWrapper;
@@ -20,6 +21,7 @@ import org.jetbrains.annotations.Nullable;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
 import stau.metro.core.MetricDefinition;
+import stau.metro.i18n.MetroBundle;
 import stau.metro.metrics.filetypes.FileTypeMetrics;
 import stau.metro.metrics.methods.MethodMetrics;
 import stau.metro.metrics.packages.PackageMetrics;
@@ -317,5 +319,76 @@ public class ShowChartsActionTest extends BasePlatformTestCase {
         perform(menu, "Charts...");
 
         assertEquals(List.of(), charts.created);
+    }
+
+    // CMP-08: the button of the toolbar opens the charts of what is selected, in the Summary and in a table
+    public void testTheButtonOpensTheChartsOfTheSelection() {
+        final RecordingCharts charts = recordCharts();
+        final ToolWindow toolWindow = resultsToolWindow();
+        final MetricsRun run = new MetricsRun();
+        final MetricsResult methods = run.getResults(MetricLevel.METHOD);
+        methods.postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "A.bad()", 25.0);
+        methods.postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "A.ok()", 1.0);
+        methods.postValue(MethodMetrics.LINES_OF_CODE, "A.bad()", 30.0);
+        final MetricsView view = new MetricsView(getProject());
+        final MetricsDisplay display = view.getMetricsDisplay();
+        display.setMetricsResults(new MetricDisplaySpecification(), run, selectedProfile());
+        ResultsUpdates.waitForShown();
+        toolWindow.getContentManager().addContent(toolWindow.getContentManager().getFactory()
+                .createContent(display.getComponent(), "", true));
+        final AnAction button = view.chartsAction();
+
+        display.getTabbedPane().setSelectedIndex(0);
+        display.getSummaryPanel().hotSpotTable().clearSelection();
+        AnActionEvent event = updated(button);
+        assertTrue(event.getPresentation().isVisible());
+        assertFalse(event.getPresentation().isEnabled());
+        assertEquals(MetroBundle.message("charts.action.no-selection"), event.getPresentation().getDescription());
+
+        display.getSummaryPanel().hotSpotTable().setRowSelectionInterval(0, 0);
+        event = updated(button);
+        assertTrue(event.getPresentation().isEnabled());
+        button.actionPerformed(event);
+        assertEquals(List.of(MethodMetrics.CYCLOMATIC_COMPLEXITY), charts.shown);
+
+        // in a table, those of the selected column
+        display.getTabbedPane().setSelectedComponent(display.tabOf(MetricLevel.METHOD));
+        final JTable table = display.getTable(MetricLevel.METHOD);
+        final MetricTableModel model = (MetricTableModel) table.getModel();
+        final int lines = table.convertColumnIndexToView(model.columnOf(MethodMetrics.LINES_OF_CODE.getId()));
+        table.setRowSelectionInterval(0, 0);
+        table.setColumnSelectionInterval(lines, lines);
+        button.actionPerformed(updated(button));
+        assertEquals(List.of(MethodMetrics.CYCLOMATIC_COMPLEXITY, MethodMetrics.LINES_OF_CODE), charts.shown);
+
+        // and without one, of the first that has charts, which the name is not
+        final int name = table.convertColumnIndexToView(model.getElementColumn());
+        table.setColumnSelectionInterval(name, name);
+        button.actionPerformed(updated(button));
+        assertEquals(3, charts.shown.size());
+    }
+
+    // A hidden column has no charts to open: those of another metric of the hot spot beyond a threshold
+    public void testTheChartsOfAHotSpotLeaveOutTheHiddenColumns() {
+        final RecordingCharts charts = recordCharts();
+        final MetricsRun run = new MetricsRun();
+        run.getResults(MetricLevel.METHOD).postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "A.bad()", 25.0);
+        final MetricsDisplay display = new MetricsDisplay(getProject());
+        display.setMetricsResults(new MetricDisplaySpecification(), run, selectedProfile());
+        ResultsUpdates.waitForShown();
+        display.getTabbedPane().setSelectedIndex(0);
+        display.getSummaryPanel().hotSpotTable().setRowSelectionInterval(0, 0);
+        assertNotNull(display.columnToChart(charts));
+
+        ((MetricTableModel) display.getTable(MetricLevel.METHOD).getModel())
+                .setColumnHidden(MethodMetrics.CYCLOMATIC_COMPLEXITY.getId(), true);
+
+        assertNull(display.columnToChart(charts));
+    }
+
+    private static AnActionEvent updated(AnAction action) {
+        final AnActionEvent event = TestActionEvent.createTestEvent(action);
+        action.update(event);
+        return event;
     }
 }

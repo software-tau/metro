@@ -1,6 +1,5 @@
 package stau.metro.export;
 
-import com.intellij.openapi.util.text.StringUtil;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.baseline.Acceptances;
@@ -9,6 +8,7 @@ import stau.metro.catalog.MetricConcept;
 import stau.metro.core.Aggregation;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
+import stau.metro.help.MetricHelpRenderer;
 import stau.metro.hotspots.Crossing;
 import stau.metro.hotspots.HotSpot;
 import stau.metro.hotspots.HotSpotFinder;
@@ -159,12 +159,7 @@ final class HotSpotIssues {
         final MetricConcept concept = MetricCatalog.getInstance().conceptFor(metric.getId());
         final String summary = concept == null ? null
                 : MetricHelpBundle.find(concept.textKey("summary"), Locale.ENGLISH);
-        return summary == null || summary.isBlank() ? name : plainText(summary);
-    }
-
-    // The help texts may have HTML: <code>open</code>, &amp;
-    static @NonNls @NotNull String plainText(@NotNull String html) {
-        return StringUtil.unescapeXmlEntities(StringUtil.removeHtmlTags(html, false)).trim();
+        return summary == null || summary.isBlank() ? name : MetricHelpRenderer.plainText(summary);
     }
 
     /// What the issue says, in English: "p.C.m(): Cyclomatic Complexity (v(G)) is 25, above the error threshold of

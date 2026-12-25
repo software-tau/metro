@@ -2,13 +2,16 @@ package stau.metro.run;
 
 import com.intellij.analysis.AnalysisScope;
 import com.intellij.openapi.util.JDOMUtil;
+import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.testFramework.ExtensionTestUtil;
 import org.jdom.Element;
 import stau.metro.baseline.Acceptances;
 import stau.metro.core.LanguageSupport;
 import stau.metro.metrics.methods.MethodMetrics;
+import stau.metro.scope.ChangedFilesScope;
 import stau.metro.settings.ProjectRunSettings;
 import stau.metro.settings.RunSettings;
+import stau.metro.testutil.FakeChangedFilesProvider;
 import stau.metro.testutil.SharedRunSettings;
 
 import java.util.List;
@@ -70,6 +73,51 @@ public class MetricsRunnerMissingElementsTest extends MetricsRunnerTestCase {
         assertTrue(run.hasUnmeasuredLanguage());
         assertFalse(wholeProject().hasUnmeasuredLanguage());
         assertEquals(Acceptances.Undecidable.PART_OF_THE_PROJECT, Acceptances.undecidable(run));
+    }
+
+    // A run of the changed files looks among them, to say why it measured none: a Kotlin file of the project counts,
+    // and a script that the settings leave out would not be measured with its support either. It never prunes
+    public void testARunOfTheChangedFilesLooksForUnmeasuredLanguagesAmongThem() {
+        final VirtualFile java = myFixture.addClass("package p; public class A { void m() {} }").getContainingFile()
+                .getVirtualFile();
+        final VirtualFile kotlin = myFixture.addFileToProject("p/K.kt", "package p\nclass K\n").getVirtualFile();
+        final VirtualFile script = myFixture.addFileToProject("build.gradle.kts", "plugins { java }\n")
+                .getVirtualFile();
+        final FakeChangedFilesProvider provider = new FakeChangedFilesProvider(List.of(java, kotlin))
+                .install(getTestRootDisposable());
+        assertFalse(changedFiles().hasUnmeasuredLanguage());
+
+        ExtensionTestUtil.maskExtensions(LanguageSupport.EXTENSION_POINT_NAME, List.of(), getTestRootDisposable());
+        final MetricsRun withoutKotlin = changedFiles();
+        assertTrue(withoutKotlin.hasUnmeasuredLanguage());
+        assertEquals(Acceptances.Undecidable.PART_OF_THE_PROJECT, Acceptances.undecidable(withoutKotlin));
+
+        provider.files = List.of(java, script);
+        assertFalse(changedFiles().hasUnmeasuredLanguage());
+        SharedRunSettings.share(getProject(), new RunSettings(false, true, true, false), getTestRootDisposable());
+        assertTrue(changedFiles().hasUnmeasuredLanguage());
+    }
+
+    // Any file may be among the changed ones, also one whose name has no extension
+    public void testAChangedFileWithoutExtensionIsNotAnUnmeasuredLanguage() {
+        final VirtualFile java = myFixture.addClass("package p; public class A { void m() {} }").getContainingFile()
+                .getVirtualFile();
+        final VirtualFile license = myFixture.addFileToProject("LICENSE", "Do as you like.\n").getVirtualFile();
+        assertNull(license.getExtension());
+        new FakeChangedFilesProvider(List.of(license, java)).install(getTestRootDisposable());
+
+        final MetricsRun run = changedFiles();
+
+        assertFalse(run.hasUnmeasuredLanguage());
+        assertEquals(1, run.getSourceFiles());
+    }
+
+    // A run of the files changed since a reference
+    private MetricsRun changedFiles() {
+        final ChangedFilesScope scope = new ChangedFilesScope(getProject(), "main", null);
+        final MetricsRun run = calculateInBackground(profile(MethodMetrics.CYCLOMATIC_COMPLEXITY), scope);
+        run.setScope(scope);
+        return run;
     }
 
     // Without Kotlin files, a missing support leaves nothing out

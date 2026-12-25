@@ -25,7 +25,7 @@ public class ThresholdTableModelTest extends BasePlatformTestCase {
         result.postValue(metric, "A.m()", 3.0);
         final ThresholdTableModel model = new ThresholdTableModel(List.of(instance), result);
 
-        assertEquals("Warning > 12 (your profile) · Error > 20",
+        assertEquals("Warning > 12 (custom threshold) · Error > 20",
                 StauLocale.withOverride(Locale.ENGLISH, () -> model.getValueAt(0, 4)));
         assertFalse(model.isCellEditable(0, 4));
         assertSame(instance, model.getMetricInstance(0));

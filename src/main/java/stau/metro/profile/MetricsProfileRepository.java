@@ -42,8 +42,8 @@ public final class MetricsProfileRepository implements MetricRepository {
     public static final Topic<ProfileChangeListener> PROFILE_CHANGED =
             new Topic<>("Stau Metro profile changed", ProfileChangeListener.class);
 
-    /// Published on the application message bus with the profile that [#setSelectedProfile] selects, when it is not
-    /// the one selected before.
+    /// Published on the application message bus with the profile that [#setSelectedProfile] or [#restoreSelection]
+    /// selects, when it is not the one selected before.
     public static final Topic<ProfileSelectionListener> PROFILE_SELECTED =
             new Topic<>("Stau Metro profile selected", ProfileSelectionListener.class);
 
@@ -55,6 +55,21 @@ public final class MetricsProfileRepository implements MetricRepository {
     private final Map<String, MetricsProfile> userProfiles = new LinkedHashMap<>();
     // volatile: the editor reads it from the threads of highlighting
     private volatile @Nullable MetricsProfile selected = null;
+
+    /// The selection of the whole IDE at some moment, whatever each project sees of it ([#currentSelection]).
+    ///
+    /// @param profile   the selected profile, which may be a project profile of any open project; `null` while the
+    ///                  settings name a project profile that no open project has selected again
+    /// @param name      the name of the profile in the settings, or its id if it is a prebuilt one
+    /// @param prebuilt  whether the settings name a prebuilt profile
+    /// @param inProject whether the settings name a project profile
+    public record Selection(@Nullable MetricsProfile profile, @NotNull String name, boolean prebuilt,
+                            boolean inProject) {
+
+        private boolean namesTheSameAs(Selection other) {
+            return name.equals(other.name) && prebuilt == other.prebuilt && inProject == other.inProject;
+        }
+    }
 
     // The platform hands the service a scope that it cancels when it disposes the service: the listener of the
     // providers dies with it, so that unloading the plugin releases it. The listener goes on the point itself: the
@@ -155,6 +170,16 @@ public final class MetricsProfileRepository implements MetricRepository {
         return ProfileNames.nextFree(baseName, name -> profileExists(name, inProject));
     }
 
+    /**
+     * The name to suggest for a copy of a profile, "Copy of X": never that of the original, also when that is a built-in
+     * profile, whose name is free for another, so that the two can be told apart.
+     */
+    @NotNull
+    public String generateCopyName(@NotNull String original, @Nullable Project inProject) {
+        final boolean copy = original.startsWith(MetroBundle.message("ui.profile.copy-name", ""));
+        return generateNewProfileName(copy ? original : MetroBundle.message("ui.profile.copy-name", original), inProject);
+    }
+
     @Override
     @Nullable
     public Metric getMetric(String id) {
@@ -240,6 +265,42 @@ public final class MetricsProfileRepository implements MetricRepository {
                 ApplicationManager.getApplication().getMessageBus().syncPublisher(PROFILE_SELECTED)
                         .profileSelected(profile);
             }
+        }
+    }
+
+    /// The selection as it is, for a dialog that changes it while it is open to put it back ([#restoreSelection]) when
+    /// it is cancelled. The profile that a project sees ([#getSelectedProfile(Project)]) will not do for that: it may
+    /// stand for a project profile of another project, which would then lose the selection.
+    public @NotNull Selection currentSelection() {
+        // reads the settings the first time
+        getSelectedProfile();
+        final StauMetroConfig config = StauMetroConfig.getInstance();
+        return new Selection(selected, config.getSelectedProfile(), config.isSelectedProfilePrebuilt(),
+                config.isSelectedProfileInProject());
+    }
+
+    /// Selects again what was selected, in its current version ([#currentVersionOf]). A profile deleted since has none,
+    /// and what was selected in its place stays.
+    public void restoreSelection(@NotNull Selection before) {
+        if (before.profile() != null) {
+            final MetricsProfile stored = currentVersionOf(before.profile());
+            if (stored != null && stored != selected) {
+                setSelectedProfile(stored);
+            }
+            return;
+        }
+        if (before.namesTheSameAs(currentSelection())) {
+            return;
+        }
+        // of a project that is not open, which selects it again by its name when it opens
+        final StauMetroConfig config = StauMetroConfig.getInstance();
+        config.setSelectedProfilePrebuilt(before.prebuilt());
+        config.setSelectedProfileInProject(before.inProject());
+        config.setSelectedProfile(before.name());
+        selected = null;
+        final MetricsProfile seen = getSelectedProfile();
+        if (seen != null) {
+            ApplicationManager.getApplication().getMessageBus().syncPublisher(PROFILE_SELECTED).profileSelected(seen);
         }
     }
 
@@ -338,7 +399,7 @@ public final class MetricsProfileRepository implements MetricRepository {
     }
 
     /// Saves a copy of the profile as an IDE profile under the new name and selects it. The source is copied as it
-    /// is: to copy a profile as it was saved, pass that version (the profile dialog does).
+    /// is, with the edits that are not saved yet.
     ///
     /// @throws IllegalArgumentException if the name cannot be a file name or a profile has it already
     public MetricsProfile duplicateProfile(@NotNull MetricsProfile source, String newProfileName) throws IOException {

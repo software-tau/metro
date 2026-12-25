@@ -234,9 +234,10 @@ public class MetricsRun implements ResultSink {
 
     /// Whether the project had files of a language that the plugin measures through an optional language support, but
     /// that no support of this run could measure: Kotlin files with the Kotlin plugin disabled, say. Their elements are
-    /// not in the run though they exist. Only a run of the whole project looks for them; `true` when it is not known
-    /// (a run of part of the project, a snapshot, a run built by hand), so that the run is never taken to have measured
-    /// every element. Kept in memory only: a snapshot file does not store it.
+    /// not in the run though they exist. A run of the whole project looks for them in it, and one of changed files
+    /// among those files; `true` when it is not known (a run of another part of the project, a snapshot, a run built by
+    /// hand), so that the run is never taken to have measured every element. Kept in memory only: a snapshot file does
+    /// not store it.
     public boolean hasUnmeasuredLanguage() {
         return !Boolean.FALSE.equals(unmeasuredLanguage);
     }
@@ -632,6 +633,19 @@ public class MetricsRun implements ResultSink {
         for (Map.Entry<MetricLevel, MetricsResult> entry : metricResults.entrySet()) {
             out.setResults(entry.getKey(), entry.getValue().withMetrics(keep));
         }
+        return out;
+    }
+
+    /// A copy with the same results that names another profile as its own: one with the same metrics, as a copy of the
+    /// profile this run was made with. This run, which others may be reading, is left as it is.
+    public @NotNull MetricsRun withProfile(@NotNull MetricsProfile profile) {
+        final MetricsRun out = emptyCopy();
+        out.profileName = profile.getName();
+        out.profileKey = profileKeyOf(profile);
+        out.calculatedMetrics = calculatedMetrics;
+        out.partialMetrics = partialMetrics;
+        out.failedMetrics = failedMetrics;
+        metricResults.forEach(out::setResults);
         return out;
     }
 

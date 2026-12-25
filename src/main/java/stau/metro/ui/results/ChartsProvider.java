@@ -18,7 +18,8 @@ import java.util.function.Predicate;
  * The charts of the columns of the results, the only way the results reach them. The charts need the charts module of
  * the IDE, which not every IDE has: they are optional content modules of the plugin ({@code stau.metro.charts.*}),
  * whose classes the main class loader cannot see, and that register the one implementation when they load. Without
- * it the results have no Charts... item.
+ * it the results have no Charts... button or items, except that a disabled Charts plugin leaves the button, disabled,
+ * to say so ({@link ChartsAction}).
  */
 public interface ChartsProvider {
 

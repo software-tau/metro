@@ -35,8 +35,9 @@ public class KotlinCodeSmellsTest extends MetricTestCase {
         return added;
     }
 
+    // Off the EDT, which the compiler refuses when it is asked for the type of a call
     private void assertValue(double expected, Metric metric, String key, List<PsiFile> files) {
-        final Map<String, Double> values = calculate(metric, files);
+        final Map<String, Double> values = KotlinFixtures.inBackground(() -> calculate(metric, files));
         assertNotNull(metric.getId() + ": " + key + " has no value in " + values, values.get(key));
         assertEquals(metric.getId() + ": " + values, expected, values.get(key), 1e-9);
     }
@@ -341,6 +342,93 @@ public class KotlinCodeSmellsTest extends MetricTestCase {
         assertValue(6, MethodMetrics.RETHROWS_WITHOUT_CAUSE, "p.K0Kt.r()", files);
     }
 
+    public void testALocalThatHoldsOnlyTheTextOfTheExceptionLosesTheCause() {
+        final List<PsiFile> files = kotlin("""
+                fun run() { }
+                fun format(t: Throwable?) = "failed: $t"
+                fun wrap(t: Throwable?) = RuntimeException(t)
+                fun r() {
+                    try { run() } catch (e: Exception) {
+                        val text = "failed: $e"
+                        throw IllegalStateException(text)
+                    }
+                    try { run() } catch (e: Exception) {
+                        val text = String.format("failed: %s", e)
+                        throw IllegalStateException(text)
+                    }
+                    try { run() } catch (e: Exception) {
+                        val text = format(e)
+                        throw IllegalStateException(text)
+                    }
+                    try { run() } catch (e: Exception) { "failed: $e".let { throw IllegalStateException(it) } }
+                    try { run() } catch (e: Exception) {
+                        val text = "failed: $e"
+                        throw IllegalStateException(text, e)
+                    }
+                    try { run() } catch (e: Exception) {
+                        val cause = e as Throwable
+                        throw IllegalStateException(cause)
+                    }
+                    try { run() } catch (e: Exception) { throw wrap(e) }
+                }
+                """);
+        // the text of a template, of String.format, of a call named format and of the template that let hands on; kept:
+        // e as the second argument, a local with e itself and the thrown call of another function
+        assertValue(4, MethodMetrics.RETHROWS_WITHOUT_CAUSE, "p.K0Kt.r()", files);
+    }
+
+    // What a function of those names gives is a text unless its type is that of an exception, which has the cause
+    public void testACallNamedAsAFormatterThatGivesAnExceptionKeepsTheCause() {
+        final List<PsiFile> files = new ArrayList<>(kotlin("""
+                fun run() { }
+                fun format(t: Throwable) = java.lang.RuntimeException(t)
+                object Errors { fun valueOf(t: Throwable): Throwable = java.lang.RuntimeException(t) }
+                fun local() {
+                    try { run() } catch (e: java.lang.Exception) {
+                        val wrapped = format(e)
+                        throw IllegalStateException(wrapped)
+                    }
+                }
+                fun qualified() {
+                    try { run() } catch (e: java.lang.Exception) {
+                        val wrapped = Errors.valueOf(e)
+                        throw IllegalStateException(wrapped)
+                    }
+                }
+                fun java() {
+                    try { run() } catch (e: java.lang.Exception) {
+                        val wrapped = JErrors.format(e)
+                        throw IllegalStateException(wrapped)
+                    }
+                }
+                fun argument() {
+                    try { run() } catch (e: java.lang.Exception) { throw IllegalStateException(format(e)) }
+                }
+                fun text() {
+                    try { run() } catch (e: java.lang.Exception) {
+                        val text = JErrors.formatted(e)
+                        throw IllegalStateException(text)
+                    }
+                }
+                fun missing() {
+                    try { run() } catch (e: java.lang.Exception) { throw IllegalStateException(Missing.format(e)) }
+                }
+                """));
+        files.add(myFixture.addFileToProject("d" + dirs + "/p/JErrors.java", """
+                package p;
+                public class JErrors {
+                    public static RuntimeException format(Throwable t) { return new RuntimeException(t); }
+                    public static String formatted(Throwable t) { return t.getMessage(); }
+                }
+                """));
+        for (final String kept : List.of("local", "qualified", "java", "argument")) {
+            assertValue(0, MethodMetrics.RETHROWS_WITHOUT_CAUSE, "p.K0Kt." + kept + "()", files);
+        }
+        assertValue(1, MethodMetrics.RETHROWS_WITHOUT_CAUSE, "p.K0Kt.text()", files);
+        // one that does not resolve is known by its name only
+        assertValue(1, MethodMetrics.RETHROWS_WITHOUT_CAUSE, "p.K0Kt.missing()", files);
+    }
+
     public void testErrorOfTheStandardLibraryInACatchLosesTheCause() {
         KotlinFixtures.addStdlib(getModule(), getTestRootDisposable());
         final List<PsiFile> files = kotlin("""
@@ -365,6 +453,127 @@ public class KotlinCodeSmellsTest extends MetricTestCase {
         assertValue(3, MethodMetrics.RETHROWS_WITHOUT_CAUSE, "p.K0Kt.failing()", files);
         // a function of the project named error, and a call of error on a logger
         assertValue(0, MethodMetrics.RETHROWS_WITHOUT_CAUSE, "p.Own.f()", files);
+    }
+
+    // error takes a message, never a cause, whatever its argument is
+    public void testAThrownErrorOfTheStandardLibraryCountsOnce() {
+        KotlinFixtures.addStdlib(getModule(), getTestRootDisposable());
+        final List<PsiFile> files = kotlin("""
+                fun run() { }
+                fun ofTheException() { try { run() } catch (e: Exception) { throw error(e) } }
+                fun ofAMessage() { try { run() } catch (e: Exception) { throw (error("failed")) } }
+                fun cast() { try { run() } catch (e: Exception) { throw error("failed") as Throwable } }
+                fun ofAnotherCall() { try { run() } catch (e: Exception) { throw IllegalStateException(e.message, e) } }
+                fun outsideACatch() { throw error("outside a catch") }
+                class Own {
+                    fun error(cause: Throwable): RuntimeException = IllegalStateException(cause)
+                    fun kept() { try { run() } catch (e: Exception) { throw error(e) } }
+                    fun lost() { try { run() } catch (e: Exception) { throw error(Throwable("x")) } }
+                }
+                """);
+        for (final String once : List.of("ofTheException", "ofAMessage", "cast")) {
+            assertValue(1, MethodMetrics.RETHROWS_WITHOUT_CAUSE, "p.K0Kt." + once + "()", files);
+        }
+        assertValue(0, MethodMetrics.RETHROWS_WITHOUT_CAUSE, "p.K0Kt.ofAnotherCall()", files);
+        assertValue(0, MethodMetrics.RETHROWS_WITHOUT_CAUSE, "p.K0Kt.outsideACatch()", files);
+        // a function of the project named error is judged as any other call
+        assertValue(0, MethodMetrics.RETHROWS_WITHOUT_CAUSE, "p.Own.kept()", files);
+        assertValue(1, MethodMetrics.RETHROWS_WITHOUT_CAUSE, "p.Own.lost()", files);
+    }
+
+    // a call named error that does not resolve is judged as any other call
+    public void testAThrownErrorThatDoesNotResolveIsJudgedByItsArguments() {
+        final List<PsiFile> files = kotlin("""
+                fun run() { }
+                fun kept() { try { run() } catch (e: Exception) { throw error(e) } }
+                fun lost() { try { run() } catch (e: Exception) { throw error("failed") } }
+                """);
+        assertValue(0, MethodMetrics.RETHROWS_WITHOUT_CAUSE, "p.K0Kt.kept()", files);
+        assertValue(1, MethodMetrics.RETHROWS_WITHOUT_CAUSE, "p.K0Kt.lost()", files);
+    }
+
+    // Java does not see the local function, and sees that the suspend one gives an Object
+    public void testALocalOrASuspendFunctionNamedAsAFormatterThatGivesAnExceptionKeepsTheCause() {
+        KotlinFixtures.addStdlib(getModule(), getTestRootDisposable());
+        final List<PsiFile> files = kotlin("""
+                fun run() { }
+                suspend fun formatted(t: Throwable): RuntimeException? = RuntimeException(t)
+                fun inALocalFunction() {
+                    fun format(t: Throwable) = RuntimeException(t)
+                    try { run() } catch (e: Exception) { throw IllegalStateException(format(e)) }
+                }
+                suspend fun inASuspendFunction() {
+                    try { run() } catch (e: Exception) {
+                        val wrapped = formatted(e)
+                        throw IllegalStateException(wrapped)
+                    }
+                }
+                fun inALocalFunctionOfText() {
+                    fun format(t: Throwable) = "failed: $t"
+                    try { run() } catch (e: Exception) { throw IllegalStateException(format(e)) }
+                }
+                """);
+        assertValue(0, MethodMetrics.RETHROWS_WITHOUT_CAUSE, "p.K0Kt.inALocalFunction()", files);
+        assertValue(0, MethodMetrics.RETHROWS_WITHOUT_CAUSE, "p.K0Kt.inASuspendFunction()", files);
+        assertValue(1, MethodMetrics.RETHROWS_WITHOUT_CAUSE, "p.K0Kt.inALocalFunctionOfText()", files);
+    }
+
+    // The message is of the exception that the call, the cast or the cause gives, which is lost with it
+    public void testTheMessageOfWhatIsMadeOfTheExceptionLosesTheCause() {
+        KotlinFixtures.addStdlib(getModule(), getTestRootDisposable());
+        final List<PsiFile> files = kotlin("""
+                fun run() { }
+                fun format(t: Throwable) = RuntimeException(t)
+                fun ofACall() { try { run() } catch (e: Exception) { throw IllegalStateException(format(e).message) } }
+                fun ofTheCause() {
+                    try { run() } catch (e: Exception) { throw IllegalStateException(e.cause?.message) }
+                }
+                fun notNull() {
+                    try { run() } catch (e: Exception) { throw IllegalStateException(e.cause!!.toString()) }
+                }
+                fun joined() {
+                    try { run() } catch (e: Exception) { throw IllegalStateException("failed: " + e.cause) }
+                }
+                fun local() {
+                    try { run() } catch (e: Exception) {
+                        val text = format(e).message
+                        throw IllegalStateException(text)
+                    }
+                }
+                fun kept() { try { run() } catch (e: Exception) { throw IllegalStateException(e.message, format(e)) } }
+                """);
+        for (final String lost : List.of("ofACall", "ofTheCause", "notNull", "joined", "local")) {
+            assertValue(1, MethodMetrics.RETHROWS_WITHOUT_CAUSE, "p.K0Kt." + lost + "()", files);
+        }
+        assertValue(0, MethodMetrics.RETHROWS_WITHOUT_CAUSE, "p.K0Kt.kept()", files);
+    }
+
+    // The compiler can overflow the stack on the function with the huge expression, which depends on the frames that the
+    // JVM has compiled: its calls are then judged as those that do not resolve (KotlinQuestionsTest). The metric keeps
+    // the values of the file
+    public void testAHugeExpressionDoesNotTakeTheRethrowsOfItsFileAway() {
+        KotlinFixtures.addStdlib(getModule(), getTestRootDisposable());
+        final List<PsiFile> files = kotlin("""
+                fun run() { }
+                fun format(t: Throwable) = RuntimeException(t)
+                fun big(a: Int): Int {
+                    try { run() } catch (e: Exception) { throw error(e) }
+                    try { run() } catch (e: Exception) { throw IllegalStateException(format(e)) }
+                    try { run() } catch (e: Exception) { throw IllegalStateException("failed", format(e)) }
+                    return a%s
+                }
+                fun small() { try { run() } catch (e: Exception) { throw error(e) } }
+                fun valueOf(t: Throwable) = t.hashCode()%s
+                fun ofAHugeType() { try { run() } catch (e: Exception) { throw IllegalStateException(valueOf(e)) } }
+                """.formatted(" + a".repeat(1_999), " + 1".repeat(1_999)));
+        final Map<String, Double> values =
+                KotlinFixtures.inBackground(() -> calculate(MethodMetrics.RETHROWS_WITHOUT_CAUSE, files));
+        // resolved, only error(e) counts; if not, it passes the cause and the two calls of format make a text, by their
+        // names
+        assertContainsElements(List.of(1.0, 2.0), values.get("p.K0Kt.big(Int)"));
+        assertEquals(1.0, values.get("p.K0Kt.small()"));
+        // the type of the function is that of its huge expression
+        assertEquals(1.0, values.get("p.K0Kt.ofAHugeType()"));
     }
 
     public void testAnAbstractFunctionHasNoValue() {
@@ -409,13 +618,49 @@ public class KotlinCodeSmellsTest extends MetricTestCase {
         // an object and a companion object have no instance fields
         assertNoValue(ClassMetrics.MUTABLE_FIELD_RATIO, "p.Account.Companion", files);
         assertNoValue(ClassMetrics.MUTABLE_FIELD_RATIO, "p.Registry", files);
-        // their var properties are static; the top-level counter is, on the file class row (computed has no field)
-        assertValue(1, ClassMetrics.MUTABLE_STATIC_FIELDS, "p.Account.Companion", files);
+        // their var properties are static, those of the companion object on the row of its class; the top-level counter
+        // is, on the file class row (computed has no field)
+        assertValue(1, ClassMetrics.MUTABLE_STATIC_FIELDS, "p.Account", files);
+        assertValue(0, ClassMetrics.MUTABLE_STATIC_FIELDS, "p.Account.Companion", files);
         assertValue(1, ClassMetrics.MUTABLE_STATIC_FIELDS, "p.Registry", files);
-        assertValue(0, ClassMetrics.MUTABLE_STATIC_FIELDS, "p.Account", files);
+        assertValue(0, ClassMetrics.MUTABLE_STATIC_FIELDS, "p.Color", files);
         assertValue(1, ClassMetrics.MUTABLE_STATIC_FIELDS, "p.K0Kt", files);
         // Account 3 of 5, Color 1 of 2, Point 0 of 2
         assertValue(4.0 / 9, PackageMetrics.MUTABLE_FIELD_RATIO, "p", files);
         assertValue(4.0 / 9, ModuleMetrics.MUTABLE_FIELD_RATIO, getModule().getName(), files);
+    }
+
+    // As the static fields of the equivalent Java class, on whose row they are
+    public void testTheMutableFieldsOfACompanionObjectAreOfTheClassThatDeclaresIt() {
+        final List<PsiFile> files = kotlin("""
+                class Cache {
+                    companion object Shared {
+                        var hits = 0
+                        private var misses = 0
+                        val limit = 1
+                        var computed: Int
+                            get() = 1
+                            set(value) { }
+                    }
+                    class Entry { companion object { var created = 0 } }
+                    object Stats { var reads = 0 }
+                }
+                enum class Level { LOW; companion object { var current = LOW } }
+                interface Plugin { companion object { var loaded = 0 } }
+                annotation class Marker { companion object { var seen = 0 } }
+                """);
+        // private or not, but not a val nor a property without a field; a nested class and an object have their own
+        assertValue(2, ClassMetrics.MUTABLE_STATIC_FIELDS, "p.Cache", files);
+        assertValue(0, ClassMetrics.MUTABLE_STATIC_FIELDS, "p.Cache.Shared", files);
+        assertValue(1, ClassMetrics.MUTABLE_STATIC_FIELDS, "p.Cache.Entry", files);
+        assertValue(0, ClassMetrics.MUTABLE_STATIC_FIELDS, "p.Cache.Entry.Companion", files);
+        assertValue(1, ClassMetrics.MUTABLE_STATIC_FIELDS, "p.Cache.Stats", files);
+        assertValue(1, ClassMetrics.MUTABLE_STATIC_FIELDS, "p.Level", files);
+        assertValue(0, ClassMetrics.MUTABLE_STATIC_FIELDS, "p.Level.Companion", files);
+        // an interface and an annotation class have no row in the class metrics: their companion object keeps its own
+        assertNoValue(ClassMetrics.MUTABLE_STATIC_FIELDS, "p.Plugin", files);
+        assertValue(1, ClassMetrics.MUTABLE_STATIC_FIELDS, "p.Plugin.Companion", files);
+        assertNoValue(ClassMetrics.MUTABLE_STATIC_FIELDS, "p.Marker", files);
+        assertValue(1, ClassMetrics.MUTABLE_STATIC_FIELDS, "p.Marker.Companion", files);
     }
 }

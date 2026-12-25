@@ -41,7 +41,7 @@ import java.util.function.Predicate;
  * package split across modules. It has a resource root with one file in app and a test resource root with one file in
  * lib, which belong to no package: the concepts of {@code COUNT_RESOURCE_ROOT_FILES} (plain lines, source lines and
  * comments) count them at module and project level, so they differ from the sum of the packages by design (as do the
- * file counts of a real project) and are compared only between modules and project. Lines of product code, Lines of
+ * file counts of a real project) and are compared only between modules and project. Lines of production code, Lines of
  * test code and the test ratio do not count them, and they are checked against the packages.
  */
 public class CrossLevelConsistencyTest extends LightJavaCodeInsightFixtureTestCase {

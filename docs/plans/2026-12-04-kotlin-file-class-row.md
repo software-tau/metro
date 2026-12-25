@@ -27,7 +27,11 @@ project shows nowhere at class level.
 
 ## Metrics with a value
 
-- `class.wmc`, `class.ocavg`, `class.ocmax`: over its methods (rule 4), as for a class.
+- `class.wmc`, `class.ocavg`, `class.ocmax`, and the same three of the cognitive complexity (`class.cognitive-total`,
+  `class.cognitive-avg`, `class.cognitive-max`): over its methods (rule 4), as for a class.
+- `class.mi-avg`, `class.mi-min`, `class.npath-max`: over its methods with a body, as for a class.
+- `class.mpc`: the calls written in the top-level functions and properties that create no object, by the rules of a
+  class: those of their local classes and object expressions too, not those of the classes of the file.
 - `class.rfc`: the functions and accessors with a body it declares, plus the distinct targets of the calls written in
   the top-level functions and properties, by the rules of a class (not the code of the classes of the file, nor the
   bodies of the object expressions).
@@ -40,7 +44,7 @@ project shows nowhere at class level.
   class.
 
 The rest stay empty: inheritance (DIT, NOC, subclasses, interfaces, inherited and overridden operations, inherited
-attributes), LCOM, attributes, constructors, statements, comments and documentation, Halstead, tests, WOC, ATFD, MPC.
+attributes), LCOM, attributes, constructors, statements, comments and documentation, Halstead, tests, WOC, ATFD.
 
 ## Totals
 

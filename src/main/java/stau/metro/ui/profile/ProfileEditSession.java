@@ -15,7 +15,7 @@ import java.util.Map;
 
 /**
  * What the profile dialog remembers while it is open: the profiles edited since they were last saved, the state each
- * one had then (what Cancel restores when the file cannot be read) and the profile selected when the dialog opened,
+ * one had then (what Cancel restores when the file cannot be read) and the selection of the IDE when the dialog opened,
  * or when Apply last succeeded (what Cancel selects again). No Swing: the dialog asks and shows the answers.
  */
 final class ProfileEditSession {
@@ -24,8 +24,7 @@ final class ProfileEditSession {
     }
 
     private final MetricsProfileRepository repository;
-    private final @Nullable Project project;
-    private @Nullable MetricsProfile initialSelection;
+    private MetricsProfileRepository.Selection initialSelection;
     // Identity, in the order of the first edit, so that saving and restoring are deterministic
     private final List<MetricsProfile> modified = new ArrayList<>();
     // The metric instances of each user profile as last saved (or as found when the session began or the profile was
@@ -39,8 +38,7 @@ final class ProfileEditSession {
     /** @param project the project of the dialog, whose project profiles it edits too */
     ProfileEditSession(@NotNull MetricsProfileRepository repository, @Nullable Project project) {
         this.repository = repository;
-        this.project = project;
-        initialSelection = repository.getSelectedProfile(project);
+        initialSelection = repository.currentSelection();
         for (MetricsProfile stored : repository.getProfiles(project)) {
             rememberSaved(stored);
         }
@@ -81,7 +79,7 @@ final class ProfileEditSession {
 
     /** Apply succeeded: the profile selected now is what Cancel selects again. */
     void applied() {
-        initialSelection = repository.getSelectedProfile(project);
+        initialSelection = repository.currentSelection();
     }
 
     List<MetricsProfile> modifiedProfiles() {
@@ -90,7 +88,7 @@ final class ProfileEditSession {
 
     /**
      * Puts every modified profile back as it was last saved, from its file or, when that cannot be read, from the
-     * copy kept here, and selects the initial profile again.
+     * copy kept here, and selects again what was selected at first.
      */
     void revert() {
         for (MetricsProfile profile : modified) {
@@ -103,20 +101,7 @@ final class ProfileEditSession {
             }
         }
         modified.clear();
-        restoreInitialSelection();
-    }
-
-    /**
-     * The profile as it was last saved, without the edits made since: a new profile, apart from the given one. A
-     * profile the session does not remember (a prebuilt one, which is not edited) is copied as it is.
-     */
-    @NotNull MetricsProfile savedVersionOf(@NotNull MetricsProfile profile) {
-        final MetricsProfile saved = new MetricsProfile(profile);
-        final List<MetricInstance> instances = lastSaved.get(profile);
-        if (instances != null) {
-            saved.copyFrom(instances);
-        }
-        return saved;
+        repository.restoreSelection(initialSelection);
     }
 
     /** The profile, other than the one shown, that owns this instance; every invalid entry is in a modified one. */
@@ -146,20 +131,6 @@ final class ProfileEditSession {
         if (!saved.isPrebuilt()) {
             lastSaved.put(saved, saved.getMetricInstances().stream()
                     .<MetricInstance>map(MetricInstance::new).toList());
-        }
-    }
-
-    private void restoreInitialSelection() {
-        if (initialSelection == null) {
-            return;
-        }
-        if (initialSelection.isPrebuilt()) {
-            repository.setSelectedProfile(initialSelection);
-            return;
-        }
-        final MetricsProfile stored = repository.currentVersionOf(initialSelection);
-        if (stored != null) {
-            repository.setSelectedProfile(stored);
         }
     }
 }

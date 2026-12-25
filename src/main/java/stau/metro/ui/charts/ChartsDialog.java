@@ -4,17 +4,11 @@ import com.intellij.CommonBundle;
 import com.intellij.ide.ui.LafManagerListener;
 import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.ApplicationManager;
-import com.intellij.openapi.diagnostic.Logger;
-import com.intellij.openapi.fileChooser.FileChooserFactory;
-import com.intellij.openapi.fileChooser.FileSaverDescriptor;
-import com.intellij.openapi.progress.ProgressIndicator;
-import com.intellij.openapi.progress.Task;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.ComboBox;
 import com.intellij.openapi.ui.DialogWrapper;
 import com.intellij.openapi.ui.Messages;
 import com.intellij.openapi.util.Disposer;
-import com.intellij.openapi.vfs.VirtualFileWrapper;
 import com.intellij.psi.SmartPsiElementPointer;
 import com.intellij.ui.CollectionComboBoxModel;
 import com.intellij.ui.SimpleListCellRenderer;
@@ -30,16 +24,12 @@ import stau.metro.core.Metric;
 import stau.metro.i18n.LevelNames;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.i18n.NumberTexts;
-import stau.metro.ui.AddedExtension;
-import stau.metro.ui.ExportedFiles;
 import stau.metro.ui.results.ChartData;
 import stau.metro.ui.results.ChartSource;
 
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.ActionEvent;
-import java.io.IOException;
-import java.nio.file.Path;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -47,7 +37,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
@@ -58,7 +47,6 @@ import java.util.function.Predicate;
  */
 public final class ChartsDialog extends DialogWrapper {
 
-    private static final Logger LOG = Logger.getInstance(ChartsDialog.class);
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
 
     private final Project project;
@@ -249,7 +237,7 @@ public final class ChartsDialog extends DialogWrapper {
                 final JPanel holder = new JPanel(new BorderLayout());
                 holders.add(holder);
                 contents.add(null);
-                tabbedPane.addTab(tab.kind().title(), holder);
+                tabbedPane.addTab(tab.kind().title(), null, holder, tab.kind().question());
             }
             final List<ChartKind> kinds = tabs.stream().map(ChartTab::kind).toList();
             tabbedPane.setSelectedIndex(kinds.indexOf(selectedKind != null && kinds.contains(selectedKind)
@@ -348,7 +336,6 @@ public final class ChartsDialog extends DialogWrapper {
 
     @Override
     protected Action @NotNull [] createLeftSideActions() {
-        exportAction.putValue(Action.SHORT_DESCRIPTION, MetroBundle.message("charts.export.hint"));
         return new Action[]{exportAction};
     }
 
@@ -359,7 +346,10 @@ public final class ChartsDialog extends DialogWrapper {
 
     private void updateExportAction() {
         final ChartTab tab = selectedChartTab();
-        exportAction.setEnabled(tab != null && tab.exportable());
+        final boolean exportable = tab != null && tab.exportable();
+        exportAction.setEnabled(exportable);
+        exportAction.putValue(Action.SHORT_DESCRIPTION,
+                MetroBundle.message(exportable ? "charts.export.hint" : "charts.export.unavailable"));
     }
 
     /**
@@ -373,97 +363,25 @@ public final class ChartsDialog extends DialogWrapper {
                     MetroBundle.message("charts.export.title"));
             return;
         }
-        final FileSaverDescriptor descriptor = new FileSaverDescriptor(MetroBundle.message("charts.export.title"),
-                MetroBundle.message("charts.export.hint"));
-        descriptor.withExtensionFilter(MetroBundle.message("charts.export.files"),
-                ChartExport.Format.PNG.extension(), ChartExport.Format.SVG.extension());
-        final VirtualFileWrapper target = FileChooserFactory.getInstance()
-                .createSaveFileDialog(descriptor, getContentPanel()).save(startDirectory(), defaultFileName(tab));
-        if (target == null) {
-            return;
-        }
-        final String chosen = target.getFile().getAbsolutePath();
-        final String fileName = ChartExport.Format.withExtension(chosen);
-        if (AddedExtension.replacesAnotherFile(chosen, fileName) && Messages.showYesNoDialog(getContentPanel(),
-                MetroBundle.message("ui.export.replace", fileName), MetroBundle.message("ui.export.replace.title"),
-                Messages.getWarningIcon()) != Messages.YES) {
-            return;
-        }
-        // What needs Swing is done here; encoding and writing are left to the background
-        final ChartExport.Ready ready;
-        try {
-            ready = export.prepare(ChartExport.Format.of(fileName));
-        } catch (IOException e) {
-            showExportFailure(getContentPanel(), Path.of(fileName), e);
-            return;
-        }
-        writeInBackground(project, getContentPanel(), ready, Path.of(fileName));
-    }
-
-    /// Writes the chart and tells the VFS about the file, as the background task of the export does
-    static void writeAndRefresh(@NotNull ChartExport.Ready ready, @NotNull Path file) throws IOException {
-        ready.writeTo(file);
-        ExportedFiles.refresh(file);
-    }
-
-    /**
-     * Encodes and writes the chart in a background task, so that a large map or a PNG at twice the size does not
-     * freeze the IDE, then refreshes the file in the VFS so that the Project view shows it. A failure is shown as a
-     * dialog. The task cannot be cancelled: cancelling would drop that dialog and leave a half written export.
-     */
-    static void writeInBackground(@NotNull Project project, @NotNull JComponent parent,
-                                  @NotNull ChartExport.Ready ready, @NotNull Path file) {
-        new Task.Backgroundable(project, MetroBundle.message("charts.export.progress"), false) {
-            private IOException failure = null;
-
-            @Override
-            public void run(@NotNull ProgressIndicator indicator) {
-                try {
-                    writeAndRefresh(ready, file);
-                } catch (IOException e) {
-                    failure = e;
-                }
-            }
-
-            @Override
-            public void onSuccess() {
-                if (failure != null) {
-                    showExportFailure(parent, file, failure);
-                }
-            }
-        }.queue();
-    }
-
-    private static void showExportFailure(@NotNull JComponent parent, @NotNull Path file,
-                                          @NotNull IOException failure) {
-        LOG.warn("Stau Metro could not export the chart to " + file, failure);
-        Messages.showErrorDialog(parent, MetroBundle.message("charts.export.failed", file,
-                Objects.toString(failure.getMessage(), failure.toString())),
-                MetroBundle.message("charts.export.title"));
-    }
-
-    // The directory of the project, where the save dialog of Export Results opens too; the dialog decides without it
-    private @Nullable Path startDirectory() {
-        final String basePath = project.getBasePath();
-        return basePath == null ? null : Path.of(basePath);
+        ChartFiles.export(project, getContentPanel(), export, MetroBundle.message("charts.export.hint"),
+                defaultFileName(data, tab.kind()));
     }
 
     /**
      * @return what the file is called until the user says otherwise: the abbreviation of the metric and the tab
      */
     static @NotNull String defaultFileName(@NotNull ChartData data, @NotNull ChartKind kind) {
-        final String name = data.metric().getAbbreviation() + '-' + kind.name().toLowerCase(Locale.ROOT);
-        return name.replaceAll("[^A-Za-z0-9._-]+", "_").replaceAll("^_|_(?=-)", "");
-    }
-
-    private @NotNull String defaultFileName(@NotNull ChartTab tab) {
-        return defaultFileName(data, tab.kind());
+        return ChartFiles.defaultFileName(data.metric(), kind.name().toLowerCase(Locale.ROOT));
     }
 
     @Override
     @NonNls
     protected String getDimensionServiceKey() {
         return "StauMetro.ChartsDialog";
+    }
+
+    @Nullable String tabTooltip(int index) {
+        return tabbedPane.getToolTipTextAt(index);
     }
 
     @NotNull List<String> tabTitles() {
@@ -513,6 +431,10 @@ public final class ChartsDialog extends DialogWrapper {
 
     boolean canExport() {
         return exportAction.isEnabled();
+    }
+
+    @Nullable Object exportHint() {
+        return exportAction.getValue(Action.SHORT_DESCRIPTION);
     }
 
     void selectTab(int index) {

@@ -94,9 +94,10 @@ public class MetricTableMouseListenerTest extends BasePlatformTestCase {
         throw new AssertionError("No item " + text);
     }
 
-    public void testMenuOfTheMovedElementColumnOnlySorts() {
+    // Its Charts... are those of the first metric column that has them
+    public void testMenuOfTheMovedElementColumnSortsAndOpensTheCharts() {
         final DefaultActionGroup menu = ColumnMenu.create(getProject(), table, 1);
-        assertEquals(List.of("Sort Ascending", "Sort Descending", "Worst First", "Columns", "Reset Layout"),
+        assertEquals(List.of("Charts...", "Sort Ascending", "Sort Descending", "Worst First", "Columns", "Reset Layout"),
                 texts(menu));
     }
 

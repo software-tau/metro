@@ -72,8 +72,9 @@ public class BinningTest extends TestCase {
         final Binning.Result result = Binning.of(zeroToHundred(20), List.of(WARNING_ABOVE_10, ERROR_ABOVE_20), false);
 
         assertFalse(result.unitBins());
-        assertEquals(21, result.bins().size());
-        assertEquals(-5.0, result.bins().get(0).lower(), 1e-12);
+        assertEquals(20, result.bins().size());
+        assertEquals(0.0, result.bins().get(0).lower(), 1e-12);
+        assertEquals("with the 0, whose own bar would start at -5", 6, result.bins().get(0).total());
         assertEquals(100.0, result.max(), 1e-12);
         assertEquals(5, binContaining(result, 10).ok());
         assertEquals(5, binContaining(result, 11).warning());
@@ -107,8 +108,9 @@ public class BinningTest extends TestCase {
         final Binning.Result result = Binning.of(plain(0.0, 0.33, 0.5, 1.0), List.of(), false);
 
         assertFalse(result.integral());
-        assertEquals(21, result.bins().size());
-        assertEquals(0.0, result.bins().get(0).upper(), 1e-12);
+        assertEquals(20, result.bins().size());
+        assertEquals(0.0, result.bins().get(0).lower(), 1e-12);
+        assertEquals(0.05, result.bins().get(0).upper(), 1e-12);
         assertEquals(4, result.bins().stream().mapToInt(Binning.Bin::total).sum());
         assertEquals(1, binContaining(result, 0.33).total());
         assertEquals(0.30, binContaining(result, 0.33).lower(), 1e-9);
@@ -155,6 +157,26 @@ public class BinningTest extends TestCase {
         assertEquals(-3.5, result.bins().get(0).lower(), 1e-12);
     }
 
+    // The bars follow the thresholds: with a warning above 31 and bars of 10, the first one is of (-9, 1], as if 18
+    // classes had a negative complexity
+    public void testNoBarStartsBelowZeroWhenNoValueDoes() {
+        final Limit warning = new Limit(Side.ABOVE, ThresholdLevel.WARNING, 31, Source.REFERENCE);
+        final Binning.Result small = Binning.of(plain(0, 1, 1, 2, 5, 184), List.of(warning), false);
+        assertEquals("too little is left of the bar: it goes with the next one", 0.0, small.min(), 1e-12);
+        assertEquals(11.0, small.bins().get(0).upper(), 1e-12);
+        assertEquals(5, small.bins().get(0).total());
+        assertEquals(6, small.bins().stream().mapToInt(Binning.Bin::total).sum());
+
+        final Limit further = new Limit(Side.ABOVE, ThresholdLevel.WARNING, 38, Source.REFERENCE);
+        final Binning.Result cut = Binning.of(plain(0, 1, 1, 2, 12, 184), List.of(further), false);
+        assertEquals("most of the bar is left", 0.0, cut.min(), 1e-12);
+        assertEquals(8.0, cut.bins().get(0).upper(), 1e-12);
+        assertEquals(4, cut.bins().get(0).total());
+
+        final Binning.Result negative = Binning.of(plain(-3, 0, 2, 184), List.of(warning), false);
+        assertEquals("a negative value has its bar", -9.0, negative.min(), 1e-12);
+    }
+
     public void testNoValues() {
         final ChartElement missing = new ChartElement("x", null, 3.0, Severity.NONE, Severity.OK);
 
@@ -189,13 +211,13 @@ public class BinningTest extends TestCase {
 
         assertFalse(result.unitBins());
         assertFalse(result.integral());
-        assertEquals(21, result.bins().size());
-        assertEquals(-0.05, result.bins().get(0).lower(), 1e-9);
-        assertEquals(0.0, result.bins().get(0).upper(), 1e-9);
+        assertEquals(20, result.bins().size());
+        assertEquals(0.0, result.bins().get(0).lower(), 1e-9);
+        assertEquals(0.05, result.bins().get(0).upper(), 1e-9);
         assertEquals(2, result.bins().get(0).total());
-        assertEquals(0.95, result.bins().get(20).lower(), 1e-9);
-        assertEquals(1.0, result.bins().get(20).upper(), 1e-9);
-        assertEquals(1, result.bins().get(20).total());
+        assertEquals(0.95, result.bins().get(19).lower(), 1e-9);
+        assertEquals(1.0, result.bins().get(19).upper(), 1e-9);
+        assertEquals(1, result.bins().get(19).total());
         assertEquals(3, result.bins().stream().mapToInt(Binning.Bin::total).sum());
         assertTrue(Binning.of(plain(0, 0, 1), List.of(), false).unitBins());
     }
@@ -220,8 +242,8 @@ public class BinningTest extends TestCase {
         final Binning.Result result = Binning.of(plain(0, 0), List.of(), true);
 
         assertEquals(1, result.bins().size());
-        assertEquals(-0.05, result.bins().get(0).lower(), 1e-9);
-        assertEquals(0.0, result.bins().get(0).upper(), 1e-9);
+        assertEquals(0.0, result.bins().get(0).lower(), 1e-9);
+        assertEquals(0.05, result.bins().get(0).upper(), 1e-9);
         assertEquals(2, result.bins().get(0).total());
     }
 }

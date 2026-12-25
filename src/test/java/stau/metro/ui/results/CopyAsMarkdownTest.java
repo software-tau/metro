@@ -166,7 +166,7 @@ public class CopyAsMarkdownTest extends MetricsDisplayTestCase {
             table.setRowSelectionInterval(0, table.getRowCount() - 1);
             final String markdown = TableMarkdown.selection(table);
 
-            assertEquals("23/5 " + MarkdownTable.ERROR_MARK, valueOf(table, markdown, "A.error()"));
+            assertEquals("5 → 23 " + MarkdownTable.ERROR_MARK, valueOf(table, markdown, "A.error()"));
             assertEquals("12 " + MarkdownTable.WARNING_MARK, valueOf(table, markdown, "A.warning()"));
             assertEquals("+4", valueOf(table, markdown, "A.ok()"));
             assertEquals("−30", valueOf(table, markdown, "A.gone()"));
@@ -184,8 +184,10 @@ public class CopyAsMarkdownTest extends MetricsDisplayTestCase {
             final ResultsTable table = display.getTable(MetricLevel.CLASS);
             table.setRowSelectionInterval(0, 0);
             final List<String> lines = lines(TableMarkdown.selection(table));
+            // for a person to read: with the no-break space of the table, which Copy leaves out (CopyRowsTest)
             final String value = cells(lines.get(2)).get(metricColumn(table));
-            assertTrue(value, value.startsWith("25,50"));
+            assertEquals("25,50\u00A0%", value);
+            assertEquals(table.cellText(0, metricColumn(table)), value);
             assertEquals(table.getColumnName(elementColumn(table)), cells(lines.get(0)).get(elementColumn(table)));
 
             final SummaryPanel panel = summary();
@@ -193,7 +195,7 @@ public class CopyAsMarkdownTest extends MetricsDisplayTestCase {
             final int warning = rowOfElement(summary, ODD_NAME);
             summary.setRowSelectionInterval(warning, warning);
             final List<String> summaryLines = lines(TableMarkdown.selection(summary));
-            assertEquals("Elementos con problemas: 2 de 850 · en error: 1", summaryLines.get(0));
+            assertEquals("Puntos calientes: 2 de 850 elementos · errores: 1", summaryLines.get(0));
             final int severity = summary.convertColumnIndexToView(HotSpotTableModel.SEVERITY_COLUMN);
             final int element = summary.convertColumnIndexToView(HotSpotTableModel.ELEMENT_COLUMN);
             assertEquals("Elemento", cells(summaryLines.get(2)).get(element));
@@ -237,8 +239,9 @@ public class CopyAsMarkdownTest extends MetricsDisplayTestCase {
             final ResultsTable table = methodTable();
             final AnAction[] items = new MetricTableMouseListener(getProject(), table)
                     .menu(0, metricColumn(table)).getChildActionsOrStubs();
-            assertEquals("Copy", items[0].getTemplatePresentation().getText());
-            assertEquals("Copy as Markdown", items[1].getTemplatePresentation().getText());
+            // after Jump to Source and a separator
+            assertEquals("Copy", items[2].getTemplatePresentation().getText());
+            assertEquals("Copy as Markdown", items[3].getTemplatePresentation().getText());
         });
     }
 
@@ -282,7 +285,7 @@ public class CopyAsMarkdownTest extends MetricsDisplayTestCase {
             final List<String> lines = lines(markdown);
             assertEquals(5, lines.size());
             assertEquals(panel.globalLineText(), lines.get(0));
-            assertEquals("Elements with problems: 2 of 850 · in error: 1", lines.get(0));
+            assertEquals("Hot spots: 2 of 850 elements · errors: 1", lines.get(0));
             assertEquals("", lines.get(1));
             final int severity = table.convertColumnIndexToView(HotSpotTableModel.SEVERITY_COLUMN);
             final int element = table.convertColumnIndexToView(HotSpotTableModel.ELEMENT_COLUMN);

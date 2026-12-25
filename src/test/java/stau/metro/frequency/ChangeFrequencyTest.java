@@ -17,6 +17,8 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
+import static stau.metro.testutil.Languages.english;
+
 public class ChangeFrequencyTest extends TestCase {
 
     // v(G) 50 beyond the error at 20: an excess of 150%
@@ -31,6 +33,18 @@ public class ChangeFrequencyTest extends TestCase {
         assertEquals(Integer.valueOf(12), commits(12).commitsOf(HOT_SPOT));
         assertEquals(18.0, commits(12).priorityOf(HOT_SPOT), 1e-9);
         assertFalse(commits(12).isEmpty());
+    }
+
+    // The error of v(G) is 50% beyond its limit, and the warning of the lines, 59 times beyond a limit of 1
+    public void testThePriorityIsThatOfTheWorstMetricNotOfAWarningWithASmallLimit() {
+        final Crossing error = HotSpotFixture.method("p.A.m()", 30, Change.NONE).crossings().get(0);
+        final Limit one = new Limit(Side.ABOVE, ThresholdLevel.WARNING, 1, Source.PROFILE);
+        final HotSpot hotSpot = new HotSpot(MetricLevel.METHOD, "p.A.m()", List.of(error,
+                new Crossing(MethodMetrics.LINES_OF_CODE, 60, one, Severity.WARNING, Crossing.excess(60, one))),
+                Change.NONE);
+
+        assertEquals(6.0, commits(12).priorityOf(hotSpot), 1e-9);
+        english(() -> assertEquals("Excess × commits: +50% × 12", FrequencyTexts.priorityOf(hotSpot, commits(12))));
     }
 
     public void testAnElementNotCountedHasNoPriority() {

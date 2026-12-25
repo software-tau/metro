@@ -147,10 +147,11 @@ when sobre el tipo).
   `toMutableMap` and `toHashSet`, or a constructor of those classes, resolved the same way (any other function that
   returns a mutable collection, such as `toCollection`, is not seen). When
   nothing resolves (no standard library), the name as written decides. A class counts its own properties and those of
-  its primary constructor; an object and a companion object have rows of their own; the file class row counts the
-  top-level properties; an interface has no value. Package, module and project add up their Kotlin files. ENCAPSULATION,
-  a warning above 2 at the class level (one or two public `var` are common, a flag or a listener; three or more make
-  the class a bag of state that any caller may break), none for the sums. It is not `mutable-field-ratio` nor
+  its primary constructor, and those of its companion object if that is public, whose row gives 0; an `object`
+  declaration counts its own; the file class row counts the top-level properties; an interface and an annotation class
+  have no value, so their companion object counts its own. Package, module and project add up their Kotlin files.
+  ENCAPSULATION, a warning above 2 at the class level (one or two public `var` are common, a flag or a listener; three
+  or more make the class a bag of state that any caller may break), none for the sums. It is not `mutable-field-ratio` nor
   `mutable-static-fields` (MTR-171): those look at mutability of any visibility, of instance or of static fields; this
   one at what is exposed, of any kind, mutable collections included, and the help of each says so.
 

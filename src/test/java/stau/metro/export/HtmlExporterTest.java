@@ -201,7 +201,7 @@ public class HtmlExporterTest extends BasePlatformTestCase {
     public void testTheSummaryListsTheHotSpotsWorstFirstWithTheMethodsUnderTheirClass() {
         final String html = englishHtml(sampleRun());
 
-        assertTrue(html, html.contains("Elements with problems: 2 of 5 · in error: 1"));
+        assertTrue(html, html.contains("Hot spots: 2 of 5 elements · errors: 1"));
         final int error = html.indexOf("<th scope=\"row\" class=\"child\">broken()</th>");
         final int warning = html.indexOf("<th scope=\"row\" class=\"child\">slow()</th>");
         assertTrue(html, error > 0 && warning > error);
@@ -211,7 +211,7 @@ public class HtmlExporterTest extends BasePlatformTestCase {
         assertTrue(html, html.contains("<td class=\"error\"><span class=\"mark\" aria-hidden=\"true\">✖</span>"
                 + "Error</td><th scope=\"row\" class=\"child\">broken()</th><td>method</td><td class=\"num\">+55%</td>"
                 + "<td class=\"num\">1</td><td>CX 31 &gt; error 20</td>"));
-        assertTrue(html, html.contains("<td>methods beyond thresholds: 2 · in error: 1</td>"));
+        assertTrue(html, html.contains("<td>methods beyond thresholds: 2 · errors: 1</td>"));
     }
 
     // MTR-195: the rules of the smells found above the table, and the values in the title of the cell
@@ -266,7 +266,7 @@ public class HtmlExporterTest extends BasePlatformTestCase {
 
         final String html = english(() -> html(run, profile()));
 
-        assertTrue(html, html.contains("<p>No value exceeds the thresholds · elements: 1</p>"));
+        assertTrue(html, html.contains("<p>No value is beyond a threshold · elements: 1</p>"));
         assertFalse(html, html.contains("class=\"num warning\""));
         assertFalse(html, html.contains("<dt>Project</dt>"));
         assertFalse(html, html.contains("<dt>Scope</dt>"));
@@ -277,7 +277,7 @@ public class HtmlExporterTest extends BasePlatformTestCase {
 
         assertFalse(html, html.contains("class=\"num warning\""));
         assertFalse(html, html.contains("class=\"num error\""));
-        assertTrue(html, html.contains("<p>The metrics of this profile have no thresholds</p>"));
+        assertTrue(html, html.contains("<p>The metrics of this profile have no thresholds, so there are no hot spots</p>"));
         assertTrue(html, html.contains("<td class=\"num\">31</td>"));
     }
 

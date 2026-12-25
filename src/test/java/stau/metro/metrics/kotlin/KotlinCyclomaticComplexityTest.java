@@ -342,6 +342,32 @@ public class KotlinCyclomaticComplexityTest extends MetricTestCase {
         assertEquals(1.0, ev("fun f(xs: List<Int>, c: Boolean) { if (c) { xs.forEach { return@forEach } } }"));
     }
 
+    // The label of the function, or of a lambda around the decision, is not that of a lambda inside it: the return
+    // leaves the decision
+    public void testAReturnInALambdaWithALabelFromOutsideTheDecisionIsAJump() {
+        assertEquals(2.0, ev("fun f(xs: List<Int>, c: Boolean) { if (c) { xs.forEach { return@f } } }"));
+        assertEquals(2.0, ev(
+                "fun f(xs: List<Int>, c: Boolean) { xs.forEach { if (c) { xs.map { return@forEach } } } }"));
+    }
+
+    // The label written before the lambda, or the name of the call that takes it, whatever the way it takes it; also
+    // that of an outer lambda, if it is inside the decision too
+    public void testAReturnWithTheLabelOfALambdaInsideTheDecisionIsNot() {
+        assertEquals(1.0, ev("fun f(xs: List<Int>, c: Boolean) { if (c) { xs.forEach each@{ return@each } } }"));
+        assertEquals(1.0, ev("fun f(xs: List<Int>, c: Boolean) { if (c) { xs.forEach({ return@forEach }) } }"));
+        assertEquals(1.0, ev(
+                "fun f(xs: List<Int>, c: Boolean) { if (c) { xs.forEach(action = { return@forEach }) } }"));
+        assertEquals(1.0, ev("fun f(xs: List<Int>, c: Boolean) { if (c) { xs each { return@each } } }"));
+        assertEquals(1.0, ev(
+                "fun f(xs: List<Int>, c: Boolean) { if (c) { xs.forEach { xs.map { return@forEach } } } }"));
+    }
+
+    // With a label of its own, a lambda does not carry the name of the call
+    public void testAWrittenLabelReplacesTheNameOfTheCall() {
+        assertEquals(1.0, ev("fun run(c: Boolean) { if (c) { run { return@run } } }"));
+        assertEquals(2.0, ev("fun run(c: Boolean) { if (c) { run own@{ return@run } } }"));
+    }
+
     public void testAThrowInALambdaIsNot() {
         assertEquals(1.0, ev("fun f(xs: List<Int>, c: Boolean) { if (c) { xs.forEach { throw IllegalStateException() } } }"));
     }

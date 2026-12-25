@@ -8,6 +8,7 @@ import junit.framework.TestCase;
 import stau.metro.core.MetricLevel;
 import stau.metro.export.CsvOptions;
 import stau.metro.export.CsvSeparator;
+import stau.metro.export.ExportFormat;
 import stau.metro.i18n.PluginLanguage;
 import stau.metro.profile.MetricsProfile;
 import java.lang.reflect.Constructor;
@@ -339,6 +340,28 @@ public class StauMetroConfigStateTest extends TestCase {
         assertEquals(CsvSeparator.COMMA, config.lastCsvOptions().separator());
     }
 
+    // CMP-04: the next export starts with the format of the last one
+    public void testTheFormatOfTheLastExportIsSaved() throws Exception {
+        final StauMetroConfig config = newConfig();
+        assertEquals(ExportFormat.CSV, config.lastExportFormat());
+
+        config.rememberExportFormat(ExportFormat.CODE_QUALITY);
+        final StauMetroConfig reloaded = newConfig();
+        reloaded.loadState(XmlSerializer.deserialize(XmlSerializer.serialize(config), StauMetroConfig.class));
+
+        assertEquals(ExportFormat.CODE_QUALITY, reloaded.lastExportFormat());
+    }
+
+    public void testAnUnknownExportFormatLoadsAsCsv() throws Exception {
+        final StauMetroConfig saved = XmlSerializer.deserialize(JDOMUtil.load(
+                "<StauMetroConfig><option name=\"exportFormat\" value=\"PARQUET\" /></StauMetroConfig>"),
+                StauMetroConfig.class);
+        final StauMetroConfig config = newConfig();
+        config.rememberExportFormat(ExportFormat.HTML);
+        config.loadState(saved);
+        assertEquals(ExportFormat.CSV, config.lastExportFormat());
+    }
+
     // MTR-82: every run is saved in the history by default, and the history keeps 20 runs
     public void testTheHistoryIsOnWithTwentyRunsByDefaultAndItsOptionsAreSaved() throws Exception {
         final StauMetroConfig config = newConfig();
@@ -377,6 +400,17 @@ public class StauMetroConfigStateTest extends TestCase {
         reloaded.loadState(XmlSerializer.deserialize(JDOMUtil.load(xml(config.getState())), StauMetroConfig.class));
         assertFalse(reloaded.isCountCommits());
         assertEquals(6, reloaded.getCommitMonths());
+    }
+
+    public void testTheSortOfTheSummaryIsSaved() throws Exception {
+        final StauMetroConfig config = newConfig();
+        assertEquals("", config.getSummarySort());
+        config.setSummarySort("priority:desc,element:asc");
+
+        final StauMetroConfig reloaded = newConfig();
+        reloaded.loadState(XmlSerializer.deserialize(JDOMUtil.load(xml(config.getState())), StauMetroConfig.class));
+
+        assertEquals("priority:desc,element:asc", reloaded.getSummarySort());
     }
 
     public void testTheMonthsOfCommitsStayInTheirRange() throws Exception {
@@ -462,5 +496,7 @@ public class StauMetroConfigStateTest extends TestCase {
               <option name="markHotSpotsInProjectView" value="true" />
               <option name="countCommits" value="true" />
               <option name="commitMonths" value="12" />
+              <option name="summarySort" value="" />
+              <option name="exportFormat" value="CSV" />
             </StauMetroConfig>""";
 }

@@ -1,14 +1,24 @@
 package stau.metro.ui.charts;
 
 import com.intellij.openapi.util.Disposer;
+import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 import stau.metro.core.Metric;
 import stau.metro.i18n.StauLocale;
 import stau.metro.metrics.classes.ClassMetrics;
 import stau.metro.metrics.methods.MethodMetrics;
+import stau.metro.profile.Side;
+import stau.metro.profile.ThresholdLevel;
+import stau.metro.thresholds.Limit;
+import stau.metro.thresholds.Source;
 import stau.metro.ui.results.EvolutionData;
 
+import javax.swing.Action;
+import java.io.File;
+import java.io.IOException;
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -98,20 +108,37 @@ public class EvolutionSpecTest extends BasePlatformTestCase {
     public void testTheSummarySaysTheChangeFromTheFirstRunToTheLast() {
         final EvolutionData data = data(MethodMetrics.LINES_OF_CODE, null, 30.0, 40.0, 45.0);
 
-        assertEquals(List.of("Runs: 3", "From 30 (run 1) to 45 (run 3): +15"),
+        assertEquals(List.of("Runs: 3", "These results (the point with a ring): 45", "From 30 (run 1) to 45 (run 3): +15"),
                 StauLocale.withOverride(Locale.ENGLISH, () -> EvolutionSpec.summary(data, EvolutionData.Series.TOTAL)));
-        assertEquals(List.of("Runs: 1",
-                        "Only these results so far: the next runs of this scope and profile add their points."),
+        assertEquals(List.of("Runs: 1", "These results (the point with a ring): 30",
+                        "Only these results so far. Each run of this scope and profile that is saved in the history "
+                                + "adds its point."),
                 StauLocale.withOverride(Locale.ENGLISH, () -> EvolutionSpec.summary(
                         data(MethodMetrics.LINES_OF_CODE, null, 30.0), EvolutionData.Series.TOTAL)));
+    }
+
+    /// The chart does not say if a value is good or bad: the line of the run shown, the one with the ring, does. Only for
+    /// the element, as the thresholds are not for a total nor for a mean
+    public void testTheSummarySaysWhatTheThresholdsSayOfTheRunShown() {
+        final List<Limit> limits = List.of(new Limit(Side.ABOVE, ThresholdLevel.WARNING, 31, Source.REFERENCE),
+                new Limit(Side.ABOVE, ThresholdLevel.ERROR, 47, Source.REFERENCE));
+        final EvolutionData values = data(ClassMetrics.WEIGHTED_METHOD_COMPLEXITY, "p.A", 130.0, 126.0);
+        final EvolutionData data = new EvolutionData(values.metric(), values.element(), values.points(), limits);
+
+        StauLocale.withOverride(Locale.ENGLISH, () -> {
+            assertEquals("These results (the point with a ring): 126 > error 47 · reference threshold",
+                    EvolutionSpec.summary(data, EvolutionData.Series.ELEMENT).get(1));
+            assertEquals("These results (the point with a ring): 126", EvolutionSpec.summary(data, EvolutionData.Series.TOTAL).get(1));
+            return null;
+        });
     }
 
     public void testTheSeriesAreNamedAfterTheMetric() {
         final EvolutionData data = data(MethodMetrics.LINES_OF_CODE, "p.A.m()", 1.0);
 
         StauLocale.withOverride(Locale.ENGLISH, () -> {
-            assertEquals("Sum of Lines of Code (LOC)", EvolutionSpec.seriesTitle(data, EvolutionData.Series.TOTAL));
-            assertEquals("Mean of Lines of Code (LOC)", EvolutionSpec.seriesTitle(data, EvolutionData.Series.MEAN));
+            assertEquals("Total of Lines of Code (LOC)", EvolutionSpec.seriesTitle(data, EvolutionData.Series.TOTAL));
+            assertEquals("Average of Lines of Code (LOC)", EvolutionSpec.seriesTitle(data, EvolutionData.Series.MEAN));
             assertEquals("Lines of Code (LOC) of p.A.m()",
                     EvolutionSpec.seriesTitle(data, EvolutionData.Series.ELEMENT));
             return null;
@@ -128,7 +155,7 @@ public class EvolutionSpecTest extends BasePlatformTestCase {
             assertEquals("WMC of IteratorUtils", EvolutionSpec.axisTitle(data, EvolutionData.Series.ELEMENT));
             assertEquals("WMC of IteratorUtils",
                     scale(EvolutionSpec.build(data, EvolutionData.Series.ELEMENT), "y").get("name"));
-            assertEquals("Sum of Weighted Method Complexity (WMC)",
+            assertEquals("Total of Weighted Method Complexity (WMC)",
                     EvolutionSpec.axisTitle(data, EvolutionData.Series.TOTAL));
             return null;
         });
@@ -148,8 +175,8 @@ public class EvolutionSpecTest extends BasePlatformTestCase {
                 EvolutionSpec.withoutPackage("org.apache.commons.collections4.map"));
     }
 
-    /// MTR-107: the name of a metric may start with "Total" or "Average" ("Media" in Spanish), the words the series
-    /// used to start with
+    /// MTR-107: the name of a metric may start with "Total" or "Average" ("Media" in Spanish), the words that the names
+    /// of the series start with
     public void testTheSeriesOfAMetricNamedTotalOrAverageRepeatsNoWord() {
         for (final Locale locale : List.of(Locale.ENGLISH, StauLocale.SPANISH)) {
             StauLocale.withOverride(locale, () -> {
@@ -167,10 +194,45 @@ public class EvolutionSpecTest extends BasePlatformTestCase {
             });
         }
         StauLocale.withOverride(Locale.ENGLISH, () -> {
-            assertEquals("Sum of Total Cognitive Complexity (CogCtotal)", EvolutionSpec.seriesTitle(
+            assertEquals("Total of CogCtotal", EvolutionSpec.seriesTitle(
                     data(ClassMetrics.TOTAL_COGNITIVE_COMPLEXITY, null, 1.0), EvolutionData.Series.TOTAL));
+            assertEquals("Average of " + ClassMetrics.AVERAGE_COGNITIVE_COMPLEXITY.getAbbreviation(),
+                    EvolutionSpec.seriesTitle(data(ClassMetrics.AVERAGE_COGNITIVE_COMPLEXITY, null, 1.0),
+                            EvolutionData.Series.MEAN));
             return null;
         });
+    }
+
+    /// CMP-12: runs of the same minute had the same label
+    public void testTheDatesHaveTheSecondsWhenTwoInARowAreOfTheSameMinute() {
+        final Instant first = LocalDateTime.of(2026, 12, 11, 13, 17, 5).atZone(ZoneId.systemDefault()).toInstant();
+
+        StauLocale.withOverride(Locale.ENGLISH, () -> {
+            assertEquals(List.of("11 Dec 13:17", "11 Dec 13:18"),
+                    EvolutionSpec.dateLabels(List.of(first, first.plusSeconds(60))));
+            assertEquals(List.of("11 Dec 13:17:05", "11 Dec 13:17:25", "11 Dec 13:18:25"),
+                    EvolutionSpec.dateLabels(List.of(first, first.plusSeconds(20), first.plusSeconds(80))));
+            return null;
+        });
+    }
+
+    /// FTEAM-07: the chart of the series shown can be written to a file, as those of the Charts window
+    public void testTheDialogExportsTheSeriesShown() throws IOException {
+        final EvolutionDialog dialog = StauLocale.withOverride(Locale.ENGLISH,
+                () -> new EvolutionDialog(getProject(), data(MethodMetrics.LINES_OF_CODE, "p.A.m()", 30.0, 40.0)));
+        final File file = FileUtil.createTempFile("evolution", ".svg", true);
+        try {
+            assertEquals("Export Chart...", dialog.exportAction().getValue(Action.NAME));
+            assertEquals("Write the chart of the series shown to a PNG or SVG file",
+                    dialog.exportAction().getValue(Action.SHORT_DESCRIPTION));
+            assertTrue(dialog.exportAction().isEnabled());
+            dialog.export().write(file.toPath());
+            assertTrue(FileUtil.loadFile(file).contains("<svg"));
+        } finally {
+            Disposer.dispose(dialog.getDisposable());
+        }
+        assertEquals("v_G-evolution",
+                ChartFiles.defaultFileName(MethodMetrics.CYCLOMATIC_COMPLEXITY, "evolution"));
     }
 
     public void testTheDialogShowsTheElementFirstAndCanSwitchSeries() {
@@ -190,6 +252,8 @@ public class EvolutionSpecTest extends BasePlatformTestCase {
                 () -> new EvolutionDialog(getProject(), data(MethodMetrics.NESTING_DEPTH, null, (Double) null)));
         try {
             assertNull(dialog.selectedSeries());
+            assertFalse(dialog.exportAction().isEnabled());
+            assertNull(dialog.export());
             assertEquals(List.of(), dialog.summaryLines());
         } finally {
             Disposer.dispose(dialog.getDisposable());

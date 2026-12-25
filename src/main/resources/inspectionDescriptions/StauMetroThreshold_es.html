@@ -2,27 +2,39 @@
 <body>
 Señala los métodos, clases e interfaces con un valor de una métrica que rebasa un umbral de un perfil de Stau Metro.
 <!-- tooltip end -->
-<p>Los umbrales son los del perfil elegido abajo: por defecto, el último perfil usado en
-<b>Calcular métricas...</b> (menú Code). Se señala un problema por cada valor que rebasa un umbral, sobre el nombre del
-elemento, con la métrica, el valor y el umbral, por ejemplo:</p>
-<pre><code>Complejidad ciclomática vale 23: rebasa el umbral de error (&gt; 20)</code></pre>
+<p>Cada valor que rebasa un umbral es un problema sobre el nombre del elemento, con la métrica, el valor y el umbral,
+por ejemplo:</p>
+<pre><code>Complejidad ciclomática 23: rebasa el umbral de error (&gt; 20)</code></pre>
+<p>Un valor que rebasa un umbral de aviso es un aviso leve. El que rebasa uno de error tiene la gravedad de la
+inspección, que por defecto es la de un aviso. Desmarca <b>Señalar como avisos leves los valores que rebasan un umbral
+de aviso</b> para que los dos tengan la gravedad de la inspección.</p>
+<p>Los umbrales son los del perfil elegido abajo. Por defecto es <b>El último elegido</b>, el perfil seleccionado en
+<b>Code | Calcular métricas...</b>. Si ese perfil no activa ninguna de las métricas que calcula el editor, como <b>Métricas de
+dependencias</b>, la inspección usa <b>Revisión rápida de salud</b>. Las indicaciones encima de los métodos y las
+clases usan el mismo perfil, también con la inspección desactivada.</p>
+<p>Para cambiar un umbral necesitas un perfil tuyo, porque los incluidos son de solo lectura. Abre <b>Code | Perfiles de
+métricas...</b>, pulsa <b>Añadir</b>, elige <b>Duplicar el perfil actual</b> y edita los umbrales de la copia. La copia
+pasa a ser el perfil seleccionado, así que el editor la sigue, salvo que abajo haya otro perfil elegido.</p>
 <p>En Kotlin, la inicialización de una clase (su constructor primario, los bloques <code>init</code> y los
-inicializadores de propiedades) se mide como un método; sus problemas se señalan sobre el nombre de la clase y lo
-dicen, por ejemplo <code>Complejidad ciclomática de la inicialización de la clase vale 22</code>.</p>
-<p>Solo se comprueban las métricas que el perfil activa y que tienen un umbral en él, y solo las que se calculan con
-el código del propio elemento, que son lo bastante baratas para calcularlas mientras se escribe: complejidad,
-anidamiento, tamaño, comentarios y documentación, sentencias, Halstead y similares. Las métricas que necesitan el
-resto del proyecto se dejan para <b>Calcular métricas</b>: las llamadas y los métodos que sobrescriben, el árbol de
-herencia (profundidad de herencia, hijos, operaciones heredadas y sobrescritas), las métricas de pruebas, el
-acoplamiento y las dependencias, y todas las métricas de paquete, módulo y proyecto.</p>
-<p>Se comprueban los ficheros Java, y los de Kotlin (JVM) cuando el plugin de Kotlin está activo. Un problema se
-suprime de la forma habitual, por ejemplo con <code>@SuppressWarnings("StauMetroThreshold")</code> en Java o
-<code>@Suppress("StauMetroThreshold")</code> en Kotlin.</p>
-<p>Un valor aceptado en <code>.idea/stau-metro-baseline.xml</code>, con <b>Aceptar...</b> en los resultados o en una
-línea base, no se señala hasta que empeora respecto a lo aceptado; entonces el problema dice en qué valor se aceptó. El
-arreglo rápido <b>Aceptar ...</b> de un problema acepta su valor desde aquí, con un motivo opcional, como hace
-<b>Aceptar...</b>. En los resultados de <b>Code | Inspect Code</b> acepta con un solo motivo todos los problemas
-seleccionados. <b>Quitar aceptación</b>, en los resultados de <b>Calcular métricas</b>, lo deshace.</p>
+inicializadores de propiedades) se mide como un método. Sus problemas se señalan sobre el nombre de la clase y lo
+dicen, por ejemplo <code>Complejidad ciclomática 22 en la inicialización de la clase</code>.</p>
+<p>Solo se comprueban las métricas que el perfil activa y a las que da un umbral, y solo las que se calculan con el
+código del propio elemento. Son lo bastante baratas para calcularlas mientras escribes: complejidad, anidamiento,
+tamaño, comentarios y documentación, sentencias, Halstead y similares. Las métricas que necesitan el resto del proyecto
+se dejan para <b>Calcular métricas</b>. Son las de los métodos que llaman a otro o lo sobrescriben, el árbol de
+herencia, los tests, el acoplamiento y las dependencias, y todas las de paquete, módulo y proyecto.</p>
+<p>Se comprueban los ficheros Java, y los de Kotlin cuando el plugin de Kotlin está activo. Los scripts de Kotlin y el
+Kotlin de plataformas distintas de la JVM solo se comprueban si las opciones de medición de Stau Metro los incluyen.</p>
+<p>Un problema se suprime de la forma habitual, por ejemplo con <code>@SuppressWarnings("StauMetroThreshold")</code> en
+Java o <code>@Suppress("StauMetroThreshold")</code> en Kotlin.</p>
+<p>En el editor, el arreglo rápido <b>Explicar …</b> de un problema nombra su métrica, como en <b>Explicar Complejidad
+ciclomática</b>. Abre la ayuda de esa métrica: qué mide, cómo leerla y qué hacer.</p>
+<p>Un valor que el proyecto acepta, en <code>.idea/stau-metro-baseline.xml</code>, no se señala hasta que empeora.
+Entonces el problema dice cuánto valía cuando se aceptó. El arreglo rápido <b>Aceptar …</b> de un problema nombra la
+métrica y el valor, como en <b>Aceptar Complejidad ciclomática 23...</b>. Acepta ese valor desde aquí, con un motivo
+opcional, como hace <b>Aceptar...</b> en los resultados de <b>Calcular métricas</b>. En los resultados de <b>Code |
+Inspect Code</b> acepta con un solo motivo todos los problemas seleccionados. <b>Quitar aceptación</b>, en los
+resultados de <b>Calcular métricas</b>, lo deshace.</p>
 <p>Con <b>Solo los umbrales de error</b> se dejan fuera los valores que solo rebasan un umbral de aviso, y con
 <b>Señalar los valores aceptados</b> se señalan también los aceptados, marcados como tales.</p>
 </body>

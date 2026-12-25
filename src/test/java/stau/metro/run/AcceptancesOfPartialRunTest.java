@@ -1,6 +1,5 @@
 package stau.metro.run;
 
-import junit.framework.TestCase;
 import stau.metro.baseline.Acceptance;
 import stau.metro.baseline.Acceptances;
 import stau.metro.core.Metric;
@@ -10,6 +9,7 @@ import stau.metro.profile.MetricInstance;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.profile.Side;
 import stau.metro.profile.ThresholdLevel;
+import stau.metro.testutil.PlainTestCase;
 import stau.metro.thresholds.Limit;
 import stau.metro.thresholds.Source;
 
@@ -19,7 +19,7 @@ import java.util.Set;
 
 /// The acceptances of a project and a run of one of its modules, which names a method without the module, as it does
 /// not know that another one has a method of that name.
-public class AcceptancesOfPartialRunTest extends TestCase {
+public class AcceptancesOfPartialRunTest extends PlainTestCase {
 
     // v(G): warning above 10, error above 20
     private static final Metric CC = MethodMetrics.CYCLOMATIC_COMPLEXITY;

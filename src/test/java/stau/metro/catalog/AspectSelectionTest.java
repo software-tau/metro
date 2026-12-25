@@ -1,13 +1,13 @@
 package stau.metro.catalog;
 
-import junit.framework.TestCase;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
 import stau.metro.testutil.TestMetric;
 import stau.metro.metrics.methods.MethodMetrics;
+import stau.metro.testutil.PlainTestCase;
 
 
-public class AspectSelectionTest extends TestCase {
+public class AspectSelectionTest extends PlainTestCase {
 
     private static final Metric CC = MethodMetrics.CYCLOMATIC_COMPLEXITY;          // Complexity
     private static final Metric LOC = MethodMetrics.LINES_OF_CODE;            // Size

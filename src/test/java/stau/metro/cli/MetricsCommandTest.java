@@ -21,6 +21,7 @@ import stau.metro.export.ExportFormat;
 import stau.metro.export.JsonExporter;
 import stau.metro.export.SourceLocator;
 import stau.metro.hotspots.HotSpotFinder;
+import stau.metro.i18n.MetroBundle;
 import stau.metro.i18n.StauLocale;
 import stau.metro.metrics.methods.MethodMetrics;
 import stau.metro.profile.MetricInstance;
@@ -46,6 +47,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.Future;
+import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
 
 import static stau.metro.testutil.LoggedErrors.loggedErrors;
@@ -74,6 +76,14 @@ public class MetricsCommandTest extends BasePlatformTestCase {
                 }
             }
             """;
+
+    // What a first failure says, after the result
+    private static final String ACCEPT_HINT = "If the code already had these values, accept them in the project "
+            + "baseline, so that only new or worse values fail. On the main branch, run the command once with "
+            + "--update-baseline, the same --profile and --scope and no --changed-since, then commit "
+            + ".idea/stau-metro-baseline.xml.";
+    private static final String SNAPSHOT_HINT = "Or compare with a snapshot. Write it on the main branch with "
+            + "--output <file.met>, and give it to this run with --compare-with <file.met>.";
 
     private Path workDir;
     private Path project;
@@ -271,6 +281,51 @@ public class MetricsCommandTest extends BasePlatformTestCase {
         assertTrue(result.out(), result.out().contains("knot"));
         // only the errors are listed without --fail-on-warnings
         assertFalse(result.out(), result.out().contains("grade"));
+        // the project accepts nothing yet and the run compares with no snapshot, so it says how to go on
+        assertTrue(result.err(), result.err().endsWith(ACCEPT_HINT + System.lineSeparator() + SNAPSHOT_HINT
+                + System.lineSeparator()));
+    }
+
+    // The lines that say how to go on come only after a run that fails for its values, without a snapshot, in
+    // a project without acceptances whose file can be written
+    public void testOnlyAFirstFailureSaysHowToGoOn() {
+        final CommandOptions alone = CommandOptions.parse(List.of("p"), name -> null);
+        final CommandOptions compared = CommandOptions.parse(List.of("p", "--baseline", "main.met"), name -> null);
+        final Acceptances some = Acceptances.of(List.of(new Acceptance(MethodMetrics.CYCLOMATIC_COMPLEXITY,
+                "p.Big.slow(int)", 12, null)));
+
+        assertTrue(HeadlessRun.suggestsAccepting(ExitCode.THRESHOLD_EXCEEDED, alone, true, Acceptances.NONE));
+        for (ExitCode other : ExitCode.values()) {
+            assertEquals(other.toString(), other == ExitCode.THRESHOLD_EXCEEDED,
+                    HeadlessRun.suggestsAccepting(other, alone, true, Acceptances.NONE));
+        }
+        assertFalse(HeadlessRun.suggestsAccepting(ExitCode.THRESHOLD_EXCEEDED, compared, true, Acceptances.NONE));
+        assertFalse(HeadlessRun.suggestsAccepting(ExitCode.THRESHOLD_EXCEEDED, alone, false, Acceptances.NONE));
+        assertFalse(HeadlessRun.suggestsAccepting(ExitCode.THRESHOLD_EXCEEDED, alone, true, some));
+    }
+
+    // A profile whose metric has its thresholds off judges nothing, and the result says so instead of "no
+    // value fails"
+    public void testARunWithoutThresholdsSaysThatNothingWasJudged() throws IOException {
+        final Path bare = workDir.resolve("bare-profile.xml");
+        Files.writeString(bare, """
+                <METRICS_PROFILE name="No thresholds">
+                  <METRIC metricId="method.cc" enabled="true" warnAbove="off" errorAbove="off"
+                          warnBelow="off" errorBelow="off" />
+                </METRICS_PROFILE>
+                """);
+
+        final Result result = command(project.toString(), "--profile", bare.toString());
+
+        assertEquals(result.toString(), ExitCode.OK, result.exitCode());
+        assertTrue(result.out(), result.out().endsWith("Result: nothing to judge, as no metric of the run has "
+                + "thresholds (exit code 0)" + System.lineSeparator()));
+        assertFalse(result.out(), result.out().contains(HeadlessRun.result(ExitCode.OK)));
+        assertFalse(result.err(), result.err().contains("--update-baseline"));
+        final String spanish = StauLocale.withOverride(StauLocale.SPANISH,
+                () -> command(project.toString(), "--profile", bare.toString()).out());
+        assertTrue(spanish, spanish.contains("Resultado: nada que juzgar, porque ninguna métrica de la ejecución "
+                + "tiene umbrales (código de salida 0)"));
     }
 
     public void testComparesWithABaseline() throws IOException {
@@ -291,13 +346,44 @@ public class MetricsCommandTest extends BasePlatformTestCase {
         assertEquals(worse.toString(), ExitCode.WORSE_THAN_BASELINE, worse.exitCode());
         assertTrue(worse.out(), worse.out().contains("knot"));
         assertTrue(worse.out(), worse.out().contains(HeadlessRun.result(ExitCode.WORSE_THAN_BASELINE)));
+        // the console calls the file of --baseline a snapshot
+        assertTrue(worse.out(), worse.out().contains("Values beyond a threshold they were not beyond in the snapshot: 1"
+                + System.lineSeparator() + "  demo.app.Tangled.knot(int, int) (method): "));
+        assertTrue(worse.out(), worse.out().contains(" (in the snapshot: not measured)"));
+        assertTrue(worse.out(), worse.out().endsWith("Result: worse than the snapshot (exit code 2)"
+                + System.lineSeparator()));
+        // what fails is new, so the run does not suggest accepting it
+        assertFalse(worse.err(), worse.err().contains("--update-baseline"));
         // MTR-163: the method the baseline did not have is new
         final String markdown = Files.readString(summary);
-        assertTrue(markdown, markdown.contains("### Values beyond a threshold they were not beyond in the baseline: "
+        assertTrue(markdown, markdown.contains("### Values beyond a threshold they were not beyond in the snapshot: "
                 + "1\n\n#### New: 1\n"));
         assertTrue(markdown,
                 markdown.contains(" | demo.app.Tangled.knot(int, int) | app/src/demo/app/Tangled.java:3 |"));
         assertFalse(markdown, markdown.contains("Worsened"));
+    }
+
+    // --compare-with is the name of the option and --baseline its earlier one: the same run gives the same report, and
+    // no message says that the earlier name is to be left
+    public void testCompareWithDoesWhatBaselineDoes() throws IOException {
+        final Path snapshot = workDir.resolve("main.met");
+        assertEquals(ExitCode.OK, command(project.toString(), "--profile", profile(),
+                "--output", snapshot.toString()).exitCode());
+        Files.writeString(project.resolve("app/src/demo/app/Tangled.java"), TANGLED);
+
+        final Result main = command(project.toString(), "--profile", profile(), "--compare-with",
+                snapshot.toString());
+        final Result earlier = command(project.toString(), "--profile", profile(), "--baseline",
+                snapshot.toString());
+
+        assertEquals(main.toString(), ExitCode.WORSE_THAN_BASELINE, main.exitCode());
+        assertTrue(main.out(), main.out().contains(" (in the snapshot: not measured)"));
+        assertEquals(earlier.toString(), ExitCode.WORSE_THAN_BASELINE, earlier.exitCode());
+        assertEquals(main.out(), earlier.out());
+        for (Result result : List.of(main, earlier)) {
+            assertFalse(result.err(), result.err().contains("--compare-with"));
+            assertFalse(result.err(), result.err().contains("--baseline"));
+        }
     }
 
     // MTR-121: a snapshot of the IDE without the test sources, as a baseline of the command, which includes them, gets
@@ -346,6 +432,9 @@ public class MetricsCommandTest extends BasePlatformTestCase {
         final Result worse = command(project.toString(), "--profile", profile());
         assertEquals(worse.toString(), ExitCode.THRESHOLD_EXCEEDED, worse.exitCode());
         assertTrue(worse.out(), worse.out().contains("knot"));
+        // the project has acceptances, so what fails is new or worse and the run does not suggest accepting it
+        assertFalse(worse.err(), worse.err().contains("--update-baseline"));
+        assertFalse(worse.err(), worse.err().contains("snapshot"));
     }
 
     // MTR-117: SARIF and SonarQube leave out the value the baseline of the project accepts; a value worse than the one
@@ -547,9 +636,263 @@ public class MetricsCommandTest extends BasePlatformTestCase {
         assertEquals(ExitCode.ERROR, profile.exitCode());
         assertTrue(profile.err(), profile.err().contains("quick-health-check"));
 
-        final Result baseline = command(project.toString(), "--baseline", workDir.resolve("none.met").toString());
+        final Path none = workDir.resolve("none.met");
+        final Result baseline = command(project.toString(), "--baseline", none.toString());
         assertEquals(ExitCode.ERROR, baseline.exitCode());
-        assertTrue(baseline.err(), baseline.err().contains("none.met"));
+        // what is missing is a snapshot, and the message says how to write one
+        assertEquals("The snapshot of --baseline, " + none + ", does not exist. Write it with --output <file.met> "
+                + "in a run of the main branch." + System.lineSeparator() + HeadlessRun.result(ExitCode.ERROR)
+                + System.lineSeparator(), baseline.err());
+    }
+
+    // The errors about the snapshot name the option as it was given, before the project opens
+    public void testTheErrorsOfTheSnapshotNameTheOptionGiven() throws IOException {
+        final Path none = workDir.resolve("none.met");
+        final Path broken = workDir.resolve("broken.met");
+        Files.writeString(broken, "no snapshot");
+        for (String option : List.of("--compare-with", "--baseline")) {
+            final String other = option.equals("--baseline") ? "--compare-with" : "--baseline";
+            for (Locale locale : List.of(Locale.ENGLISH, StauLocale.SPANISH)) {
+                StauLocale.withOverride(locale, () -> {
+                    final boolean english = locale.equals(Locale.ENGLISH);
+                    final Result missing = command(project.toString(), option, none.toString());
+                    final Result unreadable = command(project.toString(), option, broken.toString());
+                    final Result taken = command(project.toString(), option, broken.toString(), "--output",
+                            broken.toString());
+                    assertTrue(missing.err(), missing.err().startsWith((english ? "The snapshot of "
+                            : "La instantánea de ") + option + ", " + none + ", "));
+                    assertTrue(unreadable.err(), unreadable.err().contains(option + (english ? " takes a .met file, "
+                            : " lleva un fichero .met, ")));
+                    assertTrue(taken.err(), taken.err().contains((english ? " is also the file of "
+                            : " es también el fichero de ") + option + ", "));
+                    for (Result result : List.of(missing, unreadable, taken)) {
+                        assertEquals(result.toString(), ExitCode.ERROR, result.exitCode());
+                        assertFalse(result.err(), result.err().contains(other));
+                    }
+                    return null;
+                });
+            }
+        }
+    }
+
+    // The baseline of the project is not what --baseline takes; the error says which file each one is, before
+    // the project opens
+    public void testTheBaselineOfTheProjectIsNotASnapshot() throws IOException {
+        final Path projectBaseline = project.resolve(".idea/stau-metro-baseline.xml");
+        Files.writeString(projectBaseline, """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <project version="4">
+                  <component name="StauMetroBaseline" formatVersion="1">
+                    <accepted element="demo.app.Branchy.grade(int)" metric="method.cc" value="3" />
+                  </component>
+                </project>
+                """);
+
+        final Result english = command(project.toString(), "--baseline", projectBaseline.toString());
+        final Result spanish = StauLocale.withOverride(StauLocale.SPANISH,
+                () -> command(project.toString(), "--baseline", projectBaseline.toString()));
+
+        assertEquals(english.toString(), ExitCode.ERROR, english.exitCode());
+        assertEquals(projectBaseline + " cannot be read as a snapshot. --baseline takes a .met file, written with "
+                + "--output <file.met> or with Save Snapshot... in the IDE. The project baseline, "
+                + ".idea/stau-metro-baseline.xml, needs no option, because the command always reads it."
+                + System.lineSeparator() + HeadlessRun.result(ExitCode.ERROR) + System.lineSeparator(), english.err());
+        assertFalse(english.err(), english.err().contains("Opening the project"));
+        assertEquals(spanish.toString(), ExitCode.ERROR, spanish.exitCode());
+        assertTrue(spanish.err(), spanish.err().startsWith(projectBaseline + " no se puede leer como instantánea. "
+                + "--baseline lleva un fichero .met, escrito con --output <fichero.met> o con «Guardar "
+                + "instantánea...» en el IDE. La línea base del proyecto, .idea/stau-metro-baseline.xml, no "
+                + "necesita ninguna opción, porque el comando la lee siempre."));
+    }
+
+    // The help comes in groups, in this order, each with its options
+    public void testTheHelpGroupsTheOptions() {
+        final String english = StauLocale.withOverride(Locale.ENGLISH, HeadlessRun::usage);
+        final String spanish = StauLocale.withOverride(StauLocale.SPANISH, HeadlessRun::usage);
+
+        assertEquals(List.of("<project>", "What to measure:", "--profile <profile>", "--scope <scope>",
+                "--changed-since <ref>", "What fails the build:", "--fail-on-warnings", "--fail-on-incomplete",
+                "Reports:", "--output <file>", "--format <format>", "--link-base <url>", "Project baseline and snapshots:",
+                "--compare-with <file.met>", "--update-baseline", "--prune-baseline", "Other options:",
+                "--timeout <minutes>", "-h, --help", "Examples, in the project directory:", "Exit codes:"),
+                outline(english));
+        // the names of the options are those of the command; what stands for a value is translated
+        assertEquals(List.of("<proyecto>", "Qué se mide:", "--profile <perfil>", "--scope <ámbito>",
+                "--changed-since <ref>", "Qué hace fallar la compilación:", "--fail-on-warnings",
+                "--fail-on-incomplete", "Informes:", "--output <fichero>", "--format <formato>", "--link-base <url>",
+                "Línea base del proyecto e instantáneas:", "--compare-with <fichero.met>", "--update-baseline",
+                "--prune-baseline", "Otras opciones:", "--timeout <minutos>", "-h, --help",
+                "Ejemplos, en el directorio del proyecto:", "Códigos de salida:"), outline(spanish));
+        assertTrue(english, english.endsWith(
+                "\n\nThe whole guide: https://metro.stau.me/en/guide/continuous-integration"));
+        assertTrue(spanish, spanish.endsWith(
+                "\n\nLa guía completa: https://metro.stau.me/es/guide/continuous-integration"));
+    }
+
+    // Whoever runs the command on their machine finds in its help the launcher of each system and what keeps the IDE
+    // from opening windows
+    public void testTheHelpSaysHowToStartTheCommand() {
+        for (Locale locale : List.of(Locale.ENGLISH, StauLocale.SPANISH)) {
+            final String usage = StauLocale.withOverride(locale, HeadlessRun::usage);
+            final String start = usage.substring(0, usage.indexOf("\n  <"));
+            for (String expected : List.of("idea.sh stau-metro ", "idea64.exe",
+                    "\"/Applications/IntelliJ IDEA.app/Contents/MacOS/idea\"",
+                    " JAVA_TOOL_OPTIONS=-Djava.awt.headless=true.")) {
+                assertTrue(start, start.contains(expected));
+            }
+        }
+    }
+
+    // The titles of the groups and the options of a usage, in its order: the lines that end with a colon and what the
+    // lines of two columns start with
+    private static List<String> outline(String usage) {
+        final List<String> outline = new ArrayList<>();
+        for (String line : usage.lines().skip(1).toList()) {
+            if (!line.startsWith(" ") && line.endsWith(":")) {
+                outline.add(line);
+            } else if (line.matches(" {2}[-<]\\S.*")) {
+                outline.add(line.substring(2, line.indexOf("  ", 2)));
+            }
+        }
+        return outline;
+    }
+
+    // What stands for the value of an option has one name in each language: the column of the options takes it from
+    // the texts, as the synopsis, the notes, the errors and the hints write it
+    public void testTheHelpNamesTheValuesAsTheOtherTextsDo() {
+        final String spanish = StauLocale.withOverride(StauLocale.SPANISH, HeadlessRun::usage);
+        for (String english : List.of("<project>", "<profile>", "<scope>", "<file", "<format>", "<minutes>", "<name>",
+                "<path")) {
+            assertFalse(spanish, spanish.contains(english));
+        }
+        for (Locale locale : List.of(Locale.ENGLISH, StauLocale.SPANISH)) {
+            StauLocale.withOverride(locale, () -> {
+                final String usage = HeadlessRun.usage();
+                final String project = MetroBundle.message("cli.usage.arg.project");
+                final String timeout = "--timeout " + MetroBundle.message("cli.usage.arg.minutes");
+                final String output = "--output " + MetroBundle.message("cli.usage.arg.file");
+                final String snapshot = "--output " + MetroBundle.message("cli.usage.arg.snapshot");
+                assertTrue(usage, usage.lines().findFirst().orElseThrow().contains(" " + project + " "));
+                assertTrue(usage, usage.contains("\n  " + project + "  "));
+                assertTrue(usage, usage.contains("\n  " + timeout + "  "));
+                assertTrue(usage, usage.contains("\n  " + output + "  "));
+                final String limit = MetroBundle.message("cli.error.timeout", 1, "x");
+                assertTrue(limit, limit.endsWith(timeout + "."));
+                for (String text : List.of(usage, MetroBundle.message("cli.error.baseline-missing", "x", "y"),
+                        MetroBundle.message("cli.error.baseline-unreadable", "x", "y"),
+                        MetroBundle.message("cli.hint.compare-with-snapshot"))) {
+                    assertTrue(text, text.contains(snapshot));
+                }
+                return null;
+            });
+        }
+    }
+
+    // An option takes three lines at most, all the descriptions start at the same column, and no line of the help is
+    // wider than a terminal of 100 columns, in both languages
+    public void testTheHelpHasShortLines() {
+        for (Locale locale : List.of(Locale.ENGLISH, StauLocale.SPANISH)) {
+            final List<String> lines = StauLocale.withOverride(locale, HeadlessRun::usage).lines().toList();
+            final String column = " ".repeat(32);
+            int continued = 0;
+            for (String line : lines) {
+                assertTrue(line, line.length() <= 100);
+                assertEquals(line, line.stripTrailing(), line);
+                continued = line.startsWith(column) ? continued + 1 : 0;
+                assertTrue(line, continued <= 2);
+                // the lines of two columns and those that follow them
+                if (line.matches(" {2}[-<].* {2}.*|" + column + ".*")) {
+                    assertTrue(line, line.substring(30, 33).matches(" {2}\\S"));
+                }
+            }
+        }
+    }
+
+    // The help of --compare-with says what the comparison does: only a value beyond a threshold it was not beyond
+    // in the snapshot fails, not one that only got worse. --baseline is named there, once, as its earlier name
+    public void testTheHelpOfCompareWithSaysWhatFails() {
+        final String english = StauLocale.withOverride(Locale.ENGLISH, HeadlessRun::usage);
+        final String spanish = StauLocale.withOverride(StauLocale.SPANISH, HeadlessRun::usage);
+
+        assertTrue(english, english.contains("""
+                  --compare-with <file.met>     A snapshot to compare with. A value fails only if it is beyond an
+                                                error threshold (or a warning one, with --fail-on-warnings) it was
+                                                not beyond there, however much it grows. Earlier name: --baseline
+                """));
+        assertTrue(spanish, spanish.contains("""
+                  --compare-with <fichero.met>  Una instantánea con la que comparar. Un valor solo falla si rebasa
+                                                un umbral de error (o de aviso, con --fail-on-warnings) que no
+                                                rebasaba en ella, por mucho que crezca. Nombre anterior: --baseline
+                """));
+        for (String usage : List.of(english, spanish)) {
+            assertEquals(usage, 2, usage.split(" --baseline\\s", -1).length);
+            assertTrue(usage, usage.contains("\n  2  " + (usage.equals(english) ? "with" : "con")
+                    + " --compare-with, "));
+        }
+        assertFalse(english, english.contains("got worse"));
+        assertFalse(spanish, spanish.contains("empeorado"));
+    }
+
+    // The examples of the help are whole commands, which the command reads as they are
+    public void testTheExamplesOfTheHelpAreCommandsThatWork() {
+        final String usage = StauLocale.withOverride(Locale.ENGLISH, HeadlessRun::usage);
+        assertEquals(3, HeadlessRun.EXAMPLES.size());
+        for (String example : HeadlessRun.EXAMPLES) {
+            assertTrue(usage, usage.contains("\n  idea.sh stau-metro " + example + "\n"));
+            final CommandOptions options = CommandOptions.parse(List.of(example.split(" ")), name -> null);
+            assertEquals(".", options.project());
+            assertFalse(options.help());
+        }
+        final CommandOptions changed = CommandOptions.parse(List.of(HeadlessRun.EXAMPLES.get(1).split(" ")),
+                name -> null);
+        assertEquals("origin/main", changed.changedSince());
+        assertEquals(List.of(new CommandOptions.Output("build/metrics/summary.md", OutputFormat.MARKDOWN)),
+                changed.outputs());
+        assertTrue(CommandOptions.parse(List.of(HeadlessRun.EXAMPLES.get(2).split(" ")), name -> null)
+                .updateBaseline());
+    }
+
+    // A failure of the command itself, here of the stream it reports to, says where the log of the IDE is
+    public void testAnUnexpectedFailureSaysWhereTheLogIs() {
+        final Result[] result = new Result[1];
+
+        final List<String> errors = loggedErrors(() -> result[0] = commandIn(name -> null,
+                line -> {
+                    if (line.startsWith("Opening the project")) {
+                        throw new IllegalStateException("Broken stream");
+                    }
+                }, project.toString(), "--profile", profile()));
+
+        assertEquals(List.of("The headless metrics command failed"), errors);
+        assertEquals(result[0].toString(), ExitCode.ERROR, result[0].exitCode());
+        assertEquals(MetroBundle.message("metrics.run.failed", "Broken stream") + System.lineSeparator()
+                + "The IDE log has the details: " + HeadlessRun.logFile() + System.lineSeparator()
+                + HeadlessRun.result(ExitCode.ERROR) + System.lineSeparator(), result[0].err());
+        assertEquals("idea.log", HeadlessRun.logFile().getFileName().toString());
+    }
+
+    // The time limit prints its message when it passes; what the command adds is where the log is. Any other
+    // failure of the command is its message
+    public void testAFailureOfTheCommandIsItsMessageOrWhereTheLogIs() {
+        assertEquals("The IDE log has the details: " + HeadlessRun.logFile(),
+                HeadlessRun.failureLine(new CommandException("The project was not ready", null, true)));
+        assertEquals("No profile", HeadlessRun.failureLine(new CommandException("No profile")));
+    }
+
+    // The messages that send to the log of the IDE say where it is, in both languages
+    public void testTheMessagesThatPointToTheLogNameIt() {
+        final String log = HeadlessRun.logFile().toString();
+        for (Locale locale : List.of(Locale.ENGLISH, StauLocale.SPANISH)) {
+            StauLocale.withOverride(locale, () -> {
+                for (String message : List.of(MetroBundle.message("cli.error.see-log", log),
+                        MetroBundle.message("cli.error.open-failed", project, log),
+                        MetroBundle.message("cli.error.update-baseline.not-written", project, log),
+                        MetroBundle.message("cli.warning.run-settings.inexact", log))) {
+                    assertTrue(message, message.endsWith(": " + log));
+                }
+                return null;
+            });
+        }
     }
 
     public void testAnOutputThatCannotBeWrittenIsAnError() throws IOException {
@@ -576,7 +919,7 @@ public class MetricsCommandTest extends BasePlatformTestCase {
 
             final Result ide = command(project.toString(), "--profile", profile());
             assertEquals(ide.toString(), ExitCode.OK, ide.exitCode());
-            assertTrue(ide.err(), ide.err().contains("Measurement settings of the IDE, as the project shares none: "
+            assertTrue(ide.err(), ide.err().contains("Measurement options of the IDE, as the project shares none: "
                     + "generated code off"));
 
             Files.writeString(project.resolve(".idea/stau-metro-run.xml"), """
@@ -594,7 +937,7 @@ public class MetricsCommandTest extends BasePlatformTestCase {
             assertEquals(shared.toString(), ExitCode.THRESHOLD_EXCEEDED, shared.exitCode());
             assertTrue(shared.out(), shared.out().contains("knot"));
             // the Gradle scripts are not measured without the scripts
-            assertTrue(shared.err(), shared.err().contains("Measurement settings that the project shares: "
+            assertTrue(shared.err(), shared.err().contains("Measurement options that the project shares: "
                     + "generated code on, Kotlin scripts off, Gradle scripts off, Kotlin of other platforms off"));
         } finally {
             StauMetroConfig.getInstance().setIncludeGeneratedCode(savedGenerated);
@@ -630,8 +973,10 @@ public class MetricsCommandTest extends BasePlatformTestCase {
                   </component>
                 </project>
                 """);
-        final String inexact = "The measurement settings that the project shares were not read exactly by this "
-                + "version of the plugin";
+        // the warning says where the log with the details is
+        final String inexact = "This version of the plugin did not read exactly the measurement options that the "
+                + "project shares. They are applied as far as they could be read, and the file is left untouched. "
+                + "The IDE log has the details: " + HeadlessRun.logFile();
         for (String text : files) {
             Files.writeString(file, text);
             final Result[] result = new Result[1];
@@ -729,12 +1074,25 @@ public class MetricsCommandTest extends BasePlatformTestCase {
     }
 
     static Result commandIn(UnaryOperator<String> environment, String... args) {
+        return commandIn(environment, line -> {
+        }, args);
+    }
+
+    // The command with an error stream that hands each line to the consumer before it prints it, which may throw
+    private static Result commandIn(UnaryOperator<String> environment, Consumer<String> beforeErrorLine,
+                                    String... args) {
         final ByteArrayOutputStream out = new ByteArrayOutputStream();
         final ByteArrayOutputStream err = new ByteArrayOutputStream();
         final List<String> arguments = new ArrayList<>(Arrays.asList(args));
         final Future<ExitCode> future = ApplicationManager.getApplication().executeOnPooledThread(() -> {
             try (PrintStream outStream = new PrintStream(out, true, StandardCharsets.UTF_8);
-                 PrintStream errStream = new PrintStream(err, true, StandardCharsets.UTF_8)) {
+                 PrintStream errStream = new PrintStream(err, true, StandardCharsets.UTF_8) {
+                     @Override
+                     public void println(String line) {
+                         beforeErrorLine.accept(line);
+                         super.println(line);
+                     }
+                 }) {
                 return new HeadlessRun(outStream, errStream, environment).run(arguments);
             }
         });
@@ -766,7 +1124,8 @@ public class MetricsCommandTest extends BasePlatformTestCase {
             args.addAll(options);
             final Result result = command(args.toArray(String[]::new));
             assertEquals(result.toString(), ExitCode.ERROR, result.exitCode());
-            assertTrue(result.err(), result.err().contains("it would replace it"));
+            assertTrue(result.err(), result.err().contains(", and would replace it. Give the output another "
+                    + "file."));
         }
         assertEquals("the baseline", Files.readString(baseline));
         assertFalse(Files.exists(twice));

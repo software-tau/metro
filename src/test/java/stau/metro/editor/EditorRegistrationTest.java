@@ -1,15 +1,21 @@
 package stau.metro.editor;
 
+import com.intellij.codeInsight.daemon.HighlightDisplayKey;
+import com.intellij.codeInsight.hints.declarative.InlayActionHandler;
 import com.intellij.codeInsight.hints.declarative.InlayHintsProviderExtensionBean;
 import com.intellij.codeInsight.hints.declarative.InlayProviderOption;
 import com.intellij.codeInspection.LocalInspectionEP;
 import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.profile.codeInspection.InspectionProjectProfileManager;
+import com.intellij.psi.PsiFile;
 import com.intellij.util.messages.MessageBusConnection;
 import stau.metro.core.Metric;
 import stau.metro.core.PrebuiltMetricProfile;
+import stau.metro.i18n.MetroBundle;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.profile.MetricsProfileRepository;
 import stau.metro.profile.ProfileSelectionListener;
+import stau.metro.testutil.Languages;
 import stau.metro.testutil.MetricTestCase;
 import stau.metro.testutil.Profiles;
 
@@ -18,13 +24,19 @@ import java.util.Arrays;
 import java.util.List;
 
 /// How the editor support is plugged in: the hint providers of Java and Kotlin with the options of [HintOption], the
-/// inspection without a language, the profiles the editor reads ([ProfileLimits]) and the event that refreshes the
-/// editor when another profile is selected.
+/// handler of a click on a hint, the inspection without a language, the profiles the editor reads ([ProfileLimits]) and
+/// the event that refreshes the editor when another profile is selected.
 public class EditorRegistrationTest extends MetricTestCase {
 
     public void testAHintProviderForJavaAndOneForKotlin() {
         assertProvider("JAVA", "stau.metro.java");
         assertProvider("kotlin", "stau.metro.kotlin");
+    }
+
+    // The action of the values of the hints of both languages
+    public void testTheHandlerOfAClickOnAHint() {
+        assertInstanceOf(InlayActionHandler.Companion.getActionHandler(ExplainMetricHandler.ID),
+                ExplainMetricHandler.class);
     }
 
     private static void assertProvider(String language, String providerId) {
@@ -50,6 +62,21 @@ public class EditorRegistrationTest extends MetricTestCase {
             ids.add(option.getOptionId());
         }
         assertEquals(Arrays.stream(HintOption.values()).map(HintOption::id).toList(), ids);
+    }
+
+    // In a text of a bundle the platform reads "&&" as the mark of a mnemonic, so the operator is written escaped
+    public void testTheOptionOfTheClassComplexityNamesTheOperatorsItLeavesOut() {
+        final InlayHintsProviderExtensionBean bean = InlayHintsProviderExtensionBean.Companion.getEP()
+                .getExtensionList().stream()
+                .filter(each -> "stau.metro.java".equals(each.getProviderId()))
+                .findFirst().orElseThrow();
+        final InlayProviderOption option = bean.getOptions().stream()
+                .filter(each -> HintOption.WEIGHTED_METHOD_COMPLEXITY.id().equals(each.getOptionId()))
+                .findFirst().orElseThrow();
+        assertTrue(option.getDescription(bean), option.getDescription(bean).endsWith("not counting catch, && or ||."));
+        final String spanish = Languages.spanish(
+                () -> MetroBundle.message("editor.hints.option.class.wmc.description"));
+        assertTrue(spanish, spanish.endsWith("sin contar catch, && ni ||."));
     }
 
     public void testTheHintsShowOnlyLocalMetrics() {
@@ -92,6 +119,27 @@ public class EditorRegistrationTest extends MetricTestCase {
         } finally {
             repository.deleteProfile(user);
         }
+    }
+
+    // One profile for the editor: also while the inspection is off, when only the hints judge
+    public void testTheHintsJudgeWithTheProfileOfTheInspection() {
+        final PsiFile file = myFixture.configureByText("A.java", "class A {\n}\n");
+        final ThresholdInspection inspection = new ThresholdInspection();
+        Profiles.withSelected(Profiles.prebuilt(PrebuiltMetricProfile.QUICK_HEALTH_CHECK), () -> {
+            final String quick = ProfileLimits.of(ProfileLimits.LAST_USED, getProject()).profileName();
+            assertEquals("without the inspection", quick, ProfileLimits.ofInspection(file).profileName());
+            myFixture.enableInspections(inspection);
+            assertEquals("its default option", quick, ProfileLimits.ofInspection(file).profileName());
+            inspection.profile = "prebuilt:complexity";
+            final String complexity = Profiles.prebuilt("complexity").getName();
+            assertEquals(complexity, ProfileLimits.ofInspection(file).profileName());
+            myFixture.disableInspections(inspection);
+            assertFalse(InspectionProjectProfileManager.getInstance(getProject()).getCurrentProfile().isToolEnabled(
+                    HighlightDisplayKey.find(ThresholdInspection.SHORT_NAME), file));
+            assertEquals("switched off", complexity, ProfileLimits.ofInspection(file).profileName());
+            inspection.profile = "prebuilt:gone";
+            assertEquals(quick, ProfileLimits.ofInspection(file).profileName());
+        });
     }
 
     public void testTheInspectionChecksTheEnabledLocalMetricsWithThresholds() {

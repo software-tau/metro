@@ -205,6 +205,15 @@ public class KotlinForeignDataTest extends MetricTestCase {
                         + "private val z = 1 }"));
     }
 
+    // unlike the metrics of mutable state, which count them on the class that declares it
+    public void testTheMembersOfACompanionObjectCountOnItsRow() {
+        final Map<String, Double> values = values(ClassMetrics.WEIGHT_OF_CLASS,
+                "class C(val a: Int) { fun f() = a; companion object { const val K = 1; val s = 1; fun make() = 1; "
+                        + "fun other() = 2 } }");
+        assertValue(1.0 / 2, "p.C", values);
+        assertValue(2.0 / 4, "p.C.Companion", values);
+    }
+
     public void testAConstIsOneField() {
         assertValue(1.0 / 2, "p.O", values(ClassMetrics.WEIGHT_OF_CLASS,
                 "object O { const val K = 1; fun f() = K }"));

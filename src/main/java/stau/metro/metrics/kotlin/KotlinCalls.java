@@ -25,6 +25,7 @@ import org.jetbrains.kotlin.psi.KtSuperTypeListEntry;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /// What is written as a call in Kotlin code, by the table "Qué es una llamada" of the design. [#isCall] and
 /// [#inMethod] read the tree only; [#messagesOf] and [#responseOf] resolve through [KotlinTargets]. The walks use no
@@ -80,16 +81,34 @@ final class KotlinCalls {
     /// call expression whose name is a constructor or a class does not count, one that does not resolve does (Java
     /// counts every call written). An object expression is a `new` and does not count, nor its supertype call.
     static int messagesOf(@NotNull KtClassOrObject aClass) {
-        final Set<KtClassOrObject> nested = Set.copyOf(KotlinRows.innerClassesWithRow(aClass));
+        return messagesOf(aClass, Set.copyOf(KotlinRows.innerClassesWithRow(aClass)), KotlinTargets::createsObject);
+    }
+
+    /// `class.mpc` of the file class row ([KotlinRows#hasFileClassRow]): the calls of its code, the top-level functions
+    /// and properties, by the rules of [#messagesOf(KtClassOrObject)]: with the local classes and object expressions
+    /// of that code, without the classes of the file. In a function whose names the compiler cannot resolve
+    /// ([KotlinQuestions]) every call counts, as one that does not resolve, so that the classes of the file, which
+    /// share the metric with this row, keep their values.
+    static int messagesOf(@NotNull KtFile file) {
+        int messages = 0;
+        for (final KtDeclaration code : KotlinRows.topLevelCode(file)) {
+            final KotlinQuestions compiler = new KotlinQuestions(code);
+            messages += messagesOf(code, Set.of(), call -> compiler.ask(() -> KotlinTargets.createsObject(call), false));
+        }
+        return messages;
+    }
+
+    // The calls of the code that do not create an object, without those of the nested classes
+    private static int messagesOf(PsiElement code, Set<KtClassOrObject> nested, Predicate<PsiElement> createsObject) {
         final int[] count = {0};
-        aClass.accept(new PsiRecursiveElementWalkingVisitor() {
+        code.accept(new PsiRecursiveElementWalkingVisitor() {
             @Override
             public void visitElement(@NotNull PsiElement element) {
                 if (element instanceof KtClassOrObject inner && nested.contains(inner)) {
                     return;
                 }
                 if (isCall(element) && !isOfObjectExpression(element)
-                        && !(element instanceof KtCallExpression && KotlinTargets.createsObject(element))) {
+                        && !(element instanceof KtCallExpression && createsObject.test(element))) {
                     count[0]++;
                 }
                 super.visitElement(element);

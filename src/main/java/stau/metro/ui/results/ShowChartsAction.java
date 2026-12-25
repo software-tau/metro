@@ -52,8 +52,41 @@ class ShowChartsAction extends DumbAwareAction {
         return ActionUpdateThread.EDT;
     }
 
+    /**
+     * @return the id of the column of the table to show the charts of, when it is not asked for one: the selected
+     * column, or else the first one from the left that has charts; null when none has
+     */
+    static @Nullable String columnWithCharts(@NotNull ChartsProvider charts, @NotNull JTable table) {
+        if (!(table.getModel() instanceof MetricTableModel model)) {
+            return null;
+        }
+        final int selected = table.getSelectedColumn();
+        if (selected >= 0 && selected < table.getColumnCount() && hasCharts(charts, table, model, selected)) {
+            return model.getColumnId(table.convertColumnIndexToModel(selected));
+        }
+        for (int column = 0; column < table.getColumnCount(); column++) {
+            if (hasCharts(charts, table, model, column)) {
+                return model.getColumnId(table.convertColumnIndexToModel(column));
+            }
+        }
+        return null;
+    }
+
+    private static boolean hasCharts(ChartsProvider charts, JTable table, MetricTableModel model, int viewColumn) {
+        final int modelColumn = table.convertColumnIndexToModel(viewColumn);
+        return !model.isElementColumn(modelColumn) && isAvailable(charts, model, modelColumn);
+    }
+
     @Override
     public void actionPerformed(@NotNull AnActionEvent e) {
+        show(project, table, columnId, charts);
+    }
+
+    /**
+     * Opens the charts of a column of the table
+     */
+    static void show(@NotNull Project project, @NotNull JTable table, @NotNull String columnId,
+                     @NotNull ChartsProvider charts) {
         final MetricTableModel model = (MetricTableModel) table.getModel();
         final int modelColumn = model.columnOf(columnId);
         if (modelColumn < 0 || !hasResultsTab(project, table)) {

@@ -228,7 +228,11 @@ public final class Acceptances {
     ///
     /// @param acceptances the acceptances after it
     /// @param accepted    the values of the run beyond a threshold, all of them accepted now
-    public record Baseline(@NotNull Acceptances acceptances, int accepted) {
+    /// @param changed     those of them that were not accepted before, or were at another value
+    /// @param worsened    those of them that were accepted at a value that no longer covered them: hot spots that stop
+    ///                    being so
+    /// @param removed     the values that were accepted and are within the thresholds now, no longer accepted
+    public record Baseline(@NotNull Acceptances acceptances, int accepted, int changed, int worsened, int removed) {
     }
 
     /// The acceptances with a baseline taken from a run: every value of the run beyond a threshold of the profile is
@@ -251,6 +255,9 @@ public final class Acceptances {
         final Map<Acceptance.Key, Acceptance> map = new HashMap<>(byKey);
         final boolean keysOfProject = run.hasKeysOfProject();
         int accepted = 0;
+        int changed = 0;
+        int worsened = 0;
+        int removed = 0;
         for (MetricLevel level : MetricLevel.values()) {
             final MetricsResult results = run.getResults(level);
             final String[] elements = results.getMeasuredObjects();
@@ -280,11 +287,45 @@ public final class Acceptances {
                         map.put(Acceptance.Key.of(metric, key),
                                 new Acceptance(metric, key, value, before == null ? null : before.reason()));
                         accepted++;
+                        if (before == null || before.value() != value) {
+                            changed++;
+                        }
+                        if (before != null && !covers(before, value, Objects.requireNonNull(assessment.crossed()))) {
+                            worsened++;
+                        }
+                    } else if (before != null) {
+                        removed++;
                     }
                 }
             }
         }
-        return new Baseline(map.isEmpty() ? NONE : new Acceptances(Map.copyOf(map)), accepted);
+        return new Baseline(map.isEmpty() ? NONE : new Acceptances(Map.copyOf(map)), accepted, changed, worsened,
+                removed);
+    }
+
+    /// These acceptances without a change made to them: each one that it added, replaced or removed is again as it was
+    /// before, but for those that changed again since, which stay as they are.
+    ///
+    /// @param before the acceptances before the change
+    /// @param after  those that the change left
+    /// @return the ones before the change when nothing else changed since
+    public @NotNull Acceptances undoing(@NotNull Acceptances before, @NotNull Acceptances after) {
+        final Map<Acceptance.Key, Acceptance> map = new HashMap<>(byKey);
+        final Set<Acceptance.Key> keys = new HashSet<>(before.byKey.keySet());
+        keys.addAll(after.byKey.keySet());
+        for (Acceptance.Key key : keys) {
+            final Acceptance was = before.get(key);
+            final Acceptance left = after.get(key);
+            if (Objects.equals(was, left) || !Objects.equals(get(key), left)) {
+                continue;
+            }
+            if (was == null) {
+                map.remove(key);
+            } else {
+                map.put(key, was);
+            }
+        }
+        return map.isEmpty() ? NONE : new Acceptances(Map.copyOf(map));
     }
 
     /// The elements of the run with some value beyond a threshold of the profile, which a baseline taken from it

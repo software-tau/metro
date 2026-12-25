@@ -6,10 +6,14 @@ import com.intellij.openapi.actionSystem.ActionUpdateThread;
 import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.actionSystem.DefaultActionGroup;
+import com.intellij.openapi.actionSystem.Presentation;
 import com.intellij.openapi.actionSystem.Separator;
+import com.intellij.openapi.actionSystem.ex.ActionUtil;
+import com.intellij.openapi.actionSystem.ex.TooltipDescriptionProvider;
 import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.fileEditor.FileDocumentManager;
+import com.intellij.openapi.keymap.KeymapUtil;
 import com.intellij.openapi.project.DumbAware;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.testFramework.PlatformTestUtil;
@@ -18,6 +22,7 @@ import com.intellij.ui.content.Content;
 import com.intellij.util.ui.UIUtil;
 import stau.metro.action.RepeatLastCalculationAction;
 import stau.metro.core.MetricLevel;
+import stau.metro.i18n.MetroBundle;
 import stau.metro.i18n.StauLocale;
 import stau.metro.metrics.methods.MethodMetrics;
 import stau.metro.metrics.project.ProjectMetrics;
@@ -32,6 +37,7 @@ import stau.metro.run.MetricsRunListener;
 import stau.metro.run.RunningScopes;
 import stau.metro.run.TimeStamp;
 import stau.metro.scope.ChangedFilesScope;
+import stau.metro.scope.ScopeName;
 import stau.metro.testutil.FakeChangedFilesProvider;
 import stau.metro.testutil.Profiles;
 
@@ -60,15 +66,148 @@ public class MetricsViewTest extends MetricsViewTestCase {
             ResultsUpdates.waitForShown();
             return created;
         });
-        assertTrue(contentManager().getContents()[0].getDisplayName(),
-                contentManager().getContents()[0].getDisplayName().startsWith("Profile: p · "));
+        assertTrue(contentManager().getContents()[0].getDescription(),
+                contentManager().getContents()[0].getDescription().startsWith("Profile: p · "));
 
         spanish(() -> {
             view.update(sampleRun());
             ResultsUpdates.waitForShown();
         });
-        assertTrue(contentManager().getContents()[0].getDisplayName(),
-                contentManager().getContents()[0].getDisplayName().startsWith("Perfil: p · "));
+        assertTrue(contentManager().getContents()[0].getDescription(),
+                contentManager().getContents()[0].getDescription().startsWith("Perfil: p · "));
+    }
+
+    private ActionToolbar shownToolbar() {
+        final MetricsView view = new MetricsView(getProject());
+        view.show(sampleRun(), new MetricsProfile("p", List.of()), new AnalysisScope(getProject()), false);
+        ResultsUpdates.waitForShown();
+        return UIUtil.uiTraverser(contentManager().getContents()[0].getComponent())
+                .filter(ActionToolbar.class)
+                .filter(candidate -> MetricsView.TOOL_WINDOW_ID.equals(candidate.getPlace()))
+                .first();
+    }
+
+    // The buttons of the toolbar, those of its popups after the button that opens them
+    private static List<AnAction> buttons(DefaultActionGroup group) {
+        final List<AnAction> buttons = new ArrayList<>();
+        for (AnAction action : group.getChildActionsOrStubs()) {
+            if (action instanceof Separator) {
+                continue;
+            }
+            buttons.add(action);
+            if (action instanceof DefaultActionGroup popup) {
+                buttons.addAll(buttons(popup));
+            }
+        }
+        return buttons;
+    }
+
+    // RES-01: the platform shows the description of a button, and so why it is disabled, only when the action asks for
+    // it
+    public void testTheTooltipOfEveryButtonSaysWhatItDoes() {
+        final List<AnAction> buttons = buttons((DefaultActionGroup) shownToolbar().getActionGroup());
+        assertTrue(buttons.toString(), buttons.size() > 15);
+        for (AnAction action : buttons) {
+            final String name = action.getClass().getSimpleName();
+            assertTrue(name, action instanceof TooltipDescriptionProvider);
+            final AnActionEvent event = TestActionEvent.createTestEvent(action);
+            action.update(event);
+            final Presentation presentation = event.getPresentation();
+            assertFalse(name, presentation.getDescription() == null || presentation.getDescription().isBlank());
+            // The platform leaves out a description that only repeats the name
+            assertFalse(name, presentation.getDescription().equals(presentation.getText()));
+        }
+    }
+
+    // The items of a popup show this property, not their description
+    public void testTheItemsOfTheBaselinePopupHaveTheirDescriptionAsTooltip() {
+        for (AnAction action : new BaselineGroup(new MetricsView(getProject()), getProject())
+                .getChildActionsOrStubs()) {
+            final AnActionEvent event = TestActionEvent.createTestEvent(action);
+            action.update(event);
+            assertEquals(event.getPresentation().getDescription(),
+                    event.getPresentation().getClientProperty(ActionUtil.TOOLTIP_TEXT));
+        }
+    }
+
+    public void testTheTooltipOfAButtonHasTheShortcutOfItsRegisteredAction() {
+        final MetricsView view = new MetricsView(getProject());
+        for (Map.Entry<String, AnAction> button : Map.of("StauMetro.Recalculate", view.updateAction(),
+                "StauMetro.RecalculateAndCompare", view.updateWithDiffAction(),
+                "StauMetro.CompareWithSnapshot", view.diffSnapshotAction(),
+                "StauMetro.CompareWithPrevious", view.compareWithPreviousAction(),
+                "StauMetro.ExportResults", view.exportAction(),
+                "StauMetro.ShowCharts", view.chartsAction()).entrySet()) {
+            final String shortcut = KeymapUtil.getFirstKeyboardShortcutText(button.getKey());
+            assertFalse(button.getKey(), shortcut.isEmpty());
+            assertEquals(shortcut, KeymapUtil.getFirstKeyboardShortcutText(button.getValue()));
+        }
+    }
+
+    // RES-03: at the usual height about eight buttons fit, and those are what reads the results
+    public void testTheToolbarStartsWithWhatReadsTheResults() {
+        final List<String> names = new ArrayList<>();
+        for (AnAction action : ((DefaultActionGroup) shownToolbar().getActionGroup()).getChildActionsOrStubs()) {
+            names.add(action instanceof Separator ? "|" : action.getClass().getSimpleName());
+        }
+        assertEquals(List.of("UpdateMetricsViewAction", "UpdateWithDiffAction", "|",
+                "ToggleOnlyWarningsAction", "ToggleOnlyChangedAction", "ToggleShowAcceptedAction",
+                "ToggleAutoscrollAction", "ColumnsAction", "ChartsAction", "|",
+                "ExportAction", "EditThresholdsAction", "|",
+                "CompareWithPreviousAction", "DiffSnapshotAction", "CreateSnapshotAction", "RemoveDiffAction", "|",
+                "BaselineGroup", "|", "RepeatLastCalculationAction"), names);
+    }
+
+    public void testDismissComparisonIsThereOnlyInAComparison() {
+        final MetricsView view = new MetricsView(getProject());
+        view.show(sampleRun(), new MetricsProfile("p", List.of()), new AnalysisScope(getProject()), false);
+        ResultsUpdates.waitForShown();
+        final AnAction dismiss = new RemoveDiffAction(view);
+        assertFalse(visible(dismiss));
+
+        view.reloadAsDiff(sampleRun());
+        ResultsUpdates.waitForShown();
+        assertTrue(visible(dismiss));
+
+        view.removeDiffOverlay();
+        ResultsUpdates.waitForShown();
+        assertFalse(visible(dismiss));
+    }
+
+    private static boolean visible(AnAction action) {
+        final AnActionEvent event = TestActionEvent.createTestEvent(action);
+        action.update(event);
+        return event.getPresentation().isEnabledAndVisible();
+    }
+
+    // SUM-02, ONB-01: a disabled button says why
+    public void testADisabledButtonSaysWhy() {
+        english(() -> {
+            final MetricsView view = new MetricsView(getProject());
+            assertEquals("There are no results to export yet", descriptionOfDisabled(new ExportAction(view, getProject())));
+            final MetricsRun undated = sampleRun();
+            undated.setTimestamp(null);
+            view.show(undated, new MetricsProfile("p", List.of()), new AnalysisScope(getProject()), false);
+            ResultsUpdates.waitForShown();
+            assertEquals("Not available because these results have no date. Use Recalculate first.",
+                    descriptionOfDisabled(new CompareWithPreviousAction(view, getProject())));
+            view.getMetricsDisplay().getTabbedPane().setSelectedIndex(0);
+            assertEquals("Select a metrics tab, such as Class metrics, to choose its columns",
+                    descriptionOfDisabled(new ColumnsAction(view)));
+
+            view.setCalculating(true);
+            final String running = MetroBundle.message("scope.already.running");
+            assertEquals(running, descriptionOfDisabled(new UpdateMetricsViewAction(view, getProject())));
+            assertEquals(running, descriptionOfDisabled(new CreateBaselineAction(view, getProject())));
+            view.setCalculating(false);
+        });
+    }
+
+    private static String descriptionOfDisabled(AnAction action) {
+        final AnActionEvent event = TestActionEvent.createTestEvent(action);
+        action.update(event);
+        assertFalse(event.getPresentation().isEnabled());
+        return event.getPresentation().getDescription();
     }
 
     // The buttons show only their icon, so two with the same one could be told apart only by their tooltips
@@ -114,8 +253,74 @@ public class MetricsViewTest extends MetricsViewTestCase {
             ResultsUpdates.waitForShown();
 
             final String title = contentManager().getContents()[0].getDisplayName();
-            assertTrue(title, title.contains(" · Snapshot from: Sat, 14 Nov 2026 ") && title.contains(" · Run at: "));
+            assertTrue(title, title.startsWith(new TimeStamp("Sat, 14 Nov 2026 12:00:00 UTC").toShortDisplayString()
+                    + " → "));
+            final String whole = contentManager().getContents()[0].getDescription();
+            assertTrue(whole, whole.contains(" · Compared with: Sat, 14 Nov 2026 ") && whole.contains(" · Run at: "));
         });
+    }
+
+    // RES-09: the platform cuts the end of a long title, and the date is what tells two runs of a profile and a scope
+    // apart; the title in full is the tooltip of the tab
+    public void testTheTitleStartsWithTheDate() {
+        english(() -> {
+            final MetricsRun run = sampleRun();
+            final TimeStamp date = new TimeStamp("Sat, 14 Nov 2026 12:00:00 UTC");
+            run.setTimestamp(date);
+            final AnalysisScope scope = new AnalysisScope(getProject());
+            new MetricsView(getProject()).show(run, new MetricsProfile("p", List.of()), scope, false);
+            ResultsUpdates.waitForShown();
+            final Content content = contentManager().getContents()[0];
+
+            assertEquals(date.toShortDisplayString() + " · p · " + ScopeName.of(scope), content.getDisplayName());
+            assertEquals("Profile: p · Scope: " + ScopeName.of(scope) + " · Run at: " + date.toDisplayString(),
+                    content.getDescription());
+        });
+    }
+
+    public void testTheTitleOfARunWithoutADateStartsWithTheProfile() {
+        english(() -> {
+            final MetricsRun run = sampleRun();
+            run.setTimestamp(null);
+            final AnalysisScope scope = new AnalysisScope(getProject());
+            new MetricsView(getProject()).show(run, new MetricsProfile("p", List.of()), scope, false);
+            ResultsUpdates.waitForShown();
+
+            assertEquals("p · " + ScopeName.of(scope), contentManager().getContents()[0].getDisplayName());
+        });
+    }
+
+    // An IDE profile and a project profile may have the same name: the title says which one it is only then, also when
+    // the other is created with the tab open
+    public void testTheTitleSaysTheKindOfTheProfileOnlyWhenAnotherHasItsName() throws IOException {
+        final String name = profile.getName();
+        final Content content = english(() -> {
+            new MetricsView(getProject()).show(sampleRun(), profile, new AnalysisScope(getProject()), false);
+            ResultsUpdates.waitForShown();
+            return contentManager().getContents()[0];
+        });
+        assertTrue(content.getDisplayName(), content.getDisplayName().contains(" · " + name + " · "));
+        assertTrue(content.getDescription(), content.getDescription().startsWith("Profile: " + name + " · "));
+
+        final MetricsProfile ofProject = english(() -> {
+            try {
+                return repository.duplicateProfile(profile, name, getProject());
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        });
+        try {
+            assertTrue(content.getDisplayName(), content.getDisplayName().contains(" · " + name + " (IDE) · "));
+            assertTrue(content.getDescription(), content.getDescription().startsWith("Profile: " + name + " (IDE) · "));
+            spanish(() -> {
+                new MetricsView(getProject()).show(sampleRun(), ofProject, new AnalysisScope(getProject()), true);
+                ResultsUpdates.waitForShown();
+                final String title = contentManager().getContents()[1].getDisplayName();
+                assertTrue(title, title.contains(" · " + name + " (proyecto) · "));
+            });
+        } finally {
+            repository.deleteProfile(ofProject);
+        }
     }
 
     // U-13: the date of the title follows the language of the plugin
@@ -127,7 +332,9 @@ public class MetricsViewTest extends MetricsViewTestCase {
                     new AnalysisScope(getProject()), false);
             ResultsUpdates.waitForShown();
             final String title = contentManager().getContents()[0].getDisplayName();
-            assertTrue(title, title.contains(" · Ejecuci\u00f3n: s\u00e1b, 14 nov 2026 "));
+            assertTrue(title, title.startsWith("14 nov"));
+            final String whole = contentManager().getContents()[0].getDescription();
+            assertTrue(whole, whole.contains(" · Ejecuci\u00f3n: s\u00e1b, 14 nov 2026 "));
         });
     }
 
@@ -423,7 +630,7 @@ public class MetricsViewTest extends MetricsViewTestCase {
             ResultsUpdates.waitForShown();
 
             assertTrue(headerTooltip(root, "v(G)"),
-                    headerTooltip(root, "v(G)").contains("Warning &gt; 12 (your profile)"));
+                    headerTooltip(root, "v(G)").contains("Warning &gt; 12 (custom threshold)"));
         });
     }
 
@@ -445,7 +652,7 @@ public class MetricsViewTest extends MetricsViewTestCase {
 
             final JComponent root = contentManager().getContents()[0].getComponent();
             assertTrue(headerTooltip(root, "v(G)"),
-                    headerTooltip(root, "v(G)").contains("Warning &gt; 12 (your profile)"));
+                    headerTooltip(root, "v(G)").contains("Warning &gt; 12 (custom threshold)"));
         });
     }
 

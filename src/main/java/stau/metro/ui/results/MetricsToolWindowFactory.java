@@ -17,9 +17,12 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.jps.model.java.JavaModuleSourceRootTypes;
 import stau.metro.i18n.MetroBundle;
 
+import java.util.List;
+
 /**
  * The results tool window, declared in plugin.xml. It is available from the start in a project with Java or Kotlin
- * sources, with an {@link EmptyResultsPanel} until there are results; its other contents are the results of each
+ * sources, with an {@link EmptyResultsPanel} until there are results, and Calculate Metrics... in its header; its other
+ * contents are the results of each
  * calculation, added by {@link MetricsView}. In any other project it is available only while it has results.
  */
 public final class MetricsToolWindowFactory implements ToolWindowFactory, DumbAware {
@@ -73,6 +76,7 @@ public final class MetricsToolWindowFactory implements ToolWindowFactory, DumbAw
 
     @Override
     public void createToolWindowContent(@NotNull Project project, @NotNull ToolWindow toolWindow) {
+        toolWindow.setTitleActions(List.of(new NewCalculationAction()));
         // Each calculation adds its own content
         EmptyState.keepIn(toolWindow);
     }

@@ -27,4 +27,4 @@ language support.
    (`runIde` prints the path of `idea.log` as `IDE logs: ...` when it starts).
 4. Open `demo.Shapes` in the editor: the metric hints show above the class and its methods, Settings > Editor >
    Inlay Hints > Other > Java lists *Stau Metro metrics* (and no Kotlin entry for it), and Settings > Editor >
-   Inspections lists *Stau Metro: threshold exceeded*. Code > Inspect Code on the project runs it without errors.
+   Inspections lists *Stau Metro: value beyond a threshold*. Code > Inspect Code on the project runs it without errors.

@@ -81,7 +81,7 @@ public class HotSpotTableModelTest extends BasePlatformTestCase {
             assertEquals("class", model.getValueAt(0, HotSpotTableModel.LEVEL_COLUMN));
             assertNull(model.getValueAt(0, HotSpotTableModel.EXCESS_COLUMN));
             assertNull(model.getValueAt(0, HotSpotTableModel.COUNT_COLUMN));
-            assertEquals("methods beyond thresholds: 2 · in error: 1",
+            assertEquals("methods beyond thresholds: 2 · errors: 1",
                     model.getValueAt(0, HotSpotTableModel.EXPLANATION_COLUMN));
             assertEquals("", model.getValueAt(0, HotSpotTableModel.CHANGE_COLUMN));
         });
@@ -279,8 +279,8 @@ public class HotSpotTableModelTest extends BasePlatformTestCase {
                 Map.of(MetricLevel.CLASS, types, MetricLevel.METHOD, methods), List.of()), Set.of());
     }
 
-    private static String placing(HotSpotTableModel model, String element, int column) {
-        final HotSpot method = model.placingMethodAt(rows(model).indexOf(element), column);
+    private static String placing(HotSpotTableModel model, String element) {
+        final HotSpot method = model.placingMethodAt(rows(model).indexOf(element));
         return method == null ? null : method.element();
     }
 
@@ -294,9 +294,9 @@ public class HotSpotTableModelTest extends BasePlatformTestCase {
         model.sort(List.of(key(HotSpotTableModel.EXCESS_COLUMN, SortOrder.ASCENDING)));
         assertEquals(List.of("p.KKt.top()", "p.Util", "p.Big"), rows(model));
 
-        assertEquals("p.Big.sign()", placing(model, "p.Big", HotSpotTableModel.EXCESS_COLUMN));
-        assertEquals("p.Util.format()", placing(model, "p.Util", HotSpotTableModel.EXCESS_COLUMN));
-        assertNull(placing(model, "p.KKt.top()", HotSpotTableModel.EXCESS_COLUMN));
+        assertEquals("p.Big.sign()", placing(model, "p.Big"));
+        assertEquals("p.Util.format()", placing(model, "p.Util"));
+        assertNull(placing(model, "p.KKt.top()"));
     }
 
     public void testAClassSortsByTheLargestPriorityAmongItsOwnAndThoseOfItsMethods() {
@@ -306,9 +306,9 @@ public class HotSpotTableModelTest extends BasePlatformTestCase {
         model.sort(List.of(key(HotSpotTableModel.PRIORITY_COLUMN, SortOrder.ASCENDING)));
         assertEquals(List.of("p.Util", "p.KKt.top()", "p.Big"), rows(model));
 
-        assertEquals("p.Big.sign()", placing(model, "p.Big", HotSpotTableModel.PRIORITY_COLUMN));
-        assertEquals("p.Util.format()", placing(model, "p.Util", HotSpotTableModel.PRIORITY_COLUMN));
-        assertNull(placing(model, "p.KKt.top()", HotSpotTableModel.PRIORITY_COLUMN));
+        assertEquals("p.Big.sign()", placing(model, "p.Big"));
+        assertEquals("p.Util.format()", placing(model, "p.Util"));
+        assertNull(placing(model, "p.KKt.top()"));
     }
 
     // The methods keep the order of their own values, whatever the one that places their class
@@ -322,17 +322,17 @@ public class HotSpotTableModelTest extends BasePlatformTestCase {
             model.sort(List.of(key(column, SortOrder.ASCENDING)));
             final int again = rows(model).indexOf("p.Util");
             assertEquals(List.of("p.Util.parse()", "p.Util.format()"), rows(model).subList(again + 1, again + 3));
-            assertNull(placing(model, "p.Util.format()", column));
+            assertNull(placing(model, "p.Util.format()"));
         }
     }
 
     public void testAClassWithTheLargestValueKeepsItsPlaceByIt() {
         final HotSpotTableModel model = nested(false);   // p.Big at +100%, and its methods at +50% and +20%
-        assertNull(placing(model, "p.Big", HotSpotTableModel.EXCESS_COLUMN));
+        assertNull(placing(model, "p.Big"));
         final HotSpotTableModel tied = new HotSpotTableModel(HotSpotGroups.group(List.of(
                 HotSpotFixture.method("p.Big.sign()", 40, Change.NONE), type(MetricLevel.CLASS, "p.Big", 40)),
                 HotSpotFixture.TYPES), false, Set.of());
-        assertNull(placing(tied, "p.Big", HotSpotTableModel.EXCESS_COLUMN));
+        assertNull(placing(tied, "p.Big"));
     }
 
     // Without commits counted there is no priority, neither its own nor of its methods; one of 0 goes before
@@ -342,7 +342,7 @@ public class HotSpotTableModelTest extends BasePlatformTestCase {
         assertEquals(List.of("p.KKt.top()", "p.Util", "p.Big"), rows(model));
         model.sort(List.of(key(HotSpotTableModel.PRIORITY_COLUMN, SortOrder.ASCENDING)));
         assertEquals(List.of("p.Big", "p.Util", "p.KKt.top()"), rows(model));
-        assertNull(placing(model, "p.Big", HotSpotTableModel.PRIORITY_COLUMN));
+        assertNull(placing(model, "p.Big"));
     }
 
     // The class was not counted and its method was
@@ -352,7 +352,7 @@ public class HotSpotTableModelTest extends BasePlatformTestCase {
                         Map.of("p.Big.sign()", 2, "p.KKt.top()", 5)), List.of()), Set.of());
         model.sort(List.of(key(HotSpotTableModel.PRIORITY_COLUMN, SortOrder.DESCENDING)));
         assertEquals(List.of("p.Big", "p.KKt.top()", "p.Util"), rows(model));
-        assertEquals("p.Big.sign()", placing(model, "p.Big", HotSpotTableModel.PRIORITY_COLUMN));
+        assertEquals("p.Big.sign()", placing(model, "p.Big"));
     }
 
     public void testAnInfiniteExcessOfAMethodPutsItsClassFirst() {
@@ -367,7 +367,7 @@ public class HotSpotTableModelTest extends BasePlatformTestCase {
             assertEquals(List.of("p.Big", "p.KKt.top()"), rows(model));
             model.sort(List.of(key(column, SortOrder.ASCENDING)));
             assertEquals(List.of("p.KKt.top()", "p.Big"), rows(model));
-            assertEquals("p.Big.sign()", placing(model, "p.Big", column));
+            assertEquals("p.Big.sign()", placing(model, "p.Big"));
         }
     }
 

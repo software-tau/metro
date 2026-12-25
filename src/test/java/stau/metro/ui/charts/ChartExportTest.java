@@ -307,7 +307,7 @@ public class ChartExportTest extends BasePlatformTestCase {
             assertEquals(0, parent.getChildren().length);
             final Path file = directory.resolve("cc.svg");
 
-            ChartsDialog.writeAndRefresh(new DistributionTab(sample()).export().prepare(ChartExport.Format.SVG), file);
+            ChartFiles.writeAndRefresh(new DistributionTab(sample()).export().prepare(ChartExport.Format.SVG), file);
 
             assertNotNull(LocalFileSystem.getInstance().findFileByNioFile(file));
         } finally {
@@ -338,7 +338,7 @@ public class ChartExportTest extends BasePlatformTestCase {
                 }
             };
 
-            ChartsDialog.writeInBackground(getProject(), new JPanel(), export.prepare(ChartExport.Format.SVG), file);
+            ChartFiles.writeInBackground(getProject(), new JPanel(), export.prepare(ChartExport.Format.SVG), file);
             PlatformTestUtil.waitWithEventsDispatching("The chart was not written",
                     () -> LocalFileSystem.getInstance().findFileByNioFile(file) != null && !onEdt.isEmpty(), 20);
 

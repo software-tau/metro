@@ -79,6 +79,19 @@ public class CopyRowsTest extends MetricsDisplayTestCase {
         });
     }
 
+    public void testCopiesAPercentageInSpanishWithoutTheNoBreakSpaceOfTheTable() {
+        spanish(() -> {
+            final ResultsTable table = classTable();
+            final int value = valueColumn(table);
+            selectAll(table);
+            assertTrue(table.cellText(0, value), table.cellText(0, value).endsWith("\u00A0%"));
+            final TableCopy copy = TableCopy.of(table);
+            assertTrue(copy.text(), copy.text().contains("25,00%"));
+            assertFalse(copy.text(), copy.text().contains("\u00A0"));
+            assertFalse(copy.html(), copy.html().contains("\u00A0"));
+        });
+    }
+
     public void testCopiesOnlyTheSelectedRowsInTheOrderOfTheTable() {
         final ResultsTable table = classTable();
         final int element = elementColumn(table);

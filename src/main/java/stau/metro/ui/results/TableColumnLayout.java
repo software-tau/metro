@@ -32,18 +32,31 @@ final class TableColumnLayout implements TableColumnModelListener, PropertyChang
 
     static final int MEASURED_ROWS = 500; // rows, not pixels
     private static final int MIN_ELEMENT_WIDTH = 100;
-    private static final int MAX_ELEMENT_WIDTH = 500;
+    // A long name is cut at the start: it leaves room for the metrics, but the part after its packages shows whole up to
+    // the second width
+    private static final int MAX_ELEMENT_WIDTH = 320;
+    private static final int MAX_OWN_NAME_WIDTH = 400;
     private static final int ELEMENT_PADDING = 5;
     private static final int METRIC_WIDTH = 100;
 
-    private final JTable table;
+    private final ResultsTable table;
     // every column of the model, by id
     private final Map<String, TableColumn> columns = new LinkedHashMap<>();
     private @Nullable MetricTableSpecification specification = null;
     // A layout of the table sets the width of every column: the widths are saved once, after it
     private boolean savePending = false;
+    // The columns that a comparison made wider, by id
+    private final Map<String, Widened> widened = new HashMap<>();
 
-    TableColumnLayout(@NotNull JTable table) {
+    /**
+     * A column with room for both values of a comparison.
+     *
+     * @param usual the width it has without the comparison, which is the one to save
+     */
+    private record Widened(int usual, int now) {
+    }
+
+    TableColumnLayout(@NotNull ResultsTable table) {
         this.table = table;
         table.getColumnModel().addColumnModelListener(this);
     }
@@ -89,7 +102,10 @@ final class TableColumnLayout implements TableColumnModelListener, PropertyChang
         final List<String> shown = shownIds();
         final List<Integer> shownWidths = new ArrayList<>(shown.size());
         for (String id : shown) {
-            shownWidths.add(columns.get(id).getWidth());
+            final int width = columns.get(id).getWidth();
+            final Widened wide = widened.get(id);
+            // the width of the comparison goes with it, unless the user chose another one meanwhile
+            shownWidths.add(wide != null && wide.now() == width ? wide.usual() : width);
         }
         // The table has columns only for the metrics with values: what is saved about the others stays
         final MetricTableModel model = model();
@@ -148,15 +164,17 @@ final class TableColumnLayout implements TableColumnModelListener, PropertyChang
         final int elementColumn = model.getElementColumn();
         final boolean elementWidthSaved = saved.containsKey(model.getColumnId(elementColumn));
         final int elementWidth = elementWidthSaved ? 0 : measuredElementWidth(model, elementColumn);
+        widened.clear();
         for (Map.Entry<String, TableColumn> entry : columns.entrySet()) {
             final TableColumn column = entry.getValue();
-            final Integer width = saved.get(entry.getKey());
-            if (width != null) {
-                column.setPreferredWidth(width);
-            } else {
-                column.setPreferredWidth(column.getModelIndex() == elementColumn
-                        ? elementWidth : JBUI.scale(METRIC_WIDTH));
+            final boolean element = column.getModelIndex() == elementColumn;
+            final Integer savedWidth = saved.get(entry.getKey());
+            final int width = savedWidth != null ? savedWidth : element ? elementWidth : JBUI.scale(METRIC_WIDTH);
+            final int needed = element || !model.hasSnapshot() ? 0 : table.comparisonWidth(column);
+            if (needed > width) {
+                widened.put(entry.getKey(), new Widened(width, needed));
             }
+            column.setPreferredWidth(Math.max(width, needed));
         }
     }
 
@@ -166,6 +184,7 @@ final class TableColumnLayout implements TableColumnModelListener, PropertyChang
             final FontMetrics fontMetrics = table.getFontMetrics(table.getFont());
             final int rowCount = Math.min(model.getRowCount(), MEASURED_ROWS);
             int widest = JBUI.scale(MIN_ELEMENT_WIDTH);
+            int widestOwn = 0;
             for (int row = 0; row < rowCount; row++) {
                 final String key = (String) model.getValueAt(row, elementColumn);
                 // The text the cell renders, as MetricCellRenderer shows it
@@ -175,9 +194,13 @@ final class TableColumnLayout implements TableColumnModelListener, PropertyChang
                     final Icon icon = model.getElementIcon(row);
                     final int iconWidth = icon == null ? 0 : icon.getIconWidth();
                     widest = Math.max(widest, (int) stringBounds.getWidth() + iconWidth);
+                    widestOwn = Math.max(widestOwn,
+                            fontMetrics.stringWidth(LeftEllipsis.shortest(name)) + iconWidth);
                 }
             }
-            return Math.min(JBUI.scale(MAX_ELEMENT_WIDTH), widest + JBUI.scale(ELEMENT_PADDING));
+            final int most = Math.max(JBUI.scale(MAX_ELEMENT_WIDTH), Math.min(JBUI.scale(MAX_OWN_NAME_WIDTH),
+                    widestOwn + JBUI.scale(ELEMENT_PADDING)));
+            return Math.min(most, widest + JBUI.scale(ELEMENT_PADDING));
         } finally {
             if (graphics != null) {
                 graphics.dispose();

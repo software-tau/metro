@@ -4,16 +4,14 @@ import com.intellij.openapi.options.SearchableConfigurable;
 import com.intellij.openapi.project.Project;
 import com.intellij.ui.components.JBCheckBox;
 import com.intellij.util.ui.FormBuilder;
-import com.intellij.util.ui.JBUI;
-import com.intellij.util.ui.UIUtil;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.i18n.MetroBundle;
+import stau.metro.ui.UserHelp;
 
 import javax.swing.*;
-import java.awt.BorderLayout;
 import java.awt.event.HierarchyEvent;
 import java.util.Objects;
 
@@ -53,6 +51,11 @@ public final class ProjectRunSettingsConfigurable implements SearchableConfigura
     }
 
     @Override
+    public @NotNull @NonNls String getHelpTopic() {
+        return UserHelp.SETTINGS;
+    }
+
+    @Override
     public @NotNull JComponent createComponent() {
         shareBox = new JBCheckBox(MetroBundle.message("settings.share.run.settings"));
         includeGeneratedCodeBox = new JBCheckBox(MetroBundle.message("settings.include.generated.code"));
@@ -70,17 +73,17 @@ public final class ProjectRunSettingsConfigurable implements SearchableConfigura
         });
         kotlinScriptsBox.addItemListener(event -> updateEnabled());
         // the options are indented under the box that shares them, and the Gradle scripts under the scripts
-        final int indent = UIUtil.getCheckBoxTextHorizontalOffset(share);
         final JPanel options = FormBuilder.createFormBuilder()
                 .addComponent(includeGeneratedCodeBox)
                 .addComponent(kotlinScriptsBox)
-                .addComponent(indented(gradleScriptsBox, indent))
+                .addComponent(StauMetroConfigurable.under(kotlinScriptsBox, gradleScriptsBox))
                 .addComponent(otherKotlinPlatformsBox)
                 .getPanel();
         final JPanel page = FormBuilder.createFormBuilder()
                 .addComponent(share)
-                .addComponent(indented(options, indent))
-                .addComponent(StauMetroConfigurable.note("settings.share.run.settings.note"))
+                .addComponent(StauMetroConfigurable.under(share, options))
+                .addComponent(StauMetroConfigurable.noteOf(share, "settings.share.run.settings.note",
+                        SharedFiles.pathOf(project, ProjectRunSettings.FILE_NAME)))
                 .addComponent(readOnlyNote)
                 .addComponentFillVertically(new JPanel(), 0)
                 .getPanel();
@@ -97,13 +100,6 @@ public final class ProjectRunSettingsConfigurable implements SearchableConfigura
         if (shareBox != null && Objects.equals(onPage(), shownShared)) {
             reset();
         }
-    }
-
-    private static JComponent indented(@NotNull JComponent component, int indent) {
-        final JPanel panel = new JPanel(new BorderLayout());
-        panel.setBorder(JBUI.Borders.emptyLeft(indent));
-        panel.add(component, BorderLayout.CENTER);
-        return panel;
     }
 
     // The options can be edited while the project shares them, the Gradle scripts with the scripts, and nothing in a

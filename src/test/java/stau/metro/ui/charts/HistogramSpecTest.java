@@ -67,14 +67,14 @@ public class HistogramSpecTest extends BasePlatformTestCase {
 
     public void testZonesAreStackedInsideABin() {
         final ChartData data = complexity(now(10, OK), now(12, WARNING));
-        final Binning.Result bins = new Binning.Result(List.of(new Binning.Bin(10, 15, 2, 3, 0, 0)), false, true);
+        final Binning.Result bins = new Binning.Result(List.of(new Binning.Bin(9, 15, 2, 3, 0, 0)), false, true);
 
         final Map<String, Object> rects = layers(english(() -> HistogramSpec.build(data, bins)), "rect").get(0);
 
         assertEquals(List.of("OK", "WARNING"), column(rects, "zone"));
         assertEquals(List.of(0.0, 2.0), column(rects, "ymin"));
         assertEquals(List.of(2.0, 5.0), column(rects, "ymax"));
-        assertEquals("11–12: 5 · Warning: 3", column(rects, "tip").get(1));
+        assertEquals("10–12: 5 · Warning: 3", column(rects, "tip").get(1));
     }
 
     // MTR-92: the small histogram of the threshold editor has the bars and the lines of the limits, no counts and no legend
@@ -116,7 +116,7 @@ public class HistogramSpecTest extends BasePlatformTestCase {
         for (Object tip : tips) {
             assertFalse(tip.toString(), tip.toString().matches(".*(^|[^0-9.])-0([^.0-9]|$).*"));
         }
-        assertEquals("0: 1", tips.get(0));
+        assertEquals("0–0.05: 1", tips.get(0));
     }
 
     public void testTheEdgesOfTheBarsAreRoundedToTheirDecimals() {
@@ -134,7 +134,7 @@ public class HistogramSpecTest extends BasePlatformTestCase {
     public void testTheRangesOfCountsStartAtTheMinimumAndDoNotShareAnEdge() {
         final List<Object> tips = tips(ofValues(0, 3, 120, 500));
 
-        assertEquals(List.of("0: 1", "1–50: 1", "101–150: 1", "451–500: 1"), tips);
+        assertEquals(List.of("0–50: 2", "101–150: 1", "451–500: 1"), tips);
         assertFalse(tips.toString(), tips.toString().contains("-"));
     }
 
@@ -153,7 +153,7 @@ public class HistogramSpecTest extends BasePlatformTestCase {
 
         final List<Object> tips = tips(data);
 
-        assertEquals("0%: 2", tips.get(0));
+        assertEquals("0%–5%: 2", tips.get(0));
         assertEquals("95%–100%: 1", tips.get(tips.size() - 1));
     }
 
@@ -238,7 +238,7 @@ public class HistogramSpecTest extends BasePlatformTestCase {
 
         assertEquals(0.2, layers(spec, "segment").get(0).get("x"));
         final List<Object> labels = layers(spec, "text").stream().map(layer -> layer.get("label")).toList();
-        assertTrue(labels.toString(), labels.contains("Warning < 20% (profile)"));
+        assertTrue(labels.toString(), labels.contains("Warning < 20% (custom)"));
         assertTrue(((List<Object>) scale(spec, "x").get("labels")).stream().allMatch(l -> l.toString().endsWith("%")));
     }
 
@@ -269,14 +269,14 @@ public class HistogramSpecTest extends BasePlatformTestCase {
         assertEquals("Métodos", scale(spec, "y").get("name"));
         assertTrue(scale(spec, "x").get("labels").toString(),
                 ((List<Object>) scale(spec, "x").get("labels")).stream().anyMatch(l -> l.toString().contains(",")));
-        assertEquals(List.of("Dentro"), scale(spec, "fill").get("labels"));
+        assertEquals(List.of("Correcto"), scale(spec, "fill").get("labels"));
     }
 
     public void testSpanishLegendNamesTheZones() {
         final Map<String, Object> spec = StauLocale.withOverride(StauLocale.SPANISH, () -> build(complexity(
                 now(4, OK), now(12, WARNING), now(23, ERROR))));
 
-        assertEquals(List.of("Dentro", "Aviso", "Error"), scale(spec, "fill").get("labels"));
+        assertEquals(List.of("Correcto", "Aviso", "Error"), scale(spec, "fill").get("labels"));
     }
 
     public void testBreaksAreDoublesAndTheSpecCanBeDrawn() {
@@ -334,6 +334,22 @@ public class HistogramSpecTest extends BasePlatformTestCase {
         assertEquals(bins.min(), label.get("x"));
         assertEquals("left", label.get("hjust"));
         assertTrue((String) label.get("label"), ((String) label.get("label")).startsWith("← "));
+    }
+
+    // The line of a limit was drawn over the count of the bar it crosses, the one that says where the errors begin: that
+    // count goes after the lines, over the background
+    public void testTheCountOfABarThatALimitCrossesIsDrawnOverItsLine() {
+        final ChartData data = complexity(now(2, OK), now(12, WARNING), now(18, WARNING), now(25, ERROR));
+        final Binning.Result bins = new Binning.Result(List.of(new Binning.Bin(0, 10, 1, 0, 0, 0),
+                new Binning.Bin(10, 30, 0, 2, 1, 0)), false, true);
+
+        final Map<String, Object> spec = english(() -> HistogramSpec.build(data, bins));
+
+        final Map<String, Object> onBackground = layers(spec, "label").get(0);
+        assertEquals("only the bar with a line in it", List.of("3"), column(onBackground, "label"));
+        final List<Object> all = (List<Object>) spec.get("layers");
+        assertTrue(all.indexOf(onBackground) > all.lastIndexOf(layers(spec, "segment").getLast()));
+        assertNull(PlotRenderer.validate(spec));
     }
 
     public void testLimitsInsideTheRangeKeepTheirLines() {

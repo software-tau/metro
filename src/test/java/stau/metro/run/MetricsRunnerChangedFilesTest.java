@@ -126,7 +126,8 @@ public class MetricsRunnerChangedFilesTest extends MetricsRunnerTestCase {
 
         final ChangedFilesException cause = ExceptionUtil.findCause(failure, ChangedFilesException.class);
         assertNotNull(failure.toString(), cause);
-        assertEquals("The files changed cannot be listed: the project does not use Git", cause.getMessage());
+        assertEquals("The changed files cannot be listed, because the project is not in a Git repository or the Git plugin "
+                + "of the IDE is disabled. Enable the plugin, or measure another scope.", cause.getMessage());
     }
 
     // The scope chosen in the dialog limits the files: the ones changed that do not belong to it are left out
@@ -204,8 +205,8 @@ public class MetricsRunnerChangedFilesTest extends MetricsRunnerTestCase {
 
         StauLocale.withOverride(Locale.ENGLISH, () -> {
             assertEquals("Only files changed since main", scope.getDisplayName());
-            assertTrue(scope.getCoverageNotice(),
-                    scope.getCoverageNotice().startsWith("Package, module and project metrics of this run cover only"));
+            assertTrue(scope.getCoverageNotice(), scope.getCoverageNotice().startsWith(
+                    "Package, module, file type and project metrics of this run cover only"));
             return null;
         });
         StauLocale.withOverride(StauLocale.SPANISH, () -> {

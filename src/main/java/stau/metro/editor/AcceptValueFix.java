@@ -1,5 +1,6 @@
 package stau.metro.editor;
 
+import com.intellij.codeInsight.intention.LowPriorityAction;
 import com.intellij.codeInsight.intention.preview.IntentionPreviewInfo;
 import com.intellij.codeInspection.BatchQuickFix;
 import com.intellij.codeInspection.CommonProblemDescriptor;
@@ -27,6 +28,7 @@ import stau.metro.i18n.MetricValueFormat;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.run.ProjectRowKeys;
 import stau.metro.run.SmartReadAction;
+import stau.metro.settings.SharedFiles;
 import stau.metro.thresholds.Assessment;
 
 import java.util.ArrayList;
@@ -43,8 +45,11 @@ import java.util.Objects;
 /// the fix to a copy of the file, and this one writes to the project. Several problems at once (a group of the results
 /// of Inspect Code, all the ones of a file) are accepted with one reason and in one change of the acceptances.
 ///
+/// The IDE offers it after the fix that opens the help of the metric ([ExplainMetricFix]), the one that the tooltip of
+/// the problem has a link to: accepting a value hides it.
+///
 /// It holds no PSI: the element is found again from the one that the problem marks.
-final class AcceptValueFix implements LocalQuickFix, BatchQuickFix {
+final class AcceptValueFix implements LocalQuickFix, BatchQuickFix, LowPriorityAction {
 
     private final Metric metric;
     private final ProfileLimits limits;
@@ -84,7 +89,7 @@ final class AcceptValueFix implements LocalQuickFix, BatchQuickFix {
     public @NotNull IntentionPreviewInfo generatePreview(@NotNull Project project,
                                                          @NotNull ProblemDescriptor previewDescriptor) {
         return new IntentionPreviewInfo.Html(HtmlChunk.text(MetroBundle.message("inspection.threshold.accept.preview",
-                metric.getDisplayName(), shownValue, ProjectBaseline.FILE_NAME)));
+                metric.getDisplayName(), shownValue, SharedFiles.pathOf(project, ProjectBaseline.FILE_NAME))));
     }
 
     @Override
@@ -113,45 +118,54 @@ final class AcceptValueFix implements LocalQuickFix, BatchQuickFix {
     private record Request(@NotNull AcceptValueFix fix, @NotNull ProblemDescriptor problem) {
     }
 
+    /// A value to accept: the one that an element has now, under its key.
+    private record Found(@NotNull Metric metric, @NotNull String element, double value) {
+
+        @NotNull Acceptance accepted(@Nullable String reason) {
+            return new Acceptance(metric, element, value, reason);
+        }
+    }
+
     // Whether the values were accepted: not when the user cancels, nor when there is nothing to accept any more
     private static boolean accept(Project project, List<Request> requests) {
         // The file may have changed since the fix was offered
         if (!ProjectBaseline.isWritable(project)) {
-            Messages.showErrorDialog(project, ProjectBaseline.readOnlyText(),
+            Messages.showErrorDialog(project, ProjectBaseline.readOnlyText(project),
                     MetroBundle.message("baseline.accept.title"));
             return false;
         }
         PsiDocumentManager.getInstance(project).commitAllDocuments();
-        final Ref<List<Acceptance>> found = Ref.create(List.of());
+        final Ref<List<Found>> found = Ref.create(List.of());
         final boolean completed = ProgressManager.getInstance().runProcessWithProgressSynchronously(
                 () -> found.set(SmartReadAction.compute(project, () -> valuesOf(requests))),
                 MetroBundle.message("inspection.threshold.accept.progress"), true, project);
-        final List<Acceptance> values = found.get();
+        final List<Found> values = found.get();
         if (!completed || values.isEmpty()) {
             return false;
         }
         final Acceptances current = ProjectBaseline.acceptancesOf(project);
-        final String shared = AcceptanceReason.sharedBy(current, values.stream().map(Acceptance::key).toList());
+        final String shared = AcceptanceReason.sharedBy(current,
+                values.stream().map(each -> Acceptance.Key.of(each.metric(), each.element())).toList());
+        final Found first = values.getFirst();
         final String reason = values.size() == 1
-                ? AcceptanceReason.ask(project, values.get(0).element(), shared)
+                ? AcceptanceReason.ask(project, first.element(),
+                        List.of(AcceptanceReason.nameOf(first.metric(), first.value())), shared)
                 : AcceptanceReason.askForSeveral(project, values.size(), shared);
         if (reason == null) {
             return false;
         }
-        ProjectBaseline.getInstance(project).accept(values.stream()
-                .map(each -> new Acceptance(each.metricId(), each.element(), each.value(), reason)).toList());
+        ProjectBaseline.getInstance(project).accept(values.stream().map(each -> each.accepted(reason)).toList());
         return true;
     }
 
-    // What to accept, still without a reason: the values that the elements have now, under their keys
-    private static List<Acceptance> valuesOf(List<Request> requests) {
-        final List<Acceptance> values = new ArrayList<>();
+    private static List<Found> valuesOf(List<Request> requests) {
+        final List<Found> values = new ArrayList<>();
         for (final Request request : requests) {
             ProgressManager.checkCanceled();
             final PsiElement marked = request.problem().getPsiElement();
             final PsiFile file = marked == null ? null : marked.getContainingFile();
             if (file != null) {
-                final Acceptance value = request.fix().valueOf(file, marked);
+                final Found value = request.fix().valueOf(file, marked);
                 if (value != null) {
                     values.add(value);
                 }
@@ -160,7 +174,7 @@ final class AcceptValueFix implements LocalQuickFix, BatchQuickFix {
         return values;
     }
 
-    private @Nullable Acceptance valueOf(PsiFile file, PsiElement marked) {
+    private @Nullable Found valueOf(PsiFile file, PsiElement marked) {
         final FileValues values = FileValues.of(file);
         final Map<PsiElement, Double> byElement = Objects.requireNonNull(values.of(List.of(metric)).get(metric));
         for (final Map.Entry<PsiElement, Double> entry : byElement.entrySet()) {
@@ -170,8 +184,8 @@ final class AcceptValueFix implements LocalQuickFix, BatchQuickFix {
                 continue;
             }
             final String plain = values.keyOf(metric.getLevel(), element);
-            return plain == null ? null : new Acceptance(metric,
-                    ProjectRowKeys.of(file, metric.getLevel(), element, plain), entry.getValue(), null);
+            return plain == null ? null : new Found(metric,
+                    ProjectRowKeys.of(file, metric.getLevel(), element, plain), entry.getValue());
         }
         return null;
     }

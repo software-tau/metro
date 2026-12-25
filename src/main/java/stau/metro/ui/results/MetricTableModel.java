@@ -25,7 +25,6 @@ import stau.metro.run.MetricsResult;
 import stau.metro.settings.MetricTableSpecification;
 import stau.metro.thresholds.Assessment;
 import stau.metro.thresholds.Limit;
-import stau.metro.thresholds.Severity;
 import stau.metro.thresholds.ThresholdResolver;
 
 import javax.swing.*;
@@ -43,9 +42,9 @@ import java.util.function.Predicate;
 /// [#getScopeResults()]). With a snapshot, the values of the metrics are (current, snapshot)
 /// pairs and the rows are those of either run. The model sorts its own rows, so a view row is a model row.
 ///
-/// The order of the columns is the saved one, completed with the columns it lacks, by abbreviation. The metric columns
-/// the saved layout hides are not columns of the model; they stay in [#getMetricInstances()], for the column selector
-/// and the thresholds, and in the order and the sort the rows have.
+/// The order of the columns is the saved one, completed with the columns it lacks, those with thresholds
+/// first, by abbreviation. The metric columns the saved layout hides are not columns of the model; they stay in
+/// [#getMetricInstances()], for the column selector and the thresholds, and in the order and the sort the rows have.
 ///
 /// The saved layout is that of the profile, shared by every view of it. The model knows which columns it hides by the
 /// columns it has, not by the saved layout, which another view may have changed; when it changes the layout it tells
@@ -57,8 +56,9 @@ import java.util.function.Predicate;
 ///
 /// The rows sort by the saved sort column, until the table is sorted by another: then it keeps its own across updates,
 /// whatever another view of the profile saves. Without one that is still a column, they are in the default order, worst
-/// first: by the worst severity of their current values (error, warning, then none), the largest excess over a
-/// threshold, the number of metrics beyond one, and the name.
+/// first, as the hot spots of the Summary: by the worst severity of their current values (error, warning, then none),
+/// the largest excess over a threshold among the values of that severity (a share of the threshold before a plain
+/// distance to one of 0), the number of metrics beyond one, and the name.
 ///
 /// In a comparison a metric column may sort by change instead ([#sortByChange]): by how much its value worsened since
 /// the snapshot, or by how much relative to the value of the snapshot, the worst first (see [SortBy]). The sort is
@@ -133,6 +133,8 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
     // its own there without changing this one. The one below is it when its column is shown and it applies
     private Sort wanted;
     private int sortColumn = NO_SORT_COLUMN;
+    // Whether some metric has thresholds, which the default order goes by
+    private boolean someLimits = false;
     private boolean ascending = true;
     private SortBy sortBy = SortBy.VALUE;
     // The elements with a change in the comparison, worked out with the rows; empty without a snapshot
@@ -805,7 +807,8 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
 
     @Override
     public String getColumnName(int column) {
-        return isElementColumn(column) ? LevelNames.shortName(level) : instances.get(column).getMetric().getAbbreviation();
+        return isElementColumn(column) ? StringUtil.capitalize(LevelNames.shortName(level))
+                : instances.get(column).getMetric().getAbbreviation();
     }
 
     @NotNull
@@ -845,6 +848,30 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
     /// @return the rows of the table that the name filter leaves
     int getElementRowCount() {
         return rows.size();
+    }
+
+    /// @return the rows of the table that the name filter and "only changed rows" had to choose from: those of the
+    ///         results, or the ones of them that "only warnings" keeps
+    int getRowCountToFilter() {
+        return allRows.size();
+    }
+
+    /// @return the rows that the table would have without any filter, "only warnings" included
+    int getUnfilteredRowCount() {
+        // Of the levels that a comparison does not compare, what only the snapshot has is no row
+        return totalsNotCompared && level.isAggregate() ? getScopeResults().getMeasuredObjects().length
+                : scopeElementCount();
+    }
+
+    /// @return the text that the rows shown were filtered by, empty for none; the one asked for, [#getNameFilter()],
+    ///         may still be waiting for them
+    @NotNull String getNameFilterOfRows() {
+        return rowsFilter;
+    }
+
+    /// @return whether the rows shown are only the changed ones
+    boolean showsOnlyChangedRows() {
+        return rowsChangedOnly;
     }
 
     /**
@@ -897,6 +924,13 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         return instances.get(column);
     }
 
+    /// @return the metric as the profile of the results has it, whose thresholds are those in force for them; with its
+    ///         reference thresholds when the profile does not have the metric
+    @NotNull MetricInstance thresholdsOf(@NotNull Metric metric) {
+        final MetricInstance instance = profile.getMetricInstance(metric);
+        return instance != null ? instance : new MetricInstance(metric);
+    }
+
     /// @return the metrics of the table, in the order of the columns, also those whose column is hidden
     public MetricInstance[] getMetricInstances() {
         return available.toArray(MetricInstance[]::new);
@@ -935,6 +969,11 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
 
     public int getSortColumn() {
         return sortColumn;
+    }
+
+    /** @return whether the rows are in the default order and some metric has the thresholds that it goes by */
+    boolean isWorstFirst() {
+        return sortColumn == NO_SORT_COLUMN && someLimits;
     }
 
     /** @return whether the first sort by a column is ascending: the names, and the metrics whose higher values are better */
@@ -1137,18 +1176,24 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         updateRowsNow();
     }
 
-    // The columns, in the saved order, and the sort column, from the sort asked for
+    // The columns, in the saved order, and the sort column, from the sort asked for. Without a saved order the metrics
+    // with thresholds go first, as they are what places the rows in the default order; each kind by abbreviation
     private void rebuildColumns() {
         final Map<String, MetricInstance> byId = new LinkedHashMap<>();
+        final List<String> withLimits = new ArrayList<>();
+        final List<String> withoutLimits = new ArrayList<>();
         metricsOf(results, snapshotResults).stream().sorted(new MetricAbbreviationComparator()).forEach(metric -> {
             final MetricInstance instance = profile.getMetricInstance(metric);
             if (instance != null) {
                 byId.put(metric.getId(), instance);
+                (ThresholdResolver.effectiveLimits(instance).isEmpty() ? withoutLimits : withLimits).add(metric.getId());
             }
         });
+        someLimits = !withLimits.isEmpty();
         final List<String> known = new ArrayList<>(byId.size() + 1);
         known.add(ELEMENT_ID);
-        known.addAll(byId.keySet());
+        known.addAll(withLimits);
+        known.addAll(withoutLimits);
         final List<String> everyColumn = ColumnOrder.complete(tableSpecification.getColumnOrder(), known);
         final Set<String> hidden = new HashSet<>(tableSpecification.getHiddenColumns());
         final List<String> shown = new ArrayList<>(everyColumn.size());
@@ -1332,9 +1377,15 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         };
     }
 
-    // How bad a row is by its current values: a row only in the snapshot has none
-    private record Problems(int severity, double maxExcess, int count) {
-        static final Problems NONE = new Problems(0, 0, 0);
+    // How bad a row is by its current values: a row only in the snapshot has none. The crossing is the one with the
+    // largest excess among the values of the worst severity, as that of a hot spot (HotSpot#mostExceeded); null when no
+    // value is beyond a threshold
+    private record Problems(@Nullable Crossing worst, int count) {
+        static final Problems NONE = new Problems(null, 0);
+        // As the hot spots (HotSpot#WORST_FIRST); a row without problems goes last
+        static final Comparator<Problems> WORST_FIRST =
+                Comparator.comparing(Problems::worst, Comparator.nullsLast(Crossing.WORST_FIRST))
+                        .thenComparing(Comparator.comparingInt(Problems::count).reversed());
     }
 
     // Worst first, from the problems of each row computed once per sort
@@ -1345,25 +1396,21 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
             ProgressManager.checkCanceled();
             problems.put(row, problems(results, row, withLimits));
         }
-        return Comparator.<String>comparingInt(row -> problems.get(row).severity()).reversed()
-                .thenComparing(Comparator.<String>comparingDouble(row -> problems.get(row).maxExcess()).reversed())
-                .thenComparing(Comparator.<String>comparingInt(row -> problems.get(row).count()).reversed());
+        return Comparator.comparing(problems::get, Problems.WORST_FIRST);
     }
 
     private static Problems problems(MetricsResult results, String row, List<Pair<Metric, List<Limit>>> withLimits) {
-        int severity = 0;
-        double maxExcess = 0;
-        int count = 0;
+        final List<Crossing> crossings = new ArrayList<>();
         for (Pair<Metric, List<Limit>> metricLimits : withLimits) {
             final Double value = results.getValueForMetric(metricLimits.getFirst(), row);
             final Assessment assessment = ThresholdResolver.assess(metricLimits.getSecond(), value);
             if (assessment.severity().isProblem() && value != null) {
-                final double excess = Crossing.excess(value, Objects.requireNonNull(assessment.crossed()));
-                maxExcess = count == 0 ? excess : Math.max(maxExcess, excess);
-                severity = Math.max(severity, assessment.severity() == Severity.ERROR ? 2 : 1);
-                count++;
+                final Limit limit = Objects.requireNonNull(assessment.crossed());
+                crossings.add(new Crossing(metricLimits.getFirst(), value, limit, assessment.severity(),
+                        Crossing.excess(value, limit)));
             }
         }
-        return count == 0 ? Problems.NONE : new Problems(severity, maxExcess, count);
+        return crossings.stream().min(Crossing.WORST_FIRST)
+                .map(worst -> new Problems(worst, crossings.size())).orElse(Problems.NONE);
     }
 }

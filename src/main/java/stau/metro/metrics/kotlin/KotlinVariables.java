@@ -49,11 +49,10 @@ import java.util.Set;
 ///   the compiler recurse as deep as the expression. The rest (`it`) is resolved ([#localOf]).
 /// - The receiver of an extension, which is the parameter that Java sees for it (`static d(Customer c)`): named by
 ///   `this` (or `this@d`), or used without a qualifier through a member of its type, of one of its supertypes or of
-///   `Any`, or through an extension of one of them (`fun String.shout() = uppercase()`) ([Receiver]). Known error,
-///   since the tree does not tell which implicit receiver a name binds to: such a name inside a lambda with another
-///   receiver of that type or of a subtype (`with(other) { name }`, `with(dog) { age }` inside an extension of
-///   `Animal`), or a member of `Any` resolved against another implicit receiver, counts as a use of the receiver of
-///   the extension.
+///   `Any`, or through an extension of one of them (`fun String.shout() = uppercase()`) ([Receiver]). Inside a lambda,
+///   a class or a local extension such a name may take another implicit receiver (`with(other) { name }`,
+///   `with(dog) { age }` inside an extension of `Animal`), and then does not use that of the extension: only there the
+///   compiler is asked which one it takes ([KotlinTypes#takesTheReceiverOf]).
 /// - An attribute by the rules of `method.atfd` ([KotlinForeignData#addAttribute]), own or foreign: not one of the
 ///   standard library that is not own. A `const val`, a Java constant and a computed property are not variables. In
 ///   an `<init>` row, each attribute that the initialization gives a value (a property with an initializer or a
@@ -116,8 +115,9 @@ final class KotlinVariables {
         }
 
         /// Whether the name, resolving to the target, uses the receiver without a qualifier: it is not the selector
-        /// of a qualified expression nor a callable reference, and the target is a member of the type of the
-        /// receiver, of one of its supertypes (`Any` included), or an extension of one of them.
+        /// of a qualified expression nor a callable reference, the target is a member of the type of the receiver, of
+        /// one of its supertypes (`Any` included), or an extension of one of them, and no other implicit receiver
+        /// around the name is the one it takes.
         boolean isUsedBy(@NotNull KtNameReferenceExpression name, @NotNull PsiElement target) {
             if (type == null || name.getParent() instanceof KtCallableReferenceExpression) {
                 return false;
@@ -128,7 +128,21 @@ final class KotlinVariables {
                     && qualified.getSelectorExpression() == expression) {
                 return false;
             }
-            return uses.computeIfAbsent(target, this::isOfTheType);
+            return uses.computeIfAbsent(target, this::isOfTheType) && (!mayTakeAnother(name)
+                    || !Boolean.FALSE.equals(KotlinTypes.takesTheReceiverOf(name, key)));
+        }
+
+        // Whether something between the name and the extension may give it another implicit receiver: a lambda (the
+        // tree does not tell whether it has one), a class, or a local or anonymous function with a receiver
+        private boolean mayTakeAnother(KtNameReferenceExpression name) {
+            for (PsiElement element = name.getParent(); element != null && element != key.getParent();
+                    element = element.getParent()) {
+                if (element instanceof KtFunctionLiteral || element instanceof KtClassOrObject
+                        || element instanceof KtNamedFunction function && function.getReceiverTypeReference() != null) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         // Whether the target is a member of the type of the receiver or of a supertype, or an extension of one

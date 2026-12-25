@@ -1,9 +1,13 @@
 package stau.metro.editor;
 
 import com.intellij.codeInsight.hints.declarative.impl.DeclarativeInlayHintsPassFactory;
+import com.intellij.codeInspection.ex.InspectionProfileImpl;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.editor.Editor;
+import com.intellij.profile.ProfileChangeAdapter;
+import com.intellij.profile.codeInspection.InspectionProjectProfileManager;
+import com.intellij.profile.codeInspection.ProjectInspectionProfileManager;
 import com.intellij.psi.PsiFile;
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase;
 import com.intellij.util.ui.UIUtil;
@@ -72,6 +76,20 @@ public class HintsRefreshTest extends LightJavaCodeInsightFixtureTestCase {
             MetricsProfileRepository.getInstance().setSelectedProfile(Profiles.prebuilt("complexity"));
             assertTrue(computesHints());
         });
+    }
+
+    // The hints judge with the profile of the options of the inspection
+    public void testTheSettingsOfTheInspectionsComputeTheHintsAgain() {
+        final InspectionProfileImpl inspections =
+                InspectionProjectProfileManager.getInstance(getProject()).getCurrentProfile();
+        highlight();
+        // as applying Settings | Editor | Inspections does
+        ProjectInspectionProfileManager.getInstance(getProject()).fireProfileChanged(inspections);
+        assertTrue(computesHints());
+        highlight();
+        // as choosing another inspection profile does
+        getProject().getMessageBus().syncPublisher(ProfileChangeAdapter.TOPIC).profileActivated(null, inspections);
+        assertTrue(computesHints());
     }
 
     public void testTheMeasurementSettingsOfTheProjectComputeTheHintsAgain() {

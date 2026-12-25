@@ -79,9 +79,9 @@ final class KotlinCoroutines {
     // the simple names of the callees that may be one of the functions above, besides the aliases that the imports
     // of the file give them; no other call is resolved
     private static final Set<String> CANDIDATES = Set.of(LAUNCH, ASYNC, PRODUCE, RUN_BLOCKING);
-    // the members of Job and Deferred that a variable holding a Deferred may be the receiver of without its result
-    // being awaited nor handed on: they cancel, start or wait for the coroutine, or ask its state, but leave its value
-    // and its exception in the Deferred
+    // the members of Job and Deferred that a Deferred (the call of async, or a variable that holds it) may be the
+    // receiver of without its result being awaited nor handed on: they cancel, start or wait for the coroutine, or ask
+    // its state, but leave its value and its exception in the Deferred
     private static final Set<String> NOT_CONSUMING = Set.of("cancel", "join", "start", "cancelAndJoin",
             "invokeOnCompletion", "isActive", "isCompleted", "isCancelled");
 
@@ -280,8 +280,9 @@ final class KotlinCoroutines {
 
     /// Whether the `Deferred` of a call of `async` is left unawaited by the function, as far as the function shows
     /// it: it is kept in a local variable that the function never awaits nor hands on ([#isAwaitedOrHandedOn]), or
-    /// its value is discarded ([#isDiscarded]). A value that goes anywhere else (chained, returned, passed as an
-    /// argument, stored in a property, the value of a lambda that does not return `Unit`) is not followed.
+    /// its value is discarded ([#isDiscarded]). A value that goes anywhere else (chained with a call that takes it,
+    /// returned, passed as an argument, stored in a property, the value of a lambda that does not return `Unit`) is not
+    /// followed.
     private static boolean isUnawaited(KtCallExpression call) {
         KtExpression value = call;
         if (call.getParent() instanceof KtQualifiedExpression qualified && qualified.getSelectorExpression() == call) {
@@ -295,16 +296,20 @@ final class KotlinCoroutines {
         return isDiscarded(value);
     }
 
-    /// Whether nobody takes the value of the expression. It is a statement of a block that is not the last one; the
-    /// last statement of the block body of a function, an accessor, a secondary constructor, an `init` block, a loop
-    /// or a `finally`; the last statement of a lambda whose return type is `Unit`
-    /// ([KotlinTypes#returnsUnit(KtFunctionLiteral)], asked only here); or the body of a loop without braces. The last
-    /// value of a branch of an `if`, a `when`, a `try` or a `catch` is discarded when the value of that `if`, `when`
-    /// or `try` is, by the same rules, so the walk climbs from branch to expression without recursion.
+    /// Whether nobody takes the value of the expression. It is the receiver of a member that leaves its result in it
+    /// ([#leavesTheResult]: `async { }.join()`); a statement of a block that is not the last one; the last statement of
+    /// the block body of a function, an accessor, a secondary constructor, an `init` block, a loop or a `finally`; the
+    /// last statement of a lambda whose return type is `Unit` ([KotlinTypes#returnsUnit(KtFunctionLiteral)], asked only
+    /// here); or the body of a loop without braces. The last value of a branch of an `if`, a `when`, a `try` or a
+    /// `catch` is discarded when the value of that `if`, `when` or `try` is, by the same rules, so the walk climbs from
+    /// branch to expression without recursion.
     private static boolean isDiscarded(KtExpression expression) {
         KtExpression value = expression;
         while (true) {
             value = outermostParenthesis(value);
+            if (leavesTheResult(value)) {
+                return true;
+            }
             final PsiElement parent = value.getParent();
             final PsiElement owner;
             if (parent instanceof KtBlockExpression block) {
@@ -389,20 +394,25 @@ final class KotlinCoroutines {
     }
 
     // Whether the reference to the variable that holds the Deferred awaits it or hands it on: any use but the target
-    // of an assignment or the receiver of a member that does not consume the result ([#NOT_CONSUMING]); as a
+    // of an assignment or the receiver of a member that does not consume the result ([#leavesTheResult]); as a
     // receiver of anything else (`await()`, `let`, `also`, `onAwait`) the Deferred goes where the metric does not
     // follow it
     private static boolean handles(KtNameReferenceExpression reference) {
-        final PsiElement parent = reference.getParent();
-        if (parent instanceof KtQualifiedExpression qualified && qualified.getReceiverExpression() == reference) {
-            final KtExpression selector = qualified.getSelectorExpression();
-            final KtExpression name = selector instanceof KtCallExpression call ? call.getCalleeExpression()
-                    : selector;
-            return !(name instanceof KtNameReferenceExpression member
-                    && NOT_CONSUMING.contains(member.getReferencedName()));
+        return !leavesTheResult(reference)
+                && !(reference.getParent() instanceof KtBinaryExpression assignment
+                && assignment.getOperationToken() == KtTokens.EQ && assignment.getLeft() == reference);
+    }
+
+    // Whether the expression, a Deferred, is the receiver of a member that does not consume its result
+    // ([#NOT_CONSUMING]): `d.cancel()`, `async { }.join()`
+    private static boolean leavesTheResult(KtExpression deferred) {
+        if (!(deferred.getParent() instanceof KtQualifiedExpression qualified)
+                || qualified.getReceiverExpression() != deferred) {
+            return false;
         }
-        return !(parent instanceof KtBinaryExpression assignment && assignment.getOperationToken() == KtTokens.EQ
-                && assignment.getLeft() == reference);
+        final KtExpression selector = qualified.getSelectorExpression();
+        final KtExpression name = selector instanceof KtCallExpression call ? call.getCalleeExpression() : selector;
+        return name instanceof KtNameReferenceExpression member && NOT_CONSUMING.contains(member.getReferencedName());
     }
 
     /// A measure of the method rows that are not abstract: the calls of the risk in the code of each.

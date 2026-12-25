@@ -1,6 +1,5 @@
 package stau.metro.baseline;
 
-import junit.framework.TestCase;
 import stau.metro.core.Metric;
 import stau.metro.metrics.classes.ClassMetrics;
 import stau.metro.metrics.methods.MethodMetrics;
@@ -10,6 +9,7 @@ import stau.metro.profile.Side;
 import stau.metro.profile.ThresholdLevel;
 import stau.metro.run.MetricsRun;
 import stau.metro.run.RowKeys;
+import stau.metro.testutil.PlainTestCase;
 import stau.metro.thresholds.Limit;
 import stau.metro.thresholds.Source;
 
@@ -17,7 +17,7 @@ import java.util.List;
 
 /// The rule of an acceptance: matched by metric and key of the row, covering a value up to the accepted one in the
 /// direction of the threshold, and a baseline taken from a run.
-public class AcceptancesTest extends TestCase {
+public class AcceptancesTest extends PlainTestCase {
 
     // Catalog thresholds (above): v(G) warning 10 / error 20; NBD warning 3 / error 5; LOC has none
     private static final Metric CC = MethodMetrics.CYCLOMATIC_COMPLEXITY;
@@ -121,11 +121,55 @@ public class AcceptancesTest extends TestCase {
         final Acceptances.Baseline baseline = before.withBaselineOf(run, profile);
 
         assertEquals(3, baseline.accepted());
+        assertEquals("A.error() and A.warning(), new, and A.reasoned(), at another value", 3, baseline.changed());
+        assertEquals("A.reasoned()", 1, baseline.worsened());
+        assertEquals("A.fixed()", 1, baseline.removed());
         assertEquals(List.of(
                 new Acceptance(CC, "A.error()", 25, null),
                 new Acceptance(CC, "A.reasoned()", 40, "parser"),
                 new Acceptance(CC, "A.warning()", 12, null),
                 new Acceptance(CC, "Other.m()", 50, "elsewhere")), baseline.acceptances().all());
+    }
+
+    // What a value was accepted at, and what it is now: only a worse one is a hot spot that a baseline hides
+    public void testABaselineCountsWhatGotWorse() {
+        final MetricsRun run = new MetricsRun();
+        run.getResults(CC.getLevel()).postValue(CC, "A.better()", 21);
+        run.getResults(CC.getLevel()).postValue(CC, "A.same()", 25);
+        run.getResults(CC.getLevel()).postValue(CC, "A.worse()", 31);
+        final MetricsProfile profile = new MetricsProfile("p", List.of(new MetricInstance(CC)));
+        final Acceptances before = accepted(new Acceptance(CC, "A.better()", 25, null),
+                new Acceptance(CC, "A.same()", 25, null), new Acceptance(CC, "A.worse()", 25, null));
+
+        final Acceptances.Baseline baseline = before.withBaselineOf(run, profile);
+
+        assertEquals(new Acceptances.Baseline(accepted(new Acceptance(CC, "A.better()", 21, null),
+                new Acceptance(CC, "A.same()", 25, null), new Acceptance(CC, "A.worse()", 31, null)), 3, 2, 1, 0),
+                baseline);
+        assertEquals("and again, nothing is new", new Acceptances.Baseline(baseline.acceptances(), 3, 0, 0, 0),
+                baseline.acceptances().withBaselineOf(run, profile));
+    }
+
+    public void testUndoingAChange() {
+        final Acceptance replaced = new Acceptance(CC, "A.replaced()", 21, "parser");
+        final Acceptance removed = new Acceptance(CC, "A.removed()", 15, null);
+        final Acceptance other = new Acceptance(CC, "Other.m()", 50, null);
+        final Acceptance added = new Acceptance(CC, "A.added()", 12, null);
+        final Acceptance replacing = new Acceptance(CC, "A.replaced()", 25, "parser");
+        final Acceptances before = accepted(replaced, removed, other);
+        final Acceptances after = accepted(replacing, added, other);
+
+        assertEquals(before, after.undoing(before, after));
+        assertSame(Acceptances.NONE, after.undoing(Acceptances.NONE, after));
+
+        // changed again since: the reason of one, another one accepted and one removed
+        final Acceptance reasoned = new Acceptance(CC, "A.added()", 12, "why");
+        final Acceptance since = new Acceptance(CC, "B.m()", 30, null);
+        assertEquals(accepted(replaced, removed, reasoned, since),
+                accepted(replacing, reasoned, since).undoing(before, after));
+        // accepted again since the change removed it
+        final Acceptance again = new Acceptance(CC, "A.removed()", 18, null);
+        assertEquals(accepted(replaced, again, other), after.with(List.of(again)).undoing(before, after));
     }
 
     public void testABaselineOfAHealthyRunIsEmpty() {

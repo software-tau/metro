@@ -18,6 +18,7 @@ import stau.metro.core.RunInput;
 import stau.metro.i18n.StauLocale;
 import stau.metro.metrics.VisitingAccumulator;
 import stau.metro.profile.MetricsProfile;
+import stau.metro.scope.ChangedFilesException;
 import stau.metro.testutil.LoggedErrors;
 import stau.metro.testutil.TestMetric;
 
@@ -99,7 +100,8 @@ public class MetricsRunnerFailureTest extends MetricsRunnerTestCase {
                 new AnalysisScope(getProject())));
 
         assertEquals(Set.of(onFile, overflows), run[0].getPartialMetrics());
-        assertEquals("Some metrics failed on some files, so their values may be partial: FailsOnFile, Overflows",
+        assertEquals("Some metrics failed on some files, so their values may be partial: FailsOnFile, Overflows<br>"
+                        + "The IDE log has the details.",
                 StauLocale.withOverride(Locale.ENGLISH,
                         () -> MetricsRunner.incompleteResultsMessage(List.of(), List.of(overflows, onFile))));
     }
@@ -173,14 +175,17 @@ public class MetricsRunnerFailureTest extends MetricsRunnerTestCase {
         final TestMetric failed = new TestMetric("Failed", "Lines <of> code", "LOC", MetricLevel.CLASS);
         final TestMetric partial = new TestMetric("Partial", "Partial & more", "P", MetricLevel.CLASS);
         final TestMetric other = new TestMetric("Other", "Another", "O", MetricLevel.CLASS);
-        assertEquals("Some metrics failed, so they have no values: Another, Lines &lt;of&gt; code",
+        assertEquals("Some metrics failed, so they have no values: Another, Lines &lt;of&gt; code<br>"
+                        + "The IDE log has the details.",
                 StauLocale.withOverride(Locale.ENGLISH,
                         () -> MetricsRunner.incompleteResultsMessage(List.of(failed, other), List.of())));
         assertEquals("Some metrics failed, so they have no values: Lines &lt;of&gt; code<br>"
-                        + "Some metrics failed on some files, so their values may be partial: Partial &amp; more",
+                        + "Some metrics failed on some files, so their values may be partial: Partial &amp; more<br>"
+                        + "The IDE log has the details.",
                 StauLocale.withOverride(Locale.ENGLISH,
                         () -> MetricsRunner.incompleteResultsMessage(List.of(failed), List.of(partial))));
-        assertEquals("Algunas métricas fallaron, así que no tienen valores: Lines &lt;of&gt; code",
+        assertEquals("Algunas métricas fallaron, así que no tienen valores: Lines &lt;of&gt; code<br>"
+                        + "El log del IDE tiene los detalles.",
                 StauLocale.withOverride(StauLocale.SPANISH,
                         () -> MetricsRunner.incompleteResultsMessage(List.of(failed), List.of())));
         assertNull(MetricsRunner.incompleteResultsMessage(List.of(), List.of()));
@@ -228,12 +233,20 @@ public class MetricsRunnerFailureTest extends MetricsRunnerTestCase {
 
     // R2-5: the balloon reads HTML, so the text of the exception is escaped
     public void testTheFailureMessageEscapesTheTextOfTheException() {
-        assertEquals("The metrics could not be calculated: &lt;b&gt;x &amp; y&lt;/b&gt;",
+        assertEquals("The metrics could not be calculated: &lt;b&gt;x &amp; y&lt;/b&gt;<br>"
+                        + "The IDE log has the details.",
                 StauLocale.withOverride(Locale.ENGLISH,
                         () -> MetricsRunner.runFailedMessage(new IllegalStateException("<b>x & y</b>"))));
-        assertEquals("The metrics could not be calculated: IllegalStateException",
+        assertEquals("The metrics could not be calculated: IllegalStateException<br>The IDE log has the details.",
                 StauLocale.withOverride(Locale.ENGLISH,
                         () -> MetricsRunner.runFailedMessage(new IllegalStateException())));
+    }
+
+    // A failure to list the changed files is not logged: its text already says what to do
+    public void testTheFailureToListTheChangedFilesDoesNotSendToTheLog() {
+        assertEquals("The metrics could not be calculated: No such branch.",
+                StauLocale.withOverride(Locale.ENGLISH,
+                        () -> MetricsRunner.runFailedMessage(new ChangedFilesException("No such branch."))));
     }
 
     public void testRepeatedFailuresOfAMetricLogOneErrorAndOneSummary() {

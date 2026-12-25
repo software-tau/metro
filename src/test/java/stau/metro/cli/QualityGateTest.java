@@ -1,6 +1,5 @@
 package stau.metro.cli;
 
-import junit.framework.TestCase;
 import stau.metro.baseline.Acceptance;
 import stau.metro.baseline.Acceptances;
 import stau.metro.core.Metric;
@@ -11,6 +10,7 @@ import stau.metro.metrics.packages.PackageMetrics;
 import stau.metro.profile.MetricInstance;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.run.MetricsRun;
+import stau.metro.testutil.PlainTestCase;
 import stau.metro.testutil.TestMetric;
 import stau.metro.thresholds.Severity;
 
@@ -18,7 +18,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
-public class QualityGateTest extends TestCase {
+public class QualityGateTest extends PlainTestCase {
 
     // Catalog thresholds (above): v(G) warning 10 / error 20; NBD warning 3 / error 5
     private static final Metric CC = MethodMetrics.CYCLOMATIC_COMPLEXITY;

@@ -262,6 +262,35 @@ public class KotlinCoroutinesTest extends MetricTestCase {
                         fun files() = 0"""));
     }
 
+    public void testAsyncChainedWithACallThatDoesNotConsumeItsResultCounts() {
+        addCoroutines();
+        assertEquals(Map.of("p.KKt.joined(CoroutineScope)", 1.0, "p.KKt.cancelled(CoroutineScope)", 1.0,
+                        "p.KKt.inParentheses(CoroutineScope)", 1.0, "p.KKt.branches(CoroutineScope, Boolean)", 2.0,
+                        "p.KKt.value(CoroutineScope)", 1.0, "p.KKt.nested(CoroutineScope)", 1.0,
+                        "p.KKt.chained(CoroutineScope, MutableList<Deferred<Int>>)", 0.0,
+                        "p.KKt.argument(CoroutineScope)", 0.0, "p.KKt.consume(Deferred<Int>)", 0.0),
+                values(KotlinMetrics.METHOD_ASYNC_WITHOUT_AWAIT, """
+                        suspend fun joined(scope: CoroutineScope) { scope.async { 1 }.join() }
+                        fun cancelled(scope: CoroutineScope) = scope.async { 1 }.cancel()
+                        suspend fun inParentheses(scope: CoroutineScope) { (scope.async { 1 }).join() }
+                        suspend fun branches(scope: CoroutineScope, a: Boolean) {
+                            (if (a) scope.async { 1 } else scope.async { 2 }).join()
+                        }
+                        fun value(scope: CoroutineScope) {
+                            val nothing = scope.async { 1 }?.cancel()
+                            consume(scope.async { 2 })
+                        }
+                        fun nested(scope: CoroutineScope) = scope.launch { async { 1 }.join() }
+                        suspend fun chained(scope: CoroutineScope, jobs: MutableList<Deferred<Int>>): Int {
+                            scope.async { 1 }.also { jobs.add(it) }
+                            scope.async { 2 }.let { jobs.add(it) }
+                            scope.async { 3 }.await()
+                            return scope.async { 4 }.await()
+                        }
+                        fun argument(scope: CoroutineScope) = consume(scope.async { 1 })
+                        fun consume(d: Deferred<Int>) {}"""));
+    }
+
     public void testTheLastValueOfABranchIsDiscardedWhenItsExpressionIs() {
         addCoroutines();
         assertEquals(Map.of("p.KKt.branches(CoroutineScope, Boolean, Int)", 5.0),

@@ -18,6 +18,7 @@ import stau.metro.core.MetricLevel;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.run.MetricsRun;
+import stau.metro.settings.SharedFiles;
 
 import java.util.Collection;
 import java.util.List;
@@ -107,8 +108,8 @@ public final class ProjectBaseline implements PersistentStateComponent<Element> 
     }
 
     /// Why the acceptances of a project that [#isReadOnly] do not change, in the language of the plugin.
-    public static @NotNull @Nls String readOnlyText() {
-        return MetroBundle.message("project.file.unknown-format", FILE_NAME);
+    public static @NotNull @Nls String readOnlyText(@NotNull Project project) {
+        return MetroBundle.message("project.file.unknown-format", SharedFiles.pathOf(project, FILE_NAME));
     }
 
     public @NotNull Acceptances getAcceptances() {
@@ -131,9 +132,19 @@ public final class ProjectBaseline implements PersistentStateComponent<Element> 
         change(acceptances.without(removed));
     }
 
-    /// Replaces every acceptance with the ones given: those the project had before a change that could not be saved.
+    /// Replaces every acceptance with the ones given: those with a baseline taken from a run
+    /// ([Acceptances#withBaselineOf]), or those the project had before a change that could not be saved.
     public void replace(@NotNull Acceptances replacement) {
         change(replacement);
+    }
+
+    /// Undoes a change of the acceptances, as [Acceptances#undoing] says: what changed again since then stays as it is
+    /// now.
+    ///
+    /// @param before the acceptances before the change
+    /// @param after  those that the change left
+    public void undo(@NotNull Acceptances before, @NotNull Acceptances after) {
+        change(acceptances.undoing(before, after));
     }
 
     /// Accepts every value of the run beyond a threshold of the profile, as [Acceptances#withBaselineOf] says.

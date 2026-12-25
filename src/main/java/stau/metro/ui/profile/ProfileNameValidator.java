@@ -11,12 +11,12 @@ import stau.metro.profile.ProfileNames;
  * Accepts a new profile name only when it can be used as a file name and no profile of the same origin has it yet: an
  * IDE profile, or a project profile of the given project.
  */
-class ProfileNameValidator implements InputValidatorEx {
+public class ProfileNameValidator implements InputValidatorEx {
 
     private final MetricsProfileRepository repository;
     private final @Nullable Project inProject;
 
-    ProfileNameValidator(MetricsProfileRepository repository) {
+    public ProfileNameValidator(MetricsProfileRepository repository) {
         this(repository, null);
     }
 

@@ -6,6 +6,7 @@ import org.jetbrains.annotations.Nullable;
 import stau.metro.core.MetricLevel;
 import stau.metro.frequency.ChangeFrequency;
 import stau.metro.hotspots.Change;
+import stau.metro.hotspots.Crossing;
 import stau.metro.hotspots.HotSpot;
 import stau.metro.hotspots.HotSpotGroup;
 import stau.metro.hotspots.HotSpotTexts;
@@ -35,9 +36,11 @@ import java.util.Set;
  * also say how many its methods have, as they may be folded.
  * <p>
  * The model sorts its own rows, so a view row is a model row. The groups sort among them and the methods by the same
- * column inside their group, so that a method never leaves its class. By Excess and by Priority a group sorts by the
- * largest value among its own and those of its methods, so that a class barely beyond a threshold does not bury the
- * worst method, which may be folded; {@link #placingMethodAt} says which one gives it its place. Smells sorts by how
+ * column inside their group, so that a method never leaves its class. A class barely beyond a threshold must not bury
+ * its worst method, which may be folded: the row of a group has the place, the severity, the excess and the priority of
+ * the worst hot spot among its own and those of its methods ({@link #shownAt}), and {@link #placingMethodAt} says when
+ * it is a method. By Excess and by Priority the worst is the one with the largest value; a plain excess, over a
+ * threshold of 0, goes below every percentage ({@link Crossing#LARGEST_EXCESS_FIRST}). Smells sorts by how
  * many the row has, those of the methods of a group included. By the other columns a group sorts by the value of its
  * row, and a context row by that of its worst method (its first one) and by the worst change of its methods. A row
  * without commits counted sorts below one with none. Ties, and the rows without sort keys, keep the order given: the
@@ -59,6 +62,9 @@ final class HotSpotTableModel extends AbstractTableModel {
     // Only with some design smell
     static final int SMELLS_COLUMN = 9;
     private static final int COLUMN_COUNT = 10;
+    // The names of the columns in the saved sort, by their numbers. They are saved: they do not change
+    private static final List<String> COLUMN_IDS = List.of("severity", "element", "category", "excess", "count",
+            "explanation", "change", "commits", "priority", "smells");
 
     // A row: a group (method < 0) or one of its methods
     private record Row(int group, int method) {
@@ -79,6 +85,8 @@ final class HotSpotTableModel extends AbstractTableModel {
     // The groups and, for each group, its methods, in the sorted order
     private List<Integer> groupOrder;
     private List<List<Integer>> methodOrder;
+    // The hot spot whose severity, excess and priority the row of each group has: its own or a method that is worse
+    private List<HotSpot> placing;
     private List<Row> rows;
 
     /** Without the commits, of groups that are all those of the report */
@@ -140,6 +148,16 @@ final class HotSpotTableModel extends AbstractTableModel {
         };
     }
 
+    /** @return the name of the column in the saved sort, the same whatever its number and its header are */
+    static @NotNull String columnId(int column) {
+        return COLUMN_IDS.get(column);
+    }
+
+    /** @return the number of the column of that name in the saved sort; -1 when there is none */
+    static int columnOf(@NotNull String id) {
+        return COLUMN_IDS.indexOf(id);
+    }
+
     @NotNull ChangeFrequency frequency() {
         return frequency;
     }
@@ -167,8 +185,21 @@ final class HotSpotTableModel extends AbstractTableModel {
 
     /** @return the methods of a group row; 0 for any other row */
     int methodCount(int row) {
+        return methodsAt(row).size();
+    }
+
+    /** @return the methods of a group row, folded or not, worst first; empty for any other row */
+    @NotNull List<HotSpot> methodsAt(int row) {
         final Row at = rows.get(row);
-        return at.isChild() ? 0 : groups.get(at.group()).methods().size();
+        return at.isChild() ? List.of() : groups.get(at.group()).methods();
+    }
+
+    /** @return the lines of the tooltip of the Explanation of the row: a line for each metric, by its full name */
+    @NotNull List<String> explanationLinesAt(int row) {
+        final Row at = rows.get(row);
+        final HotSpotGroup group = groups.get(at.group());
+        return at.isChild() ? HotSpotTexts.explanationLines(group.methods().get(at.method()))
+                : HotSpotTexts.explanationLines(group);
     }
 
     /** @return the lines that explain the Smells of the row; empty when it has none */
@@ -180,15 +211,18 @@ final class HotSpotTableModel extends AbstractTableModel {
     }
 
     /**
-     * The method that gives a class its place when the rows are sorted by Excess or by Priority, because its value is
-     * larger than the one of the class, or the class has none: the number of the row does not explain the place then.
-     *
-     * @param column {@link #EXCESS_COLUMN} or {@link #PRIORITY_COLUMN}
-     * @return null when the row sorts by its own value
+     * @return the hot spot whose severity, excess and priority the row shows: its own or, for a class with a method
+     * that is worse, or that is here only for its methods, that method. The worst is the one with the largest value
+     * when the rows are sorted by Excess or by Priority, and the first of {@link HotSpot#WORST_FIRST} otherwise
      */
-    @Nullable HotSpot placingMethodAt(int row, int column) {
-        final HotSpot placing = placing(rows.get(row), column);
-        return placing == hotSpotAt(row) ? null : placing;
+    @NotNull HotSpot shownAt(int row) {
+        return shown(rows.get(row));
+    }
+
+    /** @return the method of {@link #shownAt}, whose values are not those of the row; null when it shows its own */
+    @Nullable HotSpot placingMethodAt(int row) {
+        final HotSpot shown = shownAt(row);
+        return shown == hotSpotAt(row) ? null : shown;
     }
 
     boolean isChild(int row) {
@@ -338,6 +372,7 @@ final class HotSpotTableModel extends AbstractTableModel {
     }
 
     private void order() {
+        placing = groups.stream().map(this::placing).toList();
         final Comparator<Row> comparator = comparator();
         final List<Row> groupRows = new ArrayList<>(groups.size());
         final List<List<Integer>> methods = new ArrayList<>(groups.size());
@@ -384,8 +419,11 @@ final class HotSpotTableModel extends AbstractTableModel {
 
     private Comparator<Row> byColumn(int column) {
         return switch (column) {
-            case SEVERITY_COLUMN -> Comparator.comparing(row -> ranked(row).severity());
-            case EXCESS_COLUMN, PRIORITY_COLUMN -> byLargest(column);
+            case SEVERITY_COLUMN -> Comparator.comparing(row -> shown(row).severity());
+            case EXCESS_COLUMN -> Comparator.comparing(row -> shown(row).mostExceeded(),
+                    Crossing.LARGEST_EXCESS_FIRST.reversed());
+            case PRIORITY_COLUMN -> Comparator.comparing(row -> frequency.priorityOf(shown(row)),
+                    Comparator.nullsFirst(Double::compare));
             case COUNT_COLUMN -> Comparator.comparingInt(row -> ranked(row).count());
             case CHANGE_COLUMN -> Comparator.comparing(this::change);
             case COMMITS_COLUMN -> Comparator.comparing(row -> frequency.commitsOf(ranked(row)),
@@ -395,36 +433,27 @@ final class HotSpotTableModel extends AbstractTableModel {
         };
     }
 
-    // The largest value of each group is worked out once, not in every comparison
-    private Comparator<Row> byLargest(int column) {
-        final List<Double> ofGroups = new ArrayList<>(groups.size());
-        for (int group = 0; group < groups.size(); group++) {
-            final HotSpot placing = placing(new Row(group, -1), column);
-            ofGroups.add(placing == null ? null : number(placing, column));
-        }
-        return Comparator.comparing(row -> row.isChild() ? number(ranked(row), column) : ofGroups.get(row.group()),
-                Comparator.nullsFirst(Double::compare));
+    private HotSpot shown(Row row) {
+        return row.isChild() ? groups.get(row.group()).methods().get(row.method()) : placing.get(row.group());
     }
 
-    // The hot spot whose Excess or Priority gives the row its place: a method, by its own; a group, by the largest
-    // among its own and those of its methods, its own when it is as large. Null when none has a value
-    private @Nullable HotSpot placing(Row row, int column) {
-        final HotSpot own = hotSpot(row);
-        HotSpot placing = own == null || number(own, column) == null ? null : own;
-        if (row.isChild()) {
-            return placing;
-        }
-        for (HotSpot method : groups.get(row.group()).methods()) {
-            final Double number = number(method, column);
-            if (number != null && (placing == null || number > number(placing, column))) {
+    // The worst hot spot of a group, by the column the rows are sorted by first: its own when a method is only as bad
+    private HotSpot placing(HotSpotGroup group) {
+        final int column = sortKeys.stream().filter(key -> key.getSortOrder() != SortOrder.UNSORTED)
+                .mapToInt(RowSorter.SortKey::getColumn).findFirst().orElse(-1);
+        final Comparator<HotSpot> worst = switch (column) {
+            case EXCESS_COLUMN -> Comparator.comparing(HotSpot::mostExceeded, Crossing.LARGEST_EXCESS_FIRST);
+            case PRIORITY_COLUMN -> Comparator.comparing(frequency::priorityOf,
+                    Comparator.nullsLast(Comparator.<Double>reverseOrder()));
+            default -> HotSpot.WORST_FIRST;
+        };
+        HotSpot placing = group.hotSpot();
+        for (HotSpot method : group.methods()) {
+            if (placing == null || worst.compare(method, placing) < 0) {
                 placing = method;
             }
         }
         return placing;
-    }
-
-    private @Nullable Double number(HotSpot hotSpot, int column) {
-        return column == PRIORITY_COLUMN ? frequency.priorityOf(hotSpot) : Double.valueOf(hotSpot.maxExcess());
     }
 
     // The hot spot a row sorts by in the other columns: its own, or the worst method of a context row
@@ -511,7 +540,7 @@ final class HotSpotTableModel extends AbstractTableModel {
             case ELEMENT_COLUMN -> hotSpot.level() == MetricLevel.PROJECT
                     ? MetroBundle.message("ui.element.project") : hotSpot.element();
             case LEVEL_COLUMN -> HotSpotTexts.level(hotSpot.level());
-            // a number, so that the rows sort by it; the renderer writes it as HotSpotTexts#excess
+            // the renderer writes it as HotSpotTexts#excess
             case EXCESS_COLUMN -> hotSpot.maxExcess();
             case COUNT_COLUMN -> hotSpot.count();
             // null, an empty cell, without a count

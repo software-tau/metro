@@ -1,6 +1,5 @@
 package stau.metro.thresholds;
 
-import junit.framework.TestCase;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
 import stau.metro.metrics.classes.ClassMetrics;
@@ -10,11 +9,12 @@ import stau.metro.profile.MetricInstance;
 import stau.metro.profile.Side;
 import stau.metro.profile.ThresholdLevel;
 import stau.metro.profile.ThresholdSetting;
+import stau.metro.testutil.PlainTestCase;
 import stau.metro.testutil.TestMetric;
 
 import java.util.List;
 
-public class ThresholdResolverTest extends TestCase {
+public class ThresholdResolverTest extends PlainTestCase {
 
     private static final Metric OUTSIDE_CATALOG = TestMetric.outsideCatalog(MetricLevel.CLASS);
 

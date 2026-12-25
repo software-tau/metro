@@ -6,49 +6,36 @@
     <vendor url="https://metro.stau.me/" email="tau-solutions@hotmail.com">stau</vendor>
 
     <description><![CDATA[
-        <p>Stau Metro computes code complexity metrics and statistics for Java and Kotlin projects.
-        Choose <b>Calculate Metrics...</b> from the Code menu (next to Inspect Code and Code Cleanup), from the context menu of
-        the Project view or from the Stau Metro tool window to measure the whole project or a chosen scope.</p>
+        <p>Stau Metro calculates code metrics for Java and Kotlin projects. It shows which classes and methods need
+        work, and helps your team keep new code from adding more of them.</p>
         <ul>
-            <li>Hundreds of metrics for methods, classes, interfaces, packages, modules and the project
-                (size, complexity, coupling, cohesion, inheritance, documentation and more).
-                Kotlin is measured by every metric that applies to it, for methods, classes, interfaces, packages,
-                modules and the project: the sources for the JVM by default, and, if chosen in the settings, the
-                <code>.kts</code> scripts and the other platforms of a multiplatform project. The <b>Kotlin idioms</b>
-                profile counts <code>!!</code>, <code>?.</code>, <code>?:</code>, scope functions, lambdas,
-                <code>suspend</code> functions, extensions, risky uses of coroutines (<code>GlobalScope</code>,
-                <code>runBlocking</code>, <code>async</code> without <code>await</code>), nested implicit
-                <code>it</code>, public mutable state and the <code>when</code> expressions over each sealed or enum
-                type.</li>
-            <li>Measure only the files changed since a branch or a commit, plus the uncommitted changes (projects that
-                use Git), and Repeat Last Calculation to measure again without the dialog.</li>
-            <li>A Summary tab with the hot spots: the elements that go beyond a threshold, worst first.</li>
-            <li>How many commits changed the file of each hot spot, in a project that uses Git, to fix first what is
-                complex and changes often.</li>
-            <li>Accepted hot spots and a baseline, shared with the project in <code>.idea/stau-metro-baseline.xml</code>:
-                the Summary shows only what is new or got worse.</li>
-            <li>Metrics in the editor, without a run: hints above each method and class with its complexity, and
-                the inspection <i>Stau Metro: threshold exceeded</i>, which reports the values beyond the
-                thresholds of a profile.</li>
-            <li>Reference thresholds from a metrics catalog, which you can inherit, customize or switch off
-                per metric in your own profiles. Several prebuilt profiles are included. A profile can be kept in the
-                project, in <code>.idea/stau-metro-profiles.xml</code>, to share it with the team through version
-                control, and any profile can be exported to a file and imported.</li>
-            <li>Charts: distribution, cumulative distribution, concentration, changes since a snapshot, and a map
-                of the code sized by its lines and coloured by the metric.</li>
-            <li>A history of the runs of each project, kept by the IDE outside the project: compare with the previous
-                run of the same scope and profile in one click, and chart the evolution of a metric over the runs.</li>
-            <li>Export of the results to CSV, XML, JSON (for scripts) and HTML, all of them or only the rows shown or
-                only the Summary, and of the hot spots as SARIF 2.1.0, for GitHub code scanning, as external
-                issues of SonarQube and as a report of GitLab Code Quality.</li>
-            <li>A headless command for continuous integration, <code>idea.sh stau-metro &lt;project&gt;</code>, that
-                writes the results to files and fails the build when values go beyond the thresholds or get worse
-                than a baseline snapshot.</li>
-            <li>Help texts for every metric, available in English and Spanish.</li>
+            <li><b>Measure your code</b>: the whole project, a part of it or only the files changed since a branch.
+                There are nearly 400 metrics of size, complexity, coupling, cohesion, inheritance, documentation and
+                more.</li>
+            <li><b>See what to fix first.</b> The Summary lists the hot spots, the elements with a value beyond a
+                threshold, worst first. In a project that uses Git, it also shows which ones change most often.</li>
+            <li><b>Understand each number.</b> Every metric has help in English and Spanish: what it counts, whether a
+                value is bad and what to do about it.</li>
+            <li><b>Choose the metrics and their thresholds</b> in a profile, and share it with your team through version
+                control. There are built-in profiles for complexity, dependencies, design smells, exception handling,
+                Kotlin idioms and more.</li>
+            <li><b>Accept what you will not fix now</b>, one value at a time or all at once in a project baseline. Then
+                you see only what is new or got worse.</li>
+            <li><b>See the metrics while you write.</b> Hints show the complexity of the methods and classes that come
+                near a threshold, and an inspection reports the values beyond one.</li>
+            <li><b>Follow the changes.</b> Compare with the previous run or with a snapshot you saved, chart how a metric
+                evolves, or see the code as a map colored by a metric.</li>
+            <li><b>Take the results with you</b> as CSV, XML, JSON or HTML. The hot spots also go to GitHub code scanning
+                (SARIF), SonarQube and GitLab Code Quality.</li>
+            <li><b>Stop new problems in continuous integration.</b> The command <code>idea.sh stau-metro</code> runs
+                without a user interface and fails the build when a value is beyond an error threshold. The values
+                accepted in the project baseline do not fail, so the build fails only with what is new or got worse. The
+                command can also compare with a snapshot (<code>--compare-with</code>).</li>
         </ul>
+        <p>To start, choose <b>Code | Calculate Metrics...</b> The <a href="https://metro.stau.me/en/">user help</a>
+        explains everything the plugin does.</p>
         <p>Works in IntelliJ IDEA, Android Studio and the other IDEs with Java support. The charts need the charts
-        module of IntelliJ IDEA: in other IDEs, or with the Charts plugin disabled, everything else works and the
-        Charts... item is not shown.</p>
+        module of IntelliJ IDEA: in other IDEs, or with the Charts plugin disabled, everything else works.</p>
     ]]></description>
 
     <resource-bundle>messages.MetroBundle</resource-bundle>
@@ -94,6 +81,8 @@
         <!-- The headless command for continuous integration: idea.sh stau-metro <project> [options] (README, "Use in
              CI"); the id is the name of the command -->
         <appStarter id="stau-metro" implementation="stau.metro.cli.MetricsCommand"/>
+        <!-- The pages of the user help that the help buttons of the dialogs and of the settings pages open -->
+        <webHelpProvider implementation="stau.metro.ui.UserHelp"/>
         <toolWindow id="StauMetro"
                     factoryClass="stau.metro.ui.results.MetricsToolWindowFactory"
                     icon="/icons/metrics.svg"
@@ -136,10 +125,16 @@
             <option optionId="class.ncloc" enabledByDefault="false" bundle="messages.MetroBundle"
                     nameKey="editor.hints.option.class.ncloc"
                     descriptionKey="editor.hints.option.class.ncloc.description"/>
+            <option optionId="skip-far-from-thresholds" enabledByDefault="true" bundle="messages.MetroBundle"
+                    nameKey="editor.hints.option.skip-far-from-thresholds"
+                    descriptionKey="editor.hints.option.skip-far-from-thresholds.description"/>
             <option optionId="only-beyond-thresholds" enabledByDefault="false" bundle="messages.MetroBundle"
                     nameKey="editor.hints.option.only-beyond-thresholds"
                     descriptionKey="editor.hints.option.only-beyond-thresholds.description"/>
         </codeInsight.declarativeInlayProvider>
+        <!-- Ctrl+click on a value of a hint, in Java and in Kotlin -->
+        <codeInsight.inlayActionHandler handlerId="stau.metro.explain"
+                                        implementationClass="stau.metro.editor.ExplainMetricHandler"/>
         <!-- The hot spots of the last run in the Project view, with the option of the settings on -->
         <projectViewNodeDecorator implementation="stau.metro.projectview.HotSpotDecorator"/>
     </extensions>
@@ -152,6 +147,7 @@
     <projectListeners>
         <listener class="stau.metro.projectview.HotSpotMarksRunListener" topic="stau.metro.run.MetricsRunListener"/>
         <listener class="stau.metro.editor.RunSettingsRefresh" topic="stau.metro.settings.RunSettingsListener"/>
+        <listener class="stau.metro.editor.InspectionProfileRefresh" topic="com.intellij.profile.ProfileChangeAdapter"/>
         <listener class="stau.metro.editor.BaselineRefresh" topic="stau.metro.baseline.BaselineListener"/>
     </projectListeners>
 
@@ -186,6 +182,9 @@
                     class="stau.metro.action.RepeatLastCalculationAction">
                 <keyboard-shortcut keymap="$default" first-keystroke="control alt shift 9" second-keystroke="L"/>
             </action>
+            <action
+                    id="StauMetro.MetricsProfiles"
+                    class="stau.metro.action.MetricsProfilesAction"/>
             <add-to-group group-id="InspectCodeGroup" anchor="last"/>
         </group>
         <!-- Of the results tool window; each runs the toolbar action of the view in the selected tab -->
@@ -208,6 +207,10 @@
         <action id="StauMetro.ExportResults"
                 class="stau.metro.ui.results.ExportResultsAction">
             <keyboard-shortcut keymap="$default" first-keystroke="control alt shift 9" second-keystroke="E"/>
+        </action>
+        <action id="StauMetro.ShowCharts"
+                class="stau.metro.ui.results.ShowChartsResultsAction">
+            <keyboard-shortcut keymap="$default" first-keystroke="control alt shift 9" second-keystroke="G"/>
         </action>
         <!-- Go through the hot spots of the Summary of the selected tab and open them -->
         <action id="StauMetro.NextHotSpot"

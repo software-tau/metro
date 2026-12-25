@@ -62,9 +62,9 @@ public class ModernTestMetricsTest extends MetricTestCase {
                 public static Object times(int n) { return null; }
             }
             """,
-            "package org.mockito; public interface InOrder { <T> T verify(T mock); }",
+            "package org.mockito; public interface InOrder { <T> T verify(T mock); void verifyNoMoreInteractions(); }",
             "package org.mockito; public class BDDMockito extends Mockito { public static <T> T then(T mock) { return mock; } }",
-            "package my; public class Own { public static void verify(Object o) {} public static Object then(Object o) { return o; } public static Object dynamicTest(String n, Runnable r) { return null; } }",
+            "package my; public class Own { public static void verify(Object o) {} public static Object then(Object o) { return o; } public static void verifyNoMoreInteractions() {} public static Object dynamicTest(String n, Runnable r) { return null; } }",
             "package my; public class Service { public void run() {} }",
     };
 
@@ -153,12 +153,13 @@ public class ModernTestMetricsTest extends MetricTestCase {
                         Mockito.verifyNoMoreInteractions(mock);
                         Mockito.verifyNoInteractions(mock);
                         order.verify(mock).run();
+                        order.verifyNoMoreInteractions();
                         BDDMockito.then(mock).run();
                         BDDMockito.verify(mock).run();
                     }
                 }
                 """);
-        assertEquals(7.0, values.get("t.MockTest"));
+        assertEquals(8.0, values.get("t.MockTest"));
     }
 
     public void testAssertionsByQualifiedNameAreCountedOnlyInsideTestMethods() {
@@ -180,11 +181,13 @@ public class ModernTestMetricsTest extends MetricTestCase {
                 """
                 package t;
                 import static my.Own.verify;
+                import static my.Own.verifyNoMoreInteractions;
                 import static my.Own.then;
                 class OwnTest {
                     @org.junit.jupiter.api.Test
                     void works(Object x) {
                         verify(x);
+                        verifyNoMoreInteractions();
                         then(x);
                         undefined(x);
                         verify(x, 1, 2);

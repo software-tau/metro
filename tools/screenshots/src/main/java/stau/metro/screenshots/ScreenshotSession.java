@@ -1,33 +1,41 @@
 package stau.metro.screenshots;
 
 import com.intellij.analysis.AnalysisScope;
+import com.intellij.codeInsight.codeVision.settings.CodeVisionSettings;
+import com.intellij.codeInsight.daemon.DaemonCodeAnalyzer;
+import com.intellij.codeInsight.daemon.impl.HighlightInfo;
+import com.intellij.codeInsight.hints.VcsCodeVisionProvider;
+import com.intellij.codeInsight.hints.settings.InlaySettingsConfigurableKt;
+import com.intellij.codeInspection.ex.EditInspectionToolsSettingsAction;
+import com.intellij.diagnostic.MessagePool;
+import com.intellij.ide.ApplicationActivationStateManager;
 import com.intellij.ide.ui.LafManager;
 import com.intellij.ide.ui.laf.UIThemeLookAndFeelInfo;
+import com.intellij.lang.java.JavaLanguage;
 import com.intellij.openapi.actionSystem.ActionGroup;
 import com.intellij.openapi.actionSystem.ActionManager;
 import com.intellij.openapi.actionSystem.ActionPlaces;
 import com.intellij.openapi.actionSystem.ActionToolbar;
 import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.actionSystem.DefaultActionGroup;
+import com.intellij.openapi.actionSystem.impl.ActionButton;
+import com.intellij.openapi.application.AccessToken;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ModalityState;
 import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.diagnostic.Logger;
-import com.intellij.codeInsight.codeVision.settings.CodeVisionSettings;
-import com.intellij.codeInsight.daemon.impl.HighlightInfo;
-import com.intellij.codeInsight.hints.VcsCodeVisionProvider;
-import com.intellij.diagnostic.MessagePool;
-import com.intellij.openapi.application.AccessToken;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.Editor;
+import com.intellij.openapi.editor.Inlay;
 import com.intellij.openapi.editor.LogicalPosition;
 import com.intellij.openapi.editor.ScrollType;
 import com.intellij.openapi.editor.impl.DocumentMarkupModel;
 import com.intellij.openapi.editor.markup.RangeHighlighter;
+import com.intellij.openapi.fileEditor.FileDocumentManager;
+import com.intellij.openapi.fileEditor.FileEditor;
 import com.intellij.openapi.fileEditor.FileEditorManager;
 import com.intellij.openapi.fileEditor.OpenFileDescriptor;
-import com.intellij.openapi.fileEditor.FileDocumentManager;
 import com.intellij.openapi.options.ShowSettingsUtil;
 import com.intellij.openapi.project.DumbService;
 import com.intellij.openapi.project.Project;
@@ -36,32 +44,47 @@ import com.intellij.openapi.projectRoots.JavaSdk;
 import com.intellij.openapi.projectRoots.ProjectJdkTable;
 import com.intellij.openapi.projectRoots.Sdk;
 import com.intellij.openapi.roots.ProjectRootManager;
+import com.intellij.openapi.ui.ComboBox;
 import com.intellij.openapi.ui.DialogWrapper;
-import com.intellij.openapi.util.Key;
 import com.intellij.openapi.ui.DialogWrapperDialog;
+import com.intellij.openapi.util.Key;
 import com.intellij.openapi.vfs.VfsUtil;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.wm.ToolWindow;
 import com.intellij.openapi.wm.ToolWindowManager;
 import com.intellij.openapi.wm.WindowManager;
 import com.intellij.openapi.wm.ex.ToolWindowEx;
+import com.intellij.profile.codeInspection.InspectionProjectProfileManager;
 import com.intellij.psi.JavaPsiFacade;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiMethod;
 import com.intellij.psi.search.GlobalSearchScope;
+import com.intellij.ui.CheckboxTree;
 import com.intellij.ui.SearchTextField;
+import com.intellij.ui.components.ActionLink;
 import com.intellij.ui.components.JBCheckBox;
 import com.intellij.ui.content.Content;
 import com.intellij.util.SlowOperations;
+import com.intellij.util.messages.MessageBusConnection;
+import com.intellij.util.ui.JBUI;
 import com.intellij.util.ui.UIUtil;
+import com.intellij.util.xmlb.XmlSerializer;
+import org.jdom.Element;
+import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.PropertyKey;
+import stau.metro.action.LastCalculation;
 import stau.metro.baseline.Acceptance;
 import stau.metro.baseline.ProjectBaseline;
+import stau.metro.core.MetricLevel;
 import stau.metro.core.PrebuiltMetricProfile;
+import stau.metro.editor.ThresholdInspection;
 import stau.metro.frequency.ChangeFrequencyCounter;
+import stau.metro.i18n.LevelNames;
 import stau.metro.i18n.MetroBundle;
+import stau.metro.i18n.PluginLanguage;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.profile.MetricsProfileRepository;
 import stau.metro.run.MetricsRun;
@@ -69,21 +92,35 @@ import stau.metro.run.MetricsRunner;
 import stau.metro.run.RunHistory;
 import stau.metro.settings.ProjectRunSettings;
 import stau.metro.settings.ProjectRunSettingsConfigurable;
+import stau.metro.settings.StauMetroConfig;
 import stau.metro.settings.StauMetroConfigurable;
 import stau.metro.ui.profile.MetricsConfigurationDialog;
 import stau.metro.ui.results.MetricsView;
 
 import javax.swing.JComponent;
+import javax.swing.JEditorPane;
 import javax.swing.JFrame;
 import javax.swing.JTabbedPane;
 import javax.swing.JTable;
+import javax.swing.JTextField;
 import javax.swing.JTree;
+import javax.swing.MenuSelectionManager;
 import javax.swing.RootPaneContainer;
+import javax.swing.SwingUtilities;
 import javax.swing.Timer;
+import javax.swing.text.AttributeSet;
+import javax.swing.text.BadLocationException;
+import javax.swing.text.ElementIterator;
+import javax.swing.text.html.HTML;
 import java.awt.Dialog;
 import java.awt.Frame;
 import java.awt.KeyboardFocusManager;
+import java.awt.Point;
+import java.awt.Rectangle;
 import java.awt.Window;
+import java.awt.event.MouseListener;
+import java.awt.event.WindowEvent;
+import java.awt.geom.Rectangle2D;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.lang.reflect.Method;
@@ -91,11 +128,13 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -110,8 +149,6 @@ final class ScreenshotSession {
     private static final Logger LOG = Logger.getInstance(ScreenshotSession.class);
     private static final String TOOL_WINDOW_ID = MetricsView.TOOL_WINDOW_ID;
     private static final String JDK_NAME = "stau-metro-screenshots";
-    private static final String USER_PROFILE = "Team rules";
-    private static final String SETTINGS_TITLE = "Settings";
     private static final String PLACE = "StauMetroScreenshots";
     private static final int POLL_MS = 200;
     /// How long to wait for a run or the indexing, and for a window
@@ -121,15 +158,21 @@ final class ScreenshotSession {
     private static final int SETTLE_MS = 1500;
 
     // Sizes of the published images, in points (the PNG is twice as large). A tool window image is its decorator, which
-    // holds the island and the gap around it; a dialog image is the whole window. The height is the one at which the
-    // toolbar of the results shows every action, those of a comparison included: in a lower tool window the IDE hides
-    // the last ones behind the chevron of the toolbar.
+    // holds the island and the gap around it; a dialog image is the whole window. In a tool window that is not high
+    // enough for the toolbar of the results, the IDE hides the last actions behind its chevron.
     private static final int TOOL_WINDOW_WIDTH = 984;
     private static final int TOOL_WINDOW_HEIGHT = 500;
+    // Room for the actions of a comparison, which only its toolbar has
+    private static final int COMPARISON_TOOL_WINDOW_HEIGHT = 520;
+    // Without results there are only a few lines in the middle
+    private static final int EMPTY_TOOL_WINDOW_HEIGHT = 300;
+    // Room for the menu of a hot spot below its row
+    private static final int MENU_TOOL_WINDOW_HEIGHT = 560;
 
     private final Project project;
     private final Path out;
     private final Set<String> only;
+    private final PluginLanguage language;
     private final List<Step> steps = new ArrayList<>();
     private final List<String> report = new ArrayList<>();
     private int next;
@@ -138,10 +181,13 @@ final class ScreenshotSession {
     private record Step(@NotNull String name, boolean shot, @NotNull Consumer<Runnable> body) {
     }
 
-    ScreenshotSession(@NotNull Project project, @NotNull Path out, @NotNull Set<String> only) {
+    /// @param language that of the plugin in the shots; the IDE around it stays in English
+    ScreenshotSession(@NotNull Project project, @NotNull Path out, @NotNull Set<String> only,
+                      @NotNull PluginLanguage language) {
         this.project = project;
         this.out = out;
         this.only = only;
+        this.language = language;
     }
 
     void start() {
@@ -149,23 +195,40 @@ final class ScreenshotSession {
         steps.add(new Step("calculate-dialog", true, this::calculateDialog));
         steps.add(new Step("quick-health-check", false, done -> calculate(quickHealthCheck(), false, done)));
         steps.add(new Step("summary", true, done -> summary("summary", done)));
+        steps.add(new Step("hot-spot-menu", true, this::hotSpotMenu));
+        steps.add(new Step("accept-dialog", true, this::acceptDialog));
         steps.add(new Step("results-table", true, done -> toolWindowTab(classTab(), "results-table", done)));
+        steps.add(new Step("filtered-table", true, this::filteredTable));
+        steps.add(new Step("baseline-menu", true, this::baselineMenu));
+        steps.add(new Step("toolbar-tooltip", true,
+                done -> toolbarTooltip("toolbar-tooltip", classTab(), "ChartsAction", done)));
+        steps.add(new Step("toolbar-tooltip-disabled", true,
+                done -> toolbarTooltip("toolbar-tooltip-disabled", 0, "ColumnsAction", done)));
+        steps.add(new Step("export-dialog", true, done -> exportDialog("export-dialog", false, done)));
+        steps.add(new Step("export-formats", true, done -> exportDialog("export-formats", true, done)));
         steps.add(new Step("charts-distribution", true, done -> charts("charts-distribution", 0, done)));
         steps.add(new Step("charts-cumulative", true, done -> charts("charts-cumulative", 1, done)));
         steps.add(new Step("charts-concentration", true, done -> charts("charts-concentration", 2, done)));
         steps.add(new Step("charts-map", true, done -> charts("charts-map", 3, done)));
         steps.add(new Step("metric-help", true, this::metricHelp));
         steps.add(new Step("profiles-dialog", true, this::profilesDialog));
+        steps.add(new Step("threshold-copy-name", true, this::thresholdCopyName));
+        steps.add(new Step("threshold-editor-copy", true, this::thresholdEditorOfCopy));
         steps.add(new Step("threshold-editor", true, this::thresholdEditor));
+        steps.add(new Step("empty-tool-window", true, this::emptyToolWindow));
         steps.add(new Step("comparison", true, this::comparison));
         steps.add(new Step("baseline", true, this::baseline));
         steps.add(new Step("summary-smells", true, this::summarySmells));
         steps.add(new Step("history-evolution", true, this::historyEvolution));
         steps.add(new Step("ide-overview", true, this::ideOverview));
         steps.add(new Step("editor-hints", true, this::editorHints));
+        steps.add(new Step("hint-tooltip", true, this::hintTooltip));
+        steps.add(new Step("linked-metric-help", true, this::linkedMetricHelp));
         // Last: once the settings window had been open, a later calculation never finished
         steps.add(new Step("settings", true, this::settings));
         steps.add(new Step("project-settings", true, this::projectSettings));
+        steps.add(new Step("hints-settings", true, this::hintsSettings));
+        steps.add(new Step("inspection-settings", true, this::inspectionSettings));
         runNext();
     }
 
@@ -212,6 +275,8 @@ final class ScreenshotSession {
         } catch (Throwable t) {
             LOG.warn("Screenshots: cannot put the project back", t);
         }
+        // The next run starts in the language of the IDE, whatever that of its shots is
+        StauMetroConfig.getInstance().setLanguage(PluginLanguage.AUTO);
         try {
             Files.createDirectories(out);
             Files.write(out.resolve("screenshots.txt"), report, StandardCharsets.UTF_8);
@@ -219,12 +284,38 @@ final class ScreenshotSession {
             LOG.warn("Screenshots: cannot write the report", e);
         }
         LOG.info("Screenshots: done\n" + String.join("\n", report));
-        ApplicationManager.getApplication().exit(true, true, false);
+        // From here, a Swing timer, the IDE cannot save what is open
+        ApplicationManager.getApplication().invokeLater(
+                () -> ApplicationManager.getApplication().exit(true, true, false), ModalityState.nonModal());
+    }
+
+    /// The plugin as it is once installed, whatever the run before left in the sandbox (the layout of the tables, the
+    /// profile of the user), but in the language of the shots.
+    private void resetPlugin() {
+        final StauMetroConfig config = StauMetroConfig.getInstance();
+        config.loadState(XmlSerializer.deserialize(new Element("component"), StauMetroConfig.class));
+        config.setLanguage(language);
+        final MetricsProfileRepository profiles = MetricsProfileRepository.getInstance();
+        for (MetricsProfile profile : profiles.getProfiles()) {
+            if (!profile.isPrebuilt()) {
+                try {
+                    profiles.deleteProfile(profile);
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+            }
+        }
+    }
+
+    /// What a user of the plugin in that language types
+    private @NotNull String typed(@NotNull String english, @NotNull String spanish) {
+        return language == PluginLanguage.ES ? spanish : english;
     }
 
     /// The light theme of the IDE, the JDK the IDE runs on as the JDK of the project, the IDE frame with only the Stau
     /// Metro tool window, the indexing finished and the Git repository of the project registered.
     private void setUp(@NotNull Runnable done) {
+        resetPlugin();
         final LafManager lafs = LafManager.getInstance();
         if (lafs.getAutodetect()) {
             lafs.setAutodetect(false);
@@ -292,26 +383,29 @@ final class ScreenshotSession {
         later(0, () -> perform(columnMenuItem(table, "ShowChartsAction"), table, PLACE));
     }
 
-    /// Learn More... of the class WMC column: the help of the metric
+    /// Explain This Metric of the first cell of the class WMC column: the help of the metric, with the value of that
+    /// row, at the size it opens with
     private void metricHelp(@NotNull Runnable done) {
         final JTable table = selectColumn(classTab(), "WMC");
-        dialog("metric-help", wrapper("ExplanationDialog"), 544, 487, null, done);
-        later(0, () -> perform(columnMenuItem(table, "ShowExplanationAction"), table, PLACE));
+        dialog("metric-help", wrapper("ExplanationDialog"), 0, 0, null, done);
+        later(0, () -> perform(cellMenuItem(table, "ShowExplanationAction"), table, PLACE));
     }
 
     /// Metrics Profiles..., on the quick health check, with the tree filtered to WMC and WMC selected
     private void profilesDialog(@NotNull Runnable done) {
         MetricsProfileRepository.getInstance().setSelectedProfile(quickHealthCheck());
-        dialog("profiles-dialog", wrapper("MetricsConfigurationDialog"), 924, 647, root -> {
+        final String wmc = Objects.requireNonNull(MetricsProfileRepository.getInstance().getMetric("class.wmc"),
+                "No WMC").getDisplayName();
+        dialog("profiles-dialog", wrapper("MetricsConfigurationDialog"), 0, 0, root -> {
             final SearchTextField filter = UIUtil.findComponentOfType(root, SearchTextField.class);
             if (filter != null) {
-                filter.setText("weighted method");
+                filter.setText(typed("weighted method", "complejidad ponderada"));
             }
             final JTree tree = UIUtil.findComponentOfType(root, JTree.class);
             if (tree != null) {
                 for (int row = 0; row < tree.getRowCount(); row++) {
                     if (String.valueOf(tree.getPathForRow(row).getLastPathComponent())
-                            .contains("Weighted Method Complexity")) {
+                            .contains(wmc)) {
                         tree.setSelectionRow(row);
                         tree.requestFocusInWindow();
                         break;
@@ -326,9 +420,8 @@ final class ScreenshotSession {
     private void thresholdEditor(@NotNull Runnable done) {
         final MetricsProfile profile;
         try {
-            final MetricsProfileRepository profiles = MetricsProfileRepository.getInstance();
-            profile = profiles.profileExists(USER_PROFILE) ? profiles.getProfileByName(USER_PROFILE)
-                    : profiles.duplicateProfile(quickHealthCheck(), USER_PROFILE);
+            profile = MetricsProfileRepository.getInstance().duplicateProfile(quickHealthCheck(),
+                    typed("Team rules", "Reglas del equipo"));
         } catch (IOException e) {
             throw new IllegalStateException(e);
         }
@@ -339,18 +432,129 @@ final class ScreenshotSession {
                         MetricsProfileRepository.getInstance().setSelectedProfile(quickHealthCheck());
                         done.run();
                     });
-            later(0, () -> {
-                final ActionToolbar toolbar = resultsToolbar();
-                perform(toolbarAction(toolbar, "EditThresholdsAction"), toolbar.getComponent(), PLACE);
-            });
+            later(0, () -> performInToolbar("EditThresholdsAction"));
         });
+    }
+
+    /// Edit Thresholds... on the results of a built-in profile, which is read-only: the dialog that asks for the name of
+    /// the copy to edit
+    private void thresholdCopyName(@NotNull Runnable done) {
+        levelTabs().setSelectedIndex(classTab());
+        dialog("threshold-copy-name", wrapper("InputDialog"), 0, 0, null, done);
+        later(0, () -> performInToolbar("EditThresholdsAction"));
+    }
+
+    /// The editor that comes after that dialog, on the copy, with WMC selected. It is cancelled, so no copy is saved
+    private void thresholdEditorOfCopy(@NotNull Runnable done) {
+        levelTabs().setSelectedIndex(classTab());
+        poll("the name of the copy", WINDOW_TIMEOUT_MS, () -> findWindow(wrapper("InputDialog")),
+                window -> later(SETTLE_MS, () -> {
+                    dialog("threshold-editor-copy", wrapper("ThresholdDialog"), 0, 0, root -> selectRow(root, "WMC"),
+                            done);
+                    ((RootPaneContainer) window).getRootPane().getDefaultButton().doClick();
+                }));
+        later(0, () -> performInToolbar("EditThresholdsAction"));
+    }
+
+    /// Export Results..., with the format it starts with and its options or, with `formats`, with the list of formats
+    /// open
+    private void exportDialog(@NotNull String name, boolean formats, @NotNull Runnable done) {
+        dialog(name, wrapper("ExportDialog"), 0, 0, formats ? root ->
+                Objects.requireNonNull(UIUtil.findComponentOfType(root, ComboBox.class), "No list of formats")
+                        .showPopup() : null, done);
+        later(0, () -> performInToolbar("ExportAction"));
+    }
+
+    /// The menu of a hot spot of the Summary, a class with methods beyond a threshold
+    private void hotSpotMenu(@NotNull Runnable done) {
+        showTab(0, MENU_TOOL_WINDOW_HEIGHT, () -> {
+            final JTable hotSpots = hotSpotTable();
+            selectRowNamed(hotSpots, COLLECTION_UTILS);
+            final Rectangle cell = hotSpots.getCellRect(hotSpots.getSelectedRow(), 1, true);
+            // The row goes near the top, so that the menu fits below it
+            hotSpots.scrollRectToVisible(new Rectangle(0, cell.y - cell.height, 1, hotSpots.getVisibleRect().height));
+            popupOverToolWindow("hot-spot-menu", () -> Popups.menuClick(hotSpots,
+                    new Point(cell.x + cell.width / 2, cell.y + cell.height / 2)), done);
+        });
+    }
+
+    /// Accept with Its Methods... of a class of the Summary, with a reason typed. It is cancelled, so nothing is accepted
+    private void acceptDialog(@NotNull Runnable done) {
+        levelTabs().setSelectedIndex(0);
+        final JTable hotSpots = hotSpotTable();
+        selectRowNamed(hotSpots, COLLECTION_UTILS);
+        dialog("accept-dialog", wrapper("InputDialog"), 0, 0, root ->
+                Objects.requireNonNull(UIUtil.findComponentOfType(root, JTextField.class), "No field for the reason")
+                        .setText(typed("It will be split in version 5", "Se dividirá en la versión 5")), done);
+        later(0, () -> perform(hotSpotMenuItem(hotSpots, "baseline.accept.with-methods.action"), hotSpots, PLACE));
+    }
+
+    /// The class tab with the name filter in use: how many rows it leaves, and the link that shows them all, which the
+    /// shot follows once it is taken
+    private void filteredTable(@NotNull Runnable done) {
+        final int tab = classTab();
+        levelTabs().setSelectedIndex(tab);
+        final SearchTextField filter = Objects.requireNonNull(UIUtil.findComponentOfType(
+                (JComponent) levelTabs().getComponentAt(tab), SearchTextField.class), "No filter by name");
+        filter.setText("Utils");
+        final String showAll = MetroBundle.message("ui.rows.show-all");
+        poll("the link " + showAll, WINDOW_TIMEOUT_MS, () ->
+                UIUtil.findComponentsOfType((JComponent) levelTabs().getComponentAt(tab), ActionLink.class).stream()
+                        .filter(link -> link.isShowing() && showAll.equals(link.getText())).findFirst().orElse(null),
+                link -> toolWindowTab(tab, "filtered-table", () -> {
+                    link.doClick();
+                    if (!filter.getText().isEmpty()) {
+                        throw new IllegalStateException(showAll + " leaves the filter by name");
+                    }
+                    done.run();
+                }));
+    }
+
+    /// The Baseline button of the toolbar of the results, with its popup open. The project has accepted hot spots, so
+    /// that its two items have something to do
+    private void baselineMenu(@NotNull Runnable done) {
+        final MetricsView view = resultsView();
+        ProjectBaseline.getInstance(project).createFrom(view.getCurrentRun(), view.getCurrentProfile());
+        showTab(classTab(), TOOL_WINDOW_HEIGHT, () -> popupOverToolWindow("baseline-menu",
+                () -> toolbarButton("BaselineGroup").click(), () -> {
+                    clearBaseline();
+                    later(SETTLE_MS, done);
+                }));
+    }
+
+    /// The tooltip of a button of the toolbar of the results, with a level tab selected: what the button does and its
+    /// shortcut or, when it is disabled, why
+    private void toolbarTooltip(@NotNull String name, int tab, @NotNull String action, @NotNull Runnable done) {
+        showTab(tab, TOOL_WINDOW_HEIGHT, () -> {
+            final ActionButton button = toolbarButton(action);
+            popupOverToolWindow(name, () -> Popups.hover(button, new Point(button.getWidth() / 2,
+                    button.getHeight() / 2)), () -> {
+                        Popups.leave(button);
+                        done.run();
+                    });
+        });
+    }
+
+    /// The tool window without results, as in a project where nothing was calculated yet
+    private void emptyToolWindow(@NotNull Runnable done) {
+        toolWindow().getContentManager().removeAllContents(true);
+        poll("the tool window without results", WINDOW_TIMEOUT_MS,
+                () -> toolWindow().getContentManager().getContentCount() == 1 ? Boolean.TRUE : null,
+                empty -> toolWindow().activate(() -> sizeToolWindow(EMPTY_TOOL_WINDOW_HEIGHT, 0, () -> {
+                    paintToolWindow("empty-tool-window", List.of());
+                    done.run();
+                })));
+    }
+
+    /// The Settings window or the dialog with a single page of it, at the least height they can take
+    private void settingsDialog(@NotNull String name, @Nullable Consumer<JComponent> prepare, @NotNull Runnable done) {
+        dialog(name, wrapper("SettingsDialog").or(window -> window.isShowing() && window instanceof Dialog dialog
+                && dialog.getTitle() != null && dialog.getTitle().startsWith("Settings")), 1200, 700, prepare, done);
     }
 
     /// Settings | Tools | Stau Metro
     private void settings(@NotNull Runnable done) {
-        dialog("settings", window -> window.isShowing() && window instanceof Dialog dialog
-                        && dialog.getTitle() != null && dialog.getTitle().startsWith(SETTINGS_TITLE),
-                1200, 620, null, done);
+        settingsDialog("settings", null, done);
         later(0, () -> ShowSettingsUtil.getInstance().showSettingsDialog(project, StauMetroConfigurable.class));
     }
 
@@ -361,21 +565,39 @@ final class ScreenshotSession {
         final Path file = Path.of(Objects.requireNonNull(project.getBasePath(), "No project directory"),
                 Project.DIRECTORY_STORE_FOLDER, ProjectRunSettings.FILE_NAME);
         final byte[] before = read(file);
-        dialog("project-settings", window -> window.isShowing() && window instanceof Dialog dialog
-                        && dialog.getTitle() != null && dialog.getTitle().startsWith(SETTINGS_TITLE),
-                1200, 620, root -> {
-                    for (JBCheckBox box : UIUtil.findComponentsOfType(root, JBCheckBox.class)) {
-                        if (MetroBundle.message("settings.share.run.settings").equals(box.getText()) && box.isShowing() && box.isEnabled()
-                                && !box.isSelected()) {
-                            box.doClick();
-                        }
-                    }
-                }, () -> {
-                    restore(file, before);
-                    done.run();
-                });
+        settingsDialog("project-settings", root -> {
+            for (JBCheckBox box : UIUtil.findComponentsOfType(root, JBCheckBox.class)) {
+                if (MetroBundle.message("settings.share.run.settings").equals(box.getText()) && box.isShowing()
+                        && box.isEnabled() && !box.isSelected()) {
+                    box.doClick();
+                }
+            }
+        }, () -> {
+            restore(file, before);
+            done.run();
+        });
         later(0, () -> ShowSettingsUtil.getInstance().showSettingsDialog(project,
                 ProjectRunSettingsConfigurable.class));
+    }
+
+    /// Settings | Editor | Inlay Hints, on the Stau Metro hints of Java, with their options below
+    private void hintsSettings(@NotNull Runnable done) {
+        settingsDialog("hints-settings", root -> {
+            final JTree tree = UIUtil.findComponentsOfType(root, JTree.class).stream()
+                    .filter(each -> each instanceof CheckboxTree && each.getSelectionPath() != null).findFirst()
+                    .orElseThrow(() -> new IllegalStateException("No hints selected"));
+            tree.expandPath(tree.getSelectionPath());
+        }, done);
+        later(0, () -> InlaySettingsConfigurableKt.showInlaySettings(project, JavaLanguage.INSTANCE,
+                model -> "stau.metro.java".equals(model.getId())));
+    }
+
+    /// Settings | Editor | Inspections, on the inspection of the plugin, with its options
+    private void inspectionSettings(@NotNull Runnable done) {
+        settingsDialog("inspection-settings", null, done);
+        later(0, () -> EditInspectionToolsSettingsAction.editToolSettings(project,
+                InspectionProjectProfileManager.getInstance(project).getCurrentProfile(),
+                ThresholdInspection.SHORT_NAME));
     }
 
     private static byte @Nullable [] read(@NotNull Path file) {
@@ -428,7 +650,7 @@ final class ScreenshotSession {
                         finished = true;
                         run.setOrigin(profile, scope);
                         view.updateWithDiff(run);
-                        waitForResults(() -> toolWindowTab(classTab(), "comparison",
+                        waitForResults(() -> toolWindowTab(classTab(), COMPARISON_TOOL_WINDOW_HEIGHT, "comparison",
                                 () -> ApplicationManager.getApplication().invokeLater(() -> {
                                     restoreCode();
                                     done.run();
@@ -511,7 +733,7 @@ final class ScreenshotSession {
         historyRuns(edits, 0, () -> {
             final JTable table = selectColumn(classTab(), "WMC");
             selectRowNamed(table, ITERATOR_UTILS);
-            dialog("history-evolution", wrapper("EvolutionDialog"), 784, 600, null,
+            dialog("history-evolution", wrapper("EvolutionDialog"), 0, 0, null,
                     () -> ApplicationManager.getApplication().invokeLater(() -> {
                         restoreCode();
                         done.run();
@@ -562,7 +784,7 @@ final class ScreenshotSession {
                     editor.getScrollingModel().scrollTo(new LogicalPosition(59, 0), ScrollType.CENTER);
                     later(SETTLE_MS, () -> {
                         clearErrors();
-                        Painter.region(frame().getRootPane(), 0, out.resolve("ide-overview.png"));
+                        Painter.region(frame().getRootPane(), 0, List.of(), out.resolve("ide-overview.png"));
                         done.run();
                     });
                 }));
@@ -570,46 +792,152 @@ final class ScreenshotSession {
         });
     }
 
-    /// The editor on Flat3Map.size() and toString(), with the hints above them and the threshold exceeded by toString()
+    /// The editor on Flat3Map, with the hint above toString() and its value beyond a threshold. size() has no hint: its
+    /// values are far from their thresholds
     private void editorHints(@NotNull Runnable done) {
-        toolWindow().hide();
-        final PsiClass map = findClass("org.apache.commons.collections4.map.Flat3Map");
-        final PsiMethod[] sizes = map.findMethodsByName("size", false);
-        if (sizes.length == 0) {
-            throw new IllegalStateException("No Flat3Map.size()");
+        flat3Map(editor -> {
+            paintEditor(editor, "editor-hints", List.of());
+            closeFile(editor);
+            done.run();
+        });
+    }
+
+    /// The same editor with the mouse on the hint: the tooltip says what each value is
+    private void hintTooltip(@NotNull Runnable done) {
+        flat3Map(editor -> {
+            // The editor shows no tooltip while another application is in front, or with the screen locked
+            if (!ApplicationManager.getApplication().isActive()) {
+                ApplicationActivationStateManager.INSTANCE.updateState(
+                        new WindowEvent(frame(), WindowEvent.WINDOW_ACTIVATED));
+            }
+            Popups.hover(editor.getContentComponent(), firstValueOfHint(editor));
+            poll("the tooltip of the hint", WINDOW_TIMEOUT_MS,
+                    () -> Popups.over(frame()).isEmpty() && Popups.within(frame()).isEmpty() ? null : Boolean.TRUE,
+                    shown -> later(1000, () -> {
+                        paintEditor(editor, "hint-tooltip", Popups.over(frame()));
+                        Popups.closeAll();
+                        closeFile(editor);
+                        done.run();
+                    }));
+        });
+    }
+
+    /// The help of a metric opened from the editor, with Ctrl+click on the first value of the hint (Cmd+click on
+    /// macOS), after following a link to another metric: Back is enabled
+    private void linkedMetricHelp(@NotNull Runnable done) {
+        flat3Map(editor -> {
+            dialog("linked-metric-help", wrapper("ExplanationDialog"), 0, 0, ScreenshotSession::followMetricLink,
+                    () -> {
+                        closeFile(editor);
+                        done.run();
+                    });
+            Popups.linkClick(editor.getContentComponent(), firstValueOfHint(editor));
+        });
+    }
+
+    /// Clicks the first link of a help to another metric, which is shown in its place
+    private static void followMetricLink(@NotNull JComponent root) {
+        final JEditorPane help = Objects.requireNonNull(UIUtil.findComponentOfType(root, JEditorPane.class), "No help");
+        final String before = title(SwingUtilities.getWindowAncestor(root));
+        final ElementIterator elements = new ElementIterator(help.getDocument());
+        for (var element = elements.next(); element != null; element = elements.next()) {
+            if (element.isLeaf() && element.getAttributes().getAttribute(HTML.Tag.A) instanceof AttributeSet link
+                    && String.valueOf(link.getAttribute(HTML.Attribute.HREF)).startsWith("metric:")) {
+                try {
+                    final Rectangle2D at = help.modelToView2D(element.getStartOffset() + 1);
+                    Popups.click(help, new Point((int) at.getCenterX(), (int) at.getCenterY()));
+                } catch (BadLocationException e) {
+                    throw new IllegalStateException(e);
+                }
+                if (before.equals(title(SwingUtilities.getWindowAncestor(root)))) {
+                    throw new IllegalStateException("The link does not open another metric");
+                }
+                return;
+            }
         }
-        final Editor editor = openEditor(map, 0);
-        final Document document = editor.getDocument();
-        final int top = document.getLineNumber(sizes[0].getTextRange().getStartOffset());
-        poll("the hints and the inspection", () -> {
-            final boolean hints = !editor.getInlayModel().getBlockElementsInRange(0, document.getTextLength()).isEmpty();
-            boolean problem = false;
-            for (RangeHighlighter highlighter :
-                    DocumentMarkupModel.forDocument(document, project, true).getAllHighlighters()) {
-                final HighlightInfo info = HighlightInfo.fromRangeHighlighter(highlighter);
-                if (info != null && info.getDescription() != null && info.getDescription().contains("beyond the")) {
-                    problem = true;
+        throw new IllegalStateException("No link to another metric in the help of " + before);
+    }
+
+    /// Opens Flat3Map in the editor, alone in the IDE frame, and scrolls to size() and toString() once the IDE has
+    /// highlighted the file: the hints it shows before may be those it remembers of another run, in another language
+    private void flat3Map(@NotNull Consumer<Editor> then) {
+        toolWindow().hide();
+        final PsiClass map = findClass(FLAT_3_MAP);
+        final PsiMethod size = method(map, "size");
+        final VirtualFile file = map.getContainingFile().getVirtualFile();
+        final AtomicBoolean highlighted = new AtomicBoolean();
+        final MessageBusConnection connection = project.getMessageBus().connect();
+        connection.subscribe(DaemonCodeAnalyzer.DAEMON_EVENT_TOPIC, new DaemonCodeAnalyzer.DaemonListener() {
+            @Override
+            public void daemonFinished(@NotNull Collection<? extends FileEditor> editors) {
+                if (editors.stream().anyMatch(editor -> file.equals(editor.getFile()))) {
+                    highlighted.set(true);
                 }
             }
-            return hints && problem ? Boolean.TRUE : null;
-        }, found -> sizeComponent(editor.getComponent(), 984, 600, 0, () -> {
-            editor.getCaretModel().moveToLogicalPosition(new LogicalPosition(top, 0));
-            // A line above the doc comment of size(), under the sticky line of the class
-            editor.getScrollingModel().scrollVertically(editor.logicalPositionToXY(
-                    new LogicalPosition(Math.max(0, top - 3), 0)).y);
-            later(SETTLE_MS, () -> {
-                clearErrors();
-                Painter.region(editor.getComponent(), 0, out.resolve("editor-hints.png"));
-                FileEditorManager.getInstance(project).closeFile(map.getContainingFile().getVirtualFile());
-                done.run();
-            });
-        }));
+        });
+        final Editor editor = openEditor(map, 0);
+        final Document document = editor.getDocument();
+        final int top = document.getLineNumber(size.getTextRange().getStartOffset());
+        poll("the hints and the inspection", () -> highlighted.get() && hasProblem(document)
+                && !editor.getInlayModel().getBlockElementsInRange(0, document.getTextLength()).isEmpty()
+                ? Boolean.TRUE : null, found -> {
+                    connection.disconnect();
+                    sizeComponent(editor.getComponent(), 984, 600, 0, () -> {
+                        editor.getCaretModel().moveToLogicalPosition(new LogicalPosition(top, 0));
+                        // A line above the doc comment of size(), under the sticky line of the class
+                        editor.getScrollingModel().scrollVertically(editor.logicalPositionToXY(
+                                new LogicalPosition(Math.max(0, top - 3), 0)).y);
+                        later(SETTLE_MS, () -> then.accept(editor));
+                    });
+                });
+    }
+
+    /// Whether the inspection of the plugin has marked something in the document
+    private boolean hasProblem(@NotNull Document document) {
+        for (RangeHighlighter highlighter :
+                DocumentMarkupModel.forDocument(document, project, true).getAllHighlighters()) {
+            final HighlightInfo info = HighlightInfo.fromRangeHighlighter(highlighter);
+            if (info != null && ThresholdInspection.SHORT_NAME.equals(info.getInspectionToolId())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// Where the first value of the hint above Flat3Map.toString() is, in the component of the editor
+    private @NotNull Point firstValueOfHint(@NotNull Editor editor) {
+        final int offset = method(findClass(FLAT_3_MAP), "toString").getModifierList().getTextRange().getStartOffset();
+        for (Inlay<?> inlay : editor.getInlayModel().getBlockElementsInRange(offset, offset)) {
+            final Rectangle bounds = inlay.getBounds();
+            if (bounds != null && inlay.getRenderer().getClass().getSimpleName().startsWith("Declarative")) {
+                return new Point(editor.offsetToXY(offset).x + JBUI.scale(16), (int) bounds.getCenterY());
+            }
+        }
+        throw new IllegalStateException("No hint above Flat3Map.toString()");
+    }
+
+    private static @NotNull PsiMethod method(@NotNull PsiClass type, @NotNull String name) {
+        final PsiMethod[] methods = type.findMethodsByName(name, false);
+        if (methods.length == 0) {
+            throw new IllegalStateException("No " + type.getName() + '.' + name + "()");
+        }
+        return methods[0];
+    }
+
+    private void paintEditor(@NotNull Editor editor, @NotNull String name, @NotNull List<Window> popups) {
+        clearErrors();
+        Painter.region(editor.getComponent(), 0, popups, out.resolve(name + ".png"));
+    }
+
+    private void closeFile(@NotNull Editor editor) {
+        FileEditorManager.getInstance(project).closeFile(editor.getVirtualFile());
     }
 
     // The text of the files the shots change, as they were before
     private final Map<Document, String> originals = new LinkedHashMap<>();
     private static final String ITERATOR_UTILS = "org.apache.commons.collections4.IteratorUtils";
     private static final String COLLECTION_UTILS = "org.apache.commons.collections4.CollectionUtils";
+    private static final String FLAT_3_MAP = "org.apache.commons.collections4.map.Flat3Map";
 
     // Coupled to three more classes of the project, and without Javadoc
     private static final String COUNT_DISTINCT = """
@@ -748,9 +1076,11 @@ final class ScreenshotSession {
     }
 
     /// Calculates the profile over the whole project, as Calculate Metrics does, and waits for the results tab; with
-    /// `history`, saves the run in the history of the project, as Calculate Metrics does too
+    /// `history`, saves the run in the history of the project, as Calculate Metrics does too. Repeat Last Calculation
+    /// can repeat it
     private void calculate(@NotNull MetricsProfile profile, boolean history, @NotNull Runnable then) {
         final AnalysisScope scope = new AnalysisScope(project);
+        LastCalculation.getInstance(project).remember(scope, profile);
         final MetricsRun run = new MetricsRun();
         new MetricsRunner(project, scope) {
             private boolean finished;
@@ -830,7 +1160,7 @@ final class ScreenshotSession {
     private int classTab() {
         final JTabbedPane tabs = levelTabs();
         for (int i = 0; i < tabs.getTabCount(); i++) {
-            if (tabs.getTitleAt(i).toLowerCase().startsWith("class")) {
+            if (tabs.getTitleAt(i).startsWith(LevelNames.longName(MetricLevel.CLASS))) {
                 return i;
             }
         }
@@ -855,27 +1185,51 @@ final class ScreenshotSession {
 
     /// Selects a level tab and paints the tool window, sized as the published images
     private void toolWindowTab(int tab, @NotNull String name, @NotNull Runnable done) {
-        levelTabs().setSelectedIndex(tab);
-        final ToolWindow window = toolWindow();
-        window.activate(() -> {
-            // The toolbar has the actions of the tab, such as Columns, and those of a comparison, such as Show Only
-            // Changed Rows, once it updates, which it does not do by itself while nobody touches the IDE
-            resultsToolbar().updateActionsAsync();
-            sizeToolWindow(0, () -> {
-                final JComponent island = ((ToolWindowEx) window).getDecorator();
-                clearErrors();
-                Painter.region(island, 0, out.resolve(name + ".png"));
-                done.run();
-            });
+        toolWindowTab(tab, TOOL_WINDOW_HEIGHT, name, done);
+    }
+
+    private void toolWindowTab(int tab, int height, @NotNull String name, @NotNull Runnable done) {
+        showTab(tab, height, () -> {
+            paintToolWindow(name, List.of());
+            done.run();
         });
     }
 
-    /// Resizes the IDE frame and stretches the tool window until its island has the size of the published images
-    private void sizeToolWindow(int attempt, @NotNull Runnable then) {
+    /// Selects a level tab and gives the tool window that height and the width of the published images
+    private void showTab(int tab, int height, @NotNull Runnable then) {
+        levelTabs().setSelectedIndex(tab);
+        toolWindow().activate(() -> {
+            // The toolbar has the actions of the tab, such as Columns, and those of a comparison, such as Show Only
+            // Changed Rows, once it updates, which it does not do by itself while nobody touches the IDE
+            resultsToolbar().updateActionsAsync();
+            sizeToolWindow(height, 0, then);
+        });
+    }
+
+    private void paintToolWindow(@NotNull String name, @NotNull List<Window> popups) {
+        clearErrors();
+        Painter.region(((ToolWindowEx) toolWindow()).getDecorator(), 0, popups, out.resolve(name + ".png"));
+    }
+
+    /// Opens a popup, a menu or a tooltip over the tool window, paints both and closes it
+    private void popupOverToolWindow(@NotNull String name, @NotNull Runnable open, @NotNull Runnable done) {
+        open.run();
+        poll(name, WINDOW_TIMEOUT_MS, () -> Popups.over(frame()).isEmpty()
+                && MenuSelectionManager.defaultManager().getSelectedPath().length == 0 ? null : Boolean.TRUE,
+                shown -> later(SETTLE_MS, () -> {
+                    paintToolWindow(name, Popups.over(frame()));
+                    Popups.closeAll();
+                    later(500, done);
+                }));
+    }
+
+    /// Resizes the IDE frame and stretches the tool window until its island has that height and the width of the
+    /// published images
+    private void sizeToolWindow(int height, int attempt, @NotNull Runnable then) {
         final ToolWindow window = toolWindow();
         final JComponent island = ((ToolWindowEx) window).getDecorator();
         final int dw = TOOL_WINDOW_WIDTH - island.getWidth();
-        final int dh = TOOL_WINDOW_HEIGHT - island.getHeight();
+        final int dh = height - island.getHeight();
         if (dw == 0 && dh == 0 || attempt >= 8) {
             if (dw != 0 || dh != 0) {
                 LOG.warn("Screenshots: the tool window is " + island.getWidth() + " x " + island.getHeight());
@@ -888,7 +1242,7 @@ final class ScreenshotSession {
         if (dh != 0) {
             ((ToolWindowEx) window).stretchHeight(dh);
         }
-        later(500, () -> sizeToolWindow(attempt + 1, then));
+        later(500, () -> sizeToolWindow(height, attempt + 1, then));
     }
 
     /// Selects the column with that header in the table of a level tab, and its first row
@@ -914,17 +1268,74 @@ final class ScreenshotSession {
                     MetricsView.class.getClassLoader());
             final Method create = menuClass.getDeclaredMethod("create", Project.class, JTable.class, int.class);
             create.setAccessible(true);
-            final DefaultActionGroup menu =
-                    (DefaultActionGroup) create.invoke(null, project, table, table.getSelectedColumn());
-            for (AnAction item : menu.getChildActionsOrStubs()) {
-                if (simpleClassName.equals(item.getClass().getSimpleName())) {
-                    return item;
-                }
+            final AnAction item = itemOf(
+                    (DefaultActionGroup) create.invoke(null, project, table, table.getSelectedColumn()),
+                    simpleClassName);
+            if (item != null) {
+                return item;
             }
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException("Cannot build the menu of the column", e);
         }
         throw new IllegalStateException("No " + simpleClassName + " in the menu of the column");
+    }
+
+    /// The item of that class in the menu of the selected cell, the one the plugin itself builds for a right click on
+    /// it: its items know the row, which those of the menu of the header do not
+    private static @NotNull AnAction cellMenuItem(@NotNull JTable table, @NotNull String simpleClassName) {
+        try {
+            for (MouseListener listener : table.getMouseListeners()) {
+                if (!"MetricTableMouseListener".equals(listener.getClass().getSimpleName())) {
+                    continue;
+                }
+                final Method menu = listener.getClass().getDeclaredMethod("menu", int.class, int.class);
+                menu.setAccessible(true);
+                final AnAction item = itemOf((DefaultActionGroup) menu.invoke(listener, table.getSelectedRow(),
+                        table.getSelectedColumn()), simpleClassName);
+                if (item != null) {
+                    return item;
+                }
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Cannot build the menu of the cell", e);
+        }
+        throw new IllegalStateException("No " + simpleClassName + " in the menu of the cell");
+    }
+
+    private @NotNull JTable hotSpotTable() {
+        return UIUtil.findComponentsOfType((JComponent) levelTabs().getComponentAt(0), JTable.class).stream()
+                .filter(table -> "HotSpotTable".equals(table.getClass().getSimpleName())).findFirst()
+                .orElseThrow(() -> new IllegalStateException("No hot spots in the Summary"));
+    }
+
+    /// The item with that text in the menu of the selected hot spot, the one the plugin itself builds for a right click
+    /// on it
+    private static @NotNull AnAction hotSpotMenuItem(@NotNull JTable hotSpots,
+                                                     @PropertyKey(resourceBundle = MetroBundle.BUNDLE)
+                                                     @NonNls @NotNull String key) {
+        final String text = MetroBundle.message(key);
+        try {
+            final Method menu = hotSpots.getClass().getDeclaredMethod("menu", int.class, Point.class);
+            menu.setAccessible(true);
+            for (AnAction item : ((DefaultActionGroup) menu.invoke(hotSpots, hotSpots.getSelectedRow(), new Point()))
+                    .getChildActionsOrStubs()) {
+                if (text.equals(item.getTemplatePresentation().getText())) {
+                    return item;
+                }
+            }
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Cannot build the menu of the hot spot", e);
+        }
+        throw new IllegalStateException("No " + text + " in the menu of the hot spot");
+    }
+
+    private static @Nullable AnAction itemOf(@NotNull DefaultActionGroup menu, @NotNull String simpleClassName) {
+        for (AnAction item : menu.getChildActionsOrStubs()) {
+            if (simpleClassName.equals(item.getClass().getSimpleName())) {
+                return item;
+            }
+        }
+        return null;
     }
 
     /// Selects the first row of the table whose element ends with that name, keeping the selected column
@@ -990,6 +1401,20 @@ final class ScreenshotSession {
         throw new IllegalStateException("No results toolbar");
     }
 
+    /// Performs an action of the toolbar of the results, as a click on its button would
+    private void performInToolbar(@NotNull String simpleClassName) {
+        final ActionToolbar toolbar = resultsToolbar();
+        perform(toolbarAction(toolbar, simpleClassName), toolbar.getComponent(), PLACE);
+    }
+
+    /// The button of an action in the toolbar of the results
+    private @NotNull ActionButton toolbarButton(@NotNull String simpleClassName) {
+        return UIUtil.findComponentsOfType(resultsToolbar().getComponent(), ActionButton.class).stream()
+                .filter(button -> button.isShowing()
+                        && simpleClassName.equals(button.getAction().getClass().getSimpleName())).findFirst()
+                .orElseThrow(() -> new IllegalStateException("No button " + simpleClassName + " in the results toolbar"));
+    }
+
     private @NotNull AnAction toolbarAction(@NotNull ActionToolbar toolbar, @NotNull String simpleClassName) {
         final AnAction action = toolbarActionOrNull(toolbar, simpleClassName);
         if (action == null) {
@@ -1024,11 +1449,13 @@ final class ScreenshotSession {
 
     // ------------------------------------------------------------------------------------------------------ dialogs
 
-    /// Waits for a window, gives it that size (0 x 0 keeps its own), prepares its content, paints it and closes it.
-    /// The focus is cleared before preparing, so that only what `prepare` focuses shows a focus ring.
+    /// Waits for a window, gives it that size (0 x 0 keeps its own), prepares its content, paints it, with the popups
+    /// open over it, and closes it. The focus is cleared before preparing, so that only what `prepare` focuses shows a
+    /// focus ring. A window that cannot be prepared is not painted: its image would be of something else.
     private void dialog(@NotNull String name, @NotNull Predicate<Window> which, int width, int height,
                         @Nullable Consumer<JComponent> prepare, @NotNull Runnable done) {
         poll(name, WINDOW_TIMEOUT_MS, () -> findWindow(which), window -> {
+            LOG.info("Screenshots: " + name + " opens at " + window.getWidth() + " x " + window.getHeight());
             if (width > 0 && height > 0) {
                 window.setSize(width, height);
                 window.validate();
@@ -1040,7 +1467,9 @@ final class ScreenshotSession {
                         prepare.accept(container.getRootPane());
                     }
                 } catch (Throwable t) {
-                    LOG.warn("Screenshots: cannot prepare " + name, t);
+                    close(window);
+                    fail(name, t);
+                    return;
                 }
                 later(SETTLE_MS, () -> {
                     LOG.info("Screenshots: " + name + " is " + window.getWidth() + " x " + window.getHeight());
@@ -1050,7 +1479,11 @@ final class ScreenshotSession {
                                 + window.getMinimumSize().width + " x " + window.getMinimumSize().height);
                     }
                     clearErrors();
-                    Painter.window(window, title(window), out.resolve(name + ".png"));
+                    final List<Window> popups = Popups.over(window);
+                    Painter.window(window, title(window), popups, out.resolve(name + ".png"));
+                    if (!popups.isEmpty()) {
+                        Popups.closeAll();
+                    }
                     close(window);
                     done.run();
                 });
@@ -1143,7 +1576,7 @@ final class ScreenshotSession {
                 }
             }
         }
-        LOG.warn("Screenshots: no row with " + text);
+        throw new IllegalStateException("No row with " + text);
     }
 
     // --------------------------------------------------------------------------------------------------------- time

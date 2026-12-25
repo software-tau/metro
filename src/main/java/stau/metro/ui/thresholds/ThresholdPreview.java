@@ -46,6 +46,7 @@ final class ThresholdPreview extends JPanel {
     private final JPanel hole = new JPanel(new BorderLayout());
     private @Nullable Disposable histogramLife;
     private @Nullable MetricInstance instance;
+    private @Nullable @Nls String notice;
     // The values of the metric shown, by element, the same for every edit of its thresholds; none without a run
     private Map<String, Double> values = Map.of();
 
@@ -68,8 +69,11 @@ final class ThresholdPreview extends JPanel {
     }
 
     /// The metric whose thresholds are shown; `null` for none.
-    void show(final @Nullable MetricInstance shown) {
+    ///
+    /// @param text what to tell instead of the preview, or `null` for the preview
+    void show(final @Nullable MetricInstance shown, final @Nullable @Nls String text) {
         instance = shown;
+        notice = text;
         values = shown == null || run == null ? Map.of() : run.getValuesByElement(shown.getMetric());
         update(true);
     }
@@ -83,6 +87,9 @@ final class ThresholdPreview extends JPanel {
         if (instance == null) {
             showCounts(null);
             showText(null);
+        } else if (notice != null) {
+            showCounts(null);
+            showText(notice);
         } else if (run == null) {
             showCounts(null);
             showText(MetroBundle.message("threshold.preview.no-run"));
@@ -134,8 +141,9 @@ final class ThresholdPreview extends JPanel {
         clearHole();
         hole.setVisible(text != null);
         if (text != null) {
-            // a sentence that wraps: on one line it set the minimum width of the panels that hold the preview
-            final WrappingLabel label = new WrappingLabel(text, true);
+            // a sentence that wraps: on one line it set the minimum width of the panels that hold the preview. In the
+            // place of the histogram it is centred; without a run it is a note under the fields, and starts as they do
+            final WrappingLabel label = new WrappingLabel(text, run != null);
             label.setForeground(UIUtil.getContextHelpForeground());
             hole.add(label, BorderLayout.CENTER);
         }

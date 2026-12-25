@@ -5,9 +5,11 @@ import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiMethod;
 import com.intellij.psi.PsiModifier;
+import com.intellij.psi.PsiTypes;
 import com.intellij.psi.util.CachedValueProvider;
 import com.intellij.psi.util.CachedValuesManager;
 import com.intellij.psi.util.PsiModificationTracker;
+import com.intellij.psi.util.PsiTreeUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.kotlin.analysis.api.session.AnalyzeKt;
@@ -15,6 +17,7 @@ import org.jetbrains.kotlin.analysis.api.symbols.KaCallableSymbol;
 import org.jetbrains.kotlin.analysis.api.symbols.KaClassSymbol;
 import org.jetbrains.kotlin.analysis.api.symbols.KaNamedFunctionSymbol;
 import org.jetbrains.kotlin.analysis.api.symbols.KaSymbolModality;
+import org.jetbrains.kotlin.analysis.api.symbols.KaVariableSymbol;
 import org.jetbrains.kotlin.lexer.KtTokens;
 import org.jetbrains.kotlin.psi.KtClassBody;
 import org.jetbrains.kotlin.psi.KtClassOrObject;
@@ -22,6 +25,8 @@ import org.jetbrains.kotlin.psi.KtDeclaration;
 import org.jetbrains.kotlin.psi.KtEnumEntry;
 import org.jetbrains.kotlin.psi.KtFile;
 import org.jetbrains.kotlin.psi.KtNamedFunction;
+import org.jetbrains.kotlin.psi.KtProperty;
+import org.jetbrains.kotlin.psi.KtPropertyAccessor;
 import stau.metro.metrics.dependency.InheritorMap;
 
 import java.util.ArrayDeque;
@@ -136,6 +141,41 @@ final class KotlinHiddenFunctions {
                 final PsiElement declaration = original.getPsi();
                 if (declaration != null) {
                     supers.add(new Super(declaration, original.getModality() == KaSymbolModality.ABSTRACT));
+                }
+            }
+            return supers;
+        });
+    }
+
+    /// The declarations that a method that Java sees of a class without a node overrides directly, when Java may not
+    /// see them all ([KotlinGraph#hasEverySupertype]). Empty for a method without `override`, and for one whose
+    /// overridden methods Java gives. The accessors of a property override those that the property it overrides has, and
+    /// a function that Java does not see ([#isHidden]) is none. Through the Analysis API.
+    static @NotNull List<PsiElement> unseenSupers(@NotNull PsiMethod method) {
+        final KtDeclaration member = switch (method.getNavigationElement()) {
+            case KtPropertyAccessor accessor -> accessor.getProperty();
+            case KtDeclaration declaration -> declaration;
+            case null, default -> null;
+        };
+        final KtClassOrObject owner = member == null ? null : PsiTreeUtil.getParentOfType(member, KtClassOrObject.class);
+        if (owner == null || !member.hasModifier(KtTokens.OVERRIDE_KEYWORD) || method.getContainingClass() == null
+                || KotlinGraph.hasEverySupertype(method.getContainingClass(), owner)
+                && method.findSuperMethods().length > 0) {
+            return List.of();
+        }
+        final boolean setter = member instanceof KtProperty && PsiTypes.voidType().equals(method.getReturnType());
+        return AnalyzeKt.analyze(member, session -> {
+            final List<PsiElement> supers = new ArrayList<>();
+            if (!(session.getSymbol(member) instanceof KaCallableSymbol symbol)) {
+                return supers;
+            }
+            final Iterator<KaCallableSymbol> overridden = session.getDirectlyOverriddenSymbols(symbol).iterator();
+            while (overridden.hasNext()) {
+                final KaCallableSymbol original = session.getFakeOverrideOriginal(overridden.next());
+                if (original.getPsi() != null
+                        && !(setter && original instanceof KaVariableSymbol property && property.isVal())
+                        && !(original.getPsi() instanceof KtNamedFunction function && isHidden(function))) {
+                    supers.add(original.getPsi());
                 }
             }
             return supers;

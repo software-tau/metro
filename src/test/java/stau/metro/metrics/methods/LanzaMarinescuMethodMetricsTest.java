@@ -100,6 +100,19 @@ public class LanzaMarinescuMethodMetricsTest extends MetricTestCase {
         assertValue(4, "Sub.print", values(MethodMetrics.NUM_ACCESSED_VARIABLES, files));
     }
 
+    public void testAReferenceToAGetterIsAnAccessToItsAttributeAndNoOperation() {
+        final List<PsiFile> files = addClasses(
+                "class Person { private String name; String getName() { return name; } }",
+                """
+                class R {
+                    Object m() { java.util.function.Function<Person, String> f = Person::getName; return f; }
+                }
+                """);
+        assertValue(1, "R.m", values(MethodMetrics.ACCESS_TO_FOREIGN_DATA, files));
+        assertValue(1, "R.m", values(MethodMetrics.FOREIGN_DATA_PROVIDERS, files));
+        assertValue(0, "R.m", values(MethodMetrics.COUPLING_INTENSITY, files));
+    }
+
     public void testAMethodWithoutAttributesHasNoLocality() {
         final List<PsiFile> files = addClasses("class Calc { int twice(int x) { return x * 2; } }");
         assertFalse(values(MethodMetrics.LOCALITY_OF_ATTRIBUTE_ACCESSES, files).containsKey("Calc.twice"));

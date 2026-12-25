@@ -2,8 +2,12 @@ package stau.metro.editor;
 
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 import stau.metro.core.PrebuiltMetricProfile;
+import stau.metro.profile.MetricInstance;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.profile.MetricsProfileRepository;
+import stau.metro.profile.Side;
+import stau.metro.profile.ThresholdLevel;
+import stau.metro.profile.ThresholdSetting;
 import stau.metro.testutil.Profiles;
 
 /// The inspection names a project profile apart from an IDE profile of the same name, and finds it in the project of
@@ -27,6 +31,13 @@ public class ProfileLimitsProjectTest extends BasePlatformTestCase {
             assertSame(quick, ProfileLimits.find("project:gone", getProject()));
 
             repository.setSelectedProfile(shared);
+            // with nothing for the editor to judge, the Quick health check stands for it; by its key it is used as it is
+            assertSame(quick, ProfileLimits.find(ProfileLimits.LAST_USED, getProject()));
+            assertSame(shared, ProfileLimits.find("project:limits test", getProject()));
+            final MetricInstance complexity = shared.getMetricInstance("method.cc");
+            complexity.setThreshold(Side.ABOVE, ThresholdLevel.WARNING, new ThresholdSetting.Custom(5));
+            assertSame("disabled", quick, ProfileLimits.find(ProfileLimits.LAST_USED, getProject()));
+            complexity.setEnabled(true);
             assertSame(shared, ProfileLimits.find(ProfileLimits.LAST_USED, getProject()));
         } finally {
             repository.deleteProfile(shared);

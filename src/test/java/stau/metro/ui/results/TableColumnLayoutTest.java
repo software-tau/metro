@@ -31,6 +31,10 @@ public class TableColumnLayoutTest extends BasePlatformTestCase {
         return MetricsProfileRepository.getInstance().getSelectedProfile();
     }
 
+    // Those with thresholds in the profile, then the others, each by abbreviation: NBD, v(G), LOC, NCLOC
+    private static final List<String> DEFAULT_ORDER =
+            List.of("@element", "method.nbd", "method.ncloc", "method.cc", "method.loc");
+
     private MetricsDisplay display;
     private MetricDisplaySpecification specification;
     private JTable table;
@@ -104,7 +108,7 @@ public class TableColumnLayoutTest extends BasePlatformTestCase {
         });
 
         assertTrue(errors.toString(), errors.isEmpty());
-        assertEquals(List.of("@element", "method.loc", "method.nbd", "method.ncloc", "method.cc"), shown());
+        assertEquals(DEFAULT_ORDER, shown());
         for (String id : shown().subList(1, 5)) {
             assertEquals(id, JBUI.scale(100), column(id).getPreferredWidth());
         }
@@ -115,8 +119,7 @@ public class TableColumnLayoutTest extends BasePlatformTestCase {
         column("method.nbd").setWidth(111);
         PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
         final MetricTableSpecification after = legacy.getSpecification(MetricLevel.METHOD);
-        assertEquals(after.getColumnOrder().toString(), List.of("@element", "method.loc",
-                "method.nbd", "method.ncloc", "method.cc"), after.getColumnOrder());
+        assertEquals(DEFAULT_ORDER, after.getColumnOrder());
     }
 
     public void testAColumnWithoutASavedWidthGetsTheDefaultWidth() {
@@ -214,14 +217,57 @@ public class TableColumnLayoutTest extends BasePlatformTestCase {
         assertTrue(width + " < " + shownText, width >= shownText);
     }
 
-    public void testColumnsAreOrderedByAbbreviationByDefault() {
-        assertEquals(List.of("@element", "method.loc", "method.nbd", "method.ncloc", "method.cc"), shown());
+    // The metrics with thresholds, all but LOC in this profile, are what places the rows: they go first, and the others
+    // may be out of view
+    public void testTheMetricsWithThresholdsGoFirstByDefault() {
+        assertEquals(DEFAULT_ORDER, shown());
+    }
+
+    // The name takes no more than a third of a tool window by default, and is cut at the start, where its packages are
+    public void testALongNameLeavesRoomForTheMetrics() {
+        final MetricsRun run = new MetricsRun();
+        run.getResults(MetricLevel.METHOD).postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY,
+                "org.example.a.very.long.name.of.a.package.that.has.many.parts.in.it.ShortName.go()", 1.0);
+        final MetricsDisplay other = new MetricsDisplay(getProject());
+        other.setMetricsResults(new MetricDisplaySpecification(), run, selectedProfile());
+        ResultsUpdates.waitForShown();
+        table = other.getTable(MetricLevel.METHOD);
+        assertEquals(JBUI.scale(320), column("@element").getPreferredWidth());
+    }
+
+    // "… → 98.61%" does not say whether the value went up or down: the column has room for both values while the results
+    // are compared, and the width that is saved is the one it had
+    public void testAComparisonMakesRoomForBothValuesAndDoesNotSaveIt() {
+        final MetricsRun before = newRun();
+        before.getResults(MetricLevel.METHOD).postValue(MethodMetrics.LINES_OF_CODE, "A.m()", 1234567890123456.0);
+        column("method.ncloc").setWidth(90);
+        PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+        final int usual = savedWidth("method.loc");
+
+        display.overlayWithDiff(before);
+        ResultsUpdates.waitForShown();
+        PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+
+        final int column = shown().indexOf("method.loc");
+        final int width = column("method.loc").getPreferredWidth();
+        assertTrue("" + width, width > JBUI.scale(100));
+        table.setSize(table.getPreferredSize());
+        table.doLayout();
+        final String shown = table.prepareRenderer(table.getCellRenderer(0, column), 0, column).toString();
+        assertTrue(shown + " in " + table.getColumnModel().getColumn(column).getWidth() + ", needs " + width, shown.contains("1,234,567,890,123,456"));
+        assertEquals("nothing changed", 90, column("method.ncloc").getPreferredWidth());
+        PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+        assertEquals(usual, savedWidth("method.loc"));
+
+        display.removeDiffOverlay();
+        ResultsUpdates.waitForShown();
+        assertEquals(usual, column("method.loc").getPreferredWidth());
     }
 
     public void testAColumnDroppedAnywhereStaysThere() {
-        final List<String> dropped = List.of("@element", "method.cc", "method.loc", "method.nbd", "method.ncloc");
-
-        table.getColumnModel().moveColumn(4, 1);   // v(G) dropped right after the element
+        table.getColumnModel().moveColumn(shown().indexOf("method.cc"), 1);   // v(G) dropped right after the element
+        final List<String> dropped = List.of("@element", "method.cc", "method.nbd", "method.ncloc", "method.loc");
+        assertEquals(dropped, shown());
 
         assertEquals(dropped, shown());
         assertEquals(dropped, saved().getColumnOrder());
@@ -281,8 +327,9 @@ public class TableColumnLayoutTest extends BasePlatformTestCase {
 
     // The layout the user chose: columns moved and widths changed, saved
     private List<String> chooseALayout() {
-        table.getColumnModel().moveColumn(4, 1);
-        table.getColumnModel().moveColumn(4, 2);
+        table.getColumnModel().moveColumn(shown().indexOf("method.cc"), 1);
+        table.getColumnModel().moveColumn(shown().indexOf("method.ncloc"), 2);
+        table.getColumnModel().moveColumn(shown().indexOf("method.loc"), 3);
         column("method.nbd").setWidth(140);
         column("method.loc").setWidth(90);
         PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();

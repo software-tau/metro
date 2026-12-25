@@ -3,6 +3,7 @@ package stau.metro.frequency;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import stau.metro.hotspots.Crossing;
 import stau.metro.hotspots.HotSpot;
 import stau.metro.hotspots.HotSpotTexts;
 import stau.metro.i18n.MetroBundle;
@@ -40,10 +41,15 @@ public final class FrequencyTexts {
                 DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(StauLocale.current()).format(since));
     }
 
-    /// "Excess × commits: +150% × 12"; null when the commits of the hot spot were not counted.
+    /// "Excess × commits: +150% × 12", or "3 × 12" with the plain excess over a threshold of 0; null when the commits of
+    /// the hot spot were not counted.
     public static @Nullable @Nls String priorityOf(@NotNull HotSpot hotSpot, @NotNull ChangeFrequency frequency) {
         final Integer commits = frequency.commitsOf(hotSpot);
-        return commits == null ? null : MetroBundle.message("summary.priority.values",
-                HotSpotTexts.excess(hotSpot.mostExceeded()), commits(commits));
+        if (commits == null) {
+            return null;
+        }
+        final Crossing worst = hotSpot.mostExceeded();
+        return MetroBundle.message("summary.priority.values", worst.isRelative() ? HotSpotTexts.excess(worst)
+                : priority(worst.excess()), commits(commits));
     }
 }

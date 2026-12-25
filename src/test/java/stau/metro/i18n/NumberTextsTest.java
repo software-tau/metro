@@ -2,6 +2,7 @@ package stau.metro.i18n;
 
 import junit.framework.TestCase;
 
+import java.text.NumberFormat;
 import java.util.Locale;
 import java.util.function.Supplier;
 
@@ -13,8 +14,20 @@ public class NumberTextsTest extends TestCase {
 
     public void testPercentagesHaveOneDecimal() {
         assertEquals("12.5%", in(Locale.ENGLISH, () -> NumberTexts.format(0.125, true)));
-        assertEquals("12,5%", in(StauLocale.SPANISH, () -> NumberTexts.format(0.125, true)));
+        assertEquals("12,5\u00A0%", in(StauLocale.SPANISH, () -> NumberTexts.format(0.125, true)));
         assertEquals("33.3%", in(Locale.ENGLISH, () -> NumberTexts.format(1.0 / 3, true)));
+    }
+
+    // With a no-break space, so that no line starts with the sign
+    public void testASpanishPercentageIsWrittenAsTheSpanishFormatOfJava() {
+        final NumberFormat java = NumberFormat.getPercentInstance(StauLocale.SPANISH);
+        java.setMaximumFractionDigits(1);
+        for (double value : new double[]{0, 0.125, 1, 12.345}) {
+            assertEquals(java.format(value), in(StauLocale.SPANISH, () -> NumberTexts.format(value, true)));
+        }
+        assertEquals("0,25\u00A0%", in(StauLocale.SPANISH, () -> NumberTexts.format(0.0025, true, 0.0025)));
+        assertEquals("33,00\u00A0%", in(StauLocale.SPANISH, () -> NumberTexts.percent("33,00")));
+        assertEquals("33.00%", in(Locale.ENGLISH, () -> NumberTexts.percent("33.00")));
     }
 
     public void testValuesHaveUpToTwoDecimals() {

@@ -8,7 +8,9 @@ import com.intellij.util.ui.UIUtil;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import stau.metro.ui.LiteralText;
 import stau.metro.ui.results.ChartData;
+import stau.metro.ui.results.LeftEllipsis;
 
 import javax.swing.*;
 import java.awt.*;
@@ -21,8 +23,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
 
-/// The map: one rectangle per element, sized by its lines and coloured by its fill, inside its groups. Painted
+/// The map: one rectangle per element, sized by its lines and colored by its fill, inside its groups. Painted
 /// with Swing alone.
+///
+/// What is beyond the error threshold has a marked corner, so that it is seen without its color.
 ///
 /// With the mouse: a tooltip, a click selects a rectangle, a double click on a package or file (its title) zooms
 /// into it, and on an element asks the results table for it.
@@ -36,6 +40,9 @@ class TreemapPanel extends JPanel {
     private static final int MIN_LABEL_WIDTH = 40;
     private static final int GAP_FROM = 3;
     private static final int RING = 2;
+    // The side of the marked corner of a rectangle beyond the error threshold, and the least that can be seen
+    private static final int MARK = 7;
+    private static final int MIN_MARK = 3;
 
     private final ChartData data;
     private final MapNavigation navigation;
@@ -158,7 +165,11 @@ class TreemapPanel extends JPanel {
 
     @Nullable String tooltipAt(int x, int y) {
         final MapLayout.Cell cell = layoutNow().cellAt(x, y);
-        return cell == null ? null : MapTexts.tooltip(data, cell.item());
+        if (cell != null) {
+            return MapTexts.tooltip(data, cell.item());
+        }
+        final MapLayout.Box title = layoutNow().titleAt(x, y);
+        return title == null ? null : LiteralText.html(MapTexts.groupTitle(title.group()));   // it may be cut
     }
 
     /// What a click of the left button does. One click selects the element at the point, or nothing outside the
@@ -400,6 +411,7 @@ class TreemapPanel extends JPanel {
             }
         }
 
+        // Cut at the start when it does not fit: the packages of a project are alike there
         private void paintTitle(MapLayout.Box box) {
             final int x = (int) Math.round(box.x());
             final int y = (int) Math.round(box.y());
@@ -407,7 +419,8 @@ class TreemapPanel extends JPanel {
             final Graphics title = g.create(x, y, width, titleHeight);
             try {
                 title.setColor(UIUtil.getLabelForeground());
-                title.drawString(MapTexts.groupTitle(box.group()), margin,
+                title.drawString(LeftEllipsis.fit(MapTexts.groupTitle(box.group()), width - 2 * margin,
+                                metrics::stringWidth), margin,
                         (titleHeight - metrics.getHeight()) / 2 + metrics.getAscent());
             } finally {
                 title.dispose();
@@ -432,12 +445,16 @@ class TreemapPanel extends JPanel {
             final int fill = cell.item().fill().ordinal();
             g.setColor(colours[fill]);
             g.fillRect(x, y, width, height);
+            final int mark = cell.item().fill() == MapFill.ERROR
+                    ? Math.min(JBUI.scale(MARK), Math.min(width, height)) : 0;
+            g.setColor(texts[fill]);
             if (width >= JBUI.scale(MIN_LABEL_WIDTH) && metrics.getHeight() + 2 * margin <= height) {
-                final String name = cell.item().shortName();
-                if (metrics.stringWidth(name) + 2 * margin <= width) {
-                    g.setColor(texts[fill]);
-                    g.drawString(name, x + margin, y + margin + metrics.getAscent());
-                }
+                // the mark is over the line of the text, so it takes none of its width
+                g.drawString(cutEnd(cell.item().shortName(), width - 2 * margin, metrics), x + margin,
+                        y + margin + metrics.getAscent());
+            }
+            if (mark >= MIN_MARK) {
+                paintMark(g, x, y, width, mark);
             }
         }
 
@@ -446,23 +463,49 @@ class TreemapPanel extends JPanel {
         }
     }
 
-    /// @return the legend that goes below the map
-    static @NotNull JComponent legend(@NotNull List<MapTexts.LegendEntry> entries) {
+    /// @return the name, or the start of it that fits in the width with an ellipsis; empty when nothing fits
+    static @NotNull String cutEnd(@NotNull String name, int width, @NotNull FontMetrics metrics) {
+        if (metrics.stringWidth(name) <= width) {
+            return name;
+        }
+        for (int end = name.length() - 1; end > 0; end--) {
+            final String cut = name.substring(0, end) + "…";
+            if (metrics.stringWidth(cut) <= width) {
+                return cut;
+            }
+        }
+        return "";
+    }
+
+    // The corner of what is beyond the error threshold, for who does not tell its color from the others
+    private static void paintMark(Graphics g, int x, int y, int width, int size) {
+        g.fillPolygon(new int[]{x + width - size, x + width, x + width}, new int[]{y, y, y + size}, 3);
+    }
+
+    /// The legend of the zones, or of the tones, that goes below the map.
+    ///
+    /// @param marked whether what is beyond the error threshold has its corner marked, as in the map
+    static @NotNull JComponent legend(@NotNull List<MapTexts.LegendEntry> entries, boolean marked) {
         final JPanel legend = new JPanel(new FlowLayout(FlowLayout.LEFT, JBUI.scale(8), JBUI.scale(2)));
         for (MapTexts.LegendEntry entry : entries) {
-            final JBLabel label = new JBLabel(entry.text(), new Swatch(entry.fill()), SwingConstants.LEFT);
-            legend.add(label);
+            legend.add(new JBLabel(entry.text(),
+                    new Swatch(entry.fill(), marked && entry.fill() == MapFill.ERROR), SwingConstants.LEFT));
         }
         return legend;
     }
 
-    /// A square of the colour of a fill, in the current theme
-    private record Swatch(@NotNull MapFill fill) implements Icon {
+    /// A square of the colour of a fill, in the current theme, with the corner marked or not
+    private record Swatch(@NotNull MapFill fill, boolean marked) implements Icon {
 
         @Override
         public void paintIcon(Component c, Graphics g, int x, int y) {
-            g.setColor(ChartTheme.color(fill));
+            final Color color = ChartTheme.color(fill);
+            g.setColor(color);
             g.fillRect(x, y, getIconWidth(), getIconHeight());
+            if (marked) {
+                g.setColor(ChartTheme.textOn(color));
+                paintMark(g, x, y, getIconWidth(), JBUI.scale(MARK) - 1);
+            }
         }
 
         @Override

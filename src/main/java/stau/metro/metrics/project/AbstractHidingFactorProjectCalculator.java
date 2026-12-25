@@ -69,7 +69,10 @@ abstract class AbstractHidingFactorProjectCalculator extends VisitingAccumulator
     }
 
     /// Counts a member of a class of the population; members of anonymous and local classes belong to no class of
-    /// it and are ignored.
+    /// it and are ignored. A private member and one of a private class are seen by no other class. A public member (or
+    /// one of an interface) is as visible as its class: seen by all the others in a public one; by its package and the
+    /// subclasses of the class that contains it, in a protected nested one. A protected member is seen by its package
+    /// and by the subclasses of its class. Any other, by its package only, whatever its class.
     protected final void countMember(PsiMember member) {
         countMember(member, member.getContainingClass());
     }
@@ -87,15 +90,18 @@ abstract class AbstractHidingFactorProjectCalculator extends VisitingAccumulator
                 || containingClass.hasModifierProperty(PsiModifier.PRIVATE)) {
             return;
         }
-        if (member.hasModifierProperty(PsiModifier.PROTECTED)
-                || containingClass.hasModifierProperty(PsiModifier.PROTECTED)) {
-            memberVisibility.add(getSubclassCountOutsidePackage(containingClass));
-            packageVisibleMembersPerPackage.increment(ElementLocation.packageNameOf(containingClass));
-        } else if ((member.hasModifierProperty(PsiModifier.PUBLIC) || containingClass.isInterface())
-                && containingClass.hasModifierProperty(PsiModifier.PUBLIC)) {
+        final boolean isPublic = member.hasModifierProperty(PsiModifier.PUBLIC) || containingClass.isInterface();
+        if (isPublic && containingClass.hasModifierProperty(PsiModifier.PUBLIC)) {
             numPublicMembers.increment();
-        } else {
-            packageVisibleMembersPerPackage.increment(ElementLocation.packageNameOf(containingClass));
+            return;
+        }
+        packageVisibleMembersPerPackage.increment(ElementLocation.packageNameOf(containingClass));
+        if (member.hasModifierProperty(PsiModifier.PROTECTED)) {
+            memberVisibility.add(getSubclassCountOutsidePackage(containingClass));
+        } else if (isPublic && containingClass.hasModifierProperty(PsiModifier.PROTECTED)
+                && containingClass.getContainingClass() != null) {
+            // as visible as its class, which the subclasses of the class that declares it see
+            memberVisibility.add(getSubclassCountOutsidePackage(containingClass.getContainingClass()));
         }
     }
 

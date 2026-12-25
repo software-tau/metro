@@ -3,6 +3,7 @@ package stau.metro.ui.results;
 import com.intellij.icons.AllIcons;
 import com.intellij.openapi.actionSystem.ActionUpdateThread;
 import com.intellij.openapi.actionSystem.AnActionEvent;
+import com.intellij.openapi.actionSystem.ex.TooltipDescriptionProvider;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.fileChooser.FileChooserFactory;
 import com.intellij.openapi.fileChooser.FileSaverDescriptor;
@@ -14,6 +15,7 @@ import com.intellij.openapi.ui.Messages;
 import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.openapi.vfs.VirtualFileWrapper;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import stau.metro.baseline.Acceptances;
 import stau.metro.baseline.ProjectBaseline;
 import stau.metro.core.MetricLevel;
@@ -29,6 +31,7 @@ import stau.metro.run.MetricsRun;
 import stau.metro.settings.StauMetroConfig;
 import stau.metro.ui.AddedExtension;
 import stau.metro.ui.ExportedFiles;
+import stau.metro.ui.WrittenFileNotice;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -36,7 +39,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-class ExportAction extends DumbAwareAction {
+class ExportAction extends DumbAwareAction implements TooltipDescriptionProvider {
 
     private static final Logger LOG = Logger.getInstance(ExportAction.class);
     private final MetricsView view;
@@ -57,66 +60,109 @@ class ExportAction extends DumbAwareAction {
     // Until the first results are shown there is nothing to export: the tables are still empty
     @Override
     public void update(@NotNull AnActionEvent event) {
-        event.getPresentation().setEnabled(view.hasShownResults());
+        final boolean shown = view.hasShownResults();
+        event.getPresentation().setEnabled(shown);
+        event.getPresentation().setDescription(MetroBundle.message(shown ? "ui.export.hint" : "ui.export.disabled"));
     }
 
+    // The format and its choices first, then the file, whose name has the extension of the format; cancelling either
+    // dialog cancels the export
     @Override
     public void actionPerformed(@NotNull AnActionEvent event) {
-        final FileSaverDescriptor descriptor = new FileSaverDescriptor(
-                MetroBundle.message("ui.export.action"), MetroBundle.message("ui.export.hint"));
-        descriptor.withExtensionFilter(MetroBundle.message("export.files"), ExportFormat.filterExtensions());
-        final String basePath = project.getBasePath();
-        final VirtualFileWrapper target = FileChooserFactory.getInstance().createSaveFileDialog(descriptor, project)
-                .save(basePath == null ? null : Path.of(basePath), suggestedFileName(project.getName()));
-        if (target == null) {
+        final StauMetroConfig config = StauMetroConfig.getInstance();
+        final ExportDialog dialog = new ExportDialog(project, config.lastExportFormat(), config.lastCsvOptions(),
+                view.hasDiffOverlay());
+        if (!dialog.showAndGet()) {
             return;
         }
-        final String chosen = target.getFile().getAbsolutePath();
-        final String fileName = withExportExtension(chosen);
+        final ExportFormat chosenFormat = dialog.format();
+        final FileSaverDescriptor descriptor = new FileSaverDescriptor(
+                MetroBundle.message("ui.export.action"), MetroBundle.message("ui.export.hint"));
+        descriptor.withExtensionFilter(MetroBundle.message("export.files", chosenFormat.fileType()),
+                chosenFormat.filterExtension());
+        final String basePath = project.getBasePath();
+        final VirtualFileWrapper selected = FileChooserFactory.getInstance().createSaveFileDialog(descriptor, project)
+                .save(basePath == null ? null : Path.of(basePath),
+                        suggestedFileName(project.getName(), chosenFormat));
+        if (selected == null) {
+            return;
+        }
+        final String chosen = selected.getFile().getAbsolutePath();
+        final Target target = Target.of(chosen, chosenFormat);
+        final String fileName = target.fileName();
         if (AddedExtension.replacesAnotherFile(chosen, fileName) && Messages.showYesNoDialog(project,
                 MetroBundle.message("ui.export.replace", fileName), MetroBundle.message("ui.export.replace.title"),
                 Messages.getWarningIcon()) != Messages.YES) {
             return;
         }
-        // The choices are asked for after the file, once its format is known; cancelling them cancels the export. For
-        // a JSON file the dialog also asks which JSON: the export of the results, or the hot spots for
-        // SonarQube or GitLab
-        final StauMetroConfig config = StauMetroConfig.getInstance();
-        final ExportDialog dialog = new ExportDialog(project, ExportFormat.of(fileName), config.lastCsvOptions());
-        if (!dialog.showAndGet()) {
-            return;
-        }
-        final ExportFormat format = dialog.format();
-        final ExportContent content = dialog.content();
-        final CsvOptions csvOptions = format == ExportFormat.CSV ? dialog.options() : config.lastCsvOptions();
-        if (format == ExportFormat.CSV) {
+        final ExportFormat format = target.format();
+        config.rememberExportFormat(format);
+        final CsvOptions csvOptions = chosenFormat == ExportFormat.CSV ? dialog.options() : config.lastCsvOptions();
+        if (chosenFormat == ExportFormat.CSV) {
             config.rememberCsvOptions(csvOptions);
         }
-        final Request request = Request.of(view, project, format, content, csvOptions);
-        // Not cancellable: cancelling would skip onSuccess, and with it the dialog of a failure
-        new Task.Backgroundable(project, MetroBundle.message("export.progress"), false) {
-            private IOException failure = null;
+        new Writing(project, Request.of(view, project, format, dialog.content(format), csvOptions), fileName).queue();
+    }
 
-            @Override
-            public void run(@NotNull ProgressIndicator indicator) {
-                try {
-                    request.writeTo(fileName);
-                } catch (IOException e) {
-                    failure = e;
-                }
-            }
+    /// Writes the file in the background and then says where it is, or that it could not be written. Not cancellable:
+    /// cancelling would skip onSuccess, and with it the dialog of a failure.
+    static final class Writing extends Task.Backgroundable {
 
-            @Override
-            public void onSuccess() {
-                if (failure != null) {
-                    LOG.warn("Metrics export to file failed", failure);
-                    Messages.showErrorDialog(project,
-                            MetroBundle.message("export.failed", fileName,
-                                    Objects.toString(failure.getMessage(), failure.toString())),
-                            MetroBundle.message("ui.export.action"));
-                }
+        private final Project project;
+        private final Request request;
+        private final String fileName;
+        private @Nullable IOException failure = null;
+
+        Writing(@NotNull Project project, @NotNull Request request, @NotNull String fileName) {
+            super(project, MetroBundle.message("export.progress"), false);
+            this.project = project;
+            this.request = request;
+            this.fileName = fileName;
+        }
+
+        @Override
+        public void run(@NotNull ProgressIndicator indicator) {
+            try {
+                request.writeTo(fileName);
+            } catch (IOException e) {
+                failure = e;
             }
-        }.queue();
+        }
+
+        @Override
+        public void onSuccess() {
+            if (failure != null) {
+                LOG.warn("Metrics export to file failed", failure);
+                Messages.showErrorDialog(project,
+                        MetroBundle.message("export.failed", fileName,
+                                Objects.toString(failure.getMessage(), failure.toString())),
+                        MetroBundle.message("ui.export.action"));
+            } else {
+                WrittenFileNotice.show(project, MetricsView.TOOL_WINDOW_ID, "export.done", Path.of(fileName));
+            }
+        }
+    }
+
+    /// The file an export writes and its format.
+    ///
+    /// @param fileName the name the save dialog returned, with the extension of the format
+    /// @param format   the format chosen in the list, or the one that another known extension typed in the save dialog
+    ///                 names
+    record Target(@NotNull String fileName, @NotNull ExportFormat format) {
+
+        /// @param chosen the name the save dialog returned
+        static @NotNull Target of(@NotNull String chosen, @NotNull ExportFormat format) {
+            // The native save panel of macOS adds the extension of the filter, such as `.csv`, to a name that ends in
+            // another: `report.sarif` comes back as `report.sarif.csv` (MTR-109)
+            final String fileName =
+                    AddedExtension.strip(chosen, format.filterExtension(), ExportFormat::hasExtension);
+            if (!ExportFormat.hasExtension(fileName)) {
+                return new Target(fileName + '.' + format.extension(), format);
+            }
+            final ExportFormat named = ExportFormat.of(fileName);
+            // `.json` does not say which of the formats of JSON files it is: the one chosen
+            return new Target(fileName, named == ExportFormat.JSON && format.isJson() ? format : named);
+        }
     }
 
     /**
@@ -159,23 +205,16 @@ class ExportAction extends DumbAwareAction {
     }
 
     /**
-     * @return the file name with the extension of a supported format; CSV when it has none
-     */
-    static @NotNull String withExportExtension(@NotNull String fileName) {
-        return ExportFormat.withExtension(withoutAddedExtension(fileName));
-    }
-
-    // The native save panel of macOS adds the first extension of the filter, `.csv`, to a name that ends in another:
-    // `report.sarif` comes back as `report.sarif.csv`, which would be written as CSV without a word (MTR-109)
-    private static @NotNull String withoutAddedExtension(@NotNull String fileName) {
-        return AddedExtension.strip(fileName, ExportFormat.CSV.extension(), ExportFormat::hasExtension);
-    }
-
-    /**
      * @return the name the save dialog offers, after the project: `my-project-metrics.csv`
      */
-    static @NotNull String suggestedFileName(@NotNull String projectName) {
+    static @NotNull String suggestedFileName(@NotNull String projectName, @NotNull ExportFormat format) {
+        return namePrefix(projectName) + "metrics." + format.extension();
+    }
+
+    /// The start of a file name after the project: `my-project-`, or nothing for a project without a name that a file
+    /// can have.
+    static @NotNull String namePrefix(@NotNull String projectName) {
         final String name = FileUtil.sanitizeFileName(projectName, false);
-        return (name.isEmpty() ? "" : name + '-') + "metrics." + ExportFormat.CSV.extension();
+        return name.isEmpty() ? "" : name + '-';
     }
 }

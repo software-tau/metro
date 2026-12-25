@@ -11,6 +11,7 @@ import com.intellij.testFramework.DumbModeTestUtils;
 import com.intellij.testFramework.TestActionEvent;
 import com.intellij.ui.content.Content;
 import com.intellij.ui.content.ContentFactory;
+import stau.metro.core.MetricLevel;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.i18n.StauLocale;
 
@@ -26,11 +27,27 @@ public class ResultsViewActionTest extends MetricsViewTestCase {
     private static final String COMPARE_WITH_SNAPSHOT = "StauMetro.CompareWithSnapshot";
     private static final String COMPARE_WITH_PREVIOUS = "StauMetro.CompareWithPrevious";
     private static final String EXPORT = "StauMetro.ExportResults";
+    private static final String CHARTS = "StauMetro.ShowCharts";
 
     public void testTheActionsAreDisabledWhileThereAreNoResults() {
-        for (final String id : new String[]{RECALCULATE, RECALCULATE_AND_COMPARE, COMPARE_WITH_SNAPSHOT, EXPORT}) {
+        for (final String id : new String[]{RECALCULATE, RECALCULATE_AND_COMPARE, COMPARE_WITH_SNAPSHOT, EXPORT,
+                CHARTS}) {
             assertFalse(id, update(id).getPresentation().isEnabled());
         }
+    }
+
+    // CMP-08: on the Summary the charts are those of the selected hot spot
+    public void testChartsAreEnabledInATableAndForASelectedHotSpot() {
+        final MetricsDisplay display = showViewOf(profile, enabledCyclomatic(profile)).getMetricsDisplay();
+        assertTrue(display.isSummarySelected());
+        display.getSummaryPanel().hotSpotTable().clearSelection();
+        assertFalse(update(CHARTS).getPresentation().isEnabled());
+
+        display.getSummaryPanel().hotSpotTable().setRowSelectionInterval(0, 0);
+        assertTrue(update(CHARTS).getPresentation().isEnabled());
+
+        display.getTabbedPane().setSelectedComponent(display.tabOf(MetricLevel.METHOD));
+        assertTrue(update(CHARTS).getPresentation().isEnabled());
     }
 
     public void testTheActionsAreEnabledWhenTheSelectedTabShowsResults() {
@@ -78,6 +95,7 @@ public class ResultsViewActionTest extends MetricsViewTestCase {
         assertSame(view.updateWithDiffAction(), new RecalculateAndCompareResultsAction().targetIn(view));
         assertSame(view.diffSnapshotAction(), new CompareWithSnapshotResultsAction().targetIn(view));
         assertSame(view.exportAction(), new ExportResultsAction().targetIn(view));
+        assertSame(view.chartsAction(), new ShowChartsResultsAction().targetIn(view));
     }
 
     public void testTheTextFollowsTheLanguageOfThePlugin() {
@@ -114,9 +132,9 @@ public class ResultsViewActionTest extends MetricsViewTestCase {
         try {
             assertTrue(DumbService.isDumb(getProject()));
             final String[] ids = {RECALCULATE, RECALCULATE_AND_COMPARE, COMPARE_WITH_SNAPSHOT, COMPARE_WITH_PREVIOUS,
-                    EXPORT};
+                    EXPORT, CHARTS};
             final AnAction[] buttons = {view.updateAction(), view.updateWithDiffAction(), view.diffSnapshotAction(),
-                    view.compareWithPreviousAction(), view.exportAction()};
+                    view.compareWithPreviousAction(), view.exportAction(), view.chartsAction()};
             for (int i = 0; i < ids.length; i++) {
                 assertEquals(ids[i], buttons[i].isDumbAware(), action(ids[i]).isDumbAware());
                 // The platform does not update an action that is not dumb-aware while indexing: it stays disabled

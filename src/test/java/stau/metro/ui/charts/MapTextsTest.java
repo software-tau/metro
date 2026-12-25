@@ -39,7 +39,7 @@ public class MapTextsTest extends BasePlatformTestCase {
 
     public void testTheTooltipOfAValueBeyondALimit() {
         final ChartData data = data(CC_LIMITS, List.of(BIG));
-        assertEquals(List.of("p.A.big(List<String>)", "v(G): 23", "23 > error 20 · reference value", "Lines: 45"),
+        assertEquals(List.of("p.A.big(List<String>)", "v(G): 23", "23 > error 20 · reference threshold", "Lines: 45"),
                 english(() -> MapTexts.tooltipLines(data, BIG_ITEM)));
         assertEquals("Líneas: 45", spanish(() -> MapTexts.tooltipLines(data, BIG_ITEM)).get(3));
     }
@@ -56,7 +56,7 @@ public class MapTextsTest extends BasePlatformTestCase {
 
     public void testTheTooltipEscapesItsLines() {
         final ChartData data = data(CC_LIMITS, List.of(BIG));
-        assertEquals("<html>p.A.big(List&lt;String&gt;)<br>v(G): 23<br>23 &gt; error 20 · reference value"
+        assertEquals("<html>p.A.big(List&lt;String&gt;)<br>v(G): 23<br>23 &gt; error 20 · reference threshold"
                 + "<br>Lines: 45</html>", english(() -> MapTexts.tooltip(data, BIG_ITEM)));
     }
 
@@ -89,8 +89,8 @@ public class MapTextsTest extends BasePlatformTestCase {
         final ChartData data = data(CC_LIMITS, THREE);
         final MapGroup root = root(THREE);
         assertEquals(List.of("Methods: 3 · lines: 24", "Without code, not in the map: 1",
-                        "The size of a rectangle is its lines of code. Double-click a package or file to zoom into it, and an element to select it in the results table.",
-                        "Keyboard: arrows move, Enter opens the code of an element or zooms into a package or file, Shift+Enter selects the element in the results table, Esc goes up one level."),
+                        "Size: lines of code. Double-click a package or file to zoom in, or an element to select it in the results table.",
+                        "Keys: arrows move · Enter opens the code or zooms in · Shift+Enter selects in the table · Esc goes up."),
                 english(() -> MapTexts.summary(data, root, 1)));
         final List<String> none = english(() -> MapTexts.summary(data, root, 0));
         assertEquals(3, none.size());
@@ -102,21 +102,21 @@ public class MapTextsTest extends BasePlatformTestCase {
         final ChartData data = data(CC_LIMITS, THREE);
         final MapGroup root = root(THREE);
         assertEquals("Map of Cyclomatic Complexity", english(() -> MapTexts.accessibleName(data)));
-        assertEquals("3 elements: 1 beyond the error limit, 0 beyond the warning limit",
+        assertEquals("3 elements: 1 beyond the error threshold, 0 beyond the warning threshold",
                 english(() -> MapTexts.accessibleDescription(data, root)));
         final ChartData plain = data(List.of(), THREE);
-        assertEquals("3 elements, coloured from the lowest to the highest value",
+        assertEquals("3 elements, colored from the lowest to the highest value",
                 english(() -> MapTexts.accessibleDescription(plain, root)));
     }
 
     public void testTheAccessibleTextsOfOneElementAreInTheSingular() {
         final List<ChartElement> one = List.of(el("p.A.big()", 23.0, Severity.ERROR));
         final MapGroup root = root(one);
-        assertEquals("1 element: 1 beyond the error limit, 0 beyond the warning limit",
+        assertEquals("1 element: 1 beyond the error threshold, 0 beyond the warning threshold",
                 english(() -> MapTexts.accessibleDescription(data(CC_LIMITS, one), root)));
-        assertEquals("1 elemento: 1 por encima del límite de error, 0 del de aviso",
+        assertEquals("1 elemento: 1 fuera del umbral de error, 0 fuera del umbral de aviso",
                 spanish(() -> MapTexts.accessibleDescription(data(CC_LIMITS, one), root)));
-        assertEquals("1 element, coloured from the lowest to the highest value",
+        assertEquals("1 element, colored from the lowest to the highest value",
                 english(() -> MapTexts.accessibleDescription(data(List.of(), one), root)));
         assertEquals("p: 1 element, 12 lines. Press Enter to zoom in.",
                 english(() -> MapTexts.focusDescription(data(CC_LIMITS, one), root.groups().get(0))));
@@ -126,7 +126,7 @@ public class MapTextsTest extends BasePlatformTestCase {
         final ChartData data = data(CC_LIMITS, THREE);
         final MapGroup root = root(THREE);
         final MapGroup p = root.groups().get(0);
-        assertEquals("p.A.big(List<String>). v(G): 23. 23 > error 20 · reference value. Lines: 45",
+        assertEquals("p.A.big(List<String>). v(G): 23. 23 > error 20 · reference threshold. Lines: 45",
                 english(() -> MapTexts.focusDescription(data, BIG_ITEM)));
         assertEquals("p: 2 elements, 18 lines. Press Enter to zoom in.",
                 english(() -> MapTexts.focusDescription(data, p)));
@@ -149,9 +149,9 @@ public class MapTextsTest extends BasePlatformTestCase {
         final ChartData data = data(CC_LIMITS, THREE);
         final MapGroup root = root(THREE);
         final List<String> english = english(() -> MapTexts.summary(data, root, 0));
-        assertTrue(english.get(2), english.get(2).startsWith("Keyboard: arrows move, Enter"));
+        assertTrue(english.get(2), english.get(2).startsWith("Keys: arrows move · Enter"));
         final List<String> spanish = spanish(() -> MapTexts.summary(data, root, 0));
-        assertTrue(spanish.get(2), spanish.get(2).startsWith("Teclado: las flechas se mueven, Intro"));
+        assertTrue(spanish.get(2), spanish.get(2).startsWith("Teclas: las flechas mueven · Intro"));
     }
 
     public void testTheTitleOfTheDefaultPackage() {

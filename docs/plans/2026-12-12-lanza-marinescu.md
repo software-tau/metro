@@ -21,7 +21,9 @@ the five of them and ATFD always agree on what an attribute is and which class i
   top-level function for the class of its file, as for ATFD.
 - **An attribute** is a field that is not a constant, read or written directly or through one of its accessors; a
   field and its accessors are one attribute. In Kotlin, a property with state that is not a `const val`, or a `val`
-  or `var` parameter of a primary constructor; the property of a Java getter (`person.name`) is its field.
+  or `var` parameter of a primary constructor; the property of a Java getter (`person.name`) is its field. The field
+  through which Java names an object of Kotlin (`Companion`, `INSTANCE`), of the project or of a library, is not an
+  attribute; the properties of that object are, through their accessors too.
 - **Own** data or operations are those of the measured class, of one of its superclasses or interfaces, or of an
   anonymous or local class inside it. **Foreign** ones are those of any other class, nested and enclosing classes
   included, except the standard library (`java.*`, `javax.*`, `kotlin.*`), which is neither own nor foreign: its data
@@ -58,7 +60,9 @@ thresholds in percent, as for `method.control-density`.
 - Overloads are distinct operations. The same operation called twice is one.
 - In Kotlin, the class of a function is that of `KotlinForeignData`: the node of its class (a companion object stands
   for the class that contains it), the class of its file for a top-level function (an extension function included),
-  and for a compiled declaration its class, or its file for a top-level one.
+  and for a compiled declaration its class, or its file for a top-level one. For Java code too, an operation or an
+  attribute of a companion object is of the class that contains it (`ForeignData#designClassOf`), the attribute also when
+  it is read or written through the static accessor of `@JvmStatic` (`Conf.getCount()`).
 - In Kotlin, the name of a property is an operation when what it resolves to runs code instead of holding data, as
   the Java twin is a call of a getter that computes: a property without state (computed, abstract or an extension,
   `KotlinMembers#isStored`), or a Java method that is no accessor read with the syntax of a property
@@ -85,11 +89,12 @@ thresholds in percent, as for `method.control-density`.
   code uses it: through `this` (which resolves to the receiver type), or through a member of its type, of one of its
   supertypes or of `Any`, or an extension of one of them, written without a qualifier. Types are compared by
   qualified name and the supertypes written in Kotlin headers, so the built-in types (`kotlin.String`, which Java does
-  not see under that name) work. A receiver that is never used is not, as a parameter never named. Known error: the
-  tree does not tell which implicit receiver a name binds to, so such a name inside a lambda with another receiver of
-  that type or of a subtype (`with(other) { name }`, `with(dog) { age }` in an extension of `Animal`), or a member of
-  `Any` of another receiver, counts as a use of the receiver of the extension. Resolving which receiver each name
-  takes would need the analysis of the compiler for every name, which the plugin avoids.
+  not see under that name) work. A receiver that is never used is not, as a parameter never named. The tree does not
+  tell which implicit receiver a name takes, so for such a name inside a lambda, a class or a local extension
+  (`with(other) { name }`, `with(dog) { age }` in an extension of `Animal`, a member of `Any`) the compiler is asked
+  (`KotlinTypes#takesTheReceiverOf`), and it uses the receiver of the extension only when that is the one it takes. No
+  other name is asked about, nor any once the receiver is known to be used; a name that the compiler cannot tell (code
+  that does not compile) counts.
 - The `<init>` row (and so LAA) accesses each attribute that the initialization gives a value, as a Java constructor
   assigns its fields: a property with an initializer or a delegate (an assignment in an `init` block is already a
   reference), and a `val` or `var` parameter of the primary constructor. That one is a single variable, where Java
@@ -116,9 +121,9 @@ shows to be a parameter or a local in scope (`KotlinExpressions.Constants#localD
 `isLocal` extended to destructuring entries and the variables of `for`, `catch` and a `when` subject) is that variable
 and is never resolved, as for `class.atfd` before and for the cohesion: resolving inside an expression of thousands of
 operands makes the compiler recurse as deep as the expression. Beyond what `method.atfd` resolves, the shared walk
-only resolves the `invoke` of a call whose name is not a function and the receiver type of an extension, so a run
-that asks for ATFD alone pays little for the other metrics; splitting the walk would resolve every name twice in the
-usual run, which asks for all of them.
+only resolves the `invoke` of a call whose name is not a function, the receiver type of an extension and the implicit
+receiver of the names that may take another, so a run that asks for ATFD alone pays little for the other metrics;
+splitting the walk would resolve every name twice in the usual run, which asks for all of them.
 
 ## Thresholds and directions
 
@@ -131,10 +136,11 @@ SHORT MEMORY CAP = MANY = 7, SEVERAL = 3, SHALLOW = 1, ONE THIRD = 0.33 and HALF
 | CDISP | neutral | none | Low is Intensive Coupling and high is Dispersed Coupling, both only with a high CINT. |
 | NOAV | higher is worse | warning above 7 | NOAV > MANY in Brain Method. |
 | LAA | higher is better | warning below 0.33 | LAA < ONE THIRD in Feature Envy. |
-| FDP | higher is worse | none | Feature Envy asks FDP ≤ FEW: a few providers is the smell, many is coupling; the book gives no limit for FDP alone. |
+| FDP | neutral | none | Feature Envy asks FDP ≤ FEW: a few providers is the smell, many is coupling; the book gives no limit for FDP alone. |
 
-The card asks "higher is worse" for all of them; it does not fit LAA (a locality, higher is better) nor CDISP (both
-ends mean a different smell), so those two get the direction that matches their meaning.
+The card asks "higher is worse" for all of them; it does not fit LAA (a locality, higher is better), CDISP (both ends
+mean a different smell) nor FDP (the low values are those of Feature Envy), so those three get the direction that
+matches their meaning.
 
 The thresholds of the metrics that exist are not changed (`method.loc` and `method.atfd` have none, `method.cc` has 10
 and 20, `method.nbd` 3 and 5): other profiles use them, and changing them would change the hot spots of every run. A
@@ -190,8 +196,6 @@ rules above and the hot spots of the separate metrics give the same answer witho
 - **MAXNESTING of the book** is the nesting of control structures, a body without any being 0, as `method.nbd`.
 - **LAA alone**: its warning below 33 % also flags a method that reads one foreign attribute and no own one; the book
   only applies it with ATFD > FEW, which the help says.
-- **A companion object seen from Java** is the class `Account.Companion`, so Java code calling one of its functions
-  counts that class in CDISP, where Kotlin code counts the class that contains it.
 
 ## Tests
 
@@ -203,8 +207,8 @@ rules above and the hot spots of the separate metrics give the same answer witho
   object, top-level and extension functions and the receiver of an extension, `it`, destructuring, computed
   properties, operators, and calls between Kotlin and Java (Java calling Kotlin functions, getters, computed
   properties and default functions; Kotlin calling a Java default method and a record), properties with and
-  without state read and written, receivers of built-in types and subtypes, the known error of a lambda with another
-  receiver, and an expression of 2000 operands that must not overflow the stack.
+  without state read and written, receivers of built-in types and subtypes, a lambda, an object expression and a local
+  extension with another receiver, and an expression of 2000 operands that must not overflow the stack.
 - The shared computation: the same object for every metric of a method in a run, in both languages.
 - The profile, in `stau.metro.cli`: its metrics, and `--profile` resolving it by id and by name.
 - The documented thresholds of the catalog test, the metadata reference and the golden values are extended with the

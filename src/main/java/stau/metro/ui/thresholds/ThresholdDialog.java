@@ -7,18 +7,26 @@ import com.intellij.openapi.ui.ValidationInfo;
 import com.intellij.ui.DocumentAdapter;
 import com.intellij.ui.ScrollPaneFactory;
 import com.intellij.ui.SearchTextField;
+import com.intellij.ui.TableUtil;
 import com.intellij.ui.table.JBTable;
 import com.intellij.util.ui.JBUI;
+import com.intellij.util.ui.update.UiNotifyConnector;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.TestOnly;
+import stau.metro.core.Metric;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.profile.MetricInstance;
 import stau.metro.run.MetricsResult;
 import stau.metro.ui.EmptyTexts;
+import stau.metro.ui.HeaderAlignment;
+import stau.metro.ui.UserHelp;
+
 import javax.swing.*;
 import javax.swing.event.DocumentEvent;
+import javax.swing.table.DefaultTableCellRenderer;
+import javax.swing.table.TableColumn;
 import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.util.ArrayList;
@@ -32,6 +40,10 @@ public final class ThresholdDialog extends DialogWrapper {
 
     @NonNls
     private static final String DIMENSION_KEY = "StauMetro.ThresholdDialog";
+    private static final int MIN_WIDTH = 720;
+    private static final int MAX_WIDTH = 960;
+    private static final int HEIGHT = 600;
+    private static final int MAX_NAME_WIDTH = 360;
 
     private final Project project;
     private final String profileName;
@@ -100,11 +112,54 @@ public final class ThresholdDialog extends DialogWrapper {
         final JPanel panel = new JPanel(new BorderLayout(0, JBUI.scale(8)));
         panel.add(list, BorderLayout.CENTER);
         panel.add(editor, BorderLayout.SOUTH);
-        panel.setPreferredSize(JBUI.size(720, 600));
+        HeaderAlignment.install(table, ThresholdTableModel::isValueColumn);
+        final int width = fitColumns() + JBUI.scale(30);   // the scroll bar and the borders
+        panel.setPreferredSize(new Dimension(Math.max(JBUI.scale(MIN_WIDTH), Math.min(JBUI.scale(MAX_WIDTH), width)),
+                JBUI.scale(HEIGHT)));
         if (model.getRowCount() > 0) {
             table.setRowSelectionInterval(0, 0);
         }
         return panel;
+    }
+
+    // The names and the thresholds are read whole: their columns ask for the width of their longest text, and the
+    // others for that of their header. The values are not measured: it would look for those of every metric before any
+    // is shown
+    private int fitColumns() {
+        final DefaultTableCellRenderer numbers = new DefaultTableCellRenderer();
+        numbers.setHorizontalAlignment(SwingConstants.RIGHT);
+        int total = 0;
+        for (int index = 0; index < table.getColumnCount(); index++) {
+            final TableColumn column = table.getColumnModel().getColumn(index);
+            int width = table.getTableHeader().getDefaultRenderer().getTableCellRendererComponent(table,
+                    column.getHeaderValue(), false, false, -1, index).getPreferredSize().width;
+            for (String text : model.textsToFit(index)) {
+                width = Math.max(width, table.getFontMetrics(table.getFont()).stringWidth(text));
+            }
+            width += JBUI.scale(12);
+            column.setPreferredWidth(width);
+            if (ThresholdTableModel.isNameColumn(index)) {
+                // Without the room for all, the table took it from every column in proportion, and cut the names beside
+                // thresholds that nobody has set yet
+                column.setMinWidth(Math.min(width, JBUI.scale(MAX_NAME_WIDTH)));
+            } else if (ThresholdTableModel.isValueColumn(index)) {
+                column.setCellRenderer(numbers);
+            }
+            total += width;
+        }
+        return total;
+    }
+
+    /// Selects a metric of the table, whose thresholds the editor shows, and scrolls to it. Nothing for a metric the
+    /// table does not have.
+    public void selectMetric(final Metric metric) {
+        for (int row = 0; row < model.getRowCount(); row++) {
+            if (model.getMetricInstance(row).getMetric().getId().equals(metric.getId())) {
+                table.setRowSelectionInterval(row, row);
+                UiNotifyConnector.doWhenFirstShown(table, () -> TableUtil.scrollSelectionToVisible(table));
+                return;
+            }
+        }
     }
 
     /// Shows only the metrics whose name or abbreviation has the words of `text`. The metric selected stays selected
@@ -176,6 +231,12 @@ public final class ThresholdDialog extends DialogWrapper {
         return DIMENSION_KEY;
     }
 
+    @Override
+    @NonNls
+    protected String getHelpId() {
+        return UserHelp.THRESHOLDS;
+    }
+
     @TestOnly
     public void filterBy(final String text) {
         filter.setText(text);
@@ -189,6 +250,16 @@ public final class ThresholdDialog extends DialogWrapper {
     @TestOnly
     public ThresholdTableModel metricsModel() {
         return model;
+    }
+
+    @TestOnly
+    public @Nullable MetricInstance shownMetric() {
+        return selectedMetric();
+    }
+
+    @TestOnly
+    JBTable metricsTable() {
+        return table;
     }
 
     @TestOnly

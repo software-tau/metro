@@ -26,6 +26,9 @@ import stau.metro.metrics.packages.PackageMetrics;
 import stau.metro.profile.MetricInstance;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.profile.MetricsProfileRepository;
+import stau.metro.profile.Side;
+import stau.metro.profile.ThresholdLevel;
+import stau.metro.profile.ThresholdSetting;
 import stau.metro.run.MetricsResult;
 import stau.metro.settings.MetricTableSpecification;
 import stau.metro.testutil.Profiles;
@@ -38,6 +41,9 @@ import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CancellationException;
 import java.util.function.Consumer;
+
+import static stau.metro.testutil.Languages.english;
+import static stau.metro.testutil.Languages.spanish;
 
 public class MetricTableModelTest extends BasePlatformTestCase {
 
@@ -284,11 +290,12 @@ public class MetricTableModelTest extends BasePlatformTestCase {
         return columns;
     }
 
-    public void testDefaultOrderIsByAbbreviation() {
+    // The metrics with thresholds first, as they place the rows, and each kind by abbreviation
+    public void testDefaultOrderIsByThresholdsAndAbbreviation() {
         final MetricTableModel model =
                 new MetricTableModel(methods(), MetricLevel.METHOD, new MetricTableSpecification(), selectedProfile());
 
-        assertEquals(List.of("@element", "method.loc", "method.nbd", "method.ncloc", "method.cc"), columns(model));
+        assertEquals(List.of("@element", "method.nbd", "method.ncloc", "method.cc", "method.loc"), columns(model));
     }
 
     // Two tabs of the same profile share the layout: the second one hides and shows by the columns it has
@@ -324,7 +331,7 @@ public class MetricTableModelTest extends BasePlatformTestCase {
         first.setColumnHidden("method.cc", true);
         second.layoutChangedElsewhere();
 
-        assertEquals(List.of("@element", "method.loc", "method.nbd", "method.ncloc"), columns(second));
+        assertEquals(List.of("@element", "method.nbd", "method.ncloc", "method.loc"), columns(second));
         assertTrue(second.isColumnHidden("method.cc"));
         assertEquals("method.loc", second.getColumnId(second.getSortColumn()));
         assertFalse(second.isAscending());
@@ -346,14 +353,14 @@ public class MetricTableModelTest extends BasePlatformTestCase {
         assertEquals(List.of("@element", "method.cc", "method.ncloc", "method.nbd", "method.loc"), columns(model));
     }
 
-    public void testColumnsMissingFromTheSavedOrderGoLastByAbbreviation() {
+    public void testColumnsMissingFromTheSavedOrderGoLastInTheDefaultOrder() {
         final MetricTableSpecification specification = new MetricTableSpecification();
         specification.setColumnOrder(new ArrayList<>(List.of("@element", "method.cc")));
 
         final MetricTableModel model = new MetricTableModel(methods(), MetricLevel.METHOD, specification,
                 selectedProfile());
 
-        assertEquals(List.of("@element", "method.cc", "method.loc", "method.nbd", "method.ncloc"), columns(model));
+        assertEquals(List.of("@element", "method.cc", "method.nbd", "method.ncloc", "method.loc"), columns(model));
     }
 
     public void testSortColumnIdWinsOverAStaleIndex() {
@@ -364,7 +371,8 @@ public class MetricTableModelTest extends BasePlatformTestCase {
         final MetricTableModel model = new MetricTableModel(methods(), MetricLevel.METHOD, specification,
                 selectedProfile());
 
-        assertEquals(2, model.getSortColumn());
+        assertEquals(columns(model).indexOf("method.nbd"), model.getSortColumn());
+        assertTrue(model.getSortColumn() > 0);
     }
 
     public void testAMissingSortColumnIdFallsBackToTheDefaultOrder() {
@@ -432,7 +440,7 @@ public class MetricTableModelTest extends BasePlatformTestCase {
         model.changeSort(3, true);
 
         assertEquals(3, specification.getSortColumn());
-        assertEquals("method.ncloc", specification.getSortColumnId());
+        assertEquals(columns(model).get(3), specification.getSortColumnId());
     }
 
     public void testColumnIdIsTheMetricIdAndTheHeaderTheAbbreviation() {
@@ -442,6 +450,8 @@ public class MetricTableModelTest extends BasePlatformTestCase {
 
         assertEquals("method.cc", model.getColumnId(column));
         assertEquals("v(G)", model.getColumnName(column));
+        english(() -> assertEquals("Method", model.getColumnName(model.getElementColumn())));
+        spanish(() -> assertEquals("Método", model.getColumnName(model.getElementColumn())));
     }
 
     // U1: a metric of the run that the profile lacks is left out instead of failing
@@ -582,6 +592,46 @@ public class MetricTableModelTest extends BasePlatformTestCase {
 
         assertEquals(MetricTableModel.NO_SORT_COLUMN, model.getSortColumn());
         assertEquals(List.of("D.worse()", "C.error()", "B.warning()", "A.ok()"), rows(model).subList(0, 4));
+    }
+
+    // As in the Summary: the excess of a row is that of its worst metric, whatever a warning with a small limit gives
+    public void testAWarningWithASmallLimitDoesNotPutARowBeforeAWorseError() {
+        final MetricInstance small = new MetricInstance(MethodMetrics.LINES_OF_CODE);
+        small.setThreshold(Side.ABOVE, ThresholdLevel.WARNING, new ThresholdSetting.Custom(1));
+        final MetricsResult results = cyclomatic("A.slightly()", 21, "B.twice()", 40, "C.warning()", 12);
+        results.postValue(MethodMetrics.LINES_OF_CODE, "A.slightly()", 60);
+        results.postValue(MethodMetrics.LINES_OF_CODE, "C.warning()", 90);
+
+        final MetricTableModel model = new MetricTableModel(results, MetricLevel.METHOD,
+                new MetricTableSpecification(), new MetricsProfile("small limit",
+                List.of(new MetricInstance(MethodMetrics.CYCLOMATIC_COMPLEXITY), small)));
+
+        assertEquals(List.of("B.twice()", "A.slightly()", "C.warning()"), rows(model).subList(0, 3));
+    }
+
+    // 3 over a limit of 0 is no share of it, so it does not go before a value that doubles its limit
+    public void testAPlainExcessGoesAfterTheRelativeOnesOfItsSeverity() {
+        final MetricInstance none = new MetricInstance(MethodMetrics.LINES_OF_CODE);
+        none.setThreshold(Side.ABOVE, ThresholdLevel.ERROR, new ThresholdSetting.Custom(0));
+        final MetricsResult results = cyclomatic("A.some()", 1, "B.slightly()", 21, "C.warning()", 12);
+        results.postValue(MethodMetrics.LINES_OF_CODE, "A.some()", 3);
+
+        final MetricTableModel model = new MetricTableModel(results, MetricLevel.METHOD,
+                new MetricTableSpecification(), new MetricsProfile("limit of 0",
+                List.of(new MetricInstance(MethodMetrics.CYCLOMATIC_COMPLEXITY), none)));
+
+        assertEquals(List.of("B.slightly()", "A.some()", "C.warning()"), rows(model).subList(0, 3));
+        assertTrue(model.isWorstFirst());
+        model.changeSort(columns(model).indexOf("method.cc"), true);
+        assertFalse(model.isWorstFirst());
+    }
+
+    // Without thresholds nothing is worse than anything: the header does not say so
+    public void testWithoutThresholdsTheRowsAreNotWorstFirst() {
+        final MetricTableModel model = new MetricTableModel(cyclomatic("A.a()", 1, "B.b()", 30), MetricLevel.METHOD,
+                new MetricTableSpecification(), new MetricsProfile("no thresholds",
+                List.of(new MetricInstance(MethodMetrics.LINES_OF_CODE))));
+        assertFalse(model.isWorstFirst());
     }
 
     public void testASavedSortOnTheElementColumnIsKept() {

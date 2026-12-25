@@ -30,6 +30,11 @@ public final class ThresholdEditorAccess {
         return panel.valueField(side, level);
     }
 
+    /** The sentence in the place of the preview, or null when there is none. */
+    public static String previewText(ThresholdEditorPanel panel) {
+        return panel.preview().holeText();
+    }
+
     /** The line of the preview of the dialog that counts the elements beyond the warning, or null if it is hidden. */
     public static String warningCountText(ThresholdDialog dialog) {
         return dialog.editor().preview().warningCountText();

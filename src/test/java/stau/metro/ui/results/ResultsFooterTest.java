@@ -171,13 +171,14 @@ public class ResultsFooterTest extends MetricsDisplayTestCase {
             show(loc("A.a()", 3, "A.b()", 5));
             model.setSnapshotResults(loc("A.a()", 1, "A.b()", 2));
             final int c = c();
+            footer.getColumnModel().getColumn(c).setWidth(200);     // room for both values
             assertEquals(Pair.create(8.0, 3.0), footer.getValueAt(0, c));
             assertEquals(Pair.create(4.0, 1.5), footer.getValueAt(1, c));
-            assertEquals("8/3 bold bg=" + modified(), look(footer, 0, c));
-            assertEquals("4.00/1.50 bg=" + modified(), look(footer, 1, c));
-            assertEquals("Changed by +5 (+166.7%), value 8, in the snapshot 3", tooltip(footer, 0, c));
-            assertEquals("Changed by +2.5 (+166.7%), value 4.00, in the snapshot 1.50", tooltip(footer, 1, c));
-            assertEquals("Changed by +5 (+166.7%), value 8, in the snapshot 3",
+            assertEquals("3 → 8 bold bg=" + modified(), look(footer, 0, c));
+            assertEquals("1.50 → 4.00 bold bg=" + modified(), look(footer, 1, c));
+            assertEquals("Changed by +5 (+166.7%): now 8, before 3", tooltip(footer, 0, c));
+            assertEquals("Worse by +2.5 (+166.7%): now 4.00, before 1.50", tooltip(footer, 1, c));
+            assertEquals("Changed by +5 (+166.7%): now 8, before 3",
                     rendered(footer, 0, c).getAccessibleContext().getAccessibleDescription());
         });
     }
@@ -188,11 +189,12 @@ public class ResultsFooterTest extends MetricsDisplayTestCase {
             assertEquals(0, footer.getRowCount());
             model.setSnapshotResults(loc("A.a()", 1, "A.gone()", 2));
             final int c = c();
+            footer.getColumnModel().getColumn(c).setWidth(200);     // room for both values
             assertEquals(2, footer.getRowCount());
             assertEquals(Pair.create(3.0, 3.0), footer.getValueAt(0, c));
             assertEquals("3 bold bg=null", look(footer, 0, c));      // the same total: no colour
             assertNull(tooltip(footer, 0, c));                       // and nothing to tell
-            assertEquals("3.00/1.50 bg=" + modified(), look(footer, 1, c));
+            assertEquals("1.50 → 3.00 bold bg=" + modified(), look(footer, 1, c));
         });
     }
 
@@ -235,7 +237,7 @@ public class ResultsFooterTest extends MetricsDisplayTestCase {
             assertNull(footer.getValueAt(1, viewColumn("package-recursive.loc")));
 
             model.setSnapshotResults(previous);
-            assertEquals("100/50 bold bg=" + modified(), look(footer, 0, viewColumn("package.loc")));
+            assertEquals("50 → 100 bold bg=" + modified(), look(footer, 0, viewColumn("package.loc")));
             for (int row : new int[]{ResultsFooter.TOTAL_ROW, ResultsFooter.AVERAGE_ROW}) {
                 final int recursive = viewColumn("package-recursive.loc");
                 assertEquals("", rendered(footer, row, recursive).getCharSequence(false).toString());

@@ -8,8 +8,6 @@ import stau.metro.frequency.ChangeFrequency;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.run.MetricsRun;
 
-import java.util.Arrays;
-
 /// The formats the results can be exported to, told apart by the extension of the file.
 public enum ExportFormat {
 
@@ -19,11 +17,11 @@ public enum ExportFormat {
     JSON("json", "JSON"),
     /// The hot spots as a SARIF 2.1.0 log, for GitHub code scanning and the SARIF viewers.
     SARIF("sarif", "SARIF"),
-    /// The hot spots as external issues of SonarQube. A JSON file too: `.sonar.json`, or a `.json` file for which the
-    /// export dialog is told so.
+    /// The hot spots as external issues of SonarQube. A JSON file too: `.sonar.json`, or a `.json` file for which this
+    /// format was chosen.
     SONAR("sonar.json", "JSON"),
     /// The hot spots as a report of GitLab Code Quality. A JSON file too, as the SonarQube issues: `.codequality.json`,
-    /// or a `.json` file for which the export dialog is told so.
+    /// or a `.json` file for which this format was chosen.
     CODE_QUALITY("codequality.json", "JSON");
 
     private final @NonNls @NotNull String extension;
@@ -39,7 +37,7 @@ public enum ExportFormat {
         return extension;
     }
 
-    /// The name of the type of the files, for the title of the export dialog: `JSON` for the SonarQube and the GitLab
+    /// The name of the type of the files, for the filter of the save dialog: `JSON` for the SonarQube and the GitLab
     /// issues too.
     public @NonNls @NotNull String fileType() {
         return fileType;
@@ -51,7 +49,7 @@ public enum ExportFormat {
         return this == SARIF || this == SONAR || this == CODE_QUALITY;
     }
 
-    /// Whether the file is JSON, so that the export dialog offers the JSON layouts.
+    /// Whether the file is JSON, so that a name that ends in `.json` alone does for the format.
     public boolean isJson() {
         return this == JSON || this == SONAR || this == CODE_QUALITY;
     }
@@ -70,11 +68,6 @@ public enum ExportFormat {
         return found;
     }
 
-    /// @return the file name with the extension of a supported format; CSV when it has none
-    public static @NotNull String withExtension(@NotNull String fileName) {
-        return hasExtension(fileName) ? fileName : fileName + '.' + CSV.extension;
-    }
-
     /// @return whether the file name has the extension of a supported format, without regard to case
     public static boolean hasExtension(@NotNull String fileName) {
         for (ExportFormat format : values()) {
@@ -85,12 +78,9 @@ public enum ExportFormat {
         return false;
     }
 
-    /// The extensions for the filter of the save dialog, which looks at the last one only: `json` for `.sonar.json`.
-    public static @NonNls String @NotNull [] filterExtensions() {
-        return Arrays.stream(values())
-                .map(format -> StringUtil.substringAfterLast("." + format.extension, "."))
-                .distinct()
-                .toArray(String[]::new);
+    /// The extension for the filter of the save dialog, which looks at the last one only: `json` for `.sonar.json`.
+    public @NonNls @NotNull String filterExtension() {
+        return extension.substring(extension.lastIndexOf('.') + 1);
     }
 
     private boolean isExtensionOf(@NotNull String fileName) {

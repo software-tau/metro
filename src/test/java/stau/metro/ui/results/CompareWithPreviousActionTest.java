@@ -1,22 +1,40 @@
 package stau.metro.ui.results;
 
 import com.intellij.analysis.AnalysisScope;
+import com.intellij.ide.actions.ShowSettingsUtilImpl;
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.actionSystem.AnActionEvent;
+import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.options.Configurable;
+import com.intellij.openapi.options.ShowSettingsUtil;
 import com.intellij.openapi.progress.EmptyProgressIndicator;
+import com.intellij.openapi.project.Project;
+import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.io.NioFiles;
+import com.intellij.openapi.wm.ToolWindowBalloonShowOptions;
+import com.intellij.openapi.wm.ToolWindowManager;
 import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.testFramework.ServiceContainerUtil;
 import com.intellij.testFramework.TestActionEvent;
+import com.intellij.toolWindow.ToolWindowHeadlessManagerImpl;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import stau.metro.core.MetricLevel;
+import stau.metro.i18n.StauLocale;
 import stau.metro.metrics.methods.MethodMetrics;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.run.MetricsRun;
 import stau.metro.run.RunHistory;
 import stau.metro.run.TimeStamp;
 import stau.metro.settings.StauMetroConfig;
+import stau.metro.settings.StauMetroConfigurable;
 
+import javax.swing.event.HyperlinkEvent;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /// MTR-82: Compare with Previous Run compares the results with the previous run of the history of the project, with
 /// the same scope and profile, with no file to choose.
@@ -91,6 +109,53 @@ public class CompareWithPreviousActionTest extends MetricsViewTestCase {
         assertEquals(SCOPE, previous.getScopeKey());
         assertEquals(2.0, previous.getResults(MetricLevel.METHOD).getValueForMetric(
                 previous.getResults(MetricLevel.METHOD).getMetrics()[0], "A.m()"));
+    }
+
+    // The message about the settings opens them, whatever the IDE calls them in its language
+    public void testWithoutAPreviousRunTheMessageLinksToTheSettings() {
+        final MetricsRun current = run("Fri, 4 Dec 2026 11:00:00 +01:00 [Europe/Madrid]", SCOPE, 3.0);
+        final CompareWithPreviousAction.PreviousRunComparison comparison =
+                new CompareWithPreviousAction.PreviousRunComparison(show(current), getProject(), current);
+        comparison.run(new EmptyProgressIndicator());
+        // the tool window of the test, which its end needs, comes back
+        final Disposable replaced = Disposer.newDisposable();
+        final List<ToolWindowBalloonShowOptions> balloons = new ArrayList<>();
+        ServiceContainerUtil.replaceService(getProject(), ToolWindowManager.class,
+                new ToolWindowHeadlessManagerImpl(getProject()) {
+                    @Override
+                    public void notifyByBalloon(@NotNull ToolWindowBalloonShowOptions options) {
+                        balloons.add(options);
+                    }
+                }, replaced);
+        final List<Class<?>> opened = new ArrayList<>();
+        ServiceContainerUtil.replaceService(ApplicationManager.getApplication(), ShowSettingsUtil.class,
+                new ShowSettingsUtilImpl() {
+                    @Override
+                    public <T extends Configurable> void showSettingsDialog(@Nullable Project project,
+                                                                            @NotNull Class<T> page) {
+                        opened.add(page);
+                    }
+                }, replaced);
+
+        try {
+            for (final Locale locale : List.of(Locale.ENGLISH, StauLocale.SPANISH)) {
+                StauLocale.withOverride(locale, () -> {
+                    comparison.onSuccess();
+                    return null;
+                });
+            }
+            balloons.get(0).getListener().hyperlinkUpdate(
+                    new HyperlinkEvent(this, HyperlinkEvent.EventType.ACTIVATED, null, "settings"));
+        } finally {
+            Disposer.dispose(replaced);
+        }
+
+        assertEquals(2, balloons.size());
+        assertTrue(balloons.get(0).getHtmlBody(), balloons.get(0).getHtmlBody().endsWith(
+                "unless that is turned off in the <a href=\"settings\">Stau Metro settings</a>."));
+        assertTrue(balloons.get(1).getHtmlBody(), balloons.get(1).getHtmlBody().endsWith(
+                "salvo que se desactive en los <a href=\"settings\">ajustes de Stau Metro</a>."));
+        assertEquals(List.of(StauMetroConfigurable.class), opened);
     }
 
     public void testTheActionIsInTheToolbarAndFoundById() {

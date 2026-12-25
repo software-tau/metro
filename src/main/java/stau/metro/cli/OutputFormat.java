@@ -33,7 +33,7 @@ public enum OutputFormat {
     XML("xml", List.of("xml")),
     /// The JSON export of the IDE with everything (`docs/json-export.md`): the tables of every level and the Summary.
     JSON("json", List.of("json")),
-    /// The self-contained HTML report, coloured by the thresholds of the profile.
+    /// The self-contained HTML report, colored by the thresholds of the profile.
     HTML("html", List.of("html", "htm")),
     /// The hot spots as a SARIF 2.1.0 log, for GitHub code scanning, with the files relative to the project directory.
     SARIF("sarif", List.of("sarif")),
@@ -43,7 +43,7 @@ public enum OutputFormat {
     /// The hot spots as a report of GitLab Code Quality (`artifacts:reports:codequality`), with the files relative to
     /// the root of the repository.
     CODE_QUALITY("codequality", List.of("codequality.json")),
-    /// A snapshot (`.met`), which a later run takes as its `--baseline`.
+    /// A snapshot (`.met`), which a later run takes with `--compare-with`.
     SNAPSHOT("snapshot", List.of("met")),
     /// A summary in Markdown of what the command reports, for the summary of a CI job or a comment on a pull request.
     MARKDOWN("markdown", List.of("md", "markdown"));

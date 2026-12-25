@@ -37,6 +37,8 @@ import static stau.metro.testutil.LoggedErrors.loggedErrors;
 public class UpdateBaselineCommandTest extends BasePlatformTestCase {
 
     private static final String FILE = Project.DIRECTORY_STORE_FOLDER + "/" + ProjectBaseline.FILE_NAME;
+    // The heading of what --prune-baseline removed, before the count
+    private static final String PRUNED = "Acceptances of missing elements removed";
     // Branchy.grade (3, a warning) accepted at a lower value with a reason, a method of cyclomatic complexity 1 accepted
     // although within the thresholds, and a method that no longer exists
     private static final String ACCEPTANCES = """
@@ -89,9 +91,9 @@ public class UpdateBaselineCommandTest extends BasePlatformTestCase {
 
         assertEquals(result.toString(), ExitCode.OK, result.exitCode());
         final Path file = project.resolve(FILE);
-        assertTrue(result.out(), result.out().contains("Baseline updated in " + file
+        assertTrue(result.out(), result.out().contains("Project baseline updated in " + file
                 + ". Values beyond a threshold accepted: 2 \u00B7 acceptances in the file: 3"));
-        assertTrue(result.out(), result.out().contains("Result: baseline updated (exit code 0)"));
+        assertTrue(result.out(), result.out().contains("Result: project baseline updated (exit code 0)"));
         // not listed as failures: they are accepted
         assertFalse(result.out(), result.out().contains("knot"));
         final String written = Files.readString(file);
@@ -135,7 +137,33 @@ public class UpdateBaselineCommandTest extends BasePlatformTestCase {
 
         assertEquals(result.toString(), ExitCode.OK, result.exitCode());
         assertFalse(Files.exists(file));
-        assertTrue(result.out(), result.out().contains("no acceptance is left, so " + file + " does not exist"));
+        assertTrue(result.out(), result.out().contains("Project baseline updated. No value is beyond a threshold and "
+                + "no acceptance is left, so " + file + " does not exist."));
+    }
+
+    // The entries that could not be read stay in the file, so it is not said that there is none
+    public void testAFileWithoutAcceptancesKeepsTheEntriesThatCouldNotBeRead() throws IOException {
+        final Path file = project.resolve(FILE);
+        final String unreadable = "<accepted element=\"demo.core.Simple.half(int)\" metric=\"method.cc\" value=\"many\" />";
+        Files.writeString(file, """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <project version="4">
+                  <component name="StauMetroBaseline" formatVersion="1">
+                    <accepted element="demo.core.Simple.twice(int)" metric="method.cc" value="5" />
+                    %s
+                  </component>
+                </project>
+                """.formatted(unreadable));
+
+        final MetricsCommandTest.Result result = command(project.toString(), "--profile", profile(project),
+                "--scope", "module:core", "--update-baseline");
+
+        assertEquals(result.toString(), ExitCode.OK, result.exitCode());
+        final String written = Files.readString(file);
+        assertTrue(written, written.contains(unreadable));
+        assertFalse(written, written.contains("Simple.twice"));
+        assertTrue(result.out(), result.out().contains("Project baseline updated. No value is beyond a threshold and "
+                + "no acceptance is left in " + file + "."));
     }
 
     // A run of a module does not know that another one has a class of the same name: what it accepts is written as a
@@ -239,8 +267,8 @@ public class UpdateBaselineCommandTest extends BasePlatformTestCase {
             final MetricsCommandTest.Result readOnly = command(project.toString(), "--profile", profile(project),
                     "--update-baseline");
             assertEquals(readOnly.toString(), ExitCode.ERROR, readOnly.exitCode());
-            assertTrue(readOnly.err(), readOnly.err().contains(file + " cannot be written, so the baseline cannot be "
-                    + "updated"));
+            assertTrue(readOnly.err(), readOnly.err().contains(file + " cannot be written, so the project baseline "
+                    + "cannot be updated. Check the permissions of the file and of its directory."));
             assertFalse(readOnly.err(), readOnly.err().contains("Opening the project"));
             assertEquals(ACCEPTANCES, Files.readString(file));
 
@@ -274,14 +302,51 @@ public class UpdateBaselineCommandTest extends BasePlatformTestCase {
         final MetricsCommandTest.Result withBaseline = command(project.toString(), "--update-baseline",
                 "--baseline", workDir.resolve("baseline.met").toString());
         assertEquals(withBaseline.toString(), ExitCode.ERROR, withBaseline.exitCode());
-        assertTrue(withBaseline.err(), withBaseline.err().contains("it cannot be combined with --baseline."));
+        assertTrue(withBaseline.err(), withBaseline.err().startsWith("--update-baseline cannot be combined with "
+                + "--baseline. It accepts the values of the run in the project baseline, "
+                + ".idea/stau-metro-baseline.xml, instead of comparing them with a snapshot."));
 
         final MetricsCommandTest.Result changed = command(project.toString(), "--update-baseline",
                 "--changed-since", "HEAD");
         assertEquals(changed.toString(), ExitCode.ERROR, changed.exitCode());
-        assertTrue(changed.err(), changed.err().contains("it cannot be combined with --changed-since"));
+        assertTrue(changed.err(), changed.err().startsWith("--update-baseline cannot be combined with "
+                + "--changed-since. With --changed-since, the values of packages, modules, file types and the project "
+                + "cover only the changed files, and --update-baseline needs a run of the whole scope."));
         assertTrue(HeadlessRun.usage(), HeadlessRun.usage().contains("--update-baseline"));
         assertFalse(Files.exists(project.resolve(FILE)));
+    }
+
+    // The option takes no file. One given without a project directory is read as the project: when it is there and is
+    // named as a snapshot or as the project baseline, the error is that of a file given to the option, before anything
+    // opens. Without the option, or with another file or one that is not there, it is no project directory
+    public void testAFileWhereTheProjectDirectoryGoes() throws IOException {
+        final Path file = project.resolve(FILE);
+        Files.writeString(file, ACCEPTANCES);
+        final Path snapshot = workDir.resolve("main.met");
+        Files.writeString(snapshot, "");
+
+        for (Path given : List.of(file, snapshot)) {
+            final MetricsCommandTest.Result result = command("--update-baseline", given.toString());
+            assertEquals(result.toString(), ExitCode.ERROR, result.exitCode());
+            assertEquals("--update-baseline takes no value, so " + given + " is one argument too many. It always "
+                    + "writes the project baseline, .idea/stau-metro-baseline.xml. To compare with a snapshot, give "
+                    + "the .met file to --compare-with." + System.lineSeparator() + HeadlessRun.result(ExitCode.ERROR)
+                    + System.lineSeparator(), result.err());
+        }
+        assertEquals(ACCEPTANCES, Files.readString(file));
+        final String spanish = StauLocale.withOverride(StauLocale.SPANISH,
+                () -> command(file.toString(), "--update-baseline").err());
+        assertTrue(spanish, spanish.startsWith("--update-baseline no lleva valor, así que " + file + " sobra. "
+                + "Siempre escribe la línea base del proyecto, .idea/stau-metro-baseline.xml."));
+
+        for (List<String> args : List.of(List.of(file.toString()),
+                List.of("--update-baseline", project.resolve("README.md").toString()),
+                List.of("--update-baseline", workDir.resolve("none.met").toString()))) {
+            final MetricsCommandTest.Result result = command(args.toArray(String[]::new));
+            assertEquals(result.toString(), ExitCode.ERROR, result.exitCode());
+            assertTrue(result.err(), result.err().startsWith("The project directory " + args.get(args.size() - 1)
+                    + " does not exist or is not a directory."));
+        }
     }
 
     // With --fail-on-incomplete, a run where a metric failed leaves the file alone and ends with 4, and its summary
@@ -306,8 +371,9 @@ public class UpdateBaselineCommandTest extends BasePlatformTestCase {
         final MetricsCommandTest.Result strict = results[0];
         assertEquals(strict.toString(), ExitCode.INCOMPLETE, strict.exitCode());
         assertFalse(writtenByTheStrictRun[0]);
-        assertTrue(strict.err(), strict.err().contains("The baseline of the project was not updated"));
-        assertFalse(strict.out(), strict.out().contains("Baseline updated"));
+        assertTrue(strict.err(), strict.err().contains("The project baseline was not updated. With "
+                + "--fail-on-incomplete, a run where a metric failed or is partial does not update it."));
+        assertFalse(strict.out(), strict.out().contains("baseline updated"));
         assertFalse(strict.out(), strict.out().contains("knot"));
         final String markdown = Files.readString(summary);
         assertTrue(markdown, markdown.contains("stau-metro-baseline.xml was not updated: a metric failed or is "
@@ -347,14 +413,13 @@ public class UpdateBaselineCommandTest extends BasePlatformTestCase {
                 "--update-baseline");
         assertEquals(kept.toString(), ExitCode.OK, kept.exitCode());
         assertTrue(Files.readString(file), Files.readString(file).contains("demo.gone.Old"));
-        assertFalse(kept.out(), kept.out().contains("no longer found"));
+        assertFalse(kept.out(), kept.out().contains(PRUNED));
 
         final MetricsCommandTest.Result pruned = command(project.toString(), "--profile", profile(project),
                 "--update-baseline", "--prune-baseline");
 
         assertEquals(pruned.toString(), ExitCode.OK, pruned.exitCode());
-        assertTrue(pruned.out(), pruned.out().contains("Acceptances of elements that the run of the whole project "
-                + "no longer finds, removed: 2"));
+        assertTrue(pruned.out(), pruned.out().contains(PRUNED + ": 2"));
         assertTrue(pruned.out(), pruned.out().contains("acceptances in the file: 3"));
         // which, by metric and element
         assertTrue(pruned.out(), pruned.out().contains("removed: 2\n  class.wmc demo.gone.Old\n"
@@ -386,7 +451,7 @@ public class UpdateBaselineCommandTest extends BasePlatformTestCase {
                 "--update-baseline", "--prune-baseline");
 
         assertEquals(pruned.toString(), ExitCode.OK, pruned.exitCode());
-        assertTrue(pruned.out(), pruned.out().contains("no longer finds, removed: 0"));
+        assertTrue(pruned.out(), pruned.out().contains(PRUNED + ": 0"));
         assertTrue(Arrays.equals(before, Files.readAllBytes(file)));
     }
 
@@ -415,7 +480,7 @@ public class UpdateBaselineCommandTest extends BasePlatformTestCase {
         assertEquals(results[0].toString(), ExitCode.INCOMPLETE, results[0].exitCode());
         assertEquals(ACCEPTANCES, afterTheStrictRun[0]);
         assertEquals(results[1].toString(), ExitCode.OK, results[1].exitCode());
-        assertTrue(results[1].out(), results[1].out().contains("no longer finds, removed: 0"));
+        assertTrue(results[1].out(), results[1].out().contains(PRUNED + ": 0"));
         assertTrue(Files.readString(file), Files.readString(file).contains("demo.gone.Old.run()"));
     }
 
@@ -431,10 +496,13 @@ public class UpdateBaselineCommandTest extends BasePlatformTestCase {
 
         assertEquals(result.toString(), ExitCode.OK, result.exitCode());
         assertTrue(result.err(), result.err().contains("The acceptances of missing elements were not removed "
-                + "(--prune-baseline): the project does not share its measurement settings in "
-                + ".idea/stau-metro-run.xml"));
-        assertTrue(result.out(), result.out().contains("Baseline updated in"));
-        assertFalse(result.out(), result.out().contains("no longer finds"));
+                + "(--prune-baseline): the project does not share its measurement options in "
+                + ".idea/stau-metro-run.xml, so the options of this IDE decided what the run measured."));
+        // what to do about it: the setting that shares them, by its name
+        assertTrue(result.err(), result.err().contains("To share them, open the Stau Metro settings, check \"Share "
+                + "the measurement options with the project\" on the Project page and commit the file."));
+        assertTrue(result.out(), result.out().contains("Project baseline updated in"));
+        assertFalse(result.out(), result.out().contains(PRUNED));
         assertTrue(Files.readString(file), Files.readString(file).contains("demo.gone.Old"));
     }
 
@@ -457,8 +525,8 @@ public class UpdateBaselineCommandTest extends BasePlatformTestCase {
 
         assertEquals(result.toString(), ExitCode.OK, result.exitCode());
         assertTrue(result.err(), result.err().contains("were not removed (--prune-baseline): this version did not "
-                + "read .idea/stau-metro-run.xml exactly"));
-        assertFalse(result.out(), result.out().contains("no longer finds"));
+                + "read exactly the measurement options that the project shares"));
+        assertFalse(result.out(), result.out().contains(PRUNED));
         assertTrue(Files.readString(file), Files.readString(file).contains("demo.gone.Old"));
     }
 
@@ -514,12 +582,15 @@ public class UpdateBaselineCommandTest extends BasePlatformTestCase {
 
         final MetricsCommandTest.Result alone = command(project.toString(), "--prune-baseline");
         assertEquals(alone.toString(), ExitCode.ERROR, alone.exitCode());
-        assertTrue(alone.err(), alone.err().contains("it needs --update-baseline"));
+        assertTrue(alone.err(), alone.err().startsWith("--prune-baseline needs --update-baseline, which writes the "
+                + "project baseline that it removes acceptances from. Add --update-baseline to the command."));
 
         final MetricsCommandTest.Result module = command(project.toString(), "--update-baseline",
                 "--prune-baseline", "--scope", "module:core");
         assertEquals(module.toString(), ExitCode.ERROR, module.exitCode());
-        assertTrue(module.err(), module.err().contains("--scope module:core"));
+        assertTrue(module.err(), module.err().startsWith("--prune-baseline cannot be combined with --scope "
+                + "module:core. It needs a run of the whole project, because an element outside the scope is not "
+                + "missing."));
         assertFalse(module.err(), module.err().contains("Opening the project"));
 
         final MetricsCommandTest.Result changed = command(project.toString(), "--update-baseline",
@@ -538,7 +609,7 @@ public class UpdateBaselineCommandTest extends BasePlatformTestCase {
         final String english = StauLocale.withOverride(Locale.ENGLISH, HeadlessRun::usage);
         final String spanish = StauLocale.withOverride(StauLocale.SPANISH, HeadlessRun::usage);
         assertTrue(english, english.contains("of the whole project"));
-        assertTrue(spanish, spanish.contains("del proyecto completo"));
+        assertTrue(spanish, spanish.contains("del proyecto entero"));
     }
 
     // Create Baseline from This Run in the IDE, with the run the command measured: the copy is opened as a project of

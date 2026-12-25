@@ -333,11 +333,52 @@ public class KotlinCountsTest extends MetricTestCase {
     public void testTheSameExceptionTypeCountsOnce() {
         assertEquals(1.0, single(MethodMetrics.NUM_EXCEPTIONS_CAUGHT,
                 "fun f() { try { } catch (e: Exception) { }; try { } catch (x: Exception) { } }"));
-        // the types are those written: Java resolves both to the same canonical text
-        assertEquals(2.0, single(MethodMetrics.NUM_EXCEPTIONS_CAUGHT,
-                "fun f() { try { } catch (e: java.io.IOException) { }; try { } catch (x: IOException) { } }"));
+        // as in Java, the same class written in two ways
+        assertEquals(1.0, single(MethodMetrics.NUM_EXCEPTIONS_CAUGHT, "import java.io.IOException\n"
+                + "fun f() { try { } catch (e: java.io.IOException) { }; try { } catch (x: IOException) { } }"));
         assertEquals(1.0, single(MethodMetrics.NUM_EXCEPTIONS_CAUGHT,
                 "fun f() { run { try { } catch (e: Error) { } } }"));
+    }
+
+    public void testAnExceptionCaughtThroughAnAliasIsItsClass() {
+        assertEquals(1.0, single(MethodMetrics.NUM_EXCEPTIONS_CAUGHT, "import java.io.IOException as Failure\n"
+                + "fun f() { try { } catch (e: Failure) { }; try { } catch (x: java.io.IOException) { } }"));
+        assertEquals(1.0, single(MethodMetrics.NUM_EXCEPTIONS_CAUGHT, """
+                typealias Failure = java.io.IOException
+                typealias Broken = Failure
+                fun f() {
+                    try { } catch (e: Broken) { }
+                    try { } catch (e: Failure) { }
+                    try { } catch (e: java.io.IOException) { }
+                }"""));
+        KotlinFixtures.addStdlib(getModule(), getTestRootDisposable());
+        // `kotlin.Exception` is an alias of the class of Java
+        assertEquals(1.0, single(MethodMetrics.NUM_EXCEPTIONS_CAUGHT,
+                "fun f() { try { } catch (e: Exception) { }; try { } catch (e: java.lang.Exception) { } }"));
+    }
+
+    public void testExceptionsWithTheSameSimpleNameAreTwoTypes() {
+        myFixture.addFileToProject("a/Failure.kt", "package a\nclass Failure : java.lang.RuntimeException()\n");
+        myFixture.addFileToProject("b/Failure.kt", "package b\nclass Failure : java.lang.RuntimeException()\n");
+        assertEquals(2.0, single(MethodMetrics.NUM_EXCEPTIONS_CAUGHT,
+                "fun f() { try { } catch (e: a.Failure) { } catch (e: b.Failure) { } }"));
+        // two local classes, which have no qualified name
+        assertEquals(2.0, single(MethodMetrics.NUM_EXCEPTIONS_CAUGHT, """
+                fun f() {
+                    class First : java.lang.RuntimeException()
+                    class Second : java.lang.RuntimeException()
+                    try { } catch (e: First) { } catch (e: Second) { }
+                }"""));
+    }
+
+    // Nothing tells the class of a type that does not resolve but its text: here the second one has no import
+    public void testExceptionsThatDoNotResolveAreComparedAsWritten() {
+        assertEquals(2.0, single(MethodMetrics.NUM_EXCEPTIONS_CAUGHT,
+                "fun f() { try { } catch (e: java.io.IOException) { }; try { } catch (x: IOException) { } }"));
+        assertEquals(2.0, single(MethodMetrics.NUM_EXCEPTIONS_CAUGHT,
+                "fun f() { try { } catch (e: Missing) { } catch (e: Lost) { } }"));
+        assertEquals(1.0, single(MethodMetrics.NUM_EXCEPTIONS_CAUGHT,
+                "fun f() { try { } catch (e: Missing) { }; try { } catch (e: Missing) { } }"));
     }
 
     // ---- return points ----
@@ -522,9 +563,9 @@ public class KotlinCountsTest extends MetricTestCase {
                 "fun f(xs: List<Int>): Int { xs.forEach { if (it > 0) return it }; return 0 }"));
     }
 
-    // From testNumReturnPointsIgnoresReturnsOfNestedMethodsAndLambdas
-    public void testReturnPointsIgnoreLocalFunctionsAndLabelledLambdaReturns() {
-        assertEquals(2.0, returnPoints("""
+    // From testNumReturnPointsIgnoresReturnsOfNestedMethodsAndLambdas; `return@m` leaves the function from the lambda
+    public void testReturnPointsIgnoreLocalFunctionsButNotALambdaReturnWithTheLabelOfTheFunction() {
+        assertEquals(3.0, returnPoints("""
                 fun m(b: Boolean): Int {
                     val r = object : Runnable { override fun run() { return } }
                     val s = { return@m 1 }
@@ -533,6 +574,26 @@ public class KotlinCountsTest extends MetricTestCase {
                     if (b) return 1
                     return 2
                 }"""));
+    }
+
+    // It leaves the function, as a return without a label does
+    public void testAReturnOfALambdaWithTheLabelOfTheFunctionCounts() {
+        assertEquals(2.0, returnPoints(
+                "fun f(xs: List<Int>): Int { xs.forEach { if (it > 0) return@f it }; return 0 }"));
+        assertEquals(2.0, returnPoints(
+                "fun f(xs: List<Int>): Int { xs.forEach { xs.map { return@f it } }; return 0 }"));
+        // the name of the call is not the label of a lambda that has one written
+        assertEquals(2.0, returnPoints("fun run(c: Boolean): Int { run own@{ if (c) return@run 1 }; return 0 }"));
+    }
+
+    public void testAReturnWithTheLabelOfALambdaAroundItDoesNotCount() {
+        assertEquals(1.0, returnPoints("fun f(xs: List<Int>): Int { xs.forEach each@{ return@each }; return 0 }"));
+        assertEquals(1.0, returnPoints("fun f(xs: List<Int>): Int { xs.forEach({ return@forEach }); return 0 }"));
+        assertEquals(1.0, returnPoints("fun f(xs: List<Int>): Int { xs each { return@each }; return 0 }"));
+        assertEquals(1.0, returnPoints(
+                "fun f(xs: List<Int>): Int { xs.forEach { xs.map { return@forEach } }; return 0 }"));
+        // the lambda is the nearest one with the name of the function
+        assertEquals(1.0, returnPoints("fun run(c: Boolean): Int { run { if (c) return@run 1 else 2 }; return 0 }"));
     }
 
     // 500 links: the Kotlin parser is itself recursive and runs out of a default stack of x86 near 1000
@@ -739,6 +800,59 @@ public class KotlinCountsTest extends MetricTestCase {
 
     private Map<String, Double> asserts(String code) {
         return calculate(MethodMetrics.NUM_ASSERTS, code);
+    }
+
+    // The calls of `kotlin.assert`
+    public void testAssertCallsOfTheStandardLibraryAreCounted() {
+        KotlinFixtures.addStdlib(getModule(), getTestRootDisposable());
+        assertEquals(Map.of("p.KKt.m(Int)", 2.0),
+                asserts("fun m(x: Int) { assert(x > 0); assert(x < 9) { \"big\" } }"));
+        assertEquals(Map.of("p.KKt.m(Int)", 1.0), asserts("fun m(x: Int) { kotlin.assert(x > 0) }"));
+    }
+
+    // What is called is not that of the standard library, with it in the module and without it
+    public void testCallsOfAnotherAssertAreNotCounted() {
+        assertNoAssert();
+        KotlinFixtures.addStdlib(getModule(), getTestRootDisposable());
+        assertNoAssert();
+    }
+
+    private void assertNoAssert() {
+        assertEquals(Map.of("p.KKt.assert(Boolean)", 0.0, "p.KKt.m()", 0.0),
+                asserts("fun assert(b: Boolean) {}\nfun m() { assert(true) }"));
+        assertEquals(Map.of("p.T.assert(Boolean)", 0.0, "p.T.m()", 0.0),
+                asserts("class T { fun assert(b: Boolean) {}; fun m() { assert(true) } }"));
+        assertEquals(Map.of("p.KKt.m((Boolean) -> Unit)", 0.0),
+                asserts("fun m(assert: (Boolean) -> Unit) { assert(true) }"));
+    }
+
+    // Without the standard library in the module nothing resolves: only a plain call with the one or two arguments that
+    // `kotlin.assert` takes is taken as it
+    public void testAnAssertThatDoesNotResolveCountsIfItIsWrittenAsThatOfTheStandardLibrary() {
+        assertEquals(Map.of("p.KKt.m()", 2.0), asserts("fun m() { assert(true); assert(true, { \"message\" }) }"));
+        assertEquals(Map.of("p.KKt.m()", 0.0), asserts("fun m() { assert(); assert(true, 1, 2) }"));
+        assertEquals(Map.of("p.KKt.m()", 0.0), asserts("fun m() { missing.assert(true) }"));
+    }
+
+    // The compiler can overflow the stack on the function with the huge expression, which depends on the frames that the
+    // JVM has compiled: a call and a type are then known there as those that do not resolve are (KotlinQuestionsTest).
+    // The metric keeps the value of every function of the file
+    public void testAHugeExpressionDoesNotTakeTheCountsOfItsFileAway() {
+        KotlinFixtures.addStdlib(getModule(), getTestRootDisposable());
+        final String big = "fun big(a: Int): Int { %s; return a" + " + a".repeat(1_999) + " }\n";
+        // both functions of T call the assert of T: big counts it only if it is not resolved
+        final Map<String, Double> asserts = new TreeMap<>(
+                asserts("fun m(a: Int) { assert(a > 0) }\nclass T { fun assert(a: Int) {}; fun own() { assert(1) }\n"
+                        + big.formatted("assert(1)") + "}"));
+        assertContainsElements(List.of(0.0, 1.0), asserts.remove("p.T.big(Int)"));
+        assertEquals(Map.of("p.KKt.m(Int)", 1.0, "p.T.assert(Int)", 0.0, "p.T.own()", 0.0), asserts);
+        // the same class written in two ways, which are two types only if big is not resolved
+        final String twice = "try { } catch (e: IOException) { }; try { } catch (e: java.io.IOException) { }";
+        final Map<String, Double> caught = new TreeMap<>(
+                calculate(MethodMetrics.NUM_EXCEPTIONS_CAUGHT, "import java.io.IOException\n"
+                        + big.formatted(twice) + "fun m() { " + twice + " }"));
+        assertContainsElements(List.of(1.0, 2.0), caught.remove("p.KKt.big(Int)"));
+        assertEquals(Map.of("p.KKt.m()", 1.0), caught);
     }
 
     public void testAssertCallsAreCountedWithOrWithoutAMessage() {

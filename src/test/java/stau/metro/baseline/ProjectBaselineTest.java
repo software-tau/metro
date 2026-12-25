@@ -158,6 +158,30 @@ public class ProjectBaselineTest extends BasePlatformTestCase {
         assertEquals(1, told.get());
     }
 
+    // ONB-08: undoing a baseline gives the file the content it had, in one change, with the entries it could not read
+    public void testUndoingABaselineGivesTheFileItsContentBack() throws Exception {
+        baseline.loadState(JDOMUtil.load("""
+                <state formatVersion="1">
+                  <accepted element="A.bad()" metric="method.cc" value="21" reason="parser" />
+                  <accepted element="A.ok()" metric="method.cc" value="15" />
+                  <accepted element="A.unread()" metric="method.cc" value="many" />
+                </state>"""));
+        final String file = JDOMUtil.write(baseline.getState());
+        final Acceptances before = baseline.getAcceptances();
+        final MetricsRun run = new MetricsRun();
+        run.getResults(CC.getLevel()).postValue(CC, "A.bad()", 25);
+        run.getResults(CC.getLevel()).postValue(CC, "A.ok()", 1);
+        baseline.createFrom(run, new MetricsProfile("p", List.of(new MetricInstance(CC))));
+        assertFalse(file.equals(JDOMUtil.write(baseline.getState())));
+        told.set(0);
+
+        baseline.undo(before, baseline.getAcceptances());
+
+        assertEquals(before, baseline.getAcceptances());
+        assertEquals(file, JDOMUtil.write(baseline.getState()));
+        assertEquals(1, told.get());
+    }
+
     // MTR-185: the acceptances of the elements a run of the whole project no longer finds are removed in one change,
     // and restoring them gives back those that nothing replaced since
     public void testRemoveMissingAndRestore() {

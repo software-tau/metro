@@ -6,6 +6,7 @@ import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.actionSystem.DefaultActionGroup;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.progress.util.ProgressWindow;
+import com.intellij.openapi.ui.Messages;
 import com.intellij.openapi.ui.TestDialogManager;
 import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.openapi.vfs.VirtualFile;
@@ -337,6 +338,19 @@ public class PartialRunInTwoModulesTest extends LightJavaCodeInsightFixtureTestC
         });
     }
 
+    // SUM-10: the class and its method, of two levels, each under its key of the project
+    public void testAcceptingAClassWithItsMethodsWritesTheKeysOfTheProject() {
+        english(() -> {
+            final MetricsView view = show(calculate(app()), app());
+            TestDialogManager.setTestInputDialog(message -> "Legacy");
+
+            perform(item(menuOf(view, "p.Shop"), "Accept with Its Methods..."));
+
+            assertEquals(in(APP, List.of("p.Shop", "p.Shop.sell(int)")), acceptedElements());
+            assertEquals(List.of("p.Stock"), elements(view));
+        });
+    }
+
     public void testAcceptingACellAndRemovingTheAcceptance() {
         english(() -> {
             final MetricsView view = show(calculate(app()), app());
@@ -389,6 +403,8 @@ public class PartialRunInTwoModulesTest extends LightJavaCodeInsightFixtureTestC
                 new Acceptance(lines, "p.Shop [" + LIB + "]", 9, "Of lib")));
         final MetricsView view = show(calculate(app()), app());
         assertEquals(PLAIN, elements(view));
+        // the value got worse since it was accepted
+        TestDialogManager.setTestDialog(message -> Messages.OK, getTestRootDisposable());
 
         perform(new CreateBaselineAction(view, getProject()));
 
@@ -439,6 +455,7 @@ public class PartialRunInTwoModulesTest extends LightJavaCodeInsightFixtureTestC
             final AnAction accept = item(menuOf(view, "p.Shop"), "Accept...");
             final AnAction create = new CreateBaselineAction(view, getProject());
             TestDialogManager.setTestInputDialog(message -> "Later");
+            final Runnable waitForBoth;
             final DumbModeTestUtils.EternalTaskShutdownToken token =
                     DumbModeTestUtils.startEternalDumbModeTask(getProject());
             try {
@@ -446,10 +463,11 @@ public class PartialRunInTwoModulesTest extends LightJavaCodeInsightFixtureTestC
                 assertEquals(List.of(), accepted());
                 perform(create);
                 assertEquals(List.of(), accepted());
+                waitForBoth = ResultsUpdates.afterIndexing(getProject());
             } finally {
                 DumbModeTestUtils.endEternalDumbModeTaskAndWaitForSmartMode(getProject(), token);
             }
-            ResultsUpdates.waitForShown();
+            waitForBoth.run();
 
             assertEquals(in(APP, PLAIN), acceptedElements());
             assertEquals("Later", accepted().getFirst().reason());

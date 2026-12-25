@@ -1,12 +1,17 @@
 package stau.metro.cli;
 
+import com.intellij.analysis.AnalysisScope;
 import com.intellij.ide.CommandLineInspectionProgressReporter;
 import com.intellij.ide.CommandLineInspectionProjectConfigurator;
+import com.intellij.ide.environment.EnvironmentKey;
+import com.intellij.ide.environment.EnvironmentService;
 import com.intellij.ide.impl.ProjectUtil;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ModalityState;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.externalSystem.ExternalSystemManager;
+import com.intellij.openapi.externalSystem.autolink.ExternalSystemUnlinkedProjectAware;
 import com.intellij.openapi.externalSystem.importing.ImportSpecBuilder;
 import com.intellij.openapi.externalSystem.model.ExternalProjectInfo;
 import com.intellij.openapi.externalSystem.model.ProjectSystemId;
@@ -16,6 +21,7 @@ import com.intellij.openapi.externalSystem.settings.AbstractExternalSystemSettin
 import com.intellij.openapi.externalSystem.settings.ExternalProjectSettings;
 import com.intellij.openapi.externalSystem.util.ExternalSystemApiUtil;
 import com.intellij.openapi.externalSystem.util.ExternalSystemUtil;
+import com.intellij.openapi.module.ModuleManager;
 import com.intellij.openapi.progress.CoroutinesKt;
 import com.intellij.openapi.progress.ProcessCanceledException;
 import com.intellij.openapi.progress.ProgressIndicator;
@@ -23,7 +29,9 @@ import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.project.DumbService;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.project.ProjectManager;
+import com.intellij.openapi.roots.ModuleRootManager;
 import com.intellij.openapi.startup.StartupManager;
+import com.intellij.openapi.util.JDOMUtil;
 import com.intellij.openapi.vfs.LocalFileSystem;
 import com.intellij.openapi.vfs.VfsUtil;
 import com.intellij.openapi.vfs.VfsUtilCore;
@@ -33,19 +41,29 @@ import com.intellij.openapi.vfs.newvfs.ManagingFS;
 import com.intellij.platform.backend.observation.Observation;
 import com.intellij.util.TimeoutUtil;
 import kotlin.Unit;
+import org.jdom.Element;
+import org.jdom.JDOMException;
+import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import stau.metro.i18n.MetroBundle;
 
+import java.io.IOException;
 import java.io.PrintStream;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
+import java.util.TreeSet;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 
@@ -54,10 +72,11 @@ import java.util.function.Predicate;
 /// apply to it prepare the environment, the project is opened (or imported, when it has no `.idea`: a Gradle or Maven
 /// build is linked), the command waits for its startup activities and for the activities that configure the project
 /// ([Observation#awaitConfiguration]), the configurators configure it (Maven imports its build, and so does Gradle when
-/// the link was read from `.idea`), the command waits again for those activities, imports the builds still linked but
-/// not imported (Gradle in a fresh checkout) and waits for them, and then for the events all of them left in the EDT
-/// and for indexing to end. The command does all of that, from the reading of the directory on, within a time limit
-/// ([StartupTimeout]).
+/// the link was read from `.idea`), the command waits again for those activities, links the build of a project whose
+/// `.idea` says nothing of any build nor of any source root, or the one chosen on the command line ([#unlinkedBuild]),
+/// imports the builds still linked but not imported (Gradle in a fresh checkout) and waits for them, and then for the
+/// events all of them left in the EDT and for indexing to end. The command does all of that, from the reading of the
+/// directory on, within a time limit ([StartupTimeout]).
 ///
 /// To be called outside the EDT and outside any read action, under a progress indicator.
 final class HeadlessProject {
@@ -73,6 +92,11 @@ final class HeadlessProject {
     // The directories whose children are never loaded, wherever they are: version control metadata, the Gradle cache
     // of a build and the packages of Node.js, which hold no sources to measure
     private static final Set<String> NOT_LOADED = Set.of(".git", ".gradle", "node_modules");
+    // The extensions of the code that is measured only under a source root: a Kotlin script needs none
+    private static final @NonNls Set<String> CODE_EXTENSIONS = Set.of("java", "kt");
+    // The key of the IDE that chooses the build tool of a directory with builds of several, as the JVM option
+    // -Dproject.open.type=Gradle does. Its own constant is internal
+    private static final EnvironmentKey BUILD_TOOL = EnvironmentKey.create("project.open.type");
 
     private HeadlessProject() {
     }
@@ -114,7 +138,8 @@ final class HeadlessProject {
         // In a frame of its own: the command never closes a project it did not open
         final Project project = ProjectUtil.openOrImport(directory, null, true);
         if (project == null) {
-            throw new CommandException(MetroBundle.message("cli.error.open-failed", directory));
+            throw new CommandException(MetroBundle.message("cli.error.open-failed", directory,
+                    HeadlessRun.logFile()));
         }
         try {
             log.println(MetroBundle.message("cli.progress.waiting"));
@@ -135,9 +160,15 @@ final class HeadlessProject {
                     configurator.configureProject(project, context);
                 }
             }
-            // The activities that still configure the project, an import among them; then the builds left unimported,
-            // what all of them left for the EDT, and the indexing
+            // The activities that still configure the project, an import among them; then the build left unlinked, the
+            // builds left unimported, what all of them left for the EDT, and the indexing
             awaitConfiguration(project);
+            final ExternalSystemUnlinkedProjectAware unlinked = unlinkedBuild(project, root);
+            if (unlinked != null) {
+                linkBuild(project, root, unlinked, timeout);
+                timeout.awaiting(MetroBundle.message("cli.timeout.awaiting.configuration"));
+                awaitConfiguration(project);
+            }
             if (importLinkedBuilds(project, log, timeout)) {
                 timeout.awaiting(MetroBundle.message("cli.timeout.awaiting.configuration"));
                 awaitConfiguration(project);
@@ -209,6 +240,160 @@ final class HeadlessProject {
         }
     }
 
+    /// The build tool of the build that the project directory has and the project knows nothing of; `null` if there is
+    /// none, or if there are several and nobody chose one.
+    ///
+    /// That is a checkout whose `.idea` has only files such as those of Stau Metro. The project is then opened, not
+    /// imported; the startup activity of the IDE that would link its build is turned off by the configurators; and the
+    /// configurator of Gradle links it only if the directory has a `build.gradle` or a `build.gradle.kts`, not with the
+    /// settings file alone.
+    ///
+    /// A project that was configured another way is left as it is: one with a build linked, wherever that build is, or
+    /// with a module that declares a source root, even one that is not on disk. The module that the IDE makes for a
+    /// directory without any, and stores in `.idea`, declares none.
+    ///
+    /// The build tool chosen on the command line ([#BUILD_TOOL]) goes before all that, as in the IDE, which links a
+    /// `build.gradle` to a project that has other builds or modules. It leaves out the builds of the other tools too.
+    ///
+    /// Only a tool whose builds [#importLinkedBuilds] imports: linking alone gives no source roots. Maven is not one,
+    /// and its own configurator imports the `pom.xml` of the directory, unless another tool was chosen.
+    static @Nullable ExternalSystemUnlinkedProjectAware unlinkedBuild(@NotNull Project project,
+                                                                      @NotNull VirtualFile root) {
+        final String chosen = chosenBuildTool();
+        final Set<String> linked = linkedBuildTools(project);
+        if (chosen.isEmpty() ? declaresSourceRoots(project) || !linked.isEmpty() || linksMavenBuild(root)
+                : linked.contains(chosen)) {
+            return null;
+        }
+        final List<ExternalSystemUnlinkedProjectAware> tools = ReadAction.computeBlocking(() -> {
+            final VirtualFile[] files = root.getChildren();
+            return ExternalSystemUnlinkedProjectAware.Companion.getEP_NAME().getExtensionList().stream()
+                    .filter(tool -> Arrays.stream(files)
+                            .anyMatch(file -> !file.isDirectory() && tool.isBuildFile(project, file)))
+                    .filter(tool -> chosen.isEmpty() || chosen.equals(tool.getSystemId().getReadableName()))
+                    .toList();
+        });
+        return tools.size() == 1 && ExternalSystemApiUtil.getManager(tools.getFirst().getSystemId()) != null
+                ? tools.getFirst() : null;
+    }
+
+    // The build tool that the command line, or the configuration file of the environment of the IDE, chooses, by the
+    // name the IDE gives it; empty if none does
+    private static @NotNull String chosenBuildTool() {
+        final EnvironmentService environment = ApplicationManager.getApplication().getService(EnvironmentService.class);
+        return CoroutinesKt.<String>runBlockingCancellable((scope, continuation) ->
+                environment.getEnvironmentValue(BUILD_TOOL, "", continuation));
+    }
+
+    /// Whether `.idea` links a Maven build, in the project directory or in another one. The Maven support of the IDE
+    /// tells only whether the build of a given directory is linked ([#linkedBuildTools]), and nothing when its plugin
+    /// is disabled, so it is read from the file where that support keeps it.
+    static boolean linksMavenBuild(@NotNull VirtualFile root) {
+        final Path file = root.toNioPath().resolve(Project.DIRECTORY_STORE_FOLDER).resolve("misc.xml");
+        if (!Files.isRegularFile(file)) {
+            return false;
+        }
+        try {
+            for (Element component : JDOMUtil.load(file).getChildren("component")) {
+                if ("MavenProjectsManager".equals(component.getAttributeValue("name"))) {
+                    return component.getChildren("option").stream()
+                            .filter(option -> "originalFiles".equals(option.getAttributeValue("name")))
+                            .map(option -> option.getChild("list"))
+                            .anyMatch(files -> files != null && !files.getChildren("option").isEmpty());
+                }
+            }
+        } catch (IOException | JDOMException e) {
+            // The IDE does not follow it either
+            LOG.warn("The Maven builds that " + file + " links cannot be read", e);
+        }
+        return false;
+    }
+
+    /// Whether some module of the project declares a source root, on disk or not.
+    static boolean declaresSourceRoots(@NotNull Project project) {
+        return !sourceRootUrls(project).isEmpty();
+    }
+
+    /// The URLs of the source roots that the modules of the project declare, on disk or not.
+    static @NotNull List<String> sourceRootUrls(@NotNull Project project) {
+        return ReadAction.computeBlocking(() -> Arrays.stream(ModuleManager.getInstance(project).getModules())
+                .flatMap(module -> Arrays.stream(ModuleRootManager.getInstance(module).getSourceRootUrls()))
+                .toList());
+    }
+
+    /// Whether some source root of the project is on disk: without any there is no code to measure but scripts.
+    static boolean hasSourceRoots(@NotNull Project project) {
+        return ReadAction.computeBlocking(() -> Arrays.stream(ModuleManager.getInstance(project).getModules())
+                .anyMatch(module -> ModuleRootManager.getInstance(module).getSourceRoots().length > 0));
+    }
+
+    /// A Java or Kotlin file of the scope that only a source root would get measured: any but the scripts, by its
+    /// extension, so that it is found with the Kotlin plugin disabled too. `null` if there is none. A project without
+    /// a build does not exclude the directories of [#NOT_LOADED], where Gradle and Node.js keep files of others.
+    ///
+    /// @param root the project directory
+    static @Nullable VirtualFile codeIn(@NotNull AnalysisScope scope, @NotNull VirtualFile root) {
+        final AtomicReference<VirtualFile> code = new AtomicReference<>();
+        scope.accept((VirtualFile file) -> {
+            ProgressManager.checkCanceled();
+            final String extension = file.getExtension();
+            if (!file.isDirectory() && extension != null && CODE_EXTENSIONS.contains(extension)
+                    && !isInNotLoaded(file, root)) {
+                code.set(file);
+            }
+            return code.get() == null;
+        });
+        return code.get();
+    }
+
+    private static boolean isInNotLoaded(@NotNull VirtualFile file, @NotNull VirtualFile root) {
+        for (VirtualFile parent = file.getParent(); parent != null && !parent.equals(root);
+             parent = parent.getParent()) {
+            if (NOT_LOADED.contains(parent.getName())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// The names of the build tools with a build linked to the project, sorted.
+    static @NotNull Set<String> linkedBuildTools(@NotNull Project project) {
+        final Set<String> names = new TreeSet<>();
+        for (ExternalSystemManager<?, ?, ?, ?, ?> manager : ExternalSystemManager.EP_NAME.getExtensionList()) {
+            final ProjectSystemId system = manager.getSystemId();
+            if (!ExternalSystemApiUtil.getSettings(project, system).getLinkedProjectsSettings().isEmpty()) {
+                names.add(system.getReadableName());
+            }
+        }
+        // Maven is not one of those systems, and only tells whether the build of a directory is linked: linksMavenBuild
+        // tells of the others
+        final String path = project.getBasePath();
+        for (ExternalSystemUnlinkedProjectAware tool :
+                ExternalSystemUnlinkedProjectAware.Companion.getEP_NAME().getExtensionList()) {
+            if (path != null && tool.isLinkedProject(project, path)) {
+                names.add(tool.getSystemId().getReadableName());
+            }
+        }
+        return names;
+    }
+
+    // Links the build of the project directory. With the import turned off by the configurators, Gradle only links it,
+    // and importLinkedBuilds imports it
+    private static void linkBuild(@NotNull Project project, @NotNull VirtualFile root,
+                                  @NotNull ExternalSystemUnlinkedProjectAware tool, @NotNull StartupTimeout timeout) {
+        final ProjectSystemId system = tool.getSystemId();
+        final String path = root.getPath();
+        timeout.awaiting(MetroBundle.message("cli.timeout.awaiting.import", system.getReadableName(), path));
+        try {
+            CoroutinesKt.<Unit>runBlockingCancellable((scope, continuation) ->
+                    tool.linkAndLoadProjectAsync(project, path, continuation));
+        } catch (CancellationException e) {
+            throw e;
+        } catch (Exception e) {
+            throw importFailed(system, path, new ExecutionException(e));
+        }
+    }
+
     // A build of the external system API (Gradle among them) that is linked to the project but was never imported is
     // imported here, and the command waits for it. That is a fresh checkout: opening it links its build with the
     // import turned off by the configurators, which then only import a build whose link the project read from `.idea`.
@@ -244,9 +429,14 @@ final class HeadlessProject {
         try {
             await(done);
         } catch (ExecutionException e) {
-            throw new CommandException(MetroBundle.message("cli.error.import-failed", system.getReadableName(),
-                    path, reason(e)));
+            throw importFailed(system, path, e);
         }
+    }
+
+    private static @NotNull CommandException importFailed(@NotNull ProjectSystemId system, @NotNull String path,
+                                                          @NotNull ExecutionException e) {
+        return new CommandException(MetroBundle.message("cli.error.import-failed", system.getReadableName(), path,
+                reason(e)), e);
     }
 
     /// Why an import failed: the message of the cause if it has one, else that of the exception, else the class of

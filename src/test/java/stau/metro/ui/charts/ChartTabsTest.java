@@ -47,9 +47,9 @@ public class ChartTabsTest extends BasePlatformTestCase {
         final ChartData data = complexity(List.of(now("a", 4, OK), now("b", 12, WARNING), now("c", 23, ERROR),
                 now("d", 5, OK)), false);
 
-        assertEquals(List.of("Methods: 4 · 2 OK · 1 in warning · 1 in error"),
+        assertEquals(List.of("Methods: 4 · OK: 2 · warnings: 1 · errors: 1"),
                 english(() -> new DistributionTab(data).summary()));
-        assertEquals(List.of("Métodos: 4 · 2 dentro · 1 en aviso · 1 en error"),
+        assertEquals(List.of("Métodos: 4 · correcto: 2 · avisos: 1 · errores: 1"),
                 StauLocale.withOverride(StauLocale.SPANISH, () -> new DistributionTab(data).summary()));
     }
 
@@ -65,7 +65,7 @@ public class ChartTabsTest extends BasePlatformTestCase {
         final ChartData data = complexity(List.of(now("a", 1, OK), now("b", 2, OK), now("c", 3, OK),
                 now("d", 4, OK), now("e", 30, ERROR)), false);
 
-        assertEquals(List.of("Median 3 · P90 30 · max. 30"), english(() -> new CumulativeTab(data).summary()));
+        assertEquals(List.of("Median 3 · 90% are ≤ 30 · max. 30"), english(() -> new CumulativeTab(data).summary()));
     }
 
     public void testConcentrationSummary() {
@@ -87,14 +87,14 @@ public class ChartTabsTest extends BasePlatformTestCase {
         assertEquals(List.of(
                 "Methods: 5 · new: 1 · removed: 1",
                 "OK 4 → 1 (-3) · Warning 0 → 1 (+1) · Error 0 → 2 (+2)",
-                "New in error: 1 · new in warning: 0"), english(() -> new ChangesTab(data, name -> true).summary()));
+                "Of the new ones, errors: 1 · warnings: 0"), english(() -> new ChangesTab(data, name -> true).summary()));
     }
 
     public void testChangesSummaryWithoutThresholds() {
         final ChartData data = new ChartData(MethodMetrics.LINES_OF_CODE, Direction.HIGHER_IS_WORSE, List.of(),
                 true, List.of(both("a", 2.0, 4.0, NONE, NONE), both("b", 6.0, 6.0, NONE, NONE)));
 
-        assertEquals(List.of("Methods: 2 · new: 0 · removed: 0", "Mean 4 → 5 · median 2 → 4 · max. 6 → 6"),
+        assertEquals(List.of("Methods: 2 · new: 0 · removed: 0", "Average 4 → 5 · median 2 → 4 · max. 6 → 6"),
                 english(() -> new ChangesTab(data, name -> true).summary()));
     }
 
@@ -110,15 +110,15 @@ public class ChartTabsTest extends BasePlatformTestCase {
         final ChangesTab zones = new ChangesTab(complexity(elements, true), name -> true);
 
         assertEquals(List.of("Methods: 1 · new: 0 · removed: 0", "OK 0 → 0 · Warning 0 → 0 · Error 1 → 1",
-                "Left out, not compared with the snapshot: 2"), english(zones::summary));
-        assertEquals(List.of("Métodos: 1 · nuevos: 0 · eliminados: 0", "Dentro 0 → 0 · Aviso 0 → 0 · Error 1 → 1",
-                "Fuera del recuento, sin comparar con la instantánea: 2"), spanish(zones::summary));
+                "Elements not compared, left out of the counts: 2"), english(zones::summary));
+        assertEquals(List.of("Métodos: 1 · nuevos: 0 · eliminados: 0", "Correcto 0 → 0 · Aviso 0 → 0 · Error 1 → 1",
+                "Elementos sin comparar, fuera del recuento: 2"), spanish(zones::summary));
         assertTrue(zones.exportable());
 
         final ChangesTab statistics = new ChangesTab(new ChartData(MethodMetrics.CYCLOMATIC_COMPLEXITY,
                 Direction.HIGHER_IS_WORSE, List.of(), true, elements.subList(0, 2)), name -> true);
-        assertEquals(List.of("Methods: 1 · new: 0 · removed: 0", "Mean 25 → 25 · median 25 → 25 · max. 25 → 25",
-                "Left out, not compared with the snapshot: 1"), english(statistics::summary));
+        assertEquals(List.of("Methods: 1 · new: 0 · removed: 0", "Average 25 → 25 · median 25 → 25 · max. 25 → 25",
+                "Elements not compared, left out of the counts: 1"), english(statistics::summary));
     }
 
     // As when the name filter of the table leaves only elements of files the snapshot did not measure: a chart of
@@ -127,12 +127,12 @@ public class ChartTabsTest extends BasePlatformTestCase {
         final ChangesTab tab = new ChangesTab(complexity(List.of(notCompared("a", 30.0, ERROR)), true), name -> true);
         final var parent = Disposer.newDisposable();
         try {
-            assertEquals(List.of("Methods: 0 · new: 0 · removed: 0", "Left out, not compared with the snapshot: 1"),
+            assertEquals(List.of("Methods: 0 · new: 0 · removed: 0", "Elements not compared, left out of the counts: 1"),
                     english(tab::summary));
             final JComponent content = english(() -> tab.build(parent));
             final List<String> texts = UIUtil.findComponentsOfType(content, JLabel.class).stream()
                     .map(JLabel::getText).toList();
-            assertTrue(texts.toString(), texts.contains("None of these elements is compared with the snapshot"));
+            assertTrue(texts.toString(), texts.contains("None of these elements is part of the comparison"));
             assertFalse(texts.toString(), texts.contains("No element has worsened"));
             assertFalse(tab.exportable());
             assertNull(tab.export());
@@ -149,7 +149,7 @@ public class ChartTabsTest extends BasePlatformTestCase {
     public void testASaturatedValueIsShownAsMoreThanItInTheCumulativeTab() {
         final ChartData data = paths(List.of(now("a", 5, NONE), now("b", 1000, NONE), now("c", 1e9, NONE)));
 
-        assertEquals(List.of("Median 1,000 · P90 >10⁹ · max. >10⁹"),
+        assertEquals(List.of("Median 1,000 · 90% are ≤ >10⁹ · max. >10⁹"),
                 english(() -> new CumulativeTab(data).summary()));
         for (ValueScale scale : List.of(ValueScale.LINEAR, ValueScale.LOG)) {
             final Map<String, Object> spec = english(() -> EcdfSpec.build(data,

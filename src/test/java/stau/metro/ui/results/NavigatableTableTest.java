@@ -1,17 +1,22 @@
 package stau.metro.ui.results;
 
 import com.intellij.ide.ui.UISettings;
+import com.intellij.openapi.actionSystem.ActionUpdateThread;
+import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.actionSystem.CommonDataKeys;
 import com.intellij.openapi.actionSystem.CustomizedDataContext;
 import com.intellij.openapi.actionSystem.DataContext;
+import com.intellij.openapi.actionSystem.IdeActions;
 import com.intellij.openapi.actionSystem.UiDataProvider;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.fileEditor.OpenFileDescriptor;
+import com.intellij.openapi.keymap.KeymapUtil;
 import com.intellij.pom.Navigatable;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiJavaFile;
 import com.intellij.psi.PsiMethod;
 import com.intellij.testFramework.PlatformTestUtil;
+import com.intellij.testFramework.TestActionEvent;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.settings.StauMetroConfig;
@@ -283,5 +288,33 @@ public class NavigatableTableTest extends BasePlatformTestCase {
         public boolean canNavigateToSource() {
             return true;
         }
+    }
+
+    // RES-10: the item of the menu of a row does what Edit Source does with it, and is disabled for a row without code
+    public void testJumpToSourceOpensTheSelectedRows() {
+        final JumpToSourceAction jump = new JumpToSourceAction();
+        assertEquals(ActionUpdateThread.BGT, jump.getActionUpdateThread());
+        assertEquals(KeymapUtil.getFirstKeyboardShortcutText(IdeActions.ACTION_EDIT_SOURCE),
+                KeymapUtil.getFirstKeyboardShortcutText(jump));
+
+        table.setRowSelectionInterval(1, 1);
+        assertFalse(updated(jump).getPresentation().isEnabled());
+        table.setRowSelectionInterval(3, 3);
+        assertFalse(updated(jump).getPresentation().isEnabled());
+
+        table.setRowSelectionInterval(2, 2);
+        final AnActionEvent event = updated(jump);
+        assertTrue(event.getPresentation().isEnabled());
+        navigations.clear();
+        jump.actionPerformed(event);
+        assertEquals(1, navigations.size());
+        assertTrue(navigations.toString(), navigations.get(0).contains("e2"));
+    }
+
+    private AnActionEvent updated(JumpToSourceAction jump) {
+        final AnActionEvent event = TestActionEvent.createTestEvent(jump, CustomizedDataContext.withSnapshot(
+                DataContext.EMPTY_CONTEXT, sink -> sink.uiDataSnapshot((UiDataProvider) table)));
+        jump.update(event);
+        return event;
     }
 }

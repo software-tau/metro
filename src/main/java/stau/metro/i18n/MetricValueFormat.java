@@ -45,7 +45,7 @@ public final class MetricValueFormat {
                     ? NumberFormat.getIntegerInstance(locale).format(value.longValue())
                     : twoDecimals(locale).format(value);
             case AVERAGE -> twoDecimals(locale).format(value);
-            case RATIO -> twoDecimals(locale).format(value * 100.0) + '%';
+            case RATIO -> NumberTexts.percent(twoDecimals(locale).format(value * 100.0));
         };
     }
 

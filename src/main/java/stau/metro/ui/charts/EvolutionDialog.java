@@ -22,6 +22,7 @@ import stau.metro.ui.results.EvolutionData;
 
 import javax.swing.*;
 import java.awt.*;
+import java.awt.event.ActionEvent;
 import java.util.List;
 
 /**
@@ -31,15 +32,23 @@ import java.util.List;
  */
 public final class EvolutionDialog extends DialogWrapper {
 
+    private final Project project;
     private final EvolutionData data;
     private final List<EvolutionData.Series> series;
     private final ComboBox<EvolutionData.Series> selector;
     private final JPanel holder = new JPanel(new BorderLayout());
     private final JPanel summary = new JPanel();
+    private final Action exportAction = new DialogWrapperAction(MetroBundle.message("charts.export.action")) {
+        @Override
+        protected void doAction(ActionEvent e) {
+            exportChart();
+        }
+    };
     private @Nullable Disposable content;
 
     public EvolutionDialog(@NotNull Project project, @NotNull EvolutionData data) {
         super(project, true, IdeModalityType.MODELESS);
+        this.project = project;
         this.data = data;
         series = data.series();
         selector = new ComboBox<>(new CollectionComboBoxModel<>(series, series.isEmpty() ? null : series.get(0)));
@@ -108,7 +117,9 @@ public final class EvolutionDialog extends DialogWrapper {
         holder.removeAll();
         summary.removeAll();
         final EvolutionData.Series selected = selectedSeries();
-        if (selected == null || !EvolutionSpec.hasValues(data, selected)) {
+        final boolean drawn = selected != null && EvolutionSpec.hasValues(data, selected);
+        exportAction.setEnabled(drawn);
+        if (!drawn) {
             holder.add(ChartTab.message(MetroBundle.message("evolution.empty")), BorderLayout.CENTER);
         } else {
             holder.add(PlotRenderer.render(EvolutionSpec.build(data, selected), newContent), BorderLayout.CENTER);
@@ -128,6 +139,34 @@ public final class EvolutionDialog extends DialogWrapper {
     @Override
     public Action[] createActions() {
         return new Action[]{getOKAction()};
+    }
+
+    @Override
+    protected Action @NotNull [] createLeftSideActions() {
+        exportAction.putValue(Action.SHORT_DESCRIPTION, MetroBundle.message("evolution.export.hint"));
+        return new Action[]{exportAction};
+    }
+
+    // Writes the chart of the series shown to a PNG or SVG file that the user chooses
+    private void exportChart() {
+        final ChartExport export = export();
+        if (export != null) {
+            ChartFiles.export(project, getContentPanel(), export, MetroBundle.message("evolution.export.hint"),
+                    ChartFiles.defaultFileName(data.metric(), "evolution"));
+        }
+    }
+
+    /**
+     * @return the chart of the series shown, to write it to a file; null when it has no values
+     */
+    @Nullable ChartExport export() {
+        final EvolutionData.Series selected = selectedSeries();
+        return selected == null || !EvolutionSpec.hasValues(data, selected) ? null
+                : ChartExport.plot(EvolutionSpec.build(data, selected));
+    }
+
+    @NotNull Action exportAction() {
+        return exportAction;
     }
 
     @Override

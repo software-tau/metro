@@ -1,16 +1,16 @@
 package stau.metro.run;
 
-import junit.framework.TestCase;
 import stau.metro.core.MetricLevel;
 import stau.metro.metrics.classes.ClassMetrics;
 import stau.metro.metrics.interfaces.InterfaceMetrics;
 import stau.metro.metrics.methods.MethodMetrics;
 import stau.metro.metrics.packages.PackageMetrics;
+import stau.metro.testutil.PlainTestCase;
 
 import java.util.List;
 
 /// MTR-190: which elements of a snapshot a run of changed files measured the file of.
-public class MeasuredFilesTest extends TestCase {
+public class MeasuredFilesTest extends PlainTestCase {
 
     // The classes p.A and p.K and the interface p.I, in both runs
     private static MeasuredFiles measured() {

@@ -3,16 +3,21 @@ package stau.metro.ui.charts;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.PropertyKey;
+import stau.metro.core.Metric;
+import stau.metro.help.ThresholdTexts;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.i18n.NumberTexts;
 import stau.metro.i18n.StauLocale;
-import stau.metro.thresholds.Severity;
+import stau.metro.thresholds.ThresholdResolver;
 import stau.metro.ui.results.EvolutionData;
 
+import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import static stau.metro.ui.charts.SpecSupport.*;
@@ -26,6 +31,7 @@ final class EvolutionSpec {
     private static final int Y_TICKS = 5;
     private static final int MAX_X_LABELS = 8;
     private static final String DATE_PATTERN = "d MMM HH:mm";
+    private static final String DATE_PATTERN_WITH_SECONDS = "d MMM HH:mm:ss";
 
     private EvolutionSpec() {
     }
@@ -70,7 +76,8 @@ final class EvolutionSpec {
                 currentY.add(value);
             }
         }
-        final String color = ChartTheme.zoneHex(Severity.OK);
+        // not the color of a zone, which would say that the values are good
+        final String color = ChartTheme.foreground();
         final List<Object> layers = list(
                 map("geom", "line", "data", map("x", x, "y", y), "mapping", map("x", "x", "y", "y"),
                         "color", color, "size", 1.2, "tooltips", "none"),
@@ -88,17 +95,32 @@ final class EvolutionSpec {
 
     // The runs in their order, with their date; a long history has only some of them labelled
     private static Map<String, Object> xScale(List<EvolutionData.Point> points) {
-        final DateTimeFormatter format = DateTimeFormatter.ofPattern(DATE_PATTERN, StauLocale.current())
-                .withZone(ZoneId.systemDefault());
         final int every = Math.max(1, (int) Math.ceil(points.size() / (double) MAX_X_LABELS));
         final List<Object> breaks = list();
-        final List<Object> labels = list();
+        final List<Instant> moments = new ArrayList<>();
         for (int i = 0; i < points.size(); i += every) {
             breaks.add((double) (i + 1));
-            labels.add(format.format(points.get(i).moment()));
+            moments.add(points.get(i).moment());
         }
         return map("aesthetic", "x", "name", MetroBundle.message("evolution.axis.runs"), "breaks", breaks,
-                "labels", labels, "limits", list(0.5, points.size() + 0.5));
+                "labels", new ArrayList<Object>(dateLabels(moments)), "limits", list(0.5, points.size() + 0.5));
+    }
+
+    // To the minute; with the seconds in all of them when two in a row would read the same
+    static List<String> dateLabels(List<Instant> moments) {
+        final List<String> labels = dateLabels(moments, DATE_PATTERN);
+        for (int i = 1; i < labels.size(); i++) {
+            if (labels.get(i).equals(labels.get(i - 1))) {
+                return dateLabels(moments, DATE_PATTERN_WITH_SECONDS);
+            }
+        }
+        return labels;
+    }
+
+    private static List<String> dateLabels(List<Instant> moments, String pattern) {
+        final DateTimeFormatter format = DateTimeFormatter.ofPattern(pattern, StauLocale.current())
+                .withZone(ZoneId.systemDefault());
+        return moments.stream().map(format::format).toList();
     }
 
     private static Map<String, Object> yScale(EvolutionData data, EvolutionData.Series series, double min, double max,
@@ -126,9 +148,21 @@ final class EvolutionSpec {
         final String metric = ChartTexts.axisTitle(data.metric());
         return switch (series) {
             case ELEMENT -> MetroBundle.message("evolution.series.element", metric, String.valueOf(data.element()));
-            case TOTAL -> MetroBundle.message("evolution.series.total", metric);
-            case MEAN -> MetroBundle.message("evolution.series.mean", metric);
+            case TOTAL -> MetroBundle.message("evolution.series.total",
+                    hasInItsName(data.metric(), "ui.table.row-total") ? data.metric().getAbbreviation() : metric);
+            case MEAN -> MetroBundle.message("evolution.series.mean",
+                    hasInItsName(data.metric(), "ui.table.row-mean") ? data.metric().getAbbreviation() : metric);
         };
+    }
+
+    // "Average of Average Method Complexity" and "Total of Total Cognitive Complexity" repeat the word: the
+    // abbreviation does for a metric that has it in its name. The word is that of the row of the table with
+    // the same figure
+    private static boolean hasInItsName(Metric metric,
+                                        @PropertyKey(resourceBundle = MetroBundle.BUNDLE) String rowKey) {
+        final Locale locale = StauLocale.current();
+        final String word = MetroBundle.message(rowKey).toLowerCase(locale);
+        return List.of(metric.getDisplayName().toLowerCase(locale).split("\\s+")).contains(word);
     }
 
     /**
@@ -168,11 +202,15 @@ final class EvolutionSpec {
     }
 
     /**
-     * @return the sentences under the chart: how many runs it has, and the change from the first value to the last
+     * @return the sentences under the chart: how many runs it has, the value of the run shown, which the chart rings,
+     * with what the thresholds say of it when it is of an element, and the change from the first value to the last
      */
     static @NotNull List<String> summary(@NotNull EvolutionData data, @NotNull EvolutionData.Series series) {
-        final List<String> lines = new ArrayList<>(2);
+        final List<String> lines = new ArrayList<>(3);
         lines.add(MetroBundle.message("evolution.runs", NumberTexts.formatCount(data.points().size())));
+        data.points().stream().filter(point -> point.current() && finite(point.of(series))).findFirst()
+                .ifPresent(shown -> lines.add(MetroBundle.message("evolution.current",
+                        currentValue(data, series, shown.of(series)))));
         final EvolutionData.Point first = firstWithValue(data, series, false);
         final EvolutionData.Point last = firstWithValue(data, series, true);
         if (first != null && last != null && first != last) {
@@ -185,6 +223,13 @@ final class EvolutionSpec {
             lines.add(MetroBundle.message("evolution.single"));
         }
         return lines;
+    }
+
+    // The thresholds are for the values of the elements, not for their total or their mean
+    private static @Nls String currentValue(EvolutionData data, EvolutionData.Series series, double value) {
+        return series == EvolutionData.Series.ELEMENT
+                ? ThresholdTexts.valueLine(data.metric(), value, ThresholdResolver.assess(data.limits(), value))
+                : NumberTexts.format(value, data.isRatio());
     }
 
     private static @Nullable EvolutionData.Point firstWithValue(EvolutionData data, EvolutionData.Series series,

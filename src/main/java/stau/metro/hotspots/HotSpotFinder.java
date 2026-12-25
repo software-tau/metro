@@ -36,14 +36,13 @@ import java.util.function.Predicate;
  */
 public final class HotSpotFinder {
 
-    private static final Comparator<Crossing> WORST_FIRST = Comparator.comparing(Crossing::severity).reversed()
-            .thenComparing(Comparator.<Crossing>comparingDouble(Crossing::excess).reversed())
+    private static final Comparator<Crossing> CROSSING_ORDER = Crossing.WORST_FIRST
             .thenComparing(crossing -> crossing.metric().getId());
-    private static final Comparator<HotSpot> HOT_SPOT_ORDER = Comparator.comparing(HotSpot::severity).reversed()
-            .thenComparing(Comparator.comparingDouble(HotSpot::maxExcess).reversed())
+    private static final Comparator<HotSpot> HOT_SPOT_ORDER = HotSpot.WORST_FIRST
             .thenComparing(Comparator.comparingInt(HotSpot::count).reversed())
             .thenComparing(HotSpot::level)
             .thenComparing(HotSpot::element, StringUtil::naturalCompare);
+
     private record Key(MetricLevel level, String element) {
     }
 
@@ -120,7 +119,7 @@ public final class HotSpotFinder {
             if (kept.isEmpty()) {
                 continue;
             }
-            final List<Crossing> crossings = kept.stream().sorted(WORST_FIRST).toList();
+            final List<Crossing> crossings = kept.stream().sorted(CROSSING_ORDER).toList();
             final List<Crossing> keptCompared =
                     kept.stream().filter(crossing -> compared.contains(crossing.metric())).toList();
             final Change change = previous == null || noAggregates && key.level().isAggregate()

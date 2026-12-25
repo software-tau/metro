@@ -59,19 +59,21 @@ where the function itself shows that nothing awaits it:
    the metric does not follow it: `d.await()`, returned, passed as an argument (`awaitAll(a, b)`,
    `listOf(a, b).awaitAll()`, `results.add(a)`), assigned to something else, the value of a lambda, or the receiver
    of anything else (`d.let { it.await() }`, `d.also { jobs += it }`, `d.onAwait`, `d.asCompletableFuture()`).
-2. **Otherwise, the value is discarded.** It is a statement of a block that is not the last one; the last statement
-   of the block body of a function, accessor, secondary constructor, `init` block, loop or `finally`, which give that
-   value to nobody; the last statement of a lambda whose return type is `Unit` (`items.forEach { async { } }`,
-   `launch { async { } }`), which the Analysis API tells (`KotlinTypes#returnsUnit`); or the body of a loop without
-   braces. The last value of a branch of an `if` or a `when`, or of the block of a `try` or a `catch`, is discarded
-   when the value of that `if`, `when` or `try` is, by the same rules: `if (dirty) scope.async { }` as a statement
-   counts, `val x = if (c) scope.async { } else null` does not. The walk climbs from a branch to the expression that
-   holds it in a loop, without recursion.
+2. **Otherwise, the value is discarded.** It is the receiver of one of those same members (`async { }.join()`,
+   `scope.async { }.cancel()`), whatever is done with what that returns; a statement of a block that is not the last
+   one; the last statement of the block body of a function, accessor, secondary constructor, `init` block, loop or
+   `finally`, which give that value to nobody; the last statement of a lambda whose return type is `Unit`
+   (`items.forEach { async { } }`, `launch { async { } }`), which the Analysis API tells (`KotlinTypes#returnsUnit`);
+   or the body of a loop without braces. The last value of a branch of an `if` or a `when`, or of the block of a `try`
+   or a `catch`, is discarded when the value of that `if`, `when` or `try` is, by the same rules:
+   `if (dirty) scope.async { }` as a statement counts, `val x = if (c) scope.async { } else null` does not. The walk
+   climbs from a branch to the expression that holds it in a loop, without recursion.
 
-Every other `async` is not counted, because its value goes somewhere the metric does not follow: chained
-(`async { }.await()`), returned (`fun f() = async { }`), passed as an argument, stored in a property, the last value of
-a lambda that does not return `Unit` (`list.map { async { } }`), or of a branch of an expression whose value is used.
-The help says that the metric is local, so a `Deferred` handed to another function that never awaits it does not count.
+Every other `async` is not counted, because its value goes somewhere the metric does not follow: chained with any
+other call (`async { }.await()`, `async { }.also { jobs += it }`), returned (`fun f() = async { }`), passed as an
+argument, stored in a property, the last value of a lambda that does not return `Unit` (`list.map { async { } }`), or
+of a branch of an expression whose value is used. The help says that the metric is local, so a `Deferred` handed to
+another function that never awaits it does not count.
 
 ### Left out
 
@@ -124,7 +126,8 @@ resolve as those of a library:
 
 - positives of each rule, function aliases of imports included; `launch` on a scope of the project, and a project function named `launch` on
   `GlobalScope`, do not count; `runBlocking` in a test source and in `main` does not count, in a `main` of a class it
-  does; `async` awaited (chained, through a local, `awaitAll`), returned, passed on or mapped does not count;
+  does; `async` chained with a member that leaves its result counts; awaited (chained, through a local, `awaitAll`),
+  returned, passed on or mapped does not count;
 - the levels: method, `<init>`, class without its nested classes, file class, package, module and project;
 - an expression 2000 levels deep in a file with `async` calls, which the walks go through without overflowing the
   stack, and a variable holding a `Deferred` named 2000 times in one call (the compiler itself overflows on a deep

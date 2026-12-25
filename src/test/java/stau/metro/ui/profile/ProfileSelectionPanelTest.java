@@ -5,13 +5,17 @@ import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 import com.intellij.ui.components.JBScrollPane;
 import com.intellij.util.ui.JBUI;
+import com.intellij.util.ui.UIUtil;
 import stau.metro.help.MetricHelpRenderer;
 import stau.metro.i18n.StauLocale;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.profile.MetricsProfileRepository;
+import stau.metro.testutil.Profiles;
 import stau.metro.ui.help.HelpPane;
+import stau.metro.ui.help.ShownExplanation;
 
 import javax.swing.JEditorPane;
+import javax.swing.JLabel;
 
 import java.io.IOException;
 import java.util.Arrays;
@@ -74,12 +78,27 @@ public class ProfileSelectionPanelTest extends BasePlatformTestCase {
         for (Locale locale : List.of(Locale.ENGLISH, StauLocale.SPANISH)) {
             StauLocale.withOverride(locale, () -> {
                 final ComboBox<MetricsProfile> list = new ProfileSelectionPanel(getProject()).profilesCombo();
-                assertEquals(locale + ": the list", JBUI.scale(600), list.getPreferredSize().width);
+                assertEquals(locale + ": the list", JBUI.scale(545), list.getPreferredSize().width);
                 assertTrue(locale + ": the popup is " + list.getMinimumPopupWidth() + " px",
-                        list.getMinimumPopupWidth() > JBUI.scale(600));
+                        list.getMinimumPopupWidth() > JBUI.scale(545));
                 return null;
             });
         }
+    }
+
+    // A screen reader reads the label as the name of the list, which has none of its own
+    public void testTheListOfProfilesHasALabel() {
+        StauLocale.withOverride(Locale.ENGLISH, () -> assertLabelled("Profile:"));
+        StauLocale.withOverride(StauLocale.SPANISH, () -> assertLabelled("Perfil:"));
+    }
+
+    private Void assertLabelled(String text) {
+        final ProfileSelectionPanel panel = new ProfileSelectionPanel(getProject());
+        final JLabel label = UIUtil.findComponentsOfType(panel, JLabel.class).stream()
+                .filter(candidate -> candidate.getLabelFor() == panel.profilesCombo()).findFirst().orElseThrow();
+        assertEquals(text, label.getText());
+        assertEquals(text, panel.profilesCombo().getAccessibleContext().getAccessibleName());
+        return null;
     }
 
     // The width the list of profiles asks for is not the least it takes: a dialog narrower than that does not cut the
@@ -164,6 +183,19 @@ public class ProfileSelectionPanelTest extends BasePlatformTestCase {
         text.setSize(shown, Short.MAX_VALUE);
         assertEquals(text.getPreferredSize().height, inTheWidthShown);
         assertEquals(JBUI.scale(420), description.getPreferredSize().width);
+    }
+
+    // The rules of the design smells are the details of their profile, which the profiles dialog shows
+    // (MetricsConfigurationHelpTest): too long for the lines under the list
+    public void testTheDescriptionUnderTheListHasNoDetailsOfTheProfile() {
+        repository.setSelectedProfile(Profiles.prebuilt("design-smells"));
+
+        final String text = StauLocale.withOverride(Locale.ENGLISH,
+                () -> ShownExplanation.plainText(new ProfileSelectionPanel(getProject()).descriptionPane()));
+
+        assertTrue(text, text.contains("Manual type dispatch"));
+        assertTrue(text, text.contains("When to use: "));
+        assertFalse(text, text.contains("ATFD above 5"));
     }
 
     // The profiles dialog creates and deletes at once and Cancel replaces edited profiles: whatever the result, the

@@ -1,6 +1,7 @@
 package stau.metro.ui.results;
 
 import com.intellij.openapi.Disposable;
+import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ModalityState;
 import com.intellij.openapi.diagnostic.Logger;
@@ -21,14 +22,19 @@ import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
 import stau.metro.frequency.ChangeFrequency;
 import stau.metro.frequency.ChangeFrequencyCounter;
+import stau.metro.help.RowContext;
+import stau.metro.hotspots.Crossing;
+import stau.metro.hotspots.HotSpot;
 import stau.metro.hotspots.HotSpotReport;
 import stau.metro.i18n.LevelNames;
 import stau.metro.i18n.MetroBundle;
+import stau.metro.profile.MetricInstance;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.run.MetricsRun;
 import stau.metro.settings.MetricDisplaySpecification;
 import stau.metro.settings.MetricTableSpecification;
 import stau.metro.settings.StauMetroConfig;
+import stau.metro.ui.help.ExplanationDialog;
 
 import javax.swing.*;
 import javax.swing.event.DocumentEvent;
@@ -39,7 +45,9 @@ import java.util.*;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CancellationException;
+import java.util.function.BiPredicate;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
@@ -68,6 +76,8 @@ public final class MetricsDisplay {
     private final Map<MetricLevel, ResultsFooter> footers = new EnumMap<>(MetricLevel.class);
     // The field above the table of each level, whose text keeps only the rows with a name that matches it
     private final Map<MetricLevel, SearchTextField> filterFields = new EnumMap<>(MetricLevel.class);
+    // What says, beside that field, that a filter hides rows of the table
+    private final Map<MetricLevel, HiddenRowsNotice> hiddenRowsNotices = new EnumMap<>(MetricLevel.class);
     // What filters the table of each level by the text of its field, and what waits for the typing to pause before,
     // for a large table, while the view of the display lasts; null without one
     private final Map<MetricLevel, Runnable> filterRequests = new EnumMap<>(MetricLevel.class);
@@ -111,6 +121,10 @@ public final class MetricsDisplay {
     private @Nullable CancellablePromise<ResultsComputation.Output> pending = null;
     // The commits of the hot spots shown, being counted off the EDT; null when none are
     private @Nullable CancellablePromise<ChangeFrequency> pendingFrequency = null;
+    // Whether some value of the update shown last is another one in the snapshot; false without a comparison
+    private boolean comparisonChanged = false;
+    // Runs in the EDT after an update is shown and after "only changed rows" is turned on or off
+    private @Nullable Runnable shownListener = null;
     // The number of updates asked for: only the last one is shown
     private int requested = 0;
     // What the next update shown does besides giving the tables their rows. An update cancelled by a newer one leaves
@@ -131,39 +145,44 @@ public final class MetricsDisplay {
         RESET
     }
 
-    // The order and the titles the tabs have until the first results arrive; setMetricsResults then gives them the long
-    // names in the order of MetricLevel
-    private static final List<Map.Entry<MetricLevel, String>> INITIAL_TABS = List.of(
-            Map.entry(MetricLevel.PROJECT, "ui.tab.project"),
-            Map.entry(MetricLevel.FILE_TYPE, "ui.tab.file-type"),
-            Map.entry(MetricLevel.MODULE, "ui.tab.module"),
-            Map.entry(MetricLevel.PACKAGE, "ui.tab.package"),
-            Map.entry(MetricLevel.CLASS, "ui.tab.class"),
-            Map.entry(MetricLevel.INTERFACE, "ui.tab.interface"),
-            Map.entry(MetricLevel.METHOD, "ui.tab.method"));
+    // The order the tabs have until the first results arrive; setMetricsResults then puts them in that of MetricLevel
+    private static final List<MetricLevel> INITIAL_TABS = List.of(MetricLevel.PROJECT, MetricLevel.FILE_TYPE,
+            MetricLevel.MODULE, MetricLevel.PACKAGE, MetricLevel.CLASS, MetricLevel.INTERFACE, MetricLevel.METHOD);
 
     public MetricsDisplay(@NotNull Project project) {
         this.project = project;
         acceptanceActions = new AcceptanceActions(project, () -> currentRun);
-        summaryPanel = new SummaryPanel(this::locate, this::showInTable, acceptanceActions);
+        summaryPanel = new SummaryPanel(this::locate, this::showInTable, acceptanceActions, this::explain);
+        summaryPanel.setMetricItems(this::chartItems);
+        summaryPanel.setShowAccepted(show -> {
+            setShowAccepted(show);
+            baselineChanged();
+        });
+        final StauMetroConfig config = StauMetroConfig.getInstance();
+        summaryPanel.rememberSort(config.getSummarySort(), config::setSummarySort);
         tabbedPane.add(MetroBundle.message("summary.tab"), summaryPanel.getComponent());
-        for (Map.Entry<MetricLevel, String> initialTab : INITIAL_TABS) {
-            final MetricLevel level = initialTab.getKey();
+        for (MetricLevel level : INITIAL_TABS) {
             final ResultsTable table = new ResultsTable();
             tables.put(level, table);
             setupTable(table, project);
             table.setRunSource(() -> currentRun);
+            table.setAcceptances(acceptanceActions);
             final JScrollPane scrollPane = ScrollPaneFactory.createScrollPane(table, true);
             scrollPanes.put(level, scrollPane);
             final ResultsFooter footer = new ResultsFooter(table);
             footers.put(level, footer);
             footer.follow(scrollPane);
+            final HiddenRowsNotice hiddenRowsNotice = new HiddenRowsNotice(table, () -> showAllRows(level));
+            hiddenRowsNotices.put(level, hiddenRowsNotice);
+            final JPanel filters = new JPanel(new BorderLayout());
+            filters.add(createFilterField(level), BorderLayout.CENTER);
+            filters.add(hiddenRowsNotice.getComponent(), BorderLayout.EAST);
             final JPanel tab = new JPanel(new BorderLayout());
-            tab.add(createFilterField(level), BorderLayout.NORTH);
+            tab.add(filters, BorderLayout.NORTH);
             tab.add(scrollPane, BorderLayout.CENTER);
             tab.add(footer.getPane(), BorderLayout.SOUTH);
             tabs.put(level, tab);
-            tabbedPane.add(MetroBundle.message(initialTab.getValue()), tab);
+            tabbedPane.add(LevelNames.longName(level), tab);
             final TableColumnLayout layout = new TableColumnLayout(table);
             layouts.put(level, layout);
             // The table recreates its columns with default renderers whenever the model's structure changes
@@ -173,8 +192,36 @@ public final class MetricsDisplay {
                     layout.rebuilt(displaySpecification.getSpecification(level));
                 }
                 footer.refresh();
+                refreshHiddenRowsNotice(level);
             });
-            table.setRowsListener(footer::rowsChanged);
+            table.setRowsListener(() -> {
+                footer.rowsChanged();
+                refreshHiddenRowsNotice(level);
+            });
+        }
+    }
+
+    private void refreshHiddenRowsNotice(MetricLevel level) {
+        final ResultsComputation.Input shown = shownInput;
+        hiddenRowsNotices.get(level).refresh(
+                shown != null && !shown.showAccepted() && !shown.acceptances().isEmpty());
+    }
+
+    // The link of a table whose filters hide rows: turns them off. "Only changed rows" is of every table, and so is
+    // "only warnings", which the settings remember, as when it is turned off in the toolbar.
+    private void showAllRows(MetricLevel level) {
+        filterFields.get(level).setText("");
+        if (filterAlarm != null) {
+            filterAlarm.cancelRequest(filterRequests.get(level));
+        }
+        filterRequests.get(level).run();
+        setShowOnlyChanged(false);
+        if (showOnlyWarnings) {
+            StauMetroConfig.getInstance().setShowOnlyWarnings(false);
+            setShowOnlyWarnings(false);
+            if (currentRun != null) {
+                update(TabChange.ADD_NEW);
+            }
         }
     }
 
@@ -463,11 +510,29 @@ public final class MetricsDisplay {
         }
         summaryReport = output.report();
         summaryPanel.show(output.report(), output.grouped(), output.notices());
+        comparisonChanged = output.changed();
         if (selectInitialTab) {
             selectInitialTab = false;
             selectInitialTab();
         }
+        tellShown();
         countCommits(input.run(), output.report());
+    }
+
+    /// @param listener runs in the EDT after an update is shown, and after "only changed rows" is turned on or off
+    void setShownListener(@Nullable Runnable listener) {
+        shownListener = listener;
+    }
+
+    private void tellShown() {
+        if (shownListener != null) {
+            shownListener.run();
+        }
+    }
+
+    /// @return whether some value shown, or hidden by a filter, is another one in the snapshot it is compared with
+    boolean isComparisonChanged() {
+        return comparisonChanged;
     }
 
     // How often the hot spots shown change is counted only now, off the EDT, and shown when it is ready: reading the
@@ -521,6 +586,7 @@ public final class MetricsDisplay {
                 // After the rows: without a comparison now, turning it off filters nothing again
                 modelOf(level).setChangedOnly(showOnlyChanged);
             }
+            refreshHiddenRowsNotice(level);   // also in another language, with the same rows
         }
     }
 
@@ -661,6 +727,9 @@ public final class MetricsDisplay {
                 model.setChangedOnly(this.showOnlyChanged);
             }
         }
+        if (pending == null) {   // otherwise the update in course tells it
+            tellShown();
+        }
     }
 
     boolean isShowOnlyChanged() {
@@ -691,6 +760,14 @@ public final class MetricsDisplay {
      */
     public void setProfile(@NotNull MetricsProfile profile) {
         this.profile = profile;
+    }
+
+    /// Changes the profile to another one with the same metrics, as a copy of it, and the layouts of the tables to
+    /// those of that one; takes effect on the next update.
+    void setProfile(@NotNull MetricsProfile profile, @NotNull MetricDisplaySpecification layouts) {
+        setProfile(profile);
+        displaySpecification = layouts;
+        newModels = true;
     }
 
     // Gives the level tabs with rows the place and long name of setMetricsResults (after the Summary, in the order
@@ -748,6 +825,11 @@ public final class MetricsDisplay {
     // For tests: the filter field of the tab of a level
     @NotNull SearchTextField getFilterField(@NotNull MetricLevel level) {
         return filterFields.get(level);
+    }
+
+    // For tests
+    @NotNull HiddenRowsNotice getHiddenRowsNotice(@NotNull MetricLevel level) {
+        return hiddenRowsNotices.get(level);
     }
 
     // For tests
@@ -813,6 +895,76 @@ public final class MetricsDisplay {
     private @Nullable Supplier<@Nullable Navigatable> locate(@NotNull MetricLevel level, @NotNull String element) {
         final MetricsRun run = currentRun;               // read in the EDT
         return run == null ? null : NavigatableTable.elementOf(run.getResults(level), element);
+    }
+
+    // What the menu of a hot spot of the Summary explains: the metric of one of its values beyond a threshold, with the
+    // thresholds of the profile of the results, as the cell of that value in its table does
+    private void explain(@NotNull String element, @NotNull Crossing crossing) {
+        final MetricsProfile shown = profile;
+        final Function<Metric, MetricInstance> thresholds = metric -> {
+            final MetricInstance instance = shown == null ? null : shown.getMetricInstance(metric);
+            return instance != null ? instance : new MetricInstance(metric);
+        };
+        final MetricInstance instance = thresholds.apply(crossing.metric());
+        new ExplanationDialog(project).show(instance, RowContext.of(instance, element, crossing.value()), thresholds);
+    }
+
+    /// A column of a table that has charts
+    record ChartedColumn(@NotNull ResultsTable table, @NotNull String columnId) {
+    }
+
+    /// What the toolbar shows the charts of. In the tab of a level, its selected column or the first one with charts
+    /// ([ShowChartsAction#columnWithCharts]); in the Summary, the metric of the selected hot spot.
+    ///
+    /// @return null when there is nothing to show the charts of
+    @Nullable ChartedColumn columnToChart(@NotNull ChartsProvider charts) {
+        final MetricLevel level = getSelectedLevel();
+        if (level != null) {
+            final String column = ShowChartsAction.columnWithCharts(charts, tables.get(level));
+            return column == null ? null : new ChartedColumn(tables.get(level), column);
+        }
+        final HotSpot hotSpot = summaryPanel.selectedHotSpot();
+        return hotSpot == null ? null : chartedColumn(hotSpot,
+                (model, column) -> ShowChartsAction.isAvailable(charts, model, column));
+    }
+
+    // The column of the worst metric of the hot spot, in the table of its level; when it is hidden there, or cannot be
+    // charted, that of the next of its metrics beyond a threshold. Null when there is none.
+    private @Nullable ChartedColumn chartedColumn(HotSpot hotSpot, BiPredicate<MetricTableModel, Integer> available) {
+        final ResultsTable table = tables.get(hotSpot.level());
+        if (!(table.getModel() instanceof MetricTableModel model)) {
+            return null;
+        }
+        for (Crossing crossing : hotSpot.crossings()) {
+            final String id = crossing.metric().getId();
+            final int column = model.columnOf(id);
+            if (column >= 0 && available.test(model, column)) {
+                return new ChartedColumn(table, id);
+            }
+        }
+        return null;
+    }
+
+    // Charts... and Evolution... in the menu of a hot spot of the Summary, of its worst metric; none in an IDE
+    // without charts
+    private @NotNull List<AnAction> chartItems(@NotNull HotSpot hotSpot) {
+        final ChartsProvider charts = ChartsProvider.getInstance();
+        if (charts == null) {
+            return List.of();
+        }
+        final List<AnAction> items = new ArrayList<>(2);
+        final ChartedColumn charted = chartedColumn(hotSpot,
+                (model, column) -> ShowChartsAction.isAvailable(charts, model, column));
+        if (charted != null) {
+            items.add(new ShowChartsAction(project, charted.table(), charted.columnId(), charts));
+        }
+        final ChartedColumn followed = currentRun == null || currentRun.getTimestamp() == null ? null
+                : chartedColumn(hotSpot, (model, column) -> true);
+        if (followed != null) {
+            items.add(new ShowEvolutionAction(project, followed.table(), followed.columnId(), charts,
+                    hotSpot.element()));
+        }
+        return items;
     }
 
     private boolean showInTable(@NotNull MetricLevel level, @NotNull String element) {

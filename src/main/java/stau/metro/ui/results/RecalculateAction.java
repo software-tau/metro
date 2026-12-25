@@ -4,12 +4,15 @@ import com.intellij.analysis.AnalysisScope;
 import com.intellij.openapi.actionSystem.ActionUpdateThread;
 import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.actionSystem.AnActionEvent;
+import com.intellij.openapi.actionSystem.ex.TooltipDescriptionProvider;
 import com.intellij.openapi.fileEditor.FileDocumentManager;
+import com.intellij.openapi.project.DumbService;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.MessageType;
 import com.intellij.openapi.wm.ToolWindowManager;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.baseline.ProjectBaseline;
+import stau.metro.i18n.MetroBundle;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.run.MetricsRun;
 import stau.metro.run.MetricsRunListener;
@@ -23,18 +26,20 @@ import java.util.function.Supplier;
 /**
  * Calculates the scope and the profile of the view again and shows the new run. A run with nothing to show
  * ({@link NoResults}) leaves the results of the view as they are and only says why. Not dumb-aware: the run needs the
- * indexes.
+ * indexes. The description of the disabled action says why.
  */
-abstract class RecalculateAction extends AnAction {
+abstract class RecalculateAction extends AnAction implements TooltipDescriptionProvider {
 
     protected final MetricsView view;
     private final Project project;
+    private final Supplier<String> description;
 
     RecalculateAction(@NotNull MetricsView view, @NotNull Project project, @NotNull Supplier<String> text,
                       @NotNull Supplier<String> description, @NotNull Icon icon) {
         super(text, description, icon);
         this.view = view;
         this.project = project;
+        this.description = description;
     }
 
     /**
@@ -48,8 +53,12 @@ abstract class RecalculateAction extends AnAction {
     @Override
     public void update(@NotNull AnActionEvent event) {
         final AnalysisScope scope = view.getCurrentScope();
-        event.getPresentation().setEnabled(!view.isCalculating()
-                && (scope == null || !RunningScopes.getInstance(project).isRunning(scope)));
+        final boolean running = view.isCalculating()
+                || scope != null && RunningScopes.getInstance(project).isRunning(scope);
+        event.getPresentation().setEnabled(!running);
+        // the platform disables it while the IDE indexes
+        event.getPresentation().setDescription(running ? MetroBundle.message("scope.already.running")
+                : DumbService.isDumb(project) ? MetroBundle.message("ui.rerun.indexing") : description.get());
     }
 
     @Override

@@ -74,14 +74,20 @@ public final class ChartTexts {
     }
 
     /**
+     * @return the zone a value beyond the threshold is in, "Warning" or "Error"
+     */
+    static @NotNull @Nls String level(@NotNull Limit limit) {
+        return zone(limit.level() == ThresholdLevel.WARNING ? Severity.WARNING : Severity.ERROR);
+    }
+
+    /**
      * @return the label of a threshold line, e.g. "Warning > 10 (reference)"
      */
     public static @NotNull @Nls String limit(@NotNull Limit limit, boolean percent) {
-        final String level = zone(limit.level() == ThresholdLevel.WARNING ? Severity.WARNING : Severity.ERROR);
         final String source = limit.source() == Source.REFERENCE
                 ? MetroBundle.message("charts.source.reference")
                 : MetroBundle.message("charts.source.profile");
-        return MetroBundle.message("charts.limit", level, limit.side().operator(),
+        return MetroBundle.message("charts.limit", level(limit), limit.side().operator(),
                 NumberTexts.format(limit.value(), percent, limit.value()), source);
     }
 }

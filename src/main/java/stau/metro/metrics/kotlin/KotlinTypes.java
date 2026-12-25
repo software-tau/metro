@@ -4,24 +4,35 @@ import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.psi.PsiElement;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.kotlin.analysis.api.components.KaSubtypingErrorTypePolicy;
 import org.jetbrains.kotlin.analysis.api.session.AnalyzeKt;
+import org.jetbrains.kotlin.analysis.api.symbols.KaClassSymbol;
 import org.jetbrains.kotlin.analysis.api.types.KaClassType;
 import org.jetbrains.kotlin.analysis.api.types.KaDefinitelyNotNullType;
 import org.jetbrains.kotlin.analysis.api.types.KaFlexibleType;
 import org.jetbrains.kotlin.analysis.api.types.KaType;
+import org.jetbrains.kotlin.name.ClassId;
+import org.jetbrains.kotlin.name.FqName;
+import org.jetbrains.kotlin.psi.KtClassOrObject;
 import org.jetbrains.kotlin.psi.KtExpression;
 import org.jetbrains.kotlin.psi.KtFunctionLiteral;
+import org.jetbrains.kotlin.psi.KtNameReferenceExpression;
 import org.jetbrains.kotlin.psi.KtNamedFunction;
 import org.jetbrains.kotlin.psi.KtProperty;
+import org.jetbrains.kotlin.psi.KtTypeReference;
 import org.jetbrains.kotlin.psi.KtWhenEntry;
 import org.jetbrains.kotlin.psi.KtWhenExpression;
 
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
-/// The only questions of types that the Kotlin metrics ask, through the Analysis API. Everything else is read from the
-/// tree, or resolved by [KotlinTargets].
+/// The only questions of types, and of the implicit receiver of a name, that the Kotlin metrics ask, through the
+/// Analysis API. Everything else is read from the tree, or resolved by [KotlinTargets].
 ///
 /// Never on the EDT: the Analysis API refuses it there and throws `ProhibitedAnalysisException`, an
 /// `IllegalStateException`. A run of the plugin computes in a background thread; were it called on the EDT, the
@@ -39,6 +50,15 @@ final class KotlinTypes {
             KotlinTypes::compilerSubjectClass;
     // set once the compiler's answer to the subject failed to link: from then on the rule of the cases answers
     private static final AtomicBoolean subjectRuleUnavailable = new AtomicBoolean();
+    // the compiler's answer to whether a name takes the receiver of an extension; the tests replace it
+    // ([#replaceReceiverRule]). A lambda, so that KotlinReceivers is linked when it is asked, inside the `try`
+    private static volatile BiFunction<KtNameReferenceExpression, KtTypeReference, Boolean> receiverRule =
+            (name, extension) -> KotlinReceivers.takesTheReceiverOf(name, extension);
+    // set once the compiler's answer to the receiver failed to link: from then on it does not tell
+    private static final AtomicBoolean receiverRuleUnavailable = new AtomicBoolean();
+    // set once the compiler's answer to the type of an exception failed to link: from then on nothing is one
+    private static final AtomicBoolean exceptionRuleUnavailable = new AtomicBoolean();
+    private static final ClassId THROWABLE = ClassId.topLevel(new FqName("kotlin.Throwable"));
 
     private KotlinTypes() {
     }
@@ -54,6 +74,52 @@ final class KotlinTypes {
     /// when the type cannot be inferred.
     static boolean returnsUnit(@NotNull KtFunctionLiteral lambda) {
         return AnalyzeKt.analyze(lambda, session -> session.isUnitType(session.getReturnType(lambda)));
+    }
+
+    /// Whether the type of the expression, nullable or not, is that of an exception; `false` when it cannot be inferred.
+    ///
+    /// If the call to the compiler no longer links, as for [#isExhaustive], the failure is logged once and the answer is
+    /// `false` for the rest of the session.
+    static boolean isException(@NotNull KtExpression expression) {
+        if (!exceptionRuleUnavailable.get()) {
+            try {
+                return compilerIsException(expression);
+            } catch (LinkageError error) {
+                if (exceptionRuleUnavailable.compareAndSet(false, true)) {
+                    LOG.warn("The Kotlin plugin does not answer whether a type is that of an exception as expected; "
+                            + "Stau Metro takes none as one from now on", error);
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean compilerIsException(KtExpression expression) {
+        return AnalyzeKt.analyze(expression, session -> {
+            final KaType type = session.getExpressionType(expression);
+            return type != null && session.isSubtypeOf(type, THROWABLE, KaSubtypingErrorTypePolicy.STRICT);
+        });
+    }
+
+    /// The declarations of the classes and interfaces that the class or the object expression extends, directly or not,
+    /// each once: a `KtClassOrObject` or a `PsiClass`. Those of a type that does not resolve are left out.
+    static @NotNull Set<PsiElement> superclasses(@NotNull KtClassOrObject aClass) {
+        return AnalyzeKt.analyze(aClass, session -> {
+            final Set<PsiElement> declarations = new LinkedHashSet<>();
+            final KaClassSymbol symbol = session.getClassSymbol(aClass);
+            for (final KaType direct : symbol == null ? List.<KaType>of() : symbol.getSuperTypes()) {
+                addClass(direct, declarations);
+                session.getAllSupertypes(direct).iterator().forEachRemaining(type -> addClass(type, declarations));
+            }
+            return declarations;
+        });
+    }
+
+    private static void addClass(KaType type, Set<PsiElement> declarations) {
+        final PsiElement declaration = type instanceof KaClassType classType ? classType.getSymbol().getPsi() : null;
+        if (declaration != null) {
+            declarations.add(declaration);
+        }
     }
 
     /// Whether the entries of the `when` cover every value of its subject, as the compiler sees it: a `when` over an
@@ -138,6 +204,27 @@ final class KotlinTypes {
         });
     }
 
+    /// Whether the name, written without a receiver, takes the receiver of the extension whose receiver type is
+    /// `extension` for its own, and not that of a lambda, of a local extension or of a class inside it; `null` when the
+    /// compiler does not tell (code that does not compile).
+    ///
+    /// As for [#isExhaustive], the compiler's answer is an API without a promise of compatibility: if the call no
+    /// longer links, the failure is logged once and the answer is `null` for the rest of the session.
+    static @Nullable Boolean takesTheReceiverOf(@NotNull KtNameReferenceExpression name,
+                                                @NotNull KtTypeReference extension) {
+        if (!receiverRuleUnavailable.get()) {
+            try {
+                return receiverRule.apply(name, extension);
+            } catch (LinkageError error) {
+                if (receiverRuleUnavailable.compareAndSet(false, true)) {
+                    LOG.warn("The Kotlin plugin does not answer which receiver a name takes as expected; "
+                            + "Stau Metro takes that of the extension from now on", error);
+                }
+            }
+        }
+        return null;
+    }
+
     private static boolean hasNoMissingCases(KtWhenExpression expression) {
         return AnalyzeKt.analyze(expression, session -> session.computeMissingCases(expression).isEmpty());
     }
@@ -163,6 +250,19 @@ final class KotlinTypes {
         return () -> {
             subjectRule = saved;
             subjectRuleUnavailable.set(savedUnavailable);
+        };
+    }
+
+    /// For the tests: answers whether a name takes the receiver of an extension with `rule` in place of the compiler's
+    /// answer, as if that had never failed, until the returned action runs, which puts both back.
+    static @NotNull Runnable replaceReceiverRule(
+            @NotNull BiFunction<KtNameReferenceExpression, KtTypeReference, Boolean> rule) {
+        final BiFunction<KtNameReferenceExpression, KtTypeReference, Boolean> saved = receiverRule;
+        final boolean savedUnavailable = receiverRuleUnavailable.getAndSet(false);
+        receiverRule = rule;
+        return () -> {
+            receiverRule = saved;
+            receiverRuleUnavailable.set(savedUnavailable);
         };
     }
 }

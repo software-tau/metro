@@ -14,12 +14,14 @@ public final class NumberTexts {
     private static final int DEFAULT_DIGITS = 2;
     private static final int DEFAULT_PERCENT_DIGITS = 1;
     private static final int MAX_STEP_DIGITS = 6;
+    private static final char NO_BREAK_SPACE = '\u00A0';
 
     private NumberTexts() {
     }
 
     /**
-     * @return the value with up to two decimals, or as a percentage with up to one decimal ("12.5%")
+     * @return the value with up to two decimals, or as a percentage with up to one decimal ("12.5%", or "12,5 %" in
+     * Spanish)
      */
     public static @NotNull String format(double value, boolean percent) {
         return format(value, percent, percent ? DEFAULT_PERCENT_DIGITS : DEFAULT_DIGITS);
@@ -52,9 +54,21 @@ public final class NumberTexts {
         return percent ? sign + number + " pp" : sign + number;
     }
 
+    /**
+     * For what a person reads: the files that a program reads have their own numbers, which do not depend on the
+     * language.
+     *
+     * @return the number with the percent sign as the language of the plugin writes it: "12.5%" in English, and
+     * "12,5 %" in Spanish, with a no-break space, as the percent format of Java for that language
+     */
+    public static @NotNull String percent(@NotNull String number) {
+        final boolean spanish = StauLocale.SPANISH.getLanguage().equals(StauLocale.current().getLanguage());
+        return spanish ? number + NO_BREAK_SPACE + '%' : number + '%';
+    }
+
     private static String format(double value, boolean percent, int digits) {
         final String number = numberFormat(digits).format(percent ? value * 100 : value);
-        return percent ? number + '%' : number;
+        return percent ? percent(number) : number;
     }
 
     /**

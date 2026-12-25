@@ -25,7 +25,8 @@ import java.util.Map;
 /// - An operation is the method a call resolves to, unless it is a constructor (`this(...)`, `super(...)`) or an
 ///   accessor of an attribute ([ForeignData#attributeOf]), which is an access to data, not an operation.
 /// - It is foreign when the class that declares it is foreign to the class measured ([ForeignData#isForeign]): not
-///   that class, a superclass, an anonymous or local class inside it, nor a class of the standard library.
+///   that class, a superclass or interface of it, an anonymous or local class inside it, nor a class of the standard
+///   library. An operation of the companion object of a Kotlin class is of that class ([ForeignData#designClassOf]).
 ///
 /// `byOperation` maps each distinct foreign operation to the key of the class that declares it
 /// ([ForeignData#classKey]). The operations of a method are worked out once per run for both metrics ([#of]).
@@ -62,7 +63,8 @@ record ForeignOperations(@NotNull Map<Object, PsiElement> byOperation) {
                 if (called == null || called.isConstructor() || ForeignData.attributeOf(called) != null) {
                     return;
                 }
-                final PsiClass owner = called.getContainingClass();
+                final PsiClass owner = called.getContainingClass() == null
+                        ? null : ForeignData.designClassOf(called.getContainingClass());
                 if (owner != null && ForeignData.isForeign(owner, measured)) {
                     operations.put(ForeignData.operationKey(called), ForeignData.classKey(owner));
                 }

@@ -131,7 +131,7 @@ public final class KotlinLanguageSupport implements LanguageSupport {
     /// scripts and the files of other platforms.
     @Override
     public @Nullable String helpNote(@NotNull Metric metric) {
-        return KotlinJavaView.needs(metric) ? MetricHelpBundle.message("help.kotlin.java-view") : null;
+        return KotlinJavaView.needs(metric) ? MetricHelpBundle.find("help.kotlin.java-view") : null;
     }
 
     /// The `.kts` files of the scope, from the index of file names, when the settings measure scripts: those without a
@@ -177,6 +177,25 @@ public final class KotlinLanguageSupport implements LanguageSupport {
     @Override
     public @NotNull List<PsiClass> graphClasses(@NotNull PsiFile file) {
         return new ArrayList<>(KotlinGraph.nodes((KtFile) file).values());
+    }
+
+    /// The object expressions, the local classes and the enum entries with a body, and the classes inside them, of a
+    /// file whose classes Java sees ([KotlinGraph#unnamedClasses]).
+    @Override
+    public @NotNull List<PsiClass> unnamedClasses(@NotNull PsiFile file) {
+        return KotlinFiles.hasJavaView(file) ? KotlinGraph.unnamedClasses((KtFile) file) : List.of();
+    }
+
+    /// What an object expression, a local class or the body of an enum entry extends ([KotlinGraph#superclassesOf]).
+    @Override
+    public @NotNull List<PsiClass> superclassesOf(@NotNull PsiClass unnamed) {
+        return KotlinGraph.superclassesOf(unnamed);
+    }
+
+    /// What a method of an object expression or of a local class overrides ([KotlinHiddenFunctions#unseenSupers]).
+    @Override
+    public @NotNull List<PsiElement> unseenSuperMethods(@NotNull PsiMethod method) {
+        return KotlinHiddenFunctions.unseenSupers(method);
     }
 
     /// Whether somebody wrote the method, for a method that Java sees of a class of a Kotlin source file

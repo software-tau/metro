@@ -15,12 +15,16 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * Reads {@code catalog/metrics-catalog.xml}.
  */
 @SuppressWarnings("HardCodedStringLiteral")
 public final class MetricCatalogLoader {
+
+    private static final String KOTLIN = "kotlin";
+    private static final Pattern PAGE = Pattern.compile("metricas/[a-z0-9-]+/[a-z0-9-]+");
 
     private MetricCatalogLoader() {
     }
@@ -65,9 +69,48 @@ public final class MetricCatalogLoader {
                 references.add(new Reference(required(refElement, "title", id), required(refElement, "url", id)));
             }
             concepts.add(new MetricConcept(id, aspect, direction, essential, List.copyOf(ids), Map.copyOf(thresholds),
-                    List.copyOf(references)));
+                    List.copyOf(references), kotlinOnly(conceptElement, id), notes(conceptElement, id),
+                    page(conceptElement, id)));
         }
         return List.copyOf(concepts);
+    }
+
+    // language="kotlin": the one language a concept can be only of
+    private static boolean kotlinOnly(Element conceptElement, String conceptId) throws CatalogFormatException {
+        final String language = conceptElement.getAttributeValue("language");
+        if (language != null && !language.equals(KOTLIN)) {
+            throw new CatalogFormatException("Concept " + conceptId + ": unknown language '" + language + "'");
+        }
+        return language != null;
+    }
+
+    // notes="kotlin-init kotlin-file-class": names of shared notes, separated by spaces, none twice
+    private static List<SharedNote> notes(Element conceptElement, String conceptId) throws CatalogFormatException {
+        final String value = conceptElement.getAttributeValue("notes");
+        if (value == null) {
+            return List.of();
+        }
+        final List<SharedNote> notes = new ArrayList<>();
+        for (String name : value.trim().split("\\s+")) {
+            final SharedNote note = SharedNote.of(name);
+            if (note == null) {
+                throw new CatalogFormatException("Concept " + conceptId + ": unknown note '" + name + "'");
+            }
+            if (notes.contains(note)) {
+                throw new CatalogFormatException("Concept " + conceptId + ": note '" + name + "' appears twice");
+            }
+            notes.add(note);
+        }
+        return List.copyOf(notes);
+    }
+
+    // page="metricas/<dir>/<slug>": it ends up in a link, so nothing else is taken
+    private static @Nullable String page(Element conceptElement, String conceptId) throws CatalogFormatException {
+        final String page = conceptElement.getAttributeValue("page");
+        if (page != null && !PAGE.matcher(page).matches()) {
+            throw new CatalogFormatException("Concept " + conceptId + ": invalid page '" + page + "'");
+        }
+        return page;
     }
 
     private static String required(Element element, @NonNls String attribute, String context)

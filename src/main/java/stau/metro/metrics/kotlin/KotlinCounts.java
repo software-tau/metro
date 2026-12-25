@@ -23,7 +23,6 @@ import org.jetbrains.kotlin.psi.KtDeclaration;
 import org.jetbrains.kotlin.psi.KtDeclarationWithBody;
 import org.jetbrains.kotlin.psi.KtExpression;
 import org.jetbrains.kotlin.psi.KtIsExpression;
-import org.jetbrains.kotlin.psi.KtLambdaExpression;
 import org.jetbrains.kotlin.psi.KtLoopExpression;
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression;
 import org.jetbrains.kotlin.psi.KtNamedFunction;
@@ -34,8 +33,10 @@ import org.jetbrains.kotlin.psi.KtSecondaryConstructor;
 import org.jetbrains.kotlin.psi.KtTypeReference;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
 
@@ -43,7 +44,8 @@ import java.util.function.Predicate;
 /// `NumExecutableStatements`, `NumBranchStatements`, `NumControlStatements`, `NumLoops`, `NumExceptionsCaught`,
 /// `NumNullChecks`, `NumParameters`, `NumReturnPoints`, `NumTypeCastExpressions` and `NumTypeParameters`) and of the
 /// class ones (`NumStatementsClass`, the operation sizes, `NumTypeParametersType`). The statements are those of
-/// [KotlinControlFlow]. Everything is read from the tree and the walks use no recursion.
+/// [KotlinControlFlow]. Everything is read from the tree, except the class of the exceptions caught, what a call of
+/// `assert` calls and the inferred types of [KotlinTypes], and the walks use no recursion.
 ///
 /// The code of a method row is that of [KotlinCode]: for an `<init>` row, the initialization of its class, without
 /// the members of its object expressions and local classes.
@@ -96,9 +98,12 @@ final class KotlinCounts {
                 || cast.getOperationReference().getReferencedNameElementType() == KtTokens.AS_SAFE));
     }
 
-    /// The distinct types that the `catch` clauses of the function catch, as written (the whitespace aside).
+    /// The distinct classes that the `catch` clauses of the function catch, by their qualified name, as for Java: one
+    /// written in several ways (`IOException` and `java.io.IOException`, or through an alias of an import or of a type)
+    /// counts once. A type that does not resolve, or that the compiler cannot ([KotlinQuestions]), is told by its text
+    /// (the whitespace aside). Types are resolved only when there are several texts, since a text names one class.
     static int exceptionsCaught(@NotNull KtDeclaration method) {
-        final Set<String> types = new HashSet<>();
+        final Map<String, KtTypeReference> written = new HashMap<>();
         final KotlinCode code = KotlinCode.of(method);
         code.accept(new PsiRecursiveElementWalkingVisitor() {
             @Override
@@ -109,24 +114,47 @@ final class KotlinCounts {
                 if (element instanceof KtCatchClause clause && clause.getCatchParameter() != null) {
                     final KtTypeReference type = clause.getCatchParameter().getTypeReference();
                     if (type != null) {
-                        types.add(KotlinKeys.typeText(type));
+                        written.putIfAbsent(KotlinKeys.typeText(type), type);
                     }
                 }
                 super.visitElement(element);
             }
         });
-        return types.size();
+        if (written.size() < 2) {
+            return written.size();
+        }
+        final KotlinQuestions compiler = new KotlinQuestions(method);
+        final Set<Object> classes = new HashSet<>();
+        written.forEach((text, type) -> {
+            final PsiElement aClass = compiler.ask(() -> KotlinTargets.classOf(type), null);
+            final String name = KotlinWhenCases.qualifiedName(aClass);
+            // a local class has no qualified name: it is itself
+            classes.add(name != null ? name : aClass != null ? aClass : text);
+        });
+        return classes.size();
     }
 
-    /// The calls written `assert(...)` of the function: a `KtCallExpression` whose callee is the simple name `assert`
-    /// and that is not the selector of a qualified expression; those of its lambdas, local functions and object
-    /// expressions included. Resolved by the name alone: an `assert` of the project counts too.
+    /// The calls of `kotlin.assert`, qualified or not, of the function; those of its lambdas, local functions and
+    /// object expressions included. Only the calls written with the name `assert` are resolved: one of another
+    /// function or of a variable does not count, and one that does not resolve (a module without the standard library, or
+    /// a function that the compiler cannot, [KotlinQuestions]) counts if it is written as that of `kotlin.assert`: not
+    /// qualified and with one or two arguments.
     static int asserts(@NotNull KtDeclaration method) {
+        final KotlinQuestions compiler = new KotlinQuestions(method);
         return count(method, element -> element instanceof KtCallExpression call
                 && call.getCalleeExpression() instanceof KtNameReferenceExpression name
                 && name.getReferencedName().equals("assert")
-                && !(call.getParent() instanceof KtQualifiedExpression qualified
-                && qualified.getSelectorExpression() == call));
+                && isStandardAssert(call, compiler.ask(() -> KotlinTargets.of(name), List.of())));
+    }
+
+    // Whether the call, whose name has those targets, is of `kotlin.assert`
+    private static boolean isStandardAssert(KtCallExpression call, List<PsiElement> targets) {
+        if (!targets.isEmpty()) {
+            return KotlinCoroutines.isFunction(targets, "kotlin", "assert");
+        }
+        final int arguments = call.getValueArguments().size();
+        return (arguments == 1 || arguments == 2) && !(call.getParent() instanceof KtQualifiedExpression qualified
+                && qualified.getSelectorExpression() == call);
     }
 
     /// The class literals (`X::class`) written in the arguments of the `@Throws` annotations of the declaration,
@@ -314,8 +342,9 @@ final class KotlinCounts {
     }
 
     // The returns by the rule of "Saltos y lambdas" of the design, measured from the function: local and anonymous
-    // functions, classes and object expressions are another function; inside a lambda only a `return` without a label
-    // counts (it leaves the function), not `return@label`; outside one, every `return` does.
+    // functions, classes and object expressions are another function; inside a lambda only a `return` that leaves the
+    // function counts: without a label, or with one that no lambda around it carries (`return@f`), not
+    // `return@forEach`; outside one, every `return` does.
     private static int returns(KtDeclaration method, PsiElement body) {
         final int[] returns = {0};
         body.accept(new PsiRecursiveElementWalkingVisitor() {
@@ -324,26 +353,13 @@ final class KotlinCounts {
                 if (element instanceof KtNamedFunction || element instanceof KtClassOrObject) {
                     return;
                 }
-                if (element instanceof KtReturnExpression ret && isReturnPoint(ret, method)) {
+                if (element instanceof KtReturnExpression ret && KotlinControlFlow.leaves(ret, method)) {
                     returns[0]++;
                 }
                 super.visitElement(element);
             }
         });
         return returns[0];
-    }
-
-    // Whether a return is a return point of the function: it has no label, or no lambda lies between it and the function
-    private static boolean isReturnPoint(KtReturnExpression ret, KtDeclaration method) {
-        if (ret.getLabelName() == null) {
-            return true;
-        }
-        for (PsiElement parent = ret.getParent(); parent != null && parent != method; parent = parent.getParent()) {
-            if (parent instanceof KtLambdaExpression) {
-                return false;
-            }
-        }
-        return true;
     }
 
     // As for Java a constructor and a void method: here a secondary constructor, a `set` and a function with a block

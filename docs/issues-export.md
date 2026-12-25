@@ -192,7 +192,8 @@ SonarQube and GitLab. A hot spot without a file whose every value is accepted is
 
 The headless command writes the SARIF file; the action `github/codeql-action/upload-sarif` uploads it, and the hot spots
 appear as code scanning alerts and as annotations of the pull requests. The job needs the permission
-`security-events: write`. The README has the whole job in [Use in CI](../README.md#use-in-ci); the steps are:
+`security-events: write`. The user help has the whole job in [Metrics in
+GitHub](https://metro.stau.me/en/guide/github#hot-spots-as-code-scanning-alerts); the steps are:
 
 ```yaml
       - name: Calculate the metrics
@@ -299,10 +300,10 @@ fails the job because of a threshold:
       codequality: build/metrics/metrics.codequality.json
 ```
 
-The README has the whole job in [Hot spots in GitLab Code Quality](../README.md#hot-spots-in-gitlab-code-quality). The
-name of the file is free. With one that does not end in `.codequality.json`, such as the `gl-code-quality-report.json`
-of the examples of GitLab, give `--format codequality`, which allows a single `--output`: by its extension alone it
-would be the [JSON export](json-export.md) of the results, which GitLab cannot read.
+The user help has the whole job in [Metrics in GitLab](https://metro.stau.me/en/guide/gitlab). The name of the file is
+free. With one that does not end in `.codequality.json`, such as the `gl-code-quality-report.json` of the examples of
+GitLab, give `--format codequality`, which allows a single `--output`: by its extension alone it would be the [JSON
+export](json-export.md) of the results, which GitLab cannot read.
 
 ### How GitLab compares the reports
 
@@ -327,9 +328,9 @@ the directory of the project in the repository before it when it is not the root
   are two, each has its module in its name (`shop.Cart.total() [app]`). So does an anonymous or local class before
   another one in the same class, since they are told apart by a number (`shop.Cart$1`).
 - An issue is also the same when its value gets worse: the merge request does not show it. The command fails the job
-  when a warning becomes an error, with the thresholds or with `--baseline`. A value that grows without going beyond
-  another threshold shows only if it had been accepted (see [Accepted hot spots](#accepted-hot-spots)): worse than
-  accepted, it is an issue again, and a new one for GitLab.
+  when a warning becomes an error, with the thresholds or with `--compare-with`. A value that grows without going
+  beyond another threshold shows only if it had been accepted (see [Accepted hot spots](#accepted-hot-spots)): worse
+  than accepted, it is an issue again, and a new one for GitLab.
 - A report of only part of the project, as that of `--changed-since`, shows as resolved every issue of the files that it
   did not measure: write the report from runs of the whole project, on the branch and on its target.
 

@@ -28,7 +28,9 @@ final class SpecSupport {
     private static final double RANGE_MARGIN = 0.05;
     // Share of the range a character of a threshold label takes, for a plot about 400 px wide: an estimate on the
     // narrow side, so that a label is taken to reach every line it could reach in a small window
-    private static final double CHARACTER_SHARE = 0.02;
+    static final double CHARACTER_SHARE = 0.02;
+    // How far above the labels a line that goes on over them starts, in rows of labels: it would touch the text
+    private static final double LINE_GAP = 0.4;
 
     private SpecSupport() {
     }
@@ -118,7 +120,7 @@ final class SpecSupport {
             if (limitLabel.line()) {
                 layers.add(line(limitLabel, 0.0, y));
                 if (lineTop > labelTop) {
-                    layers.add(line(limitLabel, labelTop, lineTop));
+                    layers.add(line(limitLabel, row == 0 ? labelTop : labelTop + LINE_GAP * labelStep, lineTop));
                 }
             }
             layers.add(map("geom", "text", "x", limitLabel.x(), "y", y, "label", limitLabel.text(),
@@ -239,5 +241,15 @@ final class SpecSupport {
         return map("geom", "text", "data", data, "mapping", map("x", "x", "y", "y", "label", "label"),
                 "vjust", "bottom", "nudge_y", nudgeY, "size", COUNT_TEXT_SIZE, "color", ChartTheme.foreground(),
                 "family", ChartTheme.fontFamily(), "tooltips", "none");
+    }
+
+    /**
+     * @return the labels of {@link #counts} with the background of the chart, which hides what is under the text
+     */
+    static @NotNull Map<String, Object> countsOnBackground(@NotNull Map<String, Object> data, double nudgeY) {
+        final Map<String, Object> labels = counts(data, nudgeY);
+        labels.putAll(map("geom", "label", "fill", ChartTheme.background(), "label_size", 0.0, "label_r", 0.0,
+                "label_padding", 0.1));
+        return labels;
     }
 }

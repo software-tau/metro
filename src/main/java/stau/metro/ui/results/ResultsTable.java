@@ -7,8 +7,13 @@ import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.export.MarkdownTable;
+import stau.metro.core.Metric;
 import stau.metro.help.MetricHelpRenderer;
 import stau.metro.help.ThresholdTexts;
+import stau.metro.hotspots.Crossing;
+import stau.metro.hotspots.HotSpotTexts;
+import stau.metro.i18n.MetricHelpBundle;
+import stau.metro.i18n.MetroBundle;
 import stau.metro.profile.MetricInstance;
 import stau.metro.run.MetricsRun;
 import stau.metro.thresholds.Limit;
@@ -33,8 +38,8 @@ import java.util.function.IntFunction;
 import java.util.function.Supplier;
 
 /**
- * The table of one level of results. A metric cell explains its value and thresholds when the mouse rests on it;
- * the text is built then, not on every paint.
+ * The table of one level of results. When the mouse rests on a cell it says what the cell is of, the element and the
+ * metric, with the value, its thresholds and its acceptance; the text is built then, not on every paint.
  */
 final class ResultsTable extends NavigatableTable {
 
@@ -46,8 +51,11 @@ final class ResultsTable extends NavigatableTable {
     // The element of the lead row, selected last so that it stays the lead (what autoscroll and the keys move from)
     private @Nullable String leadObject = null;
     private boolean refreshing = false;
+    private boolean fittingColumn = false;
     // The whole run the table shows a level of, for the evolution of a column; null when the table is not in a view
     private Supplier<@Nullable MetricsRun> runSource = () -> null;
+    // Tells the accepted values; null when the table is not in a view
+    private @Nullable AcceptanceActions acceptances = null;
 
     ResultsTable() {
         getSelectionModel().addListSelectionListener(event -> {
@@ -65,6 +73,13 @@ final class ResultsTable extends NavigatableTable {
      */
     void setRunSource(@NotNull Supplier<@Nullable MetricsRun> source) {
         runSource = source;
+    }
+
+    /**
+     * @param acceptances tells the values of the run that the project accepts
+     */
+    void setAcceptances(@NotNull AcceptanceActions acceptances) {
+        this.acceptances = acceptances;
     }
 
     /**
@@ -106,7 +121,7 @@ final class ResultsTable extends NavigatableTable {
     public void tableChanged(TableModelEvent e) {
         final boolean structure = e == null || e.getFirstRow() == TableModelEvent.HEADER_ROW;
         // The selected column, which JTable forgets with the rows when they all change, as after a sort worked out
-        // off the EDT: the actions of a column (Charts..., Learn More...) read it
+        // off the EDT: the actions of a column (Charts..., Explain This Metric) read it
         final ListSelectionModel columnSelection = getColumnModel().getSelectionModel();
         final int column = structure ? -1 : columnSelection.getLeadSelectionIndex();
         refreshing = true;
@@ -219,6 +234,64 @@ final class ResultsTable extends NavigatableTable {
     }
 
     /**
+     * The width a double click on the edge of the header gives the column: in a comparison, with room for both values
+     * of its cells, though those without it show only one ({@link MetricCellRenderer}).
+     */
+    @Override
+    public int getExpandedColumnWidth(int column) {
+        fittingColumn = true;
+        try {
+            // The platform measures the cells, and the column has the spacing between them too: without it the
+            // widest one is a pixel short
+            return super.getExpandedColumnWidth(column) + getColumnModel().getColumnMargin();
+        } finally {
+            fittingColumn = false;
+        }
+    }
+
+    /**
+     * The width that a metric column needs for both values of a comparison, in its cells and in the Total and Average
+     * rows under them, which share it.
+     *
+     * @return 0 when no value of the column changed
+     */
+    int comparisonWidth(@NotNull TableColumn column) {
+        if (!(getModel() instanceof MetricTableModel model) || !model.hasSnapshot()
+                || !(column.getCellRenderer() instanceof MetricCellRenderer renderer)) {
+            return 0;
+        }
+        final int modelColumn = column.getModelIndex();
+        final int viewColumn = convertColumnIndexToView(modelColumn);
+        if (viewColumn >= 0 && getRowCount() > 0) {
+            prepareRenderer(renderer, 0, viewColumn);   // it has the border of a cell once it has shown one
+        }
+        int widest = 0;
+        int measured = 0;
+        for (int row = 0; row < model.getRowCount() && measured < TableColumnLayout.MEASURED_ROWS; row++) {
+            if (model.getValueAt(row, modelColumn) instanceof Pair<?, ?> pair && MetricCellRenderer.hasBothValues(pair)) {
+                widest = Math.max(widest, renderer.comparisonWidth(this, pair, false, false));
+                measured++;
+            }
+        }
+        if (model.hasSummaryRows()) {
+            for (boolean total : new boolean[]{true, false}) {
+                if (model.getSummaryValueAt(modelColumn, total) instanceof Pair<?, ?> pair
+                        && MetricCellRenderer.hasBothValues(pair)) {
+                    widest = Math.max(widest, renderer.comparisonWidth(this, pair, total, !total));
+                }
+            }
+        }
+        return widest == 0 ? 0 : widest + getColumnModel().getColumnMargin();
+    }
+
+    /**
+     * @return whether the cells are being measured to fit the width of their column to them
+     */
+    boolean isFittingColumn() {
+        return fittingColumn;
+    }
+
+    /**
      * @return what quick search matches in a cell: the text shown for an element, nothing for a value
      */
     @NotNull String speedSearchText(@Nullable Object value, @NotNull Cell cell) {
@@ -279,8 +352,65 @@ final class ResultsTable extends NavigatableTable {
     @Override
     public @Nullable String getToolTipText(@NotNull MouseEvent event) {
         final Point point = event.getPoint();
-        final String tooltip = cellTooltip(rowAtPoint(point), columnAtPoint(point));
-        return tooltip != null ? LiteralText.html(tooltip) : super.getToolTipText(event);
+        final List<String> tooltip = tooltipLines(rowAtPoint(point), columnAtPoint(point));
+        return tooltip.isEmpty() ? super.getToolTipText(event) : LiteralText.html(tooltip);
+    }
+
+    /**
+     * The lines of the tooltip of a cell, in plain text. The element goes first, as its column and the header may be
+     * scrolled out of sight; then the metric with what {@link #cellTooltip} says of the value or, without thresholds,
+     * the value, and whether it is accepted. On the name column, the values of the row beyond a threshold, which place
+     * it in the default order even when their columns are not in sight.
+     *
+     * @return no lines for a cell without a value, nor for the name of a row without values beyond a threshold, whose
+     * renderer has the whole name when it is cut
+     */
+    @NotNull List<String> tooltipLines(int row, int column) {
+        if (row < 0 || column < 0 || !(getModel() instanceof MetricTableModel model)) {
+            return List.of();
+        }
+        final String element = model.getMeasuredObjectAtRow(row);
+        if (element == null) {
+            return List.of();
+        }
+        final String name = model.getElementText(row, element);
+        final int modelColumn = convertColumnIndexToModel(column);
+        if (model.isElementColumn(modelColumn)) {
+            return crossings(model, element, Arrays.asList(model.getMetricInstances())).stream()
+                    .map(crossing -> withAcceptance(HotSpotTexts.crossing(crossing), element, crossing))
+                    .reduce((first, second) -> MetroBundle.message("summary.joined", first, second))
+                    .map(crossings -> List.of(name, crossings)).orElse(List.of());
+        }
+        final MetricInstance instance = model.getMetricForColumn(modelColumn);
+        final Metric metric = instance.getMetric();
+        final String said = cellTooltip(row, column);
+        final Object value = getValueAt(row, column);
+        final Object current = value instanceof Pair<?, ?> pair ? pair.getFirst() : value;
+        final boolean changed = value instanceof Pair<?, ?> pair
+                && !Objects.equals(pair.getFirst(), pair.getSecond());
+        // what the thresholds say of a value within them does not have the value; only a change says it before
+        String text = !changed && current instanceof Double now
+                ? ThresholdTexts.valueLine(metric, now, ThresholdResolver.assess(instance, now))
+                : said != null ? said : MetricCellRenderer.valueText(metric, value, false);
+        if (text.isEmpty()) {
+            return List.of();
+        }
+        if (current instanceof Double) {
+            for (Crossing crossing : crossings(model, element, List.of(instance))) {
+                text = withAcceptance(text, element, crossing);
+            }
+        }
+        return List.of(name, MetricHelpBundle.message("threshold.cell.named", metric.getDisplayName(),
+                metric.getAbbreviation(), text));
+    }
+
+    private static List<Crossing> crossings(MetricTableModel model, String element, List<MetricInstance> instances) {
+        return AcceptanceActions.crossings(model.getResults(), element, instances);
+    }
+
+    private @Nls String withAcceptance(@Nls String text, String element, Crossing crossing) {
+        return acceptances == null ? text
+                : HotSpotTexts.withAcceptance(text, crossing, acceptances.acceptanceOf(element, crossing));
     }
 
     /**
@@ -297,7 +427,7 @@ final class ResultsTable extends NavigatableTable {
         }
         final Object value = getValueAt(row, column);
         final MetricInstance instance = model.getMetricForColumn(modelColumn);
-        final String diff = MetricCellRenderer.diffText(instance.getMetric(), value, false);
+        final String diff = MetricCellRenderer.diffText(instance, value, false, false);
         final Object current = value instanceof Pair<?, ?> pair ? pair.getFirst() : value;
         final String assessment = !(current instanceof Double currentValue) ? null
                 : ThresholdTexts.cellTooltip(instance.getMetric(), currentValue,

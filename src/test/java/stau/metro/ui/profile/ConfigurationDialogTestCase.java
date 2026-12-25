@@ -8,6 +8,7 @@ import stau.metro.profile.MetricsProfileRepository;
 import stau.metro.core.PrebuiltMetricProfile;
 import stau.metro.settings.StauMetroConfig;
 import stau.metro.testutil.Profiles;
+import stau.metro.ui.help.ShownExplanation;
 
 import javax.swing.*;
 import javax.swing.tree.DefaultMutableTreeNode;
@@ -54,6 +55,16 @@ public abstract class ConfigurationDialogTestCase extends BasePlatformTestCase {
         } finally {
             super.tearDown();
         }
+    }
+
+    /// The text of the description pane, without its markup
+    String describedText() {
+        return ShownExplanation.plainText(dialog.descriptionPane());
+    }
+
+    /// The heading of what the description pane shows: the name of a metric, of a group or of a profile
+    String describedTitle() {
+        return describedText().strip().lines().findFirst().orElse("").strip();
     }
 
     void selectMetric(String metricId) {
