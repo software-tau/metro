@@ -6,6 +6,7 @@ import com.intellij.openapi.progress.util.ProgressIndicatorBase;
 import com.intellij.openapi.progress.ProcessCanceledException;
 import com.intellij.openapi.progress.ProgressIndicator;
 import com.intellij.openapi.progress.ProgressManager;
+import stau.metro.baseline.Acceptance;
 import stau.metro.baseline.Acceptances;
 import stau.metro.core.MetricLevel;
 import stau.metro.hotspots.HotSpot;
@@ -17,6 +18,7 @@ import stau.metro.profile.Side;
 import stau.metro.profile.ThresholdLevel;
 import stau.metro.profile.ThresholdSetting;
 import stau.metro.run.MetricsRun;
+import stau.metro.run.PluginVersion;
 
 import java.util.List;
 import java.util.Map;
@@ -144,6 +146,31 @@ public class ResultsComputationTest extends MetricsDisplayTestCase {
     }
 
     // A computation whose update was cancelled stops instead of running to its end
+    // A hot spot may be there only because another version of the plugin updated the baseline: it is said while one is
+    // not accepted, also when the version is not known, and not for a baseline of this version
+    public void testABaselineOfAnotherVersionIsToldWithTheHotSpots() throws Exception {
+        final Acceptance accepted = new Acceptance(MethodMetrics.CYCLOMATIC_COMPLEXITY, "A.error()", 23, null);
+        final Acceptance warning = new Acceptance(MethodMetrics.CYCLOMATIC_COMPLEXITY, "A.warning()", 12, null);
+        for (String version : new String[]{"0.0.1", null}) {
+            final Acceptances old = Acceptances.of(List.of(accepted), version);
+            final List<String> notices = noticesWith(old, false);
+            assertEquals(notices.toString(), 1, notices.size());
+            assertTrue(notices.toString(), notices.getFirst().contains(old.versionText()));
+            assertTrue(notices.toString(), notices.getFirst().contains("Stau Metro " + PluginVersion.get()));
+            assertEquals(List.of(), noticesWith(Acceptances.of(List.of(accepted, warning), version), false));
+            assertEquals("shown, but accepted", List.of(),
+                    noticesWith(Acceptances.of(List.of(accepted, warning), version), true));
+        }
+        assertEquals(List.of(), noticesWith(Acceptances.of(List.of(accepted)), false));
+        assertEquals(List.of(), noticesWith(Acceptances.NONE, false));
+    }
+
+    private static List<String> noticesWith(Acceptances acceptances, boolean showAccepted) throws Exception {
+        final ResultsComputation.Input input = new ResultsComputation.Input(cyclomaticRun(23, 12, 4), null,
+                new MetricsProfile(selectedProfile()), false, Map.of(), acceptances, showAccepted, false, false);
+        return offTheEdt(() -> ResultsComputation.compute(input)).notices();
+    }
+
     public void testACancelledComputationStops() throws Exception {
         final ProgressIndicator cancelled = new ProgressIndicatorBase();
         cancelled.start();   // started, so that running the computation under it does not start it again

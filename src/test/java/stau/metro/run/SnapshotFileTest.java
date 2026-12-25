@@ -117,6 +117,32 @@ public class SnapshotFileTest extends BasePlatformTestCase {
                 JDOMUtil.load(file.toPath()).getAttributeValue("version"));
     }
 
+    // The version is that of the values: a snapshot written again from one of another version keeps it, as a run of the
+    // history that passes to another profile
+    public void testTheVersionOfASnapshotIsReadAndKept() throws Exception {
+        final MetricsRun run = new MetricsRun();
+        run.setProfileName("My profile");
+        run.setTimestamp(new TimeStamp());
+        final File file = Files.createTempFile("snapshot", ".met").toFile();
+        file.deleteOnExit();
+        SnapshotFile.write(run, file.getPath());
+        final MetricsRun same = SnapshotFile.read(file).run();
+        assertNotNull(same);
+        assertFalse(run.hasOtherVersionThan(same));
+        Files.writeString(file.toPath(), Files.readString(file.toPath())
+                .replace("version=\"" + PluginVersion.get() + "\"", "version=\"0.0.1\""));
+
+        final MetricsRun old = SnapshotFile.read(file).run();
+        assertNotNull(old);
+        assertEquals("0.0.1", old.getPluginVersion());
+        assertTrue(run.hasOtherVersionThan(old));
+        SnapshotFile.write(old.withMetrics(metric -> true), file.getPath());
+
+        final MetricsRun header = SnapshotFile.readHeader(file.toPath());
+        assertNotNull(header);
+        assertEquals("0.0.1", header.getPluginVersion());
+    }
+
     // U8: a snapshot that cannot be written reports the failure so that the action can show it
     public void testWritingToADirectoryFails() throws IOException {
         final MetricsRun run = new MetricsRun();

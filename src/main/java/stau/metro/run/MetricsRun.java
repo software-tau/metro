@@ -47,6 +47,8 @@ public class MetricsRun implements ResultSink {
     private String profileName = null;
     private AnalysisScope scope = null;
     private TimeStamp timestamp = null;
+    // the version of the plugin that measured a run read from a file, as the file says; null for a run measured here
+    private @Nullable String pluginVersion = null;
     // the origin read from a snapshot; a run with a scope takes it from the scope
     private @Nullable String projectName = null;
     private @Nullable String scopeName = null;
@@ -336,6 +338,22 @@ public class MetricsRun implements ResultSink {
 
     public void setTimestamp(TimeStamp timestamp) {
         this.timestamp = timestamp;
+    }
+
+    /// The version of the plugin that measured the run: for one read from a snapshot or from the history, the one its
+    /// file says, which a file written again from it keeps; for any other, the one that is running.
+    public @NotNull String getPluginVersion() {
+        return pluginVersion != null ? pluginVersion : PluginVersion.get();
+    }
+
+    /// @param pluginVersion the version that the file of the run says; `null` if it says none
+    public void setPluginVersion(@Nullable String pluginVersion) {
+        this.pluginVersion = pluginVersion;
+    }
+
+    /// Whether another version of the plugin measured the other run, so that the same code may have other values in it.
+    public boolean hasOtherVersionThan(@NotNull MetricsRun other) {
+        return !getPluginVersion().equals(other.getPluginVersion());
     }
 
     public void setScope(AnalysisScope scope) {
@@ -659,6 +677,7 @@ public class MetricsRun implements ResultSink {
         out.profileKey = profileKey;
         out.profileName = profileName;
         out.timestamp = timestamp;
+        out.pluginVersion = pluginVersion;
         out.sourceFiles = sourceFiles;
         out.unmeasuredLanguage = unmeasuredLanguage;
         out.startedAt = startedAt;

@@ -30,6 +30,12 @@ public record JudgedRun(@NotNull MetricsRun run, @Nullable MetricsRun baseline, 
                 prebuilt == null ? profile.getName() : PrebuiltMetricProfile.nameFor(prebuilt, Locale.ENGLISH));
     }
 
+    /// Whether some value fails and another version of the plugin took the acceptances of the project
+    /// ([Acceptances#isOfOtherVersion]): it may fail only for that, although the code has not changed.
+    boolean failsWithBaselineOfOtherVersion() {
+        return !verdict.failures().isEmpty() && acceptances.isOfOtherVersion();
+    }
+
     /// The verdict as the Markdown summary takes it: the failing values listed at most are those the command lists,
     /// and with `--update-baseline` whether the baseline of the project was updated, as [HeadlessRun] decides it.
     @NotNull MarkdownSummaryExporter.Gate gate() {
@@ -38,6 +44,8 @@ public record JudgedRun(@NotNull MetricsRun run, @Nullable MetricsRun baseline, 
                 : HeadlessRun.updatesBaseline(options, run) ? MarkdownSummaryExporter.BaselineUpdate.UPDATED
                 : MarkdownSummaryExporter.BaselineUpdate.NOT_UPDATED;
         return new MarkdownSummaryExporter.Gate(verdict.failures(), HeadlessRun.MAX_LISTED, verdict.accepted(),
-                verdict.notCompared(), options.failOnWarnings(), options.failOnIncomplete(), update);
+                verdict.notCompared(), options.failOnWarnings(), options.failOnIncomplete(), update,
+                failsWithBaselineOfOtherVersion()
+                        ? new MarkdownSummaryExporter.OtherVersion(acceptances.getPluginVersion()) : null);
     }
 }

@@ -102,6 +102,9 @@ import java.util.stream.Collectors;
 /// A project without source roots on disk, as when its build was not imported, is an error too if the scope has Java or
 /// Kotlin code: only its scripts could be measured, and the run would pass without checking that code.
 ///
+/// Another version of the plugin may give other values to the same code, so the command warns of a snapshot written by
+/// one and, when a value fails, says that the baseline of the project was last updated with one.
+///
 /// The files measured follow the measurement settings that the project shares ([ProjectRunSettings]), or else those of
 /// the IDE ([RunSettings#effective]), as in the IDE; the command says which. With `--fail-on-incomplete`, a
 /// metric that failed or is partial ends the command with [ExitCode#INCOMPLETE], unless an error or a failing value
@@ -294,6 +297,10 @@ public final class HeadlessRun {
             err.println(MetroBundle.message("cli.warning.baseline-partial",
                     Objects.toString(baseline.getChangedSince(), "?")));
         }
+        if (baseline != null && run.hasOtherVersionThan(baseline)) {
+            err.println(MetroBundle.message("cli.warning.snapshot-other-version", baseline.getPluginVersion(),
+                    run.getPluginVersion()));
+        }
         // the failed and partial metrics, as the Summary lists them
         HotSpotTexts.incompleteMetrics(run, baseline).forEach(err::println);
         if (reference != null && run.getSourceFiles() == 0) {
@@ -360,6 +367,10 @@ public final class HeadlessRun {
                 ProjectBaseline.acceptancesOf(project))) {
             err.println(MetroBundle.message("cli.hint.accept-existing"));
             err.println(MetroBundle.message("cli.hint.compare-with-snapshot"));
+        }
+        if (judged.failsWithBaselineOfOtherVersion() && ProjectBaseline.isWritable(project)) {
+            err.println(MetroBundle.message("cli.hint.baseline-other-version", judged.acceptances().versionText(),
+                    run.getPluginVersion()));
         }
         return exitCode;
     }

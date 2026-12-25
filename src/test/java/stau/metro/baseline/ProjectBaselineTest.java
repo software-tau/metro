@@ -8,6 +8,7 @@ import stau.metro.metrics.methods.MethodMetrics;
 import stau.metro.profile.MetricInstance;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.run.MetricsRun;
+import stau.metro.run.PluginVersion;
 
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -61,10 +62,33 @@ public class ProjectBaselineTest extends BasePlatformTestCase {
         baseline.accept(List.of(new Acceptance(CC, "A.m()", 25, null)));
 
         assertEquals("""
-                        <state formatVersion="1">
+                        <state formatVersion="1" pluginVersion="%s">
                           <accepted element="A.m()" metric="method.cc" value="25" />
-                        </state>""",
+                        </state>""".formatted(PluginVersion.get()),
                 JDOMUtil.write(baseline.getState()));
+    }
+
+    // Accepting one more value leaves the others as another version gave them, so the file keeps saying so; a baseline
+    // of a run brings the version up to date, and tells the views, although it changes no value
+    public void testOnlyABaselineBringsTheVersionOfTheFileUpToDate() throws Exception {
+        baseline.loadState(JDOMUtil.load("""
+                <state formatVersion="1" pluginVersion="0.0.1">
+                  <accepted element="A.bad()" metric="method.cc" value="25" />
+                </state>"""));
+        baseline.accept(List.of(new Acceptance(CC, "B.m()", 30, null)));
+        assertEquals("0.0.1", baseline.getState().getAttributeValue("pluginVersion"));
+        assertTrue(baseline.getAcceptances().isOfOtherVersion());
+        final MetricsRun run = new MetricsRun();
+        run.getResults(CC.getLevel()).postValue(CC, "A.bad()", 25);
+        final List<Acceptance> before = baseline.getAcceptances().all();
+        told.set(0);
+
+        baseline.createFrom(run, new MetricsProfile("p", List.of(new MetricInstance(CC))));
+
+        assertEquals(before, baseline.getAcceptances().all());
+        assertEquals(PluginVersion.get(), baseline.getState().getAttributeValue("pluginVersion"));
+        assertFalse(baseline.getAcceptances().isOfOtherVersion());
+        assertEquals(1, told.get());
     }
 
     // A pull or a checkout changes the file: the platform loads it again, and the views are told

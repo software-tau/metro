@@ -21,14 +21,23 @@ public class BaselineXmlTest extends PlainTestCase {
 
     public void testTheElementIsSortedAndReadable() {
         assertEquals("""
-                        <state formatVersion="1">
+                        <state formatVersion="1" pluginVersion="0.2.0">
                           <accepted element="com.acme.Parser [app]" metric="class.tcc" value="0.3333333333333333" />
                           <accepted element="com.acme.Parser [app]" metric="class.wmc" value="61" />
                           <accepted element="com.acme.Parser.parse(String)" metric="method.cc" value="23" \
                         reason="Generated &lt;grammar&gt; &amp; &quot;rules&quot;" />
                           <accepted element="com.acme.Parser.parse(String)" metric="method.nbd" value="4" />
                         </state>""",
-                JDOMUtil.write(BaselineXml.write(sample())));
+                JDOMUtil.write(BaselineXml.write(Acceptances.of(sample().all(), "0.2.0"))));
+    }
+
+    // The files of before the version was written do not have it, and they stay so until a baseline is taken
+    public void testTheVersionIsReadBackAlsoWhenThereIsNone() {
+        for (String version : new String[]{"0.2.0", null}) {
+            final Element state = BaselineXml.write(Acceptances.of(sample().all(), version));
+            assertEquals(version, state.getAttributeValue("pluginVersion"));
+            assertEquals(version, BaselineXml.read(state, ORIGIN).getPluginVersion());
+        }
     }
 
     public void testTheSameAcceptancesWriteTheSameText() {

@@ -63,7 +63,8 @@ public final class MetricsView {
     private final MetricsDisplay display;
     private final JPanel panel = new JPanel(new BorderLayout());
     // Above the tabs of the results, whatever tab is selected: what the run and the snapshot it is compared with cover,
-    // when either measured only the files changed since a reference
+    // when either measured only the files changed since a reference, and whether two versions of the plugin measured
+    // them
     private final JBLabel coverageNotice = SummaryPanel.createNotice();
     // Above that notice: what the results are compared with
     private final ComparisonNotice comparisonNotice = new ComparisonNotice(
@@ -493,8 +494,9 @@ public final class MetricsView {
         return comparisonNotice;
     }
 
-    // The aggregates of a scope of changed files are partial, and so is a snapshot of changed files: said above the
-    // results, where it is seen: the tooltip of the tab shows only when the mouse rests on it
+    // The aggregates of a scope of changed files are partial, and so is a snapshot of changed files, and one of another
+    // version may have other values for the same code: said above the results, where it is seen: the tooltip of the tab
+    // shows only when the mouse rests on it
     private void refreshCoverageNotice() {
         final List<String> notices = coverageNotices();
         if (!notices.isEmpty()) {
@@ -504,9 +506,9 @@ public final class MetricsView {
     }
 
     // What the run and the snapshot it is compared with cover, in plain text, when either measured only the files
-    // changed since a reference; empty when neither did
+    // changed since a reference, and that two versions of the plugin measured them; empty when none of it is so
     private @NotNull List<String> coverageNotices() {
-        final List<String> notices = new ArrayList<>(2);
+        final List<String> notices = new ArrayList<>(3);
         if (scope instanceof ChangedFilesScope changed) {
             notices.add(changed.getCoverageNotice());
         }
@@ -514,6 +516,10 @@ public final class MetricsView {
         if (snapshot != null && snapshot.isPartial()) {
             notices.add(MetroBundle.message("snapshot.changed-files.coverage",
                     Objects.toString(snapshot.getChangedSince(), "?")));
+        }
+        if (snapshot != null && currentRun != null && currentRun.hasOtherVersionThan(snapshot)) {
+            notices.add(MetroBundle.message("snapshot.other.version", snapshot.getPluginVersion(),
+                    currentRun.getPluginVersion()));
         }
         return notices;
     }

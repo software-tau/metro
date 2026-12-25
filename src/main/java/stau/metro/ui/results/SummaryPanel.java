@@ -347,7 +347,8 @@ final class SummaryPanel {
     /**
      * @param grouped the hot spots of the report with the methods under their class, as {@link HotSpotGroups#group}
      *                gives them with the classes and interfaces of the run; worked out beforehand, off the EDT
-     * @param notices the lines that name the failed and partial metrics, in plain text; none hides the notice
+     * @param notices the lines that name the failed and partial metrics, or say that another version of the plugin
+     *                updated the baseline of the project, in plain text; none hides the notice
      */
     void show(@NotNull HotSpotReport report, @NotNull List<HotSpotGroup> grouped, @NotNull List<String> notices) {
         // removeAll takes the focused component out of the hierarchy

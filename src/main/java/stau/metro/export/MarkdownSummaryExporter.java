@@ -61,6 +61,9 @@ public final class MarkdownSummaryExporter implements Exporter {
     private static final String INCOMPLETE_FAILS = "a metric failed or is partial, and --fail-on-incomplete was given "
             + "(exit code 4).";
     @NonNls
+    private static final String OTHER_VALUES = "This run uses another version, so some values can differ although the "
+            + "code has not changed.";
+    @NonNls
     private static final String BASELINE_FILE = ".idea/stau-metro-baseline.xml";
     // An @ before a user name, or a # before a number, as GitHub links them in the text of a comment, whatever escapes
     // them: a word joiner (U+2060), which shows nothing, goes between them
@@ -103,9 +106,11 @@ public final class MarkdownSummaryExporter implements Exporter {
     /// @param failOnWarnings   whether a value beyond a warning threshold fails, not only one beyond an error threshold
     /// @param failOnIncomplete whether a run where a metric failed or is partial fails
     /// @param baselineUpdate   what `--update-baseline` did with the baseline of the project
+    /// @param otherVersion     the version of the plugin that last updated the baseline of the project, when it is
+    ///                         another one and some value fails, or `null`
     public record Gate(@NotNull List<? extends FailingValue> failures, int maxListed, int accepted,
                        @NotNull Collection<Metric> notCompared, boolean failOnWarnings, boolean failOnIncomplete,
-                       @NotNull BaselineUpdate baselineUpdate) {
+                       @NotNull BaselineUpdate baselineUpdate, @Nullable OtherVersion otherVersion) {
 
         public Gate {
             failures = List.copyOf(failures);
@@ -116,7 +121,18 @@ public final class MarkdownSummaryExporter implements Exporter {
         public Gate(@NotNull List<? extends FailingValue> failures, int maxListed, int accepted,
                     @NotNull Collection<Metric> notCompared, boolean failOnWarnings, boolean failOnIncomplete) {
             this(failures, maxListed, accepted, notCompared, failOnWarnings, failOnIncomplete,
-                    BaselineUpdate.NOT_ASKED);
+                    BaselineUpdate.NOT_ASKED, null);
+        }
+    }
+
+    /// Another version of the plugin than the one that is running.
+    ///
+    /// @param version the version, or `null` for one from before the file had it
+    public record OtherVersion(@Nullable String version) {
+
+        private @NonNls String text() {
+            return version == null ? "an earlier version of Stau Metro"
+                    : "Stau Metro " + MarkdownSummaryExporter.text(version);
         }
     }
 
@@ -205,7 +221,15 @@ public final class MarkdownSummaryExporter implements Exporter {
                 paragraph(writer, MarkdownTable.escape(BASELINE_FILE) + " was updated from this run "
                         + "(--update-baseline): every value beyond a threshold is accepted.");
             }
+            if (baseline != null && run.hasOtherVersionThan(baseline)) {
+                paragraph(writer, "The snapshot was written with Stau Metro " + text(baseline.getPluginVersion())
+                        + ". " + OTHER_VALUES);
+            }
             failures(writer);
+            if (gate.otherVersion() != null) {
+                paragraph(writer, MarkdownTable.escape(BASELINE_FILE) + " was last updated with "
+                        + gate.otherVersion().text() + ". " + OTHER_VALUES);
+            }
             if (gate.accepted() > 0) {
                 paragraph(writer, "Values beyond a threshold that do not fail because "
                         + MarkdownTable.escape(BASELINE_FILE) + " accepts them, not listed: " + gate.accepted());

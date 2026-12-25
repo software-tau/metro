@@ -42,6 +42,8 @@ Baseline from This Run**, or `--update-baseline` in the CI command) and write th
 - After writing an export, a snapshot or a chart, a notification has a link to open the file or to show it in the file
   manager.
 - The count of accepted hot spots in the first line of the Summary is a link that shows or hides them.
+- The CI command and the IDE say when a snapshot, or the project baseline, is from another version of the plugin, as its
+  values can differ although the code has not changed.
 - When a CI run fails in a project without a baseline or a snapshot, the command says how to accept the values that the
   code already has.
 

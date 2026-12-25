@@ -11,11 +11,13 @@ import stau.metro.hotspots.HotSpotGroup;
 import stau.metro.hotspots.HotSpotGroups;
 import stau.metro.hotspots.HotSpotReport;
 import stau.metro.hotspots.HotSpotTexts;
+import stau.metro.i18n.MetroBundle;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.run.MeasuredFiles;
 import stau.metro.run.MetricsResult;
 import stau.metro.run.MetricsRun;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumMap;
@@ -72,7 +74,8 @@ final class ResultsComputation {
     /// @param rows    the rows of the table of each level
     /// @param report  the hot spots of the run, compared with the snapshot
     /// @param grouped the hot spots of the report with the methods under their class
-    /// @param notices the lines that name the failed and partial metrics, in plain text
+    /// @param notices the lines that name the failed and partial metrics, and the one that says that another version of
+    ///                the plugin updated the baseline of the project, in plain text
     /// @param changed whether some element compared with the snapshot changed, also one that "only warnings" leaves
     ///                out of the tables; false without a snapshot
     record Output(@NotNull Map<MetricLevel, MetricTableModel.Rows> rows, @NotNull HotSpotReport report,
@@ -140,7 +143,20 @@ final class ResultsComputation {
                 input.showAccepted(), input.partial(), input.snapshotPartial());
         ProgressManager.checkCanceled();
         return new Output(rows, report, HotSpotGroups.group(report.hotSpots(), HotSpotGroups.typesOf(run)),
-                HotSpotTexts.incompleteMetrics(run, snapshot), changed);
+                notices(input, snapshot, report), changed);
+    }
+
+    // With a hot spot that is not accepted, a baseline of another version is told: the value may be there, or be worse
+    // than the accepted one, only for the version
+    private static @NotNull List<String> notices(@NotNull Input input, @Nullable MetricsRun snapshot,
+                                                 @NotNull HotSpotReport report) {
+        final List<String> notices = new ArrayList<>(HotSpotTexts.incompleteMetrics(input.run(), snapshot));
+        if (input.acceptances().isOfOtherVersion()
+                && report.hotSpots().stream().anyMatch(hotSpot -> !hotSpot.isAccepted())) {
+            notices.add(MetroBundle.message("summary.baseline.other.version", input.acceptances().versionText(),
+                    input.run().getPluginVersion()));
+        }
+        return notices;
     }
 
     /// The methods, classes or interfaces of the run whose file a snapshot of changed files did not measure

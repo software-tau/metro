@@ -100,7 +100,7 @@ public final class SnapshotFile {
             attribute(xml, "profile_key", profileKey);
         }
         attribute(xml, "timestamp", run.getTimestamp().toString());
-        attribute(xml, "version", PluginVersion.get());
+        attribute(xml, "version", run.getPluginVersion());
         final String projectName = run.getProjectName();
         if (projectName != null) {
             attribute(xml, "project", projectName);
@@ -220,7 +220,7 @@ public final class SnapshotFile {
         return column.failure != null ? null : column.column();
     }
 
-    // The profile and the scope the root element names
+    // The profile, the scope and the version of the plugin the root element names
     @SuppressWarnings("HardCodedStringLiteral")
     private static void origin(MetricsRun run, UnaryOperator<String> attributes) {
         final String profile = attributes.apply("profile");
@@ -229,6 +229,7 @@ public final class SnapshotFile {
         run.setProjectName(attributes.apply("project"));
         run.setScopeName(attributes.apply("scope"));
         run.setScopeKey(attributes.apply("scope_key"));
+        run.setPluginVersion(attributes.apply("version"));
     }
 
     /// Reads only the root element of the snapshot in the file, not its values: a run with the time stamp, the

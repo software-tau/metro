@@ -8,7 +8,9 @@ import stau.metro.profile.MetricsProfile;
 import stau.metro.profile.Side;
 import stau.metro.profile.ThresholdLevel;
 import stau.metro.run.MetricsRun;
+import stau.metro.run.PluginVersion;
 import stau.metro.run.RowKeys;
+import stau.metro.testutil.Languages;
 import stau.metro.testutil.PlainTestCase;
 import stau.metro.thresholds.Limit;
 import stau.metro.thresholds.Source;
@@ -170,6 +172,58 @@ public class AcceptancesTest extends PlainTestCase {
         // accepted again since the change removed it
         final Acceptance again = new Acceptance(CC, "A.removed()", 18, null);
         assertEquals(accepted(replaced, again, other), after.with(List.of(again)).undoing(before, after));
+    }
+
+    // Another version of the plugin may give other values to the same code. The version is that of the last baseline,
+    // whose acceptances are all brought up to date by it; accepting one value leaves the others as they were
+    public void testTheVersionIsTheOneOfTheLastBaseline() {
+        final MetricsRun run = new MetricsRun();
+        run.getResults(CC.getLevel()).postValue(CC, "A.m()", 25);
+        final MetricsProfile profile = new MetricsProfile("p", List.of(new MetricInstance(CC)));
+        final Acceptance same = new Acceptance(CC, "A.m()", 25, null);
+        final Acceptance other = new Acceptance(CC, "B.m()", 30, null);
+        final String current = PluginVersion.get();
+
+        assertFalse(Acceptances.NONE.isOfOtherVersion());
+        assertEquals("the first one accepted", current,
+                Acceptances.NONE.with(List.of(same)).getPluginVersion());
+        assertFalse(accepted(same).isOfOtherVersion());
+        for (String version : new String[]{"0.0.1", null}) {
+            final Acceptances old = Acceptances.of(List.of(same), version);
+            assertTrue(old.isOfOtherVersion());
+            assertEquals(version, old.with(List.of(other)).getPluginVersion());
+            assertEquals(version, old.with(List.of(other)).without(List.of(same.key())).getPluginVersion());
+            assertNull("none is of no version", old.without(List.of(same.key())).getPluginVersion());
+
+            final Acceptances.Baseline baseline = old.withBaselineOf(run, profile);
+            assertEquals("no value changed", 0, baseline.changed());
+            assertEquals(current, baseline.acceptances().getPluginVersion());
+            assertFalse("the version is a change to save", old.equals(baseline.acceptances()));
+
+            assertEquals(old, baseline.acceptances().undoing(old, baseline.acceptances()));
+            assertEquals("a value accepted since stays, and the version is again the one of the others",
+                    Acceptances.of(List.of(same, other), version),
+                    baseline.acceptances().with(List.of(other)).undoing(old, baseline.acceptances()));
+        }
+        Languages.english(() -> {
+            assertEquals("Stau Metro 0.0.1", Acceptances.of(List.of(same), "0.0.1").versionText());
+            assertEquals("an earlier version of Stau Metro", Acceptances.of(List.of(same), null).versionText());
+        });
+    }
+
+    // A run read from a file has the values of the version that measured it, and one where nothing is accepted says
+    // nothing of the acceptances that stay
+    public void testTheVersionOfABaselineIsTheOneOfItsRun() {
+        final MetricsRun run = new MetricsRun();
+        run.setPluginVersion("0.0.2");
+        run.getResults(CC.getLevel()).postValue(CC, "A.m()", 25);
+        final MetricsRun healthy = new MetricsRun();
+        healthy.getResults(CC.getLevel()).postValue(CC, "A.m()", 1);
+        final MetricsProfile profile = new MetricsProfile("p", List.of(new MetricInstance(CC)));
+        final Acceptances old = Acceptances.of(List.of(new Acceptance(CC, "B.m()", 30, null)), "0.0.1");
+
+        assertEquals("0.0.2", old.withBaselineOf(run, profile).acceptances().getPluginVersion());
+        assertEquals(old, old.withBaselineOf(healthy, profile).acceptances());
     }
 
     public void testABaselineOfAHealthyRunIsEmpty() {

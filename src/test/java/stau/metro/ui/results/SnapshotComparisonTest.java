@@ -5,6 +5,7 @@ import com.intellij.openapi.progress.EmptyProgressIndicator;
 import com.intellij.openapi.util.io.FileUtil;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.run.MetricsRun;
+import stau.metro.run.PluginVersion;
 import stau.metro.run.SnapshotFile;
 import stau.metro.scope.ChangedFilesScope;
 import stau.metro.scope.ScopeKey;
@@ -130,6 +131,32 @@ public class SnapshotComparisonTest extends MetricsViewTestCase {
             assertCoverageNotice(view, "Los resultados con los que se compara cubren solo los ficheros cambiados "
                     + "desde origin/main. Los elementos de los demás ficheros no se comparan, y las métricas de "
                     + "paquete, módulo, tipo de fichero y proyecto de esos resultados cubren solo esos ficheros.");
+        });
+    }
+
+    // Another version of the plugin may give other values to the same code: said while its snapshot is compared
+    public void testTheViewSaysThatAnotherVersionMeasuredTheSnapshot() {
+        final MetricsRun old = sampleRun();
+        old.setPluginVersion("0.0.1");
+        english(() -> {
+            final MetricsView view = show(sampleRun());
+            view.reloadAsDiff(old);
+            ResultsUpdates.waitForShown();
+            assertCoverageNotice(view, "The results compared with were measured with Stau Metro 0.0.1, and these with "
+                    + "Stau Metro " + PluginVersion.get() + ". Some values can differ although the code has not "
+                    + "changed.");
+
+            view.removeDiffOverlay();
+            ResultsUpdates.waitForShown();
+            assertNoCoverageNotice(view);
+        });
+        spanish(() -> {
+            final MetricsView view = show(sampleRun());
+            view.reloadAsDiff(old);
+            ResultsUpdates.waitForShown();
+            assertCoverageNotice(view, "Los resultados con los que se compara se midieron con Stau Metro 0.0.1, y "
+                    + "estos, con Stau Metro " + PluginVersion.get() + ". Algunos valores pueden ser distintos aunque "
+                    + "el código no haya cambiado.");
         });
     }
 

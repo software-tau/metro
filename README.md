@@ -464,11 +464,25 @@ partial go to the standard error.
 `.idea` directory of the import. `inspect` does the same. The import can also change or remove the `.idea/modules.xml`
 that the project had. After `--update-baseline`, commit only `.idea/stau-metro-baseline.xml`.
 
+### After an update of the plugin
+
+Some values can change from one version of the plugin to the next, although the code has not changed. So the command and
+the IDE say when what they compare with is from another version:
+
+- **A snapshot.** The command says it on the standard error, and the IDE above the results.
+- **The project baseline.** The command says it when a value fails, and the Summary when it has a hot spot that is not
+  accepted. The file has the version that last updated it. A file from version 0.1.6 or earlier does not have it, and
+  counts as one from an earlier version.
+
+The notice does not change the exit code. To end it, update the plugin in the IDEs and in the job at the same time.
+Then, on the main branch, review the values that fail, [update the project baseline](#updating-the-project-baseline) and
+write the snapshot again.
+
 ### Updating the project baseline
 
 `--update-baseline` writes `.idea/stau-metro-baseline.xml` from the run, as **Create Baseline from This Run** does in
-the IDE. Use it to start on an existing project, or after you change the thresholds of its profile. Give it the same
-`--profile` and `--scope` as the job:
+the IDE. Use it to start on an existing project, after you change the thresholds of its profile, or [after an update of
+the plugin](#after-an-update-of-the-plugin). Give it the same `--profile` and `--scope` as the job:
 
 ```sh
 JAVA_TOOL_OPTIONS=-Djava.awt.headless=true idea.sh stau-metro <project> --profile "CI gate" --update-baseline
@@ -635,6 +649,7 @@ formats](https://metro.stau.me/en/reference/file-formats) describes the Markdown
 - There is no report for GitLab.
 - **Create Baseline from This Run** is a button of the toolbar of the results, which has no **Baseline** button.
 - **Metrics Profiles...** opens from **Calculate Metrics...**, not from the **Code** menu.
+- Nothing says that a snapshot or the project baseline is from another version of the plugin.
 - `--changed-since` with a scope without any Java or Kotlin file ends with 0, not with 3.
 - A project without source roots can pass, if the run measures its Kotlin scripts.
 - A Gradle build with only the settings file in its root directory is not imported when `.idea` has only the files of

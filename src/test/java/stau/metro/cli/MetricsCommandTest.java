@@ -30,6 +30,7 @@ import stau.metro.profile.Side;
 import stau.metro.profile.ThresholdLevel;
 import stau.metro.profile.ThresholdSetting;
 import stau.metro.run.MetricsRun;
+import stau.metro.run.PluginVersion;
 import stau.metro.run.SnapshotFile;
 import stau.metro.run.TimeStamp;
 import stau.metro.settings.StauMetroConfig;
@@ -386,6 +387,73 @@ public class MetricsCommandTest extends BasePlatformTestCase {
         }
     }
 
+    // Another version of the plugin may give other values to the same code: said of a snapshot written by one, whether
+    // the run fails or not
+    public void testWarnsOfASnapshotOfAnotherVersion() throws IOException {
+        final Path snapshot = workDir.resolve("main.met");
+        assertEquals(ExitCode.OK, command(project.toString(), "--profile", profile(),
+                "--output", snapshot.toString()).exitCode());
+        final Path summary = workDir.resolve("summary.md");
+        final Result same = command(project.toString(), "--profile", profile(), "--compare-with", snapshot.toString(),
+                "--output", summary.toString());
+        assertFalse(same.err(), same.err().contains("The snapshot was written with"));
+        assertFalse(Files.readString(summary), Files.readString(summary).contains("The snapshot was written with"));
+
+        Files.writeString(snapshot, Files.readString(snapshot)
+                .replace(" version=\"" + PluginVersion.get() + "\"", " version=\"0.0.1\""));
+        final Result other = command(project.toString(), "--profile", profile(), "--compare-with", snapshot.toString(),
+                "--output", summary.toString());
+
+        assertEquals(other.toString(), ExitCode.OK, other.exitCode());
+        assertTrue(other.err(), other.err().contains("The snapshot was written with Stau Metro 0.0.1, and this run "
+                + "uses Stau Metro " + PluginVersion.get() + ". "));
+        assertTrue(Files.readString(summary), Files.readString(summary)
+                .contains("\n\nThe snapshot was written with Stau Metro 0.0.1. "));
+    }
+
+    // The same of the baseline of the project, only when a value fails, as what it accepts still passes; updating the
+    // baseline with this version ends it, although no accepted value changes
+    public void testSaysThatAnotherVersionUpdatedTheBaselineOfTheProject() throws IOException {
+        final Path file = project.resolve(".idea/stau-metro-baseline.xml");
+        final Path summary = workDir.resolve("summary.md");
+        for (String version : List.of("", " pluginVersion=\"0.0.1\"")) {
+            Files.deleteIfExists(project.resolve("app/src/demo/app/Tangled.java"));
+            Files.writeString(file, """
+                    <?xml version="1.0" encoding="UTF-8"?>
+                    <project version="4">
+                      <component name="StauMetroBaseline" formatVersion="1"%s>
+                        <accepted element="demo.app.Branchy.grade(int)" metric="method.cc" value="3" />
+                      </component>
+                    </project>
+                    """.formatted(version));
+            final Result passes = command(project.toString(), "--profile", profile(), "--fail-on-warnings");
+            assertEquals(passes.toString(), ExitCode.OK, passes.exitCode());
+            assertFalse(passes.err(), passes.err().contains("was last updated with"));
+
+            Files.writeString(project.resolve("app/src/demo/app/Tangled.java"), TANGLED);
+            final Result fails = command(project.toString(), "--profile", profile(), "--output", summary.toString());
+
+            assertEquals(fails.toString(), ExitCode.THRESHOLD_EXCEEDED, fails.exitCode());
+            final String updatedWith = "was last updated with "
+                    + (version.isEmpty() ? "an earlier version of Stau Metro" : "Stau Metro 0.0.1");
+            assertTrue(fails.err(), fails.err().contains("The project baseline " + updatedWith
+                    + ", and this run uses Stau Metro " + PluginVersion.get() + ". "));
+            assertTrue(Files.readString(summary), Files.readString(summary)
+                    .contains("stau-metro-baseline.xml " + updatedWith + ". "));
+
+            final Result updated = command(project.toString(), "--profile", profile(), "--scope", "directory:app/src",
+                    "--update-baseline");
+            assertEquals(updated.toString(), ExitCode.OK, updated.exitCode());
+            assertTrue(Files.readString(file), Files.readString(file)
+                    .contains(" pluginVersion=\"" + PluginVersion.get() + "\">"));
+        }
+        Files.writeString(project.resolve("app/src/demo/app/Tangled.java"), TANGLED.replace("knot", "tie"));
+        final Result fails = command(project.toString(), "--profile", profile(), "--output", summary.toString());
+        assertEquals(fails.toString(), ExitCode.THRESHOLD_EXCEEDED, fails.exitCode());
+        assertFalse(fails.err(), fails.err().contains("was last updated with"));
+        assertFalse(Files.readString(summary), Files.readString(summary).contains("was last updated with"));
+    }
+
     // MTR-121: a snapshot of the IDE without the test sources, as a baseline of the command, which includes them, gets
     // a warning: its test methods would show as new
     public void testWarnsOfABaselineWithoutTheTestSources() throws IOException {
@@ -409,11 +477,11 @@ public class MetricsCommandTest extends BasePlatformTestCase {
         Files.writeString(project.resolve(".idea/stau-metro-baseline.xml"), """
                 <?xml version="1.0" encoding="UTF-8"?>
                 <project version="4">
-                  <component name="StauMetroBaseline" formatVersion="1">
+                  <component name="StauMetroBaseline" formatVersion="1" pluginVersion="%s">
                     <accepted element="demo.app.Branchy.grade(int)" metric="method.cc" value="3" reason="Known" />
                   </component>
                 </project>
-                """);
+                """.formatted(PluginVersion.get()));
 
         final Path summary = workDir.resolve("summary.md");
         final Result accepted = command(project.toString(), "--profile", profile(), "--fail-on-warnings",

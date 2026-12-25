@@ -10,6 +10,7 @@ import stau.metro.i18n.MetroBundle;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.run.MetricsResult;
 import stau.metro.run.MetricsRun;
+import stau.metro.run.PluginVersion;
 import stau.metro.scope.ScopeKey;
 import stau.metro.thresholds.Assessment;
 import stau.metro.thresholds.Limit;
@@ -45,23 +46,41 @@ import java.util.stream.Collectors;
 /// as it does not know that a module it did not measure has an element of that name: whoever judges or shows its values
 /// reads the acceptances with its keys ([#withKeysOf]), and a baseline taken from it is written with those of the
 /// project ([#withBaselineOf(MetricsRun, MetricsProfile, Map)]).
+///
+/// They know the version of the plugin that last took a baseline from a run ([#getPluginVersion]): another one may give
+/// other values to the same code ([#isOfOtherVersion]).
 public final class Acceptances {
 
     /// No acceptance: every value beyond a threshold counts.
-    public static final Acceptances NONE = new Acceptances(Map.of());
+    public static final Acceptances NONE = new Acceptances(Map.of(), null);
 
     // The order of the file: by element, then by metric, as plain strings, whatever the locale
     static final Comparator<Acceptance> ORDER = Comparator.comparing(Acceptance::element)
             .thenComparing(Acceptance::metricId);
 
     private final Map<Acceptance.Key, Acceptance> byKey;
+    private final @Nullable String pluginVersion;
 
-    private Acceptances(@NotNull Map<Acceptance.Key, Acceptance> byKey) {
+    private Acceptances(@NotNull Map<Acceptance.Key, Acceptance> byKey, @Nullable String pluginVersion) {
         this.byKey = byKey;
+        this.pluginVersion = pluginVersion;
     }
 
-    /// @return the acceptances given; of two with the same key, the last one
+    // None has no version
+    private static @NotNull Acceptances of(@NotNull Map<Acceptance.Key, Acceptance> map,
+                                           @Nullable String pluginVersion) {
+        return map.isEmpty() ? NONE : new Acceptances(Map.copyOf(map), pluginVersion);
+    }
+
+    /// @return the acceptances given, of the version that is running; of two with the same key, the last one
     public static @NotNull Acceptances of(@NotNull Collection<Acceptance> acceptances) {
+        return of(acceptances, PluginVersion.get());
+    }
+
+    /// @param pluginVersion the version of [#getPluginVersion]
+    /// @return the acceptances given; of two with the same key, the last one
+    public static @NotNull Acceptances of(@NotNull Collection<Acceptance> acceptances,
+                                          @Nullable String pluginVersion) {
         if (acceptances.isEmpty()) {
             return NONE;
         }
@@ -69,7 +88,29 @@ public final class Acceptances {
         for (Acceptance acceptance : acceptances) {
             map.put(acceptance.key(), acceptance);
         }
-        return new Acceptances(Map.copyOf(map));
+        return of(map, pluginVersion);
+    }
+
+    /// The version of the plugin whose values the acceptances are: that of the last baseline taken from a run
+    /// ([#withBaselineOf]) or, without one, that of the first value accepted. Accepting some values or removing them
+    /// does not change it, as the others stay as they were. `null` when it is not known: there are none, or their file
+    /// is from before it had the version.
+    public @Nullable String getPluginVersion() {
+        return pluginVersion;
+    }
+
+    /// Whether there are acceptances and another version of the plugin than the one that is running took them, so that
+    /// the same code may have other values now: a value beyond a threshold may be new, or worse than the accepted one,
+    /// only for that.
+    public boolean isOfOtherVersion() {
+        return !isEmpty() && PluginVersion.isOther(pluginVersion);
+    }
+
+    /// The version of the acceptances as the texts name it: "Stau Metro 0.1.6", or "an earlier version of Stau Metro"
+    /// when it is not known, as only the versions before it was written leave it out.
+    public @NotNull @Nls String versionText() {
+        return pluginVersion == null ? MetroBundle.message("baseline.version.earlier")
+                : MetroBundle.message("baseline.version", pluginVersion);
     }
 
     public boolean isEmpty() {
@@ -105,7 +146,8 @@ public final class Acceptances {
         return !Double.isNaN(value) && !crossed.side().isCrossedBy(value, acceptance.value());
     }
 
-    /// @return these acceptances with the ones given, which replace those of the same key
+    /// @return these acceptances with the ones given, which replace those of the same key; when there were none, of the
+    ///         version that is running
     public @NotNull Acceptances with(@NotNull Collection<Acceptance> added) {
         if (added.isEmpty()) {
             return this;
@@ -114,14 +156,14 @@ public final class Acceptances {
         for (Acceptance acceptance : added) {
             map.put(acceptance.key(), acceptance);
         }
-        return new Acceptances(Map.copyOf(map));
+        return of(map, isEmpty() ? PluginVersion.get() : pluginVersion);
     }
 
     /// @return these acceptances without the ones of the keys given
     public @NotNull Acceptances without(@NotNull Collection<Acceptance.Key> removed) {
         final Map<Acceptance.Key, Acceptance> map = new HashMap<>(byKey);
         removed.forEach(map::remove);
-        return map.size() == byKey.size() ? this : map.isEmpty() ? NONE : new Acceptances(Map.copyOf(map));
+        return map.size() == byKey.size() ? this : of(map, pluginVersion);
     }
 
     /// The acceptance of a metric for an element that can have any of the keys ([MetricsRun#possibleKeys]), as the
@@ -221,7 +263,8 @@ public final class Acceptances {
                 }
             }
         }));
-        return without(ofOthers).with(found);
+        // of the same version, also when they are all of the elements of others
+        return of(without(ofOthers).with(found).byKey, pluginVersion);
     }
 
     /// What creating a baseline from a run gives.
@@ -238,7 +281,9 @@ public final class Acceptances {
     /// The acceptances with a baseline taken from a run: every value of the run beyond a threshold of the profile is
     /// accepted at that value, keeping the reason of an acceptance it had; the acceptances of the elements the run
     /// measured with a metric of thresholds, and that are within them now, are removed. The acceptances of the
-    /// elements and metrics the run did not measure stay.
+    /// elements and metrics the run did not measure stay. When some value is accepted, the acceptances are from then on
+    /// of the version that measured the run ([#getPluginVersion]), also those that stay: nothing else would bring them
+    /// up to date.
     public @NotNull Baseline withBaselineOf(@NotNull MetricsRun run, @NotNull MetricsProfile profile) {
         return withBaselineOf(run, profile, Map.of());
     }
@@ -299,12 +344,13 @@ public final class Acceptances {
                 }
             }
         }
-        return new Baseline(map.isEmpty() ? NONE : new Acceptances(Map.copyOf(map)), accepted, changed, worsened,
+        return new Baseline(of(map, accepted > 0 ? run.getPluginVersion() : pluginVersion), accepted, changed, worsened,
                 removed);
     }
 
     /// These acceptances without a change made to them: each one that it added, replaced or removed is again as it was
-    /// before, but for those that changed again since, which stay as they are.
+    /// before, but for those that changed again since, which stay as they are. So is their version, if the change gave
+    /// them another one.
     ///
     /// @param before the acceptances before the change
     /// @param after  those that the change left
@@ -325,7 +371,9 @@ public final class Acceptances {
                 map.put(key, was);
             }
         }
-        return map.isEmpty() ? NONE : new Acceptances(Map.copyOf(map));
+        // what is left of a change to no acceptances was accepted since then, and keeps its version
+        return of(map, before.isEmpty() || !Objects.equals(pluginVersion, after.pluginVersion) ? pluginVersion
+                : before.pluginVersion);
     }
 
     /// The elements of the run with some value beyond a threshold of the profile, which a baseline taken from it
@@ -444,7 +492,8 @@ public final class Acceptances {
 
     @Override
     public boolean equals(Object other) {
-        return other instanceof Acceptances acceptances && byKey.equals(acceptances.byKey);
+        return other instanceof Acceptances acceptances && byKey.equals(acceptances.byKey)
+                && Objects.equals(pluginVersion, acceptances.pluginVersion);
     }
 
     @Override
