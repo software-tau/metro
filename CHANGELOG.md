@@ -157,6 +157,8 @@
 - The CI command imports a Gradle build whose root directory has only the settings file when `.idea` has only the files
   of Stau Metro, such as the project baseline. Before, it measured nothing and ended with exit code 3. If the directory
   has a Maven build too, `-Dproject.open.type=Gradle` chooses the Gradle one, as without `.idea`.
+- The CI command can run again over a clean checkout on a machine that keeps the directories of the IDE, such as one of
+  your own or a job that caches them. Before, the second run did not import the Gradle build and ended with exit code 3.
 - The CI command ends with exit code 3 when the project has no source roots, or none of them is on disk, and the scope
   has Java or Kotlin code other than scripts, which cannot be measured. Before, a run that measured only the scripts
   could pass.

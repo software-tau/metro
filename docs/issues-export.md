@@ -191,8 +191,9 @@ SonarQube and GitLab. A hot spot without a file whose every value is accepted is
 ### Uploading to GitHub code scanning
 
 The headless command writes the SARIF file; the action `github/codeql-action/upload-sarif` uploads it, and the hot spots
-appear as code scanning alerts and as annotations of the pull requests. The job needs the permission
-`security-events: write`. The user help has the whole job in [Metrics in
+appear as code scanning alerts. In a pull request, GitHub annotates only the new alerts whose lines are all in the diff.
+The job needs the permission `security-events: write`. In a private repository, it also needs `actions: read`, and the
+repository needs GitHub Code Security, a paid product. The user help has the whole job in [Metrics in
 GitHub](https://metro.stau.me/en/guide/github#hot-spots-as-code-scanning-alerts); the steps are:
 
 ```yaml

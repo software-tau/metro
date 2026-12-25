@@ -556,7 +556,7 @@ jobs:
       # ... JDK, IntelliJ IDEA and Stau Metro, as in the quick start
 
       - name: Calculate the metrics of the changed files
-        # github.base_ref is empty on other events, if the workflow also runs on push
+        # github.base_ref is empty on a push, if the workflow also runs on it
         if: github.event_name == 'pull_request'
         env:
           IDEA_PROPERTIES: ${{ runner.temp }}/idea.properties
@@ -571,8 +571,8 @@ jobs:
 **The history.** Git needs `<ref>` and the history back to where the branch left it. By default GitHub Actions checks
 out only the commit of the pull request, without either. The command then ends with exit code 3 and says to fetch the
 branch or the whole history. `fetch-depth: 0` fetches the whole history, and also the branch that the pull request goes
-into, as `origin/<branch>`. The name of that branch, `github.base_ref`, is set only on `pull_request` events. On a push,
-measure the whole project, without `--changed-since`.
+into, as `origin/<branch>`. On a push, `github.base_ref`, the name of that branch, is empty: measure the whole project
+then, without `--changed-since`.
 
 **What is measured:**
 

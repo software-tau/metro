@@ -74,9 +74,9 @@ import java.util.function.Predicate;
 /// ([Observation#awaitConfiguration]), the configurators configure it (Maven imports its build, and so does Gradle when
 /// the link was read from `.idea`), the command waits again for those activities, links the build of a project whose
 /// `.idea` says nothing of any build nor of any source root, or the one chosen on the command line ([#unlinkedBuild]),
-/// imports the builds still linked but not imported (Gradle in a fresh checkout) and waits for them, and then for the
-/// events all of them left in the EDT and for indexing to end. The command does all of that, from the reading of the
-/// directory on, within a time limit ([StartupTimeout]).
+/// imports the builds still linked but not imported (Gradle in a fresh checkout), or whose modules are gone, and waits
+/// for them, and then for the events all of them left in the EDT and for indexing to end. The command does all of that,
+/// from the reading of the directory on, within a time limit ([StartupTimeout]).
 ///
 /// To be called outside the EDT and outside any read action, under a progress indicator.
 final class HeadlessProject {
@@ -397,10 +397,12 @@ final class HeadlessProject {
     // A build of the external system API (Gradle among them) that is linked to the project but was never imported is
     // imported here, and the command waits for it. That is a fresh checkout: opening it links its build with the
     // import turned off by the configurators, which then only import a build whose link the project read from `.idea`.
-    // Returns whether any build was imported.
+    // So is one imported before whose result the project lost ([#isToImport]). Returns whether any build was imported.
     private static boolean importLinkedBuilds(@NotNull Project project, @NotNull PrintStream log,
                                               @NotNull StartupTimeout timeout) {
         boolean imported = false;
+        // Asked before the first import, which gives source roots to the project but not those of the other builds
+        final boolean hasModel = declaresSourceRoots(project);
         for (ExternalSystemManager<?, ?, ?, ?, ?> manager : ExternalSystemManager.EP_NAME.getExtensionList()) {
             final ProjectSystemId system = manager.getSystemId();
             final AbstractExternalSystemSettings<?, ?, ?> settings = ExternalSystemApiUtil.getSettings(project, system);
@@ -408,7 +410,7 @@ final class HeadlessProject {
                 final String path = linked.getExternalProjectPath();
                 final ExternalProjectInfo data =
                         ProjectDataManager.getInstance().getExternalProjectData(project, system, path);
-                if (data == null || data.getExternalProjectStructure() == null) {
+                if (isToImport(data, hasModel)) {
                     timeout.awaiting(MetroBundle.message("cli.timeout.awaiting.import", system.getReadableName(),
                             path));
                     importBuild(project, system, path, log);
@@ -417,6 +419,17 @@ final class HeadlessProject {
             }
         }
         return imported;
+    }
+
+    /// Whether a linked build has to be imported: it never was, or the project declares no source root although the IDE
+    /// has the data of an import. Those data are in the system directory of the IDE, and the modules that the import
+    /// made went away with `.idea`: a clean checkout, in the same directory, on a machine that keeps the directories of
+    /// the IDE from one run to the next.
+    ///
+    /// @param data     what the IDE keeps of the last import of the build, `null` if nothing
+    /// @param hasModel whether some module of the project declares a source root
+    static boolean isToImport(@Nullable ExternalProjectInfo data, boolean hasModel) {
+        return !hasModel || data == null || data.getExternalProjectStructure() == null;
     }
 
     private static void importBuild(@NotNull Project project, @NotNull ProjectSystemId system, @NotNull String path,
