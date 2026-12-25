@@ -75,6 +75,8 @@ Baseline from This Run**, or `--update-baseline` in the CI command) and write th
 - The first line of the Summary, which the CI command prints too, reads `Hot spots: 3 of 120 elements · errors: 1`. It
   was `Elements with problems: 3 of 120 · in error: 1`.
 - A changed value in a comparison reads `5 → 23`, from before to now. It was `23/5`.
+- In a comparison, **Worse** also marks a hot spot with a value further beyond the same threshold, and **Show Only
+  Changed Rows** leaves in the Summary only the hot spots that changed.
 - **Export Results...** asks for the format and the content before the file. A name without a known extension gets that
   of the format. **Save Snapshot...** proposes a name with the project, the date and the time.
 - In the Summary, the first click on the header of a column with numbers puts the worst first, and the third one goes
@@ -150,9 +152,18 @@ Baseline from This Run**, or `--update-baseline` in the CI command) and write th
   subpackages, which counted the same code several times. Those cells are blank.
 - In a comparison, the **Average** row is not marked as changed when no value changed. The **Changes** tab of the charts
   counts apart the elements that a run of the changed files did not measure.
+- The build scripts in Kotlin (`build.gradle.kts`) no longer add a package without a name, nor modules without values,
+  to the tables and to the count of elements of the Summary.
+- A method name that does not fit in its column loses its parameters first, as in `…describe(String, …)`. Before, it
+  could lose the name of the method.
 - **Recalculate** and **Recalculate and Compare** save the open files first, so that a run of the changed files includes
   those just edited.
 - Other minor fixes:
+  - Opening a row whose code was deleted after the run says so, instead of doing nothing.
+  - The filter of the metrics, in the profiles, searches all their help. It left out how to read the value, what to do
+    about it and why it matters.
+  - While the IDE is indexing, the progress of a run says that it waits for it.
+  - **Export...**, in the profiles, writes the file in the background. The IDE reported it as an error of the plugin.
   - Tooltips and hints show whole the names with a `<`, such as `<init>`.
   - The help of Cognitive Complexity says how its values differ from those of SonarQube, and that of Cyclomatic
     Complexity what its number of tests covers.

@@ -3,12 +3,14 @@ package stau.metro.run;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.progress.ProcessCanceledException;
+import com.intellij.openapi.progress.ProgressIndicator;
 import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.project.DumbService;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Computable;
 import com.intellij.openapi.util.Ref;
 import org.jetbrains.annotations.NotNull;
+import stau.metro.i18n.MetroBundle;
 
 /// A read action that runs only in smart mode, waiting for indexing first, and that yields to write actions, for the
 /// background thread of a run.
@@ -46,7 +48,7 @@ public final class SmartReadAction {
         while (true) {
             ProgressManager.checkCanceled();
             if (mayWait) {
-                dumbService.waitForSmartMode();
+                waitForSmartMode(project);
             }
             final Ref<T> result = new Ref<>();
             final Computable<Boolean> attempt = () -> {
@@ -66,6 +68,24 @@ public final class SmartReadAction {
             if (ran) {
                 return result.get();
             }
+        }
+    }
+
+    /// Waits until indexing ends, off the EDT and outside a read action. Meanwhile the progress of the thread, if it has
+    /// one, says that this is what it waits for, instead of what it was doing.
+    static void waitForSmartMode(@NotNull Project project) {
+        final DumbService dumbService = DumbService.getInstance(project);
+        final ProgressIndicator indicator = ProgressManager.getInstance().getProgressIndicator();
+        if (indicator == null || !dumbService.isDumb()) {
+            dumbService.waitForSmartMode();
+            return;
+        }
+        final String text = indicator.getText();
+        indicator.setText(MetroBundle.message("ui.progress.waiting-for-indexing"));
+        try {
+            dumbService.waitForSmartMode();
+        } finally {
+            indicator.setText(text);
         }
     }
 

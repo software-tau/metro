@@ -6,18 +6,15 @@ import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.actionSystem.DefaultActionGroup;
 import com.intellij.openapi.project.DumbAwareAction;
-import com.intellij.openapi.ui.MessageType;
-import com.intellij.openapi.ui.popup.Balloon;
-import com.intellij.openapi.ui.popup.JBPopupFactory;
 import com.intellij.openapi.util.IconLoader;
 import com.intellij.pom.Navigatable;
 import com.intellij.ui.PopupHandler;
 import com.intellij.ui.SimpleTextAttributes;
 import com.intellij.ui.TableSpeedSearch;
-import com.intellij.ui.awt.RelativePoint;
 import com.intellij.util.ui.EmptyIcon;
 import com.intellij.util.ui.JBUI;
 import com.intellij.util.ui.UIUtil;
+import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.core.MetricLevel;
@@ -78,7 +75,6 @@ import static stau.metro.ui.results.HotSpotTableModel.SMELLS_COLUMN;
  */
 final class HotSpotTable extends NavigatableTable {
 
-    private static final int BALLOON_FADEOUT_MS = 3000;
     private static final int EXPLANATION_WIDTH = 420;
     private static final int SMELLS_WIDTH = 150;
     private static final int MAX_SMELLS_WIDTH = 260;
@@ -507,7 +503,7 @@ final class HotSpotTable extends NavigatableTable {
         menu.add(new JumpToSourceAction());
         menu.add(DumbAwareAction.create(MetroBundle.message("summary.show.in.table"), event -> {
             if (!showInTable.test(level, element)) {
-                warnNotInTable(point);
+                warn(point, MetroBundle.message("charts.navigate.missing"));
             }
         }));
         final HotSpot hotSpot = hotSpotAt(viewRow);
@@ -598,14 +594,6 @@ final class HotSpotTable extends NavigatableTable {
         }
     }
 
-    private void warnNotInTable(@NotNull Point point) {
-        JBPopupFactory.getInstance()
-                .createHtmlTextBalloonBuilder(MetroBundle.message("charts.navigate.missing"), MessageType.WARNING, null)
-                .setFadeoutTime(BALLOON_FADEOUT_MS)
-                .createBalloon()
-                .show(new RelativePoint(this, point), Balloon.Position.above);
-    }
-
     @Override
     protected @NotNull String cellText(int viewRow, int viewColumn) {
         return cellText(model(), viewRow, convertColumnIndexToModel(viewColumn));
@@ -690,6 +678,11 @@ final class HotSpotTable extends NavigatableTable {
     protected @Nullable Supplier<@Nullable Navigatable> locate(int viewRow) {
         return viewRow < 0 || viewRow >= getRowCount() ? null
                 : locate.apply(model().levelAt(viewRow), model().elementAt(viewRow));
+    }
+
+    @Override
+    protected @Nullable @Nls String whyNotOpened(int viewRow) {
+        return missingCode(model().levelAt(viewRow), true);
     }
 
     private HotSpotTableModel model() {

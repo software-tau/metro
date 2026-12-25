@@ -538,12 +538,14 @@ public class PartialRunInTwoModulesTest extends LightJavaCodeInsightFixtureTestC
             assertEquals(in(APP, PLAIN), keys(view.getCurrentRun()));
             assertEquals(PLAIN, keys(view.getSnapshotRun()));
             view.setShowAccepted(true);
-            view.setShowOnlyChanged(true);
             ResultsUpdates.waitForShown();
             assertEquals(in(APP, PLAIN), elements(view));
             for (HotSpot hotSpot : hotSpots(view)) {
                 assertEquals(hotSpot.element(), Change.NONE, hotSpot.change());
             }
+            view.setShowOnlyChanged(true);
+            ResultsUpdates.waitForShown();
+            assertEquals("no change in the Summary", List.of(), elements(view));
             for (MetricLevel level : LINES.keySet()) {
                 final MetricTableModel model =
                         (MetricTableModel) view.getMetricsDisplay().getTable(level).getModel();

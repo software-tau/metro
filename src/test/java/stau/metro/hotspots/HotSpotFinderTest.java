@@ -285,7 +285,7 @@ public class HotSpotFinderTest extends PlainTestCase {
         // A snapshot computed with NBD, like the current run (NBD 1 crosses nothing)
         post(before, NESTING, "A.same()", 1);
         final MetricsRun now = new MetricsRun();
-        post(now, CC, "A.same()", 26);
+        post(now, CC, "A.same()", 25);
         post(now, CC, "A.worse()", 25);
         post(now, CC, "A.more()", 25);
         post(now, NESTING, "A.more()", 4);
@@ -452,6 +452,36 @@ public class HotSpotFinderTest extends PlainTestCase {
 
         assertEquals(Change.WORSE, spot(HotSpotFinder.find(now, before, profile(CC), Acceptances.NONE, false, false,
                 true), "p.B.m()").change());
+    }
+
+    // Of the same severity, by the same metrics: the tables show the value in bold, as what got worse
+    public void testAValueFurtherBeyondTheSameThresholdIsWorse() {
+        final MetricsRun before = new MetricsRun();
+        post(before, CC, "A.warning()", 13);
+        post(before, CC, "A.error()", 25);
+        post(before, CC, "A.nearer()", 17);
+        post(before, CC, "A.mixed()", 17);
+        post(before, NESTING, "A.mixed()", 4);
+        post(before, MethodMetrics.MAINTAINABILITY_INDEX, "A.below()", 15);
+        post(before, MethodMetrics.MAINTAINABILITY_INDEX, "A.lessBelow()", 11);
+        final MetricsRun now = new MetricsRun();
+        post(now, CC, "A.warning()", 17);
+        post(now, CC, "A.error()", 26);
+        post(now, CC, "A.nearer()", 13);
+        post(now, CC, "A.mixed()", 13);
+        post(now, NESTING, "A.mixed()", 5);
+        post(now, MethodMetrics.MAINTAINABILITY_INDEX, "A.below()", 11);
+        post(now, MethodMetrics.MAINTAINABILITY_INDEX, "A.lessBelow()", 15);
+
+        final HotSpotReport report =
+                HotSpotFinder.find(now, before, profile(CC, NESTING, MethodMetrics.MAINTAINABILITY_INDEX));
+
+        assertEquals(Change.WORSE, spot(report, "A.warning()").change());
+        assertEquals(Change.WORSE, spot(report, "A.error()").change());
+        assertEquals(Change.NONE, spot(report, "A.nearer()").change());
+        assertEquals("one metric improved, the other got worse", Change.WORSE, spot(report, "A.mixed()").change());
+        assertEquals(Change.WORSE, spot(report, "A.below()").change());
+        assertEquals(Change.NONE, spot(report, "A.lessBelow()").change());
     }
 
     public void testMetricOnlyInTheCurrentRunDoesNotMakeHotSpotsNewOrWorse() {

@@ -267,15 +267,16 @@ public class MetricHelpRendererTest extends BasePlatformTestCase {
             assertFalse(text, text.contains("<code>"));
             assertFalse(text, text.contains("&amp;"));
             assertTrue(text, text.contains("in a chain of && or ||"));
-            // what the help says of how a value reads is not searched
-            assertFalse(text, text.contains(StringUtil.stripHtml(concept.interpretation(), false)));
+            assertTrue(text, text.contains(MetricHelpRenderer.plainText(concept.interpretation())));
+            assertTrue(text, text.contains(MetricHelpRenderer.plainText(concept.action())));
+            assertTrue(text, text.contains(MetricHelpRenderer.plainText(concept.purpose())));
             return null;
         });
     }
 
-    // The filter of the metrics searches all that says how the metric is counted, wherever its texts have it, as
-    // plain words: neither a paragraph, a list item nor a link joins or splits them
-    public void testSearchableTextHasEveryTextOfTheCountAsPlainText() {
+    // The filter of the metrics searches all that the help says of the metric, wherever its texts have it, as plain
+    // words: neither a paragraph, a list item nor a link joins or splits them
+    public void testSearchableTextHasEveryTextOfTheHelpAsPlainText() {
         final Metric metric = PackageMetrics.LINES_OF_CODE_RECURSIVE;
         final MetricConcept concept = concept(metric, true, List.of(SharedNote.KOTLIN_FILE_CLASS), null);
         final Map<String, String> texts = Map.of("summary", "Lines of <code>source</code> text.",
@@ -284,7 +285,8 @@ public class MetricHelpRendererTest extends BasePlatformTestCase {
                 "kotlin", "KDoc counts.", "interpretation", "High is long.", "action", "Split it.",
                 "purpose", "Effort.");
         final String note = english(() -> SharedNote.KOTLIN_FILE_CLASS.text());
-        assertEquals("Encapsulation Kotlin only Lines of source text. Counts lines. Blank ones do not count:"
+        assertEquals("Encapsulation Kotlin only Lines of source text. High is long. Split it. Effort."
+                        + " Counts lines. Blank ones do not count:"
                         + " empty spaces Not counted. See Source Lines of Code."
                         + " For a package it also includes its subpackages. KDoc counts. "
                         + StringUtil.unescapeXmlEntities(StringUtil.stripHtml(note, false)),

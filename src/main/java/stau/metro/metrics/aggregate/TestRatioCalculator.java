@@ -7,7 +7,9 @@ import stau.metro.core.Metric;
 import stau.metro.metrics.psi.LineCounts;
 import stau.metro.metrics.psi.TestSources;
 
-/// The lines of test code over the lines of test and production code, per package, module or project.
+/// The lines of test code over the lines of test and production code, per package, module or project. A file that is
+/// neither, such as a Gradle script in the root of a module, gives its package and its module no row: they would have
+/// no value.
 public final class TestRatioCalculator extends RowRatioAccumulator {
 
     public TestRatioCalculator(Metric metric) {
@@ -19,14 +21,16 @@ public final class TestRatioCalculator extends RowRatioAccumulator {
         return new PsiElementVisitor() {
             @Override
             public void visitFile(@NotNull PsiFile file) {
-                ratios.addRows(file);
-                if (TestSources.isTestCode(file)) {
-                    final int lines = LineCounts.countLines(file);
-                    ratios.addNumerator(file, lines);
-                    ratios.addDenominator(file, lines);
-                } else if (TestSources.isProductionCode(file)) {
-                    ratios.addDenominator(file, LineCounts.countLines(file));
+                final boolean test = TestSources.isTestCode(file);
+                if (!test && !TestSources.isProductionCode(file)) {
+                    return;
                 }
+                final int lines = LineCounts.countLines(file);
+                ratios.addRows(file);
+                if (test) {
+                    ratios.addNumerator(file, lines);
+                }
+                ratios.addDenominator(file, lines);
             }
         };
     }

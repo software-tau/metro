@@ -21,7 +21,11 @@ import stau.metro.hotspots.Change;
 import stau.metro.hotspots.Crossing;
 import stau.metro.hotspots.DesignSmell;
 import stau.metro.hotspots.HotSpot;
+import stau.metro.hotspots.HotSpotGroup;
+import stau.metro.hotspots.HotSpotGroups;
 import stau.metro.hotspots.HotSpotReport;
+import stau.metro.hotspots.HotSpotTexts;
+import stau.metro.i18n.MetroBundle;
 import stau.metro.i18n.StauLocale;
 import stau.metro.metrics.methods.MethodMetrics;
 import stau.metro.profile.Side;
@@ -132,6 +136,57 @@ public class SummaryPanelTest extends BasePlatformTestCase {
         final List<HotSpot> hotSpots = List.of(hotSpot("A.big()", 30, Change.NEW), hotSpot("A.small()", 12,
                 Change.NONE));
         return new HotSpotReport(hotSpots, 850, true, snapshot, snapshot ? 3 : 0);
+    }
+
+    // p.Big did not change and its method verify() did; p.Util changed and is no hot spot
+    public void testOnlyChangedKeepsTheHotSpotsOfTheElementsThatChanged() {
+        final SummaryPanel panel = panel();
+        final HotSpotReport report = nestedReport(true);
+        final List<HotSpotGroup> groups = HotSpotGroups.group(report.hotSpots(), HotSpotFixture.TYPES);
+        panel.show(report, groups, List.of(), Map.of(MetricLevel.CLASS, Set.of("p.Util"), MetricLevel.METHOD,
+                Set.of("p.Util.parse()", "p.Big.verify()", "p.Other.calm()")), false);
+        final HotSpotTableModel model = (HotSpotTableModel) panel.hotSpotTable().getModel();
+        assertEquals(6, model.hotSpotsInOrder().size());
+
+        panel.setOnlyChanged(true);
+
+        assertEquals(List.of("p.Util.parse()", "p.Big", "p.Big.verify()"), elementsInOrder(panel));
+        assertEquals("the whole run", HotSpotTexts.globalLine(report), panel.globalLineText());
+        assertNull(panel.messageText());
+
+        panel.setOnlyChanged(false);
+        assertEquals(6, elementsInOrder(panel).size());
+    }
+
+    public void testOnlyChangedWithoutAnySaysSo() {
+        final SummaryPanel panel = panel();
+        final HotSpotReport report = nestedReport(true);
+        final List<HotSpotGroup> groups = HotSpotGroups.group(report.hotSpots(), HotSpotFixture.TYPES);
+
+        panel.show(report, groups, List.of(), Map.of(MetricLevel.METHOD, Set.of("p.Other.calm()")), true);
+
+        assertEquals(MetroBundle.message("summary.no.changed.hot.spots"), panel.messageText());
+        assertFalse(panel.hasHotSpots());
+        panel.setOnlyChanged(false);
+        assertNull(panel.messageText());
+        assertTrue(panel.hasHotSpots());
+    }
+
+    // The view turns it off without a comparison; until then the results on screen may still have none
+    public void testOnlyChangedDoesNothingWithoutAComparison() {
+        final SummaryPanel panel = panel();
+        final HotSpotReport report = nestedReport(false);
+        panel.show(report, HotSpotFixture.TYPES);
+
+        panel.setOnlyChanged(true);
+
+        assertEquals(6, elementsInOrder(panel).size());
+        assertNull(panel.messageText());
+    }
+
+    private static List<String> elementsInOrder(SummaryPanel panel) {
+        return ((HotSpotTableModel) panel.hotSpotTable().getModel()).hotSpotsInOrder().stream()
+                .map(HotSpot::element).toList();
     }
 
     private static HotSpotReport nestedReport(boolean snapshot) {

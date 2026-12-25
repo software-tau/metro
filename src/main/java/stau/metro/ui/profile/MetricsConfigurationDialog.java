@@ -13,12 +13,14 @@ import com.intellij.openapi.fileChooser.FileChooserDescriptor;
 import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory;
 import com.intellij.openapi.fileChooser.FileChooserFactory;
 import com.intellij.openapi.fileChooser.FileSaverDescriptor;
+import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.project.DumbAwareAction;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.ComboBox;
 import com.intellij.openapi.ui.DialogWrapper;
 import com.intellij.openapi.ui.Messages;
 import com.intellij.openapi.ui.ValidationInfo;
+import com.intellij.openapi.util.ThrowableComputable;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.vfs.VirtualFileWrapper;
@@ -634,11 +636,17 @@ public final class MetricsConfigurationDialog extends DialogWrapper {
                 ? selected : selected + '.' + PROFILE_EXTENSION));
     }
 
-    // Writes the profile as it is shown, as a copy is made: with the edits not yet applied
+    // Writes the profile as it is shown, as a copy is made: with the edits not yet applied. Writing the file and
+    // finding it in the VFS are slow operations, which the platform does not allow in the EDT; the progress is modal,
+    // so nobody edits the profile meanwhile
     void exportProfile(final MetricsProfile profile, final Path file) {
         try {
-            ProfileTransfer.export(profile, file);
-            ExportedFiles.refresh(file);
+            ProgressManager.getInstance().runProcessWithProgressSynchronously(
+                    (ThrowableComputable<Void, IOException>) () -> {
+                        ProfileTransfer.export(profile, file);
+                        ExportedFiles.refresh(file);
+                        return null;
+                    }, MetroBundle.message("profile.export.progress"), false, project);
         } catch (IOException e) {
             Messages.showErrorDialog(project, MetroBundle.message("profile.export.failed", profile.getName(),
                     Objects.toString(e.getMessage(), e.toString())), MetroBundle.message("ui.profile.export.title"));

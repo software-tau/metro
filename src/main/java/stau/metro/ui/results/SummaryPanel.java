@@ -65,6 +65,8 @@ import java.util.stream.Stream;
  * to the right of the global line count them by level and show only those of one level; the chosen level stays
  * across refreshes while it has hot spots. Another link there counts the accepted elements and shows or hides them, as
  * Show Accepted Hot Spots does; when there are no other hot spots, one under the message shows them.
+ * In a comparison, Show Only Changed Rows leaves the hot spots of the elements that changed, as in the tables, and the
+ * level links count those; the global line is still that of the whole run.
  * <p>
  * Next Hot Spot and Previous Hot Spot go through the hot spots listed. Its component is the navigator of the Next
  * Occurrence and Previous Occurrence of the IDE: they go through the same hot spots while the Summary is the selected
@@ -93,8 +95,15 @@ final class SummaryPanel {
     private final LevelLink allLink;
     private final Map<MetricLevel, LevelLink> links = new EnumMap<>(MetricLevel.class);
     private @Nullable MetricLevel chosenLevel = null;
+    private @Nullable HotSpotReport report = null;
+    // All the hot spots of the report, with the methods under their class
+    private List<HotSpotGroup> groupedReport = List.of();
+    // The elements of each level that changed in the comparison, and whether only their hot spots are shown
+    private Map<MetricLevel, Set<String>> changed = Map.of();
+    private boolean onlyChanged = false;
+    // The hot spots shown: all of them, or only those that changed
     private List<HotSpot> hotSpots = List.of();
-    // All the hot spots, with the methods under their class: what is shown while no level is chosen
+    // The same, with the methods under their class: what is shown while no level is chosen
     private List<HotSpotGroup> grouped = List.of();
     private boolean snapshot = false;
     // Some hot spot has a design smell, whatever the chosen level: a level link does not change the columns
@@ -344,25 +353,57 @@ final class SummaryPanel {
         show(report, HotSpotGroups.group(report.hotSpots(), types), List.of());
     }
 
-    /**
-     * @param grouped the hot spots of the report with the methods under their class, as {@link HotSpotGroups#group}
-     *                gives them with the classes and interfaces of the run; worked out beforehand, off the EDT
-     * @param notices the lines that name the failed and partial metrics, or say that another version of the plugin
-     *                updated the baseline of the project, in plain text; none hides the notice
-     */
+    /** Without the elements that changed: of results without a comparison */
     void show(@NotNull HotSpotReport report, @NotNull List<HotSpotGroup> grouped, @NotNull List<String> notices) {
+        show(report, grouped, notices, Map.of(), false);
+    }
+
+    /**
+     * @param grouped     the hot spots of the report with the methods under their class, as {@link HotSpotGroups#group}
+     *                    gives them with the classes and interfaces of the run; worked out beforehand, off the EDT
+     * @param notices     the lines that name the failed and partial metrics, or say that another version of the plugin
+     *                    updated the baseline of the project, in plain text; none hides the notice
+     * @param changed     the elements of each level that changed in the comparison, as the tables tell them
+     *                    ({@link MetricTableModel#changedElements})
+     * @param onlyChanged as {@link #setOnlyChanged}
+     */
+    void show(@NotNull HotSpotReport report, @NotNull List<HotSpotGroup> grouped, @NotNull List<String> notices,
+              @NotNull Map<MetricLevel, Set<String>> changed, boolean onlyChanged) {
+        this.report = report;
+        groupedReport = grouped;
+        this.notices = List.copyOf(notices);
+        this.changed = changed;
+        this.onlyChanged = onlyChanged;
+        refresh(report);
+    }
+
+    /**
+     * @param onlyChanged whether to show, in a comparison, only the hot spots of the elements that changed; a class
+     *                    stays with its methods that did
+     */
+    void setOnlyChanged(boolean onlyChanged) {
+        if (this.onlyChanged == onlyChanged) {
+            return;
+        }
+        this.onlyChanged = onlyChanged;
+        if (report != null && report.hasSnapshot()) {
+            refresh(report);
+        }
+    }
+
+    private void refresh(@NotNull HotSpotReport report) {
         // removeAll takes the focused component out of the hierarchy
         final Component focused = Stream.of(message, hotSpotTable, acceptedLink, showAcceptedLink)
                 .filter(Component::isFocusOwner).findFirst().orElse(null);
-        hotSpots = report.hotSpots();
-        this.grouped = grouped;
         snapshot = report.hasSnapshot();
-        smells = hotSpots.stream().anyMatch(hotSpot -> !hotSpot.smells().isEmpty());
-        this.notices = List.copyOf(notices);
+        final boolean filtered = onlyChanged && snapshot;
+        hotSpots = filtered ? report.hotSpots().stream().filter(this::isChanged).toList() : report.hotSpots();
+        grouped = filtered ? changedGroups() : groupedReport;
+        smells = report.hotSpots().stream().anyMatch(hotSpot -> !hotSpot.smells().isEmpty());
         root.removeAll();
         north.removeAll();
         showNotice();
-        if (!report.hasThresholds() || hotSpots.isEmpty()) {
+        if (!report.hasThresholds() || report.hotSpots().isEmpty()) {
             message.setText(emptyText(report));
             showAcceptedLink.setText(MetroBundle.message("summary.accepted.show"));
             showAcceptedLink.setVisible(report.hasThresholds() && report.hidesAccepted());
@@ -376,7 +417,13 @@ final class SummaryPanel {
             updateLevelLinks();
             north.add(top, BorderLayout.CENTER);
             hotSpotTable.show(shownGroups(), snapshot, smells, frequency);
-            root.add(scrollPane, BorderLayout.CENTER);
+            if (grouped.isEmpty()) {
+                message.setText(MetroBundle.message("summary.no.changed.hot.spots"));
+                showAcceptedLink.setVisible(false);   // the one of the global line shows them
+                root.add(empty, BorderLayout.CENTER);
+            } else {
+                root.add(scrollPane, BorderLayout.CENTER);
+            }
         }
         if (north.getComponentCount() > 0) {
             root.add(north, BorderLayout.NORTH);
@@ -388,6 +435,23 @@ final class SummaryPanel {
         if (toFocus != null) {
             IdeFocusManager.getGlobalInstance().requestFocus(toFocus, true);
         }
+    }
+
+    private boolean isChanged(@NotNull HotSpot hotSpot) {
+        return changed.getOrDefault(hotSpot.level(), Set.of()).contains(hotSpot.element());
+    }
+
+    // The groups with a hot spot that changed, without the methods that did not. A class that did not and has a method
+    // that did stays as what it is, not as one that is there only for its methods
+    private List<HotSpotGroup> changedGroups() {
+        final List<HotSpotGroup> groups = new ArrayList<>();
+        for (HotSpotGroup group : groupedReport) {
+            final List<HotSpot> methods = group.methods().stream().filter(this::isChanged).toList();
+            if (!methods.isEmpty() || group.hotSpot() != null && isChanged(group.hotSpot())) {
+                groups.add(new HotSpotGroup(group.level(), group.element(), group.hotSpot(), methods));
+            }
+        }
+        return groups;
     }
 
     // What the Summary says without hot spots and, when the profile has no thresholds, the button that sets them
@@ -560,7 +624,7 @@ final class SummaryPanel {
         }
     }
 
-    // All the hot spots, with the methods under their class, or those of the chosen level, flat, in the same order
+    // The hot spots shown, with the methods under their class, or those of the chosen level, flat, in the same order
     private List<HotSpotGroup> shownGroups() {
         return chosenLevel == null ? grouped
                 : HotSpotGroups.group(hotSpots.stream().filter(hotSpot -> hotSpot.level() == chosenLevel).toList(),

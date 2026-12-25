@@ -825,6 +825,25 @@ public class ProjectMetricValuesTest extends MetricTestCase {
         }
     }
 
+    // A Gradle script in the root of a module, in the content and outside the sources, or a package with resources only:
+    // a row for them would have no value
+    public void testAFileThatIsNeitherTestNorProductionCodeHasNoRowInTheTestRatio() throws IOException {
+        final VirtualFile resources = myFixture.getTempDirFixture().findOrCreateDir("resources");
+        PsiTestUtil.addSourceRoot(getModule(), resources, JavaResourceRootType.RESOURCE);
+        try {
+            final PsiFile notCode = myFixture.addFileToProject("resources/r/app.xml", "<a/>\n");
+            final PsiFile code = myFixture.addFileToProject("p/A.java", "package p;\npublic class A {\n}\n");
+            final String module = getModule().getName();
+
+            assertEquals(Map.of(), calculate(PackageMetrics.TEST_RATIO, List.of(notCode)));
+            assertEquals(Map.of(), calculate(ModuleMetrics.TEST_RATIO, List.of(notCode)));
+            assertEquals(Map.of("p", 0.0), calculate(PackageMetrics.TEST_RATIO, List.of(notCode, code)));
+            assertEquals(Map.of(module, 0.0), calculate(ModuleMetrics.TEST_RATIO, List.of(notCode, code)));
+        } finally {
+            PsiTestUtil.removeSourceRoot(getModule(), resources);
+        }
+    }
+
     public void testAnAnonymousSubclassDoesNotStopAClassFromBeingALeaf() {
         final List<PsiFile> files = addClasses("class A {}", "class B { Object o = new A() {}; }");
         // A, B and the anonymous class itself

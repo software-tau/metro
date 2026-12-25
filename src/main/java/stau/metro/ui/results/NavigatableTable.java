@@ -8,17 +8,27 @@ import com.intellij.openapi.actionSystem.PlatformDataKeys;
 import com.intellij.openapi.actionSystem.UiDataProvider;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.fileEditor.OpenFileDescriptor;
+import com.intellij.openapi.ui.MessageType;
+import com.intellij.openapi.ui.popup.Balloon;
+import com.intellij.openapi.ui.popup.JBPopupFactory;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.pom.Navigatable;
 import com.intellij.psi.PsiElement;
+import com.intellij.ui.awt.RelativePoint;
 import com.intellij.ui.table.JBTable;
 import com.intellij.util.OpenSourceUtil;
+import com.intellij.util.ui.JBUI;
+import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import stau.metro.core.MetricLevel;
+import stau.metro.i18n.MetroBundle;
 import stau.metro.run.MetricsResult;
 import stau.metro.ui.EmptyTexts;
 
 import javax.swing.KeyStroke;
+import java.awt.Point;
+import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.KeyEvent;
@@ -37,6 +47,8 @@ import java.util.function.Supplier;
  * how a row finds its element.
  */
 abstract class NavigatableTable extends JBTable implements UiDataProvider {
+
+    private static final int BALLOON_FADEOUT_MS = 3000;
 
     // Whether the selection is the one the table restored itself, after sorting or new rows, and not the user's
     private boolean selectionRestored = false;
@@ -65,9 +77,54 @@ abstract class NavigatableTable extends JBTable implements UiDataProvider {
                 ? null : ReadAction.computeBlocking(() -> targetsOf(locators));
         if (targets != null) {
             OpenSourceUtil.navigate(true, targets);
-        } else if (tableAction != null) {
+            return;
+        }
+        final int lead = getSelectionModel().getLeadSelectionIndex();
+        if (!sayWhyNotOpened(lead) && tableAction != null) {
             tableAction.actionPerformed(event);
         }
+    }
+
+    /**
+     * Called in the EDT, for a row whose element was asked for and has nothing to open.
+     * @return what tells the user why, or null when there is nothing to tell, as in a row that never opens anything
+     */
+    protected @Nullable @Nls String whyNotOpened(int viewRow) {
+        return null;
+    }
+
+    /**
+     * @param measured whether the element is one of the results shown, and not only of those they are compared with
+     * @return why an element of the level has no code to open; null for those that never have it, as a module
+     */
+    static @Nullable @Nls String missingCode(@NotNull MetricLevel level, boolean measured) {
+        return switch (level) {
+            case METHOD, CLASS, INTERFACE, PACKAGE ->
+                    MetroBundle.message(measured ? "charts.map.code.missing" : "ui.code.only-compared");
+            case MODULE, FILE_TYPE, PROJECT -> null;
+        };
+    }
+
+    private boolean sayWhyNotOpened(int viewRow) {
+        final String why = viewRow < 0 || viewRow >= getRowCount() ? null : whyNotOpened(viewRow);
+        if (why == null) {
+            return false;
+        }
+        final Rectangle row = getCellRect(viewRow, 0, true)
+                .union(getCellRect(viewRow, Math.max(0, getColumnCount() - 1), true)).intersection(getVisibleRect());
+        warn(new Point(row.x + Math.min(row.width, JBUI.scale(300)) / 2, row.y), why);
+        return true;
+    }
+
+    /** A warning over the point of the table, which goes away by itself */
+    void warn(@NotNull Point point, @NotNull @Nls String text) {
+        if (!isShowing()) {
+            return;   // Next Occurrence goes through the rows from the editor too, with the tool window hidden
+        }
+        JBPopupFactory.getInstance().createHtmlTextBalloonBuilder(text, MessageType.WARNING, null)
+                .setFadeoutTime(BALLOON_FADEOUT_MS)
+                .createBalloon()
+                .show(new RelativePoint(this, point), Balloon.Position.above);
     }
 
     private List<Supplier<@Nullable Navigatable>> selectedLocators() {
@@ -169,12 +226,17 @@ abstract class NavigatableTable extends JBTable implements UiDataProvider {
         return target;
     }
 
-    /** Opens the element of the row, if it still exists */
+    /**
+     * Opens the element of the row, if it still exists. If not, and it was asked for with the focus, says why: autoscroll
+     * asks without it, for each row that the selection goes through
+     */
     final void open(int viewRow, boolean requestFocus) {
         final Supplier<@Nullable Navigatable> locator = locate(viewRow);
         final Navigatable navigatable = locator == null ? null : ReadAction.computeBlocking(() -> positionOf(locator.get()));
         if (navigatable != null) {
             OpenSourceUtil.navigate(requestFocus, navigatable);
+        } else if (requestFocus) {
+            sayWhyNotOpened(viewRow);
         }
     }
 

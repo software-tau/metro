@@ -80,6 +80,14 @@ final class ResultsComputation {
     ///                out of the tables; false without a snapshot
     record Output(@NotNull Map<MetricLevel, MetricTableModel.Rows> rows, @NotNull HotSpotReport report,
                   @NotNull List<HotSpotGroup> grouped, @NotNull List<String> notices, boolean changed) {
+
+        /// The elements of each level that changed, those of the rows of its table: with "only warnings" every hot spot
+        /// has a row too.
+        @NotNull Map<MetricLevel, Set<String>> changedElements() {
+            final Map<MetricLevel, Set<String>> elements = new EnumMap<>(MetricLevel.class);
+            rows.forEach((level, ofLevel) -> elements.put(level, ofLevel.changed()));
+            return elements;
+        }
     }
 
     /// Works out what the display shows. Never in the EDT; it stops with a [com.intellij.openapi.progress.ProcessCanceledException]

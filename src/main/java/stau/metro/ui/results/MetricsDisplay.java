@@ -509,7 +509,8 @@ public final class MetricsDisplay {
             tabbedPane.updateUI();
         }
         summaryReport = output.report();
-        summaryPanel.show(output.report(), output.grouped(), output.notices());
+        summaryPanel.show(output.report(), output.grouped(), output.notices(), output.changedElements(),
+                showOnlyChanged);
         comparisonChanged = output.changed();
         if (selectInitialTab) {
             selectInitialTab = false;
@@ -716,8 +717,8 @@ public final class MetricsDisplay {
         return showOnlyWarnings;
     }
 
-    /// Whether the tables show, in a comparison, only the rows with a change: an element in only one of the runs, or
-    /// with another value of a metric. It combines with "only warnings" and with the name filter of each table, and
+    /// Whether the tables and the Summary show, in a comparison, only the rows with a change: an element in only one of
+    /// the runs, or with another value of a metric. It combines with "only warnings" and with the name filter of each table, and
     /// takes effect at once, off the EDT for a large table. Without a comparison it stays off, and removing the
     /// comparison turns it off.
     void setShowOnlyChanged(boolean showOnlyChanged) {
@@ -727,6 +728,7 @@ public final class MetricsDisplay {
                 model.setChangedOnly(this.showOnlyChanged);
             }
         }
+        summaryPanel.setOnlyChanged(this.showOnlyChanged);
         if (pending == null) {   // otherwise the update in course tells it
             tellShown();
         }

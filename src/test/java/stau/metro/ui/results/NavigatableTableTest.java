@@ -18,11 +18,14 @@ import com.intellij.psi.PsiMethod;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.TestActionEvent;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import stau.metro.core.MetricLevel;
 import stau.metro.settings.StauMetroConfig;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
+import java.awt.Point;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.util.ArrayList;
@@ -30,6 +33,8 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
+
+import static stau.metro.testutil.Languages.english;
 
 /**
  * Edit Source (F4, Enter), View Source and autoscroll open the elements of the selected rows of a results table.
@@ -39,6 +44,9 @@ public class NavigatableTableTest extends BasePlatformTestCase {
     private final List<String> navigations = new ArrayList<>();
     private final Navigatable e0 = new RecordingNavigatable("e0");
     private final Navigatable e2 = new RecordingNavigatable("e2");
+    // What the table says of the rows that it cannot open
+    private final List<String> said = new ArrayList<>();
+    private @Nullable String why = null;
     private NavigatableTable table;
 
     @Override
@@ -55,6 +63,16 @@ public class NavigatableTableTest extends BasePlatformTestCase {
                     case 1 -> () -> null;
                     default -> null;
                 };
+            }
+
+            @Override
+            protected @Nullable String whyNotOpened(int viewRow) {
+                return viewRow == 1 ? why : null;
+            }
+
+            @Override
+            void warn(@NotNull Point point, @NotNull String text) {
+                said.add(text);
             }
         };
         table.setModel(new DefaultTableModel(5, 1));
@@ -198,6 +216,37 @@ public class NavigatableTableTest extends BasePlatformTestCase {
         pressEnter();
         assertEquals(List.of(), navigations);
         assertEquals(List.of(2), Arrays.stream(table.getSelectedRows()).boxed().toList());
+    }
+
+    // Nothing happened: neither the editor opened nor did the table say why
+    public void testARowThatCannotBeOpenedSaysWhyOnlyWhenAskedFor() {
+        why = "gone";
+        table.open(0, true);
+        table.open(3, true);
+        table.setRowSelectionInterval(1, 1);
+        table.openLeadRow(false);
+        assertEquals("nor does autoscroll", List.of(), said);
+
+        table.open(1, true);
+        assertEquals(List.of("gone"), said);
+
+        pressEnter();
+        assertEquals(List.of("gone", "gone"), said);
+        assertEquals("the row stays selected", List.of(1),
+                Arrays.stream(table.getSelectedRows()).boxed().toList());
+    }
+
+    // A module, a file type and the project never open anything: nothing is missing there
+    public void testWhyTheCodeOfAnElementIsMissing() {
+        english(() -> {
+            assertEquals("The code of this element is no longer in the project",
+                    NavigatableTable.missingCode(MetricLevel.METHOD, true));
+            assertEquals("This element is only in the results compared with, so it has no code to open",
+                    NavigatableTable.missingCode(MetricLevel.PACKAGE, false));
+            assertNull(NavigatableTable.missingCode(MetricLevel.MODULE, true));
+            assertNull(NavigatableTable.missingCode(MetricLevel.FILE_TYPE, true));
+            assertNull(NavigatableTable.missingCode(MetricLevel.PROJECT, false));
+        });
     }
 
     public void testEnterOnASummaryRowMovesToTheNextRow() {

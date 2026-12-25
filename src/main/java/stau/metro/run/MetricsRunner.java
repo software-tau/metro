@@ -16,6 +16,7 @@ import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.wm.ToolWindowManager;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiManager;
+import com.intellij.util.messages.MessageBusConnection;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
@@ -319,11 +320,28 @@ public class MetricsRunner {
     }
 
     // The only traversal of the scope: the files that the run visits, listed once and shared with the inputs through
-    // the context. The platform lists them in smart mode, so it waits for indexing first.
+    // the context. The platform lists them in smart mode, so it waits for indexing first. If the IDE starts to index
+    // while they are listed, it is the platform that waits, before the next file: the events say when.
     private List<VirtualFile> listFiles(RunContext context, ProgressIndicator indicator) {
         indicator.checkCanceled();
-        DumbService.getInstance(project).waitForSmartMode();
-        return context.getTraversedFiles();
+        SmartReadAction.waitForSmartMode(project);
+        final MessageBusConnection connection = project.getMessageBus().connect();
+        try {
+            connection.subscribe(DumbService.DUMB_MODE, new DumbService.DumbModeListener() {
+                @Override
+                public void enteredDumbMode() {
+                    indicator.setText(MetroBundle.message("ui.progress.waiting-for-indexing"));
+                }
+
+                @Override
+                public void exitDumbMode() {
+                    indicator.setText(MetroBundle.message("ui.progress.listing-files"));
+                }
+            });
+            return context.getTraversedFiles();
+        } finally {
+            connection.disconnect();
+        }
     }
 
     // Step 1: the passes of the metrics, with their declared inputs computed, outside any read action

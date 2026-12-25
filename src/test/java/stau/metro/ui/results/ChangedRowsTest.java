@@ -8,6 +8,7 @@ import stau.metro.catalog.Direction;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
 import stau.metro.export.ExportContent;
+import stau.metro.hotspots.HotSpot;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.metrics.classes.ClassMetrics;
 import stau.metro.metrics.methods.MethodMetrics;
@@ -48,6 +49,7 @@ public class ChangedRowsTest extends MetricsDisplayTestCase {
     private static final Metric MI = MethodMetrics.MAINTAINABILITY_INDEX;      // higher is better
     private static final Metric LOC = MethodMetrics.LINES_OF_CODE;
     private static final Metric CSA = ClassMetrics.CLASS_SIZE_ATTRIBUTES;      // neither
+    private static final Metric WMC = ClassMetrics.WEIGHTED_METHOD_COMPLEXITY;
 
     private MetricsDisplay display;
     private final MetricDisplaySpecification specification = new MetricDisplaySpecification();
@@ -480,6 +482,29 @@ public class ChangedRowsTest extends MetricsDisplayTestCase {
         assertEquals(List.of("A.error()"), rows());
         display.setShowOnlyChanged(false);
         assertEquals(Set.of("A.error()", "A.warning()", "A.ok()"), set(rows()));
+    }
+
+    public void testTheFilterAppliesToTheSummaryToo() {
+        showCompared(cyclomaticRun(23, 12, 4));
+        assertEquals(List.of("A.error()", "A.warning()"), hotSpots());
+
+        display.setShowOnlyChanged(true);
+        assertEquals(List.of("A.error()"), hotSpots());
+        display.setShowOnlyWarnings(true);
+        display.updateMetricsResults(cyclomaticRun(23, 14, 4));
+        ResultsUpdates.waitForShown();
+        assertEquals("also after an update", List.of("A.error()", "A.warning()"), hotSpots());
+        display.updateMetricsResults(cyclomaticRun(23, 12, 4));
+        ResultsUpdates.waitForShown();
+        assertEquals(List.of("A.error()"), hotSpots());
+
+        display.setShowOnlyChanged(false);
+        assertEquals(List.of("A.error()", "A.warning()"), hotSpots());
+    }
+
+    private List<String> hotSpots() {
+        return ((HotSpotTableModel) display.getSummaryPanel().hotSpotTable().getModel()).hotSpotsInOrder().stream()
+                .map(HotSpot::element).toList();
     }
 
     public void testRemovingTheComparisonTurnsTheFilterOff() {
@@ -927,35 +952,32 @@ public class ChangedRowsTest extends MetricsDisplayTestCase {
         assertTrue(markdown, markdown.contains("A.error()"));
     }
 
-    // Show in Table from the Summary shows an unchanged hot spot: the filter is turned off
+    // The Summary keeps a class that did not change with its method that did. Show in Table shows the row of the class:
+    // the filter, which hides it there, is turned off
     public void testShowInTableOfAnUnchangedRowTurnsTheFilterOff() {
         final MetricsRun run = cyclomaticRun(23, 12, 4);
+        run.getResults(MetricLevel.CLASS).postValue(WMC, "A", 500.0);
         display.setMetricsResults(specification, run, selectedProfile());
         ResultsUpdates.waitForShown();
         final MetricsRun previous = previousOfCyclomatic();
-        previous.getResults(MetricLevel.METHOD).postValue(CC, "A.error()", 23.0);
-        previous.getResults(MetricLevel.METHOD).postValue(CC, "A.ok()", 3.0);
+        previous.getResults(MetricLevel.CLASS).postValue(WMC, "A", 500.0);
         display.overlayWithDiff(previous);
         ResultsUpdates.waitForShown();
         display.setShowOnlyChanged(true);
-        assertEquals(List.of("A.ok()"), rows());
+        final ResultsTable table = display.getTable(MetricLevel.CLASS);
+        final MetricTableModel classes = (MetricTableModel) table.getModel();
+        assertEquals(List.of(), classes.rowsNow());
+        assertEquals(Set.of("A", "A.error()"), set(hotSpots()));
         final HotSpotTable hotSpots = display.getSummaryPanel().hotSpotTable();
-        int error = -1;
-        for (int row = 0; row < hotSpots.getRowCount(); row++) {
-            if ("A.error()".equals(hotSpots.getValueAt(row, HotSpotTableModel.ELEMENT_COLUMN))) {
-                error = row;
-            }
-        }
-        assertTrue(error >= 0);
-        assertTrue(model().isHiddenByChangedFilter("A.error()"));
-        assertFalse(model().isHiddenByNameFilter("A.error()"));
+        assertEquals("A", hotSpots.getValueAt(0, HotSpotTableModel.ELEMENT_COLUMN));
+        assertTrue(classes.isHiddenByChangedFilter("A"));
+        assertFalse(classes.isHiddenByNameFilter("A"));
 
-        assertTrue(hotSpots.showInTable(error));
+        assertTrue(hotSpots.showInTable(0));
 
         assertFalse(display.isShowOnlyChanged());
-        assertEquals(3, rows().size());
-        final ResultsTable table = display.getTable(MetricLevel.METHOD);
-        assertEquals("A.error()", model().getMeasuredObjectAtRow(table.getSelectedRow()));
+        assertEquals(List.of("A"), classes.rowsNow());
+        assertEquals("A", classes.getMeasuredObjectAtRow(table.getSelectedRow()));
     }
 
     // The menu of a metric column sorts by change only in a comparison

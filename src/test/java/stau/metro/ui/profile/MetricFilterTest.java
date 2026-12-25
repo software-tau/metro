@@ -17,6 +17,14 @@ public class MetricFilterTest extends BasePlatformTestCase {
                 ClassMetrics.COUPLING_BETWEEN_OBJECTS, List.of("acoplamiento"))));
     }
 
+    // The field says that it filters by the help: a word of what a metric is for finds it too
+    public void testFindsAMetricByAnyPartOfItsHelp() {
+        assertTrue(StauLocale.withOverride(Locale.ENGLISH, () -> MetricFilter.accepts(
+                MethodMetrics.EMPTY_CATCHES, List.of("swallows"))));
+        assertTrue(StauLocale.withOverride(StauLocale.SPANISH, () -> MetricFilter.accepts(
+                MethodMetrics.EMPTY_CATCHES, List.of("traga"))));
+    }
+
     public void testSpanishSearchIgnoresAccents() {
         // "Tamaño" is the Spanish name of the SIZE aspect
         assertTrue(StauLocale.withOverride(StauLocale.SPANISH, () -> MetricFilter.accepts(

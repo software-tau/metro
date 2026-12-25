@@ -9,6 +9,7 @@ import stau.metro.baseline.Acceptances;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
 import stau.metro.profile.MetricsProfile;
+import stau.metro.profile.Side;
 import stau.metro.run.MeasuredFiles;
 import stau.metro.run.MetricsResult;
 import stau.metro.run.MetricsRun;
@@ -268,6 +269,14 @@ public final class HotSpotFinder {
     }
 
     private static boolean isWorse(List<Crossing> now, List<Crossing> before) {
-        return worst(now).compareTo(worst(before)) > 0 || now.size() > before.size();
+        return worst(now).compareTo(worst(before)) > 0 || now.size() > before.size()
+                || now.stream().anyMatch(crossing -> before.stream().anyMatch(other -> isFurther(crossing, other)));
+    }
+
+    // The same metric, beyond the same side of its thresholds, with a value that is further from them
+    private static boolean isFurther(Crossing now, Crossing before) {
+        final Side side = now.limit().side();
+        return now.metric().equals(before.metric()) && side == before.limit().side()
+                && side.isCrossedBy(now.value(), before.value());
     }
 }

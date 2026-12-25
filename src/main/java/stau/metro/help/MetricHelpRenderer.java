@@ -210,8 +210,8 @@ public final class MetricHelpRenderer {
     }
 
     /**
-     * Plain text of the help of a metric, used when filtering metrics: its aspect, its summary and how it is counted,
-     * with what the help says of Kotlin, whether or not the Kotlin plugin is enabled.
+     * Plain text of the help of a metric, used when filtering metrics: its aspect and every text that the help has of
+     * it, with what it says of Kotlin, whether or not the Kotlin plugin is enabled.
      */
     public static @NotNull String searchableText(@NotNull Metric metric) {
         final MetricConcept concept = MetricCatalog.getInstance().conceptFor(metric);
@@ -231,6 +231,9 @@ public final class MetricHelpRenderer {
             parts.add(escape(MetricHelpBundle.message("help.label.kotlin-only")));
         }
         parts.add(texts.apply("summary"));
+        parts.add(texts.apply("interpretation"));
+        parts.add(texts.apply("action"));
+        parts.add(texts.apply("purpose"));
         parts.add(texts.apply("description"));
         parts.add(texts.apply("details"));
         if (metric.isRecursive()) {

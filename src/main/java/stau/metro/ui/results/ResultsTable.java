@@ -350,6 +350,16 @@ final class ResultsTable extends NavigatableTable {
     }
 
     @Override
+    protected @Nullable @Nls String whyNotOpened(int viewRow) {
+        if (!(getModel() instanceof MetricTableModel model)) {
+            return null;
+        }
+        final String measured = model.getMeasuredObjectAtRow(viewRow);
+        return measured == null ? null : missingCode(model.level(),
+                Arrays.asList(model.getResults().getMeasuredObjects()).contains(measured));
+    }
+
+    @Override
     public @Nullable String getToolTipText(@NotNull MouseEvent event) {
         final Point point = event.getPoint();
         final List<String> tooltip = tooltipLines(rowAtPoint(point), columnAtPoint(point));
