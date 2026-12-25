@@ -3,6 +3,7 @@ package stau.metro.run;
 import com.intellij.openapi.diagnostic.Logger;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -33,5 +34,14 @@ public final class PluginVersion {
             LOG.warn("Cannot read the plugin version", e);
         }
         return UNKNOWN;
+    }
+
+    /// Whether what a file says of the version that made it is another version than the one that is running, so that
+    /// the same code may have other values in it. `false` when either is unknown.
+    ///
+    /// @param version the version, or `null` for a file from before its version was written in it
+    public static boolean isOther(@Nullable String version) {
+        final String current = get();
+        return !UNKNOWN.equals(current) && !UNKNOWN.equals(version) && !current.equals(version);
     }
 }

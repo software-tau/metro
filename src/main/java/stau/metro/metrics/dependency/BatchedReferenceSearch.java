@@ -1,12 +1,18 @@
 package stau.metro.metrics.dependency;
 
+import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiMethod;
+import com.intellij.psi.PsiNamedElement;
+import com.intellij.psi.PsiPolyVariantReference;
 import com.intellij.psi.PsiReference;
 import com.intellij.psi.PsiReferenceService;
 import com.intellij.psi.ReferenceRange;
+import com.intellij.psi.ResolveResult;
+import com.intellij.psi.search.DelegatingGlobalSearchScope;
 import com.intellij.psi.search.GlobalSearchScope;
 import com.intellij.psi.search.PsiSearchHelper;
 import com.intellij.psi.search.PsiSearchRequest;
@@ -15,15 +21,22 @@ import com.intellij.psi.search.RequestResultProcessor;
 import com.intellij.psi.search.SearchRequestCollector;
 import com.intellij.psi.search.SearchSession;
 import com.intellij.psi.search.SingleTargetRequestResultProcessor;
+import com.intellij.psi.search.UsageSearchContext;
 import com.intellij.psi.search.searches.ReferencesSearch;
+import com.intellij.psi.util.JavaPsiRecordUtil;
+import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.psi.util.PsiUtilCore;
+import com.intellij.util.ExceptionUtil;
 import com.intellij.util.Processor;
 import org.jetbrains.annotations.NotNull;
+import stau.metro.core.LanguageSupport;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /// The `ReferencesSearch` of several methods (the ones that share a name) in one go. Each method gets exactly the
@@ -33,14 +46,25 @@ import java.util.concurrent.ConcurrentHashMap;
 /// searchers (constructors, accessors, Kotlin, annotation attributes, non-physical copies...) pass unchanged, routed to
 /// the consumer of their method. Design: docs/plans/2026-11-23-times-called-una-pasada.md.
 ///
+/// An accessor gets, besides, the references that name its property (`a.x` in Kotlin, for `getX()`), which
+/// `ReferencesSearch` does not give: the names of [AccessorProperties] are searched in the files of the registered
+/// languages other than Java ([LanguageSupport#mayHandle]), also once for all the methods. A compound assignment
+/// (`a.x += 1`) has two references there, one to the getter and one to the setter. The accessor of a record component
+/// has the name of its property, but the reference of Kotlin (`r.c`) denies being to an accessor that the record
+/// writes, so what it resolves to is asked ([#isReferenceTo]).
+///
 /// The consumers are called from several threads at once, so they must be thread-safe.
 final class BatchedReferenceSearch {
 
-    private record Entry(PsiMethod target, GlobalSearchScope scope, Processor<? super PsiReference> consumer) {
+    // `byProperty`: the word is the name of the property of the target, not that of the target
+    private record Entry(PsiMethod target, boolean byProperty, GlobalSearchScope scope,
+                         Processor<? super PsiReference> consumer) {
     }
 
     private record WordKey(String word, short context, boolean caseSensitive) {
     }
+
+    private static final Logger LOG = Logger.getInstance(BatchedReferenceSearch.class);
 
     private BatchedReferenceSearch() {
     }
@@ -58,6 +82,14 @@ final class BatchedReferenceSearch {
         final SearchSession session = new SearchSession(consumers.keySet().toArray(PsiElement.EMPTY_ARRAY));
         final SearchRequestCollector rest = new SearchRequestCollector(session);
         final Map<WordKey, List<Entry>> merged = new LinkedHashMap<>();
+        final PsiSearchHelper helper = PsiSearchHelper.getInstance(first.getProject());
+        final List<LanguageSupport> languages = LanguageSupport.EXTENSION_POINT_NAME.getExtensionList();
+        final GlobalSearchScope otherLanguages = new DelegatingGlobalSearchScope(scope) {
+            @Override
+            public boolean contains(@NotNull VirtualFile file) {
+                return super.contains(file) && languages.stream().anyMatch(language -> language.mayHandle(file));
+            }
+        };
 
         consumers.forEach((target, consumer) -> {
             final SearchRequestCollector top = new SearchRequestCollector(session);
@@ -72,11 +104,19 @@ final class BatchedReferenceSearch {
                 for (PsiSearchRequest request : nested.takeSearchRequests()) {
                     if (request.searchScope instanceof GlobalSearchScope global && request.processor.equals(single)) {
                         merged.computeIfAbsent(new WordKey(request.word, request.searchContext, request.caseSensitive),
-                                k -> new ArrayList<>()).add(new Entry(target, global, queryConsumer));
+                                k -> new ArrayList<>()).add(new Entry(target, false, global, queryConsumer));
                     } else {
                         rest.searchWord(request.word, request.searchScope, request.searchContext, request.caseSensitive,
                                 new RoutingProcessor(request.processor, queryConsumer));
                     }
+                }
+            }
+            final List<String> properties = languages.isEmpty() ? List.of() : AccessorProperties.namesOf(target);
+            if (!properties.isEmpty()
+                    && otherLanguages.intersectWith(helper.getUseScope(target)) instanceof GlobalSearchScope accesses) {
+                for (final String property : properties) {
+                    merged.computeIfAbsent(new WordKey(property, UsageSearchContext.IN_CODE, true),
+                            k -> new ArrayList<>()).add(new Entry(target, true, accesses, consumer));
                 }
             }
         });
@@ -84,14 +124,19 @@ final class BatchedReferenceSearch {
             final GlobalSearchScope union = GlobalSearchScope.union(entries.stream().map(Entry::scope).distinct().toList());
             rest.searchWord(key.word(), union, key.context(), key.caseSensitive(), new MultiTargetProcessor(entries));
         });
-        PsiSearchHelper.getInstance(first.getProject()).processRequests(rest, reference -> true);
+        helper.processRequests(rest, reference -> true);
     }
 
     /// The work of `SingleTargetRequestResultProcessor` for all the targets of a word at once: the references at an
     /// occurrence are taken once and each is tested against every target whose scope has the file.
+    ///
+    /// Resolving a Kotlin name inside an expression of thousands of operands can overflow the stack. The occurrences of
+    /// the word in that top-level declaration are then left out, with a warning, and the others count: a property that
+    /// only shares its name with an accessor must not take the calls of the accessor away.
     private static final class MultiTargetProcessor extends RequestResultProcessor {
         private final List<Entry> entries;
         private final Map<VirtualFile, List<Entry>> liveByFile = new ConcurrentHashMap<>();
+        private final Set<PsiElement> overflowed = ConcurrentHashMap.newKeySet();
 
         MultiTargetProcessor(List<Entry> entries) {
             super(entries.toArray());
@@ -112,6 +157,21 @@ final class BatchedReferenceSearch {
             if (live.isEmpty()) {
                 return true;
             }
+            try {
+                processReferences(element, offsetInElement, live);
+            } catch (RuntimeException | StackOverflowError e) {
+                if (!ExceptionUtil.causedBy(e, StackOverflowError.class)) {
+                    throw e;
+                }
+                if (overflowed.add(topLevelDeclaration(element))) {
+                    LOG.warn("The calls written in a declaration of " + PsiUtilCore.getVirtualFile(element)
+                            + " are not counted: resolving its names overflowed the stack");
+                }
+            }
+            return true;
+        }
+
+        private void processReferences(PsiElement element, int offsetInElement, List<Entry> live) {
             final List<PsiReference> references = PsiReferenceService.getService()
                     .getReferences(element, new PsiReferenceService.Hints(null, offsetInElement));
             for (PsiReference reference : references) {
@@ -119,13 +179,66 @@ final class BatchedReferenceSearch {
                 if (!ReferenceRange.containsOffsetInElement(reference, offsetInElement)) {
                     continue;
                 }
+                // asked only of an element with a reference: the search passes here every element around the word too
+                if (!overflowed.isEmpty() && overflowed.contains(topLevelDeclaration(element))) {
+                    return;
+                }
+                Set<String> resolved = null;
                 for (Entry entry : live) {
-                    if (entry.target().isValid() && reference.isReferenceTo(entry.target())) {
+                    if (!entry.target().isValid()) {
+                        continue;
+                    }
+                    // most of the names that are that of the property are of a property of Kotlin or of a local
+                    // variable: one look at what they resolve to discards them for all the targets
+                    if (entry.byProperty()) {
+                        if (resolved == null) {
+                            resolved = resolvedNames(reference);
+                        }
+                        if (!resolved.contains(entry.target().getName())) {
+                            continue;
+                        }
+                    }
+                    if (isReferenceTo(reference, entry.target())) {
                         entry.consumer().process(reference);
                     }
                 }
             }
-            return true;
+        }
+
+        private static Set<String> resolvedNames(PsiReference reference) {
+            final Set<String> names = new HashSet<>();
+            if (reference instanceof PsiPolyVariantReference access) {
+                for (final ResolveResult result : access.multiResolve(false)) {
+                    if (result.getElement() instanceof PsiNamedElement named) {
+                        names.add(named.getName());
+                    }
+                }
+            } else if (reference.resolve() instanceof PsiNamedElement named) {
+                names.add(named.getName());
+            }
+            return names;
+        }
+
+        // The child of the file that holds the element
+        private static PsiElement topLevelDeclaration(PsiElement element) {
+            return PsiTreeUtil.findFirstParent(element, false,
+                    parent -> parent instanceof PsiFile || parent.getParent() instanceof PsiFile);
+        }
+
+        private static boolean isReferenceTo(PsiReference reference, PsiMethod target) {
+            if (reference.isReferenceTo(target)) {
+                return true;
+            }
+            if (!(reference instanceof PsiPolyVariantReference access)
+                    || JavaPsiRecordUtil.getRecordComponentForAccessor(target) == null) {
+                return false;
+            }
+            for (final ResolveResult result : access.multiResolve(false)) {
+                if (target.equals(result.getElement())) {
+                    return true;
+                }
+            }
+            return false;
         }
     }
 

@@ -31,6 +31,10 @@ public final class Binning {
             return ok + warning + error + none;
         }
 
+        private Bin between(double from, double to) {
+            return new Bin(from, to, ok, warning, error, none);
+        }
+
         public int count(@NotNull Severity zone) {
             return switch (zone) {
                 case OK -> ok;
@@ -109,7 +113,27 @@ public final class Binning {
             final double lower = anchor + (first + i) * width;
             bins.add(bin(clean(lower), clean(lower + width), counts[i]));
         }
-        return new Result(List.copyOf(bins), false, integral);
+        return new Result(min >= 0 ? notBelowZero(bins, width) : List.copyOf(bins), false, integral);
+    }
+
+    // The bars follow the thresholds, so the first one may start below 0 with no value there, as if a count could be
+    // negative. It starts at 0 then, or the second one does, with the values of both, when less than half of it is left
+    private static List<Bin> notBelowZero(List<Bin> bins, double width) {
+        final Bin first = bins.get(0);
+        if (first.lower() >= 0) {
+            return List.copyOf(bins);
+        }
+        final List<Bin> result = new ArrayList<>(bins);
+        if (first.upper() >= width / 2) {
+            result.set(0, first.between(0, first.upper()));
+        } else if (bins.size() == 1) {
+            result.set(0, first.between(0, clean(first.upper() + width)));
+        } else {
+            final Bin second = result.remove(1);
+            result.set(0, new Bin(0, second.upper(), first.ok() + second.ok(), first.warning() + second.warning(),
+                    first.error() + second.error(), first.none() + second.none()));
+        }
+        return List.copyOf(result);
     }
 
     /**

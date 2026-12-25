@@ -4,8 +4,11 @@ import com.intellij.openapi.editor.colors.EditorColors;
 import com.intellij.openapi.editor.colors.EditorColorsManager;
 import com.intellij.openapi.util.Pair;
 import com.intellij.ui.ScrollPaneFactory;
+import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
+import stau.metro.metrics.classes.ClassMetrics;
 import stau.metro.metrics.methods.MethodMetrics;
+import stau.metro.metrics.packages.PackageMetrics;
 import stau.metro.run.MetricsResult;
 import stau.metro.settings.MetricTableSpecification;
 
@@ -50,9 +53,13 @@ public class ResultsFooterTest extends MetricsDisplayTestCase {
     }
 
     private void show(MetricsResult results) {
+        show(results, MetricLevel.METHOD);
+    }
+
+    private void show(MetricsResult results, MetricLevel level) {
         table = newTable();
         footer = footerOf(table);
-        model = new MetricTableModel(results, MetricLevel.METHOD, new MetricTableSpecification(), selectedProfile());
+        model = new MetricTableModel(results, level, new MetricTableSpecification(), selectedProfile());
         table.setModel(model);
     }
 
@@ -164,13 +171,14 @@ public class ResultsFooterTest extends MetricsDisplayTestCase {
             show(loc("A.a()", 3, "A.b()", 5));
             model.setSnapshotResults(loc("A.a()", 1, "A.b()", 2));
             final int c = c();
+            footer.getColumnModel().getColumn(c).setWidth(200);     // room for both values
             assertEquals(Pair.create(8.0, 3.0), footer.getValueAt(0, c));
             assertEquals(Pair.create(4.0, 1.5), footer.getValueAt(1, c));
-            assertEquals("8/3 bold bg=" + modified(), look(footer, 0, c));
-            assertEquals("4.00/1.50 bg=" + modified(), look(footer, 1, c));
-            assertEquals("Changed by +5 (+166.7%), value 8, in the snapshot 3", tooltip(footer, 0, c));
-            assertEquals("Changed by +2.5 (+166.7%), value 4.00, in the snapshot 1.50", tooltip(footer, 1, c));
-            assertEquals("Changed by +5 (+166.7%), value 8, in the snapshot 3",
+            assertEquals("3 → 8 bold bg=" + modified(), look(footer, 0, c));
+            assertEquals("1.50 → 4.00 bold bg=" + modified(), look(footer, 1, c));
+            assertEquals("Changed by +5 (+166.7%): now 8, before 3", tooltip(footer, 0, c));
+            assertEquals("Worse by +2.5 (+166.7%): now 4.00, before 1.50", tooltip(footer, 1, c));
+            assertEquals("Changed by +5 (+166.7%): now 8, before 3",
                     rendered(footer, 0, c).getAccessibleContext().getAccessibleDescription());
         });
     }
@@ -181,11 +189,12 @@ public class ResultsFooterTest extends MetricsDisplayTestCase {
             assertEquals(0, footer.getRowCount());
             model.setSnapshotResults(loc("A.a()", 1, "A.gone()", 2));
             final int c = c();
+            footer.getColumnModel().getColumn(c).setWidth(200);     // room for both values
             assertEquals(2, footer.getRowCount());
             assertEquals(Pair.create(3.0, 3.0), footer.getValueAt(0, c));
             assertEquals("3 bold bg=null", look(footer, 0, c));      // the same total: no colour
             assertNull(tooltip(footer, 0, c));                       // and nothing to tell
-            assertEquals("3.00/1.50 bg=" + modified(), look(footer, 1, c));
+            assertEquals("1.50 → 3.00 bold bg=" + modified(), look(footer, 1, c));
         });
     }
 
@@ -204,6 +213,69 @@ public class ResultsFooterTest extends MetricsDisplayTestCase {
         assertNull(footer.getValueAt(0, nbd));
         assertNull(footer.getValueAt(1, nbd));
         assertEquals("", rendered(footer, 0, nbd).getCharSequence(false).toString());
+    }
+
+    // Its rows count the same code once for each package it is in: blank, beside the total of the metric that is not
+    // recursive, and in a comparison too
+    public void testARecursiveMetricHasNoTotalNorAverage() {
+        final MetricsResult results = new MetricsResult();
+        results.postValue(PackageMetrics.LINES_OF_CODE, "com.acme.app", 60.0);
+        results.postValue(PackageMetrics.LINES_OF_CODE, "com.acme.lib", 40.0);
+        results.postValue(PackageMetrics.LINES_OF_CODE_RECURSIVE, "com.acme", 100.0);
+        results.postValue(PackageMetrics.LINES_OF_CODE_RECURSIVE, "com.acme.app", 60.0);
+        results.postValue(PackageMetrics.LINES_OF_CODE_RECURSIVE, "com.acme.lib", 40.0);
+        final MetricsResult previous = new MetricsResult();
+        previous.postValue(PackageMetrics.LINES_OF_CODE, "com.acme.app", 50.0);
+        previous.postValue(PackageMetrics.LINES_OF_CODE_RECURSIVE, "com.acme", 50.0);
+        previous.postValue(PackageMetrics.LINES_OF_CODE_RECURSIVE, "com.acme.app", 50.0);
+        show(results, MetricLevel.PACKAGE);
+
+        english(() -> {
+            assertEquals(100.0, footer.getValueAt(0, viewColumn("package.loc")));
+            assertEquals(50.0, footer.getValueAt(1, viewColumn("package.loc")));
+            assertNull(footer.getValueAt(0, viewColumn("package-recursive.loc")));
+            assertNull(footer.getValueAt(1, viewColumn("package-recursive.loc")));
+
+            model.setSnapshotResults(previous);
+            assertEquals("50 → 100 bold bg=" + modified(), look(footer, 0, viewColumn("package.loc")));
+            for (int row : new int[]{ResultsFooter.TOTAL_ROW, ResultsFooter.AVERAGE_ROW}) {
+                final int recursive = viewColumn("package-recursive.loc");
+                assertEquals("", rendered(footer, row, recursive).getCharSequence(false).toString());
+                assertNull(tooltip(footer, row, recursive));
+            }
+        });
+    }
+
+    // The average of each class, as class, value, class, value…
+    private static MetricsResult averages(Object... classesAndValues) {
+        final Metric metric = ClassMetrics.AVERAGE_COGNITIVE_COMPLEXITY;
+        final MetricsResult results = new MetricsResult();
+        for (int i = 0; i < classesAndValues.length; i += 2) {
+            results.postValue(metric, (String) classesAndValues[i], (Double) classesAndValues[i + 1]);
+        }
+        return results;
+    }
+
+    private void assertTheAverageDidNotChange(MetricsResult snapshot) {
+        english(() -> {
+            model.setSnapshotResults(snapshot);
+            final int average = viewColumn(ClassMetrics.AVERAGE_COGNITIVE_COMPLEXITY.getId());
+            assertEquals("0.20 bg=null", look(footer, ResultsFooter.AVERAGE_ROW, average));
+            assertNull(tooltip(footer, ResultsFooter.AVERAGE_ROW, average));
+        });
+    }
+
+    // The same values are the same average, whatever the order each side got them in: 0.3 + 0.2 + 0.1 is not
+    // 0.1 + 0.2 + 0.3 in the last bit
+    public void testTheAverageOfTheSameValuesDidNotChange() {
+        show(averages("C", 0.3, "B", 0.2, "A", 0.1), MetricLevel.CLASS);
+        assertTheAverageDidNotChange(averages("A", 0.1, "B", 0.2, "C", 0.3));
+    }
+
+    // Neither did it when a class was renamed, which puts its value at another place among the others
+    public void testTheAverageDidNotChangeWithARenamedClass() {
+        show(averages("A", 0.1, "B", 0.2, "C", 0.3), MetricLevel.CLASS);
+        assertTheAverageDidNotChange(averages("B", 0.2, "C", 0.3, "D", 0.1));
     }
 
     public void testTheFooterSharesTheColumnsOfTheTable() {

@@ -1,9 +1,9 @@
 package stau.metro.cli;
 
 import com.intellij.openapi.util.io.FileUtil;
-import junit.framework.TestCase;
 import stau.metro.baseline.Acceptance;
 import stau.metro.baseline.Acceptances;
+import stau.metro.testutil.PlainTestCase;
 
 import java.io.IOException;
 import java.nio.file.FileSystems;
@@ -13,7 +13,7 @@ import java.nio.file.attribute.PosixFilePermissions;
 import java.util.List;
 
 /// MTR-165: the checks of `--update-baseline` around the file of the acceptances.
-public class BaselineUpdateTest extends TestCase {
+public class BaselineUpdateTest extends PlainTestCase {
 
     // The file is compared as it is written: -0.0 is written as 0, and reads back as 0.0
     public void testTheFileIsComparedAsItIsWritten() {

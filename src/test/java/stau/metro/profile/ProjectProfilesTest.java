@@ -7,6 +7,7 @@ import com.intellij.util.xmlb.XmlSerializer;
 import org.jdom.Element;
 import stau.metro.core.PrebuiltMetricProfile;
 import stau.metro.i18n.StauLocale;
+import stau.metro.settings.SharedFiles;
 import stau.metro.settings.StauMetroConfig;
 import stau.metro.testutil.Profiles;
 
@@ -302,7 +303,8 @@ public class ProjectProfilesTest extends BasePlatformTestCase {
                 change.run();
                 fail("The file was changed");
             } catch (IOException e) {
-                assertTrue(e.getMessage(), e.getMessage().contains(ProjectProfiles.FILE_NAME));
+                assertTrue(e.getMessage(), e.getMessage().contains(
+                        SharedFiles.pathOf(getProject(), ProjectProfiles.FILE_NAME)));
             }
         }
 
@@ -367,6 +369,24 @@ public class ProjectProfilesTest extends BasePlatformTestCase {
         // without the project, the profile chosen when nothing is stored
         assertSame(Profiles.prebuilt(PrebuiltMetricProfile.QUICK_HEALTH_CHECK), repository.getSelectedProfile());
         assertSame(shared, repository.getSelectedProfile(getProject()));
+        assertSame(shared, repository.getSelectedProfile());
+    }
+
+    // A dialog of another project that is cancelled while the one of the selected profile is closed: the settings still
+    // name it
+    public void testRestoringTheSelectionOfAClosedProjectLeavesItToBeFoundAgain() throws IOException {
+        final MetricsProfile shared = projectProfile("project test closed");
+        repository.projectClosed(store);
+        final MetricsProfileRepository.Selection before = repository.currentSelection();
+        assertNull(before.profile());
+
+        repository.setSelectedProfile(Profiles.prebuilt("complexity"));
+        repository.restoreSelection(before);
+
+        assertSame(Profiles.prebuilt(PrebuiltMetricProfile.QUICK_HEALTH_CHECK), repository.getSelectedProfile());
+        assertSame(shared, repository.getSelectedProfile(getProject()));
+        // nothing was chosen: the profile that the project found again stays
+        repository.restoreSelection(before);
         assertSame(shared, repository.getSelectedProfile());
     }
 

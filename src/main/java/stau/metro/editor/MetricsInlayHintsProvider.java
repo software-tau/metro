@@ -6,27 +6,37 @@ import com.intellij.codeInsight.hints.declarative.InlayHintsCollector;
 import com.intellij.codeInsight.hints.declarative.InlayHintsProvider;
 import com.intellij.codeInsight.hints.declarative.InlayTreeSink;
 import com.intellij.codeInsight.hints.declarative.OwnBypassCollector;
+import com.intellij.codeInsight.hints.declarative.PresentationTreeBuilder;
+import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.psi.PsiFile;
 import kotlin.Unit;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import stau.metro.ui.LiteralText;
 
 import java.util.EnumSet;
 import java.util.Set;
 
 /// The metric hints of Java and Kotlin: above each method, class and interface, the values of the metrics that the
-/// options ([HintOption]) switch on, with the threshold of the last used profile that a value goes beyond
-/// ([MetricHints]). Registered once per language, as `stau.metro.java` in `plugin.xml` and as `stau.metro.kotlin` in
-/// the Kotlin descriptor, with the same options; the class itself uses no Kotlin class.
+/// options ([HintOption]) switch on, with the threshold that a value goes beyond, of the profile that the inspection
+/// checks the file with ([MetricHints], [ProfileLimits#ofInspection]). Ctrl+click on a value opens the help of its
+/// metric ([ExplainMetricHandler]). Registered once per language, as `stau.metro.java` in `plugin.xml` and as
+/// `stau.metro.kotlin` in the Kotlin descriptor, with the same options; the class itself uses no Kotlin class.
 public final class MetricsInlayHintsProvider implements InlayHintsProvider {
 
     @Override
     public @Nullable InlayHintsCollector createCollector(@NotNull PsiFile file, @NotNull Editor editor) {
-        return EditorElements.measures(file) ? new Collector() : null;
+        return EditorElements.measures(file) ? new Collector(editor.getDocument()) : null;
     }
 
     private static final class Collector implements OwnBypassCollector {
+
+        private final Document document;
+
+        Collector(Document document) {
+            this.document = document;
+        }
 
         @Override
         public void collectHintsForFile(@NotNull PsiFile file, @NotNull InlayTreeSink sink) {
@@ -37,13 +47,25 @@ public final class MetricsInlayHintsProvider implements InlayHintsProvider {
                     return Unit.INSTANCE;
                 });
             }
-            final ProfileLimits limits = ProfileLimits.of(ProfileLimits.LAST_USED, file.getProject());
+            final ProfileLimits limits = ProfileLimits.ofInspection(file);
             for (final MetricHints.Hint hint : MetricHints.collect(file, enabled, limits)) {
-                sink.addPresentation(new AboveLineIndentedPosition(hint.offset(), 0, 0), null, hint.tooltip(),
-                        HintFormat.Companion.getDefault(), builder -> {
-                            builder.text(hint.text(), null);
+                sink.addPresentation(new AboveLineIndentedPosition(hint.offset(), 0, 0), null,
+                        LiteralText.html(hint.tooltip()), HintFormat.Companion.getDefault(), builder -> {
+                            addValues(builder, hint);
                             return Unit.INSTANCE;
                         });
+            }
+        }
+
+        // Each value by itself, for a click on it to open the help of its metric
+        private void addValues(PresentationTreeBuilder builder, MetricHints.Hint hint) {
+            String separator = null;
+            for (final MetricHints.Value value : hint.values()) {
+                if (separator != null) {
+                    builder.text(separator, null);
+                }
+                builder.text(value.text(), ExplainMetricHandler.actionOf(value.metric(), document, hint.offset()));
+                separator = EditorTexts.separator();
             }
         }
     }

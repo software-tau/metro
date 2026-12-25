@@ -248,8 +248,9 @@ tasks.test {
 
 // ./gradlew runIdeScreenshots takes the screenshots of the user help (tools/screenshots/README.md): a sandbox IDE of its
 // own, with the screenshots plugin next to Stau Metro, opens the sources of Commons Collections 4.5.0 (the benchmark
-// corpus), takes every shot into build/screenshots and closes. -PscreenshotsOnly=a,b takes only some. The screenshots
-// plugin is its own source set and jar: it never goes into the plugin ZIP.
+// corpus), takes every shot into build/screenshots and closes. -PscreenshotsOnly=a,b takes only some, and
+// -PscreenshotsLanguage=es takes them with the plugin in Spanish, into build/screenshots/es. The screenshots plugin is
+// its own source set and jar: it never goes into the plugin ZIP.
 val screenshots: SourceSet = sourceSets.create("screenshots") {
     java.srcDir("tools/screenshots/src/main/java")
     // No resources: the IntelliJ Platform plugin puts the patched plugin.xml of Stau Metro in every processed
@@ -303,9 +304,11 @@ val screenshotsProject = tasks.register<Sync>("screenshotsProject") {
     doLast {
         noConfig.writeText("")
         fun git(daysAgo: Long, vararg arguments: String) {
+            // Without its maintenance, which packs in the background while the next commits are made: one was lost, and
+            // the Summary had no commits to count
             val builder = ProcessBuilder(
                 listOf("git", "-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false",
-                    "-c", "core.autocrlf=false") + arguments
+                    "-c", "core.autocrlf=false", "-c", "maintenance.auto=false", "-c", "gc.auto=0") + arguments
             ).directory(dir).inheritIO()
             val date = "${Instant.now().minus(Duration.ofDays(daysAgo)).epochSecond} +0000"
             builder.environment().putAll(mapOf(
@@ -347,7 +350,14 @@ val screenshotsProject = tasks.register<Sync>("screenshotsProject") {
     }
 }
 val screenshotsOnly = providers.gradleProperty("screenshotsOnly").orElse("")
-val screenshotsOut = layout.buildDirectory.dir("screenshots")
+val screenshotsLanguage = providers.gradleProperty("screenshotsLanguage").orElse("en").map {
+    require(it == "en" || it == "es") { "screenshotsLanguage must be en or es, not $it" }
+    it
+}
+// The published images are those in English
+val screenshotsOut = layout.buildDirectory.dir(screenshotsLanguage.map {
+    if (it == "en") "screenshots" else "screenshots/$it"
+})
 intellijPlatformTesting {
     runIde {
         register("runIdeScreenshots") {
@@ -362,11 +372,13 @@ intellijPlatformTesting {
                 val projectDir = screenshotsProjectDir.map { it.asFile.absolutePath }
                 val outDir = screenshotsOut.map { it.asFile.absolutePath }
                 val only = screenshotsOnly
+                val language = screenshotsLanguage
                 argumentProviders.add(CommandLineArgumentProvider { listOf(projectDir.get()) })
                 jvmArgumentProviders.add(CommandLineArgumentProvider {
                     listOf(
                         "-Dstau.metro.screenshots.out=${outDir.get()}",
                         "-Dstau.metro.screenshots.only=${only.get()}",
+                        "-Dstau.metro.screenshots.language=${language.get()}",
                         // No Trust Project dialog, and an English IDE whatever the system language
                         "-Didea.trust.all.projects=true",
                         "-Duser.language=en",

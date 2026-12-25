@@ -991,6 +991,13 @@ public class MethodMetricValuesTest extends MetricTestCase {
         assertEquals(0.0, values.get("Z.a"));
     }
 
+    public void testADefaultMethodOfASubinterfaceIsAnImplementation() {
+        final Map<String, Double> values = calculate(MethodMetrics.NUM_IMPLEMENTATIONS,
+                "interface I { void a(); }",
+                "interface J extends I { default void a() {} }");
+        assertEquals(1.0, values.get("I.a"));
+    }
+
     public void testOverridesAndImplementationsOnlyCountNamedClassesOfTheScope() {
         myFixture.addClass("class C2 extends P { void a() {} void m() {} }"); // outside the scope
         final List<PsiFile> files = addClasses(

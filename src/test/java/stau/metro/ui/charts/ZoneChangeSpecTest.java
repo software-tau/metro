@@ -48,8 +48,8 @@ public class ZoneChangeSpecTest extends BasePlatformTestCase {
     public void testLegendAndAxisAreTranslated() {
         final Map<String, Object> spec = build(StauLocale.SPANISH);
 
-        assertEquals(List.of("Instantánea", "Ahora"), scale(spec, "alpha").get("labels"));
-        assertEquals(List.of("Dentro", "Aviso", "Error"), scale(spec, "x").get("labels"));
+        assertEquals(List.of("Antes", "Ahora"), scale(spec, "alpha").get("labels"));
+        assertEquals(List.of("Correcto", "Aviso", "Error"), scale(spec, "x").get("labels"));
         assertEquals("Métodos", scale(spec, "y").get("name"));
     }
 

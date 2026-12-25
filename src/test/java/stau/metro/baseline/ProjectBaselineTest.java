@@ -8,6 +8,7 @@ import stau.metro.metrics.methods.MethodMetrics;
 import stau.metro.profile.MetricInstance;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.run.MetricsRun;
+import stau.metro.run.PluginVersion;
 
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -61,10 +62,33 @@ public class ProjectBaselineTest extends BasePlatformTestCase {
         baseline.accept(List.of(new Acceptance(CC, "A.m()", 25, null)));
 
         assertEquals("""
-                        <state formatVersion="1">
+                        <state formatVersion="1" pluginVersion="%s">
                           <accepted element="A.m()" metric="method.cc" value="25" />
-                        </state>""",
+                        </state>""".formatted(PluginVersion.get()),
                 JDOMUtil.write(baseline.getState()));
+    }
+
+    // Accepting one more value leaves the others as another version gave them, so the file keeps saying so; a baseline
+    // of a run brings the version up to date, and tells the views, although it changes no value
+    public void testOnlyABaselineBringsTheVersionOfTheFileUpToDate() throws Exception {
+        baseline.loadState(JDOMUtil.load("""
+                <state formatVersion="1" pluginVersion="0.0.1">
+                  <accepted element="A.bad()" metric="method.cc" value="25" />
+                </state>"""));
+        baseline.accept(List.of(new Acceptance(CC, "B.m()", 30, null)));
+        assertEquals("0.0.1", baseline.getState().getAttributeValue("pluginVersion"));
+        assertTrue(baseline.getAcceptances().isOfOtherVersion());
+        final MetricsRun run = new MetricsRun();
+        run.getResults(CC.getLevel()).postValue(CC, "A.bad()", 25);
+        final List<Acceptance> before = baseline.getAcceptances().all();
+        told.set(0);
+
+        baseline.createFrom(run, new MetricsProfile("p", List.of(new MetricInstance(CC))));
+
+        assertEquals(before, baseline.getAcceptances().all());
+        assertEquals(PluginVersion.get(), baseline.getState().getAttributeValue("pluginVersion"));
+        assertFalse(baseline.getAcceptances().isOfOtherVersion());
+        assertEquals(1, told.get());
     }
 
     // A pull or a checkout changes the file: the platform loads it again, and the views are told
@@ -155,6 +179,30 @@ public class ProjectBaselineTest extends BasePlatformTestCase {
 
         assertEquals(1, accepted);
         assertEquals(List.of(new Acceptance(CC, "A.bad()", 25, null)), baseline.getAcceptances().all());
+        assertEquals(1, told.get());
+    }
+
+    // ONB-08: undoing a baseline gives the file the content it had, in one change, with the entries it could not read
+    public void testUndoingABaselineGivesTheFileItsContentBack() throws Exception {
+        baseline.loadState(JDOMUtil.load("""
+                <state formatVersion="1">
+                  <accepted element="A.bad()" metric="method.cc" value="21" reason="parser" />
+                  <accepted element="A.ok()" metric="method.cc" value="15" />
+                  <accepted element="A.unread()" metric="method.cc" value="many" />
+                </state>"""));
+        final String file = JDOMUtil.write(baseline.getState());
+        final Acceptances before = baseline.getAcceptances();
+        final MetricsRun run = new MetricsRun();
+        run.getResults(CC.getLevel()).postValue(CC, "A.bad()", 25);
+        run.getResults(CC.getLevel()).postValue(CC, "A.ok()", 1);
+        baseline.createFrom(run, new MetricsProfile("p", List.of(new MetricInstance(CC))));
+        assertFalse(file.equals(JDOMUtil.write(baseline.getState())));
+        told.set(0);
+
+        baseline.undo(before, baseline.getAcceptances());
+
+        assertEquals(before, baseline.getAcceptances());
+        assertEquals(file, JDOMUtil.write(baseline.getState()));
         assertEquals(1, told.get());
     }
 

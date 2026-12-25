@@ -103,8 +103,10 @@ a separate count rather than folded into the ratio: global mutable state is a wo
 there are usually few static fields, so a ratio of them would say little. A `static final` field that holds a mutable
 object is not counted (shallow, as above).
 
-Kotlin: the stored `var` properties of an `object` declaration and of a companion object (on the row of that object),
-and the top-level stored `var` properties of a file (on its file class row). A `const val` or a `val` is not mutable.
+Kotlin: the stored `var` properties of an `object` declaration (on its row) and of a companion object (on the row of the
+class that contains it, as the static fields of Java; the companion object of an interface or of an annotation class,
+which have no row, counts its own), and the top-level stored `var` properties of a file (on its file class row). A
+`const val` or a `val` is not mutable.
 
 ## Exception handling
 
@@ -130,10 +132,13 @@ All three judge each `catch` (Java `catch` section, Kotlin `catch` clause) of th
   the parameter of an enclosing `catch`, a local variable initialized with an expression that has such a name, the
   variable of a pattern (of an `instanceof` or a `case` label) whose operand or `switch` selector has it, or in Kotlin
   `it` or the parameter of a `let` or `also` called on it, and that name does not stand only for the message of the
-  exception: the receiver of `getMessage()`,
-  `getLocalizedMessage()` or `toString()` (`message`, `localizedMessage` in Kotlin), an operand of `+` (string
-  concatenation), inside a string template, or inside an argument of a call named `valueOf`, `format` or `formatted`
-  on any receiver, the thrown call itself excepted (`throw Errors.format(e)` passes it).
+  exception: it is in the receiver of `getMessage()`,
+  `getLocalizedMessage()` or `toString()` (`message`, `localizedMessage` in Kotlin; `wrap(e).getMessage()` too), in an
+  operand of `+` (string concatenation), in a string template, or in an argument of a call named `valueOf`, `format` or
+  `formatted`
+  on any receiver, the thrown call itself excepted (`throw Errors.format(e)` passes it, while
+  `String text = String.format("…", e); throw new X(text);` does not), and so is any call of those names whose type is an
+  exception (`throw new X(Errors.format(e))` passes it).
   `throw new X("message", e)`, `throw wrap(e)`, `throw (X) new X("m").initCause(e)`,
   `throw new X(e.getTargetException())`, `throw new X(e.getCause() != null ? e.getCause() : e)`, Kotlin
   `e.cause ?: e`, and `Throwable cause = e.getCause(); throw new X(cause);` pass it; `throw new X(e.getMessage())`,
@@ -144,10 +149,12 @@ All three judge each `catch` (Java `catch` section, Kotlin `catch` clause) of th
   flow. A method call counts as a `new` does: a factory that does not receive the exception cannot chain it either,
   and in Kotlin a constructor call cannot be told from a function call without resolving it. The names are resolved
   in Java (cheap and exact for a local) and read from the tree in Kotlin
-  (`KotlinExpressions.Constants#localDeclarationOf`), which never resolves. In Kotlin, a call of `error(...)` of the
+  (`KotlinExpressions.Constants#localDeclarationOf`), which never resolves; only for a call of those three
+  names is the compiler asked there, for its type. In Kotlin, a call of `error(...)` of the
   standard library in a `catch` block counts too: its parameter is a message, so it cannot chain the cause. The call is
   found by the name `error` in the tree (not a call on a receiver), and only then its callee is resolved to
-  `kotlin.error`; a function of the project named `error` does not count, and `throw error("…")` counts once.
+  `kotlin.error`; a function of the project named `error` does not count, and `throw error(…)` counts once, also when
+  its argument is the caught exception.
 
 Kotlin has the three of them as for Java.
 

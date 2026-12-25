@@ -1,6 +1,5 @@
 package stau.metro.baseline;
 
-import junit.framework.TestCase;
 import stau.metro.core.Metric;
 import stau.metro.metrics.classes.ClassMetrics;
 import stau.metro.metrics.methods.MethodMetrics;
@@ -9,7 +8,10 @@ import stau.metro.profile.MetricsProfile;
 import stau.metro.profile.Side;
 import stau.metro.profile.ThresholdLevel;
 import stau.metro.run.MetricsRun;
+import stau.metro.run.PluginVersion;
 import stau.metro.run.RowKeys;
+import stau.metro.testutil.Languages;
+import stau.metro.testutil.PlainTestCase;
 import stau.metro.thresholds.Limit;
 import stau.metro.thresholds.Source;
 
@@ -17,7 +19,7 @@ import java.util.List;
 
 /// The rule of an acceptance: matched by metric and key of the row, covering a value up to the accepted one in the
 /// direction of the threshold, and a baseline taken from a run.
-public class AcceptancesTest extends TestCase {
+public class AcceptancesTest extends PlainTestCase {
 
     // Catalog thresholds (above): v(G) warning 10 / error 20; NBD warning 3 / error 5; LOC has none
     private static final Metric CC = MethodMetrics.CYCLOMATIC_COMPLEXITY;
@@ -121,11 +123,107 @@ public class AcceptancesTest extends TestCase {
         final Acceptances.Baseline baseline = before.withBaselineOf(run, profile);
 
         assertEquals(3, baseline.accepted());
+        assertEquals("A.error() and A.warning(), new, and A.reasoned(), at another value", 3, baseline.changed());
+        assertEquals("A.reasoned()", 1, baseline.worsened());
+        assertEquals("A.fixed()", 1, baseline.removed());
         assertEquals(List.of(
                 new Acceptance(CC, "A.error()", 25, null),
                 new Acceptance(CC, "A.reasoned()", 40, "parser"),
                 new Acceptance(CC, "A.warning()", 12, null),
                 new Acceptance(CC, "Other.m()", 50, "elsewhere")), baseline.acceptances().all());
+    }
+
+    // What a value was accepted at, and what it is now: only a worse one is a hot spot that a baseline hides
+    public void testABaselineCountsWhatGotWorse() {
+        final MetricsRun run = new MetricsRun();
+        run.getResults(CC.getLevel()).postValue(CC, "A.better()", 21);
+        run.getResults(CC.getLevel()).postValue(CC, "A.same()", 25);
+        run.getResults(CC.getLevel()).postValue(CC, "A.worse()", 31);
+        final MetricsProfile profile = new MetricsProfile("p", List.of(new MetricInstance(CC)));
+        final Acceptances before = accepted(new Acceptance(CC, "A.better()", 25, null),
+                new Acceptance(CC, "A.same()", 25, null), new Acceptance(CC, "A.worse()", 25, null));
+
+        final Acceptances.Baseline baseline = before.withBaselineOf(run, profile);
+
+        assertEquals(new Acceptances.Baseline(accepted(new Acceptance(CC, "A.better()", 21, null),
+                new Acceptance(CC, "A.same()", 25, null), new Acceptance(CC, "A.worse()", 31, null)), 3, 2, 1, 0),
+                baseline);
+        assertEquals("and again, nothing is new", new Acceptances.Baseline(baseline.acceptances(), 3, 0, 0, 0),
+                baseline.acceptances().withBaselineOf(run, profile));
+    }
+
+    public void testUndoingAChange() {
+        final Acceptance replaced = new Acceptance(CC, "A.replaced()", 21, "parser");
+        final Acceptance removed = new Acceptance(CC, "A.removed()", 15, null);
+        final Acceptance other = new Acceptance(CC, "Other.m()", 50, null);
+        final Acceptance added = new Acceptance(CC, "A.added()", 12, null);
+        final Acceptance replacing = new Acceptance(CC, "A.replaced()", 25, "parser");
+        final Acceptances before = accepted(replaced, removed, other);
+        final Acceptances after = accepted(replacing, added, other);
+
+        assertEquals(before, after.undoing(before, after));
+        assertSame(Acceptances.NONE, after.undoing(Acceptances.NONE, after));
+
+        // changed again since: the reason of one, another one accepted and one removed
+        final Acceptance reasoned = new Acceptance(CC, "A.added()", 12, "why");
+        final Acceptance since = new Acceptance(CC, "B.m()", 30, null);
+        assertEquals(accepted(replaced, removed, reasoned, since),
+                accepted(replacing, reasoned, since).undoing(before, after));
+        // accepted again since the change removed it
+        final Acceptance again = new Acceptance(CC, "A.removed()", 18, null);
+        assertEquals(accepted(replaced, again, other), after.with(List.of(again)).undoing(before, after));
+    }
+
+    // Another version of the plugin may give other values to the same code. The version is that of the last baseline,
+    // whose acceptances are all brought up to date by it; accepting one value leaves the others as they were
+    public void testTheVersionIsTheOneOfTheLastBaseline() {
+        final MetricsRun run = new MetricsRun();
+        run.getResults(CC.getLevel()).postValue(CC, "A.m()", 25);
+        final MetricsProfile profile = new MetricsProfile("p", List.of(new MetricInstance(CC)));
+        final Acceptance same = new Acceptance(CC, "A.m()", 25, null);
+        final Acceptance other = new Acceptance(CC, "B.m()", 30, null);
+        final String current = PluginVersion.get();
+
+        assertFalse(Acceptances.NONE.isOfOtherVersion());
+        assertEquals("the first one accepted", current,
+                Acceptances.NONE.with(List.of(same)).getPluginVersion());
+        assertFalse(accepted(same).isOfOtherVersion());
+        for (String version : new String[]{"0.0.1", null}) {
+            final Acceptances old = Acceptances.of(List.of(same), version);
+            assertTrue(old.isOfOtherVersion());
+            assertEquals(version, old.with(List.of(other)).getPluginVersion());
+            assertEquals(version, old.with(List.of(other)).without(List.of(same.key())).getPluginVersion());
+            assertNull("none is of no version", old.without(List.of(same.key())).getPluginVersion());
+
+            final Acceptances.Baseline baseline = old.withBaselineOf(run, profile);
+            assertEquals("no value changed", 0, baseline.changed());
+            assertEquals(current, baseline.acceptances().getPluginVersion());
+            assertFalse("the version is a change to save", old.equals(baseline.acceptances()));
+
+            assertEquals(old, baseline.acceptances().undoing(old, baseline.acceptances()));
+            assertEquals("a value accepted since stays, and the version is again the one of the others",
+                    Acceptances.of(List.of(same, other), version),
+                    baseline.acceptances().with(List.of(other)).undoing(old, baseline.acceptances()));
+        }
+        Languages.english(() -> {
+            assertEquals("Stau Metro 0.0.1", Acceptances.of(List.of(same), "0.0.1").versionText());
+            assertEquals("an earlier version of Stau Metro", Acceptances.of(List.of(same), null).versionText());
+        });
+    }
+
+    // A run read from a file has the values of the version that measured it, and one where nothing is accepted says
+    // nothing of the acceptances that stay
+    public void testTheVersionOfABaselineIsTheOneOfItsRun() {
+        final MetricsRun run = new MetricsRun();
+        run.setPluginVersion("0.0.2");
+        run.getResults(CC.getLevel()).postValue(CC, "A.m()", 25);
+        final MetricsRun healthy = new MetricsRun();
+        healthy.getResults(CC.getLevel()).postValue(CC, "A.m()", 1);
+        final MetricsProfile profile = new MetricsProfile("p", List.of(new MetricInstance(CC)));
+        final Acceptances old = Acceptances.of(List.of(new Acceptance(CC, "B.m()", 30, null)), "0.0.1");
+
+        assertEquals("0.0.2", old.withBaselineOf(run, profile).acceptances().getPluginVersion());
+        assertEquals(old, old.withBaselineOf(healthy, profile).acceptances());
     }
 
     public void testABaselineOfAHealthyRunIsEmpty() {

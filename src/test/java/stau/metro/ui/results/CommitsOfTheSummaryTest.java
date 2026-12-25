@@ -11,6 +11,8 @@ import stau.metro.settings.MetricDisplaySpecification;
 import stau.metro.settings.StauMetroConfig;
 import stau.metro.testutil.FakeCommitCountProvider;
 
+import javax.swing.RowSorter;
+import javax.swing.SortOrder;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -33,6 +35,7 @@ public class CommitsOfTheSummaryTest extends MetricsDisplayTestCase {
         savedMonths = StauMetroConfig.getInstance().getCommitMonths();
         StauMetroConfig.getInstance().setCountCommits(true);
         StauMetroConfig.getInstance().setCommitMonths(StauMetroConfig.DEFAULT_COMMIT_MONTHS);
+        StauMetroConfig.getInstance().setSummarySort("");
     }
 
     @Override
@@ -40,6 +43,7 @@ public class CommitsOfTheSummaryTest extends MetricsDisplayTestCase {
         try {
             StauMetroConfig.getInstance().setCountCommits(savedCount);
             StauMetroConfig.getInstance().setCommitMonths(savedMonths);
+            StauMetroConfig.getInstance().setSummarySort("");
         } finally {
             super.tearDown();
         }
@@ -90,7 +94,7 @@ public class CommitsOfTheSummaryTest extends MetricsDisplayTestCase {
             final MetricsDisplay display = display(twoFiles());
             ResultsUpdates.waitForShown();
 
-            assertEquals(List.of("", "Element", "Category", "Excess", "Commits", "Priority", "Beyond thresholds",
+            assertEquals(List.of("", "Element", "Category", "Excess", "Commits", "Priority", "Metrics",
                     "Explanation"), columns(display).stream().map(name -> "Severity".equals(name) ? "" : name).toList());
             // the order does not change: the largest excess first
             assertEquals("Rare.m()", value(display, 0, HotSpotTableModel.ELEMENT_COLUMN));
@@ -103,6 +107,67 @@ public class CommitsOfTheSummaryTest extends MetricsDisplayTestCase {
             assertEquals("Often.m()", value(display, 0, HotSpotTableModel.ELEMENT_COLUMN));
         });
         assertEquals(List.of(LocalDate.now().minusMonths(12)), provider.asked);
+    }
+
+    // SUM-06: who works by Priority had to sort again after each calculation
+    public void testTheNextResultsStartWithTheSortChosenLast() {
+        new FakeCommitCountProvider(Map.of("Often.java", 12, "Rare.java", 2)).install(getTestRootDisposable());
+        final MetricsDisplay first = display(twoFiles());
+        ResultsUpdates.waitForShown();
+        table(first).getRowSorter().toggleSortOrder(HotSpotTableModel.PRIORITY_COLUMN);
+        assertEquals("priority:desc", StauMetroConfig.getInstance().getSummarySort());
+
+        // the commits are counted after the hot spots are shown, and the sort waits for them
+        final MetricsDisplay next = display(twoFiles());
+        assertEquals("priority:desc", StauMetroConfig.getInstance().getSummarySort());
+        ResultsUpdates.waitForShown();
+        assertEquals("Often.m()", value(next, 0, HotSpotTableModel.ELEMENT_COLUMN));
+        assertEquals(List.of(new RowSorter.SortKey(HotSpotTableModel.PRIORITY_COLUMN, SortOrder.DESCENDING)),
+                table(next).getRowSorter().getSortKeys());
+
+        // the first results stay as they were when others are sorted
+        table(next).getRowSorter().toggleSortOrder(HotSpotTableModel.PRIORITY_COLUMN);
+        assertEquals("Rare.m()", value(next, 0, HotSpotTableModel.ELEMENT_COLUMN));
+        assertEquals("Often.m()", value(first, 0, HotSpotTableModel.ELEMENT_COLUMN));
+
+        // the third click forgets it
+        table(next).getRowSorter().toggleSortOrder(HotSpotTableModel.PRIORITY_COLUMN);
+        assertEquals("", StauMetroConfig.getInstance().getSummarySort());
+    }
+
+    public void testASavedSortByPriorityGivesTheInitialOrderWithoutCommits() {
+        FakeCommitCountProvider.installNone(getTestRootDisposable());
+        StauMetroConfig.getInstance().setSummarySort("priority:desc");
+        final MetricsDisplay display = display(twoFiles());
+        ResultsUpdates.waitForShown();
+
+        assertEquals("Rare.m()", value(display, 0, HotSpotTableModel.ELEMENT_COLUMN));
+        assertEquals(List.of(), table(display).getRowSorter().getSortKeys());
+        assertEquals("priority:desc", StauMetroConfig.getInstance().getSummarySort());
+    }
+
+    // The keys after Priority only break its ties: they do not sort the rows on their own
+    public void testASavedSortByPriorityAndThenByElementAppliesOnlyWithTheCommits() {
+        final FakeCommitCountProvider provider = new FakeCommitCountProvider(Map.of("Often.java", 4, "Rare.java", 1))
+                .install(getTestRootDisposable());
+        provider.available = false;
+        StauMetroConfig.getInstance().setSummarySort("priority:desc,element:asc");
+        final MetricsDisplay without = display(twoFiles());
+        ResultsUpdates.waitForShown();
+
+        assertEquals("Rare.m()", value(without, 0, HotSpotTableModel.ELEMENT_COLUMN));
+        assertEquals(List.of(), table(without).getRowSorter().getSortKeys());
+
+        // both have a priority of 2, and the second key decides
+        provider.available = true;
+        final MetricsDisplay with = display(twoFiles());
+        ResultsUpdates.waitForShown();
+
+        assertEquals(List.of(new RowSorter.SortKey(HotSpotTableModel.PRIORITY_COLUMN, SortOrder.DESCENDING),
+                        new RowSorter.SortKey(HotSpotTableModel.ELEMENT_COLUMN, SortOrder.ASCENDING)),
+                table(with).getRowSorter().getSortKeys());
+        assertEquals("Often.m()", value(with, 0, HotSpotTableModel.ELEMENT_COLUMN));
+        assertEquals("priority:desc,element:asc", StauMetroConfig.getInstance().getSummarySort());
     }
 
     public void testWithoutAProviderTheSummaryIsAsItWas() {

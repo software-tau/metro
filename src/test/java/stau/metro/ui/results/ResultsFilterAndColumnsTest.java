@@ -14,8 +14,10 @@ import stau.metro.metrics.methods.MethodMetrics;
 import stau.metro.profile.MetricInstance;
 import stau.metro.run.MetricsResult;
 import stau.metro.run.MetricsRun;
+import stau.metro.scope.ChangedFilesScope;
 import stau.metro.settings.MetricDisplaySpecification;
 import stau.metro.settings.MetricTableSpecification;
+import stau.metro.settings.StauMetroConfig;
 
 import javax.swing.*;
 import javax.swing.table.TableColumn;
@@ -460,7 +462,7 @@ public class ResultsFilterAndColumnsTest extends MetricsDisplayTestCase {
         assertEquals(2, display.getTable(MetricLevel.CLASS).getModel().getRowCount());
         final SearchTextField field = display.getFilterField(MetricLevel.CLASS);
         assertEquals("", field.getText());
-        assertSame(field.getParent(), display.tabOf(MetricLevel.CLASS));
+        assertTrue(SwingUtilities.isDescendingFrom(field, display.tabOf(MetricLevel.CLASS)));
     }
 
     public void testTheFieldAsksForANameInTheLanguageOfThePlugin() {
@@ -759,5 +761,145 @@ public class ResultsFilterAndColumnsTest extends MetricsDisplayTestCase {
 
         view.getMetricsDisplay().getTabbedPane().setSelectedComponent(view.getMetricsDisplay().tabOf(MetricLevel.METHOD));
         assertTrue(updated(columns).getPresentation().isEnabled());
+    }
+
+    // RES-06: what the filters hide is said, with a link that shows it
+
+    private HiddenRowsNotice notice() {
+        return display.getHiddenRowsNotice(MetricLevel.METHOD);
+    }
+
+    private String emptyText() {
+        return display.getTable(MetricLevel.METHOD).getEmptyText().getText();
+    }
+
+    private List<String> footerNames() {
+        final ResultsFooter footer = display.getFooter(MetricLevel.METHOD);
+        final int column = footer.convertColumnIndexToView(model().getElementColumn());
+        return List.of((String) footer.getValueAt(0, column), (String) footer.getValueAt(1, column));
+    }
+
+    public void testTheTabSaysHowManyRowsTheNameFilterHides() {
+        english(() -> {
+            show(methods());
+            assertFalse(notice().getComponent().isVisible());
+            assertEquals(List.of("Total", "Average"), footerNames());
+
+            type("parse");
+            assertTrue(notice().getComponent().isVisible());
+            assertEquals("Rows: 2 of 3", notice().getCount().getText());
+            assertEquals("Hidden rows: 1. Filters: name 'parse'.; Total and Average cover all the rows, also the hidden "
+                    + "ones.", notice().getCount().getAccessibleContext().getAccessibleDescription());
+            assertEquals(List.of("Total of all rows", "Average of all rows"), footerNames());
+            final ResultsFooter footer = display.getFooter(MetricLevel.METHOD);
+            final int name = footer.convertColumnIndexToView(model().getElementColumn());
+            footer.getColumnModel().getColumn(name).setWidth(60);
+            assertEquals("Average of all rows", tooltip(footer, ResultsFooter.AVERAGE_ROW, name));
+            footer.getColumnModel().getColumn(name).setWidth(400);
+            assertNull(tooltip(footer, ResultsFooter.AVERAGE_ROW, name));
+
+            type("zzz");
+            assertEquals("Rows: 0 of 3", notice().getCount().getText());
+            assertEquals("No row has a name that matches 'zzz'", emptyText());
+
+            notice().getLink().doClick();
+            assertEquals("", display.getFilterField(MetricLevel.METHOD).getText());
+            assertEquals(3, rows().size());
+            assertFalse(notice().getComponent().isVisible());
+            assertEquals("Nothing to show", emptyText());
+            assertEquals(List.of("Total", "Average"), footerNames());
+        });
+        spanish(() -> {
+            show(methods());
+            type("parse");
+            assertEquals("Filas: 2 de 3", notice().getCount().getText());
+            assertEquals("Mostrar todas las filas", notice().getLink().getText());
+            assertEquals(List.of("Total de todas las filas", "Media de todas las filas"), footerNames());
+        });
+    }
+
+    // The threshold filter is remembered by the settings: the link turns it off there too, as its button does
+    public void testTheTabSaysHowManyRowsTheThresholdsHide() {
+        final boolean remembered = StauMetroConfig.getInstance().isShowOnlyWarnings();
+        try {
+            StauMetroConfig.getInstance().setShowOnlyWarnings(true);
+            english(() -> {
+                display.setShowOnlyWarnings(true);
+                final MetricsRun run = methods();
+                run.getResults(MetricLevel.METHOD).postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "C.bad()", 25.0);
+                show(run);
+                assertEquals(List.of("C.bad()"), rows());
+                assertEquals("Rows: 1 of 4", notice().getCount().getText());
+                assertTrue(notice().getCount().getAccessibleContext().getAccessibleDescription()
+                        .startsWith("Hidden rows: 3. Filters: Show Only Rows Beyond a Threshold."));
+
+                type("render");
+                assertEquals("No row passes the filters: Show Only Rows Beyond a Threshold · name 'render'",
+                        emptyText());
+
+                display.updateMetricsResults(methods());   // now without a value beyond a threshold
+                ResultsUpdates.waitForShown();
+                assertEquals("No row is beyond a threshold", emptyText());
+                assertEquals("Rows: 0 of 3", notice().getCount().getText());
+
+                notice().getLink().doClick();
+                ResultsUpdates.waitForShown();
+                assertEquals(3, rows().size());
+                assertFalse(display.isShowOnlyWarnings());
+                assertFalse(StauMetroConfig.getInstance().isShowOnlyWarnings());
+                assertFalse(notice().getComponent().isVisible());
+            });
+        } finally {
+            StauMetroConfig.getInstance().setShowOnlyWarnings(remembered);
+        }
+    }
+
+    public void testTheTabSaysHowManyRowsDidNotChange() {
+        english(() -> {
+            show(methods());
+            display.overlayWithDiff(methods());
+            ResultsUpdates.waitForShown();
+            display.setShowOnlyChanged(true);
+
+            assertEquals("No row changed in this comparison", emptyText());
+            assertEquals("Rows: 0 of 3", notice().getCount().getText());
+            notice().getLink().doClick();
+            assertFalse(display.isShowOnlyChanged());
+            assertEquals(3, rows().size());
+        });
+    }
+
+    // Its rows are worked out off the EDT, and the count follows them when they come
+    public void testTheCountOfALargeTableFollowsItsRows() {
+        english(() -> {
+            show(largeMethodRun());
+            type("Parser");
+            ResultsUpdates.waitForShown();
+
+            assertEquals(1250, rows().size());
+            assertEquals("Rows: 1,250 of 2,500", notice().getCount().getText());
+            notice().getLink().doClick();
+            ResultsUpdates.waitForShown();
+            assertFalse(notice().getComponent().isVisible());
+        });
+    }
+
+    // Of a package that a comparison does not compare, one that only the snapshot has is no row that a filter hides
+    public void testTheRowsThatAreNotComparedAreNotHiddenByAFilter() {
+        final MetricsRun run = new MetricsRun();
+        run.getResults(MetricLevel.PACKAGE).postValue(
+                stau.metro.metrics.packages.PackageMetrics.LINES_OF_CODE, "p", 3.0);
+        run.setScope(new ChangedFilesScope(getProject(), "main", null));
+        final MetricsRun snapshot = new MetricsRun();
+        for (final String name : List.of("p", "q")) {
+            snapshot.getResults(MetricLevel.PACKAGE).postValue(
+                    stau.metro.metrics.packages.PackageMetrics.LINES_OF_CODE, name, 3.0);
+        }
+        show(run);
+        display.overlayWithDiff(snapshot);
+        ResultsUpdates.waitForShown();
+
+        assertEquals(1, display.getTable(MetricLevel.PACKAGE).getRowCount());
+        assertFalse(display.getHiddenRowsNotice(MetricLevel.PACKAGE).getComponent().isVisible());
     }
 }

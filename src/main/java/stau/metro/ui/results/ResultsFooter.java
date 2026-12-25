@@ -7,6 +7,7 @@ import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.i18n.MetroBundle;
+import stau.metro.ui.LiteralText;
 
 import javax.accessibility.AccessibleContext;
 import javax.swing.*;
@@ -120,6 +121,8 @@ final class ResultsFooter extends JBTable {
         if (pane.isVisible() != shown) {
             resizeAndRepaint();
             pane.setVisible(shown);
+        } else if (shown) {
+            repaint();   // the names of the rows say whether a filter hides rows that they count
         }
     }
 
@@ -133,12 +136,12 @@ final class ResultsFooter extends JBTable {
     public @Nullable String getToolTipText(@NotNull MouseEvent event) {
         final Point point = event.getPoint();
         final String tooltip = cellTooltip(rowAtPoint(point), columnAtPoint(point));
-        return tooltip != null ? tooltip : super.getToolTipText(event);
+        return tooltip != null ? LiteralText.html(tooltip) : super.getToolTipText(event);
     }
 
     /**
-     * @return the state of the cell in a comparison, as in the table; null for the element column and for a cell
-     * without a change
+     * @return in plain text, the state of the cell in a comparison, as in the table; null for the element column and
+     * for a cell without a change
      */
     @Nullable @Nls String cellTooltip(int row, int column) {
         if (row < 0 || column < 0 || !(table.getModel() instanceof MetricTableModel model)) {
@@ -148,8 +151,8 @@ final class ResultsFooter extends JBTable {
         if (model.isElementColumn(modelColumn)) {
             return null;
         }
-        return MetricCellRenderer.diffText(model.getMetricForColumn(modelColumn).getMetric(), getValueAt(row, column),
-                row == AVERAGE_ROW);
+        return MetricCellRenderer.diffText(model.getMetricForColumn(modelColumn), getValueAt(row, column),
+                row == TOTAL_ROW, row == AVERAGE_ROW);
     }
 
     // There is no header to announce it
@@ -200,6 +203,11 @@ final class ResultsFooter extends JBTable {
         @Override
         public @Nullable Object getValueAt(int row, int column) {
             final MetricTableModel model = model();
+            if (model != null && model.isElementColumn(column)
+                    && model.getElementRowCount() < model.getUnfilteredRowCount()) {
+                // The rows in sight do not add up to them
+                return MetroBundle.message(row == TOTAL_ROW ? "ui.table.row-total.all" : "ui.table.row-mean.all");
+            }
             return model == null ? null : model.getSummaryValueAt(column, row == TOTAL_ROW);
         }
 

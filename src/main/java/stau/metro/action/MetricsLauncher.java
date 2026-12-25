@@ -4,9 +4,11 @@ import com.intellij.analysis.AnalysisScope;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.MessageType;
 import com.intellij.openapi.wm.ToolWindowManager;
+import com.intellij.util.ui.UIUtil;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import stau.metro.baseline.ProjectBaseline;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.profile.MetricsProfileRepository;
@@ -34,6 +36,8 @@ final class MetricsLauncher {
             @Override
             public void onFinish() {
                 run.setOrigin(profile, scope);
+                // a run of part of the project does not know that an element shares its name with one out of it
+                run.alignKeys(null, ProjectBaseline.acceptancesOf(project));
                 // getScope(): for a scope of changed files, the one with the files listed for this run
                 final String noResults = NoResults.reason(run, profile, getScope());
                 if (noResults != null) {
@@ -42,7 +46,7 @@ final class MetricsLauncher {
                 }
                 RunHistory.getInstance(project).saveInBackground(run);
                 if (onlyWarnings && !run.hasWarnings(profile)) {
-                    tell(project, MetroBundle.message("ui.run.nothing-exceeds"));
+                    tell(project, nothingBeyondAThreshold());
                 } else {
                     new MetricsView(project).show(run, profile, scope, onlyWarnings);
                 }
@@ -56,6 +60,12 @@ final class MetricsLauncher {
     /// was deleted.
     static @Nullable MetricsProfile currentVersionOf(@NotNull MetricsProfile profile) {
         return MetricsProfileRepository.getInstance().currentVersionOf(profile);
+    }
+
+    // What hides the values is a box of the dialog, named as the dialog shows it
+    static @NotNull @Nls String nothingBeyondAThreshold() {
+        return MetroBundle.message("ui.run.nothing-exceeds",
+                UIUtil.removeMnemonic(MetroBundle.message("ui.scope.only-exceeding")));
     }
 
     static void tell(@NotNull Project project, @Nls String message) {

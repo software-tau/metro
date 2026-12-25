@@ -54,7 +54,8 @@ class ResponseForClassCalculator implements ClassMeasure {
         }
 
         /// An explicit constructor is the method called; a class with no constructor at all is called through itself (its
-        /// implicit constructor; a call that matches none of several constructors counts nothing), unless the expression has a class body or names an interface.
+        /// implicit constructor; a call that matches none of several constructors counts nothing), also when the
+        /// expression has a class body, unless it names an interface.
         @Override
         public void visitNewExpression(@NotNull PsiNewExpression expression) {
             super.visitNewExpression(expression);

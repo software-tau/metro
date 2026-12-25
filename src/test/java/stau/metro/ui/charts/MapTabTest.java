@@ -116,8 +116,8 @@ public class MapTabTest extends BasePlatformTestCase {
         tab.counted(Map.of("p.A.m()", new CodeSpan("p", "/src/p/A.java", 30, 90, 4)));
         assertTrue(tab.isCounted());
         assertEquals(List.of("Methods: 1 · lines: 4", "Without code, not in the map: 1",
-                        "The size of a rectangle is its lines of code. Double-click a package or file to zoom into it, and an element to select it in the results table.",
-                        "Keyboard: arrows move, Enter opens the code of an element or zooms into a package or file, Shift+Enter selects the element in the results table, Esc goes up one level."),
+                        "Size: lines of code. Double-click a package or file to zoom in, or an element to select it in the results table.",
+                        "Keys: arrows move · Enter opens the code or zooms in · Shift+Enter selects in the table · Esc goes up."),
                 english(tab::summary));
         assertEquals(1, find(tab.build(parent), TreemapPanel.class).size());
     }

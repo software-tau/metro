@@ -12,11 +12,16 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.ui.EmptyTexts;
+import stau.metro.ui.HeaderAlignment;
+import stau.metro.ui.LiteralText;
+import stau.metro.ui.results.LeftEllipsis;
 
 import javax.swing.*;
 import javax.swing.table.AbstractTableModel;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.TableColumnModel;
+import java.awt.Component;
+import java.awt.Insets;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.event.KeyEvent;
@@ -32,6 +37,7 @@ import java.util.function.Predicate;
 public final class RankingTable extends JBTable {
 
     private static final int BALLOON_FADEOUT_MS = 3000;
+    private static final int HEADER_MARGIN = 8;
 
     private final List<RankingRow> rows;
     private final Predicate<String> navigator;
@@ -45,12 +51,16 @@ public final class RankingTable extends JBTable {
         final double scale = rows.stream().mapToDouble(row -> Math.abs(row.bar())).max().orElse(0);
         final TableColumnModel columns = getColumnModel();
         columns.getColumn(0).setPreferredWidth(JBUI.scale(320));
+        columns.getColumn(0).setCellRenderer(new NameCellRenderer());
         columns.getColumn(1).setPreferredWidth(JBUI.scale(160));
         columns.getColumn(1).setCellRenderer(new BarCellRenderer(scale));
         final DefaultTableCellRenderer numbers = new DefaultTableCellRenderer();
         numbers.setHorizontalAlignment(SwingConstants.RIGHT);
+        HeaderAlignment.install(this, column -> column >= 2);
         for (int column = 2; column < columns.getColumnCount(); column++) {
             columns.getColumn(column).setCellRenderer(numbers);
+            columns.getColumn(column).setPreferredWidth(Math.max(columns.getColumn(column).getPreferredWidth(),
+                    headerWidth(column)));
         }
         setShowGrid(false);
         setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
@@ -70,6 +80,13 @@ public final class RankingTable extends JBTable {
         for (int keyCode : new int[]{KeyEvent.VK_ENTER, KeyEvent.VK_F4}) {
             registerKeyboardAction(event -> openSelectedRow(), KeyStroke.getKeyStroke(keyCode, 0), WHEN_FOCUSED);
         }
+    }
+
+    // The width that shows the header of a column whole
+    private int headerWidth(int column) {
+        return getTableHeader().getDefaultRenderer()
+                .getTableCellRendererComponent(this, getColumnName(column), false, false, -1, column)
+                .getPreferredSize().width + JBUI.scale(HEADER_MARGIN);
     }
 
     private void openSelectedRow() {
@@ -107,7 +124,25 @@ public final class RankingTable extends JBTable {
                 .show(where, Balloon.Position.above);
     }
 
-    // The colour of the bar says the zone of the element; the tooltip says it in words
+    // A long name is cut at the start, where the names are alike, as in the results tables; the whole one is in the
+    // tooltip and in the accessible name
+    private static final class NameCellRenderer extends DefaultTableCellRenderer {
+
+        @Override
+        public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
+                                                       boolean hasFocus, int row, int column) {
+            super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
+            final String name = String.valueOf(value);
+            final Insets insets = getInsets();
+            final int width = table.getColumnModel().getColumn(column).getWidth()
+                    - table.getColumnModel().getColumnMargin() - insets.left - insets.right;
+            setText(LeftEllipsis.fit(name, width, getFontMetrics(getFont())::stringWidth));
+            getAccessibleContext().setAccessibleName(name);
+            return this;
+        }
+    }
+
+    // The whole name of the element. The colour of the bar says its zone; the tooltip says it in words
     @Override
     public String getToolTipText(@NotNull MouseEvent event) {
         final int row = rowAtPoint(event.getPoint());
@@ -116,11 +151,15 @@ public final class RankingTable extends JBTable {
     }
 
     @Nullable String toolTipAt(int viewRow, int viewColumn) {
-        if (convertColumnIndexToModel(viewColumn) != 1) {
-            return null;
-        }
-        final String zone = ChartTexts.zone(rows.get(convertRowIndexToModel(viewRow)).zone());
-        return zone.isEmpty() ? null : zone;
+        final RankingRow row = rows.get(convertRowIndexToModel(viewRow));
+        return switch (convertColumnIndexToModel(viewColumn)) {
+            case 0 -> LiteralText.html(row.display());
+            case 1 -> {
+                final String zone = ChartTexts.zone(row.zone());
+                yield zone.isEmpty() ? null : zone;
+            }
+            default -> null;
+        };
     }
 
     /**

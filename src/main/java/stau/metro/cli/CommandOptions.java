@@ -1,5 +1,6 @@
 package stau.metro.cli;
 
+import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -23,6 +24,8 @@ import java.util.regex.Pattern;
 ///                         not committed, are measured, within the scope; `null` to measure the whole scope
 /// @param outputs          the files to write, in the order given
 /// @param baseline         the snapshot to compare with, or `null`
+/// @param baselineOption   the name `baseline` was given with, `--compare-with` or `--baseline`, for the messages that
+///                         name the option; `null` without a `baseline`
 /// @param failOnWarnings   whether values beyond a warning threshold fail too
 /// @param failOnIncomplete whether a run where a metric failed or is partial fails, with [ExitCode#INCOMPLETE]
 /// @param updateBaseline   whether the values of the run beyond a threshold are accepted in
@@ -41,9 +44,9 @@ import java.util.regex.Pattern;
 /// @param help             whether the usage was asked for; the other values are then the defaults
 public record CommandOptions(@NotNull String project, @NotNull String profile, @NotNull Scope scope,
                              @Nullable String changedSince, @NotNull List<Output> outputs, @Nullable String baseline,
-                             boolean failOnWarnings, boolean failOnIncomplete, boolean updateBaseline,
-                             boolean pruneBaseline, int timeoutMinutes, @Nullable String linkBase,
-                             boolean linkBaseGiven, boolean help) {
+                             @Nullable String baselineOption, boolean failOnWarnings, boolean failOnIncomplete,
+                             boolean updateBaseline, boolean pruneBaseline, int timeoutMinutes,
+                             @Nullable String linkBase, boolean linkBaseGiven, boolean help) {
 
     /// The id of the command, as registered in `plugin.xml` and given to the IDE launcher.
     public static final @NonNls String COMMAND = "stau-metro";
@@ -52,6 +55,8 @@ public record CommandOptions(@NotNull String project, @NotNull String profile, @
     /// The time limit without `--timeout`: room for the import of a large build on a slow agent, short of the limits of
     /// the CI services, so that a stuck start still ends with a message.
     public static final int DEFAULT_TIMEOUT_MINUTES = 30;
+    /// The option of the snapshot to compare with.
+    static final @NonNls String COMPARE_WITH = "--compare-with";
 
     @NonNls
     private static final String PROFILE = "--profile";
@@ -63,6 +68,7 @@ public record CommandOptions(@NotNull String project, @NotNull String profile, @
     private static final String OUTPUT = "--output";
     @NonNls
     private static final String FORMAT = "--format";
+    // The earlier name of --compare-with, which does the same
     @NonNls
     private static final String BASELINE = "--baseline";
     @NonNls
@@ -79,6 +85,9 @@ public record CommandOptions(@NotNull String project, @NotNull String profile, @
     private static final String LINK_BASE = "--link-base";
     @NonNls
     private static final String NO_LINKS = "none";
+    // The options that take a value
+    private static final List<String> VALUE_OPTIONS = List.of(PROFILE, SCOPE, CHANGED_SINCE, OUTPUT, FORMAT,
+            COMPARE_WITH, BASELINE, TIMEOUT, LINK_BASE);
     // A web address with a host, in visible ASCII, with no query and no fragment: the path of a file goes after it
     private static final Pattern WEB_ADDRESS = Pattern.compile(
             "https?://[\\x21-\\x7E&&[^/?#]]+(?:/[\\x21-\\x7E&&[^?#]]*)?", Pattern.CASE_INSENSITIVE);
@@ -136,26 +145,39 @@ public record CommandOptions(@NotNull String project, @NotNull String profile, @
     /// asks for the usage, and nothing else is checked. Without `--link-base`, the base of the links of the Markdown
     /// summary is what `GITHUB_SERVER_URL`, `GITHUB_REPOSITORY` and `GITHUB_SHA` make, when all three are set.
     ///
+    /// `--update-baseline` takes no file: it writes the baseline of the project. A value given to it, after `=` or as
+    /// the argument that follows it when the project directory is another one, gets an error of its own, which says
+    /// what the option writes and which option takes a snapshot ([#fileGivenToUpdateBaseline]). When the other
+    /// argument may be the rest of the value of an option, written without quotes, the error is that of two project
+    /// directories, which names both, unless the argument after `--update-baseline` is named as a snapshot or an XML
+    /// file ([#isSnapshotOrXmlName]).
+    ///
+    /// `--compare-with` and `--baseline`, its earlier name, are one option: given both, it is repeated. The messages
+    /// that name it use the name it was given with.
+    ///
     /// @param environment the value of an environment variable, or `null`; the process gives `System::getenv`, and
     ///                    tests give their own, so that the result does not depend on the job they run in
     ///
     /// @throws UsageException if an option is unknown, lacks its value or is repeated, a value is not valid, the format
     ///                        of an output cannot be told, there is no project directory or more than one,
-    ///                        `--link-base` is not `none` or a web address, `--update-baseline` comes with
-    ///                        `--baseline` or `--changed-since`, or `--prune-baseline` comes without
+    ///                        `--link-base` is not `none` or a web address, `--update-baseline` comes with a value,
+    ///                        with `--compare-with` or with `--changed-since`, or `--prune-baseline` comes without
     ///                        `--update-baseline` or with a scope other than the project
     public static @NotNull CommandOptions parse(@NotNull List<String> args,
                                                 @NotNull UnaryOperator<String> environment) {
         if (args.contains("-h") || args.contains("--help")) {
-            return new CommandOptions("", DEFAULT_PROFILE, Scope.PROJECT, null, List.of(), null, false, false,
-                    false, false, DEFAULT_TIMEOUT_MINUTES, null, false, true);
+            return new CommandOptions("", DEFAULT_PROFILE, Scope.PROJECT, null, List.of(), null, null, false,
+                    false, false, false, DEFAULT_TIMEOUT_MINUTES, null, false, true);
         }
         String project = null;
+        // Where the project directory is among the arguments
+        int projectIndex = -1;
         String profile = null;
         String scope = null;
         String changedSince = null;
         String format = null;
         String baseline = null;
+        String baselineOption = null;
         String timeout = null;
         String linkBase = null;
         boolean failOnWarnings = false;
@@ -167,9 +189,13 @@ public record CommandOptions(@NotNull String project, @NotNull String profile, @
             final String arg = args.get(i);
             if (!arg.startsWith("-")) {
                 if (project != null) {
-                    throw new UsageException(MetroBundle.message("cli.error.extra-argument", arg));
+                    final String file = fileOfUpdateBaseline(args, projectIndex, i);
+                    throw new UsageException(file == null
+                            ? MetroBundle.message("cli.error.extra-argument", project, arg)
+                            : fileGivenToUpdateBaseline(file, compareOption(args)));
                 }
                 project = arg;
+                projectIndex = i;
                 continue;
             }
             final int equals = arg.indexOf('=');
@@ -177,7 +203,10 @@ public record CommandOptions(@NotNull String project, @NotNull String profile, @
             if (name.equals(FAIL_ON_WARNINGS) || name.equals(FAIL_ON_INCOMPLETE) || name.equals(UPDATE_BASELINE)
                     || name.equals(PRUNE_BASELINE)) {
                 if (equals >= 0) {
-                    throw new UsageException(MetroBundle.message("cli.error.no-value-taken", name));
+                    final String value = arg.substring(equals + 1);
+                    throw new UsageException(name.equals(UPDATE_BASELINE) && !value.isBlank()
+                            ? fileGivenToUpdateBaseline(value, compareOption(args))
+                            : MetroBundle.message("cli.error.no-value-taken", name));
                 }
                 switch (name) {
                     case FAIL_ON_WARNINGS -> failOnWarnings = true;
@@ -187,8 +216,7 @@ public record CommandOptions(@NotNull String project, @NotNull String profile, @
                 }
                 continue;
             }
-            if (!List.of(PROFILE, SCOPE, CHANGED_SINCE, OUTPUT, FORMAT, BASELINE, TIMEOUT,
-                    LINK_BASE).contains(name)) {
+            if (!VALUE_OPTIONS.contains(name)) {
                 throw new UsageException(MetroBundle.message("cli.error.unknown-option", name));
             }
             final String value;
@@ -208,7 +236,14 @@ public record CommandOptions(@NotNull String project, @NotNull String profile, @
                 case CHANGED_SINCE -> changedSince = once(name, changedSince, value);
                 case OUTPUT -> outputFiles.add(value);
                 case FORMAT -> format = once(name, format, value);
-                case BASELINE -> baseline = once(name, baseline, value);
+                case COMPARE_WITH, BASELINE -> {
+                    if (baselineOption != null && !baselineOption.equals(name)) {
+                        throw new UsageException(MetroBundle.message("cli.error.repeated-option.earlier-name",
+                                COMPARE_WITH, BASELINE));
+                    }
+                    baseline = once(name, baseline, value);
+                    baselineOption = name;
+                }
                 case TIMEOUT -> timeout = once(name, timeout, value);
                 case LINK_BASE -> linkBase = once(name, linkBase, value);
                 default -> throw new IllegalStateException(name);
@@ -222,7 +257,7 @@ public record CommandOptions(@NotNull String project, @NotNull String profile, @
         // of packages, modules and the project that cover only those files, which a baseline would accept as theirs
         if (updateBaseline && baseline != null) {
             throw new UsageException(MetroBundle.message("cli.error.update-baseline.with-baseline", UPDATE_BASELINE,
-                    BASELINE));
+                    baselineOption));
         }
         if (updateBaseline && changedSince != null) {
             throw new UsageException(MetroBundle.message("cli.error.update-baseline.with-changed-since",
@@ -240,9 +275,56 @@ public record CommandOptions(@NotNull String project, @NotNull String profile, @
                     SCOPE + ' ' + parsedScope.argument()));
         }
         return new CommandOptions(project, profile == null ? DEFAULT_PROFILE : profile, parsedScope, changedSince,
-                outputs(outputFiles, format), baseline, failOnWarnings, failOnIncomplete, updateBaseline, pruneBaseline,
-                timeout == null ? DEFAULT_TIMEOUT_MINUTES : minutes(timeout),
+                outputs(outputFiles, format), baseline, baselineOption, failOnWarnings, failOnIncomplete,
+                updateBaseline, pruneBaseline, timeout == null ? DEFAULT_TIMEOUT_MINUTES : minutes(timeout),
                 linkBase == null ? linkBaseOf(environment) : linkBase(linkBase), linkBase != null, false);
+    }
+
+    // Of two arguments that are not options, the one that was meant as the file of --update-baseline, or null: the
+    // second one when it comes right after the option, or the first one when it does and the second one follows it,
+    // as in "--update-baseline baseline.xml ." (after another option, the second one is rather a value with a space).
+    // When the first one comes right after the value of an option, as in "--profile CI gate --update-baseline .", it
+    // may be the rest of a value written without quotes, and the second one the project directory: the second one is
+    // then the file only if it is named as a snapshot or an XML file
+    private static @Nullable String fileOfUpdateBaseline(@NotNull List<String> args, int first, int second) {
+        if (args.get(second - 1).equals(UPDATE_BASELINE)) {
+            final String file = args.get(second);
+            return !followsAValue(args, first) || isSnapshotOrXmlName(file) ? file : null;
+        }
+        return second == first + 1 && first > 0 && args.get(first - 1).equals(UPDATE_BASELINE) ? args.get(first)
+                : null;
+    }
+
+    // Whether the argument comes right after the value of an option, given as the next argument or after "="
+    private static boolean followsAValue(@NotNull List<String> args, int index) {
+        if (index >= 2 && VALUE_OPTIONS.contains(args.get(index - 2))) {
+            return true;
+        }
+        final String previous = index >= 1 ? args.get(index - 1) : "";
+        final int equals = previous.indexOf('=');
+        return equals >= 0 && VALUE_OPTIONS.contains(previous.substring(0, equals));
+    }
+
+    /// Whether the name is that of a file that `--update-baseline` may be thought to take, and not that of a project
+    /// directory: a snapshot (`.met`) or an XML file, as the baseline of the project is.
+    static boolean isSnapshotOrXmlName(@NotNull String name) {
+        final OutputFormat format = OutputFormat.forFileName(name);
+        return format == OutputFormat.SNAPSHOT || format == OutputFormat.XML;
+    }
+
+    /// What the command says of a file given to `--update-baseline`, which takes none: what the option writes, and
+    /// which option takes a snapshot.
+    ///
+    /// @param compareOption the option that takes a snapshot, by the name the command line gives it
+    static @NotNull @Nls String fileGivenToUpdateBaseline(@NotNull String file, @NotNull String compareOption) {
+        return MetroBundle.message("cli.error.update-baseline.with-value", UPDATE_BASELINE, file, compareOption);
+    }
+
+    // --compare-with, or --baseline if that is the name among the arguments. No value of an option is that name, as a
+    // value never starts with "--" unless it goes after "="
+    private static @NotNull String compareOption(@NotNull List<String> args) {
+        return args.stream().anyMatch(arg -> arg.equals(BASELINE) || arg.startsWith(BASELINE + '='))
+                ? BASELINE : COMPARE_WITH;
     }
 
     // What --link-base says: none, or a web address, without its final slashes

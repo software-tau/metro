@@ -7,7 +7,8 @@ import java.util.List;
 
 /// The options of the metric hints, each an `<option>` of the providers in the plugin descriptors with the same id and
 /// default, switched on and off in Settings | Editor | Inlay Hints. Each metric option adds its metrics to the hint of
-/// the elements that have a value for them, in the order of the constants; [#ONLY_BEYOND_THRESHOLDS] is a filter.
+/// the elements that have a value for them, in the order of the constants; the last two are filters, and
+/// [#ONLY_BEYOND_THRESHOLDS], the stricter one, rules when both are on.
 enum HintOption {
 
     CYCLOMATIC_COMPLEXITY("method.cc", true, List.of("method.cc")),
@@ -16,6 +17,9 @@ enum HintOption {
     METHOD_SOURCE_LINES("method.ncloc", false, List.of("method.ncloc")),
     WEIGHTED_METHOD_COMPLEXITY("class.wmc", true, List.of("class.wmc")),
     CLASS_SOURCE_LINES("class.ncloc", false, List.of("class.ncloc", "interface.ncloc")),
+    /// Shows no hint for an element, such as a getter, while every value of it is far from its thresholds
+    /// ([ProfileLimits#isFar]); otherwise the hint has all its values.
+    SKIP_FAR_FROM_THRESHOLDS("skip-far-from-thresholds", true, List.of()),
     /// Shows a hint only for an element with a value beyond a threshold, and in it only the values beyond one.
     ONLY_BEYOND_THRESHOLDS("only-beyond-thresholds", false, List.of());
 

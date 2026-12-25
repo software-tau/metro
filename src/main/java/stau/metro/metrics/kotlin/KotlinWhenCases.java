@@ -182,7 +182,8 @@ final class KotlinWhenCases {
         return element instanceof KtUserType user ? user : null;
     }
 
-    private static @Nullable String qualifiedName(PsiElement target) {
+    /// The qualified name of a class of Kotlin or of Java; `null` for a local class and for anything else.
+    static @Nullable String qualifiedName(@Nullable PsiElement target) {
         if (target instanceof KtClassOrObject aClass) {
             final FqName name = aClass.getFqName();
             return name == null ? null : name.asString();

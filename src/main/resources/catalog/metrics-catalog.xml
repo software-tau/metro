@@ -1,24 +1,30 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
   Metrics catalog: one <concept> per metric concept (the variants of one metric at several levels).
-  Texts live in messages/MetricHelpBundle*.properties under concept.<id>.{summary,description,purpose,interpretation}.
+  Texts live in messages/MetricHelpBundle*.properties under concept.<id>.{summary,description} and, when the concept
+  has them, concept.<id>.{details,kotlin,interpretation,action,purpose}.
   Thresholds: warn and/or error (either level may be missing); ratios as fractions (0.2 = 20 %).
+  Optional attributes of a concept:
+    language="kotlin": only Kotlin code has a value; the help says so in its header.
+    notes="kotlin-init kotlin-file-class": the shared notes its help shows (help.kotlin.init, help.kotlin.file-class),
+      separated by spaces.
+    page="metricas/<dir>/<slug>": its page at https://metrics.stau.me/, linked from the references of the help.
 -->
 <catalog>
   <!-- SIZE -->
-  <concept id="average-operation-size" aspect="SIZE" direction="HIGHER_IS_WORSE">
+  <concept id="average-operation-size" aspect="SIZE" direction="HIGHER_IS_WORSE" page="metricas/size/average-operation-size" notes="kotlin-init">
     <metric id="class.osavg"/>
   </concept>
-  <concept id="class-size-attributes" aspect="SIZE" direction="NEUTRAL">
+  <concept id="class-size-attributes" aspect="SIZE" direction="NEUTRAL" page="metricas/size/class-size-attributes">
     <metric id="class.csa"/>
   </concept>
-  <concept id="class-size-operations" aspect="SIZE" direction="NEUTRAL">
+  <concept id="class-size-operations" aspect="SIZE" direction="NEUTRAL" page="metricas/size/class-size-operations" notes="kotlin-file-class">
     <metric id="class.cso"/>
   </concept>
-  <concept id="class-size-operations-attributes" aspect="SIZE" direction="NEUTRAL">
+  <concept id="class-size-operations-attributes" aspect="SIZE" direction="NEUTRAL" page="metricas/size/class-size-operations-attributes">
     <metric id="class.csoa"/>
   </concept>
-  <concept id="extension-functions" aspect="SIZE" direction="NEUTRAL">
+  <concept id="extension-functions" aspect="SIZE" direction="NEUTRAL" language="kotlin">
     <metric id="package.extension-functions"/>
     <metric id="module.extension-functions"/>
   </concept>
@@ -26,26 +32,26 @@
     <metric id="class.extensions-received"/>
     <metric id="interface.extensions-received"/>
   </concept>
-  <concept id="function-lambdas" aspect="SIZE" direction="NEUTRAL">
+  <concept id="function-lambdas" aspect="SIZE" direction="NEUTRAL" language="kotlin" notes="kotlin-init">
     <metric id="method.lambdas"/>
   </concept>
-  <concept id="interface-size-attributes" aspect="SIZE" direction="NEUTRAL">
+  <concept id="interface-size-attributes" aspect="SIZE" direction="NEUTRAL" page="metricas/size/interface-size-attributes">
     <metric id="interface.isa"/>
   </concept>
-  <concept id="interface-size-operations" aspect="SIZE" direction="HIGHER_IS_WORSE">
+  <concept id="interface-size-operations" aspect="SIZE" direction="HIGHER_IS_WORSE" page="metricas/size/interface-size-operations">
     <metric id="interface.iso"/>
     <ref title="Wikipedia — Interface segregation principle" url="https://en.wikipedia.org/wiki/Interface_segregation_principle"/>
   </concept>
-  <concept id="interface-size-operations-attributes" aspect="SIZE" direction="NEUTRAL">
+  <concept id="interface-size-operations-attributes" aspect="SIZE" direction="NEUTRAL" page="metricas/size/interface-size-operations-attributes">
     <metric id="interface.isoa"/>
   </concept>
-  <concept id="lines-of-code" aspect="SIZE" direction="HIGHER_IS_WORSE">
+  <concept id="lines-of-code" aspect="SIZE" direction="HIGHER_IS_WORSE" page="metricas/size/lines-of-code" notes="kotlin-init kotlin-file-class">
     <metric id="method.loc"/>
     <metric id="class.loc"/>
     <metric id="interface.loc"/>
     <ref title="Wikipedia — Source lines of code" url="https://en.wikipedia.org/wiki/Source_lines_of_code"/>
   </concept>
-  <concept id="lines-of-code-aggregate" aspect="SIZE" direction="NEUTRAL">
+  <concept id="lines-of-code-aggregate" aspect="SIZE" direction="NEUTRAL" page="metricas/size/lines-of-code-aggregate">
     <metric id="package.loc"/>
     <metric id="package-recursive.loc"/>
     <metric id="module.loc"/>
@@ -68,7 +74,7 @@
     <metric id="project.kotlin-lines"/>
     <ref title="Wikipedia — Source lines of code" url="https://en.wikipedia.org/wiki/Source_lines_of_code"/>
   </concept>
-  <concept id="lines-of-product-code" aspect="SIZE" direction="NEUTRAL">
+  <concept id="lines-of-product-code" aspect="SIZE" direction="NEUTRAL" page="metricas/size/lines-of-product-code">
     <metric id="package.loc-product"/>
     <metric id="package-recursive.loc-product"/>
     <metric id="module.loc-product"/>
@@ -80,56 +86,56 @@
     <metric id="project.xml-lines"/>
     <ref title="Wikipedia — Source lines of code" url="https://en.wikipedia.org/wiki/Source_lines_of_code"/>
   </concept>
-  <concept id="maximum-operation-size" aspect="SIZE" direction="HIGHER_IS_WORSE">
+  <concept id="maximum-operation-size" aspect="SIZE" direction="HIGHER_IS_WORSE" page="metricas/size/maximum-operation-size" notes="kotlin-init">
     <metric id="class.osmax"/>
   </concept>
-  <concept id="num-abstract-classes" aspect="SIZE" direction="NEUTRAL">
+  <concept id="num-abstract-classes" aspect="SIZE" direction="NEUTRAL" page="metricas/size/num-abstract-classes">
     <metric id="package.abstract-classes"/>
     <metric id="package-recursive.abstract-classes"/>
     <metric id="module.abstract-classes"/>
     <metric id="project.abstract-classes"/>
   </concept>
-  <concept id="num-annotation-classes" aspect="SIZE" direction="NEUTRAL">
+  <concept id="num-annotation-classes" aspect="SIZE" direction="NEUTRAL" page="metricas/size/num-annotation-classes">
     <metric id="package.annotation-interfaces"/>
     <metric id="package-recursive.annotation-interfaces"/>
     <metric id="module.annotation-interfaces"/>
     <metric id="project.annotation-interfaces"/>
   </concept>
-  <concept id="num-anonymous-classes" aspect="SIZE" direction="NEUTRAL">
+  <concept id="num-anonymous-classes" aspect="SIZE" direction="NEUTRAL" page="metricas/size/num-anonymous-classes">
     <metric id="package.anonymous-classes"/>
   </concept>
-  <concept id="num-classes" aspect="SIZE" direction="NEUTRAL">
+  <concept id="num-classes" aspect="SIZE" direction="NEUTRAL" page="metricas/size/num-classes">
     <metric id="package.classes"/>
     <metric id="package-recursive.classes"/>
     <metric id="module.classes"/>
     <metric id="project.classes"/>
   </concept>
-  <concept id="num-commands" aspect="SIZE" direction="NEUTRAL">
+  <concept id="num-commands" aspect="SIZE" direction="NEUTRAL" page="metricas/size/num-commands">
     <metric id="class.commands"/>
     <metric id="interface.commands"/>
   </concept>
-  <concept id="num-concrete-classes" aspect="SIZE" direction="NEUTRAL">
+  <concept id="num-concrete-classes" aspect="SIZE" direction="NEUTRAL" page="metricas/size/num-concrete-classes">
     <metric id="package.concrete-classes"/>
     <metric id="package-recursive.concrete-classes"/>
     <metric id="module.concrete-classes"/>
     <metric id="project.concrete-classes"/>
   </concept>
-  <concept id="num-constructors" aspect="SIZE" direction="NEUTRAL">
+  <concept id="num-constructors" aspect="SIZE" direction="NEUTRAL" page="metricas/size/num-constructors">
     <metric id="class.constructors"/>
   </concept>
-  <concept id="num-enum-classes" aspect="SIZE" direction="NEUTRAL">
+  <concept id="num-enum-classes" aspect="SIZE" direction="NEUTRAL" page="metricas/size/num-enum-classes">
     <metric id="package.enum-classes"/>
     <metric id="package-recursive.enum-classes"/>
     <metric id="module.enum-classes"/>
     <metric id="project.enum-classes"/>
   </concept>
-  <concept id="num-executable-statements" aspect="SIZE" direction="HIGHER_IS_WORSE">
+  <concept id="num-executable-statements" aspect="SIZE" direction="HIGHER_IS_WORSE" page="metricas/size/num-executable-statements">
     <metric id="method.executable-statements"/>
   </concept>
-  <concept id="num-expressions" aspect="SIZE" direction="NEUTRAL">
+  <concept id="num-expressions" aspect="SIZE" direction="NEUTRAL" page="metricas/size/num-expressions">
     <metric id="method.expressions"/>
   </concept>
-  <concept id="num-files" aspect="SIZE" direction="NEUTRAL">
+  <concept id="num-files" aspect="SIZE" direction="NEUTRAL" page="metricas/size/num-files">
     <metric id="module.files"/>
     <metric id="project.files"/>
     <metric id="filetype.files"/>
@@ -138,10 +144,10 @@
     <metric id="module.html-files"/>
     <metric id="project.html-files"/>
   </concept>
-  <concept id="num-inner-classes" aspect="SIZE" direction="NEUTRAL">
+  <concept id="num-inner-classes" aspect="SIZE" direction="NEUTRAL" page="metricas/size/num-inner-classes">
     <metric id="class.inner-classes"/>
   </concept>
-  <concept id="num-interfaces" aspect="SIZE" direction="NEUTRAL">
+  <concept id="num-interfaces" aspect="SIZE" direction="NEUTRAL" page="metricas/size/num-interfaces">
     <metric id="package.interfaces"/>
     <metric id="package-recursive.interfaces"/>
     <metric id="module.interfaces"/>
@@ -155,48 +161,48 @@
     <metric id="module.kotlin-files"/>
     <metric id="project.kotlin-files"/>
   </concept>
-  <concept id="num-lambdas" aspect="SIZE" direction="NEUTRAL">
+  <concept id="num-lambdas" aspect="SIZE" direction="NEUTRAL" page="metricas/size/num-lambdas">
     <metric id="package.lambdas"/>
   </concept>
-  <concept id="num-methods" aspect="SIZE" direction="NEUTRAL">
+  <concept id="num-methods" aspect="SIZE" direction="NEUTRAL" page="metricas/size/num-methods" notes="kotlin-init">
     <metric id="package.methods"/>
     <metric id="package-recursive.methods"/>
     <metric id="module.methods"/>
     <metric id="project.methods"/>
   </concept>
-  <concept id="num-modules" aspect="SIZE" direction="NEUTRAL">
+  <concept id="num-modules" aspect="SIZE" direction="NEUTRAL" page="metricas/size/num-modules">
     <metric id="project.modules"/>
   </concept>
-  <concept id="num-packages" aspect="SIZE" direction="NEUTRAL">
+  <concept id="num-packages" aspect="SIZE" direction="NEUTRAL" page="metricas/size/num-packages">
     <metric id="project.packages"/>
   </concept>
-  <concept id="num-product-classes" aspect="SIZE" direction="NEUTRAL">
+  <concept id="num-product-classes" aspect="SIZE" direction="NEUTRAL" page="metricas/size/num-product-classes">
     <metric id="package.product-classes"/>
     <metric id="package-recursive.product-classes"/>
     <metric id="module.product-classes"/>
     <metric id="project.product-classes"/>
   </concept>
-  <concept id="num-queries" aspect="SIZE" direction="NEUTRAL">
+  <concept id="num-queries" aspect="SIZE" direction="NEUTRAL" page="metricas/size/num-queries">
     <metric id="class.queries"/>
     <metric id="interface.queries"/>
   </concept>
-  <concept id="num-statements" aspect="SIZE" direction="HIGHER_IS_WORSE">
+  <concept id="num-statements" aspect="SIZE" direction="HIGHER_IS_WORSE" page="metricas/size/num-statements">
     <metric id="method.statements"/>
     <metric id="class.statements"/>
   </concept>
-  <concept id="num-top-level-classes" aspect="SIZE" direction="NEUTRAL">
+  <concept id="num-top-level-classes" aspect="SIZE" direction="NEUTRAL" page="metricas/size/num-top-level-classes">
     <metric id="package.top-level-classes"/>
     <metric id="package-recursive.top-level-classes"/>
     <metric id="module.top-level-classes"/>
     <metric id="project.top-level-classes"/>
   </concept>
-  <concept id="num-top-level-interfaces" aspect="SIZE" direction="NEUTRAL">
+  <concept id="num-top-level-interfaces" aspect="SIZE" direction="NEUTRAL" page="metricas/size/num-top-level-interfaces">
     <metric id="package.top-level-interfaces"/>
     <metric id="package-recursive.top-level-interfaces"/>
     <metric id="module.top-level-interfaces"/>
     <metric id="project.top-level-interfaces"/>
   </concept>
-  <concept id="num-type-parameters" aspect="SIZE" direction="NEUTRAL">
+  <concept id="num-type-parameters" aspect="SIZE" direction="NEUTRAL" page="metricas/size/num-type-parameters">
     <metric id="method.type-parameters"/>
     <metric id="class.type-parameters"/>
     <metric id="interface.type-parameters"/>
@@ -205,17 +211,17 @@
     <metric id="module.xml-files"/>
     <metric id="project.xml-files"/>
   </concept>
-  <concept id="relative-lines-of-code" aspect="SIZE" direction="NEUTRAL">
+  <concept id="relative-lines-of-code" aspect="SIZE" direction="NEUTRAL" page="metricas/size/relative-lines-of-code">
     <metric id="method.rloc"/>
     <ref title="Wikipedia — Source lines of code" url="https://en.wikipedia.org/wiki/Source_lines_of_code"/>
   </concept>
-  <concept id="source-lines-of-code" aspect="SIZE" direction="HIGHER_IS_WORSE" essential="true">
+  <concept id="source-lines-of-code" aspect="SIZE" direction="HIGHER_IS_WORSE" essential="true" page="metricas/size/source-lines-of-code" notes="kotlin-init kotlin-file-class">
     <metric id="method.ncloc" warn="30" error="100"/>
     <metric id="class.ncloc"/>
     <metric id="interface.ncloc"/>
     <ref title="Wikipedia — Source lines of code" url="https://en.wikipedia.org/wiki/Source_lines_of_code"/>
   </concept>
-  <concept id="source-lines-of-code-aggregate" aspect="SIZE" direction="NEUTRAL">
+  <concept id="source-lines-of-code-aggregate" aspect="SIZE" direction="NEUTRAL" page="metricas/size/source-lines-of-code-aggregate">
     <metric id="package.ncloc"/>
     <metric id="package-recursive.ncloc"/>
     <metric id="module.ncloc"/>
@@ -223,14 +229,14 @@
     <metric id="filetype.ncloc"/>
     <ref title="Wikipedia — Source lines of code" url="https://en.wikipedia.org/wiki/Source_lines_of_code"/>
   </concept>
-  <concept id="source-lines-of-code-product" aspect="SIZE" direction="NEUTRAL">
+  <concept id="source-lines-of-code-product" aspect="SIZE" direction="NEUTRAL" page="metricas/size/source-lines-of-code-product">
     <metric id="package.ncloc-product"/>
     <metric id="package-recursive.ncloc-product"/>
     <metric id="module.ncloc-product"/>
     <metric id="project.ncloc-product"/>
     <ref title="Wikipedia — Source lines of code" url="https://en.wikipedia.org/wiki/Source_lines_of_code"/>
   </concept>
-  <concept id="suspend-functions" aspect="SIZE" direction="NEUTRAL">
+  <concept id="suspend-functions" aspect="SIZE" direction="NEUTRAL" language="kotlin" notes="kotlin-init kotlin-file-class">
     <metric id="class.suspend-functions"/>
     <metric id="interface.suspend-functions"/>
     <metric id="package.suspend-functions"/>
@@ -239,7 +245,7 @@
   </concept>
 
   <!-- COMPLEXITY -->
-  <concept id="async-without-await" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+  <concept id="async-without-await" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE" language="kotlin" notes="kotlin-init kotlin-file-class">
     <metric id="method.async-without-await" warn="0"/>
     <metric id="class.async-without-await" warn="0"/>
     <metric id="package.async-without-await"/>
@@ -247,65 +253,65 @@
     <metric id="project.async-without-await"/>
     <ref title="Kotlin — Composing suspending functions" url="https://kotlinlang.org/docs/composing-suspending-functions.html"/>
   </concept>
-  <concept id="average-cognitive-complexity" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+  <concept id="average-cognitive-complexity" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE" notes="kotlin-init">
     <metric id="package.cognitive-avg"/>
     <metric id="module.cognitive-avg"/>
     <metric id="project.cognitive-avg"/>
     <ref title="SonarSource — Cognitive Complexity whitepaper" url="https://www.sonarsource.com/docs/CognitiveComplexity.pdf"/>
   </concept>
-  <concept id="average-cyclomatic-complexity" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+  <concept id="average-cyclomatic-complexity" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE" page="metricas/complexity/average-cyclomatic-complexity" notes="kotlin-init">
     <metric id="package.cc-avg"/>
     <metric id="module.cc-avg"/>
     <metric id="project.cc-avg"/>
     <ref title="Wikipedia — Cyclomatic complexity" url="https://en.wikipedia.org/wiki/Cyclomatic_complexity"/>
   </concept>
-  <concept id="average-method-cognitive-complexity" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+  <concept id="average-method-cognitive-complexity" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE" notes="kotlin-init kotlin-file-class">
     <metric id="class.cognitive-avg" warn="4" error="8"/>
     <ref title="SonarSource — Cognitive Complexity whitepaper" url="https://www.sonarsource.com/docs/CognitiveComplexity.pdf"/>
   </concept>
-  <concept id="average-maintainability-index" aspect="COMPLEXITY" direction="HIGHER_IS_BETTER">
+  <concept id="average-maintainability-index" aspect="COMPLEXITY" direction="HIGHER_IS_BETTER" notes="kotlin-init kotlin-file-class">
     <metric id="class.mi-avg" warn="20" error="10"/>
     <ref title="Coleman, D., Ash, D., Lowther, B. and Oman, P. — Using Metrics to Evaluate Software System Maintainability (IEEE Computer, 1994)" url="https://doi.org/10.1109/2.303623"/>
     <ref title="Microsoft Learn — Code metrics: Maintainability index range and meaning" url="https://learn.microsoft.com/en-us/visualstudio/code-quality/code-metrics-maintainability-index-range-and-meaning"/>
   </concept>
-  <concept id="average-operation-complexity" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+  <concept id="average-operation-complexity" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE" page="metricas/complexity/average-operation-complexity" notes="kotlin-init kotlin-file-class">
     <metric id="class.ocavg" warn="3.1" error="4.7"/>
     <ref title="Wikipedia — Cyclomatic complexity" url="https://en.wikipedia.org/wiki/Cyclomatic_complexity"/>
     <ref title="Lanza, M. and Marinescu, R. — Object-Oriented Metrics in Practice (Springer, 2006)" url="https://doi.org/10.1007/3-540-39538-5"/>
   </concept>
-  <concept id="average-operation-parameters" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+  <concept id="average-operation-parameters" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE" page="metricas/complexity/average-operation-parameters" notes="kotlin-init">
     <metric id="class.opavg"/>
   </concept>
-  <concept id="cognitive-complexity" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE" essential="true">
+  <concept id="cognitive-complexity" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE" essential="true" page="metricas/complexity/cognitive-complexity">
     <metric id="method.cognitive-complexity" warn="15" error="25"/>
     <ref title="SonarSource — Cognitive Complexity whitepaper" url="https://www.sonarsource.com/docs/CognitiveComplexity.pdf"/>
   </concept>
-  <concept id="conditional-nesting-depth" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+  <concept id="conditional-nesting-depth" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE" page="metricas/complexity/conditional-nesting-depth">
     <metric id="method.conditional-nesting-depth"/>
   </concept>
-  <concept id="control-density" aspect="COMPLEXITY" direction="NEUTRAL">
+  <concept id="control-density" aspect="COMPLEXITY" direction="NEUTRAL" page="metricas/complexity/control-density">
     <metric id="method.control-density"/>
   </concept>
-  <concept id="cyclomatic-complexity" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE" essential="true">
+  <concept id="cyclomatic-complexity" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE" essential="true" page="metricas/complexity/cyclomatic-complexity">
     <metric id="method.cc" warn="10" error="20"/>
     <ref title="McCabe, T.J. — A Complexity Measure (IEEE TSE, 1976)" url="https://ieeexplore.ieee.org/document/1702388"/>
     <ref title="Wikipedia — Cyclomatic complexity" url="https://en.wikipedia.org/wiki/Cyclomatic_complexity"/>
   </concept>
-  <concept id="design-complexity" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+  <concept id="design-complexity" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE" page="metricas/complexity/design-complexity">
     <metric id="method.iv"/>
     <ref title="McCabe, T.J. — A Complexity Measure (IEEE TSE, 1976)" url="https://ieeexplore.ieee.org/document/1702388"/>
     <ref title="McCabe, T.J. and Butler, C.W. — Design Complexity Measurement and Testing (Communications of the ACM, 1989)" url="https://doi.org/10.1145/76380.76382"/>
   </concept>
-  <concept id="elvis-operators" aspect="COMPLEXITY" direction="NEUTRAL">
+  <concept id="elvis-operators" aspect="COMPLEXITY" direction="NEUTRAL" language="kotlin" notes="kotlin-init kotlin-file-class">
     <metric id="method.elvis-operators"/>
     <metric id="class.elvis-operators"/>
     <ref title="Kotlin — Null safety" url="https://kotlinlang.org/docs/null-safety.html"/>
   </concept>
-  <concept id="essential-cyclomatic-complexity" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+  <concept id="essential-cyclomatic-complexity" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE" page="metricas/complexity/essential-cyclomatic-complexity">
     <metric id="method.ev"/>
     <ref title="Wikipedia — Essential complexity" url="https://en.wikipedia.org/wiki/Cyclomatic_complexity#Essential_complexity"/>
   </concept>
-  <concept id="global-scope-uses" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+  <concept id="global-scope-uses" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE" language="kotlin" notes="kotlin-init kotlin-file-class">
     <metric id="method.global-scope-uses" warn="0"/>
     <metric id="class.global-scope-uses" warn="0"/>
     <metric id="package.global-scope-uses"/>
@@ -314,135 +320,135 @@
     <ref title="kotlinx.coroutines — GlobalScope" url="https://kotlinlang.org/api/kotlinx.coroutines/kotlinx-coroutines-core/kotlinx.coroutines/-global-scope/"/>
     <ref title="detekt — GlobalCoroutineUsage" url="https://detekt.dev/docs/rules/coroutines/#globalcoroutineusage"/>
   </concept>
-  <concept id="halstead-bugs" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+  <concept id="halstead-bugs" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE" page="metricas/complexity/halstead-bugs">
     <metric id="method.halstead-bugs"/>
     <metric id="class.halstead-bugs"/>
     <ref title="Wikipedia — Halstead complexity measures" url="https://en.wikipedia.org/wiki/Halstead_complexity_measures"/>
   </concept>
-  <concept id="halstead-difficulty" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+  <concept id="halstead-difficulty" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE" page="metricas/complexity/halstead-difficulty">
     <metric id="method.halstead-difficulty"/>
     <metric id="class.halstead-difficulty"/>
     <ref title="Wikipedia — Halstead complexity measures" url="https://en.wikipedia.org/wiki/Halstead_complexity_measures"/>
   </concept>
-  <concept id="halstead-effort" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+  <concept id="halstead-effort" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE" page="metricas/complexity/halstead-effort">
     <metric id="method.halstead-effort"/>
     <metric id="class.halstead-effort"/>
     <ref title="Wikipedia — Halstead complexity measures" url="https://en.wikipedia.org/wiki/Halstead_complexity_measures"/>
   </concept>
-  <concept id="halstead-length" aspect="COMPLEXITY" direction="NEUTRAL">
+  <concept id="halstead-length" aspect="COMPLEXITY" direction="NEUTRAL" page="metricas/complexity/halstead-length" notes="kotlin-init">
     <metric id="method.halstead-length"/>
     <metric id="class.halstead-length"/>
     <ref title="Wikipedia — Halstead complexity measures" url="https://en.wikipedia.org/wiki/Halstead_complexity_measures"/>
   </concept>
-  <concept id="halstead-vocabulary" aspect="COMPLEXITY" direction="NEUTRAL">
+  <concept id="halstead-vocabulary" aspect="COMPLEXITY" direction="NEUTRAL" page="metricas/complexity/halstead-vocabulary">
     <metric id="method.halstead-vocabulary"/>
     <metric id="class.halstead-vocabulary"/>
     <ref title="Wikipedia — Halstead complexity measures" url="https://en.wikipedia.org/wiki/Halstead_complexity_measures"/>
   </concept>
-  <concept id="halstead-volume" aspect="COMPLEXITY" direction="NEUTRAL">
+  <concept id="halstead-volume" aspect="COMPLEXITY" direction="NEUTRAL" page="metricas/complexity/halstead-volume">
     <metric id="method.halstead-volume"/>
     <metric id="class.halstead-volume"/>
     <ref title="Wikipedia — Halstead complexity measures" url="https://en.wikipedia.org/wiki/Halstead_complexity_measures"/>
   </concept>
-  <concept id="lambda-depth" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+  <concept id="lambda-depth" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE" language="kotlin" notes="kotlin-init">
     <metric id="method.lambda-depth"/>
   </concept>
-  <concept id="loop-nesting-depth" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+  <concept id="loop-nesting-depth" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE" page="metricas/complexity/loop-nesting-depth">
     <metric id="method.loop-nesting-depth"/>
   </concept>
-  <concept id="maximum-cognitive-complexity" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+  <concept id="maximum-cognitive-complexity" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE" notes="kotlin-init kotlin-file-class">
     <metric id="class.cognitive-max" warn="15" error="25"/>
     <metric id="package.cognitive-max"/>
     <metric id="module.cognitive-max"/>
     <metric id="project.cognitive-max"/>
     <ref title="SonarSource — Cognitive Complexity whitepaper" url="https://www.sonarsource.com/docs/CognitiveComplexity.pdf"/>
   </concept>
-  <concept id="maintainability-index" aspect="COMPLEXITY" direction="HIGHER_IS_BETTER" essential="true">
+  <concept id="maintainability-index" aspect="COMPLEXITY" direction="HIGHER_IS_BETTER" essential="true" page="metricas/maintainability/maintainability-index" notes="kotlin-init">
     <metric id="method.mi" warn="20" error="10"/>
     <ref title="Coleman, D., Ash, D., Lowther, B. and Oman, P. — Using Metrics to Evaluate Software System Maintainability (IEEE Computer, 1994)" url="https://doi.org/10.1109/2.303623"/>
     <ref title="Microsoft Learn — Code metrics: Maintainability index range and meaning" url="https://learn.microsoft.com/en-us/visualstudio/code-quality/code-metrics-maintainability-index-range-and-meaning"/>
   </concept>
-  <concept id="maximum-npath-complexity" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+  <concept id="maximum-npath-complexity" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE" notes="kotlin-init kotlin-file-class">
     <metric id="class.npath-max" warn="200" error="1000"/>
     <ref title="Nejmeh, B.A. — NPATH: A Measure of Execution Path Complexity and Its Applications (Communications of the ACM, 1988)" url="https://doi.org/10.1145/42372.42379"/>
   </concept>
-  <concept id="maximum-operation-complexity" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+  <concept id="maximum-operation-complexity" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE" page="metricas/complexity/maximum-operation-complexity" notes="kotlin-init kotlin-file-class">
     <metric id="class.ocmax"/>
     <ref title="Wikipedia — Cyclomatic complexity" url="https://en.wikipedia.org/wiki/Cyclomatic_complexity"/>
   </concept>
-  <concept id="minimum-maintainability-index" aspect="COMPLEXITY" direction="HIGHER_IS_BETTER">
+  <concept id="minimum-maintainability-index" aspect="COMPLEXITY" direction="HIGHER_IS_BETTER" notes="kotlin-init kotlin-file-class">
     <metric id="class.mi-min" warn="20" error="10"/>
     <ref title="Coleman, D., Ash, D., Lowther, B. and Oman, P. — Using Metrics to Evaluate Software System Maintainability (IEEE Computer, 1994)" url="https://doi.org/10.1109/2.303623"/>
     <ref title="Microsoft Learn — Code metrics: Maintainability index range and meaning" url="https://learn.microsoft.com/en-us/visualstudio/code-quality/code-metrics-maintainability-index-range-and-meaning"/>
   </concept>
-  <concept id="nesting-depth" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE" essential="true">
+  <concept id="nesting-depth" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE" essential="true" page="metricas/complexity/nesting-depth">
     <metric id="method.nbd" warn="3" error="5"/>
   </concept>
-  <concept id="nested-implicit-it" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+  <concept id="nested-implicit-it" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE" language="kotlin" notes="kotlin-init">
     <metric id="method.nested-implicit-it" warn="0"/>
     <ref title="Kotlin — Coding conventions: lambdas" url="https://kotlinlang.org/docs/coding-conventions.html#lambdas"/>
   </concept>
-  <concept id="not-null-assertion-density" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+  <concept id="not-null-assertion-density" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE" language="kotlin" notes="kotlin-init kotlin-file-class">
     <metric id="method.not-null-assertion-density"/>
     <metric id="class.not-null-assertion-density" warn="0.02" error="0.05"/>
     <ref title="Kotlin — Null safety" url="https://kotlinlang.org/docs/null-safety.html"/>
   </concept>
-  <concept id="not-null-assertions" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+  <concept id="not-null-assertions" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE" language="kotlin" notes="kotlin-init kotlin-file-class">
     <metric id="method.not-null-assertions" warn="1" error="3"/>
     <metric id="class.not-null-assertions"/>
     <ref title="Kotlin — Null safety" url="https://kotlinlang.org/docs/null-safety.html"/>
     <ref title="detekt — UnsafeCallOnNullableType" url="https://detekt.dev/docs/rules/potential-bugs/#unsafecallonnullabletype"/>
   </concept>
-  <concept id="npath-complexity" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+  <concept id="npath-complexity" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE" page="metricas/complexity/npath-complexity">
     <metric id="method.npath" warn="200" error="1000"/>
     <ref title="Nejmeh, B.A. — NPATH: A Measure of Execution Path Complexity and Its Applications (Communications of the ACM, 1988)" url="https://doi.org/10.1145/42372.42379"/>
   </concept>
-  <concept id="num-accessed-variables" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+  <concept id="num-accessed-variables" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE" notes="kotlin-init">
     <metric id="method.noav" warn="7"/>
     <ref title="Lanza, M. and Marinescu, R. — Object-Oriented Metrics in Practice (Springer, 2006)" url="https://doi.org/10.1007/3-540-39538-5"/>
   </concept>
-  <concept id="num-asserts" aspect="COMPLEXITY" direction="NEUTRAL">
+  <concept id="num-asserts" aspect="COMPLEXITY" direction="NEUTRAL" page="metricas/complexity/num-asserts">
     <metric id="method.assert-statements"/>
   </concept>
-  <concept id="num-branch-statements" aspect="COMPLEXITY" direction="NEUTRAL">
+  <concept id="num-branch-statements" aspect="COMPLEXITY" direction="NEUTRAL" page="metricas/complexity/num-branch-statements">
     <metric id="method.branch-statements"/>
   </concept>
-  <concept id="num-control-statements" aspect="COMPLEXITY" direction="NEUTRAL">
+  <concept id="num-control-statements" aspect="COMPLEXITY" direction="NEUTRAL" page="metricas/complexity/num-control-statements">
     <metric id="method.control-statements"/>
   </concept>
-  <concept id="num-exceptions-caught" aspect="COMPLEXITY" direction="NEUTRAL">
+  <concept id="num-exceptions-caught" aspect="COMPLEXITY" direction="NEUTRAL" page="metricas/complexity/num-exceptions-caught">
     <metric id="method.exceptions-caught"/>
     <ref title="Wikipedia — Exception handling" url="https://en.wikipedia.org/wiki/Exception_handling"/>
   </concept>
-  <concept id="num-exceptions-thrown" aspect="COMPLEXITY" direction="NEUTRAL">
+  <concept id="num-exceptions-thrown" aspect="COMPLEXITY" direction="NEUTRAL" page="metricas/complexity/num-exceptions-thrown">
     <metric id="method.exceptions-thrown"/>
     <ref title="Wikipedia — Exception handling" url="https://en.wikipedia.org/wiki/Exception_handling"/>
   </concept>
-  <concept id="num-loops" aspect="COMPLEXITY" direction="NEUTRAL">
+  <concept id="num-loops" aspect="COMPLEXITY" direction="NEUTRAL" page="metricas/complexity/num-loops">
     <metric id="method.loop-statements"/>
   </concept>
-  <concept id="num-null-checks" aspect="COMPLEXITY" direction="NEUTRAL">
+  <concept id="num-null-checks" aspect="COMPLEXITY" direction="NEUTRAL" page="metricas/complexity/num-null-checks">
     <metric id="method.null-checks"/>
   </concept>
-  <concept id="num-parameters" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE" essential="true">
+  <concept id="num-parameters" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE" essential="true" page="metricas/complexity/num-parameters">
     <metric id="method.parameters" warn="5" error="7"/>
   </concept>
-  <concept id="num-return-points" aspect="COMPLEXITY" direction="NEUTRAL">
+  <concept id="num-return-points" aspect="COMPLEXITY" direction="NEUTRAL" page="metricas/complexity/num-return-points" notes="kotlin-init">
     <metric id="method.return-points"/>
   </concept>
-  <concept id="num-type-cast-expressions" aspect="COMPLEXITY" direction="NEUTRAL">
+  <concept id="num-type-cast-expressions" aspect="COMPLEXITY" direction="NEUTRAL" page="metricas/complexity/num-type-cast-expressions">
     <metric id="method.type-casts"/>
   </concept>
-  <concept id="qcp-correctness" aspect="COMPLEXITY" direction="NEUTRAL">
+  <concept id="qcp-correctness" aspect="COMPLEXITY" direction="NEUTRAL" page="metricas/complexity/qcp-correctness">
     <metric id="method.qcp-correctness"/>
   </concept>
-  <concept id="qcp-maintainability" aspect="COMPLEXITY" direction="NEUTRAL">
+  <concept id="qcp-maintainability" aspect="COMPLEXITY" direction="NEUTRAL" page="metricas/complexity/qcp-maintainability">
     <metric id="method.qcp-maintainability"/>
   </concept>
-  <concept id="qcp-reliability" aspect="COMPLEXITY" direction="NEUTRAL">
+  <concept id="qcp-reliability" aspect="COMPLEXITY" direction="NEUTRAL" page="metricas/complexity/qcp-reliability">
     <metric id="method.qcp-reliability"/>
   </concept>
-  <concept id="run-blocking-calls" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+  <concept id="run-blocking-calls" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE" language="kotlin" notes="kotlin-init kotlin-file-class">
     <metric id="method.run-blocking-calls" warn="0"/>
     <metric id="class.run-blocking-calls" warn="0"/>
     <metric id="package.run-blocking-calls"/>
@@ -450,12 +456,12 @@
     <metric id="project.run-blocking-calls"/>
     <ref title="kotlinx.coroutines — runBlocking" url="https://kotlinlang.org/api/kotlinx.coroutines/kotlinx-coroutines-core/kotlinx.coroutines/run-blocking.html"/>
   </concept>
-  <concept id="safe-calls" aspect="COMPLEXITY" direction="NEUTRAL">
+  <concept id="safe-calls" aspect="COMPLEXITY" direction="NEUTRAL" language="kotlin" notes="kotlin-init kotlin-file-class">
     <metric id="method.safe-calls"/>
     <metric id="class.safe-calls"/>
     <ref title="Kotlin — Null safety" url="https://kotlinlang.org/docs/null-safety.html"/>
   </concept>
-  <concept id="scope-function-depth" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+  <concept id="scope-function-depth" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE" language="kotlin" notes="kotlin-init">
     <metric id="method.scope-function-depth"/>
     <ref title="Kotlin — Scope functions" url="https://kotlinlang.org/docs/scope-functions.html"/>
   </concept>
@@ -465,33 +471,33 @@
     <metric id="project.cognitive-total"/>
     <ref title="SonarSource — Cognitive Complexity whitepaper" url="https://www.sonarsource.com/docs/CognitiveComplexity.pdf"/>
   </concept>
-  <concept id="total-cyclomatic-complexity" aspect="COMPLEXITY" direction="NEUTRAL">
+  <concept id="total-cyclomatic-complexity" aspect="COMPLEXITY" direction="NEUTRAL" page="metricas/complexity/total-cyclomatic-complexity">
     <metric id="package.cc-total"/>
     <metric id="module.cc-total"/>
     <metric id="project.cc-total"/>
     <ref title="Wikipedia — Cyclomatic complexity" url="https://en.wikipedia.org/wiki/Cyclomatic_complexity"/>
   </concept>
-  <concept id="total-method-cognitive-complexity" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+  <concept id="total-method-cognitive-complexity" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE" notes="kotlin-init kotlin-file-class">
     <metric id="class.cognitive-total" warn="40" error="80"/>
     <ref title="SonarSource — Cognitive Complexity whitepaper" url="https://www.sonarsource.com/docs/CognitiveComplexity.pdf"/>
   </concept>
-  <concept id="weighted-method-complexity" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE" essential="true">
+  <concept id="weighted-method-complexity" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE" essential="true" page="metricas/complexity/weighted-method-complexity" notes="kotlin-init kotlin-file-class">
     <metric id="class.wmc" warn="31" error="47"/>
     <ref title="Chidamber, S.R. and Kemerer, C.F. — A Metrics Suite for Object Oriented Design (IEEE TSE, 1994)" url="https://doi.org/10.1109/32.295895"/>
     <ref title="Lanza, M. and Marinescu, R. — Object-Oriented Metrics in Practice (Springer, 2006)" url="https://doi.org/10.1007/3-540-39538-5"/>
   </concept>
-  <concept id="empty-catch-blocks" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+  <concept id="empty-catch-blocks" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE" notes="kotlin-init kotlin-file-class">
     <metric id="method.empty-catches" warn="0"/>
     <metric id="class.empty-catches"/>
     <ref title="PMD — EmptyCatchBlock" url="https://pmd.github.io/pmd/pmd_rules_java_errorprone.html#emptycatchblock"/>
     <ref title="Wikipedia — Error hiding" url="https://en.wikipedia.org/wiki/Error_hiding"/>
   </concept>
-  <concept id="log-only-catch-blocks" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+  <concept id="log-only-catch-blocks" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE" notes="kotlin-init kotlin-file-class">
     <metric id="method.log-only-catches"/>
     <metric id="class.log-only-catches"/>
     <ref title="Wikipedia — Error hiding" url="https://en.wikipedia.org/wiki/Error_hiding"/>
   </concept>
-  <concept id="rethrows-without-cause" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE">
+  <concept id="rethrows-without-cause" aspect="COMPLEXITY" direction="HIGHER_IS_WORSE" notes="kotlin-init kotlin-file-class">
     <metric id="method.rethrows-without-cause" warn="0"/>
     <metric id="class.rethrows-without-cause"/>
     <ref title="PMD — PreserveStackTrace" url="https://pmd.github.io/pmd/pmd_rules_java_bestpractices.html#preservestacktrace"/>
@@ -499,22 +505,22 @@
   </concept>
 
   <!-- COUPLING -->
-  <concept id="access-to-foreign-data" aspect="COUPLING" direction="HIGHER_IS_WORSE">
+  <concept id="access-to-foreign-data" aspect="COUPLING" direction="HIGHER_IS_WORSE" page="metricas/coupling/access-to-foreign-data" notes="kotlin-init">
     <metric id="method.atfd"/>
     <metric id="class.atfd" warn="5"/>
     <ref title="Lanza, M. and Marinescu, R. — Object-Oriented Metrics in Practice (Springer, 2006)" url="https://doi.org/10.1007/3-540-39538-5"/>
   </concept>
-  <concept id="adjusted-level-order" aspect="COUPLING" direction="NEUTRAL">
+  <concept id="adjusted-level-order" aspect="COUPLING" direction="NEUTRAL" page="metricas/coupling/adjusted-level-order">
     <metric id="class.adjusted-level-order"/>
     <metric id="interface.adjusted-level-order"/>
     <metric id="package.adjusted-level-order"/>
   </concept>
-  <concept id="afferent-coupling" aspect="COUPLING" direction="NEUTRAL">
+  <concept id="afferent-coupling" aspect="COUPLING" direction="NEUTRAL" page="metricas/coupling/afferent-coupling">
     <metric id="package.ca"/>
     <ref title="Wikipedia — Software package metrics" url="https://en.wikipedia.org/wiki/Software_package_metrics"/>
     <ref title="Martin, R.C. — OO Design Quality Metrics: An Analysis of Dependencies (1994)" url="https://web.archive.org/web/2011id_/http://www.objectmentor.com/resources/articles/oodmetrc.pdf"/>
   </concept>
-  <concept id="coupling-between-objects" aspect="COUPLING" direction="HIGHER_IS_WORSE" essential="true">
+  <concept id="coupling-between-objects" aspect="COUPLING" direction="HIGHER_IS_WORSE" essential="true" page="metricas/coupling/coupling-between-objects">
     <metric id="class.cbo" warn="13" error="20"/>
     <ref title="Wikipedia — Coupling (computer programming)" url="https://en.wikipedia.org/wiki/Coupling_(computer_programming)"/>
     <ref title="Chidamber, S.R. and Kemerer, C.F. — A Metrics Suite for Object Oriented Design (IEEE TSE, 1994)" url="https://doi.org/10.1109/32.295895"/>
@@ -523,48 +529,49 @@
     <metric id="class.cbo-with-tests"/>
     <ref title="Wikipedia — Coupling (computer programming)" url="https://en.wikipedia.org/wiki/Coupling_(computer_programming)"/>
   </concept>
-  <concept id="coupling-between-objects-interface" aspect="COUPLING" direction="NEUTRAL">
+  <concept id="coupling-between-objects-interface" aspect="COUPLING" direction="NEUTRAL" page="metricas/coupling/coupling-between-objects-interface">
     <metric id="interface.cbo"/>
     <ref title="Wikipedia — Coupling (computer programming)" url="https://en.wikipedia.org/wiki/Coupling_(computer_programming)"/>
     <ref title="Chidamber, S.R. and Kemerer, C.F. — A Metrics Suite for Object Oriented Design (IEEE TSE, 1994)" url="https://doi.org/10.1109/32.295895"/>
   </concept>
-  <concept id="coupling-dispersion" aspect="COUPLING" direction="NEUTRAL">
+  <concept id="coupling-dispersion" aspect="COUPLING" direction="NEUTRAL" notes="kotlin-init">
     <metric id="method.cdisp"/>
     <ref title="Lanza, M. and Marinescu, R. — Object-Oriented Metrics in Practice (Springer, 2006)" url="https://doi.org/10.1007/3-540-39538-5"/>
   </concept>
-  <concept id="coupling-factor" aspect="COUPLING" direction="HIGHER_IS_WORSE">
+  <concept id="coupling-factor" aspect="COUPLING" direction="HIGHER_IS_WORSE" page="metricas/coupling/coupling-factor">
     <metric id="project.cf"/>
     <ref title="Brito e Abreu, F. and Melo, W. — Evaluating the Impact of Object-Oriented Design on Software Quality (METRICS 1996)" url="https://doi.org/10.1109/METRIC.1996.492446"/>
     <ref title="Harrison, R., Counsell, S.J. and Nithi, R.V. — An Evaluation of the MOOD Set of Object-Oriented Software Metrics (IEEE TSE, 1998)" url="https://doi.org/10.1109/32.689404"/>
     <ref title="Wikipedia — Coupling (computer programming)" url="https://en.wikipedia.org/wiki/Coupling_(computer_programming)"/>
   </concept>
-  <concept id="coupling-intensity" aspect="COUPLING" direction="HIGHER_IS_WORSE">
+  <concept id="coupling-intensity" aspect="COUPLING" direction="HIGHER_IS_WORSE" notes="kotlin-init">
     <metric id="method.cint" warn="7"/>
     <ref title="Lanza, M. and Marinescu, R. — Object-Oriented Metrics in Practice (Springer, 2006)" url="https://doi.org/10.1007/3-540-39538-5"/>
   </concept>
-  <concept id="efferent-coupling" aspect="COUPLING" direction="NEUTRAL">
+  <concept id="efferent-coupling" aspect="COUPLING" direction="NEUTRAL" page="metricas/coupling/efferent-coupling">
     <metric id="package.ce"/>
     <ref title="Wikipedia — Software package metrics" url="https://en.wikipedia.org/wiki/Software_package_metrics"/>
     <ref title="Martin, R.C. — OO Design Quality Metrics: An Analysis of Dependencies (1994)" url="https://web.archive.org/web/2011id_/http://www.objectmentor.com/resources/articles/oodmetrc.pdf"/>
   </concept>
-  <concept id="foreign-data-providers" aspect="COUPLING" direction="HIGHER_IS_WORSE">
+  <concept id="foreign-data-providers" aspect="COUPLING" direction="NEUTRAL" page="metricas/coupling/foreign-data-providers" notes="kotlin-init">
     <metric id="method.fdp"/>
     <ref title="Lanza, M. and Marinescu, R. — Object-Oriented Metrics in Practice (Springer, 2006)" url="https://doi.org/10.1007/3-540-39538-5"/>
   </concept>
-  <concept id="level-order" aspect="COUPLING" direction="NEUTRAL">
+  <concept id="level-order" aspect="COUPLING" direction="NEUTRAL" page="metricas/coupling/level-order">
     <metric id="class.level-order"/>
     <metric id="interface.level-order"/>
     <metric id="package.level-order"/>
   </concept>
-  <concept id="locality-of-attribute-accesses" aspect="COUPLING" direction="HIGHER_IS_BETTER">
+  <concept id="locality-of-attribute-accesses" aspect="COUPLING" direction="HIGHER_IS_BETTER" page="metricas/coupling/locality-of-attribute-accesses" notes="kotlin-init">
     <metric id="method.laa" warn="0.33"/>
     <ref title="Lanza, M. and Marinescu, R. — Object-Oriented Metrics in Practice (Springer, 2006)" url="https://doi.org/10.1007/3-540-39538-5"/>
   </concept>
-  <concept id="message-passing-coupling" aspect="COUPLING" direction="HIGHER_IS_WORSE">
+  <concept id="message-passing-coupling" aspect="COUPLING" direction="HIGHER_IS_WORSE" page="metricas/coupling/message-passing-coupling" notes="kotlin-file-class">
     <metric id="class.mpc"/>
+    <ref title="Li, W. and Henry, S. — Object-Oriented Metrics that Predict Maintainability (Journal of Systems and Software, 1993)" url="https://doi.org/10.1016/0164-1212(93)90077-B"/>
     <ref title="Wikipedia — Coupling (computer programming)" url="https://en.wikipedia.org/wiki/Coupling_(computer_programming)"/>
   </concept>
-  <concept id="num-cyclic-dependencies" aspect="COUPLING" direction="HIGHER_IS_WORSE" essential="true">
+  <concept id="num-cyclic-dependencies" aspect="COUPLING" direction="HIGHER_IS_WORSE" essential="true" page="metricas/coupling/num-cyclic-dependencies" notes="kotlin-file-class">
     <metric id="class.cyclic-dependencies"/>
     <metric id="interface.cyclic-dependencies"/>
     <metric id="package.cyclic-dependencies" error="0"/>
@@ -573,20 +580,20 @@
     <ref title="Martin, R.C. — Granularity (The C++ Report, 1996): Acyclic Dependencies Principle" url="https://web.archive.org/web/2011id_/http://www.objectmentor.com/resources/articles/granularity.pdf"/>
     <ref title="NDepend — ND1401 Avoid namespaces dependency cycles" url="https://www.ndepend.com/default-rules/NDepend-Rules-Explorer.html?ruleid=ND1401"/>
   </concept>
-  <concept id="num-dependencies" aspect="COUPLING" direction="HIGHER_IS_WORSE">
+  <concept id="num-dependencies" aspect="COUPLING" direction="HIGHER_IS_WORSE" page="metricas/coupling/num-dependencies" notes="kotlin-file-class">
     <metric id="class.dependencies"/>
     <metric id="interface.dependencies"/>
     <ref title="Wikipedia — Coupling (computer programming)" url="https://en.wikipedia.org/wiki/Coupling_(computer_programming)"/>
   </concept>
-  <concept id="num-dependency-packages" aspect="COUPLING" direction="NEUTRAL">
+  <concept id="num-dependency-packages" aspect="COUPLING" direction="NEUTRAL" page="metricas/coupling/num-dependency-packages">
     <metric id="package.package-dependencies"/>
     <ref title="Wikipedia — Coupling (computer programming)" url="https://en.wikipedia.org/wiki/Coupling_(computer_programming)"/>
   </concept>
-  <concept id="num-dependent-packages" aspect="COUPLING" direction="NEUTRAL">
+  <concept id="num-dependent-packages" aspect="COUPLING" direction="NEUTRAL" page="metricas/coupling/num-dependent-packages">
     <metric id="package.dependent-packages"/>
     <ref title="Wikipedia — Coupling (computer programming)" url="https://en.wikipedia.org/wiki/Coupling_(computer_programming)"/>
   </concept>
-  <concept id="num-dependents" aspect="COUPLING" direction="NEUTRAL">
+  <concept id="num-dependents" aspect="COUPLING" direction="NEUTRAL" page="metricas/coupling/num-dependents">
     <metric id="class.dependents"/>
     <metric id="interface.dependents"/>
     <ref title="Wikipedia — Coupling (computer programming)" url="https://en.wikipedia.org/wiki/Coupling_(computer_programming)"/>
@@ -595,39 +602,39 @@
     <metric id="class.dependents-with-tests"/>
     <ref title="Wikipedia — Coupling (computer programming)" url="https://en.wikipedia.org/wiki/Coupling_(computer_programming)"/>
   </concept>
-  <concept id="num-method-calls" aspect="COUPLING" direction="NEUTRAL">
+  <concept id="num-method-calls" aspect="COUPLING" direction="NEUTRAL" page="metricas/coupling/num-method-calls" notes="kotlin-init">
     <metric id="method.method-calls"/>
   </concept>
-  <concept id="num-package-dependencies" aspect="COUPLING" direction="NEUTRAL">
+  <concept id="num-package-dependencies" aspect="COUPLING" direction="NEUTRAL" page="metricas/coupling/num-package-dependencies">
     <metric id="class.package-dependencies"/>
     <metric id="interface.package-dependencies"/>
     <ref title="Wikipedia — Coupling (computer programming)" url="https://en.wikipedia.org/wiki/Coupling_(computer_programming)"/>
   </concept>
-  <concept id="num-package-dependents" aspect="COUPLING" direction="NEUTRAL">
+  <concept id="num-package-dependents" aspect="COUPLING" direction="NEUTRAL" page="metricas/coupling/num-package-dependents">
     <metric id="class.dependent-packages"/>
     <metric id="interface.dependent-packages"/>
     <ref title="Wikipedia — Coupling (computer programming)" url="https://en.wikipedia.org/wiki/Coupling_(computer_programming)"/>
   </concept>
-  <concept id="num-times-called" aspect="COUPLING" direction="NEUTRAL">
+  <concept id="num-times-called" aspect="COUPLING" direction="NEUTRAL" page="metricas/coupling/num-times-called">
     <metric id="method.times-called"/>
   </concept>
-  <concept id="num-times-called-product" aspect="COUPLING" direction="NEUTRAL">
+  <concept id="num-times-called-product" aspect="COUPLING" direction="NEUTRAL" page="metricas/coupling/num-times-called-product">
     <metric id="method.times-called-product"/>
   </concept>
-  <concept id="num-transitive-dependencies" aspect="COUPLING" direction="NEUTRAL">
+  <concept id="num-transitive-dependencies" aspect="COUPLING" direction="NEUTRAL" page="metricas/coupling/num-transitive-dependencies">
     <metric id="class.transitive-dependencies"/>
     <metric id="interface.transitive-dependencies"/>
     <ref title="Wikipedia — Coupling (computer programming)" url="https://en.wikipedia.org/wiki/Coupling_(computer_programming)"/>
   </concept>
-  <concept id="num-transitive-dependency-packages" aspect="COUPLING" direction="NEUTRAL">
+  <concept id="num-transitive-dependency-packages" aspect="COUPLING" direction="NEUTRAL" page="metricas/coupling/num-transitive-dependency-packages">
     <metric id="package.transitive-package-dependencies"/>
     <ref title="Wikipedia — Coupling (computer programming)" url="https://en.wikipedia.org/wiki/Coupling_(computer_programming)"/>
   </concept>
-  <concept id="num-transitive-dependent-packages" aspect="COUPLING" direction="NEUTRAL">
+  <concept id="num-transitive-dependent-packages" aspect="COUPLING" direction="NEUTRAL" page="metricas/coupling/num-transitive-dependent-packages">
     <metric id="package.transitive-dependent-packages"/>
     <ref title="Wikipedia — Coupling (computer programming)" url="https://en.wikipedia.org/wiki/Coupling_(computer_programming)"/>
   </concept>
-  <concept id="num-transitive-dependents" aspect="COUPLING" direction="NEUTRAL">
+  <concept id="num-transitive-dependents" aspect="COUPLING" direction="NEUTRAL" page="metricas/coupling/num-transitive-dependents">
     <metric id="class.transitive-dependents"/>
     <metric id="interface.transitive-dependents"/>
     <ref title="Wikipedia — Coupling (computer programming)" url="https://en.wikipedia.org/wiki/Coupling_(computer_programming)"/>
@@ -636,7 +643,7 @@
     <metric id="class.transitive-dependents-with-tests"/>
     <ref title="Wikipedia — Coupling (computer programming)" url="https://en.wikipedia.org/wiki/Coupling_(computer_programming)"/>
   </concept>
-  <concept id="response-for-class" aspect="COUPLING" direction="HIGHER_IS_WORSE" essential="true">
+  <concept id="response-for-class" aspect="COUPLING" direction="HIGHER_IS_WORSE" essential="true" page="metricas/coupling/response-for-class" notes="kotlin-init kotlin-file-class">
     <metric id="class.rfc" warn="50" error="100"/>
     <ref title="Chidamber, S.R. and Kemerer, C.F. — A Metrics Suite for Object Oriented Design (IEEE TSE, 1994)" url="https://doi.org/10.1109/32.295895"/>
   </concept>
@@ -661,7 +668,7 @@
   </concept>
 
   <!-- COHESION -->
-  <concept id="lack-of-cohesion-of-methods" aspect="COHESION" direction="HIGHER_IS_WORSE" essential="true">
+  <concept id="lack-of-cohesion-of-methods" aspect="COHESION" direction="HIGHER_IS_WORSE" essential="true" page="metricas/cohesion/lack-of-cohesion-of-methods">
     <metric id="class.lcom" warn="1"/>
     <ref title="Chidamber, S.R. and Kemerer, C.F. — A Metrics Suite for Object Oriented Design (IEEE TSE, 1994)" url="https://doi.org/10.1109/32.295895"/>
     <ref title="Hitz, M. and Montazeri, B. — Measuring Product Attributes of Object-Oriented Systems (ESEC 1995)" url="https://doi.org/10.1007/3-540-60406-5_11"/>
@@ -677,7 +684,7 @@
     <ref title="Bieman, J.M. and Kang, B.-K. — Cohesion and Reuse in an Object-Oriented System (SSR 1995)" url="https://doi.org/10.1145/211782.211856"/>
     <ref title="Aivosto — Project Metrics Help: cohesion metrics (TCC and LCC)" url="https://www.aivosto.com/project/help/pm-oo-cohesion.html"/>
   </concept>
-  <concept id="tight-class-cohesion" aspect="COHESION" direction="HIGHER_IS_BETTER">
+  <concept id="tight-class-cohesion" aspect="COHESION" direction="HIGHER_IS_BETTER" page="metricas/cohesion/tight-class-cohesion">
     <metric id="class.tcc" warn="0.33"/>
     <ref title="Bieman, J.M. and Kang, B.-K. — Cohesion and Reuse in an Object-Oriented System (SSR 1995)" url="https://doi.org/10.1145/211782.211856"/>
     <ref title="Lanza, M. and Marinescu, R. — Object-Oriented Metrics in Practice (Springer, 2006)" url="https://doi.org/10.1007/3-540-39538-5"/>
@@ -685,75 +692,75 @@
   </concept>
 
   <!-- INHERITANCE -->
-  <concept id="attribute-inheritance-factor" aspect="INHERITANCE" direction="NEUTRAL">
+  <concept id="attribute-inheritance-factor" aspect="INHERITANCE" direction="NEUTRAL" page="metricas/inheritance/attribute-inheritance-factor">
     <metric id="project.aif"/>
     <ref title="Brito e Abreu, F. and Melo, W. — Evaluating the Impact of Object-Oriented Design on Software Quality (METRICS 1996)" url="https://doi.org/10.1109/METRIC.1996.492446"/>
     <ref title="Harrison, R., Counsell, S.J. and Nithi, R.V. — An Evaluation of the MOOD Set of Object-Oriented Software Metrics (IEEE TSE, 1998)" url="https://doi.org/10.1109/32.689404"/>
   </concept>
-  <concept id="depth-of-inheritance" aspect="INHERITANCE" direction="HIGHER_IS_WORSE" essential="true">
+  <concept id="depth-of-inheritance" aspect="INHERITANCE" direction="HIGHER_IS_WORSE" essential="true" page="metricas/inheritance/depth-of-inheritance">
     <metric id="class.dit" warn="5" error="8"/>
     <ref title="Chidamber, S.R. and Kemerer, C.F. — A Metrics Suite for Object Oriented Design (IEEE TSE, 1994)" url="https://doi.org/10.1109/32.295895"/>
   </concept>
-  <concept id="method-inheritance-factor" aspect="INHERITANCE" direction="NEUTRAL">
+  <concept id="method-inheritance-factor" aspect="INHERITANCE" direction="NEUTRAL" page="metricas/inheritance/method-inheritance-factor">
     <metric id="project.mif"/>
     <ref title="Brito e Abreu, F. and Melo, W. — Evaluating the Impact of Object-Oriented Design on Software Quality (METRICS 1996)" url="https://doi.org/10.1109/METRIC.1996.492446"/>
     <ref title="Harrison, R., Counsell, S.J. and Nithi, R.V. — An Evaluation of the MOOD Set of Object-Oriented Software Metrics (IEEE TSE, 1998)" url="https://doi.org/10.1109/32.689404"/>
     <ref title="Wikipedia — Inheritance (object-oriented programming)" url="https://en.wikipedia.org/wiki/Inheritance_(object-oriented_programming)"/>
   </concept>
-  <concept id="num-attributes-added" aspect="INHERITANCE" direction="NEUTRAL">
+  <concept id="num-attributes-added" aspect="INHERITANCE" direction="NEUTRAL" page="metricas/inheritance/num-attributes-added">
     <metric id="class.naac"/>
   </concept>
-  <concept id="num-attributes-inherited" aspect="INHERITANCE" direction="NEUTRAL">
+  <concept id="num-attributes-inherited" aspect="INHERITANCE" direction="NEUTRAL" page="metricas/inheritance/num-attributes-inherited">
     <metric id="class.naic"/>
   </concept>
-  <concept id="num-children" aspect="INHERITANCE" direction="NEUTRAL">
+  <concept id="num-children" aspect="INHERITANCE" direction="NEUTRAL" page="metricas/inheritance/num-children">
     <metric id="class.noc"/>
     <ref title="Chidamber, S.R. and Kemerer, C.F. — A Metrics Suite for Object Oriented Design (IEEE TSE, 1994)" url="https://doi.org/10.1109/32.295895"/>
   </concept>
-  <concept id="num-implementations" aspect="INHERITANCE" direction="NEUTRAL">
+  <concept id="num-implementations" aspect="INHERITANCE" direction="NEUTRAL" page="metricas/inheritance/num-implementations">
     <metric id="method.implementations"/>
     <metric id="interface.implementations"/>
   </concept>
-  <concept id="num-interfaces-implemented" aspect="INHERITANCE" direction="NEUTRAL">
+  <concept id="num-interfaces-implemented" aspect="INHERITANCE" direction="NEUTRAL" page="metricas/inheritance/num-interfaces-implemented">
     <metric id="class.interfaces-implemented"/>
   </concept>
-  <concept id="num-leaf-classes" aspect="INHERITANCE" direction="NEUTRAL">
+  <concept id="num-leaf-classes" aspect="INHERITANCE" direction="NEUTRAL" page="metricas/inheritance/num-leaf-classes">
     <metric id="package.leaf-classes"/>
     <metric id="package-recursive.leaf-classes"/>
     <metric id="module.leaf-classes"/>
     <metric id="project.leaf-classes"/>
   </concept>
-  <concept id="num-operations-added" aspect="INHERITANCE" direction="NEUTRAL">
+  <concept id="num-operations-added" aspect="INHERITANCE" direction="NEUTRAL" page="metricas/inheritance/num-operations-added" notes="kotlin-file-class">
     <metric id="class.noac"/>
   </concept>
-  <concept id="num-operations-inherited" aspect="INHERITANCE" direction="NEUTRAL">
+  <concept id="num-operations-inherited" aspect="INHERITANCE" direction="NEUTRAL" page="metricas/inheritance/num-operations-inherited">
     <metric id="class.noic"/>
   </concept>
-  <concept id="num-operations-overridden" aspect="INHERITANCE" direction="NEUTRAL">
+  <concept id="num-operations-overridden" aspect="INHERITANCE" direction="NEUTRAL" page="metricas/inheritance/num-operations-overridden">
     <metric id="class.nooc"/>
   </concept>
-  <concept id="num-overrides" aspect="INHERITANCE" direction="NEUTRAL">
+  <concept id="num-overrides" aspect="INHERITANCE" direction="NEUTRAL" page="metricas/inheritance/num-overrides">
     <metric id="method.overrides"/>
   </concept>
-  <concept id="num-root-classes" aspect="INHERITANCE" direction="NEUTRAL">
+  <concept id="num-root-classes" aspect="INHERITANCE" direction="NEUTRAL" page="metricas/inheritance/num-root-classes">
     <metric id="package.root-classes"/>
     <metric id="package-recursive.root-classes"/>
     <metric id="module.root-classes"/>
     <metric id="project.root-classes"/>
   </concept>
-  <concept id="num-subclasses" aspect="INHERITANCE" direction="NEUTRAL">
+  <concept id="num-subclasses" aspect="INHERITANCE" direction="NEUTRAL" page="metricas/inheritance/num-subclasses">
     <metric id="class.subclasses"/>
   </concept>
-  <concept id="num-subinterfaces" aspect="INHERITANCE" direction="NEUTRAL">
+  <concept id="num-subinterfaces" aspect="INHERITANCE" direction="NEUTRAL" page="metricas/inheritance/num-subinterfaces">
     <metric id="interface.subinterfaces"/>
   </concept>
-  <concept id="polymorphism-factor" aspect="INHERITANCE" direction="NEUTRAL">
+  <concept id="polymorphism-factor" aspect="INHERITANCE" direction="NEUTRAL" page="metricas/inheritance/polymorphism-factor">
     <metric id="project.pf"/>
     <ref title="Brito e Abreu, F. and Melo, W. — Evaluating the Impact of Object-Oriented Design on Software Quality (METRICS 1996)" url="https://doi.org/10.1109/METRIC.1996.492446"/>
     <ref title="Harrison, R., Counsell, S.J. and Nithi, R.V. — An Evaluation of the MOOD Set of Object-Oriented Software Metrics (IEEE TSE, 1998)" url="https://doi.org/10.1109/32.689404"/>
     <ref title="Wikipedia — Polymorphism (computer science)" url="https://en.wikipedia.org/wiki/Polymorphism_(computer_science)"/>
   </concept>
-  <concept id="manual-type-dispatch" aspect="INHERITANCE" direction="HIGHER_IS_WORSE">
+  <concept id="manual-type-dispatch" aspect="INHERITANCE" direction="HIGHER_IS_WORSE" notes="kotlin-init kotlin-file-class">
     <metric id="method.type-dispatch" warn="2"/>
     <metric id="class.type-dispatch"/>
     <ref title="Fowler, M. — Replace Conditional with Polymorphism (Refactoring catalog)" url="https://refactoring.com/catalog/replaceConditionalWithPolymorphism.html"/>
@@ -762,30 +769,30 @@
   </concept>
 
   <!-- ENCAPSULATION -->
-  <concept id="attribute-hiding-factor" aspect="ENCAPSULATION" direction="HIGHER_IS_BETTER">
+  <concept id="attribute-hiding-factor" aspect="ENCAPSULATION" direction="HIGHER_IS_BETTER" page="metricas/encapsulation/attribute-hiding-factor">
     <metric id="project.ahf"/>
     <ref title="Brito e Abreu, F. and Melo, W. — Evaluating the Impact of Object-Oriented Design on Software Quality (METRICS 1996)" url="https://doi.org/10.1109/METRIC.1996.492446"/>
     <ref title="Harrison, R., Counsell, S.J. and Nithi, R.V. — An Evaluation of the MOOD Set of Object-Oriented Software Metrics (IEEE TSE, 1998)" url="https://doi.org/10.1109/32.689404"/>
     <ref title="Wikipedia — Encapsulation (computer programming)" url="https://en.wikipedia.org/wiki/Encapsulation_(computer_programming)"/>
   </concept>
-  <concept id="encapsulation-ratio" aspect="ENCAPSULATION" direction="NEUTRAL">
+  <concept id="encapsulation-ratio" aspect="ENCAPSULATION" direction="NEUTRAL" page="metricas/encapsulation/encapsulation-ratio">
     <metric id="package.encapsulation-ratio"/>
     <metric id="module.encapsulation-ratio"/>
     <ref title="Wikipedia — Encapsulation (computer programming)" url="https://en.wikipedia.org/wiki/Encapsulation_(computer_programming)"/>
   </concept>
-  <concept id="method-hiding-factor" aspect="ENCAPSULATION" direction="HIGHER_IS_BETTER">
+  <concept id="method-hiding-factor" aspect="ENCAPSULATION" direction="NEUTRAL" page="metricas/encapsulation/method-hiding-factor">
     <metric id="project.mhf"/>
     <ref title="Brito e Abreu, F. and Melo, W. — Evaluating the Impact of Object-Oriented Design on Software Quality (METRICS 1996)" url="https://doi.org/10.1109/METRIC.1996.492446"/>
     <ref title="Harrison, R., Counsell, S.J. and Nithi, R.V. — An Evaluation of the MOOD Set of Object-Oriented Software Metrics (IEEE TSE, 1998)" url="https://doi.org/10.1109/32.689404"/>
   </concept>
-  <concept id="public-mutable-state" aspect="ENCAPSULATION" direction="HIGHER_IS_WORSE">
+  <concept id="public-mutable-state" aspect="ENCAPSULATION" direction="HIGHER_IS_WORSE" language="kotlin" notes="kotlin-file-class">
     <metric id="class.public-mutable-state" warn="2"/>
     <metric id="package.public-mutable-state"/>
     <metric id="module.public-mutable-state"/>
     <metric id="project.public-mutable-state"/>
     <ref title="Kotlin — Backing properties" url="https://kotlinlang.org/docs/properties.html#backing-properties"/>
   </concept>
-  <concept id="weight-of-class" aspect="ENCAPSULATION" direction="HIGHER_IS_BETTER">
+  <concept id="weight-of-class" aspect="ENCAPSULATION" direction="HIGHER_IS_BETTER" page="metricas/encapsulation/weight-of-class">
     <metric id="class.woc" warn="0.33"/>
     <ref title="Lanza, M. and Marinescu, R. — Object-Oriented Metrics in Practice (Springer, 2006)" url="https://doi.org/10.1007/3-540-39538-5"/>
   </concept>
@@ -796,7 +803,7 @@
     <metric id="project.mutable-field-ratio"/>
     <ref title="Wikipedia — Immutable object" url="https://en.wikipedia.org/wiki/Immutable_object"/>
   </concept>
-  <concept id="mutable-static-fields" aspect="ENCAPSULATION" direction="HIGHER_IS_WORSE">
+  <concept id="mutable-static-fields" aspect="ENCAPSULATION" direction="HIGHER_IS_WORSE" notes="kotlin-file-class">
     <metric id="class.mutable-static-fields" warn="0"/>
     <ref title="PMD — MutableStaticState" url="https://pmd.github.io/pmd/pmd_rules_java_design.html#mutablestaticstate"/>
     <ref title="Wikipedia — Global variable" url="https://en.wikipedia.org/wiki/Global_variable"/>
@@ -816,7 +823,7 @@
   </concept>
 
   <!-- DOCUMENTATION -->
-  <concept id="comment-lines-of-code" aspect="DOCUMENTATION" direction="NEUTRAL">
+  <concept id="comment-lines-of-code" aspect="DOCUMENTATION" direction="NEUTRAL" page="metricas/documentation/comment-lines-of-code">
     <metric id="method.cloc"/>
     <metric id="class.cloc"/>
     <metric id="interface.cloc"/>
@@ -826,7 +833,7 @@
     <metric id="project.cloc"/>
     <metric id="filetype.cloc"/>
   </concept>
-  <concept id="comment-ratio" aspect="DOCUMENTATION" direction="NEUTRAL">
+  <concept id="comment-ratio" aspect="DOCUMENTATION" direction="NEUTRAL" page="metricas/documentation/comment-ratio">
     <metric id="method.comment-ratio"/>
     <metric id="class.comment-ratio"/>
     <metric id="interface.comment-ratio"/>
@@ -836,7 +843,7 @@
     <metric id="project.comment-ratio"/>
     <metric id="filetype.comment-ratio"/>
   </concept>
-  <concept id="javadoc-lines-of-code" aspect="DOCUMENTATION" direction="NEUTRAL">
+  <concept id="javadoc-lines-of-code" aspect="DOCUMENTATION" direction="NEUTRAL" page="metricas/documentation/javadoc-lines-of-code">
     <metric id="method.jloc"/>
     <metric id="class.jloc"/>
     <metric id="interface.jloc"/>
@@ -846,14 +853,14 @@
     <metric id="project.jloc"/>
     <ref title="Wikipedia — Javadoc" url="https://en.wikipedia.org/wiki/Javadoc"/>
   </concept>
-  <concept id="percent-classes-javadoced" aspect="DOCUMENTATION" direction="HIGHER_IS_BETTER">
+  <concept id="percent-classes-javadoced" aspect="DOCUMENTATION" direction="HIGHER_IS_BETTER" page="metricas/documentation/percent-classes-javadoced">
     <metric id="package.javadoc-class-coverage"/>
     <metric id="package-recursive.javadoc-class-coverage"/>
     <metric id="module.javadoc-class-coverage"/>
     <metric id="project.javadoc-class-coverage"/>
     <ref title="Wikipedia — Javadoc" url="https://en.wikipedia.org/wiki/Javadoc"/>
   </concept>
-  <concept id="percent-fields-javadoced" aspect="DOCUMENTATION" direction="HIGHER_IS_BETTER">
+  <concept id="percent-fields-javadoced" aspect="DOCUMENTATION" direction="HIGHER_IS_BETTER" page="metricas/documentation/percent-fields-javadoced">
     <metric id="class.javadoc-field-coverage"/>
     <metric id="interface.javadoc-field-coverage"/>
     <metric id="package.javadoc-field-coverage"/>
@@ -862,7 +869,7 @@
     <metric id="project.javadoc-field-coverage"/>
     <ref title="Wikipedia — Javadoc" url="https://en.wikipedia.org/wiki/Javadoc"/>
   </concept>
-  <concept id="percent-methods-javadoced" aspect="DOCUMENTATION" direction="HIGHER_IS_BETTER" essential="true">
+  <concept id="percent-methods-javadoced" aspect="DOCUMENTATION" direction="HIGHER_IS_BETTER" essential="true" page="metricas/documentation/percent-methods-javadoced">
     <metric id="class.javadoc-method-coverage"/>
     <metric id="interface.javadoc-method-coverage"/>
     <metric id="package.javadoc-method-coverage"/>
@@ -871,7 +878,7 @@
     <metric id="project.javadoc-method-coverage"/>
     <ref title="Wikipedia — Javadoc" url="https://en.wikipedia.org/wiki/Javadoc"/>
   </concept>
-  <concept id="todo-comment-count" aspect="DOCUMENTATION" direction="NEUTRAL">
+  <concept id="todo-comment-count" aspect="DOCUMENTATION" direction="NEUTRAL" page="metricas/documentation/todo-comment-count">
     <metric id="method.todo-comments"/>
     <metric id="class.todo-comments"/>
     <metric id="interface.todo-comments"/>
@@ -881,7 +888,7 @@
     <metric id="project.todo-comments"/>
     <metric id="filetype.todo-comments"/>
   </concept>
-  <concept id="true-comment-ratio" aspect="DOCUMENTATION" direction="NEUTRAL">
+  <concept id="true-comment-ratio" aspect="DOCUMENTATION" direction="NEUTRAL" page="metricas/documentation/true-comment-ratio">
     <metric id="method.true-comment-ratio"/>
     <metric id="class.true-comment-ratio"/>
     <metric id="interface.true-comment-ratio"/>
@@ -892,14 +899,14 @@
   </concept>
 
   <!-- TESTING -->
-  <concept id="lines-of-test-code" aspect="TESTING" direction="NEUTRAL">
+  <concept id="lines-of-test-code" aspect="TESTING" direction="NEUTRAL" page="metricas/testing/lines-of-test-code">
     <metric id="package.loc-test"/>
     <metric id="package-recursive.loc-test"/>
     <metric id="module.loc-test"/>
     <metric id="project.loc-test"/>
     <ref title="Wikipedia — Source lines of code" url="https://en.wikipedia.org/wiki/Source_lines_of_code"/>
   </concept>
-  <concept id="num-test-asserts" aspect="TESTING" direction="NEUTRAL">
+  <concept id="num-test-asserts" aspect="TESTING" direction="NEUTRAL" page="metricas/testing/num-test-asserts">
     <metric id="class.test-assertions"/>
     <metric id="package.test-assertions"/>
     <metric id="package-recursive.test-assertions"/>
@@ -907,21 +914,21 @@
     <metric id="project.test-assertions"/>
     <ref title="Wikipedia — Unit testing" url="https://en.wikipedia.org/wiki/Unit_testing"/>
   </concept>
-  <concept id="num-test-cases" aspect="TESTING" direction="NEUTRAL">
+  <concept id="num-test-cases" aspect="TESTING" direction="NEUTRAL" page="metricas/testing/num-test-cases">
     <metric id="package.test-cases"/>
     <metric id="package-recursive.test-cases"/>
     <metric id="module.test-cases"/>
     <metric id="project.test-cases"/>
     <ref title="Wikipedia — Unit testing" url="https://en.wikipedia.org/wiki/Unit_testing"/>
   </concept>
-  <concept id="num-test-classes" aspect="TESTING" direction="NEUTRAL">
+  <concept id="num-test-classes" aspect="TESTING" direction="NEUTRAL" page="metricas/testing/num-test-classes">
     <metric id="package.test-classes"/>
     <metric id="package-recursive.test-classes"/>
     <metric id="module.test-classes"/>
     <metric id="project.test-classes"/>
     <ref title="Wikipedia — Unit testing" url="https://en.wikipedia.org/wiki/Unit_testing"/>
   </concept>
-  <concept id="num-test-methods" aspect="TESTING" direction="NEUTRAL">
+  <concept id="num-test-methods" aspect="TESTING" direction="NEUTRAL" page="metricas/testing/num-test-methods">
     <metric id="class.test-methods"/>
     <metric id="package.test-methods"/>
     <metric id="package-recursive.test-methods"/>
@@ -929,17 +936,17 @@
     <metric id="project.test-methods"/>
     <ref title="Wikipedia — Unit testing" url="https://en.wikipedia.org/wiki/Unit_testing"/>
   </concept>
-  <concept id="num-times-called-test" aspect="TESTING" direction="NEUTRAL">
+  <concept id="num-times-called-test" aspect="TESTING" direction="NEUTRAL" page="metricas/testing/num-times-called-test">
     <metric id="method.times-called-test"/>
   </concept>
-  <concept id="source-lines-of-code-test" aspect="TESTING" direction="NEUTRAL">
+  <concept id="source-lines-of-code-test" aspect="TESTING" direction="NEUTRAL" page="metricas/testing/source-lines-of-code-test">
     <metric id="package.ncloc-test"/>
     <metric id="package-recursive.ncloc-test"/>
     <metric id="module.ncloc-test"/>
     <metric id="project.ncloc-test"/>
     <ref title="Wikipedia — Source lines of code" url="https://en.wikipedia.org/wiki/Source_lines_of_code"/>
   </concept>
-  <concept id="test-ratio" aspect="TESTING" direction="HIGHER_IS_BETTER" essential="true">
+  <concept id="test-ratio" aspect="TESTING" direction="HIGHER_IS_BETTER" essential="true" page="metricas/testing/test-ratio">
     <metric id="package.test-ratio"/>
     <metric id="module.test-ratio"/>
     <metric id="project.test-ratio"/>
@@ -947,18 +954,18 @@
   </concept>
 
   <!-- PACKAGE_DESIGN -->
-  <concept id="abstractness" aspect="PACKAGE_DESIGN" direction="NEUTRAL">
+  <concept id="abstractness" aspect="PACKAGE_DESIGN" direction="NEUTRAL" page="metricas/package-design/abstractness">
     <metric id="package.a"/>
     <ref title="Wikipedia — Software package metrics" url="https://en.wikipedia.org/wiki/Software_package_metrics"/>
     <ref title="Martin, R.C. — OO Design Quality Metrics: An Analysis of Dependencies (1994)" url="https://web.archive.org/web/2011id_/http://www.objectmentor.com/resources/articles/oodmetrc.pdf"/>
   </concept>
-  <concept id="distance" aspect="PACKAGE_DESIGN" direction="HIGHER_IS_WORSE" essential="true">
+  <concept id="distance" aspect="PACKAGE_DESIGN" direction="HIGHER_IS_WORSE" essential="true" page="metricas/package-design/distance">
     <metric id="package.d" warn="0.7"/>
     <ref title="Wikipedia — Software package metrics" url="https://en.wikipedia.org/wiki/Software_package_metrics"/>
     <ref title="Martin, R.C. — OO Design Quality Metrics: An Analysis of Dependencies (1994)" url="https://web.archive.org/web/2011id_/http://www.objectmentor.com/resources/articles/oodmetrc.pdf"/>
     <ref title="NDepend — ND1407 Assemblies that don't satisfy the Abstractness/Instability principle" url="https://www.ndepend.com/default-rules/NDepend-Rules-Explorer.html?ruleid=ND1407"/>
   </concept>
-  <concept id="instability" aspect="PACKAGE_DESIGN" direction="NEUTRAL">
+  <concept id="instability" aspect="PACKAGE_DESIGN" direction="NEUTRAL" page="metricas/package-design/instability">
     <metric id="package.i"/>
     <ref title="Wikipedia — Software package metrics" url="https://en.wikipedia.org/wiki/Software_package_metrics"/>
     <ref title="Martin, R.C. — OO Design Quality Metrics: An Analysis of Dependencies (1994)" url="https://web.archive.org/web/2011id_/http://www.objectmentor.com/resources/articles/oodmetrc.pdf"/>

@@ -1,6 +1,7 @@
 package stau.metro.metrics.dependency;
 
 import com.intellij.psi.*;
+import com.intellij.psi.util.PsiUtil;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.metrics.psi.ClassTraits;
 import stau.metro.metrics.psi.JavaWalkingVisitor;
@@ -22,8 +23,9 @@ import java.util.Deque;
 ///   reference resolves to, of a class literal, an `instanceof`, a cast, an annotation or a record pattern, and the
 ///   functional interface of a lambda or a method reference.
 ///
-/// Compiled classes, type parameters, anonymous and local classes, the classes inside them and the class itself are no
-/// dependencies. Imports and documentation comments name classes without using them, and add nothing.
+/// Compiled classes, type parameters, anonymous and local classes, the classes inside them, the class of arrays (that
+/// of `array.length`, `array.clone()` and `int[]::new`) and the class itself are no dependencies
+/// ([DependencyMap#addUse]). Imports and documentation comments name classes without using them, and add nothing.
 ///
 /// One collector visits one file (or element); it runs inside the read action of the build of the map. The walk is a
 /// [JavaWalkingVisitor], so a deep tree (a chain of thousands of calls) does not overflow the stack.
@@ -148,7 +150,8 @@ final class DependencyCollector extends JavaWalkingVisitor {
     @Override
     public void visitMethodReferenceExpression(@NotNull PsiMethodReferenceExpression expression) {
         addType(expression.getFunctionalInterfaceType());
-        if (expression.resolve() instanceof PsiMember member) {
+        // `int[]::new` resolves to the class of arrays itself, and the platform makes up a class around it too
+        if (expression.resolve() instanceof PsiMember member && !PsiUtil.isArrayClass(member)) {
             addMemberClass(member);
         }
         super.visitMethodReferenceExpression(expression);

@@ -54,7 +54,7 @@ public class RunHistoryTest extends BasePlatformTestCase {
     }
 
     private List<Path> files() {
-        return history.entries().stream().map(RunHistory.Entry::file).toList();
+        return entryFiles(history.entries());
     }
 
     public void testSavingWritesTheRunAsASnapshotUnderTheDirectory() throws IOException {
@@ -203,6 +203,53 @@ public class RunHistoryTest extends BasePlatformTestCase {
         final Path third = history.save(run(3));
 
         assertEquals(List.of(first, third), history.seriesOf(run(4)).stream().map(RunHistory.Entry::file).toList());
+    }
+
+    // The thresholds of a built-in profile are edited in a copy, which the run shown passes to
+    public void testARunPassesToTheSeriesOfAnotherProfile() throws IOException {
+        final String builtIn = "builtin:quick-health-check";
+        final Path first = history.save(run(1, 0, SCOPE, builtIn));
+        final MetricsRun shown = run(2, 0, SCOPE, builtIn);
+        final Path second = history.save(shown);
+        final MetricsRun renamed = shown.withProfile(new MetricsProfile("Mine", List.of()));
+
+        assertEquals(second, history.changeProfile(shown, renamed));
+
+        assertEquals(List.of(first, second), files());
+        assertEquals(List.of(first), entryFiles(history.seriesOf(shown)));
+        assertEquals(List.of(second), entryFiles(history.seriesOf(renamed)));
+        final RunHistory.Entry previous = history.previousOf(run(3));
+        assertNotNull(previous);
+        assertEquals(second, previous.file());
+        final MetricsRun read = SnapshotFile.read(second.toFile()).run();
+        assertNotNull(read);
+        assertEquals("Mine", read.getProfileName());
+        assertEquals(2.0, read.getResults(MetricLevel.METHOD).getValueForMetric(registered(), "A.m()"));
+    }
+
+    public void testOnlyTheFileOfTheRunPassesToAnotherProfile() throws IOException {
+        final MetricsProfile other = new MetricsProfile("Other", List.of());
+        final MetricsRun shown = run(1);
+
+        // the history does not have the run
+        assertNull(history.changeProfile(shown, shown.withProfile(other)));
+        assertEmpty(files());
+
+        // the file with the moment of the run is of another one, of the same millisecond
+        final Path another = history.save(run(1, 0, "module:app", PROFILE));
+        assertNull(history.changeProfile(shown, shown.withProfile(other)));
+        assertEquals(PROFILE, SnapshotFile.readHeader(another).getProfileKey());
+
+        // no run is saved any more
+        final MetricsRun saved = run(2);
+        final Path file = history.save(saved);
+        enabled.set(false);
+        assertNull(history.changeProfile(saved, saved.withProfile(other)));
+        assertEquals(PROFILE, SnapshotFile.readHeader(file).getProfileKey());
+    }
+
+    private static List<Path> entryFiles(List<RunHistory.Entry> entries) {
+        return entries.stream().map(RunHistory.Entry::file).toList();
     }
 
     public void testTheSnapshotOfARunWithAProfileKeepsItsKey() throws IOException {

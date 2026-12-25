@@ -3,14 +3,18 @@ package stau.metro.ui.charts;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.i18n.NumberTexts;
+import stau.metro.thresholds.Limit;
 import stau.metro.thresholds.Severity;
 import stau.metro.ui.results.ChartData;
 import stau.metro.ui.results.ChartElement;
 
+import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.ToDoubleFunction;
+import java.util.stream.Collectors;
 
 import static stau.metro.ui.charts.SpecSupport.*;
 
@@ -63,9 +67,7 @@ final class HistogramSpec {
         final List<Object> ymax = list();
         final List<Object> zone = list();
         final List<Object> tip = list();
-        final List<Object> countX = list();
-        final List<Object> countY = list();
-        final List<Object> countLabel = list();
+        final List<Binning.Bin> counted = new ArrayList<>();
         double top = 1;
         final RangeLabels labels = new RangeLabels(data, bins, valueScale);
         for (Binning.Bin bin : bins.bins()) {
@@ -84,9 +86,7 @@ final class HistogramSpec {
                 base += count;
             }
             if (bin.total() > 0) {
-                countX.add((bin.lower() + bin.upper()) / 2);
-                countY.add((double) bin.total());
-                countLabel.add(NumberTexts.formatCount(bin.total()));
+                counted.add(bin);
             }
             top = Math.max(top, bin.total());
         }
@@ -96,9 +96,6 @@ final class HistogramSpec {
                         "mapping", map("xmin", "xmin", "xmax", "xmax", "ymin", "ymin", "ymax", "ymax", "fill", "zone"),
                         "color", ChartTheme.background(), "size", 0.5,
                         "tooltips", tipTooltips()));
-        if (!compact) {
-            layers.add(counts(map("x", countX, "y", countY, "label", countLabel), top * COUNT_GAP));
-        }
         // The axis follows the data: a limit far from it is shown at the edge, not by stretching the axis
         final double xMin = bins.min();
         final double xMax = bins.max();
@@ -108,13 +105,49 @@ final class HistogramSpec {
         final double height = compact ? compactHeight(top, data.limits().size()) : top * HEADROOM;
         final double labelTop = compact ? height * COMPACT_LABEL_TOP : top * LABEL_TOP;
         final double labelStep = compact ? height * COMPACT_LABEL_STEP : top * LABEL_STEP;
-        layers.addAll(limitLines(data.limits(), limit -> Binning.linePosition(valueScale.apply(limit), bins),
-                limit -> ChartTexts.limit(limit, percent), xMin, xMax, labelTop, labelStep, Double.NaN));
+        final ToDoubleFunction<Limit> linePosition = limit -> Binning.linePosition(valueScale.apply(limit), bins);
+        final List<Object> lines = limitLines(data.limits(), linePosition,
+                limit -> ChartTexts.limit(limit, percent), xMin, xMax, labelTop, labelStep, Double.NaN);
+        if (!compact) {
+            // The count that a line goes through is written over it, on the background of the chart
+            final Map<Boolean, List<Binning.Bin>> crossed = counted.stream().collect(Collectors.partitioningBy(
+                    bin -> data.limits().stream().mapToDouble(linePosition)
+                            .anyMatch(line -> isOverCount(line, bin, xMax - xMin))));
+            layers.add(counts(countsOf(crossed.get(false)), top * COUNT_GAP));
+            layers.addAll(lines);
+            if (!crossed.get(true).isEmpty()) {
+                layers.add(countsOnBackground(countsOf(crossed.get(true)), top * COUNT_GAP));
+            }
+        } else {
+            layers.addAll(lines);
+        }
         return plot(layers, list(
                 scale("x", valueScale.axisTitle(data.metric()),
                         valueScale.ticks(xMin, xMax, X_TICKS, Binning.isIntegral(data), percent)),
                 countScale(ChartTexts.elements(data.metric().getLevel()), height),
                 fill(presentZones(data), compact)));
+    }
+
+    private static boolean isOverCount(double line, Binning.Bin bin, double range) {
+        final int characters = NumberTexts.formatCount(bin.total()).length();
+        return Math.abs(line - centre(bin)) <= characters * CHARACTER_SHARE * range / 2;
+    }
+
+    private static double centre(Binning.Bin bin) {
+        return (bin.lower() + bin.upper()) / 2;
+    }
+
+    // One label over each bar, in the middle
+    private static Map<String, Object> countsOf(List<Binning.Bin> bins) {
+        final List<Object> x = list();
+        final List<Object> y = list();
+        final List<Object> label = list();
+        for (Binning.Bin bin : bins) {
+            x.add(centre(bin));
+            y.add((double) bin.total());
+            label.add(NumberTexts.formatCount(bin.total()));
+        }
+        return map("x", x, "y", y, "label", label);
     }
 
     /**
@@ -177,8 +210,12 @@ final class HistogramSpec {
      */
     private static final class RangeLabels {
 
+        // of the edges on the logarithmic scale, which go to it and back
+        private static final double EDGE_NOISE = 1e-6;
+
         private final Binning.Result bins;
         private final boolean percent;
+        private final boolean whole;
         private final boolean closedAbove;
         private final double min;
         private final double max;
@@ -188,6 +225,7 @@ final class HistogramSpec {
             this.bins = bins;
             this.valueScale = valueScale;
             percent = data.isRatio();
+            whole = Binning.isIntegral(data);
             closedAbove = Binning.closedAbove(data.limits());
             min = percent ? 0 : data.valued().stream().mapToDouble(ChartElement::current).min().orElse(0);
             final double dataMax = data.valued().stream().mapToDouble(ChartElement::current).max().orElse(0);
@@ -204,15 +242,16 @@ final class HistogramSpec {
             }
             double lower = bin.lower();
             double upper = bin.upper();
+            final boolean first = bin == bins.bins().get(0);
             if (bins.integral() && Binning.isWhole(lower) && Binning.isWhole(upper)) {
-                if (closedAbove) {
-                    lower++;
-                } else {
+                if (!closedAbove) {
                     upper--;
+                } else if (!first) {
+                    lower++;
                 }
             }
-            if (bin == bins.bins().get(0)) {
-                lower = Math.max(lower, min);
+            if (first) {
+                lower = Math.max(lower, min);   // which the first bar has, also when it starts at it
             }
             if (bin == bins.bins().get(bins.bins().size() - 1)) {
                 upper = Math.min(upper, max);
@@ -222,12 +261,17 @@ final class HistogramSpec {
                     : NumberTexts.format(lower, percent, width) + "–" + NumberTexts.format(upper, percent, width);
         }
 
-        // The edges are positions of the axis: the range is of the values, from the real minimum to the maximum
+        // The edges are positions of the axis: the range is of the values, from the real minimum to the maximum, and with
+        // whole numbers of those that are in the bar: "0", "3–4"
         private String logLabel(Binning.Bin bin) {
             double lower = valueScale.value(bin.lower());
             double upper = valueScale.value(bin.upper());
+            if (whole) {
+                lower = closedAbove ? Math.floor(lower + EDGE_NOISE) + 1 : Math.ceil(lower - EDGE_NOISE);
+                upper = closedAbove ? Math.floor(upper + EDGE_NOISE) : Math.ceil(upper - EDGE_NOISE) - 1;
+            }
             if (bin == bins.bins().get(0)) {
-                lower = Math.max(lower, min);
+                lower = min;
             }
             if (bin == bins.bins().get(bins.bins().size() - 1)) {
                 upper = Math.min(upper, max);

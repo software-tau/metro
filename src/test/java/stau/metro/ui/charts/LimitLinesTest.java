@@ -119,9 +119,10 @@ public class LimitLinesTest extends BasePlatformTestCase {
                 .filter(line -> (Double) line.get("y") > 0).toList();
         assertEquals(2, upper.size());
         for (Map<String, Object> line : upper) {
-            assertEquals(20.0, line.get("y"));
             assertEquals(100.0, line.get("yend"));
         }
+        // that of the top label goes on from its own row, and the other a little over the text it would touch
+        assertEquals(List.of(20.0, 23.2), upper.stream().map(line -> (Double) line.get("y")).sorted().toList());
     }
 
     public void testOneLimitKeepsTheTopRowAndRunsToTheRight() {

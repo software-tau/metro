@@ -58,9 +58,7 @@ public final class QualityGate {
 
     // worst first: severity, excess, then by level, element and metric for a stable order
     private static final Comparator<Failure> WORST_FIRST =
-            Comparator.comparing((Failure failure) -> failure.crossing().severity()).reversed()
-                    .thenComparing(Comparator.comparingDouble((Failure failure) -> failure.crossing().excess())
-                            .reversed())
+            Comparator.comparing(Failure::crossing, Crossing.WORST_FIRST)
                     .thenComparing(Failure::level)
                     .thenComparing(Failure::element, StringUtil::naturalCompare)
                     .thenComparing(failure -> failure.crossing().metric().getId());

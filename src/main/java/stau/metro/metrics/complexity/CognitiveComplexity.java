@@ -25,14 +25,17 @@ import java.util.Arrays;
 /// - a call of the method that contains the element (recursion) adds 1 once, also from inside a lambda, but not from
 ///   a method of a local or anonymous class, which is another method.
 ///
-/// Two decisions make the values differ from SonarQube's, and its limits do not carry over as they are. Both are
-/// deliberate, tested and described in the help of the metric:
+/// Some decisions make the values differ from those of SonarQube's analyzer of Java, and its limits do not carry over
+/// as they are. They are deliberate, tested and described in the help of the metric:
 ///
-/// - **Conditions nest.** The condition, header or selector of a structure is inside it, one level deeper, while in
-///   the specification only the branches and bodies are. A `?:` or a lambda in the condition of an `if` scores one
-///   more: in `if (a ? b : c)` the `?:` adds 2 here and 1 in SonarQube.
-/// - **Recursion counts once per method**, not once per recursive call as the specification has it: a method with
-///   two recursive calls, such as `fib`, adds 1 here and 2 in SonarQube.
+/// - **The condition of an `if` nests.** It is inside the structure, one level deeper, as the headers of the loops and
+///   the selector of a `switch` are here and there; SonarQube nests only the branches of an `if`. A `?:` in the
+///   condition, also inside a lambda, scores one more: `if (a ? b : c)` is 3 here and 2 in SonarQube.
+/// - **Recursion counts**, once per method however many recursive calls it has, as in the specification, but only the
+///   direct one, not a cycle through other methods. SonarQube counts none: `fib`, a `?:` with two recursive calls, is
+///   2 here and 1 there.
+/// - **Parentheses separate sequences** of logical operators, and SonarQube reads through them: `a && (b && c)` is 2
+///   here and 1 there, and `a || (b && c) || d` is 2 here and 3 there.
 ///
 /// It reads PSI, so it runs inside a read action.
 public final class CognitiveComplexity {

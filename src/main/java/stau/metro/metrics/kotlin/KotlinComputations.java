@@ -367,31 +367,52 @@ final class KotlinComputations {
             MethodMetrics.NUM_IMPLEMENTATIONS.getId());
 
     /// The class metrics that the file class row has a value of ([KotlinRows#hasFileClassRow]), apart from those of
-    /// the dependency map, by metric id: the complexity of its methods, its response, its operations and its lines.
+    /// the dependency map, by metric id: the complexity (cyclomatic, cognitive and NPath) and the maintainability of
+    /// its methods, its calls and its response, its operations and its lines.
     /// The other class metrics (the hierarchy, the attributes, the cohesion, the comments, Halstead...) leave it
     /// empty: it has no supertypes, no instances and no declaration of its own.
     private static final Map<String, FileClassValue> FILE_CLASS_MEASURES = Map.ofEntries(
-            Map.entry(ClassMetrics.WEIGHTED_METHOD_COMPLEXITY.getId(), (file, key, out) ->
+            Map.entry(ClassMetrics.WEIGHTED_METHOD_COMPLEXITY.getId(), (file, context, key, out) ->
                     out.value(key, file, weightedComplexity(KotlinRows.fileClassMethodsOf(file),
                             KotlinCyclomaticComplexity::calculateBranches))),
-            Map.entry(ClassMetrics.AVERAGE_OPERATION_COMPLEXITY.getId(), (file, key, out) ->
+            Map.entry(ClassMetrics.AVERAGE_OPERATION_COMPLEXITY.getId(), (file, context, key, out) ->
                     operationComplexity(KotlinRows.fileClassMethodsOf(file), key, file, true,
                             KotlinCyclomaticComplexity::calculateBranches, out)),
-            Map.entry(ClassMetrics.MAXIMUM_OPERATION_COMPLEXITY.getId(), (file, key, out) ->
+            Map.entry(ClassMetrics.MAXIMUM_OPERATION_COMPLEXITY.getId(), (file, context, key, out) ->
                     operationComplexity(KotlinRows.fileClassMethodsOf(file), key, file, false,
                             KotlinCyclomaticComplexity::calculateBranches, out)),
-            Map.entry(ClassMetrics.RESPONSE_FOR_CLASS.getId(), (file, key, out) ->
+            Map.entry(ClassMetrics.TOTAL_COGNITIVE_COMPLEXITY.getId(), (file, context, key, out) ->
+                    out.value(key, file, weightedComplexity(KotlinRows.fileClassMethodsOf(file),
+                            KotlinCognitiveComplexity::calculate))),
+            Map.entry(ClassMetrics.AVERAGE_COGNITIVE_COMPLEXITY.getId(), (file, context, key, out) ->
+                    operationComplexity(KotlinRows.fileClassMethodsOf(file), key, file, true,
+                            KotlinCognitiveComplexity::calculate, out)),
+            Map.entry(ClassMetrics.MAXIMUM_COGNITIVE_COMPLEXITY.getId(), (file, context, key, out) ->
+                    operationComplexity(KotlinRows.fileClassMethodsOf(file), key, file, false,
+                            KotlinCognitiveComplexity::calculate, out)),
+            Map.entry(ClassMetrics.AVERAGE_MAINTAINABILITY_INDEX.getId(), (file, context, key, out) ->
+                    aggregateComplexity(KotlinRows.fileClassMethodsOf(file), key, file,
+                            FileComplexity.of(file, context), FileComplexity::maintainability, Aggregate.AVERAGE, out)),
+            Map.entry(ClassMetrics.MINIMUM_MAINTAINABILITY_INDEX.getId(), (file, context, key, out) ->
+                    aggregateComplexity(KotlinRows.fileClassMethodsOf(file), key, file,
+                            FileComplexity.of(file, context), FileComplexity::maintainability, Aggregate.MINIMUM, out)),
+            Map.entry(ClassMetrics.MAXIMUM_NPATH_COMPLEXITY.getId(), (file, context, key, out) ->
+                    aggregateComplexity(KotlinRows.fileClassMethodsOf(file), key, file,
+                            FileComplexity.of(file, context), FileComplexity::paths, Aggregate.MAXIMUM, out)),
+            Map.entry(ClassMetrics.MESSAGE_PASSING_COUPLING.getId(), (file, context, key, out) ->
+                    out.value(key, file, KotlinCalls.messagesOf(file))),
+            Map.entry(ClassMetrics.RESPONSE_FOR_CLASS.getId(), (file, context, key, out) ->
                     out.value(key, file, KotlinCalls.responseOf(file))),
             // every function and accessor of the file class is static and none is a constructor: the operations it
             // declares are all it has, and those that are not abstract are all added
-            Map.entry(ClassMetrics.CLASS_SIZE_OPERATIONS.getId(), (file, key, out) ->
+            Map.entry(ClassMetrics.CLASS_SIZE_OPERATIONS.getId(), (file, context, key, out) ->
                     out.value(key, file, KotlinRows.declaredFileClassMethodsOf(file).size())),
-            Map.entry(ClassMetrics.NUM_OPERATIONS_ADDED.getId(), (file, key, out) ->
+            Map.entry(ClassMetrics.NUM_OPERATIONS_ADDED.getId(), (file, context, key, out) ->
                     out.value(key, file, KotlinRows.declaredFileClassMethodsOf(file).stream()
                             .filter(method -> !isAbstract(method)).count())),
-            Map.entry(ClassMetrics.LINES_OF_CODE.getId(), (file, key, out) ->
+            Map.entry(ClassMetrics.LINES_OF_CODE.getId(), (file, context, key, out) ->
                     out.value(key, file, KotlinCode.ofFileClass(file).lines())),
-            Map.entry(ClassMetrics.SOURCE_LINES_OF_CODE.getId(), (file, key, out) -> {
+            Map.entry(ClassMetrics.SOURCE_LINES_OF_CODE.getId(), (file, context, key, out) -> {
                 final KotlinCode code = KotlinCode.ofFileClass(file);
                 out.value(key, file, code.lines() - code.commentOnlyLines());
             }));
@@ -399,7 +420,8 @@ final class KotlinComputations {
     /// What a class metric gives the file class row of a file, reported with its key and the file.
     @FunctionalInterface
     private interface FileClassValue {
-        void measure(@NotNull KtFile file, @NotNull String key, @NotNull KeyedMeasurement out);
+        void measure(@NotNull KtFile file, @NotNull RunContext context, @NotNull String key,
+                     @NotNull KeyedMeasurement out);
     }
 
     private KotlinComputations() {
@@ -482,7 +504,7 @@ final class KotlinComputations {
             return (file, context, out) -> {
                 final String key = FileRows.of(file, context).fileClass();
                 if (key != null) {
-                    own.measure((KtFile) file, key, out);
+                    own.measure((KtFile) file, context, key, out);
                 }
             };
         }
@@ -982,32 +1004,39 @@ final class KotlinComputations {
         return (file, context, out) -> {
             final FileComplexity complexity = FileComplexity.of(file, context);
             for (final Map.Entry<KtClassOrObject, String> row : FileRows.of(file, context).classes().entrySet()) {
-                if (!isMeasuredClass(row.getKey())) {
-                    continue;
-                }
-                double sum = 0;
-                double minimum = Double.POSITIVE_INFINITY;
-                double maximum = Double.NEGATIVE_INFINITY;
-                int methods = 0;
-                for (final KtDeclaration method : KotlinRows.methodsOf(row.getKey())) {
-                    if (hasBody(method)) {
-                        final double methodValue = value.of(complexity, method);
-                        sum += methodValue;
-                        minimum = Math.min(minimum, methodValue);
-                        maximum = Math.max(maximum, methodValue);
-                        methods++;
-                    }
-                }
-                if (methods == 0) {
-                    continue;
-                }
-                switch (aggregate) {
-                    case AVERAGE -> out.ratio(row.getValue(), row.getKey(), sum, methods);
-                    case MINIMUM -> out.value(row.getValue(), row.getKey(), minimum);
-                    case MAXIMUM -> out.value(row.getValue(), row.getKey(), maximum);
+                if (isMeasuredClass(row.getKey())) {
+                    aggregateComplexity(KotlinRows.methodsOf(row.getKey()), row.getValue(), row.getKey(), complexity,
+                            value, aggregate, out);
                 }
             }
         };
+    }
+
+    // Reports what sums up the values of the methods with a body of a class or of the file class, nothing if none has a
+    // body
+    private static void aggregateComplexity(List<KtDeclaration> methods, String key, PsiElement element,
+                                            FileComplexity complexity, ComplexityValue value, Aggregate aggregate,
+                                            KeyedMeasurement out) {
+        double sum = 0;
+        double minimum = Double.POSITIVE_INFINITY;
+        double maximum = Double.NEGATIVE_INFINITY;
+        int numMethods = 0;
+        for (final KtDeclaration method : methods) {
+            if (hasBody(method)) {
+                final double methodValue = value.of(complexity, method);
+                sum += methodValue;
+                minimum = Math.min(minimum, methodValue);
+                maximum = Math.max(maximum, methodValue);
+                numMethods++;
+            }
+        }
+        if (numMethods != 0) {
+            switch (aggregate) {
+                case AVERAGE -> out.ratio(key, element, sum, numMethods);
+                case MINIMUM -> out.value(key, element, minimum);
+                case MAXIMUM -> out.value(key, element, maximum);
+            }
+        }
     }
 
     // Reports the average or the maximum of the branches of the methods with a body of a class or of the file class,
@@ -1235,6 +1264,15 @@ final class KotlinComputations {
     /// class.
     static boolean isMeasuredInterface(@NotNull KtClassOrObject aClass) {
         return KotlinRows.isInterface(aClass);
+    }
+
+    /// The class row that counts the static state of a class: for a companion object, the class that declares it
+    /// ([KotlinGraph#ownerOf]), since its properties are static fields of that class for Java. Any other class counts
+    /// its own, and so does the companion object of an interface or an annotation class: they have no row in the class
+    /// metrics, and their companion object keeps the fields.
+    static @NotNull KtClassOrObject staticStateOwnerOf(@NotNull KtClassOrObject aClass) {
+        final KtClassOrObject owner = KotlinGraph.ownerOf(aClass);
+        return isMeasuredClass(owner) ? owner : aClass;
     }
 
     // As LineCounts.countLinesWithoutInnerClasses does for Java: counted per line and not by subtracting the lines of
@@ -1476,9 +1514,10 @@ final class KotlinComputations {
         /// lambda every `return` (labelled or not), `throw`, `break` and `continue` is a jump (a `break` of Kotlin
         /// always leaves a loop, since a `when` has none). Inside a lambda, measured from the decision, an unlabelled
         /// `return`, a `break` and a `continue` are jumps (they leave the function or the loop outside, from an
-        /// inline lambda), not a `return@label` or a `throw`. Local and anonymous functions, classes and object
-        /// expressions are another function: nothing in them is a jump of the decision. Known error: a
-        /// `return@function` written inside a lambda is taken as one of the lambda.
+        /// inline lambda), and so is a `return` with the label of the function or of a lambda around the decision; not
+        /// one with the label of a lambda inside the decision ([KotlinControlFlow#leaves]), nor a `throw`. Local and
+        /// anonymous functions, classes and object expressions are another function: nothing in them is a jump of the
+        /// decision.
         static boolean isEssentialReducible(@NotNull PsiElement decision) {
             return !jumps(decision);
         }
@@ -1517,7 +1556,7 @@ final class KotlinComputations {
                 @Override
                 public void visitElement(@NotNull PsiElement element) {
                     final boolean jump = switch (element) {
-                        case KtReturnExpression ret -> ret.getLabelName() == null || !inLambda(ret, decision);
+                        case KtReturnExpression ret -> KotlinControlFlow.leaves(ret, decision);
                         case KtThrowExpression ignored -> !inLambda(element, decision);
                         case KtBreakExpression ignored -> true;
                         case KtContinueExpression ignored -> true;

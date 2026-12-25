@@ -18,6 +18,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -45,7 +46,8 @@ public class MetricsResult {
     private final Map<String, Object> originals = new HashMap<>();
     // The origin of the element of each plain key given to keyFor, while only one origin has it
     private final Map<String, RowOrigin> origins = new HashMap<>();
-    // The plain keys that elements of several origins share, with the qualified key of each origin
+    // The plain keys that elements of several origins share, with the qualified key of each origin; also that of a
+    // single element whose row was given a key of another result (alignKeys)
     private final Map<String, Map<RowOrigin, String>> clashes = new HashMap<>();
 
     public void postValue(Metric metric, String measured, double value) {
@@ -108,8 +110,6 @@ public class MetricsResult {
     /// ([RowKeys#possibleQualifiers]), decides; a row that none of them has keeps its key. So do two rows that would
     /// get the same one, as it cannot be told which of them is the one of the reference.
     ///
-    /// To be called once every value is posted: [#keyFor] does not know the new keys.
-    ///
     /// @param references the keys of the elements of this level in each reference, in order of precedence
     void alignKeys(@NotNull List<Set<String>> references) {
         final Map<String, String> aligned = new HashMap<>();
@@ -122,9 +122,99 @@ public class MetricsResult {
             }
         });
         aligned.values().removeIf(key -> uses.get(key) > 1 || keys.containsKey(key));
-        if (!aligned.isEmpty()) {
-            renameRows(aligned);
+        giveKeys(aligned);
+    }
+
+    /// The keys that the element of a row of a run of part of the project can have in the results of more files and in
+    /// the acceptances of the project, its own first: `com.acme.Util`, the only one of its name in a run of the files
+    /// changed in `app`, may be `com.acme.Util [app]` there, and the other way round ([RowKeys#possibleKeys]). Not
+    /// those that the element of another row could have too, as they do not tell which of the two is meant: with a
+    /// row for the class of `app` and one for that of `lib`, `com.acme.Util` is of neither.
+    ///
+    /// Only its own key when it is not known where the element is declared (a snapshot, an aggregate) or without such
+    /// a row. A run of the whole project has the keys that count: see [MetricsRun#possibleKeys].
+    public @NotNull List<String> possibleKeys(@NotNull String key) {
+        final String plain = RowKeys.plain(key);
+        final Map<RowOrigin, String> clash = clashes.get(plain);
+        RowOrigin origin = clash == null && plain.equals(key) ? origins.get(plain) : null;
+        final Set<String> ofOthers = new HashSet<>();
+        if (clash != null) {
+            for (Map.Entry<RowOrigin, String> entry : clash.entrySet()) {
+                if (entry.getValue().equals(key)) {
+                    origin = entry.getKey();
+                } else if (keys.containsKey(entry.getValue())) {
+                    ofOthers.addAll(RowKeys.possibleKeys(plain, entry.getKey()));
+                }
+            }
         }
+        if (origin == null || !keys.containsKey(key)) {
+            return List.of(key);
+        }
+        final Set<String> possible = new LinkedHashSet<>(RowKeys.possibleKeys(plain, origin));
+        possible.removeAll(ofOthers);
+        possible.remove(key);
+        final List<String> ownFirst = new ArrayList<>(possible.size() + 1);
+        ownFirst.add(key);
+        ownFirst.addAll(possible);
+        return ownFirst;
+    }
+
+    /// This result, compared with one of a run of part of the project, with the keys that the run gives the elements
+    /// of both: the row of `com.acme.Util [app]` is that of `com.acme.Util` where the run did not measure the one of
+    /// another module. For each row that this result does not have, the first of the other keys of its element
+    /// ([#possibleKeys]) that it does have.
+    ///
+    /// @return a copy, or this same result when there is nothing to rename
+    @NotNull MetricsResult withKeysOf(@NotNull MetricsResult partOfProject) {
+        final Map<String, String> renames = new HashMap<>();
+        for (String key : partOfProject.keys.keySet()) {
+            if (!keys.containsKey(key)) {
+                partOfProject.possibleKeys(key).stream().filter(keys::containsKey).findFirst()
+                        .ifPresent(other -> renames.put(other, key));
+            }
+        }
+        if (renames.isEmpty()) {
+            return this;
+        }
+        final MetricsResult renamed = withMetrics(metric -> true);
+        renamed.giveKeys(renames);
+        return renamed;
+    }
+
+    /// This result, of a run of part of the project, without the rows that cannot be compared with `other`: those with
+    /// a plain key that `other` has only with qualifiers, as it measured several elements of the name and this one
+    /// does not tell which of them its row is.
+    ///
+    /// @return a copy, or this same result when there is no such row
+    @NotNull MetricsResult withoutNamesSharedIn(@NotNull MetricsResult other) {
+        final Set<String> shared = new HashSet<>();
+        for (String key : other.keys.keySet()) {
+            final String plain = RowKeys.plain(key);
+            if (!plain.equals(key) && !other.keys.containsKey(plain) && keys.containsKey(plain)) {
+                shared.add(plain);
+            }
+        }
+        return shared.isEmpty() ? this
+                : withRows(keys.keySet().stream().filter(key -> !shared.contains(key)).toList());
+    }
+
+    // Renames the rows, and the elements given to keyFor with them, so that it is still known where each is declared
+    private void giveKeys(Map<String, String> renames) {
+        if (renames.isEmpty()) {
+            return;
+        }
+        renames.forEach((key, renamed) -> {
+            final String plain = RowKeys.plain(key);
+            final RowOrigin only = plain.equals(key) ? origins.remove(plain) : null;
+            if (only != null) {
+                final Map<RowOrigin, String> clash = new LinkedHashMap<>();
+                clash.put(only, renamed);
+                clashes.put(plain, clash);
+            } else if (clashes.containsKey(plain)) {
+                clashes.get(plain).replaceAll((origin, known) -> known.equals(key) ? renamed : known);
+            }
+        });
+        renameRows(renames);
     }
 
     // The origin of each row whose element was given a key by keyFor
@@ -239,11 +329,24 @@ public class MetricsResult {
         return maximum;
     }
 
-    /// The sum of the values of a count metric; `null` for the other aggregations, which a result does not add up,
-    /// and when there are no values.
+    /// Whether the values of the metric add up to a total: only those of a count, and not those of a recursive one,
+    /// where the row of a package includes its subpackages: their sum would count each file once for every package
+    /// above it.
+    public static boolean hasTotal(@NotNull Metric metric) {
+        return metric.getAggregation() == Aggregation.SUM && !metric.isRecursive();
+    }
+
+    /// Whether the values of the metric have an average: not those of a metric without aggregation, nor those of a
+    /// recursive one, which would weigh each file by how deep its package is.
+    public static boolean hasAverage(@NotNull Metric metric) {
+        return metric.getAggregation() != Aggregation.NONE && !metric.isRecursive();
+    }
+
+    /// The sum of the values of a metric that adds up ([#hasTotal]); `null` for the others and when there are no
+    /// values.
     @Nullable
     public Double getTotalForMetric(Metric metric) {
-        if (metric.getAggregation() != Aggregation.SUM) {
+        if (!hasTotal(metric)) {
             return null;
         }
         final List<Double> all = valuesOf(metric);
@@ -251,9 +354,16 @@ public class MetricsResult {
     }
 
     /// The mean of the values; for a ratio, the quotient of the sums of numerators and denominators. `null` for a
-    /// metric without aggregation and when there are no values.
+    /// metric without an average ([#hasAverage]) and when there are no values.
+    ///
+    /// The same values have the same mean to the last bit, whatever the order they were posted in, which is that of the
+    /// traversal in a run and that of the rows in its snapshot, and whatever the names of their rows
+    /// ([CompensatedSum]): a comparison takes any difference for a change.
     @Nullable
     public Double getAverageForMetric(Metric metric) {
+        if (!hasAverage(metric)) {
+            return null;
+        }
         return switch (metric.getAggregation()) {
             case NONE -> null;
             case RATIO -> {
@@ -261,9 +371,12 @@ public class MetricsResult {
                 double numerator = 0.0;
                 double denominator = 0.0;
                 if (ofMetric != null) {
-                    for (Fraction fraction : ofMetric.values()) {
-                        numerator += fraction.numerator();
-                        denominator += fraction.denominator();
+                    for (String key : keys.keySet()) {
+                        final Fraction fraction = ofMetric.get(key);
+                        if (fraction != null) {
+                            numerator += fraction.numerator();
+                            denominator += fraction.denominator();
+                        }
                     }
                 }
                 yield denominator == 0.0 ? null : numerator / denominator;
@@ -282,10 +395,11 @@ public class MetricsResult {
         final Map<String, Fraction> ofMetric = values.get(metric);
         final Map<String, Double> byElement = new LinkedHashMap<>();
         if (ofMetric != null) {
-            for (Map.Entry<String, Fraction> entry : ofMetric.entrySet()) {
-                final Double value = entry.getValue().value();
+            for (String key : keys.keySet()) {
+                final Fraction fraction = ofMetric.get(key);
+                final Double value = fraction == null ? null : fraction.value();
                 if (value != null) {
-                    byElement.put(entry.getKey(), value);
+                    byElement.put(key, value);
                 }
             }
         }
@@ -298,11 +412,11 @@ public class MetricsResult {
     }
 
     private static double sum(List<Double> all) {
-        double total = 0.0;
+        final CompensatedSum sum = new CompensatedSum();
         for (Double value : all) {
-            total += value;
+            sum.add(value);
         }
-        return total;
+        return sum.value();
     }
 
     public void setElementForMeasuredObject(String measuredObject, PsiElement element) {

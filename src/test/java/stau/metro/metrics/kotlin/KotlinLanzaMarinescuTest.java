@@ -1,17 +1,35 @@
 package stau.metro.metrics.kotlin;
 
 import com.intellij.analysis.AnalysisScope;
+import com.intellij.openapi.application.PathManager;
+import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.psi.ClassFileViewProvider;
+import com.intellij.psi.JavaPsiFacade;
+import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiFile;
+import com.intellij.psi.impl.compiled.ClsFileImpl;
+import com.intellij.psi.impl.java.stubs.PsiJavaFileStub;
+import com.intellij.psi.impl.java.stubs.impl.PsiJavaFileStubImpl;
+import com.intellij.psi.search.GlobalSearchScope;
+import com.intellij.testFramework.PsiTestUtil;
+import com.intellij.util.cls.ClsFormatException;
+import kotlinx.coroutines.flow.SharingStarted;
 import org.jetbrains.kotlin.psi.KtDeclaration;
 import stau.metro.core.Metric;
 import stau.metro.core.RunContext;
 import stau.metro.core.SimpleRunContext;
+import stau.metro.metrics.classes.ClassMetrics;
 import stau.metro.metrics.methods.MethodMetrics;
+import stau.metro.metrics.psi.ForeignData;
 import stau.metro.testutil.MetricTestCase;
 
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /// `method.cint`, `method.cdisp`, `method.noav`, `method.laa` and `method.fdp` of the Kotlin rows (Lanza and
 /// Marinescu), with values computed by hand.
@@ -29,8 +47,9 @@ public class KotlinLanzaMarinescuTest extends MetricTestCase {
         return added;
     }
 
+    // off the EDT, where the Analysis API may be asked for the implicit receiver of a name
     private void assertValue(double expected, Metric metric, String key, List<PsiFile> files) {
-        final Map<String, Double> values = calculate(metric, files);
+        final Map<String, Double> values = KotlinFixtures.inBackground(() -> calculate(metric, files));
         assertNotNull(metric.getId() + ": " + key + " has no value in " + values, values.get(key));
         assertEquals(metric.getId() + ": " + values, expected, values.get(key), 1e-9);
     }
@@ -313,6 +332,230 @@ public class KotlinLanzaMarinescuTest extends MetricTestCase {
         assertValue(1, MethodMetrics.COUPLING_INTENSITY, "p.JClient.make", files);
     }
 
+    public void testTheCompanionIsPartOfItsClassForJavaCodeAsForKotlinCode() {
+        final List<PsiFile> files = new ArrayList<>(kotlin("""
+                open class Account(val owner: String) {
+                    var balance = 0
+                    fun close() {}
+                    companion object {
+                        var opened = 0
+                        fun open() = Account("x")
+                    }
+                }
+                class KClient {
+                    fun m(a: Account) = Account.open().close()
+                    fun data(a: Account) = a.balance + Account.opened
+                    val total = Account("x").balance + Account.opened
+                }
+                class KChild : Account("x") {
+                    fun own() = Account.opened + balance
+                    fun open(a: Account) = Account.open()
+                }
+                """));
+        files.add(myFixture.addFileToProject("d" + dirs + "/p/JClient.java", """
+                package p;
+                public class JClient {
+                    int total = new Account("x").getBalance() + Account.Companion.getOpened();
+                    public void m(Account a) { Account.Companion.open().close(); }
+                    public int data(Account a) { return a.getBalance() + Account.Companion.getOpened(); }
+                }
+                """));
+        files.add(myFixture.addFileToProject("d" + dirs + "/p/JChild.java", """
+                package p;
+                public class JChild extends Account {
+                    public JChild() { super("x"); }
+                    public int own() { return Account.Companion.getOpened() + getBalance(); }
+                    public Account open(Account a) { return Account.Companion.open(); }
+                }
+                """));
+        for (final String m : List.of("p.KClient.m(Account)", "p.JClient.m")) {
+            // open, of the companion, and close, both of Account: 1 class / 2 operations
+            assertValue(2, MethodMetrics.COUPLING_INTENSITY, m, files);
+            assertValue(0.5, MethodMetrics.COUPLING_DISPERSION, m, files);
+            // the name of the companion is not data
+            assertValue(0, MethodMetrics.ACCESS_TO_FOREIGN_DATA, m, files);
+            assertValue(0, MethodMetrics.FOREIGN_DATA_PROVIDERS, m, files);
+        }
+        for (final String data : List.of("p.KClient.data(Account)", "p.JClient.data")) {
+            // balance and opened, both of Account
+            assertValue(2, MethodMetrics.ACCESS_TO_FOREIGN_DATA, data, files);
+            assertValue(1, MethodMetrics.FOREIGN_DATA_PROVIDERS, data, files);
+            // a, balance and opened
+            assertValue(3, MethodMetrics.NUM_ACCESSED_VARIABLES, data, files);
+        }
+        assertValue(2, ClassMetrics.ACCESS_TO_FOREIGN_DATA, "p.KClient", files);
+        assertValue(2, ClassMetrics.ACCESS_TO_FOREIGN_DATA, "p.JClient", files);
+        // the companion of the superclass is own, as the static members of a superclass are
+        for (final String own : List.of("p.KChild.own()", "p.JChild.own")) {
+            assertValue(0, MethodMetrics.ACCESS_TO_FOREIGN_DATA, own, files);
+            assertValue(1, MethodMetrics.LOCALITY_OF_ATTRIBUTE_ACCESSES, own, files);
+            assertValue(2, MethodMetrics.NUM_ACCESSED_VARIABLES, own, files);
+        }
+        assertValue(0, MethodMetrics.COUPLING_INTENSITY, "p.KChild.open(Account)", files);
+        assertValue(0, MethodMetrics.COUPLING_INTENSITY, "p.JChild.open", files);
+        assertValue(0, ClassMetrics.ACCESS_TO_FOREIGN_DATA, "p.KChild", files);
+        assertValue(0, ClassMetrics.ACCESS_TO_FOREIGN_DATA, "p.JChild", files);
+    }
+
+    // Java can also read an attribute of the companion through the static accessor that @JvmStatic adds to the class
+    public void testAnAttributeOfACompanionReadThroughItsStaticAccessorIsAnAttribute() {
+        KotlinFixtures.addStdlib(getModule(), getTestRootDisposable());
+        final List<PsiFile> files = new ArrayList<>(kotlin("""
+                class Conf {
+                    companion object {
+                        @JvmStatic var count = 0
+                        @JvmStatic val computed get() = 1
+                        @JvmStatic fun load() {}
+                    }
+                }
+                class KClient { fun read() = Conf.count }
+                """));
+        files.add(myFixture.addFileToProject("d" + dirs + "/p/JClient.java", """
+                package p;
+                public class JClient {
+                    public int read() { return Conf.getCount(); }
+                    public int readCompanion() { return Conf.Companion.getCount(); }
+                    public int readTwice() { return Conf.getCount() + Conf.Companion.getCount(); }
+                    public void write() { Conf.setCount(1); }
+                    public int operations() { Conf.load(); return Conf.getComputed(); }
+                }
+                """));
+        for (final String m : List.of("p.KClient.read()", "p.JClient.read", "p.JClient.readCompanion",
+                "p.JClient.readTwice", "p.JClient.write")) {
+            assertValue(1, MethodMetrics.ACCESS_TO_FOREIGN_DATA, m, files);
+            assertValue(1, MethodMetrics.FOREIGN_DATA_PROVIDERS, m, files);
+            assertValue(1, MethodMetrics.NUM_ACCESSED_VARIABLES, m, files);
+            assertValue(0, MethodMetrics.COUPLING_INTENSITY, m, files);
+        }
+        // a function and a property without state are operations
+        assertValue(0, MethodMetrics.ACCESS_TO_FOREIGN_DATA, "p.JClient.operations", files);
+        assertValue(2, MethodMetrics.COUPLING_INTENSITY, "p.JClient.operations", files);
+        assertValue(1, ClassMetrics.ACCESS_TO_FOREIGN_DATA, "p.JClient", files);
+    }
+
+    public void testANestedClassOrObjectThatIsNoCompanionIsAnotherClass() {
+        final List<PsiFile> files = new ArrayList<>(kotlin("""
+                class Account(val owner: String) {
+                    fun close() {}
+                    object Registry { fun add(a: Account) {}; var size = 0 }
+                    class Entry { fun print() {}; var line = 0 }
+                }
+                class KClient {
+                    fun m(a: Account, e: Account.Entry) { a.close(); Account.Registry.add(a); e.print() }
+                    fun data(a: Account, e: Account.Entry) = a.owner + Account.Registry.size + e.line
+                }
+                """));
+        files.add(myFixture.addFileToProject("d" + dirs + "/p/JClient.java", """
+                package p;
+                public class JClient {
+                    public void m(Account a, Account.Entry e) {
+                        a.close(); Account.Registry.INSTANCE.add(a); e.print();
+                    }
+                    public String data(Account a, Account.Entry e) {
+                        return a.getOwner() + Account.Registry.INSTANCE.getSize() + e.getLine();
+                    }
+                }
+                """));
+        for (final String client : List.of("p.KClient.", "p.JClient.")) {
+            final String parameters = client.contains("K") ? "(Account, Account.Entry)" : "";
+            assertValue(3, MethodMetrics.COUPLING_INTENSITY, client + "m" + parameters, files);
+            assertValue(1, MethodMetrics.COUPLING_DISPERSION, client + "m" + parameters, files);
+            assertValue(3, MethodMetrics.ACCESS_TO_FOREIGN_DATA, client + "data" + parameters, files);
+            assertValue(3, MethodMetrics.FOREIGN_DATA_PROVIDERS, client + "data" + parameters, files);
+        }
+    }
+
+    public void testTheCompanionOfACompiledClassIsPartOfItsClass() {
+        addCoroutines();
+        final List<PsiFile> files = new ArrayList<>(kotlin("""
+                import kotlinx.coroutines.*
+                import kotlinx.coroutines.flow.*
+                class KClient {
+                    fun m(s: SharingStarted, f: StateFlow<Int>) {
+                        s.command(f)
+                        SharingStarted.WhileSubscribed(1, 2)
+                    }
+                    fun named(): Any = GlobalScope
+                    fun ofCompanion(): Any = SharingStarted.Eagerly
+                    fun ofObject(): Any = Dispatchers.Default
+                }
+                """));
+        files.add(myFixture.addFileToProject("d" + dirs + "/p/JClient.java", """
+                package p;
+                import kotlinx.coroutines.*;
+                import kotlinx.coroutines.flow.*;
+                public class JClient {
+                    public void m(SharingStarted s, StateFlow<Integer> f) {
+                        s.command(f);
+                        SharingStarted.Companion.WhileSubscribed(1, 2);
+                    }
+                    public Object named() { return GlobalScope.INSTANCE; }
+                    public Object ofCompanion() { return SharingStarted.Companion.getEagerly(); }
+                    public Object ofObject() { return Dispatchers.getDefault(); }
+                }
+                """));
+        for (final String m : List.of("p.KClient.m(SharingStarted, StateFlow<Int>)", "p.JClient.m")) {
+            assertValue(2, MethodMetrics.COUPLING_INTENSITY, m, files);
+            assertValue(0.5, MethodMetrics.COUPLING_DISPERSION, m, files);
+            // the parameters; the constant that holds the companion object is no attribute
+            assertValue(2, MethodMetrics.NUM_ACCESSED_VARIABLES, m, files);
+            assertValue(0, MethodMetrics.ACCESS_TO_FOREIGN_DATA, m, files);
+            assertValue(0, MethodMetrics.FOREIGN_DATA_PROVIDERS, m, files);
+        }
+        for (final String client : List.of("p.KClient.%s()", "p.JClient.%s")) {
+            // the name of an object is no attribute; a property of an object or of a companion is one
+            for (final String m : List.of("named", "ofCompanion", "ofObject")) {
+                final int attributes = m.equals("named") ? 0 : 1;
+                assertValue(attributes, MethodMetrics.NUM_ACCESSED_VARIABLES, client.formatted(m), files);
+                assertValue(attributes, MethodMetrics.ACCESS_TO_FOREIGN_DATA, client.formatted(m), files);
+                assertValue(attributes, MethodMetrics.FOREIGN_DATA_PROVIDERS, client.formatted(m), files);
+                assertValue(0, MethodMetrics.COUPLING_INTENSITY, client.formatted(m), files);
+            }
+        }
+        assertValue(2, ClassMetrics.ACCESS_TO_FOREIGN_DATA, "p.KClient", files);
+        assertValue(2, ClassMetrics.ACCESS_TO_FOREIGN_DATA, "p.JClient", files);
+    }
+
+    // Without the Kotlin plugin, Java sees the class file itself of a Kotlin class of a library
+    public void testTheObjectsAndPropertiesOfAClassFileAreKnownWithoutItsKotlinDeclaration() {
+        addCoroutines();
+        final PsiClass sharing = classFile("kotlinx.coroutines.flow.SharingStarted");
+        final PsiClass companion = sharing.findInnerClassByName("Companion", false);
+        assertNull(ForeignData.attributeOf(sharing.findFieldByName("Companion", false)));
+        assertNull(ForeignData.attributeOf(classFile("kotlinx.coroutines.GlobalScope").findFieldByName("INSTANCE", false)));
+        final ForeignData.Attribute eagerly =
+                ForeignData.attributeOf(companion.findMethodsByName("getEagerly", false)[0]);
+        assertNotNull(eagerly);
+        assertEquals(sharing, eagerly.owner());
+        assertNull(ForeignData.attributeOf(companion.findMethodsByName("WhileSubscribed", false)[0]));
+        final PsiClass dispatchers = classFile("kotlinx.coroutines.Dispatchers");
+        assertNull(ForeignData.attributeOf(dispatchers.findFieldByName("INSTANCE", false)));
+        assertNotNull(ForeignData.attributeOf(dispatchers.findMethodsByName("getDefault", false)[0]));
+    }
+
+    // The jar of kotlinx.coroutines that the IDE itself runs on, and the standard library
+    private void addCoroutines() {
+        KotlinFixtures.addStdlib(getModule(), getTestRootDisposable());
+        final File jar = new File(PathManager.getJarPathForClass(SharingStarted.class));
+        PsiTestUtil.addLibrary(getTestRootDisposable(), getModule(), "kotlinx-coroutines",
+                jar.getParent(), jar.getName());
+    }
+
+    private PsiClass classFile(String name) {
+        final PsiClass aClass = JavaPsiFacade.getInstance(getProject())
+                .findClass(name, GlobalSearchScope.allScope(getProject()));
+        final VirtualFile file = aClass.getContainingFile().getVirtualFile();
+        try {
+            // what the platform reads in a class file that is of no other language
+            final PsiJavaFileStub stub = ClsFileImpl.buildFileStub(file, file.contentsToByteArray());
+            ((PsiJavaFileStubImpl) stub).setPsi(
+                    new ClsFileImpl(new ClassFileViewProvider(getPsiManager(), file, false)));
+            return stub.getClasses()[0];
+        } catch (IOException | ClsFormatException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     public void testKotlinCallingADefaultMethodAndARecord() {
         final List<PsiFile> files = new ArrayList<>(kotlin(
                 "class Painter { fun paint(s: Shape, p: Point) = s.describe() + p.x() + p.y() + p.sum() }"));
@@ -382,13 +625,136 @@ public class KotlinLanzaMarinescuTest extends MetricTestCase {
                 fun Animal.pinnedSubtype(dog: Dog) = myWith(dog) { age }
                 fun Customer.otherType(o: Other) = o.myRun { x }
                 """);
-        // known error: name binds to other, the receiver of the lambda, but the tree does not tell, and the receiver
-        // of the extension counts: the receiver, other and name (Java would give 2: other and name)
-        assertValue(3, MethodMetrics.NUM_ACCESSED_VARIABLES, "p.K0Kt.Customer.pinned(Customer)", files);
-        // the same with a subtype: the receiver, dog and age
-        assertValue(3, MethodMetrics.NUM_ACCESSED_VARIABLES, "p.K0Kt.Animal.pinnedSubtype(Dog)", files);
+        // name binds to other, the receiver of the lambda, not to that of the extension: other and name, as in Java
+        assertValue(2, MethodMetrics.NUM_ACCESSED_VARIABLES, "p.K0Kt.Customer.pinned(Customer)", files);
+        // the same with a subtype: dog and age
+        assertValue(2, MethodMetrics.NUM_ACCESSED_VARIABLES, "p.K0Kt.Animal.pinnedSubtype(Dog)", files);
         // x is of Other, the receiver of the lambda, not of Customer: o and x
         assertValue(2, MethodMetrics.NUM_ACCESSED_VARIABLES, "p.K0Kt.Customer.otherType(Other)", files);
+    }
+
+    public void testANameInALambdaThatBindsToTheReceiverOfTheExtension() {
+        final List<PsiFile> files = kotlin("""
+                open class Animal(val age: Int) { fun walk() { } }
+                class Dog : Animal(1)
+                class Customer(val name: String)
+                class Other(val x: Int)
+                fun <T, R> myWith(r: T, b: T.() -> R): R = r.b()
+                fun <T> each(t: T, b: (T) -> Unit) { b(t) }
+                fun Customer.tag() = "tag"
+                fun Customer.plain(o: Other) { each(o) { name } }
+                fun Customer.otherReceiver(o: Other) = myWith(o) { name }
+                fun Customer.both(other: Customer) = myWith(other) { name } + name
+                fun Customer.extension(other: Customer) = myWith(other) { tag() }
+                fun Customer.extensionOfThis(o: Other) = myWith(o) { tag() }
+                fun Dog.member(o: Other) = myWith(o) { walk() }
+                fun Dog.memberOfAnother(a: Animal) = myWith(a) { walk() }
+                class Counter(var count: Int, val action: () -> Unit)
+                fun Counter.compound(c: Counter) { myWith(c) { count += 1; count++; count = 2; action(); "$count" } }
+                fun Counter.compoundOfThis(o: Other) { myWith(o) { count += 1 } }
+                fun Counter.incrementOfThis(o: Other) { myWith(o) { count++ } }
+                fun Counter.assignmentOfThis(o: Other) { myWith(o) { count = 2 } }
+                fun Counter.actionOfThis(o: Other) { myWith(o) { action() } }
+                var Customer.accessor: String
+                    get() = myWith(Customer("a")) { name }
+                    set(value) { myWith(Other(1)) { name } }
+                """);
+        final String file = "p.K0Kt.";
+        // a lambda without a receiver: o, the receiver and name
+        assertValue(3, MethodMetrics.NUM_ACCESSED_VARIABLES, file + "Customer.plain(Other)", files);
+        // Other, the receiver of the lambda, has no name: o, the receiver of the extension and name
+        assertValue(3, MethodMetrics.NUM_ACCESSED_VARIABLES, file + "Customer.otherReceiver(Other)", files);
+        // the first name is of other and the second of the receiver: other, the receiver and name
+        assertValue(3, MethodMetrics.NUM_ACCESSED_VARIABLES, file + "Customer.both(Customer)", files);
+        // an extension called on the receiver of the lambda: other; and on that of the function: o and the receiver
+        assertValue(1, MethodMetrics.NUM_ACCESSED_VARIABLES, file + "Customer.extension(Customer)", files);
+        assertValue(2, MethodMetrics.NUM_ACCESSED_VARIABLES, file + "Customer.extensionOfThis(Other)", files);
+        // a function of a supertype: o and the receiver; and of the receiver of the lambda, a supertype: a
+        assertValue(2, MethodMetrics.NUM_ACCESSED_VARIABLES, file + "Dog.member(Other)", files);
+        assertValue(1, MethodMetrics.NUM_ACCESSED_VARIABLES, file + "Dog.memberOfAnother(Animal)", files);
+        // the assignments and the call of a property of a function type: c, count and action, never the receiver; and,
+        // when Other has none of them, o, the receiver and the property
+        assertValue(3, MethodMetrics.NUM_ACCESSED_VARIABLES, file + "Counter.compound(Counter)", files);
+        for (final String form : List.of("compound", "increment", "assignment", "action")) {
+            assertValue(3, MethodMetrics.NUM_ACCESSED_VARIABLES, file + "Counter." + form + "OfThis(Other)", files);
+        }
+        // the accessors of an extension property: name of the new customer; and the receiver and name
+        assertValue(1, MethodMetrics.NUM_ACCESSED_VARIABLES, file + "Customer.accessor.get()", files);
+        assertValue(2, MethodMetrics.NUM_ACCESSED_VARIABLES, file + "Customer.accessor.set()", files);
+    }
+
+    public void testAMemberOfAnyInALambdaOrAnObjectIsOfItsInnermostReceiver() {
+        final List<PsiFile> files = kotlin("""
+                open class Animal(val age: Int)
+                class Dog : Animal(1)
+                class Customer(val name: String)
+                fun <T, R> myWith(r: T, b: T.() -> R): R = r.b()
+                fun <T> each(t: T, b: (T) -> Unit) { b(t) }
+                fun Customer.ofAnother(o: Any) = myWith(o) { hashCode() }
+                fun Customer.ofThis(o: Any) = each(o) { hashCode() }
+                fun Customer.ofTheObject() = object { fun f() = hashCode() }
+                fun Dog.ageOfTheObject() = object : Animal(2) { fun f() = age }
+                fun Dog.ageOfThis() = object { fun f() = age }
+                fun Dog.local(): Int { fun Animal.inner() = age; return 1 }
+                """);
+        final String file = "p.K0Kt.";
+        // hashCode() is of o, the receiver of the lambda; without one, of the receiver of the extension too
+        assertValue(1, MethodMetrics.NUM_ACCESSED_VARIABLES, file + "Customer.ofAnother(Any)", files);
+        assertValue(2, MethodMetrics.NUM_ACCESSED_VARIABLES, file + "Customer.ofThis(Any)", files);
+        // the object expression is the innermost receiver of its functions
+        assertValue(0, MethodMetrics.NUM_ACCESSED_VARIABLES, file + "Customer.ofTheObject()", files);
+        // age is of the object, an Animal: age; and, of an object without it, of the receiver: the receiver and age
+        assertValue(1, MethodMetrics.NUM_ACCESSED_VARIABLES, file + "Dog.ageOfTheObject()", files);
+        assertValue(2, MethodMetrics.NUM_ACCESSED_VARIABLES, file + "Dog.ageOfThis()", files);
+        // age is of the receiver of the local function
+        assertValue(1, MethodMetrics.NUM_ACCESSED_VARIABLES, file + "Dog.local()", files);
+    }
+
+    // If the Kotlin plugin no longer answers which receiver a name takes, that of the extension counts, as when the
+    // compiler does not tell, and the other metrics of the walk keep their values
+    public void testTheReceiverOfTheExtensionCountsIfTheCompilerNoLongerAnswers() {
+        final List<PsiFile> files = kotlin("""
+                class Customer(val name: String)
+                fun <T, R> myWith(r: T, b: T.() -> R): R = r.b()
+                fun Customer.pinned(other: Customer) = myWith(other) { name }
+                """);
+        final AtomicInteger asked = new AtomicInteger();
+        final Runnable restore = KotlinTypes.replaceReceiverRule((name, extension) -> {
+            asked.incrementAndGet();
+            throw new NoSuchMethodError("probe");
+        });
+        try {
+            assertValue(3, MethodMetrics.NUM_ACCESSED_VARIABLES, "p.K0Kt.Customer.pinned(Customer)", files);
+            assertValue(1, MethodMetrics.ACCESS_TO_FOREIGN_DATA, "p.K0Kt.Customer.pinned(Customer)", files);
+            assertEquals(1, asked.get());
+        } finally {
+            restore.run();
+        }
+        assertValue(2, MethodMetrics.NUM_ACCESSED_VARIABLES, "p.K0Kt.Customer.pinned(Customer)", files);
+    }
+
+    // A Kotlin plugin without one of the types that tell the receiver loses that answer only: the class that gives the
+    // others links without them
+    public void testTheOtherQuestionsOfTypesDoNotNeedTheTypesOfTheReceiver() throws Exception {
+        final String name = KotlinTypes.class.getName();
+        final ClassLoader withoutThem = new ClassLoader(KotlinTypes.class.getClassLoader()) {
+            @Override
+            protected Class<?> loadClass(String wanted, boolean resolve) throws ClassNotFoundException {
+                if (wanted.startsWith("org.jetbrains.kotlin.analysis.api.resolution.")) {
+                    throw new ClassNotFoundException(wanted);
+                }
+                if (!wanted.equals(name) || findLoadedClass(name) != null) {
+                    return super.loadClass(wanted, resolve);
+                }
+                try (InputStream in = KotlinTypes.class.getResourceAsStream("KotlinTypes.class")) {
+                    final byte[] bytes = in.readAllBytes();
+                    return defineClass(name, bytes, 0, bytes.length);
+                } catch (IOException e) {
+                    throw new ClassNotFoundException(wanted, e);
+                }
+            }
+        };
+        assertSame(withoutThem, Class.forName(name, true, withoutThem).getClassLoader());
     }
 
     public void testAPropertyWithoutStateIsAnOperationAndOneWithStateIsData() {

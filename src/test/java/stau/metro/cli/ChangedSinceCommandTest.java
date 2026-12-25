@@ -2,8 +2,10 @@ package stau.metro.cli;
 
 import com.google.gson.JsonParser;
 import com.intellij.openapi.util.io.FileUtil;
+import com.intellij.testFramework.ExtensionTestUtil;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 import stau.metro.cli.MetricsCommandTest.Result;
+import stau.metro.core.LanguageSupport;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -123,8 +125,8 @@ public class ChangedSinceCommandTest extends BasePlatformTestCase {
         assertTrue(Files.readString(neither), Files.readString(neither).contains(plain));
         assertTrue(Files.readString(override), Files.readString(override).contains(
                 "[app/src/demo/app/Tangled.java:3](" + LINK_BASE + "/app/src/demo/app/Tangled.java#L3)"));
-        assertFalse(withNone.err(), withNone.err().contains("--link-base was given"));
-        assertFalse(fromEnvironment.err(), fromEnvironment.err().contains("--link-base was given"));
+        assertFalse(withNone.err(), withNone.err().contains("--link-base is not applied"));
+        assertFalse(fromEnvironment.err(), fromEnvironment.err().contains("--link-base is not applied"));
     }
 
     // MTR-184: a --link-base outside a Git working tree is told; the variables of the environment are not
@@ -146,9 +148,11 @@ public class ChangedSinceCommandTest extends BasePlatformTestCase {
 
         assertEquals(given.toString(), ExitCode.OK, given.exitCode());
         assertEquals(inferred.toString(), ExitCode.OK, inferred.exitCode());
-        assertTrue(given.toString(), given.err().contains("--link-base was given, but "));
+        assertTrue(given.toString(), given.err().contains("--link-base is not applied, because "));
+        assertTrue(given.toString(), given.err().contains(" is not in a Git working tree. The files of the Markdown "
+                + "summary are written as plain text."));
         assertFalse(Files.readString(summary), Files.readString(summary).contains("]("));
-        assertFalse(inferred.toString(), inferred.err().contains("--link-base was given"));
+        assertFalse(inferred.toString(), inferred.err().contains("--link-base is not applied"));
     }
 
     // MTR-163: the Markdown summary is the same file in every language of the plugin: an included profile by its
@@ -219,6 +223,32 @@ public class ChangedSinceCommandTest extends BasePlatformTestCase {
         assertFalse(markdown, markdown.contains("|"));
     }
 
+    // The files of a pull request that are no source need not have an extension either
+    public void testAChangedFileWithoutExtensionIsNotMeasured() throws Exception {
+        commit("LICENSE", "Do as you like.\n");
+
+        final Result alone = command(project.toString(), "--profile", profile(), "--changed-since", "main");
+        assertEquals(alone.toString(), ExitCode.OK, alone.exitCode());
+        assertTrue(alone.out(), alone.out().contains("No Java or Kotlin file to measure has changed since 'main'"));
+
+        commit("app/src/demo/app/Tangled.java", TANGLED);
+        final Result withSource = command(project.toString(), "--profile", profile(), "--changed-since", "main");
+        assertEquals(withSource.toString(), ExitCode.THRESHOLD_EXCEEDED, withSource.exitCode());
+        assertTrue(withSource.out(), withSource.out().contains("knot"));
+    }
+
+    // A pull request of Kotlin files only passes with the Kotlin plugin disabled, which the output has to say
+    public void testAChangeOfKotlinFilesWithoutTheKotlinPluginSaysThatTheyAreNotMeasured() throws Exception {
+        commit("app/src/demo/app/Extra.kt", "package demo.app\n\nclass Extra\n");
+        ExtensionTestUtil.maskExtensions(LanguageSupport.EXTENSION_POINT_NAME, List.of(), getTestRootDisposable());
+
+        final Result result = command(project.toString(), "--profile", profile(), "--changed-since", "main");
+
+        assertEquals(result.toString(), ExitCode.OK, result.exitCode());
+        assertTrue(result.out(), result.out().contains("No Java file to measure has changed since 'main', and the "
+                + "Kotlin files that changed are not measured while the Kotlin plugin is disabled."));
+    }
+
     // MTR-164: measuring nothing is no failed metric, so --fail-on-incomplete still passes; a metric that failed even so,
     // in the steps that run without files, makes it 4
     public void testNothingToMeasureWithFailOnIncomplete() throws Exception {
@@ -239,11 +269,119 @@ public class ChangedSinceCommandTest extends BasePlatformTestCase {
         assertTrue(incomplete[0].err(), incomplete[0].err().contains("Always fails"));
     }
 
+    // A gate over a directory without a file to measure would pass whatever changed: an error, as without
+    // --changed-since. A scope with sources of which none changed has nothing to fail on
+    public void testADirectoryWithoutSourceFilesIsAnError() throws Exception {
+        commit("app/docs/notes.md", "# Notes");
+        commit("app/src/demo/app/Tangled.java", TANGLED);
+        final Path summary = workDir.resolve("summary.md");
+
+        final Result docs = command(project.toString(), "--profile", profile(), "--changed-since", "main",
+                "--scope", "directory:app/docs", "--output", summary.toString());
+        final Result core = command(project.toString(), "--profile", profile(), "--changed-since", "main",
+                "--scope", "directory:core");
+
+        assertEquals(docs.toString(), ExitCode.ERROR, docs.exitCode());
+        assertTrue(docs.err(), docs.err().contains(
+                "The scope directory:app/docs has no Java or Kotlin file to measure."));
+        assertFalse(docs.out(), docs.out().contains("No Java or Kotlin file to measure has changed"));
+        assertFalse(Files.exists(summary));
+        assertEquals(core.toString(), ExitCode.OK, core.exitCode());
+        assertTrue(core.out(), core.out().contains("No Java or Kotlin file to measure has changed since 'main'"));
+    }
+
+    // The modules of a Gradle build: app has the directory of the project, and the sources are in the modules of its
+    // source sets, app.main and app.test, in directories inside it. app.docs is inside it too, without sources
+    public void testAModuleWhoseSourcesAreInTheModulesOfItsSourceSetsIsAnError() throws Exception {
+        git(project, "checkout", "-q", "main");
+        Files.createDirectories(project.resolve("app/src/main/java"));
+        Files.move(project.resolve("app/src/demo"), project.resolve("app/src/main/java/demo"));
+        write("app/src/test/java/demo/app/FreshTest.java", FRESH.replace("demo.core", "demo.app")
+                .replace("class Fresh", "class FreshTest"));
+        write("app/docs/notes.md", "# Notes");
+        writeModule("app", "app", "");
+        writeModule("app.main", "app/src/main", SOURCE_FOLDER.formatted("java", false));
+        writeModule("app.test", "app/src/test", SOURCE_FOLDER.formatted("java", true));
+        writeModule("app.docs", "app/docs", "");
+        write(".idea/modules.xml", Files.readString(project.resolve(".idea/modules.xml")).replace("</modules>",
+                module("app.main", "app/src/main") + module("app.test", "app/src/test") + module("app.docs", "app/docs")
+                        + "</modules>"));
+        git(project, "add", "-A");
+        git(project, "commit", "-q", "-m", "a module for each source set");
+        git(project, "checkout", "-q", "-B", "feature");
+        commit("app/src/main/java/demo/app/Tangled.java", TANGLED);
+
+        final Result app = changedIn("module:app");
+        final Result main = changedIn("module:app.main");
+        final Result test = changedIn("module:app.test");
+        final Result directory = changedIn("directory:app");
+        final Result docs = changedIn("module:app.docs");
+
+        assertEquals(app.toString(), ExitCode.ERROR, app.exitCode());
+        assertTrue(app.err(), app.err().contains("The scope module:app has no Java or Kotlin file to measure. "
+                + "These modules inside it have some: app.main, app.test\n"));
+        assertEquals(main.toString(), ExitCode.THRESHOLD_EXCEEDED, main.exitCode());
+        // the tests are sources, and none has changed
+        assertEquals(test.toString(), ExitCode.OK, test.exitCode());
+        // the directory has the files of every module in it
+        assertEquals(directory.toString(), ExitCode.THRESHOLD_EXCEEDED, directory.exitCode());
+        assertEquals(docs.toString(), ExitCode.ERROR, docs.exitCode());
+        assertTrue(docs.err(), docs.err().contains(
+                "The scope module:app.docs has no Java or Kotlin file to measure.\n"));
+    }
+
+    // Without source roots only the script can be measured, and it has not changed: the change of the code would pass
+    public void testAChangeInAProjectWithoutSourceRootsIsAnError() throws Exception {
+        git(project, "checkout", "-q", "main");
+        writeModule("app", "app", "");
+        writeModule("core", "core", "");
+        write("app/release.kts", "fun name(): String = \"sample\"\n");
+        write(".idea/stau-metro-run.xml", UnlinkedBuildCommandTest.MEASURED_SCRIPTS);
+        git(project, "add", "-A");
+        git(project, "commit", "-q", "-m", "no source roots");
+        git(project, "checkout", "-q", "-B", "feature");
+        commit("app/src/demo/app/Tangled.java", TANGLED);
+
+        final Result result = command(project.toString(), "--profile", profile(), "--changed-since", "main");
+
+        assertEquals(result.toString(), ExitCode.ERROR, result.exitCode());
+        assertTrue(result.err(), result.err().contains("has no source roots, so its code, such as "));
+    }
+
+    private Result changedIn(String scope) {
+        return command(project.toString(), "--profile", profile(), "--changed-since", "main", "--scope", scope);
+    }
+
+    private static final String SOURCE_FOLDER =
+            "<sourceFolder url=\"file://$MODULE_DIR$/%s\" isTestSource=\"%s\" />";
+
+    // The file of a module whose content root is the directory it is in, with those source folders
+    private void writeModule(String name, String directory, String sourceFolders) throws IOException {
+        write(directory + "/" + name + ".iml", """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <module type="JAVA_MODULE" version="4">
+                  <component name="NewModuleRootManager" inherit-compiler-output="true">
+                    <exclude-output />
+                    <content url="file://$MODULE_DIR$">%s</content>
+                    <orderEntry type="inheritedJdk" />
+                    <orderEntry type="sourceFolder" forTests="false" />
+                  </component>
+                </module>
+                """.formatted(sourceFolders));
+    }
+
+    // Its entry in .idea/modules.xml
+    private static String module(String name, String directory) {
+        final String file = "$PROJECT_DIR$/" + directory + "/" + name + ".iml";
+        return "<module fileurl=\"file://" + file + "\" filepath=\"" + file + "\" />\n";
+    }
+
     public void testAReferenceThatDoesNotExistIsAnError() {
         final Result result = command(project.toString(), "--profile", profile(), "--changed-since", "no-such-branch");
 
         assertEquals(result.toString(), ExitCode.ERROR, result.exitCode());
-        assertTrue(result.err(), result.err().contains("'no-such-branch' is not a branch or commit of the repository"));
+        assertTrue(result.err(),
+                result.err().contains("'no-such-branch' is not a branch, tag or commit of the repository"));
     }
 
     public void testAProjectOutsideAGitRepositoryIsAnError() throws IOException {
@@ -254,7 +392,7 @@ public class ChangedSinceCommandTest extends BasePlatformTestCase {
                 "--changed-since", "main");
 
         assertEquals(result.toString(), ExitCode.ERROR, result.exitCode());
-        assertTrue(result.err(), result.err().contains("does not use Git"));
+        assertTrue(result.err(), result.err().contains("is not in a Git repository"));
     }
 
     // A CI checkout of depth 1 has the tip of each branch and nothing before it: main, one commit ahead of where
@@ -289,7 +427,7 @@ public class ChangedSinceCommandTest extends BasePlatformTestCase {
                 "--changed-since", "origin/main");
 
         assertEquals(result.toString(), ExitCode.ERROR, result.exitCode());
-        assertTrue(result.err(), result.err().contains("'origin/main' is not a branch or commit"));
+        assertTrue(result.err(), result.err().contains("'origin/main' is not a branch, tag or commit"));
         assertTrue(result.err(), result.err().contains("shallow clone"));
         assertTrue(result.err(), result.err().contains("fetch-depth: 0"));
         assertTrue(result.err(), result.err().contains("git fetch --unshallow"));
@@ -323,7 +461,7 @@ public class ChangedSinceCommandTest extends BasePlatformTestCase {
 
         assertEquals(same.toString(), ExitCode.OK, same.exitCode());
         assertFalse(same.out(), same.out().contains("no longer hot spots"));
-        assertFalse(same.err(), same.err().contains("The snapshot measured"));
+        assertFalse(same.err(), warnsOfAnotherOrigin(same.err()));
 
         // a new method beyond the error threshold is worse than the baseline
         write("app/src/demo/app/Tangled.java", TANGLED);
@@ -433,12 +571,12 @@ public class ChangedSinceCommandTest extends BasePlatformTestCase {
                 "module:core");
 
         assertEquals(changed.toString(), ExitCode.OK, changed.exitCode());
-        assertFalse(changed.err(), changed.err().contains("The snapshot measured"));
-        assertTrue(changed.err(), changed.err().contains("The baseline measured only the files changed since main: "
-                + "its packages"));
+        assertFalse(changed.err(), warnsOfAnotherOrigin(changed.err()));
+        assertTrue(changed.err(), changed.err().contains("The snapshot measured only the files changed since main. "
+                + "Its packages"));
         assertEquals(whole.toString(), ExitCode.OK, whole.exitCode());
-        assertTrue(whole.err(), whole.err().contains("The baseline measured only the files changed since main: "
-                + "its packages"));
+        assertTrue(whole.err(), whole.err().contains("The snapshot measured only the files changed since main. "
+                + "Its packages"));
         assertEquals(unjudged.toString(), ExitCode.THRESHOLD_EXCEEDED, unjudged.exitCode());
     }
 
@@ -462,21 +600,22 @@ public class ChangedSinceCommandTest extends BasePlatformTestCase {
 
         assertEquals(unmeasured.toString(), ExitCode.THRESHOLD_EXCEEDED, unmeasured.exitCode());
         assertTrue(unmeasured.out(), listed(unmeasured.out(),
-                "Values beyond an error threshold in files the baseline did not measure: 1", "knot"));
-        assertFalse(unmeasured.out(), unmeasured.out().contains("they were not beyond in the baseline"));
-        assertFalse(unmeasured.out(), unmeasured.out().contains("in the baseline: not measured"));
-        assertTrue(unmeasured.err(), unmeasured.err().contains("The baseline measured only the files changed since "
-                + "main: its packages, modules, file types and project are not compared, and the methods, classes "
-                + "and interfaces of the files it did not measure are judged by the thresholds alone"));
+                "Values beyond an error threshold in files the snapshot did not measure: 1", "knot"));
+        assertFalse(unmeasured.out(), unmeasured.out().contains("they were not beyond in the snapshot"));
+        assertFalse(unmeasured.out(), unmeasured.out().contains("in the snapshot: not measured"));
+        assertTrue(unmeasured.err(), unmeasured.err().contains("The snapshot measured only the files changed since "
+                + "main. Its packages, modules, file types and project are not compared. The methods, classes and "
+                + "interfaces of the files it did not measure are judged by the thresholds alone, as without a "
+                + "snapshot."));
         final String markdown = Files.readString(summary);
         assertFalse(markdown, markdown.contains("#### New: "));
-        assertFalse(markdown, markdown.contains("they were not beyond in the baseline"));
+        assertFalse(markdown, markdown.contains("they were not beyond in the snapshot"));
         assertTrue(markdown, markdown.contains(
-                "### Values beyond an error threshold in files the baseline did not measure: 1\n"));
+                "### Values beyond an error threshold in files the snapshot did not measure: 1\n"));
         assertTrue(markdown, markdown.contains(" | demo.app.Tangled.knot(int, int) | "));
         assertEquals(whole.toString(), ExitCode.THRESHOLD_EXCEEDED, whole.exitCode());
-        assertFalse(whole.err(), whole.err().contains("The snapshot measured"));
-        assertTrue(whole.err(), whole.err().contains("The baseline measured only the files changed since main: "));
+        assertFalse(whole.err(), warnsOfAnotherOrigin(whole.err()));
+        assertTrue(whole.err(), whole.err().contains("The snapshot measured only the files changed since main. "));
 
         write("core/src/demo/core/Fresh.java", """
                 package demo.core;
@@ -498,11 +637,18 @@ public class ChangedSinceCommandTest extends BasePlatformTestCase {
                 "--baseline", baseline.toString());
 
         assertEquals(added.toString(), ExitCode.WORSE_THAN_BASELINE, added.exitCode());
-        assertTrue(added.out(), listed(added.out(), "Values beyond a threshold they were not beyond in the baseline: 1",
+        assertTrue(added.out(), listed(added.out(), "Values beyond a threshold they were not beyond in the snapshot: 1",
                 "tangle"));
-        assertTrue(added.out(), added.out().contains("in the baseline: not measured"));
+        assertTrue(added.out(), added.out().contains("in the snapshot: not measured"));
         assertTrue(added.out(), listed(added.out(),
-                "Values beyond an error threshold in files the baseline did not measure: 1", "knot"));
+                "Values beyond an error threshold in files the snapshot did not measure: 1", "knot"));
+    }
+
+    // Whether the error output has the warning of a snapshot of another scope or project, which starts as the one of
+    // a snapshot of changed files does
+    private static boolean warnsOfAnotherOrigin(String err) {
+        return err.lines().anyMatch(line -> line.contains("The snapshot measured")
+                && !line.contains("The snapshot measured only the files changed since"));
     }
 
     // Whether the output has the heading followed by a line of the element

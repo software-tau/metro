@@ -1,0 +1,64 @@
+package stau.metro.editor;
+
+import com.intellij.openapi.application.ModalityState;
+import com.intellij.openapi.application.ReadAction;
+import com.intellij.openapi.project.DumbService;
+import com.intellij.openapi.project.Project;
+import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiFile;
+import com.intellij.util.concurrency.AppExecutorUtil;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import stau.metro.core.Metric;
+import stau.metro.help.RowContext;
+import stau.metro.ui.help.ExplanationDialog;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.Predicate;
+
+/// Opens the help of a metric from the editor ([ExplanationDialog]) as the results do: with the element it was asked
+/// from, the value that the code has now and the thresholds of the profile that the editor judges the file with.
+///
+/// The element and its value are read in the background, as the Kotlin Analysis API refuses the EDT, and the window
+/// opens once they are known. It opens without them if the element has no value for the metric any more, or while the
+/// IDE is indexing: the metric can still be read about.
+final class MetricExplanation {
+
+    private MetricExplanation() {
+    }
+
+    /// Opens the help of the metric for one element of the file; to be called in the EDT.
+    ///
+    /// @param limits the thresholds that the editor judges the file with
+    /// @param asked  tells the element the help is asked from among those with a value for the metric; called in a
+    ///               background thread, inside a read action
+    static void open(@NotNull Project project, @NotNull PsiFile file, @NotNull Metric metric,
+                     @NotNull ProfileLimits limits, @NotNull Predicate<? super PsiElement> asked) {
+        ReadAction.nonBlocking(() -> rowOf(file, metric, limits, asked))
+                // it expires with the project too
+                .withDocumentsCommitted(project)
+                // a second click before the window opens does not open another
+                .coalesceBy(MetricExplanation.class, project)
+                .finishOnUiThread(ModalityState.defaultModalityState(), row ->
+                        new ExplanationDialog(project).show(limits.instance(metric), row, limits::instance))
+                .submit(AppExecutorUtil.getAppExecutorService());
+    }
+
+    private static @Nullable RowContext rowOf(PsiFile file, Metric metric, ProfileLimits limits,
+                                              Predicate<? super PsiElement> asked) {
+        if (!file.isValid() || DumbService.isDumb(file.getProject())) {
+            return null;
+        }
+        final FileValues values = FileValues.of(file);
+        final Map<PsiElement, Double> byElement = Objects.requireNonNull(values.of(List.of(metric)).get(metric));
+        for (final Map.Entry<PsiElement, Double> entry : byElement.entrySet()) {
+            if (asked.test(entry.getKey())) {
+                final String key = values.keyOf(metric.getLevel(), entry.getKey());
+                return key == null ? null : RowContext.of(limits.instance(metric), key, entry.getValue());
+            }
+        }
+        return null;
+    }
+}

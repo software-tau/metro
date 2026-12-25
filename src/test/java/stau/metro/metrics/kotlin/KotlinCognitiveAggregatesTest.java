@@ -82,10 +82,10 @@ public class KotlinCognitiveAggregatesTest extends MetricTestCase {
         assertEquals(5.0, calculate(ProjectMetrics.MAXIMUM_COGNITIVE_COMPLEXITY, example).get("project"));
     }
 
-    public void testTheTopLevelFunctionsOfAFileAddToThePackageButToNoClass() {
+    public void testTheTopLevelFunctionsOfAFileAddToThePackageAndToTheirFileClass() {
         final List<PsiFile> code = List.of(file("fun f(a: Boolean) { while (a) { if (a) { } } }"));
-        assertEquals(Map.of(), calculate(ClassMetrics.TOTAL_COGNITIVE_COMPLEXITY, code));
         // while +1 and nested if +2
+        assertEquals(Map.of("p.KKt", 3.0), calculate(ClassMetrics.TOTAL_COGNITIVE_COMPLEXITY, code));
         assertEquals(Map.of("p", 3.0), calculate(PackageMetrics.TOTAL_COGNITIVE_COMPLEXITY, code));
         assertEquals(Map.of("p", 3.0), calculate(PackageMetrics.AVERAGE_COGNITIVE_COMPLEXITY, code));
         assertEquals(Map.of("p", 3.0), calculate(PackageMetrics.MAXIMUM_COGNITIVE_COMPLEXITY, code));
@@ -192,6 +192,17 @@ public class KotlinCognitiveAggregatesTest extends MetricTestCase {
                 "enum class Kind { A { override fun w() = 1 }; abstract fun w(): Int }"));
         assertEquals(Map.of(), calculate(ClassMetrics.MAXIMUM_COGNITIVE_COMPLEXITY,
                 "enum class Kind { A { override fun w() = 1 }; abstract fun w(): Int }"));
+    }
+
+    public void testWithoutFunctionsWithABodyThereIsNoMaximumAtAnyLevel() {
+        final List<PsiFile> none = List.of(file("interface I { fun m(a: Boolean) }"));
+        assertEquals(Map.of(), calculate(PackageMetrics.MAXIMUM_COGNITIVE_COMPLEXITY, none));
+        assertEquals(Map.of(), calculate(ModuleMetrics.MAXIMUM_COGNITIVE_COMPLEXITY, none));
+        assertEquals(Map.of(), calculate(ProjectMetrics.MAXIMUM_COGNITIVE_COMPLEXITY, none));
+        assertEquals(Map.of("project", 0.0), calculate(ProjectMetrics.TOTAL_COGNITIVE_COMPLEXITY, none));
+        // a function without any structure is a method: its complexity is 0
+        assertEquals(Map.of("project", 0.0), calculate(ProjectMetrics.MAXIMUM_COGNITIVE_COMPLEXITY,
+                List.of(file("fun simple() = 1"))));
     }
 
     public void testANestedClassHasItsOwnValuesAndLeavesThemOutOfTheOuterClass() {

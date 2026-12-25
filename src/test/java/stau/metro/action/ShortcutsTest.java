@@ -29,6 +29,7 @@ public class ShortcutsTest extends BasePlatformTestCase {
             Map.entry("StauMetro.CompareWithSnapshot", "S"),
             Map.entry("StauMetro.CompareWithPrevious", "P"),
             Map.entry("StauMetro.ExportResults", "E"),
+            Map.entry("StauMetro.ShowCharts", "G"),
             Map.entry("StauMetro.RepeatLastCalculation", "L"),
             Map.entry("StauMetro.NextHotSpot", "N"),
             Map.entry("StauMetro.PreviousHotSpot", "shift N"));

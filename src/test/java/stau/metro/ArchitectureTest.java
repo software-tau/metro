@@ -1,10 +1,10 @@
 package stau.metro;
 
-import junit.framework.TestCase;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
+import stau.metro.testutil.PlainTestCase;
 
 import javax.xml.parsers.DocumentBuilderFactory;
 import java.io.IOException;
@@ -24,7 +24,7 @@ import java.util.stream.Stream;
  * exports do not depend on it, the plugin descriptors only name classes that exist, the forms are bound to their
  * classes and the old packages are gone.
  */
-public class ArchitectureTest extends TestCase {
+public class ArchitectureTest extends PlainTestCase {
 
     private static final Path MAIN_JAVA = Path.of("src/main/java");
     private static final Path TEST_JAVA = Path.of("src/test/java");

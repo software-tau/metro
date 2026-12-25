@@ -38,6 +38,7 @@ import com.intellij.psi.PsiTypeCastExpression;
 import com.intellij.psi.PsiTypeElement;
 import com.intellij.psi.PsiTypeParameter;
 import com.intellij.psi.PsiTypeTestPattern;
+import com.intellij.psi.util.InheritanceUtil;
 import com.intellij.psi.util.PsiTreeUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -292,16 +293,16 @@ public record CodeSmells(int typeDispatch, int emptyCatches, int logOnlyCatches,
         return refersToCaught(thrown, caught, true);
     }
 
-    // Whether a name in the expression, not one that stands only for a message, is a caught exception, or, if
-    // `throughLocals`, a local variable initialized with one
-    private static boolean refersToCaught(PsiExpression expression, Set<PsiParameter> caught, boolean throughLocals) {
+    // Whether a name in the expression, not one that stands only for a message, is a caught exception, or, if the
+    // expression is the thrown call, a local variable initialized with one
+    private static boolean refersToCaught(PsiExpression expression, Set<PsiParameter> caught, boolean thrown) {
         final boolean[] refers = {false};
         expression.accept(new JavaRecursiveElementWalkingVisitor() {
             @Override
             public void visitReferenceExpression(@NotNull PsiReferenceExpression reference) {
                 if (reference.getQualifierExpression() == null && !(reference instanceof PsiMethodReferenceExpression)
-                        && isCaughtOrLocalOf(reference.resolve(), caught, throughLocals)
-                        && !onlyMessage(reference, expression)) {
+                        && isCaughtOrLocalOf(reference.resolve(), caught, thrown)
+                        && !onlyMessage(reference, expression, thrown)) {
                     refers[0] = true;
                     stopWalking();
                     return;
@@ -334,33 +335,32 @@ public record CodeSmells(int typeDispatch, int emptyCatches, int logOnlyCatches,
                 && refersToCaught(local.getInitializer(), caught, false);
     }
 
-    /// Whether the name of an exception stands only for its message: the qualifier of `getMessage()`,
-    /// `getLocalizedMessage()` or `toString()`, an operand of `+` (string concatenation), or inside an argument of a
-    /// method named `valueOf`, `format` or `formatted` on any receiver, up to `root`; the thrown call itself is not
-    /// one of them (`throw Errors.format(e)` passes the cause).
-    private static boolean onlyMessage(PsiReferenceExpression reference, PsiExpression root) {
-        PsiElement child = reference;
-        PsiElement parent = reference.getParent();
-        while (parent instanceof PsiParenthesizedExpression) {
-            child = parent;
-            parent = parent.getParent();
-        }
-        if (parent instanceof PsiReferenceExpression method && method.getQualifierExpression() == child
-                && method.getParent() instanceof PsiMethodCallExpression
-                && MESSAGES.contains(method.getReferenceName())) {
-            return true;
-        }
-        if (parent instanceof PsiPolyadicExpression sum && sum.getOperationTokenType() == JavaTokenType.PLUS) {
-            return true;
-        }
+    /// Whether the name of an exception stands only for its message: it, or an expression around it up to `root`
+    /// (`wrap(e)`), is the qualifier of `getMessage()`, `getLocalizedMessage()` or `toString()` or an operand of `+`
+    /// (string concatenation), or it is inside an argument of a method named `valueOf`, `format` or `formatted` on any
+    /// receiver that does not give an exception (`new X(Errors.format(e))` passes the cause). `root` is one of them too
+    /// (`String text = String.valueOf(e)`) unless it is the thrown call.
+    private static boolean onlyMessage(PsiReferenceExpression reference, PsiExpression root, boolean rootIsThrown) {
         for (PsiElement element = reference; element != null && element != root; element = element.getParent()) {
-            if (element instanceof PsiExpressionList arguments
-                    && arguments.getParent() instanceof PsiMethodCallExpression call && call != root
-                    && FORMATTERS.contains(call.getMethodExpression().getReferenceName())) {
+            if (isMadeText(element, rootIsThrown ? root : null)) {
                 return true;
             }
         }
         return false;
+    }
+
+    // Whether the parent of the element takes the message of it, concatenates it or, if it is the arguments of a call
+    // but the thrown one, makes text of them
+    private static boolean isMadeText(PsiElement element, @Nullable PsiExpression thrown) {
+        final PsiElement parent = element.getParent();
+        if (element instanceof PsiExpressionList) {
+            return parent instanceof PsiMethodCallExpression call && call != thrown
+                    && FORMATTERS.contains(call.getMethodExpression().getReferenceName())
+                    && !InheritanceUtil.isInheritor(call.getType(), CommonClassNames.JAVA_LANG_THROWABLE);
+        }
+        return parent instanceof PsiReferenceExpression method && method.getQualifierExpression() == element
+                && method.getParent() instanceof PsiMethodCallExpression && MESSAGES.contains(method.getReferenceName())
+                || parent instanceof PsiPolyadicExpression sum && sum.getOperationTokenType() == JavaTokenType.PLUS;
     }
 
     // The methods that give the message of an exception, and those that make text of their arguments

@@ -47,7 +47,7 @@ import java.util.Set;
 import java.util.function.Function;
 
 /// Writes a run as one self-contained HTML file: a header (project, scope, profile, date and plugin version), the
-/// Summary with the hot spots, and a table per level with a cell coloured by the thresholds of the profile.
+/// Summary with the hot spots, and a table per level with a cell colored by the thresholds of the profile.
 ///
 /// The file loads nothing: the style is inside it, there is no script, and a Content-Security-Policy turns off every
 /// request to the network. It follows the light or dark mode of the system. Colour is never the only sign of a

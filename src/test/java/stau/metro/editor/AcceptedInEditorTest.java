@@ -27,6 +27,7 @@ import stau.metro.metrics.classes.ClassMetrics;
 import stau.metro.metrics.methods.MethodMetrics;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.run.MetricsRun;
+import stau.metro.settings.SharedFiles;
 import stau.metro.testutil.BackgroundRun;
 import stau.metro.testutil.Languages;
 import stau.metro.testutil.MetricTestCase;
@@ -174,6 +175,19 @@ public class AcceptedInEditorTest extends MetricTestCase {
         assertEquals(List.of(), problems());
     }
 
+    public void testAnAcceptanceIsOfOneOverloadOnly() {
+        final String seven = "String b, String c, String d, String e, String f, String g, String h, ";
+        final String branches = MetricHintsTest.javaBranches("branchy", 11);
+        final String text = "package p;\n\npublic class Shop {\n" + branches.replace("(int a", "(" + seven + "int a")
+                + branches.replace("(int a", "(" + seven + "long i, int a") + "}\n";
+        myFixture.configureByText("Shop.java", text);
+        assertSize(2, problems().stream().filter(BRANCHY::equals).toList());
+
+        accept(complexity("p.Shop.branchy(String, String, String, String, String, String, String, int)", 12, null));
+
+        assertSize(1, problems().stream().filter(BRANCHY::equals).toList());
+    }
+
     // A run that also measured a namesake in another module gives a qualified key
     public void testAnAcceptanceUnderAQualifiedKey() {
         myFixture.configureByText("Shop.java", JAVA);
@@ -197,6 +211,13 @@ public class AcceptedInEditorTest extends MetricTestCase {
     private static List<String> hints(PsiFile file, EnumSet<HintOption> options) {
         return quick(() -> EditorTestSupport.inBackground(() -> MetricHints.collect(file, options,
                 ProfileLimits.of(ProfileLimits.LAST_USED)).stream().map(MetricHints.Hint::text).toList()));
+    }
+
+    // Where the acceptances of the project of the test are: its .ipr file, as it is not stored in .idea
+    private String file() {
+        final String file = SharedFiles.pathOf(getProject(), ProjectBaseline.FILE_NAME);
+        assertTrue(file, file.endsWith(".ipr"));
+        return file;
     }
 
     // The fixes of the inspection at the name of the element
@@ -226,7 +247,11 @@ public class AcceptedInEditorTest extends MetricTestCase {
 
         answer(null);
         quick(() -> launch(fix));
-        assertEquals("Reason for accepting " + key + " as it is (optional):", prompt);
+        assertEquals(key + """
+
+                Accept v(G) 22 as it is.
+                It is saved in %s and is not reported again until it gets worse.
+                Reason (optional):""".formatted(file()), prompt);
         assertTrue("cancelled", baseline().getAcceptances().isEmpty());
 
         answer(" Generated grammar ");
@@ -295,7 +320,10 @@ public class AcceptedInEditorTest extends MetricTestCase {
 
         answer(null);
         applyInBatch(found, refreshed::incrementAndGet);
-        assertEquals("Reason for accepting these 5 values as they are (optional):", prompt);
+        assertEquals("""
+                Accept 5 values as they are.
+                They are saved in %s and are not reported again until they get worse.
+                Reason (optional):""".formatted(file()), prompt);
         assertTrue(baseline().getAcceptances().isEmpty());
         assertEquals("cancelled: the results stay", 0, refreshed.get());
 
@@ -364,6 +392,11 @@ public class AcceptedInEditorTest extends MetricTestCase {
         answer("never asked");
         final String preview = quick(() -> myFixture.getIntentionPreviewText(fix));
         assertNull("no change of the code to show", preview);
+        final String text = quick(() -> new AcceptValueFix(MethodMetrics.CYCLOMATIC_COMPLEXITY,
+                ProfileLimits.ofInspection(getFile()), 12).generatePreview(getProject(),
+                descriptors(getFile()).getFirst())).toString();
+        assertTrue(text, text.contains("Accepts Cyclomatic Complexity 12 for this element, with an optional reason, in "
+                + file() + ". "));
         assertNull(prompt);
         assertTrue(baseline().getAcceptances().isEmpty());
     }
@@ -377,7 +410,7 @@ public class AcceptedInEditorTest extends MetricTestCase {
             final List<String> descriptions = Languages.spanish(() -> myFixture.doHighlighting().stream()
                     .map(HighlightInfo::getDescription).toList());
             assertContainsElements(descriptions,
-                    "Complejidad ciclomática vale 12: rebasa el umbral de aviso (> 10); aceptado en 11");
+                    "Complejidad ciclomática 12: rebasa el umbral de aviso (> 10); aceptado con 11");
             assertEquals(List.of("Aceptar Complejidad ciclomática 12..."), Languages.spanish(() ->
                     myFixture.filterAvailableIntentions("Aceptar ").stream().map(IntentionAction::getText).toList()));
         });

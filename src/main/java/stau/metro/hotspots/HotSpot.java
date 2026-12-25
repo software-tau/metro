@@ -8,6 +8,7 @@ import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
 import stau.metro.thresholds.Severity;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
@@ -22,6 +23,10 @@ import java.util.Map;
 public record HotSpot(@NotNull MetricLevel level, @NotNull String element, @NotNull List<Crossing> crossings,
                       @NotNull Change change, @NotNull Map<Metric, Acceptance> acceptances,
                       @NotNull List<DetectedSmell> smells) {
+
+    /** By the worst crossing of each one ({@link Crossing#WORST_FIRST}) */
+    public static final Comparator<HotSpot> WORST_FIRST =
+            Comparator.comparing(HotSpot::mostExceeded, Crossing.WORST_FIRST);
 
     public HotSpot {
         acceptances = Map.copyOf(acceptances);
@@ -48,19 +53,18 @@ public record HotSpot(@NotNull MetricLevel level, @NotNull String element, @NotN
         return crossings.size();
     }
 
+    /** @return the excess of the hot spot: that of its worst crossing, {@link #mostExceeded} */
     public double maxExcess() {
-        return crossings.stream().mapToDouble(Crossing::excess).max().orElse(0);
+        return mostExceeded().excess();
     }
 
-    /** @return the crossing with the largest excess, the first of them in the order of the crossings */
+    /**
+     * @return the worst crossing, the first one of the explanation: the one with the largest excess among the errors
+     * or, without errors, among the warnings. A warning with a small limit, however far beyond it, does not stand for
+     * a hot spot that is an error for another metric
+     */
     public @NotNull Crossing mostExceeded() {
-        Crossing most = crossings.get(0);
-        for (Crossing crossing : crossings) {
-            if (crossing.excess() > most.excess()) {
-                most = crossing;
-            }
-        }
-        return most;
+        return crossings.get(0);
     }
 
     /** @return the acceptance of the metric of a crossing, whether it covers the value or not; null if it has none */

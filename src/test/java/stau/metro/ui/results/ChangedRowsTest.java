@@ -675,6 +675,9 @@ public class ChangedRowsTest extends MetricsDisplayTestCase {
             final ChartData chart = new TableChartSource(model, cc, (metric, snapshot) -> true).data(CC);
             final ChangeSummary summary = ChangeSummary.of(chart.elements(), Direction.HIGHER_IS_WORSE);
             assertEquals(partialSnapshot ? 1 : 2, summary.added());
+            // the zones of now and the total leave out the method that is not compared: the snapshot has no value of it
+            assertEquals(partialSnapshot ? 1 : 2, summary.after().error());
+            assertEquals(chart.elements().size() - (partialSnapshot ? 1 : 0), summary.total());
             assertTrue(chart.hasSnapshot());
             assertTrue(model.hasSnapshotFor(CC));
             final ChartElement untouched = chart.elements().stream()
@@ -812,6 +815,8 @@ public class ChangedRowsTest extends MetricsDisplayTestCase {
                 if (!compared) {
                     assertEquals(combination, List.of(), summary.ranking());
                     assertNull(combination, summary.statsBefore());
+                    assertNull(combination, summary.statsAfter());
+                    assertEquals(combination, 0, summary.total());
                     assertTrue(combination, chart.elements().stream().allMatch(ChartElement::notCompared));
                 }
                 // The sort by change
@@ -1054,30 +1059,46 @@ public class ChangedRowsTest extends MetricsDisplayTestCase {
 
     public void testTheTooltipOfAChangedCellGivesTheChange() {
         english(() -> {
-            assertEquals("Changed by +3 (+25%), value 15, in the snapshot 12",
-                    MetricCellRenderer.diffText(CC, Pair.create(15.0, 12.0), false));
-            assertEquals("Changed by -2 (-50%), value 2, in the snapshot 4",
-                    MetricCellRenderer.diffText(CC, Pair.create(2.0, 4.0), false));
+            assertEquals("Worse by +3 (+25%): now 15, before 12",
+                    MetricCellRenderer.diffText(CC, Direction.HIGHER_IS_WORSE, Pair.create(15.0, 12.0), false));
+            assertEquals("Better by -2 (-50%): now 2, before 4",
+                    MetricCellRenderer.diffText(CC, Direction.HIGHER_IS_WORSE, Pair.create(2.0, 4.0), false));
             // A change from 0 has no relative change
-            assertEquals("Changed by +3, value 3, in the snapshot 0",
-                    MetricCellRenderer.diffText(CC, Pair.create(3.0, 0.0), false));
+            assertEquals("Worse by +3: now 3, before 0",
+                    MetricCellRenderer.diffText(CC, Direction.HIGHER_IS_WORSE, Pair.create(3.0, 0.0), false));
             // A ratio changes in percentage points
-            assertEquals("Changed by +10 pp (+25%), value 50.00%, in the snapshot 40.00%",
-                    MetricCellRenderer.diffText(ClassMetrics.PERCENT_METHODS_JAVADOCED, Pair.create(0.5, 0.4), false));
+            assertEquals("Better by +10 pp (+25%): now 50.00%, before 40.00%",
+                    MetricCellRenderer.diffText(ClassMetrics.PERCENT_METHODS_JAVADOCED, Direction.HIGHER_IS_BETTER,
+                            Pair.create(0.5, 0.4), false));
+            assertEquals("Worse by -10 pp (-20%): now 40.00%, before 50.00%",
+                    MetricCellRenderer.diffText(ClassMetrics.PERCENT_METHODS_JAVADOCED, Direction.HIGHER_IS_BETTER,
+                            Pair.create(0.4, 0.5), false));
+            // A metric that is neither good nor bad only changes
+            assertEquals("Changed by +3 (+25%): now 15, before 12",
+                    MetricCellRenderer.diffText(CC, Direction.NEUTRAL, Pair.create(15.0, 12.0), false));
             // A saturated value is more than it shows: no change to speak of
             final Metric npath = MethodMetrics.NPATH_COMPLEXITY;
             final double saturation = npath.getSaturation();
-            assertFalse(MetricCellRenderer.diffText(npath, Pair.create(saturation, 10.0), false).contains("by"));
-            assertNull(MetricCellRenderer.diffText(CC, Pair.create(3.0, 3.0), false));
+            assertFalse(MetricCellRenderer.diffText(npath, Direction.HIGHER_IS_WORSE, Pair.create(saturation, 10.0),
+                    false).contains("by"));
+            assertNull(MetricCellRenderer.diffText(CC, Direction.HIGHER_IS_WORSE, Pair.create(3.0, 3.0), false));
             // A change too small to show is not given as "+0 (+0%)"
-            assertEquals("Changed, value 1, in the snapshot 1",
-                    MetricCellRenderer.diffText(CC, Pair.create(1.0000001, 1.0), false));
-            assertEquals("Changed, value 50.00%, in the snapshot 50.00%",
-                    MetricCellRenderer.diffText(ClassMetrics.PERCENT_METHODS_JAVADOCED, Pair.create(0.5000001, 0.5),
-                            false));
+            assertEquals("Changed: now 1, before 1",
+                    MetricCellRenderer.diffText(CC, Direction.HIGHER_IS_WORSE, Pair.create(1.0000001, 1.0), false));
+            assertEquals("Changed: now 50.00%, before 50.00%",
+                    MetricCellRenderer.diffText(ClassMetrics.PERCENT_METHODS_JAVADOCED, Direction.HIGHER_IS_BETTER,
+                            Pair.create(0.5000001, 0.5), false));
         });
         // The numbers of the plugin language, as in an Average row
-        spanish(() -> assertEquals("Cambiado en +2,5 (+50%), valor 7,50, en la instantánea 5,00",
-                MetricCellRenderer.diffText(CC, Pair.create(7.5, 5.0), true)));
+        spanish(() -> {
+            assertEquals("Peor en +2,5 (+50\u00A0%): ahora 7,50, antes 5,00",
+                    MetricCellRenderer.diffText(CC, Direction.HIGHER_IS_WORSE, Pair.create(7.5, 5.0), true));
+            assertEquals("Mejor en -2,5 (-33,3\u00A0%): ahora 5,00, antes 7,50",
+                    MetricCellRenderer.diffText(CC, Direction.HIGHER_IS_WORSE, Pair.create(5.0, 7.5), true));
+            assertEquals("Nuevo: ahora 4, antes sin valor",
+                    MetricCellRenderer.diffText(CC, Direction.HIGHER_IS_WORSE, Pair.create(4.0, null), false));
+            assertEquals("Eliminado: antes 4, ahora sin valor",
+                    MetricCellRenderer.diffText(CC, Direction.HIGHER_IS_WORSE, Pair.create(null, 4.0), false));
+        });
     }
 }

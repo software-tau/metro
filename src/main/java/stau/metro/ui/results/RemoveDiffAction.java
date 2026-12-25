@@ -3,12 +3,14 @@ package stau.metro.ui.results;
 import com.intellij.icons.AllIcons;
 import com.intellij.openapi.actionSystem.ActionUpdateThread;
 import com.intellij.openapi.actionSystem.AnActionEvent;
+import com.intellij.openapi.actionSystem.ex.TooltipDescriptionProvider;
 import com.intellij.openapi.project.DumbAwareAction;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.i18n.MetroBundle;
 
-/// Hide Comparison: shows the results again without the snapshot they are compared with.
-class RemoveDiffAction extends DumbAwareAction {
+/// Dismiss Comparison: shows the results again without the snapshot they are compared with. Shown only while they are
+/// compared, as Show Only Changed Rows.
+class RemoveDiffAction extends DumbAwareAction implements TooltipDescriptionProvider {
 
     private final MetricsView view;
 
@@ -31,6 +33,6 @@ class RemoveDiffAction extends DumbAwareAction {
 
     @Override
     public void update(@NotNull final AnActionEvent event) {
-        event.getPresentation().setEnabled(view.hasDiffOverlay());
+        event.getPresentation().setEnabledAndVisible(view.hasDiffOverlay());
     }
 }

@@ -7,17 +7,18 @@ import org.jetbrains.annotations.Nullable;
 import stau.metro.catalog.Direction;
 import stau.metro.catalog.MetricCatalog;
 import stau.metro.catalog.MetricConcept;
-import stau.metro.catalog.Thresholds;
 import stau.metro.core.Aggregation;
 import stau.metro.core.Metric;
 import stau.metro.i18n.MetricHelpBundle;
 import stau.metro.i18n.MetricValueFormat;
+import stau.metro.i18n.NumberTexts;
 import stau.metro.i18n.StauLocale;
 import stau.metro.profile.MetricInstance;
 import stau.metro.profile.Side;
 import stau.metro.profile.ThresholdLevel;
 import stau.metro.thresholds.Assessment;
 import stau.metro.thresholds.Limit;
+import stau.metro.thresholds.Severity;
 import stau.metro.thresholds.Source;
 import stau.metro.thresholds.ThresholdResolver;
 
@@ -25,7 +26,6 @@ import java.math.BigDecimal;
 import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.DoubleFunction;
 import java.util.stream.Collectors;
 
 /**
@@ -42,54 +42,42 @@ public final class ThresholdTexts {
     }
 
     /**
-     * @return e.g. "Higher is worse · Warning > 10 · Error > 20" in plain text, or null for neutral metrics
-     */
-    public static @Nullable @Nls String directionAndThresholds(@NotNull Metric metric,
-                                                               @NotNull MetricConcept concept,
-                                                               @NotNull DoubleFunction<String> format) {
-        if (concept.direction() == Direction.NEUTRAL) {
-            return null;
-        }
-        final StringBuilder line = new StringBuilder(concept.direction().displayName());
-        final Thresholds thresholds = concept.thresholdsFor(metric.getId());
-        if (thresholds != null) {
-            @NonNls final String operator = concept.direction() == Direction.HIGHER_IS_WORSE ? ">" : "<";
-            if (thresholds.warn() != null) {
-                line.append(" · ")
-                        .append(limitText(ThresholdLevel.WARNING, operator, format.apply(thresholds.warn())));
-            }
-            if (thresholds.error() != null) {
-                line.append(" · ").append(limitText(ThresholdLevel.ERROR, operator, format.apply(thresholds.error())));
-            }
-        }
-        return line.toString();
-    }
-
-    /**
      * @return direction and effective thresholds, e.g. "Higher is worse · Warning > 12 (your profile) · Error > 20",
      * or null for a neutral metric without thresholds
      */
     public static @Nullable @Nls String effectiveThresholds(@NotNull MetricInstance instance) {
+        return directionAndLimits(instance, false);
+    }
+
+    /**
+     * The line of {@link #effectiveThresholds} for the help of the metric, which also says that a metric of the
+     * catalog has no direction: "Informative: no good or bad direction". Only while the profile gives the metric no
+     * threshold: with one, a value beyond it is marked, and the line is that of the header, the thresholds alone.
+     *
+     * @return null only for a metric outside the catalog without thresholds
+     */
+    public static @Nullable @Nls String helpThresholds(@NotNull MetricInstance instance) {
+        return directionAndLimits(instance, true);
+    }
+
+    private static @Nullable @Nls String directionAndLimits(MetricInstance instance, boolean sayNeutral) {
         final MetricConcept concept = MetricCatalog.getInstance().conceptFor(instance.getMetric().getId());
         final Direction direction = concept == null ? Direction.NEUTRAL : concept.direction();
         final List<String> limits = limitTexts(instance);
-        if (direction == Direction.NEUTRAL && limits.isEmpty()) {
-            return null;
-        }
         final List<String> parts = new ArrayList<>();
-        if (direction != Direction.NEUTRAL) {
+        if (direction != Direction.NEUTRAL || sayNeutral && concept != null && limits.isEmpty()) {
             parts.add(direction.displayName());
         }
-        if (limits.isEmpty()) {
+        if (direction != Direction.NEUTRAL && limits.isEmpty()) {
             final boolean switchedOff = hasReference(instance.getMetric());
             parts.add(MetricHelpBundle.message(switchedOff ? "threshold.off" : "threshold.none"));
         }
         parts.addAll(limits);
-        return String.join(" · ", parts);
+        return parts.isEmpty() ? null : String.join(" · ", parts);
     }
 
     /**
-     * @return the effective thresholds, e.g. "Warning > 12 (your profile) · Error > 20", or "—" if there are none
+     * @return the effective thresholds, e.g. "Warning > 12 (custom threshold) · Error > 20", or "—" if there are none
      */
     public static @NotNull @Nls String limitsSummary(@NotNull MetricInstance instance) {
         final List<String> limits = limitTexts(instance);
@@ -106,11 +94,7 @@ public final class ThresholdTexts {
         final Limit crossed = assessment.crossed();
         return switch (assessment.severity()) {
             case NONE -> null;
-            case OK -> MetricHelpBundle.message("threshold.cell.ok", assessment.limits().stream()
-                    .map(limit -> MetricHelpBundle.message(limit.level() == ThresholdLevel.ERROR
-                                    ? "threshold.limit.error" : "threshold.limit.warning",
-                            limit.side().operator(), formatLimit(metric, limit.value())))
-                    .collect(Collectors.joining(", ")));
+            case OK -> MetricHelpBundle.message("threshold.cell.ok", limitList(metric, assessment.limits()));
             case WARNING, ERROR -> {
                 assert crossed != null;
                 yield MetricHelpBundle.message(crossed.level() == ThresholdLevel.ERROR
@@ -119,6 +103,48 @@ public final class ThresholdTexts {
                         formatLimit(metric, crossed.value()), sourceText(crossed.source()));
             }
         };
+    }
+
+    /**
+     * The value of an element and what its thresholds say of it, with the words of {@link #cellTooltip}: "23 > error
+     * 20 · reference threshold", "4 · OK · warning > 10, error > 20", or the value alone when the metric has no
+     * thresholds.
+     */
+    public static @NotNull @Nls String valueLine(@NotNull Metric metric, double value,
+                                                 @NotNull Assessment assessment) {
+        final String shown = MetricValueFormat.format(metric, value);
+        final String tooltip = cellTooltip(metric, value, assessment);
+        if (tooltip == null) {
+            return shown;
+        }
+        // the tooltip of a value beyond a threshold starts with the value; that of one within them does not have it
+        return assessment.severity() == Severity.OK ? shown + " · " + tooltip : tooltip;
+    }
+
+    /**
+     * The value of an element and what its thresholds say of it, in words: "184: beyond the error threshold (> 47)", "4:
+     * not beyond any threshold (warning > 10, error > 20)", or the value alone when the metric has no thresholds.
+     */
+    public static @NotNull @Nls String valueSentence(@NotNull Metric metric, double value,
+                                                     @NotNull Assessment assessment) {
+        final String shown = MetricValueFormat.format(metric, value);
+        final Limit crossed = assessment.crossed();
+        if (crossed != null) {
+            return MetricHelpBundle.message(crossed.level() == ThresholdLevel.ERROR
+                            ? "threshold.value.error" : "threshold.value.warning",
+                    shown, crossed.side().operator(), formatLimit(metric, crossed.value()));
+        }
+        return assessment.limits().isEmpty() ? shown
+                : MetricHelpBundle.message("threshold.value.ok", shown, limitList(metric, assessment.limits()));
+    }
+
+    // "warning > 10, error > 20"
+    private static @Nls String limitList(Metric metric, List<Limit> limits) {
+        return limits.stream()
+                .map(limit -> MetricHelpBundle.message(limit.level() == ThresholdLevel.ERROR
+                                ? "threshold.limit.error" : "threshold.limit.warning",
+                        limit.side().operator(), formatLimit(metric, limit.value())))
+                .collect(Collectors.joining(", "));
     }
 
     private static List<String> limitTexts(MetricInstance instance) {
@@ -168,7 +194,7 @@ public final class ThresholdTexts {
         final NumberFormat format = NumberFormat.getNumberInstance(StauLocale.current());
         format.setMinimumFractionDigits(decimals);
         format.setMaximumFractionDigits(decimals);
-        return format.format(shown) + (ratio ? "%" : "");
+        return ratio ? NumberTexts.percent(format.format(shown)) : format.format(shown);
     }
 
     private static String sourceText(Source source) {

@@ -43,6 +43,17 @@ public enum ChartKind {
         return kinds.contains(CHANGES) ? CHANGES : kinds.get(0);
     }
 
+    /// The question that the tab answers, for its tooltip.
+    public @NotNull @Nls String question() {
+        return switch (this) {
+            case DISTRIBUTION -> MetroBundle.message("charts.tab.distribution.hint");
+            case CUMULATIVE -> MetroBundle.message("charts.tab.cumulative.hint");
+            case CONCENTRATION -> MetroBundle.message("charts.tab.concentration.hint");
+            case CHANGES -> MetroBundle.message("charts.tab.changes.hint");
+            case MAP -> MetroBundle.message("charts.tab.map.hint");
+        };
+    }
+
     public @NotNull @Nls String title() {
         return switch (this) {
             case DISTRIBUTION -> MetroBundle.message("charts.tab.distribution");

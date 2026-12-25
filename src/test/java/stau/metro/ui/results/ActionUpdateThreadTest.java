@@ -53,18 +53,18 @@ public class ActionUpdateThreadTest extends MetricsViewTestCase {
         final AnAction onlyChanged = new ToggleOnlyChangedAction(view);
 
         spanish(() -> {
-            assertEquals("Seguir la selección en el editor", updated(autoscroll).getText());
-            assertEquals("Mostrar solo las filas que superan un umbral", updated(onlyWarnings).getText());
+            assertEquals("Navegar con un solo clic", updated(autoscroll).getText());
+            assertEquals("Mostrar solo las filas fuera de umbral", updated(onlyWarnings).getText());
             assertTrue(updated(autoscroll).getDescription().startsWith("Abrir en el editor"));
-            assertTrue(updated(onlyWarnings).getDescription().startsWith("Ocultar las filas"));
+            assertTrue(updated(onlyWarnings).getDescription().startsWith("Ocultar, en las tablas, las filas"));
             assertEquals("Mostrar solo las filas cambiadas", updated(onlyChanged).getText());
             assertTrue(updated(onlyChanged).getDescription().startsWith("Ocultar las filas cuyos valores"));
         });
         english(() -> {
-            assertEquals("Follow Selection in Editor", updated(autoscroll).getText());
-            assertEquals("Show Only Rows That Exceed a Threshold", updated(onlyWarnings).getText());
+            assertEquals("Navigate with Single Click", updated(autoscroll).getText());
+            assertEquals("Show Only Rows Beyond a Threshold", updated(onlyWarnings).getText());
             assertTrue(updated(autoscroll).getDescription().startsWith("Open the source"));
-            assertTrue(updated(onlyWarnings).getDescription().startsWith("Hide the rows"));
+            assertTrue(updated(onlyWarnings).getDescription().startsWith("Hide, in the tables, the rows"));
             assertEquals("Show Only Changed Rows", updated(onlyChanged).getText());
             assertTrue(updated(onlyChanged).getDescription().startsWith("Hide the rows whose values"));
         });

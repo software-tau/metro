@@ -312,6 +312,117 @@ public class CodeSmellsTest extends MetricTestCase {
         assertValue(6, MethodMetrics.RETHROWS_WITHOUT_CAUSE, "Causes.m", files);
     }
 
+    public void testALocalThatHoldsOnlyTheTextOfTheExceptionLosesTheCause() {
+        final List<PsiFile> files = addClasses("""
+                class Errors { static RuntimeException format(Throwable t) { return new RuntimeException(t); } }
+                """, """
+                class Texts {
+                    void run() throws Exception { }
+                    void m() {
+                        try { run(); } catch (Exception e) {
+                            String text = String.format("failed: %s", e);
+                            throw new IllegalStateException(text);
+                        }
+                        try { run(); } catch (Exception e) {
+                            String text = String.valueOf(e);
+                            throw new IllegalStateException(text);
+                        }
+                        try { run(); } catch (Exception e) {
+                            String text = "%s".formatted(e);
+                            throw new IllegalStateException(text, e);
+                        }
+                        try { run(); } catch (Exception e) {
+                            Throwable cause = (Throwable) e;
+                            throw new IllegalStateException(cause);
+                        }
+                        try { run(); } catch (Exception e) { throw Errors.format(e); }
+                    }
+                }
+                """);
+        // the text of String.format and of String.valueOf; kept: e as the second argument, a local with e itself and
+        // the thrown call named format
+        assertValue(2, MethodMetrics.RETHROWS_WITHOUT_CAUSE, "Texts.m", files);
+    }
+
+    // The message is of the exception that the call, the cast or the cause gives, which is lost with it
+    public void testTheMessageOfWhatIsMadeOfTheExceptionLosesTheCause() {
+        final List<PsiFile> files = addClasses("""
+                class Errors { static RuntimeException format(Throwable t) { return new RuntimeException(t); } }
+                """, """
+                class Messages {
+                    void run() throws Exception { }
+                    void ofACall() {
+                        try { run(); } catch (Exception e) { throw new RuntimeException(Errors.format(e).getMessage()); }
+                    }
+                    void ofTheCause() {
+                        try { run(); } catch (Exception e) { throw new RuntimeException(e.getCause().getMessage()); }
+                    }
+                    void cast() {
+                        try { run(); } catch (Exception e) { throw new RuntimeException(((Throwable) e).toString()); }
+                    }
+                    void joined() {
+                        try { run(); } catch (Exception e) { throw new RuntimeException("failed: " + e.getCause()); }
+                    }
+                    void local() {
+                        try { run(); } catch (Exception e) {
+                            String text = Errors.format(e).getMessage();
+                            throw new RuntimeException(text);
+                        }
+                    }
+                    void kept() {
+                        try { run(); } catch (Exception e) { throw new RuntimeException(e.getMessage(), Errors.format(e)); }
+                    }
+                }
+                """);
+        for (final String lost : List.of("ofACall", "ofTheCause", "cast", "joined", "local")) {
+            assertValue(1, MethodMetrics.RETHROWS_WITHOUT_CAUSE, "Messages." + lost, files);
+        }
+        assertValue(0, MethodMetrics.RETHROWS_WITHOUT_CAUSE, "Messages.kept", files);
+    }
+
+    // What a method of those names gives is a text unless its type is that of an exception, which has the cause
+    public void testACallNamedAsAFormatterThatGivesAnExceptionKeepsTheCause() {
+        final List<PsiFile> files = addClasses("""
+                class Errors {
+                    static RuntimeException format(Throwable t) { return new RuntimeException(t); }
+                    static <T extends Throwable> T valueOf(T t) { return t; }
+                    static Object formatted(Throwable t) { return t.getMessage(); }
+                }
+                """, """
+                class Factories {
+                    void run() throws Exception { }
+                    void local() {
+                        try { run(); } catch (Exception e) {
+                            RuntimeException wrapped = Errors.format(e);
+                            throw new RuntimeException(wrapped);
+                        }
+                    }
+                    void cast() {
+                        try { run(); } catch (Exception e) {
+                            var wrapped = Errors.valueOf(e);
+                            throw (RuntimeException) wrapped.fillInStackTrace();
+                        }
+                    }
+                    void argument() { try { run(); } catch (Exception e) { throw new RuntimeException(Errors.format(e)); } }
+                    void object() {
+                        try { run(); } catch (Exception e) {
+                            Object text = Errors.formatted(e);
+                            throw new RuntimeException((String) text);
+                        }
+                    }
+                    void missing() {
+                        try { run(); } catch (Exception e) { throw new RuntimeException(Missing.format(e)); }
+                    }
+                }
+                """);
+        assertValue(0, MethodMetrics.RETHROWS_WITHOUT_CAUSE, "Factories.local", files);
+        assertValue(0, MethodMetrics.RETHROWS_WITHOUT_CAUSE, "Factories.cast", files);
+        assertValue(0, MethodMetrics.RETHROWS_WITHOUT_CAUSE, "Factories.argument", files);
+        assertValue(1, MethodMetrics.RETHROWS_WITHOUT_CAUSE, "Factories.object", files);
+        // one that does not resolve is known by its name only
+        assertValue(1, MethodMetrics.RETHROWS_WITHOUT_CAUSE, "Factories.missing", files);
+    }
+
     // ---------------------------------------------------------------- the code of a class and of a method
 
     public void testTheCodeOfAClassLeavesOutItsNestedClasses() {

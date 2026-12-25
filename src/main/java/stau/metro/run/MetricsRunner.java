@@ -15,13 +15,11 @@ import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.wm.ToolWindowManager;
 import com.intellij.psi.PsiFile;
-import com.intellij.psi.PsiJavaFile;
 import com.intellij.psi.PsiManager;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import stau.metro.core.LanguageSupport;
 import stau.metro.core.Metric;
 import stau.metro.core.RunContext;
 import stau.metro.core.SimpleRunContext;
@@ -299,9 +297,13 @@ public class MetricsRunner {
         }
         // what tells, at the end of the run, elements that exist but no run could measure
         run.setUnloadedModules(!ModuleManager.getInstance(project).getUnloadedModuleDescriptions().isEmpty());
-        // only a run of the whole project can prune, so only it looks; any other stays unknown, which never prunes
+        // only a run of the whole project can prune, so only it looks in the project; one of changed files looks among
+        // them, to say why it measured none, and any other stays unknown. Neither prunes
         if (ScopeKey.isWholeProject(ScopeKey.of(scope))) {
             run.setUnmeasuredLanguage(SmartReadAction.compute(project, () -> UnmeasuredLanguages.inProject(project)));
+        } else if (scope instanceof ChangedFilesScope changed) {
+            run.setUnmeasuredLanguage(SmartReadAction.compute(project,
+                    () -> UnmeasuredLanguages.among(project, changed.getFiles())));
         }
         indicator.setIndeterminate(false);
         indicator.setFraction(1.0);
@@ -374,7 +376,7 @@ public class MetricsRunner {
             SmartReadAction.run(project, () -> {
                 final PsiFile file = virtualFile.isValid() ? PsiManager.getInstance(project).findFile(virtualFile) : null;
                 if (file != null && TraversedFiles.isTraversable(file)) {
-                    source[0] = isSource(file);
+                    source[0] = TraversedFiles.isSource(file);
                     processFile(file, passes, processed, run, indicator);
                 }
             });
@@ -385,12 +387,6 @@ public class MetricsRunner {
             indicator.setFraction((double) visitedFiles / (double) files.size());
         }
         run.setSourceFiles(sourceFiles);
-    }
-
-    // A file of a language the metrics of methods and classes measure: Java, or one a language support handles.
-    // A run that measured none has no results (MetricsRun#hasResults)
-    private static boolean isSource(PsiFile file) {
-        return file instanceof PsiJavaFile || LanguageSupport.forFile(file) != null;
     }
 
     // One attempt at a file, from the first pass that has not processed it yet
@@ -544,23 +540,30 @@ public class MetricsRunner {
         failures.clear();
     }
 
-    // The balloon reads HTML: the text of the exception is escaped
+    // The balloon reads HTML: the text of the exception is escaped. A failure to list the changed files is not in the
+    // log: its text says what to do
     static @Nls String runFailedMessage(Throwable error) {
-        return MetroBundle.message("metrics.run.failed", StringUtil.escapeXmlEntities(
+        final String message = MetroBundle.message("metrics.run.failed", StringUtil.escapeXmlEntities(
                 Objects.toString(error.getMessage(), error.getClass().getSimpleName())));
+        return error instanceof ChangedFilesException ? message
+                : message + "<br>" + MetroBundle.message("metrics.failed.see-log");
     }
 
-    /// The warning of a run with failed or partial metrics, a line for each kind; `null` if it has none. The balloon
-    /// reads HTML: the names of the metrics are escaped.
+    /// The warning of a run with failed or partial metrics, a line for each kind and where the details are; `null` if
+    /// it has none. The balloon reads HTML: the names of the metrics are escaped.
     static @Nullable @Nls String incompleteResultsMessage(Collection<Metric> failed, Collection<Metric> partial) {
-        final List<String> lines = new ArrayList<>(2);
+        final List<String> lines = new ArrayList<>(3);
         if (!failed.isEmpty()) {
             lines.add(MetroBundle.message("metrics.failed.results", escapedNames(failed)));
         }
         if (!partial.isEmpty()) {
             lines.add(MetroBundle.message("metrics.partial.results", escapedNames(partial)));
         }
-        return lines.isEmpty() ? null : String.join("<br>", lines);
+        if (lines.isEmpty()) {
+            return null;
+        }
+        lines.add(MetroBundle.message("metrics.failed.see-log"));
+        return String.join("<br>", lines);
     }
 
     private static String escapedNames(Collection<Metric> metrics) {

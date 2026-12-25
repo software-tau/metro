@@ -12,8 +12,11 @@ import com.intellij.psi.PsiCompiledElement;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiElementVisitor;
 import com.intellij.psi.PsiFile;
+import com.intellij.psi.PsiJavaFile;
 import com.intellij.psi.PsiManager;
 import com.intellij.psi.search.SearchScope;
+import com.intellij.util.Processor;
+import com.intellij.util.containers.ContainerUtil;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.core.LanguageSupport;
 import stau.metro.settings.RunSettings;
@@ -77,6 +80,36 @@ public final class TraversedFiles {
             }
         }
         return new ArrayList<>(files);
+    }
+
+    /// Whether a run over the scope would measure some file: one that [#list] would have and that is a source file
+    /// ([#isSource]). It stops at the first one, so it costs little for a scope that has some, however large. As
+    /// [#list], it takes its own read actions, so it must not be called inside one, and it checks for cancellation at
+    /// each file.
+    ///
+    /// @param scope the scope of the run
+    public static boolean hasSource(@NotNull AnalysisScope scope) {
+        final Project project = scope.getProject();
+        // the traversals of the platform go on while their processor returns true
+        final Processor<VirtualFile> untilSource = file -> {
+            ProgressManager.checkCanceled();
+            return file.isDirectory() || !SmartReadAction.compute(project, () -> isSourceToTraverse(project, file));
+        };
+        return !scope.accept(untilSource)
+                || !ContainerUtil.process(SmartReadAction.compute(project,
+                        () -> generatedFilesLeftOutByTheScope(scope)), untilSource)
+                || !ContainerUtil.process(SmartReadAction.compute(project, () -> unanalysedFiles(scope)), untilSource);
+    }
+
+    private static boolean isSourceToTraverse(@NotNull Project project, @NotNull VirtualFile virtualFile) {
+        final PsiFile file = virtualFile.isValid() ? PsiManager.getInstance(project).findFile(virtualFile) : null;
+        return file != null && isSource(file) && isTraversable(file);
+    }
+
+    /// Whether the file is of a language that the metrics of methods and classes measure: Java, or one that a language
+    /// support handles. A run that visited none has no results ([MetricsRun#hasResults]).
+    static boolean isSource(@NotNull PsiFile file) {
+        return file instanceof PsiJavaFile || LanguageSupport.forFile(file) != null;
     }
 
     // The files of the scope that a language support measures although the IDE does not analyse them

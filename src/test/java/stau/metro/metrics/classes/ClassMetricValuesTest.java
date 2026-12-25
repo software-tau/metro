@@ -660,13 +660,22 @@ public class ClassMetricValuesTest extends MetricTestCase {
         assertEquals(0.0, calculate(ClassMetrics.NUM_OPERATIONS_INHERITED, sources).get("Ctor"));
     }
 
-    // A record that implements an interface still counts the abstract method of the interface, which its implicit
-    // accessor implements: the implicit accessor is no member, and it hides nothing
-    public void testARecordCountsTheAbstractMethodOfItsInterface() {
+    // A record has the accessors of its components, toString, equals and hashCode of its own, so it inherits none of
+    // those of its interfaces, abstract or default; nobody wrote them, so they are no members either
+    public void testARecordDoesNotInheritTheMethodsThatItHasWithoutWritingThem() {
         final List<PsiFile> sources = addClasses("interface HasName { String name(); }",
-                "record R(String name) implements HasName {}");
-        assertEquals(1.0, calculate(ClassMetrics.CLASS_SIZE_OPERATIONS, sources).get("R"));
+                "interface HasSize { default int size() { return 1; } default int other() { return 1; } }",
+                "interface Texts { String toString(); }",
+                "record R(String name) implements HasName {}",
+                "record S(int size) implements HasSize {}",
+                "record T(int x) implements Texts {}");
+        assertEquals(0.0, calculate(ClassMetrics.CLASS_SIZE_OPERATIONS, sources).get("R"));
+        assertEquals(1.0, calculate(ClassMetrics.CLASS_SIZE_OPERATIONS_ATTRIBUTES, sources).get("R"));
         assertEquals(0.0, calculate(ClassMetrics.NUM_OPERATIONS_INHERITED, sources).get("R"));
+        // other
+        assertEquals(1.0, calculate(ClassMetrics.CLASS_SIZE_OPERATIONS, sources).get("S"));
+        assertEquals(1.0, calculate(ClassMetrics.NUM_OPERATIONS_INHERITED, sources).get("S"));
+        assertEquals(0.0, calculate(ClassMetrics.CLASS_SIZE_OPERATIONS, sources).get("T"));
     }
 
     public void testModernFixtureOperationCounts() {

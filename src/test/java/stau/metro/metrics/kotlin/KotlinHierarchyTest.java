@@ -328,6 +328,15 @@ public class KotlinHierarchyTest extends MetricTestCase {
         assertEquals(2, map.getInheritors(mid).size());
         assertEquals(2, map.searches());
 
+        // not the object expression and the local class of top() nor the body of E.B, which project.pf counts from their
+        // side: what Java sees of them may lack supertypes
+        final InheritorMap allMap = new SimpleRunContext(getProject(), new AnalysisScope(getProject()))
+                .get(InheritorMap.INPUT);
+        assertEquals(4, allMap.getInheritorsWithAnonymousAndLocal(base).size());
+        assertEquals(4, allMap.getInheritors(base).size());
+        assertEquals(0, allMap.getInheritorsWithAnonymousAndLocal(node(kotlin, "E")).size());
+        assertEquals(2, allMap.searches());
+
         final PsiFile two = myFixture.addFileToProject("p/Two.java", "package p; public class Two { } class Other { }");
         final RunContext javaContext = new SimpleRunContext(getProject(), new AnalysisScope(getProject()));
         final InheritorMap javaMap = javaContext.get(InheritorMap.INPUT);

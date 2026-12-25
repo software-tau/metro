@@ -2,11 +2,13 @@ package stau.metro.metrics.kotlin;
 
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiEnumConstantInitializer;
 import com.intellij.psi.PsiField;
 import com.intellij.psi.PsiMember;
 import com.intellij.psi.PsiMethod;
 import com.intellij.psi.PsiTypes;
 import com.intellij.psi.PsiRecursiveElementWalkingVisitor;
+import com.intellij.psi.util.PsiTreeUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.kotlin.lexer.KtTokens;
@@ -187,6 +189,12 @@ final class KotlinMembers {
         return false;
     }
 
+    // The declaration of a class that Java sees; that of an enum entry with a body is known by its constant only
+    private static PsiElement declarationOf(PsiClass aClass) {
+        return aClass instanceof PsiEnumConstantInitializer body
+                ? body.getEnumConstant().getNavigationElement() : aClass.getNavigationElement();
+    }
+
     /// For a method that Java sees of a class of a Kotlin source file, whether it is an operation, by the table
     /// "Operaciones" of the design; `null` for any other method (a physical one, one whose navigation element is
     /// itself or is not of a Kotlin source file).
@@ -222,8 +230,10 @@ final class KotlinMembers {
             // (its default accessors, `componentN`)
             default -> false;
         };
-        // a declaration of another class: the static copy of `@JvmStatic`, the methods of a delegation `by`
-        if (!written || !owner.equals(KotlinGraph.nodeOf(declaration))) {
+        // a declaration of another class: the static copy of `@JvmStatic`, the methods of a delegation `by`. A class
+        // without a node (an object expression, a local class, an enum entry) is known by its declaration
+        if (!written || !owner.equals(KotlinGraph.nodeOf(declaration))
+                && declarationOf(owner) != PsiTreeUtil.getParentOfType(declaration, KtClassOrObject.class)) {
             return false;
         }
         // of the methods of `@JvmOverloads`, which share the declaration, the first one

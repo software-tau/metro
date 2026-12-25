@@ -3,10 +3,13 @@ package stau.metro.ui.results;
 import com.intellij.icons.AllIcons;
 import com.intellij.openapi.actionSystem.ActionUpdateThread;
 import com.intellij.openapi.actionSystem.AnActionEvent;
+import com.intellij.openapi.actionSystem.ex.ActionUtil;
+import com.intellij.openapi.actionSystem.ex.TooltipDescriptionProvider;
 import com.intellij.openapi.project.DumbAwareAction;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.MessageType;
 import com.intellij.openapi.ui.Messages;
+import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.wm.ToolWindowManager;
 import com.intellij.ui.HyperlinkAdapter;
 import org.jetbrains.annotations.Nls;
@@ -17,6 +20,9 @@ import stau.metro.baseline.ProjectBaseline;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.i18n.NumberTexts;
 import stau.metro.run.MetricsRun;
+import stau.metro.settings.ProjectRunSettings;
+import stau.metro.settings.SharedFiles;
+import stau.metro.ui.LiteralText;
 
 import javax.swing.event.HyperlinkEvent;
 import java.util.ArrayList;
@@ -25,14 +31,15 @@ import java.util.List;
 
 /// Remove Acceptances of Missing Elements: removes the acceptances of the elements that the run of the view, one of the
 /// whole project, no longer finds ([ProjectBaseline#removeMissing], over [Acceptances#missingIn]), after asking with
-/// how many and which. Enabled only for a run that can tell ([Acceptances#undecidable]): not one of changed files, a
-/// module, a directory or another part of the project, nor a snapshot, nor one that had unloaded modules, files of a
-/// language it could not measure or shared settings it did not read exactly; the description of the disabled action
-/// says why. When the project does not share its measurement settings, the question says that those of this IDE
-/// decided what was measured. The balloon that says how many were removed has an Undo link that gives them back.
+/// how many and which. Enabled only when the project has acceptances and for a run that can tell
+/// ([Acceptances#undecidable]): not one of changed files, a module, a directory or another part of the project, nor a
+/// snapshot, nor one that had unloaded modules, files of a language it could not measure or shared settings it did not
+/// read exactly; the description of the disabled action says why. When the project does not share its measurement
+/// options, the question says that those of this IDE decided what was measured. The balloon that says how many were
+/// removed has an Undo link that gives them back.
 ///
 /// It reads the run and the acceptances only, not the code, so it works while the IDE indexes.
-class RemoveMissingAcceptancesAction extends DumbAwareAction {
+class RemoveMissingAcceptancesAction extends DumbAwareAction implements TooltipDescriptionProvider {
 
     /// The acceptances the question lists at most; the rest are counted.
     static final int MAX_LISTED = 10;
@@ -56,12 +63,17 @@ class RemoveMissingAcceptancesAction extends DumbAwareAction {
     public void update(@NotNull AnActionEvent event) {
         final MetricsRun run = view.getCurrentRun();
         final Acceptances.Undecidable undecidable = run == null ? null : Acceptances.undecidable(run);
+        final boolean noAcceptances = ProjectBaseline.acceptancesOf(project).isEmpty();
         event.getPresentation().setEnabled(ProjectBaseline.isWritable(project) && run != null
-                && !view.isCalculating() && undecidable == null);
+                && !view.isCalculating() && undecidable == null && !noAcceptances);
         final boolean readOnly = ProjectBaseline.isAvailable(project) && !ProjectBaseline.isWritable(project);
-        event.getPresentation().setDescription(readOnly ? ProjectBaseline.readOnlyText()
-                : undecidable == null ? MetroBundle.message("baseline.prune.hint")
-                : MetroBundle.message("baseline.prune.disabled", undecidable.text()));
+        final String description = readOnly ? ProjectBaseline.readOnlyText(project)
+                : noAcceptances ? MetroBundle.message("baseline.prune.no-acceptances")
+                : undecidable != null ? MetroBundle.message("baseline.prune.disabled", undecidable.text())
+                : MetroBundle.message(view.isCalculating() ? "scope.already.running" : "baseline.prune.hint");
+        event.getPresentation().setDescription(description);
+        // in the popup of BaselineGroup, whose items show this property, not the description
+        event.getPresentation().putClientProperty(ActionUtil.TOOLTIP_TEXT, description);
     }
 
     @Override
@@ -91,7 +103,8 @@ class RemoveMissingAcceptancesAction extends DumbAwareAction {
         }
         toolWindows.notifyByBalloon(MetricsView.TOOL_WINDOW_ID, MessageType.INFO,
                 MetroBundle.message("baseline.pruned", NumberTexts.formatCount(removed.size()),
-                        ProjectBaseline.FILE_NAME), null, new HyperlinkAdapter() {
+                        StringUtil.escapeXmlEntities(SharedFiles.pathOf(project, ProjectBaseline.FILE_NAME))), null,
+                new HyperlinkAdapter() {
                     @Override
                     protected void hyperlinkActivated(@NotNull HyperlinkEvent e) {
                         restore(removed);
@@ -99,11 +112,12 @@ class RemoveMissingAcceptancesAction extends DumbAwareAction {
                 });
     }
 
-    // How many, the first of them by metric and element, and, without shared settings, that those of the IDE decided
-    private static @NotNull @Nls String question(@NotNull MetricsRun run, @NotNull List<Acceptance> missing) {
+    // How many, the first of them by metric and element, and, without shared settings, that those of the IDE decided.
+    // The dialog reads HTML, and the elements are those written in the baseline file, which may come from anyone
+    private @NotNull @Nls String question(@NotNull MetricsRun run, @NotNull List<Acceptance> missing) {
         final List<String> lines = new ArrayList<>();
         lines.add(MetroBundle.message("baseline.prune.confirm", NumberTexts.formatCount(missing.size()),
-                missing.size()));
+                missing.size(), SharedFiles.pathOf(project, ProjectBaseline.FILE_NAME)));
         lines.add("");
         for (Acceptance acceptance : missing.subList(0, Math.min(missing.size(), MAX_LISTED))) {
             lines.add(acceptance.metricId() + " " + acceptance.element());
@@ -114,8 +128,9 @@ class RemoveMissingAcceptancesAction extends DumbAwareAction {
         }
         lines.add("");
         lines.add(MetroBundle.message(run.getSettingsSource() == MetricsRun.SettingsSource.SHARED
-                ? "baseline.prune.settings.shared" : "baseline.prune.settings.not-shared"));
-        return String.join("\n", lines);
+                ? "baseline.prune.settings.shared" : "baseline.prune.settings.not-shared",
+                SharedFiles.pathOf(project, ProjectRunSettings.FILE_NAME)));
+        return LiteralText.html(lines);
     }
 
     /// Undo: gives back the acceptances removed, but for those accepted again since then.

@@ -42,6 +42,10 @@ final class ChangesTab implements ChartTab {
 
     @Override
     public @NotNull JComponent build(@NotNull Disposable parent) {
+        if (summary.noneCompared()) {
+            return ChartTab.withSummary(summary(),
+                    ChartTab.message(MetroBundle.message("charts.changes.none.compared")));
+        }
         final JComponent ranking = ranking();
         if (!data.hasThresholds()) {
             return ChartTab.withSummary(summary(), ranking);
@@ -54,22 +58,35 @@ final class ChangesTab implements ChartTab {
 
     @Override
     public boolean exportable() {
-        return data.hasThresholds();
+        return data.hasThresholds() && !summary.noneCompared();
     }
 
     /**
-     * @return the zones before and now, when the metric has thresholds; the table of the ranking is not an image
+     * @return the zones before and now, when the metric has thresholds and there are elements compared; the table of
+     * the ranking is not an image
      */
     @Override
     public @Nullable ChartExport export() {
-        return data.hasThresholds() ? ChartExport.plot(ZoneChangeSpec.build(data, summary)) : null;
+        return exportable() ? ChartExport.plot(ZoneChangeSpec.build(data, summary)) : null;
     }
 
     @NotNull List<String> summary() {
-        final List<String> lines = new ArrayList<>(3);
+        final List<String> lines = new ArrayList<>(4);
         lines.add(MetroBundle.message("charts.changes.summary",
                 ChartTexts.elements(data.metric().getLevel()), NumberTexts.formatCount(summary.total()),
                 NumberTexts.formatCount(summary.added()), NumberTexts.formatCount(summary.removed())));
+        if (!summary.noneCompared()) {
+            addChanges(lines);
+        }
+        if (summary.notCompared() > 0) {
+            lines.add(MetroBundle.message("charts.changes.not.compared",
+                    NumberTexts.formatCount(summary.notCompared())));
+        }
+        return lines;
+    }
+
+    // The zones before and now, or the statistics of a metric without thresholds
+    private void addChanges(List<String> lines) {
         if (data.hasThresholds()) {
             final List<String> zones = new ArrayList<>(ZoneCounts.ZONES.size());
             for (Severity zone : ZoneCounts.ZONES) {
@@ -97,7 +114,6 @@ final class ChangesTab implements ChartTab {
                     ChartTexts.value(metric, before.median()), ChartTexts.value(metric, after.median()),
                     ChartTexts.value(metric, before.max()), ChartTexts.value(metric, after.max())));
         }
-        return lines;
     }
 
     private JComponent ranking() {

@@ -39,7 +39,11 @@ shop.Cart.total(): Cyclomatic Complexity (v(G)) is 31, above the error threshold
 shop.Cart: Javadoc Method Coverage (JdocMthCov) is 25%, below the warning threshold of 50%.
 ```
 
-A ratio is a percentage in the message, as the results table shows it, and the numbers do not depend on the locale.
+The message is for people: its values have two decimals at most, and a ratio is a percentage, as in the results table.
+A value so near its threshold that it would read as the threshold itself has the decimals that tell them apart
+(`20.004, above the warning threshold of 20`), and one at the limit up to which its metric counts is more than that
+limit (`NPath Complexity (NPath) is more than 1000000000`). The numbers do not depend on the locale. SARIF has the exact
+value apart, in the `properties` of the result.
 
 ### Rules
 
@@ -51,7 +55,9 @@ as in the XML, CSV and JSON exports, and its texts are in English, whatever the 
   `defaultConfiguration.level` is `warning`, and `properties` has the level of the metric (`metricLevel`: `Method`,
   `Class`...) and the tags `maintainability` and `metrics`.
 - SonarQube: `name` and `description` are the same texts, `engineId` is `stau-metro`, and the rule is a maintainability
-  issue (`impacts`, for the Multi-Quality Rule mode; `type` `CODE_SMELL`, for the Standard Experience).
+  issue (`impacts`, for the Multi-Quality Rule mode; `type` `CODE_SMELL`, for the Standard Experience). Its
+  `cleanCodeAttribute` is `FOCUSED` for every metric: size, complexity and coupling beyond a threshold say that a piece
+  of code does too much. SonarQube 10.3 to 10.7 require the field; it is optional in later versions.
 - GitLab: the format has no rules, only the id in the `check_name` of each issue.
 
 The format of SonarQube puts the severity in the rule, not in each issue. The rule of a metric is of high severity
@@ -185,8 +191,10 @@ SonarQube and GitLab. A hot spot without a file whose every value is accepted is
 ### Uploading to GitHub code scanning
 
 The headless command writes the SARIF file; the action `github/codeql-action/upload-sarif` uploads it, and the hot spots
-appear as code scanning alerts and as annotations of the pull requests. The job needs the permission
-`security-events: write`. The README has the whole job in [Use in CI](../README.md#use-in-ci); the steps are:
+appear as code scanning alerts. In a pull request, GitHub annotates only the new alerts whose lines are all in the diff.
+The job needs the permission `security-events: write`. In a private repository, it also needs `actions: read`, and the
+repository needs GitHub Code Security, a paid product. The user help has the whole job in [Metrics in
+GitHub](https://metro.stau.me/en/guide/github#hot-spots-as-code-scanning-alerts); the steps are:
 
 ```yaml
       - name: Calculate the metrics
@@ -196,14 +204,15 @@ appear as code scanning alerts and as annotations of the pull requests. The job 
             --output "$GITHUB_WORKSPACE/build/metrics/metrics.sarif"
 
       - name: Upload the hot spots to code scanning
-        if: always()
+        if: always() && hashFiles('build/metrics/metrics.sarif') != ''
         uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: build/metrics/metrics.sarif
           category: stau-metro
 ```
 
-`if: always()` uploads the alerts also when the command fails the build because of a threshold.
+`always()` uploads the alerts also when the command fails the build because of a threshold, and `hashFiles` skips the
+step when the command ended without writing the file.
 
 GitHub rejects a file with more than 25,000 results and shows only the 5,000 most severe: a project with more hot spots
 needs a smaller scope or higher thresholds.
@@ -231,6 +240,7 @@ the class, the package or the types of the parameters of the element change.
       "name": "Cyclomatic Complexity (v(G))",
       "description": "Number of independent paths through the method.",
       "engineId": "stau-metro",
+      "cleanCodeAttribute": "FOCUSED",
       "type": "CODE_SMELL",
       "severity": "CRITICAL",
       "impacts": [
@@ -291,10 +301,10 @@ fails the job because of a threshold:
       codequality: build/metrics/metrics.codequality.json
 ```
 
-The README has the whole job in [Hot spots in GitLab Code Quality](../README.md#hot-spots-in-gitlab-code-quality). The
-name of the file is free. With one that does not end in `.codequality.json`, such as the `gl-code-quality-report.json`
-of the examples of GitLab, give `--format codequality`, which allows a single `--output`: by its extension alone it
-would be the [JSON export](json-export.md) of the results, which GitLab cannot read.
+The user help has the whole job in [Metrics in GitLab](https://metro.stau.me/en/guide/gitlab). The name of the file is
+free. With one that does not end in `.codequality.json`, such as the `gl-code-quality-report.json` of the examples of
+GitLab, give `--format codequality`, which allows a single `--output`: by its extension alone it would be the [JSON
+export](json-export.md) of the results, which GitLab cannot read.
 
 ### How GitLab compares the reports
 
@@ -319,9 +329,9 @@ the directory of the project in the repository before it when it is not the root
   are two, each has its module in its name (`shop.Cart.total() [app]`). So does an anonymous or local class before
   another one in the same class, since they are told apart by a number (`shop.Cart$1`).
 - An issue is also the same when its value gets worse: the merge request does not show it. The command fails the job
-  when a warning becomes an error, with the thresholds or with `--baseline`. A value that grows without going beyond
-  another threshold shows only if it had been accepted (see [Accepted hot spots](#accepted-hot-spots)): worse than
-  accepted, it is an issue again, and a new one for GitLab.
+  when a warning becomes an error, with the thresholds or with `--compare-with`. A value that grows without going
+  beyond another threshold shows only if it had been accepted (see [Accepted hot spots](#accepted-hot-spots)): worse
+  than accepted, it is an issue again, and a new one for GitLab.
 - A report of only part of the project, as that of `--changed-since`, shows as resolved every issue of the files that it
   did not measure: write the report from runs of the whole project, on the branch and on its target.
 

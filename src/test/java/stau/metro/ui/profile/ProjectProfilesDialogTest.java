@@ -13,6 +13,8 @@ import stau.metro.profile.ProjectProfiles;
 import stau.metro.profile.Side;
 import stau.metro.profile.ThresholdLevel;
 import stau.metro.profile.ThresholdSetting;
+import stau.metro.settings.SharedFiles;
+import stau.metro.ui.WrappingLabel;
 
 import javax.swing.*;
 import java.io.IOException;
@@ -115,8 +117,8 @@ public class ProjectProfilesDialogTest extends ConfigurationDialogTestCase {
                 imported.getMetricInstance(CYCLOMATIC).getThreshold(Side.ABOVE, ThresholdLevel.WARNING));
     }
 
-    // Edits not yet applied are not exported, as they are not copied
-    public void testThePendingEditsAreNotExported() throws IOException {
+    // The file has what is seen, as a copy has
+    public void testThePendingEditsAreExported() throws IOException {
         setWarning(copy, 6);
         copy.getMetricInstance(CYCLOMATIC).setThreshold(Side.ABOVE, ThresholdLevel.WARNING,
                 new ThresholdSetting.Custom(99));
@@ -126,7 +128,22 @@ public class ProjectProfilesDialogTest extends ConfigurationDialogTestCase {
         dialog.exportProfile(copy, file);
 
         final String text = Files.readString(file);
-        assertTrue(text, text.contains("warnAbove=\"6.0\""));
+        assertTrue(text, text.contains("warnAbove=\"99.0\""));
+    }
+
+    // Whoever makes a profile for the team learns which file to commit, before it is created and after
+    public void testTheNoteOfAProjectProfileNamesItsFile() {
+        final List<String> asked = new ArrayList<>();
+        TestDialogManager.setTestInputDialog(message -> {
+            asked.add(message);
+            return "dialog test shared";
+        });
+
+        dialog.clickBlankProfileInProject();
+
+        final String note = ((WrappingLabel) dialog.originNote().getComponent(0)).getPlainText();
+        assertTrue(asked.get(0), asked.get(0).startsWith(note + "\n"));
+        assertTrue(note, note.contains(SharedFiles.pathOf(getProject(), ProjectProfiles.FILE_NAME)));
     }
 
     public void testAFileOfANewerFormatIsNotImported() throws IOException {

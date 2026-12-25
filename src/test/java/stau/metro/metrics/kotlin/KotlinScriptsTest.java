@@ -75,6 +75,8 @@ public class KotlinScriptsTest extends MetricTestCase {
         assertEquals(Set.of("p.Tool", "p.Tool.Helper"), values(ClassMetrics.LINES_OF_CODE, tool).keySet());
         assertEquals(2.0, values(ClassMetrics.WEIGHTED_METHOD_COMPLEXITY, tool).get("p.Tool"));
         assertEquals(1.0, values(ClassMetrics.WEIGHTED_METHOD_COMPLEXITY, tool).get("p.Tool.Helper"));
+        // println and twice in the statement; twice in help()
+        assertEquals(Map.of("p.Tool", 2.0, "p.Tool.Helper", 1.0), values(ClassMetrics.MESSAGE_PASSING_COUPLING, tool));
         // as for the file class of a file, the class of the script is not counted; Helper is nested in it
         assertEquals(Map.of("p", 1.0), values(PackageMetrics.NUM_CLASSES, tool));
         assertEquals(Map.of("p", 0.0), values(PackageMetrics.NUM_TOP_LEVEL_CLASSES, tool));

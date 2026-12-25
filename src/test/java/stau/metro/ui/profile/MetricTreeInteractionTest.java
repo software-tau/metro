@@ -5,6 +5,7 @@ import com.intellij.openapi.actionSystem.ActionToolbar;
 import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.actionSystem.DefaultActionGroup;
 import com.intellij.openapi.actionSystem.ToggleAction;
+import com.intellij.openapi.util.Disposer;
 import com.intellij.testFramework.TestActionEvent;
 import com.intellij.ui.SimpleTextAttributes;
 import com.intellij.ui.TreeSpeedSearch;
@@ -17,7 +18,9 @@ import stau.metro.catalog.QualityAspect;
 import stau.metro.core.MetricLevel;
 import stau.metro.i18n.LevelNames;
 import stau.metro.i18n.MetroBundle;
+import stau.metro.i18n.StauLocale;
 import stau.metro.profile.MetricInstance;
+import stau.metro.profile.MetricsProfile;
 import stau.metro.profile.Side;
 import stau.metro.profile.ThresholdLevel;
 import stau.metro.settings.StauMetroConfig;
@@ -36,6 +39,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Enumeration;
 import java.util.List;
+import java.util.Locale;
 
 public class MetricTreeInteractionTest extends ConfigurationDialogTestCase {
 
@@ -64,9 +68,33 @@ public class MetricTreeInteractionTest extends ConfigurationDialogTestCase {
         assertEquals(CYCLOMATIC, ((MetricInstance) selected).getMetric().getId());
     }
 
-    // G-09: the description pane is configured after the tree selected its first row, which left the page empty.
+    // G-09: the description pane is configured after the tree selected its first row, which left the page empty. A
+    // dialog that opens on a prebuilt profile shows the description of that profile (MetricsConfigurationHelpTest):
+    // the one of the node selected on opening is seen with a profile of the user, which has none of its own. Nothing
+    // happens here between opening the dialog and reading its pane
     public void testTheDescriptionOfTheNodeSelectedOnOpeningIsShown() {
+        Disposer.dispose(dialog.getDisposable());
+        repository.setSelectedProfile(copy);
+        dialog = new MetricsConfigurationDialog(getProject(), repository);
+
+        final MetricsProfile shown = (MetricsProfile) dialog.profilesDropdown().getSelectedItem();
+        assertEquals(copy.getName(), shown.getName());
+        assertFalse(shown.isPrebuilt());
         assertEquals(AspectSelection.of(QualityAspect.SIZE), group(0).aspect());
+        assertEquals(0, dialog.metricsTree().getSelectionRows()[0]);
+        assertEquals(group(0).label(), describedTitle());
+        assertTrue(dialog.descriptionPane().getText().contains(QualityAspect.SIZE.displayName()));
+    }
+
+    // A profile of the user has no description: the one of the group selected takes the place of that of the
+    // prebuilt profile the dialog opened on
+    public void testAProfileOfTheUserChosenShowsTheDescriptionOfTheGroupSelected() {
+        assertEquals(0, dialog.metricsTree().getSelectionRows()[0]);
+        assertEquals(quickHealthCheck.getName(), describedTitle());
+
+        dialog.profilesDropdown().setSelectedItem(copy);
+
+        assertEquals(group(0).label(), describedTitle());
         assertTrue(dialog.descriptionPane().getText().contains(QualityAspect.SIZE.displayName()));
     }
 
@@ -344,6 +372,40 @@ public class MetricTreeInteractionTest extends ConfigurationDialogTestCase {
         assertEquals(ThreeStateCheckBox.State.NOT_SELECTED, groupCheckboxState(groupPath));
     }
 
+    // To see that a profile measures only complexity, without opening each group
+    public void testAGroupSaysHowManyOfItsMetricsAreChecked() {
+        dialog.profilesDropdown().setSelectedItem(copy);
+        final MetricTreeNode group = (MetricTreeNode)
+                ((MetricTreeNode) dialog.metricsTree().getModel().getRoot()).getChildAt(0);
+        final TreePath path = new TreePath(group.getPath());
+        final int metrics = group.getChildCount();
+
+        setLeaves(group, true, false);
+        StauLocale.withOverride(Locale.ENGLISH, () -> {
+            final String text = dialog.metricsTree().renderedText(path);
+            assertTrue(text, text.endsWith("  1 of " + metrics));
+            return null;
+        });
+        setLeaves(group, true, true);
+        StauLocale.withOverride(StauLocale.SPANISH, () -> {
+            final String text = dialog.metricsTree().renderedText(path);
+            assertTrue(text, text.endsWith("  " + metrics + " de " + metrics));
+            return null;
+        });
+    }
+
+    // The metrics the filter leaves out are not counted, as they do not count for the checkbox either
+    public void testTheCountOfAGroupIsOfTheMetricsInView() {
+        dialog.filterTree("cyclomatic");
+        final MetricTreeNode root = (MetricTreeNode) dialog.metricsTree().getModel().getRoot();
+        assertTrue(root.getChildCount() > 0);
+        for (int i = 0; i < root.getChildCount(); i++) {
+            final MetricTreeNode group = (MetricTreeNode) root.getChildAt(i);
+            final String text = dialog.metricsTree().renderedText(new TreePath(group.getPath()));
+            assertTrue(text, text.endsWith(" " + group.getChildCount()));
+        }
+    }
+
     // R2-14: toggling a group goes from some of its metrics to all of them, and from all to none
     public void testTogglingAPartlyCheckedGroupChecksAllItsMetrics() {
         dialog.profilesDropdown().setSelectedItem(copy);
@@ -453,13 +515,14 @@ public class MetricTreeInteractionTest extends ConfigurationDialogTestCase {
         assertFalse(groupsExpanded().contains(false));
     }
 
-    public void testALeafShowsItsLevelWhenGroupedByAspect() {
+    // First the abbreviation, by which the results name the metric, and the level: the end of a long name is cut
+    public void testALeafStartsWithItsAbbreviationAndItsLevelWhenGroupedByAspect() {
         selectMetric(CYCLOMATIC);
         final MetricInstance instance =
                 (MetricInstance) ((DefaultMutableTreeNode) selectedPath().getLastPathComponent()).getUserObject();
 
-        assertEquals(instance.getMetric().getDisplayName() + " · "
-                        + LevelNames.shortName(MetricLevel.METHOD),
+        assertEquals("v(G) · " + LevelNames.shortName(MetricLevel.METHOD) + " · "
+                        + instance.getMetric().getDisplayName(),
                 dialog.metricsTree().renderedText(selectedPath()));
     }
 

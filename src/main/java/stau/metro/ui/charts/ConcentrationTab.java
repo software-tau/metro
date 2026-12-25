@@ -8,9 +8,11 @@ import stau.metro.i18n.NumberTexts;
 import stau.metro.ui.results.ChartData;
 
 import javax.swing.*;
+import java.awt.BorderLayout;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Predicate;
 
 /**
@@ -52,7 +54,13 @@ final class ConcentrationTab implements ChartTab {
                 List.of(MetroBundle.message("charts.column.value"),
                         MetroBundle.message("charts.column.share"),
                         MetroBundle.message("charts.column.cumulative")), rows, navigator);
-        return ChartTab.withSummary(summary(), ScrollPaneFactory.createScrollPane(table));
+        final JPanel content = new JPanel(new BorderLayout());
+        content.add(ScrollPaneFactory.createScrollPane(table), BorderLayout.CENTER);
+        if (data.hasThresholds()) {
+            // the colors of the bars; without thresholds there is only one
+            content.add(TreemapPanel.legend(MapTexts.legend(true, Set.of()), false), BorderLayout.SOUTH);
+        }
+        return ChartTab.withSummary(summary(), content);
     }
 
     @NotNull List<String> summary() {

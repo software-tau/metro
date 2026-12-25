@@ -5,6 +5,7 @@ import com.intellij.openapi.progress.EmptyProgressIndicator;
 import com.intellij.openapi.util.io.FileUtil;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.run.MetricsRun;
+import stau.metro.run.PluginVersion;
 import stau.metro.run.SnapshotFile;
 import stau.metro.scope.ChangedFilesScope;
 import stau.metro.scope.ScopeKey;
@@ -115,9 +116,9 @@ public class SnapshotComparisonTest extends MetricsViewTestCase {
             assertNoCoverageNotice(view);
             view.reloadAsDiff(partialSnapshot("origin/main"));
             ResultsUpdates.waitForShown();
-            assertCoverageNotice(view, "The snapshot measured only the files changed since origin/main: the elements "
-                    + "of the other files are not compared with it, and its package, module and project metrics cover "
-                    + "only those files.");
+            assertCoverageNotice(view, "The results compared with cover only the files changed since origin/main. "
+                    + "The elements of the other files are not compared, and the package, module, file type and project "
+                    + "metrics of those results cover only those files.");
 
             view.reloadAsDiff(sampleRun());
             ResultsUpdates.waitForShown();
@@ -127,9 +128,35 @@ public class SnapshotComparisonTest extends MetricsViewTestCase {
             final MetricsView view = show(sampleRun());
             view.reloadAsDiff(partialSnapshot("origin/main"));
             ResultsUpdates.waitForShown();
-            assertCoverageNotice(view, "La instantánea midió solo los ficheros cambiados desde origin/main: los "
-                    + "elementos de los demás ficheros no se comparan con ella, y sus métricas de paquete, módulo y "
-                    + "proyecto cubren solo esos ficheros.");
+            assertCoverageNotice(view, "Los resultados con los que se compara cubren solo los ficheros cambiados "
+                    + "desde origin/main. Los elementos de los demás ficheros no se comparan, y las métricas de "
+                    + "paquete, módulo, tipo de fichero y proyecto de esos resultados cubren solo esos ficheros.");
+        });
+    }
+
+    // Another version of the plugin may give other values to the same code: said while its snapshot is compared
+    public void testTheViewSaysThatAnotherVersionMeasuredTheSnapshot() {
+        final MetricsRun old = sampleRun();
+        old.setPluginVersion("0.0.1");
+        english(() -> {
+            final MetricsView view = show(sampleRun());
+            view.reloadAsDiff(old);
+            ResultsUpdates.waitForShown();
+            assertCoverageNotice(view, "The results compared with were measured with Stau Metro 0.0.1, and these with "
+                    + "Stau Metro " + PluginVersion.get() + ". Some values can differ although the code has not "
+                    + "changed.");
+
+            view.removeDiffOverlay();
+            ResultsUpdates.waitForShown();
+            assertNoCoverageNotice(view);
+        });
+        spanish(() -> {
+            final MetricsView view = show(sampleRun());
+            view.reloadAsDiff(old);
+            ResultsUpdates.waitForShown();
+            assertCoverageNotice(view, "Los resultados con los que se compara se midieron con Stau Metro 0.0.1, y "
+                    + "estos, con Stau Metro " + PluginVersion.get() + ". Algunos valores pueden ser distintos aunque "
+                    + "el código no haya cambiado.");
         });
     }
 
@@ -138,8 +165,8 @@ public class SnapshotComparisonTest extends MetricsViewTestCase {
     public void testTheViewSaysThatARunOfChangedFilesCoversOnlyThem() {
         english(() -> {
             final MetricsView changed = showChanged("main");
-            final String run = "Package, module and project metrics of this run cover only the files changed since "
-                    + "main and the uncommitted changes, not the whole project.";
+            final String run = "Package, module, file type and project metrics of this run cover only the files changed "
+                    + "since main and the uncommitted changes, not the whole project.";
             assertCoverageNotice(changed, run);
 
             changed.update(sampleRun());
@@ -148,16 +175,16 @@ public class SnapshotComparisonTest extends MetricsViewTestCase {
 
             changed.reloadAsDiff(partialSnapshot("origin/main"));
             ResultsUpdates.waitForShown();
-            assertCoverageNotice(changed, run + "\nThe snapshot measured only the files changed since origin/main: "
-                    + "the elements of the other files are not compared with it, and its package, module and project "
-                    + "metrics cover only those files.");
+            assertCoverageNotice(changed, run + "\nThe results compared with cover only the files changed since "
+                    + "origin/main. The elements of the other files are not compared, and the package, module, "
+                    + "file type and project metrics of those results cover only those files.");
 
             changed.removeDiffOverlay();
             ResultsUpdates.waitForShown();
             assertCoverageNotice(changed, run);
         });
-        spanish(() -> assertCoverageNotice(showChanged("main"), "Las métricas de paquete, módulo y proyecto de este "
-                + "cálculo cubren solo los ficheros cambiados desde main y los cambios sin confirmar, no todo el "
+        spanish(() -> assertCoverageNotice(showChanged("main"), "Las métricas de paquete, módulo, tipo de fichero y "
+                + "proyecto de esta ejecución cubren solo los ficheros cambiados desde main y los cambios sin confirmar, no todo el "
                 + "proyecto."));
     }
 
@@ -183,8 +210,8 @@ public class SnapshotComparisonTest extends MetricsViewTestCase {
             final MetricsView view = show(sampleRun());
             view.reloadAsDiff(partialSnapshot("<b>main</b>"));
             ResultsUpdates.waitForShown();
-            for (String shown : ShownNotices.shownTextInEveryTab(componentOf(view), "The snapshot measured")) {
-                assertTrue(shown, shown.contains("changed since <b>main</b>:"));
+            for (String shown : ShownNotices.shownTextInEveryTab(componentOf(view), "The results compared with cover")) {
+                assertTrue(shown, shown.contains("changed since <b>main</b>."));
             }
         });
     }

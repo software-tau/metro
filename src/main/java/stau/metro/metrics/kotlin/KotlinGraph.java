@@ -1,5 +1,7 @@
 package stau.metro.metrics.kotlin;
 
+import com.intellij.openapi.diagnostic.Logger;
+import com.intellij.psi.CommonClassNames;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiCompiledElement;
 import com.intellij.psi.PsiElement;
@@ -11,10 +13,13 @@ import com.intellij.psi.PsiTypeParameter;
 import com.intellij.psi.PsiTypes;
 import com.intellij.psi.util.CachedValueProvider;
 import com.intellij.psi.util.CachedValuesManager;
+import com.intellij.psi.util.InheritanceUtil;
 import com.intellij.psi.util.PsiModificationTracker;
 import com.intellij.psi.util.PsiTreeUtil;
+import com.intellij.util.ExceptionUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.kotlin.asJava.KotlinAsJavaSupport;
 import org.jetbrains.kotlin.psi.KtClassOrObject;
 import org.jetbrains.kotlin.psi.KtDeclaration;
 import org.jetbrains.kotlin.psi.KtElement;
@@ -48,6 +53,8 @@ import java.util.Set;
 /// Kotlin or Java code uses it.
 final class KotlinGraph {
 
+    private static final Logger LOG = Logger.getInstance(KotlinGraph.class);
+
     private KotlinGraph() {
     }
 
@@ -57,6 +64,60 @@ final class KotlinGraph {
     static @NotNull Map<PsiElement, PsiClass> nodes(@NotNull KtFile file) {
         return CachedValuesManager.getCachedValue(file, () -> CachedValueProvider.Result.create(
                 Collections.unmodifiableMap(computeNodes(file)), PsiModificationTracker.MODIFICATION_COUNT));
+    }
+
+    /// The `PsiClass` that Java sees for each class of the file that has no row and so no node, in document order: the
+    /// object expressions, the local classes, the enum entries with a body and what is declared inside them. Java asks
+    /// the compiler for the function that contains one, which can overflow the stack on an expression of thousands of
+    /// operands: that class is then left out, with a warning, and the rest of the file counts. Kept until the PSI
+    /// changes.
+    static @NotNull List<PsiClass> unnamedClasses(@NotNull KtFile file) {
+        return List.copyOf(unnamed(file).values());
+    }
+
+    // The classes of unnamedClasses by declaration
+    private static Map<PsiElement, PsiClass> unnamed(KtFile file) {
+        return CachedValuesManager.getCachedValue(file, () -> CachedValueProvider.Result.create(
+                Collections.unmodifiableMap(computeUnnamedClasses(file)),
+                PsiModificationTracker.MODIFICATION_COUNT));
+    }
+
+    /// The classes and interfaces that one of the [#unnamedClasses] extends, directly or not, as Java sees them. Java
+    /// is asked, or the compiler if the class that Java sees leaves some supertype out ([#hasEverySupertype]).
+    static @NotNull List<PsiClass> superclassesOf(@NotNull PsiClass unnamed) {
+        if (!(unnamed.getNavigationElement() instanceof KtClassOrObject declaration)
+                || hasEverySupertype(unnamed, declaration)) {
+            final Set<PsiClass> superclasses = new LinkedHashSet<>();
+            InheritanceUtil.getSuperClasses(unnamed, superclasses, true);
+            return List.copyOf(superclasses);
+        }
+        final List<PsiClass> superclasses = new ArrayList<>();
+        for (final PsiElement superclass : KotlinTypes.superclasses(declaration)) {
+            if (superclass instanceof PsiClass java) {
+                superclasses.add(java);
+            } else if (superclass.getContainingFile() instanceof KtFile file && !file.isCompiled()
+                    && KotlinFiles.hasJavaView(file)) {
+                final PsiClass node = nodes(file).get(superclass);
+                final PsiClass seen = node != null ? node : unnamed(file).get(superclass);
+                if (seen != null) {
+                    superclasses.add(seen);
+                }
+            }
+        }
+        return superclasses;
+    }
+
+    /// Whether the class that Java sees of an object expression or of a local class has every supertype written in its
+    /// declaration: that of an object expression has the first one only, and in both a local class that they extend is
+    /// missing.
+    static boolean hasEverySupertype(@NotNull PsiClass unnamed, @NotNull KtClassOrObject declaration) {
+        int seen = 0;
+        for (final PsiClass superclass : unnamed.getSupers()) {
+            if (!CommonClassNames.JAVA_LANG_OBJECT.equals(superclass.getQualifiedName())) {
+                seen++;
+            }
+        }
+        return seen >= declaration.getSuperTypeListEntries().size();
     }
 
     /// The node whose code the Kotlin element is: that of the nearest enclosing class with a node (the element
@@ -205,6 +266,42 @@ final class KotlinGraph {
         });
         aliases.remove(alias);
         return new ArrayList<>(classes);
+    }
+
+    private static Map<PsiElement, PsiClass> computeUnnamedClasses(KtFile file) {
+        final Set<KtClassOrObject> rows = new HashSet<>(KotlinRows.classes(file));
+        final Map<PsiElement, PsiClass> unnamed = new LinkedHashMap<>();
+        file.accept(new PsiRecursiveElementWalkingVisitor() {
+            @Override
+            public void visitElement(@NotNull PsiElement element) {
+                if (element instanceof KtClassOrObject aClass && !rows.contains(aClass)) {
+                    final PsiClass seen = classSeenByJava(aClass);
+                    if (seen != null) {
+                        unnamed.put(aClass, seen);
+                    }
+                }
+                super.visitElement(element);
+            }
+        });
+        return unnamed;
+    }
+
+    // `null` for an enum entry without a body, and for a class whose members the compiler cannot give
+    private static @Nullable PsiClass classSeenByJava(KtClassOrObject aClass) {
+        try {
+            final PsiClass seen = KotlinAsJavaSupport.getInstance(aClass.getProject()).getLightClass(aClass, null);
+            if (seen != null) {
+                seen.getMethods(); // the first question that needs the compiler: the class keeps the answer
+            }
+            return seen;
+        } catch (RuntimeException | StackOverflowError e) {
+            if (!ExceptionUtil.causedBy(e, StackOverflowError.class)) {
+                throw e;
+            }
+            LOG.warn("A class without a name of " + aClass.getContainingKtFile().getVirtualFile()
+                    + " is not counted: asking for its methods overflowed the stack");
+            return null;
+        }
     }
 
     private static Map<PsiElement, PsiClass> computeNodes(KtFile file) {

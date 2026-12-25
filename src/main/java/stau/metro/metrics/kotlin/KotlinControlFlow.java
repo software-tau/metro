@@ -5,6 +5,9 @@ import com.intellij.psi.PsiRecursiveElementWalkingVisitor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.kotlin.KtNodeTypes;
+import org.jetbrains.kotlin.lexer.KtTokens;
+import org.jetbrains.kotlin.psi.KtBinaryExpression;
+import org.jetbrains.kotlin.psi.KtCallExpression;
 import org.jetbrains.kotlin.psi.KtConstantExpression;
 import org.jetbrains.kotlin.psi.KtDoWhileExpression;
 import org.jetbrains.kotlin.psi.KtExpressionWithLabel;
@@ -31,7 +34,10 @@ import org.jetbrains.kotlin.psi.KtLambdaExpression;
 import org.jetbrains.kotlin.psi.KtLoopExpression;
 import org.jetbrains.kotlin.psi.KtNamedFunction;
 import org.jetbrains.kotlin.psi.KtParenthesizedExpression;
+import org.jetbrains.kotlin.psi.KtSimpleNameExpression;
 import org.jetbrains.kotlin.psi.KtTryExpression;
+import org.jetbrains.kotlin.psi.KtValueArgument;
+import org.jetbrains.kotlin.psi.KtValueArgumentList;
 import org.jetbrains.kotlin.psi.KtWhenEntry;
 import org.jetbrains.kotlin.psi.KtWhenExpression;
 
@@ -412,6 +418,46 @@ final class KotlinControlFlow {
             }
         }
         return false;
+    }
+
+    /// Whether the `return` leaves `outer`, the function or a piece of its code that holds it, and not only a lambda
+    /// inside `outer`: it has no label, or no lambda between them carries its label ([#labelOf]), which is then that of
+    /// the function (`return@f`) or of a lambda around `outer`. A `return` of a local or an anonymous function inside
+    /// `outer` is not to be asked about: it never leaves that function.
+    static boolean leaves(@NotNull KtReturnExpression ret, @NotNull PsiElement outer) {
+        final String label = ret.getLabelName();
+        if (label == null) {
+            return true;
+        }
+        for (PsiElement parent = ret.getParent(); parent != null && parent != outer; parent = parent.getParent()) {
+            if (parent instanceof KtLambdaExpression lambda && label.equals(labelOf(lambda))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // The label that a lambda carries: the one written before it (`l@{ }`) or else the name of the call that takes it
+    // as an argument (`forEach { }`, `forEach({ })`, `xs forEach { }`); null for any other lambda
+    private static @Nullable String labelOf(KtLambdaExpression lambda) {
+        PsiElement argument = lambda;
+        while (argument.getParent() instanceof KtParenthesizedExpression
+                || argument.getParent() instanceof KtAnnotatedExpression) {
+            argument = argument.getParent();
+        }
+        return switch (argument.getParent()) {
+            case KtLabeledExpression labeled -> labeled.getLabelName();
+            case KtBinaryExpression infix when infix.getOperationToken() == KtTokens.IDENTIFIER ->
+                    infix.getOperationReference().getReferencedName();
+            case KtValueArgument value -> {
+                final PsiElement call = value.getParent() instanceof KtValueArgumentList list ? list.getParent()
+                        : value.getParent();
+                yield call instanceof KtCallExpression expression
+                        && expression.getCalleeExpression() instanceof KtSimpleNameExpression name
+                        ? name.getReferencedName() : null;
+            }
+            case null, default -> null;
+        };
     }
 
     private static @Nullable KtExpression unwrap(@Nullable KtExpression expression) {

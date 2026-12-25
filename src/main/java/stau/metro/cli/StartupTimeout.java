@@ -77,7 +77,7 @@ final class StartupTimeout {
 
     /// Records what the command waits for from now on, for the message of the limit.
     ///
-    /// @param what a noun phrase, such as "the indexing of the project"
+    /// @param what what follows "waiting for" in the message, such as "the project to be indexed"
     void awaiting(@NotNull @Nls String what) {
         awaited = what;
     }

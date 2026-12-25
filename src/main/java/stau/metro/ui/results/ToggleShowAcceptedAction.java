@@ -3,13 +3,14 @@ package stau.metro.ui.results;
 import com.intellij.icons.AllIcons;
 import com.intellij.openapi.actionSystem.ActionUpdateThread;
 import com.intellij.openapi.actionSystem.AnActionEvent;
+import com.intellij.openapi.actionSystem.ex.TooltipDescriptionProvider;
 import com.intellij.openapi.project.DumbAwareToggleAction;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.i18n.MetroBundle;
 
 /// The toolbar toggle of one results view that shows the values the acceptances of the project cover, which the
-/// Summary and "only the rows that exceed a threshold" hide otherwise. Off in each new view.
-class ToggleShowAcceptedAction extends DumbAwareToggleAction {
+/// Summary and "only the rows beyond a threshold" hide otherwise. Off in each new view.
+class ToggleShowAcceptedAction extends DumbAwareToggleAction implements TooltipDescriptionProvider {
 
     private final MetricsView view;
 

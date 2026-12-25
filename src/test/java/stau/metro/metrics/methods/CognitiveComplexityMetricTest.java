@@ -1,8 +1,12 @@
 package stau.metro.metrics.methods;
 
+import stau.metro.help.MetricHelpRenderer;
 import stau.metro.testutil.MetricTestCase;
 
 import java.util.Map;
+
+import static stau.metro.testutil.Languages.english;
+import static stau.metro.testutil.Languages.spanish;
 
 /**
  * Expected values follow SonarSource's Cognitive Complexity white paper
@@ -191,6 +195,32 @@ public class CognitiveComplexityMetricTest extends MetricTestCase {
                 """);
         assertEquals(0.0, values.get("R.anonymous"));
         assertEquals(1.0, values.get("R.lambda"));
+    }
+
+    // The help compares these examples with SonarQube: the value that it gives for this plugin is the one calculated
+    public void testTheExamplesOfTheHelpHaveTheValuesItGives() {
+        final Map<String, Double> values = calculate(MethodMetrics.COGNITIVE_COMPLEXITY,
+                """
+                class H {
+                    void condition(boolean a, boolean b, boolean c) { if (a ? b : c) { } }
+                    int fib(int n) { return n < 2 ? n : fib(n - 1) + fib(n - 2); }
+                    boolean last(boolean a, boolean b, boolean c) { return a && (b && c); }
+                    boolean middle(boolean a, boolean b, boolean c, boolean d) { return a || (b && c) || d; }
+                }
+                """);
+        assertEquals(Map.of("H.condition", 3.0, "H.fib", 2.0, "H.last", 2.0, "H.middle", 2.0), values);
+        final Map<String, String> examples = Map.of(
+                "H.condition", "if (a ? b : c)",
+                "H.fib", "return n &lt; 2 ? n : fib(n - 1) + fib(n - 2)",
+                "H.last", "a &amp;&amp; (b &amp;&amp; c)",
+                "H.middle", "a || (b &amp;&amp; c) || d");
+        final String english = english(() -> MetricHelpRenderer.explanation(MethodMetrics.COGNITIVE_COMPLEXITY));
+        final String spanish = spanish(() -> MetricHelpRenderer.explanation(MethodMetrics.COGNITIVE_COMPLEXITY));
+        examples.forEach((method, code) -> {
+            final int value = values.get(method).intValue();
+            assertTrue(english, english.contains("<code>" + code + "</code> adds " + value + " here"));
+            assertTrue(spanish, spanish.contains("<code>" + code + "</code> suma " + value + " aquí"));
+        });
     }
 
     // The help adds 1 for a method that calls itself, also from a lambda. A method reference to itself is no call (as

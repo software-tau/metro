@@ -5,8 +5,11 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.intellij.analysis.AnalysisScope;
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.actionSystem.AnActionEvent;
+import com.intellij.openapi.progress.EmptyProgressIndicator;
+import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.io.NioFiles;
 import com.intellij.openapi.vfs.LocalFileSystem;
 import com.intellij.openapi.vfs.VirtualFile;
@@ -28,6 +31,7 @@ import stau.metro.export.SourceLocator;
 import stau.metro.profile.MetricInstance;
 import stau.metro.run.MetricsRun;
 import stau.metro.run.TimeStamp;
+import stau.metro.testutil.ShownBalloons;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -36,6 +40,8 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+
+import static stau.metro.testutil.Languages.english;
 
 /// What the export writes of the results a view shows, with the filter of the tables on and off, for every format.
 public class ExportRequestTest extends MetricsViewTestCase {
@@ -104,6 +110,32 @@ public class ExportRequestTest extends MetricsViewTestCase {
             PlatformTestUtil.waitWithEventsDispatching("The exported file is not in the VFS",
                     () -> LocalFileSystem.getInstance().findFileByNioFile(target) != null, 20);
         } finally {
+            NioFiles.deleteRecursively(directory);
+        }
+    }
+
+    // CMP-05: the export used to end without a word
+    public void testAnExportSaysWhereTheFileIs() throws IOException {
+        final MetricsView view = viewShowing(false);
+        final Path directory = Files.createTempDirectory("stau-metro-notice");
+        final ExportAction.Request request =
+                ExportAction.Request.of(view, getProject(), ExportFormat.HTML, ExportContent.ALL, CsvOptions.DEFAULT);
+        final Disposable shown = Disposer.newDisposable();
+        final ShownBalloons balloons = ShownBalloons.of(getProject(), shown);
+        try {
+            final Path target = directory.resolve("report.html");
+            final ExportAction.Writing writing =
+                    new ExportAction.Writing(getProject(), request, target.toString());
+            writing.run(new EmptyProgressIndicator());
+            english(writing::onSuccess);
+
+            assertTrue(Files.exists(target));
+            assertEquals(List.of(MetricsView.TOOL_WINDOW_ID), balloons.toolWindows());
+            final String text = balloons.texts().get(0);
+            assertTrue(text, text.startsWith("Exported to ") && text.contains("report.html")
+                    && text.endsWith("Open in Browser</a>"));
+        } finally {
+            Disposer.dispose(shown);
             NioFiles.deleteRecursively(directory);
         }
     }

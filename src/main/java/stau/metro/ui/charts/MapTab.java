@@ -119,7 +119,7 @@ final class MapTab implements ChartTab {
         final JPanel content = new JPanel(new BorderLayout());
         content.add(breadcrumb(panel), BorderLayout.NORTH);
         content.add(panel, BorderLayout.CENTER);
-        content.add(TreemapPanel.legend(MapTexts.legend(data.hasThresholds(), used)), BorderLayout.SOUTH);
+        content.add(TreemapPanel.legend(MapTexts.legend(data.hasThresholds(), used), true), BorderLayout.SOUTH);
         return ChartTab.withSummary(summary(), content);
     }
 

@@ -1,6 +1,5 @@
 package stau.metro.export;
 
-import com.intellij.openapi.util.text.StringUtil;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.baseline.Acceptances;
@@ -9,6 +8,7 @@ import stau.metro.catalog.MetricConcept;
 import stau.metro.core.Aggregation;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
+import stau.metro.help.MetricHelpRenderer;
 import stau.metro.hotspots.Crossing;
 import stau.metro.hotspots.HotSpot;
 import stau.metro.hotspots.HotSpotFinder;
@@ -159,16 +159,12 @@ final class HotSpotIssues {
         final MetricConcept concept = MetricCatalog.getInstance().conceptFor(metric.getId());
         final String summary = concept == null ? null
                 : MetricHelpBundle.find(concept.textKey("summary"), Locale.ENGLISH);
-        return summary == null || summary.isBlank() ? name : plainText(summary);
-    }
-
-    // The help texts may have HTML: <code>open</code>, &amp;
-    static @NonNls @NotNull String plainText(@NotNull String html) {
-        return StringUtil.unescapeXmlEntities(StringUtil.removeHtmlTags(html, false)).trim();
+        return summary == null || summary.isBlank() ? name : MetricHelpRenderer.plainText(summary);
     }
 
     /// What the issue says, in English: "p.C.m(): Cyclomatic Complexity (v(G)) is 25, above the error threshold of
-    /// 20." The numbers do not depend on the locale; a ratio is a percentage, as the results table shows it.
+    /// 20." The numbers are for people ([#value], [#limit]): the formats that have a field for the exact value write it
+    /// apart.
     static @NonNls @NotNull String message(@NotNull Issue issue, @NotNull Rule rule) {
         final Crossing crossing = issue.crossing();
         return issue.element() + ": " + rule.name() + " (" + rule.abbreviation() + ") is " + value(crossing) + ", "
@@ -177,17 +173,24 @@ final class HotSpotIssues {
                 + limit(crossing) + ".";
     }
 
-    /// The value of the crossing for people to read, whatever the locale: a ratio as a percentage, as the results table
-    /// shows it.
+    /// The value of the crossing for people to read, whatever the locale, as the results table shows it: with two
+    /// decimals at most, unless it takes more to tell it from the threshold ([ExportNumbers#beyond]), a ratio as a
+    /// percentage, and the value at which the metric saturates ([Metric#getSaturation]) as more than it.
     static @NonNls @NotNull String value(@NotNull Crossing crossing) {
-        return crossing.metric().getAggregation() == Aggregation.RATIO ? ExportNumbers.percent(crossing.value())
-                : ExportNumbers.value(crossing.metric(), crossing.value());
+        final double value = crossing.value();
+        final Double saturation = crossing.metric().getSaturation();
+        return saturation != null && Double.isFinite(value) && value >= saturation
+                ? "more than " + ExportNumbers.decimal(saturation)
+                : ExportNumbers.beyond(value, crossing.limit().value(), isRatio(crossing));
     }
 
-    /// The threshold the crossing goes beyond, as [#value] gives the value.
+    /// The threshold the crossing goes beyond, for people to read: with its decimals, and a ratio as a percentage.
     static @NonNls @NotNull String limit(@NotNull Crossing crossing) {
-        return crossing.metric().getAggregation() == Aggregation.RATIO ? ExportNumbers.percent(crossing.limit().value())
-                : ExportNumbers.decimal(crossing.limit().value());
+        return ExportNumbers.limit(crossing.limit().value(), isRatio(crossing));
+    }
+
+    private static boolean isRatio(Crossing crossing) {
+        return crossing.metric().getAggregation() == Aggregation.RATIO;
     }
 
     /// The SHA-256, in 64 hexadecimal digits, of an [Issue#identity], alone or after what a format puts before it. The

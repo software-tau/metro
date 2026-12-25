@@ -156,12 +156,14 @@ final class KotlinForeignData {
         }
     }
 
-    /// Where a class of Java, or one that Java sees, belongs for code of `measured` (`ForeignData`).
-    static @NotNull Place placeOf(@NotNull PsiClass owner, @Nullable PsiClass measured) {
+    /// Where a class of Java, or one that Java sees, belongs for code of `measured` (`ForeignData`), a companion object
+    /// standing for the class that contains it.
+    static @NotNull Place placeOf(@NotNull PsiClass aClass, @Nullable PsiClass measured) {
+        final PsiClass owner = ForeignData.designClassOf(aClass);
         if (ForeignData.isOwn(owner, measured)) {
             return Place.OWN;
         }
-        return ForeignData.isStandardLibrary(owner.getQualifiedName()) ? Place.NEITHER
+        return ForeignData.isStandardLibrary(owner) ? Place.NEITHER
                 : new Place(Place.Kind.FOREIGN, ForeignData.classKey(owner));
     }
 

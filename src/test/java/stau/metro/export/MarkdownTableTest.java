@@ -56,8 +56,8 @@ public class MarkdownTableTest extends TestCase {
     }
 
     public void testPlainTextIsLeftAsItIs() {
-        for (String text : List.of("com.acme.Util.parse(String, int)", "25.00%", "1.234,5", "+4", "−30", "23/5",
-                "Elements with problems: 2 of 850 · in error: 1")) {
+        for (String text : List.of("com.acme.Util.parse(String, int)", "25.00%", "1.234,5", "+4", "−30", "5 → 23",
+                "Hot spots: 2 of 850 elements · errors: 1")) {
             assertEquals(text, MarkdownTable.escape(text));
         }
     }
@@ -85,8 +85,8 @@ public class MarkdownTableTest extends TestCase {
     }
 
     public void testAParagraphOtherwiseIsTheEscapedText() {
-        assertEquals("Elements with problems: 2 of 850 · in error: 1",
-                MarkdownTable.paragraph("Elements with problems: 2 of 850 · in error: 1"));
+        assertEquals("Hot spots: 2 of 850 elements · errors: 1",
+                MarkdownTable.paragraph("Hot spots: 2 of 850 elements · errors: 1"));
         assertEquals("12 of 30, a\\|b # c", MarkdownTable.paragraph("12 of 30,\na|b # c"));
         assertEquals("1.5 times", MarkdownTable.paragraph("1.5 times"));
     }

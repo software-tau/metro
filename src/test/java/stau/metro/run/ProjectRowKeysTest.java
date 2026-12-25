@@ -1,11 +1,13 @@
 package stau.metro.run;
 
 import com.intellij.analysis.AnalysisScope;
+import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.vfs.VirtualFileManager;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import com.intellij.testFramework.LightProjectDescriptor;
+import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.PsiTestUtil;
 import com.intellij.testFramework.VfsTestUtil;
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase;
@@ -15,6 +17,7 @@ import stau.metro.core.MetricLevel;
 import stau.metro.metrics.classes.ClassMetrics;
 import stau.metro.metrics.interfaces.InterfaceMetrics;
 import stau.metro.metrics.methods.MethodMetrics;
+import stau.metro.profile.MetricsProfile;
 import stau.metro.testutil.BackgroundRun;
 import stau.metro.testutil.ExtraModulesDescriptor;
 
@@ -149,8 +152,7 @@ public class ProjectRowKeysTest extends LightJavaCodeInsightFixtureTestCase {
             final Map<String, PsiElement> ofLevel = new TreeMap<>();
             for (final String key : results.getMeasuredObjects()) {
                 final PsiElement element = results.getElementForMeasuredObject(key);
-                // the file class row of Kotlin is of the file itself, which has no name to look for
-                if (element.getContainingFile().equals(file) && !element.equals(file)) {
+                if (element.getContainingFile().equals(file)) {
                     ofLevel.put(key, element);
                 }
             }
@@ -164,11 +166,8 @@ public class ProjectRowKeysTest extends LightJavaCodeInsightFixtureTestCase {
         final Map<MetricLevel, Map<String, PsiElement>> keys = new TreeMap<>();
         for (final MetricLevel level : LINES.keySet()) {
             final Map<String, PsiElement> ofLevel = new TreeMap<>();
-            FileRowKeys.of(file, level).forEach((element, plain) -> {
-                if (!element.equals(file)) {
-                    ofLevel.put(ProjectRowKeys.of(file, level, element, plain), element);
-                }
-            });
+            FileRowKeys.of(file, level).forEach((element, plain) ->
+                    ofLevel.put(ProjectRowKeys.of(file, level, element, plain), element));
             keys.put(level, ofLevel);
         }
         return keys;
@@ -195,6 +194,23 @@ public class ProjectRowKeysTest extends LightJavaCodeInsightFixtureTestCase {
         assertFalse(keys.toString(), keys.stream().anyMatch(key -> key.contains("inner()") || key.contains(" [")));
     }
 
+    // Complexity 25 and 1: with one key for both, the run had the values of one of them only
+    public void testJavaOverloadsThatDifferAfterTheSeventhParameter() {
+        final String seven = "String a, String b, String c, String d, String e, String f, String g, ";
+        final PsiFile file = myFixture.addFileToProject("p/Report.java", "package p;\n\npublic class Report {\n"
+                + "Report(" + seven + "int h) {\n" + "if (h > 0) h--;\n".repeat(24) + "}\n"
+                + "Report(" + seven + "int h, int i) { }\n}\n");
+        final String complex = "p.Report.Report(String, String, String, String, String, String, String, int)";
+        final String simple = "p.Report.Report(String, String, String, String, String, String, String, int, int)";
+
+        assertSameElements(check(file), "p.Report", complex, simple);
+
+        final MetricsRun run = BackgroundRun.calculate(getProject(), new AnalysisScope(getProject()),
+                BackgroundRun.enabledProfile("p", MethodMetrics.CYCLOMATIC_COMPLEXITY), 60_000);
+        assertEquals(Map.of(complex, 25.0, simple, 1.0), run.getResults(MetricLevel.METHOD)
+                .getValuesByElement(MethodMetrics.CYCLOMATIC_COMPLEXITY));
+    }
+
     public void testKotlinElements() {
         final List<String> keys = check(myFixture.addFileToProject("p/Tills.kt", KOTLIN));
 
@@ -209,8 +225,67 @@ public class ProjectRowKeysTest extends LightJavaCodeInsightFixtureTestCase {
     public void testAKotlinFileWithJvmName() {
         final PsiFile file = myFixture.addFileToProject("p/Texts.kt",
                 "@file:JvmName(\"Strings\")\npackage p\n\nfun f() = 1\n");
-        assertEquals(List.of("p.TextsKt.f()"), check(file));
+        assertSameElements(check(file), "p.TextsKt.f()", "p.Strings");
         assertEquals(Map.of(file, "p.Strings"), FileRowKeys.of(file, MetricLevel.CLASS));
+    }
+
+    // The class of the functions of a file has no name in the code: the file of the other one has the same name, or
+    // the name of the class in the annotation
+    public void testTheClassesOfKotlinFilesInTwoModules() {
+        final PsiFile texts = myFixture.addFileToProject("p/Texts.kt", "package p\n\nfun f() = 1\n");
+        final PsiFile strings = myFixture.addFileToProject("p/Strings.kt",
+                "@file:JvmName(\"Strings\")\npackage p\n\nfun g() = 1\n");
+        addFile(libSrc, "p/Texts.kt", "package p\n\nfun h() = 1\n");
+        addFile(libSrc, "p/Other.kt", "@file:JvmName(\"Strings\")\npackage p\n\nfun i() = 1\n");
+        addFile(libSrc, "q/Strings.kt", "@file:JvmName(\"Strings\")\npackage q\n\nfun j() = 1\n");
+
+        assertSameElements(check(texts), "p.TextsKt [" + APP + "]", "p.TextsKt.f()");
+        assertSameElements(check(strings), "p.Strings [" + APP + "]", "p.StringsKt.g()");
+    }
+
+    // One of them has the name in the annotation, and the other one in the code
+    public void testTheClassOfAKotlinFileAndAJavaClassOfAnotherModule() {
+        final PsiFile texts = myFixture.addFileToProject("p/Texts.kt",
+                "@file:JvmName(\"Strings\")\npackage p\n\nfun f() = 1\n");
+        final PsiFile strings = addFile(libSrc, "p/Strings.java", "package p; public class Strings { void g() { } }");
+
+        assertSameElements(check(texts), "p.Strings [" + APP + "]", "p.TextsKt.f()");
+        assertSameElements(check(strings), "p.Strings [" + LIB + "]", "p.Strings.g()");
+    }
+
+    public void testAClassWithTheSignOfABinaryNameInAnotherModule() {
+        final String text = "package p; public class $Shop$Types { void a() { } }";
+        final PsiFile app = myFixture.addFileToProject("p/$Shop$Types.java", text);
+        addFile(libSrc, "p/$Shop$Types.java", text);
+
+        assertSameElements(check(app), "p.$Shop$Types [" + APP + "]", "p.$Shop$Types.a() [" + APP + "]");
+    }
+
+    // The lines of an abstract method are measured, and its complexity is not: it has a row only in the first run
+    public void testTheRowsOfAModuleHaveTheKeysOfAProjectMeasuredWithTheSameMetrics() {
+        myFixture.addFileToProject("p/Shop.java", "package p; public class Shop { int sell(int a) { return a; } }");
+        myFixture.addFileToProject("p/Tills.kt", "package p\n\nopen class Till { open fun open(n: Int) = n }\n");
+        addFile(libSrc, "p/Shop.java", "package p; public abstract class Shop { abstract int sell(int a); }");
+        addFile(libSrc, "p/Tills.kt", "package p\n\nabstract class Till { abstract fun open(n: Int): Int }\n");
+        final List<String> rows = List.of("p.Shop.sell(int)", "p.Till.open(Int)");
+
+        for (final Metric metric : List.of(MethodMetrics.LINES_OF_CODE, MethodMetrics.CYCLOMATIC_COMPLEXITY)) {
+            final MetricsProfile profile = BackgroundRun.enabledProfile("p", metric);
+            final MetricsRun module = BackgroundRun.calculate(getProject(), new AnalysisScope(getModule()), profile,
+                    60_000);
+            // not in the EDT nor in a read action, as for the command
+            final Map<MetricLevel, Map<String, String>> found = PlatformTestUtil.waitForFuture(
+                    ApplicationManager.getApplication().executeOnPooledThread(() ->
+                            ProjectRowKeys.ofRows(getProject(), module, Map.of(MetricLevel.METHOD, rows))), 60_000);
+            final List<String> whole = List.of(BackgroundRun.calculate(getProject(), new AnalysisScope(getProject()),
+                    profile, 60_000).getResults(MetricLevel.METHOD).getMeasuredObjects());
+
+            for (final String row : rows) {
+                final String key = found.getOrDefault(MetricLevel.METHOD, Map.of()).getOrDefault(row, row);
+                assertEquals(metric.getId(), metric == MethodMetrics.LINES_OF_CODE ? row + " [" + APP + "]" : row, key);
+                assertContainsElements(whole, key);
+            }
+        }
     }
 
     public void testJavaNamesakesInAnotherModule() {

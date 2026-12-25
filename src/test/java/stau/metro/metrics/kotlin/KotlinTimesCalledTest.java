@@ -7,6 +7,8 @@ import stau.metro.testutil.MetricTestCase;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 
 /// `method.times-called`, `-product` and `-test` of the Kotlin method rows: what `MethodCallMap` gives for the method
 /// that Java sees, by the rules of the design ("Reglas de cada métrica", decisions 4 to 6).
@@ -50,6 +52,27 @@ public class KotlinTimesCalledTest extends MetricTestCase {
         assertNull(values.toString(), values.get("p.E.A.f()"));              // no method that Java sees
     }
 
+    // The help lists them. The initialization of S has a row, but no constructor that a call can name
+    public void testTheMethodRowsWithoutAValue() {
+        final List<PsiFile> all = List.of(myFixture.addFileToProject("p/N.kt", """
+                package p
+                val r = object : Runnable { override fun run() {} }
+                class C {
+                    val o = object { fun g() {} }
+                    init { class L(val a: Int) { constructor() : this(1); fun f() {}; init { println() } } }
+                    val x: Int get() = 1
+                    fun own() {}
+                }
+                class S { val y = "".length; constructor(a: Int) }
+                object O { init { println() } }
+                enum class E { A { override fun f() {} }; open fun f() {} }
+                """));
+        final Set<String> without = new TreeSet<>(calculate(MethodMetrics.CYCLOMATIC_COMPLEXITY, all).keySet());
+        without.removeAll(calculate(MethodMetrics.NUM_TIMES_CALLED, all).keySet());
+        assertEquals(new TreeSet<>(Set.of("p.C.x.get()", "p.NKt$1.run()", "p.C$1.g()", "p.C$2L.f()",
+                "p.C$2L.constructor()", "p.E.A.f()", "p.S.<init>()")), without);
+    }
+
     public void testAnAliasedImportDoesNotCount() {
         final List<PsiFile> all = files();
         all.add(myFixture.addFileToProject("s/S.kt", "package s\nimport p.top as t\nfun r() = t()\n"));
@@ -80,6 +103,47 @@ public class KotlinTimesCalledTest extends MetricTestCase {
                 myFixture.addFileToProject("p/V.java",
                         "package p;\nclass V { void m() { OKt.over(1); } void n() { OKt.over(1, 2); } }\n"));
         assertEquals(3.0, calculate(MethodMetrics.NUM_TIMES_CALLED, all).get("p.OKt.over(Int, Int)"));
+    }
+
+    // a Kotlin function that overrides an accessor of Java is read as a property too; one that overrides nothing is not
+    public void testThePropertyAccessesOfAnOverriddenAccessorOfJava() {
+        final List<PsiFile> all = List.of(
+                myFixture.addFileToProject("p/Base.java", """
+                        package p;
+                        public class Base { public int getX() { return 1; } public void setX(int x) { } }
+                        """),
+                myFixture.addFileToProject("p/A.kt", """
+                        package p
+                        class Sub : Base() { override fun getX() = 2 }
+                        class Alone { fun getX() = 1 }
+                        class Own(val x: Int)
+                        fun base(b: Base) = b.x
+                        fun sub(s: Sub) { s.x = s.x + s.getX() }
+                        fun others(a: Alone, o: Own) = a.getX() + o.x
+                        """));
+        final Map<String, Double> values = calculate(MethodMetrics.NUM_TIMES_CALLED, all);
+        assertEquals(values.toString(), 1.0, values.get("p.Base.getX"));
+        assertEquals(values.toString(), 1.0, values.get("p.Base.setX"));
+        assertEquals(values.toString(), 3.0, values.get("p.Sub.getX()"));   // s.x, s.getX() and that of Base
+        assertEquals(values.toString(), 1.0, values.get("p.Alone.getX()"));
+    }
+
+    // a method of Java that overrides the getter of a Kotlin property counts the reads of both
+    public void testThePropertyAccessesOfAKotlinPropertyThatJavaOverrides() {
+        final List<PsiFile> all = List.of(
+                myFixture.addFileToProject("p/Shape.kt", """
+                        package p
+                        interface Shape { val sides: Int }
+                        class Round : Shape { override val sides = 0 }
+                        fun f(s: Shape, q: Square, r: Round) = s.sides + q.sides + r.sides
+                        """),
+                myFixture.addFileToProject("p/Square.java",
+                        "package p;\npublic class Square implements Shape { public int getSides() { return 4; } }\n"),
+                myFixture.addFileToProject("p/Other.java",
+                        "package p;\npublic class Other { public int getSides() { return 4; } }\n"));
+        final Map<String, Double> values = calculate(MethodMetrics.NUM_TIMES_CALLED, all);
+        assertEquals(values.toString(), 2.0, values.get("p.Square.getSides"));   // s.sides and q.sides
+        assertEquals(values.toString(), 0.0, values.get("p.Other.getSides"));
     }
 
     public void testTheCallsFromTestAndProductionRoots() {

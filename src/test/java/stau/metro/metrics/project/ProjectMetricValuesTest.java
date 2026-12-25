@@ -495,6 +495,48 @@ public class ProjectMetricValuesTest extends MetricTestCase {
         assertEquals(1.0 / 4.0, values.get("project"), 1e-9);
     }
 
+    public void testAttributeInheritanceFactorLeavesOutAFieldHiddenByTheClass() {
+        final Map<String, Double> values = calculate(ProjectMetrics.ATTRIBUTE_INHERITANCE_FACTOR,
+                "public class Base { protected int a; }",
+                "public class Sub extends Base { int a; }");
+
+        // Base: a; Sub: its own a, which hides the one of Base (JLS 8.3)
+        assertEquals(0.0, values.get("project"), 1e-9);
+    }
+
+    public void testAttributeInheritanceFactorLeavesOutAFieldHiddenByANearerAncestor() {
+        final Map<String, Double> values = calculate(ProjectMetrics.ATTRIBUTE_INHERITANCE_FACTOR,
+                "public class Base { protected int a; protected int b; protected int c; }",
+                "public class Mid extends Base { protected String a; private int b; }",
+                "public class Sub extends Mid {}");
+
+        // Base: 3; Mid: its a and b, and the c of Base (1 inherited); Sub: the a of Mid and the c of Base (2 inherited),
+        // not the a and the b that Mid hides, though its own b is private. 3/8
+        assertEquals(3.0 / 8.0, values.get("project"), 1e-9);
+    }
+
+    public void testAttributeInheritanceFactorKeepsTheConstantsOfTwoInterfaces() {
+        final Map<String, Double> values = calculate(ProjectMetrics.ATTRIBUTE_INHERITANCE_FACTOR,
+                "public interface I { int X = 1; }",
+                "public interface J { int X = 2; }",
+                "public class C implements I, J {}");
+
+        // I and J: X each; C: both, neither hides the other (JLS 8.3.3.3). 2/4
+        assertEquals(2.0 / 4.0, values.get("project"), 1e-9);
+    }
+
+    public void testAttributeInheritanceFactorCountsAFieldThatIsHiddenInOnlyOneOfItsPaths() {
+        final Map<String, Double> values = calculate(ProjectMetrics.ATTRIBUTE_INHERITANCE_FACTOR,
+                "public interface I { int X = 1; int Y = 1; }",
+                "public interface J extends I { int X = 2; }",
+                "public class C implements J {}",
+                "public class D implements J, I {}");
+
+        // I: X and Y; J: its X and the Y of I (1 inherited); C: the X of J and the Y of I (2 inherited); D: the same and
+        // the X of I, which it also extends without going through J (3 inherited), each field once. 6/9
+        assertEquals(6.0 / 9.0, values.get("project"), 1e-9);
+    }
+
     public void testMethodInheritanceFactorCountsOnlyNonOverriddenProjectMethods() {
         final Map<String, Double> values = calculate(ProjectMetrics.METHOD_INHERITANCE_FACTOR,
                 "public class Base { public void a() {} public void b() {} private void p() {} }",
@@ -552,6 +594,52 @@ public class ProjectMetricValuesTest extends MetricTestCase {
 
         // only C sees the protected member (other package); the type parameter T is no class: (2 - 1) / 2
         assertEquals(0.5, values.get("project"), 1e-9);
+    }
+
+    // Who sees a member of a protected nested class: the package of the class and, for a public member, the subclasses of
+    // the class that contains it; for a protected one, those of its own class
+    public void testHidingFactorsOfTheMembersOfAProtectedNestedClass() {
+        // 5 classes: A, A.N, S, U and V, two of them in the package; each member can be seen by 4 others
+        assertHidingFactorsOfAProtectedNestedClass("h0", "private", 0);
+        // A, of the package
+        assertHidingFactorsOfAProtectedNestedClass("h1", "", 1);
+        // A, and S and U, which extend A in another package; not V, which extends nothing
+        assertHidingFactorsOfAProtectedNestedClass("h2", "public", 3);
+        // A; nothing extends A.N
+        assertHidingFactorsOfAProtectedNestedClass("h3", "protected", 1);
+    }
+
+    private void assertHidingFactorsOfAProtectedNestedClass(String pkg, String access, int visibleFrom) {
+        final List<PsiFile> files = addClasses(
+                "package " + pkg + ".p; public class A { protected static class N { "
+                        + access + " int f; " + access + " void m() {} } }",
+                "package " + pkg + ".q; public class S extends " + pkg + ".p.A {}",
+                "package " + pkg + ".q; public class U extends S {}",
+                "package " + pkg + ".q; public class V {}");
+        final double hidden = (4.0 - visibleFrom) / 4.0;
+        assertEquals("ahf " + access, hidden,
+                calculate(ProjectMetrics.ATTRIBUTE_HIDING_FACTOR, files).get("project"), 1e-9);
+        assertEquals("mhf " + access, hidden,
+                calculate(ProjectMetrics.METHOD_HIDING_FACTOR, files).get("project"), 1e-9);
+    }
+
+    public void testAMemberOfAProtectedNestedInterfaceIsAsVisibleAsTheInterface() {
+        final List<PsiFile> files = addClasses(
+                "package p; public class A { protected interface N { int F = 1; void m(); } }",
+                "package q; public class S extends p.A {}",
+                "package q; public class V {}");
+        // 4 classes; A and S see them: (3 - 2) / 3
+        assertEquals(1.0 / 3.0, calculate(ProjectMetrics.ATTRIBUTE_HIDING_FACTOR, files).get("project"), 1e-9);
+        assertEquals(1.0 / 3.0, calculate(ProjectMetrics.METHOD_HIDING_FACTOR, files).get("project"), 1e-9);
+    }
+
+    public void testAProtectedMemberOfAProtectedNestedClassIsSeenByTheSubclassesOfItsOwnClass() {
+        final List<PsiFile> files = addClasses(
+                "package p; public class A { protected static class N { protected int f; } }",
+                "package q; public class S extends p.A { static class M extends N {} }",
+                "package q; public class T extends p.A {}");
+        // 5 classes; A, of the package, and S.M, the subclass of A.N: (4 - 2) / 4
+        assertEquals(2.0 / 4.0, calculate(ProjectMetrics.ATTRIBUTE_HIDING_FACTOR, files).get("project"), 1e-9);
     }
 
     public void testLinesOfCodePerPackageAndModuleCountWholeFiles() {

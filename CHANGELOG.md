@@ -2,36 +2,163 @@
 
 ## [Unreleased]
 
+The Summary says which hot spots change most often and names their design smells. The editor accepts values and leaves
+out those already accepted, the help of every metric is rewritten, and the hot spots can go to GitLab.
+
+**Some values change although your code does not.** A run can have new hot spots, and accepted values may no longer
+match. Update the plugin in the IDEs and in the CI job at the same time. Then update the project baseline (**Create
+Baseline from This Run**, or `--update-baseline` in the CI command) and write the snapshots again. The
+[release notes](https://metro.stau.me/en/reference/release-notes#values-that-change) list the metrics that change.
+
 ### Added
 
-- In a project that uses Git, the Summary shows how many commits changed the file of each hot spot in the last 12 months
-  and a **Priority**, the excess by the commits, to sort by what is complex and changes often. The order by default does
-  not change. The months, and whether to count, are set in **Settings | Tools | Stau Metro**, and the JSON and HTML
-  exports include the commits.
-- The Summary names the design smells of Lanza and Marinescu that a hot spot has, **God Class**, **Feature Envy**,
-  **Brain Method**, **Intensive Coupling** or **Dispersed Coupling**, in a **Smells** column with the values that show
-  each one in the tooltip. It appears when the profile measures the metrics of the rule, as **Design smells** does. The
-  JSON and HTML exports and the Markdown summary of the CI command include them. The hot spots and the exit codes do not
-  change.
-- A value beyond a threshold can be accepted from the editor, without a metrics run: the quick fix **Accept ...** of the
-  inspection *Stau Metro: threshold exceeded* asks for an optional reason and writes the same entry as **Accept...** in
-  the results. In the results of **Code | Inspect Code** it accepts all the problems selected with one reason.
-- The hot spots can be written as a report of GitLab Code Quality, which GitLab shows in the merge requests: with
-  `--output <file>.codequality.json` or `--format codequality` in the CI command, and in **Export Results...**. The paths
-  start at the root of the Git repository, also for a project in a subdirectory of it. The README has a job for
-  `.gitlab-ci.yml`.
+- In a project that uses Git, the Summary shows how many commits of the last 12 months changed the file of each hot
+  spot, and a **Priority**, the excess multiplied by them. You can change the months, or turn it off, in the settings.
+- A **Smells** column of the Summary names the design smells of each hot spot, such as **God Class**, when the profile
+  measures their metrics, as **Design smells** does. The exit codes do not change.
+- The JSON and HTML exports include the commits and the smells, and the Markdown summary of the CI command the smells.
+- The quick fix **Accept ...** of the inspection accepts a value from the editor, without a metrics run. In the results
+  of **Code | Inspect Code** it accepts all the problems selected.
+- The CI command (`--output <file>.codequality.json`) and **Export Results...** write the hot spots as a report of
+  GitLab Code Quality, which GitLab shows in the merge requests.
+- **Code | Metrics Profiles...** opens the profiles directly, and a **+** in the header of the tool window starts a
+  calculation.
+- **Edit Thresholds...** works for the results of a built-in profile, in a copy saved as an IDE profile, and with the
+  Summary selected.
+- **Accept with Its Methods...**, in the menu of a class of the Summary, accepts the class and its methods with one
+  reason. The dialogs name the values that they accept.
+- **Create Baseline from This Run** has **Undo** in its notification, and asks first if accepted values got worse.
+- The help of a metric opens from the menu of a hot spot, the quick fix **Explain ...** and a Ctrl+click (Command+click
+  on macOS) on a hint. It shows the value of the element and its thresholds.
+- The help of a metric links to the related ones, with **Back** and **Forward**, and works with the keyboard.
+- **Charts...** is also in the toolbar of the results, with a shortcut, and in the menu of a hot spot, with
+  **Evolution...**, whose chart can be exported too.
+- A comparison says above the tables what the results are compared with and from when, with links to show only the
+  changed rows and to dismiss it. What got worse is in bold.
+- While a filter hides rows, the table says how many it shows (`Rows: 5 of 340`), with the link **Show All Rows**.
+- **Jump to Source** is in the menu of every row, and a disabled button of the toolbar says in its tooltip why it is
+  disabled.
+- The main dialogs and the settings pages have a **Help** button, which opens their page of the user help.
+- After writing an export, a snapshot or a chart, a notification has a link to open the file or to show it in the file
+  manager.
+- The count of accepted hot spots in the first line of the Summary is a link that shows or hides them.
+- The CI command and the IDE say when a snapshot, or the project baseline, is from another version of the plugin, as its
+  values can differ although the code has not changed.
+- When a CI run fails in a project without a baseline or a snapshot, the command says how to accept the values that the
+  code already has.
 
 ### Changed
 
-- The inspection *Stau Metro: threshold exceeded* no longer reports the values accepted in
-  `.idea/stau-metro-baseline.xml` until they get worse than accepted, as the Summary does, and the hints of **Only values
-  beyond a threshold** leave them out. The new option **Report accepted values** of the inspection reports them, marked
-  as accepted. The open files follow the acceptances as they change.
+- Mutable Static Fields and Public Mutable State count the properties of a Kotlin companion object on its class. Accept
+  again on `Account` what you accepted on `Account.Companion`.
+- The row of the top-level functions of a Kotlin file has a value for seven metrics that were empty, such as Total
+  Cognitive Complexity and Maximum NPath Complexity, so it can go beyond their thresholds.
+- **Excess** shows the worst metric of the element, with its errors before its warnings, and reads `15 over 0` over a
+  threshold of 0. This changes the order of the hot spots, also in the exports.
+- Sorted by **Excess**, a class of the Summary takes the place of its worst method if that one is worse than the class.
+  It shows the icon of that method, faint, and its excess, in gray.
+- Method Hiding Factor and Foreign Data Providers are informative: a comparison marks their changes as neither better
+  nor worse, unless your profile gives them a threshold.
+- Average and Maximum Method Size are now **Average** and **Maximum Statements per Method**, and *(product code)* is
+  *(production code)*, also in the XML and issue exports. The identifiers and the abbreviations stay.
+- The hints take their thresholds from the profile of the inspection *Stau Metro: value beyond a threshold*, not always
+  from the one selected in **Calculate Metrics...**.
+- The hints appear only near a threshold or beyond it. To see them all, turn off **Only near or beyond a threshold**.
+- A value beyond only a warning threshold is a weak warning in the editor. To give it the severity of the inspection
+  again, turn off **Report values beyond a warning threshold as weak warnings**.
+- The inspection and the hints of **Only values beyond a threshold** leave out what the project accepted until it gets
+  worse. To see it in the inspection, turn on **Report accepted values**.
+- In the CI command, `--compare-with <file.met>` is the new name of `--baseline`, which still works. A `.met` file is
+  now a *snapshot*, and *baseline* means only the project baseline.
+- If a script reads what the CI command prints or its Markdown summary, check it. They say *the snapshot*, not *the
+  baseline*, and `Result: nothing to judge` when no metric of the run has thresholds.
+- The first line of the Summary, which the CI command prints too, reads `Hot spots: 3 of 120 elements · errors: 1`. It
+  was `Elements with problems: 3 of 120 · in error: 1`.
+- A changed value in a comparison reads `5 → 23`, from before to now. It was `23/5`.
+- **Export Results...** asks for the format and the content before the file. A name without a known extension gets that
+  of the format. **Save Snapshot...** proposes a name with the project, the date and the time.
+- In the Summary, the first click on the header of a column with numbers puts the worst first, and the third one goes
+  back to the initial order. The plugin remembers the sort for the next results.
+- The metrics with thresholds are the first columns of a table shown for the first time with a profile. In one that you
+  have already opened, choose **Reset Layout** in the menu of a column.
+- In the charts, **Cumulative** says `90% are ≤ 30`, which was `P90 30`, and **Map** marks the errors with a corner.
+  The ranges of **Distribution** do not start below 0 when no value is negative.
+- The toolbar of the results has another order, and a **Baseline** button with **Create Baseline from This Run** and
+  **Remove Acceptances of Missing Elements**.
+- **Cancel** in **Calculate Metrics...** leaves the selected profile and the options as they were. **Duplicate Current
+  Profile** and **Export...**, in the profiles, include the changes not applied yet.
+- The help of every metric is rewritten. It says first how to read the value and what to do about it, and then why it
+  matters and how it is counted.
+- In Spanish, percentages have a space before the sign (`33,3 %`), except in the files for other programs. Several
+  metrics and labels have another name.
+- Other labels have a new name, such as **Calculate**, which was **Analyze**, and **Navigate with Single Click**, which
+  was **Follow Selection in Editor** ([the list](https://metro.stau.me/en/reference/release-notes#names-that-change)).
+- Other minor changes:
+  - The settings page has the measurement options together, and links to those of the hints and of the inspection.
+  - The title of a results tab starts with the time, and the copy of a profile is named **Copy of ...**.
+  - The series of **Evolution...** are **Total of ...** and **Average of ...**, which were **Sum of ...** and **Mean of
+    ...**.
+  - `--help` shows the options in groups, with examples, and more errors of the CI command say what to do.
+  - The messages of the SARIF and SonarQube issues and the Markdown summary have values with two decimals at most, or
+    as many as tell a value from its threshold.
 
 ### Fixed
 
-- In 2026.3, Stau Metro loads with the Git plugin disabled, without what needs Git: **Only files changed since** and the
-  commits of the hot spots. Before, the IDE left the whole plugin out.
+- In 2026.3, Stau Metro loads with the Git plugin disabled, without what needs Git. Before, the IDE left the whole
+  plugin out.
+- A run of a module, a directory or the changed files finds what is accepted, and what to compare with, also when
+  another module has an element of the same name. Before, it could show up again as a hot spot, as new or as removed.
+- With `--changed-since`, a `--scope` without any Java or Kotlin file ends with exit code 3, instead of passing. For a
+  module of a Gradle build, the message names those inside it that have the code.
+- The CI command imports a Gradle build whose root directory has only the settings file when `.idea` has only the files
+  of Stau Metro. Before, it ended with exit code 3.
+- The CI command can run again over a clean checkout on a machine that keeps the directories of the IDE. Before, the
+  second run did not import the Gradle build and ended with exit code 3.
+- The CI command ends with exit code 3 when the project has no source roots on disk and the scope has Java or Kotlin
+  code other than scripts. Before, it could pass with only the scripts measured.
+- SonarQube 10.3 to 10.7 import the `.sonar.json` export, whose rules lacked the `cleanCodeAttribute` that they require.
+- **Export Results...** writes the SARIF and SonarQube issues with the same paths as the CI command, also when a module
+  is outside the directory of the project.
+- Java overloads that differ only after the seventh parameter, or only in the bound of a type parameter, have a row
+  each. Before, one replaced the other: accept their values again.
+- These metrics had a wrong value in some code:
+  - Access to Foreign Data, Coupling Between Objects, Dependencies and eight others change, most of them down, in the
+    Java code with `array.length`, `array.clone()` or `int[]::new`, which counted as the use of another class.
+  - Access to Foreign Data, Coupling Intensity and four others change in the Java methods that use a Kotlin companion
+    object, and in the code that uses the getters and setters of the objects of a Kotlin library.
+  - Return Points and Essential Cyclomatic Complexity go up with a Kotlin `return` that leaves the function from inside
+    a lambda, with the label of the function.
+  - Exceptions Caught goes down in Kotlin when a class is written in two ways. Assert Statements counts only the calls
+    of `kotlin.assert`, also when written `kotlin.assert(...)`.
+  - Number of Accessed Variables goes down in the Kotlin extensions that name a member of another receiver inside a
+    lambda or an object.
+  - Times Called goes up: it counts the uses of a Java getter or setter as a Kotlin property.
+  - Async Without Await goes up: it counts an `async` followed by `join()`, `cancel()` or another call that leaves its
+    result.
+  - Test Assertions goes up: it counts `then` of Mockito-Kotlin and `InOrder.verifyNoMoreInteractions`.
+  - Rethrows Without Cause counts more ways to lose the cause, and a thrown `error(...)` of Kotlin exactly once. It does
+    not count a call named `format`, `valueOf` or `formatted` that returns an exception.
+  - Method and Attribute Inheritance Factor go down: they leave out what a class hides or already has from its
+    superclass. The second one also counts the Kotlin properties that a Java class inherits, which can raise it.
+  - Method and Attribute Hiding Factor change in the projects with protected nested classes.
+  - Polymorphism Factor counts the object expressions, the local classes and the enum entries with a body of Kotlin.
+  - Class Size (Operations), Class Size (Operations and Attributes) and Operations Inherited go down in the records that
+    implement an interface.
+  - Public Mutable State failed in the files with a Kotlin `val` declared with `by` or `get()` and without a type.
+  - Maximum Cognitive Complexity has no value in a project without any method, instead of 0.
+- **Total**, **Average**, the HTML report and **Evolution...** do not add up the package metrics that include the
+  subpackages, which counted the same code several times. Those cells are blank.
+- In a comparison, the **Average** row is not marked as changed when no value changed. The **Changes** tab of the charts
+  counts apart the elements that a run of the changed files did not measure.
+- **Recalculate** and **Recalculate and Compare** save the open files first, so that a run of the changed files includes
+  those just edited.
+- Other minor fixes:
+  - Tooltips and hints show whole the names with a `<`, such as `<init>`.
+  - The help of Cognitive Complexity says how its values differ from those of SonarQube, and that of Cyclomatic
+    Complexity what its number of tests covers.
+  - Two buttons of the toolbar no longer have the icon of the one next to them.
+  - A run without results says what to do next, and the dialog of the thresholds says when a threshold you cannot see is
+    wrong.
 
 ## [0.1.6] - 2026-12-22
 

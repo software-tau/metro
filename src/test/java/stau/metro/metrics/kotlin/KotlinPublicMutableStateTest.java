@@ -68,17 +68,49 @@ public class KotlinPublicMutableStateTest extends MetricTestCase {
                 files).get(metric);
     }
 
+    // The type of a property with neither a written type nor an initializer is not read, and the file keeps its values
+    public void testAPropertyWithADelegateOrAnAccessorAndNoTypeIsNoState() {
+        for (final String property : List.of("val z by lazy { 1 }", "val z get() = 1")) {
+            final List<PsiFile> file = List.of(kotlin("class A { " + property + "; var y = 1 }\n" + property));
+            assertEquals(property, Map.of("p.A", 1.0, "p.KKt", 0.0),
+                    values(KotlinMetrics.CLASS_PUBLIC_MUTABLE_STATE, file));
+            assertEquals(property, Map.of("p", 1.0), values(KotlinMetrics.PACKAGE_PUBLIC_MUTABLE_STATE, file));
+            assertEquals(property, Map.of(getModule().getName(), 1.0),
+                    values(KotlinMetrics.MODULE_PUBLIC_MUTABLE_STATE, file));
+            assertEquals(property, Map.of("project", 1.0), values(KotlinMetrics.PROJECT_PUBLIC_MUTABLE_STATE, file));
+        }
+    }
+
     public void testThePropertiesThatAnyCodeCanChange() {
         KotlinFixtures.addStdlib(getModule(), getTestRootDisposable());
         final List<PsiFile> file = List.of(kotlin(STATE));
         // A: a and c of the constructor; e, f, l, n (a mutable list behind a private setter), o, p, r, s, t and
-        // computed
-        assertEquals(Map.of("p.A", 12.0, "p.A.Companion", 1.0, "p.A.Nested", 1.0, "p.A.Hidden", 0.0,
+        // computed; and counter, of its companion object
+        assertEquals(Map.of("p.A", 13.0, "p.A.Companion", 0.0, "p.A.Nested", 1.0, "p.A.Hidden", 0.0,
                         "p.A.Inner", 0.0, "p.B", 1.0, "p.O", 1.0, "p.Internal", 0.0, "p.E", 1.0, "p.KKt", 2.0),
                 values(KotlinMetrics.CLASS_PUBLIC_MUTABLE_STATE, file));
         assertEquals(Map.of("p", 19.0), values(KotlinMetrics.PACKAGE_PUBLIC_MUTABLE_STATE, file));
         assertEquals(Map.of(getModule().getName(), 19.0), values(KotlinMetrics.MODULE_PUBLIC_MUTABLE_STATE, file));
         assertEquals(Map.of("project", 19.0), values(KotlinMetrics.PROJECT_PUBLIC_MUTABLE_STATE, file));
+    }
+
+    // Once, on the row of the class that declares it, as a public static field of a Java class
+    public void testTheStateOfACompanionObjectIsOfTheClassThatDeclaresIt() {
+        KotlinFixtures.addStdlib(getModule(), getTestRootDisposable());
+        final List<PsiFile> file = List.of(kotlin("""
+                class Open { var own = 0; companion object { var shared = 0; val names = mutableListOf<String>() } }
+                class Closed { var own = 0; private companion object { var shared = 0 } }
+                internal class Inner { companion object { var shared = 0 } }
+                interface Plugin { companion object { var loaded = 0 } }
+                object Registry { var count = 0 }"""));
+        // the companion object of an interface keeps its own: an interface has no row in the class metrics
+        assertEquals(Map.of("p.Open", 3.0, "p.Open.Companion", 0.0, "p.Closed", 1.0, "p.Closed.Companion", 0.0,
+                        "p.Inner", 0.0, "p.Inner.Companion", 0.0, "p.Plugin.Companion", 1.0, "p.Registry", 1.0),
+                values(KotlinMetrics.CLASS_PUBLIC_MUTABLE_STATE, file));
+        // each property once in the package, the module and the project
+        assertEquals(Map.of("p", 6.0), values(KotlinMetrics.PACKAGE_PUBLIC_MUTABLE_STATE, file));
+        assertEquals(Map.of(getModule().getName(), 6.0), values(KotlinMetrics.MODULE_PUBLIC_MUTABLE_STATE, file));
+        assertEquals(Map.of("project", 6.0), values(KotlinMetrics.PROJECT_PUBLIC_MUTABLE_STATE, file));
     }
 
     public void testWithoutTheStandardLibraryTheWrittenNamesDecide() {

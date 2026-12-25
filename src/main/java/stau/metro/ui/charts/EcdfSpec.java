@@ -96,10 +96,11 @@ final class EcdfSpec {
 
     // the share is counted on the positions, with the limit at its own, and the value is the limit's
     private static String label(Ecdf ecdf, Limit positioned, Limit limit, boolean percent) {
+        final String level = ChartTexts.level(limit);
         final String share = NumberTexts.format(ecdf.percentLeftOf(positioned) / 100, true);
         final String value = NumberTexts.format(limit.value(), percent);
         return limit.side() == Side.ABOVE
-                ? MetroBundle.message("charts.cumulative.limit.above", share, value)
-                : MetroBundle.message("charts.cumulative.limit.below", share, value);
+                ? MetroBundle.message("charts.cumulative.limit.above", level, share, value)
+                : MetroBundle.message("charts.cumulative.limit.below", level, share, value);
     }
 }

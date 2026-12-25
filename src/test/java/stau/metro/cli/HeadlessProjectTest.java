@@ -1,6 +1,11 @@
 package stau.metro.cli;
 
 import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.externalSystem.model.DataNode;
+import com.intellij.openapi.externalSystem.model.ExternalProjectInfo;
+import com.intellij.openapi.externalSystem.model.ProjectKeys;
+import com.intellij.openapi.externalSystem.model.ProjectSystemId;
+import com.intellij.openapi.externalSystem.model.project.ProjectData;
 import com.intellij.openapi.progress.EmptyProgressIndicator;
 import com.intellij.openapi.progress.ProcessCanceledException;
 import com.intellij.openapi.progress.ProgressIndicator;
@@ -13,6 +18,7 @@ import com.intellij.openapi.vfs.newvfs.ManagingFS;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 import com.intellij.util.TimeoutUtil;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -31,7 +37,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
 /// The parts of [HeadlessProject] that can be checked without opening a project: the limit of the time it waits for
-/// the project, the reason of a failed import and the directories it does not load.
+/// the project, which builds it imports, the reason of a failed import and the directories it does not load.
 public class HeadlessProjectTest extends BasePlatformTestCase {
 
     // Much longer than any limit of these tests
@@ -220,6 +226,30 @@ public class HeadlessProjectTest extends BasePlatformTestCase {
         // no cause
         assertEquals("ExecutionException", HeadlessProject.reason(new ExecutionException(null, null)));
         assertEquals("failed", HeadlessProject.reason(new ExecutionException("failed", null)));
+    }
+
+    // The IDE keeps in its system directory the data of a build it imported before, also when a clean checkout took
+    // away the modules that the import made: without another import, the project would have no source root to measure
+    public void testABuildIsImportedAgainWhenItsModulesAreGone() {
+        final ProjectSystemId system = new ProjectSystemId("BOX", "Box");
+        final ExternalProjectInfo imported = projectInfo(new DataNode<>(ProjectKeys.PROJECT,
+                new ProjectData(system, "sample", "/sample", "/sample"), null));
+
+        assertFalse(HeadlessProject.isToImport(imported, true));
+        assertTrue(HeadlessProject.isToImport(imported, false));
+        // never imported, or not to the end
+        assertTrue(HeadlessProject.isToImport(null, true));
+        assertTrue(HeadlessProject.isToImport(projectInfo(null), true));
+    }
+
+    private static ExternalProjectInfo projectInfo(@Nullable DataNode<ProjectData> structure) {
+        return (ExternalProjectInfo) Proxy.newProxyInstance(HeadlessProjectTest.class.getClassLoader(),
+                new Class<?>[]{ExternalProjectInfo.class}, (proxy, method, args) -> {
+                    if (method.getName().equals("getExternalProjectStructure")) {
+                        return structure;
+                    }
+                    throw new UnsupportedOperationException(method.getName());
+                });
     }
 
     // As a cached system directory leaves them for the next start of the IDE: the file caches know the generated

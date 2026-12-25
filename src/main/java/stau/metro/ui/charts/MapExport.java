@@ -189,7 +189,7 @@ record MapExport(@NotNull ChartData data, @NotNull MapGroup view, @Nullable Stri
         final int mapHeight = mapHeight(metrics);
         final int legendHeight = rowHeight(metrics);
         final TreemapPanel map = new TreemapPanel(data, view, name -> true, name -> true);
-        final JComponent legend = TreemapPanel.legend(MapTexts.legend(data.hasThresholds(), used()));
+        final JComponent legend = TreemapPanel.legend(MapTexts.legend(data.hasThresholds(), used()), true);
         map.setFont(font);
         map.setSize(WIDTH, mapHeight);
         legend.setSize(WIDTH, legendHeight);

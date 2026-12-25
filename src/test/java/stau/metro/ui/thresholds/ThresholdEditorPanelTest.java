@@ -52,6 +52,23 @@ public class ThresholdEditorPanelTest extends BasePlatformTestCase {
         });
     }
 
+    // The fields did not say which metric they were of
+    public void testTheEditorNamesItsMetric() {
+        StauLocale.withOverride(Locale.ENGLISH, () -> {
+            final ThresholdEditorPanel editor = editor(cyclomatic());
+            assertEquals("Thresholds of Cyclomatic Complexity (v(G))", editor.metricNameText());
+            assertTrue("a long name does not widen the editor", editor.getPreferredSize().width
+                    == editor(new MetricInstance(ClassMetrics.LACK_OF_COHESION_OF_METHODS)).getPreferredSize().width);
+            editor.setMetricInstance(null, false);
+            assertEquals("", editor.metricNameText());
+            return null;
+        });
+        StauLocale.withOverride(StauLocale.SPANISH, () -> {
+            assertEquals("Umbrales de Complejidad ciclomática (v(G))", editor(cyclomatic()).metricNameText());
+            return null;
+        });
+    }
+
     public void testShowsReferenceValuesOfInheritedThresholds() {
         final ThresholdEditorPanel editor = editor(cyclomatic());
 
@@ -138,6 +155,92 @@ public class ThresholdEditorPanelTest extends BasePlatformTestCase {
         assertFalse(editor.isIncoherenceShown());
     }
 
+    // The tooltip of a disabled field is not enough: the metric is left without its error, and a line says it
+    public void testALineSaysWhichReferenceIsNotAppliedAndWhatIsLeft() {
+        StauLocale.withOverride(Locale.ENGLISH, () -> {
+            final MetricInstance instance = cyclomatic();
+            final ThresholdEditorPanel editor = editor(instance);
+            assertNull(editor.discardedText());
+
+            editor.modeBox(Side.ABOVE, ThresholdLevel.WARNING).setSelectedItem(ThresholdEditorPanel.Mode.CUSTOM);
+            assertNull(editor.discardedText());
+            editor.valueField(Side.ABOVE, ThresholdLevel.WARNING).setText("50");
+            assertEquals("The reference error limit (20) is not applied, because it contradicts your warning limit."
+                    + " This metric has no error limit now.", editor.discardedText());
+            assertNull("it blocks nothing", editor.validateThresholds());
+
+            // An error of its own on the other side: the metric does have an error limit
+            editor.modeBox(Side.BELOW, ThresholdLevel.ERROR).setSelectedItem(ThresholdEditorPanel.Mode.CUSTOM);
+            assertEquals("The reference error limit (20) is not applied, because it contradicts your warning limit.",
+                    editor.discardedText());
+
+            editor.modeBox(Side.ABOVE, ThresholdLevel.WARNING).setSelectedItem(ThresholdEditorPanel.Mode.REFERENCE);
+            assertNull(editor.discardedText());
+            return null;
+        });
+        StauLocale.withOverride(StauLocale.SPANISH, () -> {
+            final ThresholdEditorPanel editor = editor(cyclomatic());
+            editor.modeBox(Side.ABOVE, ThresholdLevel.ERROR).setSelectedItem(ThresholdEditorPanel.Mode.CUSTOM);
+            editor.valueField(Side.ABOVE, ThresholdLevel.ERROR).setText("5");
+            assertEquals("El límite de aviso de referencia (10) no se aplica, porque contradice tu límite de error."
+                    + " La métrica queda sin límite de aviso.", editor.discardedText());
+            return null;
+        });
+    }
+
+    public void testTheLineOfTheReferenceNotAppliedFollowsTheMetricShown() {
+        final MetricInstance instance = cyclomatic();
+        instance.setThreshold(Side.ABOVE, ThresholdLevel.WARNING, new ThresholdSetting.Custom(50));
+        final ThresholdEditorPanel editor = editor(instance);
+        assertNotNull(editor.discardedText());
+
+        editor.setMetricInstance(cyclomatic(), true);
+        assertNull(editor.discardedText());
+        // Nothing to choose in a profile that cannot be edited
+        editor.setMetricInstance(instance, false);
+        assertNull(editor.discardedText());
+        editor.setMetricInstance(null, false);
+        assertNull(editor.discardedText());
+    }
+
+    public void testTheModesSayWhatTheyAreAndADashSaysHowToSetALimit() {
+        StauLocale.withOverride(Locale.ENGLISH, () -> {
+            final ThresholdEditorPanel editor = editor(cyclomatic());
+            for (Side side : Side.values()) {
+                for (ThresholdLevel level : ThresholdLevel.values()) {
+                    assertEquals("Reference: the limit Stau Metro recommends. Custom: your own. Off: no limit.",
+                            editor.modeBox(side, level).getToolTipText());
+                }
+            }
+            assertEquals("This metric has no reference limit here. Choose Custom to set one.",
+                    editor.valueField(Side.BELOW, ThresholdLevel.WARNING).getToolTipText());
+
+            editor.setMetricInstance(cyclomatic(), false);
+            assertNull(editor.valueField(Side.BELOW, ThresholdLevel.WARNING).getToolTipText());
+            return null;
+        });
+    }
+
+    // Choosing Custom and typing is enough: what is typed replaces the value it starts from
+    public void testChoosingCustomSelectsTheValue() {
+        final ThresholdEditorPanel editor = editor(cyclomatic());
+        editor.modeBox(Side.ABOVE, ThresholdLevel.WARNING).setSelectedItem(ThresholdEditorPanel.Mode.CUSTOM);
+        assertEquals("10", editor.valueField(Side.ABOVE, ThresholdLevel.WARNING).getSelectedText());
+    }
+
+    public void testTheLockedReasonStandsInThePlaceOfThePreview() {
+        final ThresholdEditorPanel editor = editor(cyclomatic());
+        editor.setLockedReason(metric -> metric.isEnabled() ? null : "not checked");
+        final MetricInstance unchecked = new MetricInstance(MethodMetrics.CYCLOMATIC_COMPLEXITY);
+
+        editor.setMetricInstance(unchecked, false);
+        assertEquals("not checked", editor.preview().holeText());
+        editor.setMetricInstance(cyclomatic(), false);
+        assertEquals(MetroBundle.message("threshold.preview.no-run"), editor.preview().holeText());
+        editor.setMetricInstance(cyclomatic(), true);
+        assertEquals(MetroBundle.message("threshold.preview.no-run"), editor.preview().holeText());
+    }
+
     public void testNotAppliedReferenceIsShownWhenTheMetricIsShownAgain() {
         final MetricInstance instance = cyclomatic();
         instance.setThreshold(Side.ABOVE, ThresholdLevel.WARNING, new ThresholdSetting.Custom(50));
@@ -166,8 +269,8 @@ public class ThresholdEditorPanelTest extends BasePlatformTestCase {
                 final ValidationInfo info = editor.validateThresholds();
                 assertNotNull(locale.toString(), info);
                 assertEquals(message, info.message);
-                assertEquals(locale.equals(Locale.ENGLISH) ? "Every value would be flagged"
-                        : "Todo valor quedaría marcado", message.substring(0, message.indexOf(':')));
+                assertEquals(locale.equals(Locale.ENGLISH) ? "Every value would be beyond a threshold"
+                        : "Todos los valores quedarían fuera de umbral", message.substring(0, message.indexOf('.')));
 
                 editor.valueField(Side.BELOW, ThresholdLevel.ERROR).setText("5");
                 assertFalse(editor.isIncoherenceShown());
@@ -210,9 +313,12 @@ public class ThresholdEditorPanelTest extends BasePlatformTestCase {
         final ValidationInfo info = editor.validateThresholds(instance -> null);
         assertNotNull(info);
         assertTrue(info.message, info.message.contains(cyclomatic.getMetric().getAbbreviation()));
+        assertNull("the dialog writes it", info.component);
         final ValidationInfo inProfile = editor.validateThresholds(instance -> "Mine");
         assertNotNull(inProfile);
         assertTrue(inProfile.message, inProfile.message.contains("Mine"));
+        assertNotNull(editor.validateShownProfile(instance -> null));
+        assertNull(editor.validateShownProfile(instance -> "Mine"));
 
         cyclomatic.setEnabled(false);
         assertNull(editor.validateThresholds());
@@ -374,6 +480,21 @@ public class ThresholdEditorPanelTest extends BasePlatformTestCase {
             editor.valueField(Side.BELOW, ThresholdLevel.WARNING).setText(text);
             assertNull(text, editor.validateThresholds());
             assertEquals(new ThresholdSetting.Custom(Double.parseDouble(text)),
+                    instance.getThreshold(Side.BELOW, ThresholdLevel.WARNING));
+        }
+    }
+
+    // Typed whole, or pasted from a table of the results in Spanish
+    public void testARatioThresholdTakesTheNumberWithItsPercentSign() {
+        final MetricInstance instance = new MetricInstance(ClassMetrics.PERCENT_METHODS_JAVADOCED);
+        instance.setEnabled(true);
+        final ThresholdEditorPanel editor = editor(instance);
+        editor.modeBox(Side.BELOW, ThresholdLevel.WARNING).setSelectedItem(ThresholdEditorPanel.Mode.CUSTOM);
+
+        for (String text : new String[]{"40", "41%", "42 %", "43\u00A0%"}) {
+            editor.valueField(Side.BELOW, ThresholdLevel.WARNING).setText(text);
+            assertNull(text, editor.validateThresholds());
+            assertEquals(new ThresholdSetting.Custom(Double.parseDouble(text.substring(0, 2))),
                     instance.getThreshold(Side.BELOW, ThresholdLevel.WARNING));
         }
     }

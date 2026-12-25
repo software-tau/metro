@@ -11,6 +11,7 @@ import com.intellij.util.xmlb.annotations.XMap;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.export.CsvOptions;
 import stau.metro.export.CsvSeparator;
+import stau.metro.export.ExportFormat;
 import stau.metro.i18n.PluginLanguage;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.profile.MetricsProfileRepository;
@@ -104,6 +105,14 @@ public final class StauMetroConfig implements PersistentStateComponent<StauMetro
 
     /// The months of history whose commits are counted.
     public int commitMonths = DEFAULT_COMMIT_MONTHS;
+
+    /// The sort of the hot spots that the user chose last in a Summary, which the next results tab starts with: the
+    /// names of its columns with their directions, as `stau.metro.ui.results.HotSpotSortKeys` writes them. Empty for
+    /// the initial order.
+    public String summarySort = "";
+
+    /// The format of the last export of results, which the next one starts with.
+    public ExportFormat exportFormat = ExportFormat.CSV;
 
     public static StauMetroConfig getInstance() {
         return ApplicationManager.getApplication().getService(StauMetroConfig.class);
@@ -250,6 +259,19 @@ public final class StauMetroConfig implements PersistentStateComponent<StauMetro
         }
     }
 
+    @NotNull
+    public String getSummarySort() {
+        synchronized (LOCK) {
+            return summarySort;
+        }
+    }
+
+    public void setSummarySort(@NotNull String summarySort) {
+        synchronized (LOCK) {
+            this.summarySort = summarySort;
+        }
+    }
+
     // A hand-edited file may hold any number
     private static int clampCommitMonths(int months) {
         return Math.max(MIN_COMMIT_MONTHS, Math.min(MAX_COMMIT_MONTHS, months));
@@ -330,6 +352,20 @@ public final class StauMetroConfig implements PersistentStateComponent<StauMetro
         }
     }
 
+    /// The format of the last export of results, which the next one starts with; CSV before the first one.
+    @NotNull
+    public ExportFormat lastExportFormat() {
+        synchronized (LOCK) {
+            return exportFormat != null ? exportFormat : ExportFormat.CSV;
+        }
+    }
+
+    public void rememberExportFormat(@NotNull ExportFormat format) {
+        synchronized (LOCK) {
+            exportFormat = format;
+        }
+    }
+
     /// The layout of the profile. A layout saved under the old key, the bare name or id, is moved to the new key the
     /// first time it is read; a user profile with the name of a prebuilt one is told apart through the repository.
     public MetricDisplaySpecification getDisplaySpecification(MetricsProfile profile) {
@@ -353,6 +389,14 @@ public final class StauMetroConfig implements PersistentStateComponent<StauMetro
                 }
             }
             return displaySpecifications.computeIfAbsent(key, k -> new MetricDisplaySpecification());
+        }
+    }
+
+    /// Gives a profile the layout that another one has now, as the one to start with; each then changes its own.
+    public void copyDisplaySpecification(@NotNull MetricsProfile from, @NotNull MetricsProfile to) {
+        final MetricDisplaySpecification layout = getDisplaySpecification(from);
+        synchronized (LOCK) {
+            displaySpecifications.put(layoutKey(to), layout.copy());
         }
     }
 
@@ -401,6 +445,9 @@ public final class StauMetroConfig implements PersistentStateComponent<StauMetro
         markHotSpotsInProjectView = state.markHotSpotsInProjectView;
         countCommits = state.countCommits;
         commitMonths = clampCommitMonths(state.commitMonths);
+        summarySort = state.summarySort != null ? state.summarySort : "";
+        // a format this version does not know is deserialized as null too
+        exportFormat = state.exportFormat != null ? state.exportFormat : ExportFormat.CSV;
         if (state != this) {
             displaySpecifications.clear();
             state.displaySpecifications.forEach((name, layout) -> displaySpecifications.put(name, layout.copy()));

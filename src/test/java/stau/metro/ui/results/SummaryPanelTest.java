@@ -1,7 +1,9 @@
 package stau.metro.ui.results;
 
+import com.intellij.icons.AllIcons;
 import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.actionSystem.DefaultActionGroup;
+import com.intellij.openapi.util.IconLoader;
 import com.intellij.pom.Navigatable;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.TestActionEvent;
@@ -9,10 +11,15 @@ import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 import com.intellij.ui.PopupHandler;
 import com.intellij.ui.components.ActionLink;
 import com.intellij.ui.speedSearch.SpeedSearchSupply;
+import com.intellij.util.ui.UIUtil;
+import stau.metro.baseline.Acceptance;
+import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
 import stau.metro.core.MetricDefinition;
+import stau.metro.frequency.ChangeFrequency;
 import stau.metro.hotspots.Change;
 import stau.metro.hotspots.Crossing;
+import stau.metro.hotspots.DesignSmell;
 import stau.metro.hotspots.HotSpot;
 import stau.metro.hotspots.HotSpotReport;
 import stau.metro.i18n.StauLocale;
@@ -21,6 +28,7 @@ import stau.metro.profile.Side;
 import stau.metro.profile.ThresholdLevel;
 import stau.metro.settings.StauMetroConfig;
 import stau.metro.testutil.HotSpotFixture;
+import stau.metro.testutil.Tooltips;
 import stau.metro.thresholds.Limit;
 import stau.metro.thresholds.Severity;
 import stau.metro.thresholds.Source;
@@ -30,7 +38,9 @@ import javax.accessibility.AccessibleState;
 import javax.swing.*;
 import javax.swing.border.Border;
 import javax.swing.plaf.FontUIResource;
+import javax.swing.table.TableColumn;
 import static stau.metro.testutil.Languages.english;
+import static stau.metro.testutil.Languages.spanish;
 
 import java.awt.Dimension;
 import java.awt.Font;
@@ -44,8 +54,10 @@ import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseListener;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -155,7 +167,7 @@ public class SummaryPanelTest extends BasePlatformTestCase {
             final SummaryPanel panel = panel();
             panel.show(nestedReport(false), HotSpotFixture.TYPES);
             assertEquals(3, panel.hotSpotTable().getRowCount());
-            assertEquals("Elements with problems: 6 of 850 · in error: 3", panel.globalLineText());
+            assertEquals("Hot spots: 6 of 850 elements · errors: 3", panel.globalLineText());
             assertEquals("methods 5", panel.levelLink(MetricLevel.METHOD).getText());
             assertEquals("classes 1", panel.levelLink(MetricLevel.CLASS).getText());   // p.Util is no hot spot
         });
@@ -183,6 +195,43 @@ public class SummaryPanelTest extends BasePlatformTestCase {
 
             panel.levelLink(null).doClick();
             assertEquals(3, table.getRowCount());
+        });
+    }
+
+    // Only methods have smells: with the classes chosen none is shown, but the table is still that of the same report
+    public void testALevelKeepsTheColumnsTheirWidthsAndTheSort() {
+        english(() -> {
+            final SummaryPanel panel = laidOutPanel();
+            panel.show(new HotSpotReport(HotSpotFixture.nested().stream().map(hotSpot ->
+                    hotSpot.element().equals("p.Util.parse()") ? HotSpotFixture.smelling(hotSpot,
+                            DesignSmell.FEATURE_ENVY, 6, 0, 1) : hotSpot).toList(), 850, true, false, 0),
+                    HotSpotFixture.TYPES);
+            final HotSpotTable table = panel.hotSpotTable();
+            table.getColumnModel().getColumn(table.convertColumnIndexToView(HotSpotTableModel.ELEMENT_COLUMN))
+                    .setPreferredWidth(123);
+            table.moveColumn(table.convertColumnIndexToView(HotSpotTableModel.SMELLS_COLUMN), 0);
+            table.getRowSorter().toggleSortOrder(HotSpotTableModel.SMELLS_COLUMN);
+            final List<TableColumn> columns = Collections.list(table.getColumnModel().getColumns());
+            final var sort = table.getRowSorter().getSortKeys();
+
+            for (MetricLevel level : new MetricLevel[]{MetricLevel.CLASS, MetricLevel.METHOD, null}) {
+                panel.levelLink(level).doClick();
+                assertEquals(columns, Collections.list(table.getColumnModel().getColumns()));
+                assertEquals(sort, table.getRowSorter().getSortKeys());
+                assertEquals(123, table.getColumnModel().getColumn(table.convertColumnIndexToView(
+                        HotSpotTableModel.ELEMENT_COLUMN)).getPreferredWidth());
+            }
+
+            panel.levelLink(MetricLevel.CLASS).doClick();
+            panel.showFrequency(new ChangeFrequency(LocalDate.of(2025, 12, 22),
+                    Map.of(MetricLevel.CLASS, Map.of("p.Big", 10)), List.of()));   // counted with a level chosen
+            assertEquals(0, table.convertColumnIndexToView(HotSpotTableModel.SMELLS_COLUMN));
+
+            // the smells of the report are gone, as when the last hot spot that had one is accepted
+            panel.show(nestedReport(false), HotSpotFixture.TYPES);
+            assertEquals(-1, table.convertColumnIndexToView(HotSpotTableModel.SMELLS_COLUMN));
+            assertTrue(Collections.list(table.getColumnModel().getColumns()).containsAll(columns.subList(1,
+                    columns.size())));
         });
     }
 
@@ -247,7 +296,7 @@ public class SummaryPanelTest extends BasePlatformTestCase {
                     .getTableCellRendererComponent(table, table.getValueAt(0, c), false, false, 0, c);
             assertTrue(label.getText(), label.getText().startsWith("…"));
             assertTrue(label.getText(), label.getText().endsWith("method()"));
-            assertEquals(name, label.getToolTipText());
+            assertEquals(name, Tooltips.shown(label.getToolTipText()));
         });
     }
 
@@ -282,7 +331,7 @@ public class SummaryPanelTest extends BasePlatformTestCase {
 
             panel.levelLink(MetricLevel.CLASS).doClick();
             assertEquals(1, panel.hotSpotTable().getRowCount());
-            assertEquals("Elements with problems: 3 of 850 · in error: 1", panel.globalLineText());
+            assertEquals("Hot spots: 3 of 850 elements · errors: 1", panel.globalLineText());
 
             panel.levelLink(null).doClick();
             assertEquals(3, panel.hotSpotTable().getRowCount());
@@ -388,13 +437,13 @@ public class SummaryPanelTest extends BasePlatformTestCase {
             final JTable table = panel.hotSpotTable();
             assertEquals(6, table.getColumnCount());
             assertEquals("Element", table.getColumnName(HotSpotTableModel.ELEMENT_COLUMN));
-            assertEquals("Beyond thresholds", table.getColumnName(HotSpotTableModel.COUNT_COLUMN));
+            assertEquals("Metrics", table.getColumnName(HotSpotTableModel.COUNT_COLUMN));
             assertEquals("Explanation", table.getColumnName(HotSpotTableModel.EXPLANATION_COLUMN));
             assertEquals("A.big()", table.getValueAt(0, HotSpotTableModel.ELEMENT_COLUMN));
             assertEquals("method", table.getValueAt(0, HotSpotTableModel.LEVEL_COLUMN));
             assertEquals(1, table.getValueAt(0, HotSpotTableModel.COUNT_COLUMN));
             assertEquals("v(G) 30 > error 20", table.getValueAt(0, HotSpotTableModel.EXPLANATION_COLUMN));
-            assertEquals("Elements with problems: 2 of 850 · in error: 1", panel.globalLineText());
+            assertEquals("Hot spots: 2 of 850 elements · errors: 1", panel.globalLineText());
             assertNull(panel.messageText());
         });
     }
@@ -410,7 +459,7 @@ public class SummaryPanelTest extends BasePlatformTestCase {
             final JLabel cell = (JLabel) table.prepareRenderer(table.getCellRenderer(0, column), 0, column);
             assertEquals("+50%", cell.getText());
             assertEquals(SwingConstants.RIGHT, cell.getHorizontalAlignment());
-            assertEquals("v(G) 30 > error 20", cell.getToolTipText());
+            assertEquals("v(G) 30 > error 20", Tooltips.shown(cell.getToolTipText()));
         });
     }
 
@@ -537,7 +586,7 @@ public class SummaryPanelTest extends BasePlatformTestCase {
         english(() -> {
             final SummaryPanel panel = panel();
             panel.show(report(false));
-            assertEquals("Elements with problems: 2 of 850 · in error: 1", panel.globalLineText());
+            assertEquals("Hot spots: 2 of 850 elements · errors: 1", panel.globalLineText());
             assertEquals(2, panel.getComponent().getComponentCount());   // the line and the scroll pane of the table
         });
     }
@@ -547,7 +596,7 @@ public class SummaryPanelTest extends BasePlatformTestCase {
             final SummaryPanel panel = panel();
             panel.show(new HotSpotReport(List.of(), 850, true, false, 0));
             assertEquals(1, panel.getComponent().getComponentCount());
-            assertEquals("No value exceeds the thresholds · elements: 850", panel.messageText());
+            assertEquals("No value is beyond a threshold · elements: 850", panel.messageText());
         });
     }
 
@@ -555,10 +604,11 @@ public class SummaryPanelTest extends BasePlatformTestCase {
         english(() -> {
             final SummaryPanel panel = panel();
             panel.show(new HotSpotReport(List.of(), 850, false, false, 0));
-            assertEquals("The metrics of this profile have no thresholds", panel.messageText());
+            assertEquals("The metrics of this profile have no thresholds, so there are no hot spots. To set some, use "
+                    + "Edit Thresholds...", panel.messageText());
 
             panel.show(new HotSpotReport(List.of(), 850, true, false, 0));
-            assertEquals("No value exceeds the thresholds · elements: 850", panel.messageText());
+            assertEquals("No value is beyond a threshold · elements: 850", panel.messageText());
         });
     }
 
@@ -859,12 +909,13 @@ public class SummaryPanelTest extends BasePlatformTestCase {
 
             // Showing the popup needs a visible invoker, so the menu is built and its action run directly
             final AnAction[] items = panel.hotSpotTable().menu(1, new Point(0, 0)).getChildActionsOrStubs();
-            assertEquals(4, items.length);
-            assertEquals("Show in Table", items[0].getTemplatePresentation().getText());
-            assertEquals("Copy", items[1].getTemplatePresentation().getText());
-            assertEquals("Copy as Markdown", items[2].getTemplatePresentation().getText());
-            assertEquals("Copy All as Markdown", items[3].getTemplatePresentation().getText());
-            items[0].actionPerformed(TestActionEvent.createTestEvent(items[0]));
+            assertEquals(5, items.length);
+            assertEquals("Jump to Source", items[0].getTemplatePresentation().getText());
+            assertEquals("Show in Table", items[1].getTemplatePresentation().getText());
+            assertEquals("Copy", items[2].getTemplatePresentation().getText());
+            assertEquals("Copy as Markdown", items[3].getTemplatePresentation().getText());
+            assertEquals("Copy All as Markdown", items[4].getTemplatePresentation().getText());
+            items[1].actionPerformed(TestActionEvent.createTestEvent(items[1]));
 
             assertEquals(List.of("A.small()"), shown);
         });
@@ -875,7 +926,7 @@ public class SummaryPanelTest extends BasePlatformTestCase {
         english(() -> {
             final SummaryPanel panel = panel();
             panel.show(report(false));
-            final AnAction showInTable = panel.hotSpotTable().menu(1, new Point(0, 0)).getChildActionsOrStubs()[0];
+            final AnAction showInTable = panel.hotSpotTable().menu(1, new Point(0, 0)).getChildActionsOrStubs()[1];
 
             panel.show(new HotSpotReport(List.of(hotSpot("A.worse()", 40, Change.NONE),
                     hotSpot("A.big()", 30, Change.NONE), hotSpot("A.small()", 12, Change.NONE)), 850, true, false, 0));
@@ -973,7 +1024,7 @@ public class SummaryPanelTest extends BasePlatformTestCase {
 
     private static void assertSeverityCell(JTable table, int row, String expected) {
         final JComponent cell = (JComponent) table.prepareRenderer(table.getCellRenderer(row, 0), row, 0);
-        assertEquals(expected, cell.getToolTipText());
+        assertEquals(expected, Tooltips.shown(cell.getToolTipText()));
         assertEquals(expected, cell.getAccessibleContext().getAccessibleName());
     }
 
@@ -981,14 +1032,134 @@ public class SummaryPanelTest extends BasePlatformTestCase {
         english(() -> {
             final SummaryPanel panel = panel();
             panel.show(new HotSpotReport(List.of(), 850, false, true, true, false, 0));
-            assertEquals("The metrics with thresholds were not calculated in this run; calculate again"
+            assertEquals("The metrics with thresholds were not calculated in this run. Calculate them again"
                     + " · elements: 850", panel.messageText());
         });
     }
 
+    // The message is above the link of the accepted elements, in a panel of its own
     private static JLabel messageOf(SummaryPanel panel) {
-        return Arrays.stream(panel.getComponent().getComponents()).filter(JLabel.class::isInstance)
-                .map(JLabel.class::cast).findFirst().orElseThrow();
+        return UIUtil.uiTraverser(panel.showAcceptedLink().getParent()).filter(JLabel.class).first();
+    }
+
+    // Two hot spots and one with every value accepted, shown or left out
+    private static HotSpotReport withAccepted(boolean shown) {
+        final HotSpot known = hotSpot("A.known()", 25, Change.NONE);
+        final Metric metric = known.mostExceeded().metric();
+        final HotSpot accepted = new HotSpot(known.level(), known.element(), known.crossings(), Change.NONE,
+                Map.of(metric, new Acceptance(metric.getId(), known.element(), 25, null)));
+        final List<HotSpot> hotSpots = new ArrayList<>(report(false).hotSpots());
+        if (shown) {
+            hotSpots.add(1, accepted);
+        }
+        return new HotSpotReport(hotSpots, 850, true, true, false, false, 0, 1, shown);
+    }
+
+    // SUM-09: the count of the accepted elements was a text to read, and a button far from it showed them
+    public void testTheCountOfTheAcceptedElementsShowsAndHidesThem() {
+        english(() -> {
+            final SummaryPanel panel = panel();
+            final List<Boolean> asked = new ArrayList<>();
+            panel.setShowAccepted(asked::add);
+
+            panel.show(withAccepted(false));
+            assertTrue(panel.acceptedLink().isVisible());
+            assertEquals("accepted, hidden: 1", panel.acceptedLink().getText());
+            assertEquals("Show the accepted hot spots", Tooltips.shown(panel.acceptedLink().getToolTipText()));
+            panel.acceptedLink().doClick();
+            assertEquals(List.of(true), asked);
+
+            panel.show(withAccepted(true));
+            assertEquals("accepted: 1", panel.acceptedLink().getText());
+            assertEquals("Hide the accepted hot spots", Tooltips.shown(panel.acceptedLink().getToolTipText()));
+            panel.acceptedLink().doClick();
+            assertEquals(List.of(true, false), asked);
+
+            // Copy as Markdown keeps the whole line
+            assertTrue(panel.globalLineText(), panel.globalLineText().endsWith(" · accepted: 1"));
+
+            panel.show(report(false));
+            assertFalse(panel.acceptedLink().isVisible());
+        });
+        spanish(() -> {
+            final SummaryPanel panel = panel();
+            panel.show(withAccepted(false));
+            assertEquals("aceptados, ocultos: 1", panel.acceptedLink().getText());
+            assertEquals("Mostrar los puntos calientes aceptados",
+                    Tooltips.shown(panel.acceptedLink().getToolTipText()));
+        });
+    }
+
+    public void testALinkUnderTheMessageShowsTheAcceptedHotSpots() {
+        english(() -> {
+            final SummaryPanel panel = panel();
+            final List<Boolean> asked = new ArrayList<>();
+            panel.setShowAccepted(asked::add);
+
+            panel.show(new HotSpotReport(List.of(), 850, true, true, false, false, 0, 2, false));
+            assertEquals("No hot spots besides the accepted ones · elements: 850 · accepted, hidden: 2",
+                    panel.messageText());
+            assertTrue(panel.showAcceptedLink().isVisible());
+            assertEquals("Show the accepted hot spots", panel.showAcceptedLink().getText());
+            panel.showAcceptedLink().doClick();
+            assertEquals(List.of(true), asked);
+
+            panel.show(new HotSpotReport(List.of(), 850, true, false, 0));
+            assertFalse(panel.showAcceptedLink().isVisible());
+        });
+    }
+
+    // The link that had the focus may go with the refresh that it asks for
+    public void testTheFocusLeavesALinkThatIsNoLongerShown() {
+        english(() -> {
+            final SummaryPanel panel = panel();
+            panel.show(withAccepted(false));
+            assertSame(panel.acceptedLink(), panel.focusToRestore(panel.acceptedLink()));
+
+            panel.show(report(false));
+            assertSame(panel.hotSpotTable(), panel.focusToRestore(panel.acceptedLink()));
+        });
+    }
+
+    public void testTheFirstLineSaysWhatAHotSpotIs() {
+        english(() -> {
+            final SummaryPanel panel = panel();
+            panel.show(report(false));
+            assertEquals("A hot spot is an element with at least one metric beyond a threshold of the profile."
+                    + " The total counts all the elements measured.",
+                    Tooltips.shown(globalLineOf(panel).getToolTipText()));
+        });
+    }
+
+    private static JLabel globalLineOf(SummaryPanel panel) {
+        return UIUtil.uiTraverser(panel.getComponent()).filter(JLabel.class)
+                .filter(label -> label.getText() != null && label.getText().startsWith("Hot spots: "))
+                .first();
+    }
+
+    // SUM-09: a red icon on a row with nothing left to look at is a false alarm
+    public void testTheSeverityOfAnAcceptedHotSpotIsGrayAndSaysSo() {
+        english(() -> {
+            final SummaryPanel panel = panel();
+            panel.show(withAccepted(true));
+            final JTable table = panel.hotSpotTable();
+
+            assertSeverityCell(table, 0, "Error");
+            assertSame(AllIcons.General.Error, severityIcon(table, 0));
+            assertSeverityCell(table, 1, "Error (accepted)");
+            assertEquals(IconLoader.getDisabledIcon(AllIcons.General.Error), severityIcon(table, 1));
+            assertSeverityCell(table, 2, "Warning");
+            assertSame(AllIcons.General.Warning, severityIcon(table, 2));
+        });
+        spanish(() -> {
+            final SummaryPanel panel = panel();
+            panel.show(withAccepted(true));
+            assertSeverityCell(panel.hotSpotTable(), 1, "Error (aceptado)");
+        });
+    }
+
+    private static Icon severityIcon(JTable table, int row) {
+        return ((JLabel) table.prepareRenderer(table.getCellRenderer(row, 0), row, 0)).getIcon();
     }
 
     public void testFocusGoesToTheMessageWhenTheRefreshEmptiesTheReport() {
@@ -1106,6 +1277,32 @@ public class SummaryPanelTest extends BasePlatformTestCase {
         panel.doLayout();
         panel.doLayout();
         assertEquals(unwrapped, notice.getHeight());
+    }
+
+    // A container that ends its layout is valid, whatever was asked for while it was in it: the layout with the height of
+    // the new lines is asked for afterwards
+    public void testANoticeOfAnotherWidthAsksForAnotherLayoutAfterTheOneInCourse() {
+        final com.intellij.ui.components.JBLabel notice = SummaryPanel.createNotice();
+        notice.setText(SummaryPanel.noticeText(List.of("Git failed in a directory with a long path: could not read it")));
+        final JPanel panel = new JPanel(new java.awt.BorderLayout());
+        panel.add(notice, java.awt.BorderLayout.NORTH);
+        final List<JComponent> asked = new ArrayList<>();
+        final RepaintManager manager = RepaintManager.currentManager(panel);
+        RepaintManager.setCurrentManager(new RepaintManager() {
+            @Override
+            public void addInvalidComponent(JComponent component) {
+                asked.add(component);
+            }
+        });
+        try {
+            panel.setSize(120, 1000);
+            panel.doLayout();
+            asked.clear();
+            PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+            assertEquals(List.of(notice), asked);
+        } finally {
+            RepaintManager.setCurrentManager(manager);
+        }
     }
 
     private static String accessibleNameAt(JTable table, int row) {

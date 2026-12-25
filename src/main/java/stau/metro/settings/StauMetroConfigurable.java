@@ -1,15 +1,17 @@
 package stau.metro.settings;
 
 import com.intellij.openapi.options.SearchableConfigurable;
+import com.intellij.openapi.options.ShowSettingsUtil;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.ComboBox;
 import com.intellij.openapi.util.text.HtmlChunk;
+import com.intellij.ui.HyperlinkAdapter;
 import com.intellij.ui.JBIntSpinner;
 import com.intellij.ui.SimpleListCellRenderer;
 import com.intellij.ui.TitledSeparator;
 import com.intellij.ui.components.JBCheckBox;
 import com.intellij.ui.components.JBLabel;
 import com.intellij.util.ui.FormBuilder;
-import com.intellij.util.ui.JBUI;
 import com.intellij.util.ui.UIUtil;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NonNls;
@@ -22,8 +24,11 @@ import stau.metro.frequency.CommitCountProvider;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.i18n.PluginLanguage;
 import stau.metro.projectview.HotSpotMarks;
+import stau.metro.ui.UserHelp;
 
 import javax.swing.*;
+import javax.swing.event.HyperlinkEvent;
+import javax.swing.event.HyperlinkListener;
 import java.awt.BorderLayout;
 
 /**
@@ -33,6 +38,11 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
 
     // The characters of a line of a note, as many as in a comment of the platform
     private static final int NOTE_LINE_LENGTH = 70;
+    // The ids of the pages of the platform with the options of the hints and of the inspections
+    @NonNls
+    static final String HINTS_PAGE = "inlay.hints";
+    @NonNls
+    static final String INSPECTIONS_PAGE = "Errors";
 
     private @Nullable ComboBox<PluginLanguage> languageCombo;
     private @Nullable JBCheckBox includeGeneratedCodeBox;
@@ -54,6 +64,11 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
     @Override
     public @Nls String getDisplayName() {
         return "Stau Metro";
+    }
+
+    @Override
+    public @NotNull @NonNls String getHelpTopic() {
+        return UserHelp.SETTINGS;
     }
 
     @Override
@@ -82,30 +97,37 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
         final JBCheckBox gradle = gradleScriptsBox;
         scripts.addItemListener(event -> gradle.setEnabled(scripts.isSelected()));
         gradle.setEnabled(false);
-        final JPanel indentedGradle = new JPanel(new BorderLayout());
-        indentedGradle.setBorder(JBUI.Borders.emptyLeft(UIUtil.getCheckBoxTextHorizontalOffset(scripts)));
-        indentedGradle.add(gradle, BorderLayout.CENTER);
         final FormBuilder form = FormBuilder.createFormBuilder()
                 .addLabeledComponent(MetroBundle.message("settings.language"), languageCombo)
                 .addComponentToRightColumn(note("settings.language.note"))
+                .addComponent(note("settings.next.run.note"))
+                // the four options that a project can share, together as on its page
+                .addComponent(new TitledSeparator(MetroBundle.message("settings.measured")))
                 .addComponent(includeGeneratedCodeBox)
-                .addComponent(note("settings.include.generated.code.note"))
+                .addComponent(noteOf(includeGeneratedCodeBox, "settings.include.generated.code.note"))
+                .addComponent(kotlinScriptsBox)
+                .addComponent(under(scripts, gradle))
+                .addComponent(otherKotlinPlatformsBox)
+                .addComponent(noteOf(otherKotlinPlatformsBox, "settings.measure.kotlin.note"))
+                .addComponent(note("settings.measure.project.note", ProjectPageName.get()))
+                // high in the page, as it is looked for here and is on other pages
+                .addComponent(new TitledSeparator(MetroBundle.message("settings.editor")))
+                .addComponent(new SettingsPageLink(MetroBundle.message("settings.editor.hints"), HINTS_PAGE))
+                .addComponent(new SettingsPageLink(MetroBundle.message("settings.editor.inspection"), INSPECTIONS_PAGE))
+                .addComponent(note("settings.editor.note"))
+                .addComponent(new TitledSeparator(MetroBundle.message("settings.history")))
                 .addComponent(saveHistoryBox)
-                .addLabeledComponent(MetroBundle.message("settings.history.limit"), historyLimitSpinner)
-                .addComponent(note("settings.history.note"))
+                .addComponent(under(saveHistoryBox, FormBuilder.createFormBuilder()
+                        .addLabeledComponent(MetroBundle.message("settings.history.limit"), historyLimitSpinner)
+                        .getPanel()))
+                .addComponent(noteOf(saveHistoryBox, "settings.history.note"))
+                .addComponent(new TitledSeparator(MetroBundle.message("settings.hot.spots")))
                 .addComponent(projectViewHotSpotsBox)
-                .addComponent(note("settings.project.view.hot.spots.note"));
+                .addComponent(noteOf(projectViewHotSpotsBox, "settings.project.view.hot.spots.note"));
         if (!CommitCountProvider.EP_NAME.getExtensionList().isEmpty()) {
             addCommitOptions(form);
         }
-        return form.addComponent(new TitledSeparator(MetroBundle.message("settings.kotlin")))
-                .addComponent(kotlinScriptsBox)
-                .addComponent(indentedGradle)
-                .addComponent(otherKotlinPlatformsBox)
-                .addComponent(note("settings.measure.kotlin.note"))
-                .addComponent(note("settings.measure.project.note", ProjectPageName.get()))
-                .addComponentFillVertically(new JPanel(), 0)
-                .getPanel();
+        return form.addComponentFillVertically(new JPanel(), 0).getPanel();
     }
 
     private void addCommitOptions(@NotNull FormBuilder form) {
@@ -114,16 +136,42 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
                 StauMetroConfig.MIN_COMMIT_MONTHS, StauMetroConfig.MAX_COMMIT_MONTHS);
         count.addItemListener(event -> months.setEnabled(count.isSelected()));
         form.addComponent(count)
-                .addLabeledComponent(MetroBundle.message("settings.commits.months"), months)
-                .addComponent(note("settings.commits.note"));
+                .addComponent(under(count, FormBuilder.createFormBuilder()
+                        .addLabeledComponent(MetroBundle.message("settings.commits.months"), months).getPanel()))
+                .addComponent(noteOf(count, "settings.commits.note"));
         countCommitsBox = count;
         commitMonthsSpinner = months;
+    }
+
+    /// Opens this page when a link of a message is clicked, whatever the link says: it is the only one of the message
+    public static @NotNull HyperlinkListener linkListener(@NotNull Project project) {
+        return new HyperlinkAdapter() {
+            @Override
+            protected void hyperlinkActivated(@NotNull HyperlinkEvent event) {
+                ShowSettingsUtil.getInstance().showSettingsDialog(project, StauMetroConfigurable.class);
+            }
+        };
+    }
+
+    // The note of a check box, which starts where its text does: at the margin it reads as one of the whole group
+    static JComponent noteOf(@NotNull JCheckBox box, @PropertyKey(resourceBundle = MetroBundle.BUNDLE) String key,
+                             Object... params) {
+        return under(box, note(key, params));
+    }
+
+    // What belongs to a check box, starting where its text does
+    static JComponent under(@NotNull JCheckBox box, @NotNull JComponent component) {
+        final JPanel panel = new JPanel(new BorderLayout());
+        // the offset is in pixels already, for the scale of the IDE
+        panel.setBorder(BorderFactory.createEmptyBorder(0, UIUtil.getCheckBoxTextHorizontalOffset(box), 0, 0));
+        panel.add(component, BorderLayout.CENTER);
+        return panel;
     }
 
     // A note under an option, in the small grey font of a comment and wrapped: in one line the longest ones were wider
     // than the page, which then had a horizontal scroll bar that hid their end (MTR-108). A label wraps its text only
     // as HTML of a given width, here the one of the first characters of the note
-    static JComponent note(@PropertyKey(resourceBundle = MetroBundle.BUNDLE) String key, Object... params) {
+    public static JComponent note(@PropertyKey(resourceBundle = MetroBundle.BUNDLE) String key, Object... params) {
         final String text = MetroBundle.message(key, params);
         final JBLabel label = new JBLabel(text, UIUtil.ComponentStyle.SMALL, UIUtil.FontColor.BRIGHTER);
         if (text.length() > NOTE_LINE_LENGTH) {

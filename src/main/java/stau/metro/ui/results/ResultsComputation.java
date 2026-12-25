@@ -11,11 +11,13 @@ import stau.metro.hotspots.HotSpotGroup;
 import stau.metro.hotspots.HotSpotGroups;
 import stau.metro.hotspots.HotSpotReport;
 import stau.metro.hotspots.HotSpotTexts;
+import stau.metro.i18n.MetroBundle;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.run.MeasuredFiles;
 import stau.metro.run.MetricsResult;
 import stau.metro.run.MetricsRun;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumMap;
@@ -72,9 +74,12 @@ final class ResultsComputation {
     /// @param rows    the rows of the table of each level
     /// @param report  the hot spots of the run, compared with the snapshot
     /// @param grouped the hot spots of the report with the methods under their class
-    /// @param notices the lines that name the failed and partial metrics, in plain text
+    /// @param notices the lines that name the failed and partial metrics, and the one that says that another version of
+    ///                the plugin updated the baseline of the project, in plain text
+    /// @param changed whether some element compared with the snapshot changed, also one that "only warnings" leaves
+    ///                out of the tables; false without a snapshot
     record Output(@NotNull Map<MetricLevel, MetricTableModel.Rows> rows, @NotNull HotSpotReport report,
-                  @NotNull List<HotSpotGroup> grouped, @NotNull List<String> notices) {
+                  @NotNull List<HotSpotGroup> grouped, @NotNull List<String> notices, boolean changed) {
     }
 
     /// Works out what the display shows. Never in the EDT; it stops with a [com.intellij.openapi.progress.ProcessCanceledException]
@@ -82,13 +87,15 @@ final class ResultsComputation {
     static @NotNull Output compute(@NotNull Input input) {
         ThreadingAssertions.assertBackgroundThread();
         final MetricsRun run = input.run();
-        final MetricsRun snapshot = input.snapshot();
+        // The run and its view keep their keys; the snapshot and the acceptances are read with them
+        final MetricsRun snapshot = input.snapshot() == null ? null : input.snapshot().withKeysOf(run);
+        final Acceptances acceptances = input.acceptances().withKeysOf(run, input.profile());
         // A run of changed files did not measure the other files: the tables compare it with what it measured. Either
         // run of changed files makes the aggregates of one side cover only some files: the tables compare none
         final boolean partialComparison = snapshot != null && (input.partial() || input.snapshotPartial());
         final MetricsRun compared = !partialComparison ? snapshot : measuredOnly(snapshot, run, input.partial());
         // With "only warnings" both sides keep the rows with a warning in either run that is not accepted
-        final Acceptances hidden = input.showAccepted() ? Acceptances.NONE : input.acceptances();
+        final Acceptances hidden = input.showAccepted() ? Acceptances.NONE : acceptances;
         final MetricsRun shownRun = input.onlyWarnings()
                 ? run.filterRowsWithoutWarnings(input.profile(), compared, hidden) : run;
         ProgressManager.checkCanceled();
@@ -98,6 +105,7 @@ final class ResultsComputation {
         final MeasuredFiles measuredBefore =
                 snapshot == null || !input.snapshotPartial() ? null : new MeasuredFiles(snapshot, run);
         final Map<MetricLevel, MetricTableModel.Rows> rows = new EnumMap<>(MetricLevel.class);
+        boolean changed = false;
         for (MetricLevel level : MetricLevel.values()) {
             ProgressManager.checkCanceled();
             final MetricTableModel.Sort sort = input.sorts().getOrDefault(level, MetricTableModel.Sort.WORST_FIRST);
@@ -123,13 +131,32 @@ final class ResultsComputation {
             }
             rows.put(level, levelRows.filtered(level, input.nameFilters().getOrDefault(level, ""),
                     input.onlyChanged()));
+            // The elements not compared, all those of an aggregate level of a partial comparison, did not change
+            changed = changed || !levelRows.changed().isEmpty()
+                    || compared != null && input.onlyWarnings() && !(partialComparison && level.isAggregate())
+                    && !MetricTableModel.changedElements(run.getResults(level), compared.getResults(level),
+                    input.profile(), measuredBefore == null ? Set.of() : notCompared(run, level, measuredBefore))
+                    .isEmpty();
         }
         // The Summary looks at the whole runs
-        final HotSpotReport report = HotSpotFinder.find(run, snapshot, input.profile(), input.acceptances(),
+        final HotSpotReport report = HotSpotFinder.find(run, snapshot, input.profile(), acceptances,
                 input.showAccepted(), input.partial(), input.snapshotPartial());
         ProgressManager.checkCanceled();
         return new Output(rows, report, HotSpotGroups.group(report.hotSpots(), HotSpotGroups.typesOf(run)),
-                HotSpotTexts.incompleteMetrics(run, snapshot));
+                notices(input, snapshot, report), changed);
+    }
+
+    // With a hot spot that is not accepted, a baseline of another version is told: the value may be there, or be worse
+    // than the accepted one, only for the version
+    private static @NotNull List<String> notices(@NotNull Input input, @Nullable MetricsRun snapshot,
+                                                 @NotNull HotSpotReport report) {
+        final List<String> notices = new ArrayList<>(HotSpotTexts.incompleteMetrics(input.run(), snapshot));
+        if (input.acceptances().isOfOtherVersion()
+                && report.hotSpots().stream().anyMatch(hotSpot -> !hotSpot.isAccepted())) {
+            notices.add(MetroBundle.message("summary.baseline.other.version", input.acceptances().versionText(),
+                    input.run().getPluginVersion()));
+        }
+        return notices;
     }
 
     /// The methods, classes or interfaces of the run whose file a snapshot of changed files did not measure

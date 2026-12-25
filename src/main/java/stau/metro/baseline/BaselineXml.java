@@ -10,10 +10,11 @@ import java.util.List;
 
 /// The acceptances as the XML of `.idea/stau-metro-baseline.xml`, meant to be reviewed in diffs: one `accepted` element
 /// per acceptance, by element and then by metric id, with the value written so that it reads back to the same number
-/// (a whole value without decimals) and the reason only when there is one.
+/// (a whole value without decimals) and the reason only when there is one. The version of the plugin that last took a
+/// baseline from a run ([Acceptances#getPluginVersion]) is written once, so that a new version changes one line.
 ///
 /// ```xml
-/// <component name="StauMetroBaseline" formatVersion="1">
+/// <component name="StauMetroBaseline" formatVersion="1" pluginVersion="0.2.0">
 ///   <accepted element="com.acme.Parser.parse(String)" metric="method.cc" value="23" reason="Generated grammar" />
 /// </component>
 /// ```
@@ -23,6 +24,7 @@ public final class BaselineXml {
     public static final int FORMAT_VERSION = 1;
 
     static final @NonNls String FORMAT_VERSION_ATTRIBUTE = "formatVersion";
+    static final @NonNls String PLUGIN_VERSION_ATTRIBUTE = "pluginVersion";
     static final @NonNls String ACCEPTED = "accepted";
     static final @NonNls String ELEMENT = "element";
     static final @NonNls String METRIC = "metric";
@@ -58,6 +60,9 @@ public final class BaselineXml {
             return state;
         }
         state.setAttribute(FORMAT_VERSION_ATTRIBUTE, String.valueOf(FORMAT_VERSION));
+        if (acceptances.getPluginVersion() != null) {
+            state.setAttribute(PLUGIN_VERSION_ATTRIBUTE, acceptances.getPluginVersion());
+        }
         for (Acceptance acceptance : acceptances.all()) {
             final Element element = new Element(ACCEPTED);
             element.setAttribute(ELEMENT, acceptance.element());
@@ -107,7 +112,8 @@ public final class BaselineXml {
             }
             read.add(new Acceptance(metric.strip(), element, value, child.getAttributeValue(REASON)));
         }
-        return new Reading(Acceptances.of(read), List.copyOf(unread), unknownFormat);
+        return new Reading(Acceptances.of(read, state.getAttributeValue(PLUGIN_VERSION_ATTRIBUTE)),
+                List.copyOf(unread), unknownFormat);
     }
 
     /// @return a whole value without decimals (`23`, `-1`), any other one as Java writes a double, which reads back to

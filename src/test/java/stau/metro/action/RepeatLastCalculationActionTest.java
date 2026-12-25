@@ -29,10 +29,12 @@ import stau.metro.settings.StauMetroConfig;
 import stau.metro.testutil.FakeChangedFilesProvider;
 import stau.metro.testutil.MetricTestCase;
 import stau.metro.testutil.ShownNotices;
+import stau.metro.testutil.Tooltips;
 import stau.metro.ui.results.MetricsView;
 import stau.metro.ui.results.NoResults;
 import stau.metro.ui.results.ResultsToolWindow;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -263,7 +265,8 @@ public class RepeatLastCalculationActionTest extends MetricTestCase {
             final Content content = content(0);
             assertTrue(content.getDisplayName(), content.getDisplayName().contains("Only files changed since main"));
             for (String shown : ShownNotices.shownTextInEveryTab(content.getComponent(), "Package, module")) {
-                assertTrue(shown, shown.startsWith("Package, module and project metrics of this run cover only"));
+                assertTrue(shown, shown.startsWith("Package, module, file type and project metrics of this run "
+                        + "cover only"));
             }
             return null;
         });
@@ -287,10 +290,40 @@ public class RepeatLastCalculationActionTest extends MetricTestCase {
         StauLocale.withOverride(Locale.ENGLISH, () -> {
             final var run = new stau.metro.run.MetricsRun();
             run.setCalculatedMetrics(List.of(stau.metro.metrics.project.ProjectMetrics.NUM_FILES));
-            assertEquals("No Java or Kotlin file to measure has changed since 'main'",
+            assertEquals("No Java or Kotlin file to measure has changed since 'main'. Choose another branch, tag or commit, "
+                            + "or another scope.",
                     NoResults.reason(run, profile, new ChangedFilesScope(getProject(), "main", null)));
             return null;
         });
+    }
+
+    // The balloons that show these messages read HTML
+    public void testTheMessagesShowTheNamesAsTheyAre() throws IOException {
+        final MetricsProfile named = repository.createEmptyProfile("R &amp; D");
+        try {
+            StauLocale.withOverride(Locale.ENGLISH, () -> {
+                final var scope = new ChangedFilesScope(getProject(), "<b>main</b>", null);
+                final var run = new stau.metro.run.MetricsRun();
+                run.setCalculatedMetrics(List.of(stau.metro.metrics.project.ProjectMetrics.NUM_FILES));
+                run.setSourceFiles(0);
+                assertEquals("No Java or Kotlin file to measure has changed since '<b>main</b>'. Choose another branch, tag or "
+                                + "commit, or another scope.",
+                        Tooltips.shown(NoResults.reason(run, named, scope)));
+                run.setSourceFiles(1);
+                assertEquals("None of the metrics of profile 'R &amp; D' got values in the measured scope. Choose "
+                                + "another scope, or a profile with other metrics.",
+                        Tooltips.shown(NoResults.reason(run, named, new AnalysisScope(getProject()))));
+                run.setCalculatedMetrics(List.of());
+                assertEquals("Profile 'R &amp; D' has no enabled metrics. Enable some in Code | Metrics Profiles..., or "
+                                + "choose another profile in Calculate Metrics...",
+                        Tooltips.shown(NoResults.reason(run, named, new AnalysisScope(getProject()))));
+                final String deleted = Tooltips.shown(RepeatLastCalculationAction.deleted(named));
+                assertTrue(deleted, deleted.contains("'R &amp; D'"));
+                return null;
+            });
+        } finally {
+            repository.deleteProfile(named);
+        }
     }
 
     // MTR-119: only a README changed: no tab, and the reason is that nothing to measure changed
@@ -305,7 +338,8 @@ public class RepeatLastCalculationActionTest extends MetricTestCase {
             final var run = new stau.metro.run.MetricsRun();
             run.setCalculatedMetrics(List.of(stau.metro.metrics.project.ProjectMetrics.NUM_FILES));
             run.setSourceFiles(0);
-            assertEquals("No Java or Kotlin file to measure has changed since 'main'",
+            assertEquals("No Java or Kotlin file to measure has changed since 'main'. Choose another branch, tag or commit, "
+                            + "or another scope.",
                     // the scope as the run lists it: with the README
                     NoResults.reason(run, profile,
                             new ChangedFilesScope(getProject(), "main", null).resolve()));

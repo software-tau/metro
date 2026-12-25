@@ -14,15 +14,20 @@ import stau.metro.baseline.Acceptance;
 import stau.metro.baseline.Acceptances;
 import stau.metro.baseline.BaselineXml;
 import stau.metro.baseline.ProjectBaseline;
+import stau.metro.core.MetricLevel;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.run.MetricsRun;
+import stau.metro.run.ProjectRowKeys;
+import stau.metro.settings.ProjectPageName;
 import stau.metro.settings.ProjectRunSettings;
+import stau.metro.settings.SharedFiles;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
@@ -65,13 +70,14 @@ final class BaselineUpdate {
     /// elements are missing ([Acceptances#undecidable]), or the project does not share its measurement settings, so
     /// those of the IDE the command runs in decided what was measured, which may leave out elements (generated code,
     /// scripts) that the acceptances were made with.
-    static @Nullable @Nls String whyNotPruned(@NotNull MetricsRun run) {
+    static @Nullable @Nls String whyNotPruned(@NotNull Project project, @NotNull MetricsRun run) {
         final Acceptances.Undecidable undecidable = Acceptances.undecidable(run);
         if (undecidable != null) {
             return undecidable.text();
         }
         return run.getSettingsSource() == MetricsRun.SettingsSource.SHARED ? null
-                : MetroBundle.message("cli.warning.prune-baseline.not-shared", ProjectRunSettings.FILE_NAME);
+                : MetroBundle.message("cli.warning.prune-baseline.not-shared",
+                SharedFiles.pathOf(project, ProjectRunSettings.FILE_NAME), ProjectPageName.get());
     }
 
     /// Checks, before the project opens, that the file of the acceptances can be written: in a project stored in
@@ -112,7 +118,7 @@ final class BaselineUpdate {
     /// @throws CommandException if their file has a format this version does not know ([ProjectBaseline#isReadOnly])
     static void checkFormat(@NotNull Project project) {
         if (ProjectBaseline.isAvailable(project) && ProjectBaseline.getInstance(project).isReadOnly()) {
-            throw new CommandException(ProjectBaseline.readOnlyText());
+            throw new CommandException(ProjectBaseline.readOnlyText(project));
         }
     }
 
@@ -135,6 +141,9 @@ final class BaselineUpdate {
     ///                          acceptances it had before then
     static @NotNull Result apply(@NotNull Project project, @NotNull Path directory, @NotNull MetricsRun run,
                                  @NotNull MetricsProfile profile, boolean prune) {
+        // with --scope the run does not know the elements of the same name out of it: looked for outside the EDT
+        final Map<MetricLevel, Map<String, String>> projectKeys =
+                ProjectRowKeys.ofRows(project, run, Acceptances.beyondThresholds(run, profile));
         final AtomicReference<Integer> accepted = new AtomicReference<>();
         final AtomicReference<List<Acceptance>> removed = new AtomicReference<>(List.of());
         final AtomicReference<Acceptances> before = new AtomicReference<>();
@@ -142,7 +151,7 @@ final class BaselineUpdate {
         HeadlessRun.inEdt(() -> {
             final ProjectBaseline baseline = ProjectBaseline.getInstance(project);
             before.set(baseline.getAcceptances());
-            accepted.set(baseline.createFrom(run, profile));
+            accepted.set(baseline.createFrom(run, profile, projectKeys));
             if (prune) {
                 // the elements a baseline changes are the measured ones, which are never missing: either order gives
                 // the same acceptances
@@ -155,7 +164,8 @@ final class BaselineUpdate {
         final Acceptances expected = Objects.requireNonNull(acceptances.get());
         if (!sameInTheFile(expected, read(file))) {
             HeadlessRun.inEdt(() -> ProjectBaseline.getInstance(project).replace(Objects.requireNonNull(before.get())));
-            throw new CommandException(MetroBundle.message("cli.error.update-baseline.not-written", file));
+            throw new CommandException(MetroBundle.message("cli.error.update-baseline.not-written", file,
+                    HeadlessRun.logFile()));
         }
         return new Result(Objects.requireNonNull(accepted.get()), Objects.requireNonNull(removed.get()),
                 expected.size(), file);

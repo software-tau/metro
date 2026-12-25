@@ -1,6 +1,5 @@
 package stau.metro.hotspots;
 
-import junit.framework.TestCase;
 import stau.metro.baseline.Acceptance;
 import stau.metro.baseline.Acceptances;
 import stau.metro.core.Metric;
@@ -16,6 +15,7 @@ import stau.metro.profile.ThresholdLevel;
 import stau.metro.profile.ThresholdSetting;
 import stau.metro.run.MetricsRun;
 import stau.metro.testutil.BackgroundRun;
+import stau.metro.testutil.PlainTestCase;
 import stau.metro.testutil.TestMetric;
 import stau.metro.thresholds.Severity;
 
@@ -24,7 +24,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-public class HotSpotFinderTest extends TestCase {
+public class HotSpotFinderTest extends PlainTestCase {
 
     // Catalog thresholds (all "above"): v(G) warning 10 / error 20 (COMPLEXITY); NBD warning 3 / error 5
     // (COMPLEXITY); NCLOC warning 30 / error 100 (SIZE); cycles between packages error 0 (COUPLING).
@@ -79,7 +79,9 @@ public class HotSpotFinderTest extends TestCase {
         assertEquals(20.0, hotSpot.crossings().get(0).limit().value(), 1e-12);
         assertEquals(0.25, hotSpot.crossings().get(0).excess(), 1e-12);
         assertEquals(Severity.WARNING, hotSpot.crossings().get(1).severity());
-        assertEquals(1.0 / 3, hotSpot.maxExcess(), 1e-12);
+        // the warning of the nesting is a third beyond its limit, but the hot spot is an error for v(G)
+        assertEquals(0.25, hotSpot.maxExcess(), 1e-12);
+        assertSame(CC, hotSpot.mostExceeded().metric());
         assertEquals(Change.NONE, hotSpot.change());
         assertEquals(1, report.errorCount());
         assertFalse(report.hasSnapshot());
@@ -99,6 +101,25 @@ public class HotSpotFinderTest extends TestCase {
         final HotSpotReport report = HotSpotFinder.find(run, null, profile(CC, NESTING));
 
         assertEquals(List.of("A.err1big()", "A.err2()", "A.err1small()", "A.warn2()", "A.warn1()"), order(report));
+    }
+
+    // ONB-06: a warning over a small limit, 60 times it, says nothing of how bad the error of another metric is
+    public void testAWarningWithASmallLimitDoesNotPutAnErrorBeforeAWorseOne() {
+        final MetricInstance small = new MetricInstance(SLOC);
+        small.setThreshold(Side.ABOVE, ThresholdLevel.WARNING, new ThresholdSetting.Custom(1));
+        final MetricsRun run = new MetricsRun();
+        post(run, CC, "A.slightly()", 21);
+        post(run, SLOC, "A.slightly()", 60);
+        post(run, CC, "B.twice()", 40);
+        post(run, SLOC, "C.warning()", 90);
+
+        final HotSpotReport report = HotSpotFinder.find(run, null,
+                new MetricsProfile("test", List.of(new MetricInstance(CC), small)));
+
+        assertEquals(List.of("B.twice()", "A.slightly()", "C.warning()"), order(report));
+        assertEquals(0.05, spot(report, "A.slightly()").maxExcess(), 1e-12);
+        // without errors, the largest among the warnings
+        assertEquals(89.0, spot(report, "C.warning()").maxExcess(), 1e-12);
     }
 
     public void testWithTheSameExcessMoreMetricsGoFirst() {

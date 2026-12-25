@@ -57,22 +57,11 @@ public final class ClassMembers {
      * (name, ordinal, compareTo and so on) and the abstract equals, hashCode and toString of {@code java.lang.Record}
      * are left out too: an enum or a record gets them from the language, and they are not counted. A method that the
      * language of a supported class generated ({@link #isGenerated}) is no member either, but one of the class still
-     * hides the inherited ones of its signature; and an inherited one is left out after the most specific of its
-     * signature is chosen, so that the one it hides does not come back.
+     * hides the inherited ones of its signature ({@link #ownSignatures}); and an inherited one is left out after the
+     * most specific of its signature is chosen, so that the one it hides does not come back.
      */
     public static List<PsiMethod> memberMethods(@NotNull PsiClass aClass) {
-        final PsiMethod[] own = declaredMethods(aClass);
-        final Set<MethodSignature> ownSignatures = MethodSignatureUtil.createErasedMethodSignatureSet();
-        for (final PsiMethod method : own) {
-            if (!method.isConstructor()) {
-                ownSignatures.add(method.getSignature(PsiSubstitutor.EMPTY));
-            }
-        }
-        for (final PsiMethod method : aClass.getMethods()) {
-            if (!method.isConstructor() && isGenerated(method)) {
-                ownSignatures.add(method.getSignature(PsiSubstitutor.EMPTY));
-            }
-        }
+        final Set<MethodSignature> ownSignatures = ownSignatures(aClass);
         final Map<MethodSignature, PsiMethod> inherited = MethodSignatureUtil.createErasedMethodSignatureMap();
         final List<Pair<PsiMethod, PsiSubstitutor>> all = aClass.getAllMethodsAndTheirSubstitutors();
         // java.lang.Enum implements compareTo and describeConstable for the enum, so the abstract ones of Comparable
@@ -98,7 +87,7 @@ public final class ClassMembers {
                 inherited.merge(signature, method, ClassMembers::moreSpecific);
             }
         }
-        final List<PsiMethod> result = new ArrayList<>(Arrays.asList(own));
+        final List<PsiMethod> result = new ArrayList<>(Arrays.asList(declaredMethods(aClass)));
         for (final PsiMethod method : inherited.values()) {
             // chosen first, left out after: the generated one still hides what it overrides
             if (!isGenerated(method)) {
@@ -106,6 +95,28 @@ public final class ClassMembers {
             }
         }
         return result;
+    }
+
+    /// The signatures of the methods that the class has of its own, which it does not inherit: those it declares and
+    /// those that nobody wrote, that is, those its language generated and, in a record, the accessors of its components
+    /// and `equals`, `hashCode` and `toString` (JLS 8.10.3). A set of the caller.
+    public static @NotNull Set<MethodSignature> ownSignatures(@NotNull PsiClass aClass) {
+        final Set<MethodSignature> signatures = MethodSignatureUtil.createErasedMethodSignatureSet();
+        for (final PsiMethod method : aClass.getMethods()) {
+            if (!method.isConstructor()) {
+                signatures.add(method.getSignature(PsiSubstitutor.EMPTY));
+            }
+        }
+        final PsiClass record = aClass.isRecord() ? aClass.getSuperClass() : null;
+        if (record != null) {
+            // the platform gives the accessors only; the other three are those that java.lang.Record declares
+            for (final PsiMethod method : record.getMethods()) {
+                if (!method.isConstructor()) {
+                    signatures.add(method.getSignature(PsiSubstitutor.EMPTY));
+                }
+            }
+        }
+        return signatures;
     }
 
     /// Whether the access of a member of a supertype lets the class inherit it (JLS 8.2): not a private one; one with

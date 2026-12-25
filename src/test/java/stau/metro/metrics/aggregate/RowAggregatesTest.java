@@ -80,11 +80,13 @@ public class RowAggregatesTest extends MetricTestCase {
         assertSameElements(posts, List.of("record a 5", "record b 0"));
     }
 
-    public void testMaximaProjectRowIsPostedWithZeroWhenNothingIsOffered() {
+    public void testMaximaProjectRowIsPostedOnlyOnceAnElementCreatesIt() {
         final RowMaxima maxima =
                 new RowMaxima(RowsOfTest.metric(MetricLevel.PROJECT, Aggregation.NONE, false), new Staging());
-        maxima.addProjectRow(getProject());
         final List<String> posts = new ArrayList<>();
+        maxima.postAll(recording(posts));
+        assertEquals(List.of(), posts);
+        maxima.addRows(addClass("package a; class A {}"));
         maxima.postAll(recording(posts));
         assertEquals(List.of("record project 0"), posts);
     }

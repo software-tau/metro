@@ -24,7 +24,7 @@ public class ProfileListCellRendererTest extends BasePlatformTestCase {
         final String text = StauLocale.withOverride(Locale.ENGLISH, () -> render(complexity));
         assertTrue(text, text.startsWith("Which code is hardest to understand and test?"));
         assertTrue(text, text.contains("Complexity metrics"));
-        assertFalse(text, text.contains("(system)"));
+        assertFalse(text, text.contains("(built-in)"));
     }
 
     public void testUserProfileShowsItsName() {

@@ -7,6 +7,7 @@ import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.testFramework.HeavyPlatformTestCase;
 import com.intellij.testFramework.PlatformTestUtil;
 import stau.metro.metrics.methods.MethodMetrics;
+import stau.metro.run.PluginVersion;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -41,7 +42,8 @@ public class ProjectBaselineFileTest extends HeavyPlatformTestCase {
         final Path file = baselineFile();
         assertTrue(file.toString(), Files.exists(file));
         final String text = Files.readString(file);
-        assertTrue(text, text.contains("<component name=\"StauMetroBaseline\" formatVersion=\"1\">"));
+        assertTrue(text, text.contains("<component name=\"StauMetroBaseline\" formatVersion=\"1\" pluginVersion=\""
+                + PluginVersion.get() + "\">"));
         assertTrue(text, text.contains("<accepted element=\"p.A.parse(String)\" metric=\"method.cc\" value=\"23\" "
                 + "reason=\"Generated grammar\" />"));
         assertTrue(text, text.indexOf("metric=\"method.cc\"") < text.indexOf("metric=\"method.nbd\""));

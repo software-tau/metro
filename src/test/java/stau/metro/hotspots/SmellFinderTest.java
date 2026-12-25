@@ -1,6 +1,5 @@
 package stau.metro.hotspots;
 
-import junit.framework.TestCase;
 import stau.metro.baseline.Acceptance;
 import stau.metro.baseline.Acceptances;
 import stau.metro.core.Metric;
@@ -10,6 +9,7 @@ import stau.metro.metrics.methods.MethodMetrics;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.run.MetricsRun;
 import stau.metro.testutil.BackgroundRun;
+import stau.metro.testutil.PlainTestCase;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -20,7 +20,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /// The rules of the design smells over the values of a run, and the smells of the hot spots.
-public class SmellFinderTest extends TestCase {
+public class SmellFinderTest extends PlainTestCase {
 
     private static final Metric CLASS_ATFD = ClassMetrics.ACCESS_TO_FOREIGN_DATA;
     private static final Metric WMC = ClassMetrics.WEIGHTED_METHOD_COMPLEXITY;

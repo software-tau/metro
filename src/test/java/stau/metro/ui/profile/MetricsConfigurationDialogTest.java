@@ -1,13 +1,16 @@
 package stau.metro.ui.profile;
 
 import com.intellij.openapi.ui.ComboBoxWithWidePopup;
+import com.intellij.openapi.ui.ComponentValidator;
 import com.intellij.openapi.ui.Messages;
 import com.intellij.openapi.ui.TestDialog;
 import com.intellij.openapi.ui.TestDialogManager;
 import com.intellij.openapi.ui.ValidationInfo;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.io.FileUtil;
+import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.util.ui.JBUI;
+import com.intellij.util.ui.UIUtil;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.i18n.StauLocale;
 import stau.metro.profile.MetricInstance;
@@ -18,6 +21,8 @@ import stau.metro.profile.Side;
 import stau.metro.profile.ThresholdLevel;
 import stau.metro.profile.ThresholdSetting;
 import stau.metro.settings.StauMetroConfig;
+import stau.metro.ui.UserHelp;
+import stau.metro.ui.WrappingLabel;
 import stau.metro.ui.thresholds.ThresholdEditorAccess;
 
 import javax.swing.*;
@@ -38,6 +43,13 @@ import java.util.Locale;
 import java.util.stream.Stream;
 
 public class MetricsConfigurationDialogTest extends ConfigurationDialogTestCase {
+
+    // The dialog had no help button; the platform shows it when the dialog has the help action
+    public void testTheDialogHasAButtonForTheHelpOfThePlugin() {
+        assertTrue(Stream.of(dialog.createActions())
+                .anyMatch(action -> action.getClass().getSimpleName().equals("HelpAction")));
+        assertEquals(UserHelp.PROFILES, dialog.getHelpId());
+    }
 
     // D-01: with no profile shown, toggling does nothing instead of throwing
     public void testToggleWithoutAProfileDoesNothing() {
@@ -270,8 +282,162 @@ public class MetricsConfigurationDialogTest extends ConfigurationDialogTestCase 
         }
     }
 
-    // A copy is made from the profile as last saved: the edits not yet applied stay in the original only
-    public void testCopyingAProfileWithPendingEditsCopiesTheSavedVersion() {
+    // A prebuilt profile was all grey without a word; the note says why and copies it
+    public void testTheNoteOfAPrebuiltProfileCopiesIt() throws IOException {
+        StauLocale.withOverride(Locale.ENGLISH, () -> {
+            Disposer.dispose(dialog.getDisposable());
+            dialog = new MetricsConfigurationDialog(getProject(), repository);
+            return null;
+        });
+        assertEquals("Built-in profile, read-only.", ((JLabel) dialog.originNote().getComponent(0)).getText());
+        final String name = repository.generateNewProfileName("dialog test note");
+        final List<String> asked = new ArrayList<>();
+        TestDialogManager.setTestInputDialog(message -> {
+            asked.add(message);
+            return name;
+        });
+        try {
+            ((AbstractButton) dialog.originNote().getComponent(1)).doClick();
+
+            final MetricsProfile created = repository.getProfileByName(name);
+            assertNotNull(created);
+            assertSame(created, dialog.profilesDropdown().getSelectedItem());
+            // Before it is created, the dialog says where the copy goes; then the note of the copy does
+            assertTrue(asked.toString(), asked.get(0).startsWith(MetroBundle.message("profile.note.ide") + "\n"));
+            assertEquals(MetroBundle.message("profile.note.ide"), noteText());
+            repository.deleteProfile(created);
+        } finally {
+            TestDialogManager.setTestInputDialog(null);
+        }
+    }
+
+    private String noteText() {
+        return ((WrappingLabel) dialog.originNote().getComponent(0)).getPlainText();
+    }
+
+    public void testTheNoteFollowsTheProfileChosen() {
+        dialog.profilesDropdown().setSelectedItem(copy);
+        assertEquals(1, dialog.originNote().getComponentCount());
+        assertEquals(MetroBundle.message("profile.note.ide"), noteText());
+
+        dialog.profilesDropdown().setSelectedItem(quickHealthCheck);
+        assertEquals(2, dialog.originNote().getComponentCount());
+    }
+
+    public void testAMetricThatIsNotCheckedSaysThatItHasToBe() {
+        final String unchecked = MetroBundle.message("threshold.editor.metric.unchecked");
+        dialog.profilesDropdown().setSelectedItem(copy);
+        selectMetric(CYCLOMATIC);
+        assertFalse(unchecked.equals(ThresholdEditorAccess.previewText(dialog.thresholdEditor())));
+
+        dialog.metricsTree().toggleSelectedNodes();
+        assertEquals(unchecked, ThresholdEditorAccess.previewText(dialog.thresholdEditor()));
+
+        // In a prebuilt profile it would be a wrong lead: the note above says what to do
+        dialog.profilesDropdown().setSelectedItem(quickHealthCheck);
+        selectMetric(quickHealthCheck.getMetricInstances().stream().filter(instance -> !instance.isEnabled())
+                .findFirst().orElseThrow().getMetric().getId());
+        assertFalse(unchecked.equals(ThresholdEditorAccess.previewText(dialog.thresholdEditor())));
+    }
+
+    public void testTheLineUnderTheTreeCountsTheMetricsEnabledInTheWholeProfile() {
+        dialog.profilesDropdown().setSelectedItem(copy);
+        selectMetric(CYCLOMATIC);
+        final long enabled = copy.getMetricInstances().stream().filter(MetricInstance::isEnabled).count();
+        final int total = copy.getMetricInstances().size();
+        assertEquals(MetroBundle.message("profile.tree.enabled", enabled, total), dialog.enabledMetricsText());
+
+        dialog.metricsTree().toggleSelectedNodes();
+        assertEquals(MetroBundle.message("profile.tree.enabled", enabled - 1, total), dialog.enabledMetricsText());
+
+        dialog.filterTree("cyclomatic");
+        assertEquals(MetroBundle.message("profile.tree.enabled", enabled - 1, total), dialog.enabledMetricsText());
+    }
+
+    // A value that is not a number is neither in the profile nor in a copy of it: it is corrected first, and the reason
+    // is on the value, as when OK is pressed
+    public void testAProfileWithAnInvalidThresholdIsNeitherCopiedNorExported() {
+        dialog.profilesDropdown().setSelectedItem(copy);
+        selectMetric(CYCLOMATIC);
+        ThresholdEditorAccess.selectMode(dialog.thresholdEditor(), Side.ABOVE, ThresholdLevel.WARNING, "CUSTOM");
+        final JTextField field =
+                ThresholdEditorAccess.valueField(dialog.thresholdEditor(), Side.ABOVE, ThresholdLevel.WARNING);
+        field.setText("12a");
+
+        assertEmpty(namesAskedToCopy());
+        assertEquals(MetroBundle.message("threshold.editor.invalid.number"), mistakeOn(field));
+
+        field.setText("-1");
+        dialog.clickExport();
+        assertEquals(MetroBundle.message("threshold.editor.invalid.count"), mistakeOn(field));
+    }
+
+    // The value is out of sight: the dialog writes whose it is, whichever button it stops
+    public void testAnInvalidThresholdOfAnotherMetricIsWrittenInTheDialog() {
+        final String mistake = MetroBundle.message("threshold.invalid.other.metric",
+                copy.getMetricInstance(CYCLOMATIC).getMetric().getAbbreviation());
+        final List<Runnable> buttons =
+                List.of(this::namesAskedToCopy, () -> dialog.clickExport(), () -> dialog.clickApply());
+        for (Runnable button : buttons) {
+            typeAnInvalidCustomThresholdInTheCopy();
+            selectMetric("method.loc");
+            assertFalse(isWritten(mistake));
+
+            button.run();
+
+            assertTrue(isWritten(mistake));
+            Disposer.dispose(dialog.getDisposable());
+            dialog = new MetricsConfigurationDialog(getProject(), repository);
+        }
+    }
+
+    // Only OK and Apply, which save every edited profile, are stopped by a value of a profile that is not shown
+    public void testAnInvalidThresholdOfAnotherProfileDoesNotStopTheCopyOfTheOneShown() {
+        typeAnInvalidCustomThresholdInTheCopy();
+        dialog.profilesDropdown().setSelectedItem(quickHealthCheck);
+
+        assertSize(1, namesAskedToCopy());
+
+        dialog.clickApply();
+        assertTrue(isWritten(MetroBundle.message("threshold.invalid.other.profile",
+                copy.getMetricInstance(CYCLOMATIC).getMetric().getAbbreviation(), copy.getName())));
+    }
+
+    // Presses Duplicate and leaves the question of the name without an answer
+    private List<String> namesAskedToCopy() {
+        final List<String> asked = new ArrayList<>();
+        TestDialogManager.setTestInputDialog(message -> {
+            asked.add(message);
+            return null;
+        });
+        try {
+            dialog.clickCopyProfile();
+        } finally {
+            TestDialogManager.setTestInputDialog(null);
+        }
+        return asked;
+    }
+
+    private static String mistakeOn(JComponent component) {
+        PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+        final ValidationInfo shown = ComponentValidator.getInstance(component)
+                .map(ComponentValidator::getValidationInfo).orElse(null);
+        return shown == null ? null : shown.message;
+    }
+
+    // In the text over the buttons, where the platform puts what is on no component
+    private boolean isWritten(String mistake) {
+        PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+        Container top = dialog.thresholdEditor();
+        while (top.getParent() != null) {
+            top = top.getParent();
+        }
+        return UIUtil.uiTraverser(top).filter(JLabel.class).toList().stream()
+                .anyMatch(label -> label.getText() != null && label.getText().contains(mistake));
+    }
+
+    // The copy is of what is seen; the original keeps the edits pending
+    public void testCopyingAProfileWithPendingEditsCopiesThemToo() {
         dialog.profilesDropdown().setSelectedItem(copy);
         selectMetric(CYCLOMATIC);
         ThresholdEditorAccess.selectMode(dialog.thresholdEditor(), Side.ABOVE, ThresholdLevel.WARNING, "OFF");
@@ -283,10 +449,17 @@ public class MetricsConfigurationDialogTest extends ConfigurationDialogTestCase 
             final MetricsProfile second = repository.getProfileByName(name);
             assertNotNull(second);
             assertNotSame(copy, second);
-            assertEquals(ThresholdSetting.INHERIT,
+            assertEquals(ThresholdSetting.OFF,
                     second.getMetricInstance(CYCLOMATIC).getThreshold(Side.ABOVE, ThresholdLevel.WARNING));
             assertEquals(ThresholdSetting.OFF,
                     copy.getMetricInstance(CYCLOMATIC).getThreshold(Side.ABOVE, ThresholdLevel.WARNING));
+            assertTrue(dialog.isApplyEnabled());
+
+            dialog.doCancelAction();
+            assertEquals(ThresholdSetting.INHERIT, repository.getProfileByName(copy.getName())
+                    .getMetricInstance(CYCLOMATIC).getThreshold(Side.ABOVE, ThresholdLevel.WARNING));
+            assertEquals(ThresholdSetting.OFF, repository.getProfileByName(name)
+                    .getMetricInstance(CYCLOMATIC).getThreshold(Side.ABOVE, ThresholdLevel.WARNING));
         } finally {
             TestDialogManager.setTestInputDialog(null);
             final MetricsProfile second = repository.getProfileByName(name);
@@ -545,6 +718,21 @@ public class MetricsConfigurationDialogTest extends ConfigurationDialogTestCase 
         final ComboBoxWithWidePopup<?> chooser = (ComboBoxWithWidePopup<?>) dialog.profilesDropdown();
         assertTrue(chooser.getMinimumPopupWidth() + " <= " + JBUI.scale(400),
                 chooser.getMinimumPopupWidth() > JBUI.scale(400));
+    }
+
+    // The copy had the name of the built-in profile, whose name is free: two profiles that nothing told apart
+    public void testTheNameSuggestedForACopyIsNotThatOfTheOriginal() {
+        StauLocale.withOverride(Locale.ENGLISH, () -> {
+            assertEquals("Copy of Quick health check", repository.generateCopyName("Quick health check", null));
+            assertEquals("a copy of a copy has not the prefix twice", "Copy of Quick health check",
+                    repository.generateCopyName("Copy of Quick health check", null));
+            return null;
+        });
+        StauLocale.withOverride(StauLocale.SPANISH, () -> {
+            assertEquals("Copia de Revisión rápida de salud",
+                    repository.generateCopyName("Revisión rápida de salud", null));
+            return null;
+        });
     }
 
     // At the size the dialog opens with, the editor of the thresholds shows each value next to its mode, in English and

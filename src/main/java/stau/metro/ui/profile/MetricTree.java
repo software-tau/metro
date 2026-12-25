@@ -12,6 +12,7 @@ import com.intellij.util.ui.ThreeStateCheckBox;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.TestOnly;
+import stau.metro.core.Metric;
 import stau.metro.i18n.LevelNames;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.profile.MetricInstance;
@@ -87,7 +88,7 @@ final class MetricTree extends Tree {
             final DefaultMutableTreeNode node = (DefaultMutableTreeNode) treePath.getLastPathComponent();
             final Object userObject = node.getUserObject();
             return userObject instanceof MetricInstance metricInstance
-                    ? metricInstance.getMetric().getDisplayName()
+                    ? metricInstance.getMetric().getAbbreviation() + ' ' + metricInstance.getMetric().getDisplayName()
                     : userObject.toString();
         });
     }
@@ -125,6 +126,23 @@ final class MetricTree extends Tree {
                 return;
             }
         }
+    }
+
+    /**
+     * Selects the leaf of a metric and scrolls to it.
+     *
+     * @return false when the tree has no leaf for it, as when the filter hides it
+     */
+    boolean select(@NotNull Metric metric) {
+        final Enumeration<TreeNode> nodes = root().depthFirstEnumeration();
+        while (nodes.hasMoreElements()) {
+            if (((MetricTreeNode) nodes.nextElement()).getUserObject() instanceof MetricInstance instance
+                    && instance.getMetric().getId().equals(metric.getId())) {
+                selectLeaf(instance);
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -215,6 +233,7 @@ final class MetricTree extends Tree {
     private void enableGroupNodes() {
         for (MetricTreeNode group : groups()) {
             group.enabled = stateOf(group) != ThreeStateCheckBox.State.NOT_SELECTED;
+            ((DefaultTreeModel) getModel()).nodeChanged(group);   // its row takes the width of its new count
         }
     }
 
@@ -223,17 +242,22 @@ final class MetricTree extends Tree {
         if (node.getChildCount() == 0) {
             return node.enabled ? ThreeStateCheckBox.State.SELECTED : ThreeStateCheckBox.State.NOT_SELECTED;
         }
-        int enabled = 0;
-        for (int i = 0; i < node.getChildCount(); i++) {
-            if (((MetricTreeNode) node.getChildAt(i)).enabled) {
-                enabled++;
-            }
-        }
+        final int enabled = enabledIn(node);
         if (enabled == 0) {
             return ThreeStateCheckBox.State.NOT_SELECTED;
         }
         return enabled == node.getChildCount() ? ThreeStateCheckBox.State.SELECTED
                 : ThreeStateCheckBox.State.DONT_CARE;
+    }
+
+    private static int enabledIn(MetricTreeNode group) {
+        int enabled = 0;
+        for (int i = 0; i < group.getChildCount(); i++) {
+            if (((MetricTreeNode) group.getChildAt(i)).enabled) {
+                enabled++;
+            }
+        }
+        return enabled;
     }
 
     private List<MetricTreeNode> groups() {
@@ -295,16 +319,13 @@ final class MetricTree extends Tree {
         return renderer.label.getCharSequence(false).toString();
     }
 
-    // The colour of the last fragment of the label, the " · level" one.
+    // The colour of the second fragment of the label, the "level · " one.
     @TestOnly
     Color renderedLevelForeground(TreePath path, boolean selected) {
         final SimpleColoredComponent.ColoredIterator iterator = render(path, selected).label.iterator();
-        Color foreground = null;
-        while (iterator.hasNext()) {
-            iterator.next();
-            foreground = iterator.getTextAttributes().getFgColor();
-        }
-        return foreground;
+        iterator.next();
+        iterator.next();
+        return iterator.getTextAttributes().getFgColor();
     }
 
     @TestOnly
@@ -350,21 +371,26 @@ final class MetricTree extends Tree {
             label.setForeground(foreground);
             checkBox.setEnabled(isProfileEditable());
 
+            // Grey is unreadable on the selection background.
+            final SimpleTextAttributes secondary = selected
+                    ? new SimpleTextAttributes(SimpleTextAttributes.STYLE_PLAIN, foreground)
+                    : SimpleTextAttributes.GRAYED_ATTRIBUTES;
             label.clear();
             label.setFont(tree.getFont());
             if (object instanceof MetricInstance instance) {
-                label.append(instance.getMetric().getDisplayName(), SimpleTextAttributes.REGULAR_ATTRIBUTES);
+                // The abbreviation, by which the results name the metric, and the level, which tells apart those of one
+                // name, go first: a long name is cut at its end
+                label.append(instance.getMetric().getAbbreviation() + " · ", secondary);
                 if (node.getParent() instanceof MetricTreeNode parent
                         && parent.getUserObject() instanceof MetricTreeGroup group && group.aspect() != null) {
-                    // Grey is unreadable on the selection background.
-                    final SimpleTextAttributes levelAttributes = selected
-                            ? new SimpleTextAttributes(SimpleTextAttributes.STYLE_PLAIN, foreground)
-                            : SimpleTextAttributes.GRAYED_ATTRIBUTES;
-                    label.append(" · " + LevelNames.shortName(
-                            instance.getMetric().getLevel()), levelAttributes);
+                    label.append(LevelNames.shortName(instance.getMetric().getLevel()) + " · ", secondary);
                 }
+                label.append(instance.getMetric().getDisplayName(), SimpleTextAttributes.REGULAR_ATTRIBUTES);
             } else {
                 label.append(object.toString(), SimpleTextAttributes.REGULAR_BOLD_ATTRIBUTES);
+                // Of the metrics in view, as the checkbox: a filter leaves out the others
+                label.append("  " + MetroBundle.message("profile.tree.group.count", enabledIn(node),
+                        node.getChildCount()), secondary);
             }
 
             getAccessibleContext().setAccessibleName(MetroBundle.message(switch (state) {

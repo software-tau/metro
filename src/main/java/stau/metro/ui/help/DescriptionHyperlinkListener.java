@@ -2,18 +2,31 @@ package stau.metro.ui.help;
 
 import com.intellij.ide.BrowserUtil;
 import com.intellij.openapi.diagnostic.Logger;
+import org.jetbrains.annotations.NotNull;
+import stau.metro.core.Metric;
+import stau.metro.help.MetricLinks;
 
 import javax.swing.event.HyperlinkEvent;
 import javax.swing.event.HyperlinkListener;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.Locale;
+import java.util.function.Consumer;
 
-/// Opens in the browser the web links of a metric description. A link of the catalog that is malformed, or is not a web
-/// link, is logged as a warning: it is data of the catalog, not a failure of the IDE.
+/// Follows the links of a metric description: a web link opens in the browser, and a link to another metric
+/// (`metric:class.dependencies`, see [MetricLinks]) is given to whoever shows the description. A link to a metric
+/// that is not registered does nothing. A link of the catalog that is malformed, or is neither of the two, is logged as
+/// a warning: it is data of the catalog, not a failure of the IDE.
 public class DescriptionHyperlinkListener implements HyperlinkListener {
 
     private static final Logger LOG = Logger.getInstance(DescriptionHyperlinkListener.class);
+
+    private final Consumer<Metric> showMetric;
+
+    /// @param showMetric shows the help of the metric that a link names
+    public DescriptionHyperlinkListener(@NotNull final Consumer<Metric> showMetric) {
+        this.showMetric = showMetric;
+    }
 
     @Override
     public void hyperlinkUpdate(final HyperlinkEvent event) {
@@ -23,6 +36,16 @@ public class DescriptionHyperlinkListener implements HyperlinkListener {
         final String target = event.getURL() != null ? event.getURL().toString() : event.getDescription();
         if (target == null) {
             LOG.warn("Link without a target in a metric description");
+            return;
+        }
+        if (MetricLinks.metricId(target) != null) {
+            final Metric metric = MetricLinks.target(target);
+            if (metric == null) {
+                // As a Kotlin metric while the Kotlin plugin is disabled
+                LOG.debug("No metric for the link of a metric description: " + target);
+            } else {
+                showMetric.accept(metric);
+            }
             return;
         }
         try {

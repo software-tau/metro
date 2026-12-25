@@ -35,7 +35,9 @@ import java.util.function.Function;
 
 /// Counts the calls of each method, for the three Number of times called metrics (all, from tests, from production
 /// code). A call is a reference to the method from a code file of the project (documentation comments, imports and
-/// files that hold no code do not count); the search covers the whole project, not only the analysed scope.
+/// files that hold no code do not count); the search covers the whole project, not only the analysed scope. The access
+/// to a property that Kotlin code writes in place of an accessor is a call of it too: `a.x` of `getX()`, `a.x = 1` of
+/// `setX(1)`, and a compound assignment (`a.x += 1`, `a.x++`) of both.
 ///
 /// A call is kept as a long key (file index and offset), not as a `PsiReference`, which would retain the syntax tree
 /// of its file for the whole run. A method keeps its own calls and refers to those of its ancestors (those in the
@@ -304,7 +306,9 @@ public class MethodCallMap {
 
     /// The references to the method itself. They are searched together with up to [#MAX_BATCH] - 1 other project
     /// methods of that name whose calls are not known yet (see [BatchedReferenceSearch]); each one keeps its own set,
-    /// which does not depend on the methods it was searched with.
+    /// which does not depend on the methods it was searched with. The accessors that Java sees of a Kotlin property are
+    /// not among the others ([AccessorProperties#isOfAProperty]): they have no row, so only a method that overrides one
+    /// asks for its calls, and their search resolves every name of the Kotlin files that is that of the property.
     private Calls directCalls(final PsiMethod method) {
         final SmartPointerManager manager = SmartPointerManager.getInstance(method.getProject());
         final SmartPsiElementPointer<PsiMethod> pointer = manager.createSmartPsiElementPointer(method);
@@ -318,7 +322,8 @@ public class MethodCallMap {
                 if (targets.size() >= MAX_BATCH) {
                     break;
                 }
-                if (!directPerMethod.containsKey(manager.createSmartPsiElementPointer(other))) {
+                if (!AccessorProperties.isOfAProperty(other)
+                        && !directPerMethod.containsKey(manager.createSmartPsiElementPointer(other))) {
                     targets.add(other);
                 }
             }

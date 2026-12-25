@@ -5,13 +5,18 @@ import stau.metro.help.ThresholdTexts;
 import stau.metro.i18n.MetricValueFormat;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.profile.MetricInstance;
+import stau.metro.profile.Side;
+import stau.metro.profile.ThresholdLevel;
+import stau.metro.profile.ThresholdSetting;
 import stau.metro.run.MetricsResult;
+import stau.metro.thresholds.ThresholdResolver;
 import stau.metro.ui.profile.MetricFilter;
 import javax.swing.table.AbstractTableModel;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
+import java.util.stream.Stream;
 
 /// The metrics whose thresholds are edited, one per row: name, abbreviation, the smallest and the largest value of the
 /// results and the thresholds in force. Read-only: the thresholds are edited below the table. A filter leaves out the
@@ -95,6 +100,38 @@ public class ThresholdTableModel extends AbstractTableModel {
                     MetricValueFormat.format(metric, known(maximums, metric, result::getMaximumForMetric));
             default -> ThresholdTexts.limitsSummary(instance);
         };
+    }
+
+    static boolean isValueColumn(final int columnNum) {
+        return columnNum == MINIMUM_COLUMN || columnNum == MAXIMUM_COLUMN;
+    }
+
+    static boolean isNameColumn(final int columnNum) {
+        return columnNum == NAME_COLUMN;
+    }
+
+    /// @return the texts of a column that are to be read whole: the names, the abbreviations and the thresholds, also
+    /// once two of them are the user's; none for the columns of values, which are found when they are shown
+    List<String> textsToFit(final int columnNum) {
+        return switch (columnNum) {
+            case NAME_COLUMN -> all.stream().map(instance -> instance.getMetric().getDisplayName()).toList();
+            case ABBREVIATION_COLUMN -> all.stream().map(instance -> instance.getMetric().getAbbreviation()).toList();
+            case MINIMUM_COLUMN, MAXIMUM_COLUMN -> List.of();
+            default -> all.stream().flatMap(instance -> Stream.of(instance, withOwnThresholds(instance)))
+                    .map(ThresholdTexts::limitsSummary).toList();
+        };
+    }
+
+    // Its warning and its error replaced by ones of the user, on the side of those of the catalog
+    private static MetricInstance withOwnThresholds(final MetricInstance instance) {
+        final Metric metric = instance.getMetric();
+        final MetricInstance own = new MetricInstance(metric);
+        final Side side = ThresholdResolver.referenceValue(metric, Side.BELOW, ThresholdLevel.WARNING) == null
+                ? Side.ABOVE : Side.BELOW;
+        for (ThresholdLevel level : ThresholdLevel.values()) {
+            own.setThreshold(side, level, new ThresholdSetting.Custom(10));
+        }
+        return own;
     }
 
     // A metric without values is known too, as null

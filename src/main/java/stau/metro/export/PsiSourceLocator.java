@@ -4,7 +4,9 @@ import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.project.ProjectUtil;
+import com.intellij.openapi.roots.ProjectRootManager;
 import com.intellij.openapi.util.TextRange;
+import com.intellij.openapi.vfs.LocalFileSystem;
 import com.intellij.openapi.vfs.VfsUtilCore;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiComment;
@@ -25,6 +27,7 @@ import java.util.Arrays;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
+import java.util.stream.Stream;
 
 /// Finds where the methods, classes and interfaces of a run are declared, from the elements the run keeps for
 /// navigation: the file of the element relative to a root directory, and the lines from the start of the declaration
@@ -60,7 +63,27 @@ public final class PsiSourceLocator implements SourceLocator {
 
     /// The locator of a run of the project, with the paths relative to the directory of the project.
     public static @NotNull SourceLocator of(@NotNull Project project, @NotNull MetricsRun run) {
-        return new PsiSourceLocator(run, ProjectUtil.guessProjectDir(project));
+        return new PsiSourceLocator(run, directoryOf(project));
+    }
+
+    // The directory that was opened, the one that the CI command is given, so that both write the same paths. What the
+    // platform guesses is only for a project whose content is all elsewhere, as one with its settings in a directory of
+    // their own: the guess is the least deep of the directory opened and the content roots, which for a project with a
+    // module outside its directory, such as an included build, may be one that no file of the project itself is in
+    private static @Nullable VirtualFile directoryOf(@NotNull Project project) {
+        final String basePath = project.getBasePath();
+        final VirtualFile opened = basePath == null ? null : LocalFileSystem.getInstance().findFileByPath(basePath);
+        return opened != null && hasContent(project, opened) ? opened : ProjectUtil.guessProjectDir(project);
+    }
+
+    // Whether the project has a content or source root in the directory; a content root around it does not say that
+    // some file is in it
+    private static boolean hasContent(@NotNull Project project, @NotNull VirtualFile directory) {
+        return ReadAction.computeBlocking(() -> {
+            final ProjectRootManager roots = ProjectRootManager.getInstance(project);
+            return Stream.of(roots.getContentRoots(), roots.getContentSourceRoots()).flatMap(Arrays::stream)
+                    .anyMatch(root -> VfsUtilCore.isAncestor(directory, root, false));
+        });
     }
 
     @Override

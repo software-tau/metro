@@ -12,7 +12,7 @@ public interface DependencySink {
     void addNamedClass(@NotNull PsiClass aClass);
 
     /// The dependent uses the class. It becomes a dependency between the nodes of the two
-    /// ([LanguageSupport#dependencyNodeOf]) unless the class is a compiled class or an anonymous or local one, the
-    /// filter that `DependencyCollector.addClass` had, or its node is that of the dependent.
+    /// ([LanguageSupport#dependencyNodeOf]) unless the class is a compiled class, an anonymous or local one, the filter
+    /// that `DependencyCollector.addClass` had, or the class of arrays, or its node is that of the dependent.
     void addUse(@NotNull PsiClass dependent, @NotNull PsiClass used);
 }

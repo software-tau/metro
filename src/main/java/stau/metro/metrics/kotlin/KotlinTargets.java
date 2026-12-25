@@ -146,24 +146,26 @@ final class KotlinTargets {
     /// constructor, so that is the primary one of a Kotlin class that writes it, as a call by the name of the class
     /// gives, and the class otherwise. `null` if the alias names no class.
     private static @Nullable PsiElement createdBy(KtTypeAlias alias) {
+        final PsiElement named = classOf(alias.getTypeReference());
+        return named instanceof KtClass aClass && aClass.getPrimaryConstructor() != null
+                ? aClass.getPrimaryConstructor() : named;
+    }
+
+    /// The class that the type names, of Kotlin or of Java, through type aliases; `null` if it names none (a type
+    /// parameter, a function type) or does not resolve.
+    static @Nullable PsiElement classOf(@Nullable KtTypeReference type) {
         final Set<KtTypeAlias> seen = new HashSet<>();
-        KtTypeAlias current = alias;
-        while (seen.add(current)) {
-            final KtTypeReference type = current.getTypeReference();
-            final KtNameReferenceExpression name = type != null && type.getTypeElement() instanceof KtUserType user
+        KtTypeReference current = type;
+        while (current != null) {
+            final KtNameReferenceExpression name = current.getTypeElement() instanceof KtUserType user
                     && user.getReferenceExpression() instanceof KtNameReferenceExpression reference ? reference : null;
-            KtTypeAlias next = null;
+            KtTypeReference next = null;
             for (final PsiElement target : name == null ? List.<PsiElement>of() : of(name)) {
-                if (target instanceof KtTypeAlias other) {
-                    next = other;
-                } else if (target instanceof KtClass aClass) {
-                    return aClass.getPrimaryConstructor() != null ? aClass.getPrimaryConstructor() : aClass;
-                } else if (target instanceof PsiClass) {
+                if (target instanceof KtTypeAlias alias) {
+                    next = seen.add(alias) ? alias.getTypeReference() : null;
+                } else if (target instanceof KtClassOrObject || target instanceof PsiClass) {
                     return target;
                 }
-            }
-            if (next == null) {
-                return null;
             }
             current = next;
         }

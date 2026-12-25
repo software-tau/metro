@@ -164,7 +164,7 @@ public class MetricsViewOnlyWarningsTest extends MetricsViewTestCase {
             // CreateSnapshotAction and ExportAction write getCurrentRun()
             assertEquals(2, runMethods(view.getCurrentRun()));
             final String global = view.getMetricsDisplay().getSummaryPanel().globalLineText();
-            assertTrue(global, global.startsWith("Elements with problems: 1 of 2 "));
+            assertTrue(global, global.startsWith("Hot spots: 1 of 2 "));
         });
     }
 

@@ -54,6 +54,18 @@ public class KotlinDocCoverageTest extends MetricTestCase {
                 calculate(ClassMetrics.PERCENT_FIELDS_JAVADOCED, files));
     }
 
+    // unlike the metrics of mutable state, which count them on the class that declares it
+    public void testThePropertiesOfACompanionObjectCountOnItsRow() {
+        final List<PsiFile> files = List.of(myFixture.addFileToProject("pc/K.kt", """
+                package pc
+                class C(val a: Int) { companion object { /** Doc. */ val s = 1; const val K = 2 } }
+                interface I { val v: Int; companion object { /** Doc. */ const val K = 1 } }
+                """));
+        assertEquals(Map.of("pc.C", 0.0, "pc.C.Companion", 0.5, "pc.I.Companion", 1.0),
+                calculate(ClassMetrics.PERCENT_FIELDS_JAVADOCED, files));
+        assertEquals(Map.of("pc.I", 0.0), calculate(InterfaceMetrics.PERCENT_FIELDS_JAVADOCED, files));
+    }
+
     public void testInterfaceFieldCoverage() {
         assertEquals(Map.of("p.I", 1.0), calculate(InterfaceMetrics.PERCENT_FIELDS_JAVADOCED, documentation()));
     }

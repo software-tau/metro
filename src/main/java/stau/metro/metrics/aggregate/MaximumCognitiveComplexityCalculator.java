@@ -10,8 +10,8 @@ import stau.metro.metrics.psi.MethodTraits;
 
 /**
  * The highest cognitive complexity of a non-abstract method per package, module or project, over the same methods as
- * {@link TotalCognitiveComplexityCalculator}. A row exists from its first method counted; the project always has its
- * row. It does not descend into the methods of classes declared inside a method.
+ * {@link TotalCognitiveComplexityCalculator}. A row exists from its first method counted, that of the project too. It
+ * does not descend into the methods of classes declared inside a method.
  */
 public final class MaximumCognitiveComplexityCalculator extends RowMaximumAccumulator {
 

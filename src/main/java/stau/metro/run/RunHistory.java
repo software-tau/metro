@@ -6,6 +6,7 @@ import com.intellij.openapi.components.Service;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.progress.ProcessCanceledException;
 import com.intellij.openapi.project.Project;
+import com.intellij.util.ThrowableRunnable;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -52,7 +53,7 @@ public final class RunHistory {
     private final Path directory;
     private final BooleanSupplier enabled;
     private final IntSupplier limit;
-    // one save at a time: a save picks a free name and prunes
+    // one write at a time: a save picks a free name and prunes
     private final Object lock = new Object();
 
     /// A run of the history.
@@ -104,9 +105,13 @@ public final class RunHistory {
         if (!enabled.getAsBoolean() || run.getTimestamp() == null || !run.hasResults()) {
             return;
         }
+        inBackground(() -> save(run));
+    }
+
+    private void inBackground(@NotNull ThrowableRunnable<IOException> write) {
         ApplicationManager.getApplication().executeOnPooledThread(() -> {
             try {
-                save(run);
+                write.run();
             } catch (ProcessCanceledException e) {
                 throw e;
             } catch (IOException | RuntimeException e) {
@@ -134,6 +139,37 @@ public final class RunHistory {
             }
             SnapshotFile.write(run, file.toString());
             prune();
+            return file;
+        }
+    }
+
+    /// Passes a run of the history to another profile, as [#changeProfile], off the calling thread. A failure is
+    /// logged, and the run stays in the history with the profile it had.
+    public void changeProfileInBackground(@NotNull MetricsRun run, @NotNull MetricsRun renamed) {
+        inBackground(() -> changeProfile(run, renamed));
+    }
+
+    /// Writes a run that names another profile ([MetricsRun#withProfile]) over the file of the same run, which keeps
+    /// its name: the run is from then on in the series of that profile, and no longer in that of the profile it was
+    /// made with. Writes nothing if the settings say that no run is saved, or if the history does not have the run.
+    ///
+    /// @param run     the run as the history has it
+    /// @param renamed the same run, with the other profile
+    /// @return the file of the run, or `null` if nothing was written
+    @Nullable Path changeProfile(@NotNull MetricsRun run, @NotNull MetricsRun renamed) throws IOException {
+        final TimeStamp timestamp = run.getTimestamp();
+        if (!enabled.getAsBoolean() || timestamp == null) {
+            return null;
+        }
+        final MetricsRun origin = originOf(run);
+        synchronized (lock) {
+            final Path file = directory.resolve(nameOf(momentOf(timestamp)));
+            final MetricsRun header = Files.exists(file) ? SnapshotFile.readHeader(file) : null;
+            // of two runs in the same millisecond, the file with their moment is that of the first one
+            if (header == null || !header.sameSeriesAs(origin)) {
+                return null;
+            }
+            SnapshotFile.write(renamed, file.toString());
             return file;
         }
     }

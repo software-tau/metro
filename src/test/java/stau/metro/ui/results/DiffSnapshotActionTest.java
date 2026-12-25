@@ -1,11 +1,14 @@
 package stau.metro.ui.results;
 
 import junit.framework.TestCase;
+import stau.metro.i18n.StauLocale;
 import stau.metro.run.MetricsRun;
 import stau.metro.run.SnapshotFile;
 import stau.metro.run.SnapshotReading;
+import stau.metro.testutil.Tooltips;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.stream.IntStream;
@@ -85,17 +88,40 @@ public class DiffSnapshotActionTest extends TestCase {
     public void testTheMessageOfAFutureFormatNamesTheFormats() {
         final SnapshotReading reading = new SnapshotReading(null, SnapshotReading.Failure.UNSUPPORTED_FORMAT, "7",
                 List.of(), 0, Map.of());
-        final String message = DiffSnapshotAction.failureMessage(reading, "/x/a.met");
+        final String message = DiffSnapshotAction.failureMessage(reading, "/x/a.met", "snapshot.read.failed");
         assertTrue(message, message.contains("/x/a.met"));
         assertTrue(message, message.contains("format 7"));
         assertTrue(message, message.contains("format " + SnapshotFile.FORMAT));
     }
 
-    public void testTheMessageOfAnUnreadableFileNamesIt() {
-        final String message = DiffSnapshotAction.failureMessage(
-                new SnapshotReading(null, SnapshotReading.Failure.UNREADABLE, null, List.of(), 0, Map.of()),
-                "/x/a.met");
-        assertTrue(message, message.contains("/x/a.met"));
-        assertFalse(message, message.contains("format"));
+    // The dialog reads HTML, and the format is whatever the file says
+    public void testTheMessageShowsThePathAndTheFormatAsTheyAre() {
+        final String format = "<img src='x.png'>";
+        final String message = DiffSnapshotAction.failureMessage(new SnapshotReading(null,
+                SnapshotReading.Failure.UNSUPPORTED_FORMAT, format, List.of(), 0, Map.of()), "/x/a <b>&amp;</b>.met",
+                "snapshot.read.failed");
+        assertFalse(message, message.contains("<"));
+        final String shown = Tooltips.shown(message);
+        assertTrue(shown, shown.contains("/x/a <b>&amp;</b>.met"));
+        assertTrue(shown, shown.contains("format " + format));
+        final String unreadable = Tooltips.shown(DiffSnapshotAction.failureMessage(new SnapshotReading(null,
+                SnapshotReading.Failure.UNREADABLE, null, List.of(), 0, Map.of()), "/x/a <b>&amp;</b>.met",
+                "history.read.failed"));
+        assertTrue(unreadable, unreadable.contains("/x/a <b>&amp;</b>.met"));
+    }
+
+    // The user chose the snapshot, so another one will do; the previous run is one of the history, which nobody chose
+    public void testTheMessageOfAnUnreadableFileNamesItAndSaysWhatToDo() {
+        final SnapshotReading reading = new SnapshotReading(null, SnapshotReading.Failure.UNREADABLE, null, List.of(), 0,
+                Map.of());
+        StauLocale.withOverride(Locale.ENGLISH, () -> {
+            assertEquals("Could not read the snapshot /x/a.met. Choose a .met file written with Save Snapshot... or "
+                            + "by the CI command.",
+                    DiffSnapshotAction.failureMessage(reading, "/x/a.met", "snapshot.read.failed"));
+            assertEquals("Could not read the previous run, saved in /x/a.met. To compare with the results you see now, "
+                            + "use Recalculate and Compare.",
+                    DiffSnapshotAction.failureMessage(reading, "/x/a.met", "history.read.failed"));
+            return null;
+        });
     }
 }

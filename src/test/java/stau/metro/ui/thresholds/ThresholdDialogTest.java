@@ -4,6 +4,8 @@ import com.intellij.openapi.ui.Messages;
 import com.intellij.openapi.ui.TestDialogManager;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.intellij.ui.table.JBTable;
+import com.intellij.util.ui.JBUI;
 import stau.metro.core.Metric;
 import stau.metro.i18n.StauLocale;
 import stau.metro.metrics.classes.ClassMetrics;
@@ -13,7 +15,10 @@ import stau.metro.profile.Side;
 import stau.metro.profile.ThresholdLevel;
 import stau.metro.profile.ThresholdSetting;
 import stau.metro.run.MetricsResult;
+import stau.metro.ui.UserHelp;
 
+import javax.swing.*;
+import java.awt.Component;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -65,6 +70,126 @@ public class ThresholdDialogTest extends BasePlatformTestCase {
                 assertEquals(3, model.getRowCount());
                 return null;
             });
+        } finally {
+            Disposer.dispose(dialog.getDisposable());
+        }
+    }
+
+    // "Minimum" and "Maximum" read as limits, and these are values of the results
+    public void testTheHeadersSayThatTheyAreTheLowestAndTheHighestValue() {
+        final ThresholdTableModel model = new ThresholdTableModel(
+                List.of(instance(MethodMetrics.CYCLOMATIC_COMPLEXITY)), new MetricsResult());
+        StauLocale.withOverride(Locale.ENGLISH, () -> {
+            assertEquals("Lowest value", model.getColumnName(2));
+            assertEquals("Highest value", model.getColumnName(3));
+            return null;
+        });
+        StauLocale.withOverride(StauLocale.SPANISH, () -> {
+            assertEquals("Valor más bajo", model.getColumnName(2));
+            assertEquals("Valor más alto", model.getColumnName(3));
+            return null;
+        });
+    }
+
+    // At the size the dialog opens with, also with thresholds of the user
+    public void testTheNamesAndTheThresholdsAreNotCut() {
+        final List<MetricInstance> methods = List.of(instance(MethodMetrics.CYCLOMATIC_COMPLEXITY),
+                instance(MethodMetrics.LINES_OF_CODE), instance(MethodMetrics.NUM_PARAMETERS));
+        methods.get(0).setThreshold(Side.ABOVE, ThresholdLevel.WARNING, new ThresholdSetting.Custom(12));
+        methods.get(0).setThreshold(Side.ABOVE, ThresholdLevel.ERROR, new ThresholdSetting.Custom(25));
+        for (Locale locale : new Locale[]{Locale.ENGLISH, StauLocale.SPANISH}) {
+            StauLocale.withOverride(locale, () -> {
+                final ThresholdDialog dialog = dialog(methods, List.of());
+                try {
+                    final JBTable table = dialog.metricsTable();
+                    final int width = openingWidth(table) - JBUI.scale(30);   // the scroll bar and the borders
+                    table.setSize(width, table.getPreferredSize().height);
+                    table.doLayout();
+                    for (int row = 0; row < table.getRowCount(); row++) {
+                        for (int column : new int[]{0, 4}) {
+                            final int needed = table.prepareRenderer(table.getCellRenderer(row, column), row, column)
+                                    .getPreferredSize().width;
+                            final int given = table.getCellRect(row, column, false).width;
+                            assertTrue(locale + " " + table.getValueAt(row, column) + ": " + needed + " in " + given,
+                                    needed <= given);
+                        }
+                    }
+                } finally {
+                    Disposer.dispose(dialog.getDisposable());
+                }
+                return null;
+            });
+        }
+    }
+
+    // Beside thresholds that nobody has set yet, which are measured too, the names were cut: the last column is the one
+    // that gives room
+    public void testTheNamesAreWholeWhenThereIsNoRoomForEverything() {
+        final List<MetricInstance> classes = List.of(instance(ClassMetrics.WEIGHTED_METHOD_COMPLEXITY),
+                instance(ClassMetrics.LACK_OF_COHESION_OF_METHODS));
+        StauLocale.withOverride(Locale.ENGLISH, () -> {
+            final ThresholdDialog dialog = dialog(classes, List.of());
+            try {
+                final JBTable table = dialog.metricsTable();
+                table.setSize(JBUI.scale(560), table.getPreferredSize().height);
+                table.doLayout();
+                for (int row = 0; row < table.getRowCount(); row++) {
+                    final int needed = table.prepareRenderer(table.getCellRenderer(row, 0), row, 0)
+                            .getPreferredSize().width;
+                    assertTrue(String.valueOf(table.getValueAt(row, 0)),
+                            needed <= table.getCellRect(row, 0, false).width);
+                }
+            } finally {
+                Disposer.dispose(dialog.getDisposable());
+            }
+            return null;
+        });
+    }
+
+    public void testTheValuesAreAlignedAtTheRightWithTheirHeaders() {
+        final ThresholdDialog dialog = dialog(List.of(instance(MethodMetrics.CYCLOMATIC_COMPLEXITY)), List.of());
+        try {
+            final JBTable table = dialog.metricsTable();
+            for (int column = 0; column < table.getColumnCount(); column++) {
+                final boolean value = column == 2 || column == 3;
+                final JLabel cell = (JLabel) table.prepareRenderer(table.getCellRenderer(0, column), 0, column);
+                final JLabel header = (JLabel) table.getColumnModel().getColumn(column).getHeaderRenderer()
+                        .getTableCellRendererComponent(table, table.getColumnName(column), false, false, -1, column);
+                assertEquals(value, cell.getHorizontalAlignment() == SwingConstants.RIGHT);
+                assertEquals(value, header.getHorizontalAlignment() == SwingConstants.RIGHT);
+            }
+        } finally {
+            Disposer.dispose(dialog.getDisposable());
+        }
+    }
+
+    private static int openingWidth(JBTable table) {
+        Component each = table;
+        while (!(each instanceof JPanel && each.isPreferredSizeSet())) {
+            each = each.getParent();
+        }
+        return each.getPreferredSize().width;
+    }
+
+    public void testAMetricCanBeSelectedFromOutside() {
+        final MetricInstance cc = instance(MethodMetrics.CYCLOMATIC_COMPLEXITY);
+        final MetricInstance loc = instance(MethodMetrics.LINES_OF_CODE);
+        final ThresholdDialog dialog = dialog(List.of(cc, loc), List.of());
+        try {
+            assertSame(cc, dialog.shownMetric());
+            dialog.selectMetric(MethodMetrics.LINES_OF_CODE);
+            assertSame(loc, dialog.shownMetric());
+            dialog.selectMetric(ClassMetrics.LINES_OF_CODE);
+            assertSame("a metric it does not have", loc, dialog.shownMetric());
+        } finally {
+            Disposer.dispose(dialog.getDisposable());
+        }
+    }
+
+    public void testTheHelpOfTheDialogIsThatOfThePlugin() {
+        final ThresholdDialog dialog = dialog(List.of(instance(MethodMetrics.CYCLOMATIC_COMPLEXITY)), List.of());
+        try {
+            assertEquals(UserHelp.THRESHOLDS, dialog.getHelpId());
         } finally {
             Disposer.dispose(dialog.getDisposable());
         }

@@ -87,4 +87,52 @@ public class MetricCatalogLoaderTest extends TestCase {
     public void testRejectsMalformedXml() {
         assertRejected("<catalog><concept", "Cannot parse");
     }
+
+    public void testAConceptHasNoLanguageNotesOrPageUnlessItSaysSo() throws CatalogFormatException {
+        final MetricConcept concept = load(VALID).get(0);
+        assertFalse(concept.kotlinOnly());
+        assertEquals(List.of(), concept.notes());
+        assertNull(concept.page());
+        assertNull(concept.pageUrl());
+    }
+
+    public void testReadsTheLanguageTheNotesAndThePageOfAConcept() throws CatalogFormatException {
+        final MetricConcept concept = load(VALID.replace("direction=\"NEUTRAL\"", "direction=\"NEUTRAL\""
+                + " language=\"kotlin\" notes=\"kotlin-file-class  kotlin-init\" page=\"metricas/size/lines-of-code\""))
+                .get(1);
+        assertTrue(concept.kotlinOnly());
+        assertEquals(List.of(SharedNote.KOTLIN_FILE_CLASS, SharedNote.KOTLIN_INIT), concept.notes());
+        assertEquals("metricas/size/lines-of-code", concept.page());
+        assertEquals("https://metrics.stau.me/metricas/size/lines-of-code/", concept.pageUrl());
+    }
+
+    public void testRejectsUnknownLanguage() {
+        assertRejected(VALID.replace("essential=\"true\"", "language=\"java\""), "unknown language 'java'");
+    }
+
+    public void testRejectsUnknownNote() {
+        assertRejected(VALID.replace("essential=\"true\"", "notes=\"kotlin-init kotlin-lazy\""),
+                "unknown note 'kotlin-lazy'");
+        assertRejected(VALID.replace("essential=\"true\"", "notes=\"\""), "unknown note ''");
+    }
+
+    public void testRejectsANoteWrittenTwice() {
+        assertRejected(VALID.replace("essential=\"true\"", "notes=\"kotlin-init kotlin-init\""),
+                "note 'kotlin-init' appears twice");
+    }
+
+    // The page ends up in a link of the help: only a path of the site, and not an address or a way out of it
+    public void testRejectsAPageThatIsNotAPathOfTheSite() {
+        for (String page : List.of("https://example.com/metricas/size/loc", "metricas/size", "metricas/size/loc/",
+                "/metricas/size/loc", "metricas/../loc", "metricas/size/Lines of code", "")) {
+            assertRejected(VALID.replace("essential=\"true\"", "page=\"" + page + "\""), "invalid page");
+        }
+    }
+
+    public void testEverySharedNoteIsFoundByItsName() {
+        for (SharedNote note : SharedNote.values()) {
+            assertSame(note, SharedNote.of(note.id()));
+        }
+        assertNull(SharedNote.of("kotlin"));
+    }
 }

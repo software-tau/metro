@@ -1,10 +1,11 @@
 # JSON export
 
-**Export Results...** writes a JSON file when the file name ends in `.json`, and so does the CI command with
-`--output <file>.json`, as an export of everything (see [Use in CI](../README.md#use-in-ci)). The file is meant for
-scripts: nothing in it depends on the language of the IDE or on the locale (the display names of the metrics, which are
-translated, are not written), the numbers are plain, and every metric has the stable identifier that the `id` of the
-XML export and the second header line of the CSV export have too.
+**Export Results...** writes this file when the format chosen is JSON, for which it proposes a name that ends in
+`.json`. The CI command writes it with `--output <file>.json`, or with `--format json` for a name with another ending, as
+an export of everything (see [Use in CI](../README.md#use-in-ci)). The file is meant for scripts: nothing in it depends
+on the language of the IDE or on the locale (the display names of the metrics, which are translated, are not written),
+the numbers are plain, and every metric has the stable identifier that the `id` of the XML export and the second header
+line of the CSV export have too.
 
 Try it with `jq`:
 
@@ -17,12 +18,12 @@ jq '.levels[] | select(.level == "Method") | .elements[] | select(.values["metho
 
 ## Which part is written
 
-The export dialog asks, for every format (CSV, XML, HTML and JSON):
+The export dialog asks, under **Content:**, for every format (CSV, XML, HTML and JSON):
 
 | Choice | What the file has |
 | --- | --- |
 | Everything (`all`) | The tables of every level, with every row. JSON and HTML also have the Summary. CSV and XML, as always, only the tables. |
-| Only the rows shown (`shown-rows`) | The rows each table shows now. With **Show Only Rows That Exceed a Threshold** on, only the rows that have a warning or an error (when the results are compared with a snapshot, also those that had one in it), leaving out those whose warnings are all accepted in the baseline unless **Show Accepted Hot Spots** is on; and, in a tab with text in its **Filter by name** field, only the rows that match it. Without filters, every row. No Summary. |
+| Only the rows shown (`shown-rows`) | The rows each table shows now. With **Show Only Rows Beyond a Threshold** on, only the rows that have a warning or an error (when the results are compared with a snapshot, also those that had one in it), leaving out those whose warnings are all accepted in the baseline unless **Show Accepted Hot Spots** is on; and, in a tab with text in its **Filter by name** field, only the rows that match it. Without filters, every row. No Summary. |
 | Only the Summary (`summary`) | The hot spots, the elements beyond a threshold, worst first, and no tables. |
 
 The export writes the results the tables show. While they wait for an update, after a new calculation or a change of
@@ -117,7 +118,7 @@ The metrics that have values, by level and then by id. For `summary` only those 
 | `id` | The stable identifier of the metric, such as `method.cc`; it never changes once released. It is unique: it says the level too. |
 | `level` | The level of the metric: `Method`, `Class`, `Interface`, `Package`, `Module`, `FileType` or `Project`. |
 | `abbreviation` | The short name of the metric, such as `v(G)`. Several metrics of different levels can have the same one. |
-| `aggregation` | How the values of several rows combine: `sum` (counts), `average`, `ratio` or `none`. The values of a `ratio` metric are fractions, `0.25`, not percentages. |
+| `aggregation` | How the values of several rows combine: `sum` (counts), `average`, `ratio` or `none`. The values of a `ratio` metric are fractions, `0.25`, not percentages. A `package-recursive.*` metric has `sum` or `ratio` too, but do not combine its rows: each package already includes its subpackages. |
 | `thresholds` | The thresholds the profile applies to the metric, in the units of its values (a fraction for a `ratio`); empty when it has none. |
 
 Each threshold has `level` (`warning` or `error`), `side` (`above`: a value greater than the threshold crosses it;
@@ -154,9 +155,11 @@ Only in `all` and `summary`.
 A crossing is one metric of the element beyond a threshold: `metric` (its id), `value` (with `nonFinite`, as above),
 `severity`, `side` and `limit` of the threshold it crosses, and `excess`, the distance beyond the limit relative to it:
 `(value - limit) / |limit|` for `above` and `(limit - value) / |limit|` for `below`, or the plain distance when the limit
-is 0 (`null` when it is not finite).
+is 0 (`null` when it is not finite). A plain distance does not compare with the others, so those crossings go after the
+rest of their severity, in an element and in the order of the hot spots.
 
-The **Priority** of the Summary is not written: it is the largest `excess` of the crossings by the `commits`.
+The **Priority** of the Summary is not written: it is the `excess` of the first crossing, the worst one, multiplied by
+the `commits`.
 
 ### Design smells
 

@@ -12,6 +12,7 @@ import stau.metro.testutil.MetricTestCase;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /// The file class row of a Kotlin file: the class that Java sees for its top-level functions and properties
 /// (`p.UtilsKt`), with the class metrics that apply to it ([KotlinRows#hasFileClassRow]).
@@ -74,6 +75,104 @@ public class KotlinFileClassTest extends MetricTestCase {
         assertEquals(2.0, utils(ClassMetrics.MAXIMUM_OPERATION_COMPLEXITY));
     }
 
+    // As the cyclomatic complexity: over its functions, its accessors with a body and the members of the object
+    // expressions of its properties, not over the methods of the classes of the file
+    public void testTheCognitiveComplexityIsThatOfItsFunctions() {
+        final List<PsiFile> code = withFile("q/Cognitive.kt", """
+                package q
+
+                fun one(a: Boolean) { if (a) { } }
+                fun three(a: Boolean, b: Boolean) { if (a) { if (b) { } } }
+                val listener = object {
+                    fun changed(a: Boolean) { if (a) { } }
+                }
+                val shown: Int get() = 1
+
+                class Other {
+                    fun six(a: Boolean, b: Boolean, c: Boolean) { if (a) { if (b) { if (c) { } } } }
+                }
+                """);
+        assertEquals(Map.of("q.CognitiveKt", 5.0, "q.Other", 6.0),
+                calculate(ClassMetrics.TOTAL_COGNITIVE_COMPLEXITY, code));
+        assertEquals(Map.of("q.CognitiveKt", 5.0 / 4.0, "q.Other", 6.0),
+                calculate(ClassMetrics.AVERAGE_COGNITIVE_COMPLEXITY, code));
+        assertEquals(Map.of("q.CognitiveKt", 3.0, "q.Other", 6.0),
+                calculate(ClassMetrics.MAXIMUM_COGNITIVE_COMPLEXITY, code));
+    }
+
+    // The average and the lowest index, and the highest NPath, of the method rows of the same functions
+    public void testTheMaintainabilityAndThePathsAreThoseOfItsFunctions() {
+        final List<PsiFile> code = withFile("q/Paths.kt", """
+                package q
+
+                fun two(a: Boolean): Int = if (a) 1 else 2
+                fun four(a: Boolean, b: Boolean) {
+                    if (a) two(a)
+                    if (b) two(b)
+                }
+
+                class Other {
+                    fun eight(a: Boolean) {
+                        if (a) two(a)
+                        if (a) two(a)
+                        if (a) two(a)
+                    }
+                }
+                """);
+        assertEquals(Map.of("q.PathsKt", 4.0, "q.Other", 8.0),
+                calculate(ClassMetrics.MAXIMUM_NPATH_COMPLEXITY, code));
+        final Map<String, Double> index = calculate(MethodMetrics.MAINTAINABILITY_INDEX, code);
+        final double two = index.get("q.PathsKt.two(Boolean)");
+        final double four = index.get("q.PathsKt.four(Boolean, Boolean)");
+        assertTrue(index.toString(), four < two);
+        assertEquals((two + four) / 2, value(ClassMetrics.AVERAGE_MAINTAINABILITY_INDEX, "q.PathsKt", code), 1e-9);
+        assertEquals(four, value(ClassMetrics.MINIMUM_MAINTAINABILITY_INDEX, "q.PathsKt", code), 1e-9);
+        assertEquals(index.get("q.Other.eight(Boolean)"),
+                value(ClassMetrics.MINIMUM_MAINTAINABILITY_INDEX, "q.Other", code), 1e-9);
+    }
+
+    // The calls that create no object, by the rules of a class: those of the functions, the accessors and the
+    // initializers, of their local classes and object expressions too, not those of the classes of the file
+    public void testTheMessagesAreTheCallsOfItsFunctionsAndProperties() {
+        final List<PsiFile> code = withFile("q/Messages.kt", """
+                package q
+
+                fun send() {}
+                fun top() {
+                    send()
+                    missing()
+                    Made()
+                    val task = object : Runnable { override fun run() { send() } }
+                    class Local { fun f() { send() } }
+                }
+                val sent = send()
+                val shown: Unit get() = send()
+
+                class Made { fun m() { send(); top() } }
+                """);
+        assertEquals(Map.of("q.MessagesKt", 6.0, "q.Made", 2.0),
+                calculate(ClassMetrics.MESSAGE_PASSING_COUPLING, code));
+    }
+
+    // The compiler can overflow the stack on the function with the huge expression, which depends on the frames that the
+    // JVM has compiled: its calls then count as those that do not resolve (KotlinQuestionsTest). The rest of the file,
+    // its classes included, counts as always
+    public void testAHugeExpressionDoesNotTakeTheMessagesOfItsFileAway() {
+        final List<PsiFile> code = withFile("q/Huge.kt", """
+                package q
+                class C { fun m() { m() } }
+                fun g() {}
+                fun big(a: Int): Int { g(); C(); return a%s }
+                fun small() { g(); C() }
+                """.formatted(" + a".repeat(1_999)));
+        final Map<String, Double> values =
+                KotlinFixtures.inBackground(() -> calculate(ClassMetrics.MESSAGE_PASSING_COUPLING, code));
+        assertEquals(Set.of("q.HugeKt", "q.C"), values.keySet());
+        assertEquals(1.0, values.get("q.C"));
+        // g() of both functions, and C() of big if it is not known to create an object
+        assertContainsElements(List.of(2.0, 3.0), values.get("q.HugeKt"));
+    }
+
     // Its three functions, and the constructors of A and B (written by nobody: the classes); one() is already there
     public void testTheResponseIsItsFunctionsAndWhatTheyCall() {
         assertEquals(5.0, utils(ClassMetrics.RESPONSE_FOR_CLASS));
@@ -128,8 +227,15 @@ public class KotlinFileClassTest extends MetricTestCase {
         assertEquals(1.0, value(ClassMetrics.LINES_OF_CODE, "q.ConstantsKt", property));
         assertEquals(0.0, value(ClassMetrics.CLASS_SIZE_OPERATIONS, "q.ConstantsKt", property));
         assertEquals(0.0, value(ClassMetrics.WEIGHTED_METHOD_COMPLEXITY, "q.ConstantsKt", property));
-        // no method with a body: no average
-        assertNull(value(ClassMetrics.AVERAGE_OPERATION_COMPLEXITY, "q.ConstantsKt", property));
+        assertEquals(0.0, value(ClassMetrics.TOTAL_COGNITIVE_COMPLEXITY, "q.ConstantsKt", property));
+        assertEquals(0.0, value(ClassMetrics.MESSAGE_PASSING_COUPLING, "q.ConstantsKt", property));
+        // no method with a body: no average, no highest and no lowest
+        for (final Metric metric : List.of(ClassMetrics.AVERAGE_OPERATION_COMPLEXITY,
+                ClassMetrics.AVERAGE_COGNITIVE_COMPLEXITY, ClassMetrics.MAXIMUM_COGNITIVE_COMPLEXITY,
+                ClassMetrics.AVERAGE_MAINTAINABILITY_INDEX, ClassMetrics.MINIMUM_MAINTAINABILITY_INDEX,
+                ClassMetrics.MAXIMUM_NPATH_COMPLEXITY)) {
+            assertNull(metric.getId(), value(metric, "q.ConstantsKt", property));
+        }
     }
 
     // The accessors with a body are operations; the members of an object expression of a property initializer are

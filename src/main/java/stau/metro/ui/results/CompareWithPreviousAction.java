@@ -3,6 +3,7 @@ package stau.metro.ui.results;
 import com.intellij.icons.AllIcons;
 import com.intellij.openapi.actionSystem.ActionUpdateThread;
 import com.intellij.openapi.actionSystem.AnActionEvent;
+import com.intellij.openapi.actionSystem.ex.TooltipDescriptionProvider;
 import com.intellij.openapi.progress.ProgressIndicator;
 import com.intellij.openapi.progress.Task;
 import com.intellij.openapi.project.DumbAwareAction;
@@ -17,13 +18,14 @@ import stau.metro.run.MetricsRun;
 import stau.metro.run.RunHistory;
 import stau.metro.run.SnapshotFile;
 import stau.metro.run.SnapshotReading;
+import stau.metro.settings.StauMetroConfigurable;
 
 import java.util.List;
 
 /// Compare with Previous Run: compares the results with the latest run of the history of the project with the same
 /// scope and profile made before them ([RunHistory#previousOf]), with no file to choose. The comparison is the one of
 /// Compare with Snapshot, with its warnings about what was left out of the file.
-final class CompareWithPreviousAction extends DumbAwareAction {
+final class CompareWithPreviousAction extends DumbAwareAction implements TooltipDescriptionProvider {
 
     private final MetricsView view;
     private final Project project;
@@ -43,7 +45,10 @@ final class CompareWithPreviousAction extends DumbAwareAction {
     @Override
     public void update(@NotNull AnActionEvent event) {
         final MetricsRun current = view.getCurrentRun();
-        event.getPresentation().setEnabled(current != null && current.getTimestamp() != null);
+        final boolean dated = current != null && current.getTimestamp() != null;
+        event.getPresentation().setEnabled(dated);
+        event.getPresentation().setDescription(
+                MetroBundle.message(dated ? "ui.history.compare-hint" : "ui.history.compare-disabled"));
     }
 
     @Override
@@ -88,17 +93,18 @@ final class CompareWithPreviousAction extends DumbAwareAction {
             }
             if (previous == null || reading == null) {
                 ToolWindowManager.getInstance(project).notifyByBalloon(MetricsView.TOOL_WINDOW_ID,
-                        MessageType.INFO, MetroBundle.message("history.previous.none"));
+                        MessageType.INFO, MetroBundle.message("history.previous.none"), null,
+                        StauMetroConfigurable.linkListener(project));
                 return;
             }
             final MetricsRun snapshot = reading.run();
             if (snapshot == null) {
                 Messages.showErrorDialog(project,
-                        DiffSnapshotAction.failureMessage(reading, previous.file().toString()),
+                        DiffSnapshotAction.failureMessage(reading, previous.file().toString(), "history.read.failed"),
                         MetroBundle.message("ui.history.compare-action"));
                 return;
             }
-            view.reloadAsDiff(snapshot);
+            view.reloadAsDiff(snapshot, ComparisonNotice.Origin.PREVIOUS_RUN);
             final List<String> lines = DiffSnapshotAction.readingMessages(reading);
             if (!lines.isEmpty()) {
                 ToolWindowManager.getInstance(project).notifyByBalloon(MetricsView.TOOL_WINDOW_ID,

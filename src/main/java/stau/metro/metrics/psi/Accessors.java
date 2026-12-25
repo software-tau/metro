@@ -25,6 +25,8 @@ import com.intellij.psi.util.PsiUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
+
 /// The getters and setters of a Java class that the metrics of Lanza and Marinescu (`method.atfd`, `class.atfd`,
 /// `class.woc`) recognize: a method that follows the naming convention and whose body does nothing but read or write
 /// one field.
@@ -36,7 +38,8 @@ import org.jetbrains.annotations.Nullable;
 /// - The accessor of a **record** component, written or implicit, is a getter whatever its name, if written with the
 ///   body `return x;` or `return this.x;`.
 /// - A method of a **compiled** class (no source to read) is an accessor by the convention alone, when its class or a
-///   superclass declares a field with the name of the property (`getFirstName` and `firstName`).
+///   superclass declares a field with the name of the property (`getFirstName` and `firstName`). In a Kotlin class the
+///   property may be of an object or of a companion object, whose field is static.
 ///
 /// `f` is a field of the class of the method or of one of its superclasses. An abstract method, a method with any
 /// other body and a constructor are never accessors.
@@ -74,8 +77,11 @@ public final class Accessors {
                 return null;
             }
             final PsiField field = owner.findFieldByName(propertyName(name), true);
-            return field != null && field.hasModifierProperty(PsiModifier.STATIC)
-                    == method.hasModifierProperty(PsiModifier.STATIC) ? field : null;
+            if (field != null && field.hasModifierProperty(PsiModifier.STATIC)
+                    == method.hasModifierProperty(PsiModifier.STATIC)) {
+                return field;
+            }
+            return ForeignData.isCompiledKotlin(owner) ? fieldOfCompiledKotlin(owner, name) : null;
         }
         return getter ? returnedField(owner, body) : assignedField(owner, method, body);
     }
@@ -111,6 +117,26 @@ public final class Accessors {
             return property;
         }
         return Character.toLowerCase(property.charAt(0)) + property.substring(1);
+    }
+
+    // The field of the property of a compiled Kotlin class with an accessor of that name: `size`, `Size` or `isSize`. It
+    // is of the class, static in an object and in the companion of an interface; that of the companion of a class is a
+    // static one of the class that contains it
+    private static @Nullable PsiField fieldOfCompiledKotlin(PsiClass owner, String accessor) {
+        final String property = accessor.substring(accessor.startsWith("is") ? 2 : 3);
+        final PsiClass outer = ForeignData.designClassOf(owner);
+        for (final String name : List.of(Character.toLowerCase(property.charAt(0)) + property.substring(1), property,
+                "is" + property)) {
+            final PsiField field = owner.findFieldByName(name, false);
+            if (field != null) {
+                return field;
+            }
+            final PsiField ofCompanion = outer.equals(owner) ? null : outer.findFieldByName(name, false);
+            if (ofCompanion != null && ofCompanion.hasModifierProperty(PsiModifier.STATIC)) {
+                return ofCompanion;
+            }
+        }
+        return null;
     }
 
     // `return f;` or `return this.f;`, the only statement of the body

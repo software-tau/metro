@@ -28,22 +28,25 @@ import stau.metro.i18n.MetroBundle;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.profile.MetricsProfileRepository;
 import stau.metro.run.MetricsRun;
+import stau.metro.run.TimeStamp;
 import stau.metro.scope.ChangedFilesScope;
 import stau.metro.scope.ScopeName;
 import stau.metro.settings.StauMetroConfig;
+import stau.metro.ui.profile.ProfileListCellRenderer;
 
 import javax.swing.*;
 import java.awt.*;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Predicate;
 
 /// The results of one run in a tab of the results tool window: the tables of [MetricsDisplay] and a toolbar to update,
 /// compare (with a snapshot file or with the previous run of the history), snapshot, export and edit thresholds. Above
-/// the tables, a notice says when the run, or the snapshot it is compared with, covers only the files changed since a
-/// reference. The view follows its profile: when it is saved or reloaded elsewhere, the thresholds, and the metrics the
-/// profile still has, are shown again.
+/// the tables, a line says during a comparison what the results are compared with, and a notice says when the run, or
+/// the snapshot it is compared with, covers only the files changed since a reference. The view follows its profile:
+/// when it is saved or reloaded elsewhere, the thresholds, and the metrics the profile still has, are shown again.
 public final class MetricsView {
 
     @NonNls
@@ -60,8 +63,13 @@ public final class MetricsView {
     private final MetricsDisplay display;
     private final JPanel panel = new JPanel(new BorderLayout());
     // Above the tabs of the results, whatever tab is selected: what the run and the snapshot it is compared with cover,
-    // when either measured only the files changed since a reference
+    // when either measured only the files changed since a reference, and whether two versions of the plugin measured
+    // them
     private final JBLabel coverageNotice = SummaryPanel.createNotice();
+    // Above that notice: what the results are compared with
+    private final ComparisonNotice comparisonNotice = new ComparisonNotice(
+            () -> setShowOnlyChanged(!isShowOnlyChanged()), this::removeDiffOverlay);
+    private ComparisonNotice.Origin comparisonOrigin = ComparisonNotice.Origin.UNKNOWN;
     private @Nullable Content content = null;
     // Lives as long as the tab; the subscriptions to the changes of the profile and of its layouts end with it
     private @Nullable Disposable lifetime = null;
@@ -75,6 +83,7 @@ public final class MetricsView {
     private DiffSnapshotAction diffSnapshotAction;
     private CompareWithPreviousAction compareWithPreviousAction;
     private ExportAction exportAction;
+    private ChartsAction chartsAction;
 
     public MetricsView(@NotNull final Project project) {
         this.project = project;
@@ -82,44 +91,65 @@ public final class MetricsView {
         panel.add(createToolbar().getComponent(), BorderLayout.WEST);
         coverageNotice.setBorder(JBUI.Borders.empty(8, 8, 4, 8));
         coverageNotice.setVisible(false);
+        final JPanel notices = new JPanel(new BorderLayout());
+        notices.add(comparisonNotice.getComponent(), BorderLayout.NORTH);
+        notices.add(coverageNotice, BorderLayout.CENTER);
+        display.setShownListener(this::refreshComparisonNotice);
         final JPanel results = new JPanel(new BorderLayout());
-        results.add(coverageNotice, BorderLayout.NORTH);
+        results.add(notices, BorderLayout.NORTH);
         results.add(display.getComponent(), BorderLayout.CENTER);
         panel.add(results, BorderLayout.CENTER);
     }
 
+    // What reads the results goes first: at the usual height of the tool window only about eight buttons fit, and the
+    // rest go behind the chevron
     private ActionToolbar createToolbar() {
         final DefaultActionGroup group = new DefaultActionGroup();
-        updateAction = new UpdateMetricsViewAction(this, project);
-        updateWithDiffAction = new UpdateWithDiffAction(this, project);
-        diffSnapshotAction = new DiffSnapshotAction(this, project);
-        compareWithPreviousAction = new CompareWithPreviousAction(this, project);
-        exportAction = new ExportAction(this, project);
+        updateAction = withShortcutOf("StauMetro.Recalculate", new UpdateMetricsViewAction(this, project));
+        updateWithDiffAction = withShortcutOf("StauMetro.RecalculateAndCompare",
+                new UpdateWithDiffAction(this, project));
+        diffSnapshotAction = withShortcutOf("StauMetro.CompareWithSnapshot", new DiffSnapshotAction(this, project));
+        compareWithPreviousAction = withShortcutOf("StauMetro.CompareWithPrevious",
+                new CompareWithPreviousAction(this, project));
+        exportAction = withShortcutOf("StauMetro.ExportResults", new ExportAction(this, project));
+        chartsAction = withShortcutOf("StauMetro.ShowCharts", new ChartsAction(this, project));
         group.add(updateAction);
         group.add(updateWithDiffAction);
-        // the action of the Code menu, with no dialog: it opens the results of the last calculation in a new tab
-        final AnAction repeatLast = ActionManager.getInstance().getAction(REPEAT_LAST_CALCULATION_ID);
-        if (repeatLast != null) {
-            group.add(repeatLast);
-        }
         group.addSeparator();
-        group.add(new CreateSnapshotAction(this, project));
-        group.add(diffSnapshotAction);
-        group.add(compareWithPreviousAction);
-        group.add(new RemoveDiffAction(this));
-        group.add(new CreateBaselineAction(this, project));
-        group.add(new RemoveMissingAcceptancesAction(this, project));
-        group.addSeparator();
-        group.add(exportAction);
-        group.add(new EditThresholdsAction(this));
-        group.add(new ToggleAutoscrollAction());
         group.add(new ToggleOnlyWarningsAction(this));
         group.add(new ToggleOnlyChangedAction(this));
         group.add(new ToggleShowAcceptedAction(this));
+        group.add(new ToggleAutoscrollAction());
         group.add(new ColumnsAction(this));
+        group.add(chartsAction);
+        group.addSeparator();
+        group.add(exportAction);
+        group.add(new EditThresholdsAction(this));
+        group.addSeparator();
+        group.add(compareWithPreviousAction);
+        group.add(diffSnapshotAction);
+        group.add(new CreateSnapshotAction(this, project));
+        group.add(new RemoveDiffAction(this));
+        group.addSeparator();
+        group.add(new BaselineGroup(this, project));
+        // the action of the Code menu, with no dialog: it opens the results of the last calculation in a new tab
+        final AnAction repeatLast = ActionManager.getInstance().getAction(REPEAT_LAST_CALCULATION_ID);
+        if (repeatLast != null) {
+            group.addSeparator();
+            group.add(repeatLast);
+        }
         final ActionToolbar toolbar = ActionManager.getInstance().createActionToolbar(TOOL_WINDOW_ID, group, false);
         toolbar.setTargetComponent(display.getComponent());
         return toolbar;
+    }
+
+    // The tooltip of the button tells the shortcut of the action registered by id, which runs it
+    private static <T extends AnAction> T withShortcutOf(@NonNls @NotNull String id, @NotNull T action) {
+        final AnAction registered = ActionManager.getInstance().getAction(id);
+        if (registered != null) {
+            action.copyShortcutFrom(registered);
+        }
+        return action;
     }
 
     /// Shows the results of a run in a new tab of the tool window (or in the one this view has), selecting the
@@ -166,6 +196,10 @@ public final class MetricsView {
 
     AnAction exportAction() {
         return exportAction;
+    }
+
+    AnAction chartsAction() {
+        return chartsAction;
     }
 
     public boolean isShowOnlyWarnings() {
@@ -223,15 +257,34 @@ public final class MetricsView {
         display.updateMetricsResults(currentRun);
     }
 
+    /// Shows the same results with a copy of their profile. The run names the copy too, so what is saved or exported
+    /// from now on says it.
+    void useProfile(@NotNull final MetricsProfile copy) {
+        profile = copy;
+        currentRun = currentRun.withProfile(copy);
+        display.setProfile(copy, StauMetroConfig.getInstance().getDisplaySpecification(copy));
+        display.updateMetricsResults(currentRun);
+        refreshTitle();
+    }
+
     /// Shows a new run compared with the one shown until now.
     public void updateWithDiff(@NotNull final MetricsRun results) {
+        comparisonOrigin = ComparisonNotice.Origin.RECALCULATED;
         display.updateMetricsResultsWithDiff(results);
         currentRun = results;
         refreshTitle();
     }
 
-    /// Compares the run shown with a snapshot read from a file, or from the history.
+    /// Compares the run shown with other results, of which the view says only that they are earlier ones.
     public void reloadAsDiff(@NotNull final MetricsRun snapshot) {
+        reloadAsDiff(snapshot, ComparisonNotice.Origin.UNKNOWN);
+    }
+
+    /// Compares the run shown with a snapshot read from a file, or from the history.
+    ///
+    /// @param origin where the snapshot comes from, which the view says while the comparison is on
+    void reloadAsDiff(@NotNull final MetricsRun snapshot, @NotNull final ComparisonNotice.Origin origin) {
+        comparisonOrigin = origin;
         display.overlayWithDiff(snapshot);
         refreshTitle();
     }
@@ -371,8 +424,10 @@ public final class MetricsView {
     }
 
     private void subscribeToProfileChanges(final Disposable parent) {
-        ApplicationManager.getApplication().getMessageBus().connect(parent)
-                .subscribe(MetricsProfileRepository.PROFILE_CHANGED, name -> inEdt(() -> profileChanged(name)));
+        final var connection = ApplicationManager.getApplication().getMessageBus().connect(parent);
+        connection.subscribe(MetricsProfileRepository.PROFILE_CHANGED, name -> inEdt(() -> profileChanged(name)));
+        // a profile created with the name of this one is selected, and the title then tells them apart
+        connection.subscribe(MetricsProfileRepository.PROFILE_SELECTED, selected -> inEdt(this::refreshTitle));
     }
 
     /// Runs a notice of the message bus in the EDT, where the view is touched: a profile or the acceptances read
@@ -418,17 +473,30 @@ public final class MetricsView {
         return run.getMetrics().stream().anyMatch(keep.negate());
     }
 
-    // In the language of the plugin: the profile, the scope and the date, or those of the snapshot and of the run; and
-    // the notice of what they cover
+    // In the language of the plugin: the date, or those of the snapshot and of the run, the profile and the scope; the
+    // same in full in the tooltip of the tab; and the notice of what they cover
     private void refreshTitle() {
         if (content != null) {
             content.setDisplayName(title());
+            content.setDescription(description());
         }
         refreshCoverageNotice();
     }
 
-    // The aggregates of a scope of changed files are partial, and so is a snapshot of changed files: said above the
-    // results, where it is seen. Not in the tooltip of the tab, where the platform shows the title, which is always cut
+    // The comparison that the tables show, once they show it
+    private void refreshComparisonNotice() {
+        comparisonNotice.refresh(display.getSnapshotRun(), currentRun, comparisonOrigin, display.isComparisonChanged(),
+                display.isShowOnlyChanged());
+    }
+
+    // For tests
+    @NotNull ComparisonNotice getComparisonNotice() {
+        return comparisonNotice;
+    }
+
+    // The aggregates of a scope of changed files are partial, and so is a snapshot of changed files, and one of another
+    // version may have other values for the same code: said above the results, where it is seen: the tooltip of the tab
+    // shows only when the mouse rests on it
     private void refreshCoverageNotice() {
         final List<String> notices = coverageNotices();
         if (!notices.isEmpty()) {
@@ -438,9 +506,9 @@ public final class MetricsView {
     }
 
     // What the run and the snapshot it is compared with cover, in plain text, when either measured only the files
-    // changed since a reference; empty when neither did
+    // changed since a reference, and that two versions of the plugin measured them; empty when none of it is so
     private @NotNull List<String> coverageNotices() {
-        final List<String> notices = new ArrayList<>(2);
+        final List<String> notices = new ArrayList<>(3);
         if (scope instanceof ChangedFilesScope changed) {
             notices.add(changed.getCoverageNotice());
         }
@@ -449,17 +517,46 @@ public final class MetricsView {
             notices.add(MetroBundle.message("snapshot.changed-files.coverage",
                     Objects.toString(snapshot.getChangedSince(), "?")));
         }
+        if (snapshot != null && currentRun != null && currentRun.hasOtherVersionThan(snapshot)) {
+            notices.add(MetroBundle.message("snapshot.other.version", snapshot.getPluginVersion(),
+                    currentRun.getPluginVersion()));
+        }
         return notices;
     }
 
+    // The date goes first and in short: the platform cuts the end of a long title, and the date is what tells two runs
+    // of the same profile and scope apart
     private String title() {
         final String scopeName = ScopeName.of(scope);
-        final String now = currentRun.getTimestamp() == null ? "" : currentRun.getTimestamp().toDisplayString();
+        final TimeStamp now = currentRun.getTimestamp();
         final MetricsRun snapshot = display.getSnapshotRun();
         if (snapshot == null || snapshot.getTimestamp() == null) {
-            return MetroBundle.message("ui.run.summary", profile.getName(), scopeName, now);
+            return now == null ? MetroBundle.message("summary.joined", profileTitle(), scopeName)
+                    : MetroBundle.message("ui.run.summary", profileTitle(), scopeName, now.toShortDisplayString());
         }
-        return MetroBundle.message("ui.run.summary-compared", profile.getName(), scopeName,
+        return MetroBundle.message("ui.run.summary-compared", profileTitle(), scopeName,
+                snapshot.getTimestamp().toShortDisplayString(now),
+                now == null ? "?" : now.toShortDisplayStringAfter(snapshot.getTimestamp()));
+    }
+
+    // The name of the profile, and whether it is of the IDE or of the project only when the other has one of that name
+    private String profileTitle() {
+        final MetricsProfile shown = profile;
+        final boolean ambiguous = Arrays.stream(MetricsProfileRepository.getInstance().getProfiles(project))
+                .anyMatch(other -> other.getName().equals(shown.getName()) && !other.isPrebuilt()
+                        && other.isProjectProfile() != shown.isProjectProfile());
+        return ambiguous ? ProfileListCellRenderer.nameAndKind(shown) : shown.getName();
+    }
+
+    // The title in full, with its names and the whole dates
+    private String description() {
+        final String scopeName = ScopeName.of(scope);
+        final String now = currentRun.getTimestamp() == null ? "?" : currentRun.getTimestamp().toDisplayString();
+        final MetricsRun snapshot = display.getSnapshotRun();
+        if (snapshot == null || snapshot.getTimestamp() == null) {
+            return MetroBundle.message("ui.run.summary.long", profileTitle(), scopeName, now);
+        }
+        return MetroBundle.message("ui.run.summary-compared.long", profileTitle(), scopeName,
                 snapshot.getTimestamp().toDisplayString(), now);
     }
 }

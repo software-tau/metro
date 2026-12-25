@@ -9,6 +9,7 @@ import stau.metro.core.Metric;
 import stau.metro.core.MetricDefinition;
 import stau.metro.metrics.classes.ClassMetrics;
 import stau.metro.metrics.methods.MethodMetrics;
+import stau.metro.metrics.packages.PackageMetrics;
 import stau.metro.profile.MetricInstance;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.profile.Side;
@@ -146,6 +147,63 @@ public class MetricsResultTest extends BasePlatformTestCase {
                 aligned(measured(origin("app"), test), List.of("p.A [app]", "p.A [lib]")));
     }
 
+    // The first one is the key of the row, whichever it has
+    public void testThePossibleKeysOfARow() {
+        final List<String> qualified = List.of("p.A [app]", "p.A [app, src]", "p.A [app, src, p/A.java]");
+        final MetricsResult results = measured(origin("app"));
+        results.postValue(ClassMetrics.LINES_OF_CODE, "p.B", 1.0);
+        assertEquals("p.A", results.possibleKeys("p.A").getFirst());
+        assertEquals(qualified, results.possibleKeys("p.A").subList(1, 4));
+        assertEquals("not known where it is", List.of("p.B"), results.possibleKeys("p.B"));
+        assertEquals("no such row", List.of("p.A [lib]"), results.possibleKeys("p.A [lib]"));
+
+        aligned(results, List.of("p.A [app, src]"));
+        assertEquals("a row with the key of a reference",
+                List.of("p.A [app, src]", "p.A", "p.A [app]", "p.A [app, src, p/A.java]"),
+                results.possibleKeys("p.A [app, src]"));
+        assertEquals("the key it had is of no row now", List.of("p.A"), results.possibleKeys("p.A"));
+        assertEquals("a copy knows it too", results.possibleKeys("p.A [app, src]"),
+                results.withMetrics(metric -> true).possibleKeys("p.A [app, src]"));
+    }
+
+    // What both could be called is of neither
+    public void testThePossibleKeysOfRowsWithTheSameName() {
+        assertEquals(List.of("p.A [app]", "p.A [app, src]", "p.A [app, src, p/A.java]"),
+                measured(origin("app"), origin("lib")).possibleKeys("p.A [app]"));
+        final RowOrigin test = new RowOrigin("temp:///app/test/p/A.java", "app", "test", "p/A.java");
+        assertEquals(List.of("p.A [app, test]", "p.A [app, test, p/A.java]"),
+                measured(origin("app"), test).possibleKeys("p.A [app, test]"));
+    }
+
+    // A snapshot compared with a run of some files takes the keys of the run, for the elements of both
+    public void testASnapshotTakesTheKeysOfTheRunItIsComparedWith() {
+        final Metric loc = ClassMetrics.LINES_OF_CODE;
+        final MetricsResult snapshot = measured(origin("app"), origin("lib"));
+
+        final MetricsResult compared = snapshot.withKeysOf(measured(origin("lib")));
+
+        assertEquals(List.of("p.A", "p.A [app]"), List.of(compared.getMeasuredObjects()));
+        assertEquals("the value of its own module", 2.0, compared.getValueForMetric(loc, "p.A"));
+        assertEquals("a copy", List.of("p.A [app]", "p.A [lib]"), List.of(snapshot.getMeasuredObjects()));
+
+        // the other way round: the run took the key of an acceptance, and the snapshot has the plain one
+        final MetricsResult run = measured(origin("app"));
+        aligned(run, List.of("p.A [app]"));
+        assertEquals(List.of("p.A [app]"),
+                List.of(measured(origin("app")).withKeysOf(run).getMeasuredObjects()));
+        assertSame("nothing to rename", snapshot, snapshot.withKeysOf(snapshot));
+        assertSame("not the class of another module", snapshot, snapshot.withKeysOf(measured(origin("core"))));
+    }
+
+    public void testANameThatTheOtherResultHasSeveralElementsOfIsNotCompared() {
+        final MetricsResult partial = measured(origin("app"));
+        partial.postValue(ClassMetrics.LINES_OF_CODE, "p.B", 1.0);
+
+        assertEquals(List.of("p.B"), List.of(partial.withoutNamesSharedIn(measured(origin("app"), origin("lib")))
+                .getMeasuredObjects()));
+        assertSame(partial, partial.withoutNamesSharedIn(measured(origin("app"))));
+    }
+
     // A copy with fewer metrics, as a run makes when it drops the values of a metric that failed, keeps the origins of
     // the keys: an element recorded later gets the key it would have got in the original
     public void testACopyWithFewerMetricsKeepsTheOriginsOfTheKeys() {
@@ -276,6 +334,57 @@ public class MetricsResultTest extends BasePlatformTestCase {
         assertNull(result.getMaximumForMetric(loc));
         assertNull(result.getTotalForMetric(loc));
         assertNull(result.getAverageForMetric(loc));
+    }
+
+    // The rows of com.acme and com include those of com.acme.app and com.acme.lib: adding them up would count the same
+    // lines three times, and an average would weigh each file by the depth of its package
+    public void testARecursiveMetricHasNoTotalNorAverage() {
+        final MetricsResult result = new MetricsResult();
+        result.postValue(PackageMetrics.LINES_OF_CODE, "com.acme.app", 60.0);
+        result.postValue(PackageMetrics.LINES_OF_CODE, "com.acme.lib", 40.0);
+        result.postValue(PackageMetrics.LINES_OF_CODE_RECURSIVE, "com", 100.0);
+        result.postValue(PackageMetrics.LINES_OF_CODE_RECURSIVE, "com.acme", 100.0);
+        result.postValue(PackageMetrics.LINES_OF_CODE_RECURSIVE, "com.acme.app", 60.0);
+        result.postValue(PackageMetrics.LINES_OF_CODE_RECURSIVE, "com.acme.lib", 40.0);
+        result.postValue(PackageMetrics.COMMENT_RATIO, "com.acme.app", 6.0, 60.0);
+        result.postValue(PackageMetrics.COMMENT_RATIO, "com.acme.lib", 10.0, 40.0);
+        result.postValue(PackageMetrics.COMMENT_RATIO_RECURSIVE, "com.acme", 16.0, 100.0);
+        result.postValue(PackageMetrics.COMMENT_RATIO_RECURSIVE, "com.acme.app", 6.0, 60.0);
+        result.postValue(PackageMetrics.COMMENT_RATIO_RECURSIVE, "com.acme.lib", 10.0, 40.0);
+
+        assertEquals(100.0, result.getTotalForMetric(PackageMetrics.LINES_OF_CODE));
+        assertEquals(50.0, result.getAverageForMetric(PackageMetrics.LINES_OF_CODE));
+        assertEquals(0.16, result.getAverageForMetric(PackageMetrics.COMMENT_RATIO));
+        for (Metric recursive : List.of(PackageMetrics.LINES_OF_CODE_RECURSIVE,
+                PackageMetrics.COMMENT_RATIO_RECURSIVE)) {
+            assertNull(recursive.getId(), result.getTotalForMetric(recursive));
+            assertNull(recursive.getId(), result.getAverageForMetric(recursive));
+        }
+        // the values of the rows and their extremes stay
+        assertEquals(100.0, result.getMaximumForMetric(PackageMetrics.LINES_OF_CODE_RECURSIVE));
+        assertEquals(40.0, result.getMinimumForMetric(PackageMetrics.LINES_OF_CODE_RECURSIVE));
+    }
+
+    // 0.1 + 0.2 + 0.3 and 0.3 + 0.2 + 0.1 differ in the last bit: a run posts its values in the order the code is
+    // traversed, and a snapshot gives them back in the order of the rows
+    public void testTheSumsDoNotDependOnTheOrderTheValuesArrived() {
+        final Metric average = ClassMetrics.AVERAGE_COGNITIVE_COMPLEXITY;
+        final Metric ratio = ClassMetrics.PERCENT_METHODS_JAVADOCED;
+        final MetricsResult inOrder = new MetricsResult();
+        final MetricsResult reversed = new MetricsResult();
+        final List<String> elements = List.of("A", "B", "C");
+        final List<Double> values = List.of(0.1, 0.2, 0.3);
+        for (int i = 0; i < elements.size(); i++) {
+            inOrder.postValue(average, elements.get(i), values.get(i));
+            inOrder.postValue(ratio, elements.get(i), values.get(i), 1.0);
+            final int last = elements.size() - 1 - i;
+            reversed.postValue(average, elements.get(last), values.get(last));
+            reversed.postValue(ratio, elements.get(last), values.get(last), 1.0);
+        }
+
+        assertEquals(elements, List.copyOf(reversed.getValuesByElement(average).keySet()));
+        assertEquals(inOrder.getAverageForMetric(average), reversed.getAverageForMetric(average));
+        assertEquals(inOrder.getAverageForMetric(ratio), reversed.getAverageForMetric(ratio));
     }
 
     public void testRatioWithoutDenominatorHasNoValueAndNoWarning() {

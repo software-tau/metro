@@ -3,7 +3,9 @@ package stau.metro.ui.profile;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.ComboBox;
 import com.intellij.ui.ScreenUtil;
+import com.intellij.ui.components.JBLabel;
 import com.intellij.util.ui.JBUI;
+import com.intellij.util.ui.UIUtil;
 import org.jetbrains.annotations.TestOnly;
 import stau.metro.help.MetricHelpRenderer;
 import stau.metro.i18n.MetroBundle;
@@ -27,7 +29,7 @@ public final class ProfileSelectionPanel extends JPanel {
     /// The narrowest the list of profiles gets, and the widest it asks for, with which the dialog in English fits in
     /// the 782 points of its screenshot in the user help
     private static final int MINIMUM_PROFILES_WIDTH = 200;
-    private static final int MAXIMUM_PROFILES_WIDTH = 600;
+    private static final int MAXIMUM_PROFILES_WIDTH = 545;
 
     private final MetricsProfileRepository repository = MetricsProfileRepository.getInstance();
     private final Project project;
@@ -67,7 +69,11 @@ public final class ProfileSelectionPanel extends JPanel {
             new MetricsConfigurationDialog(project, repository).showAndGet();
             profilesDialogClosed();
         });
+        // No mnemonic: that of the platform for the scope of the whole project may be the same letter
+        final JBLabel label = new JBLabel(UIUtil.removeMnemonic(MetroBundle.message("ui.profile.picker-label")));
+        label.setLabelFor(profiles);
         final JPanel row = new JPanel(new BorderLayout(JBUI.scale(6), 0));
+        row.add(label, BorderLayout.WEST);
         row.add(profiles, BorderLayout.CENTER);
         row.add(configure, BorderLayout.EAST);
         HelpPane.configure(description);

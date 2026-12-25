@@ -3,7 +3,7 @@ package stau.metro.ui.results;
 import com.intellij.icons.AllIcons;
 import com.intellij.ide.OccurenceNavigator;
 import com.intellij.openapi.actionSystem.ActionUpdateThread;
-import com.intellij.openapi.util.text.StringUtil;
+import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.wm.IdeFocusManager;
 import com.intellij.pom.Navigatable;
 import com.intellij.ui.ScrollPaneFactory;
@@ -16,6 +16,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.core.MetricLevel;
 import stau.metro.frequency.ChangeFrequency;
+import stau.metro.hotspots.Crossing;
 import stau.metro.hotspots.HotSpot;
 import stau.metro.hotspots.HotSpotGroup;
 import stau.metro.hotspots.HotSpotTexts;
@@ -24,6 +25,7 @@ import stau.metro.hotspots.HotSpotReport;
 import stau.metro.i18n.LevelNames;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.i18n.NumberTexts;
+import stau.metro.ui.LiteralText;
 
 import javax.accessibility.AccessibleContext;
 import javax.accessibility.AccessibleRole;
@@ -45,10 +47,13 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import java.util.function.BiPredicate;
+import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Supplier;
-import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * The Summary tab of the results window: a notice naming the metrics that failed or were partial and saying why the
@@ -58,7 +63,8 @@ import java.util.stream.Collectors;
  * severity of its own when it goes beyond no threshold; the class of a method is told by the keys of the classes and
  * interfaces of the run. With a level chosen the list is flat. When the hot spots are of two levels or more, links
  * to the right of the global line count them by level and show only those of one level; the chosen level stays
- * across refreshes while it has hot spots.
+ * across refreshes while it has hot spots. Another link there counts the accepted elements and shows or hides them, as
+ * Show Accepted Hot Spots does; when there are no other hot spots, one under the message shows them.
  * <p>
  * Next Hot Spot and Previous Hot Spot go through the hot spots listed. Its component is the navigator of the Next
  * Occurrence and Previous Occurrence of the IDE: they go through the same hot spots while the Summary is the selected
@@ -74,10 +80,16 @@ final class SummaryPanel {
     private final JPanel north = new JPanel(new BorderLayout());
     private final JBLabel notice = createNotice();
     private List<String> notices = List.of();
+    // The global line without the count of the accepted elements, which is a link beside it
     private final JBLabel globalLine = new JBLabel();
-    // The global line and, to its right, the level links
+    private String wholeGlobalLine = "";
+    // The global line and, to its right, the link of the accepted elements and the level links
     private final JPanel top = new JPanel(new BorderLayout());
-    private final JPanel levelLinks = new JPanel(new FlowLayout(FlowLayout.LEFT, JBUI.scale(8), 0));
+    private final JPanel lineLinks = new JPanel(new FlowLayout(FlowLayout.LEFT, JBUI.scale(8), 0));
+    private final ActionLink acceptedLink;
+    private boolean acceptedShown = false;
+    private Consumer<Boolean> showAccepted = show -> {
+    };
     private final LevelLink allLink;
     private final Map<MetricLevel, LevelLink> links = new EnumMap<>(MetricLevel.class);
     private @Nullable MetricLevel chosenLevel = null;
@@ -85,12 +97,17 @@ final class SummaryPanel {
     // All the hot spots, with the methods under their class: what is shown while no level is chosen
     private List<HotSpotGroup> grouped = List.of();
     private boolean snapshot = false;
+    // Some hot spot has a design smell, whatever the chosen level: a level link does not change the columns
+    private boolean smells = false;
     // The commits of the hot spots, those of the results before until the ones of the results shown are counted
     private ChangeFrequency frequency = ChangeFrequency.NONE;
     private final HotSpotTable hotSpotTable;
     // Created once: a new scroll pane on each refresh would start again at the top of the list
     private final JScrollPane scrollPane;
     private final JBLabel message = new JBLabel("", SwingConstants.CENTER);
+    // What there is without hot spots: the message and, when there are accepted ones hidden, a link that shows them
+    private final JPanel empty = new JPanel(new GridBagLayout());
+    private final ActionLink showAcceptedLink;
 
     /** @param locate finds, in the EDT, what opens the element of a level from any thread; null when it has none */
     SummaryPanel(@NotNull BiFunction<MetricLevel, String, @Nullable Supplier<@Nullable Navigatable>> locate,
@@ -101,8 +118,18 @@ final class SummaryPanel {
     /** @param acceptances Accept... and Remove Acceptance of the menu of a hot spot; null for none */
     SummaryPanel(@NotNull BiFunction<MetricLevel, String, @Nullable Supplier<@Nullable Navigatable>> locate,
                  @NotNull BiPredicate<MetricLevel, String> showInTable, @Nullable AcceptanceActions acceptances) {
-        hotSpotTable = new HotSpotTable(locate, showInTable, acceptances);
-        hotSpotTable.setMarkdownHeading(globalLine::getText);
+        this(locate, showInTable, acceptances, null);
+    }
+
+    /**
+     * @param explain shows the explanation of the metric of a value beyond a threshold for the element of the name
+     *                given, from the menu of a hot spot; null for none
+     */
+    SummaryPanel(@NotNull BiFunction<MetricLevel, String, @Nullable Supplier<@Nullable Navigatable>> locate,
+                 @NotNull BiPredicate<MetricLevel, String> showInTable, @Nullable AcceptanceActions acceptances,
+                 @Nullable BiConsumer<String, Crossing> explain) {
+        hotSpotTable = new HotSpotTable(locate, showInTable, acceptances, explain);
+        hotSpotTable.setMarkdownHeading(this::globalLineText);
         scrollPane = ScrollPaneFactory.createScrollPane(hotSpotTable);
         message.setForeground(UIUtil.getContextHelpForeground());
         message.setFocusable(true);   // so that Tab and screen readers reach it when it is all the Summary shows
@@ -118,17 +145,29 @@ final class SummaryPanel {
                 message.setBorder(MESSAGE_BORDER);
             }
         });
+        showAcceptedLink = new ActionLink("", (ActionListener) e -> showAccepted.accept(true));
+        final GridBagConstraints line = new GridBagConstraints();
+        line.gridx = 0;
+        line.weightx = 1;
+        line.fill = GridBagConstraints.HORIZONTAL;   // the message is cut in a narrow window
+        empty.add(message, line);
+        line.fill = GridBagConstraints.NONE;
+        line.insets = JBUI.insetsTop(4);
+        empty.add(showAcceptedLink, line);
         globalLine.setBorder(JBUI.Borders.empty(8, 8, 4, 8));
+        acceptedLink = new ActionLink("", (ActionListener) e -> showAccepted.accept(!acceptedShown));
+        acceptedLink.setBorder(JBUI.Borders.emptyRight(12));   // it is not one of the levels
+        lineLinks.add(acceptedLink);
         allLink = new LevelLink("", (ActionListener) e -> choose(null));
-        levelLinks.add(allLink);
+        lineLinks.add(allLink);
         for (MetricLevel level : MetricLevel.values()) {
             final LevelLink link = new LevelLink("", (ActionListener) e -> choose(level));
             links.put(level, link);
-            levelLinks.add(link);
+            lineLinks.add(link);
         }
-        levelLinks.setBorder(JBUI.Borders.empty(8, 0, 4, 8));
+        lineLinks.setBorder(JBUI.Borders.empty(8, 0, 4, 8));
         top.add(globalLine, BorderLayout.WEST);
-        top.add(levelLinks, BorderLayout.CENTER);   // cut at the right when the window is narrow
+        top.add(lineLinks, BorderLayout.CENTER);   // cut at the right when the window is narrow
         // Tab leaves the table instead of moving to the next cell
         hotSpotTable.setFocusTraversalKeys(KeyboardFocusManager.FORWARD_TRAVERSAL_KEYS,
                 Set.of(KeyStroke.getKeyStroke(KeyEvent.VK_TAB, 0)));
@@ -138,6 +177,29 @@ final class SummaryPanel {
 
     @NotNull JComponent getComponent() {
         return root;
+    }
+
+    /** @param items gives the items of the menu of a hot spot about its metrics: Charts... and Evolution... */
+    void setMetricItems(@NotNull Function<HotSpot, List<AnAction>> items) {
+        hotSpotTable.setMetricItems(items);
+    }
+
+    /** @param show shows the accepted hot spots, or hides them: what the links of the accepted elements do */
+    void setShowAccepted(@NotNull Consumer<Boolean> show) {
+        showAccepted = show;
+    }
+
+    /**
+     * Starts with a sort of the hot spots, the one the user chose last in a Summary, and tells each one chosen here
+     * from then on: see {@link HotSpotTable#rememberSort}.
+     */
+    void rememberSort(@NotNull String sort, @NotNull Consumer<@NotNull String> chosen) {
+        hotSpotTable.rememberSort(sort, chosen);
+    }
+
+    /** @return the hot spot of the selected row; null without one, or when the row is there only for its methods */
+    @Nullable HotSpot selectedHotSpot() {
+        return hasHotSpots() ? hotSpotTable.selectedHotSpot() : null;
     }
 
     /** @return whether the Summary lists hot spots, which Next Hot Spot and Previous Hot Spot go through */
@@ -228,7 +290,9 @@ final class SummaryPanel {
     /**
      * A label whose HTML text wraps to the width it is given, as a notice at the top of a narrow tool window, and that
      * asks for the height of its wrapped lines; a label asks for that of its lines unwrapped, so the rest would be cut.
-     * The height follows the width from the layout after the one that changed it, which a change of width asks for.
+     * The height follows the width from the layout after the one that changed it, which a change of width asks for once
+     * that one has ended: it marks its containers valid at its end, and a request made in it was lost, so that the last
+     * lines were over the counts below.
      * {@link JBLabel#setAllowAutoWrapping} wraps only a copyable label, which shows its text in an editor pane.
      */
     private static final class WrappingLabel extends JBLabel {
@@ -262,7 +326,7 @@ final class SummaryPanel {
             final boolean otherWidth = width != getWidth();
             super.setBounds(x, y, width, height);
             if (otherWidth && getClientProperty(BasicHTML.propertyKey) != null) {
-                revalidate();
+                SwingUtilities.invokeLater(this::revalidate);
             }
         }
     }
@@ -272,8 +336,7 @@ final class SummaryPanel {
      * that come from the data, such as a branch or a metric.
      */
     static @NotNull @Nls String noticeText(@NotNull List<String> lines) {
-        return lines.stream().map(StringUtil::escapeXmlEntities)
-                .collect(Collectors.joining("<br>", "<html>", "</html>"));
+        return LiteralText.html(lines);
     }
 
     /** @param types the classes and interfaces of the run, by key: where the methods nest while no level is chosen */
@@ -284,28 +347,35 @@ final class SummaryPanel {
     /**
      * @param grouped the hot spots of the report with the methods under their class, as {@link HotSpotGroups#group}
      *                gives them with the classes and interfaces of the run; worked out beforehand, off the EDT
-     * @param notices the lines that name the failed and partial metrics, in plain text; none hides the notice
+     * @param notices the lines that name the failed and partial metrics, or say that another version of the plugin
+     *                updated the baseline of the project, in plain text; none hides the notice
      */
     void show(@NotNull HotSpotReport report, @NotNull List<HotSpotGroup> grouped, @NotNull List<String> notices) {
         // removeAll takes the focused component out of the hierarchy
-        final Component focused = message.isFocusOwner() ? message
-                : hotSpotTable.isFocusOwner() ? hotSpotTable : null;
+        final Component focused = Stream.of(message, hotSpotTable, acceptedLink, showAcceptedLink)
+                .filter(Component::isFocusOwner).findFirst().orElse(null);
         hotSpots = report.hotSpots();
         this.grouped = grouped;
         snapshot = report.hasSnapshot();
+        smells = hotSpots.stream().anyMatch(hotSpot -> !hotSpot.smells().isEmpty());
         this.notices = List.copyOf(notices);
         root.removeAll();
         north.removeAll();
         showNotice();
         if (!report.hasThresholds() || hotSpots.isEmpty()) {
-            message.setText(HotSpotTexts.emptySummary(report));
+            message.setText(emptyText(report));
+            showAcceptedLink.setText(MetroBundle.message("summary.accepted.show"));
+            showAcceptedLink.setVisible(report.hasThresholds() && report.hidesAccepted());
             chosenLevel = null;   // no hot spots left in it
-            root.add(message, BorderLayout.CENTER);
+            root.add(empty, BorderLayout.CENTER);
         } else {
-            globalLine.setText(HotSpotTexts.globalLine(report));
+            wholeGlobalLine = HotSpotTexts.globalLine(report);
+            globalLine.setText(HotSpotTexts.globalCounts(report));
+            LiteralText.setToolTip(globalLine, MetroBundle.message("summary.global.hint"));
+            updateAcceptedLink(report);
             updateLevelLinks();
             north.add(top, BorderLayout.CENTER);
-            hotSpotTable.show(shownGroups(), snapshot, frequency);
+            hotSpotTable.show(shownGroups(), snapshot, smells, frequency);
             root.add(scrollPane, BorderLayout.CENTER);
         }
         if (north.getComponentCount() > 0) {
@@ -318,6 +388,13 @@ final class SummaryPanel {
         if (toFocus != null) {
             IdeFocusManager.getGlobalInstance().requestFocus(toFocus, true);
         }
+    }
+
+    // What the Summary says without hot spots and, when the profile has no thresholds, the button that sets them
+    private static @Nls String emptyText(@NotNull HotSpotReport report) {
+        final String text = HotSpotTexts.emptySummary(report);
+        return report.hasThresholds() || report.profileHasThresholds() ? text
+                : MetroBundle.message("summary.no.thresholds.hint", text);
     }
 
     /**
@@ -334,7 +411,7 @@ final class SummaryPanel {
             return;   // no hot spots: the next ones take it
         }
         showNotice();
-        hotSpotTable.showFrequency(shownGroups(), snapshot, frequency);
+        hotSpotTable.showFrequency(shownGroups(), snapshot, smells, frequency);
         root.revalidate();
         root.repaint();
     }
@@ -374,7 +451,17 @@ final class SummaryPanel {
         }
     }
 
-    // The counts by level; a chosen level left without hot spots goes back to All
+    // The count of the accepted elements, which shows them, or hides them when they are shown; none without any
+    private void updateAcceptedLink(HotSpotReport report) {
+        final String accepted = HotSpotTexts.accepted(report);
+        acceptedShown = report.acceptedShown();
+        acceptedLink.setVisible(accepted != null);
+        acceptedLink.setText(accepted == null ? "" : accepted);
+        LiteralText.setToolTip(acceptedLink,
+                MetroBundle.message(acceptedShown ? "summary.accepted.hide" : "summary.accepted.show"));
+    }
+
+    // The counts by level, when they are of two levels or more; a chosen level left without hot spots goes back to All
     private void updateLevelLinks() {
         final Map<MetricLevel, Integer> counts = new EnumMap<>(MetricLevel.class);
         for (HotSpot hotSpot : hotSpots) {
@@ -385,14 +472,14 @@ final class SummaryPanel {
         }
         for (Map.Entry<MetricLevel, LevelLink> entry : links.entrySet()) {
             final Integer count = counts.get(entry.getKey());
-            entry.getValue().setVisible(count != null);
+            entry.getValue().setVisible(count != null && counts.size() >= 2);
             if (count != null) {
                 entry.getValue().setText(MetroBundle.message("summary.level.count",
                         LevelNames.pluralName(entry.getKey()), NumberTexts.formatCount(count)));
             }
         }
         allLink.setText(MetroBundle.message("summary.level.all"));   // the language may have changed, as for the others
-        levelLinks.setVisible(counts.size() >= 2);
+        allLink.setVisible(counts.size() >= 2);
         updateBold();
     }
 
@@ -400,7 +487,7 @@ final class SummaryPanel {
         chosenLevel = level;
         hotSpotTable.forgetHotSpotPosition();
         updateBold();
-        hotSpotTable.show(shownGroups(), snapshot, frequency);
+        hotSpotTable.show(shownGroups(), snapshot, smells, frequency);
         keepSelectionInView();
     }
 
@@ -494,7 +581,7 @@ final class SummaryPanel {
         if (focused == null) {
             return null;
         }
-        if (SwingUtilities.isDescendingFrom(focused, root)) {
+        if (focused.isVisible() && SwingUtilities.isDescendingFrom(focused, root)) {
             return focused;
         }
         for (Component fallback : fallbacks) {
@@ -515,11 +602,22 @@ final class SummaryPanel {
     }
 
     boolean levelLinksShown() {
-        return levelLinks.isVisible();
+        return allLink.isVisible();
     }
 
+    /** The link that counts the accepted elements and shows or hides them; not visible without any */
+    @NotNull ActionLink acceptedLink() {
+        return acceptedLink;
+    }
+
+    /** The link that shows the accepted hot spots under the message; not visible when there are none to show */
+    @NotNull ActionLink showAcceptedLink() {
+        return showAcceptedLink;
+    }
+
+    /** The global line, with the count of the accepted elements: what Copy as Markdown puts above the rows */
     @NotNull String globalLineText() {
-        return globalLine.getText();
+        return wholeGlobalLine;
     }
 
     /** The lines of the notice above the hot spots, in plain text; empty when it is not shown */
@@ -528,6 +626,6 @@ final class SummaryPanel {
     }
 
     @Nullable String messageText() {
-        return message.getParent() == root ? message.getText() : null;
+        return empty.getParent() == root ? message.getText() : null;
     }
 }

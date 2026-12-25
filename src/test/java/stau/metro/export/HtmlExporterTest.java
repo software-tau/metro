@@ -6,11 +6,13 @@ import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
 import stau.metro.frequency.ChangeFrequency;
 import stau.metro.i18n.MetroBundle;
+import stau.metro.metrics.packages.PackageMetrics;
 import stau.metro.profile.MetricInstance;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.profile.Side;
 import stau.metro.profile.ThresholdLevel;
 import stau.metro.profile.ThresholdSetting;
+import stau.metro.run.MetricsResult;
 import stau.metro.run.MetricsRun;
 import stau.metro.run.PluginVersion;
 import stau.metro.run.TimeStamp;
@@ -199,7 +201,7 @@ public class HtmlExporterTest extends BasePlatformTestCase {
     public void testTheSummaryListsTheHotSpotsWorstFirstWithTheMethodsUnderTheirClass() {
         final String html = englishHtml(sampleRun());
 
-        assertTrue(html, html.contains("Elements with problems: 2 of 5 · in error: 1"));
+        assertTrue(html, html.contains("Hot spots: 2 of 5 elements · errors: 1"));
         final int error = html.indexOf("<th scope=\"row\" class=\"child\">broken()</th>");
         final int warning = html.indexOf("<th scope=\"row\" class=\"child\">slow()</th>");
         assertTrue(html, error > 0 && warning > error);
@@ -209,7 +211,7 @@ public class HtmlExporterTest extends BasePlatformTestCase {
         assertTrue(html, html.contains("<td class=\"error\"><span class=\"mark\" aria-hidden=\"true\">✖</span>"
                 + "Error</td><th scope=\"row\" class=\"child\">broken()</th><td>method</td><td class=\"num\">+55%</td>"
                 + "<td class=\"num\">1</td><td>CX 31 &gt; error 20</td>"));
-        assertTrue(html, html.contains("<td>methods beyond thresholds: 2 · in error: 1</td>"));
+        assertTrue(html, html.contains("<td>methods beyond thresholds: 2 · errors: 1</td>"));
     }
 
     // MTR-195: the rules of the smells found above the table, and the values in the title of the cell
@@ -246,7 +248,7 @@ public class HtmlExporterTest extends BasePlatformTestCase {
         });
 
         assertTrue(html, html.contains("<p>Commits: those since December 22, 2025 that changed the file of the"
-                + " element, in any part of it. Priority: the excess by the commits.</p>"));
+                + " element, in any part of it. Priority: the excess multiplied by the commits.</p>"));
         assertTrue(html, html.contains("<th scope=\"col\" class=\"num\">Excess</th><th scope=\"col\" class=\"num\">"
                 + "Commits</th><th scope=\"col\" class=\"num\">Priority</th>"));
         assertTrue(html, html.contains("broken()</th><td>method</td><td class=\"num\">+55%</td><td class=\"num\">20</td>"
@@ -264,7 +266,7 @@ public class HtmlExporterTest extends BasePlatformTestCase {
 
         final String html = english(() -> html(run, profile()));
 
-        assertTrue(html, html.contains("<p>No value exceeds the thresholds · elements: 1</p>"));
+        assertTrue(html, html.contains("<p>No value is beyond a threshold · elements: 1</p>"));
         assertFalse(html, html.contains("class=\"num warning\""));
         assertFalse(html, html.contains("<dt>Project</dt>"));
         assertFalse(html, html.contains("<dt>Scope</dt>"));
@@ -275,7 +277,7 @@ public class HtmlExporterTest extends BasePlatformTestCase {
 
         assertFalse(html, html.contains("class=\"num warning\""));
         assertFalse(html, html.contains("class=\"num error\""));
-        assertTrue(html, html.contains("<p>The metrics of this profile have no thresholds</p>"));
+        assertTrue(html, html.contains("<p>The metrics of this profile have no thresholds, so there are no hot spots</p>"));
         assertTrue(html, html.contains("<td class=\"num\">31</td>"));
     }
 
@@ -297,13 +299,31 @@ public class HtmlExporterTest extends BasePlatformTestCase {
         assertTrue(html, html.contains("<tr><th scope=\"row\">Average</th><td class=\"num\">619.50</td></tr>"));
     }
 
+    // Its rows count the same code once for each package it is in: they are not added up
+    public void testARecursiveMetricHasNoTotalNorAverage() {
+        final MetricsRun run = sampleRun();
+        final MetricsResult packages = run.getResults(MetricLevel.PACKAGE);
+        packages.postValue(PackageMetrics.LINES_OF_CODE, "com.acme.app", 60.0);
+        packages.postValue(PackageMetrics.LINES_OF_CODE, "com.acme.lib", 41.0);
+        packages.postValue(PackageMetrics.LINES_OF_CODE_RECURSIVE, "com.acme", 101.0);
+        packages.postValue(PackageMetrics.LINES_OF_CODE_RECURSIVE, "com.acme.app", 60.0);
+        packages.postValue(PackageMetrics.LINES_OF_CODE_RECURSIVE, "com.acme.lib", 41.0);
+
+        final String html = englishHtml(run);
+
+        assertTrue(html, html.contains(
+                "<tr><th scope=\"row\">Total</th><td class=\"num\">101</td><td class=\"num\"></td></tr>"));
+        assertTrue(html, html.contains(
+                "<tr><th scope=\"row\">Average</th><td class=\"num\">50.50</td><td class=\"num\"></td></tr>"));
+    }
+
     public void testTheReportIsInTheLanguageOfThePlugin() {
         final String html = spanish(() -> html(sampleRun(), profile()));
 
         assertTrue(html, html.startsWith("<!DOCTYPE html>\n<html lang=\"es\">"));
         assertTrue(html, html.contains("<h1>Informe de Stau Metro</h1>"));
         assertTrue(html, html.contains("<dt>Proyecto</dt><dd>shop</dd>"));
-        assertTrue(html, html.contains("<dt>Alcance</dt>"));
+        assertTrue(html, html.contains("<dt>Ámbito</dt>"));
         assertTrue(html, html.contains("<dt>Perfil</dt>"));
         assertTrue(html, html.contains("<dt>Versión del plugin</dt>"));
         assertTrue(html, html.contains("<h2 id=\"summary\">" + spanish(() -> MetroBundle.message("summary.tab"))

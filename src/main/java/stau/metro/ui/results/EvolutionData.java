@@ -4,6 +4,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.core.Aggregation;
 import stau.metro.core.Metric;
+import stau.metro.thresholds.Limit;
+import stau.metro.run.MetricsResult;
 
 import java.time.Instant;
 import java.util.List;
@@ -17,11 +19,23 @@ import java.util.stream.Stream;
  * @param element the key of the element of the selected row, whose own value is followed; null when no row was
  *                selected
  * @param points  one per run, oldest first
+ * @param limits  the thresholds that the profile of the results gives the metric, which tell how the value of the
+ *                element is
  */
-public record EvolutionData(@NotNull Metric metric, @Nullable String element, @NotNull List<Point> points) {
+public record EvolutionData(@NotNull Metric metric, @Nullable String element, @NotNull List<Point> points,
+                            @NotNull List<Limit> limits) {
 
     public EvolutionData {
         points = List.copyOf(points);
+        limits = List.copyOf(limits);
+    }
+
+    public EvolutionData(@NotNull Metric metric, @Nullable String element, @NotNull List<Point> points) {
+        this(metric, element, points, List.of());
+    }
+
+    @NotNull EvolutionData withLimits(@NotNull List<Limit> limits) {
+        return new EvolutionData(metric, element, points, limits);
     }
 
     /**
@@ -38,8 +52,8 @@ public record EvolutionData(@NotNull Metric metric, @Nullable String element, @N
      * @param moment  when the run was made
      * @param label   the date of the run, as it is shown
      * @param current whether it is the run the results show
-     * @param total   the total of the column (count metrics only)
-     * @param mean    the mean of the column (not for metrics without aggregation)
+     * @param total   the total of the column, for a metric that has one ({@link MetricsResult#hasTotal})
+     * @param mean    the mean of the column, for a metric that has one ({@link MetricsResult#hasAverage})
      * @param value   the value of the element of the selected row
      */
     public record Point(@NotNull Instant moment, @NotNull String label, boolean current, @Nullable Double total,

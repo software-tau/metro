@@ -83,7 +83,8 @@ abstract class NavigatableTable extends JBTable implements UiDataProvider {
 
     /**
      * Called in the EDT.
-     * @return the text of a cell as the table shows it, which is what Copy puts in the clipboard
+     * @return the text of a cell as the table shows it. Copy puts it in the clipboard without the no-break space that
+     * Spanish has before a percent sign, which a spreadsheet may not read (see {@link TableCopy})
      */
     protected @NotNull String cellText(int viewRow, int viewColumn) {
         return String.valueOf(getValueAt(viewRow, viewColumn));
@@ -96,8 +97,9 @@ abstract class NavigatableTable extends JBTable implements UiDataProvider {
 
     /**
      * Called in the EDT, once per column of a copy, so that what all its cells share is worked out once.
-     * @return the text of each cell of the column for Copy as Markdown, by view row: what Copy gives, and a value
-     * beyond a threshold marked with text (see {@link TableMarkdown})
+     * @return the text of each cell of the column for Copy as Markdown, by view row: what the table shows, for a person
+     * to read, with the no-break space of a percentage that Copy leaves out, and a value beyond a threshold marked with
+     * text (see {@link TableMarkdown})
      */
     protected @NotNull IntFunction<@NotNull String> markdownColumn(int viewColumn) {
         return viewRow -> cellText(viewRow, viewColumn);

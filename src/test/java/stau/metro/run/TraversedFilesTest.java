@@ -7,11 +7,14 @@ import com.intellij.psi.JavaPsiFacade;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiJavaFile;
 import com.intellij.psi.search.GlobalSearchScope;
+import com.intellij.util.Processor;
+import org.jetbrains.annotations.NotNull;
 import stau.metro.core.RunContext;
 import stau.metro.core.SimpleRunContext;
 import stau.metro.testutil.MetricTestCase;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 
 public class TraversedFilesTest extends MetricTestCase {
@@ -67,6 +70,42 @@ public class TraversedFilesTest extends MetricTestCase {
 
         assertEquals(2, files.size());
         assertTrue(files.toString(), files.containsAll(List.of(a, b)));
+    }
+
+    public void testAScopeHasSourcesWhenARunWouldVisitOne() {
+        final VirtualFile notes = myFixture.addFileToProject("notes.md", "# Notes").getVirtualFile();
+        assertFalse(TraversedFiles.hasSource(new AnalysisScope(getProject())));
+        assertFalse(TraversedFiles.hasSource(new AnalysisScope(getModule())));
+
+        final VirtualFile a = myFixture.addClass("package p; public class A {}").getContainingFile().getVirtualFile();
+        assertTrue(TraversedFiles.hasSource(new AnalysisScope(getProject())));
+        assertTrue(TraversedFiles.hasSource(new AnalysisScope(getModule())));
+        assertTrue(TraversedFiles.hasSource(new AnalysisScope(getProject(), List.of(notes, a))));
+        assertFalse(TraversedFiles.hasSource(new AnalysisScope(getProject(), List.of(notes))));
+    }
+
+    public void testAScopeWithJavaFilesUnderResourceRootsOnlyHasNoSource() {
+        underResourceRoot("tpl/R.java", "package tpl; public class R {}", file ->
+                assertFalse(TraversedFiles.hasSource(new AnalysisScope(getProject()))));
+    }
+
+    // It is asked for a large scope too
+    public void testTheSearchOfASourceStopsAtTheFirstOne() {
+        final VirtualFile a = myFixture.addClass("public class A {}").getContainingFile().getVirtualFile();
+        final VirtualFile b = myFixture.addClass("public class B {}").getContainingFile().getVirtualFile();
+        final List<VirtualFile> visited = new ArrayList<>();
+        final AnalysisScope scope = new AnalysisScope(getProject(), List.of(a, b)) {
+            @Override
+            public boolean accept(@NotNull Processor<? super VirtualFile> processor) {
+                return super.accept(file -> {
+                    visited.add(file);
+                    return processor.process(file);
+                });
+            }
+        };
+
+        assertTrue(TraversedFiles.hasSource(scope));
+        assertEquals(visited.toString(), 1, visited.size());
     }
 
     public void testTheContextListsTheFilesOnlyOnce() {

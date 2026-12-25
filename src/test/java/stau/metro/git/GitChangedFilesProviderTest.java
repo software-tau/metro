@@ -127,14 +127,17 @@ public class GitChangedFilesProviderTest extends BasePlatformTestCase {
     public void testAReferenceThatDoesNotExistIsReportedToTheUser() throws Exception {
         repositoryWithAFeatureBranch();
 
-        assertEquals("'no-such-branch' is not a branch or commit of the repository",
+        assertEquals("'no-such-branch' is not a branch, tag or commit of the repository. Check the name."
+                        + " A branch that you do not have locally is written with its remote, such as origin/main.",
                 expectFailure(Locale.ENGLISH, "no-such-branch").getMessage());
     }
 
     public void testTheFailureIsReportedInThePluginLanguage() throws Exception {
         repositoryWithAFeatureBranch();
 
-        assertEquals("\u00abno-such-branch\u00bb no es una rama ni un commit del repositorio",
+        assertEquals("\u00abno-such-branch\u00bb no es una rama, una etiqueta ni un commit del repositorio."
+                        + " Revisa el nombre. Una rama que no tienes en local se escribe con su remoto, como"
+                        + " origin/main.",
                 expectFailure(StauLocale.SPANISH, "no-such-branch").getMessage());
     }
 
@@ -144,7 +147,7 @@ public class GitChangedFilesProviderTest extends BasePlatformTestCase {
 
         final ChangedFilesException failure = expectFailure(Locale.ENGLISH, option);
 
-        assertEquals("'" + option + "' is not a valid branch or commit", failure.getMessage());
+        assertEquals("'" + option + "' is not a valid branch, tag or commit", failure.getMessage());
         assertFalse(new File(dir, "leak.txt").exists());
     }
 
@@ -209,7 +212,8 @@ public class GitChangedFilesProviderTest extends BasePlatformTestCase {
         final ChangedFilesException failure = expectFailure(Locale.ENGLISH, "gh-pages");
 
         assertEquals("'gh-pages' has no history in common with the current commit in " + root.getPath()
-                + ", so the files changed since it cannot be listed.", failure.getMessage());
+                + ", so the files changed since it cannot be listed. Choose another branch, tag or commit.",
+                failure.getMessage());
         assertEquals(ChangedFilesException.Reason.NO_COMMON_HISTORY, failure.getReason());
     }
 
@@ -219,7 +223,8 @@ public class GitChangedFilesProviderTest extends BasePlatformTestCase {
         final ChangedFilesException failure = expectFailure(StauLocale.SPANISH, "gh-pages");
 
         assertEquals("\u00abgh-pages\u00bb no tiene historia en com\u00fan con el commit actual en " + root.getPath()
-                + ", as\u00ed que no se pueden listar los ficheros cambiados desde \u00e9l.", failure.getMessage());
+                + ", as\u00ed que no se pueden listar los ficheros cambiados desde \u00e9l."
+                + " Elige otra rama, otra etiqueta u otro commit.", failure.getMessage());
     }
 
     public void testAShallowCloneWithoutTheForkPointAsksForTheFullHistory() throws Exception {
@@ -249,7 +254,7 @@ public class GitChangedFilesProviderTest extends BasePlatformTestCase {
 
         final ChangedFilesException failure = expectFailure(Locale.ENGLISH, "origin/main");
 
-        assertEquals("'origin/main' is not a branch or commit of the repository in " + root.getPath()
+        assertEquals("'origin/main' is not a branch, tag or commit of the repository in " + root.getPath()
                 + ", which is a shallow clone and may not have it. Fetch it, for example with"
                 + " 'git fetch origin <branch>', or the whole history with 'git fetch --unshallow', and try again.",
                 failure.getMessage());
@@ -262,7 +267,7 @@ public class GitChangedFilesProviderTest extends BasePlatformTestCase {
         final ChangedFilesException failure = expectFailure(StauLocale.SPANISH, "origin/main");
 
         assertTrue(failure.getMessage(), failure.getMessage().startsWith(
-                "\u00aborigin/main\u00bb no es una rama ni un commit del repositorio en " + root.getPath()
+                "\u00aborigin/main\u00bb no es una rama, una etiqueta ni un commit del repositorio en " + root.getPath()
                         + ", que es un clon superficial"));
     }
 

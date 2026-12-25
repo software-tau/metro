@@ -5,7 +5,6 @@ import com.intellij.openapi.progress.ProgressManager;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import stau.metro.core.Aggregation;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
 import stau.metro.profile.AtomicFileWrite;
@@ -101,7 +100,7 @@ public final class SnapshotFile {
             attribute(xml, "profile_key", profileKey);
         }
         attribute(xml, "timestamp", run.getTimestamp().toString());
-        attribute(xml, "version", PluginVersion.get());
+        attribute(xml, "version", run.getPluginVersion());
         final String projectName = run.getProjectName();
         if (projectName != null) {
             attribute(xml, "project", projectName);
@@ -205,16 +204,23 @@ public final class SnapshotFile {
     /// @param element the key of the element whose value is wanted, or `null`
     /// @return `null` if [#read] would give no run for the file
     public static @Nullable Column readColumn(@NotNull Path file, @NotNull Metric metric, @Nullable String element) {
-        ColumnContent column = parse(file, () -> new ColumnContent(metric, element, false));
+        return readColumnOfAny(file, metric, element == null ? List.of() : List.of(element));
+    }
+
+    /// Reads one column of the snapshot, as [#readColumn(Path, Metric, String)], with the value of an element that the
+    /// snapshot may have under any of the keys ([MetricsRun#possibleKeys]): that of the first one it has.
+    public static @Nullable Column readColumnOfAny(@NotNull Path file, @NotNull Metric metric,
+                                                   @NotNull List<String> keys) {
+        ColumnContent column = parse(file, () -> new ColumnContent(metric, keys, false));
         if (column.failure == null && !column.ordered) {
             // the values of the metric repeat an element, or are out of order, which no version writes: read again,
             // with each value kept by its element, as the run of a full reading has them
-            column = parse(file, () -> new ColumnContent(metric, element, true));
+            column = parse(file, () -> new ColumnContent(metric, keys, true));
         }
         return column.failure != null ? null : column.column();
     }
 
-    // The profile and the scope the root element names
+    // The profile, the scope and the version of the plugin the root element names
     @SuppressWarnings("HardCodedStringLiteral")
     private static void origin(MetricsRun run, UnaryOperator<String> attributes) {
         final String profile = attributes.apply("profile");
@@ -223,6 +229,7 @@ public final class SnapshotFile {
         run.setProjectName(attributes.apply("project"));
         run.setScopeName(attributes.apply("scope"));
         run.setScopeKey(attributes.apply("scope_key"));
+        run.setPluginVersion(attributes.apply("version"));
     }
 
     /// Reads only the root element of the snapshot in the file, not its values: a run with the time stamp, the
@@ -580,12 +587,14 @@ public final class SnapshotFile {
     /// A snapshot written by this plugin has the values of a metric in one `METRIC` element, in the strict order of
     /// the keys of their elements ([#write]), so that no element repeats and adding the values as they come adds
     /// them in the order of the rows. A file that breaks that order is told by [#ordered], and is read again
-    /// `exact`: with the values of the metric kept by element, so that a repeated element has its last value in
-    /// the place of its first one, as in a full reading.
+    /// `exact`: with the values of the metric kept by element, so that a repeated element has its last value, and
+    /// added in the order of the rows, as in a full reading.
     private static final class ColumnContent extends Content {
 
         private final Metric metric;
-        private final @Nullable String element;
+        // the keys that the element asked for may have, and the place among them of the one found first so far
+        private final List<String> keys;
+        private int found;
         private final @Nullable MetricsResult exact;
         private @Nullable TimeStamp timestamp = null;
         /// Whether the values of the metric came, so far, in one element and in the order of their keys
@@ -594,15 +603,16 @@ public final class SnapshotFile {
         private @Nullable String last = null;
         // the sums of the values, of the numerators and of the denominators, and how many values there were; a
         // ratio of nothing (denominator 0) has a numerator and a denominator but no value
-        private double sum = 0.0;
+        private final CompensatedSum sum = new CompensatedSum();
         private int count = 0;
         private double numerators = 0.0;
         private double denominators = 0.0;
         private @Nullable Double value = null;
 
-        ColumnContent(@NotNull Metric metric, @Nullable String element, boolean exact) {
+        ColumnContent(@NotNull Metric metric, @NotNull List<String> keys, boolean exact) {
             this.metric = metric;
-            this.element = element;
+            this.keys = keys;
+            found = keys.size();
             this.exact = exact ? new MetricsResult() : null;
         }
 
@@ -646,10 +656,12 @@ public final class SnapshotFile {
             numerators += numerator;
             denominators += denominator;
             if (quotient != null) {
-                sum += quotient;
+                sum.add(quotient);
                 count++;
             }
-            if (measured.equals(element)) {
+            final int place = keys.indexOf(measured);
+            if (place >= 0 && place < found) {
+                found = place;
                 value = quotient;
             }
         }
@@ -662,13 +674,14 @@ public final class SnapshotFile {
             final TimeStamp read = Objects.requireNonNull(timestamp);
             if (exact != null) {
                 return new Column(read, exact.getTotalForMetric(metric), exact.getAverageForMetric(metric),
-                        element == null ? null : exact.getValueForMetric(metric, element));
+                        keys.stream().map(key -> exact.getFractionForMetric(metric, key)).filter(Objects::nonNull)
+                                .findFirst().map(MetricsResult.Fraction::value).orElse(null));
             }
-            final Double total = metric.getAggregation() == Aggregation.SUM && count > 0 ? sum : null;
-            final Double average = switch (metric.getAggregation()) {
+            final Double total = MetricsResult.hasTotal(metric) && count > 0 ? sum.value() : null;
+            final Double average = !MetricsResult.hasAverage(metric) ? null : switch (metric.getAggregation()) {
                 case NONE -> null;
                 case RATIO -> denominators == 0.0 ? null : numerators / denominators;
-                case SUM, AVERAGE -> count == 0 ? null : sum / count;
+                case SUM, AVERAGE -> count == 0 ? null : sum.value() / count;
             };
             return new Column(read, total, average, value);
         }

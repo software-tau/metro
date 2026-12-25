@@ -1,21 +1,35 @@
 package stau.metro.settings;
 
+import com.intellij.ide.impl.HeadlessDataManager;
+import com.intellij.openapi.actionSystem.DataSink;
+import com.intellij.openapi.actionSystem.UiDataProvider;
 import com.intellij.openapi.options.Configurable;
 import com.intellij.openapi.options.ConfigurableEP;
+import com.intellij.openapi.options.ConfigurableGroup;
+import com.intellij.openapi.options.SearchableConfigurable;
+import com.intellij.openapi.options.ex.Settings;
 import com.intellij.openapi.project.ProjectManager;
 import com.intellij.openapi.ui.ComboBox;
 import com.intellij.ui.JBIntSpinner;
+import com.intellij.ui.TitledSeparator;
 import com.intellij.ui.components.JBLabel;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.intellij.util.ui.EmptyIcon;
 import com.intellij.util.ui.UIUtil;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.concurrency.Promise;
+import org.jetbrains.concurrency.Promises;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.i18n.PluginLanguage;
 import stau.metro.core.PrebuiltMetricProfile;
 import stau.metro.testutil.FakeCommitCountProvider;
+import stau.metro.ui.UserHelp;
 
 import javax.swing.*;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -271,7 +285,7 @@ public class StauMetroConfigurableTest extends BasePlatformTestCase {
                 final JComponent panel = configurable.createComponent();
                 final int longestNoteInOneLine = Stream.of("settings.language.note",
                                 "settings.include.generated.code.note", "settings.history.note",
-                                "settings.project.view.hot.spots.note", "settings.commits.note",
+                                "settings.project.view.hot.spots.note", "settings.commits.note", "settings.editor.note",
                                 "settings.measure.kotlin.note",
                                 "settings.measure.project.note")
                         .mapToInt(key -> new JBLabel(MetroBundle.message(key, ProjectPageName.get()), UIUtil.ComponentStyle.SMALL,
@@ -285,6 +299,16 @@ public class StauMetroConfigurableTest extends BasePlatformTestCase {
                 configurable.disposeUIResources();
             }
         }
+    }
+
+    /// At the margin a note reads as one of the whole group: the one of a check box starts where its text does
+    public void testTheNoteOfACheckBoxStartsWhereItsTextDoes() {
+        final JCheckBox box = new JCheckBox("Option");
+        box.setIcon(EmptyIcon.ICON_16);     // the look and feel of the tests has none
+        final JComponent note = StauMetroConfigurable.noteOf(box, "settings.history.note");
+        assertEquals(UIUtil.getCheckBoxTextHorizontalOffset(box), note.getInsets().left);
+        assertTrue(note.getInsets().left > 0);
+        assertEquals(1, UIUtil.findComponentsOfType(note, JLabel.class).size());
     }
 
     /// MTR-186: the note names the page as the Settings tree does, which shows it in the language of the IDE (the
@@ -302,13 +326,145 @@ public class StauMetroConfigurableTest extends BasePlatformTestCase {
             try {
                 final String notes = UIUtil.findComponentsOfType(configurable.createComponent(), JBLabel.class)
                         .stream().map(JLabel::getText).collect(Collectors.joining("\n"));
-                assertTrue(language + ": " + notes, notes.contains("in Stau Metro | " + inTheTree + ";")
-                        || notes.contains("en Stau Metro | " + inTheTree + ";"));
+                assertTrue(language + ": " + notes, notes.contains("in Stau Metro | " + inTheTree + ".")
+                        || notes.contains("en Stau Metro | " + inTheTree + "."));
                 assertFalse(language + ": " + notes, notes.contains("Stau Metro | Proyecto"));
                 assertFalse(language + ": " + notes, notes.contains("{0}"));
             } finally {
                 configurable.disposeUIResources();
             }
+        }
+    }
+
+    public void testTheHelpOfThePageIsThatOfThePlugin() {
+        assertEquals(UserHelp.SETTINGS, new StauMetroConfigurable().getHelpTopic());
+        assertEquals(UserHelp.SETTINGS, new ProjectRunSettingsConfigurable(getProject()).getHelpTopic());
+    }
+
+    // The hints and the inspection have their options in the pages of the platform: these are their ids in it
+    public void testThePageLinksToThoseOfTheMetricsInTheEditor() {
+        final Set<String> pages = Stream.concat(
+                        Configurable.APPLICATION_CONFIGURABLE.getExtensionList().stream(),
+                        Configurable.PROJECT_CONFIGURABLE.getExtensions(getProject()).stream())
+                .map(ep -> ep.id).collect(Collectors.toSet());
+        final StauMetroConfigurable configurable = new StauMetroConfigurable();
+        try {
+            final List<String> linked = UIUtil.findComponentsOfType(configurable.createComponent(),
+                    SettingsPageLink.class).stream().map(SettingsPageLink::pageId).toList();
+            assertEquals(List.of(StauMetroConfigurable.HINTS_PAGE, StauMetroConfigurable.INSPECTIONS_PAGE), linked);
+            assertTrue(pages.toString(), pages.containsAll(linked));
+        } finally {
+            configurable.disposeUIResources();
+        }
+    }
+
+    /// The link selects the page in the dialog it is in, and is hidden in one without that page, as that of the
+    /// settings for new projects may be
+    public void testALinkSelectsItsPageAndIsHiddenWithoutIt() {
+        HeadlessDataManager.fallbackToProductionDataManager(getTestRootDisposable());
+        final SettingsPageLink link = new SettingsPageLink("Configure", "a.page");
+        final Dialog dialog = new Dialog(new Page("a.page"));
+        dialog.add(link);
+        link.hideWithoutPage();
+        assertTrue(link.isVisible());
+        link.doClick();
+        assertEquals("a.page", dialog.selected);
+
+        final Dialog without = new Dialog(new Page("another.page"));
+        without.add(link);
+        link.hideWithoutPage();
+        assertFalse(link.isVisible());
+    }
+
+    private static final class Dialog extends JPanel implements UiDataProvider {
+
+        private final Settings settings;
+        private String selected = null;
+
+        Dialog(Page page) {
+            settings = new Settings(List.of(new ConfigurableGroup() {
+                @Override
+                public String getDisplayName() {
+                    return "All";
+                }
+
+                @Override
+                public Configurable @NotNull [] getConfigurables() {
+                    return new Configurable[]{page};
+                }
+            })) {
+                @Override
+                protected @NotNull Promise<? super Object> selectImpl(Configurable configurable) {
+                    selected = ((Page) configurable).getId();
+                    return Promises.resolvedPromise();
+                }
+
+                @Override
+                protected Configurable getConfigurableWithInitializedUiComponentImpl(
+                        @NotNull Configurable configurable, boolean initialize) {
+                    return configurable;
+                }
+
+                @Override
+                protected void checkModifiedImpl(@NotNull Configurable configurable) {
+                }
+
+                @Override
+                protected void setSearchText(String search) {
+                }
+            };
+        }
+
+        @Override
+        public void uiDataSnapshot(@NotNull DataSink sink) {
+            sink.set(Settings.KEY, settings);
+        }
+    }
+
+    private record Page(String getId) implements SearchableConfigurable {
+
+        @Override
+        public String getDisplayName() {
+            return getId;
+        }
+
+        @Override
+        public JComponent createComponent() {
+            return new JPanel();
+        }
+
+        @Override
+        public boolean isModified() {
+            return false;
+        }
+
+        @Override
+        public void apply() {
+        }
+    }
+
+    /// The four options that a project can share are together, and what applies to all is said once
+    public void testTheOptionsAreInGroupsAndTheNextRunIsSaidOnce() {
+        new FakeCommitCountProvider(Map.of()).install(getTestRootDisposable());
+        config.setLanguage(PluginLanguage.EN);
+        final StauMetroConfigurable configurable = new StauMetroConfigurable();
+        try {
+            final JComponent panel = configurable.createComponent();
+            final List<String> texts = UIUtil.uiTraverser(panel).filter(JComponent.class).toList().stream()
+                    .map(each -> each instanceof TitledSeparator separator ? "== " + separator.getText()
+                            : each instanceof JCheckBox box ? box.getText() : null)
+                    .filter(Objects::nonNull).toList();
+            assertEquals(List.of("== Measurement options", "Measure generated code", "Measure Kotlin scripts (.kts)",
+                    "Include Gradle scripts (.gradle.kts)",
+                    "Measure Kotlin of other platforms (common, JS, Wasm, native)", "== Metrics in the editor",
+                    "== History of runs", "Save every run in the history of the project", "== Hot spots",
+                    "Mark hot spots in the Project view",
+                    "Count the commits that changed the files of the hot spots"), texts);
+            final long next = UIUtil.findComponentsOfType(panel, JBLabel.class).stream()
+                    .filter(label -> label.getText().contains("next metrics run")).count();
+            assertEquals(1, next);
+        } finally {
+            configurable.disposeUIResources();
         }
     }
 

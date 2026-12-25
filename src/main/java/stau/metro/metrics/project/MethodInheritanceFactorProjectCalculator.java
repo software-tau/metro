@@ -6,7 +6,6 @@ import com.intellij.psi.util.MethodSignature;
 import com.intellij.psi.util.MethodSignatureUtil;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -23,8 +22,9 @@ import stau.metro.metrics.psi.ClassTraits;
 import stau.metro.metrics.psi.JavaWalkingVisitor;
 
 /// The method inheritance factor (MOOD): the methods that the named classes inherit, over the methods they declare
-/// plus those they inherit. Only methods of ancestors whose source is in the project are inherited. The classes of
-/// the graph of a file of a language support count too; the methods that their language generated are not inherited.
+/// plus those they inherit, by the rules of JLS 8.4.8. Only methods of ancestors whose source is in the project are
+/// inherited. The classes of the graph of a file of a language support count too; the methods that their language
+/// generated are not inherited.
 class MethodInheritanceFactorProjectCalculator extends VisitingAccumulator {
 
     private final StagedCount inherited = staging.count();
@@ -72,21 +72,13 @@ class MethodInheritanceFactorProjectCalculator extends VisitingAccumulator {
     }
 
     // The inherited instance methods visible on the class, keeping for each signature the most-derived versions: a
-    // method is dropped when the class declares its signature or a subtype of its owner declares it too. Two versions
-    // whose owners are unrelated (a superclass and an interface it does not implement) are both kept. A method of the
-    // class that its language generated hides too; an inherited one is left out after the most-derived are chosen
+    // method is dropped when the class declares its signature or a subtype of its owner declares it too, and one of an
+    // interface also when the class inherits a concrete one from its superclass (isImplementedByASuperclass). Two
+    // versions whose owners are unrelated (two interfaces, or an abstract superclass that does not implement the method
+    // and an interface) are both kept. A method of the class that nobody wrote hides too (ClassMembers.ownSignatures).
+    // An inherited one that its language generated is left out after the most-derived are chosen
     private static List<PsiMethod> mostDerivedInherited(PsiClass aClass) {
-        final Set<MethodSignature> ownSignatures = MethodSignatureUtil.createErasedMethodSignatureSet();
-        for (final PsiMethod method : ClassMembers.declaredMethods(aClass)) {
-            if (!method.isConstructor()) {
-                ownSignatures.add(method.getSignature(PsiSubstitutor.EMPTY));
-            }
-        }
-        for (final PsiMethod method : aClass.getMethods()) {
-            if (!method.isConstructor() && ClassMembers.isGenerated(method)) {
-                ownSignatures.add(method.getSignature(PsiSubstitutor.EMPTY));
-            }
-        }
+        final Set<MethodSignature> ownSignatures = ClassMembers.ownSignatures(aClass);
         final Map<MethodSignature, Set<PsiMethod>> bySignature = MethodSignatureUtil.createErasedMethodSignatureMap();
         for (final Pair<PsiMethod, PsiSubstitutor> pair : aClass.getAllMethodsAndTheirSubstitutors()) {
             final PsiMethod method = pair.getFirst();
@@ -103,7 +95,12 @@ class MethodInheritanceFactorProjectCalculator extends VisitingAccumulator {
         }
         final List<PsiMethod> result = new ArrayList<>();
         for (final Set<PsiMethod> versions : bySignature.values()) {
+            final boolean implemented = versions.size() > 1 && !aClass.isInterface()
+                    && isImplementedByASuperclass(versions);
             for (final PsiMethod method : versions) {
+                if (implemented && method.getContainingClass().isInterface()) {
+                    continue;
+                }
                 if (versions.stream().noneMatch(other -> other != method
                         && other.getContainingClass().isInheritor(method.getContainingClass(), true))
                         && !ClassMembers.isGenerated(method)) {
@@ -114,21 +111,54 @@ class MethodInheritanceFactorProjectCalculator extends VisitingAccumulator {
         return result;
     }
 
+    // Whether, of the versions of a method that a class inherits, that of the nearest superclass with one is concrete:
+    // the class inherits it and none of those of its interfaces, abstract or default (JLS 8.4.8). An interface has no
+    // superclass: the methods of java.lang.Object say nothing of it
+    private static boolean isImplementedByASuperclass(Set<PsiMethod> versions) {
+        PsiMethod nearest = null;
+        for (final PsiMethod method : versions) {
+            final PsiClass owner = method.getContainingClass();
+            if (!owner.isInterface()
+                    && (nearest == null || owner.isInheritor(nearest.getContainingClass(), true))) {
+                nearest = method;
+            }
+        }
+        return nearest != null && !nearest.hasModifierProperty(PsiModifier.ABSTRACT);
+    }
+
     // The static methods of the superclasses are inherited too (mostDerivedInherited leaves them out): those of the
-    // ancestor classes whose source is in the project, if their access lets the class inherit them. A static method is
-    // hidden, not overridden, so one with the same signature in the class or a nearer ancestor does not remove it
+    // ancestor classes whose source is in the project, if their access lets the class inherit them and neither the class
+    // nor a nearer ancestor hides them, with a method of the same signature and any access (JLS 8.4.8.2)
     private void countInheritedStatics(PsiClass aClass) {
-        final Set<PsiClass> visited = new HashSet<>();
+        final Set<PsiClass> visited = new LinkedHashSet<>();
+        visited.add(aClass);
         for (PsiClass ancestor = aClass.getSuperClass(); ancestor != null && !ClassTraits.isCompiled(ancestor)
                 && visited.add(ancestor); ancestor = ancestor.getSuperClass()) {
             for (final PsiMethod method : ClassMembers.declaredMethods(ancestor)) {
                 if (method.hasModifierProperty(PsiModifier.STATIC)
-                        && ClassMembers.isInherited(method, aClass)) {
+                        && ClassMembers.isInherited(method, aClass) && !isHidden(method, ancestor, visited)) {
                     inherited.increment();
                     available.increment();
                 }
             }
         }
+    }
+
+    // Whether one of the classes from the heir up to the owner of the static method, which is the last one, hides it
+    private static boolean isHidden(PsiMethod method, PsiClass owner, Set<PsiClass> heirAndAncestors) {
+        final MethodSignature signature = method.getSignature(PsiSubstitutor.EMPTY);
+        for (final PsiClass nearer : heirAndAncestors) {
+            if (nearer.equals(owner)) {
+                return false;
+            }
+            for (final PsiMethod other : nearer.findMethodsByName(method.getName(), false)) {
+                if (!other.isConstructor() && MethodSignatureUtil.areSignaturesErasureEqual(
+                        other.getSignature(PsiSubstitutor.EMPTY), signature)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     @Override

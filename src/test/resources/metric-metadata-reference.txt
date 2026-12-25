@@ -51,15 +51,15 @@ class.ncloc	Class	SUM	false	Source Lines of Code	NCLOC	Líneas de código fuente
 class.noac	Class	SUM	false	Operations Added	NOAC	Operaciones añadidas	NOAC	NumOperationsAddedCalculator
 class.noc	Class	NONE	false	Number of Children	NOC	Número de hijos	NOC	NumberOfChildrenCalculator
 class.noic	Class	SUM	false	Operations Inherited	NOIC	Operaciones heredadas	NOIC	NumOperationsInheritedCalculator
-class.nooc	Class	SUM	false	Operations Overridden	NOOC	Operaciones redefinidas	NOOC	NumOperationsOverriddenCalculator
+class.nooc	Class	SUM	false	Operations Overridden	NOOC	Operaciones sobrescritas	NOOC	NumOperationsOverriddenCalculator
 class.not-null-assertion-density	Class	RATIO	false	Not-Null Assertion Density	!!Density	Densidad de aserciones de no nulo	!!Density	KotlinOnlyClassMeasure
 class.not-null-assertions	Class	SUM	false	Not-Null Assertions	!!	Aserciones de no nulo	!!	KotlinOnlyClassMeasure
 class.npath-max	Class	NONE	false	Maximum NPath Complexity	NPathMax	Complejidad NPath máxima	NPathMax	MaximumNPathComplexityCalculator
 class.ocavg	Class	AVERAGE	false	Average Method Complexity	OCavg	Complejidad media de los métodos	OCavg	AverageOperationComplexityCalculator
 class.ocmax	Class	NONE	false	Maximum Method Complexity	OCmax	Complejidad máxima de los métodos	OCmax	MaximumOperationComplexityCalculator
 class.opavg	Class	AVERAGE	false	Average Method Parameters	OPavg	Media de parámetros por método	OPavg	AverageOperationParametersCalculator
-class.osavg	Class	AVERAGE	false	Average Method Size	OSavg	Tamaño medio de los métodos	OSavg	AverageOperationSizeCalculator
-class.osmax	Class	NONE	false	Maximum Method Size	OSmax	Tamaño máximo de los métodos	OSmax	MaximumOperationSizeCalculator
+class.osavg	Class	AVERAGE	false	Average Statements per Method	OSavg	Media de sentencias por método	OSavg	AverageOperationSizeCalculator
+class.osmax	Class	NONE	false	Maximum Statements per Method	OSmax	Máximo de sentencias por método	OSmax	MaximumOperationSizeCalculator
 class.package-dependencies	Class	NONE	true	Package Dependencies	PkgDeps	Dependencias de paquetes	PkgDeps	TypeDependencyCalculator
 class.public-mutable-state	Class	SUM	false	Public Mutable State	PubMut	Estado mutable público	PubMut	KotlinOnlyClassMeasure
 class.queries	Class	SUM	false	Queries	Queries	Consultas	Queries	NumQueriesClassCalculator
@@ -77,7 +77,7 @@ class.todo-comments	Class	SUM	false	TODO Comments	TODOs	Comentarios TODO	TODOs	T
 class.transitive-dependencies	Class	NONE	true	Transitive Dependencies	TransDeps	Dependencias transitivas	TransDeps	TypeDependencyCalculator
 class.transitive-dependents	Class	NONE	true	Transitive Dependents	TransDependents	Dependientes transitivos	TransDependents	TypeDependencyCalculator
 class.transitive-dependents-with-tests	Class	NONE	true	Transitive Dependents (with tests)	TransDependentsTests	Dependientes transitivos (con tests)	TransDependentsTests	TypeDependencyCalculator
-class.true-comment-ratio	Class	RATIO	false	True Comment Ratio	TrueCmtRatio	Proporción real de comentarios	TrueCmtRatio	TrueCommentRatioTypeCalculator
+class.true-comment-ratio	Class	RATIO	false	True Comment Ratio	TrueCmtRatio	Ratio real de comentarios	TrueCmtRatio	TrueCommentRatioTypeCalculator
 class.type-dispatch	Class	SUM	false	Manual Type Dispatch	TypeDisp	Despacho manual por tipo	TypeDisp	CodeSmellClassCalculator
 class.type-parameters	Class	NONE	false	Type Parameters	TypeParams	Parámetros de tipo	TypeParams	NumTypeParametersTypeCalculator
 class.when-over-type	Class	SUM	false	When Expressions Over Type	WhenOver	Expresiones when sobre el tipo	WhenOver	WhenOverTypeCalculator
@@ -116,7 +116,7 @@ interface.suspend-functions	Interface	SUM	false	Suspend Functions	SuspendFns	Fun
 interface.todo-comments	Interface	SUM	false	TODO Comments	TODOs	Comentarios TODO	TODOs	TodoCommentCountTypeCalculator
 interface.transitive-dependencies	Interface	NONE	true	Transitive Dependencies	TransDeps	Dependencias transitivas	TransDeps	TypeDependencyCalculator
 interface.transitive-dependents	Interface	NONE	true	Transitive Dependents	TransDependents	Dependientes transitivos	TransDependents	TypeDependencyCalculator
-interface.true-comment-ratio	Interface	RATIO	false	True Comment Ratio	TrueCmtRatio	Proporción real de comentarios	TrueCmtRatio	TrueCommentRatioTypeCalculator
+interface.true-comment-ratio	Interface	RATIO	false	True Comment Ratio	TrueCmtRatio	Ratio real de comentarios	TrueCmtRatio	TrueCommentRatioTypeCalculator
 interface.type-parameters	Interface	NONE	false	Type Parameters	TypeParams	Parámetros de tipo	TypeParams	NumTypeParametersTypeCalculator
 interface.when-over-type	Interface	SUM	false	When Expressions Over Type	WhenOver	Expresiones when sobre el tipo	WhenOver	WhenOverTypeCalculator
 method.assert-statements	Method	SUM	false	Assert Statements	Asserts	Sentencias assert	Asserts	NumAssertsCalculator
@@ -167,7 +167,7 @@ method.not-null-assertion-density	Method	RATIO	false	Not-Null Assertion Density	
 method.not-null-assertions	Method	SUM	false	Not-Null Assertions	!!	Aserciones de no nulo	!!	KotlinOnlyMethodMeasure
 method.npath	Method	NONE	false	NPath Complexity	NPath	Complejidad NPath	NPath	NPathComplexityCalculator
 method.null-checks	Method	SUM	false	Null Checks	NullChecks	Comprobaciones de null	NullChecks	NumNullChecksCalculator
-method.overrides	Method	NONE	false	Overriding Methods	Overrides	Métodos que lo redefinen	Overrides	NumOverridesMethodCalculator
+method.overrides	Method	NONE	false	Overriding Methods	Overrides	Métodos que lo sobrescriben	Overrides	NumOverridesMethodCalculator
 method.parameters	Method	NONE	false	Parameters	Params	Parámetros	Params	NumParametersCalculator
 method.qcp-correctness	Method	NONE	false	QCP Correctness	QCPcor	Corrección (QCP)	QCPcor	QCPCorrectnessCalculator
 method.qcp-maintainability	Method	NONE	false	QCP Maintainability	QCPmnt	Mantenibilidad (QCP)	QCPmnt	QCPMaintainabilityCalculator
@@ -180,10 +180,10 @@ method.safe-calls	Method	SUM	false	Safe Calls	?.	Llamadas seguras	?.	KotlinOnlyM
 method.scope-function-depth	Method	NONE	false	Scope Function Depth	ScopeDepth	Profundidad de funciones de ámbito	ScopeDepth	KotlinOnlyMethodMeasure
 method.statements	Method	SUM	false	Statements	Stmts	Sentencias	Stmts	NumStatementsCalculator
 method.times-called	Method	NONE	false	Times Called	Called	Veces llamado	Called	NumTimesCalledCalculator
-method.times-called-product	Method	NONE	false	Times Called (product code)	CalledProd	Veces llamado (código de producto)	CalledProd	NumTimesCalledProductCalculator
+method.times-called-product	Method	NONE	false	Times Called (production code)	CalledProd	Veces llamado (código de producción)	CalledProd	NumTimesCalledProductCalculator
 method.times-called-test	Method	NONE	false	Times Called (test code)	CalledTest	Veces llamado (código de test)	CalledTest	NumTimesCalledTestCalculator
 method.todo-comments	Method	SUM	false	TODO Comments	TODOs	Comentarios TODO	TODOs	TodoCommentCountMethodCalculator
-method.true-comment-ratio	Method	RATIO	false	True Comment Ratio	TrueCmtRatio	Proporción real de comentarios	TrueCmtRatio	TrueCommentRatioMethodCalculator
+method.true-comment-ratio	Method	RATIO	false	True Comment Ratio	TrueCmtRatio	Ratio real de comentarios	TrueCmtRatio	TrueCommentRatioMethodCalculator
 method.type-casts	Method	SUM	false	Type Casts	Casts	Conversiones de tipo	Casts	NumTypeCastExpressionsCalculator
 method.type-dispatch	Method	SUM	false	Manual Type Dispatch	TypeDisp	Despacho manual por tipo	TypeDisp	CodeSmellMethodCalculator
 method.type-parameters	Method	NONE	false	Type Parameters	TypeParams	Parámetros de tipo	TypeParams	NumTypeParametersCalculator
@@ -219,16 +219,16 @@ module.kotlin-files	Module	SUM	false	Kotlin Files	KotlinFiles	Ficheros Kotlin	Ko
 module.kotlin-lines	Module	SUM	false	Lines of Kotlin	KotlinLOC	Líneas de Kotlin	KotlinLOC	FileMeasureCalculator
 module.leaf-classes	Module	SUM	false	Leaf Classes	LeafCls	Clases hoja	LeafCls	ClassCountCalculator
 module.loc	Module	SUM	false	Lines of Code	LOC	Líneas de código	LOC	FileMeasureCalculator
-module.loc-product	Module	SUM	false	Lines of Code (product code)	LOCprod	Líneas de código (código de producto)	LOCprod	FileMeasureCalculator
+module.loc-product	Module	SUM	false	Lines of Code (production code)	LOCprod	Líneas de código (código de producción)	LOCprod	FileMeasureCalculator
 module.loc-test	Module	SUM	false	Lines of Code (test code)	LOCtest	Líneas de código (código de test)	LOCtest	FileMeasureCalculator
 module.methods	Module	SUM	false	Methods	Methods	Métodos	Methods	MethodCountCalculator
 module.mutable-field-ratio	Module	RATIO	false	Mutable Field Ratio	MutFields	Proporción de campos mutables	MutFields	MutableFieldRatioCalculator
 module.ncloc	Module	SUM	false	Source Lines of Code	NCLOC	Líneas de código fuente	NCLOC	FileMeasureCalculator
-module.ncloc-product	Module	SUM	false	Source Lines of Code (product code)	NCLOCprod	Líneas de código fuente (código de producto)	NCLOCprod	FileMeasureCalculator
+module.ncloc-product	Module	SUM	false	Source Lines of Code (production code)	NCLOCprod	Líneas de código fuente (código de producción)	NCLOCprod	FileMeasureCalculator
 module.ncloc-test	Module	SUM	false	Source Lines of Code (test code)	NCLOCtest	Líneas de código fuente (código de test)	NCLOCtest	FileMeasureCalculator
 module.open	Module	SUM	false	Open Module	OpenModule	Módulo abierto	OpenModule	ModuleDescriptorCalculator
 module.opened-packages	Module	SUM	false	Opened Packages	OpenPkgs	Paquetes abiertos	OpenPkgs	ModuleDescriptorCalculator
-module.product-classes	Module	SUM	false	Classes (product code)	ProdCls	Clases (código de producto)	ProdCls	ClassCountCalculator
+module.product-classes	Module	SUM	false	Classes (production code)	ProdCls	Clases (código de producción)	ProdCls	ClassCountCalculator
 module.public-mutable-state	Module	SUM	false	Public Mutable State	PubMut	Estado mutable público	PubMut	KotlinOnlyRowCount
 module.requires	Module	SUM	false	Required Modules	Requires	Módulos requeridos	Requires	ModuleDescriptorCalculator
 module.requires-transitive	Module	SUM	false	Transitively Required Modules	ReqTransitive	Módulos requeridos de forma transitiva	ReqTransitive	ModuleDescriptorCalculator
@@ -243,9 +243,9 @@ module.test-classes	Module	SUM	false	Test Classes	TestCls	Clases de test	TestCls
 module.test-methods	Module	SUM	false	Test Methods	TestMethods	Métodos de test	TestMethods	NumTestMethodsModuleCalculator
 module.test-ratio	Module	RATIO	false	Test Ratio	TestRatio	Proporción de test	TestRatio	TestRatioCalculator
 module.todo-comments	Module	SUM	false	TODO Comments	TODOs	Comentarios TODO	TODOs	FileMeasureCalculator
-module.top-level-classes	Module	SUM	false	Top-Level Classes	TopCls	Clases de primer nivel	TopCls	ClassCountCalculator
-module.top-level-interfaces	Module	SUM	false	Top-Level Interfaces	TopIfaces	Interfaces de primer nivel	TopIfaces	ClassCountCalculator
-module.true-comment-ratio	Module	RATIO	false	True Comment Ratio	TrueCmtRatio	Proporción real de comentarios	TrueCmtRatio	TrueCommentRatioCalculator
+module.top-level-classes	Module	SUM	false	Top-Level Classes	TopCls	Clases de nivel superior	TopCls	ClassCountCalculator
+module.top-level-interfaces	Module	SUM	false	Top-Level Interfaces	TopIfaces	Interfaces de nivel superior	TopIfaces	ClassCountCalculator
+module.true-comment-ratio	Module	RATIO	false	True Comment Ratio	TrueCmtRatio	Ratio real de comentarios	TrueCmtRatio	TrueCommentRatioCalculator
 module.xml-files	Module	SUM	false	XML Files	XmlFiles	Ficheros XML	XmlFiles	FileMeasureCalculator
 module.xml-lines	Module	SUM	false	Lines of XML	XmlLOC	Líneas de XML	XmlLOC	FileMeasureCalculator
 package-recursive.abstract-classes	Package	SUM recursive	false	Abstract Classes (recursive)	AbsCls_rec	Clases abstractas (recursivo)	AbsCls_rec	ClassCountCalculator
@@ -262,22 +262,22 @@ package-recursive.javadoc-method-coverage	Package	RATIO recursive	false	Javadoc 
 package-recursive.jloc	Package	SUM recursive	false	Javadoc Lines of Code (recursive)	JLOC_rec	Líneas de Javadoc (recursivo)	JLOC_rec	JavadocLinesCalculator
 package-recursive.leaf-classes	Package	SUM recursive	false	Leaf Classes (recursive)	LeafCls_rec	Clases hoja (recursivo)	LeafCls_rec	ClassCountCalculator
 package-recursive.loc	Package	SUM recursive	false	Lines of Code (recursive)	LOC_rec	Líneas de código (recursivo)	LOC_rec	FileMeasureCalculator
-package-recursive.loc-product	Package	SUM recursive	false	Lines of Code (product code) (recursive)	LOCprod_rec	Líneas de código (código de producto) (recursivo)	LOCprod_rec	FileMeasureCalculator
+package-recursive.loc-product	Package	SUM recursive	false	Lines of Code (production code) (recursive)	LOCprod_rec	Líneas de código (código de producción) (recursivo)	LOCprod_rec	FileMeasureCalculator
 package-recursive.loc-test	Package	SUM recursive	false	Lines of Code (test code) (recursive)	LOCtest_rec	Líneas de código (código de test) (recursivo)	LOCtest_rec	FileMeasureCalculator
 package-recursive.methods	Package	SUM recursive	false	Methods (recursive)	Methods_rec	Métodos (recursivo)	Methods_rec	MethodCountCalculator
 package-recursive.ncloc	Package	SUM recursive	false	Source Lines of Code (recursive)	NCLOC_rec	Líneas de código fuente (recursivo)	NCLOC_rec	FileMeasureCalculator
-package-recursive.ncloc-product	Package	SUM recursive	false	Source Lines of Code (product code) (recursive)	NCLOCprod_rec	Líneas de código fuente (código de producto) (recursivo)	NCLOCprod_rec	FileMeasureCalculator
+package-recursive.ncloc-product	Package	SUM recursive	false	Source Lines of Code (production code) (recursive)	NCLOCprod_rec	Líneas de código fuente (código de producción) (recursivo)	NCLOCprod_rec	FileMeasureCalculator
 package-recursive.ncloc-test	Package	SUM recursive	false	Source Lines of Code (test code) (recursive)	NCLOCtest_rec	Líneas de código fuente (código de test) (recursivo)	NCLOCtest_rec	FileMeasureCalculator
-package-recursive.product-classes	Package	SUM recursive	false	Classes (product code) (recursive)	ProdCls_rec	Clases (código de producto) (recursivo)	ProdCls_rec	ClassCountCalculator
+package-recursive.product-classes	Package	SUM recursive	false	Classes (production code) (recursive)	ProdCls_rec	Clases (código de producción) (recursivo)	ProdCls_rec	ClassCountCalculator
 package-recursive.root-classes	Package	SUM recursive	false	Root Classes (recursive)	RootCls_rec	Clases raíz (recursivo)	RootCls_rec	ClassCountCalculator
 package-recursive.test-assertions	Package	SUM recursive	false	Test Assertions (recursive)	TestAsserts_rec	Aserciones de test (recursivo)	TestAsserts_rec	TestAssertCountCalculator
 package-recursive.test-cases	Package	SUM recursive	false	Test Cases (recursive)	TestCases_rec	Casos de test (recursivo)	TestCases_rec	ClassCountCalculator
 package-recursive.test-classes	Package	SUM recursive	false	Test Classes (recursive)	TestCls_rec	Clases de test (recursivo)	TestCls_rec	ClassCountCalculator
 package-recursive.test-methods	Package	SUM recursive	false	Test Methods (recursive)	TestMethods_rec	Métodos de test (recursivo)	TestMethods_rec	MethodCountCalculator
 package-recursive.todo-comments	Package	SUM recursive	false	TODO Comments (recursive)	TODOs_rec	Comentarios TODO (recursivo)	TODOs_rec	FileMeasureCalculator
-package-recursive.top-level-classes	Package	SUM recursive	false	Top-Level Classes (recursive)	TopCls_rec	Clases de primer nivel (recursivo)	TopCls_rec	ClassCountCalculator
-package-recursive.top-level-interfaces	Package	SUM recursive	false	Top-Level Interfaces (recursive)	TopIfaces_rec	Interfaces de primer nivel (recursivo)	TopIfaces_rec	ClassCountCalculator
-package-recursive.true-comment-ratio	Package	RATIO recursive	false	True Comment Ratio (recursive)	TrueCmtRatio_rec	Proporción real de comentarios (recursivo)	TrueCmtRatio_rec	TrueCommentRatioCalculator
+package-recursive.top-level-classes	Package	SUM recursive	false	Top-Level Classes (recursive)	TopCls_rec	Clases de nivel superior (recursivo)	TopCls_rec	ClassCountCalculator
+package-recursive.top-level-interfaces	Package	SUM recursive	false	Top-Level Interfaces (recursive)	TopIfaces_rec	Interfaces de nivel superior (recursivo)	TopIfaces_rec	ClassCountCalculator
+package-recursive.true-comment-ratio	Package	RATIO recursive	false	True Comment Ratio (recursive)	TrueCmtRatio_rec	Ratio real de comentarios (recursivo)	TrueCmtRatio_rec	TrueCommentRatioCalculator
 package.a	Package	AVERAGE	false	Abstractness	A	Abstracción	A	AbstractnessCalculator
 package.abstract-classes	Package	SUM	false	Abstract Classes	AbsCls	Clases abstractas	AbsCls	ClassCountCalculator
 package.adjusted-level-order	Package	NONE	true	Adjusted Level Order	AdjLvlOrd	Orden de nivel ajustado	AdjLvlOrd	PackageDependencyCalculator
@@ -312,15 +312,15 @@ package.lambdas	Package	SUM	false	Lambda Expressions	Lambdas	Expresiones lambda	
 package.leaf-classes	Package	SUM	false	Leaf Classes	LeafCls	Clases hoja	LeafCls	ClassCountCalculator
 package.level-order	Package	NONE	true	Level Order	LvlOrd	Orden de nivel	LvlOrd	PackageDependencyCalculator
 package.loc	Package	SUM	false	Lines of Code	LOC	Líneas de código	LOC	FileMeasureCalculator
-package.loc-product	Package	SUM	false	Lines of Code (product code)	LOCprod	Líneas de código (código de producto)	LOCprod	FileMeasureCalculator
+package.loc-product	Package	SUM	false	Lines of Code (production code)	LOCprod	Líneas de código (código de producción)	LOCprod	FileMeasureCalculator
 package.loc-test	Package	SUM	false	Lines of Code (test code)	LOCtest	Líneas de código (código de test)	LOCtest	FileMeasureCalculator
 package.methods	Package	SUM	false	Methods	Methods	Métodos	Methods	MethodCountCalculator
 package.mutable-field-ratio	Package	RATIO	false	Mutable Field Ratio	MutFields	Proporción de campos mutables	MutFields	MutableFieldRatioCalculator
 package.ncloc	Package	SUM	false	Source Lines of Code	NCLOC	Líneas de código fuente	NCLOC	FileMeasureCalculator
-package.ncloc-product	Package	SUM	false	Source Lines of Code (product code)	NCLOCprod	Líneas de código fuente (código de producto)	NCLOCprod	FileMeasureCalculator
+package.ncloc-product	Package	SUM	false	Source Lines of Code (production code)	NCLOCprod	Líneas de código fuente (código de producción)	NCLOCprod	FileMeasureCalculator
 package.ncloc-test	Package	SUM	false	Source Lines of Code (test code)	NCLOCtest	Líneas de código fuente (código de test)	NCLOCtest	FileMeasureCalculator
 package.package-dependencies	Package	NONE	true	Package Dependencies	PkgDeps	Dependencias de paquetes	PkgDeps	PackageDependencyCalculator
-package.product-classes	Package	SUM	false	Classes (product code)	ProdCls	Clases (código de producto)	ProdCls	ClassCountCalculator
+package.product-classes	Package	SUM	false	Classes (production code)	ProdCls	Clases (código de producción)	ProdCls	ClassCountCalculator
 package.public-mutable-state	Package	SUM	false	Public Mutable State	PubMut	Estado mutable público	PubMut	KotlinOnlyRowCount
 package.root-classes	Package	SUM	false	Root Classes	RootCls	Clases raíz	RootCls	ClassCountCalculator
 package.run-blocking-calls	Package	SUM	false	Production runBlocking Calls	runBlocking	Llamadas a runBlocking en producción	runBlocking	KotlinOnlyRowCount
@@ -331,11 +331,11 @@ package.test-classes	Package	SUM	false	Test Classes	TestCls	Clases de test	TestC
 package.test-methods	Package	SUM	false	Test Methods	TestMethods	Métodos de test	TestMethods	MethodCountCalculator
 package.test-ratio	Package	RATIO	false	Test Ratio	TestRatio	Proporción de test	TestRatio	TestRatioCalculator
 package.todo-comments	Package	SUM	false	TODO Comments	TODOs	Comentarios TODO	TODOs	FileMeasureCalculator
-package.top-level-classes	Package	SUM	false	Top-Level Classes	TopCls	Clases de primer nivel	TopCls	ClassCountCalculator
-package.top-level-interfaces	Package	SUM	false	Top-Level Interfaces	TopIfaces	Interfaces de primer nivel	TopIfaces	ClassCountCalculator
+package.top-level-classes	Package	SUM	false	Top-Level Classes	TopCls	Clases de nivel superior	TopCls	ClassCountCalculator
+package.top-level-interfaces	Package	SUM	false	Top-Level Interfaces	TopIfaces	Interfaces de nivel superior	TopIfaces	ClassCountCalculator
 package.transitive-dependent-packages	Package	NONE	true	Transitive Dependent Packages	TransDepPkgs	Paquetes dependientes transitivos	TransDepPkgs	PackageDependencyCalculator
 package.transitive-package-dependencies	Package	NONE	true	Transitive Package Dependencies	TransPkgDeps	Dependencias transitivas de paquetes	TransPkgDeps	PackageDependencyCalculator
-package.true-comment-ratio	Package	RATIO	false	True Comment Ratio	TrueCmtRatio	Proporción real de comentarios	TrueCmtRatio	TrueCommentRatioCalculator
+package.true-comment-ratio	Package	RATIO	false	True Comment Ratio	TrueCmtRatio	Ratio real de comentarios	TrueCmtRatio	TrueCommentRatioCalculator
 project.abstract-classes	Project	SUM	false	Abstract Classes	AbsCls	Clases abstractas	AbsCls	ClassCountCalculator
 project.ahf	Project	RATIO	false	Attribute Hiding Factor	AHF	Factor de ocultación de atributos	AHF	AttributeHidingFactorProjectCalculator
 project.aif	Project	RATIO	false	Attribute Inheritance Factor	AIF	Factor de herencia de atributos	AIF	AttributeInheritanceFactorProjectCalculator
@@ -367,7 +367,7 @@ project.kotlin-files	Project	SUM	false	Kotlin Files	KotlinFiles	Ficheros Kotlin	
 project.kotlin-lines	Project	SUM	false	Lines of Kotlin	KotlinLOC	Líneas de Kotlin	KotlinLOC	FileMeasureCalculator
 project.leaf-classes	Project	SUM	false	Leaf Classes	LeafCls	Clases hoja	LeafCls	ClassCountCalculator
 project.loc	Project	SUM	false	Lines of Code	LOC	Líneas de código	LOC	FileMeasureCalculator
-project.loc-product	Project	SUM	false	Lines of Code (product code)	LOCprod	Líneas de código (código de producto)	LOCprod	FileMeasureCalculator
+project.loc-product	Project	SUM	false	Lines of Code (production code)	LOCprod	Líneas de código (código de producción)	LOCprod	FileMeasureCalculator
 project.loc-test	Project	SUM	false	Lines of Code (test code)	LOCtest	Líneas de código (código de test)	LOCtest	FileMeasureCalculator
 project.methods	Project	SUM	false	Methods	Methods	Métodos	Methods	MethodCountCalculator
 project.mhf	Project	RATIO	false	Method Hiding Factor	MHF	Factor de ocultación de métodos	MHF	MethodHidingFactorProjectCalculator
@@ -375,11 +375,11 @@ project.mif	Project	RATIO	false	Method Inheritance Factor	MIF	Factor de herencia
 project.modules	Project	SUM	false	Modules	Modules	Módulos	Modules	NumModulesInProjectCalculator
 project.mutable-field-ratio	Project	RATIO	false	Mutable Field Ratio	MutFields	Proporción de campos mutables	MutFields	MutableFieldRatioCalculator
 project.ncloc	Project	SUM	false	Source Lines of Code	NCLOC	Líneas de código fuente	NCLOC	FileMeasureCalculator
-project.ncloc-product	Project	SUM	false	Source Lines of Code (product code)	NCLOCprod	Líneas de código fuente (código de producto)	NCLOCprod	FileMeasureCalculator
+project.ncloc-product	Project	SUM	false	Source Lines of Code (production code)	NCLOCprod	Líneas de código fuente (código de producción)	NCLOCprod	FileMeasureCalculator
 project.ncloc-test	Project	SUM	false	Source Lines of Code (test code)	NCLOCtest	Líneas de código fuente (código de test)	NCLOCtest	FileMeasureCalculator
 project.packages	Project	SUM	false	Packages	Packages	Paquetes	Packages	NumPackagesCalculator
 project.pf	Project	RATIO	false	Polymorphism Factor	PF	Factor de polimorfismo	PF	PolymorphismFactorProjectCalculator
-project.product-classes	Project	SUM	false	Classes (product code)	ProdCls	Clases (código de producto)	ProdCls	ClassCountCalculator
+project.product-classes	Project	SUM	false	Classes (production code)	ProdCls	Clases (código de producción)	ProdCls	ClassCountCalculator
 project.public-mutable-state	Project	SUM	false	Public Mutable State	PubMut	Estado mutable público	PubMut	KotlinOnlyRowCount
 project.root-classes	Project	SUM	false	Root Classes	RootCls	Clases raíz	RootCls	ClassCountCalculator
 project.run-blocking-calls	Project	SUM	false	Production runBlocking Calls	runBlocking	Llamadas a runBlocking en producción	runBlocking	KotlinOnlyRowCount
@@ -389,8 +389,8 @@ project.test-classes	Project	SUM	false	Test Classes	TestCls	Clases de test	TestC
 project.test-methods	Project	SUM	false	Test Methods	TestMethods	Métodos de test	TestMethods	MethodCountCalculator
 project.test-ratio	Project	RATIO	false	Test Ratio	TestRatio	Proporción de test	TestRatio	TestRatioCalculator
 project.todo-comments	Project	SUM	false	TODO Comments	TODOs	Comentarios TODO	TODOs	FileMeasureCalculator
-project.top-level-classes	Project	SUM	false	Top-Level Classes	TopCls	Clases de primer nivel	TopCls	ClassCountCalculator
-project.top-level-interfaces	Project	SUM	false	Top-Level Interfaces	TopIfaces	Interfaces de primer nivel	TopIfaces	ClassCountCalculator
-project.true-comment-ratio	Project	RATIO	false	True Comment Ratio	TrueCmtRatio	Proporción real de comentarios	TrueCmtRatio	TrueCommentRatioCalculator
+project.top-level-classes	Project	SUM	false	Top-Level Classes	TopCls	Clases de nivel superior	TopCls	ClassCountCalculator
+project.top-level-interfaces	Project	SUM	false	Top-Level Interfaces	TopIfaces	Interfaces de nivel superior	TopIfaces	ClassCountCalculator
+project.true-comment-ratio	Project	RATIO	false	True Comment Ratio	TrueCmtRatio	Ratio real de comentarios	TrueCmtRatio	TrueCommentRatioCalculator
 project.xml-files	Project	SUM	false	XML Files	XmlFiles	Ficheros XML	XmlFiles	FileMeasureCalculator
 project.xml-lines	Project	SUM	false	Lines of XML	XmlLOC	Líneas de XML	XmlLOC	FileMeasureCalculator

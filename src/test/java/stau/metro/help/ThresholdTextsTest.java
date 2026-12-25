@@ -3,10 +3,8 @@ package stau.metro.help;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 import stau.metro.catalog.Direction;
 import stau.metro.catalog.MetricCatalog;
-import stau.metro.catalog.MetricConcept;
-import stau.metro.catalog.QualityAspect;
-import stau.metro.catalog.Thresholds;
 import stau.metro.core.Metric;
+import stau.metro.core.MetricLevel;
 import stau.metro.i18n.MetricValueFormat;
 import stau.metro.i18n.StauLocale;
 import stau.metro.metrics.classes.ClassMetrics;
@@ -15,33 +13,116 @@ import stau.metro.profile.MetricInstance;
 import stau.metro.profile.Side;
 import stau.metro.profile.ThresholdLevel;
 import stau.metro.profile.ThresholdSetting;
+import stau.metro.testutil.TestMetric;
 import stau.metro.thresholds.ThresholdResolver;
 
-import java.util.List;
-import java.util.Map;
-
 import static stau.metro.testutil.Languages.english;
+import static stau.metro.testutil.Languages.spanish;
 
 public class ThresholdTextsTest extends BasePlatformTestCase {
 
     public void testRatioThresholdsAreShownAsPercentages() {
         final Metric ratio = ClassMetrics.COMMENT_RATIO;
-        final MetricConcept concept = new MetricConcept("test", QualityAspect.DOCUMENTATION, Direction.HIGHER_IS_BETTER,
-                false, List.of(ratio.getId()), Map.of(ratio.getId(), Thresholds.of(0.2, 0.1)), List.of());
-        final String line = english(() -> ThresholdTexts.directionAndThresholds(ratio, concept,
-                value -> MetricValueFormat.format(ratio, value)));
+        final MetricInstance instance = new MetricInstance(ratio);
+        instance.setThreshold(Side.BELOW, ThresholdLevel.WARNING, new ThresholdSetting.Custom(20));
+        instance.setThreshold(Side.BELOW, ThresholdLevel.ERROR, new ThresholdSetting.Custom(10));
+        final String line = english(() -> ThresholdTexts.effectiveThresholds(instance));
         assertNotNull(line);
-        assertTrue(line, line.contains("Warning < " + MetricValueFormat.format(ratio, 0.2)));
-        assertTrue(line, line.contains("Error < " + MetricValueFormat.format(ratio, 0.1)));
+        assertTrue(line, line.contains("Warning < " + english(() -> MetricValueFormat.format(ratio, 0.2))));
+        assertTrue(line, line.contains("Error < " + english(() -> MetricValueFormat.format(ratio, 0.1))));
         assertTrue(line, MetricValueFormat.format(ratio, 0.2).endsWith("%"));
+        // the reference thresholds of a ratio, which the catalog has as fractions
+        assertEquals("Higher is better · Warning < 33.00%", english(
+                () -> ThresholdTexts.effectiveThresholds(new MetricInstance(ClassMetrics.TIGHT_CLASS_COHESION))));
     }
 
     public void testSingleLevelThresholdIsShownAlone() {
-        final Metric lcom = ClassMetrics.LACK_OF_COHESION_OF_METHODS;
-        final MetricConcept concept = MetricCatalog.getInstance().conceptFor(lcom);
-        final String line = english(() -> ThresholdTexts.directionAndThresholds(lcom, concept,
-                value -> MetricValueFormat.format(lcom, value)));
-        assertEquals("Higher is worse · Warning > 1", line);
+        final MetricInstance lcom = new MetricInstance(ClassMetrics.LACK_OF_COHESION_OF_METHODS);
+        assertEquals("Higher is worse · Warning > 1", english(() -> ThresholdTexts.effectiveThresholds(lcom)));
+    }
+
+    // The help of a metric says the same as the header of its column and, besides, that a metric has no direction
+    public void testTheHelpLineSaysThatAMetricIsInformative() {
+        final MetricInstance neutral = new MetricInstance(ClassMetrics.CLASS_SIZE_ATTRIBUTES);
+        assertEquals(Direction.NEUTRAL, MetricCatalog.getInstance().conceptFor(neutral.getMetric()).direction());
+        assertNull(ThresholdTexts.effectiveThresholds(neutral));
+        assertEquals("Informative: no good or bad direction", english(() -> ThresholdTexts.helpThresholds(neutral)));
+        assertEquals("Informativa: sin dirección buena ni mala",
+                spanish(() -> ThresholdTexts.helpThresholds(neutral)));
+    }
+
+    // A value beyond a threshold of the profile is marked: the help does not call its metric informative then
+    public void testTheHelpLineOfANeutralMetricWithThresholdsOfTheProfileIsThatOfTheHeader() {
+        final MetricInstance neutral = new MetricInstance(ClassMetrics.CLASS_SIZE_ATTRIBUTES);
+        neutral.setThreshold(Side.ABOVE, ThresholdLevel.WARNING, new ThresholdSetting.Custom(30));
+        assertEquals("Warning > 30 (custom threshold)", english(() -> ThresholdTexts.effectiveThresholds(neutral)));
+        assertEquals("Warning > 30 (custom threshold)", english(() -> ThresholdTexts.helpThresholds(neutral)));
+        assertEquals("Aviso > 30 (umbral propio)", spanish(() -> ThresholdTexts.helpThresholds(neutral)));
+
+        neutral.setThreshold(Side.ABOVE, ThresholdLevel.WARNING, ThresholdSetting.OFF);
+        assertEquals("Informative: no good or bad direction", english(() -> ThresholdTexts.helpThresholds(neutral)));
+    }
+
+    public void testTheHelpLineOfAMetricWithDirectionIsThatOfTheHeader() {
+        final MetricInstance instance = new MetricInstance(MethodMetrics.CYCLOMATIC_COMPLEXITY);
+        english(() -> {
+            assertEquals("Higher is worse · Warning > 10 · Error > 20", ThresholdTexts.helpThresholds(instance));
+            instance.setThreshold(Side.ABOVE, ThresholdLevel.WARNING, new ThresholdSetting.Custom(12));
+            assertEquals("Higher is worse · Warning > 12 (custom threshold) · Error > 20",
+                    ThresholdTexts.helpThresholds(instance));
+            instance.setThreshold(Side.ABOVE, ThresholdLevel.WARNING, ThresholdSetting.OFF);
+            instance.setThreshold(Side.ABOVE, ThresholdLevel.ERROR, ThresholdSetting.OFF);
+            assertEquals("Higher is worse · Thresholds off", ThresholdTexts.helpThresholds(instance));
+            assertEquals("Higher is better · No reference threshold",
+                    ThresholdTexts.helpThresholds(new MetricInstance(ClassMetrics.PERCENT_METHODS_JAVADOCED)));
+        });
+    }
+
+    public void testAMetricOutsideTheCatalogHasNoHelpLineWithoutThresholds() {
+        final MetricInstance instance = new MetricInstance(TestMetric.outsideCatalog(MetricLevel.CLASS));
+        assertNull(ThresholdTexts.helpThresholds(instance));
+        instance.setThreshold(Side.ABOVE, ThresholdLevel.WARNING, new ThresholdSetting.Custom(7));
+        assertEquals("Warning > 7 (custom threshold)", english(() -> ThresholdTexts.helpThresholds(instance)));
+    }
+
+    // The verdict of a value in words, in the help of a metric opened from a row and in the tooltip of a hint
+    public void testTheValueSentenceSaysWhichThresholdItIsBeyond() {
+        final Metric metric = MethodMetrics.CYCLOMATIC_COMPLEXITY;
+        final MetricInstance instance = new MetricInstance(metric);
+        english(() -> {
+            assertEquals("1,023: beyond the error threshold (> 20)",
+                    ThresholdTexts.valueSentence(metric, 1023, ThresholdResolver.assess(instance, 1023.0)));
+            assertEquals("12: beyond the warning threshold (> 10)",
+                    ThresholdTexts.valueSentence(metric, 12, ThresholdResolver.assess(instance, 12.0)));
+            assertEquals("4: not beyond any threshold (warning > 10, error > 20)",
+                    ThresholdTexts.valueSentence(metric, 4, ThresholdResolver.assess(instance, 4.0)));
+            assertEquals("500", ThresholdTexts.valueSentence(MethodMetrics.LINES_OF_CODE, 500,
+                    ThresholdResolver.assess(new MetricInstance(MethodMetrics.LINES_OF_CODE), 500.0)));
+        });
+        final Metric ratio = ClassMetrics.TIGHT_CLASS_COHESION;
+        assertEquals("18,00\u00A0%: rebasa el umbral de aviso (< 33,00\u00A0%)",
+                spanish(() -> ThresholdTexts.valueSentence(ratio, 0.18,
+                        ThresholdResolver.assess(new MetricInstance(ratio), 0.18))));
+    }
+
+    // The value and the words of the tooltip of its cell, as the comparison and Evolution show it
+    public void testTheValueLineHasTheWordsOfTheCellTooltip() {
+        final Metric metric = MethodMetrics.CYCLOMATIC_COMPLEXITY;
+        final MetricInstance instance = new MetricInstance(metric);
+        english(() -> {
+            assertEquals("23 > error 20 · reference threshold",
+                    ThresholdTexts.valueLine(metric, 23, ThresholdResolver.assess(instance, 23.0)));
+            assertEquals("12 > warning 10 · reference threshold",
+                    ThresholdTexts.valueLine(metric, 12, ThresholdResolver.assess(instance, 12.0)));
+            assertEquals("4 · OK · warning > 10, error > 20",
+                    ThresholdTexts.valueLine(metric, 4, ThresholdResolver.assess(instance, 4.0)));
+            assertEquals("500", ThresholdTexts.valueLine(MethodMetrics.LINES_OF_CODE, 500,
+                    ThresholdResolver.assess(new MetricInstance(MethodMetrics.LINES_OF_CODE), 500.0)));
+        });
+        final Metric ratio = ClassMetrics.TIGHT_CLASS_COHESION;
+        assertEquals("18,00\u00A0% < aviso 33,00\u00A0% · umbral de referencia",
+                spanish(() -> ThresholdTexts.valueLine(ratio, 0.18,
+                        ThresholdResolver.assess(new MetricInstance(ratio), 0.18))));
     }
 
     public void testHeaderSaysWhenADirectionalMetricHasNoThreshold() {
@@ -55,16 +136,16 @@ public class ThresholdTextsTest extends BasePlatformTestCase {
         final Metric metric = MethodMetrics.CYCLOMATIC_COMPLEXITY;
         final MetricInstance instance = new MetricInstance(metric);
         english(() -> {
-            assertEquals("23 > error 20 · reference value",
+            assertEquals("23 > error 20 · reference threshold",
                     ThresholdTexts.cellTooltip(metric, 23, ThresholdResolver.assess(instance, 23.0)));
-            assertEquals("12 > warning 10 · reference value",
+            assertEquals("12 > warning 10 · reference threshold",
                     ThresholdTexts.cellTooltip(metric, 12, ThresholdResolver.assess(instance, 12.0)));
             assertEquals("OK · warning > 10, error > 20",
                     ThresholdTexts.cellTooltip(metric, 4, ThresholdResolver.assess(instance, 4.0)));
             return null;
         });
         instance.setThreshold(Side.ABOVE, ThresholdLevel.WARNING, new ThresholdSetting.Custom(11));
-        assertEquals("12 > aviso 11 · tu perfil", StauLocale.withOverride(StauLocale.SPANISH,
+        assertEquals("12 > aviso 11 · umbral propio", StauLocale.withOverride(StauLocale.SPANISH,
                 () -> ThresholdTexts.cellTooltip(metric, 12, ThresholdResolver.assess(instance, 12.0))));
         assertNull(ThresholdTexts.cellTooltip(MethodMetrics.LINES_OF_CODE, 500,
                 ThresholdResolver.assess(new MetricInstance(MethodMetrics.LINES_OF_CODE), 500.0)));
@@ -77,6 +158,13 @@ public class ThresholdTextsTest extends BasePlatformTestCase {
         assertEquals("Más alto es peor · Aviso > 10 · Error > 20", line);
     }
 
+    public void testAPercentageLimitWithThreeDecimalsIsWrittenAsTheOthers() {
+        final Metric ratio = ClassMetrics.COMMENT_RATIO;
+        assertEquals("12.255%", english(() -> ThresholdTexts.formatLimit(ratio, 0.12255)));
+        assertEquals("12,255\u00A0%", StauLocale.withOverride(StauLocale.SPANISH,
+                () -> ThresholdTexts.formatLimit(ratio, 0.12255)));
+    }
+
     public void testFractionalCustomLimitOfACountMetricKeepsItsDecimals() {
         final Metric metric = MethodMetrics.CYCLOMATIC_COMPLEXITY;
         final MetricInstance instance = new MetricInstance(metric);
@@ -84,11 +172,11 @@ public class ThresholdTextsTest extends BasePlatformTestCase {
         final String limit = MetricValueFormat.format(metric, 2.5, true);
         assertFalse(limit, "2".equals(limit));
         english(() -> {
-            assertEquals("Higher is worse · Warning > " + limit + " (your profile) · Error > 20",
+            assertEquals("Higher is worse · Warning > " + limit + " (custom threshold) · Error > 20",
                     ThresholdTexts.effectiveThresholds(instance));
-            assertEquals("Warning > " + limit + " (your profile) · Error > 20",
+            assertEquals("Warning > " + limit + " (custom threshold) · Error > 20",
                     ThresholdTexts.limitsSummary(instance));
-            assertEquals("3 > warning " + limit + " · your profile",
+            assertEquals("3 > warning " + limit + " · custom threshold",
                     ThresholdTexts.cellTooltip(metric, 3, ThresholdResolver.assess(instance, 3.0)));
             assertEquals("OK · warning > " + limit + ", error > 20",
                     ThresholdTexts.cellTooltip(metric, 2, ThresholdResolver.assess(instance, 2.0)));

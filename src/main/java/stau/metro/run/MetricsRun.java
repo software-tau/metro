@@ -39,10 +39,16 @@ import java.util.stream.Collectors;
 /// an old one. The scope has a name, to show, and a key, to compare: see [#getScopeKey].
 public class MetricsRun implements ResultSink {
 
+    // The levels whose rows may have a qualified key ([RowKeys]): those of the elements declared in a file
+    private static final List<MetricLevel> LEVELS_IN_FILES =
+            List.of(MetricLevel.CLASS, MetricLevel.INTERFACE, MetricLevel.METHOD);
+
     private final Map<MetricLevel, MetricsResult> metricResults = new EnumMap<>(MetricLevel.class);
     private String profileName = null;
     private AnalysisScope scope = null;
     private TimeStamp timestamp = null;
+    // the version of the plugin that measured a run read from a file, as the file says; null for a run measured here
+    private @Nullable String pluginVersion = null;
     // the origin read from a snapshot; a run with a scope takes it from the scope
     private @Nullable String projectName = null;
     private @Nullable String scopeName = null;
@@ -230,9 +236,10 @@ public class MetricsRun implements ResultSink {
 
     /// Whether the project had files of a language that the plugin measures through an optional language support, but
     /// that no support of this run could measure: Kotlin files with the Kotlin plugin disabled, say. Their elements are
-    /// not in the run though they exist. Only a run of the whole project looks for them; `true` when it is not known
-    /// (a run of part of the project, a snapshot, a run built by hand), so that the run is never taken to have measured
-    /// every element. Kept in memory only: a snapshot file does not store it.
+    /// not in the run though they exist. A run of the whole project looks for them in it, and one of changed files
+    /// among those files; `true` when it is not known (a run of another part of the project, a snapshot, a run built by
+    /// hand), so that the run is never taken to have measured every element. Kept in memory only: a snapshot file does
+    /// not store it.
     public boolean hasUnmeasuredLanguage() {
         return !Boolean.FALSE.equals(unmeasuredLanguage);
     }
@@ -331,6 +338,22 @@ public class MetricsRun implements ResultSink {
 
     public void setTimestamp(TimeStamp timestamp) {
         this.timestamp = timestamp;
+    }
+
+    /// The version of the plugin that measured the run: for one read from a snapshot or from the history, the one its
+    /// file says, which a file written again from it keeps; for any other, the one that is running.
+    public @NotNull String getPluginVersion() {
+        return pluginVersion != null ? pluginVersion : PluginVersion.get();
+    }
+
+    /// @param pluginVersion the version that the file of the run says; `null` if it says none
+    public void setPluginVersion(@Nullable String pluginVersion) {
+        this.pluginVersion = pluginVersion;
+    }
+
+    /// Whether another version of the plugin measured the other run, so that the same code may have other values in it.
+    public boolean hasOtherVersionThan(@NotNull MetricsRun other) {
+        return !getPluginVersion().equals(other.getPluginVersion());
     }
 
     public void setScope(AnalysisScope scope) {
@@ -527,12 +550,16 @@ public class MetricsRun implements ResultSink {
     /// of the project and `com.acme.Util` in one of the files changed in `app`. The snapshot goes first when they
     /// differ. A run of the whole project has the keys that count, and keeps them.
     ///
+    /// The keys of a run do not change afterwards. What it is judged or compared with later is read with them: the
+    /// acceptances with [Acceptances#withKeysOf], and in the IDE, where the snapshot comes once the run is shown, that
+    /// one with [#withKeysOf].
+    ///
     /// To be called once the run has ended and has its origin ([#setOrigin]), before anyone reads it.
     public void alignKeys(@Nullable MetricsRun snapshot, @NotNull Acceptances acceptances) {
-        if (ScopeKey.isWholeProject(getScopeKey())) {
+        if (hasKeysOfProject()) {
             return;
         }
-        for (MetricLevel level : List.of(MetricLevel.CLASS, MetricLevel.INTERFACE, MetricLevel.METHOD)) {
+        for (MetricLevel level : LEVELS_IN_FILES) {
             final MetricsResult results = getResults(level);
             final List<Set<String>> references = new ArrayList<>(2);
             if (snapshot != null) {
@@ -544,6 +571,57 @@ public class MetricsRun implements ResultSink {
                     .map(Acceptance::element).collect(Collectors.toSet()));
             results.alignKeys(references);
         }
+    }
+
+    /// Whether the classes, interfaces and methods of the run have the keys of a run of the whole project, being one.
+    /// The run of a part of it, or of a scope that is not known, may not qualify the key of an element that shares its
+    /// name with one it did not measure ([#alignKeys]).
+    public boolean hasKeysOfProject() {
+        return ScopeKey.isWholeProject(getScopeKey());
+    }
+
+    /// The keys that the element of a row can have in the acceptances of the project and in other runs, its own first:
+    /// that one alone in a run of the whole project, whose keys count ([#hasKeysOfProject]), and those of
+    /// [MetricsResult#possibleKeys] otherwise.
+    public @NotNull List<String> possibleKeys(@NotNull MetricLevel level, @NotNull String key) {
+        return level.isAggregate() || hasKeysOfProject() ? List.of(key) : getResults(level).possibleKeys(key);
+    }
+
+    /// This run, a snapshot to compare `run` with, with the keys that `run` gives the elements of both, so that an
+    /// element is not a new one there and a removed one here only because one of the two measured another of its name.
+    /// The rows are renamed in the copy, never in `run`, whose keys are those of whoever shows it:
+    ///
+    /// - when `run` is of part of the project, the rows of its elements get the keys they have in it
+    ///   ([MetricsResult#withKeysOf]);
+    /// - when this one is, the rows with a name that `run` has several elements of are left out, as this one does not
+    ///   tell which of them it measured ([MetricsResult#withoutNamesSharedIn]).
+    ///
+    /// Two runs of the whole project have the keys that count, and stay as they are.
+    ///
+    /// @return a copy, or this same run when nothing changes
+    public @NotNull MetricsRun withKeysOf(@NotNull MetricsRun run) {
+        final boolean runOfPart = !run.hasKeysOfProject();
+        final boolean ofPart = isPartial() || getScopeKey() != null && !hasKeysOfProject();
+        final Map<MetricLevel, MetricsResult> changed = new EnumMap<>(MetricLevel.class);
+        for (MetricLevel level : LEVELS_IN_FILES) {
+            final MetricsResult others = run.getResults(level);
+            final MetricsResult renamed = runOfPart ? getResults(level).withKeysOf(others) : getResults(level);
+            final MetricsResult comparable = ofPart ? renamed.withoutNamesSharedIn(others) : renamed;
+            if (comparable != getResults(level)) {
+                changed.put(level, comparable);
+            }
+        }
+        if (changed.isEmpty()) {
+            return this;
+        }
+        final MetricsRun out = emptyCopy();
+        out.calculatedMetrics = calculatedMetrics;
+        out.partialMetrics = partialMetrics;
+        out.failedMetrics = failedMetrics;
+        for (MetricLevel level : metricResults.keySet()) {
+            out.setResults(level, changed.getOrDefault(level, getResults(level)));
+        }
+        return out;
     }
 
     /// A copy with only the rows of the given elements of each level, keeping what [#filterRowsWithoutWarnings] keeps:
@@ -576,6 +654,19 @@ public class MetricsRun implements ResultSink {
         return out;
     }
 
+    /// A copy with the same results that names another profile as its own: one with the same metrics, as a copy of the
+    /// profile this run was made with. This run, which others may be reading, is left as it is.
+    public @NotNull MetricsRun withProfile(@NotNull MetricsProfile profile) {
+        final MetricsRun out = emptyCopy();
+        out.profileName = profile.getName();
+        out.profileKey = profileKeyOf(profile);
+        out.calculatedMetrics = calculatedMetrics;
+        out.partialMetrics = partialMetrics;
+        out.failedMetrics = failedMetrics;
+        metricResults.forEach(out::setResults);
+        return out;
+    }
+
     // A run without values, with the origin, the profile name and the time stamp of this one
     private MetricsRun emptyCopy() {
         final MetricsRun out = new MetricsRun();
@@ -586,6 +677,7 @@ public class MetricsRun implements ResultSink {
         out.profileKey = profileKey;
         out.profileName = profileName;
         out.timestamp = timestamp;
+        out.pluginVersion = pluginVersion;
         out.sourceFiles = sourceFiles;
         out.unmeasuredLanguage = unmeasuredLanguage;
         out.startedAt = startedAt;

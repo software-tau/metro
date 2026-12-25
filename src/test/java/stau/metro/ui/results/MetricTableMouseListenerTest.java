@@ -9,6 +9,7 @@ import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 import com.intellij.util.ui.JBUI;
 import stau.metro.core.MetricLevel;
 import stau.metro.metrics.methods.MethodMetrics;
+import stau.metro.metrics.packages.PackageMetrics;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.profile.MetricsProfileRepository;
 import stau.metro.run.MetricsResult;
@@ -93,9 +94,10 @@ public class MetricTableMouseListenerTest extends BasePlatformTestCase {
         throw new AssertionError("No item " + text);
     }
 
-    public void testMenuOfTheMovedElementColumnOnlySorts() {
+    // Its Charts... are those of the first metric column that has them
+    public void testMenuOfTheMovedElementColumnSortsAndOpensTheCharts() {
         final DefaultActionGroup menu = ColumnMenu.create(getProject(), table, 1);
-        assertEquals(List.of("Sort Ascending", "Sort Descending", "Worst First", "Columns", "Reset Layout"),
+        assertEquals(List.of("Charts...", "Sort Ascending", "Sort Descending", "Worst First", "Columns", "Reset Layout"),
                 texts(menu));
     }
 
@@ -152,6 +154,26 @@ public class MetricTableMouseListenerTest extends BasePlatformTestCase {
 
         ExtensionTestUtil.maskExtensions(ChartsProvider.EP_NAME, List.of(), getTestRootDisposable());
         assertFalse(texts(ColumnMenu.create(getProject(), dated, column)).contains("Evolution..."));
+    }
+
+    // A recursive metric has no total and no mean: there is only the value of a selected row to follow
+    public void testTheEvolutionOfARecursiveMetricNeedsASelectedRow() {
+        final MetricsRun run = new MetricsRun();
+        run.setTimestamp(new TimeStamp());
+        run.getResults(MetricLevel.PACKAGE).postValue(PackageMetrics.LINES_OF_CODE_RECURSIVE, "com", 100.0);
+        run.getResults(MetricLevel.PACKAGE).postValue(PackageMetrics.LINES_OF_CODE_RECURSIVE, "com.acme", 100.0);
+        final MetricsDisplay display = new MetricsDisplay(getProject());
+        display.setMetricsResults(new MetricDisplaySpecification(), run, selectedProfile());
+        ResultsUpdates.waitForShown();
+        final JTable packages = display.getTable(MetricLevel.PACKAGE);
+        final MetricTableModel model = (MetricTableModel) packages.getModel();
+        final int column = packages.convertColumnIndexToView(model.getElementColumn() == 0 ? 1 : 0);
+
+        packages.clearSelection();
+        assertFalse(texts(ColumnMenu.create(getProject(), packages, column)).contains("Evolution..."));
+
+        packages.setRowSelectionInterval(0, 0);
+        assertTrue(texts(ColumnMenu.create(getProject(), packages, column)).contains("Evolution..."));
     }
 
     public void testSortItemsSortByTheirColumn() {

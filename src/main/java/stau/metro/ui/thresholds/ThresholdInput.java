@@ -28,6 +28,17 @@ final class ThresholdInput {
     // A separator followed by exactly three digits, after one to three digits that do not start with a zero
     private static final Pattern LOOKS_GROUPED = Pattern.compile("-?[1-9]\\d{0,2}[.,]\\d{3}");
 
+    // Spaces around a number, also the no-break ones, which stay when the sign of a pasted "33 %" is deleted and which
+    // String.trim() leaves
+    private static final Pattern OUTER_SPACES =
+            Pattern.compile("^[\\s\\u00A0\\u202F]+|[\\s\\u00A0\\u202F]+$");
+
+    // The percent sign after a number, with or without a space, which may be the no-break one of the Spanish texts
+    private static final Pattern PERCENT_SIGN = Pattern.compile("[\\s\\u00A0\\u202F]*%[\\s\\u00A0\\u202F]*$");
+
+    // A number written with thousands separators, one or more
+    private static final Pattern GROUPED = Pattern.compile("-?\\d{1,3}([.,]\\d{3})+([.,]\\d*)?");
+
     /**
      * Reads the whole text as a number. Both the dot and the comma are decimal separators in every language, so that a
      * value pasted from the other one is understood. Grouping separators are not accepted: a text with two separators
@@ -35,12 +46,16 @@ final class ThresholdInput {
      * {@code 1,000} in English), because it could be read either way.
      */
     static @Nullable Double parse(String text) {
-        final String trimmed = text.trim();
+        final String trimmed = trim(text);
         if (!NUMBER.matcher(trimmed).matches() || isGrouped(trimmed)) {
             return null;
         }
         final double number = Double.parseDouble(trimmed.replace(',', '.'));
         return Double.isFinite(number) ? number : null;
+    }
+
+    private static String trim(String text) {
+        return OUTER_SPACES.matcher(text).replaceAll("");
     }
 
     private static boolean isGrouped(String text) {
@@ -56,15 +71,23 @@ final class ThresholdInput {
         };
     }
 
+    /** Reads the text as a value of the metric: for a ratio, a number with or without its percent sign. */
     static @Nullable Double parseAllowed(Metric metric, String text) {
-        final Double value = parse(text);
+        final Double value = parse(numberOf(metric, text));
         return value != null && isAllowed(metric, value) ? value : null;
+    }
+
+    // The editor shows the sign after the field, but "33 %" typed or pasted whole in a ratio is no mistake
+    private static String numberOf(Metric metric, String text) {
+        return isRatio(metric) ? PERCENT_SIGN.matcher(text).replaceFirst("") : text;
     }
 
     @PropertyKey(resourceBundle = MetroBundle.BUNDLE)
     static String invalidKey(Metric metric, String text) {
-        if (parse(text) == null) {
-            return "threshold.editor.invalid.number";
+        final String number = numberOf(metric, text);
+        if (parse(number) == null) {
+            return GROUPED.matcher(trim(number)).matches() ? "threshold.editor.invalid.grouped"
+                    : "threshold.editor.invalid.number";
         }
         return isRatio(metric) ? "threshold.editor.invalid.ratio" : "threshold.editor.invalid.count";
     }

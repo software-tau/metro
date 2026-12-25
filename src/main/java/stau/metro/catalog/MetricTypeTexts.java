@@ -7,9 +7,9 @@ import stau.metro.core.Aggregation;
 import stau.metro.core.Metric;
 import stau.metro.i18n.MetricHelpBundle;
 
-/// User-facing explanation of the kind of a metric: its [Aggregation] and whether it is recursive. The bundle keys
-/// keep the names of the former metric types (`count`, `score`, `average`, `ratio`, `recursivecount`,
-/// `recursiveratio`).
+/// What the Total and Average rows of the results show for a metric, which its [Aggregation] and whether it is
+/// recursive decide: the help of the metric says it after the label "Totals:". The bundle keys keep the names of the
+/// former metric types (`count`, `score`, `average`, `ratio`, `recursivecount`, `recursiveratio`).
 public final class MetricTypeTexts {
 
     private MetricTypeTexts() {

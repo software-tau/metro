@@ -14,6 +14,7 @@ import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.i18n.MetroBundle;
+import stau.metro.settings.SharedFiles;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -200,7 +201,8 @@ public final class ProjectProfiles implements PersistentStateComponent<Element>,
     private void checkWritable() throws IOException {
         synchronized (lock) {
             if (readOnly) {
-                throw new IOException(MetroBundle.message("project.file.unknown-format", FILE_NAME));
+                throw new IOException(MetroBundle.message("project.file.unknown-format",
+                        SharedFiles.pathOf(project, FILE_NAME)));
             }
         }
     }

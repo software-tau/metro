@@ -31,7 +31,7 @@ public class SmellTextsTest extends BasePlatformTestCase {
         final HotSpot big = hotSpot("p.Big");
         assertEquals(List.of("God Class: ATFD 12 > 5, WMC 61 ≥ 47, TCC 18.00% < 33.00%"),
                 english(() -> SmellTexts.explanations(big.smells())));
-        assertEquals(List.of("Clase dios: ATFD 12 > 5, WMC 61 ≥ 47, TCC 18,00% < 33,00%"),
+        assertEquals(List.of("Clase dios: ATFD 12 > 5, WMC 61 ≥ 47, TCC 18,00\u00A0% < 33,00\u00A0%"),
                 spanish(() -> SmellTexts.explanations(big.smells())));
     }
 
@@ -46,18 +46,19 @@ public class SmellTextsTest extends BasePlatformTestCase {
         assertEquals(Map.of(), SmellTexts.count(HotSpotFixture.nested()));
     }
 
-    // The help of the Design smells profile states the rules in prose: the same metrics, limits and comparisons
+    // The details of the Design smells profile state the rules in prose: the same metrics, limits and comparisons
     public void testTheHelpOfTheProfileStatesTheRulesOfTheCode() {
         english(() -> assertHelp(Map.of(DesignSmell.Comparison.ABOVE, " above N", DesignSmell.Comparison.AT_LEAST,
                 " N or more", DesignSmell.Comparison.BELOW, " below N", DesignSmell.Comparison.AT_MOST,
-                " N or fewer")));
+                " N or fewer"), "%"));
         spanish(() -> assertHelp(Map.of(DesignSmell.Comparison.ABOVE, " mayor que N", DesignSmell.Comparison.AT_LEAST,
                 " N o más", DesignSmell.Comparison.BELOW, " por debajo del N", DesignSmell.Comparison.AT_MOST,
-                " N o menos")));
+                " N o menos"), " %"));
     }
 
-    private static void assertHelp(Map<DesignSmell.Comparison, String> words) {
-        final String help = MetricHelpBundle.message("profile.design-smells.description");
+    private static void assertHelp(Map<DesignSmell.Comparison, String> words, String percent) {
+        final String help = MetricHelpBundle.find("profile.design-smells.details");
+        assertNotNull(help);
         for (DesignSmell smell : DesignSmell.values()) {
             final String heading = "<b>" + SmellTexts.name(smell) + "</b>: ";
             final int start = help.indexOf(heading);
@@ -67,7 +68,7 @@ public class SmellTextsTest extends BasePlatformTestCase {
                 for (DesignSmell.Condition condition : alternative) {
                     final boolean ratio = condition.metric().getAggregation() == Aggregation.RATIO;
                     final String limit = BigDecimal.valueOf(condition.limit()).movePointRight(ratio ? 2 : 0)
-                            .stripTrailingZeros().toPlainString() + (ratio ? " %" : "");
+                            .stripTrailingZeros().toPlainString() + (ratio ? percent : "");
                     final String expected = words.get(condition.comparison()).replace("N", limit);
                     // "ATFD de la clase mayor que 5", "WMC de 47 o más": some words may go between the two
                     assertTrue(rule + " | " + condition, rule.matches(".*\\b"

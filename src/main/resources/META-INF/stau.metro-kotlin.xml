@@ -32,6 +32,9 @@
             <option optionId="class.ncloc" enabledByDefault="false" bundle="messages.MetroBundle"
                     nameKey="editor.hints.option.class.ncloc"
                     descriptionKey="editor.hints.option.class.ncloc.description"/>
+            <option optionId="skip-far-from-thresholds" enabledByDefault="true" bundle="messages.MetroBundle"
+                    nameKey="editor.hints.option.skip-far-from-thresholds"
+                    descriptionKey="editor.hints.option.skip-far-from-thresholds.description"/>
             <option optionId="only-beyond-thresholds" enabledByDefault="false" bundle="messages.MetroBundle"
                     nameKey="editor.hints.option.only-beyond-thresholds"
                     descriptionKey="editor.hints.option.only-beyond-thresholds.description"/>

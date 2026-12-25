@@ -1,6 +1,7 @@
 package stau.metro.ui.thresholds;
 
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import stau.metro.i18n.NumberTexts;
 import stau.metro.i18n.StauLocale;
 import stau.metro.metrics.classes.ClassMetrics;
 import stau.metro.metrics.modules.ModuleMetrics;
@@ -103,6 +104,26 @@ public class ThresholdInputTest extends BasePlatformTestCase {
         });
     }
 
+    // "1,000" is a number: the message says what is wrong with it
+    public void testInvalidKeyTellsAThousandsSeparatorFromATextThatIsNoNumber() {
+        StauLocale.withOverride(Locale.ENGLISH, () -> {
+            for (String text : new String[]{"1,000", " 12,345 ", "1,000,000", "1,000.5"}) {
+                assertEquals(text, "threshold.editor.invalid.grouped",
+                        ThresholdInput.invalidKey(ClassMetrics.LINES_OF_CODE, text));
+            }
+            for (String text : new String[]{"1,,000", "1.2.3", "1 000", ""}) {
+                assertEquals(text, "threshold.editor.invalid.number",
+                        ThresholdInput.invalidKey(ClassMetrics.LINES_OF_CODE, text));
+            }
+            return null;
+        });
+        StauLocale.withOverride(StauLocale.SPANISH, () -> {
+            assertEquals("threshold.editor.invalid.grouped",
+                    ThresholdInput.invalidKey(ClassMetrics.LINES_OF_CODE, "1.000"));
+            return null;
+        });
+    }
+
     public void testParseAllowedCombinesBoth() {
         StauLocale.withOverride(Locale.ENGLISH, () -> {
             assertEquals(5.0, ThresholdInput.parseAllowed(ClassMetrics.LINES_OF_CODE, "5"), 0.0);
@@ -111,6 +132,34 @@ public class ThresholdInputTest extends BasePlatformTestCase {
             assertEquals(-5.0, ThresholdInput.parseAllowed(ClassMetrics.DEPTH_OF_INHERITANCE, "-5"), 0.0);
             return null;
         });
+    }
+
+    // As the plugin writes it in either language, or as it is typed
+    public void testAPercentageIsReadWithOrWithoutItsSign() {
+        for (Locale locale : new Locale[]{Locale.ENGLISH, StauLocale.SPANISH}) {
+            StauLocale.withOverride(locale, () -> {
+                for (String text : new String[]{"33,5", "33.5", "33,5%", "33.5%", "33,5 %", "33,5\u00A0%",
+                        "33,5\u202F%", "  33,5 % ", "\u00A033,5 %", NumberTexts.format(0.335, true),
+                        // pasted with its sign, and the sign deleted, since the editor shows one after the field
+                        NumberTexts.format(0.335, true).replace("%", ""), "33,5\u00A0"}) {
+                    assertEquals(locale + " " + text, 33.5,
+                            ThresholdInput.parseAllowed(ClassMetrics.COMMENT_RATIO, text), 0.0);
+                    // the sign is a mistake in a metric that is no percentage
+                    assertEquals(locale + " " + text, text.contains("%"),
+                            ThresholdInput.parseAllowed(ClassMetrics.DEPTH_OF_INHERITANCE, text) == null);
+                }
+                for (String text : new String[]{"%", " %", "%33", "33%%", "33 % 5", "-1 %"}) {
+                    assertNull(locale + " " + text, ThresholdInput.parseAllowed(ClassMetrics.COMMENT_RATIO, text));
+                }
+                assertEquals("threshold.editor.invalid.ratio",
+                        ThresholdInput.invalidKey(ClassMetrics.COMMENT_RATIO, "-1 %"));
+                assertEquals("threshold.editor.invalid.grouped",
+                        ThresholdInput.invalidKey(ClassMetrics.COMMENT_RATIO, "1.000,5 %"));
+                assertEquals("threshold.editor.invalid.number",
+                        ThresholdInput.invalidKey(ClassMetrics.COMMENT_RATIO, "%"));
+                return null;
+            });
+        }
     }
 
     public void testRatiosAreTheMetricsAggregatedAsRatio() {
@@ -207,7 +256,7 @@ public class ThresholdInputTest extends BasePlatformTestCase {
             return null;
         });
         StauLocale.withOverride(StauLocale.SPANISH, () -> {
-            assertTrue(Incoherence.EVERY_VALUE_FLAGGED.message().contains("Todo valor"));
+            assertTrue(Incoherence.EVERY_VALUE_FLAGGED.message().contains("Todos los valores"));
             return null;
         });
     }

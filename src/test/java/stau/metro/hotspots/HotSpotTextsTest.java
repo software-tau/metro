@@ -41,13 +41,56 @@ public class HotSpotTextsTest extends BasePlatformTestCase {
         assertEquals("+50%", english(() -> HotSpotTexts.excess(crossing(30, Side.ABOVE, 20))));
         assertEquals("+200%", english(() -> HotSpotTexts.excess(crossing(141, Side.ABOVE, 47))));
         assertEquals("-75%", english(() -> HotSpotTexts.excess(crossing(0.05, Side.BELOW, 0.2))));
-        assertEquals("+3", english(() -> HotSpotTexts.excess(crossing(3, Side.ABOVE, 0))));
+        // not "+3", which reads as less than "+50%"
+        assertEquals("3 over 0", english(() -> HotSpotTexts.excess(crossing(3, Side.ABOVE, 0))));
+        assertEquals("3 sobre 0", spanish(() -> HotSpotTexts.excess(crossing(3, Side.ABOVE, 0))));
         assertEquals("∞", english(() -> HotSpotTexts.excess(crossing(Double.POSITIVE_INFINITY, Side.ABOVE, 20))));
     }
 
     public void testExplanationListsTheCrossings() {
         assertEquals("v(G) 23 > error 20 · NBD 4 > warning 3", english(() -> HotSpotTexts.explanation(hotSpot())));
         assertEquals("v(G) 23 > error 20 · NBD 4 > aviso 3", spanish(() -> HotSpotTexts.explanation(hotSpot())));
+    }
+
+    // The tooltip of the Explanation of the Summary: a line for each metric, by its name, as the tooltip of a hint of
+    // the editor names it
+    public void testTheLinesOfAnExplanationNameEachMetric() {
+        assertEquals(List.of("Cyclomatic Complexity 23, beyond the error threshold > 20",
+                        "Nested Block Depth 4, beyond the warning threshold > 3"),
+                english(() -> HotSpotTexts.explanationLines(hotSpot())));
+        assertEquals(List.of("Complejidad ciclomática 23, rebasa el umbral de error > 20",
+                        "Profundidad de bloques anidados 4, rebasa el umbral de aviso > 3"),
+                spanish(() -> HotSpotTexts.explanationLines(hotSpot())));
+        assertEquals("Cyclomatic Complexity ∞, beyond the error threshold > 20", english(() ->
+                HotSpotTexts.namedCrossing(crossing(Double.POSITIVE_INFINITY, Side.ABOVE, 20))));
+    }
+
+    public void testTheLinesOfAnExplanationKeepTheAcceptances() {
+        final HotSpot accepted = new HotSpot(MetricLevel.METHOD, "A.m()", hotSpot().crossings(), Change.NONE, Map.of(
+                CC, new Acceptance(CC, "A.m()", 23, "Generated parser"),
+                NESTING, new Acceptance(NESTING, "A.m()", 3.5, null)));
+
+        assertEquals(List.of("Cyclomatic Complexity 23, beyond the error threshold > 20 (accepted: Generated parser)",
+                        "Nested Block Depth 4, beyond the warning threshold > 3 (accepted at 3.50)"),
+                english(() -> HotSpotTexts.explanationLines(accepted)));
+    }
+
+    // A class with methods beyond thresholds ends with their count; one listed only for them says how many are errors
+    public void testTheLinesOfTheExplanationOfAClassCountItsMethods() {
+        final HotSpot type = HotSpotFixture.type(MetricLevel.CLASS, "p.Big", 40);
+        final List<HotSpot> methods = List.of(HotSpotFixture.method("p.Big.sign()", 30, Change.NONE),
+                HotSpotFixture.method("p.Big.verify()", 12, Change.NONE));
+
+        assertEquals(List.of("Cyclomatic Complexity 40, beyond the error threshold > 20",
+                        "methods beyond thresholds: 2"),
+                english(() -> HotSpotTexts.explanationLines(new HotSpotGroup(MetricLevel.CLASS, "p.Big", type,
+                        methods))));
+        assertEquals(List.of("Cyclomatic Complexity 40, beyond the error threshold > 20"),
+                english(() -> HotSpotTexts.explanationLines(new HotSpotGroup(MetricLevel.CLASS, "p.Big", type,
+                        List.of()))));
+        assertEquals(List.of("methods beyond thresholds: 2 · errors: 1"),
+                english(() -> HotSpotTexts.explanationLines(new HotSpotGroup(MetricLevel.CLASS, "p.Big", null,
+                        methods))));
     }
 
     public void testInfiniteValue() {
@@ -71,11 +114,11 @@ public class HotSpotTextsTest extends BasePlatformTestCase {
         final HotSpotReport withoutSnapshot = new HotSpotReport(List.of(hotSpot()), 850, true, false, 0);
         final HotSpotReport withSnapshot = new HotSpotReport(List.of(hotSpot()), 850, true, true, 5);
 
-        assertEquals("Elements with problems: 1 of 850 · in error: 1",
+        assertEquals("Hot spots: 1 of 850 elements · errors: 1",
                 english(() -> HotSpotTexts.globalLine(withoutSnapshot)));
-        assertEquals("Elementos con problemas: 1 de 850 · en error: 1 · ya no son puntos calientes: 5",
+        assertEquals("Puntos calientes: 1 de 850 elementos · errores: 1 · ya no son puntos calientes: 5",
                 spanish(() -> HotSpotTexts.globalLine(withSnapshot)));
-        assertEquals("No value exceeds the thresholds · elements: 850",
+        assertEquals("No value is beyond a threshold · elements: 850",
                 english(() -> HotSpotTexts.noHotSpots(withoutSnapshot)));
     }
 
@@ -83,11 +126,11 @@ public class HotSpotTextsTest extends BasePlatformTestCase {
         final HotSpotReport resolved = new HotSpotReport(List.of(), 850, true, true, 3);
         final HotSpotReport snapshotWithoutResolved = new HotSpotReport(List.of(), 850, true, true, 0);
 
-        assertEquals("No value exceeds the thresholds · elements: 850 · no longer hot spots: 3",
+        assertEquals("No value is beyond a threshold · elements: 850 · no longer hot spots: 3",
                 english(() -> HotSpotTexts.noHotSpots(resolved)));
-        assertEquals("Ningún valor supera los umbrales · elementos: 850 · ya no son puntos calientes: 3",
+        assertEquals("Ningún valor rebasa un umbral · elementos: 850 · ya no son puntos calientes: 3",
                 spanish(() -> HotSpotTexts.noHotSpots(resolved)));
-        assertEquals("No value exceeds the thresholds · elements: 850",
+        assertEquals("No value is beyond a threshold · elements: 850",
                 english(() -> HotSpotTexts.noHotSpots(snapshotWithoutResolved)));
     }
 
@@ -101,8 +144,8 @@ public class HotSpotTextsTest extends BasePlatformTestCase {
     public void testMethodsOfAGroup() {
         final List<HotSpot> methods = List.of(HotSpotFixture.method("p.U.a()", 60, Change.NONE),
                 HotSpotFixture.method("p.U.b()", 11, Change.NONE));
-        assertEquals("methods beyond thresholds: 2 · in error: 1", english(() -> HotSpotTexts.methods(methods)));
-        assertEquals("métodos fuera de umbral: 2 · en error: 1", spanish(() -> HotSpotTexts.methods(methods)));
+        assertEquals("methods beyond thresholds: 2 · errors: 1", english(() -> HotSpotTexts.methods(methods)));
+        assertEquals("métodos fuera de umbral: 2 · errores: 1", spanish(() -> HotSpotTexts.methods(methods)));
         assertEquals("methods beyond thresholds: 1", english(() -> HotSpotTexts.methods(methods.subList(1, 2))));
     }
 
@@ -116,15 +159,15 @@ public class HotSpotTextsTest extends BasePlatformTestCase {
     public void testNoThresholds() {
         final HotSpotReport all = new HotSpotReport(List.of(), 850, false, false, 0);
 
-        assertEquals("The metrics of this profile have no thresholds", english(() -> HotSpotTexts.noThresholds(all)));
+        assertEquals("The metrics of this profile have no thresholds, so there are no hot spots", english(() -> HotSpotTexts.noThresholds(all)));
     }
 
     public void testNotCalculated() {
         final HotSpotReport all = new HotSpotReport(List.of(), 850, false, true, true, false, 0);
 
-        assertEquals("The metrics with thresholds were not calculated in this run; calculate again · elements: 850",
+        assertEquals("The metrics with thresholds were not calculated in this run. Calculate them again · elements: 850",
                 english(() -> HotSpotTexts.notCalculated(all)));
-        assertEquals("Las métricas con umbrales no se calcularon en esta ejecución; vuelve a calcular"
+        assertEquals("Las métricas con umbrales no se calcularon en esta ejecución. Vuelve a calcularlas"
                         + " · elementos: 850",
                 spanish(() -> HotSpotTexts.notCalculated(all)));
     }
@@ -132,9 +175,9 @@ public class HotSpotTextsTest extends BasePlatformTestCase {
     public void testNotMeasured() {
         final HotSpotReport all = new HotSpotReport(List.of(), 850, false, true, false, false, 0);
 
-        assertEquals("None of the metrics with thresholds got values in the analyzed scope · elements: 850",
+        assertEquals("None of the metrics with thresholds got values in the measured scope · elements: 850",
                 english(() -> HotSpotTexts.notMeasured(all)));
-        assertEquals("Ninguna métrica con umbrales obtuvo valores en el ámbito analizado · elementos: 850",
+        assertEquals("Ninguna métrica con umbrales obtuvo valores en el ámbito medido · elementos: 850",
                 spanish(() -> HotSpotTexts.notMeasured(all)));
     }
 
@@ -149,7 +192,7 @@ public class HotSpotTextsTest extends BasePlatformTestCase {
 
         assertEquals("v(G) 23 > error 20 (accepted: Generated parser) · NBD 4 > warning 3 (accepted at 3.50)",
                 english(() -> HotSpotTexts.explanation(accepted)));
-        assertEquals("v(G) 23 > error 20 (aceptado: Generated parser) · NBD 4 > aviso 3 (aceptado en 3,50)",
+        assertEquals("v(G) 23 > error 20 (aceptado: Generated parser) · NBD 4 > aviso 3 (aceptado con 3,50)",
                 spanish(() -> HotSpotTexts.explanation(accepted)));
         assertEquals("v(G) 23 > error 20 (accepted at 21) · NBD 4 > warning 3",
                 english(() -> HotSpotTexts.explanation(worse)));
@@ -166,9 +209,9 @@ public class HotSpotTextsTest extends BasePlatformTestCase {
                 true);
         final HotSpotReport allHidden = new HotSpotReport(List.of(), 850, true, true, false, false, 0, 12, false);
 
-        assertEquals("Elements with problems: 1 of 850 · in error: 1 · accepted, hidden: 12",
+        assertEquals("Hot spots: 1 of 850 elements · errors: 1 · accepted, hidden: 12",
                 english(() -> HotSpotTexts.globalLine(hidden)));
-        assertEquals("Elementos con problemas: 1 de 850 · en error: 1 · aceptados: 12",
+        assertEquals("Puntos calientes: 1 de 850 elementos · errores: 1 · aceptados: 12",
                 spanish(() -> HotSpotTexts.globalLine(shown)));
         assertEquals("No hot spots besides the accepted ones · elements: 850 · accepted, hidden: 12",
                 english(() -> HotSpotTexts.noHotSpots(allHidden)));

@@ -19,6 +19,7 @@ import org.jetbrains.kotlin.psi.KtCallExpression;
 import org.jetbrains.kotlin.psi.KtCatchClause;
 import org.jetbrains.kotlin.psi.KtClassOrObject;
 import org.jetbrains.kotlin.psi.KtDeclaration;
+import org.jetbrains.kotlin.psi.KtElement;
 import org.jetbrains.kotlin.psi.KtEnumEntry;
 import org.jetbrains.kotlin.psi.KtExpression;
 import org.jetbrains.kotlin.psi.KtFile;
@@ -69,11 +70,13 @@ import java.util.function.ToIntFunction;
 /// - **Empty catch**, **log-only catch** and **rethrow without cause**: the rules of [CodeSmells], read from the tree;
 ///   the parameter of a `catch` is found by [KotlinExpressions.Constants#localDeclarationOf], which never resolves. In
 ///   Kotlin a constructor call cannot be told from a function call without resolving it: any call counts, as a method
-///   call does for Java. A call of `error(...)` of the standard library in a catch block is a rethrow without cause
-///   too, since its message cannot carry one: it is found by its name and only that callee is resolved.
+///   call does for Java. A call of `error(...)` of the standard library in a catch block, thrown or not, is one rethrow
+///   without cause, since its message cannot carry one: it is found by its name and only that callee is resolved.
 /// - **Mutable fields**: the instance attributes of a class ([KotlinMembers#attributes] without its enum entries) and
 ///   the `var` ones among them; an `object` declaration or a companion object has none, its stored `var` properties are
-///   mutable static fields, and so are the stored top-level `var` properties of a file, on its file class row.
+///   mutable static fields, those of the companion object of a class on the row of that class
+///   ([KotlinComputations#staticStateOwnerOf]), and so are the stored top-level `var` properties of a file, on its file
+///   class row.
 ///
 /// The code of a method row is its [KotlinCode]; that of a class row, the class without its nested classes with a row;
 /// that of the file class row, the top-level functions and properties. The four code counts of a row are worked out in
@@ -130,15 +133,23 @@ final class KotlinCodeSmells {
         };
     }
 
-    /// `class.mutable-static-fields`: the stored `var` properties of each object and companion object row (0 for the
-    /// other class rows), and the stored top-level `var` properties of the file, on its file class row.
+    /// `class.mutable-static-fields`: the stored `var` properties of each `object` declaration, on its row, except
+    /// those of the companion object of a class, on the row of that class ([KotlinComputations#staticStateOwnerOf];
+    /// that of an interface or an annotation class counts its own); the stored top-level `var` properties of the file,
+    /// on its file class row; 0 for any other class row.
     static @NotNull LanguageMeasure mutableStaticFieldsMeasure() {
         return (file, context, out) -> {
             final KotlinComputations.FileRows rows = KotlinComputations.FileRows.of(file, context);
+            final Map<KtClassOrObject, Integer> byOwner = new HashMap<>();
+            for (final KtClassOrObject aClass : rows.classes().keySet()) {
+                if (aClass instanceof KtObjectDeclaration) {
+                    byOwner.merge(KotlinComputations.staticStateOwnerOf(aClass),
+                            mutableStored(aClass.getDeclarations()), Integer::sum);
+                }
+            }
             for (final Map.Entry<KtClassOrObject, String> row : rows.classes().entrySet()) {
                 if (KotlinComputations.isMeasuredClass(row.getKey())) {
-                    out.value(row.getValue(), row.getKey(), row.getKey() instanceof KtObjectDeclaration
-                            ? mutableStored(row.getKey().getDeclarations()) : 0);
+                    out.value(row.getValue(), row.getKey(), byOwner.getOrDefault(row.getKey(), 0));
                 }
             }
             final String fileClass = rows.fileClass();
@@ -294,6 +305,8 @@ final class KotlinCodeSmells {
     private static final class Walk {
 
         private final FileSmells file;
+        // by function, property or initializer
+        private final Map<KtElement, KotlinQuestions> questions = new HashMap<>();
         private int typeDispatch;
         private int emptyCatches;
         private int logOnlyCatches;
@@ -353,37 +366,53 @@ final class KotlinCodeSmells {
                 return;
             }
             final Set<PsiElement> caught = caughtAround(statement);
-            if (!caught.isEmpty() && !passesCause(thrown, caught)) {
+            if (caught.isEmpty()) {
+                return;
+            }
+            final KotlinQuestions compiler = questionsAbout(statement);
+            // the walk visits the call of `error` too, which counts it
+            if (!(thrown instanceof KtCallExpression call && callsStandardError(call, compiler))
+                    && !passesCause(thrown, caught, compiler)) {
                 rethrowsWithoutCause++;
             }
         }
 
-        // `error(...)` of the standard library in a catch block, whose message cannot carry a cause: found by its
-        // name in the tree, and only then that callee resolved
+        // `error(...)` of the standard library in a catch block, thrown (`throw error(e)`) or not: its argument is a
+        // message, which cannot carry a cause
         private void countError(KtCallExpression call) {
-            if (!(call.getCalleeExpression() instanceof KtNameReferenceExpression callee)
-                    || !"error".equals(callee.getReferencedName())
-                    || call.getParent() instanceof KtQualifiedExpression qualified
-                    && qualified.getSelectorExpression() == call
-                    || isThrown(call) || caughtAround(call).isEmpty()) {
-                return;
+            if (isNamedError(call) && !caughtAround(call).isEmpty()
+                    && callsStandardError(call, questionsAbout(call))) {
+                rethrowsWithoutCause++;
             }
-            for (final PsiElement target : KotlinTargets.of(callee)) {
-                if (isStandardError(target)) {
-                    rethrowsWithoutCause++;
-                    return;
+        }
+
+        // Those about the names of the outermost function, property or initializer around the element, which the
+        // compiler resolves whole: once it overflows there, every name in it is taken as one that does not resolve
+        private KotlinQuestions questionsAbout(KtExpression element) {
+            KtElement resolved = element;
+            for (PsiElement around = element; around != null && !(around instanceof PsiFile);
+                 around = around.getParent()) {
+                if (around instanceof KtDeclaration declaration && !(declaration instanceof KtClassOrObject)) {
+                    resolved = declaration;
                 }
             }
+            return questions.computeIfAbsent(resolved, KotlinQuestions::new);
         }
     }
 
-    // Whether the call is the expression of a throw (`throw error("x")`), which the throw counts already
-    private static boolean isThrown(KtCallExpression call) {
-        PsiElement parent = call.getParent();
-        while (parent instanceof KtParenthesizedExpression) {
-            parent = parent.getParent();
-        }
-        return parent instanceof KtThrowExpression;
+    // Whether the call is of `error` without a receiver, read from the tree
+    private static boolean isNamedError(KtCallExpression call) {
+        return call.getCalleeExpression() instanceof KtNameReferenceExpression callee
+                && "error".equals(callee.getReferencedName())
+                && !(call.getParent() instanceof KtQualifiedExpression qualified
+                && qualified.getSelectorExpression() == call);
+    }
+
+    // Whether the call is of the `error` of the standard library: found by its name in the tree, and only then its
+    // callee resolved
+    private static boolean callsStandardError(KtCallExpression call, KotlinQuestions compiler) {
+        return isNamedError(call) && compiler.ask(() -> KotlinTargets.of(call.getCalleeExpression()),
+                List.<PsiElement>of()).stream().anyMatch(KotlinCodeSmells::isStandardError);
     }
 
     // `kotlin.error`, as a Kotlin function or as the method that Java sees in its file class
@@ -520,19 +549,21 @@ final class KotlinCodeSmells {
     /// the parameter of a `let` or `also` called on such a name, and it does not stand only for the message of the
     /// exception ([#onlyMessage]). `e`, `e.cause`, `e.cause ?: e` and `wrap(e)` pass it;
     /// `e.message` and `"failed: $e"` do not.
-    private static boolean passesCause(KtExpression thrown, Set<PsiElement> caught) {
-        return refersToCaught(thrown, caught, true);
+    private static boolean passesCause(KtExpression thrown, Set<PsiElement> caught, KotlinQuestions compiler) {
+        return refersToCaught(thrown, caught, true, compiler);
     }
 
-    // Whether a name in the expression, not one that stands only for a message, is a caught exception, or, if
-    // `throughLocals`, a local variable initialized with one
-    private static boolean refersToCaught(KtExpression expression, Set<PsiElement> caught, boolean throughLocals) {
+    // Whether a name in the expression, not one that stands only for a message, is a caught exception, or, if the
+    // expression is the thrown call, a local variable initialized with one
+    private static boolean refersToCaught(KtExpression expression, Set<PsiElement> caught, boolean thrown,
+                                          KotlinQuestions compiler) {
         final boolean[] refers = {false};
         expression.accept(new PsiRecursiveElementWalkingVisitor() {
             @Override
             public void visitElement(@NotNull PsiElement element) {
                 if (element instanceof KtNameReferenceExpression name && isVariable(name)
-                        && isCaughtOrLocalOf(name, caught, throughLocals) && !onlyMessage(name, expression)) {
+                        && isCaughtOrLocalOf(name, caught, thrown, compiler)
+                        && !onlyMessage(name, expression, thrown, compiler)) {
                     refers[0] = true;
                     stopWalking();
                     return;
@@ -546,7 +577,7 @@ final class KotlinCodeSmells {
     // Whether the name is a caught exception or, if `throughLocals`, one level away from one: a local variable
     // initialized with it, or the parameter (`it` included) of a lambda of `let` or `also` called on it
     private static boolean isCaughtOrLocalOf(KtNameReferenceExpression name, Set<PsiElement> caught,
-                                             boolean throughLocals) {
+                                             boolean throughLocals, KotlinQuestions compiler) {
         final PsiElement declaration = KotlinExpressions.Constants.localDeclarationOf(name);
         if (declaration != null && caught.contains(declaration)) {
             return true;
@@ -556,7 +587,7 @@ final class KotlinCodeSmells {
         }
         if (declaration instanceof KtProperty local) {
             return local.isLocal() && local.getInitializer() != null
-                    && refersToCaught(local.getInitializer(), caught, false);
+                    && refersToCaught(local.getInitializer(), caught, false, compiler);
         }
         final KtFunctionLiteral lambda;
         if (declaration instanceof KtParameter parameter) {
@@ -566,7 +597,7 @@ final class KotlinCodeSmells {
             lambda = declaration == null && "it".equals(name.getReferencedName()) ? implicitItOf(name) : null;
         }
         final KtExpression receiver = lambda == null ? null : scopeReceiverOf(lambda);
-        return receiver != null && refersToCaught(receiver, caught, false);
+        return receiver != null && refersToCaught(receiver, caught, false, compiler);
     }
 
     // The lambda whose implicit `it` the name is: the innermost one around it without parameters of its own
@@ -611,33 +642,45 @@ final class KotlinCodeSmells {
                 && !(parent instanceof KtValueArgumentName);
     }
 
-    /// Whether the name of an exception stands only for its message: the receiver of `message`, `localizedMessage`
-    /// or `toString()`, an operand of `+` (string concatenation), or inside a string template or an argument of a
-    /// function named `valueOf`, `format` or `formatted` on any receiver, up to `root`; the thrown call itself is not
-    /// one of them (`throw Errors.format(e)` passes the cause).
-    private static boolean onlyMessage(KtNameReferenceExpression name, KtExpression root) {
-        PsiElement child = name;
-        PsiElement parent = name.getParent();
-        while (parent instanceof KtParenthesizedExpression) {
-            child = parent;
-            parent = parent.getParent();
-        }
-        if (parent instanceof KtQualifiedExpression qualified && qualified.getReceiverExpression() == child
-                && MESSAGES.contains(selectorName(qualified.getSelectorExpression()))) {
-            return true;
-        }
-        if (parent instanceof KtBinaryExpression binary && binary.getOperationToken() == KtTokens.PLUS) {
-            return true;
-        }
-        for (PsiElement element = name; element != null && element != root; element = element.getParent()) {
+    /// Whether the name of an exception stands only for its message: it, or an expression around it up to `root`
+    /// (`wrap(e)`), is the receiver of `message`, `localizedMessage` or `toString()` or an operand of `+` (string
+    /// concatenation), or it is inside a string template or an argument of a function named `valueOf`, `format` or
+    /// `formatted` on any receiver that does not give an exception (`X(Errors.format(e))` passes the cause,
+    /// [#givesException]). `root` is one of them too (`val text = "failed: $e"`) unless it is the thrown call.
+    private static boolean onlyMessage(KtNameReferenceExpression name, KtExpression root, boolean rootIsThrown,
+                                       KotlinQuestions compiler) {
+        final KtExpression thrown = !rootIsThrown ? null
+                : root instanceof KtQualifiedExpression qualified ? qualified.getSelectorExpression() : root;
+        for (PsiElement element = name; element != null; element = element == root ? null : element.getParent()) {
             if (element instanceof KtStringTemplateExpression || element instanceof KtCallExpression call
-                    && !(root instanceof KtQualifiedExpression thrown && thrown.getSelectorExpression() == call)
-                    && call.getCalleeExpression() instanceof KtNameReferenceExpression callee
-                    && FORMATTERS.contains(callee.getReferencedName())) {
+                    && call != thrown && call.getCalleeExpression() instanceof KtNameReferenceExpression callee
+                    && FORMATTERS.contains(callee.getReferencedName()) && !givesException(call, compiler)
+                    || element != root && isMadeText(element)) {
                 return true;
             }
         }
         return false;
+    }
+
+    // Whether the parent of the expression takes the message of it, or concatenates it
+    private static boolean isMadeText(PsiElement expression) {
+        return switch (expression.getParent()) {
+            case KtQualifiedExpression qualified -> qualified.getReceiverExpression() == expression
+                    && MESSAGES.contains(selectorName(qualified.getSelectorExpression()));
+            case KtBinaryExpression binary -> binary.getOperationToken() == KtTokens.PLUS;
+            case null, default -> false;
+        };
+    }
+
+    // Whether the type of the call is that of an exception, as the compiler infers it. It is not asked about a call on
+    // a string literal or on `String`, which gives a text
+    private static boolean givesException(KtCallExpression call, KotlinQuestions compiler) {
+        if (call.getParent() instanceof KtQualifiedExpression qualified && qualified.getSelectorExpression() == call
+                && (qualified.getReceiverExpression() instanceof KtStringTemplateExpression
+                || "String".equals(selectorName(qualified.getReceiverExpression())))) {
+            return false;
+        }
+        return compiler.ask(() -> KotlinTypes.isException(call), false);
     }
 
     // The members that give the message of an exception, and the functions that make text of their arguments

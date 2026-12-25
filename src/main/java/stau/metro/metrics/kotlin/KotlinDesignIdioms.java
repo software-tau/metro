@@ -217,7 +217,8 @@ final class KotlinDesignIdioms {
 
     /// The public mutable properties of the file ([#isPublicMutable]), by the class row that declares them (a class
     /// that is public all the way up, not an interface nor an annotation class) or by the file for the top-level ones;
-    /// an owner without any is left out.
+    /// those of the companion object of a class, if it is public all the way up, are of that class
+    /// ([KotlinComputations#staticStateOwnerOf]). An owner without any is left out.
     static @NotNull Map<PsiElement, Integer> publicStateOf(@NotNull KtFile file) {
         final Map<PsiElement, Integer> byOwner = new HashMap<>();
         for (final KtClassOrObject aClass : KotlinRows.classes(file)) {
@@ -237,7 +238,7 @@ final class KotlinDesignIdioms {
                 }
             }
             if (properties > 0) {
-                byOwner.put(aClass, properties);
+                byOwner.merge(KotlinComputations.staticStateOwnerOf(aClass), properties, Integer::sum);
             }
         }
         int topLevel = 0;
@@ -287,7 +288,8 @@ final class KotlinDesignIdioms {
     }
 
     /// Whether the property is of a mutable collection type: its declared type is one of [#MUTABLE_TYPES], nullable or
-    /// not, or, without one, its initializer calls one of [#MUTABLE_FACTORIES] or a constructor of one of those types.
+    /// not, or, without one, its initializer calls one of [#MUTABLE_FACTORIES] or a constructor of one of those types;
+    /// `false` for one with neither.
     /// Only a type or a call written with one of those names is resolved; when it resolves to nothing (no standard
     /// library), the name as written decides.
     static boolean isMutableCollection(@Nullable KtTypeReference type, @Nullable KtExpression initializer) {
@@ -301,6 +303,9 @@ final class KotlinDesignIdioms {
             }
             final Set<String> accepted = MUTABLE_TYPES.get(user.getReferencedName());
             return accepted != null && resolvesTo(user.getReferenceExpression(), accepted);
+        }
+        if (initializer == null) {
+            return false;   // `by lazy { }` or `get() = ...`
         }
         KtExpression value = KtPsiUtil.safeDeparenthesize(initializer);
         if (value instanceof KtQualifiedExpression qualified) {
@@ -353,7 +358,9 @@ final class KotlinDesignIdioms {
     }
 
     /// `class.public-mutable-state`: the public mutable properties of each class row that is a class and of the file
-    /// class row ([#publicStateOf]); 0 for a class that is not public all the way up.
+    /// class row ([#publicStateOf]); 0 for a class that is not public all the way up, and for the companion object of a
+    /// class, whose properties count on the row of that class. That of an interface or an annotation class counts its
+    /// own ([KotlinComputations#staticStateOwnerOf]).
     private static LanguageMeasure publicStateMeasure() {
         return (file, context, out) -> {
             final KotlinComputations.FileRows rows = KotlinComputations.FileRows.of(file, context);

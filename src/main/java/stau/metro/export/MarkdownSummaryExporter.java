@@ -11,6 +11,7 @@ import stau.metro.hotspots.HotSpotReport;
 import stau.metro.hotspots.SmellTexts;
 import stau.metro.run.MetricsRun;
 import stau.metro.run.PluginVersion;
+import stau.metro.run.UnmeasuredLanguages;
 import stau.metro.thresholds.Severity;
 
 import java.io.IOException;
@@ -28,9 +29,9 @@ import java.util.stream.Collectors;
 /// (`$GITHUB_STEP_SUMMARY`) or a comment on a pull request: what was measured, the global line of the Summary, the
 /// metrics that failed or are partial, and the values that fail, worst first, the same ones the command lists on its
 /// standard output, as a table with the metric, the element, the file and line of the element (relative to the project
-/// directory, as in the SARIF log), the value and the threshold. With a baseline snapshot they are split into those of
-/// elements the baseline did not measure (new) and those that went beyond a higher threshold than they were in it
-/// (worsened); with a baseline of the files changed since a reference, those of the files it did not measure, which
+/// directory, as in the SARIF log), the value and the threshold. With a snapshot to compare with they are split into
+/// those of elements the snapshot did not measure (new) and those that went beyond a higher threshold than they were in
+/// it (worsened); with a snapshot of the files changed since a reference, those of the files it did not measure, which
 /// were judged by the thresholds alone, are listed apart. The values that an acceptance of the project covers are
 /// counted, not listed.
 ///
@@ -59,6 +60,9 @@ public final class MarkdownSummaryExporter implements Exporter {
     @NonNls
     private static final String INCOMPLETE_FAILS = "a metric failed or is partial, and --fail-on-incomplete was given "
             + "(exit code 4).";
+    @NonNls
+    private static final String OTHER_VALUES = "This run uses another version, so some values can differ although the "
+            + "code has not changed.";
     @NonNls
     private static final String BASELINE_FILE = ".idea/stau-metro-baseline.xml";
     // An @ before a user name, or a # before a number, as GitHub links them in the text of a comment, whatever escapes
@@ -102,9 +106,11 @@ public final class MarkdownSummaryExporter implements Exporter {
     /// @param failOnWarnings   whether a value beyond a warning threshold fails, not only one beyond an error threshold
     /// @param failOnIncomplete whether a run where a metric failed or is partial fails
     /// @param baselineUpdate   what `--update-baseline` did with the baseline of the project
+    /// @param otherVersion     the version of the plugin that last updated the baseline of the project, when it is
+    ///                         another one and some value fails, or `null`
     public record Gate(@NotNull List<? extends FailingValue> failures, int maxListed, int accepted,
                        @NotNull Collection<Metric> notCompared, boolean failOnWarnings, boolean failOnIncomplete,
-                       @NotNull BaselineUpdate baselineUpdate) {
+                       @NotNull BaselineUpdate baselineUpdate, @Nullable OtherVersion otherVersion) {
 
         public Gate {
             failures = List.copyOf(failures);
@@ -115,7 +121,18 @@ public final class MarkdownSummaryExporter implements Exporter {
         public Gate(@NotNull List<? extends FailingValue> failures, int maxListed, int accepted,
                     @NotNull Collection<Metric> notCompared, boolean failOnWarnings, boolean failOnIncomplete) {
             this(failures, maxListed, accepted, notCompared, failOnWarnings, failOnIncomplete,
-                    BaselineUpdate.NOT_ASKED);
+                    BaselineUpdate.NOT_ASKED, null);
+        }
+    }
+
+    /// Another version of the plugin than the one that is running.
+    ///
+    /// @param version the version, or `null` for one from before the file had it
+    public record OtherVersion(@Nullable String version) {
+
+        private @NonNls String text() {
+            return version == null ? "an earlier version of Stau Metro"
+                    : "Stau Metro " + MarkdownSummaryExporter.text(version);
         }
     }
 
@@ -204,13 +221,21 @@ public final class MarkdownSummaryExporter implements Exporter {
                 paragraph(writer, MarkdownTable.escape(BASELINE_FILE) + " was updated from this run "
                         + "(--update-baseline): every value beyond a threshold is accepted.");
             }
+            if (baseline != null && run.hasOtherVersionThan(baseline)) {
+                paragraph(writer, "The snapshot was written with Stau Metro " + text(baseline.getPluginVersion())
+                        + ". " + OTHER_VALUES);
+            }
             failures(writer);
+            if (gate.otherVersion() != null) {
+                paragraph(writer, MarkdownTable.escape(BASELINE_FILE) + " was last updated with "
+                        + gate.otherVersion().text() + ". " + OTHER_VALUES);
+            }
             if (gate.accepted() > 0) {
                 paragraph(writer, "Values beyond a threshold that do not fail because "
                         + MarkdownTable.escape(BASELINE_FILE) + " accepts them, not listed: " + gate.accepted());
             }
             if (!gate.notCompared().isEmpty()) {
-                paragraph(writer, "Metrics with thresholds that the baseline has no values of, so they were not "
+                paragraph(writer, "Metrics with thresholds that the snapshot has no values of, so they were not "
                         + "compared: " + text(names(gate.notCompared())));
             }
         }
@@ -239,8 +264,11 @@ public final class MarkdownSummaryExporter implements Exporter {
         return gate.failOnIncomplete() && (!run.getFailedMetrics().isEmpty() || !run.getPartialMetrics().isEmpty());
     }
 
-    private static String nothingChanged(String reference) {
-        return "No Java or Kotlin file to measure has changed since " + text(reference) + ".";
+    private String nothingChanged(String reference) {
+        return UnmeasuredLanguages.mayLackKotlin(run)
+                ? "No Java file to measure has changed since " + text(reference) + ", and the Kotlin files that "
+                + "changed are not measured while the Kotlin plugin is disabled."
+                : "No Java or Kotlin file to measure has changed since " + text(reference) + ".";
     }
 
     private String partial(String reference) {
@@ -255,20 +283,20 @@ public final class MarkdownSummaryExporter implements Exporter {
     @NonNls
     @NotNull String globalLine() {
         if (report.hasThresholds() && !report.hotSpots().isEmpty()) {
-            final String line = "Elements with problems: " + report.hotSpots().size() + " of "
-                    + report.elementCount() + SEPARATOR + "in error: " + report.errorCount();
+            final String line = "Hot spots: " + report.hotSpots().size() + " of "
+                    + report.elementCount() + " elements" + SEPARATOR + "errors: " + report.errorCount();
             return withAccepted(withResolved(line, report.hasSnapshot()));
         }
         if (report.hasThresholds()) {
             final String line = (report.hidesAccepted() ? "No hot spots besides the accepted ones"
-                    : "No value exceeds the thresholds") + SEPARATOR + "elements: " + report.elementCount();
+                    : "No value is beyond a threshold") + SEPARATOR + "elements: " + report.elementCount();
             return withAccepted(withResolved(line, report.hasSnapshot() && report.resolvedCount() > 0));
         }
         if (!report.profileHasThresholds()) {
-            return "The metrics of this profile have no thresholds";
+            return "The metrics of this profile have no thresholds, so there are no hot spots";
         }
         return (report.needsRecalculation() ? "The metrics with thresholds were not calculated in this run"
-                : "None of the metrics with thresholds got values in the analyzed scope")
+                : "None of the metrics with thresholds got values in the measured scope")
                 + SEPARATOR + "elements: " + report.elementCount();
     }
 
@@ -291,9 +319,9 @@ public final class MarkdownSummaryExporter implements Exporter {
         addNames(lines, "Metrics that failed on some files in this run, with values that may be partial: ",
                 run.getPartialMetrics());
         if (baseline != null) {
-            addNames(lines, "Metrics that failed in the baseline, without values in it: ",
+            addNames(lines, "Metrics that failed in the snapshot, without values in it: ",
                     baseline.getFailedMetrics());
-            addNames(lines, "Metrics that failed on some files in the baseline, with values that may be partial in "
+            addNames(lines, "Metrics that failed on some files in the snapshot, with values that may be partial in "
                     + "it: ", baseline.getPartialMetrics());
         }
         return lines;
@@ -328,7 +356,7 @@ public final class MarkdownSummaryExporter implements Exporter {
         }
         final int compared = (int) failures.stream().filter(FailingValue::compared).count();
         if (compared > 0) {
-            paragraph(writer, "### Values beyond a threshold they were not beyond in the baseline: " + compared);
+            paragraph(writer, "### Values beyond a threshold they were not beyond in the snapshot: " + compared);
             final Predicate<FailingValue> isNew = failure -> failure.compared() && failure.baseline() == Severity.NONE;
             section(writer, "#### New: ", failures, listed, isNew, false);
             section(writer, "#### Worsened: ", failures, listed,
@@ -337,8 +365,8 @@ public final class MarkdownSummaryExporter implements Exporter {
         // Those of the files a baseline of changed files did not measure, judged as without a baseline
         final Predicate<FailingValue> notCompared = failure -> !failure.compared();
         section(writer, "### " + (gate.failOnWarnings()
-                        ? "Values beyond a warning or an error threshold in files the baseline did not measure: "
-                        : "Values beyond an error threshold in files the baseline did not measure: "),
+                        ? "Values beyond a warning or an error threshold in files the snapshot did not measure: "
+                        : "Values beyond an error threshold in files the snapshot did not measure: "),
                 failures, listed, notCompared, false);
     }
 
@@ -358,7 +386,7 @@ public final class MarkdownSummaryExporter implements Exporter {
             final List<String> header = new ArrayList<>(List.of("Severity", "Metric", "Level", "Element", "File",
                     "Value", "Threshold"));
             if (withBaseline) {
-                header.add("In the baseline");
+                header.add("In the snapshot");
             }
             final boolean withSmells = listed.stream().anyMatch(failure -> !smellsOf(failure).isEmpty());
             if (withSmells) {
@@ -414,7 +442,7 @@ public final class MarkdownSummaryExporter implements Exporter {
         return links == null ? text : "[" + MarkdownTable.escape(text) + "](" + links.url(location) + ")";
     }
 
-    // "⛔ error", "⚠️ warning"; for the baseline also "within the thresholds" and "not measured"
+    // "⛔ error", "⚠️ warning"; for the snapshot also "within the thresholds" and "not measured"
     private static @NonNls String severity(Severity severity) {
         return switch (severity) {
             case ERROR -> MarkdownTable.ERROR_MARK + " error";

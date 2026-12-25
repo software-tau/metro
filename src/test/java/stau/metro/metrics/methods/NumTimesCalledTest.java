@@ -8,6 +8,7 @@ import com.intellij.psi.search.PsiSearchHelper;
 import com.intellij.psi.search.ScopeOptimizer;
 import com.intellij.psi.search.SearchScope;
 import com.intellij.testFramework.ExtensionTestUtil;
+import stau.metro.metrics.kotlin.KotlinFixtures;
 import stau.metro.testutil.MetricTestCase;
 
 import java.util.ArrayList;
@@ -284,11 +285,150 @@ public class NumTimesCalledTest extends MetricTestCase {
         });
     }
 
-    // a getter used as a property from Kotlin is not a call today; the batching must not change that
-    public void testKotlinPropertyAccessOfAGetterIsNotACall() {
+    // Kotlin reads `a.x` with the getter and writes it with the setter: a compound assignment does both
+    public void testAPropertyAccessFromKotlinIsACallOfTheAccessor() {
+        final List<PsiFile> files = new ArrayList<>(addClasses("""
+                public class A {
+                    public int getX() { return 1; }
+                    public void setX(int x) { }
+                }
+                """));
+        files.add(myFixture.addFileToProject("K.kt", """
+                fun read(a: A) = a.x
+                fun write(a: A) { a.x = 2 }
+                fun compound(a: A) { a.x += 3 }
+                fun increment(a: A) { a.x++ }
+                fun called(a: A) { a.setX(a.getX()) }
+                """));
+        final Map<String, Double> values = calculate(MethodMetrics.NUM_TIMES_CALLED, files);
+        assertEquals(4.0, values.get("A.getX"));   // read, compound, increment and called
+        assertEquals(4.0, values.get("A.setX"));   // write, compound, increment and called
+    }
+
+    // the names that Kotlin gives the accessors: isActive() and setActive() are isActive, getURL() is url
+    public void testThePropertyOfAnAccessorHasTheNameThatKotlinGivesIt() {
+        final List<PsiFile> files = new ArrayList<>(addClasses("""
+                public class A {
+                    public boolean isActive() { return true; }
+                    public void setActive(boolean active) { }
+                    public String getURL() { return ""; }
+                    public String getURLPath() { return ""; }
+                    public void setURLPath(String path) { }
+                    public int getX2() { return 1; }
+                    public int get_y() { return 1; }
+                    public int getIn() { return 1; }
+                }
+                """));
+        files.add(myFixture.addFileToProject("K.kt", """
+                fun f(a: A) {
+                    a.isActive = !a.isActive
+                    a.urlPath = a.url + a.urlPath
+                    val sum = a.x2 + a._y + a.`in`
+                }
+                """));
+        final Map<String, Double> values = calculate(MethodMetrics.NUM_TIMES_CALLED, files);
+        for (final String accessor : List.of("isActive", "setActive", "getURL", "getURLPath", "setURLPath", "getX2",
+                "get_y", "getIn")) {
+            assertEquals(accessor + " in " + values, 1.0, values.get("A." + accessor));
+        }
+    }
+
+    // the name alone does not make a call: only the reference that resolves to the accessor
+    public void testAnotherPropertyOfTheSameNameIsNotACall() {
+        final List<PsiFile> files = new ArrayList<>(addClasses("""
+                public class A {
+                    public int getX() { return 1; }
+                    public static int getY() { return 1; }
+                    public int getZ(int i) { return i; }
+                    public int get() { return 1; }
+                    public int getaway() { return 1; }
+                    private int getHidden() { return 1; }
+                }
+                """, "public class F { public int x; public int getX() { return x; } }"));
+        files.add(myFixture.addFileToProject("K.kt", """
+                class Own(val x: Int, val y: Int, val z: Int, val away: Int, val hidden: Int)
+                /** Like [A.x]. */
+                fun own(o: Own) = o.x + o.y + o.z + o.away + o.hidden
+                fun local(x: Int): Int { val y = x; return y }
+                fun field(f: F) = f.x
+                fun call(a: A) = a.getaway()
+                """));
+        final Map<String, Double> values = calculate(MethodMetrics.NUM_TIMES_CALLED, files);
+        assertEquals(values.toString(), 0.0, values.get("A.getX"));
+        assertEquals(values.toString(), 0.0, values.get("A.getY"));
+        assertEquals(values.toString(), 0.0, values.get("A.getZ"));
+        assertEquals(values.toString(), 0.0, values.get("A.get"));
+        assertEquals(values.toString(), 1.0, values.get("A.getaway"));
+        assertEquals(values.toString(), 0.0, values.get("A.getHidden"));
+        assertEquals(values.toString(), 0.0, values.get("F.getX"));   // f.x is the field
+    }
+
+    // an access through the interface counts for each implementation, as a call does, and each class of the name keeps
+    // its own
+    public void testAPropertyAccessCountsThroughTheOverriddenAccessorsAndByClass() {
+        final List<PsiFile> files = new ArrayList<>(addClasses(
+                "public interface I { int getX(); }",
+                "public class C implements I { public int getX() { return 1; } }",
+                "public class D extends C { }",
+                "public class Other { public int getX() { return 1; } }",
+                "class U { int u(C c) { return c.getX(); } }"));
+        files.add(myFixture.addFileToProject("K.kt", """
+                fun f(i: I, c: C, d: D, o: Other) = i.x + c.x + d.x + o.x + c.getX()
+                class Sub : C() { fun g() = x }
+                """));
+        final Map<String, Double> values = calculate(MethodMetrics.NUM_TIMES_CALLED, files);
+        assertEquals(1.0, values.get("I.getX"));
+        assertEquals(6.0, values.get("C.getX"));   // I's, c.x, d.x, the x of Sub, c.getX() and that of U
+        assertEquals(1.0, values.get("Other.getX"));
+    }
+
+    public void testAPropertyAccessCountsAsTestOrProductionByItsFile() {
         final List<PsiFile> files = new ArrayList<>(addClasses("public class A { public int getX() { return 1; } }"));
-        files.add(myFixture.addFileToProject("K.kt", "fun f(x: A) = x.x\n"));
-        assertEquals(0.0, calculate(MethodMetrics.NUM_TIMES_CALLED, files).get("A.getX"));
+        files.add(myFixture.addFileToProject("K.kt", "fun f(a: A) = a.x + a.x\n"));
+        underTestRoot(() -> {
+            files.add(myFixture.addFileToProject("tests/T.kt", "fun t(a: A) = a.x\n"));
+            assertEquals(3.0, calculate(MethodMetrics.NUM_TIMES_CALLED, files).get("A.getX"));
+            assertEquals(1.0, calculate(MethodMetrics.NUM_TIMES_CALLED_TEST, files).get("A.getX"));
+            assertEquals(2.0, calculate(MethodMetrics.NUM_TIMES_CALLED_PRODUCT, files).get("A.getX"));
+        });
+    }
+
+    // `A::x` names the getter as `A::getX` does in Java, a property of a function type is read to be called, and the
+    // accessor that a record writes for a component is read as a property too
+    public void testTheOtherFormsOfAPropertyAccessAreCalls() {
+        KotlinFixtures.addStdlib(getModule(), getTestRootDisposable());
+        final List<PsiFile> files = new ArrayList<>(addClasses(
+                """
+                public class A {
+                    public int getX() { return 1; }
+                    public kotlin.jvm.functions.Function0<Integer> getAction() { return null; }
+                }
+                """,
+                "public record R(int c, int d) { public int c() { return c; } public int d(int i) { return d; } }"));
+        files.add(myFixture.addFileToProject("K.kt", """
+                val reference = A::x
+                fun inATemplate(a: A) = "$a ${a.x}"
+                fun inALambda(a: A) = a.apply { println(x) }
+                fun action(a: A) = a.action()
+                fun component(r: R) = r.c + r.c() + r.d
+                """));
+        final Map<String, Double> values = calculate(MethodMetrics.NUM_TIMES_CALLED, files);
+        assertEquals(values.toString(), 3.0, values.get("A.getX"));
+        assertEquals(values.toString(), 1.0, values.get("A.getAction"));
+        assertEquals(values.toString(), 2.0, values.get("R.c"));
+        assertEquals(values.toString(), 0.0, values.get("R.d"));
+    }
+
+    // resolving a name inside an expression of thousands of operands can overflow the stack: a property of the same
+    // name there takes no call from the accessor, not even one of the same file
+    public void testADeepExpressionThatNamesAPropertyKeepsTheValueOfTheAccessor() {
+        final List<PsiFile> files = new ArrayList<>(addClasses(
+                "public class A { public boolean getX() { return true; } }",
+                "class U { boolean u(A a) { return a.getX(); } }"));
+        files.add(myFixture.addFileToProject("H.kt", "class Own(val x: Boolean)\nfun huge(o: Own) = o.x"
+                + " || o.x".repeat(1_999) + "\nfun same(a: A) = a.x\n"));
+        files.add(myFixture.addFileToProject("K.kt", "fun f(a: A) = a.x\n"));
+        assertEquals(3.0, calculate(MethodMetrics.NUM_TIMES_CALLED, files).get("A.getX"));
     }
 
     // a code usage scope optimizer (the compiler reference index of Java or Kotlin, in the IDE) restricts the search of

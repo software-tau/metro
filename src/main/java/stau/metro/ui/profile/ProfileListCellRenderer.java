@@ -2,6 +2,7 @@ package stau.metro.ui.profile;
 
 import com.intellij.ui.ColoredListCellRenderer;
 import com.intellij.ui.SimpleTextAttributes;
+import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.i18n.MetricHelpBundle;
@@ -10,10 +11,20 @@ import stau.metro.profile.MetricsProfile;
 
 import javax.swing.*;
 
-/// A profile in a list: a prebuilt one as the question it answers followed by its name (or as its name and "(system)" when
-/// it has no question), an IDE one as its name and "(IDE)", a project one as its name and "(project)": an IDE profile and
-/// a project profile of the same name are told apart.
+/// A profile in a list: a prebuilt one as the question it answers followed by its name (or as its name and "(built-in)"
+/// when it has no question), an IDE one as its name and "(IDE)", a project one as its name and "(project)": an IDE
+/// profile and a project profile of the same name are told apart.
 public class ProfileListCellRenderer extends ColoredListCellRenderer<MetricsProfile> {
+
+    /// The name of a profile followed by "(IDE)" or "(project)", for a title: an IDE profile and a project profile can
+    /// have the same name. A prebuilt one is only its name.
+    public static @Nls String nameAndKind(@NotNull final MetricsProfile profile) {
+        return profile.isPrebuilt() ? profile.getName() : profile.getName() + " " + kind(profile);
+    }
+
+    private static @Nls String kind(final MetricsProfile profile) {
+        return MetroBundle.message(profile.isProjectProfile() ? "profile.kind.project" : "profile.kind.ide");
+    }
 
     @Override
     protected void customizeCellRenderer(@NotNull final JList<? extends MetricsProfile> list,
@@ -33,8 +44,7 @@ public class ProfileListCellRenderer extends ColoredListCellRenderer<MetricsProf
             }
         } else {
             append(profile.getName());
-            append("  " + MetroBundle.message(profile.isProjectProfile() ? "profile.kind.project" : "profile.kind.ide"),
-                    SimpleTextAttributes.GRAYED_ATTRIBUTES);
+            append("  " + kind(profile), SimpleTextAttributes.GRAYED_ATTRIBUTES);
         }
     }
 }

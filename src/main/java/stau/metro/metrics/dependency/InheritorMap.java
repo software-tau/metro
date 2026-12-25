@@ -83,9 +83,11 @@ public final class InheritorMap {
         return inheritorsPerClass.get(aClass);
     }
 
-    /// The classes of [#getInheritors] and also the anonymous and local ones, with the same conditions otherwise (the
-    /// bodies of the constants of an enum are anonymous). Once a metric asks, every search of the run finds them, so
-    /// that the search of a class serves this question and [#getInheritors]; until then no search pays for them.
+    /// The classes of [#getInheritors] and also the anonymous and local ones of Java, with the same conditions
+    /// otherwise (the bodies of the constants of an enum are anonymous). Those of a language support are not among them:
+    /// the support says what each extends ([LanguageSupport#superclassesOf]). Once a metric asks, every search of the
+    /// run finds the anonymous and local ones, so that the search of a class serves this question and [#getInheritors];
+    /// until then no search pays for them.
     ///
     /// @param aClass a valid class
     /// @return a list the map keeps: the caller must not modify it; never `null`

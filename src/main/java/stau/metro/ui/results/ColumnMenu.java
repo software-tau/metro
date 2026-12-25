@@ -12,6 +12,7 @@ import com.intellij.openapi.project.DumbAwareAction;
 import com.intellij.openapi.project.DumbAwareToggleAction;
 import com.intellij.openapi.project.Project;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.PropertyKey;
 import stau.metro.core.Metric;
 import stau.metro.i18n.MetroBundle;
@@ -23,26 +24,42 @@ import java.util.function.IntConsumer;
 
 /**
  * The menu of a column of a results table, from the header or a cell, with the mouse or with Show Context Menu on the
- * lead cell. Hide Column, the Columns submenu and Reset Layout change the layout of the table, which is saved. Charts...,
- * Evolution... and Learn More... need a metric column, and Charts... and Evolution... an IDE with charts
- * ({@link ChartsProvider}), Evolution... also a run with a total, a mean or a selected row to follow; the sort items, and Worst First, are on every column, so that the keyboard can sort too.
+ * lead cell. Hide Column, the Columns submenu and Reset Layout change the layout of the table, which is saved.
+ * Evolution... and Explain This Metric need a metric column, and Charts... and Evolution... an IDE with
+ * charts ({@link ChartsProvider}), Evolution... also a run with a total, a mean or a selected row to follow; the sort items, and Worst First, are on every column, so that the keyboard can sort too.
+ * On the name column, Charts... opens those of the first metric column that has them.
  * In a comparison a metric column also offers Sort by Change and Sort by Relative Change.
  */
 final class ColumnMenu {
     private ColumnMenu() {
     }
 
+    /** The menu of a column from its header: {@link #create(Project, JTable, int, String)} for no row */
+    static @NotNull DefaultActionGroup create(@NotNull Project project, @NotNull JTable table, int viewColumn) {
+        return create(project, table, viewColumn, null);
+    }
+
     /**
      * The items act on the column wherever it is when they run, and do nothing if it is gone: the columns may change
      * while the menu is open, as when another view of the same profile hides one.
+     *
+     * @param element the key of the row of the cell the menu is opened on, whose value Explain This Metric shows; null
+     *                from the header
      */
-    static @NotNull DefaultActionGroup create(@NotNull Project project, @NotNull JTable table, int viewColumn) {
+    static @NotNull DefaultActionGroup create(@NotNull Project project, @NotNull JTable table, int viewColumn,
+                                              @Nullable String element) {
         final MetricTableModel model = (MetricTableModel) table.getModel();
         final int modelColumn = table.convertColumnIndexToModel(viewColumn);
         final String id = model.getColumnId(modelColumn);
         final DefaultActionGroup menu = new DefaultActionGroup();
+        final ChartsProvider charts = ChartsProvider.getInstance();
+        final String charted = charts == null || !model.isElementColumn(modelColumn)
+                ? null : ShowChartsAction.columnWithCharts(charts, table);
+        if (charted != null) {
+            menu.add(new ShowChartsAction(project, table, charted, charts));
+            menu.addSeparator();
+        }
         if (!model.isElementColumn(modelColumn)) {
-            final ChartsProvider charts = ChartsProvider.getInstance();
             if (charts != null && ShowChartsAction.isAvailable(charts, model, modelColumn)) {
                 menu.add(new ShowChartsAction(project, table, id, charts));
             }
@@ -50,7 +67,7 @@ final class ColumnMenu {
                     && ShowEvolutionAction.isAvailable(results, modelColumn)) {
                 menu.add(new ShowEvolutionAction(project, results, id, charts));
             }
-            menu.add(new ShowExplanationAction(project, table, id));
+            menu.add(new ShowExplanationAction(project, table, id, element));
             if (menu.getChildrenCount() > 0) {
                 menu.addSeparator();
             }
