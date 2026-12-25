@@ -49,8 +49,8 @@ Baseline from This Run**, or `--update-baseline` in the CI command) and write th
 
 ### Changed
 
-- Mutable Static Fields and Public Mutable State count the properties of a Kotlin companion object on its class. Accept
-  again on `Account` what you accepted on `Account.Companion`.
+- Mutable Static Fields and Public Mutable State count a `var` of a Kotlin companion object on its class: `Account` goes
+  from 0 to 1, and `Account.Companion` from 1 to 0. Accept again on `Account` what you accepted on `Account.Companion`.
 - The row of the top-level functions of a Kotlin file has a value for seven metrics that were empty, such as Total
   Cognitive Complexity and Maximum NPath Complexity, so it can go beyond their thresholds.
 - **Excess** shows the worst metric of the element, with its errors before its warnings, and reads `15 over 0` over a
