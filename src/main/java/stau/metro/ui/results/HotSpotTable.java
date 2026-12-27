@@ -11,7 +11,6 @@ import com.intellij.openapi.actionSystem.IdeActions;
 import com.intellij.openapi.project.DumbAwareAction;
 import com.intellij.openapi.util.IconLoader;
 import com.intellij.pom.Navigatable;
-import com.intellij.ui.ColorUtil;
 import com.intellij.ui.PopupHandler;
 import com.intellij.ui.SimpleColoredComponent;
 import com.intellij.ui.TableSpeedSearch;
@@ -35,6 +34,7 @@ import stau.metro.hotspots.ShortExplanation;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.thresholds.Severity;
 import stau.metro.ui.LiteralText;
+import stau.metro.ui.QuietColor;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -96,8 +96,6 @@ final class HotSpotTable extends NavigatableTable {
     private static final int MAX_EXPLANATION_FLOOR = 380;
     // Element keeps whole the names of the classes up to this width, which the Explanation gives
     private static final int MAX_NAME_FLOOR = 240;
-    // How much of the color of the text the gray of a method has, the rest being of the background
-    private static final double GRAY_SHARE = 0.6;
     // The columns from left to right by default, those that the results have
     private static final int[] COLUMNS_IN_ORDER = {SEVERITY_COLUMN, ELEMENT_COLUMN, LEVEL_COLUMN, SMELLS_COLUMN,
             EXCESS_COLUMN, COMMITS_COLUMN, PRIORITY_COLUMN, COUNT_COLUMN, EXPLANATION_COLUMN, CHANGE_COLUMN};
@@ -1352,10 +1350,9 @@ final class HotSpotTable extends NavigatableTable {
                 model().nameInside(row, method), HotSpotTexts.crossing(method.mostExceeded())), text);
     }
 
-    // The color of what is of a method in the row of its class. The gray that the platform gives to its hints has not
-    // enough contrast in the dark theme for a text that is to be read
+    // The color of what is of a method in the row of its class
     private static @NotNull Color grayOf(@NotNull Component cell) {
-        return ColorUtil.mix(cell.getBackground(), cell.getForeground(), GRAY_SHARE);
+        return QuietColor.of(cell.getBackground(), cell.getForeground());
     }
 
     // The names of the smells, with the values that show each one in the tooltip, a line for each

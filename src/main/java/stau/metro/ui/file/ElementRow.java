@@ -1,6 +1,5 @@
 package stau.metro.ui.file;
 
-import com.intellij.ui.ColorUtil;
 import com.intellij.ui.components.JBLabel;
 import com.intellij.util.ui.JBUI;
 import com.intellij.util.ui.UIUtil;
@@ -11,6 +10,7 @@ import stau.metro.editor.MeasuredElement;
 import stau.metro.i18n.LevelNames;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.thresholds.Severity;
+import stau.metro.ui.QuietColor;
 
 import javax.swing.Icon;
 import javax.swing.JList;
@@ -23,9 +23,6 @@ import java.util.stream.Stream;
 /// How the lists of elements draw a row: an icon that says how bad the element is, the element with its own icon, and
 /// what there is to say of it, beside the name or under it.
 final class ElementRow extends JPanel {
-
-    /// How much of the color of the text there is in that of what explains a row; the rest is of the background.
-    private static final double QUIET_SHARE = 0.6;
 
     private final boolean twoLines;
     private final JBLabel mark = new JBLabel();
@@ -76,7 +73,7 @@ final class ElementRow extends JPanel {
     /// easier to read than the help texts; the same as the name in the selected row, which is the one being read.
     static @NotNull Color quiet(@NotNull JList<?> list, boolean selected) {
         final Color text = UIUtil.getListForeground(selected, list.hasFocus());
-        return selected ? text : ColorUtil.mix(list.getBackground(), text, QUIET_SHARE);
+        return selected ? text : QuietColor.of(list.getBackground(), text);
     }
 
     /// Says less of the element if its name does not fit beside what is said; the accessible name keeps all of it.

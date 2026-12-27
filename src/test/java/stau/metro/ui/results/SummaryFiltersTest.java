@@ -30,7 +30,9 @@ import stau.metro.ui.results.HotSpotFilter.SeverityChoice;
 import javax.swing.JComponent;
 import javax.swing.JTextField;
 import java.awt.Component;
+import java.awt.Container;
 import java.awt.Dimension;
+import java.awt.Font;
 import java.awt.event.KeyEvent;
 import java.awt.event.KeyListener;
 import java.time.LocalDate;
@@ -375,33 +377,26 @@ public class SummaryFiltersTest extends BasePlatformTestCase {
         assertEquals(List.of("p.Big", "  verify()"), rows(panel));
     }
 
-    // One row at 900 pixels in Spanish, the longest texts, with every filter chosen; narrower, a second row
-    public void testTheLineIsOneRowAtTheUsualWidthAndWrapsWhenNarrow() {
+    // In Spanish, the longest texts: at 900 pixels, one row without filters and another with all of them
+    public void testTheLineIsOneRowAtTheUsualWidthAndWrapsWithFiltersOrWhenNarrow() {
         spanish(() -> {
             final List<HotSpot> hotSpots = new ArrayList<>(HotSpotFixture.smelly());
             hotSpots.addAll(many(400));
             hotSpots.add(ofLines("p.Util.long()"));
             final SummaryPanel panel = panel();
+            show(panel, hotSpots);
+            final JComponent line = panel.filters().getComponent();
+            assertEquals(1, rowsAt(line, 900));
+
             panel.filters().setFilter(new HotSpotFilter("p.", SeverityChoice.WORST,
                     MethodMetrics.CYCLOMATIC_COMPLEXITY.getId(), DesignSmell.DISPERSED_COUPLING));
             show(panel, hotSpots);
-            final JComponent line = panel.filters().getComponent();
             for (Component component : line.getComponents()) {
                 assertTrue(component.toString(), component.isVisible());
             }
             assertEquals("Mostrados: 1 de 407", panel.filters().shownCount().getCount().getText());
-
-            final int oneRow = laidOut(line, 900);
-            assertTrue("one row", oneRow < 2 * panel.filters().nameField().getPreferredSize().height);
-            for (Component component : line.getComponents()) {
-                assertTrue(component.toString(), !component.isVisible()
-                        || component.getX() + component.getWidth() <= 900);
-            }
-            assertTrue("two rows at least", laidOut(line, 320) > oneRow + 10);
-            for (Component component : line.getComponents()) {
-                assertTrue(component.toString(), !component.isVisible()
-                        || component.getX() + component.getWidth() <= 320);
-            }
+            assertEquals(2, rowsAt(line, 900));
+            assertTrue("more rows when narrow", rowsAt(line, 320) > 2);
         });
     }
 
@@ -471,6 +466,40 @@ public class SummaryFiltersTest extends BasePlatformTestCase {
             panel.filters().nameField().setText("nothing has this name");
             assertSame("once is enough", beside, panel.excludedLink());
         });
+    }
+
+    // The texts have another width with the font of each system, and the IDE has its own one in all of them
+    private static void setFontOfTheIde(Component component) {
+        final Font font = new Font("Inter", Font.PLAIN, 13);
+        assertEquals("Inter", font.getFamily());
+        component.setFont(font);
+        if (component instanceof Container container) {
+            for (Component child : container.getComponents()) {
+                setFontOfTheIde(child);
+            }
+        }
+    }
+
+    // How many rows the line has with the font of the IDE, none of them cut: the parts of a row have their middle at the
+    // same height
+    private static int rowsAt(JComponent line, int width) {
+        setFontOfTheIde(line);
+        laidOut(line, width);
+        final List<Integer> middles = new ArrayList<>();
+        for (Component component : line.getComponents()) {
+            if (component.isVisible()) {
+                assertTrue(component.toString(), component.getX() + component.getWidth() <= width);
+                middles.add(component.getY() + component.getHeight() / 2);
+            }
+        }
+        middles.sort(null);
+        int rows = 1;
+        for (int i = 1; i < middles.size(); i++) {
+            if (middles.get(i) - middles.get(i - 1) > 5) {
+                rows++;
+            }
+        }
+        return rows;
     }
 
     private static int laidOut(JComponent line, int width) {

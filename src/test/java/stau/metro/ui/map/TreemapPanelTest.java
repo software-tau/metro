@@ -436,8 +436,8 @@ public class TreemapPanelTest extends BasePlatformTestCase {
         press("RIGHT");
         assertEquals(List.of(group("p")), panel.selectForMenu(panel.menuPoint().x, panel.menuPoint().y));
 
-        // too low for the titles: at the point of the menu there is an element
-        panel.setSize(600, 40);
+        // too low for the titles, with the font of any system: at the point of the menu there is an element
+        panel.setSize(600, 30);
         final Point at = panel.menuPoint();
         assertNotNull(panel.layoutNow().cellAt(at.x, at.y));
         assertEquals(List.of(group("p")), panel.selectForMenu(at.x, at.y));
