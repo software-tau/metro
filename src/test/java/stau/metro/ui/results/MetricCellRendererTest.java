@@ -1,11 +1,9 @@
 package stau.metro.ui.results;
 
 import com.intellij.icons.AllIcons;
-import com.intellij.openapi.editor.colors.EditorColors;
-import com.intellij.openapi.editor.colors.EditorColorsManager;
-import com.intellij.openapi.editor.colors.EditorColorsScheme;
 import com.intellij.ui.Cell;
 import com.intellij.ui.ColoredTableCellRenderer;
+import com.intellij.ui.JBColor;
 import com.intellij.ui.SimpleColoredComponent;
 import com.intellij.ui.SimpleTextAttributes;
 import stau.metro.core.MetricLevel;
@@ -20,12 +18,14 @@ import stau.metro.profile.ThresholdSetting;
 import stau.metro.run.MetricsResult;
 import stau.metro.run.MetricsRun;
 import stau.metro.settings.MetricDisplaySpecification;
+import stau.metro.testutil.Contrast;
 import stau.metro.testutil.Profiles;
 
 import javax.swing.*;
 import javax.swing.table.TableColumn;
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
@@ -199,7 +199,7 @@ public class MetricCellRendererTest extends MetricsDisplayTestCase {
     }
 
     // RES-02: the icon is beside the number at the right of the cell, not at its left, by the number of the column before
-    public void testTheIconOfAValueIsBesideItsNumber() {
+    public void testTheIconOfTheWidestValueIsBesideItsNumber() {
         withComplexityProfile(() -> english(() -> {
             final MetricsDisplay display = new MetricsDisplay(getProject());
             display.setMetricsResults(new MetricDisplaySpecification(), cyclomaticRun(23, 12, 4), selectedProfile());
@@ -214,28 +214,7 @@ public class MetricCellRendererTest extends MetricsDisplayTestCase {
             final int needed = wide.getPreferredSize().width;   // what fits the width of the column to its cells
             assertTrue("needed: " + needed, needed < 150);
             final int padding = rendered(table, rowOf(table, "A.ok()"), column).getIpad().left;
-            final List<Integer> painted = new ArrayList<>();
-            final ColoredTableCellRenderer cell = rendered(table, row, column);
-            final Icon error = cell.getIcon();
-            cell.setIcon(new Icon() {
-                @Override
-                public void paintIcon(Component component, Graphics g, int x, int y) {
-                    painted.add(x);
-                }
-
-                @Override
-                public int getIconWidth() {
-                    return error.getIconWidth();
-                }
-
-                @Override
-                public int getIconHeight() {
-                    return error.getIconHeight();
-                }
-            });
-            cell.setSize(cellWidth, table.getRowHeight());
-            cell.paint(new BufferedImage(cellWidth, table.getRowHeight(), BufferedImage.TYPE_INT_ARGB)
-                    .createGraphics());
+            final List<Integer> painted = iconPlaces(table, row, column);
             // all the room left over goes before the icon, none between it and the number
             assertEquals(List.of(cellWidth - needed + padding), painted);
 
@@ -244,6 +223,52 @@ public class MetricCellRendererTest extends MetricsDisplayTestCase {
             final ColoredTableCellRenderer narrow = rendered(table, row, column);
             assertEquals(rendered(table, rowOf(table, "A.ok()"), column).getIpad().left, narrow.getIpad().left);
             assertSame(AllIcons.General.Error, rendered(table, row, column).getIcon());
+        }));
+    }
+
+    // Where the renderer paints the icon of a cell
+    private static List<Integer> iconPlaces(JTable table, int row, int column) {
+        final List<Integer> painted = new ArrayList<>();
+        final ColoredTableCellRenderer cell = rendered(table, row, column);
+        final Icon icon = cell.getIcon();
+        cell.setIcon(new Icon() {
+            @Override
+            public void paintIcon(Component component, Graphics g, int x, int y) {
+                painted.add(x);
+            }
+
+            @Override
+            public int getIconWidth() {
+                return icon.getIconWidth();
+            }
+
+            @Override
+            public int getIconHeight() {
+                return icon.getIconHeight();
+            }
+        });
+        final int cellWidth = MetricCellRenderer.cellWidth(table, column);
+        cell.setSize(cellWidth, table.getRowHeight());
+        cell.paint(new BufferedImage(cellWidth, table.getRowHeight(), BufferedImage.TYPE_INT_ARGB).createGraphics());
+        return painted;
+    }
+
+    // One under the other, whatever the digits of each value, so that the column can be looked down for them
+    public void testTheIconsOfAColumnAreInTheSamePlace() {
+        withComplexityProfile(() -> english(() -> {
+            final MetricsDisplay display = new MetricsDisplay(getProject());
+            display.setMetricsResults(new MetricDisplaySpecification(), cyclomaticRun(12345, 12, 4), selectedProfile());
+            ResultsUpdates.waitForShown();
+            final JTable table = methodTable(display);
+            final int column = metricColumn(table);
+            assertEquals(iconPlaces(table, rowOf(table, "A.error()"), column),
+                    iconPlaces(table, rowOf(table, "A.warning()"), column));
+
+            display.overlayWithDiff(cyclomaticRun(9, 12, 4));
+            ResultsUpdates.waitForShown();
+            final int compared = metricColumn(table);
+            assertEquals("a value with a change and one without", iconPlaces(table, rowOf(table, "A.error()"), compared),
+                    iconPlaces(table, rowOf(table, "A.warning()"), compared));
         }));
     }
 
@@ -350,9 +375,9 @@ public class MetricCellRendererTest extends MetricsDisplayTestCase {
         }));
     }
 
-    // Element and value cells: Total in bold, Average in its format; in a comparison both values on the colour of the
-    // change, which is the same for better and for worse: what got worse is in bold
-    public void testCellsShowTheValuesTheTotalInBoldAndTheChangeColour() {
+    // Element and value cells: Total in bold, Average in its format; in a comparison both values, with an arrow that says
+    // whether the value went up or down and the current one in the color of worse, and in bold, or of better
+    public void testCellsShowTheValuesTheTotalInBoldAndTheMeaningOfAChange() {
         english(() -> {
             final MetricsDisplay display = new MetricsDisplay(getProject());
             display.setMetricsResults(new MetricDisplaySpecification(), cyclomaticRun(23, 12, 4), selectedProfile());
@@ -376,23 +401,35 @@ public class MetricCellRendererTest extends MetricsDisplayTestCase {
             methods.postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "A.gone()", 30.0);
             display.overlayWithDiff(previous);
             ResultsUpdates.waitForShown();
-            final EditorColorsScheme scheme = EditorColorsManager.getInstance().getGlobalScheme();
 
             // Room for both values of the average, which has two decimals
             table.getColumnModel().getColumn(column).setWidth(200);
             footer.getColumnModel().getColumn(column).setWidth(200);
-            assertEquals("5 → 23 bold bg=" + scheme.getColor(EditorColors.MODIFIED_LINES_COLOR),
-                    look(table, rowOf(table, "A.error()"), column));
-            assertEquals("12 bg=null", look(table, rowOf(table, "A.warning()"), column));
-            assertEquals("+4 bg=" + scheme.getColor(EditorColors.ADDED_LINES_COLOR),
-                    look(table, rowOf(table, "A.ok()"), column));
-            assertEquals("−30 bg=" + scheme.getColor(EditorColors.DELETED_LINES_COLOR),
-                    look(table, rowOf(table, "A.gone()"), column));
-            assertEquals("47 → 39 bold bg=" + scheme.getColor(EditorColors.MODIFIED_LINES_COLOR),
-                    look(footer, 0, column));
-            assertEquals("15.67 → 13.00 bg=" + scheme.getColor(EditorColors.MODIFIED_LINES_COLOR),
-                    look(footer, 1, column));
+            assertEquals("5 usual| ↗ 23 bold worse", fragments(table, rowOf(table, "A.error()"), column));
+            assertEquals("12 usual", fragments(table, rowOf(table, "A.warning()"), column));
+            assertEquals("+4 usual", fragments(table, rowOf(table, "A.ok()"), column));
+            assertEquals("−30 usual", fragments(table, rowOf(table, "A.gone()"), column));
+            // A total also grows with the code: neither worse nor better
+            assertEquals("47 bold usual| → 39 bold usual", fragments(footer, 0, column));
+            assertEquals("15.67 usual| ↘ 13.00 better", fragments(footer, 1, column));
+            // What is copied has the arrow of the exports
+            assertEquals("5 → 23", ((ResultsTable) table).cellText(rowOf(table, "A.error()"), column));
         });
+    }
+
+    // The texts of a cell, each with what its look says
+    private static String fragments(JTable table, int row, int column) {
+        final ColoredTableCellRenderer renderer = rendered(table, row, column);
+        final List<String> texts = new ArrayList<>();
+        for (SimpleColoredComponent.ColoredIterator it = renderer.iterator(); it.hasNext(); ) {
+            final String text = it.next();
+            final SimpleTextAttributes attributes = it.getTextAttributes();
+            final Color color = attributes.getFgColor();
+            texts.add(text + ((attributes.getFontStyle() & Font.BOLD) != 0 ? " bold" : "")
+                    + (ChangeColors.WORSE_TEXT.equals(color) ? " worse"
+                    : ChangeColors.BETTER_TEXT.equals(color) ? " better" : " usual"));
+        }
+        return String.join("|", texts);
     }
 
     // CMP-07: a cell without room for both values keeps the current one whole, as a number cut by the edge reads as
@@ -411,7 +448,7 @@ public class MetricCellRendererTest extends MetricsDisplayTestCase {
             final int column = metricColumn(table);
             final int row = rowOf(table, "A.error()");
             final String whole = MetricValueFormat.format(MethodMetrics.CYCLOMATIC_COMPLEXITY, 12345.0, false)
-                    + " → 23";
+                    + " ↘ 23";
             final TableColumn resized = table.getColumnModel().getColumn(column);
             resized.setMinWidth(1);
 
@@ -422,7 +459,7 @@ public class MetricCellRendererTest extends MetricsDisplayTestCase {
             resized.setWidth(room);
             assertEquals(whole, rendered(table, row, column).toString());
             resized.setWidth(room - 1);
-            assertEquals("… → 23", rendered(table, row, column).toString());
+            assertEquals("… ↘ 23", rendered(table, row, column).toString());
             assertTrue(tooltip(table, row, column), tooltip(table, row, column).contains("now 23, before "));
             resized.setWidth(20);
             assertEquals("23", rendered(table, row, column).toString());
@@ -434,8 +471,8 @@ public class MetricCellRendererTest extends MetricsDisplayTestCase {
         });
     }
 
-    // MTR-48: new and removed cells differ by a marker, not only by colour, and their text is readable on it
-    public void testNewAndRemovedCellsHaveAMarkerAndReadableText() {
+    // MTR-48: new and removed cells differ by a marker, not only by colour
+    public void testNewAndRemovedCellsHaveAMarker() {
         english(() -> {
             final MetricsDisplay display = new MetricsDisplay(getProject());
             display.setMetricsResults(new MetricDisplaySpecification(), cyclomaticRun(23, 12, 4), selectedProfile());
@@ -452,18 +489,14 @@ public class MetricCellRendererTest extends MetricsDisplayTestCase {
             for (String[] expected : new String[][]{{"A.ok()", "+4"}, {"A.gone()", "\u221230"}}) {
                 final ColoredTableCellRenderer renderer = rendered(table, rowOf(table, expected[0]), column);
                 assertEquals(expected[1], renderer.toString());
-                final SimpleTextAttributes attributes = firstAttributes(renderer);
-                assertNotNull(attributes.getBgColor());
-                assertNotNull(attributes.getFgColor());
-                assertTrue(MetricCellRenderer.contrast(attributes.getFgColor(), attributes.getBgColor()) >= 4.5);
             }
             assertFalse(rendered(table, rowOf(table, "A.error()"), column).toString().startsWith("+"));
         });
     }
 
-    // MTR-114: the colour of a change is painted over the whole cell, though the renderer is not opaque, and not on a
-    // selected one
-    public void testTheColourOfAChangeIsPaintedOverTheWholeCell() {
+    // MTR-114: the color of a change is painted behind the values though the renderer is not opaque, not on a selected
+    // cell, and not under the severity icon, which is seen best on the background of the table
+    public void testTheColorOfAChangeIsPaintedBehindTheValuesAndNotUnderTheIcon() {
         english(() -> {
             final MetricsDisplay display = new MetricsDisplay(getProject());
             display.setMetricsResults(new MetricDisplaySpecification(), cyclomaticRun(23, 12, 4), selectedProfile());
@@ -477,27 +510,28 @@ public class MetricCellRendererTest extends MetricsDisplayTestCase {
             ResultsUpdates.waitForShown();
             final JTable table = methodTable(display);
             final int column = metricColumn(table);
-            final EditorColorsScheme scheme = EditorColorsManager.getInstance().getGlobalScheme();
+            final Color none = new Color(table.getBackground().getRGB());
 
-            assertEquals(scheme.getColor(EditorColors.MODIFIED_LINES_COLOR),
-                    corner(table, rowOf(table, "A.error()"), column, false));
-            assertEquals(scheme.getColor(EditorColors.ADDED_LINES_COLOR),
-                    corner(table, rowOf(table, "A.ok()"), column, false));
-            assertEquals(scheme.getColor(EditorColors.DELETED_LINES_COLOR),
-                    corner(table, rowOf(table, "A.gone()"), column, false));
-            assertEquals(scheme.getColor(EditorColors.MODIFIED_LINES_COLOR),
-                    corner(display.getFooter(MetricLevel.METHOD), 0, column, false));
-            assertEquals(new Color(table.getBackground().getRGB()),
-                    corner(table, rowOf(table, "A.warning()"), column, false));
-            assertFalse(scheme.getColor(EditorColors.MODIFIED_LINES_COLOR)
-                    .equals(corner(table, rowOf(table, "A.error()"), column, true)));
+            assertEquals(List.of(none, rgb(ChangeColors.CHANGED)),
+                    corners(table, rowOf(table, "A.error()"), column, false));
+            assertEquals(List.of(none, rgb(ChangeColors.NEW)), corners(table, rowOf(table, "A.ok()"), column, false));
+            assertEquals(List.of(none, rgb(ChangeColors.REMOVED)),
+                    corners(table, rowOf(table, "A.gone()"), column, false));
+            assertEquals(rgb(ChangeColors.CHANGED),
+                    corners(display.getFooter(MetricLevel.METHOD), 0, column, false).getLast());
+            assertEquals(List.of(none, none), corners(table, rowOf(table, "A.warning()"), column, false));
+            assertFalse(corners(table, rowOf(table, "A.error()"), column, true).contains(rgb(ChangeColors.CHANGED)));
         });
     }
 
-    // What the renderer paints at the top left corner of a cell, away from its text, on a paper it must cover
+    private static Color rgb(Color color) {
+        return new Color(color.getRGB());
+    }
+
+    // What the renderer paints at the top left and right corners of a cell, away from its text, on a paper it must cover
     private static final Color PAPER = new Color(0x123456);
 
-    private static Color corner(JTable table, int row, int column, boolean selected) {
+    private static List<Color> corners(JTable table, int row, int column, boolean selected) {
         final Rectangle cell = table.getCellRect(row, column, false);
         final JComponent renderer = (JComponent) table.getCellRenderer(row, column)
                 .getTableCellRendererComponent(table, table.getValueAt(row, column), selected, false, row, column);
@@ -511,21 +545,25 @@ public class MetricCellRendererTest extends MetricsDisplayTestCase {
         } finally {
             g.dispose();
         }
-        return new Color(image.getRGB(1, 1));
+        return List.of(new Color(image.getRGB(1, 1)), new Color(image.getRGB(cell.width - 2, 1)));
     }
 
-    public void testTheTextColourIsReadableOnAnyBackground() {
-        for (Color background : new Color[]{Color.WHITE, Color.BLACK, new Color(0x808080), new Color(0x2E7D32),
-                new Color(0xC62828), new Color(0xE8F5E9), new Color(0x1B3A1B), new Color(0x777777)}) {
-            assertTrue(background.toString(),
-                    MetricCellRenderer.contrast(MetricCellRenderer.readableOn(background), background) >= 4.5);
+    // In both themes: the text of a value on the fill of its change, and the fills on the background of the table
+    public void testTheTextOfAChangeIsReadableOnItsFill() {
+        for (boolean dark : new boolean[]{false, true}) {
+            final Color text = dark ? new Color(0xDFE1E5) : Color.BLACK;
+            for (JBColor fill : List.of(ChangeColors.CHANGED, ChangeColors.NEW, ChangeColors.REMOVED)) {
+                assertTrue(Contrast.ratio(text, inTheme(fill, dark)) >= 4.5);
+            }
+            for (JBColor turn : List.of(ChangeColors.WORSE_TEXT, ChangeColors.BETTER_TEXT)) {
+                final double ratio = Contrast.ratio(inTheme(turn, dark), inTheme(ChangeColors.CHANGED, dark));
+                assertTrue(turn + " " + ratio, ratio >= 4.5);
+            }
         }
     }
 
-    private static SimpleTextAttributes firstAttributes(ColoredTableCellRenderer renderer) {
-        final SimpleColoredComponent.ColoredIterator it = renderer.iterator();
-        it.next();
-        return it.getTextAttributes();
+    private static Color inTheme(JBColor color, boolean dark) {
+        return dark ? color.getDarkVariant() : new Color(color.getRGB());
     }
 
     public void testTooltipsFollowTheLanguageAfterUpdate() {

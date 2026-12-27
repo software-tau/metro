@@ -52,6 +52,24 @@ public class HotSpotTextsTest extends BasePlatformTestCase {
         assertEquals("v(G) 23 > error 20 · NBD 4 > aviso 3", spanish(() -> HotSpotTexts.explanation(hotSpot())));
     }
 
+    // In the Summary the first metric is in words, also after the counts of a package
+    public void testTheExplanationOfARowHasItsFirstMetricInWords() {
+        final HotSpotTexts.Explanation english = english(() -> HotSpotTexts.Explanation.of(hotSpot()));
+        assertEquals("Cyclomatic 23 > error 20 · NBD 4 > warning 3", english.text());
+        assertEquals("v(G) 23 > error 20 · NBD 4 > warning 3", english.abbreviated());
+        final HotSpotTexts.Explanation spanish = spanish(() -> HotSpotTexts.Explanation.of(hotSpot()));
+        assertEquals("Ciclomática 23 > error 20 · NBD 4 > aviso 3", spanish.text());
+
+        // a class that is there only for its methods has no metric
+        final HotSpotGroup context = new HotSpotGroup(MetricLevel.CLASS, "p.A", null, List.of(hotSpot()));
+        final HotSpotEntry section =
+                new HotSpotSection(MetricLevel.PACKAGE, "p", hotSpot(), List.of(context), 0, List.of());
+        final HotSpotTexts.Explanation ofPackage = english(() -> HotSpotTexts.Explanation.of(section));
+        assertEquals("inside: 1 · errors: 1 · Cyclomatic 23 > error 20 · NBD 4 > warning 3", ofPackage.text());
+        final HotSpotTexts.Explanation ofMethods = english(() -> HotSpotTexts.Explanation.of(context));
+        assertEquals("methods beyond thresholds: 1 · errors: 1", ofMethods.text());
+    }
+
     // The tooltip of the Explanation of the Summary: a line for each metric, by its name, as the tooltip of a hint of
     // the editor names it
     public void testTheLinesOfAnExplanationNameEachMetric() {
@@ -150,10 +168,13 @@ public class HotSpotTextsTest extends BasePlatformTestCase {
     }
 
     public void testAccessibleNameOfAGroup() {
+        final HotSpotGroup group = new HotSpotGroup(MetricLevel.CLASS, "p.Util", null, List.of(
+                HotSpotFixture.method("p.Util.a()", 60, Change.NONE),
+                HotSpotFixture.method("p.Util.b()", 11, Change.NONE)));
         assertEquals("p.Util, collapsed, methods beyond thresholds: 2",
-                english(() -> HotSpotTexts.groupName("p.Util", false, 2)));
+                english(() -> HotSpotTexts.groupName("p.Util", false, group)));
         assertEquals("p.Util, expandido, métodos fuera de umbral: 2",
-                spanish(() -> HotSpotTexts.groupName("p.Util", true, 2)));
+                spanish(() -> HotSpotTexts.groupName("p.Util", true, group)));
     }
 
     public void testNoThresholds() {

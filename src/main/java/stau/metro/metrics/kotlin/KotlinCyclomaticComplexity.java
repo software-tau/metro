@@ -12,6 +12,8 @@ import org.jetbrains.kotlin.psi.KtIfExpression;
 import org.jetbrains.kotlin.psi.KtLoopExpression;
 import org.jetbrains.kotlin.psi.KtWhenEntry;
 import org.jetbrains.kotlin.psi.KtWhenExpression;
+import stau.metro.core.PartCollector;
+import stau.metro.core.PartKind;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -38,13 +40,19 @@ final class KotlinCyclomaticComplexity {
 
     /// The cyclomatic complexity of the element, with every decision point; `null` gives 1.
     static int calculate(@Nullable PsiElement element) {
-        return count(element, true, null);
+        return count(element, true, null, null);
+    }
+
+    /// The same value, telling the collector each part of it as it is counted: the 1 that any code has and, for each
+    /// decision, the element that the filter of [#calculate(PsiElement, Predicate)] receives.
+    static int calculate(@Nullable PsiElement element, @NotNull PartCollector parts) {
+        return count(element, true, null, parts);
     }
 
     /// 1 plus the branches of the element: like [#calculate(PsiElement)], but without the operands of `&&` and `||`
     /// and without the `catch` clauses.
     static int calculateBranches(@Nullable PsiElement element) {
-        return count(element, false, null);
+        return count(element, false, null, null);
     }
 
     /// 1 plus the decision points of the element for which `filter` holds. The filter receives the element of each
@@ -52,7 +60,7 @@ final class KotlinCyclomaticComplexity {
     /// `KtCatchClause`, the outermost `KtBinaryExpression` of a chain of `&&` or of `||` (which adds all its operands
     /// but the first, or none), and, for an entry of a `when` and again for its guard, the `KtWhenEntry`.
     static int calculate(@Nullable PsiElement element, @Nullable Predicate<PsiElement> filter) {
-        return count(element, true, filter);
+        return count(element, true, filter, null);
     }
 
     /// Whether the expression is an `&&` or an `||`.
@@ -96,12 +104,15 @@ final class KotlinCyclomaticComplexity {
     }
 
     private static int count(@Nullable PsiElement element, boolean withChainsAndCatches,
-                             @Nullable Predicate<PsiElement> filter) {
+                             @Nullable Predicate<PsiElement> filter, @Nullable PartCollector parts) {
         if (element == null) {
             return 1;
         }
+        if (parts != null) {
+            parts.add(element, PartKind.BASE, 1, 0);
+        }
         final KotlinCode code = KotlinCode.of(element);
-        final DecisionVisitor visitor = new DecisionVisitor(withChainsAndCatches, filter, code);
+        final DecisionVisitor visitor = new DecisionVisitor(withChainsAndCatches, filter, parts, code);
         code.accept(visitor);
         return 1 + visitor.decisions;
     }
@@ -110,18 +121,25 @@ final class KotlinCyclomaticComplexity {
 
         private final boolean withChainsAndCatches;
         private final @Nullable Predicate<PsiElement> filter;
+        private final @Nullable PartCollector parts;
         private final KotlinCode code;
         private int decisions = 0;
 
-        DecisionVisitor(boolean withChainsAndCatches, @Nullable Predicate<PsiElement> filter, KotlinCode code) {
+        DecisionVisitor(boolean withChainsAndCatches, @Nullable Predicate<PsiElement> filter,
+                        @Nullable PartCollector parts, KotlinCode code) {
             this.withChainsAndCatches = withChainsAndCatches;
             this.filter = filter;
+            this.parts = parts;
             this.code = code;
         }
 
-        private void decide(PsiElement decision, int count) {
+        // The only place that counts, so that the parts told are the value
+        private void decide(PsiElement decision, PartKind kind, int count) {
             if (count > 0 && (filter == null || filter.test(decision))) {
                 decisions += count;
+                if (parts != null) {
+                    parts.add(decision, kind, count, 0);
+                }
             }
         }
 
@@ -131,22 +149,22 @@ final class KotlinCyclomaticComplexity {
                 return;
             }
             switch (element) {
-                case KtIfExpression expression -> decide(expression, 1);
-                case KtLoopExpression loop -> decide(loop, 1);
+                case KtIfExpression expression -> decide(expression, PartKind.IF, 1);
+                case KtLoopExpression loop -> decide(loop, PartKind.LOOP, 1);
                 case KtCatchClause clause -> {
                     if (withChainsAndCatches) {
-                        decide(clause, 1);
+                        decide(clause, PartKind.CATCH, 1);
                     }
                 }
                 case KtWhenEntry entry -> {
-                    decide(entry, entry.isElse() || isImplicitElse(entry) ? 0 : 1);
-                    decide(entry, entry.getGuard() != null ? 1 : 0);
+                    decide(entry, PartKind.CASE, entry.isElse() || isImplicitElse(entry) ? 0 : 1);
+                    decide(entry, PartKind.GUARD, entry.getGuard() != null ? 1 : 0);
                 }
                 case KtBinaryExpression expression -> {
                     if (isElvis(expression)) {
-                        decide(expression, 1);
+                        decide(expression, PartKind.ELVIS, 1);
                     } else if (withChainsAndCatches && isLogical(expression) && isChainTop(expression)) {
-                        decide(expression, chainOf(expression).size());
+                        decide(expression, PartKind.OPERATORS, chainOf(expression).size());
                     }
                 }
                 default -> {

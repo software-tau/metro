@@ -30,6 +30,8 @@ public class BundleParityTest extends BasePlatformTestCase {
             // a value is "beyond" a threshold, which can also be a minimum
             term("\\bexceed"),
             term("(over|above|past) the threshold"),
+            // it is a "threshold"; the limits of a rule or of an approximation are another thing
+            term("(warning|error|reference) limit|(over|beyond) the limit"),
             // "hot spots", "errors: 2" and "warnings: 3"
             term("elements? (with problems|in (error|warning))"),
             term("\\bin (error|warning): "),
@@ -39,8 +41,10 @@ public class BundleParityTest extends BasePlatformTestCase {
             term("product code"));
     // What only the texts of the interface avoid: the help of a metric has computed properties and static analyzers
     private static final List<Pattern> FORBIDDEN_IN_THE_ENGLISH_INTERFACE = List.of(
-            term("\\bcomput(e|ing|ation)"),
-            term("\\banalyz"));
+            term("\\bcomput(e[ds]?|ing|ations?)\\b"),
+            term("\\banalyz"),
+            // a "threshold": the only limit of the interface is that of time
+            term("(?<!\\btime )\\blimit"));
     private static final List<Pattern> FORBIDDEN_IN_SPANISH = List.of(
             term("archivo"),
             term("carpeta"),
@@ -66,7 +70,12 @@ public class BundleParityTest extends BasePlatformTestCase {
             // "sobrescribir"
             term("\\bredefin"),
             // "Envidia de características"
-            term("envidia de funcionalidad"));
+            term("envidia de funcionalidad"),
+            // it is an "umbral"
+            term("l[ií]mites? del? (aviso|error|referencia)"));
+    private static final List<Pattern> FORBIDDEN_IN_THE_SPANISH_INTERFACE = List.of(
+            // an "umbral": the only limit of the interface is that of time
+            term("\\bl[ií]mite(?!( de tiempo|, en minutos))"));
 
     private static Pattern term(String regex) {
         return Pattern.compile(regex, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
@@ -137,6 +146,7 @@ public class BundleParityTest extends BasePlatformTestCase {
 
     public void testSpanishBundlesAvoidForbiddenTerms() {
         assertBundlesAvoid(FORBIDDEN_IN_SPANISH, BUNDLES, "es");
+        assertBundlesAvoid(FORBIDDEN_IN_THE_SPANISH_INTERFACE, List.of("MetroBundle"), "es");
     }
 
     public void testTheInspectionDescriptionsAvoidForbiddenTerms() throws IOException {

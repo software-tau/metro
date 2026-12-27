@@ -76,6 +76,17 @@ public final class ChangeFrequencyCounter {
         return new ChangeFrequency(since, commits, counts.problems());
     }
 
+    /// The commits that changed some files, whatever is in them. Off the EDT and without a read action.
+    ///
+    /// @param since the day to count from
+    /// @return no counts when nothing can count the commits of the project
+    public static @NotNull CommitCounts count(@NotNull Project project, @NotNull Set<VirtualFile> files,
+                                              @NotNull LocalDate since) {
+        ThreadingAssertions.assertBackgroundThread();
+        final CommitCountProvider provider = providerOf(project);
+        return provider == null ? new CommitCounts(Map.of(), List.of()) : provider.count(project, files, since);
+    }
+
     private static @Nullable VirtualFile fileOf(@NotNull MetricsRun run, @NotNull HotSpot hotSpot) {
         if (hotSpot.level().isAggregate()) {
             return null;

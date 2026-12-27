@@ -21,6 +21,8 @@ final class ZoneChangeSpec {
     private static final double SNAPSHOT_ALPHA = 0.4;
     private static final double HEADROOM = 1.15;
     private static final double COUNT_GAP = 0.01;
+    // The least height of the bar of a zone that has elements, as a share of the axis: some three pixels
+    private static final double LEAST_HEIGHT = 0.02;
 
     private ZoneChangeSpec() {
     }
@@ -56,13 +58,20 @@ final class ZoneChangeSpec {
                 top = Math.max(top, value);
             }
         }
+        // a few errors beside hundreds of elements that are fine are seen too; the number over the bar is the count
+        final double least = top * HEADROOM * LEAST_HEIGHT;
+        final List<Object> drawn = list();
+        for (Object value : count) {
+            final int of = (Integer) value;
+            drawn.add(of == 0 ? 0.0 : Math.max(of, least));
+        }
         final List<Object> layers = list(
                 map("geom", "bar", "stat", "identity", "position", dodge(), "size", 0.0,
-                        "mapping", map("x", "zone", "y", "count", "fill", "zone", "alpha", "period",
+                        "mapping", map("x", "zone", "y", "drawn", "fill", "zone", "alpha", "period",
                                 "group", "period"),
                         "tooltips", tipTooltips()),
                 map("geom", "text", "position", dodge(),
-                        "mapping", map("x", "zone", "y", "count", "label", "label", "group", "period"),
+                        "mapping", map("x", "zone", "y", "drawn", "label", "label", "group", "period"),
                         "vjust", "bottom", "nudge_y", top * COUNT_GAP, "size", COUNT_TEXT_SIZE,
                         "color", ChartTheme.foreground(), "family", ChartTheme.fontFamily(), "tooltips", "none"));
         final List<Object> zoneNames = list();
@@ -80,7 +89,8 @@ final class ZoneChangeSpec {
                 map("aesthetic", "fill", "values", zoneColors, "limits", copy(zoneNames), "guide", "none"),
                 map("aesthetic", "alpha", "name", "", "values", list(SNAPSHOT_ALPHA, 1.0),
                         "limits", list(SNAPSHOT, NOW), "labels", list(snapshot, now))));
-        spec.put("data", map("zone", zone, "period", periodKey, "count", count, "label", label, "tip", tip));
+        spec.put("data", map("zone", zone, "period", periodKey, "count", count, "drawn", drawn,
+                "label", label, "tip", tip));
         spec.put("guides", map("alpha", map("name", "legend", "override_aes",
                 map("fill", ChartTheme.zoneHex(Severity.OK), "color", ChartTheme.background()))));
         return spec;

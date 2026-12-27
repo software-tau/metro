@@ -1,19 +1,16 @@
 package stau.metro.ui.charts;
 
-import com.intellij.openapi.ui.MessageType;
-import com.intellij.openapi.ui.popup.Balloon;
-import com.intellij.openapi.ui.popup.JBPopupFactory;
 import com.intellij.ui.awt.RelativePoint;
 import com.intellij.ui.table.JBTable;
 import com.intellij.util.ui.JBUI;
 import org.jetbrains.annotations.Nls;
-import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.ui.EmptyTexts;
 import stau.metro.ui.HeaderAlignment;
 import stau.metro.ui.LiteralText;
+import stau.metro.ui.WarningBalloon;
 import stau.metro.ui.results.LeftEllipsis;
 
 import javax.swing.*;
@@ -36,7 +33,6 @@ import java.util.function.Predicate;
  */
 public final class RankingTable extends JBTable {
 
-    private static final int BALLOON_FADEOUT_MS = 3000;
     private static final int HEADER_MARGIN = 8;
 
     private final List<RankingRow> rows;
@@ -99,29 +95,8 @@ public final class RankingTable extends JBTable {
 
     private void openOrSayMissing(int viewRow, RelativePoint where) {
         if (!open(viewRow)) {
-            sayMissing(where);
+            WarningBalloon.show(where, MetroBundle.message("charts.navigate.missing"));
         }
-    }
-
-    /**
-     * Shows the balloon that says an element is no longer in the results table
-     */
-    static void sayMissing(@NotNull RelativePoint where) {
-        sayMissing(where, "charts.navigate.missing");
-    }
-
-    /**
-     * Shows the balloon that says something about an element is no longer where it was asked for
-     *
-     * @param key the text of the bundle
-     */
-    static void sayMissing(@NotNull RelativePoint where, @NotNull @NonNls String key) {
-        JBPopupFactory.getInstance()
-                .createHtmlTextBalloonBuilder(MetroBundle.message(key),
-                        MessageType.WARNING, null)
-                .setFadeoutTime(BALLOON_FADEOUT_MS)
-                .createBalloon()
-                .show(where, Balloon.Position.above);
     }
 
     // A long name is cut at the start, where the names are alike, as in the results tables; the whole one is in the

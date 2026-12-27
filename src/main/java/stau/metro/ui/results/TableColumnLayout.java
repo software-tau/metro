@@ -37,7 +37,11 @@ final class TableColumnLayout implements TableColumnModelListener, PropertyChang
     private static final int MAX_ELEMENT_WIDTH = 320;
     private static final int MAX_OWN_NAME_WIDTH = 400;
     private static final int ELEMENT_PADDING = 5;
-    private static final int METRIC_WIDTH = 100;
+    // The narrowest column of a metric, for its header to be easy to click and to read
+    private static final int MIN_METRIC_WIDTH = 56;
+    // The width that is saved for a metric column that is as wide as its values. It was the one every column started
+    // with, so the layouts saved with it get the width of their values too
+    private static final int AUTOMATIC_WIDTH = 100;
 
     private final ResultsTable table;
     // every column of the model, by id
@@ -45,15 +49,16 @@ final class TableColumnLayout implements TableColumnModelListener, PropertyChang
     private @Nullable MetricTableSpecification specification = null;
     // A layout of the table sets the width of every column: the widths are saved once, after it
     private boolean savePending = false;
-    // The columns that a comparison made wider, by id
-    private final Map<String, Widened> widened = new HashMap<>();
+    // The columns with another width than the saved one, by id: those as wide as their values, and those that a comparison
+    // made wider
+    private final Map<String, Fitted> fitted = new HashMap<>();
 
     /**
-     * A column with room for both values of a comparison.
+     * A column as wide as its values.
      *
-     * @param usual the width it has without the comparison, which is the one to save
+     * @param saved the width to save for it while the user does not choose another one
      */
-    private record Widened(int usual, int now) {
+    private record Fitted(int saved, int now) {
     }
 
     TableColumnLayout(@NotNull ResultsTable table) {
@@ -103,9 +108,8 @@ final class TableColumnLayout implements TableColumnModelListener, PropertyChang
         final List<Integer> shownWidths = new ArrayList<>(shown.size());
         for (String id : shown) {
             final int width = columns.get(id).getWidth();
-            final Widened wide = widened.get(id);
-            // the width of the comparison goes with it, unless the user chose another one meanwhile
-            shownWidths.add(wide != null && wide.now() == width ? wide.usual() : width);
+            final Fitted fit = fitted.get(id);
+            shownWidths.add(fit != null && fit.now() == width ? fit.saved() : width);
         }
         // The table has columns only for the metrics with values: what is saved about the others stays
         final MetricTableModel model = model();
@@ -113,7 +117,7 @@ final class TableColumnLayout implements TableColumnModelListener, PropertyChang
         // The widths of the columns that are not shown are at the scale they were saved at; the layout is saved at the
         // current one
         final ColumnOrder.Layout layout = ColumnOrder.merge(specification.getColumnOrder(),
-                widthsAt(scale), shown, shownWidths, model::isKnownColumn, JBUI.scale(METRIC_WIDTH));
+                widthsAt(scale), shown, shownWidths, model::isKnownColumn, JBUI.scale(AUTOMATIC_WIDTH));
         if (layout.order().equals(specification.getColumnOrder())
                 && layout.widths().equals(specification.getColumnWidths())
                 && scale == specification.getColumnWidthScale()) {
@@ -164,18 +168,31 @@ final class TableColumnLayout implements TableColumnModelListener, PropertyChang
         final int elementColumn = model.getElementColumn();
         final boolean elementWidthSaved = saved.containsKey(model.getColumnId(elementColumn));
         final int elementWidth = elementWidthSaved ? 0 : measuredElementWidth(model, elementColumn);
-        widened.clear();
+        fitted.clear();
         for (Map.Entry<String, TableColumn> entry : columns.entrySet()) {
             final TableColumn column = entry.getValue();
             final boolean element = column.getModelIndex() == elementColumn;
-            final Integer savedWidth = saved.get(entry.getKey());
-            final int width = savedWidth != null ? savedWidth : element ? elementWidth : JBUI.scale(METRIC_WIDTH);
-            final int needed = element || !model.hasSnapshot() ? 0 : table.comparisonWidth(column);
-            if (needed > width) {
-                widened.put(entry.getKey(), new Widened(width, needed));
+            if (element) {
+                column.setPreferredWidth(saved.getOrDefault(entry.getKey(), elementWidth));
+                continue;
             }
-            column.setPreferredWidth(Math.max(width, needed));
+            final int savedWidth = saved.getOrDefault(entry.getKey(), JBUI.scale(AUTOMATIC_WIDTH));
+            final int width = widthOf(column, savedWidth, model.hasSnapshot());
+            if (width != savedWidth) {
+                fitted.put(entry.getKey(), new Fitted(savedWidth, width));
+            }
+            column.setPreferredWidth(width);
         }
+    }
+
+    // That of its header and its values, unless the user chose one: a comparison only makes that one wider, as it says
+    // little without both values
+    private int widthOf(TableColumn column, int savedWidth, boolean comparison) {
+        if (savedWidth != JBUI.scale(AUTOMATIC_WIDTH)) {
+            return comparison ? Math.max(savedWidth, table.valuesWidth(column)) : savedWidth;
+        }
+        final int header = ((HeaderRenderer) column.getHeaderRenderer()).fullWidth(table, column);
+        return Math.max(JBUI.scale(MIN_METRIC_WIDTH), Math.max(header, table.valuesWidth(column)));
     }
 
     private int measuredElementWidth(MetricTableModel model, int elementColumn) {

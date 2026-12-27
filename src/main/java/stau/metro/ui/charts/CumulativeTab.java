@@ -4,6 +4,7 @@ import com.intellij.openapi.Disposable;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.i18n.MetroBundle;
+import stau.metro.ui.ImageExport;
 import stau.metro.ui.results.ChartData;
 
 import javax.swing.*;
@@ -44,7 +45,8 @@ final class CumulativeTab implements ChartTab {
         if (shown == null) {
             return ChartTab.message(MetroBundle.message("charts.empty"));
         }
-        return ChartTab.withSummary(summary(), PlotRenderer.render(EcdfSpec.build(data, shown, scale), parent));
+        return ChartTab.withSummary(summary(),
+                ChartTab.chart(kind(), data.metric(), EcdfSpec.build(data, shown, scale), parent));
     }
 
     // The distribution of the values, or of their positions on a logarithmic scale, which are as many and as ordered
@@ -64,14 +66,14 @@ final class CumulativeTab implements ChartTab {
     }
 
     @Override
-    public @Nullable ChartExport export() {
+    public @Nullable ImageExport export() {
         return export(ValueScale.LINEAR);
     }
 
     @Override
-    public @Nullable ChartExport export(@NotNull ValueScale scale) {
+    public @Nullable ImageExport export(@NotNull ValueScale scale) {
         final Ecdf shown = ecdfOn(scale);
-        return shown == null ? null : ChartExport.plot(EcdfSpec.build(data, shown, scale));
+        return shown == null ? null : new PlotExport(EcdfSpec.build(data, shown, scale));
     }
 
     @NotNull List<String> summary() {

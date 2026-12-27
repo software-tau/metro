@@ -14,26 +14,28 @@
                 more.</li>
             <li><b>See what to fix first.</b> The Summary lists the hot spots, the elements with a value beyond a
                 threshold, worst first. In a project that uses Git, it also shows which ones change most often.</li>
-            <li><b>Understand each number.</b> Every metric has help in English and Spanish: what it counts, whether a
-                value is bad and what to do about it.</li>
+            <li><b>Understand each number.</b> A click on a complexity value shows what adds up to it, line by line. Every
+                metric has help in English and Spanish: what it counts, whether a value is bad and what to do about
+                it.</li>
             <li><b>Choose the metrics and their thresholds</b> in a profile, and share it with your team through version
                 control. There are built-in profiles for complexity, dependencies, design smells, exception handling,
                 Kotlin idioms and more.</li>
             <li><b>Accept what you will not fix now</b>, one value at a time or all at once in a project baseline. Then
                 you see only what is new or got worse.</li>
-            <li><b>See the metrics while you write.</b> Hints show the complexity of the methods and classes that come
-                near a threshold, and an inspection reports the values beyond one.</li>
+            <li><b>See the metrics while you write.</b> The tab <b>Current File</b> follows the open file. Hints show the
+                complexity of the methods and classes that come near a threshold, and an inspection reports the values
+                beyond one.</li>
             <li><b>Follow the changes.</b> Compare with the previous run or with a snapshot you saved, chart how a metric
                 evolves, or see the code as a map colored by a metric.</li>
             <li><b>Take the results with you</b> as CSV, XML, JSON or HTML. The hot spots also go to GitHub code scanning
                 (SARIF), SonarQube and GitLab Code Quality.</li>
-            <li><b>Stop new problems in continuous integration.</b> The command <code>idea.sh stau-metro</code> runs
-                without a user interface and fails the build when a value is beyond an error threshold. The values
-                accepted in the project baseline do not fail, so the build fails only with what is new or got worse. The
-                command can also compare with a snapshot (<code>--compare-with</code>).</li>
+            <li><b>Stop new problems in continuous integration.</b> <b>Set Up Continuous Integration...</b> writes the job
+                for GitHub Actions or GitLab. It runs <code>idea.sh stau-metro</code>, a command without a user interface
+                that fails the build when a value is beyond an error threshold. The values accepted in the project
+                baseline do not fail, so the build fails only with errors that are new or got worse.</li>
         </ul>
-        <p>To start, choose <b>Code | Calculate Metrics...</b> The <a href="https://metro.stau.me/en/">user help</a>
-        explains everything the plugin does.</p>
+        <p>To start, open the <b>Stau Metro</b> tool window and click <b>Measure Whole Project</b>. The
+        <a href="https://metro.stau.me/en/">user help</a> explains everything the plugin does.</p>
         <p>Works in IntelliJ IDEA, Android Studio and the other IDEs with Java support. The charts need the charts
         module of IntelliJ IDEA: in other IDEs, or with the Charts plugin disabled, everything else works.</p>
     ]]></description>
@@ -56,6 +58,11 @@
              commits of the hot spots. A module and not an optional <depends>, with which 2026.3 does not load the
              whole plugin when the Git plugin is disabled. -->
         <module name="stau.metro.git"/>
+        <!-- What needs the version control support of the IDE (package stau.metro.vcs): what changed since the last
+             commit and the check of a commit -->
+        <module name="stau.metro.vcs"/>
+        <!-- The tools that the MCP server of the IDE offers to an AI assistant (package stau.metro.mcp) -->
+        <module name="stau.metro.mcp"/>
     </content>
     <extensionPoints>
         <extensionPoint name="metricProvider" interface="stau.metro.core.MetricProvider" dynamic="true"/>
@@ -63,6 +70,10 @@
         <extensionPoint name="chartsProvider" interface="stau.metro.ui.results.ChartsProvider" dynamic="true"/>
         <extensionPoint name="changedFilesProvider" interface="stau.metro.scope.ChangedFilesProvider" dynamic="true"/>
         <extensionPoint name="commitCountProvider" interface="stau.metro.frequency.CommitCountProvider" dynamic="true"/>
+        <extensionPoint name="repositoryProvider" interface="stau.metro.sharing.RepositoryProvider" dynamic="true"/>
+        <extensionPoint name="localChangesProvider" interface="stau.metro.changes.LocalChangesProvider" dynamic="true"/>
+        <extensionPoint name="mergeState" interface="stau.metro.changes.MergeState" dynamic="true"/>
+        <extensionPoint name="baseVersionProvider" interface="stau.metro.newcode.BaseVersionProvider" dynamic="true"/>
     </extensionPoints>
 
     <extensions defaultExtensionNs="com.intellij">
@@ -83,12 +94,19 @@
         <appStarter id="stau-metro" implementation="stau.metro.cli.MetricsCommand"/>
         <!-- The pages of the user help that the help buttons of the dialogs and of the settings pages open -->
         <webHelpProvider implementation="stau.metro.ui.UserHelp"/>
+        <!-- Every notification of the plugin (stau.metro.ui.MetroNotifications); the id is its name in the settings -->
+        <notificationGroup id="Stau Metro" displayType="BALLOON"/>
+        <!-- The notification of an update of the plugin -->
+        <postStartupActivity implementation="stau.metro.update.UpdateActivity"/>
         <toolWindow id="StauMetro"
                     factoryClass="stau.metro.ui.results.MetricsToolWindowFactory"
                     icon="/icons/metrics.svg"
                     anchor="bottom"
                     canCloseContents="true"
                     doNotActivateOnStart="true"/>
+        <!-- The number of elements of the open file beyond a threshold; its id is the one of the factory -->
+        <statusBarWidgetFactory id="StauMetro.CurrentFile"
+                                implementation="stau.metro.ui.file.CurrentFileWidgetFactory"/>
         <!-- Without a language: one entry for every language the editor measures (stau.metro.editor.EditorElements) -->
         <localInspection shortName="StauMetroThreshold"
                          implementationClass="stau.metro.editor.ThresholdInspection"
@@ -131,10 +149,17 @@
             <option optionId="only-beyond-thresholds" enabledByDefault="false" bundle="messages.MetroBundle"
                     nameKey="editor.hints.option.only-beyond-thresholds"
                     descriptionKey="editor.hints.option.only-beyond-thresholds.description"/>
+            <option optionId="abbreviations" enabledByDefault="false" bundle="messages.MetroBundle"
+                    nameKey="editor.hints.option.abbreviations"
+                    descriptionKey="editor.hints.option.abbreviations.description"/>
         </codeInsight.declarativeInlayProvider>
-        <!-- Ctrl+click on a value of a hint, in Java and in Kotlin -->
+        <!-- Ctrl+click and a plain click on a value of a hint, in Java and in Kotlin -->
         <codeInsight.inlayActionHandler handlerId="stau.metro.explain"
                                         implementationClass="stau.metro.editor.ExplainMetricHandler"/>
+        <editorFactoryMouseListener implementation="stau.metro.editor.HintMouseListener"/>
+        <editorFactoryMouseMotionListener implementation="stau.metro.editor.HintMouseListener"/>
+        <!-- Esc also removes what Show in the Code writes in the editor -->
+        <editorActionHandler action="EditorEscape" implementationClass="stau.metro.breakdown.HideMarksHandler"/>
         <!-- The hot spots of the last run in the Project view, with the option of the settings on -->
         <projectViewNodeDecorator implementation="stau.metro.projectview.HotSpotDecorator"/>
     </extensions>
@@ -183,10 +208,46 @@
                 <keyboard-shortcut keymap="$default" first-keystroke="control alt shift 9" second-keystroke="L"/>
             </action>
             <action
+                    id="StauMetro.CheckMyChanges"
+                    class="stau.metro.action.CheckMyChangesAction">
+                <keyboard-shortcut keymap="$default" first-keystroke="control alt shift 9" second-keystroke="K"/>
+            </action>
+            <action
                     id="StauMetro.MetricsProfiles"
                     class="stau.metro.action.MetricsProfilesAction"/>
             <add-to-group group-id="InspectCodeGroup" anchor="last"/>
         </group>
+        <!-- One or the other, over the files and folders with code; only in that menu -->
+        <action
+                id="StauMetro.ExcludeFromMetrics"
+                class="stau.metro.action.ExcludeFromMetricsAction">
+            <add-to-group group-id="ProjectViewPopupMenu" anchor="after"
+                          relative-to-action="StauMetro.CalculateMetrics"/>
+        </action>
+        <action
+                id="StauMetro.IncludeInMetrics"
+                class="stau.metro.action.IncludeInMetricsAction">
+            <add-to-group group-id="ProjectViewPopupMenu" anchor="after"
+                          relative-to-action="StauMetro.ExcludeFromMetrics"/>
+        </action>
+        <!-- What the tool window offers before the first calculation, and always in its menu: not in the Code menu, which
+             has Calculate Metrics... -->
+        <action id="StauMetro.MeasureProject"
+                class="stau.metro.action.MeasureProjectAction">
+            <keyboard-shortcut keymap="$default" first-keystroke="control alt shift 9" second-keystroke="M"/>
+        </action>
+        <!-- In the menu of the tool window, in the Baseline button of the results and in the notification of the first
+             baseline -->
+        <action id="StauMetro.SetUpCi"
+                class="stau.metro.action.SetUpCiAction"/>
+        <!-- In the menu of the tool window -->
+        <action id="StauMetro.WhatsNew"
+                class="stau.metro.update.WhatsNewAction"/>
+        <!-- For the keyboard: what a click on a value of a hint does, for the element at the caret -->
+        <action id="StauMetro.ShowWhatAddsUp"
+                class="stau.metro.editor.ShowBreakdownAction">
+            <keyboard-shortcut keymap="$default" first-keystroke="control alt shift 9" second-keystroke="W"/>
+        </action>
         <!-- Of the results tool window; each runs the toolbar action of the view in the selected tab -->
         <action id="StauMetro.Recalculate"
                 class="stau.metro.ui.results.RecalculateResultsAction">
@@ -204,6 +265,8 @@
                 class="stau.metro.ui.results.CompareWithPreviousResultsAction">
             <keyboard-shortcut keymap="$default" first-keystroke="control alt shift 9" second-keystroke="P"/>
         </action>
+        <action id="StauMetro.CompareWithRun"
+                class="stau.metro.ui.results.CompareWithRunResultsAction"/>
         <action id="StauMetro.ExportResults"
                 class="stau.metro.ui.results.ExportResultsAction">
             <keyboard-shortcut keymap="$default" first-keystroke="control alt shift 9" second-keystroke="E"/>

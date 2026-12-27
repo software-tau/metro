@@ -30,6 +30,7 @@ import com.intellij.ui.JBSplitter;
 import com.intellij.ui.ScrollPaneFactory;
 import com.intellij.ui.SearchTextField;
 import com.intellij.ui.components.ActionLink;
+import com.intellij.ui.components.JBCheckBox;
 import com.intellij.ui.components.JBLabel;
 import com.intellij.util.ui.JBUI;
 import com.intellij.util.ui.UIUtil;
@@ -116,15 +117,16 @@ public final class MetricsConfigurationDialog extends DialogWrapper {
         @Override
         public void setSelected(@NotNull final AnActionEvent event, final boolean state) {
             StauMetroConfig.getInstance().setGroupMetricsByAspect(state);
-            tree.rebuild(filterText, selectedInstance());
+            rebuildTree();
         }
     };
     private ComboBox<MetricsProfile> profiles;
     // Under the list of profiles, what the kind of the profile shown means
     private final JPanel originNote = new JPanel(new BorderLayout(JBUI.scale(6), 0));
     private @Nullable ProfileOrigin originNoted;
-    // Under the tree, cut rather than setting how narrow the tree can be
-    private final JBLabel enabledMetrics = new JBLabel() {
+    // Under the tree, cut rather than setting how narrow the tree can be. A profile enables a few of the hundreds of
+    // metrics, and without it they are to be looked for in every group
+    private final JBCheckBox onlyEnabled = new JBCheckBox() {
         @Override
         public Dimension getMinimumSize() {
             return new Dimension(0, super.getMinimumSize().height);
@@ -324,8 +326,8 @@ public final class MetricsConfigurationDialog extends DialogWrapper {
         final JPanel panel = new JPanel(new BorderLayout(0, JBUI.scale(4)));
         panel.add(top, BorderLayout.NORTH);
         panel.add(ScrollPaneFactory.createScrollPane(tree), BorderLayout.CENTER);
-        enabledMetrics.setForeground(UIUtil.getContextHelpForeground());
-        panel.add(enabledMetrics, BorderLayout.SOUTH);
+        onlyEnabled.addActionListener(event -> rebuildTree());
+        panel.add(onlyEnabled, BorderLayout.SOUTH);
         return panel;
     }
 
@@ -388,6 +390,9 @@ public final class MetricsConfigurationDialog extends DialogWrapper {
         if (profile != null) {
             repository.setSelectedProfile(profile);
         }
+        if (onlyEnabled.isSelected()) {
+            rebuildTree();
+        }
         tree.rebindToProfile();
         showSelection();
         describeProfile();
@@ -440,9 +445,13 @@ public final class MetricsConfigurationDialog extends DialogWrapper {
         description.setCaretPosition(0);
     }
 
+    private void rebuildTree() {
+        tree.rebuild(filterText, onlyEnabled.isSelected(), selectedInstance());
+    }
+
     private void applyFilter(final String text) {
         filterText = text;
-        tree.rebuild(filterText, selectedInstance());
+        rebuildTree();
     }
 
     // The help of the metric says its thresholds in force: it follows them, where the reader was in it
@@ -460,13 +469,17 @@ public final class MetricsConfigurationDialog extends DialogWrapper {
         }
     }
 
-    // A link of a description to another metric: its node is selected, which shows its description, and the filter is
-    // cleared when it is what hides the node. Nothing for a metric that the profile shown does not have
+    // A link of a description to another metric: its node is selected, which shows its description, and what
+    // hides the node, the filter or only the enabled ones, is taken away. Nothing for a metric that the profile shown does not have
     private void showLinked(final Metric metric) {
         boolean selected = tree.select(metric);
         final MetricsProfile profile = shownProfile();
-        if (!selected && !filterText.isEmpty() && profile != null && profile.getMetricInstance(metric) != null) {
+        if (!selected && (!filterText.isEmpty() || onlyEnabled.isSelected()) && profile != null
+                && profile.getMetricInstance(metric) != null) {
+            onlyEnabled.setSelected(false);
+            // builds the tree too, but only if it had a text
             filter.setText("");
+            rebuildTree();
             selected = tree.select(metric);
         }
         if (selected) {
@@ -489,7 +502,7 @@ public final class MetricsConfigurationDialog extends DialogWrapper {
         showOriginNote(profile);
         // Of the whole profile, whatever the filter of the tree hides
         final List<MetricInstance> metrics = profile == null ? List.of() : profile.getMetricInstances();
-        enabledMetrics.setText(MetroBundle.message("profile.tree.enabled",
+        onlyEnabled.setText(MetroBundle.message("profile.tree.enabled",
                 NumberTexts.formatCount(metrics.stream().filter(MetricInstance::isEnabled).count()),
                 NumberTexts.formatCount(metrics.size())));
     }
@@ -717,8 +730,8 @@ public final class MetricsConfigurationDialog extends DialogWrapper {
     }
 
     @TestOnly
-    String enabledMetricsText() {
-        return enabledMetrics.getText();
+    JBCheckBox onlyEnabledBox() {
+        return onlyEnabled;
     }
 
     @TestOnly

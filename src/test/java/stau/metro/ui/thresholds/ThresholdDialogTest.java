@@ -305,4 +305,27 @@ public class ThresholdDialogTest extends BasePlatformTestCase {
             Disposer.dispose(dialog.getDisposable());
         }
     }
+
+    // The table has the metrics of one tab of the results: who looks for one of the others is told where it is
+    public void testItSaysWhichTabItsMetricsAreOf() {
+        final MetricInstance ofMethods = instance(MethodMetrics.CYCLOMATIC_COMPLEXITY);
+        final MetricInstance ofClasses = instance(ClassMetrics.COUPLING_BETWEEN_OBJECTS);
+        StauLocale.withOverride(Locale.ENGLISH, () -> {
+            assertEquals("These are the metrics of the Methods tab. The other tabs of the results have their own.",
+                    note(List.of(ofMethods), List.of(ofClasses)));
+            // it has all of them
+            assertNull(note(List.of(ofMethods), List.of()));
+            assertNull(note(List.of(ofMethods, ofClasses), List.of()));
+            return null;
+        });
+    }
+
+    private String note(List<MetricInstance> shown, List<MetricInstance> others) {
+        final ThresholdDialog dialog = dialog(shown, others);
+        try {
+            return dialog.levelNote();
+        } finally {
+            Disposer.dispose(dialog.getDisposable());
+        }
+    }
 }

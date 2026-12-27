@@ -2,11 +2,15 @@ package stau.metro.ui.profile;
 
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.ComboBox;
+import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.ui.ScreenUtil;
 import com.intellij.ui.components.JBLabel;
+import com.intellij.util.ui.JBFont;
 import com.intellij.util.ui.JBUI;
 import com.intellij.util.ui.UIUtil;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.TestOnly;
+import stau.metro.editor.EditorProfile;
 import stau.metro.help.MetricHelpRenderer;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.profile.MetricsProfile;
@@ -35,6 +39,8 @@ public final class ProfileSelectionPanel extends JPanel {
     private final Project project;
     private final ComboBox<MetricsProfile> profiles;
     private final JEditorPane description = new JEditorPane();
+    /// The profile that was selected when the panel was created: another one changes that of the editor too
+    private final @Nullable MetricsProfile initial;
     /// The width the height of the description was measured in, 0 before the panel is laid out
     private int measuredWidth;
 
@@ -57,7 +63,8 @@ public final class ProfileSelectionPanel extends JPanel {
         profiles.setUsePreferredSizeAsMinimum(false);
         profiles.setMinimumSize(
                 new Dimension(JBUI.scale(MINIMUM_PROFILES_WIDTH), profiles.getPreferredSize().height));
-        profiles.setSelectedItem(repository.getSelectedProfile(project));
+        initial = repository.getSelectedProfile(project);
+        profiles.setSelectedItem(initial);
         profiles.addActionListener(event -> {
             if (profiles.getSelectedItem() instanceof MetricsProfile profile) {
                 repository.setSelectedProfile(profile);
@@ -78,6 +85,9 @@ public final class ProfileSelectionPanel extends JPanel {
         row.add(configure, BorderLayout.EAST);
         HelpPane.configure(description);
         description.setOpaque(false);
+        // It explains the choice above it, and is not to be read before it
+        description.setFont(JBFont.small());
+        description.setForeground(UIUtil.getContextHelpForeground());
         add(row, BorderLayout.NORTH);
         add(description, BorderLayout.CENTER);
         showDescription(repository.getSelectedProfile(project));
@@ -119,7 +129,7 @@ public final class ProfileSelectionPanel extends JPanel {
     }
 
     private void showDescription(final MetricsProfile profile) {
-        final String html = profile == null ? "" : MetricHelpRenderer.profileDescription(profile);
+        final String html = profile == null ? "" : withEditorNote(profile, MetricHelpRenderer.profileDescription(profile));
         if (html.isEmpty()) {
             HelpPane.clear(description);
         } else {
@@ -128,6 +138,16 @@ public final class ProfileSelectionPanel extends JPanel {
         measureDescription();
         revalidate();
         fitWindow();
+    }
+
+    // Looking at the results of another profile once would otherwise change what the editor and the commit check report
+    // without a word
+    private String withEditorNote(final MetricsProfile profile, final String html) {
+        if (profile.equals(initial) || !EditorProfile.wouldBe(project, profile)) {
+            return html;
+        }
+        final String note = StringUtil.escapeXmlEntities(MetroBundle.message("ui.profile.editor-too"));
+        return html.isEmpty() ? "<html>" + note + "</html>" : html.replace("</html>", "<br>" + note + "</html>");
     }
 
     // The height the text needs in the width it is shown in, or in the fixed width before the panel is laid out. The

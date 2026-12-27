@@ -9,7 +9,6 @@ import com.intellij.openapi.ui.ComboBox;
 import com.intellij.openapi.ui.DialogWrapper;
 import com.intellij.openapi.ui.Messages;
 import com.intellij.openapi.util.Disposer;
-import com.intellij.psi.SmartPsiElementPointer;
 import com.intellij.ui.CollectionComboBoxModel;
 import com.intellij.ui.SimpleListCellRenderer;
 import com.intellij.ui.components.JBCheckBox;
@@ -24,8 +23,11 @@ import stau.metro.core.Metric;
 import stau.metro.i18n.LevelNames;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.i18n.NumberTexts;
+import stau.metro.ui.ImageExport;
+import stau.metro.ui.ImageFiles;
 import stau.metro.ui.results.ChartData;
 import stau.metro.ui.results.ChartSource;
+import stau.metro.ui.results.MetricsView;
 
 import javax.swing.*;
 import java.awt.*;
@@ -37,7 +39,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.function.Function;
 import java.util.function.Predicate;
 
 /**
@@ -52,7 +53,6 @@ public final class ChartsDialog extends DialogWrapper {
     private final Project project;
     private final ChartSource source;
     private final Predicate<String> navigator;
-    private final Function<String, @Nullable SmartPsiElementPointer<?>> pointers;
     private final LocalTime taken;
     private final Map<Metric, List<ChartTab>> tabsByMetric = new HashMap<>();
     /** Content scope of each tab, or null while the tab has not been built. */
@@ -68,46 +68,38 @@ public final class ChartsDialog extends DialogWrapper {
             exportChart();
         }
     };
-    private @Nullable MapSpans mapSpans;
     private Metric metric;
     private ChartData data;
     private List<ChartTab> tabs;
     // while the tabs are replaced by those of another metric, the tab pane changes without the dialog following it
     private boolean switching;
 
-    public ChartsDialog(@NotNull Project project, @NotNull ChartData data, @NotNull Predicate<String> navigator,
-                        @NotNull Function<String, @Nullable SmartPsiElementPointer<?>> pointers) {
-        this(project, data, navigator, pointers, LocalTime.now());
+    public ChartsDialog(@NotNull Project project, @NotNull ChartData data, @NotNull Predicate<String> navigator) {
+        this(project, data, navigator, LocalTime.now());
     }
 
     /**
-     * @param pointers what finds the code of an element, for the map
-     * @param taken    when the data were taken, which the title says: the dialog does not follow later updates
+     * @param taken when the data were taken, which the title says: the dialog does not follow later updates
      */
     public ChartsDialog(@NotNull Project project, @NotNull ChartData data, @NotNull Predicate<String> navigator,
-                        @NotNull Function<String, @Nullable SmartPsiElementPointer<?>> pointers,
                         @NotNull LocalTime taken) {
-        this(project, ChartSource.of(data), navigator, pointers, taken);
+        this(project, ChartSource.of(data), navigator, taken);
     }
 
-    public ChartsDialog(@NotNull Project project, @NotNull ChartSource source, @NotNull Predicate<String> navigator,
-                        @NotNull Function<String, @Nullable SmartPsiElementPointer<?>> pointers) {
-        this(project, source, navigator, pointers, LocalTime.now());
+    public ChartsDialog(@NotNull Project project, @NotNull ChartSource source, @NotNull Predicate<String> navigator) {
+        this(project, source, navigator, LocalTime.now());
     }
 
     /**
-     * @param source   the metrics of the table the user can switch between, starting with the initial one
-     * @param pointers what finds the code of an element, for the map
-     * @param taken    when the data were taken, which the title says: the dialog does not follow later updates
+     * @param source the metrics of the table the user can switch between, starting with the initial one
+     * @param taken  when the data were taken, which the title says: the dialog does not follow later updates
      */
     public ChartsDialog(@NotNull Project project, @NotNull ChartSource source, @NotNull Predicate<String> navigator,
-                        @NotNull Function<String, @Nullable SmartPsiElementPointer<?>> pointers,
                         @NotNull LocalTime taken) {
         super(project, true, IdeModalityType.MODELESS);
         this.project = project;
         this.source = source;
         this.navigator = navigator;
-        this.pointers = pointers;
         this.taken = taken;
         metric = source.initial();
         data = source.data(metric);
@@ -120,42 +112,34 @@ public final class ChartsDialog extends DialogWrapper {
                 .subscribe(LafManagerListener.TOPIC, lookAndFeel -> rebuild());
     }
 
-    // The tabs of a metric are made once: the map keeps what it counted and a tab its bars
+    // The tabs of a metric are made once: a tab keeps its bars
     private List<ChartTab> tabsOf(Metric forMetric, ChartData forData) {
         return tabsByMetric.computeIfAbsent(forMetric, key -> createTabs(forData));
     }
 
     private List<ChartTab> createTabs(ChartData forData) {
-        final List<ChartTab> created = new ArrayList<>(5);
+        final List<ChartTab> created = new ArrayList<>(4);
         for (ChartKind kind : ChartKind.available(forData.metric(), forData.hasSnapshot())) {
             created.add(switch (kind) {
                 case DISTRIBUTION -> new DistributionTab(forData);
                 case CUMULATIVE -> new CumulativeTab(forData);
                 case CONCENTRATION -> new ConcentrationTab(forData, navigator);
                 case CHANGES -> new ChangesTab(forData, navigator);
-                case MAP -> mapTab(forData);
             });
         }
         return List.copyOf(created);
     }
 
-    private MapTab mapTab(ChartData forData) {
-        final MapTab map = new MapTab(forData, navigator, mapSpans(forData));
-        map.setWhenCounted(this::updateExportAction);
-        return map;
-    }
-
-    // The elements and their code are the same for every metric of the table: the map counts the lines once
-    private MapSpans mapSpans(ChartData forData) {
-        if (mapSpans == null) {
-            mapSpans = new MapSpans(forData.elements().stream().map(element -> element.name()).toList(), pointers);
-        }
-        return mapSpans;
-    }
-
     private void updateTitle() {
         setTitle(MetroBundle.message("charts.dialog.title", data.metric().getDisplayName(),
                 LevelNames.shortName(data.metric().getLevel()), TIME.format(taken)));
+    }
+
+    // Where the tab says the same number it is not repeated, and its place is kept: the chart would jump with the tabs
+    private void updateContext() {
+        final ChartTab tab = selectedChartTab();
+        final boolean told = tab != null && tab.tellsCount() && data.missingCount() == 0 && data.outOfScale() == 0;
+        context.setText(told ? " " : createContextLine());
     }
 
     private String createContextLine() {
@@ -172,18 +156,21 @@ public final class ChartsDialog extends DialogWrapper {
 
     @Override
     protected JComponent createCenterPanel() {
+        // what is in a tab starts where the selector and the line below do
+        tabbedPane.setTabComponentInsets(JBUI.emptyInsets());
         fillTabs(null);
         tabbedPane.addChangeListener(e -> {
             if (!switching) {
                 buildSelected();
                 updateExportAction();
                 updateScaleControl();
+                updateContext();
             }
         });
         updateExportAction();
         logScale.addActionListener(e -> rebuildScaled());
         updateScaleControl();
-        context.setText(createContextLine());
+        updateContext();
         context.setForeground(UIUtil.getContextHelpForeground());
         context.setBorder(JBUI.Borders.emptyTop(4));
         metricSelector.setRenderer(new SimpleListCellRenderer<>() {
@@ -255,7 +242,7 @@ public final class ChartsDialog extends DialogWrapper {
         data = source.data(newMetric);
         tabs = tabsOf(newMetric, data);
         fillTabs(previous == null ? null : previous.kind());
-        context.setText(createContextLine());
+        updateContext();
         updateTitle();
         updateExportAction();
         updateScaleControl();
@@ -303,7 +290,7 @@ public final class ChartsDialog extends DialogWrapper {
         return ValueScale.of(logScale.isSelected(), data);
     }
 
-    // Only the tabs with a value axis change with the scale; the others, the map above all, keep what they counted
+    // Only the tabs with a value axis change with the scale
     private void rebuildScaled() {
         for (int i = 0; i < tabs.size(); i++) {
             final Disposable content = contents.get(i);
@@ -357,13 +344,14 @@ public final class ChartsDialog extends DialogWrapper {
      */
     private void exportChart() {
         final ChartTab tab = selectedChartTab();
-        final ChartExport export = tab == null ? null : tab.export(scale());
+        final ImageExport export = tab == null ? null : tab.export(scale());
         if (export == null) {
             Messages.showInfoMessage(getContentPanel(), MetroBundle.message("charts.export.not.ready"),
                     MetroBundle.message("charts.export.title"));
             return;
         }
-        ChartFiles.export(project, getContentPanel(), export, MetroBundle.message("charts.export.hint"),
+        new ImageFiles(project, MetricsView.TOOL_WINDOW_ID, getContentPanel()).export(export,
+                MetroBundle.message("charts.export.title"), MetroBundle.message("charts.export.hint"),
                 defaultFileName(data, tab.kind()));
     }
 
@@ -371,7 +359,7 @@ public final class ChartsDialog extends DialogWrapper {
      * @return what the file is called until the user says otherwise: the abbreviation of the metric and the tab
      */
     static @NotNull String defaultFileName(@NotNull ChartData data, @NotNull ChartKind kind) {
-        return ChartFiles.defaultFileName(data.metric(), kind.name().toLowerCase(Locale.ROOT));
+        return ImageFiles.nameOf(data.metric().getAbbreviation(), kind.name().toLowerCase(Locale.ROOT));
     }
 
     @Override
@@ -446,7 +434,7 @@ public final class ChartsDialog extends DialogWrapper {
     }
 
     @NotNull String contextLine() {
-        return createContextLine();
+        return context.getText();
     }
 
     /** The built content of a tab; fails if the tab has not been built yet. */

@@ -5,6 +5,7 @@ import com.intellij.openapi.project.Project;
 import com.intellij.ui.PopupHandler;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import stau.metro.breakdown.BreakdownItems;
 import stau.metro.core.Metric;
 import stau.metro.hotspots.Crossing;
 import stau.metro.profile.MetricInstance;
@@ -16,7 +17,7 @@ import java.util.List;
 
 /// The mouse on the cells of a results table: a double click opens the element of the row, and the popup menu offers
 /// the actions of the column under the mouse, and Accept... and Remove Acceptance for the value of the cell (or, on
-/// the name column, for every value of the row) beyond a threshold.
+/// the name column, for every value of the row) beyond a threshold, and Exclude Package from Metrics.
 class MetricTableMouseListener extends PopupHandler {
 
     private final Project project;
@@ -60,8 +61,8 @@ class MetricTableMouseListener extends PopupHandler {
         ColumnMenu.show(menu(row, column), component, x, y);
     }
 
-    /// The menu of a cell: Jump to Source, Copy, Copy as Markdown, the acceptance items for a row of an element, then
-    /// the menu of the column, whose Explain This Metric shows the value of the cell.
+    /// The menu of a cell: Jump to Source, Copy, Copy as Markdown, the acceptance items and Exclude Package from Metrics
+    /// for a row of an element, then the menu of the column, whose Explain This Metric shows the value of the cell.
     @NotNull DefaultActionGroup menu(final int row, final int column) {
         final DefaultActionGroup menu = new DefaultActionGroup();
         menu.add(new JumpToSourceAction());
@@ -69,12 +70,25 @@ class MetricTableMouseListener extends PopupHandler {
         menu.add(CopyAction.create(table));
         menu.add(CopyAsMarkdownAction.selection(table));
         addAcceptanceItems(menu, row, column);
-        menu.addSeparator();
         // the model sorts itself: view row == model row
         final String element = table.getModel() instanceof MetricTableModel model
                 ? model.getMeasuredObjectAtRow(row) : null;
+        if (element != null && table.getModel() instanceof MetricTableModel model) {
+            menu.addAll(ExcludePackageAction.of(project, model.level(), model.getResults(), element));
+        }
+        addBreakdown(menu, element, column);
         menu.addAll(ColumnMenu.create(project, table, column, element).getChildActionsOrStubs());
         return menu;
+    }
+
+    // What adds up to the value of the cell, above the help of its metric
+    private void addBreakdown(final DefaultActionGroup menu, final @Nullable String element, final int column) {
+        final int modelColumn = table.convertColumnIndexToModel(column);
+        if (element != null && table.getModel() instanceof MetricTableModel model
+                && !model.isElementColumn(modelColumn)) {
+            menu.addAll(BreakdownItems.ofCell(project, model.getResults(), element,
+                    model.getMetricForColumn(modelColumn).getMetric(), model::thresholdsOf));
+        }
     }
 
     private void addAcceptanceItems(final DefaultActionGroup menu, final int row, final int column) {

@@ -26,10 +26,14 @@ final class ResultsFooter extends JBTable {
 
     static final int TOTAL_ROW = 0;
     static final int AVERAGE_ROW = 1;
+    // With fewer rows of the table than these in sight, the footer leaves its place to two more of them
+    private static final int LEAST_ROWS = 5;
 
     private final ResultsTable table;
     private final JPanel pane = new JPanel(new BorderLayout());
     private final Border line = JBUI.Borders.customLineTop(JBColor.border());
+    // That of the table, once the footer follows it
+    private @Nullable JScrollPane above = null;
     // The gaps beside the footer, under what of the scroll pane of the table is not its viewport
     private int leftGap = 0;
     private int rightGap = 0;
@@ -38,6 +42,7 @@ final class ResultsFooter extends JBTable {
         super(new FooterModel(table), table.getColumnModel());
         this.table = table;
         setTableHeader(null);
+        setShowGrid(false);
         // Inside its viewport the footer keeps the widths of the shared columns as they are
         setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
         final JViewport viewport = new JViewport();
@@ -47,9 +52,14 @@ final class ResultsFooter extends JBTable {
         pane.setVisible(false);
     }
 
+    /** @return the table whose columns it has */
+    @NotNull ResultsTable table() {
+        return table;
+    }
+
     /**
      * @return the footer under its separator line: it goes below the scroll pane of the table and is visible only
-     * while there are summary rows
+     * while there are summary rows, and room for them and some rows of the table
      */
     @NotNull JComponent getPane() {
         return pane;
@@ -60,6 +70,7 @@ final class ResultsFooter extends JBTable {
      * directions, and as wide as its viewport, whatever a vertical scroll bar takes
      */
     void follow(@NotNull JScrollPane tableScrollPane) {
+        above = tableScrollPane;
         final JViewport tableViewport = tableScrollPane.getViewport();
         final JViewport footerViewport = (JViewport) getParent();
         tableViewport.addChangeListener(event -> {
@@ -72,6 +83,7 @@ final class ResultsFooter extends JBTable {
             @Override
             public void componentResized(ComponentEvent event) {
                 fitTo(tableScrollPane);
+                pane.setVisible(isShown());
             }
         });
         fitTo(tableScrollPane);
@@ -100,24 +112,34 @@ final class ResultsFooter extends JBTable {
         }
     }
 
-    /** After the table got another model or its model changed: the rows, their height, whether it shows */
+    /** The height of the rows of the table */
+    @Override
+    public int getRowHeight() {
+        return table == null ? super.getRowHeight() : table.getRowHeight();   // null in the constructor of JTable
+    }
+
+    /** After the table got another model or its model changed: the rows, whether it shows */
     void refresh() {
         ((FooterModel) getModel()).fireTableDataChanged();
-        setRowHeight(table.getRowHeight());
-        pane.setVisible(getRowCount() > 0);
+        pane.setVisible(isShown());
+    }
+
+    // In a short window the worst rows matter more. By the height of both, which is the same with the footer and without
+    // it, so that it does not come and go; any height does before the first layout
+    private boolean isShown() {
+        final int height = above == null ? 0 : above.getHeight() + (pane.isVisible() ? pane.getHeight() : 0);
+        final int header = table.getTableHeader() == null ? 0 : table.getTableHeader().getPreferredSize().height;
+        return getRowCount() > 0
+                && (height == 0 || height >= header + pane.getPreferredSize().height + LEAST_ROWS * getRowHeight());
     }
 
     /**
      * After the rows of the table changed and its columns did not: whether it shows, as a filter that leaves no rows
-     * leaves no summary rows either, and the height of its rows, which the table may have worked out only now. The
-     * model tells nothing, which would clear the selected column, shared with the table.
+     * leaves no summary rows either. The model tells nothing, which would clear the selected column, shared with the
+     * table.
      */
     void rowsChanged() {
-        final int height = table.getRowHeight();
-        if (getRowHeight() != height) {
-            setRowHeight(height);
-        }
-        final boolean shown = getRowCount() > 0;
+        final boolean shown = isShown();
         if (pane.isVisible() != shown) {
             resizeAndRepaint();
             pane.setVisible(shown);

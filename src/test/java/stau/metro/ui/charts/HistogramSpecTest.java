@@ -77,6 +77,62 @@ public class HistogramSpecTest extends BasePlatformTestCase {
         assertEquals("10–12: 5 · Warning: 3", column(rects, "tip").get(1));
     }
 
+    // One class beyond the error threshold among hundreds was less than a pixel, and the outline of the bars covered it
+    public void testAZoneWithOneElementAmongHundredsIsSeen() {
+        final ChartData data = complexity(now(5, OK), now(12, WARNING), now(25, ERROR));
+        final Binning.Result bins = new Binning.Result(List.of(new Binning.Bin(0, 10, 492, 0, 0, 0),
+                new Binning.Bin(10, 20, 100, 0, 1, 0), new Binning.Bin(20, 30, 0, 0, 1, 0)), false, true);
+        for (final boolean compact : new boolean[]{false, true}) {
+            final Map<String, Object> spec = english(() -> HistogramSpec.build(data, bins, compact));
+            final Map<String, Object> rects = layers(spec, "rect").get(0);
+            final double height = ((List<Double>) scale(spec, "y").get("limits")).get(1);
+            final List<Object> from = column(rects, "ymin");
+            final List<Object> to = column(rects, "ymax");
+
+            assertEquals(List.of("OK", "OK", "ERROR", "ERROR"), column(rects, "zone"));
+            for (int i = 2; i < 4; i++) {
+                final double share = ((Double) to.get(i) - (Double) from.get(i)) / height;
+                assertTrue(compact + " " + share, share >= (compact ? 0.0249 : 0.0099));
+            }
+            // it is taken from the largest part of its bar, which ends at its count
+            assertEquals(492.0, to.get(0));
+            assertEquals(from.get(2), to.get(1));
+            assertEquals(101.0, (Double) to.get(2), 1e-9);
+            // what is said is the count
+            assertEquals("21–25: 1 · Error: 1", column(rects, "tip").get(3));
+            assertEquals("11–20: 101 · Error: 1", column(rects, "tip").get(2));
+            assertEquals("no outline", 0.0, rects.get("size"));
+        }
+    }
+
+    // Two zones that need their least height did not make a bar of 10 higher than the one of 15 beside it
+    public void testABarWithMoreElementsIsNeverLower() {
+        final ChartData data = complexity(now(5, OK), now(12, WARNING), now(25, ERROR));
+        final Binning.Result bins = new Binning.Result(List.of(new Binning.Bin(0, 10, 312, 0, 0, 0),
+                new Binning.Bin(10, 20, 0, 15, 0, 0), new Binning.Bin(20, 30, 0, 5, 5, 0)), false, true);
+
+        final Map<String, Object> rects = layers(english(() -> HistogramSpec.build(data, bins, true)), "rect").get(0);
+
+        final List<Object> tops = column(rects, "ymax");
+        assertEquals(List.of("OK", "WARNING", "WARNING", "ERROR"), column(rects, "zone"));
+        assertEquals(15.0, tops.get(1));
+        assertTrue(tops.toString(), (Double) tops.get(3) < 15);
+        assertTrue(tops.toString(), (Double) tops.get(3) - (Double) tops.get(2) > 3);
+    }
+
+    public void testTheCountIsOverWhatIsDrawnOfTheBar() {
+        final ChartData data = complexity(now(5, OK), now(25, ERROR));
+        final Binning.Result bins = new Binning.Result(List.of(new Binning.Bin(0, 10, 492, 0, 0, 0),
+                new Binning.Bin(20, 30, 0, 0, 1, 0)), false, true);
+
+        final Map<String, Object> spec = english(() -> HistogramSpec.build(data, bins));
+
+        final Map<String, Object> counts = layers(spec, "text").stream().filter(layer -> layer.get("data") != null)
+                .findFirst().orElseThrow();
+        assertEquals(List.of("492", "1"), column(counts, "label"));
+        assertEquals(column(layers(spec, "rect").get(0), "ymax"), column(counts, "y"));
+    }
+
     // MTR-92: the small histogram of the threshold editor has the bars and the lines of the limits, no counts and no legend
     public void testTheCompactHistogramHasNoCountsAndNoLegendButKeepsTheLimitLines() {
         final ChartData data = complexity(now(5, OK), now(12, WARNING), now(25, Severity.ERROR));

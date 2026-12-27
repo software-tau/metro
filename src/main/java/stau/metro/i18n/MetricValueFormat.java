@@ -1,5 +1,6 @@
 package stau.metro.i18n;
 
+import stau.metro.core.Aggregation;
 import stau.metro.core.Metric;
 
 import java.text.NumberFormat;
@@ -47,6 +48,24 @@ public final class MetricValueFormat {
             case AVERAGE -> twoDecimals(locale).format(value);
             case RATIO -> NumberTexts.percent(twoDecimals(locale).format(value * 100.0));
         };
+    }
+
+    /// The value as a sentence, a hint or a label says it. It is the one of the table, without the zeros at the end of a
+    /// percentage: `5%` and `5.3%`, where a column has `5.00%` and `5.30%` so that its numbers line up.
+    public static String formatInText(Metric metric, Double value) {
+        return formatInText(metric, value, false);
+    }
+
+    /// @param average as in [#format(Metric, Double, boolean)]
+    public static String formatInText(Metric metric, Double value, boolean average) {
+        final Double saturation = metric.getSaturation();
+        if (value == null || !Double.isFinite(value) || metric.getAggregation() != Aggregation.RATIO
+                || saturation != null && value >= saturation) {
+            return format(metric, value, average);
+        }
+        final NumberFormat upToTwoDecimals = twoDecimals(StauLocale.current());
+        upToTwoDecimals.setMinimumFractionDigits(0);
+        return NumberTexts.percent(upToTwoDecimals.format(value * 100.0));
     }
 
     /// A power of ten as `10` with the exponent in superscript (`10⁹`), any other value as an integer of the locale.

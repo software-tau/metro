@@ -10,6 +10,7 @@ import stau.metro.profile.MetricInstance;
 
 import javax.swing.*;
 import javax.swing.text.BadLocationException;
+import javax.swing.text.html.HTMLEditorKit;
 import java.awt.*;
 import java.awt.geom.Rectangle2D;
 
@@ -35,7 +36,11 @@ public final class HelpPane {
 
     // The platform kit applies the IDE font and colours; setContentType would replace it, so it is not called again.
     public static void configure(@NotNull JEditorPane pane) {
-        pane.setEditorKit(new HTMLEditorKitBuilder().build());
+        final HTMLEditorKit kit = new HTMLEditorKitBuilder().build();
+        // A title is nearer to what it heads than to what is before it
+        kit.getStyleSheet().addRule(
+                "h3 { margin-top: " + JBUI.scale(14) + "px; margin-bottom: " + JBUI.scale(3) + "px; }");
+        pane.setEditorKit(kit);
         pane.setEditable(false);
         pane.setText(EMPTY_PAGE);
     }

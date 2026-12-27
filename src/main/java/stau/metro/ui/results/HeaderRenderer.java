@@ -2,6 +2,7 @@ package stau.metro.ui.results;
 
 import com.intellij.icons.AllIcons;
 import com.intellij.ui.ColoredTableCellRenderer;
+import com.intellij.ui.SimpleColoredComponent;
 import com.intellij.ui.SimpleTextAttributes;
 import org.intellij.lang.annotations.MagicConstant;
 import org.jetbrains.annotations.Nls;
@@ -11,6 +12,7 @@ import stau.metro.i18n.MetroBundle;
 import stau.metro.ui.LiteralText;
 
 import javax.swing.*;
+import javax.swing.table.TableColumn;
 
 /// The header of a column of a results table: its name, aligned as the cells under it, with an arrow when the rows are
 /// sorted by it, and the help of the metric as its tooltip. When they are sorted by the change of its values in a
@@ -31,6 +33,22 @@ class HeaderRenderer extends ColoredTableCellRenderer {
         this.toolTipText = toolTipText;
         this.model = model;
         setTextAlign(alignment);
+        // The look and feel paints the line between two columns before the header that goes over it
+        setOpaque(false);
+    }
+
+    /// The width of the header of a column with room for the arrow of the sort, which it may not have now.
+    int fullWidth(@NotNull JTable table, @NotNull TableColumn column) {
+        final int viewColumn = table.convertColumnIndexToView(column.getModelIndex());
+        final int width = getTableCellRendererComponent(table, column.getHeaderValue(), false, false, -1, viewColumn)
+                .getPreferredSize().width;
+        return getIcon() != null ? width : width + AllIcons.General.ArrowDown.getIconWidth() + getIconTextGap();
+    }
+
+    // The look and feel has painted the background of the header and the lines between its columns
+    @Override
+    protected boolean shouldPaintBackground() {
+        return false;
     }
 
     @Override
@@ -46,18 +64,22 @@ class HeaderRenderer extends ColoredTableCellRenderer {
             setIconOnTheRight(true);
         }
         final String name = value == null ? "" : value.toString();
-        append(name, SimpleTextAttributes.REGULAR_BOLD_ATTRIBUTES);
         if (worstFirst) {
-            append(worstFirst(name).substring(name.length()), SimpleTextAttributes.GRAYED_ATTRIBUTES);
+            appendWorstFirst(this, name);
+        } else {
+            append(name, SimpleTextAttributes.REGULAR_ATTRIBUTES);
         }
         if (sorted && model.getSortBy() != MetricTableModel.SortBy.VALUE) {
             append(model.getSortBy() == MetricTableModel.SortBy.RELATIVE_CHANGE ? RELATIVE_CHANGE_MARK : CHANGE_MARK,
-                    SimpleTextAttributes.GRAYED_BOLD_ATTRIBUTES);
+                    SimpleTextAttributes.GRAYED_ATTRIBUTES);
         }
     }
 
-    /// The name of the column of the elements in a table in its default order: "Class · worst first".
-    static @NotNull @Nls String worstFirst(@NotNull String name) {
-        return MetroBundle.message("summary.joined", name, MetroBundle.message("ui.table.worst.first"));
+    /// The name of the column of the elements in a table in its default order: "Class · worst first", with what is not
+    /// the name in gray.
+    static void appendWorstFirst(@NotNull SimpleColoredComponent header, @NotNull @Nls String name) {
+        final String text = MetroBundle.message("summary.joined", name, MetroBundle.message("ui.table.worst.first"));
+        header.append(name, SimpleTextAttributes.REGULAR_ATTRIBUTES);
+        header.append(text.substring(name.length()), SimpleTextAttributes.GRAYED_ATTRIBUTES);
     }
 }

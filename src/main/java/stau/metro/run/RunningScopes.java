@@ -3,6 +3,7 @@ package stau.metro.run;
 import com.intellij.analysis.AnalysisScope;
 import com.intellij.openapi.components.Service;
 import com.intellij.openapi.project.Project;
+import com.intellij.util.messages.Topic;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Collections;
@@ -18,8 +19,23 @@ import java.util.Set;
 @Service(Service.Level.PROJECT)
 public final class RunningScopes {
 
+    /// Told, on the message bus of the project, when a run starts or ends, in the thread that starts or ends it.
+    @Topic.ProjectLevel
+    public static final Topic<Listener> TOPIC = new Topic<>(Listener.class, Topic.BroadcastDirection.NONE);
+
+    /// Whoever shows whether something is being calculated.
+    public interface Listener {
+
+        void runningChanged();
+    }
+
+    private final Project project;
     private final Set<AnalysisScope> running =
             Collections.newSetFromMap(Collections.synchronizedMap(new IdentityHashMap<>()));
+
+    public RunningScopes(@NotNull Project project) {
+        this.project = project;
+    }
 
     public static @NotNull RunningScopes getInstance(@NotNull Project project) {
         return project.getService(RunningScopes.class);
@@ -29,15 +45,39 @@ public final class RunningScopes {
     ///
     /// @return whether it was free, and is now taken by the caller, who must [#release] it
     public boolean claim(@NotNull AnalysisScope scope) {
-        return running.add(scope);
+        final boolean free = running.add(scope);
+        if (free) {
+            tell();
+        }
+        return free;
     }
 
     /// The run that claimed the scope has ended.
     public void release(@NotNull AnalysisScope scope) {
-        running.remove(scope);
+        if (running.remove(scope)) {
+            tell();
+        }
+    }
+
+    private void tell() {
+        if (!project.isDisposed()) {
+            project.getMessageBus().syncPublisher(TOPIC).runningChanged();
+        }
     }
 
     public boolean isRunning(@NotNull AnalysisScope scope) {
         return running.contains(scope);
+    }
+
+    /// Whether some run is going on in the project.
+    public boolean isAnyRunning() {
+        return !running.isEmpty();
+    }
+
+    /// Whether a run of the whole project is going on, over any scope object.
+    public boolean isRunningWholeProject() {
+        synchronized (running) {
+            return running.stream().anyMatch(scope -> scope.getScopeType() == AnalysisScope.PROJECT);
+        }
     }
 }

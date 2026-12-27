@@ -1,8 +1,16 @@
 package stau.metro.settings;
 
 import com.intellij.openapi.project.Project;
+import com.intellij.util.PathUtil;
+import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
+import java.util.Set;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /// The options of **Settings | Tools | Stau Metro** that decide which files a run measures: generated code, Kotlin
 /// scripts, Gradle scripts and the Kotlin of other platforms. A project may share its own in
@@ -19,12 +27,58 @@ import org.jetbrains.annotations.Nullable;
 public record RunSettings(boolean includeGeneratedCode, boolean measureKotlinScripts, boolean measureGradleScripts,
                           boolean measureOtherKotlinPlatforms) {
 
+    /// One of the options, as the runs and their snapshots say which ones they were measured with.
+    public enum Option {
+        GENERATED_CODE(ProjectRunSettings.INCLUDE_GENERATED_CODE, RunSettings::includeGeneratedCode),
+        KOTLIN_SCRIPTS(ProjectRunSettings.MEASURE_KOTLIN_SCRIPTS, RunSettings::measureKotlinScripts),
+        GRADLE_SCRIPTS(ProjectRunSettings.MEASURE_GRADLE_SCRIPTS, RunSettings::measuresGradleScripts),
+        OTHER_KOTLIN_PLATFORMS(ProjectRunSettings.MEASURE_OTHER_KOTLIN_PLATFORMS,
+                RunSettings::measureOtherKotlinPlatforms);
+
+        private final @NonNls String id;
+        private final Predicate<RunSettings> measured;
+
+        Option(@NonNls String id, Predicate<RunSettings> measured) {
+            this.id = id;
+            this.measured = measured;
+        }
+
+        /// The name of the option in the files of the plugin, which does not change.
+        public @NotNull @NonNls String id() {
+            return id;
+        }
+    }
+
     /// Every option off: the defaults of the IDE, and the value of an option that a project file leaves out.
     public static final RunSettings DEFAULT = new RunSettings(false, false, false, false);
+
+    /// The extensions of the files that a run may measure.
+    static final @NonNls List<String> EXTENSIONS = List.of("java", "kt", "kts");
+    private static final @NonNls String SCRIPT = ".kts";
+    private static final @NonNls String GRADLE_SCRIPT = ".gradle.kts";
+
+    /// Whether a run may measure a file of this name: a Java or a Kotlin one, and a script only with its option. The
+    /// name does not tell the platform of the Kotlin of a module, nor generated code.
+    public boolean measures(@NotNull String fileName) {
+        if (isScript(fileName)) {
+            return fileName.endsWith(GRADLE_SCRIPT) ? measuresGradleScripts() : measureKotlinScripts;
+        }
+        return EXTENSIONS.contains(PathUtil.getFileExtension(fileName));
+    }
+
+    static boolean isScript(@NotNull String fileName) {
+        return fileName.endsWith(SCRIPT);
+    }
 
     /// Whether a run measures the Gradle scripts: only with the scripts.
     public boolean measuresGradleScripts() {
         return measureKotlinScripts && measureGradleScripts;
+    }
+
+    /// The options that are on, as a run applies them: that of the Gradle scripts only with that of the scripts.
+    public @NotNull Set<Option> measured() {
+        return Stream.of(Option.values()).filter(option -> option.measured.test(this))
+                .collect(Collectors.toUnmodifiableSet());
     }
 
     /// The options as this IDE has them, for every project that does not share its own.

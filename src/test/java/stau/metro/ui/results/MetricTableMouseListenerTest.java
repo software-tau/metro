@@ -68,10 +68,10 @@ public class MetricTableMouseListenerTest extends BasePlatformTestCase {
     }
 
     public void testDefaultWidthsSizeTheMovedElementColumn() {
-        // No saved widths: the element-name column is sized to its content, metric columns get 100
+        // No saved widths: each column is sized to its content, and those of one digit get the least width
         assertTrue(table.getColumnModel().getColumn(1).getPreferredWidth() > JBUI.scale(100));
-        assertEquals(JBUI.scale(100), table.getColumnModel().getColumn(0).getPreferredWidth());
-        assertEquals(JBUI.scale(100), table.getColumnModel().getColumn(2).getPreferredWidth());
+        assertEquals(JBUI.scale(56), table.getColumnModel().getColumn(0).getPreferredWidth());
+        assertEquals(JBUI.scale(56), table.getColumnModel().getColumn(2).getPreferredWidth());
     }
 
     private static List<String> texts(DefaultActionGroup menu) {
@@ -103,12 +103,12 @@ public class MetricTableMouseListenerTest extends BasePlatformTestCase {
 
     public void testMenuOfAMetricColumn() {
         final DefaultActionGroup menu = ColumnMenu.create(getProject(), table, 0);
-        assertEquals(List.of("Charts...", "Explain This Metric", "Sort Ascending", "Sort Descending", "Worst First",
-                "Hide Column", "Columns", "Reset Layout"), texts(menu));
+        assertEquals(List.of("Charts...", "Show on Map", "Explain This Metric", "Sort Ascending", "Sort Descending",
+                "Worst First", "Hide Column", "Columns", "Reset Layout"), texts(menu));
         final AnAction[] items = menu.getChildActionsOrStubs();
-        assertEquals(10, items.length);
-        assertEquals("Explain This Metric", items[1].getTemplatePresentation().getText());
-        assertTrue(items[2] instanceof Separator);
+        assertEquals(11, items.length);
+        assertEquals("Explain This Metric", items[2].getTemplatePresentation().getText());
+        assertTrue(items[3] instanceof Separator);
     }
 
     public void testMenuOfAMetricColumnWithASnapshotStillExplainsTheMetric() {
@@ -119,7 +119,7 @@ public class MetricTableMouseListenerTest extends BasePlatformTestCase {
         model.setSnapshotResults(previous);
         assertTrue(model.hasSnapshot());
         final DefaultActionGroup menu = ColumnMenu.create(getProject(), table, 0);
-        assertEquals(List.of("Charts...", "Explain This Metric", "Sort Ascending", "Sort Descending",
+        assertEquals(List.of("Charts...", "Show on Map", "Explain This Metric", "Sort Ascending", "Sort Descending",
                 "Sort by Change", "Sort by Relative Change", "Worst First", "Hide Column", "Columns", "Reset Layout"),
                 texts(menu));
     }
@@ -130,9 +130,9 @@ public class MetricTableMouseListenerTest extends BasePlatformTestCase {
 
         final DefaultActionGroup menu = ColumnMenu.create(getProject(), table, 0);
 
-        assertEquals(List.of("Explain This Metric", "Sort Ascending", "Sort Descending", "Worst First", "Hide Column",
-                "Columns", "Reset Layout"), texts(menu));
-        assertTrue(menu.getChildActionsOrStubs()[1] instanceof Separator);
+        assertEquals(List.of("Show on Map", "Explain This Metric", "Sort Ascending", "Sort Descending", "Worst First",
+                "Hide Column", "Columns", "Reset Layout"), texts(menu));
+        assertTrue(menu.getChildActionsOrStubs()[2] instanceof Separator);
     }
 
     // MTR-82: the evolution of a column needs the date of the run, to find it among the runs of the history
@@ -149,8 +149,8 @@ public class MetricTableMouseListenerTest extends BasePlatformTestCase {
 
         final DefaultActionGroup menu = ColumnMenu.create(getProject(), dated, column);
 
-        assertEquals(List.of("Charts...", "Evolution...", "Explain This Metric", "Sort Ascending", "Sort Descending",
-                "Worst First", "Hide Column", "Columns", "Reset Layout"), texts(menu));
+        assertEquals(List.of("Charts...", "Evolution...", "Show on Map", "Explain This Metric", "Sort Ascending",
+                "Sort Descending", "Worst First", "Hide Column", "Columns", "Reset Layout"), texts(menu));
 
         ExtensionTestUtil.maskExtensions(ChartsProvider.EP_NAME, List.of(), getTestRootDisposable());
         assertFalse(texts(ColumnMenu.create(getProject(), dated, column)).contains("Evolution..."));

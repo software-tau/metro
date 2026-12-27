@@ -1,0 +1,202 @@
+/* The style of the HTML report. HtmlResources writes it inside each report. */
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff; --fg: #1b1f23; --muted: #57606a; --line: #d8dee4; --head: #f3f5f7; --hover: #f6f8fa;
+  --link: #0550ae; --focus: #0969da; --target: #ddf4ff;
+  --warn-bg: #fff1b8; --warn-fg: #5c4000; --err-bg: #ffd6d2; --err-fg: #7a0a1c;
+  --warn: #f0b429; --on-warn: #1b1f23; --err: #d03a3c; --on-err: #ffffff; --rest: #d5dae1; --package: #eef1f4;
+  --warn-mark: #9a5b00; --err-mark: #c8322f;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0d1117; --fg: #e6edf3; --muted: #9da7b3; --line: #30363d; --head: #161b22; --hover: #161b22;
+    --link: #79b8ff; --focus: #58a6ff; --target: #12315a;
+    --warn-bg: #4d3d00; --warn-fg: #ffe08a; --err-bg: #5e1b1b; --err-fg: #ffbab4;
+    --warn: #d9a01c; --on-warn: #0b0b0b; --err: #cf4040; --on-err: #ffffff; --rest: #3a414a; --package: #1c222a;
+    --warn-mark: #e3a51a; --err-mark: #ff7b72;
+  }
+}
+
+* { box-sizing: border-box; }
+html { scroll-padding-top: 6rem; -webkit-text-size-adjust: 100%; }
+body { max-width: 100rem; margin: 0 auto; padding: 1.5rem; background: var(--bg); color: var(--fg);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+h1 { margin: 0 0 1rem; font-size: 1.5rem; }
+h2 { display: inline; margin: 0; font-size: 1.2rem; }
+p { margin: .5rem 0; }
+a { color: var(--link); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.note { max-width: 60rem; color: var(--muted); }
+.notice { margin: 1rem 0 0; padding: .5rem .75rem; border-left: 4px solid var(--warn); background: var(--head); }
+.sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%);
+  white-space: nowrap; border: 0; }
+main > section { margin-top: 2rem; }
+main > .legend { margin: 2rem 0 -1rem; color: var(--muted); }
+
+/* What was measured */
+.meta { display: flex; flex-wrap: wrap; gap: .75rem 2rem; margin: 0; }
+.meta dt, .figures dt { color: var(--muted); font-size: .85rem; }
+.meta dd { margin: 0; overflow-wrap: anywhere; font-weight: 600; }
+
+/* The figures of the run */
+.figures { display: flex; flex-wrap: wrap; align-items: center; gap: 1.5rem 3rem; margin: 1.5rem 0;
+  padding: 1rem 1.25rem; border: 1px solid var(--line); border-radius: 8px; }
+.figures dl { display: flex; flex-wrap: wrap; gap: 1rem 2rem; margin: 0; }
+.figures dl div { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
+.figures dd { margin: 0; font-size: 1.75rem; font-weight: 600; line-height: 1.2; }
+.figures table { flex: 1 1 26rem; border-collapse: collapse; }
+.figures th, .figures td { padding: .2rem .75rem; text-align: right; font-variant-numeric: tabular-nums; }
+.figures thead th { color: var(--muted); font-size: .85rem; font-weight: normal; white-space: nowrap; }
+.figures th:first-child { padding-left: 0; text-align: left; font-weight: normal; white-space: nowrap; }
+.figures tbody th a { display: inline-block; }
+.figures tbody th::first-letter, .figures tbody th a::first-letter { text-transform: uppercase; }
+.figures .share { width: 100%; min-width: 6rem; }
+.share div { display: flex; gap: 2px; height: 8px; border-radius: 4px; overflow: hidden; }
+.share i { flex: 0 0 3px; background: var(--rest); }
+.share .error, .key .error { background: var(--err); }
+.share .warning, .key .warning { background: var(--warn); }
+.figures .warning .mark, .key .warning + .mark { color: var(--warn-mark); }
+.figures .error .mark, .key .error + .mark { color: var(--err-mark); }
+
+/* The links to the parts, with the filters that the script adds */
+#report-bar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center;
+  gap: .5rem 1.5rem; margin: 0 -1.5rem; padding: .6rem 1.5rem; background: var(--bg);
+  border-bottom: 1px solid var(--line); }
+nav ul { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; margin: 0; padding: 0; list-style: none; }
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; }
+.filters label { display: flex; align-items: center; gap: .4rem; }
+.filters input { width: 16rem; }
+.filters output { color: var(--muted); font-variant-numeric: tabular-nums; }
+input, select, .button { padding: .3rem .6rem; border: 1px solid var(--muted); border-radius: 6px;
+  background: var(--bg); color: var(--fg); font: inherit; }
+::placeholder { color: var(--muted); opacity: 1; }
+.button { cursor: pointer; }
+.button:hover { background: var(--head); }
+
+/* The tables */
+.scroll { max-width: 100%; max-height: min(75vh, 48rem); margin-top: .75rem; overflow: auto;
+  border: 1px solid var(--line); border-radius: 6px; width: fit-content; }
+.scroll table { border-collapse: separate; border-spacing: 0; }
+.scroll th, .scroll td { padding: .3rem .65rem; border-bottom: 1px solid var(--line); text-align: left;
+  vertical-align: top; }
+.scroll tr:last-child > * { border-bottom: 0; }
+.scroll tbody:not(:last-child) tr:last-child > * { border-bottom: 1px solid var(--line); }
+.scroll thead th { position: sticky; top: 0; z-index: 2; border-bottom: 1px solid var(--line);
+  background: var(--head); vertical-align: bottom; }
+.scroll tbody th { font-weight: normal; overflow-wrap: anywhere; }
+.scroll tbody tr:hover > * { background-color: var(--hover); }
+.scroll .num, .values td { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.scroll td.error, .scroll tr:hover > td.error { background: var(--err-bg); color: var(--err-fg); font-weight: 600; }
+.scroll td.warning, .scroll tr:hover > td.warning { background: var(--warn-bg); color: var(--warn-fg);
+  font-weight: 600; }
+.scroll td.accepted, .scroll tr:hover > td.accepted { background: none; color: var(--muted); font-weight: normal; }
+.values td:empty::before { content: "–"; content: "–" / ""; color: var(--muted); }
+.values thead th[title]::after { content: attr(title); display: block; max-width: 7.5rem; min-width: 4.5rem;
+  margin-left: auto; color: var(--muted); font-size: .75rem; font-weight: normal; line-height: 1.25;
+  white-space: normal; }
+.values th:first-child { position: sticky; left: 0; z-index: 1; min-width: 14rem; max-width: min(40vw, 40rem);
+  background: var(--bg); border-right: 1px solid var(--line); }
+.values thead th:first-child { z-index: 3; background: var(--head); }
+.values tfoot > tr > * { position: sticky; bottom: 0; border-top: 1px solid var(--line); background: var(--head);
+  font-weight: 600; }
+.values tfoot > tr:nth-last-child(2) > * { bottom: 1.95rem; }
+.values tfoot > tr > th:first-child { z-index: 2; background: var(--head); }
+.hot-spots td:first-child { white-space: nowrap; }
+.hot-spots tbody th { min-width: 16rem; max-width: 34rem; }
+.hot-spots tbody th.child { padding-left: 2rem; }
+.hot-spots td ul { margin: 0; padding: 0; list-style: none; }
+.hot-spots td:last-child { min-width: 22rem; }
+.metrics td:nth-child(4) { max-width: 44rem; }
+.metrics tbody th, .metrics td:last-child { white-space: nowrap; }
+tr:target > *, tr.target > *, .scroll tr.target:hover > * { background-color: var(--target); }
+details > summary { cursor: pointer; }
+.count { margin-left: .5rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+/* A table is laid out when it is near the window: the report opens at once with thousands of rows */
+.level { content-visibility: auto; contain-intrinsic-size: auto 40rem; }
+/* What only the script writes: the sort in the headers, the notes under a table and the tooltip of the map */
+thead button { padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 600;
+  text-align: inherit; cursor: pointer; }
+thead button::after { content: "↕"; margin-left: .3em; color: var(--muted); font-weight: normal; }
+[aria-sort=ascending] button::after { content: "↑"; color: var(--link); font-weight: 600; }
+[aria-sort=descending] button::after { content: "↓"; color: var(--link); font-weight: 600; }
+.sortable { cursor: pointer; }
+.sortable:hover button { text-decoration: underline; }
+.under { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin: .5rem 0 0;
+  color: var(--muted); }
+.tooltip { position: fixed; z-index: 10; max-width: 30rem; padding: .5rem .75rem; border: 1px solid var(--line);
+  border-radius: 6px; background: var(--bg); color: var(--fg); box-shadow: 0 4px 16px rgb(0 0 0 / .25);
+  overflow-wrap: anywhere; white-space: pre-line; pointer-events: none; }
+.tooltip::first-line { font-weight: 600; }
+[hidden] { display: none !important; }
+
+/* The map */
+.key { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; margin: .5rem 0; padding: 0; list-style: none; }
+.key i { display: inline-block; width: .9rem; height: .9rem; margin-right: .4rem; border-radius: 3px;
+  background: var(--rest); vertical-align: -.1rem; }
+.drawing { overflow-x: auto; }
+svg { display: block; width: 100%; min-width: 44rem; height: auto; }
+svg rect { fill: var(--rest); stroke: var(--bg); stroke-width: 1; }
+svg text { fill: var(--fg); pointer-events: none; }
+.package > rect { fill: var(--package); }
+.package > text { fill: var(--muted); }
+svg .warning rect { fill: var(--warn); }
+svg .warning text { fill: var(--on-warn); }
+svg .error rect { fill: var(--err); }
+svg .error text { fill: var(--on-err); }
+svg a:hover rect { stroke: var(--fg); stroke-width: 2; }
+svg .off { opacity: .2; }
+
+@media (max-width: 40rem) {
+  body { padding: 1rem; }
+  #report-bar { margin: 0 -1rem; padding: .5rem 1rem; }
+  nav { max-width: 100%; overflow-x: auto; }
+  nav ul { flex-wrap: nowrap; white-space: nowrap; }
+  .filters { flex: 1 1 100%; }
+  .filters input { flex: 1 1 8rem; width: auto; min-width: 0; }
+  .filters label { flex: 0 1 auto; max-width: 50%; }
+  .filters label span { display: none; }
+  .filters select { width: 100%; }
+  /* 16px, as a phone zooms in to write in a smaller field */
+  input, select { font-size: 16px; }
+  .figures { padding: .75rem 1rem; }
+  .figures dl { gap: .75rem 1.5rem; }
+  .figures dd { font-size: 1.4rem; }
+  /* The bar of each level goes under its numbers */
+  .figures table, .figures thead, .figures tbody { display: block; flex-basis: 100%; }
+  .figures tr { display: grid; grid-template-columns: 1fr repeat(3, 4.7rem); padding: .25rem 0; }
+  .figures th, .figures td { padding: 0; white-space: nowrap; }
+  .figures th:first-child { white-space: normal; }
+  .figures tbody .share { grid-column: 1 / -1; order: 1; padding-top: .2rem; }
+  .figures thead .share { display: none; }
+  .values th:first-child { min-width: 9rem; max-width: 45vw; font-size: .85rem; }
+  /* As wide as it is drawn, so that its texts have their size: it scrolls */
+  svg { min-width: 75rem; }
+  /* The hot spots are cards */
+  .hot-spots, .hot-spots tbody { display: block; }
+  .hot-spots thead { display: block; background: var(--head); }
+  .hot-spots thead th { position: static; }
+  .hot-spots thead tr:first-child { display: flex; flex-wrap: wrap; gap: .25rem 1rem; }
+  .hot-spots tr { display: grid; grid-template-columns: auto auto 1fr; gap: 0 .75rem; padding: .5rem .75rem;
+    border-bottom: 1px solid var(--line); }
+  .hot-spots tr > * { padding: 0; border: 0 !important; }
+  .hot-spots tbody th { grid-column: 1 / -1; order: -1; min-width: 0; font-weight: 600; }
+  .hot-spots tbody th.child { padding-left: 0; }
+  .hot-spots tr:has(> .child) { padding-left: 1.5rem; }
+  .hot-spots td:last-child { grid-column: 1 / -1; min-width: 0; }
+  /* how many metrics it has beyond a threshold: they are listed below */
+  .hot-spots td:nth-last-child(2) { display: none; }
+  .hot-spots .num { text-align: left; }
+  .hot-spots td.error, .hot-spots td.warning { padding: 0 .4rem; border-radius: 4px; }
+}
+
+@media print {
+  body { max-width: none; padding: 0; }
+  #report-bar { position: static; border: 0; }
+  body:not(.filtered) #report-bar, nav, .button, .under { display: none; }
+  .scroll { max-height: none; overflow: visible; border: 0; }
+  .scroll th, .scroll td { position: static !important; }
+  .level { content-visibility: visible; }
+  thead button::after { content: none; }
+  tr { break-inside: avoid; }
+  .share i, .key i, .scroll td, svg rect { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}

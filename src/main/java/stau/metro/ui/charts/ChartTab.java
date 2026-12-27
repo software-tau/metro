@@ -7,11 +7,15 @@ import com.intellij.util.ui.UIUtil;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import stau.metro.core.Metric;
+import stau.metro.i18n.MetroBundle;
+import stau.metro.ui.ImageExport;
 import stau.metro.ui.WrappingLabel;
 
 import javax.swing.*;
 import java.awt.*;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Content of one tab of the charts dialog: the sentences with its main conclusions above a chart or a table. Built
@@ -41,7 +45,7 @@ interface ChartTab {
     /**
      * @param scale the scale of the value axis, as in {@link #build(Disposable, ValueScale)}
      */
-    default @Nullable ChartExport export(@NotNull ValueScale scale) {
+    default @Nullable ImageExport export(@NotNull ValueScale scale) {
         return export();
     }
 
@@ -53,17 +57,17 @@ interface ChartTab {
     }
 
     /**
-     * @return the chart of the tab as it is shown, for the dialog to write to a file; null when there is none yet:
-     * the tab is not {@link #exportable}, or its map is not counted
+     * @return the chart of the tab as it is shown, for the dialog to write to a file; null when the tab is not
+     * {@link #exportable}
      */
-    default @Nullable ChartExport export() {
+    default @Nullable ImageExport export() {
         return null;
     }
 
     static @NotNull JComponent withSummary(@NotNull List<String> lines, @NotNull JComponent content) {
         final JPanel summary = new JPanel();
         summary.setLayout(new BoxLayout(summary, BoxLayout.Y_AXIS));
-        summary.setBorder(JBUI.Borders.empty(8, 8, 4, 8));
+        summary.setBorder(JBUI.Borders.empty(8, 0, 4, 0));
         // sentences that wrap: on one line, the longest set the minimum width of the dialog
         for (String line : lines) {
             final WrappingLabel label = new WrappingLabel(line, false);
@@ -74,6 +78,28 @@ interface ChartTab {
         panel.add(summary, BorderLayout.NORTH);
         panel.add(content, BorderLayout.CENTER);
         return panel;
+    }
+
+    /**
+     * @return the chart of a specification of lets-plot, with its text for a screen reader
+     */
+    static @NotNull JComponent chart(@NotNull ChartKind kind, @NotNull Metric metric,
+                                     @NotNull Map<String, Object> spec, @NotNull Disposable parent) {
+        return DescribedChart.of(nameOf(kind, metric), spec, processed -> PlotRenderer.render(processed, parent));
+    }
+
+    /**
+     * @return what a chart is of, for a screen reader: "Distribution: Lines of Code (LOC)"
+     */
+    static @NotNull @Nls String nameOf(@NotNull ChartKind kind, @NotNull Metric metric) {
+        return MetroBundle.message("charts.accessible.name", kind.title(), ChartTexts.axisTitle(metric));
+    }
+
+    /**
+     * @return whether the sentences of the tab say how many elements the table has
+     */
+    default boolean tellsCount() {
+        return false;
     }
 
     static @NotNull JComponent message(@NotNull @Nls String text) {

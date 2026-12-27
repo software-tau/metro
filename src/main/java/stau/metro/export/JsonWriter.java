@@ -14,7 +14,7 @@ import java.util.Deque;
 ///
 /// The writer does not check that the calls make a document: the caller opens and closes what it writes, a member has
 /// its name written first and an array has none.
-final class JsonWriter {
+public final class JsonWriter {
 
     private static final String INDENT = "  ";
 
@@ -33,33 +33,33 @@ final class JsonWriter {
     // A name was written: the value that follows goes on the same line, after the colon
     private boolean afterName = false;
 
-    JsonWriter(@NotNull PrintWriter out) {
+    public JsonWriter(@NotNull PrintWriter out) {
         this.out = out;
     }
 
     /// Writes `{`; the members, one per line, until [#endObject].
-    JsonWriter beginObject() {
+    public JsonWriter beginObject() {
         return beginObject(false);
     }
 
     /// @param compact whether the object, and what it holds, goes on one line
-    JsonWriter beginObject(boolean compact) {
+    public JsonWriter beginObject(boolean compact) {
         return begin('{', compact);
     }
 
-    JsonWriter endObject() {
+    public JsonWriter endObject() {
         return end('}');
     }
 
-    JsonWriter beginArray() {
+    public JsonWriter beginArray() {
         return beginArray(false);
     }
 
-    JsonWriter beginArray(boolean compact) {
+    public JsonWriter beginArray(boolean compact) {
         return begin('[', compact);
     }
 
-    JsonWriter endArray() {
+    public JsonWriter endArray() {
         return end(']');
     }
 
@@ -84,7 +84,7 @@ final class JsonWriter {
     }
 
     /// Writes the name of the next member of an object.
-    JsonWriter name(@NonNls @NotNull String name) {
+    public JsonWriter name(@NonNls @NotNull String name) {
         separate();
         string(name);
         out.print(": ");
@@ -92,7 +92,7 @@ final class JsonWriter {
         return this;
     }
 
-    JsonWriter value(@Nullable String value) {
+    public JsonWriter value(@Nullable String value) {
         if (value == null) {
             return nullValue();
         }
@@ -101,26 +101,36 @@ final class JsonWriter {
         return this;
     }
 
-    JsonWriter value(boolean value) {
+    public JsonWriter value(boolean value) {
         beforeValue();
         out.print(value);
         return this;
     }
 
-    JsonWriter value(long value) {
+    public JsonWriter value(long value) {
         beforeValue();
         out.print(value);
         return this;
     }
 
     /// Writes a number already formatted as JSON: the caller gives a plain decimal, which is one.
-    JsonWriter number(@NonNls @NotNull String number) {
+    public JsonWriter number(@NonNls @NotNull String number) {
         beforeValue();
         out.print(number);
         return this;
     }
 
-    JsonWriter nullValue() {
+    /// Writes a number as the shortest plain decimal; `null` if it is not finite, which JSON does not have.
+    public JsonWriter value(double value) {
+        return Double.isFinite(value) ? number(text(value)) : nullValue();
+    }
+
+    /// A number as [#value(double)] writes it.
+    public static @NonNls @NotNull String text(double value) {
+        return ExportNumbers.decimal(value);
+    }
+
+    public JsonWriter nullValue() {
         beforeValue();
         out.print("null");
         return this;

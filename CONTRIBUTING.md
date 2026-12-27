@@ -74,9 +74,11 @@ has nothing to say.
 | Write | Not | In Spanish |
 |---|---|---|
 | hot spot | element with problems | punto caliente |
+| threshold | limit | umbral |
 | beyond a threshold | exceeds, over the limit | rebasa un umbral, fuera de umbral |
 | warning, error | in warning, in error | aviso, error |
 | accepted value | ignored, suppressed | valor aceptado |
+| exclude from the metrics, include again | ignore, measure again | excluir de las métricas, volver a incluir |
 | project baseline (`.idea/stau-metro-baseline.xml`) | baseline, for a `.met` file | línea base del proyecto |
 | snapshot (a `.met` file) | baseline | instantánea |
 | run | analysis | ejecución |
@@ -87,11 +89,13 @@ has nothing to say.
 | directory | folder, except in the Project view | directorio |
 
 English has US spelling. A percentage is `33%` in English and `33 %` in Spanish, where the texts of `MetroBundle` have a
-no-break space before the sign.
+no-break space before the sign. In a sentence it has only the decimals it needs, `33%` or `5.3%`; in the cells of a
+table, always two, so that the column can be read down.
 
 ### The tests that check them
 
 - `BundleParityTest`: both languages have the same keys and placeholders, and neither has the words to avoid.
+- `BundleKeysTest`: the code and `plugin.xml` ask only for texts that `MetroBundle` has, and it has no others.
 - `MetricCatalogCompletenessTest`: every metric has its texts, with valid markup and links.
 - `MetricHelpRendererTest`: how the help is put together.
 - `MetricMetadataReferenceTest`: the names and the abbreviations of the metrics, in both languages. After a change on
@@ -99,7 +103,7 @@ no-break space before the sign.
   `src/test/resources/metric-metadata-reference.txt`.
 
 ```sh
-./gradlew test --tests "*BundleParityTest" --tests "*MetricCatalogCompletenessTest" \
+./gradlew test --tests "*BundleParityTest" --tests "*BundleKeysTest" --tests "*MetricCatalogCompletenessTest" \
   --tests "*MetricHelpRendererTest" --tests "*MetricMetadataReferenceTest"
 ```
 

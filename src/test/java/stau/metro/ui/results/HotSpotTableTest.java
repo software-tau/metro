@@ -1,12 +1,14 @@
 package stau.metro.ui.results;
 
+import com.intellij.icons.AllIcons;
 import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.actionSystem.DefaultActionGroup;
+import com.intellij.openapi.actionSystem.Separator;
 import com.intellij.pom.Navigatable;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.TestActionEvent;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
-import com.intellij.ui.SimpleTextAttributes;
+import com.intellij.ui.speedSearch.SpeedSearchSupply;
 import com.intellij.util.ui.JBUI;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
@@ -20,10 +22,12 @@ import stau.metro.hotspots.HotSpot;
 import stau.metro.hotspots.HotSpotGroup;
 import stau.metro.hotspots.HotSpotGroups;
 import stau.metro.hotspots.HotSpotTexts;
+import stau.metro.hotspots.ShortExplanation;
 import stau.metro.metrics.methods.MethodMetrics;
 import stau.metro.profile.Side;
 import stau.metro.profile.ThresholdLevel;
 import stau.metro.settings.StauMetroConfig;
+import stau.metro.testutil.Contrast;
 import stau.metro.testutil.HotSpotFixture;
 import stau.metro.testutil.Tooltips;
 import stau.metro.thresholds.Limit;
@@ -33,6 +37,8 @@ import stau.metro.thresholds.Source;
 import javax.swing.*;
 import javax.swing.table.JTableHeader;
 import javax.swing.table.TableColumn;
+import java.awt.Color;
+import java.awt.Component;
 import java.awt.Font;
 import java.awt.Point;
 import java.awt.Rectangle;
@@ -260,7 +266,8 @@ public class HotSpotTableTest extends BasePlatformTestCase {
     }
 
     // A class that is here only for its methods shows the severity and the excess of the worst one, which give it its
-    // place: an empty cell between errors reads as a class without problems. They are fainter, and Copy leaves them out
+    // place: an empty cell between errors reads as a class without problems. The excess is in gray, and Copy leaves them
+    // out
     public void testAContextRowShowsTheSeverityAndTheExcessOfItsWorstMethod() {
         english(() -> {
             final HotSpotTable table = nested(false);
@@ -269,13 +276,15 @@ public class HotSpotTableTest extends BasePlatformTestCase {
             final HotSpot method = model(table).placingMethodAt(0);
             assertNotNull(method);
             final JLabel context = cell(table, 0, severity);
-            assertNotNull(context.getIcon());
+            assertSame("a faint icon is hard to see", AllIcons.General.Error, context.getIcon());
             final String name = context.getAccessibleContext().getAccessibleName();
             assertTrue(name, name.contains(HotSpotTexts.severity(method)));
             assertTrue(name, name.contains(method.element().substring(method.element().lastIndexOf('.') + 1)));
 
             assertEquals(HotSpotTexts.excess(method.mostExceeded()), cell(table, 0, excess).getText());
-            assertEquals(SimpleTextAttributes.GRAYED_ATTRIBUTES.getFgColor(), cell(table, 0, excess).getForeground());
+            final Color gray = cell(table, 0, excess).getForeground();
+            assertTrue(gray.toString(), Contrast.ratio(gray, table.getBackground()) >= 4.5);
+            assertTrue(gray.toString(), Contrast.ratio(gray, table.getForeground()) >= 2);
             assertNull(model(table).placingMethodAt(1));
             assertEquals("the renderer is reused", table.getForeground(), cell(table, 1, excess).getForeground());
             assertEquals("", cell(table, 0, table.convertColumnIndexToView(HotSpotTableModel.COUNT_COLUMN)).getText());
@@ -332,7 +341,7 @@ public class HotSpotTableTest extends BasePlatformTestCase {
     public void testTheMenuExpandsAndCollapsesAll() {
         english(() -> {
             final HotSpotTable table = nested(false);
-            final AnAction[] items = table.menu(0, new Point(0, 0)).getChildActionsOrStubs();
+            final AnAction[] items = itemsOf(table.menu(0, new Point(0, 0)));
             final List<AnAction> actions = Arrays.stream(items)
                     .filter(item -> item.getTemplatePresentation().getText() != null).toList();
             assertEquals(List.of("Jump to Source", "Show in Table", "Copy", "Copy as Markdown", "Copy All as Markdown",
@@ -468,8 +477,9 @@ public class HotSpotTableTest extends BasePlatformTestCase {
             table.getRowSorter().toggleSortOrder(HotSpotTableModel.COUNT_COLUMN);   // with the arrow
             table.doLayout();
             for (int column = 0; column < table.getColumnCount(); column++) {
-                if (table.convertColumnIndexToModel(column) != HotSpotTableModel.SEVERITY_COLUMN) {
-                    final int width = table.getColumnModel().getColumn(column).getWidth();
+                final int width = table.getColumnModel().getColumn(column).getWidth();
+                // one that repeats what the row says may have left its room to the Explanation, whole
+                if (table.convertColumnIndexToModel(column) != HotSpotTableModel.SEVERITY_COLUMN && width > 0) {
                     assertTrue(table.getColumnName(column) + ": " + width + " < " + headerWidth(table, column),
                             width >= headerWidth(table, column));
                 }
@@ -531,10 +541,11 @@ public class HotSpotTableTest extends BasePlatformTestCase {
                         HotSpotTableModel.COMMITS_COLUMN, HotSpotTableModel.PRIORITY_COLUMN)
                         .contains(table.convertColumnIndexToModel(column));
                 final TableColumn header = table.getColumnModel().getColumn(column);
-                final JLabel title = (JLabel) header.getHeaderRenderer().getTableCellRendererComponent(table,
+                final Component title = header.getHeaderRenderer().getTableCellRendererComponent(table,
                         header.getHeaderValue(), false, false, -1, column);
+                // that of Element, with "worst first" in gray, is not a label, and starts at the left
                 assertEquals(table.getColumnName(column), number ? SwingConstants.RIGHT : SwingConstants.LEFT,
-                        title.getHorizontalAlignment());
+                        title instanceof JLabel label ? label.getHorizontalAlignment() : SwingConstants.LEFT);
                 if (number) {
                     assertEquals(SwingConstants.RIGHT, cell(table, 0, column).getHorizontalAlignment());
                     assertTrue(cell(table, 0, column).getInsets().right >= JBUI.scale(6));
@@ -548,21 +559,127 @@ public class HotSpotTableTest extends BasePlatformTestCase {
         english(() -> {
             final HotSpotTable table = withEveryColumn(1200);
             final TableColumn element = table.getColumnModel().getColumn(HotSpotTableModel.ELEMENT_COLUMN);
-            final Supplier<String> title = () -> ((JLabel) element.getHeaderRenderer().getTableCellRendererComponent(
-                    table, element.getHeaderValue(), false, false, -1, HotSpotTableModel.ELEMENT_COLUMN)).getText()
-                    .replaceAll("<[^>]*>", "");
-            assertEquals("Element · worst first", title.get());
+            final Supplier<Component> title = () -> element.getHeaderRenderer().getTableCellRendererComponent(
+                    table, element.getHeaderValue(), false, false, -1, HotSpotTableModel.ELEMENT_COLUMN);
+            assertEquals("Element · worst first", title.get().toString());
+            assertNotNull("it keeps the tooltip of the header", ((JComponent) title.get()).getToolTipText());
             table.getRowSorter().toggleSortOrder(HotSpotTableModel.EXCESS_COLUMN);
-            assertEquals("Element", title.get());
+            assertEquals("Element", ((JLabel) title.get()).getText());
         });
+    }
+
+    public void testTheTextsStartAtTheSamePlaceOfTheirColumns() {
+        final HotSpotTable table = nested(false);
+        final List<Integer> starts = new ArrayList<>();
+        for (int number : List.of(HotSpotTableModel.LEVEL_COLUMN, HotSpotTableModel.EXPLANATION_COLUMN)) {
+            final int column = table.convertColumnIndexToView(number);
+            final JComponent cell = (JComponent) table.prepareRenderer(table.getCellRenderer(0, column), 0, column);
+            starts.add(cell.getInsets().left);
+        }
+        assertEquals(starts.getFirst(), starts.getLast());
+        assertTrue(starts.toString(), starts.getFirst() >= JBUI.scale(6));   // under the text of the header
     }
 
     public void testEveryColumnGivesWidthWhenNotEvenTheHeadersFit() {
         final HotSpotTable table = withEveryColumn(400);
         assertEquals(400, table.getColumnModel().getTotalColumnWidth());
-        for (int column = 0; column < table.getColumnCount(); column++) {
-            assertEquals(15, table.getColumnModel().getColumn(column).getMinWidth());   // what the user can go down to
+        for (TableColumn column : Collections.list(table.getColumnModel().getColumns())) {
+            // what the user can go down to, in the columns that stay
+            assertEquals(column.getWidth() == 0 ? 0 : 15, column.getMinWidth());
         }
+    }
+
+    private static List<Integer> shownColumns(HotSpotTable table) {
+        return Collections.list(table.getColumnModel().getColumns()).stream().filter(column -> column.getWidth() > 0)
+                .map(TableColumn::getModelIndex).toList();
+    }
+
+    private static void layOut(HotSpotTable table, int width) {
+        table.setSize(width, 400);
+        table.doLayout();
+    }
+
+    // "+2..." says nothing: in a tool window at the side whole columns go, and what stays is whole
+    public void testInANarrowTableWholeColumnsGoAndNoNumberIsCut() {
+        final Runnable check = () -> {
+            final HotSpotTable table = withEveryColumn(1200);
+            assertEquals(10, shownColumns(table).size());
+            int before = 10;
+            for (int width = 1200; width >= 300; width -= 20) {
+                layOut(table, width);
+                final List<Integer> shown = shownColumns(table);
+                assertTrue("a column came back at " + width, shown.size() <= before);
+                before = shown.size();
+                assertTrue(shown.containsAll(List.of(HotSpotTableModel.SEVERITY_COLUMN,
+                        HotSpotTableModel.ELEMENT_COLUMN, HotSpotTableModel.EXCESS_COLUMN)));
+                for (int column = 0; column < table.getColumnCount(); column++) {
+                    final int columnWidth = table.getColumnModel().getColumn(column).getWidth();
+                    for (int row = 0; table.isNumberColumn(column) && columnWidth > 0
+                            && row < table.getRowCount(); row++) {
+                        assertTrue(table.getColumnName(column) + " at " + width, table.getCellRect(row, column, false)
+                                .width >= cell(table, row, column).getPreferredSize().width);
+                    }
+                }
+                assertEquals(width, table.getColumnModel().getTotalColumnWidth());
+            }
+        };
+        english(check::run);
+        spanish(check::run);
+    }
+
+    public void testTheColumnsThatSayTheLeastGoFirst() {
+        final HotSpotTable table = withEveryColumn(1200);
+        final List<Integer> gone = new ArrayList<>();
+        for (int width = 1200; width >= 300; width--) {
+            layOut(table, width);
+            Collections.list(table.getColumnModel().getColumns()).stream().filter(column -> column.getWidth() == 0)
+                    .map(TableColumn::getModelIndex).filter(column -> !gone.contains(column)).forEach(gone::add);
+        }
+        assertEquals(List.of(HotSpotTableModel.LEVEL_COLUMN, HotSpotTableModel.COUNT_COLUMN,
+                HotSpotTableModel.COMMITS_COLUMN, HotSpotTableModel.PRIORITY_COLUMN, HotSpotTableModel.SMELLS_COLUMN),
+                gone.subList(0, 5));
+    }
+
+    // Narrow and wide again, as when the tool window goes to the side and back
+    public void testTheColumnsComeBackWithTheWidthAndThePlaceThatTheUserGaveThem() {
+        final HotSpotTable table = withEveryColumn(1200);
+        table.moveColumn(table.convertColumnIndexToView(HotSpotTableModel.COUNT_COLUMN), 1);
+        final TableColumn category = table.getColumnModel()
+                .getColumn(table.convertColumnIndexToView(HotSpotTableModel.LEVEL_COLUMN));
+        table.getTableHeader().setResizingColumn(category);
+        category.setWidth(130);
+        table.doLayout();
+        table.getTableHeader().setResizingColumn(null);
+        final List<Integer> widths = Collections.list(table.getColumnModel().getColumns()).stream()
+                .map(TableColumn::getWidth).toList();
+
+        layOut(table, 400);
+        assertEquals(0, category.getWidth());
+        final String copied = table.allAsMarkdown();
+        assertTrue("what is copied does not depend on the width", copied.contains(table.getColumnName(
+                table.convertColumnIndexToView(HotSpotTableModel.LEVEL_COLUMN))));
+        layOut(table, 1200);
+
+        assertEquals(widths, Collections.list(table.getColumnModel().getColumns()).stream()
+                .map(TableColumn::getWidth).toList());
+        assertEquals(HotSpotTableModel.COUNT_COLUMN, table.convertColumnIndexToModel(1));
+    }
+
+    // Both sides of the edge resize the column that is seen before it
+    public void testAnEdgeWithHiddenColumnsIsThatOfTheOneBeforeThem() {
+        final HotSpotTable table = nested(false);
+        final int excess = table.convertColumnIndexToView(HotSpotTableModel.EXCESS_COLUMN);
+        final int explanation = table.convertColumnIndexToView(HotSpotTableModel.EXPLANATION_COLUMN);
+        assertEquals("Metrics is between them", excess + 2, explanation);
+        for (int width = 800; table.getColumnModel().getColumn(excess + 1).getWidth() > 0; width -= 10) {
+            layOut(table, width);
+        }
+        final JTableHeader header = table.getTableHeader();
+        final int edge = header.getHeaderRect(explanation).x;
+
+        assertEquals(excess, header.columnAtPoint(new Point(edge - 1, 1)));
+        assertEquals(excess, header.columnAtPoint(new Point(edge + 2, 1)));
+        assertEquals(explanation, header.columnAtPoint(new Point(edge + 5, 1)));
     }
 
     public void testAColumnThatTheUserMadeNarrowerThanItsHeaderStaysSo() {
@@ -697,22 +814,26 @@ public class HotSpotTableTest extends BasePlatformTestCase {
             assertEquals(List.of("p.Big", "p.Util"), rows(table));
 
             assertEquals("+200%", cell(table, 0, excess).getText());
-            assertTooltip("v(G) 11 > warning 10\nIn gray, the value of its worst method, sign(): v(G) 60 > error 20",
+            assertTooltip("Cyclomatic Complexity 11, beyond the warning threshold > 10\nIn gray, the value of its worst "
+                            + "method, sign(): Cyclomatic Complexity 60, beyond the error threshold > 20",
                     cell(table, 0, excess));
             assertEquals("20", cell(table, 0, priority).getText());
             assertTooltip("Excess × commits: +10% × 10\nIn gray, the value of its worst method, sign(): Excess × commits: +200% × 10",
                     cell(table, 0, priority));
             assertEquals("+50%", cell(table, 1, excess).getText());
-            assertTooltip("In gray, the value of its worst method, parse(): v(G) 30 > error 20", cell(table, 1, excess));
+            assertTooltip("In gray, the value of its worst method, parse(): Cyclomatic Complexity 30, beyond the error "
+                    + "threshold > 20", cell(table, 1, excess));
             assertTooltip("In gray, the value of its worst method, parse(): Excess × commits: +50% × 2", cell(table, 1, priority));
 
             pressArrow(table, 0);
-            assertTooltip("v(G) 60 > error 20", cell(table, 1, excess));   // sign() itself
+            assertTooltip("Cyclomatic Complexity 60, beyond the error threshold > 20",
+                    cell(table, 1, excess));   // sign() itself
         });
         spanish(() -> {
             final HotSpotTable table = table();
             table.show(placedByMethods(), false, false, commits(10));
-            assertTooltip("En gris, el valor de su peor método, parse(): v(G) 30 > error 20",
+            assertTooltip("En gris, el valor de su peor método, parse(): Complejidad ciclomática 30, rebasa el umbral "
+                            + "de error > 20",
                     cell(table, 1, table.convertColumnIndexToView(HotSpotTableModel.EXCESS_COLUMN)));
         });
     }
@@ -739,15 +860,16 @@ public class HotSpotTableTest extends BasePlatformTestCase {
             table.getColumnModel().getColumn(elementColumn(table)).setWidth(80);   // the name is cut
 
             assertTooltip(constructor, element(table, 0));
-            assertTooltip("LAA 10.00% < warning 33.00%",
+            assertTooltip("Locality of Attribute Accesses 10%, beyond the warning threshold < 33%",
                     cell(table, 0, table.convertColumnIndexToView(HotSpotTableModel.EXCESS_COLUMN)));
-            final JLabel explanation = cell(table, 0, table.convertColumnIndexToView(
-                    HotSpotTableModel.EXPLANATION_COLUMN));
-            assertEquals("LAA 10.00% < warning 33.00% (accepted: " + reason + ")", explanation.getText());
-            assertTooltip("Locality of Attribute Accesses 10.00%, beyond the warning threshold < 33.00% (accepted: "
+            final int explanationColumn = table.convertColumnIndexToView(HotSpotTableModel.EXPLANATION_COLUMN);
+            table.getColumnModel().getColumn(explanationColumn).setWidth(900);
+            final JLabel explanation = cell(table, 0, explanationColumn);
+            assertEquals("Locality of Attribute Accesses 10% < 33% (accepted: " + reason + ")", explanation.getText());
+            assertTooltip("Locality of Attribute Accesses 10%, beyond the warning threshold < 33% (accepted: "
                     + reason + ")", explanation);
             assertFalse(explanation.getToolTipText(), explanation.getToolTipText().contains("<img"));
-            assertTooltip("Feature Envy: ATFD 8 > 5, LAA 10.00% < 33.00%, FDP 2 ≤ 5",
+            assertTooltip("Feature Envy: ATFD 8 > 5, LAA 10% < 33%, FDP 2 ≤ 5",
                     cell(table, 0, table.convertColumnIndexToView(HotSpotTableModel.SMELLS_COLUMN)));
         });
     }
@@ -767,8 +889,8 @@ public class HotSpotTableTest extends BasePlatformTestCase {
         return HotSpotGroups.group(hotSpots, HotSpotFixture.TYPES);
     }
 
-    // The cell names each metric by its abbreviation, which is all that fits; the tooltip, by its name, as the tooltip
-    // of a hint of the editor does
+    // The cell names the first metric in words and the others by their abbreviation, to have them all; the tooltip, each
+    // by its name, as the tooltip of a hint of the editor does
     public void testTheTooltipOfAnExplanationNamesEachMetricOnALineOfItsOwn() {
         english(() -> {
             final HotSpotTable table = table();
@@ -778,7 +900,9 @@ public class HotSpotTableTest extends BasePlatformTestCase {
             assertEquals(List.of("p.Util", "p.Util.parse()", "p.Util.format()", "p.Big", "p.Big.sign()",
                     "p.Big.verify()", "p.KKt.top()"), rows(table));
 
-            assertEquals("v(G) 40 > error 20 · LOC 300 > warning 200 · methods beyond thresholds: 2",
+            table.getColumnModel().getColumn(explanation).setWidth(600);
+            assertEquals("the icon says the severity of the first value",
+                    "Cyclomatic 40 > 20 · LOC 300 > warning 200 · methods beyond thresholds: 2",
                     cell(table, 3, explanation).getText());
             assertTooltip("Cyclomatic Complexity 40, beyond the error threshold > 20\n"
                     + "Lines of Code 300, beyond the warning threshold > 200\n"
@@ -788,7 +912,12 @@ public class HotSpotTableTest extends BasePlatformTestCase {
                     cell(table, 3, explanation).getAccessibleContext().getAccessibleDescription());
             // a method, and a class that is only there for its methods
             assertTooltip("Cyclomatic Complexity 12, beyond the warning threshold > 10", cell(table, 5, explanation));
-            assertTooltip("methods beyond thresholds: 2 · errors: 1", cell(table, 0, explanation));
+            assertTooltip("In its method parse(): Cyclomatic Complexity 60, beyond the error threshold > 20\n"
+                    + "methods beyond thresholds: 2 · errors: 1", cell(table, 0, explanation));
+            assertEquals("in a method: Cyclomatic 60 > 20 · methods beyond thresholds: 2 · errors: 1",
+                    cell(table, 0, explanation).getText());
+            assertEquals("In its method parse(): v(G) 60 > error 20 · methods beyond thresholds: 2 · errors: 1",
+                    cell(table, 0, explanation).getAccessibleContext().getAccessibleName());
         });
         spanish(() -> {
             final HotSpotTable table = table();
@@ -797,6 +926,129 @@ public class HotSpotTableTest extends BasePlatformTestCase {
                             + "Líneas de código 300, rebasa el umbral de aviso > 200\n"
                             + "métodos fuera de umbral: 2",
                     cell(table, 1, table.convertColumnIndexToView(HotSpotTableModel.EXPLANATION_COLUMN)));
+        });
+    }
+
+    // What is cut in a narrow cell is the end and the names, never a value or its threshold
+    public void testANarrowExplanationKeepsTheValueAndTheThreshold() {
+        english(() -> {
+            final HotSpotTable table = table();
+            table.show(groupsWithTwoMetrics(), false);
+            final int row = model(table).rowOf(MetricLevel.CLASS, "p.Big");
+            final int explanation = table.convertColumnIndexToView(HotSpotTableModel.EXPLANATION_COLUMN);
+            final TableColumn column = table.getColumnModel().getColumn(explanation);
+            final String inWords = "Cyclomatic 40 > error 20 · LOC 300 > warning 200 · methods beyond thresholds: 2";
+
+            column.setWidth(table.getFontMetrics(table.getFont()).stringWidth("Cyclomatic 40 > 20"));
+            final JLabel narrow = cell(table, row, explanation);
+            assertEquals("v(G) 40 > 20 …", narrow.getText());
+            assertEquals("what is read aloud is not cut", inWords, narrow.getAccessibleContext().getAccessibleName());
+            // Copy takes the text in words, whatever the width is
+            assertEquals(inWords, table.cellText(row, explanation));
+        });
+    }
+
+    // A tool window at the side, at any width where the Explanation is there, and in both languages
+    public void testTheExplanationShowsAWholeValueWithItsThresholdAtAnyWidth() {
+        final Runnable check = () -> {
+            final HotSpotTable table = withEveryColumn(1200);
+            table.show(groupsWithTwoMetrics(), false);
+            int shown = 0;
+            for (int width = 1200; width >= 300; width -= 10) {
+                layOut(table, width);
+                final int column = table.convertColumnIndexToView(HotSpotTableModel.EXPLANATION_COLUMN);
+                if (table.getColumnModel().getColumn(column).getWidth() == 0) {
+                    continue;
+                }
+                shown++;
+                for (int row = 0; row < table.getRowCount(); row++) {
+                    final JLabel cell = cell(table, row, column);
+                    assertTrue(cell.getText() + " at " + width, cell.getText().matches(".* \\d+ > \\d+\\b.*"));
+                    assertTrue(cell.getText() + " is cut at " + width,
+                            cell.getPreferredSize().width <= table.getCellRect(row, column, false).width);
+                }
+            }
+            assertTrue("shown at " + shown + " widths", shown > 80);
+        };
+        english(check::run);
+        spanish(check::run);
+    }
+
+    // Short names, as with a baseline that leaves few rows, do not cut what the header says of the order
+    public void testTheHeaderOfTheNamesIsWholeBeforeTheCategoryIsShown() {
+        spanish(() -> {
+            final HotSpotTable table = withEveryColumn(1200);
+            table.show(groupsWithTwoMetrics(), false);
+            final int element = table.convertColumnIndexToView(HotSpotTableModel.ELEMENT_COLUMN);
+            for (int width = 1200; width >= 700; width -= 10) {
+                layOut(table, width);
+                if (shownColumns(table).contains(HotSpotTableModel.LEVEL_COLUMN)) {
+                    final TableColumn column = table.getColumnModel().getColumn(element);
+                    final int header = table.getTableHeader().getDefaultRenderer().getTableCellRendererComponent(table,
+                            column.getHeaderValue(), false, false, -1, element).getPreferredSize().width;
+                    assertTrue(header + " in " + column.getWidth() + " at " + width, header <= column.getWidth());
+                }
+            }
+        });
+    }
+
+    // Three dots in the rows of short numbers and none in the others would say that these are all there is
+    public void testAtAnyWidthEveryRowThatIsCutSaysSoOrNoneDoes() {
+        english(() -> {
+            final HotSpotTable table = withEveryColumn(1200);
+            table.show(groupsWithTwoMetrics(), false);
+            for (int width = 1200; width >= 300; width -= 5) {
+                layOut(table, width);
+                final int column = table.convertColumnIndexToView(HotSpotTableModel.EXPLANATION_COLUMN);
+                if (table.getColumnModel().getColumn(column).getWidth() == 0) {
+                    continue;
+                }
+                final Set<Boolean> dots = new HashSet<>();
+                for (int row = 0; row < table.getRowCount(); row++) {
+                    final ShortExplanation explanation = model(table).shortExplanationAt(row);
+                    final String whole = explanation.whole();
+                    final String text = cell(table, row, column).getText();
+                    final boolean cut = explanation.shortestCut().endsWith(" …")
+                            && !text.endsWith(whole.substring(whole.lastIndexOf(" · ")));
+                    if (cut) {
+                        dots.add(text.endsWith(" …"));
+                    }
+                }
+                assertTrue("at " + width, dots.size() < 2);
+            }
+        });
+    }
+
+    // The columns that repeat something of the row leave their width to the Explanation; the others only when its first
+    // value would not be whole
+    public void testTheExplanationHasRoomBeforeTheColumnsThatRepeatSomething() {
+        english(() -> {
+            final HotSpotTable table = table();
+            table.showFrequency(groupsWithTwoMetrics(), false, false, commits(10));
+            final int explanation = HotSpotTableModel.EXPLANATION_COLUMN;
+            layOut(table, 760);
+            assertFalse(shownColumns(table).contains(HotSpotTableModel.LEVEL_COLUMN));
+            assertTrue(shownColumns(table).containsAll(List.of(HotSpotTableModel.COMMITS_COLUMN,
+                    HotSpotTableModel.PRIORITY_COLUMN)));
+            final int row = model(table).rowOf(MetricLevel.CLASS, "p.Big");
+            assertTrue(cell(table, row, table.convertColumnIndexToView(explanation)).getText()
+                    .startsWith("Cyclomatic 40 > 20"));
+        });
+    }
+
+    // Who knows the abbreviations, the headers of the other tables, looks for them
+    public void testAnExplanationIsFoundByTheNameAndByTheAbbreviation() {
+        english(() -> {
+            final HotSpotTable table = table();
+            table.show(groupsWithTwoMetrics(), false);
+            table.clearSelection();
+            final SpeedSearchSupply search = SpeedSearchSupply.getSupply(table, true);
+            assertNotNull(search);
+            for (String typed : List.of("Cyclomatic 40", "v(G) 40")) {
+                table.clearSelection();
+                search.findAndSelectElement(typed);
+                assertEquals(typed, "p.Big", model(table).elementAt(table.getSelectedRow()));
+            }
         });
     }
 
@@ -816,42 +1068,57 @@ public class HotSpotTableTest extends BasePlatformTestCase {
                 .toList();
     }
 
-    public void testTheMenuOfAHotSpotWithOneMetricExplainsItByItsAbbreviation() {
+    // Without the lines between its groups
+    static AnAction[] itemsOf(DefaultActionGroup menu) {
+        return Arrays.stream(menu.getChildActionsOrStubs()).filter(item -> !(item instanceof Separator))
+                .toArray(AnAction[]::new);
+    }
+
+    // Where to go, what the values are and what to copy are three groups, not one list of ten items
+    public void testTheMenuHasALineBetweenEachKindOfItems() {
+        english(() -> {
+            final AnAction[] items = explaining(groups()).menu(1, new Point(0, 0)).getChildActionsOrStubs();
+            assertEquals(List.of("Jump to Source", "Show in Table", "-", "Explain Cyclomatic Complexity", "-", "Copy",
+                    "Copy as Markdown", "Copy All as Markdown", "-", "Expand All", "Collapse All"), Arrays.stream(items)
+                    .map(item -> item instanceof Separator ? "-" : item.getTemplatePresentation().getText()).toList());
+        });
+    }
+
+    public void testTheMenuOfAHotSpotWithOneMetricExplainsItByItsName() {
         english(() -> {
             final HotSpotTable table = explaining(groups());
             assertEquals("p.Big", model(table).elementAt(1));
 
-            final AnAction[] items = table.menu(1, new Point(0, 0)).getChildActionsOrStubs();
+            final AnAction[] items = itemsOf(table.menu(1, new Point(0, 0)));
 
-            assertEquals(List.of("Jump to Source", "Show in Table", "Explain v(G)", "Copy", "Copy as Markdown",
+            assertEquals(List.of("Jump to Source", "Show in Table", "Explain Cyclomatic Complexity", "Copy", "Copy as Markdown",
                     "Copy All as Markdown", "Expand All", "Collapse All"), texts(items));
             items[2].actionPerformed(TestActionEvent.createTestEvent(items[2]));
             assertEquals(List.of("p.Big v(G) 40.0"), explained);
         });
-        spanish(() -> assertEquals("Explicar v(G)",
-                texts(explaining(groups()).menu(1, new Point(0, 0)).getChildActionsOrStubs()).get(2)));
+        spanish(() -> assertEquals("Explicar Complejidad ciclomática",
+                texts(itemsOf(explaining(groups()).menu(1, new Point(0, 0)))).get(2)));
     }
 
     public void testTheMenuOfAHotSpotWithSeveralMetricsExplainsEachByItsNameInASubmenu() {
         english(() -> {
             final HotSpotTable table = explaining(groupsWithTwoMetrics());
 
-            final AnAction[] items = table.menu(1, new Point(0, 0)).getChildActionsOrStubs();
+            final AnAction[] items = itemsOf(table.menu(1, new Point(0, 0)));
 
             assertEquals(List.of("Jump to Source", "Show in Table", "Explain This Metric", "Copy", "Copy as Markdown",
                     "Copy All as Markdown", "Expand All", "Collapse All"), texts(items));
             final DefaultActionGroup metrics = (DefaultActionGroup) items[2];
             assertTrue(metrics.isPopup());
             final AnAction[] ofMetrics = metrics.getChildActionsOrStubs();
-            assertEquals(List.of("v(G) · Cyclomatic Complexity", "LOC · Lines of Code"), texts(ofMetrics));
+            assertEquals(List.of("Cyclomatic Complexity", "Lines of Code"), texts(ofMetrics));
             ofMetrics[1].actionPerformed(TestActionEvent.createTestEvent(ofMetrics[1]));
             assertEquals(List.of("p.Big LOC 300.0"), explained);
         });
         spanish(() -> {
-            final AnAction[] items = explaining(groupsWithTwoMetrics()).menu(1, new Point(0, 0))
-                    .getChildActionsOrStubs();
+            final AnAction[] items = itemsOf(explaining(groupsWithTwoMetrics()).menu(1, new Point(0, 0)));
             assertEquals("Explicar esta métrica", texts(items).get(2));
-            assertEquals(List.of("v(G) · Complejidad ciclomática", "LOC · Líneas de código"),
+            assertEquals(List.of("Complejidad ciclomática", "Líneas de código"),
                     texts(((DefaultActionGroup) items[2]).getChildActionsOrStubs()));
         });
     }
@@ -862,12 +1129,12 @@ public class HotSpotTableTest extends BasePlatformTestCase {
             final HotSpotTable table = explaining(groups());
             model(table).expandAll();
             assertEquals("p.Big.sign()", model(table).elementAt(4));
-            final AnAction[] items = table.menu(4, new Point(0, 0)).getChildActionsOrStubs();
+            final AnAction[] items = itemsOf(table.menu(4, new Point(0, 0)));
 
             table.show(List.of(), false);
             items[2].actionPerformed(TestActionEvent.createTestEvent(items[2]));
 
-            assertEquals("Explain v(G)", items[2].getTemplatePresentation().getText());
+            assertEquals("Explain Cyclomatic Complexity", items[2].getTemplatePresentation().getText());
             assertEquals(List.of("p.Big.sign() v(G) 30.0"), explained);
         });
     }
@@ -895,11 +1162,11 @@ public class HotSpotTableTest extends BasePlatformTestCase {
             assertEquals(5, table.getRowCount());   // p.Util is still expanded
             final int smells = table.convertColumnIndexToView(HotSpotTableModel.SMELLS_COLUMN);
             assertEquals("Feature Envy, Brain Method", cell(table, 1, smells).getText());
-            assertTooltip("Feature Envy: ATFD 6 > 5, LAA 0.00% < 33.00%, FDP 1 ≤ 5\nBrain Method: LOC"
+            assertTooltip("Feature Envy: ATFD 6 > 5, LAA 0% < 33%, FDP 1 ≤ 5\nBrain Method: LOC"
                     + " 90 > 65, v(G) 60 ≥ 4, NBD 4 ≥ 3, NOAV 11 > 7", cell(table, 1, smells));
             assertEquals("", cell(table, 2, smells).getText());
             assertNull(cell(table, 2, smells).getToolTipText());
-            assertTooltip("God Class: ATFD 12 > 5, WMC 61 ≥ 47, TCC 18.00% < 33.00%\nIn its methods:"
+            assertTooltip("God Class: ATFD 12 > 5, WMC 61 ≥ 47, TCC 18% < 33%\nIn its methods:"
                     + " Feature Envy 1", cell(table, 3, smells));
             assertTrue(table.allAsMarkdown(), table.allAsMarkdown().contains("| God Class · in methods: 1 |"));
 
@@ -1152,7 +1419,7 @@ public class HotSpotTableTest extends BasePlatformTestCase {
             scrolled(table);
             table.setRowSelectionInterval(2, 2);   // p.KKt.top()
             scrollToRow(table, 2);
-            final AnAction[] items = table.menu(0, new Point(0, 0)).getChildActionsOrStubs();
+            final AnAction[] items = itemsOf(table.menu(0, new Point(0, 0)));
             final AnAction expandAll = action(items, "Expand All");
             final AnAction collapseAll = action(items, "Collapse All");
 

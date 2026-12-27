@@ -1,4 +1,4 @@
-/*<# block [WMC 5] #>*/
+/*<# block [Weighted complexity 5] #>*/
 class Inventory {
     private val stock = mutableMapOf<String, Int>()
 

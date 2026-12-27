@@ -2,8 +2,9 @@ package stau.metro.settings;
 
 import com.intellij.util.messages.Topic;
 
-/// Told, on the message bus of a project, that the measurement settings it shares ([ProjectRunSettings]) changed:
-/// shared, changed or no longer shared in the settings, or the file changed on disk. In any thread.
+/// Told, on the message bus of a project, that the measurement settings it shares, or its list of code that is not
+/// measured, changed ([ProjectRunSettings]): in the settings, by an action, or because the file changed on disk. In any
+/// thread.
 public interface RunSettingsListener {
 
     @Topic.ProjectLevel

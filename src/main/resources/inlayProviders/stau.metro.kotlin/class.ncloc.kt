@@ -1,4 +1,4 @@
-/*<# block [NCLOC 18] #>*/
+/*<# block [Code lines 18] #>*/
 class Inventory {
     private val stock = mutableMapOf<String, Int>()
 

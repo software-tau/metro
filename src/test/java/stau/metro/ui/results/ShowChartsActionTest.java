@@ -10,8 +10,6 @@ import com.intellij.openapi.ui.DialogWrapper;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.wm.ToolWindow;
 import com.intellij.openapi.wm.ToolWindowManager;
-import com.intellij.psi.PsiJavaFile;
-import com.intellij.psi.SmartPsiElementPointer;
 import com.intellij.testFramework.ExtensionTestUtil;
 import com.intellij.testFramework.TestActionEvent;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
@@ -19,6 +17,7 @@ import com.intellij.ui.content.Content;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.core.Metric;
+import stau.metro.hotspots.HotSpotTrend;
 import stau.metro.core.MetricLevel;
 import stau.metro.core.MetricDefinition;
 import stau.metro.i18n.MetroBundle;
@@ -36,7 +35,6 @@ import stau.metro.settings.MetricTableSpecification;
 import javax.swing.*;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Function;
 import java.util.function.Predicate;
 
 import static stau.metro.testutil.Languages.english;
@@ -53,21 +51,6 @@ public class ShowChartsActionTest extends BasePlatformTestCase {
         final ChartsProvider charts = ChartsProvider.getInstance();
         assertNotNull("no charts in the IDE of the tests", charts);
         return charts;
-    }
-
-    public void testThePointersAreThoseOfTheResultsShownWhenTheDialogOpens() {
-        final PsiJavaFile file = (PsiJavaFile) myFixture.addFileToProject("p/A.java",
-                "package p; class A { void m() {} }");
-        final MetricsResult results = new MetricsResult();
-        results.postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "p.A.m()", 1.0);
-        results.setElementForMeasuredObject("p.A.m()", file.getClasses()[0].getMethods()[0]);
-        final MetricTableModel model =
-                new MetricTableModel(results, MetricLevel.METHOD, new MetricTableSpecification(), selectedProfile());
-        final Function<String, SmartPsiElementPointer<?>> pointers = ShowChartsAction.pointersOf(model);
-        assertNotNull(pointers.apply("p.A.m()"));
-        assertNull(pointers.apply("p.A.gone()"));
-        model.setResults(new MetricsResult());
-        assertNotNull(pointers.apply("p.A.m()"));       // the results of when it was asked for
     }
 
     public void testAvailableForMetricsWithTabs() {
@@ -166,8 +149,7 @@ public class ShowChartsActionTest extends BasePlatformTestCase {
         final JTable table = display.getTable(MetricLevel.METHOD);
         final MetricTableModel model = (MetricTableModel) table.getModel();
         final DialogWrapper dialog = charts().createDialog(getProject(),
-                ChartDataCollector.collect(model, model.getElementColumn() == 0 ? 1 : 0), element -> true,
-                element -> null);
+                ChartDataCollector.collect(model, model.getElementColumn() == 0 ? 1 : 0), element -> true);
 
         ShowChartsAction.closeWithResultsTab(getProject(), table, dialog);
         assertFalse(dialog.isDisposed());
@@ -226,14 +208,18 @@ public class ShowChartsActionTest extends BasePlatformTestCase {
 
         @Override
         public @NotNull DialogWrapper createDialog(@NotNull Project project, @NotNull ChartSource source,
-                                                   @NotNull Predicate<String> navigator,
-                                                   @NotNull Function<String, @Nullable SmartPsiElementPointer<?>>
-                                                           pointers) {
+                                                   @NotNull Predicate<String> navigator) {
             return dialog(source.initial());
         }
 
         @Override
         public @NotNull JComponent createHistogram(@NotNull ChartData data, @NotNull Disposable parent) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public @NotNull DialogWrapper createHotSpotEvolutionDialog(@NotNull Project project,
+                                                                   @NotNull HotSpotTrend trend) {
             throw new UnsupportedOperationException();
         }
 

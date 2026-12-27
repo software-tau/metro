@@ -6,6 +6,9 @@ import com.intellij.codeInsight.hints.declarative.InlayHintsProviderExtensionBea
 import com.intellij.codeInsight.hints.declarative.InlayProviderOption;
 import com.intellij.codeInspection.LocalInspectionEP;
 import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.editor.event.EditorMouseListener;
+import com.intellij.openapi.editor.event.EditorMouseMotionListener;
+import com.intellij.openapi.extensions.ExtensionPointName;
 import com.intellij.profile.codeInspection.InspectionProjectProfileManager;
 import com.intellij.psi.PsiFile;
 import com.intellij.util.messages.MessageBusConnection;
@@ -37,6 +40,14 @@ public class EditorRegistrationTest extends MetricTestCase {
     public void testTheHandlerOfAClickOnAHint() {
         assertInstanceOf(InlayActionHandler.Companion.getActionHandler(ExplainMetricHandler.ID),
                 ExplainMetricHandler.class);
+    }
+
+    // The plain click on a value of a hint and the hand over it
+    public void testTheListenersOfTheMouseOverTheHints() {
+        assertNotNull(ExtensionPointName.<EditorMouseListener>create("com.intellij.editorFactoryMouseListener")
+                .findExtension(HintMouseListener.class));
+        assertNotNull(ExtensionPointName.<EditorMouseMotionListener>create("com.intellij.editorFactoryMouseMotionListener")
+                .findExtension(HintMouseListener.class));
     }
 
     private static void assertProvider(String language, String providerId) {

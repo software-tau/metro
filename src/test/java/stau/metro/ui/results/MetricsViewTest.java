@@ -8,6 +8,7 @@ import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.actionSystem.DefaultActionGroup;
 import com.intellij.openapi.actionSystem.Presentation;
 import com.intellij.openapi.actionSystem.Separator;
+import com.intellij.openapi.actionSystem.ToggleAction;
 import com.intellij.openapi.actionSystem.ex.ActionUtil;
 import com.intellij.openapi.actionSystem.ex.TooltipDescriptionProvider;
 import com.intellij.openapi.command.WriteCommandAction;
@@ -20,7 +21,6 @@ import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.TestActionEvent;
 import com.intellij.ui.content.Content;
 import com.intellij.util.ui.UIUtil;
-import stau.metro.action.RepeatLastCalculationAction;
 import stau.metro.core.MetricLevel;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.i18n.StauLocale;
@@ -38,6 +38,7 @@ import stau.metro.run.RunningScopes;
 import stau.metro.run.TimeStamp;
 import stau.metro.scope.ChangedFilesScope;
 import stau.metro.scope.ScopeName;
+import stau.metro.settings.StauMetroConfig;
 import stau.metro.testutil.FakeChangedFilesProvider;
 import stau.metro.testutil.Profiles;
 
@@ -120,13 +121,48 @@ public class MetricsViewTest extends MetricsViewTestCase {
     }
 
     // The items of a popup show this property, not their description
-    public void testTheItemsOfTheBaselinePopupHaveTheirDescriptionAsTooltip() {
-        for (AnAction action : new BaselineGroup(new MetricsView(getProject()), getProject())
-                .getChildActionsOrStubs()) {
-            final AnActionEvent event = TestActionEvent.createTestEvent(action);
-            action.update(event);
-            assertEquals(event.getPresentation().getDescription(),
-                    event.getPresentation().getClientProperty(ActionUtil.TOOLTIP_TEXT));
+    public void testTheItemsOfThePopupsHaveTheirDescriptionAsTooltip() {
+        int items = 0;
+        for (AnAction button : ((DefaultActionGroup) shownToolbar().getActionGroup()).getChildActionsOrStubs()) {
+            if (!(button instanceof ToolbarPopupGroup popup)) {
+                continue;
+            }
+            for (AnAction action : popup.getChildActionsOrStubs()) {
+                if (action instanceof Separator) {
+                    continue;
+                }
+                items++;
+                final AnActionEvent event = TestActionEvent.createTestEvent(action);
+                action.update(event);
+                assertNotNull(action.toString(), event.getPresentation().getDescription());
+                assertEquals(event.getPresentation().getDescription(),
+                        event.getPresentation().getClientProperty(ActionUtil.TOOLTIP_TEXT));
+                // An icon would take the place of the check mark, which says that the option is on
+                assertTrue(action.toString(), !(action instanceof ToggleAction)
+                        || event.getPresentation().getIcon() == null);
+            }
+        }
+        assertEquals("of View Options, Compare and Project Baseline", 5 + 5 + 3, items);
+    }
+
+    public void testGroupByPackageIsRememberedAndFollowedByTheSummary() {
+        final StauMetroConfig config = StauMetroConfig.getInstance();
+        final boolean saved = config.isGroupByPackage();
+        try {
+            config.setGroupByPackage(false);
+            final MetricsView view = new MetricsView(getProject());
+            final ToggleGroupByPackageAction toggle = new ToggleGroupByPackageAction(view);
+            final AnActionEvent event = TestActionEvent.createTestEvent(toggle);
+            assertFalse(toggle.isSelected(event));
+
+            toggle.setSelected(event, true);
+
+            assertTrue(toggle.isSelected(event));
+            assertTrue(config.isGroupByPackage());
+            assertTrue(view.getMetricsDisplay().getSummaryPanel().isGroupByPackage());
+            assertTrue("the next results too", new MetricsView(getProject()).isGroupByPackage());
+        } finally {
+            config.setGroupByPackage(saved);
         }
     }
 
@@ -144,18 +180,16 @@ public class MetricsViewTest extends MetricsViewTestCase {
         }
     }
 
-    // RES-03: at the usual height about eight buttons fit, and those are what reads the results
+    // RES-03: at the usual height about eight or nine buttons fit: what reads the results goes first, and what is used
+    // once in a while is in a popup
     public void testTheToolbarStartsWithWhatReadsTheResults() {
         final List<String> names = new ArrayList<>();
         for (AnAction action : ((DefaultActionGroup) shownToolbar().getActionGroup()).getChildActionsOrStubs()) {
             names.add(action instanceof Separator ? "|" : action.getClass().getSimpleName());
         }
         assertEquals(List.of("UpdateMetricsViewAction", "UpdateWithDiffAction", "|",
-                "ToggleOnlyWarningsAction", "ToggleOnlyChangedAction", "ToggleShowAcceptedAction",
-                "ToggleAutoscrollAction", "ColumnsAction", "ChartsAction", "|",
-                "ExportAction", "EditThresholdsAction", "|",
-                "CompareWithPreviousAction", "DiffSnapshotAction", "CreateSnapshotAction", "RemoveDiffAction", "|",
-                "BaselineGroup", "|", "RepeatLastCalculationAction"), names);
+                "ToggleOnlyWarningsAction", "ViewOptionsGroup", "ChartsAction", "|",
+                "ExportAction", "CompareGroup", "BaselineGroup", "EditThresholdsAction"), names);
     }
 
     public void testDismissComparisonIsThereOnlyInAComparison() {
@@ -192,7 +226,7 @@ public class MetricsViewTest extends MetricsViewTestCase {
             assertEquals("Not available because these results have no date. Use Recalculate first.",
                     descriptionOfDisabled(new CompareWithPreviousAction(view, getProject())));
             view.getMetricsDisplay().getTabbedPane().setSelectedIndex(0);
-            assertEquals("Select a metrics tab, such as Class metrics, to choose its columns",
+            assertEquals("Select a metrics tab, such as Classes, to choose its columns",
                     descriptionOfDisabled(new ColumnsAction(view)));
 
             view.setCalculating(true);
@@ -235,7 +269,7 @@ public class MetricsViewTest extends MetricsViewTestCase {
             }
         }
         assertEquals(List.of(), shared);
-        assertTrue(buttons.toString(), buttons.containsValue(RepeatLastCalculationAction.class));
+        assertEquals(9, buttons.size());
     }
 
     // U-11: Update keeps saying which snapshot the cells are compared with
@@ -272,9 +306,23 @@ public class MetricsViewTest extends MetricsViewTestCase {
             ResultsUpdates.waitForShown();
             final Content content = contentManager().getContents()[0];
 
-            assertEquals(date.toShortDisplayString() + " · p · " + ScopeName.of(scope), content.getDisplayName());
+            assertEquals("a whole project is not named: there is no other", date.toShortDisplayString() + " · p",
+                    content.getDisplayName());
             assertEquals("Profile: p · Scope: " + ScopeName.of(scope) + " · Run at: " + date.toDisplayString(),
                     content.getDescription());
+        });
+    }
+
+    // The scope tells apart the tabs of the parts of a project
+    public void testTheTitleNamesAScopeThatIsNotTheWholeProject() {
+        english(() -> {
+            final MetricsRun run = sampleRun();
+            run.setTimestamp(null);
+            final AnalysisScope scope = new AnalysisScope(getModule());
+            new MetricsView(getProject()).show(run, new MetricsProfile("p", List.of()), scope, false);
+            ResultsUpdates.waitForShown();
+
+            assertEquals("p · " + ScopeName.of(scope), contentManager().getContents()[0].getDisplayName());
         });
     }
 
@@ -286,7 +334,7 @@ public class MetricsViewTest extends MetricsViewTestCase {
             new MetricsView(getProject()).show(run, new MetricsProfile("p", List.of()), scope, false);
             ResultsUpdates.waitForShown();
 
-            assertEquals("p · " + ScopeName.of(scope), contentManager().getContents()[0].getDisplayName());
+            assertEquals("p", contentManager().getContents()[0].getDisplayName());
         });
     }
 
@@ -299,7 +347,7 @@ public class MetricsViewTest extends MetricsViewTestCase {
             ResultsUpdates.waitForShown();
             return contentManager().getContents()[0];
         });
-        assertTrue(content.getDisplayName(), content.getDisplayName().contains(" · " + name + " · "));
+        assertTrue(content.getDisplayName(), content.getDisplayName().endsWith(" · " + name));
         assertTrue(content.getDescription(), content.getDescription().startsWith("Profile: " + name + " · "));
 
         final MetricsProfile ofProject = english(() -> {
@@ -310,13 +358,13 @@ public class MetricsViewTest extends MetricsViewTestCase {
             }
         });
         try {
-            assertTrue(content.getDisplayName(), content.getDisplayName().contains(" · " + name + " (IDE) · "));
+            assertTrue(content.getDisplayName(), content.getDisplayName().endsWith(" · " + name + " (IDE)"));
             assertTrue(content.getDescription(), content.getDescription().startsWith("Profile: " + name + " (IDE) · "));
             spanish(() -> {
                 new MetricsView(getProject()).show(sampleRun(), ofProject, new AnalysisScope(getProject()), true);
                 ResultsUpdates.waitForShown();
                 final String title = contentManager().getContents()[1].getDisplayName();
-                assertTrue(title, title.contains(" · " + name + " (proyecto) · "));
+                assertTrue(title, title.endsWith(" · " + name + " (proyecto)"));
             });
         } finally {
             repository.deleteProfile(ofProject);

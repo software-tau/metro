@@ -8,14 +8,18 @@ import stau.metro.metrics.classes.ClassMetrics;
 import stau.metro.metrics.methods.MethodMetrics;
 import stau.metro.metrics.packages.PackageMetrics;
 import stau.metro.profile.MetricsProfileRepository;
+import stau.metro.run.LeftOut;
 import stau.metro.run.MetricsResult;
 import stau.metro.run.MetricsRun;
 import stau.metro.run.RunHistory;
 import stau.metro.run.TimeStamp;
+import stau.metro.settings.ExcludedCode;
+import stau.metro.settings.RunSettings;
 
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /// MTR-82: the evolution of a column over the runs of the history with the same scope and profile, and the run shown.
@@ -97,6 +101,38 @@ public class EvolutionCollectorTest extends BasePlatformTestCase {
         final EvolutionData data = EvolutionCollector.collect(history, run(3, "project", 11), lines(), null);
 
         assertEquals(List.of(10.0, 11.0), totals(data));
+    }
+
+    // Joined by the line, what they were measured with would show as a change of the code
+    public void testRunsMeasuredInAnotherWayAreLeftOutAndCounted() throws IOException {
+        final MetricsRun otherVersion = run(1, "project", 100);
+        otherVersion.setPluginVersion("0.0.1");
+        final MetricsRun otherList = run(2, "project", 200);
+        otherList.setExcluded(ExcludedCode.of(List.of("src/legacy")), 3);
+        final MetricsRun otherOptions = run(3, "project", 300);
+        otherOptions.setOptions(Set.of(RunSettings.Option.GENERATED_CODE));
+        final MetricsRun failed = run(4, "project", 400);
+        failed.setPartialMetrics(Set.of(lines()));
+        final MetricsRun same = run(5, "project", 10);
+        final MetricsRun current = run(6, "project", 12);
+        for (MetricsRun run : List.of(otherVersion, otherList, otherOptions, failed, same, current)) {
+            if (run != otherVersion) {
+                run.setPluginVersion("9.9.9");
+            }
+            if (run != otherOptions) {
+                run.setOptions(Set.of());
+            }
+            if (run != otherList) {
+                run.setExcluded(ExcludedCode.of(List.of()), 0);
+            }
+            history.save(run);
+        }
+
+        final EvolutionData data = EvolutionCollector.collect(history, current, lines(), null);
+
+        assertEquals(List.of(10.0, 12.0), totals(data));
+        assertEquals(Map.of(LeftOut.OTHER_VERSION, 1, LeftOut.OTHER_EXCLUDED_CODE, 1, LeftOut.OTHER_OPTIONS, 1,
+                LeftOut.OTHER_METRICS, 1), data.leftOut());
     }
 
     // The runs of the history have the values in the order of the rows, and the one shown in that of the traversal; a

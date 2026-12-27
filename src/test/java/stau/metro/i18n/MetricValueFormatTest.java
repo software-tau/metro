@@ -53,6 +53,25 @@ public class MetricValueFormatTest extends PlainTestCase {
                 () -> MetricValueFormat.format(ClassMetrics.COMMENT_RATIO, 0.5)));
     }
 
+    // A column lines up its numbers; a sentence says "5%", not "5.00%"
+    public void testAPercentageInATextHasNoZerosAtTheEnd() {
+        StauLocale.withOverride(Locale.ENGLISH, () -> {
+            assertEquals("5.00%", MetricValueFormat.format(ClassMetrics.COMMENT_RATIO, 0.05));
+            assertEquals("5%", MetricValueFormat.formatInText(ClassMetrics.COMMENT_RATIO, 0.05));
+            assertEquals("5.3%", MetricValueFormat.formatInText(ClassMetrics.COMMENT_RATIO, 0.053));
+            assertEquals("the number of the table", "5.33%",
+                    MetricValueFormat.formatInText(ClassMetrics.COMMENT_RATIO, 0.05333));
+            assertEquals("0%", MetricValueFormat.formatInText(ClassMetrics.COMMENT_RATIO, 0.0));
+            assertEquals("what is no percentage, as in the table", "1.50",
+                    MetricValueFormat.formatInText(MethodMetrics.HALSTEAD_BUGS, 1.5));
+            assertEquals("NaN", MetricValueFormat.formatInText(ClassMetrics.COMMENT_RATIO, Double.NaN));
+            assertEquals("", MetricValueFormat.formatInText(ClassMetrics.COMMENT_RATIO, null));
+            return null;
+        });
+        assertEquals("5,3\u00a0%", StauLocale.withOverride(StauLocale.SPANISH,
+                () -> MetricValueFormat.formatInText(ClassMetrics.COMMENT_RATIO, 0.053)));
+    }
+
     public void testASaturatedValueIsShownAsMoreThanTheSaturation() {
         StauLocale.withOverride(Locale.ENGLISH, () -> {
             assertEquals(">10⁹", MetricValueFormat.format(MethodMetrics.NPATH_COMPLEXITY, 1e9));

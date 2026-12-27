@@ -12,11 +12,11 @@ import com.intellij.util.OpenSourceUtil;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.i18n.MetroBundle;
 
-/// Jump to Source in the menu of the rows of the results: opens the code of the selected rows, as Edit Source and a
-/// double click do. It is disabled for rows without code, such as those that only a snapshot has.
-final class JumpToSourceAction extends DumbAwareAction {
+/// Jump to Source in the menu of the rows of the results and of the map: opens the code of what is selected, as Edit
+/// Source and a double click do. It is disabled for what has no code, such as the rows that only a snapshot has.
+public final class JumpToSourceAction extends DumbAwareAction {
 
-    JumpToSourceAction() {
+    public JumpToSourceAction() {
         super(MetroBundle.message("column.jump-to-source"));
         final AnAction editSource = ActionManager.getInstance().getAction(IdeActions.ACTION_EDIT_SOURCE);
         if (editSource != null) {

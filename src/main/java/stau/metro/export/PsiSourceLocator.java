@@ -66,11 +66,12 @@ public final class PsiSourceLocator implements SourceLocator {
         return new PsiSourceLocator(run, directoryOf(project));
     }
 
-    // The directory that was opened, the one that the CI command is given, so that both write the same paths. What the
-    // platform guesses is only for a project whose content is all elsewhere, as one with its settings in a directory of
-    // their own: the guess is the least deep of the directory opened and the content roots, which for a project with a
-    // module outside its directory, such as an included build, may be one that no file of the project itself is in
-    private static @Nullable VirtualFile directoryOf(@NotNull Project project) {
+    /// The directory that the paths of the project are relative to: the one that was opened, which is the one that the CI
+    /// command is given, so that both write the same paths. What the platform guesses is only for a project whose content
+    /// is all elsewhere, as one with its settings in a directory of their own: the guess is the least deep of the
+    /// directory opened and the content roots, which for a project with a module outside its directory, such as an
+    /// included build, may be one that no file of the project itself is in.
+    public static @Nullable VirtualFile directoryOf(@NotNull Project project) {
         final String basePath = project.getBasePath();
         final VirtualFile opened = basePath == null ? null : LocalFileSystem.getInstance().findFileByPath(basePath);
         return opened != null && hasContent(project, opened) ? opened : ProjectUtil.guessProjectDir(project);

@@ -15,11 +15,14 @@ import stau.metro.baseline.Acceptances;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
 import stau.metro.core.ResultSink;
+import stau.metro.metrics.psi.ElementLocation;
 import stau.metro.metrics.psi.MethodSignatures;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.scope.ChangedFilesScope;
 import stau.metro.scope.ScopeKey;
 import stau.metro.scope.ScopeName;
+import stau.metro.settings.ExcludedCode;
+import stau.metro.settings.RunSettings;
 
 import java.util.*;
 import java.util.function.Predicate;
@@ -67,6 +70,10 @@ public class MetricsRun implements ResultSink {
     private boolean unloadedModules = false;
     // where the measurement settings of the run came from; null when unknown (snapshot, hand-built run)
     private @Nullable SettingsSource settingsSource = null;
+    // the code that the project left out of the run, and how many source files of its scope that was
+    private @NotNull ExcludedCode excludedCode = ExcludedCode.NONE;
+    private int excludedFiles = 0;
+    private @Nullable Set<RunSettings.Option> options = null;
     // the metrics that failed on some file, whose values may be partial
     private Set<Metric> partialMetrics = Set.of();
     // the metrics that failed in a step of the whole run (prepare, begin or end), which have no values
@@ -74,9 +81,10 @@ public class MetricsRun implements ResultSink {
     // the signatures of the methods of the file in progress, computed once for all their metrics; only that file is kept
     private @Nullable PsiFile signatureFile = null;
     private final Map<PsiMethod, String> signatures = new HashMap<>();
-    // the origin of the elements of the last file recorded, computed once for all of them
+    // the origin and the place of the elements of the last file recorded, computed once for all of them
     private @Nullable PsiFile originFile = null;
     private @Nullable RowOrigin fileOrigin = null;
+    private @Nullable ElementPlace filePlace = null;
 
     public MetricsRun() {
         final MetricLevel[] levels = MetricLevel.values();
@@ -169,18 +177,28 @@ public class MetricsRun implements ResultSink {
         final String rowKey = results.keyFor(key, originOf(element));
         results.postValue(metric, rowKey, numerator, denominator);
         results.setElementForMeasuredObject(rowKey, element);
+        results.setPlaceForMeasuredObject(rowKey, placeOf(element));
     }
 
     private @Nullable RowOrigin originOf(@NotNull PsiElement element) {
+        readFileOf(element);
+        return fileOrigin;
+    }
+
+    private @NotNull ElementPlace placeOf(@NotNull PsiElement element) {
+        readFileOf(element);
+        return Objects.requireNonNull(filePlace);
+    }
+
+    // The elements of a file have one origin and one place; one without a file has its own
+    private void readFileOf(@NotNull PsiElement element) {
         final PsiFile file = element.getContainingFile();
-        if (file == null) {
-            return RowOrigin.of(element);
-        }
-        if (file != originFile) {
+        if (file == null || file != originFile) {
             originFile = file;
             fileOrigin = RowOrigin.of(element);
+            filePlace = new ElementPlace(fileOrigin == null ? null : fileOrigin.module(),
+                    ElementLocation.packageNameOf(element));
         }
-        return fileOrigin;
     }
 
     String methodKey(@NotNull PsiMethod method) {
@@ -199,6 +217,7 @@ public class MetricsRun implements ResultSink {
         signatures.clear();
         originFile = null;
         fileOrigin = null;
+        filePlace = null;
     }
 
     /// The values of one level; empty, never `null`, if the run has none.
@@ -277,6 +296,60 @@ public class MetricsRun implements ResultSink {
 
     public void setSettingsSource(@Nullable SettingsSource settingsSource) {
         this.settingsSource = settingsSource;
+    }
+
+    /// The code that the project did not measure when the run began. A snapshot has that of the run it was taken from;
+    /// one without it was taken from a run that left none out, as those of the versions before the list.
+    public @NotNull ExcludedCode getExcludedCode() {
+        return excludedCode;
+    }
+
+    /// How many source files of the scope of the run were not measured only because of [#getExcludedCode]
+    /// ([TraversedFiles#countExcluded]).
+    public int getExcludedFiles() {
+        return excludedFiles;
+    }
+
+    public void setExcluded(@NotNull ExcludedCode code, int files) {
+        excludedCode = code;
+        excludedFiles = files;
+    }
+
+    /// Whether the project left other code out of the other run, so that an element may be only in one of them, and a
+    /// package, a module or the project may have other values, though the code has not changed.
+    ///
+    /// Two lists that are not the same are not always other code: they left nothing out of either run, or one has the
+    /// entries of the other and left out as many files, so that its own entries cover nothing more in the scope.
+    public boolean hasOtherExcludedCodeThan(@NotNull MetricsRun other) {
+        if (excludedCode.equals(other.excludedCode)) {
+            return false;
+        }
+        return excludedFiles != other.excludedFiles || excludedFiles > 0
+                && !excludedCode.includes(other.excludedCode) && !other.excludedCode.includes(excludedCode);
+    }
+
+    /// The measurement options that were on when the run began ([RunSettings#measured]); `null` when they are not known,
+    /// as in the snapshots of the versions that did not write them.
+    public @Nullable Set<RunSettings.Option> getOptions() {
+        return options;
+    }
+
+    public void setOptions(@Nullable Set<RunSettings.Option> options) {
+        this.options = options == null ? null : Set.copyOf(options);
+    }
+
+    /// The measurement options that were on in only one of the two runs, so that the values can differ though the code
+    /// has not changed; none if those of either are not known.
+    public @NotNull Set<RunSettings.Option> optionsOnlyInOneOf(@NotNull MetricsRun other) {
+        final Set<RunSettings.Option> different = EnumSet.noneOf(RunSettings.Option.class);
+        if (options != null && other.options != null) {
+            for (RunSettings.Option option : RunSettings.Option.values()) {
+                if (options.contains(option) != other.options.contains(option)) {
+                    different.add(option);
+                }
+            }
+        }
+        return different;
     }
 
     /// Where the measurement settings of a run came from ([stau.metro.settings.RunSettings#effective]).
@@ -683,6 +756,9 @@ public class MetricsRun implements ResultSink {
         out.startedAt = startedAt;
         out.unloadedModules = unloadedModules;
         out.settingsSource = settingsSource;
+        out.excludedCode = excludedCode;
+        out.excludedFiles = excludedFiles;
+        out.options = options;
         return out;
     }
 

@@ -81,16 +81,21 @@ final class FileValues {
     /// a level are computed once per version of the file, the first time that one is asked for. `null` if the element
     /// has no row of the level, or while the IDE is indexing.
     @Nullable String keyOf(@NotNull MetricLevel level, @NotNull PsiElement element) {
+        return keys(level).get(element);
+    }
+
+    /// The keys of [#keyOf] for every element of the file with a row of the level; none while the IDE is indexing.
+    @NotNull Map<PsiElement, String> keys(@NotNull MetricLevel level) {
         Map<PsiElement, String> known = keys.get(level);
         if (known == null) {
             try {
                 known = FileRowKeys.of(file, level);
             } catch (IndexNotReadyException e) {
-                return null;
+                return Map.of();
             }
             keys.putIfAbsent(level, known);
         }
-        return known.get(element);
+        return known;
     }
 
     /// Forgets the values of the file, so that the next call to [#of] computes them again.
@@ -119,6 +124,12 @@ final class FileValues {
             result.put(metric, values.getOrDefault(metric.getId(), Map.of()));
         }
         return Collections.unmodifiableMap(result);
+    }
+
+    /// Whether the values of the metric are known for this version of the file, also when no element has one: not if it
+    /// has not been asked for, nor if its computation failed.
+    boolean isComputed(@NotNull Metric metric) {
+        return values.containsKey(metric.getId());
     }
 
     // The metrics of one batch share a context and the elements of the file, as the metrics of a run share them for
@@ -184,23 +195,30 @@ final class FileValues {
             }
         }
 
-        // A row of the whole file (the file class of Kotlin, whose element is the file) has no declaration to hang a
-        // hint or a problem from: the editor leaves it out
         @Override
         public void record(@NotNull Metric metric, @NotNull String key, @NotNull PsiElement element,
                            double numerator, double denominator) {
-            if (denominator != 0.0 && !(element instanceof PsiFile)) {
+            if (denominator != 0.0) {
                 values.put(element, numerator / denominator);
             }
         }
     }
 
-    /// The elements that have a value for at least one of the metrics, in the order of their offsets in the file.
+    /// Whether the element has a declaration to hang a hint or a problem from. The class that Java sees in a Kotlin
+    /// file for its top-level functions and properties has none: its element is the file.
+    static boolean isDeclared(@NotNull PsiElement element) {
+        return !(element instanceof PsiFile);
+    }
+
+    /// The declarations ([#isDeclared]) that have a value for at least one of the metrics, in the order of their
+    /// offsets in the file.
     static @NotNull List<PsiElement> rows(@NotNull Map<Metric, Map<PsiElement, Double>> values) {
         final Map<PsiElement, Integer> offsets = new IdentityHashMap<>();
         for (final Map<PsiElement, Double> byElement : values.values()) {
             for (final PsiElement element : byElement.keySet()) {
-                offsets.computeIfAbsent(element, each -> each.getTextRange().getStartOffset());
+                if (isDeclared(element)) {
+                    offsets.computeIfAbsent(element, each -> each.getTextRange().getStartOffset());
+                }
             }
         }
         final List<PsiElement> rows = new ArrayList<>(offsets.keySet());

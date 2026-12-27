@@ -34,5 +34,6 @@ class RemoveDiffAction extends DumbAwareAction implements TooltipDescriptionProv
     @Override
     public void update(@NotNull final AnActionEvent event) {
         event.getPresentation().setEnabledAndVisible(view.hasDiffOverlay());
+        ToolbarPopupGroup.describe(event.getPresentation(), MetroBundle.message("ui.compare.dismiss-hint"));
     }
 }

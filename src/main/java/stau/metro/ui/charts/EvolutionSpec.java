@@ -9,6 +9,7 @@ import stau.metro.help.ThresholdTexts;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.i18n.NumberTexts;
 import stau.metro.i18n.StauLocale;
+import stau.metro.run.MeasurementTexts;
 import stau.metro.thresholds.ThresholdResolver;
 import stau.metro.ui.results.EvolutionData;
 
@@ -24,12 +25,14 @@ import static stau.metro.ui.charts.SpecSupport.*;
 
 /**
  * The evolution of a column over the runs of the history: one series ({@link EvolutionData.Series}) as a line with a
- * point per run, the runs in their order on the x axis with their date, and the run the results show marked.
+ * point per run, the runs in their order on the x axis with their date, the run the results show marked, and the
+ * thresholds of an element ({@link EvolutionAxis}).
  */
 final class EvolutionSpec {
 
-    private static final int Y_TICKS = 5;
     private static final int MAX_X_LABELS = 8;
+    // Half a run before the first one, whose position is 1
+    private static final double X_START = 0.5;
     private static final String DATE_PATTERN = "d MMM HH:mm";
     private static final String DATE_PATTERN_WITH_SECONDS = "d MMM HH:mm:ss";
 
@@ -78,32 +81,39 @@ final class EvolutionSpec {
         }
         // not the color of a zone, which would say that the values are good
         final String color = ChartTheme.foreground();
-        final List<Object> layers = list(
+        // the thresholds are for the values of the elements, not for their total or their mean
+        final EvolutionAxis axis = EvolutionAxis.of(min, max, percent,
+                series == EvolutionData.Series.ELEMENT ? data.limits() : List.of());
+        final double end = points.size() + 0.5;
+        final List<Object> layers = list();
+        layers.addAll(axis.limitLayers(x, y, X_START, end, limit -> ChartTexts.limit(limit, percent)));
+        layers.addAll(list(
                 map("geom", "line", "data", map("x", x, "y", y), "mapping", map("x", "x", "y", "y"),
                         "color", color, "size", 1.2, "tooltips", "none"),
                 map("geom", "point", "data", map("x", copy(x), "y", copy(y), "tip", tip),
                         "mapping", map("x", "x", "y", "y"), "color", color, "size", 3.5,
-                        "tooltips", tipTooltips()));
+                        "tooltips", tipTooltips())));
         if (!currentX.isEmpty()) {
             // a ring around the point of the run shown
             layers.add(map("geom", "point", "data", map("x", currentX, "y", currentY),
                     "mapping", map("x", "x", "y", "y"), "shape", 1, "size", 7.0,
                     "color", ChartTheme.foreground(), "tooltips", "none"));
         }
-        return plot(layers, list(xScale(points), yScale(data, series, min, max, integral, percent)));
+        return plot(layers, list(xScale(points.stream().map(EvolutionData.Point::moment).toList()),
+                axis.scale(axisTitle(data, series), integral, percent)));
     }
 
     // The runs in their order, with their date; a long history has only some of them labelled
-    private static Map<String, Object> xScale(List<EvolutionData.Point> points) {
-        final int every = Math.max(1, (int) Math.ceil(points.size() / (double) MAX_X_LABELS));
+    static @NotNull Map<String, Object> xScale(@NotNull List<Instant> runs) {
+        final int every = Math.max(1, (int) Math.ceil(runs.size() / (double) MAX_X_LABELS));
         final List<Object> breaks = list();
         final List<Instant> moments = new ArrayList<>();
-        for (int i = 0; i < points.size(); i += every) {
+        for (int i = 0; i < runs.size(); i += every) {
             breaks.add((double) (i + 1));
-            moments.add(points.get(i).moment());
+            moments.add(runs.get(i));
         }
         return map("aesthetic", "x", "name", MetroBundle.message("evolution.axis.runs"), "breaks", breaks,
-                "labels", new ArrayList<Object>(dateLabels(moments)), "limits", list(0.5, points.size() + 0.5));
+                "labels", new ArrayList<Object>(dateLabels(moments)), "limits", list(X_START, runs.size() + 0.5));
     }
 
     // To the minute; with the seconds in all of them when two in a row would read the same
@@ -121,24 +131,6 @@ final class EvolutionSpec {
         final DateTimeFormatter format = DateTimeFormatter.ofPattern(pattern, StauLocale.current())
                 .withZone(ZoneId.systemDefault());
         return moments.stream().map(format::format).toList();
-    }
-
-    private static Map<String, Object> yScale(EvolutionData data, EvolutionData.Series series, double min, double max,
-                                              boolean integral, boolean percent) {
-        double lower = min;
-        double upper = max;
-        if (!(upper > lower)) {
-            // one value, or the same every time: a range around it, so that the axis has ticks
-            final double margin = percent ? 0.05 : Math.max(1.0, Math.abs(min) * 0.1);
-            lower = min >= 0 ? Math.max(0, min - margin) : min - margin;
-            upper = max + margin;
-        }
-        final Map<String, Object> scale = scale("y", axisTitle(data, series),
-                AxisTicks.of(lower, upper, Y_TICKS, integral, percent));
-        if (!(max > min)) {
-            scale.put("limits", list(lower, upper));
-        }
-        return scale;
     }
 
     /**
@@ -203,10 +195,11 @@ final class EvolutionSpec {
 
     /**
      * @return the sentences under the chart: how many runs it has, the value of the run shown, which the chart rings,
-     * with what the thresholds say of it when it is of an element, and the change from the first value to the last
+     * with what the thresholds say of it when it is of an element, the change from the first value to the last, and
+     * the runs that are not in the chart
      */
     static @NotNull List<String> summary(@NotNull EvolutionData data, @NotNull EvolutionData.Series series) {
-        final List<String> lines = new ArrayList<>(3);
+        final List<String> lines = new ArrayList<>(4);
         lines.add(MetroBundle.message("evolution.runs", NumberTexts.formatCount(data.points().size())));
         data.points().stream().filter(point -> point.current() && finite(point.of(series))).findFirst()
                 .ifPresent(shown -> lines.add(MetroBundle.message("evolution.current",
@@ -221,6 +214,10 @@ final class EvolutionSpec {
                     NumberTexts.format(to, percent), last.label(), NumberTexts.formatDelta(to - from, percent)));
         } else if (data.points().size() < 2) {
             lines.add(MetroBundle.message("evolution.single"));
+        }
+        final String leftOut = MeasurementTexts.ofLeftOut(data.leftOut());
+        if (leftOut != null) {
+            lines.add(leftOut);
         }
         return lines;
     }

@@ -8,6 +8,7 @@ import com.intellij.psi.search.GlobalSearchScope;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.core.LanguageSupport;
+import stau.metro.settings.ExcludedCode;
 import stau.metro.settings.RunSettings;
 
 import java.util.Collection;
@@ -18,10 +19,8 @@ import java.util.List;
 /// A run then lacks their elements though they exist ([MetricsRun#hasUnmeasuredLanguage]).
 public final class UnmeasuredLanguages {
 
-    private static final @NonNls String SCRIPT_EXTENSION = "kts";
     // The extensions of Kotlin, measured only with the Kotlin plugin, through the Kotlin language support
-    private static final @NonNls List<String> EXTENSIONS = List.of("kt", SCRIPT_EXTENSION);
-    private static final @NonNls String GRADLE_SCRIPT = ".gradle.kts";
+    private static final @NonNls List<String> EXTENSIONS = List.of("kt", "kts");
 
     private UnmeasuredLanguages() {
     }
@@ -34,14 +33,15 @@ public final class UnmeasuredLanguages {
     }
 
     /// Whether a file of the content of the project has one of those extensions and no support may handle it
-    /// ([LanguageSupport#mayHandle]). Reads the file name index, so it is called in a smart-mode read action.
+    /// ([LanguageSupport#mayHandle]), but for the code that the project does not measure ([ExcludedCode]), which would
+    /// be left out with its support too. Reads the file name index, so it is called in a smart-mode read action.
     static boolean inProject(@NotNull Project project) {
         final List<LanguageSupport> supports = LanguageSupport.EXTENSION_POINT_NAME.getExtensionList();
         final GlobalSearchScope scope = GlobalSearchScope.projectScope(project);
         for (String extension : EXTENSIONS) {
             for (VirtualFile file : FilenameIndex.getAllFilesByExt(project, extension, scope)) {
                 ProgressManager.checkCanceled();
-                if (isUnsupported(file, supports)) {
+                if (isUnsupported(file, supports) && !ExcludedCode.contains(project, file)) {
                     return true;
                 }
             }
@@ -50,28 +50,21 @@ public final class UnmeasuredLanguages {
     }
 
     /// Whether one of the files is of the content of the project, has one of those extensions and no support may handle
-    /// it. A script counts only when the settings measure it: any other would be left out with its support too. Called
-    /// in a smart-mode read action.
+    /// it. A script counts only when the settings measure it, and a file only when the project does not leave it out
+    /// ([ExcludedCode]): any other would be left out with its support too. Called in a smart-mode read action.
     static boolean among(@NotNull Project project, @NotNull Collection<? extends VirtualFile> files) {
         final List<LanguageSupport> supports = LanguageSupport.EXTENSION_POINT_NAME.getExtensionList();
         final GlobalSearchScope scope = GlobalSearchScope.projectScope(project);
         final RunSettings settings = RunSettings.effective(project);
         return files.stream().anyMatch(file -> hasOneOfTheExtensions(file) && file.isValid()
-                && scope.contains(file) && isMeasuredWithItsSupport(file, settings) && isUnsupported(file, supports));
+                && scope.contains(file) && settings.measures(file.getName()) && isUnsupported(file, supports)
+                && !ExcludedCode.contains(project, file));
     }
 
     // A file such as LICENSE has none, and a list made with List.of refuses to look for null
     private static boolean hasOneOfTheExtensions(VirtualFile file) {
         final String extension = file.getExtension();
         return extension != null && EXTENSIONS.contains(extension);
-    }
-
-    private static boolean isMeasuredWithItsSupport(VirtualFile file, RunSettings settings) {
-        if (!SCRIPT_EXTENSION.equals(file.getExtension())) {
-            return true;
-        }
-        return file.getName().endsWith(GRADLE_SCRIPT)
-                ? settings.measuresGradleScripts() : settings.measureKotlinScripts();
     }
 
     private static boolean isUnsupported(VirtualFile file, List<LanguageSupport> supports) {

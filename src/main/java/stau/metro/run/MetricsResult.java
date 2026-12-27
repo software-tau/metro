@@ -44,6 +44,8 @@ public class MetricsResult {
     private final Map<Metric, Map<String, Fraction>> values = new LinkedHashMap<>();
     private final Map<String, SmartPsiElementPointer<?>> pointers = new HashMap<>();
     private final Map<String, Object> originals = new HashMap<>();
+    // The module and the package of the elements declared in a file, of a run measured here
+    private final Map<String, ElementPlace> places = new HashMap<>();
     // The origin of the element of each plain key given to keyFor, while only one origin has it
     private final Map<String, RowOrigin> origins = new HashMap<>();
     // The plain keys that elements of several origins share, with the qualified key of each origin; also that of a
@@ -259,6 +261,7 @@ public class MetricsResult {
         }
         moveEntries(pointers, renames);
         moveEntries(originals, renames);
+        moveEntries(places, renames);
     }
 
     private static <V> void moveEntries(Map<String, V> map, Map<String, String> renames) {
@@ -448,6 +451,21 @@ public class MetricsResult {
         return originals.get(measuredObject);
     }
 
+    public void setPlaceForMeasuredObject(@NotNull String measuredObject, @NotNull ElementPlace place) {
+        places.put(measuredObject, place);
+    }
+
+    /// The module and the package that the element of a row is declared in; `null` for one that no file declares (a
+    /// package, a module...) and in results read from a file.
+    public @Nullable ElementPlace getPlaceForMeasuredObject(@NotNull String measuredObject) {
+        return places.get(measuredObject);
+    }
+
+    /// Those of all the rows that have one, in no particular order.
+    @NotNull Collection<ElementPlace> getPlaces() {
+        return places.values();
+    }
+
     /// Whether some value of a metric of the run is beyond one of its thresholds.
     public boolean hasWarnings(MetricsProfile profile) {
         final Map<Metric, List<Limit>> limits = limitsOf(profile);
@@ -561,6 +579,10 @@ public class MetricsResult {
             final Object original = originals.get(key);
             if (original != null) {
                 target.originals.put(key, original);
+            }
+            final ElementPlace place = places.get(key);
+            if (place != null) {
+                target.places.put(key, place);
             }
         }
     }

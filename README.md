@@ -12,19 +12,25 @@ With it you can:
   metrics of size, complexity, coupling, cohesion, inheritance, documentation and more.
 - **See what to fix first.** The Summary lists the hot spots, the elements with a value beyond a threshold, worst first.
   In a project that uses Git, it also shows which ones change most often.
-- **Understand each number.** Every metric has help in English and Spanish: what it counts, whether a value is bad and
-  what to do about it.
+- **Understand each number.** A click on a complexity value shows what adds up to it, line by line. Every metric has
+  help in English and Spanish: what it counts, whether a value is bad and what to do about it.
 - **Choose the metrics and their thresholds** in a profile, and share it with your team. Several built-in profiles come
   with the plugin.
 - **Accept what you will not fix now**, so that you see only what is new or got worse.
-- **See the metrics while you write**: hints above methods and classes, and an inspection.
+- **See the metrics while you write**: the tab **Current File** follows the open file, with hints above methods and
+  classes, and an inspection.
+- **Get help from your AI assistant**: copy a ready prompt for a hot spot, or let the assistant read the metrics through
+  the MCP server of the IDE.
+- **Do not make it worse**: check what your changes do to the metrics, also before each commit, and see only the metrics
+  of the new code.
 - **Follow the changes**: compare two runs, chart how a metric evolves, or see the code as a map.
 - **Take the results with you**: CSV, XML, JSON, HTML or Markdown, and the hot spots to GitHub code scanning, SonarQube
   or GitLab.
 - **Stop new problems in continuous integration**, with a command that fails the build ([Use in CI](#use-in-ci)).
 
-To start, [install the plugin](#installation) and choose **Code | Calculate Metrics...**. It is also in the context menu
-of the Project view and in the Stau Metro tool window.
+To start, [install the plugin](#installation), open the Stau Metro tool window and click **Measure Whole Project**. To
+choose what to measure and with which profile, use **Code | Calculate Metrics...**, which is also in the context menu of
+the Project view.
 
 The [user help](https://metro.stau.me/en/), in English and Spanish, explains [everything the plugin
 does](#where-to-read-more). Bugs and requests go to the [issues](https://github.com/software-tau/metro/issues) of this
@@ -48,7 +54,9 @@ The same ZIP serves IntelliJ IDEA 2026.2.1 and later.
 - IntelliJ IDEA 2026.2.1 or later, or another IDE with Java support of build 262.9437 or later, such as Android Studio.
   The Kotlin plugin of 2026.2 and 2026.2.0.1 lacks part of the API that the Kotlin metrics use.
 - The Kotlin plugin of the IDE, to measure Kotlin code.
-- The Git plugin of the IDE, to measure only the changed files and to count the commits of the hot spots.
+- The Git plugin of the IDE, to measure only the changed files, to count the commits of the hot spots and to know what
+  is new since the main branch.
+- The MCP Server plugin of the IDE, only for an AI assistant to read the metrics.
 - The charts module of IntelliJ IDEA (the Charts plugin from 2026.3 on), for the charts. Without it everything else
   works, and the menus of the results have no **Charts...** or **Evolution...**.
 
@@ -63,7 +71,7 @@ The same ZIP serves IntelliJ IDEA 2026.2.1 and later.
 | Accepting values and the project baseline | [Accepted hot spots and baseline](https://metro.stau.me/en/guide/baseline) |
 | The hints and the inspection, and which metrics the editor calculates | [Metrics in the editor](https://metro.stau.me/en/guide/editor) |
 | Comparing with a snapshot or with the previous run, and the history of runs | [Comparing two runs](https://metro.stau.me/en/guide/comparing) and [History](https://metro.stau.me/en/guide/history) |
-| The five charts of a metric: distribution, cumulative, concentration, changes and map | [Charts](https://metro.stau.me/en/guide/charts) |
+| The four charts of a metric: distribution, cumulative, concentration and changes | [Charts](https://metro.stau.me/en/guide/charts) |
 | Exporting the results | [Exporting](https://metro.stau.me/en/guide/exporting) and, for scripts, [docs/json-export.md](docs/json-export.md) and [docs/issues-export.md](docs/issues-export.md) |
 | What each built-in profile measures, **Design smells**, **Exception handling** and **Kotlin idioms** among them | [Built-in profiles](https://metro.stau.me/en/configure/built-in-profiles) |
 | Making a profile, sharing it and changing its thresholds | [Metrics profiles](https://metro.stau.me/en/configure/profiles) and [Thresholds](https://metro.stau.me/en/configure/thresholds) |
@@ -83,6 +91,9 @@ different in 0.1.6](#differences-in-version-016).
 ### Quick start
 
 These steps go from measuring the project to a build that fails only with what is new.
+
+**Set Up Continuous Integration...**, in the menu of the Stau Metro tool window and under the **Baseline** button of the
+results, writes the job for you, with a preview, and can create the baseline. The steps below do it by hand.
 
 **1. Measure.** Add this job to your repository, as `.github/workflows/metrics.yml`. It works as it is. On every push
 and pull request it measures the whole project with the built-in profile `quick-health-check` and keeps an HTML report.
@@ -199,7 +210,9 @@ The team and the CI share three files. The command reads each one if it is there
 |---|---|---|
 | `.idea/stau-metro-baseline.xml` | The project baseline: the values that the project accepts | **Accept...** and **Create Baseline from This Run** in the IDE, or the command with `--update-baseline` |
 | `.idea/stau-metro-profiles.xml` | The project profiles, with their thresholds | **Metrics Profiles...** in the IDE |
-| `.idea/stau-metro-run.xml` | The [measurement options](#which-files-are-measured) of the project | **Settings \| Tools \| Stau Metro \| Project** in the IDE |
+| `.idea/stau-metro-run.xml` | The [measurement options](#which-files-are-measured) of the project and the code that it excludes | **Settings \| Tools \| Stau Metro \| Project** and **Exclude from Metrics** in the IDE |
+
+Stau Metro never writes over one that it cannot read: resolve the conflict, or get the file back from version control.
 
 Many projects have `.idea/` in their `.gitignore`. Replace that line with these ones:
 
@@ -211,6 +224,9 @@ Many projects have `.idea/` in their `.gitignore`. Replace that line with these 
 ```
 
 The asterisk is needed. With `.idea/`, Git does not look inside the directory, and the exceptions do nothing.
+
+**Stop Ignoring It**, in the notification that the plugin shows when Git ignores one of these files, makes this change.
+It writes `**/.idea/*`, which also covers the `.idea` of nested projects.
 
 With only these files in `.idea`, the command imports the Gradle or Maven build of the project directory, as it does
 without `.idea`. If the directory has both builds, [a JVM option](#what-the-command-needs) says which one.
@@ -324,7 +340,7 @@ The examples of this section say `idea.sh`: replace it with the launcher of your
 | `.csv` | `csv` | The tables of every category, with commas and the line of metric identifiers |
 | `.xml` | `xml` | The tables of every category |
 | `.json` | `json` | [The JSON export](docs/json-export.md) of **Export Results...** with **Everything**: the tables and the Summary, for scripts |
-| `.html`, `.htm` | `html` | A self-contained report with the tables and the Summary |
+| `.html`, `.htm` | `html` | A self-contained report with the figures, the hot spots, a map and the tables, to sort and filter in a browser |
 | `.sarif` | `sarif` | The hot spots, for [GitHub code scanning](#reports-for-other-tools) |
 | `.sonar.json` | `sonar` | The hot spots, as [external issues of SonarQube](#reports-for-other-tools) |
 | `.codequality.json` | `codequality` | The hot spots, for [GitLab Code Quality](#reports-for-other-tools) |
@@ -385,6 +401,11 @@ these points matter:
   warns on the standard error. It may come from a newer version, or have options, values or attributes that this one
   does not know, or an option twice.
 
+The project can also exclude code, with **Exclude from Metrics** in the context menu of the Project view or in the same
+settings page: `src/legacy`, `**/generated`, `**/*Dto.kt`. The paths start at the project directory, a directory
+excludes everything in it, and upper and lower case are different. The list is in the same file. Version 0.1.6 and earlier ignore
+it and measure that code, so update the IDEs and the CI job together.
+
 Before it calculates, the command prints on the standard error where the options come from and their values:
 
 ```text
@@ -417,6 +438,7 @@ the values that fail are in files that it did not measure.
   before it opens the project.
 - A project, profile, module, directory or snapshot that cannot be found or read.
 - A profile without enabled metrics, or with a value that cannot be read.
+- A file of Stau Metro in `.idea` that is there and cannot be read, as with a merge conflict that is not resolved.
 - A Gradle build that cannot be imported, or a project that is not ready within `--timeout`.
 - A run without values.
 - A project without source roots on disk, as when its build was not imported or the checkout lacks a submodule, if the
@@ -469,7 +491,8 @@ that the project had. After `--update-baseline`, commit only `.idea/stau-metro-b
 Some values can change from one version of the plugin to the next, although the code has not changed. So the command and
 the IDE say when what they compare with is from another version:
 
-- **A snapshot.** The command says it on the standard error, and the IDE above the results.
+- **A snapshot.** The command says it on the standard error, and the IDE above the results. They also say it when the
+  snapshot has another list of excluded code or other measurement options.
 - **The project baseline.** The command says it when a value fails, and the Summary when it has a hot spot that is not
   accepted. The file has the version that last updated it. A file from version 0.1.6 or earlier does not have it, and
   counts as one from an earlier version.
@@ -648,6 +671,8 @@ formats](https://metro.stau.me/en/reference/file-formats) describes the Markdown
 - Write `--baseline` where this section says `--compare-with`.
 - There is no report for GitLab.
 - **Create Baseline from This Run** is a button of the toolbar of the results, which has no **Baseline** button.
+- **Set Up Continuous Integration...** and **Exclude from Metrics** do not exist, and the command measures the code that
+  the project excludes.
 - **Metrics Profiles...** opens from **Calculate Metrics...**, not from the **Code** menu.
 - Nothing says that a snapshot or the project baseline is from another version of the plugin.
 - `--changed-since` with a scope without any Java or Kotlin file ends with 0, not with 3.
@@ -716,6 +741,10 @@ each platform line:
 3. Calculate the metrics, open the Summary and the charts, accept a hot spot, and edit a threshold of the profile.
 4. Check the IDE error log (the red icon in the status bar, or **Help | Show Log**). It must show no exception from
    Stau Metro, in particular none that says a call was made outside the EDT.
+
+If a change gives a metric another value, add the version to `ValueChanges.VERSIONS`, and the paragraph **Some values
+change although your code does not** to its section of the changelog. The notification of an update reads that list, and
+`ValueChangesTest` fails while the two do not agree. If the release gets another number, correct it there.
 
 A message bus listener or other platform callback that touches the UI moves to the EDT itself when the notice may
 come from another thread. It has a test that sends the notice from a background thread (for instance

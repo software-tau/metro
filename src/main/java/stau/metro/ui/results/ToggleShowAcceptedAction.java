@@ -1,6 +1,5 @@
 package stau.metro.ui.results;
 
-import com.intellij.icons.AllIcons;
 import com.intellij.openapi.actionSystem.ActionUpdateThread;
 import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.actionSystem.ex.TooltipDescriptionProvider;
@@ -8,15 +7,14 @@ import com.intellij.openapi.project.DumbAwareToggleAction;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.i18n.MetroBundle;
 
-/// The toolbar toggle of one results view that shows the values the acceptances of the project cover, which the
-/// Summary and "only the rows beyond a threshold" hide otherwise. Off in each new view.
+/// The toggle of the view options of one results view that shows the values the acceptances of the project cover, which
+/// the Summary and "only the rows beyond a threshold" hide otherwise. Off in each new view.
 class ToggleShowAcceptedAction extends DumbAwareToggleAction implements TooltipDescriptionProvider {
 
     private final MetricsView view;
 
     ToggleShowAcceptedAction(@NotNull final MetricsView view) {
         super();
-        getTemplatePresentation().setIcon(AllIcons.Actions.Show);
         this.view = view;
     }
 
@@ -25,7 +23,7 @@ class ToggleShowAcceptedAction extends DumbAwareToggleAction implements TooltipD
     public void update(@NotNull final AnActionEvent event) {
         super.update(event);
         event.getPresentation().setText(MetroBundle.message("baseline.show-accepted.action"));
-        event.getPresentation().setDescription(MetroBundle.message("baseline.show-accepted.hint"));
+        ToolbarPopupGroup.describe(event.getPresentation(), MetroBundle.message("baseline.show-accepted.hint"));
     }
 
     @Override

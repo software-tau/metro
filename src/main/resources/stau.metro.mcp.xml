@@ -1,0 +1,16 @@
+<!-- What needs the MCP server of the IDE: the tools that it offers to an AI assistant, which only read. A content module
+     of plugin.xml, optional: with the MCP Server plugin disabled it does not load, and the rest of the plugin works. The
+     user turns the server on in its settings; the plugin never does. -->
+<idea-plugin package="stau.metro.mcp">
+    <dependencies>
+        <plugin id="com.intellij.mcpServer"/>
+    </dependencies>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <mcpServer.mcpToolset implementation="stau.metro.mcp.MetricsToolset"/>
+    </extensions>
+
+    <projectListeners>
+        <listener class="stau.metro.mcp.LastRunListener" topic="stau.metro.run.MetricsRunListener"/>
+    </projectListeners>
+</idea-plugin>

@@ -5,6 +5,7 @@ import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.i18n.StauLocale;
 
+import java.util.Locale;
 import java.util.Map;
 
 /// The user help of the plugin on the web, in the language of the plugin. The help buttons of the dialogs and of the
@@ -26,6 +27,13 @@ public final class UserHelp extends WebHelpProvider {
     /// The topic of the settings pages.
     public static final @NonNls String SETTINGS = "stau.metro.settings";
 
+    /// The topic of the dialog that sets up continuous integration.
+    public static final @NonNls String CONTINUOUS_INTEGRATION = "stau.metro.continuous-integration";
+    /// The topic of the files of `.idea` that the team shares, and of how to make Git see them.
+    public static final @NonNls String SHARED_FILES = "stau.metro.shared-files";
+    /// The topic of what each version changes.
+    public static final @NonNls String RELEASE_NOTES = "stau.metro.release-notes";
+
     private static final @NonNls String SITE = "https://metro.stau.me/";
     // by topic, under the directory of the language
     private static final @NonNls Map<String, String> PAGES = Map.of(
@@ -33,12 +41,20 @@ public final class UserHelp extends WebHelpProvider {
             PROFILES, "configure/profiles/",
             THRESHOLDS, "configure/thresholds/",
             EXPORT, "guide/exporting/",
-            SETTINGS, "configure/settings/");
+            SETTINGS, "configure/settings/",
+            CONTINUOUS_INTEGRATION, "guide/continuous-integration/",
+            SHARED_FILES, "configure/settings/",
+            RELEASE_NOTES, "reference/release-notes/");
+    // The section of the page of SHARED_FILES by language: its address comes from its title
+    private static final @NonNls Map<Locale, String> SHARED_FILES_SECTION = Map.of(
+            Locale.ENGLISH, "#the-files-that-the-team-shares",
+            StauLocale.SPANISH, "#los-ficheros-que-comparte-el-equipo");
 
     /// The page of the topic; the front page for a topic of the plugin that has none.
     @Override
     public @NotNull @NonNls String getHelpPageUrl(@NotNull String topic) {
-        return frontPage() + PAGES.getOrDefault(topic, "");
+        final String page = frontPage() + PAGES.getOrDefault(topic, "");
+        return SHARED_FILES.equals(topic) ? page + SHARED_FILES_SECTION.getOrDefault(StauLocale.current(), "") : page;
     }
 
     /// The address of the front page of the help.

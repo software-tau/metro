@@ -19,16 +19,27 @@ import stau.metro.run.RunHistory;
 import stau.metro.ui.results.MetricsView;
 import stau.metro.ui.results.NoResults;
 
+import java.util.function.Consumer;
+
 /// Starts a calculation and opens its results in the tool window, or says why there is nothing to show. What
 /// Calculate Metrics does once the user has chosen, and what Repeat Last Calculation does with what was chosen.
-final class MetricsLauncher {
+public final class MetricsLauncher {
 
     private MetricsLauncher() {
     }
 
     /// Remembers the scope and the profile as the last calculation, and calculates in the background.
+    public static void launch(@NotNull Project project, @NotNull AnalysisScope scope, @NotNull MetricsProfile profile,
+                              boolean onlyWarnings) {
+        launch(project, scope, profile, onlyWarnings, run -> {
+        });
+    }
+
+    /// As [#launch(Project, AnalysisScope, MetricsProfile, boolean)], and does something more with the run.
+    ///
+    /// @param then given the run in the EDT, once it is final and shown; not if it ends without results
     static void launch(@NotNull Project project, @NotNull AnalysisScope scope, @NotNull MetricsProfile profile,
-                       boolean onlyWarnings) {
+                       boolean onlyWarnings, @NotNull Consumer<@NotNull MetricsRun> then) {
         LastCalculation.getInstance(project).remember(scope, profile);
         final MetricsRun run = new MetricsRun();
         new MetricsRunner(project, scope) {
@@ -52,6 +63,7 @@ final class MetricsLauncher {
                 }
                 // last, once the run is shown and on its way to the history
                 MetricsRunListener.publish(project, run, profile);
+                then.accept(run);
             }
         }.execute(profile, run);
     }

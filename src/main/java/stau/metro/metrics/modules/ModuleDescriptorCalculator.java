@@ -21,6 +21,7 @@ import stau.metro.metrics.StagedSet;
 import stau.metro.metrics.VisitingAccumulator;
 import stau.metro.metrics.psi.ElementLocation;
 import stau.metro.metrics.psi.TestSources;
+import stau.metro.settings.ExcludedCode;
 
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -120,12 +121,14 @@ final class ModuleDescriptorCalculator extends VisitingAccumulator {
         };
     }
 
-    // The module-info.java at the top of a production source root of the module, the first one if there are several
+    // The module-info.java at the top of a production source root of the module that the project measures, the first one
+    // if there are several
     private @Nullable PsiJavaModule descriptorOf(Module module) {
         final PsiManager psiManager = PsiManager.getInstance(context.getProject());
         for (final VirtualFile root : ModuleRootManager.getInstance(module).getSourceRoots(false)) {
             final VirtualFile descriptorFile = root.findChild(PsiJavaModule.MODULE_INFO_FILE);
-            if (descriptorFile != null && psiManager.findFile(descriptorFile) instanceof PsiJavaFile javaFile
+            if (descriptorFile != null && !ExcludedCode.contains(context.getProject(), descriptorFile)
+                    && psiManager.findFile(descriptorFile) instanceof PsiJavaFile javaFile
                     && TestSources.isProductionCode(javaFile)) {
                 final PsiJavaModule descriptor = javaFile.getModuleDeclaration();
                 if (descriptor != null) {

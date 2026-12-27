@@ -396,8 +396,8 @@ public class MetricsCommandTest extends BasePlatformTestCase {
         final Path summary = workDir.resolve("summary.md");
         final Result same = command(project.toString(), "--profile", profile(), "--compare-with", snapshot.toString(),
                 "--output", summary.toString());
-        assertFalse(same.err(), same.err().contains("The snapshot was written with"));
-        assertFalse(Files.readString(summary), Files.readString(summary).contains("The snapshot was written with"));
+        assertFalse(same.err(), same.err().contains("The snapshot was measured with"));
+        assertFalse(Files.readString(summary), Files.readString(summary).contains("The snapshot was measured with"));
 
         Files.writeString(snapshot, Files.readString(snapshot)
                 .replace(" version=\"" + PluginVersion.get() + "\"", " version=\"0.0.1\""));
@@ -405,10 +405,11 @@ public class MetricsCommandTest extends BasePlatformTestCase {
                 "--output", summary.toString());
 
         assertEquals(other.toString(), ExitCode.OK, other.exitCode());
-        assertTrue(other.err(), other.err().contains("The snapshot was written with Stau Metro 0.0.1, and this run "
-                + "uses Stau Metro " + PluginVersion.get() + ". "));
+        assertTrue(other.err(), other.err().contains("The snapshot was measured with Stau Metro 0.0.1 (this run, "
+                + "with " + PluginVersion.get() + "). Some values can differ although the code has not changed. To "
+                + "compare only the code, write the snapshot again on the main branch, measured as this run."));
         assertTrue(Files.readString(summary), Files.readString(summary)
-                .contains("\n\nThe snapshot was written with Stau Metro 0.0.1. "));
+                .contains("\n\nThe snapshot was measured with Stau Metro 0.0.1 (this run, with "));
     }
 
     // The same of the baseline of the project, only when a value fails, as what it accepts still passes; updating the

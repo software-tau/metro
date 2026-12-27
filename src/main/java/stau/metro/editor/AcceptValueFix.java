@@ -29,6 +29,7 @@ import stau.metro.i18n.MetroBundle;
 import stau.metro.run.ProjectRowKeys;
 import stau.metro.run.SmartReadAction;
 import stau.metro.settings.SharedFiles;
+import stau.metro.sharing.SharedFilesCheck;
 import stau.metro.thresholds.Assessment;
 
 import java.util.ArrayList;
@@ -36,6 +37,8 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.BiPredicate;
+import java.util.function.Supplier;
 
 /// Accepts the value of a problem of [ThresholdInspection] as it is, with an optional reason: it writes the entry that
 /// Accept... writes for the element in the results of a run of the whole project ([ProjectBaseline#accept]). The value
@@ -60,7 +63,7 @@ final class AcceptValueFix implements LocalQuickFix, BatchQuickFix, LowPriorityA
     AcceptValueFix(@NotNull Metric metric, @NotNull ProfileLimits limits, double value) {
         this.metric = metric;
         this.limits = limits;
-        shownValue = MetricValueFormat.format(metric, value);
+        shownValue = MetricValueFormat.formatInText(metric, value);
     }
 
     /// Names the metric: the IDE shows as one the fixes of an element that have the same name.
@@ -94,7 +97,7 @@ final class AcceptValueFix implements LocalQuickFix, BatchQuickFix, LowPriorityA
 
     @Override
     public void applyFix(@NotNull Project project, @NotNull ProblemDescriptor descriptor) {
-        accept(project, List.of(new Request(this, descriptor)));
+        accept(project, List.of(request(descriptor)));
     }
 
     /// @param refreshViews takes the problems out of the results of Inspect Code; `null` when they are not from there
@@ -106,7 +109,7 @@ final class AcceptValueFix implements LocalQuickFix, BatchQuickFix, LowPriorityA
             final QuickFix<?>[] fixes = descriptor.getFixes();
             if (fixes != null && descriptor instanceof ProblemDescriptor problem) {
                 Arrays.stream(fixes).filter(AcceptValueFix.class::isInstance).findFirst()
-                        .ifPresent(fix -> requests.add(new Request((AcceptValueFix) fix, problem)));
+                        .ifPresent(fix -> requests.add(((AcceptValueFix) fix).request(problem)));
             }
         }
         if (accept(project, requests) && refreshViews != null) {
@@ -114,8 +117,22 @@ final class AcceptValueFix implements LocalQuickFix, BatchQuickFix, LowPriorityA
         }
     }
 
-    /// A problem to accept the value of, with its own fix, which knows the metric.
-    private record Request(@NotNull AcceptValueFix fix, @NotNull ProblemDescriptor problem) {
+    // The element of a problem is the one whose name it marks
+    private Request request(ProblemDescriptor problem) {
+        return new Request(metric, limits, () -> {
+            final PsiElement marked = problem.getPsiElement();
+            return marked == null ? null : marked.getContainingFile();
+        }, (values, element) -> EditorElements.anchor(element).equals(problem.getPsiElement()));
+    }
+
+    /// The value of a metric to accept, for an element that is found again when it is accepted. The file and the
+    /// element are asked for in a background thread, inside a read action.
+    ///
+    /// @param limits the thresholds that the value is judged by
+    /// @param file   the file of the element, or `null` if it is gone
+    /// @param asked  tells the element among those of the file with a value for the metric
+    record Request(@NotNull Metric metric, @NotNull ProfileLimits limits, @NotNull Supplier<@Nullable PsiFile> file,
+                   @NotNull BiPredicate<FileValues, PsiElement> asked) {
     }
 
     /// A value to accept: the one that an element has now, under its key.
@@ -126,8 +143,10 @@ final class AcceptValueFix implements LocalQuickFix, BatchQuickFix, LowPriorityA
         }
     }
 
-    // Whether the values were accepted: not when the user cancels, nor when there is nothing to accept any more
-    private static boolean accept(Project project, List<Request> requests) {
+    /// Asks for the reason and accepts the values that are beyond a threshold still. In the EDT.
+    ///
+    /// @return whether the values were accepted: not when the user cancels, nor when there is nothing to accept any more
+    static boolean accept(@NotNull Project project, @NotNull List<Request> requests) {
         // The file may have changed since the fix was offered
         if (!ProjectBaseline.isWritable(project)) {
             Messages.showErrorDialog(project, ProjectBaseline.readOnlyText(project),
@@ -146,15 +165,17 @@ final class AcceptValueFix implements LocalQuickFix, BatchQuickFix, LowPriorityA
         final Acceptances current = ProjectBaseline.acceptancesOf(project);
         final String shared = AcceptanceReason.sharedBy(current,
                 values.stream().map(each -> Acceptance.Key.of(each.metric(), each.element())).toList());
-        final Found first = values.getFirst();
-        final String reason = values.size() == 1
-                ? AcceptanceReason.ask(project, first.element(),
-                        List.of(AcceptanceReason.nameOf(first.metric(), first.value())), shared)
+        final String element = values.getFirst().element();
+        final String reason = values.stream().allMatch(each -> each.element().equals(element))
+                ? AcceptanceReason.ask(project, element,
+                        values.stream().map(each -> AcceptanceReason.nameOf(each.metric(), each.value())).toList(),
+                        shared)
                 : AcceptanceReason.askForSeveral(project, values.size(), shared);
         if (reason == null) {
             return false;
         }
         ProjectBaseline.getInstance(project).accept(values.stream().map(each -> each.accepted(reason)).toList());
+        SharedFilesCheck.getInstance(project).written(ProjectBaseline.FILE_NAME);
         return true;
     }
 
@@ -162,10 +183,9 @@ final class AcceptValueFix implements LocalQuickFix, BatchQuickFix, LowPriorityA
         final List<Found> values = new ArrayList<>();
         for (final Request request : requests) {
             ProgressManager.checkCanceled();
-            final PsiElement marked = request.problem().getPsiElement();
-            final PsiFile file = marked == null ? null : marked.getContainingFile();
+            final PsiFile file = request.file().get();
             if (file != null) {
-                final Found value = request.fix().valueOf(file, marked);
+                final Found value = valueOf(file, request);
                 if (value != null) {
                     values.add(value);
                 }
@@ -174,13 +194,14 @@ final class AcceptValueFix implements LocalQuickFix, BatchQuickFix, LowPriorityA
         return values;
     }
 
-    private @Nullable Found valueOf(PsiFile file, PsiElement marked) {
+    private static @Nullable Found valueOf(PsiFile file, Request request) {
+        final Metric metric = request.metric();
         final FileValues values = FileValues.of(file);
         final Map<PsiElement, Double> byElement = Objects.requireNonNull(values.of(List.of(metric)).get(metric));
         for (final Map.Entry<PsiElement, Double> entry : byElement.entrySet()) {
             final PsiElement element = entry.getKey();
-            final Assessment assessment = limits.assess(metric, entry.getValue());
-            if (!assessment.severity().isProblem() || !marked.equals(EditorElements.anchor(element))) {
+            final Assessment assessment = request.limits().assess(metric, entry.getValue());
+            if (!assessment.severity().isProblem() || !request.asked().test(values, element)) {
                 continue;
             }
             final String plain = values.keyOf(metric.getLevel(), element);

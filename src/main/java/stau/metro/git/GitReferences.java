@@ -13,7 +13,7 @@ import java.util.Set;
 final class GitReferences {
 
     // The usual names of the main line of development, local before remote
-    private static final List<String> MAIN_LINE =
+    static final List<String> MAIN_LINE =
             List.of("main", "master", "origin/main", "origin/master", "develop", "origin/develop");
 
     private GitReferences() {

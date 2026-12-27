@@ -141,6 +141,17 @@ public class ExplainMetricTest extends MetricsViewTestCase {
         });
     }
 
+    // Only for a value of a metric that is told in parts, next to the help of the metric
+    public void testTheMenuOfACellShowsWhatAddsUpToItsValue() {
+        english(() -> {
+            final List<String> items = texts(cellMenu("A.bad()", CYCLOMATIC));
+            assertTrue(items.toString(), items.contains("Show What Adds Up"));
+            assertTrue(items.indexOf("Show What Adds Up") < items.indexOf("Explain This Metric"));
+            assertFalse(texts(cellMenu("A.bad()", LINES)).contains("Show What Adds Up"));
+            assertFalse("without a value", texts(cellMenu("A.half()", CYCLOMATIC)).contains("Show What Adds Up"));
+        });
+    }
+
     public void testTheExplanationAskedFromAHeaderHasNoRow() {
         english(() -> {
             table().setRowSelectionInterval(0, 0);
@@ -193,32 +204,34 @@ public class ExplainMetricTest extends MetricsViewTestCase {
         english(() -> {
             final DefaultActionGroup menu = summaryMenu("A.warn()");
 
-            assertEquals(List.of("Jump to Source", "Show in Table", "Charts...", "Evolution...", "Explain v(G)", "Copy"),
-                    texts(menu).subList(0, 6));
-            final ShownExplanation shown = explanationOf(item(menu, "Explain v(G)"));
+            assertEquals(List.of("Jump to Source", "Show in Table", "Charts...", "Evolution...",
+                    "Show What Adds Up to Cyclomatic Complexity", "Explain Cyclomatic Complexity", "Copy"), texts(menu).subList(0, 7));
+            final ShownExplanation shown = explanationOf(item(menu, "Explain Cyclomatic Complexity"));
             assertEquals(CYCLOMATIC.getDisplayName(), shown.title());
             assertTrue(shown.text(), shown.text().contains("A.warn()\n12: beyond the warning threshold (> 10)"));
         });
         spanish(() -> assertEquals(List.of("Ir al código", "Mostrar en la tabla", "Gráficos...", "Evolución...",
-                "Explicar v(G)"), texts(summaryMenu("A.warn()")).subList(0, 5)));
+                "Mostrar de dónde sale el valor de Complejidad ciclomática", "Explicar Complejidad ciclomática"),
+                texts(summaryMenu("A.warn()")).subList(0, 6)));
     }
 
     public void testAHotSpotWithSeveralMetricsBeyondAThresholdExplainsEachFromASubmenu() {
         english(() -> {
             final DefaultActionGroup menu = summaryMenu("A.bad()");
 
-            assertEquals(List.of("Jump to Source", "Show in Table", "Charts...", "Evolution...", "Explain This Metric",
-                    "Copy"), texts(menu).subList(0, 6));
+            assertEquals(List.of("Jump to Source", "Show in Table", "Charts...", "Evolution...",
+                    "Show What Adds Up to Cyclomatic Complexity", "Explain This Metric", "Copy"),
+                    texts(menu).subList(0, 7));
             final DefaultActionGroup metrics = (DefaultActionGroup) item(menu, "Explain This Metric");
             assertTrue(metrics.isPopup());
-            assertEquals(List.of("LOC · Lines of Code", "v(G) · Cyclomatic Complexity"),
+            assertEquals(List.of("Cyclomatic Complexity", "Lines of Code"),
                     texts(metrics).stream().sorted().toList());
 
-            final ShownExplanation shown = explanationOf(item(metrics, "LOC · Lines of Code"));
+            final ShownExplanation shown = explanationOf(item(metrics, "Lines of Code"));
             assertEquals(LINES.getDisplayName(), shown.title());
             assertTrue(shown.text(), shown.text().contains("A.bad()\n80: beyond the warning threshold (> 50)"));
             assertTrue(shown.text(), shown.text().contains("Warning > 50 (custom threshold)"));
         });
-        spanish(() -> assertEquals("Explicar esta métrica", texts(summaryMenu("A.bad()")).get(4)));
+        spanish(() -> assertEquals("Explicar esta métrica", texts(summaryMenu("A.bad()")).get(5)));
     }
 }

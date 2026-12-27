@@ -4,11 +4,13 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.core.Aggregation;
 import stau.metro.core.Metric;
-import stau.metro.thresholds.Limit;
+import stau.metro.run.LeftOut;
 import stau.metro.run.MetricsResult;
+import stau.metro.thresholds.Limit;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Stream;
 
 /**
@@ -21,21 +23,24 @@ import java.util.stream.Stream;
  * @param points  one per run, oldest first
  * @param limits  the thresholds that the profile of the results gives the metric, which tell how the value of the
  *                element is
+ * @param leftOut how many runs of the history are not points, by why: joined with the run shown, what they were
+ *                measured with would show as a change of the code; without zeros
  */
 public record EvolutionData(@NotNull Metric metric, @Nullable String element, @NotNull List<Point> points,
-                            @NotNull List<Limit> limits) {
+                            @NotNull List<Limit> limits, @NotNull Map<LeftOut, Integer> leftOut) {
 
     public EvolutionData {
         points = List.copyOf(points);
         limits = List.copyOf(limits);
+        leftOut = Map.copyOf(leftOut);
     }
 
     public EvolutionData(@NotNull Metric metric, @Nullable String element, @NotNull List<Point> points) {
-        this(metric, element, points, List.of());
+        this(metric, element, points, List.of(), Map.of());
     }
 
     @NotNull EvolutionData withLimits(@NotNull List<Limit> limits) {
-        return new EvolutionData(metric, element, points, limits);
+        return new EvolutionData(metric, element, points, limits, leftOut);
     }
 
     /**

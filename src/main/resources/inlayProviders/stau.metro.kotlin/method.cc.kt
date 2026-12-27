@@ -1,7 +1,7 @@
 class Inventory {
     private val stock = mutableMapOf<String, Int>()
 
-    /*<# block [v(G) 5] #>*/
+    /*<# block [Cyclomatic 5] #>*/
     fun reserve(item: String, quantity: Int, partial: Boolean): Int {
         val available = stock[item]
         if (available == null || quantity <= 0) {

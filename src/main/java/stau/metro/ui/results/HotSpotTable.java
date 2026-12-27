@@ -1,31 +1,37 @@
 package stau.metro.ui.results;
 
 import com.intellij.icons.AllIcons;
+import com.intellij.ide.TreeExpander;
+import com.intellij.openapi.actionSystem.ActionManager;
 import com.intellij.openapi.actionSystem.ActionUpdateThread;
 import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.actionSystem.DefaultActionGroup;
+import com.intellij.openapi.actionSystem.IdeActions;
 import com.intellij.openapi.project.DumbAwareAction;
 import com.intellij.openapi.util.IconLoader;
 import com.intellij.pom.Navigatable;
+import com.intellij.ui.ColorUtil;
 import com.intellij.ui.PopupHandler;
-import com.intellij.ui.SimpleTextAttributes;
+import com.intellij.ui.SimpleColoredComponent;
 import com.intellij.ui.TableSpeedSearch;
 import com.intellij.util.ui.EmptyIcon;
 import com.intellij.util.ui.JBUI;
 import com.intellij.util.ui.UIUtil;
 import org.jetbrains.annotations.Nls;
+import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import stau.metro.breakdown.BreakdownItems;
 import stau.metro.core.MetricLevel;
 import stau.metro.export.MarkdownTable;
 import stau.metro.frequency.ChangeFrequency;
 import stau.metro.frequency.FrequencyTexts;
 import stau.metro.hotspots.Crossing;
 import stau.metro.hotspots.HotSpot;
-import stau.metro.hotspots.HotSpotGroup;
-import stau.metro.hotspots.HotSpotGroups;
+import stau.metro.hotspots.HotSpotEntry;
 import stau.metro.hotspots.HotSpotTexts;
+import stau.metro.hotspots.ShortExplanation;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.thresholds.Severity;
 import stau.metro.ui.LiteralText;
@@ -69,27 +75,38 @@ import static stau.metro.ui.results.HotSpotTableModel.SEVERITY_COLUMN;
 import static stau.metro.ui.results.HotSpotTableModel.SMELLS_COLUMN;
 
 /**
- * The hot spots of the Summary, worst first, with the methods of a class folded under it: opens them, shows them in
- * their table, expands and collapses the classes, keeps the sort. A press on the arrow of a class, Right and Left, and
- * the menu expand and collapse; none of them opens the editor.
+ * The hot spots of the Summary, worst first, with the methods of a class folded under it and, when they are grouped by
+ * package, the classes under their package and it under its module: opens them, shows them in their table, expands and
+ * collapses the rows, keeps the sort. A press on the arrow of a row, Right and Left as in a tree, the menu, and Enter
+ * and a double click on a package or a module expand and collapse; none of them opens the editor.
  */
 final class HotSpotTable extends NavigatableTable {
 
     private static final int EXPLANATION_WIDTH = 420;
     private static final int SMELLS_WIDTH = 150;
     private static final int MAX_SMELLS_WIDTH = 260;
-    // How much of its color keeps the icon of a severity that is that of a method, not of the class of the row
-    private static final float METHOD_ICON_ALPHA = 0.5f;
     // The cells have less padding than the headers: with this much more, the numbers end where their header does and do
     // not touch the text of the next column, which starts where its header does
     private static final int CELL_PADDING = 6;
-    // The width down to which Element and Explanation make room for the headers of the other columns
+    // The width down to which Element makes room for the other columns, and the most that the Explanation takes from it
+    // to show its shortest texts whole
     private static final int LONG_TEXT_FLOOR = 150;
+    // The width for the Explanation before the columns that repeat something of the row, and before any other: that of
+    // its longest text, and that of its longest first value, up to this one
+    private static final int MAX_EXPLANATION_FLOOR = 380;
     // Element keeps whole the names of the classes up to this width, which the Explanation gives
     private static final int MAX_NAME_FLOOR = 240;
+    // How much of the color of the text the gray of a method has, the rest being of the background
+    private static final double GRAY_SHARE = 0.6;
     // The columns from left to right by default, those that the results have
     private static final int[] COLUMNS_IN_ORDER = {SEVERITY_COLUMN, ELEMENT_COLUMN, LEVEL_COLUMN, SMELLS_COLUMN,
             EXCESS_COLUMN, COMMITS_COLUMN, PRIORITY_COLUMN, COUNT_COLUMN, EXPLANATION_COLUMN, CHANGE_COLUMN};
+    // The columns that go, from first to last, when the table is too narrow to show them all whole. The first ones
+    // repeat what the row says: the name of an element its category, and the Explanation its metrics
+    private static final int[] REPEATED = {LEVEL_COLUMN, COUNT_COLUMN};
+    private static final int[] NEXT_TO_GO = {COMMITS_COLUMN, PRIORITY_COLUMN, SMELLS_COLUMN};
+    // How many rows, the worst ones, give the width of the Explanation
+    private static final int MEASURED_EXPLANATIONS = 500;
 
     private final BiFunction<MetricLevel, String, @Nullable Supplier<@Nullable Navigatable>> locate;
     private final BiPredicate<MetricLevel, String> showInTable;
@@ -97,10 +114,15 @@ final class HotSpotTable extends NavigatableTable {
     private final @Nullable BiConsumer<String, Crossing> explain;
     // What the menu of a hot spot offers of its metrics besides explaining them: Charts... and Evolution...
     private Function<HotSpot, List<AnAction>> metricItems = hotSpot -> List.of();
+    // Copy as AI Prompt, in the menu of a hot spot
+    private Function<HotSpot, List<? extends AnAction>> promptItems = hotSpot -> List.of();
+    // What the menu of a row offers of its element last: Exclude Package from Metrics
+    private BiFunction<MetricLevel, String, List<? extends AnAction>> elementItems = (level, element) -> List.of();
     // The line that Copy as Markdown puts above the rows: the global line of the Summary
     private Supplier<@Nullable String> markdownHeading = () -> null;
     // The last press was on an arrow and the button is still down
     private boolean arrowPressed = false;
+    private RowExpansion.Opening opening = RowExpansion.Opening.AS_LEFT;
     // The position among the hot spots of the row selected last, by the user or by Next Hot Spot and Previous Hot Spot,
     // kept once it leaves the rows; -1 for none
     private int lastHotSpot = -1;
@@ -113,6 +135,20 @@ final class HotSpotTable extends NavigatableTable {
     // The width that shows whole the longest cell of the columns whose cut text would be another number, none or another
     // name, Excess, Smells and Element, by the number of the column; worked out when the rows change
     private final Map<Integer, Integer> contentWidths = new HashMap<>();
+    private ExplanationWidths explanationWidths = new ExplanationWidths(0, 0, 0, 0);
+
+    /**
+     * The widths of the Explanation that show it better or worse, worked out when the rows change
+     *
+     * @param whole      that shows its texts whole, or as much of them as MAX_EXPLANATION_FLOOR lets
+     * @param firstValue that shows the first value of every row, with its limit and its metric in words, with the same
+     *                   maximum
+     * @param cut        that shows the shortest text of every row and that there is more, up to LONG_TEXT_FLOOR. With
+     *                   less, no row says that there is more: it would be there only for those with short numbers
+     * @param shortest   that shows the shortest text of every row, up to the same width
+     */
+    private record ExplanationWidths(int whole, int firstValue, int cut, int shortest) {
+    }
 
     /** The position of a hot spot among those Next Hot Spot and Previous Hot Spot go through, counted from 0 */
     record HotSpotPosition(int index, int count) {
@@ -150,7 +186,7 @@ final class HotSpotTable extends NavigatableTable {
                 lastHotSpot = model.orderOf(row);
             }
         });
-        TableSpeedSearch.installOn(this);
+        TableSpeedSearch.installOn(this, (value, cell) -> speedSearchText(value, cell.row, cell.column));
         addMouseListener(new PopupHandler() {
             @Override
             public void invokePopup(Component component, int x, int y) {
@@ -170,20 +206,71 @@ final class HotSpotTable extends NavigatableTable {
                     return;
                 }
                 final int row = rowAtPoint(e.getPoint());
-                if (row >= 0) {
+                if (row >= 0 && isFoldingSection(row)) {
+                    toggle(row);
+                } else if (row >= 0) {
                     open(row, true);   // a single click is autoscroll's (ResultsAutoscroll)
                 }
             }
         });
         new ResultsAutoscroll().install(this);
-        // Right expands a collapsed class and Left collapses an expanded one or goes from a method to its class;
-        // otherwise they do what the table did
+        // As in a tree: Right expands a collapsed row or goes into an expanded one, and Left collapses an expanded row
+        // or goes to the one it is inside of; otherwise they do what the table did
         final KeyStroke right = KeyStroke.getKeyStroke(KeyEvent.VK_RIGHT, 0);
         final ActionListener tableRight = getActionForKeyStroke(right);
         registerKeyboardAction(event -> right(event, tableRight), right, WHEN_FOCUSED);
         final KeyStroke left = KeyStroke.getKeyStroke(KeyEvent.VK_LEFT, 0);
         final ActionListener tableLeft = getActionForKeyStroke(left);
         registerKeyboardAction(event -> left(event, tableLeft), left, WHEN_FOCUSED);
+        final KeyStroke enter = KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0);
+        final ActionListener tableEnter = getActionForKeyStroke(enter);
+        registerKeyboardAction(event -> {
+            if (getSelectedRow() >= 0 && isFoldingSection(getSelectedRow())) {
+                toggle(getSelectedRow());
+            } else {
+                tableEnter.actionPerformed(event);
+            }
+        }, enter, WHEN_FOCUSED);
+    }
+
+    // A package or a module with its hot spots: what is wanted of it is to see them or to fold them
+    private boolean isFoldingSection(int row) {
+        return model().isSection(row) && model().isExpandable(row);
+    }
+
+    // Going through the rows would leave the results for the Project view at every package
+    @Override
+    protected boolean followsSelection(int viewRow) {
+        return !model().isSection(viewRow);
+    }
+
+    // Expand All and Collapse All of the IDE, with their shortcuts
+    @Override
+    protected @Nullable TreeExpander treeExpander() {
+        return getModel() instanceof HotSpotTableModel model && model.isNested() ? new RowExpander() : null;
+    }
+
+    private final class RowExpander implements TreeExpander {
+
+        @Override
+        public void expandAll() {
+            changeRows(() -> model().expandAll());
+        }
+
+        @Override
+        public boolean canExpand() {
+            return model().canSetAllExpanded(true);
+        }
+
+        @Override
+        public void collapseAll() {
+            changeRows(() -> model().collapseAll());
+        }
+
+        @Override
+        public boolean canCollapse() {
+            return model().canSetAllExpanded(false);
+        }
     }
 
     /**
@@ -199,8 +286,13 @@ final class HotSpotTable extends NavigatableTable {
     }
 
     /** Without the commits that changed the files of the hot spots, which are all those of the report */
-    void show(@NotNull List<HotSpotGroup> groups, boolean snapshot) {
-        show(groups, snapshot, HotSpotTableModel.hasSmells(groups), ChangeFrequency.NONE);
+    void show(@NotNull List<? extends HotSpotEntry> entries, boolean snapshot) {
+        show(entries, snapshot, HotSpotTableModel.hasSmells(entries), ChangeFrequency.NONE);
+    }
+
+    /** @param opening which rows open, besides those the user did, from the next ones shown on */
+    void setOpening(@NotNull RowExpansion.Opening opening) {
+        this.opening = opening;
     }
 
     /**
@@ -208,23 +300,23 @@ final class HotSpotTable extends NavigatableTable {
      * counted, and Smells only with some design smell. While the columns stay the same the model is reused; otherwise
      * the new model takes the expanded classes of the previous one and is sorted by the keys the user chose, up to the
      * first one whose column does not exist. Either way the columns that stay keep their width and their order. The
-     * selected element is selected again when it is still there, or the row of its class when that is collapsed.
+     * selected element is selected again when it is still there, or the row it is folded in.
      *
-     * @param smells whether some hot spot of the report has a design smell, also when none of these groups does, as
+     * @param smells whether some hot spot of the report has a design smell, also when none of these entries does, as
      *               with a level chosen
      */
-    void show(@NotNull List<HotSpotGroup> groups, boolean snapshot, boolean smells,
+    void show(@NotNull List<? extends HotSpotEntry> entries, boolean snapshot, boolean smells,
               @NotNull ChangeFrequency frequency) {
-        changeRows(() -> replaceRows(groups, snapshot, smells, frequency), false);
+        changeRows(() -> replaceRows(entries, snapshot, smells, frequency), false);
     }
 
     /**
      * The commits of the hot spots shown, which are counted after they are shown: as {@link #show}, and the selected
      * row stays in view when it was, as another sort would move it.
      */
-    void showFrequency(@NotNull List<HotSpotGroup> groups, boolean snapshot, boolean smells,
+    void showFrequency(@NotNull List<? extends HotSpotEntry> entries, boolean snapshot, boolean smells,
                        @NotNull ChangeFrequency frequency) {
-        changeRows(() -> replaceRows(groups, snapshot, smells, frequency));
+        changeRows(() -> replaceRows(entries, snapshot, smells, frequency));
     }
 
     // The columns that the results have, whose numbers in the model are always the same. Those that the table has
@@ -248,7 +340,7 @@ final class HotSpotTable extends NavigatableTable {
                 continue;
             }
             if (convertColumnIndexToView(column) < 0) {
-                addColumn(new TableColumn(column));
+                addColumn(new HideableColumn(column));
                 configure(column);
                 moveColumn(getColumnCount() - 1, place);
             }
@@ -281,9 +373,9 @@ final class HotSpotTable extends NavigatableTable {
     }
 
     /**
-     * Runs a change of the rows and selects again the element that was selected, or the row of its class when that
-     * is collapsed. When the selected row was in view, in a viewport that shows the table, it is scrolled to again.
-     * Autoscroll does not follow that selection.
+     * Runs a change of the rows and selects again the element that was selected, or the row it is folded in. When the
+     * selected row was in view, in a viewport that shows the table, it is scrolled to again. Autoscroll does not follow
+     * that selection.
      */
     private void changeRows(@NotNull Runnable change) {
         changeRows(change, true);
@@ -294,12 +386,11 @@ final class HotSpotTable extends NavigatableTable {
         final boolean wasInView = keepInView && isSelectionInView();
         restoreSelection(() -> {
             final int selectedRow = getSelectedRow();
-            final HotSpotTableModel before = getModel() instanceof HotSpotTableModel model ? model : null;
-            final MetricLevel level = before == null || selectedRow < 0 ? null : before.levelAt(selectedRow);
-            final String element = before == null || selectedRow < 0 ? null : before.elementAt(selectedRow);
+            final HotSpotTableModel.RowId selected = selectedRow >= 0 && getModel() instanceof HotSpotTableModel model
+                    ? model.idAt(selectedRow) : null;
             change.run();
-            if (level != null && getModel() instanceof HotSpotTableModel model) {
-                final int row = model.rowOf(level, element);
+            if (selected != null && getModel() instanceof HotSpotTableModel model) {
+                final int row = model.rowOf(selected);
                 if (row >= 0) {
                     setRowSelectionInterval(row, row);
                 }
@@ -318,15 +409,17 @@ final class HotSpotTable extends NavigatableTable {
                 && getVisibleRect().intersects(getCellRect(row, 0, true));
     }
 
-    private void replaceRows(@NotNull List<HotSpotGroup> groups, boolean snapshot, boolean smells,
+    private void replaceRows(@NotNull List<? extends HotSpotEntry> entries, boolean snapshot, boolean smells,
                              @NotNull ChangeFrequency frequency) {
         final HotSpotTableModel previous = getModel() instanceof HotSpotTableModel model ? model : null;
+        final RowExpansion expansion = previous == null ? new RowExpansion(Set.of()) : previous.expansion();
+        expansion.setOpening(opening);
         if (previous != null && previous.hasColumnsOf(snapshot, smells, frequency)) {
-            previous.setGroups(groups, frequency);
+            previous.setGroups(entries, frequency);
             measureContents(previous);
         } else {
-            final HotSpotTableModel model = new HotSpotTableModel(groups, snapshot, smells, frequency,
-                    previous == null ? Set.of() : previous.expanded());
+            final HotSpotTableModel model =
+                    new HotSpotTableModel(entries, snapshot, smells, frequency, expansion);
             model.sort(chosenSort.stream().takeWhile(key -> model.hasColumn(key.getColumn())).toList());
             measureContents(model);   // before its columns are made
             setModel(model);
@@ -337,7 +430,7 @@ final class HotSpotTable extends NavigatableTable {
         getTableHeader().repaint();
     }
 
-    // The longest texts of Excess, of Smells and of Element, among those of the rows that are not inside another
+    // The longest texts of Excess, of Smells and of Element, among those of the rows but the methods inside a class
     private void measureContents(@NotNull HotSpotTableModel model) {
         contentWidths.clear();
         final FontMetrics metrics = getFontMetrics(getFont());
@@ -354,15 +447,42 @@ final class HotSpotTable extends NavigatableTable {
         }
         // The longest name of a class or a method without what goes before it, after its arrow: cut inside, it could be
         // that of another one
+        final int gap = new JLabel().getIconTextGap();
         final int longestName = IntStream.range(0, model.getRowCount()).filter(row -> !model.isChild(row))
-                .mapToObj(row -> LeftEllipsis.shortest(model.shownName(row)))
-                .mapToInt(metrics::stringWidth).max().orElse(0);
-        final int arrow = model.isNested() ? arrowWidth() + new JLabel().getIconTextGap() : 0;
+                .map(row -> metrics.stringWidth(LeftEllipsis.shortest(model.shownName(row)))
+                        + model.depthAt(row) * (arrowWidth() + gap)
+                        + (model.isSection(row) ? gap + sectionIcon(model.levelAt(row)).getIconWidth() : 0))
+                .max().orElse(0);
+        final int arrow = model.isNested() ? arrowWidth() + gap : 0;
         contentWidths.put(ELEMENT_COLUMN,
                 longestName + arrow + JBUI.scale(2 * CELL_PADDING) + getColumnModel().getColumnMargin());
+        measureExplanations(model, metrics);
     }
 
-    // A press on the arrow of a class expands or collapses it: the table neither selects the row nor opens it, also
+    private void measureExplanations(@NotNull HotSpotTableModel model, @NotNull FontMetrics metrics) {
+        final List<ShortExplanation> explanations = IntStream.range(0, model.getRowCount())
+                .filter(row -> !model.isChild(row)).limit(MEASURED_EXPLANATIONS)
+                .mapToObj(model::shortExplanationAt).toList();
+        final int most = JBUI.scale(MAX_EXPLANATION_FLOOR);
+        explanationWidths = new ExplanationWidths(
+                Math.min(most, widest(explanations, ShortExplanation::whole, metrics) + JBUI.scale(CELL_PADDING)),
+                Math.min(most,
+                        widest(explanations, ShortExplanation::upToFirstValue, metrics) + JBUI.scale(CELL_PADDING)),
+                Math.min(JBUI.scale(LONG_TEXT_FLOOR), widest(explanations, ShortExplanation::shortestCut, metrics)),
+                Math.min(JBUI.scale(LONG_TEXT_FLOOR),
+                        widest(explanations, explanation -> explanation.shortest().text(), metrics)));
+    }
+
+    // The width of a cell for the longest of those texts, with nothing to spare
+    private int widest(@NotNull List<ShortExplanation> explanations, @NotNull Function<ShortExplanation, String> text,
+                       @NotNull FontMetrics metrics) {
+        final Insets insets = new DefaultTableCellRenderer().getTableCellRendererComponent(this, "", false, false, -1,
+                -1) instanceof JComponent cell ? cell.getInsets() : JBUI.emptyInsets();
+        return explanations.stream().map(text).mapToInt(metrics::stringWidth).max().orElse(0)
+                + insets.left + insets.right + JBUI.scale(CELL_PADDING) + getColumnModel().getColumnMargin();
+    }
+
+    // A press on the arrow of a row expands or collapses it: the table neither selects the row nor opens it, also
     // when the pointer moves before the release
     @Override
     protected void processMouseEvent(MouseEvent e) {
@@ -400,10 +520,10 @@ final class HotSpotTable extends NavigatableTable {
         return arrow != null && arrow.contains(point) ? row : -1;
     }
 
-    /** @return the arrow of a class row with methods, in the coordinates of the table; null for any other row */
+    /** @return the arrow of a row with others inside, in the coordinates of the table; null for any other row */
     @Nullable Rectangle arrowBounds(int viewRow) {
         final int column = convertColumnIndexToView(ELEMENT_COLUMN);
-        if (column < 0 || viewRow < 0 || viewRow >= getRowCount() || model().methodCount(viewRow) == 0) {
+        if (column < 0 || viewRow < 0 || viewRow >= getRowCount() || !model().isExpandable(viewRow)) {
             return null;
         }
         final Rectangle cell = getCellRect(viewRow, column, false);
@@ -419,7 +539,9 @@ final class HotSpotTable extends NavigatableTable {
 
     private void right(@NotNull ActionEvent event, @Nullable ActionListener tableAction) {
         final int row = getSelectedRow();
-        if (row >= 0 && model().methodCount(row) > 0 && !model().isExpanded(row)) {
+        if (row >= 0 && model().isExpanded(row)) {
+            select(row + 1);
+        } else if (row >= 0 && model().isExpandable(row)) {
             toggle(row);
         } else if (tableAction != null) {
             tableAction.actionPerformed(event);
@@ -430,21 +552,24 @@ final class HotSpotTable extends NavigatableTable {
         final int row = getSelectedRow();
         if (row >= 0 && model().isExpanded(row)) {
             toggle(row);
-        } else if (row >= 0 && model().isChild(row)) {
-            // the user's selection, which autoscroll follows
-            final int group = model().groupRow(row);
-            setRowSelectionInterval(group, group);
-            scrollRectToVisible(getCellRect(group, 0, true));
+        } else if (row >= 0 && model().parentRow(row) >= 0) {
+            select(model().parentRow(row));
         } else if (tableAction != null) {
             tableAction.actionPerformed(event);
         }
     }
 
+    // The user's selection, which autoscroll follows
+    private void select(int row) {
+        setRowSelectionInterval(row, row);
+        scrollRectToVisible(getCellRect(row, 0, true));
+    }
+
     /**
-     * Selects the hot spot after the selected row, or before it, in the order of the rows with every class expanded,
+     * Selects the hot spot after the selected row, or before it, in the order of the rows with every row expanded,
      * going round at the ends. With no row selected, as when the hot spot selected last was accepted and left the
      * rows, it goes on from the position of the hot spot selected last, where the one after it now is; without one,
-     * from the first hot spot or the last one. The class of a method is expanded to show it. The row is scrolled into
+     * from the first hot spot or the last one. The rows it is inside of are expanded to show it. It is scrolled into
      * view; autoscroll does not follow this selection, the caller opens it.
      * @return the position of the hot spot selected; null when there are none
      */
@@ -459,7 +584,7 @@ final class HotSpotTable extends NavigatableTable {
         final int selected = getSelectedRow();
         final int position;
         if (selected >= 0) {
-            // a context row stands right before its first method
+            // a context row stands right before the first hot spot inside it
             final int at = model.orderOf(selected);
             final boolean context = model.hotSpotAt(selected) == null;
             position = Math.floorMod(next ? (context ? at : at + 1) : at - 1, hotSpots.size());
@@ -470,13 +595,7 @@ final class HotSpotTable extends NavigatableTable {
         }
         final HotSpot target = hotSpots.get(position);
         restoreSelection(() -> {
-            int row = model.rowOf(target.level(), target.element());
-            if (model.hotSpotAt(row) != target) {
-                model.setExpanded(row, true);   // a method of a collapsed class
-                row = model.rowOf(target.level(), target.element());
-            }
-            setRowSelectionInterval(row, row);
-            scrollRectToVisible(getCellRect(row, 0, true));
+            select(model.reveal(target));
         });
         lastHotSpot = position;
         return new HotSpotPosition(position, hotSpots.size());
@@ -507,27 +626,86 @@ final class HotSpotTable extends NavigatableTable {
             }
         }));
         final HotSpot hotSpot = hotSpotAt(viewRow);
+        menu.addSeparator();
         if (hotSpot != null) {
             menu.addAll(metricItems.apply(hotSpot));
+            menu.addAll(breakdownItems(viewRow, hotSpot));
         }
         if (explain != null && hotSpot != null) {
             addExplanations(menu, (String) model().getValueAt(viewRow, ELEMENT_COLUMN), hotSpot.crossings());
         }
+        menu.addSeparator();
         menu.add(CopyAction.create(this));
         menu.add(CopyAsMarkdownAction.selection(this));
         menu.add(CopyAsMarkdownAction.all(this));
+        if (hotSpot != null) {
+            menu.addAll(promptItems.apply(hotSpot));
+        }
         if (acceptances != null && acceptances.isAvailable()) {
             menu.addSeparator();
             menu.addAll(acceptanceItems(acceptances, viewRow));
         }
+        menu.addAll(elementItems.apply(level, element));
         if (model().isNested()) {
             menu.addSeparator();
-            menu.add(DumbAwareAction.create(MetroBundle.message("expand.all"),
-                    event -> changeRows(() -> model().expandAll())));
-            menu.add(DumbAwareAction.create(MetroBundle.message("collapse.all"),
-                    event -> changeRows(() -> model().collapseAll())));
+            menu.add(withShortcutOf(IdeActions.ACTION_EXPAND_ALL, DumbAwareAction.create(
+                    MetroBundle.message("expand.all"), event -> changeRows(() -> model().expandAll()))));
+            menu.add(withShortcutOf(IdeActions.ACTION_COLLAPSE_ALL, DumbAwareAction.create(
+                    MetroBundle.message("collapse.all"), event -> changeRows(() -> model().collapseAll()))));
         }
         return menu;
+    }
+
+    // Where the values of the hot spot come from, for those that are told in parts
+    private @NotNull List<AnAction> breakdownItems(int viewRow, @NotNull HotSpot hotSpot) {
+        final String name = (String) model().getValueAt(viewRow, ELEMENT_COLUMN);
+        final Supplier<Navigatable> code = explain == null ? null : locate(viewRow);
+        return code == null ? List.of()
+                : BreakdownItems.ofHotSpot(hotSpot, code, crossing -> explain.accept(name, crossing));
+    }
+
+    /** An item of the menu of a row that is a link above the rows too, while the row is the selected one. */
+    record RowLink(@NotNull @Nls String text, @NotNull AnAction action) {
+    }
+
+    /** How many links a row has at most: see {@link #linksOf} */
+    static final int MAX_LINKS = 4;
+
+    /**
+     * The items of the menu of a row that are used most, in the order in which they matter: what adds up to its values,
+     * how they went in the last runs, accepting them and copying a prompt for an AI assistant.
+     */
+    @NotNull List<RowLink> linksOf(int viewRow) {
+        final HotSpot hotSpot = hotSpotAt(viewRow);
+        final List<RowLink> links = new ArrayList<>(MAX_LINKS);
+        if (hotSpot != null) {
+            addLink(links, MetroBundle.message("summary.selection.breakdown"), breakdownItems(viewRow, hotSpot));
+            addLink(links, MetroBundle.message("evolution.action"), metricItems.apply(hotSpot).stream()
+                    .filter(ShowEvolutionAction.class::isInstance).toList());
+        }
+        if (acceptances != null && acceptances.isAvailable()) {
+            final List<AnAction> items = acceptanceItems(acceptances, viewRow);
+            addLink(links, items.isEmpty() ? "" : items.getFirst().getTemplatePresentation().getText(), items);
+        }
+        if (hotSpot != null) {
+            addLink(links, MetroBundle.message("ai.copy.action"), promptItems.apply(hotSpot));
+        }
+        return links;
+    }
+
+    private static void addLink(@NotNull List<RowLink> links, @NotNull @Nls String text,
+                                @NotNull List<? extends AnAction> items) {
+        if (!items.isEmpty()) {
+            links.add(new RowLink(text, items.getFirst()));
+        }
+    }
+
+    private static @NotNull AnAction withShortcutOf(@NonNls @NotNull String id, @NotNull AnAction action) {
+        final AnAction registered = ActionManager.getInstance().getAction(id);
+        if (registered != null) {
+            action.copyShortcutFrom(registered);
+        }
+        return action;
     }
 
     // Those of the values of the element beyond a threshold that the Summary shows and, for a class with methods, the
@@ -548,21 +726,20 @@ final class HotSpotTable extends NavigatableTable {
     }
 
     // The explanation of each metric the row has beyond a threshold, with the value it has there: of one, an item that
-    // names it ("Explain CBO"); of several, the items of a submenu, each with the full name of its metric
+    // names it ("Explain Cyclomatic Complexity"); of several, the items of a submenu, each with the name of its metric
     private void addExplanations(@NotNull DefaultActionGroup menu, @NotNull String element,
                                  @NotNull List<Crossing> crossings) {
         if (crossings.size() == 1) {
             final Crossing crossing = crossings.get(0);
             menu.add(new ExplainAction(MetroBundle.message("ui.explanation.open-action.metric",
-                    crossing.metric().getAbbreviation()), element, crossing));
+                    crossing.metric().getDisplayName()), element, crossing));
             return;
         }
         final DefaultActionGroup metrics = new DefaultActionGroup();
         metrics.setPopup(true);
         metrics.getTemplatePresentation().setText(MetroBundle.message("ui.explanation.open-action"));
         for (Crossing crossing : crossings) {
-            metrics.add(new ExplainAction(MetroBundle.message("summary.joined",
-                    crossing.metric().getAbbreviation(), crossing.metric().getDisplayName()), element, crossing));
+            metrics.add(new ExplainAction(crossing.metric().getDisplayName(), element, crossing));
         }
         menu.add(metrics);
     }
@@ -594,6 +771,13 @@ final class HotSpotTable extends NavigatableTable {
         }
     }
 
+    // An Explanation is found by the abbreviations of its metrics too, which are the headers of the other tables
+    private @NotNull String speedSearchText(@Nullable Object value, int viewRow, int viewColumn) {
+        final String text = value == null ? "" : value.toString();
+        return convertColumnIndexToModel(viewColumn) == EXPLANATION_COLUMN
+                ? text + ' ' + model().explanationAt(viewRow).abbreviated() : text;
+    }
+
     @Override
     protected @NotNull String cellText(int viewRow, int viewColumn) {
         return cellText(model(), viewRow, convertColumnIndexToModel(viewColumn));
@@ -623,6 +807,15 @@ final class HotSpotTable extends NavigatableTable {
     /** @param items gives the items of the menu of a hot spot about its metrics: Charts... and Evolution... */
     void setMetricItems(@NotNull Function<HotSpot, List<AnAction>> items) {
         metricItems = items;
+    }
+
+    /** @param items gives the item of the menu of a hot spot that copies a prompt for an AI assistant */
+    void setPromptItems(@NotNull Function<HotSpot, List<? extends AnAction>> items) {
+        promptItems = items;
+    }
+
+    void setElementItems(@NotNull BiFunction<MetricLevel, String, List<? extends AnAction>> items) {
+        elementItems = items;
     }
 
     /** @return the hot spot of the selected row; null without one, or when the row is there only for its methods */
@@ -657,9 +850,9 @@ final class HotSpotTable extends NavigatableTable {
     /**
      * Called in the EDT.
      * @return every hot spot of the Summary as a Markdown table under the global line, as Copy All as Markdown puts it:
-     * the rows the table would show with every class expanded, so the methods of a collapsed class too, under their
+     * the rows the table would show with every row expanded, so the methods of a collapsed class too, under their
      * class, in the order of the table ({@link HotSpotTableModel#hotSpotsInOrder}); the visible columns in their
-     * order. The classes the table has expanded stay as they are.
+     * order. The rows the table has expanded stay as they are.
      */
     @NotNull String allAsMarkdown() {
         final HotSpotTableModel all = model().expandedCopy();
@@ -703,8 +896,8 @@ final class HotSpotTable extends NavigatableTable {
     }
 
     // The column of that number, wherever it is
-    private TableColumn column(int number) {
-        return getColumnModel().getColumn(convertColumnIndexToView(number));
+    private HideableColumn column(int number) {
+        return (HideableColumn) getColumnModel().getColumn(convertColumnIndexToView(number));
     }
 
     // The header, the width and the renderer of a column that comes
@@ -713,16 +906,17 @@ final class HotSpotTable extends NavigatableTable {
         switch (number) {
             case SEVERITY_COLUMN -> configureSeverityColumn();
             case ELEMENT_COLUMN -> configureElementColumn();
-            case LEVEL_COLUMN -> column(LEVEL_COLUMN).setPreferredWidth(JBUI.scale(95));
+            case LEVEL_COLUMN -> {
+                column(LEVEL_COLUMN).setPreferredWidth(JBUI.scale(95));
+                column(LEVEL_COLUMN).setCellRenderer(new TextCellRenderer());
+            }
             case SMELLS_COLUMN -> configureSmellsColumn();
             case EXCESS_COLUMN -> configureExcessColumn();
             case COMMITS_COLUMN -> configureCommitsColumn();
             case PRIORITY_COLUMN -> configurePriorityColumn();
             case COUNT_COLUMN -> configureCountColumn();
             case EXPLANATION_COLUMN -> configureExplanationColumn();
-            default -> {
-                // Change, as the table makes it
-            }
+            default -> column(number).setCellRenderer(new TextCellRenderer());   // Change
         }
         if (number != SEVERITY_COLUMN) {
             // the whole header, with room for the arrow of the sort
@@ -746,9 +940,11 @@ final class HotSpotTable extends NavigatableTable {
 
     /**
      * When the columns do not fit, a table takes width from all of them, so that the headers of the numbers are cut
-     * while Element and Explanation still have width to give. Here a column keeps the width of its header, and Excess
-     * and Smells that of their cells, unless the user made it narrower; when not even that fits, see
-     * {@link #takeWhatDoesNotFit}.
+     * while Element and Explanation still have width to give. Here a column keeps the width of its header, Excess and
+     * Smells that of their cells, and the Explanation one that says what is wrong and beyond which limit, unless the
+     * user made it narrower. When not even that fits, whole columns go ({@link #hideWhatDoesNotFit}), as a number cut
+     * reads as another one, until there is room for them again; what is left makes room as {@link #takeWhatDoesNotFit}
+     * says.
      */
     @Override
     public void doLayout() {
@@ -756,13 +952,14 @@ final class HotSpotTable extends NavigatableTable {
             super.doLayout();
             return;
         }
-        final List<TableColumn> columns = Collections.list(getColumnModel().getColumns());
         if (getTableHeader().getResizingColumn() != null) {
             super.doLayout();
             // the widths that the user sees are the ones to keep: a table would keep them scaled to what it prefers
-            columns.forEach(column -> column.setPreferredWidth(column.getWidth()));
+            shownColumns().forEach(column -> column.setPreferredWidth(column.getWidth()));
             return;
         }
+        hideWhatDoesNotFit();
+        final List<HideableColumn> columns = shownColumns();
         final int[] floors = columns.stream().mapToInt(this::floorOf).toArray();
         final int[] minimums = columns.stream().mapToInt(TableColumn::getMinWidth).toArray();
         takeWhatDoesNotFit(columns, floors);
@@ -778,22 +975,62 @@ final class HotSpotTable extends NavigatableTable {
         }
     }
 
-    // Takes from the floors what the table has no room for: first from the Explanation, down to its header, and then
-    // from every column in proportion but the icon and Element, which keeps up to half of the table. A header that is
-    // cut has its tooltip, while the name of a class cut inside could be that of another one
-    private void takeWhatDoesNotFit(@NotNull List<TableColumn> columns, int @NotNull [] floors) {
+    private List<HideableColumn> shownColumns() {
+        return Collections.list(getColumnModel().getColumns()).stream().map(HideableColumn.class::cast)
+                .filter(column -> !column.isHidden()).toList();
+    }
+
+    // Leaves without width the first columns to go, as many as it takes for the others to have what they need, and
+    // gives it back to those that fit again. Those that repeat something go as soon as the Explanation is cut, and the
+    // next ones only when its first value would be. The Explanation is the last one, when Element has made room too
+    private void hideWhatDoesNotFit() {
+        final HideableColumn explanation = column(EXPLANATION_COLUMN);
+        final int wanted = floorOf(explanation);
+        final int least = leastOf(explanation);
+        final int firstValue = Math.max(least, Math.min(wanted, explanationWidths.firstValue()));
+        int missing = Collections.list(getColumnModel().getColumns()).stream().mapToInt(this::floorOf).sum()
+                - getWidth();
+        missing = hide(REPEATED, missing);
+        missing = hide(NEXT_TO_GO, missing - (wanted - firstValue));
+        final int roomInExplanation = firstValue - least;
+        final int roomInElement = Math.max(0, floorOf(column(ELEMENT_COLUMN)) - JBUI.scale(LONG_TEXT_FLOOR));
+        explanation.setHidden(missing > roomInExplanation + roomInElement && getWidth() > 0);
+    }
+
+    // Hides columns while something is missing, and returns what still is
+    private int hide(int @NotNull [] numbers, int missing) {
+        int left = missing;
+        for (int number : numbers) {
+            if (convertColumnIndexToView(number) >= 0) {
+                column(number).setHidden(left > 0 && getWidth() > 0);
+                left -= column(number).isHidden() ? floorOf(column(number)) : 0;
+            }
+        }
+        return left;
+    }
+
+    // The least that the Explanation needs: its header and its shortest texts
+    private int leastOf(@NotNull HideableColumn explanation) {
+        return Math.min(floorOf(explanation), Math.max(headerWidth(explanation), explanationWidths.shortest()));
+    }
+
+    // Takes from the floors what the table has no room for: first from the Explanation, down to its shortest texts, and
+    // then from Element, down to a third of the table. Only in a table with less room than that, from the others
+    private void takeWhatDoesNotFit(@NotNull List<HideableColumn> columns, int @NotNull [] floors) {
         final int missing = IntStream.of(floors).sum() - getWidth();
         if (missing <= 0) {
             return;
         }
-        final int explanation = convertColumnIndexToView(EXPLANATION_COLUMN);
-        floors[explanation] = Math.max(Math.min(floors[explanation], headerWidth(columns.get(explanation))),
-                floors[explanation] - missing);
-        final int icon = convertColumnIndexToView(SEVERITY_COLUMN);
-        final int element = convertColumnIndexToView(ELEMENT_COLUMN);
+        final List<Integer> numbers = columns.stream().map(TableColumn::getModelIndex).toList();
+        final int explanation = numbers.indexOf(EXPLANATION_COLUMN);
+        if (explanation >= 0) {
+            floors[explanation] = Math.max(leastOf(columns.get(explanation)), floors[explanation] - missing);
+        }
+        final int icon = numbers.indexOf(SEVERITY_COLUMN);
+        final int element = numbers.indexOf(ELEMENT_COLUMN);
         final int width = getWidth() - floors[icon];
         final int others = IntStream.of(floors).sum() - floors[icon] - floors[element];
-        floors[element] = Math.min(floors[element], Math.max(width / 2, width - others));
+        floors[element] = Math.min(floors[element], Math.max(width / 3, width - others));
         final double share = Math.min(1, (width - floors[element]) / (double) Math.max(1, others));
         for (int i = 0; i < floors.length; i++) {
             if (i != icon && i != element) {
@@ -802,19 +1039,54 @@ final class HotSpotTable extends NavigatableTable {
         }
     }
 
+    // The width that a column needs, whether it is shown or not
     private int floorOf(@NotNull TableColumn column) {
-        return Math.min(column.getPreferredWidth(), switch (column.getModelIndex()) {
-            case SEVERITY_COLUMN -> column.getPreferredWidth();   // its icon
-            case ELEMENT_COLUMN -> Math.max(JBUI.scale(LONG_TEXT_FLOOR), Math.min(JBUI.scale(MAX_NAME_FLOOR),
-                    contentWidths.getOrDefault(ELEMENT_COLUMN, 0)));
-            case EXPLANATION_COLUMN -> JBUI.scale(LONG_TEXT_FLOOR);
+        final int preferred = ((HideableColumn) column).widthWhenShown();
+        return Math.min(preferred, switch (column.getModelIndex()) {
+            case SEVERITY_COLUMN -> preferred;   // its icon
+            case ELEMENT_COLUMN -> Math.max(Math.max(JBUI.scale(LONG_TEXT_FLOOR), headerWidth(column)),
+                    Math.min(JBUI.scale(MAX_NAME_FLOOR), contentWidths.getOrDefault(ELEMENT_COLUMN, 0)));
+            case EXPLANATION_COLUMN -> Math.max(headerWidth(column), explanationWidths.whole());
             default -> Math.max(headerWidth(column), contentWidths.getOrDefault(column.getModelIndex(), 0));
         });
+    }
+
+    @Override
+    protected @NotNull JTableHeader createDefaultTableHeader() {
+        return new Header();
+    }
+
+    /**
+     * The edge between two columns with hidden ones in it is that of the column before them: the hidden ones have no
+     * width that a drag could change.
+     */
+    private final class Header extends JBTableHeader {
+
+        // How near an edge the look and feel starts a drag of it
+        private static final int EDGE = 3;
+
+        @Override
+        public int columnAtPoint(Point point) {
+            final int column = super.columnAtPoint(point);
+            final int before = column < 0 ? -1 : lastShownBefore(column);
+            return before >= 0 && before < column - 1 && point.x - getHeaderRect(column).x <= EDGE ? before : column;
+        }
+
+        private int lastShownBefore(int column) {
+            int before = column - 1;
+            while (before >= 0 && getColumnModel().getColumn(before).getWidth() == 0) {
+                before--;
+            }
+            return before;
+        }
     }
 
     // The header of a column as the look and feel paints it, over its numbers when it has them, with a tooltip that says
     // what the column is
     private final class ExplainedHeader implements TableCellRenderer {
+
+        // Element and, in gray, that the rows are worst first: the label of the look and feel has only one color
+        private final SimpleColoredComponent worstFirst = new SimpleColoredComponent();
 
         @Override
         public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
@@ -828,12 +1100,26 @@ final class HotSpotTable extends NavigatableTable {
             }
             if (header instanceof JLabel label) {
                 if (column >= 0 && convertColumnIndexToModel(column) == ELEMENT_COLUMN && isInInitialOrder()) {
-                    label.setText(HeaderRenderer.worstFirst(label.getText()));
+                    return worstFirst(label);
                 }
                 label.setHorizontalAlignment(column >= 0 && isNumberColumn(column)
                         ? SwingConstants.RIGHT : SwingConstants.LEFT);
             }
             return header;
+        }
+
+        // As the label of the look and feel, with its tooltip
+        private Component worstFirst(JLabel label) {
+            worstFirst.clear();
+            worstFirst.setOpaque(false);
+            worstFirst.setFont(label.getFont());
+            worstFirst.setForeground(label.getForeground());
+            worstFirst.setBorder(null);
+            worstFirst.setMyBorder(null);
+            worstFirst.setIpad(label.getInsets());
+            worstFirst.setToolTipText(label.getToolTipText());
+            HeaderRenderer.appendWorstFirst(worstFirst, label.getText());
+            return worstFirst;
         }
     }
 
@@ -875,13 +1161,16 @@ final class HotSpotTable extends NavigatableTable {
                 super.getTableCellRendererComponent(table, null, isSelected, hasFocus, row, column);
                 final HotSpot shown = model().shownAt(row);
                 final HotSpot own = hotSpotAt(row);
-                // The one of a method only when it is worse than that of the class
+                // The one of a method, or of what a package has inside, only when it is worse than that of the row
                 final boolean ofMethod = own == null || shown.severity().compareTo(own.severity()) > 0;
                 final HotSpot hotSpot = ofMethod ? shown : own;
-                final String text = ofMethod ? HotSpotTexts.ofMethod(HotSpotTexts.severity(shown), nameInRow(shown, row))
-                        : HotSpotTexts.severity(hotSpot);
-                final Icon icon = severityIcon(hotSpot);
-                setIcon(ofMethod ? IconLoader.getTransparentIcon(icon, METHOD_ICON_ALPHA) : icon);
+                final String severity = HotSpotTexts.severity(hotSpot);
+                final String text = !ofMethod ? severity
+                        : model().isSection(row) ? HotSpotTexts.ofInside(severity, model().nameInside(row, shown))
+                        : HotSpotTexts.ofMethod(severity, model().nameInside(row, shown));
+                // Whole also when it is that of a method, as a faint one is hard to see: its tooltip and the gray Excess
+                // say whose it is
+                setIcon(severityIcon(hotSpot));
                 LiteralText.setToolTip(this, text);
                 // A JTable cell is read through the renderer's accessible name
                 getAccessibleContext().setAccessibleName(text);
@@ -896,32 +1185,29 @@ final class HotSpotTable extends NavigatableTable {
         return hotSpot.isAccepted() ? IconLoader.getDisabledIcon(icon) : icon;
     }
 
-    // The name of a method inside the class of the row
-    private @NotNull String nameInRow(@NotNull HotSpot method, int row) {
-        return HotSpotGroups.nameIn(method.element(), model().elementAt(row));
-    }
-
     private void configureElementColumn() {
         column(ELEMENT_COLUMN).setPreferredWidth(JBUI.scale(320));
         column(ELEMENT_COLUMN).setCellRenderer(new DefaultTableCellRenderer() {
-            // A long name is cut at the start, with the whole name in the tooltip and the accessible name. A method is
-            // shown inside its class, one level in; a class with methods has an arrow
+            // A long name is cut at the start, with the whole name in the tooltip and the accessible name. What is
+            // inside another row is one level further in; a row with others inside has an arrow
             @Override
             public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
                                                            boolean hasFocus, int row, int column) {
                 super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
                 final HotSpotTableModel model = model();
                 final String whole = value == null ? "" : value.toString();
-                final int methods = model.methodCount(row);
                 final boolean expanded = model.isExpanded(row);
                 Icon icon = null;
                 if (model.isNested()) {
-                    icon = methods == 0 ? EmptyIcon.create(arrowWidth(), arrowHeight())
+                    icon = !model.isExpandable(row) ? EmptyIcon.create(arrowWidth(), arrowHeight())
                             : expanded ? UIUtil.getTreeExpandedIcon() : UIUtil.getTreeCollapsedIcon();
-                    if (model.isChild(row)) {
-                        setBorder(BorderFactory.createCompoundBorder(getBorder(),
-                                new EmptyBorder(0, arrowWidth() + getIconTextGap(), 0, 0)));
-                    }
+                }
+                if (model.isSection(row)) {
+                    icon = new IconPair(icon, sectionIcon(model.levelAt(row)), getIconTextGap());
+                }
+                if (model.depthAt(row) > 0) {
+                    setBorder(BorderFactory.createCompoundBorder(getBorder(),
+                            new EmptyBorder(0, model.depthAt(row) * (arrowWidth() + getIconTextGap()), 0, 0)));
                 }
                 setIcon(icon);
                 final Insets insets = getInsets();
@@ -931,11 +1217,39 @@ final class HotSpotTable extends NavigatableTable {
                         getFontMetrics(getFont())::stringWidth);
                 setText(shown);
                 LiteralText.setToolTip(this, shown.equals(whole) ? null : whole);
-                getAccessibleContext().setAccessibleName(methods > 0
-                        ? HotSpotTexts.groupName(whole, expanded, methods) : whole);
+                final HotSpotEntry entry = model.entryAt(row);
+                getAccessibleContext().setAccessibleName(entry != null && model.isExpandable(row)
+                        ? HotSpotTexts.groupName(whole, expanded, entry) : whole);
                 return this;
             }
         });
+    }
+
+    private static @NotNull Icon sectionIcon(@NotNull MetricLevel level) {
+        return level == MetricLevel.MODULE ? AllIcons.Nodes.Module : AllIcons.Nodes.Package;
+    }
+
+    /** The arrow of a row, if the rows have one, and the icon of what it is */
+    private record IconPair(@Nullable Icon arrow, @NotNull Icon icon, int gap) implements Icon {
+
+        @Override
+        public void paintIcon(Component component, Graphics graphics, int x, int y) {
+            if (arrow != null) {
+                arrow.paintIcon(component, graphics, x, y + (getIconHeight() - arrow.getIconHeight()) / 2);
+            }
+            icon.paintIcon(component, graphics, x + getIconWidth() - icon.getIconWidth(),
+                    y + (getIconHeight() - icon.getIconHeight()) / 2);
+        }
+
+        @Override
+        public int getIconWidth() {
+            return icon.getIconWidth() + (arrow == null ? 0 : arrow.getIconWidth() + gap);
+        }
+
+        @Override
+        public int getIconHeight() {
+            return Math.max(icon.getIconHeight(), arrow == null ? 0 : arrow.getIconHeight());
+        }
     }
 
     private void configureExcessColumn() {
@@ -950,12 +1264,13 @@ final class HotSpotTable extends NavigatableTable {
 
             @Override
             @NotNull List<String> tooltip(int row, @NotNull HotSpot shown) {
-                return ownThenMethod(row, hotSpot -> HotSpotTexts.crossing(hotSpot.mostExceeded()));
+                return ownThenMethod(row, hotSpot -> HotSpotTexts.namedCrossing(hotSpot.mostExceeded()));
             }
         });
     }
 
-    // What says where a number of the row comes from and, when the row shows that of a method, what says it of the method
+    // What says where a number of the row comes from and, when the row shows that of a method, or of something inside a
+    // package, what says it of that one
     private @NotNull List<String> ownThenMethod(int row, @NotNull Function<HotSpot, @Nullable String> meaning) {
         final List<String> lines = new ArrayList<>(2);
         final HotSpot own = hotSpotAt(row);
@@ -966,7 +1281,9 @@ final class HotSpotTable extends NavigatableTable {
         final HotSpot method = model().placingMethodAt(row);
         final String ofMethod = method == null ? null : meaning.apply(method);
         if (ofMethod != null) {
-            lines.add(HotSpotTexts.ofWorstMethod(nameInRow(method, row), ofMethod));
+            final String name = model().nameInside(row, method);
+            lines.add(model().isSection(row) ? HotSpotTexts.ofWorstInside(name, ofMethod)
+                    : HotSpotTexts.ofWorstMethod(name, ofMethod));
         }
         return lines;
     }
@@ -990,30 +1307,65 @@ final class HotSpotTable extends NavigatableTable {
         // The Smells take their width from the longest texts, so that they do not cut the numbers and the headers
         column(EXPLANATION_COLUMN).setPreferredWidth(
                 JBUI.scale(EXPLANATION_WIDTH - (model().hasColumn(SMELLS_COLUMN) ? SMELLS_WIDTH : 0)));
-        column(EXPLANATION_COLUMN).setCellRenderer(new DefaultTableCellRenderer() {
-            // The cell names each metric by its abbreviation; the tooltip, by its full name, a line for each
+        column(EXPLANATION_COLUMN).setCellRenderer(new TextCellRenderer() {
+            // The cell has the whole parts of the Explanation that fit (ShortExplanation), and the tooltip a line for each
+            // metric, by its full name. In gray, as in Excess, the value of a method without room to say that it is one
             @Override
             public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
                                                            boolean hasFocus, int row, int column) {
+                setForeground(null);   // the renderer is reused: the color of the previous row goes
                 super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
-                setBorder(BorderFactory.createCompoundBorder(getBorder(), JBUI.Borders.emptyLeft(CELL_PADDING)));
-                LiteralText.setToolTip(this, model().explanationLinesAt(row));
+                final Insets insets = getInsets();
+                final int room = MetricCellRenderer.cellWidth(table, column) - insets.left - insets.right;
+                final ShortExplanation explanation = model().shortExplanationAt(row);
+                final ShortExplanation.Shown shown =
+                        table.getColumnModel().getColumn(column).getWidth() < explanationWidths.cut()
+                                ? explanation.shortest()
+                                : explanation.fit(room, getFontMetrics(getFont())::stringWidth);
+                setText(shown.text());
+                if (shown.ofMethod() && !isSelected) {
+                    super.setForeground(grayOf(this));
+                }
+                getAccessibleContext().setAccessibleName(explanationInFull(row));
                 return this;
             }
+
+            @Override
+            @NotNull List<String> tooltip(int row) {
+                final List<String> lines = new ArrayList<>(model().explanationLinesAt(row));
+                final HotSpot method = model().explainingMethodAt(row);
+                if (method != null) {
+                    lines.addFirst(HotSpotTexts.inMethod(model().nameInside(row, method),
+                            HotSpotTexts.namedCrossing(method.mostExceeded())));
+                }
+                return lines;
+            }
         });
+    }
+
+    // What a screen reader says of the Explanation: the text that is copied and, before it, the value of the method that
+    // the cell starts with
+    private @NotNull String explanationInFull(int row) {
+        final String text = model().explanationAt(row).text();
+        final HotSpot method = model().explainingMethodAt(row);
+        return method == null ? text : MetroBundle.message("summary.joined", HotSpotTexts.inMethod(
+                model().nameInside(row, method), HotSpotTexts.crossing(method.mostExceeded())), text);
+    }
+
+    // The color of what is of a method in the row of its class. The gray that the platform gives to its hints has not
+    // enough contrast in the dark theme for a text that is to be read
+    private static @NotNull Color grayOf(@NotNull Component cell) {
+        return ColorUtil.mix(cell.getBackground(), cell.getForeground(), GRAY_SHARE);
     }
 
     // The names of the smells, with the values that show each one in the tooltip, a line for each
     private void configureSmellsColumn() {
         column(SMELLS_COLUMN).setPreferredWidth(Math.max(JBUI.scale(SMELLS_WIDTH),
                 Math.min(JBUI.scale(MAX_SMELLS_WIDTH), contentWidths.getOrDefault(SMELLS_COLUMN, 0))));
-        column(SMELLS_COLUMN).setCellRenderer(new DefaultTableCellRenderer() {
+        column(SMELLS_COLUMN).setCellRenderer(new TextCellRenderer() {
             @Override
-            public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
-                                                           boolean hasFocus, int row, int column) {
-                super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
-                LiteralText.setToolTip(this, model().smellExplanationsAt(row));
-                return this;
+            @NotNull List<String> tooltip(int row) {
+                return model().smellExplanationsAt(row);
             }
         });
     }
@@ -1024,7 +1376,13 @@ final class HotSpotTable extends NavigatableTable {
         column(COMMITS_COLUMN).setCellRenderer(new NumberCellRenderer() {
             @Override
             @NotNull String text(@NotNull HotSpot shown, int row) {
-                return FrequencyTexts.commits(model().frequency().commitsOf(shown));
+                return FrequencyTexts.commits(commits(shown, row));
+            }
+
+            // A package has many files, and those of one of them would not say anything of it
+            private @Nullable Integer commits(@NotNull HotSpot shown, int row) {
+                final HotSpot ofRow = model().isSection(row) ? hotSpotAt(row) : shown;
+                return ofRow == null ? null : model().frequency().commitsOf(ofRow);
             }
 
             @Override
@@ -1034,7 +1392,7 @@ final class HotSpotTable extends NavigatableTable {
 
             @Override
             @NotNull List<String> tooltip(int row, @NotNull HotSpot shown) {
-                final String meaning = model().frequency().commitsOf(shown) == null ? null
+                final String meaning = commits(shown, row) == null ? null
                         : FrequencyTexts.commitsMeaning(model().frequency());
                 return meaning == null ? List.of() : List.of(meaning);
             }
@@ -1057,9 +1415,27 @@ final class HotSpotTable extends NavigatableTable {
         });
     }
 
+    /** A text that starts where that of its header does */
+    private static class TextCellRenderer extends DefaultTableCellRenderer {
+
+        @Override
+        public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
+                                                       boolean hasFocus, int row, int column) {
+            super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
+            setBorder(BorderFactory.createCompoundBorder(getBorder(), JBUI.Borders.emptyLeft(CELL_PADDING)));
+            LiteralText.setToolTip(this, tooltip(row));
+            return this;
+        }
+
+        @NotNull List<String> tooltip(int row) {
+            return List.of();
+        }
+    }
+
     /**
      * A number of the hot spot that gives the row its place ({@link HotSpotTableModel#shownAt}), to the right, where its
-     * header ends. In gray when it is that of a method, as the row is of its class: Copy leaves it out.
+     * header ends. In gray when it is that of a method, as the row is of its class, or of what a package has inside: Copy
+     * leaves it out.
      */
     private abstract class NumberCellRenderer extends DefaultTableCellRenderer {
 
@@ -1073,13 +1449,13 @@ final class HotSpotTable extends NavigatableTable {
             setHorizontalAlignment(RIGHT);
             setBorder(BorderFactory.createCompoundBorder(getBorder(), JBUI.Borders.emptyRight(CELL_PADDING)));
             if (!isSelected && isOfMethod(row)) {
-                super.setForeground(SimpleTextAttributes.GRAYED_ATTRIBUTES.getFgColor());
+                super.setForeground(grayOf(this));
             }
             LiteralText.setToolTip(this, tooltip(row, shown));
             return this;
         }
 
-        /** @return whether the number is that of a method and not of the class of the row */
+        /** @return whether the number is that of a method, or of something inside a package, and not of the row */
         boolean isOfMethod(int row) {
             return model().placingMethodAt(row) != null;
         }

@@ -27,7 +27,10 @@ herencia, los tests, el acoplamiento y las dependencias, y todas las de paquete,
 Kotlin de plataformas distintas de la JVM solo se comprueban si las opciones de medición de Stau Metro los incluyen.</p>
 <p>Un problema se suprime de la forma habitual, por ejemplo con <code>@SuppressWarnings("StauMetroThreshold")</code> en
 Java o <code>@Suppress("StauMetroThreshold")</code> en Kotlin.</p>
-<p>En el editor, el arreglo rápido <b>Explicar …</b> de un problema nombra su métrica, como en <b>Explicar Complejidad
+<p>En el editor, el arreglo rápido <b>Mostrar de dónde sale …</b> de un problema enumera el código que suma al valor,
+con cuánto suma cada parte y por qué. Lo tienen Complejidad ciclomática, Complejidad cognitiva, Profundidad de bloques
+anidados y Complejidad ponderada de los métodos.</p>
+<p>El arreglo rápido <b>Explicar …</b> de un problema nombra su métrica, como en <b>Explicar Complejidad
 ciclomática</b>. Abre la ayuda de esa métrica: qué mide, cómo leerla y qué hacer.</p>
 <p>Un valor que el proyecto acepta, en <code>.idea/stau-metro-baseline.xml</code>, no se señala hasta que empeora.
 Entonces el problema dice cuánto valía cuando se aceptó. El arreglo rápido <b>Aceptar …</b> de un problema nombra la

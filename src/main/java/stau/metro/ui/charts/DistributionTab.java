@@ -5,6 +5,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.i18n.NumberTexts;
+import stau.metro.ui.ImageExport;
 import stau.metro.ui.results.ChartData;
 
 import javax.swing.*;
@@ -45,7 +46,7 @@ final class DistributionTab implements ChartTab {
             return ChartTab.message(MetroBundle.message("charts.empty"));
         }
         return ChartTab.withSummary(summary(),
-                PlotRenderer.render(HistogramSpec.build(data, binsOn(scale), scale), parent));
+                ChartTab.chart(kind(), data.metric(), HistogramSpec.build(data, binsOn(scale), scale), parent));
     }
 
     // The bars of the values, or of their positions on a logarithmic scale, which are never one per whole value
@@ -66,13 +67,18 @@ final class DistributionTab implements ChartTab {
     }
 
     @Override
-    public @Nullable ChartExport export() {
+    public @Nullable ImageExport export() {
         return export(ValueScale.LINEAR);
     }
 
     @Override
-    public @Nullable ChartExport export(@NotNull ValueScale scale) {
-        return bins.bins().isEmpty() ? null : ChartExport.plot(HistogramSpec.build(data, binsOn(scale), scale));
+    public @Nullable ImageExport export(@NotNull ValueScale scale) {
+        return bins.bins().isEmpty() ? null : new PlotExport(HistogramSpec.build(data, binsOn(scale), scale));
+    }
+
+    @Override
+    public boolean tellsCount() {
+        return !bins.bins().isEmpty();
     }
 
     @NotNull List<String> summary() {

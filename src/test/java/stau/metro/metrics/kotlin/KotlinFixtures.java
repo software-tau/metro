@@ -21,6 +21,7 @@ import stau.metro.core.SimpleRunContext;
 import stau.metro.run.FileElements;
 import stau.metro.run.MetricPass;
 import stau.metro.settings.StauMetroConfig;
+import stau.metro.testutil.PartsCheckingResultSink;
 import stau.metro.testutil.RecordingResultSink;
 
 import java.io.File;
@@ -83,7 +84,7 @@ public final class KotlinFixtures {
         return inBackground(() -> passes.values().forEach(pass -> pass.prepare(context)), () -> {
             final Map<Metric, RecordingResultSink> sinks = new LinkedHashMap<>();
             for (final Map.Entry<Metric, MetricPass> pass : passes.entrySet()) {
-                final RecordingResultSink sink = new RecordingResultSink();
+                final RecordingResultSink sink = new PartsCheckingResultSink();
                 pass.getValue().begin(sink, context);
                 sinks.put(pass.getKey(), sink);
             }

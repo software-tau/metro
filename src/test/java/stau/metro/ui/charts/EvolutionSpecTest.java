@@ -9,8 +9,10 @@ import stau.metro.metrics.classes.ClassMetrics;
 import stau.metro.metrics.methods.MethodMetrics;
 import stau.metro.profile.Side;
 import stau.metro.profile.ThresholdLevel;
+import stau.metro.run.LeftOut;
 import stau.metro.thresholds.Limit;
 import stau.metro.thresholds.Source;
+import stau.metro.ui.ImageFiles;
 import stau.metro.ui.results.EvolutionData;
 
 import javax.swing.Action;
@@ -117,13 +119,24 @@ public class EvolutionSpecTest extends BasePlatformTestCase {
                         data(MethodMetrics.LINES_OF_CODE, null, 30.0), EvolutionData.Series.TOTAL)));
     }
 
+    /// The line would join values that are not of the same measurement, and without a word some would be missing
+    public void testTheSummarySaysTheRunsLeftOut() {
+        final EvolutionData values = data(MethodMetrics.LINES_OF_CODE, null, 30.0, 40.0);
+        final EvolutionData data = new EvolutionData(values.metric(), null, values.points(), List.of(),
+                Map.of(LeftOut.OTHER_VERSION, 3, LeftOut.OTHER_EXCLUDED_CODE, 1));
+
+        assertEquals("Runs left out: another version of the plugin (3), another list of excluded code (1)",
+                StauLocale.withOverride(Locale.ENGLISH,
+                        () -> EvolutionSpec.summary(data, EvolutionData.Series.TOTAL)).getLast());
+    }
+
     /// The chart does not say if a value is good or bad: the line of the run shown, the one with the ring, does. Only for
     /// the element, as the thresholds are not for a total nor for a mean
     public void testTheSummarySaysWhatTheThresholdsSayOfTheRunShown() {
         final List<Limit> limits = List.of(new Limit(Side.ABOVE, ThresholdLevel.WARNING, 31, Source.REFERENCE),
                 new Limit(Side.ABOVE, ThresholdLevel.ERROR, 47, Source.REFERENCE));
         final EvolutionData values = data(ClassMetrics.WEIGHTED_METHOD_COMPLEXITY, "p.A", 130.0, 126.0);
-        final EvolutionData data = new EvolutionData(values.metric(), values.element(), values.points(), limits);
+        final EvolutionData data = new EvolutionData(values.metric(), values.element(), values.points(), limits, Map.of());
 
         StauLocale.withOverride(Locale.ENGLISH, () -> {
             assertEquals("These results (the point with a ring): 126 > error 47 · reference threshold",
@@ -131,6 +144,44 @@ public class EvolutionSpecTest extends BasePlatformTestCase {
             assertEquals("These results (the point with a ring): 126", EvolutionSpec.summary(data, EvolutionData.Series.TOTAL).get(1));
             return null;
         });
+    }
+
+    private static EvolutionData complexity(Double... values) {
+        final EvolutionData data = data(ClassMetrics.WEIGHTED_METHOD_COMPLEXITY, "p.A", values);
+        return new EvolutionData(data.metric(), data.element(), data.points(),
+                List.of(new Limit(Side.ABOVE, ThresholdLevel.WARNING, 31, Source.REFERENCE),
+                        new Limit(Side.ABOVE, ThresholdLevel.ERROR, 47, Source.REFERENCE)), Map.of());
+    }
+
+    private static List<Object> labels(Map<String, Object> spec) {
+        return layers(spec).stream().map(layer -> layer.get("label")).filter(java.util.Objects::nonNull).toList();
+    }
+
+    public void testANearThresholdIsALineAndAFarOneAnArrow() {
+        StauLocale.withOverride(Locale.ENGLISH, () -> {
+            final Map<String, Object> near = EvolutionSpec.build(complexity(45.0, 52.0, 50.0),
+                    EvolutionData.Series.ELEMENT);
+            assertNull(PlotRenderer.validate(near));
+            assertEquals(List.of("Error > 47 (reference)", "↓ Warning > 31 (reference)"), labels(near));
+            assertEquals(List.of(47.0), layers(near).stream().filter(layer -> "segment".equals(layer.get("geom")))
+                    .map(layer -> layer.get("yend")).toList());
+
+            final Map<String, Object> far = EvolutionSpec.build(complexity(120.0, 130.0, 126.0),
+                    EvolutionData.Series.ELEMENT);
+            assertNull(PlotRenderer.validate(far));
+            assertEquals(List.of("↓ Error > 47 (reference)", "↓ Warning > 31 (reference)"), labels(far));
+
+            // they are not for the total
+            assertEquals(List.of(), labels(EvolutionSpec.build(complexity(44.0, 52.0), EvolutionData.Series.TOTAL)));
+            return null;
+        });
+    }
+
+    /// 120 to 130 was drawn from the bottom to the top
+    public void testASmallChangeIsDrawnSmall() {
+        final Map<String, Object> spec = EvolutionSpec.build(data(ClassMetrics.WEIGHTED_METHOD_COMPLEXITY, null,
+                120.0, 130.0), EvolutionData.Series.TOTAL);
+        assertEquals(List.of(108.75, 141.25), scale(spec, "y").get("limits"));
     }
 
     public void testTheSeriesAreNamedAfterTheMetric() {
@@ -218,8 +269,9 @@ public class EvolutionSpecTest extends BasePlatformTestCase {
 
     /// FTEAM-07: the chart of the series shown can be written to a file, as those of the Charts window
     public void testTheDialogExportsTheSeriesShown() throws IOException {
-        final EvolutionDialog dialog = StauLocale.withOverride(Locale.ENGLISH,
-                () -> new EvolutionDialog(getProject(), data(MethodMetrics.LINES_OF_CODE, "p.A.m()", 30.0, 40.0)));
+        final EvolutionDialog<EvolutionData.Series> dialog = StauLocale.withOverride(Locale.ENGLISH,
+                () -> new EvolutionDialog<>(getProject(),
+                        new ColumnEvolution(data(MethodMetrics.LINES_OF_CODE, "p.A.m()", 30.0, 40.0))));
         final File file = FileUtil.createTempFile("evolution", ".svg", true);
         try {
             assertEquals("Export Chart...", dialog.exportAction().getValue(Action.NAME));
@@ -232,12 +284,13 @@ public class EvolutionSpecTest extends BasePlatformTestCase {
             Disposer.dispose(dialog.getDisposable());
         }
         assertEquals("v_G-evolution",
-                ChartFiles.defaultFileName(MethodMetrics.CYCLOMATIC_COMPLEXITY, "evolution"));
+                ImageFiles.nameOf(MethodMetrics.CYCLOMATIC_COMPLEXITY.getAbbreviation(), "evolution"));
     }
 
     public void testTheDialogShowsTheElementFirstAndCanSwitchSeries() {
-        final EvolutionDialog dialog = StauLocale.withOverride(Locale.ENGLISH,
-                () -> new EvolutionDialog(getProject(), data(MethodMetrics.LINES_OF_CODE, "p.A.m()", 30.0, 40.0)));
+        final EvolutionDialog<EvolutionData.Series> dialog = StauLocale.withOverride(Locale.ENGLISH,
+                () -> new EvolutionDialog<>(getProject(),
+                        new ColumnEvolution(data(MethodMetrics.LINES_OF_CODE, "p.A.m()", 30.0, 40.0))));
         try {
             assertEquals("Evolution: Lines of Code (method)", dialog.getTitle());
             assertEquals(EvolutionData.Series.ELEMENT, dialog.selectedSeries());
@@ -248,8 +301,9 @@ public class EvolutionSpecTest extends BasePlatformTestCase {
     }
 
     public void testADialogWithoutValuesSaysSo() {
-        final EvolutionDialog dialog = StauLocale.withOverride(Locale.ENGLISH,
-                () -> new EvolutionDialog(getProject(), data(MethodMetrics.NESTING_DEPTH, null, (Double) null)));
+        final EvolutionDialog<EvolutionData.Series> dialog = StauLocale.withOverride(Locale.ENGLISH,
+                () -> new EvolutionDialog<>(getProject(),
+                        new ColumnEvolution(data(MethodMetrics.NESTING_DEPTH, null, (Double) null))));
         try {
             assertNull(dialog.selectedSeries());
             assertFalse(dialog.exportAction().isEnabled());

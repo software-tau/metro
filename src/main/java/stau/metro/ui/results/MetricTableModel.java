@@ -144,6 +144,8 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
     // Whether the footer shows the Total and the Average of the run alone, given with the rows: they are not compared
     // with those of a snapshot of only some files, nor, for an aggregate level, with those of a run of only some
     private boolean totalsNotCompared = false;
+    // Of the metrics of the columns, also the hidden ones
+    private Map<Metric, LongestValues> longestValues = Map.of();
     // The Total and the Average of each metric, as the footer shows them, kept as it asks for them on every paint
     private final Map<Metric, Object> totals = new HashMap<>();
     private final Map<Metric, Object> averages = new HashMap<>();
@@ -269,13 +271,15 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
     ///                             snapshot: with a snapshot of the files changed since a reference, whatever elements
     ///                             the results have, and at an aggregate level ([MetricLevel#isAggregate]) with a run
     ///                             of them too; false without a snapshot
+    /// @param longestValues        the values of each metric of the profile with the longest texts, found off the EDT
     /// @param shown                the elements of the order that the name filter and "only changed rows" leave
     /// @param filter               the name filter they were left by, trimmed; empty for none
     /// @param changedOnly          whether "only changed rows" left them, which it does only in a comparison
     record Rows(@NotNull MetricsResult results, @Nullable MetricsResult snapshotResults,
                 @Nullable MetricsResult scopeResults, @Nullable MetricsResult snapshotScopeResults,
                 @NotNull List<String> order, @NotNull Sort sort, int scopeCount, @NotNull Set<String> changed,
-                @NotNull Set<String> notCompared, boolean totalsNotCompared, @NotNull List<String> shown,
+                @NotNull Set<String> notCompared, boolean totalsNotCompared,
+                @NotNull Map<Metric, LongestValues> longestValues, @NotNull List<String> shown,
                 @NotNull String filter, boolean changedOnly) {
 
         /// Filters these rows, in any thread, as a model with this name filter and "only changed rows" shows them.
@@ -287,7 +291,8 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
                     changedOnly && snapshotResults != null ? changed : null, level, results, snapshotResults,
                     notCompared);
             return new Rows(results, snapshotResults, scopeResults, snapshotScopeResults, order, sort, scopeCount,
-                    changed, notCompared, totalsNotCompared, kept.shown(), kept.filter(), kept.changedOnly());
+                    changed, notCompared, totalsNotCompared, longestValues, kept.shown(), kept.filter(),
+                    kept.changedOnly());
         }
     }
 
@@ -351,14 +356,17 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         final boolean isColumn = ELEMENT_ID.equals(id)
                 || shown.stream().anyMatch(instance -> instance.getMetric().getId().equals(id));
         final Sort applied = isColumn && sort.appliesTo(snapshotResults) ? sort : Sort.WORST_FIRST;
+        final List<String> elements = elementsOf(results, snapshotResults);
         final List<String> order = Ordering.of(applied, shown)
-                .sorted(elementsOf(results, snapshotResults), results, snapshotResults, uncompared);
+                .sorted(elements, results, snapshotResults, uncompared);
         final int scopeCount = scopeResults == null && snapshotScopeResults == null ? 0
                 : countScopeElements(scopeResults != null ? scopeResults : results,
                 snapshotScopeResults != null ? snapshotScopeResults : snapshotResults);
         return new Rows(results, snapshotResults, scopeResults, snapshotScopeResults, order, applied, scopeCount,
                 changedElements(results, snapshotResults, profile, uncompared), uncompared,
-                snapshotResults != null && totalsNotCompared, order, "", false);
+                snapshotResults != null && totalsNotCompared, LongestValues.of(
+                shown.stream().map(MetricInstance::getMetric).toList(), elements, results, snapshotResults, uncompared),
+                order, "", false);
     }
 
     /// Works out, in any thread, the elements with a change in a comparison: those in only one of the results, and
@@ -467,6 +475,7 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         changed = computed.changed();
         notCompared = computed.notCompared();
         totalsNotCompared = computed.totalsNotCompared();
+        longestValues = computed.longestValues();
         snapshotIcons = snapshotResults == null ? null : new ElementIcons(snapshotResults, level);
         forgetSummaryValues();
         rebuildColumns();
@@ -1000,6 +1009,11 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
                 : Pair.create(current, snapshotResults.getValueForMetric(metric, measured));
     }
 
+    /** @return the values of the metric of a column with the longest texts */
+    @NotNull LongestValues longestValues(@NotNull Metric metric) {
+        return longestValues.get(metric);
+    }
+
     /**
      * @return the cell of the Total row, or of the Average row, in a column: its name in the element column;
      * otherwise the value, a (current, snapshot) pair with a snapshot, unless the rows say the totals are not compared
@@ -1172,6 +1186,8 @@ class MetricTableModel extends AbstractTableModel implements MetricRows {
         forgetSummaryValues();
         rebuildColumns();
         allRows = elementsOf(results, snapshotResults);
+        longestValues = LongestValues.of(available.stream().map(MetricInstance::getMetric).toList(), allRows, results,
+                snapshotResults, notCompared);
         rowsSort = null;
         updateRowsNow();
     }

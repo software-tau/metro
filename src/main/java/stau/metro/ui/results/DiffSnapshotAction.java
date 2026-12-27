@@ -53,6 +53,11 @@ class DiffSnapshotAction extends DumbAwareAction implements TooltipDescriptionPr
     }
 
     @Override
+    public void update(@NotNull AnActionEvent event) {
+        ToolbarPopupGroup.describe(event.getPresentation(), MetroBundle.message("ui.snapshot.compare-hint"));
+    }
+
+    @Override
     public void actionPerformed(@NotNull AnActionEvent event) {
         final FileChooserDescriptor descriptor = FileChooserDescriptorFactory.singleFile()
                 .withTitle(MetroBundle.message("ui.snapshot.compare-action"))

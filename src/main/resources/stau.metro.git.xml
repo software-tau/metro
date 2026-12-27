@@ -1,5 +1,7 @@
-<!-- What needs the Git plugin: the files changed since a branch or commit, and the commits of the hot spots. A content
-     module of plugin.xml, optional: with the Git plugin disabled it does not load, and the rest of the plugin works. -->
+<!-- What needs the Git plugin: the files changed since a branch or commit, the commits of the hot spots, the
+     code that is new since the main branch, whether a merge is not finished and whether Git ignores the files that the
+     plugin shares. A content module of plugin.xml, optional: with the Git plugin disabled it does not load, and the
+     rest of the plugin works. -->
 <idea-plugin package="stau.metro.git">
     <dependencies>
         <plugin id="Git4Idea"/>
@@ -8,5 +10,12 @@
     <extensions defaultExtensionNs="stau.metro">
         <changedFilesProvider implementation="stau.metro.git.GitChangedFilesProvider"/>
         <commitCountProvider implementation="stau.metro.git.GitCommitCountProvider"/>
+        <repositoryProvider implementation="stau.metro.git.GitRepositoryProvider"/>
+        <baseVersionProvider implementation="stau.metro.git.GitBaseVersions" order="first"/>
+        <mergeState implementation="stau.metro.git.GitMergeState"/>
     </extensions>
+
+    <projectListeners>
+        <listener class="stau.metro.git.GitRefresh" topic="git4idea.repo.GitRepositoryChangeListener"/>
+    </projectListeners>
 </idea-plugin>

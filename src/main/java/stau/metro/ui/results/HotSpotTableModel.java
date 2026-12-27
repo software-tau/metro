@@ -8,11 +8,15 @@ import stau.metro.frequency.ChangeFrequency;
 import stau.metro.hotspots.Change;
 import stau.metro.hotspots.Crossing;
 import stau.metro.hotspots.HotSpot;
+import stau.metro.hotspots.HotSpotEntry;
 import stau.metro.hotspots.HotSpotGroup;
-import stau.metro.hotspots.HotSpotTexts;
 import stau.metro.hotspots.HotSpotGroups;
+import stau.metro.hotspots.HotSpotSection;
+import stau.metro.hotspots.HotSpotTexts;
+import stau.metro.hotspots.ShortExplanation;
 import stau.metro.hotspots.SmellTexts;
 import stau.metro.i18n.MetroBundle;
+import stau.metro.run.RowKeys;
 import stau.metro.thresholds.Severity;
 
 import javax.swing.RowSorter;
@@ -20,9 +24,11 @@ import javax.swing.SortOrder;
 import javax.swing.table.AbstractTableModel;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.function.Predicate;
 
 /**
  * The rows of the Summary's hot-spot table. Each column has a fixed number, whatever others there are: the Change
@@ -30,21 +36,21 @@ import java.util.Set;
  * the hot spots were counted, and Smells only when some hot spot of the report has a design smell, shown here or not
  * ({@link #hasColumn}); the table makes only the columns that exist.
  * <p>
- * The rows are the visible ones: a row per group (an element, or a class or interface with its methods beyond a
- * threshold) and, while a group is expanded, the rows of its methods right after it. A group that is no hot spot
- * itself is a context row: no severity, excess, commits, priority, count or change of its own. The Smells of a group
- * also say how many its methods have, as they may be folded.
+ * The rows are the visible ones of a tree: an element or a class with its methods beyond a threshold and, when the
+ * Summary is grouped by package, the modules and the packages over them ({@link HotSpotEntry}). What a row has inside
+ * comes right after it while it is expanded ({@link RowExpansion}). A row that is no hot spot itself is a context row:
+ * no severity, excess, commits, priority, count or change of its own. The Smells of a row also say how many there are
+ * inside, as they may be folded.
  * <p>
- * The model sorts its own rows, so a view row is a model row. The groups sort among them and the methods by the same
- * column inside their group, so that a method never leaves its class. A class barely beyond a threshold must not bury
- * its worst method, which may be folded: the row of a group has the place, the severity, the excess and the priority of
- * the worst hot spot among its own and those of its methods ({@link #shownAt}), and {@link #placingMethodAt} says when
- * it is a method. By Excess and by Priority the worst is the one with the largest value; a plain excess, over a
- * threshold of 0, goes below every percentage ({@link Crossing#LARGEST_EXCESS_FIRST}). Smells sorts by how
- * many the row has, those of the methods of a group included. By the other columns a group sorts by the value of its
- * row, and a context row by that of its worst method (its first one) and by the worst change of its methods. A row
- * without commits counted sorts below one with none. Ties, and the rows without sort keys, keep the order given: the
- * groups as they come and the methods as their group lists them.
+ * The model sorts its own rows, so a view row is a model row. The rows sort among those of the same parent, so that a
+ * method never leaves its class nor a class its package. A class barely beyond a threshold must not bury its worst
+ * method, which may be folded: a row has the place, the severity, the excess and the priority of the worst hot spot
+ * among its own and those inside ({@link #shownAt}), and {@link #placingMethodAt} says when it is one inside. By Excess
+ * and by Priority the worst is the one with the largest value; a plain excess, over a threshold of 0, goes below every
+ * percentage ({@link Crossing#LARGEST_EXCESS_FIRST}). Smells sorts by how many the row has, those inside included. By
+ * the other columns a row sorts by its own value; a class that is a context row, by that of its worst method (its first
+ * one) and by the worst change of its methods; and a package or a module that is one, by the largest value inside. A
+ * row without commits counted sorts below one with none. Ties, and the rows without sort keys, keep the order given.
  */
 final class HotSpotTableModel extends AbstractTableModel {
 
@@ -66,67 +72,144 @@ final class HotSpotTableModel extends AbstractTableModel {
     private static final List<String> COLUMN_IDS = List.of("severity", "element", "category", "excess", "count",
             "explanation", "change", "commits", "priority", "smells");
 
-    // A row: a group (method < 0) or one of its methods
-    private record Row(int group, int method) {
-        boolean isChild() {
-            return method >= 0;
+    /**
+     * What tells a row from the others, whatever rows there are around it
+     *
+     * @param module the module whose row the package is inside; null for any other row
+     */
+    record RowId(@Nullable String module, @NotNull MetricLevel level, @NotNull String element) {
+    }
+
+    // A row, visible or not: an entry of the Summary or a method of a class, which has none
+    private static final class Node {
+        private final @Nullable Node parent;
+        private final @Nullable HotSpotEntry entry;
+        private final @Nullable HotSpot hotSpot;
+        private final RowId id;
+        private final HotSpotTexts.Explanation explanation;
+        private final String smells;
+        private final int smellCount;
+        // What is inside, in the order given and in the sorted one
+        private List<Node> given = List.of();
+        private List<Node> children = List.of();
+        // The hot spot whose severity, excess and priority the row has: its own or one inside that is worse
+        private HotSpot placing;
+        // The position of the hot spot of the row among all of them or, for a context row, that of the next one
+        private int position;
+
+        private Node(@Nullable Node parent, HotSpotEntry entry) {
+            this.parent = parent;
+            this.entry = entry;
+            hotSpot = entry.hotSpot();
+            id = new RowId(entry.level() == MetricLevel.PACKAGE && parent != null ? parent.id.element() : null,
+                    entry.level(), entry.element());
+            smellCount = SmellTexts.count(entry);
+            explanation = HotSpotTexts.Explanation.of(entry);
+            smells = switch (entry) {
+                case HotSpotGroup group -> SmellTexts.names(group);
+                case HotSpotSection section -> SmellTexts.names(section);
+            };
+        }
+
+        private Node(Node parent, HotSpot method) {
+            this.parent = parent;
+            entry = null;
+            hotSpot = method;
+            id = new RowId(null, method.level(), method.element());
+            explanation = HotSpotTexts.Explanation.of(method);
+            smells = SmellTexts.names(method.smells());
+            smellCount = method.smells().size();
+        }
+
+        private boolean isMethodOfClass() {
+            return entry == null;
+        }
+
+        private boolean isSection() {
+            return entry instanceof HotSpotSection;
+        }
+
+        private List<HotSpot> inside() {
+            return entry == null ? List.of() : entry.inside();
+        }
+
+        // The key of the expansion: that of a class alone, as it is the same row grouped by package or not
+        private String key() {
+            return isSection() ? id.level() + " " + (id.module() == null ? "" : id.module() + '/') + id.element()
+                    : id.element();
         }
     }
 
     private final boolean snapshot;
     private final boolean smells;
     private ChangeFrequency frequency;
-    // The keys of the expanded classes, also those that are no longer a group
-    private final Set<String> expanded;
+    private final RowExpansion expansion;
     private List<RowSorter.SortKey> sortKeys = List.of();
-    private List<HotSpotGroup> groups;
-    private List<String> groupExplanations;
-    private List<List<String>> methodExplanations;
-    // The groups and, for each group, its methods, in the sorted order
-    private List<Integer> groupOrder;
-    private List<List<Integer>> methodOrder;
-    // The hot spot whose severity, excess and priority the row of each group has: its own or a method that is worse
-    private List<HotSpot> placing;
-    private List<Row> rows;
+    private List<HotSpotEntry> entries;
+    // The rows that are inside no other, in the order given and in the sorted one
+    private List<Node> given;
+    private List<Node> roots;
+    // The hot spots of all the rows, visible or not, in their order
+    private List<HotSpot> hotSpots;
+    private List<Node> rows;
 
-    /** Without the commits, of groups that are all those of the report */
-    HotSpotTableModel(@NotNull List<HotSpotGroup> groups, boolean snapshot, @NotNull Set<String> expanded) {
-        this(groups, snapshot, hasSmells(groups), ChangeFrequency.NONE, expanded);
+    /** Without the commits, of entries that are all those of the report */
+    HotSpotTableModel(@NotNull List<? extends HotSpotEntry> entries, boolean snapshot,
+                      @NotNull Set<String> expanded) {
+        this(entries, snapshot, hasSmells(entries), ChangeFrequency.NONE, expanded);
+    }
+
+    /** @param expanded the keys of the classes that are expanded at first */
+    HotSpotTableModel(@NotNull List<? extends HotSpotEntry> entries, boolean snapshot, boolean smells,
+                      @NotNull ChangeFrequency frequency, @NotNull Set<String> expanded) {
+        this(entries, snapshot, smells, frequency, new RowExpansion(expanded));
     }
 
     /**
-     * @param smells    whether some hot spot of the report has a design smell, also when none of these groups does
+     * @param smells    whether some hot spot of the report has a design smell, also when none of these entries does
      * @param frequency the commits that changed the file of each hot spot; an empty one leaves its columns out
+     * @param expansion which rows are expanded, which this model changes from now on
      */
-    HotSpotTableModel(@NotNull List<HotSpotGroup> groups, boolean snapshot, boolean smells,
-                      @NotNull ChangeFrequency frequency, @NotNull Set<String> expanded) {
+    HotSpotTableModel(@NotNull List<? extends HotSpotEntry> entries, boolean snapshot, boolean smells,
+                      @NotNull ChangeFrequency frequency, @NotNull RowExpansion expansion) {
         this.snapshot = snapshot;
         this.smells = smells;
         this.frequency = frequency;
-        this.expanded = new HashSet<>(expanded);
-        load(groups);
+        this.expansion = expansion;
+        load(entries);
     }
 
-    private void load(List<HotSpotGroup> groups) {
-        this.groups = groups;
-        groupExplanations = groups.stream().map(HotSpotTexts::explanation).toList();
-        methodExplanations = groups.stream()
-                .map(group -> group.methods().stream().map(HotSpotTexts::explanation).toList()).toList();
+    private void load(List<? extends HotSpotEntry> entries) {
+        this.entries = List.copyOf(entries);
+        given = nodesOf(null, this.entries);
         order();
     }
 
-    /** Whether some hot spot of the groups has a design smell */
-    static boolean hasSmells(@NotNull List<HotSpotGroup> groups) {
-        return groups.stream().anyMatch(group -> SmellTexts.count(group) > 0);
+    private static List<Node> nodesOf(@Nullable Node parent, List<HotSpotEntry> entries) {
+        final List<Node> nodes = new ArrayList<>(entries.size());
+        for (HotSpotEntry entry : entries) {
+            final Node node = new Node(parent, entry);
+            node.given = switch (entry) {
+                case HotSpotGroup group -> group.methods().stream().map(method -> new Node(node, method)).toList();
+                case HotSpotSection section -> nodesOf(node, section.entries());
+            };
+            nodes.add(node);
+        }
+        return nodes;
+    }
+
+    /** Whether some hot spot of the entries has a design smell */
+    static boolean hasSmells(@NotNull List<? extends HotSpotEntry> entries) {
+        return entries.stream().anyMatch(entry -> SmellTexts.count(entry) > 0);
     }
 
     /**
-     * Replaces the rows, keeping the columns, the sort and the expanded classes: only with those of results that have
-     * the columns of this model ({@link #hasColumnsOf})
+     * Replaces the rows, keeping the columns, the sort and the expanded rows: only with those of results that have the
+     * columns of this model ({@link #hasColumnsOf})
      */
-    void setGroups(@NotNull List<HotSpotGroup> groups, @NotNull ChangeFrequency frequency) {
+    void setGroups(@NotNull List<? extends HotSpotEntry> entries, @NotNull ChangeFrequency frequency) {
         this.frequency = frequency;
-        load(groups);
+        load(entries);
         fireTableDataChanged();
     }
 
@@ -162,209 +245,322 @@ final class HotSpotTableModel extends AbstractTableModel {
         return frequency;
     }
 
-    /** @return some group has methods */
+    /** @return some row has others inside */
     boolean isNested() {
-        return groups.stream().anyMatch(group -> !group.methods().isEmpty());
+        return roots.stream().anyMatch(node -> !node.children.isEmpty());
     }
 
     @NotNull MetricLevel levelAt(int row) {
-        final HotSpot hotSpot = hotSpotAt(row);
-        return hotSpot == null ? groups.get(rows.get(row).group()).level() : hotSpot.level();
+        return rows.get(row).id.level();
     }
 
     /** @return the key of the row */
     @NotNull String elementAt(int row) {
-        final HotSpot hotSpot = hotSpotAt(row);
-        return hotSpot == null ? groups.get(rows.get(row).group()).element() : hotSpot.element();
+        return rows.get(row).id.element();
+    }
+
+    @NotNull RowId idAt(int row) {
+        return rows.get(row).id;
     }
 
     /** @return null for a context row */
     @Nullable HotSpot hotSpotAt(int row) {
-        return hotSpot(rows.get(row));
+        return rows.get(row).hotSpot;
     }
 
-    /** @return the methods of a group row; 0 for any other row */
+    /** @return the entry of the row; null for a method inside its class */
+    @Nullable HotSpotEntry entryAt(int row) {
+        return rows.get(row).entry;
+    }
+
+    /** @return the methods of the row of a class; 0 for any other row */
     int methodCount(int row) {
         return methodsAt(row).size();
     }
 
-    /** @return the methods of a group row, folded or not, worst first; empty for any other row */
+    /** @return the methods of the row of a class, folded or not, worst first; empty for any other row */
     @NotNull List<HotSpot> methodsAt(int row) {
-        final Row at = rows.get(row);
-        return at.isChild() ? List.of() : groups.get(at.group()).methods();
+        return rows.get(row).entry instanceof HotSpotGroup group ? group.methods() : List.of();
+    }
+
+    /** @return whether the row has others inside, shown or folded */
+    boolean isExpandable(int row) {
+        return !rows.get(row).children.isEmpty();
+    }
+
+    /** @return whether the row is a package or a module with its hot spots */
+    boolean isSection(int row) {
+        return rows.get(row).isSection();
+    }
+
+    /** @return how many rows the row is inside of: 0 for those that are inside none */
+    int depthAt(int row) {
+        int depth = 0;
+        for (Node node = rows.get(row).parent; node != null; node = node.parent) {
+            depth++;
+        }
+        return depth;
+    }
+
+    /** @return the Explanation of the row, whose text is the value of its cell */
+    @NotNull HotSpotTexts.Explanation explanationAt(int row) {
+        return rows.get(row).explanation;
+    }
+
+    /** @return what the cell of the Explanation of the row shows of it, by the room that it has */
+    @NotNull ShortExplanation shortExplanationAt(int row) {
+        final Node node = rows.get(row);
+        return node.entry == null ? ShortExplanation.of(node.hotSpot) : ShortExplanation.of(node.entry, node.placing);
+    }
+
+    /** @return the method whose value the Explanation of the row of a class starts with; null for any other row */
+    @Nullable HotSpot explainingMethodAt(int row) {
+        final Node node = rows.get(row);
+        return node.isSection() ? null : ShortExplanation.methodThatPlaces(node.hotSpot, node.placing);
     }
 
     /** @return the lines of the tooltip of the Explanation of the row: a line for each metric, by its full name */
     @NotNull List<String> explanationLinesAt(int row) {
-        final Row at = rows.get(row);
-        final HotSpotGroup group = groups.get(at.group());
-        return at.isChild() ? HotSpotTexts.explanationLines(group.methods().get(at.method()))
-                : HotSpotTexts.explanationLines(group);
+        final Node node = rows.get(row);
+        return switch (node.entry) {
+            case null -> HotSpotTexts.explanationLines(node.hotSpot);
+            case HotSpotGroup group -> HotSpotTexts.explanationLines(group);
+            case HotSpotSection section -> HotSpotTexts.explanationLines(section);
+        };
     }
 
     /** @return the lines that explain the Smells of the row; empty when it has none */
     @NotNull List<String> smellExplanationsAt(int row) {
-        final Row at = rows.get(row);
-        final HotSpotGroup group = groups.get(at.group());
-        return at.isChild() ? SmellTexts.explanations(group.methods().get(at.method()).smells())
-                : SmellTexts.explanations(group);
+        final Node node = rows.get(row);
+        return switch (node.entry) {
+            case null -> SmellTexts.explanations(node.hotSpot.smells());
+            case HotSpotGroup group -> SmellTexts.explanations(group);
+            case HotSpotSection section -> SmellTexts.explanations(section);
+        };
     }
 
     /**
-     * @return the hot spot whose severity, excess and priority the row shows: its own or, for a class with a method
-     * that is worse, or that is here only for its methods, that method. The worst is the one with the largest value
+     * @return the hot spot whose severity, excess and priority the row shows: its own or, for a row with one inside
+     * that is worse, or that is here only for what it has inside, that one. The worst is the one with the largest value
      * when the rows are sorted by Excess or by Priority, and the first of {@link HotSpot#WORST_FIRST} otherwise
      */
     @NotNull HotSpot shownAt(int row) {
-        return shown(rows.get(row));
+        return rows.get(row).placing;
     }
 
-    /** @return the method of {@link #shownAt}, whose values are not those of the row; null when it shows its own */
+    /**
+     * @return the hot spot of {@link #shownAt} when it is not that of the row: a method of the class or, for a package
+     * or a module, any element inside; null when the row shows its own
+     */
     @Nullable HotSpot placingMethodAt(int row) {
         final HotSpot shown = shownAt(row);
         return shown == hotSpotAt(row) ? null : shown;
     }
 
+    /** @return whether the row is a method inside its class */
     boolean isChild(int row) {
-        return rows.get(row).isChild();
+        return rows.get(row).isMethodOfClass();
     }
 
     boolean isExpanded(int row) {
-        return methodCount(row) > 0 && expanded.contains(groups.get(rows.get(row).group()).element());
+        return isExpanded(rows.get(row));
     }
 
-    /** @return the row of the group of a method row; the row itself otherwise */
+    private boolean isExpanded(Node node) {
+        return !node.children.isEmpty() && expansion.isOpen(node.key(), node.isSection(), node.hotSpot == null);
+    }
+
+    /** @return the row of the class of a method row; the row itself otherwise */
     int groupRow(int row) {
-        if (!isChild(row)) {
-            return row;
-        }
-        final int group = rows.get(row).group();
+        return isChild(row) ? parentRow(row) : row;
+    }
+
+    /** @return the row that the row is inside of; -1 when it is inside none */
+    int parentRow(int row) {
+        final Node parent = rows.get(row).parent;
         int at = row;
-        while (rows.get(at).isChild() || rows.get(at).group() != group) {
+        while (at >= 0 && rows.get(at) != parent) {
             at--;
         }
         return at;
     }
 
-    /** @return the name of a method row inside its class ({@link HotSpotGroups#nameIn}); the shown element otherwise */
+    /**
+     * @return the name of the row inside its parent: that of a method in its class ({@link HotSpotGroups#nameIn}), or
+     * without the package that it is under; the shown element otherwise
+     */
     @NotNull String shownName(int row) {
-        final Row at = rows.get(row);
-        if (at.isChild()) {
-            return HotSpotGroups.nameIn(elementAt(row), groups.get(at.group()).element());
+        final Node node = rows.get(row);
+        final Node parent = node.parent;
+        if (node.isMethodOfClass()) {
+            return HotSpotGroups.nameIn(node.id.element(), parent.id.element());
         }
-        return (String) getValueAt(row, ELEMENT_COLUMN);
+        return parent != null && parent.id.level() == MetricLevel.PACKAGE
+                ? nameIn(node.id.element(), parent.id) : (String) value(node, ELEMENT_COLUMN);
     }
 
-    /** @return the row of the element, or of its class when that is collapsed; -1 when it is not in the rows */
+    /** @return the name that a hot spot inside the row has there: "sign()" in its class, "Order.sign()" in its package */
+    @NotNull String nameInside(int row, @NotNull HotSpot hotSpot) {
+        final Node node = rows.get(row);
+        if (!node.isSection()) {
+            return HotSpotGroups.nameIn(hotSpot.element(), node.id.element());
+        }
+        return node.id.level() == MetricLevel.PACKAGE ? nameIn(hotSpot.element(), node.id) : hotSpot.element();
+    }
+
+    // Without the package, nor the qualifier that only names the module whose row the package is inside of
+    private static String nameIn(String element, RowId ofPackage) {
+        final String plain = RowKeys.plain(element);
+        final String qualifier = RowKeys.qualifierOf(element);
+        final String shownQualifier = ofPackage.module() != null
+                && element.equals(RowKeys.qualified(plain, ofPackage.module())) ? "" : qualifier;
+        final String prefix = ofPackage.element() + '.';
+        return (plain.startsWith(prefix) ? plain.substring(prefix.length()) : plain) + shownQualifier;
+    }
+
+    /** @return the row of the element, or the one it is folded in; -1 when it is not in the rows */
     int rowOf(@NotNull MetricLevel level, @NotNull String element) {
+        // A package may have a row in each module and another one of its own values: that one goes first
+        final Predicate<Node> isElement = node -> node.id.level() == level && node.id.element().equals(element);
+        final int own = visibleRowOf(node -> isElement.test(node) && node.hotSpot != null);
+        return own >= 0 ? own : visibleRowOf(isElement);
+    }
+
+    /** @return the row of that id or, when it is gone, the one of its element, as {@link #rowOf} */
+    int rowOf(@NotNull RowId id) {
+        final int same = visibleRowOf(node -> node.id.equals(id));
+        return same >= 0 ? same : rowOf(id.level(), id.element());
+    }
+
+    // The first row that is of the node, or that has it folded inside
+    private int visibleRowOf(Predicate<Node> wanted) {
         for (int row = 0; row < rows.size(); row++) {
-            if (levelAt(row) == level && elementAt(row).equals(element)) {
+            if (wanted.test(rows.get(row))) {
                 return row;
             }
         }
-        for (int row = 0; row < rows.size(); row++) {
-            if (!isChild(row) && groups.get(rows.get(row).group()).methods().stream()
-                    .anyMatch(method -> method.level() == level && method.element().equals(element))) {
+        final Node folded = find(roots, wanted);
+        for (Node node = folded; node != null; node = node.parent) {
+            final int row = rows.indexOf(node);
+            if (row >= 0) {
                 return row;
             }
         }
         return -1;
     }
 
-    /**
-     * @return the hot spots in the order of the rows with every class expanded: each group that is a hot spot itself,
-     * then its methods. Context rows are left out. Next Hot Spot and Previous Hot Spot go through them in this order.
-     */
-    @NotNull List<HotSpot> hotSpotsInOrder() {
-        final List<HotSpot> hotSpots = new ArrayList<>();
-        for (int group : groupOrder) {
-            final HotSpot hotSpot = groups.get(group).hotSpot();
-            if (hotSpot != null) {
-                hotSpots.add(hotSpot);
-            }
-            for (int method : methodOrder.get(group)) {
-                hotSpots.add(groups.get(group).methods().get(method));
+    private static @Nullable Node find(List<Node> nodes, Predicate<Node> wanted) {
+        for (Node node : nodes) {
+            final Node found = wanted.test(node) ? node : find(node.children, wanted);
+            if (found != null) {
+                return found;
             }
         }
+        return null;
+    }
+
+    /**
+     * @return the hot spots in the order of the rows with every row expanded: each one that is a hot spot itself, then
+     * those inside it. Context rows are left out. Next Hot Spot and Previous Hot Spot go through them in this order.
+     */
+    @NotNull List<HotSpot> hotSpotsInOrder() {
         return hotSpots;
     }
 
     /**
      * @return the position in {@link #hotSpotsInOrder} of the hot spot of the row; for a context row, the position of
-     * its first method, which comes right after it
+     * the first one inside, which comes right after it
      */
     int orderOf(int row) {
-        final Row at = rows.get(row);
-        int position = 0;
-        for (int group : groupOrder) {
-            final List<Integer> methods = methodOrder.get(group);
-            final boolean hotSpot = groups.get(group).hotSpot() != null;
-            if (group == at.group()) {
-                return at.isChild() ? position + (hotSpot ? 1 : 0) + methods.indexOf(at.method()) : position;
-            }
-            position += (hotSpot ? 1 : 0) + methods.size();
-        }
-        throw new IllegalArgumentException("No row " + row);
+        return rows.get(row).position;
     }
 
-    /** Expands or collapses a group row with methods; does nothing for any other row */
+    /** Expands or collapses a row with others inside; does nothing for any other row */
     void setExpanded(int row, boolean expand) {
-        if (methodCount(row) == 0 || isExpanded(row) == expand) {
+        if (!isExpandable(row) || isExpanded(row) == expand) {
             return;
         }
-        final String element = groups.get(rows.get(row).group()).element();
-        if (expand) {
-            expanded.add(element);
-        } else {
-            expanded.remove(element);
-        }
+        final Node node = rows.get(row);
+        expansion.setOpen(node.key(), node.isSection(), expand);
         rebuildRows();
         fireTableDataChanged();
     }
 
+    /** Expands the rows that a hot spot is inside of, and returns its row */
+    int reveal(@NotNull HotSpot hotSpot) {
+        final Node node = find(roots, candidate -> candidate.hotSpot == hotSpot);
+        if (node == null) {
+            throw new IllegalArgumentException("No hot spot " + hotSpot.element());
+        }
+        if (!rows.contains(node)) {
+            for (Node parent = node.parent; parent != null; parent = parent.parent) {
+                expansion.setOpen(parent.key(), parent.isSection(), true);
+            }
+            rebuildRows();
+            fireTableDataChanged();
+        }
+        return rows.indexOf(node);
+    }
+
     /**
-     * @return a model of the same hot spots, sorted the same way, with every class expanded: the rows the table would
+     * @return a model of the same hot spots, sorted the same way, with every row expanded: the rows the table would
      * show after Expand All, without expanding this one
      */
     @NotNull HotSpotTableModel expandedCopy() {
-        final Set<String> all = new HashSet<>();
-        for (HotSpotGroup group : groups) {
-            if (!group.methods().isEmpty()) {
-                all.add(group.element());
-            }
-        }
-        final HotSpotTableModel copy = new HotSpotTableModel(groups, snapshot, smells, frequency, all);
+        final RowExpansion all = new RowExpansion(Set.of());
+        all.setOpening(RowExpansion.Opening.ALL);
+        final HotSpotTableModel copy = new HotSpotTableModel(entries, snapshot, smells, frequency, all);
         copy.sortKeys = sortKeys;
         copy.order();
         return copy;
     }
 
     void expandAll() {
-        for (HotSpotGroup group : groups) {
-            if (!group.methods().isEmpty()) {
-                expanded.add(group.element());
+        setAllExpanded(roots, true);
+        rebuildRows();
+        fireTableDataChanged();
+    }
+
+    /** Collapses every row, also the classes inside a package */
+    void collapseAll() {
+        setAllExpanded(roots, false);
+        rebuildRows();
+        fireTableDataChanged();
+    }
+
+    private void setAllExpanded(List<Node> nodes, boolean expand) {
+        for (Node node : nodes) {
+            if (!node.children.isEmpty()) {
+                expansion.setOpen(node.key(), node.isSection(), expand);
+                setAllExpanded(node.children, expand);
             }
         }
-        rebuildRows();
-        fireTableDataChanged();
     }
 
-    void collapseAll() {
-        expanded.clear();
-        rebuildRows();
-        fireTableDataChanged();
+    /** @return whether some row with others inside is collapsed, or is expanded: what Expand All or Collapse All change */
+    boolean canSetAllExpanded(boolean expand) {
+        return canSetAllExpanded(roots, expand);
     }
 
-    /** @return the keys of the expanded classes, a copy */
+    private boolean canSetAllExpanded(List<Node> nodes, boolean expand) {
+        return nodes.stream().anyMatch(node -> !node.children.isEmpty()
+                && (isExpanded(node) != expand || canSetAllExpanded(node.children, expand)));
+    }
+
+    /** @return the keys of the classes that the user expanded, a copy */
     @NotNull Set<String> expanded() {
-        return Set.copyOf(expanded);
+        return expansion.openClasses();
+    }
+
+    @NotNull RowExpansion expansion() {
+        return expansion;
     }
 
     @NotNull List<RowSorter.SortKey> sortKeys() {
         return sortKeys;
     }
 
-    /** Sorts the groups, and the methods inside each, by the keys; without keys, the default order */
+    /** Sorts the rows, and those inside each, by the keys; without keys, the default order */
     void sort(@NotNull List<? extends RowSorter.SortKey> keys) {
         sortKeys = List.copyOf(keys);
         order();
@@ -372,110 +568,116 @@ final class HotSpotTableModel extends AbstractTableModel {
     }
 
     private void order() {
-        placing = groups.stream().map(this::placing).toList();
-        final Comparator<Row> comparator = comparator();
-        final List<Row> groupRows = new ArrayList<>(groups.size());
-        final List<List<Integer>> methods = new ArrayList<>(groups.size());
-        for (int group = 0; group < groups.size(); group++) {
-            groupRows.add(new Row(group, -1));
-            final List<Row> methodRows = new ArrayList<>();
-            for (int method = 0; method < groups.get(group).methods().size(); method++) {
-                methodRows.add(new Row(group, method));
-            }
-            methodRows.sort(comparator.thenComparingInt(Row::method));
-            methods.add(methodRows.stream().map(Row::method).toList());
-        }
-        groupRows.sort(comparator.thenComparingInt(Row::group));
-        groupOrder = groupRows.stream().map(Row::group).toList();
-        methodOrder = methods;
+        final Comparator<HotSpot> worst = worst();
+        given.forEach(node -> place(node, worst));
+        roots = sorted(given, comparator());
+        final List<HotSpot> inOrder = new ArrayList<>();
+        number(roots, inOrder);
+        hotSpots = List.copyOf(inOrder);
         rebuildRows();
     }
 
-    private void rebuildRows() {
-        final List<Row> visible = new ArrayList<>();
-        for (int group : groupOrder) {
-            visible.add(new Row(group, -1));
-            if (expanded.contains(groups.get(group).element())) {
-                for (int method : methodOrder.get(group)) {
-                    visible.add(new Row(group, method));
-                }
+    // Always from the order given, which ties keep, whatever the last sort was
+    private static List<Node> sorted(List<Node> given, Comparator<Node> comparator) {
+        final List<Node> sorted = new ArrayList<>(given);
+        sorted.sort(comparator);
+        sorted.forEach(node -> node.children = sorted(node.given, comparator));
+        return sorted;
+    }
+
+    private static void number(List<Node> nodes, List<HotSpot> hotSpots) {
+        for (Node node : nodes) {
+            node.position = hotSpots.size();
+            if (node.hotSpot != null) {
+                hotSpots.add(node.hotSpot);
             }
+            number(node.children, hotSpots);
         }
+    }
+
+    private void rebuildRows() {
+        final List<Node> visible = new ArrayList<>();
+        addVisible(roots, visible);
         rows = visible;
     }
 
-    private Comparator<Row> comparator() {
-        Comparator<Row> comparator = (first, second) -> 0;
+    private void addVisible(List<Node> nodes, List<Node> visible) {
+        for (Node node : nodes) {
+            visible.add(node);
+            if (isExpanded(node)) {
+                addVisible(node.children, visible);
+            }
+        }
+    }
+
+    private Comparator<Node> comparator() {
+        Comparator<Node> comparator = (first, second) -> 0;
         for (RowSorter.SortKey key : sortKeys) {
             if (key.getSortOrder() == SortOrder.UNSORTED || !hasColumn(key.getColumn())) {
                 continue;
             }
-            final Comparator<Row> byColumn = byColumn(key.getColumn());
+            final Comparator<Node> byColumn = byColumn(key.getColumn());
             comparator = comparator.thenComparing(
                     key.getSortOrder() == SortOrder.DESCENDING ? byColumn.reversed() : byColumn);
         }
         return comparator;
     }
 
-    private Comparator<Row> byColumn(int column) {
+    private Comparator<Node> byColumn(int column) {
         return switch (column) {
-            case SEVERITY_COLUMN -> Comparator.comparing(row -> shown(row).severity());
-            case EXCESS_COLUMN -> Comparator.comparing(row -> shown(row).mostExceeded(),
+            case SEVERITY_COLUMN -> Comparator.comparing(node -> node.placing.severity());
+            case EXCESS_COLUMN -> Comparator.comparing(node -> node.placing.mostExceeded(),
                     Crossing.LARGEST_EXCESS_FIRST.reversed());
-            case PRIORITY_COLUMN -> Comparator.comparing(row -> frequency.priorityOf(shown(row)),
+            case PRIORITY_COLUMN -> Comparator.comparing(node -> frequency.priorityOf(node.placing),
                     Comparator.nullsFirst(Double::compare));
-            case COUNT_COLUMN -> Comparator.comparingInt(row -> ranked(row).count());
-            case CHANGE_COLUMN -> Comparator.comparing(this::change);
-            case COMMITS_COLUMN -> Comparator.comparing(row -> frequency.commitsOf(ranked(row)),
+            case COUNT_COLUMN -> Comparator.comparing(node -> ranked(node, HotSpot::count),
                     Comparator.nullsFirst(Integer::compare));
-            case SMELLS_COLUMN -> Comparator.comparingInt(this::smellCount);
-            default -> Comparator.comparing(row -> (String) value(row, column), StringUtil::naturalCompare);
+            case CHANGE_COLUMN -> Comparator.comparing(HotSpotTableModel::change);
+            case COMMITS_COLUMN -> Comparator.comparing(node -> ranked(node, frequency::commitsOf),
+                    Comparator.nullsFirst(Integer::compare));
+            case SMELLS_COLUMN -> Comparator.comparingInt(node -> node.smellCount);
+            default -> Comparator.comparing(node -> (String) value(node, column), StringUtil::naturalCompare);
         };
     }
 
-    private HotSpot shown(Row row) {
-        return row.isChild() ? groups.get(row.group()).methods().get(row.method()) : placing.get(row.group());
-    }
-
-    // The worst hot spot of a group, by the column the rows are sorted by first: its own when a method is only as bad
-    private HotSpot placing(HotSpotGroup group) {
+    // What makes a hot spot the worst of a row, by the column the rows are sorted by first
+    private Comparator<HotSpot> worst() {
         final int column = sortKeys.stream().filter(key -> key.getSortOrder() != SortOrder.UNSORTED)
                 .mapToInt(RowSorter.SortKey::getColumn).findFirst().orElse(-1);
-        final Comparator<HotSpot> worst = switch (column) {
+        return switch (column) {
             case EXCESS_COLUMN -> Comparator.comparing(HotSpot::mostExceeded, Crossing.LARGEST_EXCESS_FIRST);
             case PRIORITY_COLUMN -> Comparator.comparing(frequency::priorityOf,
                     Comparator.nullsLast(Comparator.<Double>reverseOrder()));
             default -> HotSpot.WORST_FIRST;
         };
-        HotSpot placing = group.hotSpot();
-        for (HotSpot method : group.methods()) {
-            if (placing == null || worst.compare(method, placing) < 0) {
-                placing = method;
+    }
+
+    // The worst hot spot of the row and of those inside: its own when one inside is only as bad
+    private static void place(Node node, Comparator<HotSpot> worst) {
+        node.placing = node.hotSpot;
+        for (Node child : node.given) {
+            place(child, worst);
+            if (node.placing == null || worst.compare(child.placing, node.placing) < 0) {
+                node.placing = child.placing;
             }
         }
-        return placing;
     }
 
-    // The hot spot a row sorts by in the other columns: its own, or the worst method of a context row
-    private HotSpot ranked(Row row) {
-        final HotSpot hotSpot = hotSpot(row);
-        return hotSpot == null ? groups.get(row.group()).methods().get(0) : hotSpot;
+    // The number a row sorts by in the other columns: its own, that of the worst method of a class that is a context
+    // row, or the largest one inside a package or a module
+    private static @Nullable Integer ranked(Node node, Function<HotSpot, @Nullable Integer> number) {
+        if (node.hotSpot != null) {
+            return number.apply(node.hotSpot);
+        }
+        final List<HotSpot> inside = node.inside();
+        return node.isSection()
+                ? inside.stream().map(number).filter(Objects::nonNull).max(Comparator.naturalOrder()).orElse(null)
+                : number.apply(inside.get(0));
     }
 
-    private int smellCount(Row row) {
-        final HotSpotGroup group = groups.get(row.group());
-        return row.isChild() ? group.methods().get(row.method()).smells().size() : SmellTexts.count(group);
-    }
-
-    private Change change(Row row) {
-        final HotSpot hotSpot = hotSpot(row);
-        return hotSpot != null ? hotSpot.change() : groups.get(row.group()).methods().stream()
+    private static Change change(Node node) {
+        return node.hotSpot != null ? node.hotSpot.change() : node.inside().stream()
                 .map(HotSpot::change).max(Comparator.naturalOrder()).orElse(Change.NONE);
-    }
-
-    private @Nullable HotSpot hotSpot(Row row) {
-        final HotSpotGroup group = groups.get(row.group());
-        return row.isChild() ? group.methods().get(row.method()) : group.hotSpot();
     }
 
     @Override
@@ -520,36 +722,32 @@ final class HotSpotTableModel extends AbstractTableModel {
         return value(rows.get(row), column);
     }
 
-    private Object value(Row row, int column) {
-        final HotSpotGroup group = groups.get(row.group());
-        final HotSpot hotSpot = hotSpot(row);
-        if (hotSpot == null) {
-            // a context row: a class listed only for its methods
-            return switch (column) {
-                case ELEMENT_COLUMN -> group.element();
-                case LEVEL_COLUMN -> HotSpotTexts.level(group.level());
-                case EXPLANATION_COLUMN -> groupExplanations.get(row.group());
-                case SMELLS_COLUMN -> SmellTexts.names(group);
-                case CHANGE_COLUMN -> "";
-                default -> null;   // the columns of the values beyond a threshold, and those of the commits
-            };
-        }
+    private @Nullable Object value(Node node, int column) {
+        final HotSpot hotSpot = node.hotSpot;
         return switch (column) {
-            case SEVERITY_COLUMN -> hotSpot.severity();
-            // the project row in the plugin language, as MetricTableModel#getElementText shows it
-            case ELEMENT_COLUMN -> hotSpot.level() == MetricLevel.PROJECT
-                    ? MetroBundle.message("ui.element.project") : hotSpot.element();
-            case LEVEL_COLUMN -> HotSpotTexts.level(hotSpot.level());
+            case ELEMENT_COLUMN -> name(node.id);
+            case LEVEL_COLUMN -> HotSpotTexts.level(node.id.level());
+            case EXPLANATION_COLUMN -> node.explanation.text();
+            case SMELLS_COLUMN -> node.smells;
+            case CHANGE_COLUMN -> hotSpot == null ? "" : HotSpotTexts.change(hotSpot.change());
+            // the columns of the values beyond a threshold, and those of the commits: none for a context row
+            case SEVERITY_COLUMN -> hotSpot == null ? null : hotSpot.severity();
             // the renderer writes it as HotSpotTexts#excess
-            case EXCESS_COLUMN -> hotSpot.maxExcess();
-            case COUNT_COLUMN -> hotSpot.count();
+            case EXCESS_COLUMN -> hotSpot == null ? null : (Object) hotSpot.maxExcess();
+            case COUNT_COLUMN -> hotSpot == null ? null : (Object) hotSpot.count();
             // null, an empty cell, without a count
-            case COMMITS_COLUMN -> frequency.commitsOf(hotSpot);
-            case PRIORITY_COLUMN -> frequency.priorityOf(hotSpot);
-            case SMELLS_COLUMN -> row.isChild() ? SmellTexts.names(hotSpot.smells()) : SmellTexts.names(group);
-            case EXPLANATION_COLUMN -> row.isChild()
-                    ? methodExplanations.get(row.group()).get(row.method()) : groupExplanations.get(row.group());
-            default -> HotSpotTexts.change(hotSpot.change());   // CHANGE_COLUMN
+            case COMMITS_COLUMN -> hotSpot == null ? null : frequency.commitsOf(hotSpot);
+            default -> hotSpot == null ? null : frequency.priorityOf(hotSpot);   // PRIORITY_COLUMN
         };
+    }
+
+    // The project row in the plugin language, as MetricTableModel#getElementText shows it, and a name for the default
+    // package, which has none
+    private static String name(RowId id) {
+        if (id.level() == MetricLevel.PROJECT) {
+            return MetroBundle.message("ui.element.project");
+        }
+        return id.level() == MetricLevel.PACKAGE && id.element().isEmpty()
+                ? MetroBundle.message("map.default.package") : id.element();
     }
 }

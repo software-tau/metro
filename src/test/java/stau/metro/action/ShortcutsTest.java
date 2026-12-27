@@ -24,6 +24,9 @@ public class ShortcutsTest extends BasePlatformTestCase {
     // The action ids, and the keystroke that follows the prefix of the chord
     private static final Map<String, String> SHORTCUTS = Map.ofEntries(
             Map.entry("StauMetro.CalculateMetrics", "C"),
+            Map.entry("StauMetro.MeasureProject", "M"),
+            Map.entry("StauMetro.CheckMyChanges", "K"),
+            Map.entry("StauMetro.ShowWhatAddsUp", "W"),
             Map.entry("StauMetro.Recalculate", "R"),
             Map.entry("StauMetro.RecalculateAndCompare", "D"),
             Map.entry("StauMetro.CompareWithSnapshot", "S"),
@@ -86,6 +89,15 @@ public class ShortcutsTest extends BasePlatformTestCase {
     public void testCalculateMetricsIsInTheCodeMenuAndInTheContextMenuOfTheProjectTree() {
         assertTrue(contains("InspectCodeGroup", "StauMetro.CalculateMetrics"));
         assertTrue(contains("ProjectViewPopupMenu", "StauMetro.CalculateMetrics"));
+    }
+
+    // They act on what is selected in the tree, so they are in no other menu
+    public void testExcludingCodeIsOnlyInTheContextMenuOfTheProjectTree() {
+        for (String action : List.of("StauMetro.ExcludeFromMetrics", "StauMetro.IncludeInMetrics")) {
+            assertTrue(action, contains("ProjectViewPopupMenu", action));
+            assertFalse(action, contains("InspectCodeGroup", action));
+            assertFalse(action, contains("StauMetro.Actions", action));
+        }
     }
 
     // The keymaps of macOS turn the Control of the default keymap into Command, so either is right

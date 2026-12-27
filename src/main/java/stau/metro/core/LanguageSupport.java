@@ -66,6 +66,17 @@ public interface LanguageSupport {
         return Map.of();
     }
 
+    /// Tells the collector what adds up to the value of the metric for an element that has a row of this language
+    /// ([#rowKeys]), by the walk of the computation that a run does ([#measure]). Called inside a read action, off the
+    /// EDT.
+    ///
+    /// @return the value, which is the sum of the amounts told; `null` (the default) if the element has no value for the
+    ///         metric, or its value is not told in parts
+    default @Nullable Integer collectParts(@NotNull Metric metric, @NotNull PsiElement element,
+                                           @NotNull PartCollector parts) {
+        return null;
+    }
+
     /// What the files of this language add to the rows of a package, module or project metric, for one run;
     /// `null` if the metric has no contribution, so that its accumulator visits the file as any other.
     @Nullable RowContribution rowContribution(@NotNull Metric metric);

@@ -3,12 +3,11 @@ package stau.metro.ui.thresholds;
 import com.intellij.openapi.Disposable;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.DialogWrapper;
-import com.intellij.psi.SmartPsiElementPointer;
 import com.intellij.testFramework.ExtensionTestUtil;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 import stau.metro.core.Metric;
+import stau.metro.hotspots.HotSpotTrend;
 import stau.metro.i18n.StauLocale;
 import stau.metro.metrics.classes.ClassMetrics;
 import stau.metro.metrics.methods.MethodMetrics;
@@ -28,7 +27,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.function.Function;
 import java.util.function.Predicate;
 
 /// The counts and the histogram of the threshold editor: what the thresholds would flag in the whole run.
@@ -46,8 +44,7 @@ public class ThresholdPreviewTest extends BasePlatformTestCase {
 
         @Override
         public @NotNull DialogWrapper createDialog(@NotNull Project project, @NotNull ChartSource source,
-                                                   @NotNull Predicate<String> navigator,
-                                                   @NotNull Function<String, @Nullable SmartPsiElementPointer<?>> pointers) {
+                                                   @NotNull Predicate<String> navigator) {
             throw new UnsupportedOperationException();
         }
 
@@ -55,6 +52,12 @@ public class ThresholdPreviewTest extends BasePlatformTestCase {
         public @NotNull JComponent createHistogram(@NotNull ChartData data, @NotNull Disposable parent) {
             histograms.add(data);
             return new JPanel();
+        }
+
+        @Override
+        public @NotNull DialogWrapper createHotSpotEvolutionDialog(@NotNull Project project,
+                                                                   @NotNull HotSpotTrend trend) {
+            throw new UnsupportedOperationException();
         }
 
         @Override

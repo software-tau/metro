@@ -36,6 +36,7 @@ import stau.metro.testutil.Tooltips;
 import stau.metro.thresholds.Limit;
 import stau.metro.thresholds.Severity;
 import stau.metro.thresholds.Source;
+import stau.metro.ui.LiteralText;
 
 import javax.accessibility.AccessibleRole;
 import javax.accessibility.AccessibleState;
@@ -46,6 +47,7 @@ import javax.swing.table.TableColumn;
 import static stau.metro.testutil.Languages.english;
 import static stau.metro.testutil.Languages.spanish;
 
+import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Insets;
@@ -223,8 +225,8 @@ public class SummaryPanelTest extends BasePlatformTestCase {
             panel.show(nestedReport(false), HotSpotFixture.TYPES);
             assertEquals(3, panel.hotSpotTable().getRowCount());
             assertEquals("Hot spots: 6 of 850 elements · errors: 3", panel.globalLineText());
-            assertEquals("methods 5", panel.levelLink(MetricLevel.METHOD).getText());
-            assertEquals("classes 1", panel.levelLink(MetricLevel.CLASS).getText());   // p.Util is no hot spot
+            assertEquals("Methods 5", panel.levelLink(MetricLevel.METHOD).getText());
+            assertEquals("Classes 1", panel.levelLink(MetricLevel.CLASS).getText());   // p.Util is no hot spot
         });
     }
 
@@ -246,7 +248,7 @@ public class SummaryPanelTest extends BasePlatformTestCase {
 
             panel.levelLink(MetricLevel.CLASS).doClick();
             assertEquals(List.of("p.Big"), rows(table));
-            assertEquals("v(G) 40 > error 20", table.getValueAt(0, HotSpotTableModel.EXPLANATION_COLUMN));
+            assertEquals("Cyclomatic 40 > error 20", table.getValueAt(0, HotSpotTableModel.EXPLANATION_COLUMN));
 
             panel.levelLink(null).doClick();
             assertEquals(3, table.getRowCount());
@@ -380,8 +382,8 @@ public class SummaryPanelTest extends BasePlatformTestCase {
 
             assertTrue(panel.levelLinksShown());
             assertEquals("All", panel.levelLink(null).getText());
-            assertEquals("methods 2", panel.levelLink(MetricLevel.METHOD).getText());
-            assertEquals("classes 1", panel.levelLink(MetricLevel.CLASS).getText());
+            assertEquals("Methods 2", panel.levelLink(MetricLevel.METHOD).getText());
+            assertEquals("Classes 1", panel.levelLink(MetricLevel.CLASS).getText());
             assertFalse(panel.levelLink(MetricLevel.PACKAGE).isVisible());
 
             panel.levelLink(MetricLevel.CLASS).doClick();
@@ -423,7 +425,7 @@ public class SummaryPanelTest extends BasePlatformTestCase {
                 assertTrue(chosen.getFont().isBold());
                 assertEquals(31f, other.getFont().getSize2D());
                 assertFalse(other.getFont().isBold());
-                assertEquals("classes 1", chosen.getText());
+                assertEquals("Classes 1", chosen.getText());
             } finally {
                 UIManager.put("Label.font", before);
             }
@@ -497,7 +499,7 @@ public class SummaryPanelTest extends BasePlatformTestCase {
             assertEquals("A.big()", table.getValueAt(0, HotSpotTableModel.ELEMENT_COLUMN));
             assertEquals("method", table.getValueAt(0, HotSpotTableModel.LEVEL_COLUMN));
             assertEquals(1, table.getValueAt(0, HotSpotTableModel.COUNT_COLUMN));
-            assertEquals("v(G) 30 > error 20", table.getValueAt(0, HotSpotTableModel.EXPLANATION_COLUMN));
+            assertEquals("Cyclomatic 30 > error 20", table.getValueAt(0, HotSpotTableModel.EXPLANATION_COLUMN));
             assertEquals("Hot spots: 2 of 850 elements · errors: 1", panel.globalLineText());
             assertNull(panel.messageText());
         });
@@ -514,7 +516,7 @@ public class SummaryPanelTest extends BasePlatformTestCase {
             final JLabel cell = (JLabel) table.prepareRenderer(table.getCellRenderer(0, column), 0, column);
             assertEquals("+50%", cell.getText());
             assertEquals(SwingConstants.RIGHT, cell.getHorizontalAlignment());
-            assertEquals("v(G) 30 > error 20", Tooltips.shown(cell.getToolTipText()));
+            assertEquals("Cyclomatic Complexity 30, beyond the error threshold > 20", Tooltips.shown(cell.getToolTipText()));
         });
     }
 
@@ -650,7 +652,8 @@ public class SummaryPanelTest extends BasePlatformTestCase {
         english(() -> {
             final SummaryPanel panel = panel();
             panel.show(new HotSpotReport(List.of(), 850, true, false, 0));
-            assertEquals(1, panel.getComponent().getComponentCount());
+            assertEquals("nothing above it", 0, ((BorderLayout) panel.getComponent().getLayout())
+                    .getLayoutComponent(BorderLayout.NORTH).getPreferredSize().height);
             assertEquals("No value is beyond a threshold · elements: 850", panel.messageText());
         });
     }
@@ -963,7 +966,7 @@ public class SummaryPanelTest extends BasePlatformTestCase {
             panel.show(report(false));
 
             // Showing the popup needs a visible invoker, so the menu is built and its action run directly
-            final AnAction[] items = panel.hotSpotTable().menu(1, new Point(0, 0)).getChildActionsOrStubs();
+            final AnAction[] items = HotSpotTableTest.itemsOf(panel.hotSpotTable().menu(1, new Point(0, 0)));
             assertEquals(5, items.length);
             assertEquals("Jump to Source", items[0].getTemplatePresentation().getText());
             assertEquals("Show in Table", items[1].getTemplatePresentation().getText());
@@ -1119,13 +1122,13 @@ public class SummaryPanelTest extends BasePlatformTestCase {
 
             panel.show(withAccepted(false));
             assertTrue(panel.acceptedLink().isVisible());
-            assertEquals("accepted, hidden: 1", panel.acceptedLink().getText());
+            assertEquals("Accepted, hidden: 1", panel.acceptedLink().getText());
             assertEquals("Show the accepted hot spots", Tooltips.shown(panel.acceptedLink().getToolTipText()));
             panel.acceptedLink().doClick();
             assertEquals(List.of(true), asked);
 
             panel.show(withAccepted(true));
-            assertEquals("accepted: 1", panel.acceptedLink().getText());
+            assertEquals("Accepted: 1", panel.acceptedLink().getText());
             assertEquals("Hide the accepted hot spots", Tooltips.shown(panel.acceptedLink().getToolTipText()));
             panel.acceptedLink().doClick();
             assertEquals(List.of(true, false), asked);
@@ -1139,7 +1142,7 @@ public class SummaryPanelTest extends BasePlatformTestCase {
         spanish(() -> {
             final SummaryPanel panel = panel();
             panel.show(withAccepted(false));
-            assertEquals("aceptados, ocultos: 1", panel.acceptedLink().getText());
+            assertEquals("Aceptados, ocultos: 1", panel.acceptedLink().getText());
             assertEquals("Mostrar los puntos calientes aceptados",
                     Tooltips.shown(panel.acceptedLink().getToolTipText()));
         });
@@ -1188,7 +1191,7 @@ public class SummaryPanelTest extends BasePlatformTestCase {
 
     private static JLabel globalLineOf(SummaryPanel panel) {
         return UIUtil.uiTraverser(panel.getComponent()).filter(JLabel.class)
-                .filter(label -> label.getText() != null && label.getText().startsWith("Hot spots: "))
+                .filter(label -> label.getText() != null && label.getText().startsWith("<html>Hot spots: "))
                 .first();
     }
 
@@ -1313,10 +1316,10 @@ public class SummaryPanelTest extends BasePlatformTestCase {
     // A notice wraps to the width it is given and grows to show all its lines, as in a tool window docked to a side,
     // and shrinks back when it is wide again. Its height follows its width from the layout after the one that gave it
     public void testANoticeWrapsToANarrowWidthAndGrowsToShowAllItsLines() {
-        final com.intellij.ui.components.JBLabel notice = SummaryPanel.createNotice();
+        final WrappingText notice = new WrappingText();
         final String line = "Package, module and project metrics of this run cover only the files changed since main "
                 + "and the uncommitted changes, not the whole project.";
-        notice.setText(SummaryPanel.noticeText(List.of(line, line)));
+        notice.setText(LiteralText.html(List.of(line, line)));
         final int unwrapped = notice.getPreferredSize().height;
         final JPanel panel = new JPanel(new java.awt.BorderLayout());
         panel.add(notice, java.awt.BorderLayout.NORTH);
@@ -1337,8 +1340,8 @@ public class SummaryPanelTest extends BasePlatformTestCase {
     // A container that ends its layout is valid, whatever was asked for while it was in it: the layout with the height of
     // the new lines is asked for afterwards
     public void testANoticeOfAnotherWidthAsksForAnotherLayoutAfterTheOneInCourse() {
-        final com.intellij.ui.components.JBLabel notice = SummaryPanel.createNotice();
-        notice.setText(SummaryPanel.noticeText(List.of("Git failed in a directory with a long path: could not read it")));
+        final WrappingText notice = new WrappingText();
+        notice.setText(LiteralText.html(List.of("Git failed in a directory with a long path: could not read it")));
         final JPanel panel = new JPanel(new java.awt.BorderLayout());
         panel.add(notice, java.awt.BorderLayout.NORTH);
         final List<JComponent> asked = new ArrayList<>();

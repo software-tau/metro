@@ -118,7 +118,7 @@ public class HotSpotMarksTest extends LightJavaCodeInsightFixtureTestCase {
             final ProjectBaseline baseline = ProjectBaseline.getInstance(getProject());
             baseline.remove(baseline.getAcceptances().all().stream().map(Acceptance::key).toList());
             config.setMarkHotSpotsInProjectView(false);
-            HotSpotMarks.optionChangedInOpenProjects();
+            HotSpotMarks.optionChangedInOpenProjects(project -> null);
             config.setMarkHotSpotsInProjectView(savedOption);
             ExtraModulesDescriptor.deleteChildren(this, libSrc);
         } catch (Throwable e) {
@@ -388,7 +388,7 @@ public class HotSpotMarksTest extends LightJavaCodeInsightFixtureTestCase {
         assertEquals(List.of(), decorate(new PsiFileNode(getProject(), a, ViewSettings.DEFAULT)).getColoredText());
 
         // and told, the hot spots and the marks go
-        HotSpotMarks.optionChangedInOpenProjects();
+        HotSpotMarks.optionChangedInOpenProjects(project -> null);
         assertTrue(service().getMarks().isEmpty());
         assertTrue(service().getPlaces().isEmpty());
 
@@ -397,7 +397,7 @@ public class HotSpotMarksTest extends LightJavaCodeInsightFixtureTestCase {
         waitForMarks();
         assertTrue(service().getPlaces().isEmpty());
         config.setMarkHotSpotsInProjectView(true);
-        HotSpotMarks.optionChangedInOpenProjects();
+        HotSpotMarks.optionChangedInOpenProjects(project -> null);
         waitForMarks();
         assertTrue(service().getMarks().isEmpty());
     }

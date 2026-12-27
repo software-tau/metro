@@ -54,7 +54,7 @@ class ChartsAction extends DumbAwareAction implements TooltipDescriptionProvider
         presentation.setEnabled(available);
         presentation.setDescription(MetroBundle.message(available ? "action.StauMetro.ShowCharts.description"
                 : charts == null ? "charts.action.plugin-disabled"
-                : view.isSummarySelected() ? "charts.action.no-selection" : "charts.action.none"));
+                : view.getSelectedLevel() == null ? "charts.action.no-selection" : "charts.action.none"));
     }
 
     @Override

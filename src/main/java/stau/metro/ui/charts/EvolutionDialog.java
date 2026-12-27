@@ -16,9 +16,10 @@ import com.intellij.util.ui.UIUtil;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import stau.metro.i18n.LevelNames;
 import stau.metro.i18n.MetroBundle;
-import stau.metro.ui.results.EvolutionData;
+import stau.metro.ui.ImageExport;
+import stau.metro.ui.ImageFiles;
+import stau.metro.ui.results.MetricsView;
 
 import javax.swing.*;
 import java.awt.*;
@@ -26,16 +27,18 @@ import java.awt.event.ActionEvent;
 import java.util.List;
 
 /**
- * Non-modal dialog with the evolution of a column over the runs of the history with the same scope and profile: one
- * series at a time, chosen in a selector when there are several (a total and a mean are of different sizes), and the
- * change from the first run to the last. Built again when the IDE theme changes.
+ * Non-modal dialog with an {@link Evolution} over the runs of the history with the same scope and profile: one series
+ * at a time, chosen in a selector when there are several (a total and a mean are of different sizes), and some
+ * sentences about it. Built again when the IDE theme changes.
+ *
+ * @param <S> the series of the evolution
  */
-public final class EvolutionDialog extends DialogWrapper {
+public final class EvolutionDialog<S> extends DialogWrapper {
 
     private final Project project;
-    private final EvolutionData data;
-    private final List<EvolutionData.Series> series;
-    private final ComboBox<EvolutionData.Series> selector;
+    private final Evolution<S> evolution;
+    private final List<S> series;
+    private final ComboBox<S> selector;
     private final JPanel holder = new JPanel(new BorderLayout());
     private final JPanel summary = new JPanel();
     private final Action exportAction = new DialogWrapperAction(MetroBundle.message("charts.export.action")) {
@@ -46,14 +49,13 @@ public final class EvolutionDialog extends DialogWrapper {
     };
     private @Nullable Disposable content;
 
-    public EvolutionDialog(@NotNull Project project, @NotNull EvolutionData data) {
+    EvolutionDialog(@NotNull Project project, @NotNull Evolution<S> evolution) {
         super(project, true, IdeModalityType.MODELESS);
         this.project = project;
-        this.data = data;
-        series = data.series();
+        this.evolution = evolution;
+        series = evolution.series();
         selector = new ComboBox<>(new CollectionComboBoxModel<>(series, series.isEmpty() ? null : series.get(0)));
-        setTitle(MetroBundle.message("evolution.dialog.title", data.metric().getDisplayName(),
-                LevelNames.shortName(data.metric().getLevel())));
+        setTitle(evolution.title());
         setOKButtonText(CommonBundle.getCloseButtonText());
         init();
         ApplicationManager.getApplication().getMessageBus().connect(getDisposable())
@@ -64,9 +66,9 @@ public final class EvolutionDialog extends DialogWrapper {
     protected JComponent createCenterPanel() {
         selector.setRenderer(new SimpleListCellRenderer<>() {
             @Override
-            public void customize(@NotNull JList<? extends EvolutionData.Series> list, EvolutionData.Series value,
-                                  int index, boolean selected, boolean hasFocus) {
-                setText(value == null ? "" : EvolutionSpec.seriesTitle(data, value));
+            public void customize(@NotNull JList<? extends S> list, S value, int index,
+                                  boolean selected, boolean hasFocus) {
+                setText(value == null ? "" : evolution.seriesTitle(value));
             }
         });
         selector.addActionListener(e -> build());
@@ -92,10 +94,10 @@ public final class EvolutionDialog extends DialogWrapper {
     }
 
     /**
-     * @return the series shown; null when the column has no value in any run
+     * @return the series shown; null when the evolution has none, as a column without values in any run
      */
-    @Nullable EvolutionData.Series selectedSeries() {
-        return selector.getSelectedItem() instanceof EvolutionData.Series selected ? selected : null;
+    @Nullable S selectedSeries() {
+        return selector.getItem();
     }
 
     @NotNull JPanel chartHolder() {
@@ -103,8 +105,8 @@ public final class EvolutionDialog extends DialogWrapper {
     }
 
     @NotNull List<String> summaryLines() {
-        final EvolutionData.Series selected = selectedSeries();
-        return selected == null ? List.of() : EvolutionSpec.summary(data, selected);
+        final S selected = selectedSeries();
+        return selected == null ? List.of() : evolution.summary(selected);
     }
 
     // Draws the series selected, replacing what was drawn
@@ -116,13 +118,14 @@ public final class EvolutionDialog extends DialogWrapper {
         content = newContent;
         holder.removeAll();
         summary.removeAll();
-        final EvolutionData.Series selected = selectedSeries();
-        final boolean drawn = selected != null && EvolutionSpec.hasValues(data, selected);
+        final S selected = selectedSeries();
+        final boolean drawn = selected != null && evolution.hasValues(selected);
         exportAction.setEnabled(drawn);
         if (!drawn) {
             holder.add(ChartTab.message(MetroBundle.message("evolution.empty")), BorderLayout.CENTER);
         } else {
-            holder.add(PlotRenderer.render(EvolutionSpec.build(data, selected), newContent), BorderLayout.CENTER);
+            holder.add(DescribedChart.of(evolution.seriesTitle(selected), evolution.build(selected),
+                    spec -> PlotRenderer.render(spec, newContent)), BorderLayout.CENTER);
             for (String line : summaryLines()) {
                 final JBLabel label = new JBLabel(line);
                 label.setForeground(UIUtil.getContextHelpForeground());
@@ -149,20 +152,21 @@ public final class EvolutionDialog extends DialogWrapper {
 
     // Writes the chart of the series shown to a PNG or SVG file that the user chooses
     private void exportChart() {
-        final ChartExport export = export();
+        final ImageExport export = export();
         if (export != null) {
-            ChartFiles.export(project, getContentPanel(), export, MetroBundle.message("evolution.export.hint"),
-                    ChartFiles.defaultFileName(data.metric(), "evolution"));
+            new ImageFiles(project, MetricsView.TOOL_WINDOW_ID, getContentPanel()).export(export,
+                    MetroBundle.message("charts.export.title"), MetroBundle.message("evolution.export.hint"),
+                    ImageFiles.nameOf(evolution.subject(), "evolution"));
         }
     }
 
     /**
      * @return the chart of the series shown, to write it to a file; null when it has no values
      */
-    @Nullable ChartExport export() {
-        final EvolutionData.Series selected = selectedSeries();
-        return selected == null || !EvolutionSpec.hasValues(data, selected) ? null
-                : ChartExport.plot(EvolutionSpec.build(data, selected));
+    @Nullable ImageExport export() {
+        final S selected = selectedSeries();
+        return selected == null || !evolution.hasValues(selected) ? null
+                : new PlotExport(evolution.build(selected));
     }
 
     @NotNull Action exportAction() {

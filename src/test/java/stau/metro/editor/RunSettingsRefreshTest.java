@@ -11,6 +11,7 @@ import stau.metro.settings.ProjectRunSettings;
 import stau.metro.settings.RunSettings;
 import stau.metro.settings.StauMetroConfig;
 import stau.metro.settings.StauMetroConfigurable;
+import stau.metro.testutil.ExcludedPaths;
 import stau.metro.testutil.SharedRunSettings;
 
 import javax.swing.*;
@@ -62,6 +63,18 @@ public class RunSettingsRefreshTest extends BasePlatformTestCase {
         myFixture.doHighlighting();
         assertTrue(daemon.isAllAnalysisFinished(file));
         return restarted;
+    }
+
+    public void testAChangeOfTheExcludedCodeHighlightsTheProjectAgain() {
+        restarted();
+
+        ExcludedPaths.set(getProject(), getTestRootDisposable(), file.getVirtualFile());
+        assertTrue(restarted());
+        assertFalse(EditorElements.measures(file));
+
+        ProjectRunSettings.getInstance(getProject()).setExcluded(ProjectRunSettings.getInstance(getProject())
+                .getExcluded());
+        assertFalse("the same list", restarted());
     }
 
     public void testAChangeOfTheFileOnDiskHighlightsTheProjectAgain() throws Exception {

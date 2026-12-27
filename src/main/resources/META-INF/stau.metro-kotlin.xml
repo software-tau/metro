@@ -38,6 +38,9 @@
             <option optionId="only-beyond-thresholds" enabledByDefault="false" bundle="messages.MetroBundle"
                     nameKey="editor.hints.option.only-beyond-thresholds"
                     descriptionKey="editor.hints.option.only-beyond-thresholds.description"/>
+            <option optionId="abbreviations" enabledByDefault="false" bundle="messages.MetroBundle"
+                    nameKey="editor.hints.option.abbreviations"
+                    descriptionKey="editor.hints.option.abbreviations.description"/>
         </codeInsight.declarativeInlayProvider>
     </extensions>
 </idea-plugin>

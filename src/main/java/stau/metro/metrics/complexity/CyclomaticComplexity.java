@@ -6,6 +6,8 @@ import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.psi.util.TypeConversionUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import stau.metro.core.PartCollector;
+import stau.metro.core.PartKind;
 import stau.metro.core.RunContext;
 import stau.metro.metrics.psi.ControlFlow;
 import stau.metro.metrics.psi.CurrentFileCache;
@@ -31,13 +33,19 @@ public final class CyclomaticComplexity {
 
     /// The cyclomatic complexity of the element, with every decision point; `null` gives 1.
     public static int calculate(@Nullable PsiElement element) {
-        return count(element, true, null);
+        return count(element, true, null, null);
+    }
+
+    /// The same value, telling the collector each part of it as it is counted: the 1 that any code has and, for each
+    /// decision, the element that the filter of [#calculate(PsiElement, Predicate)] receives.
+    public static int calculate(@Nullable PsiElement element, @NotNull PartCollector parts) {
+        return count(element, true, null, parts);
     }
 
     /// 1 plus the branches of the element: like [#calculate(PsiElement)], but without the operands of `&&` and `||`
     /// and without the `catch` sections.
     public static int calculateBranches(@Nullable PsiElement element) {
-        return count(element, false, null);
+        return count(element, false, null, null);
     }
 
     /// The cyclomatic complexity of the method, [#calculate(PsiElement)], computed once per method while its file is in
@@ -67,7 +75,7 @@ public final class CyclomaticComplexity {
     /// and, for a `case` group and again for each `when` guard in it, the last label of the group: a
     /// `PsiSwitchLabelStatement`, whose branch is the statements that follow it, or a `PsiSwitchLabeledRuleStatement`.
     public static int calculate(@Nullable PsiElement element, Predicate<PsiElement> filter) {
-        return count(element, true, filter);
+        return count(element, true, filter, null);
     }
 
     static boolean isLogical(final IElementType operation) {
@@ -75,11 +83,14 @@ public final class CyclomaticComplexity {
     }
 
     private static int count(@Nullable PsiElement element, boolean withChainsAndCatches,
-                             @Nullable Predicate<PsiElement> filter) {
+                             @Nullable Predicate<PsiElement> filter, @Nullable PartCollector parts) {
         if (element == null) {
             return 1;
         }
-        final DecisionVisitor visitor = new DecisionVisitor(withChainsAndCatches, filter);
+        if (parts != null) {
+            parts.add(element, PartKind.BASE, 1, 0);
+        }
+        final DecisionVisitor visitor = new DecisionVisitor(withChainsAndCatches, filter, parts);
         element.accept(visitor);
         return 1 + visitor.decisions;
     }
@@ -88,59 +99,66 @@ public final class CyclomaticComplexity {
 
         private final boolean withChainsAndCatches;
         private final @Nullable Predicate<PsiElement> filter;
+        private final @Nullable PartCollector parts;
         private int decisions = 0;
 
-        DecisionVisitor(final boolean withChainsAndCatches, final @Nullable Predicate<PsiElement> filter) {
+        DecisionVisitor(final boolean withChainsAndCatches, final @Nullable Predicate<PsiElement> filter,
+                        final @Nullable PartCollector parts) {
             this.withChainsAndCatches = withChainsAndCatches;
             this.filter = filter;
+            this.parts = parts;
         }
 
-        private void decide(final PsiElement decision, final int count) {
+        // The only place that counts, so that the parts told are the value
+        private void decide(final PsiElement decision, final PartKind kind, final int count) {
             if (count > 0 && (filter == null || filter.test(decision))) {
                 decisions += count;
+                if (parts != null) {
+                    parts.add(decision, kind, count, 0);
+                }
             }
         }
 
         @Override
         public void visitIfStatement(@NotNull PsiIfStatement statement) {
-            decide(statement, 1);
+            decide(statement, PartKind.IF, 1);
             super.visitIfStatement(statement);
         }
 
         @Override
         public void visitForStatement(@NotNull PsiForStatement statement) {
-            decide(statement, 1);
+            decide(statement, PartKind.LOOP, 1);
             super.visitForStatement(statement);
         }
 
         @Override
         public void visitForeachStatement(@NotNull PsiForeachStatement statement) {
-            decide(statement, 1);
+            decide(statement, PartKind.LOOP, 1);
             super.visitForeachStatement(statement);
         }
 
         @Override
         public void visitWhileStatement(@NotNull PsiWhileStatement statement) {
-            decide(statement, 1);
+            decide(statement, PartKind.LOOP, 1);
             super.visitWhileStatement(statement);
         }
 
         @Override
         public void visitDoWhileStatement(@NotNull PsiDoWhileStatement statement) {
-            decide(statement, 1);
+            decide(statement, PartKind.LOOP, 1);
             super.visitDoWhileStatement(statement);
         }
 
         @Override
         public void visitConditionalExpression(@NotNull PsiConditionalExpression expression) {
-            decide(expression, 1);
+            decide(expression, PartKind.CONDITIONAL, 1);
             super.visitConditionalExpression(expression);
         }
 
         @Override
         public void visitCatchSection(@NotNull PsiCatchSection section) {
             if (withChainsAndCatches) {
-                decide(section, 1);
+                decide(section, PartKind.CATCH, 1);
             }
             super.visitCatchSection(section);
         }
@@ -148,7 +166,7 @@ public final class CyclomaticComplexity {
         @Override
         public void visitPolyadicExpression(@NotNull PsiPolyadicExpression expression) {
             if (withChainsAndCatches && isLogical(expression.getOperationTokenType())) {
-                decide(expression, expression.getOperands().length - 1);
+                decide(expression, PartKind.OPERATORS, expression.getOperands().length - 1);
             }
             super.visitPolyadicExpression(expression);
         }
@@ -179,8 +197,8 @@ public final class CyclomaticComplexity {
         }
 
         private void countGroup(final PsiSwitchLabelStatementBase last, final boolean isDefault, final int guards) {
-            decide(last, isDefault ? 0 : 1);
-            decide(last, guards);
+            decide(last, PartKind.CASE, isDefault ? 0 : 1);
+            decide(last, PartKind.GUARD, guards);
         }
     }
 

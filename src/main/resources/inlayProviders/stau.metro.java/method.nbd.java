@@ -1,7 +1,7 @@
 class Inventory {
   private final java.util.Map<String, Integer> stock = new java.util.HashMap<>();
 
-  /*<# block [NBD 2] #>*/
+  /*<# block [Nesting 2] #>*/
   int reserve(String item, int quantity, boolean partial) {
     Integer available = stock.get(item);
     if (available == null || quantity <= 0) {

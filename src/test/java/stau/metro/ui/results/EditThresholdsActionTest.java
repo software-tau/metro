@@ -146,7 +146,7 @@ public class EditThresholdsActionTest extends BasePlatformTestCase {
         final MetricsProfile prebuilt = Profiles.prebuilt(PrebuiltMetricProfile.QUICK_HEALTH_CHECK);
         repository.setSelectedProfile(prebuilt);
         final MetricsView view = showResultsOf(prebuilt);
-        view.getMetricsDisplay().getTabbedPane().setSelectedIndex(1);
+        view.getMetricsDisplay().getTabbedPane().setSelectedIndex(2);
         final AnalysisScope scope = view.getCurrentScope();
         LastCalculation.getInstance(getProject()).remember(scope, prebuilt);
         StauMetroConfig.getInstance().getDisplaySpecification(prebuilt).getSpecification(MetricLevel.METHOD)
@@ -346,7 +346,7 @@ public class EditThresholdsActionTest extends BasePlatformTestCase {
         StauLocale.withOverride(Locale.ENGLISH, () -> {
             final MetricsView view = showResultsOf(profile);
             final EditThresholdsAction action = new EditThresholdsAction(view);
-            view.getMetricsDisplay().getTabbedPane().setSelectedIndex(1);
+            view.getMetricsDisplay().getTabbedPane().setSelectedIndex(2);
             final AnActionEvent before = TestActionEvent.createTestEvent(action);
             action.update(before);
             assertTrue(before.getPresentation().isEnabled());

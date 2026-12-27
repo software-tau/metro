@@ -8,6 +8,8 @@ import com.intellij.testFramework.ServiceContainerUtil;
 import com.intellij.toolWindow.ToolWindowHeadlessManagerImpl;
 import org.jetbrains.annotations.NotNull;
 
+import javax.swing.event.HyperlinkEvent;
+import javax.swing.event.HyperlinkListener;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -35,6 +37,17 @@ public final class ShownBalloons {
     /// The HTML of each balloon, in their order.
     public @NotNull List<String> texts() {
         return shown.stream().map(ToolWindowBalloonShowOptions::getHtmlBody).toList();
+    }
+
+    /// Follows a link of the last balloon.
+    ///
+    /// @param target the target of the link, as its `href` has it
+    public void follow(@NotNull String target) {
+        final HyperlinkListener listener = shown.getLast().getListener();
+        if (listener == null || !shown.getLast().getHtmlBody().contains("href=\"" + target + "\"")) {
+            throw new AssertionError("No link " + target + " in " + shown.getLast().getHtmlBody());
+        }
+        listener.hyperlinkUpdate(new HyperlinkEvent(this, HyperlinkEvent.EventType.ACTIVATED, null, target));
     }
 
     /// The tool window that each balloon is over, in their order.

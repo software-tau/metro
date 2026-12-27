@@ -12,6 +12,7 @@ import com.intellij.psi.PsiWhiteSpace;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.core.LanguageSupport;
+import stau.metro.settings.ExcludedCode;
 
 /// Where the editor shows what it measures: which files it measures, where the hint of an element goes and which part
 /// of an element a problem marks. Language-neutral: a Kotlin declaration is read through the PSI interfaces only, so
@@ -26,14 +27,16 @@ final class EditorElements {
     /// them. A compiled file is never measured: not a Java class file, nor the decompiled file of a Kotlin library
     /// class. The latter is a `KtFile` that is not a [PsiCompiledElement], so it is told by the type of the file it is
     /// read from, a binary one (a class file, a `.kotlin_builtins` file), as the library classes are told elsewhere
-    /// ([stau.metro.metrics.psi.ClassTraits#isCompiled]); the editor package does not use Kotlin classes.
+    /// ([stau.metro.metrics.psi.ClassTraits#isCompiled]); the editor package does not use Kotlin classes. Nor is a file
+    /// of the code that the project does not measure ([ExcludedCode]).
     static boolean measures(@NotNull PsiFile file) {
         if (file instanceof PsiCompiledElement) {
             return false;
         }
         // the type of the virtual file: the file itself says Kotlin for the decompiled view of a class file
         final VirtualFile virtualFile = file.getVirtualFile();
-        if (virtualFile != null && virtualFile.getFileType().isBinary()) {
+        if (virtualFile != null && (virtualFile.getFileType().isBinary()
+                || ExcludedCode.contains(file.getProject(), virtualFile))) {
             return false;
         }
         return file instanceof PsiJavaFile || LanguageSupport.forFile(file) != null;

@@ -22,6 +22,7 @@ import stau.metro.run.MetricsRunListener;
 import stau.metro.settings.StauMetroConfig;
 
 import java.util.concurrent.Future;
+import java.util.function.Function;
 
 /// The hot spots that the Project view marks ([HotSpotDecorator]) when the settings say so
 /// ([StauMetroConfig#isMarkHotSpotsInProjectView]): those of the last run with results that finished in the IDE
@@ -32,9 +33,10 @@ import java.util.concurrent.Future;
 /// off the EDT too. Each time the marks ([Marks]) change the Project view is refreshed; it only looks them up. The
 /// thresholds are those of the profile when the run finished: a change of the profile shows from the next run.
 ///
-/// With the option off nothing is kept, and the marks of the next run are the first ones. The hot spots and the work
-/// in progress are touched in the EDT only; the marks are read from any thread. Created with the first run while the
-/// option is on, and disposed with the project.
+/// With the option off nothing is kept. Switched on, it starts with the newest run that a results tab shows, if there
+/// is one ([#optionChangedInOpenProjects]); otherwise the marks of the next run are the first ones. The hot spots and
+/// the work in progress are touched in the EDT only; the marks are read from any thread. Created with the first run
+/// while the option is on, and disposed with the project.
 @Service(Service.Level.PROJECT)
 public final class HotSpotMarks implements Disposable {
 
@@ -65,7 +67,8 @@ public final class HotSpotMarks implements Disposable {
         return marks;
     }
 
-    /// Marks the hot spots of a run that has just finished, in place of those of the run before, if the option is on.
+    /// Marks the hot spots of a run that has just finished, or that is shown when the option goes on, in place of those
+    /// of the run before, if the option is on.
     void runFinished(@NotNull MetricsRun run, @NotNull MetricsProfile profile) {
         ThreadingAssertions.assertEventDispatchThread();
         if (!isOn()) {
@@ -90,12 +93,8 @@ public final class HotSpotMarks implements Disposable {
         filter();
     }
 
-    /// The option was switched on or off in the settings: off, the marks go at once; on, the next run brings them.
-    void optionChanged() {
-        ThreadingAssertions.assertEventDispatchThread();
-        if (isOn()) {
-            return;
-        }
+    // The option was switched off: the marks go at once
+    private void switchedOff() {
         final boolean marked = !marks.isEmpty();
         places = HotSpotPlaces.NONE;
         filtering++;
@@ -105,12 +104,30 @@ public final class HotSpotMarks implements Disposable {
         }
     }
 
-    /// Tells the projects open that the option changed; in the EDT.
-    public static void optionChangedInOpenProjects() {
+    /// A run whose hot spots are marked, with the profile it was calculated with.
+    public record RunToMark(@NotNull MetricsRun run, @NotNull MetricsProfile profile) {
+    }
+
+    /// The option was switched on or off: the projects open follow it at once. In the EDT.
+    ///
+    /// @param shown gives the run to mark in a project from now on, the newest one that its results tabs show, as no
+    ///              run is kept here while the option is off; `null` for none, and then the next run brings the marks
+    public static void optionChangedInOpenProjects(@NotNull Function<@NotNull Project, @Nullable RunToMark> shown) {
+        ThreadingAssertions.assertEventDispatchThread();
         for (Project project : ProjectManager.getInstance().getOpenProjects()) {
-            final HotSpotMarks service = project.isDisposed() ? null : project.getServiceIfCreated(HotSpotMarks.class);
-            if (service != null) {
-                service.optionChanged();
+            if (project.isDisposed()) {
+                continue;
+            }
+            if (isOn()) {
+                final RunToMark toMark = shown.apply(project);
+                if (toMark != null) {
+                    getInstance(project).runFinished(toMark.run(), toMark.profile());
+                }
+            } else {
+                final HotSpotMarks service = project.getServiceIfCreated(HotSpotMarks.class);
+                if (service != null) {
+                    service.switchedOff();
+                }
             }
         }
     }

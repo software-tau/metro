@@ -13,6 +13,7 @@ import stau.metro.hotspots.HotSpotReport;
 import stau.metro.hotspots.HotSpotTexts;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.profile.MetricsProfile;
+import stau.metro.run.ElementPlaces;
 import stau.metro.run.MeasuredFiles;
 import stau.metro.run.MetricsResult;
 import stau.metro.run.MetricsRun;
@@ -78,8 +79,11 @@ final class ResultsComputation {
     ///                the plugin updated the baseline of the project, in plain text
     /// @param changed whether some element compared with the snapshot changed, also one that "only warnings" leaves
     ///                out of the tables; false without a snapshot
+    /// @param places  where the elements of the run are, by which the Summary groups its hot spots
+    /// @param staleBaseline whether one of the notices is that one of the baseline
     record Output(@NotNull Map<MetricLevel, MetricTableModel.Rows> rows, @NotNull HotSpotReport report,
-                  @NotNull List<HotSpotGroup> grouped, @NotNull List<String> notices, boolean changed) {
+                  @NotNull List<HotSpotGroup> grouped, @NotNull List<String> notices, boolean changed,
+                  @NotNull ElementPlaces places, boolean staleBaseline) {
 
         /// The elements of each level that changed, those of the rows of its table: with "only warnings" every hot spot
         /// has a row too.
@@ -150,19 +154,24 @@ final class ResultsComputation {
         final HotSpotReport report = HotSpotFinder.find(run, snapshot, input.profile(), acceptances,
                 input.showAccepted(), input.partial(), input.snapshotPartial());
         ProgressManager.checkCanceled();
+        final boolean staleBaseline = hasStaleBaseline(input, report);
         return new Output(rows, report, HotSpotGroups.group(report.hotSpots(), HotSpotGroups.typesOf(run)),
-                notices(input, snapshot, report), changed);
+                notices(input, snapshot, staleBaseline), changed, ElementPlaces.of(run), staleBaseline);
     }
 
     // With a hot spot that is not accepted, a baseline of another version is told: the value may be there, or be worse
     // than the accepted one, only for the version
+    private static boolean hasStaleBaseline(@NotNull Input input, @NotNull HotSpotReport report) {
+        return input.acceptances().isOfOtherVersion()
+                && report.hotSpots().stream().anyMatch(hotSpot -> !hotSpot.isAccepted());
+    }
+
     private static @NotNull List<String> notices(@NotNull Input input, @Nullable MetricsRun snapshot,
-                                                 @NotNull HotSpotReport report) {
+                                                 boolean staleBaseline) {
         final List<String> notices = new ArrayList<>(HotSpotTexts.incompleteMetrics(input.run(), snapshot));
-        if (input.acceptances().isOfOtherVersion()
-                && report.hotSpots().stream().anyMatch(hotSpot -> !hotSpot.isAccepted())) {
+        if (staleBaseline) {
             notices.add(MetroBundle.message("summary.baseline.other.version", input.acceptances().versionText(),
-                    input.run().getPluginVersion()));
+                    input.run().getPluginVersion(), MetroBundle.message("baseline.update.action")));
         }
         return notices;
     }

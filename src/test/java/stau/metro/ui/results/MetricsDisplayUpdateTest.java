@@ -97,8 +97,8 @@ public class MetricsDisplayUpdateTest extends MetricsDisplayTestCase {
         // New models, only the tabs of the levels with rows, and then the initial tab: no hot spots, the first level
         assertTrue(display.getTable(MetricLevel.METHOD).getModel() instanceof MetricTableModel);
         assertEquals(1, display.getTable(MetricLevel.METHOD).getRowCount());
-        assertEquals(1, tabOf(display, MetricLevel.METHOD));
-        assertEquals(2, display.getTabbedPane().getTabCount());   // the class tab, left empty, goes too
+        assertEquals(2, tabOf(display, MetricLevel.METHOD));   // after the Summary and the map
+        assertEquals(3, display.getTabbedPane().getTabCount());   // the class tab, left empty, goes too
         assertEquals(MetricLevel.METHOD, display.getSelectedLevel());
     }
 

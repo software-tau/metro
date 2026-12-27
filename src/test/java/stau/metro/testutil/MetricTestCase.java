@@ -74,7 +74,7 @@ public abstract class MetricTestCase extends LightJavaCodeInsightFixtureTestCase
 
     /** Like {@link #calculate(Metric, List)}, but the analysis scope is the given one (e.g. a subset of the files). */
     protected Map<String, Double> calculate(Metric metric, AnalysisScope scope, List<PsiFile> files) {
-        final RecordingResultSink sink = new RecordingResultSink();
+        final RecordingResultSink sink = new PartsCheckingResultSink();
         final MetricPass pass = MetricPass.of(metric);
         final RunContext context = new SimpleRunContext(getProject(), scope);
         pass.prepare(context);

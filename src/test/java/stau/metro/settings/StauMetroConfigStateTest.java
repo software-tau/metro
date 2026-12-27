@@ -72,6 +72,7 @@ public class StauMetroConfigStateTest extends TestCase {
         config.setMeasureGradleScripts(false);
         config.setMeasureOtherKotlinPlatforms(true);
         config.setMarkHotSpotsInProjectView(true);
+        config.setCurrentFileInCodeOrder(true);
         final MetricTableSpecification method =
                 config.getDisplaySpecification(new MetricsProfile("first", List.of())).getSpecification(MetricLevel.METHOD);
         method.setSortColumn(2);
@@ -343,7 +344,7 @@ public class StauMetroConfigStateTest extends TestCase {
     // CMP-04: the next export starts with the format of the last one
     public void testTheFormatOfTheLastExportIsSaved() throws Exception {
         final StauMetroConfig config = newConfig();
-        assertEquals(ExportFormat.CSV, config.lastExportFormat());
+        assertEquals(ExportFormat.HTML, config.lastExportFormat());
 
         config.rememberExportFormat(ExportFormat.CODE_QUALITY);
         final StauMetroConfig reloaded = newConfig();
@@ -359,7 +360,7 @@ public class StauMetroConfigStateTest extends TestCase {
         final StauMetroConfig config = newConfig();
         config.rememberExportFormat(ExportFormat.HTML);
         config.loadState(saved);
-        assertEquals(ExportFormat.CSV, config.lastExportFormat());
+        assertEquals(ExportFormat.HTML, config.lastExportFormat());
     }
 
     // MTR-82: every run is saved in the history by default, and the history keeps 20 runs
@@ -411,6 +412,17 @@ public class StauMetroConfigStateTest extends TestCase {
         reloaded.loadState(XmlSerializer.deserialize(JDOMUtil.load(xml(config.getState())), StauMetroConfig.class));
 
         assertEquals("priority:desc,element:asc", reloaded.getSummarySort());
+    }
+
+    public void testTheGroupsOfTheSummaryAreOffAtFirstAndSaved() throws Exception {
+        final StauMetroConfig config = newConfig();
+        assertFalse(config.isGroupByPackage());
+        config.setGroupByPackage(true);
+
+        final StauMetroConfig reloaded = newConfig();
+        reloaded.loadState(XmlSerializer.deserialize(JDOMUtil.load(xml(config.getState())), StauMetroConfig.class));
+
+        assertTrue(reloaded.isGroupByPackage());
     }
 
     public void testTheMonthsOfCommitsStayInTheirRange() throws Exception {
@@ -497,6 +509,12 @@ public class StauMetroConfigStateTest extends TestCase {
               <option name="countCommits" value="true" />
               <option name="commitMonths" value="12" />
               <option name="summarySort" value="" />
-              <option name="exportFormat" value="CSV" />
+              <option name="exportFormat" value="HTML" />
+              <option name="currentFileInCodeOrder" value="true" />
+              <option name="currentFileEveryMetric" value="false" />
+              <option name="groupByPackage" value="false" />
+              <option name="lastVersion" value="" />
+              <option name="onlyNewCode" value="false" />
+              <option name="checkBeforeCommit" value="false" />
             </StauMetroConfig>""";
 }

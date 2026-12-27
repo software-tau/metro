@@ -8,8 +8,9 @@ import stau.metro.thresholds.Severity;
 import stau.metro.ui.results.ChartData;
 import stau.metro.ui.results.ChartElement;
 
-import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -31,7 +32,13 @@ final class HistogramSpec {
     // its labels start at this share of the height of the plot and take this share each, and the bars end under them
     private static final double COMPACT_LABEL_TOP = 0.98;
     private static final double COMPACT_LABEL_STEP = 0.15;
+    // The least that is drawn of a zone, as a share of the height of the plot: some three pixels in each chart
+    private static final double LEAST_HEIGHT = 0.01;
+    private static final double COMPACT_LEAST_HEIGHT = 0.025;
     private static final double COUNT_GAP = 0.01;
+    // What is left free at each side of a bar, as a share of the value axis: about a pixel. The bars have no outline to
+    // be told apart by, as it would be drawn over the ones of a few elements
+    private static final double SIDE_GAP = 0.001;
     private static final int X_TICKS = 8;
 
     private HistogramSpec() {
@@ -67,42 +74,36 @@ final class HistogramSpec {
         final List<Object> ymax = list();
         final List<Object> zone = list();
         final List<Object> tip = list();
-        final List<Binning.Bin> counted = new ArrayList<>();
-        double top = 1;
+        final double top = Math.max(1, bins.bins().stream().mapToInt(Binning.Bin::total).max().orElse(0));
+        // The rows of the labels are a share of the count axis. In the big chart the share that suits its height; in
+        // the small one a row would be half the height of its text, with the labels one over another (MTR-106), so
+        // the axis is stretched until the rows are as tall as the text, above the tallest bar
+        final double height = compact ? compactHeight(top, data.limits().size()) : top * HEADROOM;
+        final double least = height * (compact ? COMPACT_LEAST_HEIGHT : LEAST_HEIGHT);
+        final double side = (bins.max() - bins.min()) * SIDE_GAP;
         final RangeLabels labels = new RangeLabels(data, bins, valueScale);
         for (Binning.Bin bin : bins.bins()) {
             double base = 0;
-            for (Severity severity : STACK) {
-                final int count = bin.count(severity);
-                if (count == 0) {
-                    continue;
-                }
-                xmin.add(bin.lower());
-                xmax.add(bin.upper());
+            for (Map.Entry<Severity, Double> part : drawnHeights(bin, least).entrySet()) {
+                final Severity severity = part.getKey();
+                xmin.add(bin.lower() + side);
+                xmax.add(bin.upper() - side);
                 ymin.add(base);
-                ymax.add(base + count);
+                ymax.add(base + part.getValue());
                 zone.add(severity.name());
-                tip.add(tip(labels.label(bin), severity, count, bin.total()));
-                base += count;
+                tip.add(tip(labels.label(bin), severity, bin.count(severity), bin.total()));
+                base += part.getValue();
             }
-            if (bin.total() > 0) {
-                counted.add(bin);
-            }
-            top = Math.max(top, bin.total());
         }
         final List<Object> layers = list(
                 map("geom", "rect",
                         "data", map("xmin", xmin, "xmax", xmax, "ymin", ymin, "ymax", ymax, "zone", zone, "tip", tip),
                         "mapping", map("xmin", "xmin", "xmax", "xmax", "ymin", "ymin", "ymax", "ymax", "fill", "zone"),
-                        "color", ChartTheme.background(), "size", 0.5,
+                        "color", ChartTheme.background(), "size", 0.0,      // the color is for the keys of the legend
                         "tooltips", tipTooltips()));
         // The axis follows the data: a limit far from it is shown at the edge, not by stretching the axis
         final double xMin = bins.min();
         final double xMax = bins.max();
-        // The rows of the labels are a share of the count axis. In the big chart the share that suits its height; in
-        // the small one a row would be half the height of its text, with the labels one over another (MTR-106), so
-        // the axis is stretched until the rows are as tall as the text, above the tallest bar
-        final double height = compact ? compactHeight(top, data.limits().size()) : top * HEADROOM;
         final double labelTop = compact ? height * COMPACT_LABEL_TOP : top * LABEL_TOP;
         final double labelStep = compact ? height * COMPACT_LABEL_STEP : top * LABEL_STEP;
         final ToDoubleFunction<Limit> linePosition = limit -> Binning.linePosition(valueScale.apply(limit), bins);
@@ -110,13 +111,14 @@ final class HistogramSpec {
                 limit -> ChartTexts.limit(limit, percent), xMin, xMax, labelTop, labelStep, Double.NaN);
         if (!compact) {
             // The count that a line goes through is written over it, on the background of the chart
+            final List<Binning.Bin> counted = bins.bins().stream().filter(bin -> bin.total() > 0).toList();
             final Map<Boolean, List<Binning.Bin>> crossed = counted.stream().collect(Collectors.partitioningBy(
                     bin -> data.limits().stream().mapToDouble(linePosition)
                             .anyMatch(line -> isOverCount(line, bin, xMax - xMin))));
-            layers.add(counts(countsOf(crossed.get(false)), top * COUNT_GAP));
+            layers.add(counts(countsOf(crossed.get(false), least), top * COUNT_GAP));
             layers.addAll(lines);
             if (!crossed.get(true).isEmpty()) {
-                layers.add(countsOnBackground(countsOf(crossed.get(true)), top * COUNT_GAP));
+                layers.add(countsOnBackground(countsOf(crossed.get(true), least), top * COUNT_GAP));
             }
         } else {
             layers.addAll(lines);
@@ -137,14 +139,45 @@ final class HistogramSpec {
         return (bin.lower() + bin.upper()) / 2;
     }
 
+    /**
+     * The height of the part of each zone in a bar, from the axis up. The bar is as high as its count, but at least what
+     * can be seen: among hundreds, one class beyond the error threshold had no pixel. A part too low to be seen takes
+     * from the largest one, not from the height of the bar, so that of two bars the higher one has more elements. The
+     * number over the bar and its tooltip are the counts.
+     *
+     * @param least the least height of a bar, and of a part where the bar has room for it
+     */
+    private static Map<Severity, Double> drawnHeights(Binning.Bin bin, double least) {
+        final List<Severity> zones = STACK.stream().filter(severity -> bin.count(severity) > 0).toList();
+        if (zones.isEmpty()) {
+            return Map.of();
+        }
+        final Severity largest = zones.stream().max(Comparator.comparingInt(bin::count)).orElseThrow();
+        final double total = drawnHeight(bin, least);
+        final double leastPart = Math.min(least, total / (zones.size() + 1));
+        final Map<Severity, Double> heights = new LinkedHashMap<>();
+        double rest = total;
+        for (Severity severity : zones) {
+            final double part = Math.max(total * bin.count(severity) / bin.total(), leastPart);
+            heights.put(severity, part);
+            rest -= severity == largest ? 0 : part;
+        }
+        heights.put(largest, rest);
+        return heights;
+    }
+
+    private static double drawnHeight(Binning.Bin bin, double least) {
+        return Math.max(bin.total(), least);
+    }
+
     // One label over each bar, in the middle
-    private static Map<String, Object> countsOf(List<Binning.Bin> bins) {
+    private static Map<String, Object> countsOf(List<Binning.Bin> bins, double least) {
         final List<Object> x = list();
         final List<Object> y = list();
         final List<Object> label = list();
         for (Binning.Bin bin : bins) {
             x.add(centre(bin));
-            y.add((double) bin.total());
+            y.add(drawnHeight(bin, least));
             label.add(NumberTexts.formatCount(bin.total()));
         }
         return map("x", x, "y", y, "label", label);

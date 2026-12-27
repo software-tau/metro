@@ -1,5 +1,7 @@
 package stau.metro.ui.results;
 
+import com.intellij.openapi.actionSystem.ActionManager;
+import com.intellij.openapi.actionSystem.DefaultActionGroup;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.module.Module;
@@ -16,13 +18,16 @@ import com.intellij.ui.content.ContentManagerListener;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.jps.model.java.JavaModuleSourceRootTypes;
 import stau.metro.i18n.MetroBundle;
+import stau.metro.ui.MeasureProject;
+import stau.metro.ui.file.CurrentFileTab;
+import stau.metro.update.WhatsNewAction;
 
 import java.util.List;
 
 /**
- * The results tool window, declared in plugin.xml. It is available from the start in a project with Java or Kotlin
- * sources, with an {@link EmptyResultsPanel} until there are results, and Calculate Metrics... in its header; its other
- * contents are the results of each
+ * The tool window of the plugin, declared in plugin.xml. It is available from the start in a project with Java or Kotlin
+ * sources, with Calculate Metrics... in its header. Its first tab, which is always there, is that of the current file
+ * ({@link CurrentFileTab}); after it goes an {@link EmptyResultsPanel} until there are results, and then those of each
  * calculation, added by {@link MetricsView}. In any other project it is available only while it has results.
  */
 public final class MetricsToolWindowFactory implements ToolWindowFactory, DumbAware {
@@ -35,14 +40,14 @@ public final class MetricsToolWindowFactory implements ToolWindowFactory, DumbAw
         toolWindow.getContentManager().addContentManagerListener(new ContentManagerListener() {
             @Override
             public void contentAdded(@NotNull ContentManagerEvent event) {
-                if (!EmptyState.isEmptyState(event.getContent())) {
+                if (EmptyState.isResults(event.getContent())) {
                     toolWindow.setAvailable(true);
                 }
             }
 
             @Override
             public void contentRemoved(@NotNull ContentManagerEvent event) {
-                if (!EmptyState.isEmptyState(event.getContent())) {
+                if (EmptyState.isResults(event.getContent())) {
                     refreshAvailability(toolWindow);
                 }
             }
@@ -77,8 +82,18 @@ public final class MetricsToolWindowFactory implements ToolWindowFactory, DumbAw
     @Override
     public void createToolWindowContent(@NotNull Project project, @NotNull ToolWindow toolWindow) {
         toolWindow.setTitleActions(List.of(new NewCalculationAction()));
+        CurrentFileTab.addTo(toolWindow);
+        toolWindow.setAdditionalGearActions(menu());
         // Each calculation adds its own content
         EmptyState.keepIn(toolWindow);
+    }
+
+    /// What is always at hand in the menu of the tool window, whatever its tabs show: to measure the project, as the
+    /// button of the empty tab goes with the first results, the job of continuous integration and what is new.
+    static @NotNull DefaultActionGroup menu() {
+        final ActionManager actions = ActionManager.getInstance();
+        return new DefaultActionGroup(actions.getAction(MeasureProject.ACTION_ID),
+                actions.getAction(BaselineFromRun.SET_UP_CI_ACTION), actions.getAction(WhatsNewAction.ID));
     }
 
     // Available with results, or in a project with something to measure

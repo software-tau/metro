@@ -94,6 +94,8 @@ public class ResultsViewActionTest extends MetricsViewTestCase {
         assertSame(view.updateAction(), new RecalculateResultsAction().targetIn(view));
         assertSame(view.updateWithDiffAction(), new RecalculateAndCompareResultsAction().targetIn(view));
         assertSame(view.diffSnapshotAction(), new CompareWithSnapshotResultsAction().targetIn(view));
+        assertTrue(action("StauMetro.CompareWithRun") instanceof CompareWithRunResultsAction);
+        assertSame(view.compareWithRunAction(), new CompareWithRunResultsAction().targetIn(view));
         assertSame(view.exportAction(), new ExportResultsAction().targetIn(view));
         assertSame(view.chartsAction(), new ShowChartsResultsAction().targetIn(view));
     }

@@ -5,7 +5,7 @@ class Inventory {
     return stock.size();
   }
 
-  /*<# block [v(G) 5 · CogC 5] #>*/
+  /*<# block [Cyclomatic 5 · Cognitive 5] #>*/
   int reserve(String item, int quantity, boolean partial) {
     Integer available = stock.get(item);
     if (available == null || quantity <= 0) {
@@ -21,7 +21,7 @@ class Inventory {
     return quantity;
   }
 
-  /*<# block [v(G) 11 > warning 10 · CogC 10] #>*/
+  /*<# block [▲ Cyclomatic 11 > 10 · Cognitive 10] #>*/
   String shelf(String item, int weight, boolean cold, boolean fragile) {
     if (item.isEmpty() || weight <= 0) {
       return "none";

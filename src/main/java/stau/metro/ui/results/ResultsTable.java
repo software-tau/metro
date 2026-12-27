@@ -34,6 +34,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.function.IntFunction;
 import java.util.function.Supplier;
 
@@ -56,8 +57,14 @@ final class ResultsTable extends NavigatableTable {
     private Supplier<@Nullable MetricsRun> runSource = () -> null;
     // Tells the accepted values; null when the table is not in a view
     private @Nullable AcceptanceActions acceptances = null;
+    // Shows the map colored by a metric; null when the elements of the table are not in a map
+    private @Nullable Consumer<@NotNull Metric> showOnMap = null;
+
+    // Null while the JBTable constructor runs, as above
+    private final ValueWidths valueWidths = new ValueWidths(this);
 
     ResultsTable() {
+        setShowGrid(false);
         getSelectionModel().addListSelectionListener(event -> {
             if (!refreshing && getModel() instanceof MetricTableModel model) {
                 selectedObjects = Arrays.stream(getSelectedRows())
@@ -80,6 +87,20 @@ final class ResultsTable extends NavigatableTable {
      */
     void setAcceptances(@NotNull AcceptanceActions acceptances) {
         this.acceptances = acceptances;
+    }
+
+    /**
+     * @param showOnMap shows the map of the elements of the table colored by a metric
+     */
+    void setShowOnMap(@NotNull Consumer<@NotNull Metric> showOnMap) {
+        this.showOnMap = showOnMap;
+    }
+
+    /**
+     * @return what shows the map colored by a metric of the table; null when its elements are not in a map
+     */
+    @Nullable Consumer<@NotNull Metric> showOnMap() {
+        return showOnMap;
     }
 
     /**
@@ -124,6 +145,9 @@ final class ResultsTable extends NavigatableTable {
         // off the EDT: the actions of a column (Charts..., Explain This Metric) read it
         final ListSelectionModel columnSelection = getColumnModel().getSelectionModel();
         final int column = structure ? -1 : columnSelection.getLeadSelectionIndex();
+        if (structure && valueWidths != null) {
+            valueWidths.forget();   // the rows that a filter or a sort leaves have the same values
+        }
         refreshing = true;
         try {
             restoreSelection(() -> {
@@ -135,9 +159,6 @@ final class ResultsTable extends NavigatableTable {
             });
         } finally {
             refreshing = false;
-        }
-        if (!structure) {
-            fitRowHeight();   // the rows may be the first ones; after a change of the columns installRenderers does it
         }
         final Runnable listener = structure ? structureListener : rowsListener;
         if (listener != null) {
@@ -208,29 +229,6 @@ final class ResultsTable extends NavigatableTable {
                         SwingConstants.RIGHT));
             }
         }
-        fitRowHeight();
-    }
-
-    /**
-     * Makes the rows as high as their cells need. A JBTable works that out by itself, but not when the look and feel is
-     * installed again before it has rows, as the IDE does when it opens a tool window that was hidden while the theme
-     * changed: it then keeps the height JTable starts with, which is too low. Every row has the same kind of cells, so
-     * the first one is enough.
-     */
-    private void fitRowHeight() {
-        if (getRowCount() == 0 || !(getModel() instanceof MetricTableModel)) {
-            return;
-        }
-        int height = 0;
-        for (int column = 0; column < getColumnCount(); column++) {
-            // Selected and focused, as JBTable measures them: the border of the focus is the highest
-            height = Math.max(height, getCellRenderer(0, column)
-                    .getTableCellRendererComponent(this, getValueAt(0, column), true, true, 0, column)
-                    .getPreferredSize().height);
-        }
-        if (height > getRowHeight()) {
-            setRowHeight(height);
-        }
     }
 
     /**
@@ -249,39 +247,38 @@ final class ResultsTable extends NavigatableTable {
         }
     }
 
+    /** @return how wide the values of its metric columns are */
+    @NotNull ValueWidths valueWidths() {
+        return valueWidths;
+    }
+
     /**
-     * The width that a metric column needs for both values of a comparison, in its cells and in the Total and Average
-     * rows under them, which share it.
-     *
-     * @return 0 when no value of the column changed
+     * The width that shows whole what a metric column has: its values, with their severity icon, both of them in a
+     * comparison, and the Total and the Average under them, which share it. The header does not count.
      */
-    int comparisonWidth(@NotNull TableColumn column) {
-        if (!(getModel() instanceof MetricTableModel model) || !model.hasSnapshot()
-                || !(column.getCellRenderer() instanceof MetricCellRenderer renderer)) {
-            return 0;
-        }
+    int valuesWidth(@NotNull TableColumn column) {
+        final MetricTableModel model = (MetricTableModel) getModel();
+        final MetricCellRenderer renderer = (MetricCellRenderer) column.getCellRenderer();
         final int modelColumn = column.getModelIndex();
         final int viewColumn = convertColumnIndexToView(modelColumn);
         if (viewColumn >= 0 && getRowCount() > 0) {
             prepareRenderer(renderer, 0, viewColumn);   // it has the border of a cell once it has shown one
         }
-        int widest = 0;
-        int measured = 0;
-        for (int row = 0; row < model.getRowCount() && measured < TableColumnLayout.MEASURED_ROWS; row++) {
-            if (model.getValueAt(row, modelColumn) instanceof Pair<?, ?> pair && MetricCellRenderer.hasBothValues(pair)) {
-                widest = Math.max(widest, renderer.comparisonWidth(this, pair, false, false));
-                measured++;
-            }
-        }
+        final ValueWidths.Widest widest = valueWidths.of(modelColumn);
+        int width = renderer.widthFor(widest.text(), widest.icon());
         if (model.hasSummaryRows()) {
+            final Metric metric = model.getMetricForColumn(modelColumn).getMetric();
+            // the Total is in bold, which in some fonts is the narrower one, and the Average as what got worse in it
+            final FontMetrics plain = getFontMetrics(getFont());
+            final FontMetrics bold = getFontMetrics(getFont().deriveFont(Font.BOLD));
             for (boolean total : new boolean[]{true, false}) {
-                if (model.getSummaryValueAt(modelColumn, total) instanceof Pair<?, ?> pair
-                        && MetricCellRenderer.hasBothValues(pair)) {
-                    widest = Math.max(widest, renderer.comparisonWidth(this, pair, total, !total));
-                }
+                final String text = MetricCellRenderer.valueText(metric, model.getSummaryValueAt(modelColumn, total),
+                        !total);
+                width = Math.max(width,
+                        renderer.widthFor(Math.max(plain.stringWidth(text), bold.stringWidth(text)), false));
             }
         }
-        return widest == 0 ? 0 : widest + getColumnModel().getColumnMargin();
+        return width + getColumnModel().getColumnMargin();
     }
 
     /**

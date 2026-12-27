@@ -74,14 +74,16 @@ public class MetricsDisplayTest extends MetricsDisplayTestCase {
             display.setMetricsResults(specification, methodRun(), selectedProfile());
             ResultsUpdates.waitForShown();
             assertEquals("Summary", display.getTabbedPane().getTitleAt(0));
-            assertEquals("Method metrics", display.getTabbedPane().getTitleAt(1));
+            assertEquals("Map", display.getTabbedPane().getTitleAt(1));
+            assertEquals("Methods", display.getTabbedPane().getTitleAt(2));
         });
 
         spanish(() -> {
             display.updateMetricsResults(methodRun());
             ResultsUpdates.waitForShown();
             assertEquals("Resumen", display.getTabbedPane().getTitleAt(0));
-            assertEquals("Métricas de método", display.getTabbedPane().getTitleAt(1));
+            assertEquals("Mapa", display.getTabbedPane().getTitleAt(1));
+            assertEquals("Métodos", display.getTabbedPane().getTitleAt(2));
         });
     }
 
@@ -108,7 +110,7 @@ public class MetricsDisplayTest extends MetricsDisplayTestCase {
                 ResultsUpdates.waitForShown();
             });
             tabs.doLayout();
-            assertEquals("Métricas de método", tabs.getTitleAt(tabs.getSelectedIndex()));
+            assertEquals("Métodos", tabs.getTitleAt(tabs.getSelectedIndex()));
             assertLaidEndToEnd(tabs);
         } finally {
             UIManager.put(TabBoundsUI.ID, before);
@@ -119,7 +121,7 @@ public class MetricsDisplayTest extends MetricsDisplayTestCase {
     // the tabs out again, as the pane of a test has no peer
     private static void assertLaidEndToEnd(JTabbedPane tabs) {
         final Rectangle[] bounds = assertInstanceOf(tabs.getUI(), TabBoundsUI.class).bounds();
-        assertEquals(3, tabs.getTabCount());
+        assertEquals(4, tabs.getTabCount());
         for (int index = 1; index < tabs.getTabCount(); index++) {
             assertEquals(tabs.getTitleAt(index), bounds[index - 1].x + bounds[index - 1].width, bounds[index].x);
         }
@@ -395,7 +397,7 @@ public class MetricsDisplayTest extends MetricsDisplayTestCase {
         final MetricsDisplay withProblems = new MetricsDisplay(getProject());
         withProblems.setMetricsResults(new MetricDisplaySpecification(), cyclomaticRun(23, 12, 4), selectedProfile());
         ResultsUpdates.waitForShown();
-        withProblems.getTabbedPane().setSelectedIndex(1);
+        withProblems.getTabbedPane().setSelectedIndex(2);
         withProblems.selectInitialTab();
         assertTrue(withProblems.isSummarySelected());
 
@@ -403,8 +405,7 @@ public class MetricsDisplayTest extends MetricsDisplayTestCase {
         healthy.setMetricsResults(new MetricDisplaySpecification(), methodRun(), selectedProfile());
         ResultsUpdates.waitForShown();
         healthy.selectInitialTab();
-        assertFalse(healthy.isSummarySelected());
-        assertEquals(1, healthy.getTabbedPane().getSelectedIndex());
+        assertEquals(MetricLevel.METHOD, healthy.getSelectedLevel());   // not the map, which is before it
     }
 
     public void testOverlayAndRemoveDiffKeepTheSelectedClassTab() {
@@ -533,8 +534,8 @@ public class MetricsDisplayTest extends MetricsDisplayTestCase {
         display.updateMetricsResults(methodAndClassRun());
         ResultsUpdates.waitForShown();
 
-        assertEquals(1, tabOf(display, MetricLevel.METHOD));
-        assertEquals(2, tabOf(display, MetricLevel.CLASS));
+        assertEquals(2, tabOf(display, MetricLevel.METHOD));   // after the Summary and the map
+        assertEquals(3, tabOf(display, MetricLevel.CLASS));
     }
 
     // The elements of the rows of a level, without Total and Average, in the order shown
@@ -712,7 +713,7 @@ public class MetricsDisplayTest extends MetricsDisplayTestCase {
         ResultsUpdates.waitForShown();
         assertEquals(0, display.getTable(MetricLevel.METHOD).getRowCount());
         assertFalse(footer.getPane().isVisible());
-        assertEquals(1, tabOf(display, MetricLevel.METHOD));             // the tab stays
+        assertEquals(2, tabOf(display, MetricLevel.METHOD));             // the tab stays
     }
 
     public void testTheFooterAddsUpTheWholeRunWhateverRowsAreShown() {
@@ -895,7 +896,7 @@ public class MetricsDisplayTest extends MetricsDisplayTestCase {
         ResultsUpdates.waitForShown();
 
         final JComponent tab = display.tabOf(MetricLevel.CLASS);
-        assertSame(tab, display.getTabbedPane().getComponentAt(2));
+        assertSame(tab, display.getTabbedPane().getComponentAt(3));
         assertTrue(SwingUtilities.isDescendingFrom(display.getTable(MetricLevel.CLASS), tab));
         assertTrue(SwingUtilities.isDescendingFrom(display.getFooter(MetricLevel.CLASS), tab));
     }
@@ -907,8 +908,11 @@ public class MetricsDisplayTest extends MetricsDisplayTestCase {
 
         display.getTabbedPane().setSelectedComponent(display.tabOf(MetricLevel.CLASS));
         assertEquals(MetricLevel.CLASS, display.getSelectedLevel());
-        display.getTabbedPane().setSelectedIndex(1);
+        display.getTabbedPane().setSelectedIndex(2);
         assertEquals(MetricLevel.METHOD, display.getSelectedLevel());
+        display.getTabbedPane().setSelectedIndex(1);
+        assertTrue(display.isMapSelected());
+        assertNull(display.getSelectedLevel());
         display.getTabbedPane().setSelectedIndex(0);
         assertNull(display.getSelectedLevel());
     }

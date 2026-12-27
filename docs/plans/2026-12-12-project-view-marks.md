@@ -33,6 +33,9 @@ Switching the option on does not mark the run of the selected results tab: findi
 `MetricsView.selectedIn` and the key of the view, both private to `stau.metro.ui.results`, and opening them up only
 for this is more coupling than the case is worth. The marks come with the next run, as the note of the option says.
 
+*Later change ([Ease of use](2026-12-26-ease-of-use.md)): the option marks at once the results that are open, because the
+guide after the first run offers it with one click, and a click that shows nothing looks like a failure.*
+
 ## Design
 
 - `HotSpotMarks`, a project service (`Disposable`, disposed with the project). A declarative project listener,

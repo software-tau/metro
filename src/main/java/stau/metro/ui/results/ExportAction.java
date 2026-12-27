@@ -72,6 +72,9 @@ class ExportAction extends DumbAwareAction implements TooltipDescriptionProvider
         final StauMetroConfig config = StauMetroConfig.getInstance();
         final ExportDialog dialog = new ExportDialog(project, config.lastExportFormat(), config.lastCsvOptions(),
                 view.hasDiffOverlay());
+        if (view.showsFilteredSummary()) {
+            dialog.setRowsOfSummary();
+        }
         if (!dialog.showAndGet()) {
             return;
         }
@@ -188,7 +191,9 @@ class ExportAction extends DumbAwareAction implements TooltipDescriptionProvider
                                    @NotNull ExportContent content, @NotNull CsvOptions csvOptions) {
             // The action is enabled only once the tables show results, and they show results from then on
             final MetricsDisplay.Shown shown = Objects.requireNonNull(view.shown(), "Nothing shown to export");
-            return new Request(shown.run(), shown.profile(), shown.rows(), format, content, csvOptions,
+            final ExportContent ofView = content == ExportContent.SHOWN_ROWS && view.showsFilteredSummary()
+                    ? ExportContent.SHOWN_HOT_SPOTS : content;
+            return new Request(shown.run(), shown.profile(), shown.rows(), format, ofView, csvOptions,
                     ProjectBaseline.acceptancesOf(project), PsiSourceLocator.of(project, shown.run()),
                     shown.frequency());
         }

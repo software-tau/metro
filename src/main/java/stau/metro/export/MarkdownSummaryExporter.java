@@ -9,6 +9,7 @@ import stau.metro.hotspots.Crossing;
 import stau.metro.hotspots.DesignSmell;
 import stau.metro.hotspots.HotSpotReport;
 import stau.metro.hotspots.SmellTexts;
+import stau.metro.run.MeasurementTexts;
 import stau.metro.run.MetricsRun;
 import stau.metro.run.PluginVersion;
 import stau.metro.run.UnmeasuredLanguages;
@@ -193,6 +194,10 @@ public final class MarkdownSummaryExporter implements Exporter {
         if (changedSince != null) {
             paragraph(writer, nothingMeasured ? nothingChanged(changedSince) : partial(changedSince));
         }
+        if (run.getExcludedFiles() > 0) {
+            paragraph(writer, "Java and Kotlin files not measured because the project excludes them from the metrics: "
+                    + run.getExcludedFiles());
+        }
         if (!nothingMeasured) {
             paragraph(writer, MarkdownTable.paragraph(globalLine()));
             final Map<DesignSmell, Integer> counts = SmellTexts.count(report.hotSpots());
@@ -221,9 +226,9 @@ public final class MarkdownSummaryExporter implements Exporter {
                 paragraph(writer, MarkdownTable.escape(BASELINE_FILE) + " was updated from this run "
                         + "(--update-baseline): every value beyond a threshold is accepted.");
             }
-            if (baseline != null && run.hasOtherVersionThan(baseline)) {
-                paragraph(writer, "The snapshot was written with Stau Metro " + text(baseline.getPluginVersion())
-                        + ". " + OTHER_VALUES);
+            final String measurement = baseline == null ? null : MeasurementTexts.englishOfSnapshot(run, baseline);
+            if (measurement != null) {
+                paragraph(writer, text(measurement));
             }
             failures(writer);
             if (gate.otherVersion() != null) {

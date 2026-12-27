@@ -34,6 +34,7 @@ import stau.metro.run.TimeStamp;
 import stau.metro.testutil.ShownBalloons;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -173,6 +174,45 @@ public class ExportRequestTest extends MetricsViewTestCase {
 
         final String json = export(view, ExportFormat.JSON, ExportContent.SHOWN_ROWS);
         assertEquals(List.of("A.bad()"), jsonElements(json, "Method"));
+    }
+
+    // From the Summary, with a filter of its own, the rows shown are those of the hot spots it shows; from a table, those
+    // of the tables, whatever the Summary shows
+    public void testWithAFilterOfTheSummaryTheRowsShownAreItsHotSpots() throws IOException {
+        final MetricInstance cyclomatic = enabledCyclomatic(profile);
+        final MetricsRun run = badAndOkRun(profile.getName(), cyclomatic.getMetric());
+        run.getResults(MetricLevel.METHOD).postValue(cyclomatic.getMetric(), "A.worse()", 40.0);
+        final MetricsView view = new MetricsView(getProject());
+        view.show(run, profile, new AnalysisScope(getProject()), false);
+        ResultsUpdates.waitForShown();
+        assertTrue(view.getMetricsDisplay().isSummarySelected());
+        assertFalse(view.showsFilteredSummary());
+        assertEquals("without a filter, the rows of the tables", List.of("A.bad()", "A.ok()", "A.worse()"),
+                jsonElements(export(view, ExportFormat.JSON, ExportContent.SHOWN_ROWS), "Method"));
+
+        view.getMetricsDisplay().getSummaryPanel().filters().nameField().setText("worse");
+        assertTrue(view.showsFilteredSummary());
+        assertEquals(List.of("A.worse()"),
+                jsonElements(export(view, ExportFormat.JSON, ExportContent.SHOWN_ROWS), "Method"));
+        final String html = english(() -> exportUnchecked(view, ExportContent.SHOWN_ROWS));
+        assertTrue(html, html.contains("<dt>Content</dt><dd>Only the rows of the hot spots shown in the Summary</dd>"));
+        assertEquals("everything is everything", List.of("A.bad()", "A.ok()", "A.worse()"),
+                jsonElements(export(view, ExportFormat.JSON, ExportContent.ALL), "Method"));
+
+        view.getMetricsDisplay().getTabbedPane().setSelectedIndex(1);
+        assertFalse(view.showsFilteredSummary());
+        assertTrue(english(() -> exportUnchecked(view, ExportContent.SHOWN_ROWS))
+                .contains("<dd>Only the rows shown in the tables</dd>"));
+        assertEquals(List.of("A.bad()", "A.ok()", "A.worse()"),
+                jsonElements(export(view, ExportFormat.JSON, ExportContent.SHOWN_ROWS), "Method"));
+    }
+
+    private String exportUnchecked(MetricsView view, ExportContent content) {
+        try {
+            return export(view, ExportFormat.HTML, content);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     public void testWithTheFilterOffTheRowsShownAreEveryRow() throws IOException {

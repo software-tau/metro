@@ -94,7 +94,7 @@ public class HotSpotActionsTest extends MetricsViewTestCase {
     public void testTheActionsGoThroughTheSummaryAndShowIt() {
         final MetricsView view = show(Map.of("A.bad()", 25.0, "A.worse()", 30.0, "A.fine()", 2.0));
         final MetricsDisplay display = view.getMetricsDisplay();
-        display.getTabbedPane().setSelectedIndex(1);   // the tab of the methods
+        display.getTabbedPane().setSelectedIndex(2);   // the tab of the methods
         assertFalse(view.isSummarySelected());
 
         assertTrue(update(NEXT).getPresentation().isEnabled());
@@ -150,7 +150,7 @@ public class HotSpotActionsTest extends MetricsViewTestCase {
         assertTrue(view.isSummarySelected());
         assertTrue(occurrenceEvent(nextOccurrence).getPresentation().isEnabled());
 
-        view.getMetricsDisplay().getTabbedPane().setSelectedIndex(1);   // the tab of the methods
+        view.getMetricsDisplay().getTabbedPane().setSelectedIndex(2);   // the tab of the methods
         assertFalse(occurrenceEvent(nextOccurrence).getPresentation().isEnabled());
     }
 

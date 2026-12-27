@@ -10,13 +10,18 @@ import com.intellij.openapi.editor.event.EditorMouseEvent;
 import com.intellij.openapi.project.Project;
 import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiFile;
+import com.intellij.ui.awt.RelativePoint;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.core.Metric;
 import stau.metro.profile.MetricsProfileRepository;
 
-/// What Ctrl+click (Cmd+click on macOS) on a value of a hint does: it opens the help of its metric with the element
-/// below the hint ([MetricExplanation]). Registered in `plugin.xml` under [#ID].
+import java.awt.Point;
+import java.awt.Rectangle;
+
+/// What Ctrl+click (Cmd+click on macOS) on a value of a hint does, the same as a plain click ([HintMouseListener]): it
+/// opens what adds up to the value for the element below the hint, or the help of its metric if it is not told in parts
+/// ([MetricExplanation#openValue]). Registered in `plugin.xml` under [#ID].
 ///
 /// The action of a value says its metric and the column of the declaration, `method.cc:4`. The line is that of the
 /// hint, which moves with the text while the code above is edited. The hint alone would not do: the platform draws in
@@ -53,7 +58,11 @@ public final class ExplainMetricHandler implements InlayActionHandler {
         }
         final int offset = document.getLineStartOffset(document.getLineNumber(inlay.getOffset()))
                 + Integer.parseInt(value.getText().substring(separator + 1));
-        MetricExplanation.open(project, file, metric, ProfileLimits.ofInspection(file),
-                element -> EditorElements.hintOffset(element) == offset);
+        final Rectangle bounds = inlay.getBounds();
+        final Point mouse = e.getMouseEvent().getPoint();
+        MetricExplanation.openValue(project, file, metric, ProfileLimits.ofInspection(file),
+                element -> EditorElements.hintOffset(element) == offset, null,
+                new RelativePoint(e.getEditor().getContentComponent(),
+                        bounds == null ? mouse : new Point(mouse.x, bounds.y + bounds.height)));
     }
 }

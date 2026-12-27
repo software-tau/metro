@@ -1,7 +1,6 @@
 package stau.metro.ui.results;
 
-import com.intellij.openapi.editor.colors.EditorColors;
-import com.intellij.openapi.editor.colors.EditorColorsManager;
+import com.intellij.icons.AllIcons;
 import com.intellij.openapi.util.Pair;
 import com.intellij.ui.ScrollPaneFactory;
 import stau.metro.core.Metric;
@@ -13,9 +12,11 @@ import stau.metro.run.MetricsResult;
 import stau.metro.settings.MetricTableSpecification;
 
 import javax.swing.*;
-import java.awt.Color;
+import java.awt.BorderLayout;
 import java.awt.Point;
+import java.awt.event.ComponentEvent;
 import java.awt.event.MouseListener;
+import java.util.Arrays;
 
 import static stau.metro.testutil.Languages.english;
 
@@ -80,10 +81,6 @@ public class ResultsFooterTest extends MetricsDisplayTestCase {
         return viewColumn("method.loc");
     }
 
-    private static Color modified() {
-        return EditorColorsManager.getInstance().getGlobalScheme().getColor(EditorColors.MODIFIED_LINES_COLOR);
-    }
-
     public void testTheFooterHasRowsOnlyWithMoreThanOneElement() {
         final ResultsFooter before = new ResultsFooter(new ResultsTable());
         assertEquals(0, before.getRowCount());
@@ -110,7 +107,10 @@ public class ResultsFooterTest extends MetricsDisplayTestCase {
     public void testTheRowsHaveTheirHeightWhenTheLookAndFeelIsInstalledBeforeTheResults() {
         show(loc("A.a()", 3, "A.b()", 5));
         final int height = table.getRowHeight();
-        assertEquals(height, cellHeight(table));
+        assertTrue(height >= table.getFontMetrics(table.getFont()).getHeight());
+        assertTrue("the severity icon", height >= AllIcons.General.Error.getIconHeight());
+        assertEquals("the Summary too", height, new HotSpotTable((level, element) -> null, (level, element) -> false)
+                .getRowHeight());
         assertEquals(height, footer.getRowHeight());
 
         table = newTable();
@@ -140,13 +140,6 @@ public class ResultsFooterTest extends MetricsDisplayTestCase {
         assertEquals(height, footer.getRowHeight());
     }
 
-    // What the first cell of the table asks for
-    private static int cellHeight(ResultsTable table) {
-        return table.getCellRenderer(0, 0)
-                .getTableCellRendererComponent(table, table.getValueAt(0, 0), true, true, 0, 0)
-                .getPreferredSize().height;
-    }
-
     public void testTheFooterShowsTheTotalAndTheAverage() {
         english(() -> {
             show(loc("A.a()", 3, "A.b()", 5));
@@ -174,8 +167,8 @@ public class ResultsFooterTest extends MetricsDisplayTestCase {
             footer.getColumnModel().getColumn(c).setWidth(200);     // room for both values
             assertEquals(Pair.create(8.0, 3.0), footer.getValueAt(0, c));
             assertEquals(Pair.create(4.0, 1.5), footer.getValueAt(1, c));
-            assertEquals("3 → 8 bold bg=" + modified(), look(footer, 0, c));
-            assertEquals("1.50 → 4.00 bold bg=" + modified(), look(footer, 1, c));
+            assertEquals("3 → 8", rendered(footer, 0, c).toString());
+            assertEquals("1.50 ↗ 4.00", rendered(footer, 1, c).toString());
             assertEquals("Changed by +5 (+166.7%): now 8, before 3", tooltip(footer, 0, c));
             assertEquals("Worse by +2.5 (+166.7%): now 4.00, before 1.50", tooltip(footer, 1, c));
             assertEquals("Changed by +5 (+166.7%): now 8, before 3",
@@ -194,7 +187,7 @@ public class ResultsFooterTest extends MetricsDisplayTestCase {
             assertEquals(Pair.create(3.0, 3.0), footer.getValueAt(0, c));
             assertEquals("3 bold bg=null", look(footer, 0, c));      // the same total: no colour
             assertNull(tooltip(footer, 0, c));                       // and nothing to tell
-            assertEquals("1.50 → 3.00 bold bg=" + modified(), look(footer, 1, c));
+            assertEquals("1.50 ↗ 3.00", rendered(footer, 1, c).toString());
         });
     }
 
@@ -237,7 +230,7 @@ public class ResultsFooterTest extends MetricsDisplayTestCase {
             assertNull(footer.getValueAt(1, viewColumn("package-recursive.loc")));
 
             model.setSnapshotResults(previous);
-            assertEquals("50 → 100 bold bg=" + modified(), look(footer, 0, viewColumn("package.loc")));
+            assertEquals("50 → 100", rendered(footer, 0, viewColumn("package.loc")).toString());
             for (int row : new int[]{ResultsFooter.TOTAL_ROW, ResultsFooter.AVERAGE_ROW}) {
                 final int recursive = viewColumn("package-recursive.loc");
                 assertEquals("", rendered(footer, row, recursive).getCharSequence(false).toString());
@@ -356,6 +349,27 @@ public class ResultsFooterTest extends MetricsDisplayTestCase {
 
         footerViewport.setViewPosition(new Point(15, 0));                      // the keyboard in the footer
         assertEquals(new Point(15, y), scrollPane.getViewport().getViewPosition());
+    }
+
+    // The worst rows matter more than the totals, and to and fro the footer does not flicker
+    public void testTheFooterGoesInAShortWindow() {
+        show(loc("A.a()", 3, "A.b()", 5, "A.c()", 6, "A.d()", 7));
+        final JScrollPane above = ScrollPaneFactory.createScrollPane(table, true);
+        footer.follow(above);
+        final JPanel tab = new JPanel(new BorderLayout());
+        tab.add(above, BorderLayout.CENTER);
+        tab.add(footer.getPane(), BorderLayout.SOUTH);
+        final int least = table.getTableHeader().getPreferredSize().height + footer.getPane().getPreferredSize().height
+                + 5 * table.getRowHeight();
+        for (final int height : new int[]{least, least - 1, least + 200, least - 50, least}) {
+            for (int i = 0; i < 2; i++) {
+                tab.setSize(600, height);
+                tab.doLayout();
+                Arrays.stream(above.getComponentListeners()).forEach(listener -> listener.componentResized(
+                        new ComponentEvent(above, ComponentEvent.COMPONENT_RESIZED)));
+                assertEquals(height + " of " + least, height >= least, footer.getPane().isVisible());
+            }
+        }
     }
 
     public void testTheFooterIsAsWideAsTheViewportOfTheTable() {

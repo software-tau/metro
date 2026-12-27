@@ -12,7 +12,6 @@ import java.awt.BorderLayout;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.function.Predicate;
 
 /**
@@ -58,9 +57,14 @@ final class ConcentrationTab implements ChartTab {
         content.add(ScrollPaneFactory.createScrollPane(table), BorderLayout.CENTER);
         if (data.hasThresholds()) {
             // the colors of the bars; without thresholds there is only one
-            content.add(TreemapPanel.legend(MapTexts.legend(true, Set.of()), false), BorderLayout.SOUTH);
+            content.add(new ZoneLegend(), BorderLayout.SOUTH);
         }
         return ChartTab.withSummary(summary(), content);
+    }
+
+    @Override
+    public boolean tellsCount() {
+        return !concentration.rows().isEmpty();
     }
 
     @NotNull List<String> summary() {

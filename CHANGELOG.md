@@ -2,16 +2,77 @@
 
 ## [Unreleased]
 
-The Summary says which hot spots change most often and names their design smells. The editor accepts values and leaves
-out those already accepted, the help of every metric is rewritten, and the hot spots can go to GitLab.
+It is easier to start, and to see why a value is what it is. A click on a value shows what adds up to it, the tab
+**Current File** measures the open file while you edit it, and the Summary says which hot spots change most often. The
+editor accepts values, the results have a map, and the hot spots can go to GitLab.
 
 **Some values change although your code does not.** A run can have new hot spots, and accepted values may no longer
-match. Update the plugin in the IDEs and in the CI job at the same time. Then update the project baseline (**Create
-Baseline from This Run**, or `--update-baseline` in the CI command) and write the snapshots again. The
+match. Update the plugin in the IDEs and in the CI job at the same time. Then update the project baseline (**Update
+Baseline with This Run**, or `--update-baseline` in the CI command) and write the snapshots again. The
 [release notes](https://metro.stau.me/en/reference/release-notes#values-that-change) list the metrics that change.
 
 ### Added
 
+- A click on a value of a hint shows what adds up to it: each part of the code, how much it adds and why. **Show in the
+  Code** writes the amounts at the end of the lines, until Esc or an edit.
+- **Show What Adds Up** is also in the quick fixes of the inspection, in the menus of the results and on the keyboard.
+  It is for Cyclomatic Complexity, Cognitive Complexity, Nested Block Depth, Weighted Method Complexity and Total
+  Cognitive Complexity.
+- The tab **Current File** of the tool window shows the metrics of the open file while you edit it: its classes and
+  methods, the worst first, and each value against its thresholds, with the profile they come from. A click goes to the
+  code, and one on a value shows what adds up to it.
+- The status bar shows how many elements of the open file are beyond a threshold, and whether there is an error. A click
+  opens the tab.
+- **Check My Changes**, in the **Code** menu and in the tab **Current File**, compares the code that you changed with
+  the last commit. It says what got worse, what is new beyond a threshold and what got better, the largest changes first.
+- The commit window can do the same check, with **Check metrics before each commit**, which is off at the start. The
+  option is also in the settings and in the tab of the changes. It only warns: you can always commit. It does not warn
+  about a class that was already beyond a threshold and only grows because of its new methods.
+- With **Only new code**, the hints, the inspection and the tab **Current File** show only the classes and methods
+  changed since the main branch, or since the last commit in a project without Git.
+- **Measure Whole Project** calculates the metrics of the project, tests included, in one click, with the selected
+  profile.
+- **Find Design Smells...**, in the smell filter of the Summary, calculates the metrics that tell them for the same code,
+  without changing the selected profile.
+- Beside the filters, the Summary has links with what you can do with the selected row. The same menu opens with
+  Alt+Enter in the Summary, the tables, the map and the tabs **Current File** and **My Changes**. The rows have the
+  keyboard as soon as the results open.
+- When the first runs of a project find many hot spots, the Summary suggests how to start: see the 10 worst, create a
+  baseline or mark them in the Project view.
+- The Summary has filters by name, severity, metric and design smell, and can show only the 10 worst hot spots. **Export
+  Results...** with **Only the rows shown** writes the ones it shows.
+- **Group by Package**, beside the filters, puts the hot spots of the Summary under their package, and under their module
+  when there are several.
+- The results have a **Map** tab: every class as large as its lines, colored by its hot spots, its priority, its commits
+  or a metric. **Show on Map**, in the menu of a metric column, opens it colored by that metric.
+- The Summary shows how the hot spots change over the last runs of the same scope and profile, such as `12 fewer than
+  25 Dec`. A click opens their chart, with errors and warnings apart. It leaves out the runs that are not comparable.
+- **Compare | Choose a Run to Compare With...** compares the results with an earlier run of the same scope and profile.
+  For that, the history also keeps the last run of each day, for 90 days and 30 runs at most.
+- **Exclude from Metrics**, in the context menu of the Project view, stops measuring a directory, a package or a file,
+  in the IDE and in the CI command. **Include in Metrics Again** takes it back, and the notification has **Undo**. The
+  menu of a row of the results excludes its package, says if the subpackages go with it, and asks first if that is most
+  of the project.
+- The list of excluded code is in **Settings | Tools | Stau Metro | Project**, with how many files each path covers. It
+  accepts `*` and `**`, and the team shares it in `.idea/stau-metro-run.xml`. The first line of the Summary, the CI
+  command and its Markdown summary say how many files it leaves out.
+- **Set Up Continuous Integration...**, in the menu of the tool window and in the **Baseline** button of the results,
+  writes the job for GitHub Actions or GitLab CI/CD, with a preview and the profile of the results shown. It can also
+  create or update the baseline, share the profile that the job needs and make the job fail with warnings too.
+- When Git ignores a file that the project shares, such as the baseline, the plugin says which rule does it, and **Stop
+  Ignoring It** changes the `.gitignore`.
+- After an update, a notification says what is new, with a link to the release notes. It says if values can be different
+  now, also those that the project accepts, and that the hints show only near a threshold, with a link to change it.
+- The menu of the tool window always has **Measure Whole Project** and **What's New in Stau Metro**. **Measure Whole
+  Project** and **Check My Changes** have shortcuts: Ctrl+Alt+Shift+9 (Cmd+Option+Shift+9 on macOS), then `M` or `K`.
+- **Copy as AI Prompt**, in the menu of a hot spot, in the tab **Current File** and among the quick fixes of the
+  inspection, copies a text that asks an AI assistant to improve the element. It has the code, the values beyond a
+  threshold and what adds up to them. The plugin sends nothing.
+- With the MCP server of the IDE turned on, an AI assistant can ask Stau Metro for the metrics of a file, the hot spots
+  of the last run and what a metric measures. These tools only read.
+- In a browser, the HTML report sorts by any column and filters by name and severity, and its address keeps the view so
+  that you can share it. It opens with the figures of the run, explains each hot spot in words and has a map of the
+  classes. Without scripts, as in Jenkins, it is still complete.
 - In a project that uses Git, the Summary shows how many commits of the last 12 months changed the file of each hot
   spot, and a **Priority**, the excess multiplied by them. You can change the months, or turn it off, in the settings.
 - A **Smells** column of the Summary names the design smells of each hot spot, such as **God Class**, when the profile
@@ -26,10 +87,12 @@ Baseline from This Run**, or `--update-baseline` in the CI command) and write th
 - **Edit Thresholds...** works for the results of a built-in profile, in a copy saved as an IDE profile, and with the
   Summary selected.
 - **Accept with Its Methods...**, in the menu of a class of the Summary, accepts the class and its methods with one
-  reason. The dialogs name the values that they accept.
-- **Create Baseline from This Run** has **Undo** in its notification, and asks first if accepted values got worse.
-- The help of a metric opens from the menu of a hot spot, the quick fix **Explain ...** and a Ctrl+click (Command+click
-  on macOS) on a hint. It shows the value of the element and its thresholds.
+  reason. The dialogs name the values that they accept, one in each line.
+- **Create Baseline from This Run** has **Undo** in its notification, and asks first if accepted values got worse or if
+  there are files with changes that are not committed. In a project with a baseline it is called **Update Baseline with
+  This Run**.
+- The help of a metric opens from the menu of a hot spot, from the quick fix **Explain ...** and from what adds up to
+  a value. It shows the value of the element and its thresholds.
 - The help of a metric links to the related ones, with **Back** and **Forward**, and works with the keyboard.
 - **Charts...** is also in the toolbar of the results, with a shortcut, and in the menu of a hot spot, with
   **Evolution...**, whose chart can be exported too.
@@ -43,12 +106,42 @@ Baseline from This Run**, or `--update-baseline` in the CI command) and write th
   manager.
 - The count of accepted hot spots in the first line of the Summary is a link that shows or hides them.
 - The CI command and the IDE say when a snapshot, or the project baseline, is from another version of the plugin, as its
-  values can differ although the code has not changed.
+  values can differ although the code has not changed. For a snapshot, also when it has another list of excluded code or
+  other measurement options.
 - When a CI run fails in a project without a baseline or a snapshot, the command says how to accept the values that the
   code already has.
 
 ### Changed
 
+- The hints name the metrics in words and mark what is beyond a threshold: `▲ Cyclomatic 12 > 10 · Cognitive 15`, with
+  `✖` for an error. They show a value beyond a threshold even if the option of its metric is off, when another one of the
+  methods, or of the classes, is on. The option **Abbreviated names of the metrics** brings back `v(G)` and `CogC`.
+- The toolbar of the results has 9 buttons. **View Options**, **Compare** and **Baseline** open the rest, with their
+  shortcuts. **Repeat Last Calculation** is only in the **Code** menu.
+- The tabs of the results have shorter names, such as **Methods** and **Classes**.
+- The **Explanation** of the Summary says first what makes the row an error, with its threshold and the first metric in
+  words: `Weighted complexity 184 > 47`. The title of the results names the scope only when it is not the whole project.
+- The columns of the tables are as wide as their values, so that more fit. The rows of the total and the average hide in
+  a very short tool window.
+- The results show one notice at a time, the most important first, with a link to the others.
+- **Evolution...** leaves out the runs measured with another version of the plugin, another list of excluded code or
+  other measurement options, and says how many. It shows the thresholds of an element, and a small change no longer fills
+  the whole height.
+- The files of the history are compressed, and take much less space.
+- In a narrow tool window, the Summary leaves out whole columns, the least important first, instead of cutting the
+  numbers, and shows them again when there is room.
+- Percentages in the hints and the messages have only the decimals they need: `5%`, not `5.00%`.
+- The map is no longer in **Charts...**, and it works without the Charts plugin.
+- **Calculate Metrics...** asks first what to measure, with the files changed since a branch next to the scope, and then
+  with which profile. It says when the editor will also use the thresholds of the profile chosen.
+- **Metrics Profiles...** can show only the metrics that the profile enables.
+- **Export Results...** starts with the HTML report until you export in another format.
+- Without results, the tool window has a **Project** tab with one button that measures the project, and says which
+  profile it uses.
+- Turning on the hot spot marks of the Project view marks the results that are open, without another run.
+- **Create Baseline from This Run** says what it did in a notification, which stays in the **Notifications** tool
+  window.
+- The HTML report is smaller, and its markup changed: check any script that reads it.
 - Mutable Static Fields and Public Mutable State count a `var` of a Kotlin companion object on its class: `Account` goes
   from 0 to 1, and `Account.Companion` from 1 to 0. Accept again on `Account` what you accepted on `Account.Companion`.
 - The row of the top-level functions of a Kotlin file has a value for seven metrics that were empty, such as Total
@@ -56,7 +149,7 @@ Baseline from This Run**, or `--update-baseline` in the CI command) and write th
 - **Excess** shows the worst metric of the element, with its errors before its warnings, and reads `15 over 0` over a
   threshold of 0. This changes the order of the hot spots, also in the exports.
 - Sorted by **Excess**, a class of the Summary takes the place of its worst method if that one is worse than the class.
-  It shows the icon of that method, faint, and its excess, in gray.
+  It shows the icon of that method, and its excess in gray.
 - Method Hiding Factor and Foreign Data Providers are informative: a comparison marks their changes as neither better
   nor worse, unless your profile gives them a threshold.
 - Average and Maximum Method Size are now **Average** and **Maximum Statements per Method**, and *(product code)* is
@@ -74,7 +167,7 @@ Baseline from This Run**, or `--update-baseline` in the CI command) and write th
   baseline*, and `Result: nothing to judge` when no metric of the run has thresholds.
 - The first line of the Summary, which the CI command prints too, reads `Hot spots: 3 of 120 elements · errors: 1`. It
   was `Elements with problems: 3 of 120 · in error: 1`.
-- A changed value in a comparison reads `5 → 23`, from before to now. It was `23/5`.
+- A changed value in a comparison reads `5 ↗ 23`, from before to now, on a soft color. It was `23/5`.
 - In a comparison, **Worse** also marks a hot spot with a value further beyond the same threshold, and **Show Only
   Changed Rows** leaves in the Summary only the hot spots that changed.
 - **Export Results...** asks for the format and the content before the file. A name without a known extension gets that
@@ -83,10 +176,10 @@ Baseline from This Run**, or `--update-baseline` in the CI command) and write th
   back to the initial order. The plugin remembers the sort for the next results.
 - The metrics with thresholds are the first columns of a table shown for the first time with a profile. In one that you
   have already opened, choose **Reset Layout** in the menu of a column.
-- In the charts, **Cumulative** says `90% are ≤ 30`, which was `P90 30`, and **Map** marks the errors with a corner.
-  The ranges of **Distribution** do not start below 0 when no value is negative.
-- The toolbar of the results has another order, and a **Baseline** button with **Create Baseline from This Run** and
-  **Remove Acceptances of Missing Elements**.
+- In the charts, **Cumulative** says `90% are ≤ 30`, which was `P90 30`. The ranges of **Distribution** do not start
+  below 0 when no value is negative.
+- The CI command ends with exit code 3, and names the file, when a file that the project shares in `.idea` cannot be
+  read.
 - **Cancel** in **Calculate Metrics...** leaves the selected profile and the options as they were. **Duplicate Current
   Profile** and **Export...**, in the profiles, include the changes not applied yet.
 - The help of every metric is rewritten. It says first how to read the value and what to do about it, and then why it
@@ -97,6 +190,7 @@ Baseline from This Run**, or `--update-baseline` in the CI command) and write th
   was **Follow Selection in Editor** ([the list](https://metro.stau.me/en/reference/release-notes#names-that-change)).
 - Other minor changes:
   - The settings page has the measurement options together, and links to those of the hints and of the inspection.
+  - **Edit Thresholds...** says which tab of the results its metrics are of.
   - The title of a results tab starts with the time, and the copy of a profile is named **Copy of ...**.
   - The series of **Evolution...** are **Total of ...** and **Average of ...**, which were **Sum of ...** and **Mean of
     ...**.
@@ -106,6 +200,9 @@ Baseline from This Run**, or `--update-baseline` in the CI command) and write th
 
 ### Fixed
 
+- A project baseline, project profiles or measurement options that cannot be read, as with a merge conflict in the file,
+  are no longer taken for missing. Before, the next change in the IDE wrote the file again and lost what it had. The IDE
+  now says which file it is and what to do, and reads it again once it is repaired.
 - In 2026.3, Stau Metro loads with the Git plugin disabled, without what needs Git. Before, the IDE left the whole
   plugin out.
 - A run of a module, a directory or the changed files finds what is accepted, and what to compare with, also when
@@ -168,6 +265,9 @@ Baseline from This Run**, or `--update-baseline` in the CI command) and write th
   - The help of Cognitive Complexity says how its values differ from those of SonarQube, and that of Cyclomatic
     Complexity what its number of tests covers.
   - Two buttons of the toolbar no longer have the icon of the one next to them.
+  - **Distribution**, in the charts, and the dialog of the thresholds draw the bars of one or two elements, which were too
+    low to be seen.
+  - The charts have a text for the screen readers.
   - A run without results says what to do next, and the dialog of the thresholds says when a threshold you cannot see is
     wrong.
 

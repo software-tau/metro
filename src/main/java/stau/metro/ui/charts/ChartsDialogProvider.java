@@ -3,10 +3,9 @@ package stau.metro.ui.charts;
 import com.intellij.openapi.Disposable;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.DialogWrapper;
-import com.intellij.psi.SmartPsiElementPointer;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 import stau.metro.core.Metric;
+import stau.metro.hotspots.HotSpotTrend;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.ui.results.ChartData;
 import stau.metro.ui.results.ChartSource;
@@ -14,7 +13,6 @@ import stau.metro.ui.results.ChartsProvider;
 import stau.metro.ui.results.EvolutionData;
 
 import javax.swing.*;
-import java.util.function.Function;
 import java.util.function.Predicate;
 
 /**
@@ -29,15 +27,20 @@ public final class ChartsDialogProvider implements ChartsProvider {
     }
 
     @Override
-    public @NotNull DialogWrapper createDialog(
-            @NotNull Project project, @NotNull ChartSource source, @NotNull Predicate<String> navigator,
-            @NotNull Function<String, @Nullable SmartPsiElementPointer<?>> pointers) {
-        return new ChartsDialog(project, source, navigator, pointers);
+    public @NotNull DialogWrapper createDialog(@NotNull Project project, @NotNull ChartSource source,
+                                               @NotNull Predicate<String> navigator) {
+        return new ChartsDialog(project, source, navigator);
     }
 
     @Override
     public @NotNull DialogWrapper createEvolutionDialog(@NotNull Project project, @NotNull EvolutionData data) {
-        return new EvolutionDialog(project, data);
+        return new EvolutionDialog<>(project, new ColumnEvolution(data));
+    }
+
+    @Override
+    public @NotNull DialogWrapper createHotSpotEvolutionDialog(@NotNull Project project,
+                                                               @NotNull HotSpotTrend trend) {
+        return new EvolutionDialog<>(project, new HotSpotEvolution(trend));
     }
 
     @Override
@@ -47,6 +50,7 @@ public final class ChartsDialogProvider implements ChartsProvider {
             return ChartTab.message(MetroBundle.message("charts.empty"));
         }
         // The threshold editor that shows it is a modal dialog
-        return PlotRenderer.renderInModalDialog(HistogramSpec.build(data, bins, true), parent);
+        return DescribedChart.of(ChartTab.nameOf(ChartKind.DISTRIBUTION, data.metric()),
+                HistogramSpec.build(data, bins, true), spec -> PlotRenderer.renderInModalDialog(spec, parent));
     }
 }
