@@ -14,7 +14,9 @@ public class UserHelpTest extends BasePlatformTestCase {
             UserHelp.PROFILES, "configure/profiles/",
             UserHelp.THRESHOLDS, "configure/thresholds/",
             UserHelp.EXPORT, "guide/exporting/",
-            UserHelp.SETTINGS, "configure/settings/");
+            UserHelp.SETTINGS, "configure/settings/",
+            UserHelp.CONTINUOUS_INTEGRATION, "guide/continuous-integration/",
+            UserHelp.RELEASE_NOTES, "reference/release-notes/");
 
     // Through the platform, which asks the provider registered in plugin.xml by the prefix of the topic
     public void testEachTopicOpensItsPageInTheLanguageOfThePlugin() {
@@ -24,6 +26,14 @@ public class UserHelpTest extends BasePlatformTestCase {
             assertEquals("https://metro.stau.me/es/" + page,
                     Languages.spanish(() -> HelpManagerImpl.getHelpUrl(topic)));
         });
+    }
+
+    // The address of a section comes from its title, which each language has in its own words
+    public void testTheSharedFilesOpenTheirSectionOfThePageOfTheSettings() {
+        assertEquals("https://metro.stau.me/en/configure/settings/#the-files-that-the-team-shares",
+                Languages.english(() -> HelpManagerImpl.getHelpUrl(UserHelp.SHARED_FILES)));
+        assertEquals("https://metro.stau.me/es/configure/settings/#los-ficheros-que-comparte-el-equipo",
+                Languages.spanish(() -> HelpManagerImpl.getHelpUrl(UserHelp.SHARED_FILES)));
     }
 
     public void testATopicWithoutAPageOpensTheFrontPage() {

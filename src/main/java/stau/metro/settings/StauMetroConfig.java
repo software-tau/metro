@@ -15,9 +15,11 @@ import stau.metro.export.ExportFormat;
 import stau.metro.i18n.PluginLanguage;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.profile.MetricsProfileRepository;
+import stau.metro.update.PluginUpdate;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Predicate;
+import java.util.function.UnaryOperator;
 
 /// The settings of the plugin. The interface changes them in the EDT (the layouts of the tables, above all, which it
 /// keeps and changes later), and the platform saves them in a background thread. So the whole tree of settings, this
@@ -112,7 +114,27 @@ public final class StauMetroConfig implements PersistentStateComponent<StauMetro
     public String summarySort = "";
 
     /// The format of the last export of results, which the next one starts with.
-    public ExportFormat exportFormat = ExportFormat.CSV;
+    public ExportFormat exportFormat = ExportFormat.HTML;
+
+    /// Whether the tab of the current file lists its elements in the order of the code, and not the worst first.
+    public boolean currentFileInCodeOrder = false;
+
+    /// Whether the tab of the current file shows the metrics without thresholds too.
+    public boolean currentFileEveryMetric = false;
+
+    /// Whether the Summary groups the hot spots by package. Off by default.
+    public boolean groupByPackage = false;
+
+    /// The last version of the plugin that ran in this IDE (`stau.metro.update.PluginUpdate`), or empty if it was one
+    /// that did not keep it here.
+    public String lastVersion = "";
+
+    /// Whether the editor shows only the metrics of the code that changed: the hints, the inspection and the tab
+    /// Current File
+    public boolean onlyNewCode = false;
+
+    /// Whether a commit checks that the metrics of the code that it changes do not get worse
+    public boolean checkBeforeCommit = false;
 
     public static StauMetroConfig getInstance() {
         return ApplicationManager.getApplication().getService(StauMetroConfig.class);
@@ -229,6 +251,25 @@ public final class StauMetroConfig implements PersistentStateComponent<StauMetro
         }
     }
 
+    @NotNull
+    public String getLastVersion() {
+        synchronized (LOCK) {
+            return lastVersion;
+        }
+    }
+
+    /// Changes the last version seen with no other change in between.
+    ///
+    /// @return the one before the change
+    @NotNull
+    public String updateLastVersion(@NotNull UnaryOperator<@NotNull String> change) {
+        synchronized (LOCK) {
+            final String before = lastVersion;
+            lastVersion = change.apply(before);
+            return before;
+        }
+    }
+
     // A hand-edited file may hold any number
     private static int clampHistoryLimit(int limit) {
         return Math.max(MIN_HISTORY_LIMIT, Math.min(MAX_HISTORY_LIMIT, limit));
@@ -269,6 +310,18 @@ public final class StauMetroConfig implements PersistentStateComponent<StauMetro
     public void setSummarySort(@NotNull String summarySort) {
         synchronized (LOCK) {
             this.summarySort = summarySort;
+        }
+    }
+
+    public boolean isGroupByPackage() {
+        synchronized (LOCK) {
+            return groupByPackage;
+        }
+    }
+
+    public void setGroupByPackage(boolean groupByPackage) {
+        synchronized (LOCK) {
+            this.groupByPackage = groupByPackage;
         }
     }
 
@@ -352,17 +405,65 @@ public final class StauMetroConfig implements PersistentStateComponent<StauMetro
         }
     }
 
-    /// The format of the last export of results, which the next one starts with; CSV before the first one.
+    /// The format of the last export of results, which the next one starts with; the HTML report before the first one.
     @NotNull
     public ExportFormat lastExportFormat() {
         synchronized (LOCK) {
-            return exportFormat != null ? exportFormat : ExportFormat.CSV;
+            return exportFormat != null ? exportFormat : ExportFormat.HTML;
         }
     }
 
     public void rememberExportFormat(@NotNull ExportFormat format) {
         synchronized (LOCK) {
             exportFormat = format;
+        }
+    }
+
+    public boolean isCurrentFileInCodeOrder() {
+        synchronized (LOCK) {
+            return currentFileInCodeOrder;
+        }
+    }
+
+    public void setCurrentFileInCodeOrder(boolean currentFileInCodeOrder) {
+        synchronized (LOCK) {
+            this.currentFileInCodeOrder = currentFileInCodeOrder;
+        }
+    }
+
+    public boolean isCurrentFileEveryMetric() {
+        synchronized (LOCK) {
+            return currentFileEveryMetric;
+        }
+    }
+
+    public void setCurrentFileEveryMetric(boolean currentFileEveryMetric) {
+        synchronized (LOCK) {
+            this.currentFileEveryMetric = currentFileEveryMetric;
+        }
+    }
+
+    public boolean isOnlyNewCode() {
+        synchronized (LOCK) {
+            return onlyNewCode;
+        }
+    }
+
+    public void setOnlyNewCode(boolean onlyNewCode) {
+        synchronized (LOCK) {
+            this.onlyNewCode = onlyNewCode;
+        }
+    }
+
+    public boolean isCheckBeforeCommit() {
+        synchronized (LOCK) {
+            return checkBeforeCommit;
+        }
+    }
+
+    public void setCheckBeforeCommit(boolean checkBeforeCommit) {
+        synchronized (LOCK) {
+            this.checkBeforeCommit = checkBeforeCommit;
         }
     }
 
@@ -422,6 +523,13 @@ public final class StauMetroConfig implements PersistentStateComponent<StauMetro
         }
     }
 
+    /// The settings were never saved in this IDE, where the plugin is new.
+    @Override
+    public void noStateLoaded() {
+        final String version = PluginUpdate.versionOfNewSettings();
+        updateLastVersion(last -> version);
+    }
+
     // The caller holds the lock; the layouts are copied, so this state shares nothing with the other one
     private void copyFrom(StauMetroConfig state) {
         selectedProfile = state.selectedProfile;
@@ -447,7 +555,13 @@ public final class StauMetroConfig implements PersistentStateComponent<StauMetro
         commitMonths = clampCommitMonths(state.commitMonths);
         summarySort = state.summarySort != null ? state.summarySort : "";
         // a format this version does not know is deserialized as null too
-        exportFormat = state.exportFormat != null ? state.exportFormat : ExportFormat.CSV;
+        exportFormat = state.exportFormat != null ? state.exportFormat : ExportFormat.HTML;
+        currentFileInCodeOrder = state.currentFileInCodeOrder;
+        currentFileEveryMetric = state.currentFileEveryMetric;
+        groupByPackage = state.groupByPackage;
+        lastVersion = state.lastVersion != null ? state.lastVersion : "";
+        onlyNewCode = state.onlyNewCode;
+        checkBeforeCommit = state.checkBeforeCommit;
         if (state != this) {
             displaySpecifications.clear();
             state.displaySpecifications.forEach((name, layout) -> displaySpecifications.put(name, layout.copy()));

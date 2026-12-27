@@ -102,6 +102,77 @@ public class RunHistoryTest extends BasePlatformTestCase {
                 files().stream().map(file -> file.getFileName().toString()).toList());
     }
 
+    private static final int DAY = 24 * 60;
+
+    /// The files that stay, as the day and the time of their name
+    private List<String> moments() {
+        return files().stream().map(file -> file.getFileName().toString().substring(4, 13)).toList();
+    }
+
+    // A morning of recalculations does not take away the results of yesterday
+    public void testTheLastRunOfEachEarlierDayStaysBeyondTheLimit() throws IOException {
+        limit.set(2);
+        for (int minute : new int[]{0, 1, DAY, DAY + 1, 2 * DAY, 2 * DAY + 1, 2 * DAY + 2, 2 * DAY + 3}) {
+            history.save(run(minute));
+        }
+
+        assertEquals(List.of("1204-0901", "1205-0901", "1206-0902", "1206-0903"), moments());
+    }
+
+    // The last one of another scope or profile is what there is to compare its next one with
+    public void testTheLastRunOfADayIsThatOfEachScopeAndProfile() throws IOException {
+        limit.set(1);
+        history.save(run(0, 0, "module:app", PROFILE));
+        history.save(run(1, 0, SCOPE, "builtin:quick-health-check"));
+        history.save(run(2));
+        history.save(run(3));
+        history.save(run(DAY));
+
+        assertEquals(List.of("1204-0900", "1204-0901", "1204-0903", "1205-0900"), moments());
+    }
+
+    public void testTheRunsOfEarlierDaysDoNotGrowWithoutLimit() throws IOException {
+        limit.set(1);
+        for (int day = 0; day < RunHistory.MAX_DAILY + 5; day++) {
+            history.save(run(day * DAY));
+        }
+        assertEquals(RunHistory.MAX_DAILY + 1, files().size());
+        assertEquals("the oldest went first", RunHistory.momentOf(run(4 * DAY).getTimestamp()),
+                history.entries().getFirst().moment());
+
+        final int last = RunHistory.MAX_DAILY + 4;
+        history.save(run((last + RunHistory.MAX_DAYS - 1) * DAY));
+        assertEquals("the days before the last run, not before now",
+                List.of(RunHistory.momentOf(run((last - 1) * DAY).getTimestamp()),
+                        RunHistory.momentOf(run(last * DAY).getTimestamp())),
+                history.entries().stream().limit(2).map(RunHistory.Entry::moment).toList());
+    }
+
+    // The files are compressed, and those that earlier versions wrote are read too
+    public void testTheRunsAreCompressedAndThoseThatAreNotAreReadToo() throws IOException {
+        final MetricsRun many = run(1);
+        for (int i = 0; i < 2000; i++) {
+            many.getResults(MetricLevel.METHOD).postValue(MethodMetrics.LINES_OF_CODE, "p.q.Name.method" + i + "()", i);
+        }
+        final Path file = history.save(many);
+        final Path plain = Files.createTempFile("plain", ".met");
+        try {
+            SnapshotFile.write(many, plain.toString());
+            assertTrue(Files.size(file) * 5 < Files.size(plain));
+            Files.copy(plain, directory.resolve("20261204-090200-000.met"));
+        } finally {
+            Files.delete(plain);
+        }
+
+        assertEquals(2, history.seriesOf(run(5)).size());
+        for (Path each : files()) {
+            final MetricsRun read = SnapshotFile.read(each.toFile()).run();
+            assertNotNull(read);
+            assertEquals(1999.0, read.getResults(MetricLevel.METHOD)
+                    .getValueForMetric(registered(), "p.q.Name.method1999()"));
+        }
+    }
+
     public void testALowerLimitAppliesAtTheNextSave() throws IOException {
         for (int minute = 1; minute <= 4; minute++) {
             history.save(run(minute));
@@ -202,7 +273,7 @@ public class RunHistoryTest extends BasePlatformTestCase {
         history.save(run(2, 0, "module:app", PROFILE));
         final Path third = history.save(run(3));
 
-        assertEquals(List.of(first, third), history.seriesOf(run(4)).stream().map(RunHistory.Entry::file).toList());
+        assertEquals(List.of(first, third), seriesFiles(run(4)));
     }
 
     // The thresholds of a built-in profile are edited in a copy, which the run shown passes to
@@ -216,8 +287,8 @@ public class RunHistoryTest extends BasePlatformTestCase {
         assertEquals(second, history.changeProfile(shown, renamed));
 
         assertEquals(List.of(first, second), files());
-        assertEquals(List.of(first), entryFiles(history.seriesOf(shown)));
-        assertEquals(List.of(second), entryFiles(history.seriesOf(renamed)));
+        assertEquals(List.of(first), seriesFiles(shown));
+        assertEquals(List.of(second), seriesFiles(renamed));
         final RunHistory.Entry previous = history.previousOf(run(3));
         assertNotNull(previous);
         assertEquals(second, previous.file());
@@ -246,6 +317,10 @@ public class RunHistoryTest extends BasePlatformTestCase {
         enabled.set(false);
         assertNull(history.changeProfile(saved, saved.withProfile(other)));
         assertEquals(PROFILE, SnapshotFile.readHeader(file).getProfileKey());
+    }
+
+    private List<Path> seriesFiles(MetricsRun run) {
+        return entryFiles(history.seriesOf(run).stream().map(RunHistory.SavedRun::entry).toList());
     }
 
     private static List<Path> entryFiles(List<RunHistory.Entry> entries) {

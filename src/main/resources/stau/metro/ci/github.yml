@@ -1,0 +1,123 @@
+#if !warnings
+# Measures the code with Stau Metro. The job fails when a value is beyond an error threshold
+# and the project does not accept it.
+#end
+#if warnings
+# Measures the code with Stau Metro. The job fails when a value is beyond a threshold, also a
+# warning one, and the project does not accept it.
+#end
+# How it works and how to change it: https://metro.stau.me/en/guide/continuous-integration/
+name: Code metrics@OF_DIRECTORY@
+
+on: [push, pull_request]
+
+jobs:
+  metrics:
+    runs-on: ubuntu-latest
+    # Above the 30 minutes of --timeout, as the job also installs the JDK and the IDE
+    timeout-minutes: 60
+#if publish
+    permissions:
+      contents: read
+      security-events: write
+      # Only needed in a private or internal repository
+      actions: read
+#end
+    env:
+      IDEA_VERSION: "@IDE_VERSION@"
+      # Update it here and in the IDE at the same time: another version can give other values
+      STAU_METRO_ZIP: https://plugins.jetbrains.com/plugin/download?pluginId=stau.metro&version=@PLUGIN_VERSION@
+    steps:
+      - uses: actions/checkout@v7
+#if changed
+        with:
+          # The whole history, so that Git finds where the pull request left its base branch
+          fetch-depth: 0
+#end
+
+      # The JDK that the Gradle or Maven import uses
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install IntelliJ IDEA and Stau Metro
+        # On an ARM runner, download idea-${IDEA_VERSION}-aarch64.tar.gz instead
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/idea.tar.gz" "https://download.jetbrains.com/idea/idea-${IDEA_VERSION}.tar.gz"
+          mkdir -p "$RUNNER_TEMP/idea" "$RUNNER_TEMP/ide/plugins"
+          tar -xzf "$RUNNER_TEMP/idea.tar.gz" -C "$RUNNER_TEMP/idea" --strip-components=1
+          curl -fsSL -o "$RUNNER_TEMP/stau-metro.zip" "$STAU_METRO_ZIP"
+          unzip -q "$RUNNER_TEMP/stau-metro.zip" -d "$RUNNER_TEMP/ide/plugins"
+          {
+            echo "idea.config.path=$RUNNER_TEMP/ide/config"
+            echo "idea.system.path=$RUNNER_TEMP/ide/system"
+            echo "idea.plugins.path=$RUNNER_TEMP/ide/plugins"
+            echo "idea.log.path=$RUNNER_TEMP/ide/log"
+          } > "$RUNNER_TEMP/idea.properties"
+
+      - name: Calculate the metrics
+#if changed
+        # The whole project, except in a pull request
+        if: github.event_name != 'pull_request'
+#end
+        env:
+          IDEA_PROPERTIES: ${{ runner.temp }}/idea.properties
+          JAVA_TOOL_OPTIONS: -Djava.awt.headless=true@JVM_OPTIONS@
+        run: |
+          "$RUNNER_TEMP/idea/bin/idea.sh" stau-metro "$GITHUB_WORKSPACE@DIRECTORY@" \
+#if profile
+            --profile "@PROFILE@" \
+#end
+#if warnings
+            --fail-on-warnings \
+#end
+#if publish
+            --output "$GITHUB_WORKSPACE/build/metrics/metrics.sarif" \
+#end
+            --output "$GITHUB_WORKSPACE/build/metrics/metrics.html"
+#if changed
+
+      - name: Calculate the metrics of the changed files
+        if: github.event_name == 'pull_request'
+        env:
+          IDEA_PROPERTIES: ${{ runner.temp }}/idea.properties
+          JAVA_TOOL_OPTIONS: -Djava.awt.headless=true@JVM_OPTIONS@
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          "$RUNNER_TEMP/idea/bin/idea.sh" stau-metro "$GITHUB_WORKSPACE@DIRECTORY@" \
+#if profile
+            --profile "@PROFILE@" \
+#end
+#if warnings
+            --fail-on-warnings \
+#end
+            --changed-since "origin/$BASE_REF" \
+#if publish
+            --output "$GITHUB_WORKSPACE/build/metrics/metrics.sarif" \
+#end
+            --output "$GITHUB_WORKSPACE/build/metrics/metrics.html"
+#end
+#if publish
+
+      - name: Upload the hot spots to code scanning
+        if: always() && hashFiles('build/metrics/metrics.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: build/metrics/metrics.sarif
+#if changed
+          # The pull requests have a category of their own, as their report only has the files
+          # that they change: in the same one, the alerts of the other files would look fixed
+          category: ${{ github.event_name == 'pull_request' && 'stau-metro@SUFFIX@-changed-files' || 'stau-metro@SUFFIX@' }}
+#end
+#if !changed
+          category: stau-metro@SUFFIX@
+#end
+#end
+
+      - name: Keep the reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: metrics
+          path: build/metrics/

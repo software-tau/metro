@@ -5,6 +5,8 @@ import com.intellij.psi.tree.IElementType;
 import com.intellij.psi.util.PsiTreeUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import stau.metro.core.PartCollector;
+import stau.metro.core.PartKind;
 import stau.metro.core.RunContext;
 import stau.metro.metrics.psi.ControlFlow;
 import stau.metro.metrics.psi.CurrentFileCache;
@@ -46,13 +48,18 @@ public final class CognitiveComplexity {
     /// The cognitive complexity of the element; `null` gives 0. Passing a method rather than its body nests every
     /// increment one level deeper, as for the methods of local and anonymous classes.
     public static int calculate(@Nullable PsiElement element) {
+        return calculate(element, null);
+    }
+
+    /// The same value, telling the collector, if there is one, each part of it as it is counted.
+    public static int calculate(@Nullable PsiElement element, @Nullable PartCollector parts) {
         if (element == null) {
             return 0;
         }
         final ComplexityWalker walker =
-                new ComplexityWalker(element, PsiTreeUtil.getParentOfType(element, PsiMethod.class, false));
+                new ComplexityWalker(element, PsiTreeUtil.getParentOfType(element, PsiMethod.class, false), parts);
         PsiTreeWalk.walk(element, walker);
-        return walker.complexity + (walker.recursive ? 1 : 0);
+        return walker.complexity;
     }
 
     /// The cognitive complexity of the body of the method (0 without body), the value of its row, computed once per
@@ -78,6 +85,7 @@ public final class CognitiveComplexity {
 
         private final PsiElement root;
         private final @Nullable PsiMethod method;
+        private final @Nullable PartCollector parts;
         private int complexity = 0;
         private int nesting = 0;
         private boolean recursive = false;
@@ -86,10 +94,21 @@ public final class CognitiveComplexity {
         // the levels of the elements the walk went into and has not left yet, so as not to work them out again
         private int[] openLevels = new int[64];
         private int open = 0;
+        // the operator before the one being counted, in the chain of logical operators being counted
+        private @Nullable IElementType previousOperator = null;
 
-        ComplexityWalker(final PsiElement root, final @Nullable PsiMethod method) {
+        ComplexityWalker(final PsiElement root, final @Nullable PsiMethod method, final @Nullable PartCollector parts) {
             this.root = root;
             this.method = method;
+            this.parts = parts;
+        }
+
+        // The only place that counts, so that the parts told are the value
+        private void add(final PsiElement element, final PartKind kind, final int levels) {
+            complexity += 1 + levels;
+            if (parts != null) {
+                parts.add(element, kind, 1 + levels, levels);
+            }
         }
 
         // The levels the element adds to itself and to everything under it, or SKIPPED; the root adds none, as it
@@ -117,35 +136,39 @@ public final class CognitiveComplexity {
             switch (element) {
                 case PsiIfStatement statement -> {
                     // an else if adds 1, and its branches are at the level of the first if of the chain
-                    complexity += ControlFlow.isElseIf(statement) ? 1 : 1 + nesting;
+                    if (ControlFlow.isElseIf(statement)) {
+                        add(statement, PartKind.ELSE_IF, 0);
+                    } else {
+                        add(statement, PartKind.IF, nesting);
+                    }
                     final PsiStatement elseBranch = statement.getElseBranch();
                     if (elseBranch != null && !(elseBranch instanceof PsiIfStatement)) {
-                        complexity++;
+                        add(parts == null ? elseBranch : elseOf(statement, elseBranch), PartKind.ELSE, 0);
                     }
                 }
-                case PsiForStatement ignored -> structure();
-                case PsiForeachStatement ignored -> structure();
-                case PsiWhileStatement ignored -> structure();
-                case PsiDoWhileStatement ignored -> structure();
-                case PsiSwitchStatement ignored -> structure();
-                case PsiSwitchExpression ignored -> structure();
-                case PsiCatchSection ignored -> structure();
-                case PsiConditionalExpression ignored -> structure();
+                case PsiForStatement ignored -> add(element, PartKind.LOOP, nesting);
+                case PsiForeachStatement ignored -> add(element, PartKind.LOOP, nesting);
+                case PsiWhileStatement ignored -> add(element, PartKind.LOOP, nesting);
+                case PsiDoWhileStatement ignored -> add(element, PartKind.LOOP, nesting);
+                case PsiSwitchStatement ignored -> add(element, PartKind.SWITCH, nesting);
+                case PsiSwitchExpression ignored -> add(element, PartKind.SWITCH, nesting);
+                case PsiCatchSection ignored -> add(element, PartKind.CATCH, nesting);
+                case PsiConditionalExpression ignored -> add(element, PartKind.CONDITIONAL, nesting);
                 case PsiBreakStatement statement -> {
                     if (statement.getLabelIdentifier() != null) {
-                        complexity++;
+                        add(statement, PartKind.LABELED_JUMP, 0);
                     }
                 }
                 case PsiContinueStatement statement -> {
                     if (statement.getLabelIdentifier() != null) {
-                        complexity++;
+                        add(statement, PartKind.LABELED_JUMP, 0);
                     }
                 }
                 case PsiPolyadicExpression expression -> {
                     // the operands that are chains themselves are part of the sequence of the outermost chain
                     if (isLogicalChain(expression) && !isLogicalChain(expression.getParent())) {
-                        final IElementType[] previous = {null};
-                        complexity += countSequences(expression, previous);
+                        previousOperator = null;
+                        addSequences(expression);
                     }
                 }
                 case PsiMethodCallExpression expression -> {
@@ -153,6 +176,7 @@ public final class CognitiveComplexity {
                             && method.getName().equals(expression.getMethodExpression().getReferenceName())
                             && method.equals(expression.resolveMethod())) {
                         recursive = true;
+                        add(expression, PartKind.RECURSION, 0);
                     }
                 }
                 default -> {
@@ -167,8 +191,22 @@ public final class CognitiveComplexity {
             innerMethods -= innerMethod(element);
         }
 
-        private void structure() {
-            complexity += 1 + nesting;
+        // The operators of the chain in reading order, operands that are chains without parentheses included: 1 for
+        // each that differs from the one before
+        private void addSequences(final PsiExpression expression) {
+            if (!isLogicalChain(expression)) {
+                return;
+            }
+            final PsiPolyadicExpression chain = (PsiPolyadicExpression) expression;
+            final IElementType operation = chain.getOperationTokenType();
+            final PsiExpression[] operands = chain.getOperands();
+            for (int i = 0; i < operands.length; i++) {
+                if (i > 0 && operation != previousOperator) {
+                    previousOperator = operation;
+                    add(parts == null ? chain : operatorBefore(chain, operands[i]), PartKind.OPERATOR_SERIES, 0);
+                }
+                addSequences(operands[i]);
+            }
         }
 
         private int innerMethod(final PsiElement element) {
@@ -223,23 +261,14 @@ public final class CognitiveComplexity {
                 && CyclomaticComplexity.isLogical(polyadic.getOperationTokenType());
     }
 
-    // The operators of the chain in reading order, operands that are chains without parentheses included: 1 for each
-    // that differs from the one before
-    private static int countSequences(final PsiExpression expression, final IElementType[] previous) {
-        if (!isLogicalChain(expression)) {
-            return 0;
-        }
-        final PsiPolyadicExpression chain = (PsiPolyadicExpression) expression;
-        final IElementType operation = chain.getOperationTokenType();
-        int sequences = 0;
-        final PsiExpression[] operands = chain.getOperands();
-        for (int i = 0; i < operands.length; i++) {
-            if (i > 0 && operation != previous[0]) {
-                sequences++;
-                previous[0] = operation;
-            }
-            sequences += countSequences(operands[i], previous);
-        }
-        return sequences;
+    // The keyword, where the else is in the code
+    private static PsiElement elseOf(final PsiIfStatement statement, final PsiStatement elseBranch) {
+        final PsiKeyword keyword = statement.getElseElement();
+        return keyword == null ? elseBranch : keyword;
+    }
+
+    private static PsiElement operatorBefore(final PsiPolyadicExpression chain, final PsiExpression operand) {
+        final PsiJavaToken operator = chain.getTokenBeforeOperand(operand);
+        return operator == null ? chain : operator;
     }
 }

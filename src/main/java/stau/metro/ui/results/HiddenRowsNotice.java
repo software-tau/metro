@@ -3,15 +3,12 @@ package stau.metro.ui.results;
 import com.intellij.ui.SimpleTextAttributes;
 import com.intellij.ui.components.ActionLink;
 import com.intellij.ui.components.JBLabel;
-import com.intellij.util.ui.JBUI;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.i18n.NumberTexts;
 import stau.metro.ui.EmptyTexts;
-import stau.metro.ui.LiteralText;
 
-import javax.swing.*;
-import java.awt.*;
+import javax.swing.JComponent;
 import java.awt.event.ActionListener;
 import java.util.ArrayList;
 import java.util.List;
@@ -23,19 +20,13 @@ final class HiddenRowsNotice {
 
     private final ResultsTable table;
     private final ActionListener showAll;
-    private final JPanel panel = new JPanel(new BorderLayout(JBUI.scale(8), 0));
-    private final JBLabel count = new JBLabel();
-    private final ActionLink link;
+    private final ShownCount panel;
 
     /// @param showAll turns off the filters of the table
     HiddenRowsNotice(@NotNull ResultsTable table, @NotNull Runnable showAll) {
         this.table = table;
         this.showAll = event -> showAll.run();
-        link = new ActionLink("", this.showAll);
-        panel.setBorder(JBUI.Borders.empty(0, 8));
-        panel.add(count, BorderLayout.CENTER);
-        panel.add(link, BorderLayout.EAST);
-        panel.setVisible(false);
+        panel = new ShownCount(this.showAll);
     }
 
     @NotNull JComponent getComponent() {
@@ -44,12 +35,12 @@ final class HiddenRowsNotice {
 
     // For tests
     @NotNull JBLabel getCount() {
-        return count;
+        return panel.getCount();
     }
 
     // For tests
     @NotNull ActionLink getLink() {
-        return link;
+        return panel.getLink();
     }
 
     /// Follows the rows that the table shows now, in the language of the plugin.
@@ -61,22 +52,19 @@ final class HiddenRowsNotice {
         }
         final int shown = model.getElementRowCount();
         final int all = model.getUnfilteredRowCount();
-        final boolean hidden = shown < all;
-        panel.setVisible(hidden);
-        if (!hidden) {
+        if (shown >= all) {
+            panel.showNothingHidden();
             EmptyTexts.install(table);
             return;
         }
         final String filters = String.join(" · ", filtersOf(model));
-        count.setText(MetroBundle.message("ui.rows.count", NumberTexts.formatCount(shown),
-                NumberTexts.formatCount(all)));
-        LiteralText.setToolTip(count, List.of(
+        panel.showHidden(MetroBundle.message("ui.rows.count", NumberTexts.formatCount(shown),
+                NumberTexts.formatCount(all)), List.of(
                 MetroBundle.message("ui.rows.hidden", NumberTexts.formatCount(all - shown), filters),
                 MetroBundle.message("ui.rows.hidden.totals")));
-        link.setText(MetroBundle.message("ui.rows.show-all"));
         if (shown == 0) {
             table.getEmptyText().setText(emptyText(model, filters, acceptedHidden))
-                    .appendLine(link.getText(), SimpleTextAttributes.LINK_ATTRIBUTES, showAll);
+                    .appendLine(getLink().getText(), SimpleTextAttributes.LINK_ATTRIBUTES, showAll);
         } else {
             EmptyTexts.install(table);
         }

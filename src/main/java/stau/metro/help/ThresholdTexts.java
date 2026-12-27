@@ -99,7 +99,7 @@ public final class ThresholdTexts {
                 assert crossed != null;
                 yield MetricHelpBundle.message(crossed.level() == ThresholdLevel.ERROR
                                 ? "threshold.cell.error" : "threshold.cell.warning",
-                        MetricValueFormat.format(metric, value), crossed.side().operator(),
+                        MetricValueFormat.formatInText(metric, value), crossed.side().operator(),
                         formatLimit(metric, crossed.value()), sourceText(crossed.source()));
             }
         };
@@ -112,7 +112,7 @@ public final class ThresholdTexts {
      */
     public static @NotNull @Nls String valueLine(@NotNull Metric metric, double value,
                                                  @NotNull Assessment assessment) {
-        final String shown = MetricValueFormat.format(metric, value);
+        final String shown = MetricValueFormat.formatInText(metric, value);
         final String tooltip = cellTooltip(metric, value, assessment);
         if (tooltip == null) {
             return shown;
@@ -127,7 +127,7 @@ public final class ThresholdTexts {
      */
     public static @NotNull @Nls String valueSentence(@NotNull Metric metric, double value,
                                                      @NotNull Assessment assessment) {
-        final String shown = MetricValueFormat.format(metric, value);
+        final String shown = MetricValueFormat.formatInText(metric, value);
         final Limit crossed = assessment.crossed();
         if (crossed != null) {
             return MetricHelpBundle.message(crossed.level() == ThresholdLevel.ERROR
@@ -140,11 +140,16 @@ public final class ThresholdTexts {
 
     // "warning > 10, error > 20"
     private static @Nls String limitList(Metric metric, List<Limit> limits) {
-        return limits.stream()
-                .map(limit -> MetricHelpBundle.message(limit.level() == ThresholdLevel.ERROR
-                                ? "threshold.limit.error" : "threshold.limit.warning",
-                        limit.side().operator(), formatLimit(metric, limit.value())))
-                .collect(Collectors.joining(", "));
+        return limits.stream().map(limit -> limit(metric, limit)).collect(Collectors.joining(", "));
+    }
+
+    /**
+     * One threshold of the metric with its level: "warning > 10".
+     */
+    public static @NotNull @Nls String limit(@NotNull Metric metric, @NotNull Limit limit) {
+        return MetricHelpBundle.message(
+                limit.level() == ThresholdLevel.ERROR ? "threshold.limit.error" : "threshold.limit.warning",
+                limit.side().operator(), formatLimit(metric, limit.value()));
     }
 
     private static List<String> limitTexts(MetricInstance instance) {
@@ -189,7 +194,7 @@ public final class ThresholdTexts {
         final int decimals = Math.min(MAX_LIMIT_DECIMALS, Math.max(0, shown.stripTrailingZeros().scale()));
         if (decimals <= 2) {
             // the average flag asks for two decimals on a metric shown as an integer: only when the limit has some
-            return MetricValueFormat.format(metric, value, value != Math.rint(value));
+            return MetricValueFormat.formatInText(metric, value, value != Math.rint(value));
         }
         final NumberFormat format = NumberFormat.getNumberInstance(StauLocale.current());
         format.setMinimumFractionDigits(decimals);

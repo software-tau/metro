@@ -54,6 +54,11 @@ class CreateSnapshotAction extends DumbAwareAction implements TooltipDescription
     }
 
     @Override
+    public void update(@NotNull AnActionEvent event) {
+        ToolbarPopupGroup.describe(event.getPresentation(), MetroBundle.message("ui.snapshot.save-hint"));
+    }
+
+    @Override
     public void actionPerformed(@NotNull AnActionEvent event) {
         final MetricsRun currentResults = view.getCurrentRun();
         final FileSaverDescriptor descriptor = new FileSaverDescriptor(

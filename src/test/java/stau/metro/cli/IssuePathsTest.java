@@ -38,9 +38,10 @@ import static stau.metro.cli.MetricsCommandTest.TANGLED;
 import static stau.metro.cli.MetricsCommandTest.command;
 
 /// The hot spots as issues of one project, written by the command and by **Export Results...** of the IDE: the paths
-/// are relative to the directory that was opened, and the files are the same. The project is a copy of the sample of
-/// [MetricsCommandTest] in a subdirectory of a repository, `services/shop`, with a module more whose content root is
-/// outside it, which the platform takes for the directory of the project when it guesses it from the content roots.
+/// are relative to the directory that was opened, or to the root of its repository in SARIF and GitLab, and the files
+/// are the same. The project is a copy of the sample of [MetricsCommandTest] in a subdirectory of a repository,
+/// `services/shop`, with a module more whose content root is outside it, which the platform takes for the directory of
+/// the project when it guesses it from the content roots.
 public class IssuePathsTest extends BasePlatformTestCase {
 
     private static final long TIMEOUT_MS = 180_000;
@@ -136,7 +137,8 @@ public class IssuePathsTest extends BasePlatformTestCase {
         assertEquals(result.toString(), ExitCode.OK, result.exitCode());
         for (ExportFormat format : List.of(ExportFormat.SARIF, ExportFormat.SONAR)) {
             final String expected = Files.readString(file(byCommand, format));
-            assertTrue(expected, expected.contains("\"app/src/demo/app/Branchy.java\""));
+            assertTrue(expected, expected.contains(format == ExportFormat.SONAR
+                    ? "\"app/src/demo/app/Branchy.java\"" : "\"services/shop/app/src/demo/app/Branchy.java\""));
             assertEquals(expected, Files.readString(file(byIde, format)));
         }
     }
@@ -156,7 +158,7 @@ public class IssuePathsTest extends BasePlatformTestCase {
 
         for (ExportFormat format : ISSUES) {
             final String written = Files.readString(file(byIde, format));
-            assertTrue(written, written.contains(format == ExportFormat.CODE_QUALITY
+            assertTrue(written, written.contains(format != ExportFormat.SONAR
                     ? "\"ws/java/src/demo/app/Branchy.java\"" : "\"java/src/demo/app/Branchy.java\""));
         }
     }
@@ -203,7 +205,7 @@ public class IssuePathsTest extends BasePlatformTestCase {
 
         for (ExportFormat format : ISSUES) {
             final String expected = Files.readString(file(byCommand, format));
-            assertTrue(expected, expected.contains(format == ExportFormat.CODE_QUALITY
+            assertTrue(expected, expected.contains(format != ExportFormat.SONAR
                     ? "\"services/shop/app/src/demo/app/Branchy.java\"" : "\"app/src/demo/app/Branchy.java\""));
             // outside the directory of the project
             assertFalse(expected, expected.contains("Tangled.java"));

@@ -4,6 +4,7 @@ import com.intellij.analysis.AnalysisScope;
 import com.intellij.codeInsight.codeVision.settings.CodeVisionSettings;
 import com.intellij.codeInsight.daemon.DaemonCodeAnalyzer;
 import com.intellij.codeInsight.daemon.impl.HighlightInfo;
+import com.intellij.codeInsight.hint.HintManager;
 import com.intellij.codeInsight.hints.VcsCodeVisionProvider;
 import com.intellij.codeInsight.hints.settings.InlaySettingsConfigurableKt;
 import com.intellij.codeInspection.ex.EditInspectionToolsSettingsAction;
@@ -11,7 +12,10 @@ import com.intellij.diagnostic.MessagePool;
 import com.intellij.ide.ApplicationActivationStateManager;
 import com.intellij.ide.ui.LafManager;
 import com.intellij.ide.ui.laf.UIThemeLookAndFeelInfo;
+import com.intellij.ide.util.PropertiesComponent;
 import com.intellij.lang.java.JavaLanguage;
+import com.intellij.notification.Notification;
+import com.intellij.notification.NotificationsManager;
 import com.intellij.openapi.actionSystem.ActionGroup;
 import com.intellij.openapi.actionSystem.ActionManager;
 import com.intellij.openapi.actionSystem.ActionPlaces;
@@ -22,6 +26,7 @@ import com.intellij.openapi.actionSystem.impl.ActionButton;
 import com.intellij.openapi.application.AccessToken;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ModalityState;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.diagnostic.Logger;
@@ -48,28 +53,36 @@ import com.intellij.openapi.ui.ComboBox;
 import com.intellij.openapi.ui.DialogWrapper;
 import com.intellij.openapi.ui.DialogWrapperDialog;
 import com.intellij.openapi.util.Key;
+import com.intellij.openapi.vcs.ui.CommitMessage;
 import com.intellij.openapi.vfs.VfsUtil;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.wm.ToolWindow;
+import com.intellij.openapi.wm.ToolWindowAnchor;
 import com.intellij.openapi.wm.ToolWindowManager;
 import com.intellij.openapi.wm.WindowManager;
 import com.intellij.openapi.wm.ex.ToolWindowEx;
 import com.intellij.profile.codeInspection.InspectionProjectProfileManager;
+import com.intellij.psi.CommonClassNames;
 import com.intellij.psi.JavaPsiFacade;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiMethod;
 import com.intellij.psi.search.GlobalSearchScope;
 import com.intellij.ui.CheckboxTree;
+import com.intellij.ui.CommonActionsPanel;
 import com.intellij.ui.SearchTextField;
 import com.intellij.ui.components.ActionLink;
+import com.intellij.ui.components.DropDownLink;
 import com.intellij.ui.components.JBCheckBox;
 import com.intellij.ui.content.Content;
+import com.intellij.ui.content.ContentManager;
 import com.intellij.util.SlowOperations;
 import com.intellij.util.messages.MessageBusConnection;
 import com.intellij.util.ui.JBUI;
 import com.intellij.util.ui.UIUtil;
 import com.intellij.util.xmlb.XmlSerializer;
+import com.intellij.workspaceModel.ide.JpsProjectLoadingManager;
+import javax.swing.JButton;
 import org.jdom.Element;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
@@ -80,26 +93,33 @@ import stau.metro.baseline.Acceptance;
 import stau.metro.baseline.ProjectBaseline;
 import stau.metro.core.MetricLevel;
 import stau.metro.core.PrebuiltMetricProfile;
+import stau.metro.editor.EditorRefresh;
 import stau.metro.editor.ThresholdInspection;
 import stau.metro.frequency.ChangeFrequencyCounter;
 import stau.metro.i18n.LevelNames;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.i18n.PluginLanguage;
+import stau.metro.newcode.NewCode;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.profile.MetricsProfileRepository;
 import stau.metro.run.MetricsRun;
 import stau.metro.run.MetricsRunner;
 import stau.metro.run.RunHistory;
+import stau.metro.settings.ExcludedCode;
 import stau.metro.settings.ProjectRunSettings;
 import stau.metro.settings.ProjectRunSettingsConfigurable;
 import stau.metro.settings.StauMetroConfig;
 import stau.metro.settings.StauMetroConfigurable;
 import stau.metro.ui.profile.MetricsConfigurationDialog;
+import stau.metro.ui.results.BaselineFromRun;
+import stau.metro.ui.results.ExcludedCodeChange;
 import stau.metro.ui.results.MetricsView;
 
 import javax.swing.JComponent;
 import javax.swing.JEditorPane;
 import javax.swing.JFrame;
+import javax.swing.JList;
+import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
@@ -112,6 +132,7 @@ import javax.swing.text.AttributeSet;
 import javax.swing.text.BadLocationException;
 import javax.swing.text.ElementIterator;
 import javax.swing.text.html.HTML;
+import java.awt.Component;
 import java.awt.Dialog;
 import java.awt.Frame;
 import java.awt.KeyboardFocusManager;
@@ -138,6 +159,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 /// Takes the screenshots of the user help, one after another, on the project the IDE opened (the sources of Commons
 /// Collections 4.5.0, laid out by `./gradlew screenshotsProject`), and closes the IDE. Each shot drives the plugin as a
@@ -150,6 +172,8 @@ final class ScreenshotSession {
     private static final String TOOL_WINDOW_ID = MetricsView.TOOL_WINDOW_ID;
     private static final String JDK_NAME = "stau-metro-screenshots";
     private static final String PLACE = "StauMetroScreenshots";
+    /// The property of the project that says that the banner of its first runs was closed
+    private static final String FIRST_STEPS_DONE = "stau.metro.first.steps.done";
     private static final int POLL_MS = 200;
     /// How long to wait for a run or the indexing, and for a window
     private static final int TIMEOUT_MS = 10 * 60 * 1000;
@@ -162,17 +186,19 @@ final class ScreenshotSession {
     // enough for the toolbar of the results, the IDE hides the last actions behind its chevron.
     private static final int TOOL_WINDOW_WIDTH = 984;
     private static final int TOOL_WINDOW_HEIGHT = 500;
-    // Room for the actions of a comparison, which only its toolbar has
-    private static final int COMPARISON_TOOL_WINDOW_HEIGHT = 520;
     // Without results there are only a few lines in the middle
     private static final int EMPTY_TOOL_WINDOW_HEIGHT = 300;
+    private static final int CURRENT_FILE_TOOL_WINDOW_HEIGHT = 320;
+    private static final int SIDE_TOOL_WINDOW_WIDTH = 380;
+    private static final int SIDE_SUMMARY_WIDTH = 480;
     // Room for the menu of a hot spot below its row
-    private static final int MENU_TOOL_WINDOW_HEIGHT = 560;
+    private static final int MENU_TOOL_WINDOW_HEIGHT = 676;
 
     private final Project project;
     private final Path out;
     private final Set<String> only;
     private final PluginLanguage language;
+    private final boolean dark;
     private final List<Step> steps = new ArrayList<>();
     private final List<String> report = new ArrayList<>();
     private int next;
@@ -182,12 +208,14 @@ final class ScreenshotSession {
     }
 
     /// @param language that of the plugin in the shots; the IDE around it stays in English
+    /// @param dark     whether the IDE has its dark theme, not the light one
     ScreenshotSession(@NotNull Project project, @NotNull Path out, @NotNull Set<String> only,
-                      @NotNull PluginLanguage language) {
+                      @NotNull PluginLanguage language, boolean dark) {
         this.project = project;
         this.out = out;
         this.only = only;
         this.language = language;
+        this.dark = dark;
     }
 
     void start() {
@@ -195,38 +223,57 @@ final class ScreenshotSession {
         steps.add(new Step("calculate-dialog", true, this::calculateDialog));
         steps.add(new Step("quick-health-check", false, done -> calculate(quickHealthCheck(), false, done)));
         steps.add(new Step("summary", true, done -> summary("summary", done)));
+        steps.add(new Step("summary-filters", true, this::summaryFilters));
+        steps.add(new Step("summary-groups", true, this::summaryGroups));
+        steps.add(new Step("summary-side", true, this::summaryAtTheSide));
         steps.add(new Step("hot-spot-menu", true, this::hotSpotMenu));
         steps.add(new Step("accept-dialog", true, this::acceptDialog));
         steps.add(new Step("results-table", true, done -> toolWindowTab(classTab(), "results-table", done)));
         steps.add(new Step("filtered-table", true, this::filteredTable));
+        steps.add(new Step("view-options-menu", true, done -> toolbarMenu("view-options-menu", "ViewOptionsGroup", done)));
+        steps.add(new Step("compare-menu", true, done -> toolbarMenu("compare-menu", "CompareGroup", done)));
         steps.add(new Step("baseline-menu", true, this::baselineMenu));
+        steps.add(new Step("baseline-created", true, this::baselineCreated));
+        steps.add(new Step("ci-dialog", true, this::ciDialog));
         steps.add(new Step("toolbar-tooltip", true,
                 done -> toolbarTooltip("toolbar-tooltip", classTab(), "ChartsAction", done)));
         steps.add(new Step("toolbar-tooltip-disabled", true,
-                done -> toolbarTooltip("toolbar-tooltip-disabled", 0, "ColumnsAction", done)));
+                done -> toolbarTooltip("toolbar-tooltip-disabled", 0, "ChartsAction", done)));
         steps.add(new Step("export-dialog", true, done -> exportDialog("export-dialog", false, done)));
         steps.add(new Step("export-formats", true, done -> exportDialog("export-formats", true, done)));
         steps.add(new Step("charts-distribution", true, done -> charts("charts-distribution", 0, done)));
         steps.add(new Step("charts-cumulative", true, done -> charts("charts-cumulative", 1, done)));
         steps.add(new Step("charts-concentration", true, done -> charts("charts-concentration", 2, done)));
-        steps.add(new Step("charts-map", true, done -> charts("charts-map", 3, done)));
+        steps.add(new Step("map", true, done -> map("map", null, done)));
+        steps.add(new Step("map-metric", true, done -> map("map-metric", "WMC", done)));
         steps.add(new Step("metric-help", true, this::metricHelp));
         steps.add(new Step("profiles-dialog", true, this::profilesDialog));
         steps.add(new Step("threshold-copy-name", true, this::thresholdCopyName));
         steps.add(new Step("threshold-editor-copy", true, this::thresholdEditorOfCopy));
         steps.add(new Step("threshold-editor", true, this::thresholdEditor));
         steps.add(new Step("empty-tool-window", true, this::emptyToolWindow));
+        steps.add(new Step("current-file", true, done -> currentFile("current-file", done)));
+        steps.add(new Step("current-file-side", true, this::currentFileAtTheSide));
+        steps.add(new Step("new-code", true, this::newCode));
+        steps.add(new Step("my-changes", true, this::myChanges));
+        steps.add(new Step("commit-check", true, this::commitCheck));
         steps.add(new Step("comparison", true, this::comparison));
         steps.add(new Step("baseline", true, this::baseline));
         steps.add(new Step("summary-smells", true, this::summarySmells));
+        steps.add(new Step("excluded-code", true, this::excludedCode));
+        steps.add(new Step("excluded-notification", true, this::excludedNotification));
+        steps.add(new Step("first-steps", true, this::firstSteps));
         steps.add(new Step("history-evolution", true, this::historyEvolution));
         steps.add(new Step("ide-overview", true, this::ideOverview));
         steps.add(new Step("editor-hints", true, this::editorHints));
         steps.add(new Step("hint-tooltip", true, this::hintTooltip));
+        steps.add(new Step("value-breakdown", true, this::valueBreakdown));
+        steps.add(new Step("value-in-code", true, this::valueInCode));
         steps.add(new Step("linked-metric-help", true, this::linkedMetricHelp));
         // Last: once the settings window had been open, a later calculation never finished
         steps.add(new Step("settings", true, this::settings));
         steps.add(new Step("project-settings", true, this::projectSettings));
+        steps.add(new Step("excluded-path", true, this::excludedPath));
         steps.add(new Step("hints-settings", true, this::hintsSettings));
         steps.add(new Step("inspection-settings", true, this::inspectionSettings));
         runNext();
@@ -246,6 +293,7 @@ final class ScreenshotSession {
             return;
         }
         LOG.info("Screenshots: " + step.name());
+        expireNotifications();
         try {
             step.body().accept(() -> {
                 if (step.shot()) {
@@ -272,6 +320,7 @@ final class ScreenshotSession {
                 restoreCode();
             }
             clearBaseline();
+            excludeCode();
         } catch (Throwable t) {
             LOG.warn("Screenshots: cannot put the project back", t);
         }
@@ -294,7 +343,11 @@ final class ScreenshotSession {
     private void resetPlugin() {
         final StauMetroConfig config = StauMetroConfig.getInstance();
         config.loadState(XmlSerializer.deserialize(new Element("component"), StauMetroConfig.class));
+        // A new installation, which is not told about an update
+        config.noStateLoaded();
         config.setLanguage(language);
+        EditorRefresh.restartHighlighting();   // as the settings do: the tab of the current file has its name in it
+        clearHistory();
         final MetricsProfileRepository profiles = MetricsProfileRepository.getInstance();
         for (MetricsProfile profile : profiles.getProfiles()) {
             if (!profile.isPrebuilt()) {
@@ -312,17 +365,33 @@ final class ScreenshotSession {
         return language == PluginLanguage.ES ? spanish : english;
     }
 
-    /// The light theme of the IDE, the JDK the IDE runs on as the JDK of the project, the IDE frame with only the Stau
-    /// Metro tool window, the indexing finished and the Git repository of the project registered.
+    /// Waits until the IDE has read the files of the project and its own list of JDKs. In a project that it opened
+    /// before, it starts with what it remembers and reads them some seconds later: a JDK given to it in between was
+    /// lost, and the first editor of the run said that the JDK was missing, with every class of Java as an error.
     private void setUp(@NotNull Runnable done) {
+        JpsProjectLoadingManager.getInstance(project).jpsProjectLoaded(
+                () -> ApplicationManager.getApplication().invokeLater(() -> {
+                    try {
+                        setUpLoaded(done);
+                    } catch (Throwable t) {
+                        fail(current, t);
+                    }
+                }, ModalityState.nonModal()));   // with any(), as later() has, the IDE lets no one write
+    }
+
+    /// The light or the dark theme of the IDE, the JDK the IDE runs on as the JDK of the project, the IDE frame with
+    /// only the Stau Metro tool window, the indexing finished and the Git repository of the project registered.
+    private void setUpLoaded(@NotNull Runnable done) {
         resetPlugin();
+        // Only its own shot has the banner of the first runs
+        PropertiesComponent.getInstance(project).setValue(FIRST_STEPS_DONE, true);
         final LafManager lafs = LafManager.getInstance();
         if (lafs.getAutodetect()) {
             lafs.setAutodetect(false);
         }
-        final UIThemeLookAndFeelInfo light = lafs.getDefaultLightLaf();
-        if (light != null && !light.equals(lafs.getCurrentUIThemeLookAndFeel())) {
-            lafs.setCurrentLookAndFeel(light, false);
+        final UIThemeLookAndFeelInfo theme = dark ? lafs.getDefaultDarkLaf() : lafs.getDefaultLightLaf();
+        if (theme != null && !theme.equals(lafs.getCurrentUIThemeLookAndFeel())) {
+            lafs.setCurrentLookAndFeel(theme, false);
             lafs.updateUI();
         }
         WriteAction.run(() -> {
@@ -362,10 +431,18 @@ final class ScreenshotSession {
         LOG.info("Screenshots: editor scheme " + scheme.getName() + ", modified lines "
                 + scheme.getColor(com.intellij.openapi.editor.colors.EditorColors.MODIFIED_LINES_COLOR));
         // The IDE registers the Git repository of the project in the background, and a run shown before has no commits
-        later(3000, () -> poll("the indexing", () -> DumbService.isDumb(project) ? null : Boolean.TRUE,
+        later(3000, () -> poll("the indexing and the JDK",
+                () -> DumbService.isDumb(project) || !hasJdk() ? null : Boolean.TRUE,
                 indexed -> poll("the Git repository", WINDOW_TIMEOUT_MS,
                         () -> ChangeFrequencyCounter.isAvailable(project) ? Boolean.TRUE : null,
                         registered -> done.run())));
+    }
+
+    private boolean hasJdk() {
+        try (AccessToken ignored = SlowOperations.knownIssue("stau-metro-screenshots")) {
+            return ReadAction.compute(() -> JavaPsiFacade.getInstance(project)
+                    .findClass(CommonClassNames.JAVA_LANG_OBJECT, GlobalSearchScope.allScope(project))) != null;
+        }
     }
 
     /// Code | Calculate Metrics..., with the quick health check selected
@@ -376,11 +453,37 @@ final class ScreenshotSession {
         later(0, () -> perform(action("StauMetro.CalculateMetrics"), frame().getRootPane(), ActionPlaces.MAIN_MENU));
     }
 
-    /// Charts... of the class WMC column, on one of its tabs: Distribution, Cumulative, Concentration or Map
+    /// Charts... of the class WMC column, on one of its tabs: Distribution, Cumulative or Concentration
     private void charts(@NotNull String name, int tab, @NotNull Runnable done) {
         final JTable table = selectColumn(classTab(), "WMC");
         dialog(name, wrapper("ChartsDialog"), 784, 607, root -> selectTab(root, tab), done);
         later(0, () -> perform(columnMenuItem(table, "ShowChartsAction"), table, PLACE));
+    }
+
+    /// The Map tab, colored by the hot spots or by a metric
+    ///
+    /// @param metric the short name of the metric; null for the hot spots
+    private void map(@NotNull String name, @Nullable String metric, @NotNull Runnable done) {
+        colorMap(metric, () -> toolWindowTab(mapTab(), name, done));
+    }
+
+    /// Selects the Map tab and what colors it, and waits until the map is drawn
+    private void colorMap(@Nullable String metric, @NotNull Runnable then) {
+        final JTabbedPane tabs = levelTabs();
+        tabs.setSelectedIndex(mapTab());
+        final JComponent tab = (JComponent) tabs.getSelectedComponent();
+        poll("the map", WINDOW_TIMEOUT_MS, () -> UIUtil.findComponentOfType(tab, ComboBox.class), colors -> {
+            for (int i = 0; i < colors.getItemCount(); i++) {
+                final String color = colors.getItemAt(i).toString();
+                if (metric == null ? i == 0 : color.contains("(" + metric + ")")) {
+                    colors.setSelectedIndex(i);
+                    break;
+                }
+            }
+            poll("the map", WINDOW_TIMEOUT_MS, () -> UIUtil.findComponentsOfType(tab, JPanel.class).stream()
+                    .filter(panel -> panel.isShowing() && "TreemapPanel".equals(panel.getClass().getSimpleName()))
+                    .findFirst().orElse(null), drawn -> later(SETTLE_MS, then));
+        });
     }
 
     /// Explain This Metric of the first cell of the class WMC column: the help of the metric, with the value of that
@@ -465,6 +568,65 @@ final class ScreenshotSession {
         later(0, () -> performInToolbar("ExportAction"));
     }
 
+    /// The Summary with a name in its filter and the choices of Metric open. The filters go when the shot is taken
+    private void summaryFilters(@NotNull Runnable done) {
+        showTab(0, TOOL_WINDOW_HEIGHT, () -> {
+            final JComponent tab = (JComponent) levelTabs().getComponentAt(0);
+            final SearchTextField name = Objects.requireNonNull(UIUtil.findComponentOfType(tab, SearchTextField.class),
+                    "No filter by name");
+            name.setText("Utils");
+            final String metric = MetroBundle.message("summary.filter.metric",
+                    MetroBundle.message("summary.filter.metric.all"));
+            final DropDownLink<?> link = UIUtil.findComponentsOfType(tab, DropDownLink.class).stream()
+                    .filter(each -> each.isShowing() && metric.equals(each.getText())).findFirst()
+                    .orElseThrow(() -> new IllegalStateException("No link " + metric));
+            later(SETTLE_MS, () -> popupOverToolWindow("summary-filters", link::doClick, () -> {
+                name.setText("");
+                done.run();
+            }));
+        });
+    }
+
+    /// The Summary grouped by package
+    private void summaryGroups(@NotNull Runnable done) {
+        performInToolbar("ToggleGroupByPackageAction");
+        if (!StauMetroConfig.getInstance().isGroupByPackage()) {
+            throw new IllegalStateException("Group by Package is still off");
+        }
+        summary("summary-groups", () -> {
+            performInToolbar("ToggleGroupByPackageAction");
+            done.run();
+        });
+    }
+
+    /// The Summary in a tool window at the right side, which has no room for all its columns
+    private void summaryAtTheSide(@NotNull Runnable done) {
+        final ToolWindowEx window = (ToolWindowEx) toolWindow();
+        window.setAnchor(ToolWindowAnchor.RIGHT, null);
+        levelTabs().setSelectedIndex(0);
+        later(500, () -> window.activate(() -> {
+            sizeFrame(1200, 780);
+            later(500, () -> {
+                window.stretchWidth(SIDE_SUMMARY_WIDTH - window.getDecorator().getWidth());
+                later(SETTLE_MS, () -> {
+                    paintToolWindow("summary-side", List.of());
+                    window.setAnchor(ToolWindowAnchor.BOTTOM, null);
+                    later(500, done);
+                });
+            });
+        }));
+    }
+
+    /// The banner above the hot spots of the first runs of a project, over a run as large as those are
+    private void firstSteps(@NotNull Runnable done) {
+        PropertiesComponent.getInstance(project).unsetValue(FIRST_STEPS_DONE);
+        closeResults();
+        calculate(quickHealthCheck(), false, () -> summary("first-steps", () -> {
+            PropertiesComponent.getInstance(project).setValue(FIRST_STEPS_DONE, true);
+            done.run();
+        }));
+    }
+
     /// The menu of a hot spot of the Summary, a class with methods beyond a threshold
     private void hotSpotMenu(@NotNull Runnable done) {
         showTab(0, MENU_TOOL_WINDOW_HEIGHT, () -> {
@@ -510,8 +672,14 @@ final class ScreenshotSession {
                 }));
     }
 
+    /// A button of the toolbar of the results that opens a menu, with it open over the Summary
+    private void toolbarMenu(@NotNull String name, @NotNull String group, @NotNull Runnable done) {
+        showTab(0, TOOL_WINDOW_HEIGHT,
+                () -> popupOverToolWindow(name, () -> toolbarButton(group).click(), () -> later(SETTLE_MS, done)));
+    }
+
     /// The Baseline button of the toolbar of the results, with its popup open. The project has accepted hot spots, so
-    /// that its two items have something to do
+    /// that all its items have something to do
     private void baselineMenu(@NotNull Runnable done) {
         final MetricsView view = resultsView();
         ProjectBaseline.getInstance(project).createFrom(view.getCurrentRun(), view.getCurrentProfile());
@@ -537,13 +705,152 @@ final class ScreenshotSession {
 
     /// The tool window without results, as in a project where nothing was calculated yet
     private void emptyToolWindow(@NotNull Runnable done) {
-        toolWindow().getContentManager().removeAllContents(true);
+        closeResults();
         poll("the tool window without results", WINDOW_TIMEOUT_MS,
-                () -> toolWindow().getContentManager().getContentCount() == 1 ? Boolean.TRUE : null,
+                () -> closeableContents().isEmpty() ? Boolean.TRUE : null,
                 empty -> toolWindow().activate(() -> sizeToolWindow(EMPTY_TOOL_WINDOW_HEIGHT, 0, () -> {
                     paintToolWindow("empty-tool-window", List.of());
                     done.run();
                 })));
+    }
+
+    // The tabs with results; the one of the current file is always there, and the one without results comes back by
+    // itself
+    private @NotNull List<Content> closeableContents() {
+        return Stream.of(toolWindow().getContentManager().getContents()).filter(Content::isCloseable).toList();
+    }
+
+    private void closeResults() {
+        closeableContents().forEach(content -> toolWindow().getContentManager().removeContent(content, true));
+    }
+
+    /// The tab of the current file with the values of Flat3Map, open in the editor
+    private void currentFile(@NotNull String name, @NotNull Runnable done) {
+        withCurrentFile(() -> sizeToolWindow(CURRENT_FILE_TOOL_WINDOW_HEIGHT, 0, () -> {
+            paintToolWindow(name, List.of());
+            closeFile(currentFileEditor());
+            done.run();
+        }));
+    }
+
+    /// The same tab in a tool window at the right side, narrow and tall, with the whole IDE around it
+    private void currentFileAtTheSide(@NotNull Runnable done) {
+        toolWindow().setAnchor(ToolWindowAnchor.RIGHT, null);
+        later(500, () -> withCurrentFile(() -> {
+            sizeFrame(1200, 780);
+            later(500, () -> {
+                final ToolWindowEx window = (ToolWindowEx) toolWindow();
+                window.stretchWidth(SIDE_TOOL_WINDOW_WIDTH - window.getDecorator().getWidth());
+                later(SETTLE_MS, () -> {
+                    clearErrors();
+                    Painter.region(frame().getRootPane(), 0, List.of(), out.resolve("current-file-side.png"));
+                    closeFile(currentFileEditor());
+                    window.setAnchor(ToolWindowAnchor.BOTTOM, null);
+                    later(500, done);
+                });
+            });
+        }));
+    }
+
+    /// The tab of the current file with only the code that changed since the last commit
+    private void newCode(@NotNull Runnable done) {
+        change(this::improveFlat3Map, () -> {
+            NewCode.setOn(true);
+            withCurrentFile(() -> sizeToolWindow(CURRENT_FILE_TOOL_WINDOW_HEIGHT, 0, () -> {
+                paintToolWindow("new-code", List.of());
+                NewCode.setOn(false);
+                closeFile(currentFileEditor());
+                restoreCodeAnd(done);
+            }));
+        });
+    }
+
+    /// The tab My Changes, with a method that got worse, a new one beyond a threshold and one that got better
+    private void myChanges(@NotNull Runnable done) {
+        closeResults();
+        change(this::changeSomeMethods, () -> {
+            perform(action("StauMetro.CheckMyChanges"), frame().getRootPane(), PLACE);
+            poll("the comparison", WINDOW_TIMEOUT_MS, () -> closeableContents().stream()
+                    .flatMap(tab -> UIUtil.findComponentsOfType(tab.getComponent(), JList.class).stream())
+                    .filter(list -> list.getModel().getSize() > 0).count() == 2 ? Boolean.TRUE : null,
+                    shown -> sizeToolWindow(CURRENT_FILE_TOOL_WINDOW_HEIGHT, 0, () -> {
+                        paintToolWindow("my-changes", List.of());
+                        closeResults();
+                        restoreCodeAnd(done);
+                    }));
+        });
+    }
+
+    /// The Commit tool window, once the check of the metrics has stopped a commit of the same changes
+    private void commitCheck(@NotNull Runnable done) {
+        StauMetroConfig.getInstance().setCheckBeforeCommit(true);
+        change(this::changeSomeMethods, () -> {
+            perform(action("CheckinProject"), frame().getRootPane(), PLACE);
+            poll("the commit", WINDOW_TIMEOUT_MS, () -> {
+                final CommitMessage message = commitPart(CommitMessage.class, each -> true);
+                return message == null || commitButton("Commit") == null ? null : message;
+            }, message -> {
+                message.setText("Iterate over optional values");
+                later(SETTLE_MS, () -> {
+                    Objects.requireNonNull(commitButton("Commit"), "No button to commit").doClick();
+                    poll("the problem", WINDOW_TIMEOUT_MS, () -> commitButton("Commit Anyway"),
+                            stopped -> later(SETTLE_MS, () -> {
+                                final ToolWindowEx window = (ToolWindowEx) commitWindow();
+                                clearErrors();
+                                Painter.region(window.getDecorator(), 0, List.of(), out.resolve("commit-check.png"));
+                                StauMetroConfig.getInstance().setCheckBeforeCommit(false);
+                                message.setText("");
+                                window.hide();
+                                restoreCodeAnd(done);
+                            }));
+                });
+            });
+        });
+    }
+
+    private @NotNull ToolWindow commitWindow() {
+        return Objects.requireNonNull(ToolWindowManager.getInstance(project).getToolWindow("Commit"), "No Commit window");
+    }
+
+    private @Nullable JButton commitButton(@NotNull String text) {
+        return commitPart(JButton.class, button -> button.isEnabled() && button.getText() != null
+                && UIUtil.removeMnemonic(button.getText()).startsWith(text));
+    }
+
+    private <T extends JComponent> @Nullable T commitPart(@NotNull Class<T> type, @NotNull Predicate<T> which) {
+        return UIUtil.findComponentsOfType(((ToolWindowEx) commitWindow()).getDecorator(), type).stream()
+                .filter(part -> part.isShowing() && which.test(part)).findFirst().orElse(null);
+    }
+
+    // The code changes in a write-safe context, which a Swing timer is not
+    private void restoreCodeAnd(@NotNull Runnable then) {
+        ApplicationManager.getApplication().invokeLater(() -> {
+            restoreCode();
+            then.run();
+        }, ModalityState.nonModal());
+    }
+
+    // The caret is in the method with the worst values, so that its row is the selected one
+    private void withCurrentFile(@NotNull Runnable then) {
+        closeResults();
+        final PsiClass map = findClass(FLAT_3_MAP);
+        final int worst = method(map, "remove").getTextOffset();
+        final Editor editor = openEditor(map, 0);
+        editor.getCaretModel().moveToOffset(worst);
+        editor.getScrollingModel().scrollToCaret(ScrollType.CENTER);
+        toolWindow().activate(null);
+        later(500, () -> {
+            final ContentManager contents = toolWindow().getContentManager();
+            contents.setSelectedContent(Objects.requireNonNull(contents.getContent(0)));
+            poll("the values of the file", WINDOW_TIMEOUT_MS,
+                    () -> UIUtil.findComponentsOfType(contents.getContent(0).getComponent(), JList.class).stream()
+                            .filter(list -> list.getModel().getSize() > 0).count() == 2 ? Boolean.TRUE : null,
+                    shown -> later(SETTLE_MS, then));
+        });
+    }
+
+    private @NotNull Editor currentFileEditor() {
+        return Objects.requireNonNull(FileEditorManager.getInstance(project).getSelectedTextEditor());
     }
 
     /// The Settings window or the dialog with a single page of it, at the least height they can take
@@ -558,10 +865,11 @@ final class ScreenshotSession {
         later(0, () -> ShowSettingsUtil.getInstance().showSettingsDialog(project, StauMetroConfigurable.class));
     }
 
-    /// Settings | Tools | Stau Metro | Project, with Share the measurement options with the project checked, so that
-    /// the four options can be edited. Nothing is applied: the dialog is cancelled, and the run settings file of the
-    /// project is put back as it was in case the page wrote it
+    /// Settings | Tools | Stau Metro | Project, with some code excluded from the metrics and Share the measurement
+    /// options with the project checked, so that the four options can be edited. The dialog is cancelled, and the run
+    /// settings file of the project is put back as it was in case it was written
     private void projectSettings(@NotNull Runnable done) {
+        excludeCode(FUNCTORS, "**/generated", "src/legacy");
         final Path file = Path.of(Objects.requireNonNull(project.getBasePath(), "No project directory"),
                 Project.DIRECTORY_STORE_FOLDER, ProjectRunSettings.FILE_NAME);
         final byte[] before = read(file);
@@ -573,9 +881,31 @@ final class ScreenshotSession {
                 }
             }
         }, () -> {
+            excludeCode();
             restore(file, before);
             done.run();
         });
+        later(0, () -> ShowSettingsUtil.getInstance().showSettingsDialog(project,
+                ProjectRunSettingsConfigurable.class));
+    }
+
+    /// The dialog of Add... in the list of excluded code of those settings, with a path that is not of the project
+    private void excludedPath(@NotNull Runnable done) {
+        final Predicate<Window> settings = wrapper("SettingsDialog").or(window -> window.isShowing()
+                && window instanceof Dialog dialog && dialog.getTitle() != null
+                && dialog.getTitle().startsWith("Settings"));
+        dialog("excluded-path", wrapper("ExcludedCodeDialog"), 0, 0, root ->
+                Objects.requireNonNull(UIUtil.findComponentOfType(root, JTextField.class), "No field for the path")
+                        .setText("/opt/legacy"), () -> later(SETTLE_MS, () -> {
+                            close(Objects.requireNonNull(findWindow(settings), "No settings"));
+                            done.run();
+                        }));
+        poll("the settings", WINDOW_TIMEOUT_MS, () -> findWindow(settings), window -> later(SETTLE_MS, () -> {
+            final CommonActionsPanel buttons = Objects.requireNonNull(UIUtil.findComponentOfType(
+                    ((RootPaneContainer) window).getRootPane(), CommonActionsPanel.class), "No buttons of the list");
+            perform(Objects.requireNonNull(buttons.getAnActionButton(CommonActionsPanel.Buttons.ADD), "No Add"),
+                    buttons, PLACE);
+        }));
         later(0, () -> ShowSettingsUtil.getInstance().showSettingsDialog(project,
                 ProjectRunSettingsConfigurable.class));
     }
@@ -624,7 +954,7 @@ final class ScreenshotSession {
     /// The class tab after Recalculate and Compare, with code changed since the run: IteratorUtils gains a method that
     /// uses new classes, CollectionUtils loses one
     private void comparison(@NotNull Runnable done) {
-        toolWindow().getContentManager().removeAllContents(true);
+        closeResults();
         calculate(quickHealthCheck(), false, () -> {
             LOG.info("Screenshots: comparison, changing the code");
             change(this::changeCode, () -> {
@@ -650,7 +980,7 @@ final class ScreenshotSession {
                         finished = true;
                         run.setOrigin(profile, scope);
                         view.updateWithDiff(run);
-                        waitForResults(() -> toolWindowTab(classTab(), COMPARISON_TOOL_WINDOW_HEIGHT, "comparison",
+                        waitForResults(() -> toolWindowTab(classTab(), "comparison",
                                 () -> ApplicationManager.getApplication().invokeLater(() -> {
                                     restoreCode();
                                     done.run();
@@ -664,13 +994,13 @@ final class ScreenshotSession {
     /// The Summary of a run after Create Baseline from This Run and a change of the code: IteratorUtils and
     /// CollectionUtils, which were accepted, are hot spots again because they got worse, and the rest is hidden
     private void baseline(@NotNull Runnable done) {
-        toolWindow().getContentManager().removeAllContents(true);
+        closeResults();
         calculate(quickHealthCheck(), false, () -> {
             final MetricsView view = resultsView();
             final int accepted = ProjectBaseline.getInstance(project).createFrom(view.getCurrentRun(),
                     view.getCurrentProfile());
             LOG.info("Screenshots: baseline, " + accepted + " values accepted");
-            toolWindow().getContentManager().removeAllContents(true);
+            closeResults();
             change(this::worsenCode, () -> calculate(quickHealthCheck(), false,
                     () -> summary("baseline", () -> ApplicationManager.getApplication().invokeLater(() -> {
                         restoreCode();
@@ -680,10 +1010,96 @@ final class ScreenshotSession {
         });
     }
 
+    /// The notification of Create Baseline from This Run, over the IDE frame, in a repository that ignores .idea
+    private void baselineCreated(@NotNull Runnable done) {
+        final Path gitignore = ignoreIdea();
+        BaselineFromRun.create(project, Objects.requireNonNull(resultsView().getCurrentRun()),
+                Objects.requireNonNull(resultsView().getCurrentProfile()), true);
+        poll("the notification", WINDOW_TIMEOUT_MS, this::notification, notification -> later(1500, () -> {
+            clearErrors();
+            Painter.region(frame().getRootPane(), 0, List.of(), out.resolve("baseline-created.png"));
+            notification.expire();
+            restore(gitignore, null);
+            clearBaseline();
+            later(500, done);
+        }));
+    }
+
+    /// Set Up Continuous Integration... in a repository that ignores .idea, at the size it opens with
+    private void ciDialog(@NotNull Runnable done) {
+        final Path gitignore = ignoreIdea();
+        dialog("ci-dialog", wrapper("SetUpCiDialog"), 0, 0, null, () -> {
+            restore(gitignore, null);
+            done.run();
+        });
+        later(0, () -> perform(action("StauMetro.SetUpCi"), frame().getRootPane(), ActionPlaces.MAIN_MENU));
+    }
+
+    // The .gitignore of many projects; the one of the shots has none
+    private @NotNull Path ignoreIdea() {
+        final Path file = Path.of(Objects.requireNonNull(project.getBasePath())).resolve(".gitignore");
+        try {
+            return Files.writeString(file, "/build/\n.idea/\n");
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /// The notifications of the plugin that another shot left, over the next one
+    private void expireNotifications() {
+        Stream.of(NotificationsManager.getNotificationsManager().getNotificationsOfType(Notification.class, project))
+                .filter(notification -> notification.getGroupId().equals("Stau Metro")).forEach(Notification::expire);
+    }
+
+    private @Nullable Notification notification() {
+        final Notification[] shown = NotificationsManager.getNotificationsManager()
+                .getNotificationsOfType(Notification.class, project);
+        for (final Notification notification : shown) {
+            if (notification.getGroupId().equals("Stau Metro") && notification.getBalloon() != null) {
+                return notification;
+            }
+        }
+        return null;
+    }
+
     /// The Summary of a run of the design smells profile, which measures the metrics of the Smells column
     private void summarySmells(@NotNull Runnable done) {
-        toolWindow().getContentManager().removeAllContents(true);
+        closeResults();
         calculate(prebuiltProfile("design-smells"), false, () -> summary("summary-smells", done));
+    }
+
+    /// What Exclude from Metrics says in a repository that ignores .idea, over the Summary of before, which says that
+    /// it is
+    private void excludedNotification(@NotNull Runnable done) {
+        showTab(0, TOOL_WINDOW_HEIGHT, () -> {
+            final Path gitignore = ignoreIdea();
+            ExcludedCodeChange.exclude(project, List.of(COLLECTIONS + "/trie"));
+            poll("the notification", WINDOW_TIMEOUT_MS, this::notification, notification -> later(1500, () -> {
+                clearErrors();
+                Painter.region(frame().getRootPane(), 0, List.of(), out.resolve("excluded-notification.png"));
+                notification.expire();
+                restore(gitignore, null);
+                excludeCode();
+                later(500, done);
+            }));
+        });
+    }
+
+    /// The Summary of a run that leaves out the code that the project excludes from the metrics
+    private void excludedCode(@NotNull Runnable done) {
+        excludeCode(FUNCTORS);
+        calculate(quickHealthCheck(), false, () -> summary("excluded-code", () -> {
+            excludeCode();
+            done.run();
+        }));
+    }
+
+    private static final String COLLECTIONS = "src/main/java/org/apache/commons/collections4";
+    private static final String FUNCTORS = COLLECTIONS + "/functors";
+
+    /// Makes the project exclude these patterns from the metrics, and no others
+    private void excludeCode(@NotNull String... patterns) {
+        ProjectRunSettings.getInstance(project).setExcluded(ExcludedCode.of(List.of(patterns)));
     }
 
     private void clearBaseline() {
@@ -693,6 +1109,31 @@ final class ScreenshotSession {
         }
         baseline.remove(baseline.getAcceptances().all().stream().map(Acceptance::key).toList());
     }
+
+    // Two methods beyond their thresholds that CollectionUtils gains, and one it loses, so that the hot spots of the
+    // project have a history to draw too
+    private static final String TANGLED = """
+            public static int %s(final java.util.Collection<?> items, final int from, final int to) {
+                int found = 0;
+                for (final Object item : items) {
+                    if (item instanceof java.util.Collection) {
+                        for (final Object inner : (java.util.Collection<?>) item) {
+                            if (inner instanceof Number && ((Number) inner).intValue() >= from) {
+                                if (((Number) inner).intValue() < to || to < 0) {
+                                    found++;
+                                } else if (from == to) {
+                                    return found;
+                                }
+                            } else if (inner == null || inner.equals(item)) {
+                                found += from > to ? 1 : 2;
+                            }
+                        }
+                    } else if (item != null && item.hashCode() == from || item == items) {
+                        found++;
+                    }
+                }
+                return found;
+            }""";
 
     // Methods that IteratorUtils gains and loses run after run, so that its WMC has a history to draw
     private static final String LAST_MATCHING = """
@@ -721,30 +1162,59 @@ final class ScreenshotSession {
                 return taken;
             }""";
 
-    /// Evolution... of the class WMC column with IteratorUtils selected, after five runs saved in the history (an empty
-    /// one at first) while the class gains three methods and loses one
+    /// After five runs saved in the history (an empty one at first) while IteratorUtils gains three methods and loses
+    /// one, and CollectionUtils two and one: the Summary with the line of the hot spots of the five runs, the list
+    /// of the runs to compare with, the chart that a click on the line opens, and Evolution... of the class WMC column
+    /// with IteratorUtils selected
     private void historyEvolution(@NotNull Runnable done) {
         clearHistory();
         final List<Runnable> edits = List.of(
-                () -> addMethod(ITERATOR_UTILS, COUNT_DISTINCT),
-                () -> addMethod(ITERATOR_UTILS, LAST_MATCHING),
+                () -> {
+                    addMethod(ITERATOR_UTILS, COUNT_DISTINCT);
+                    addMethod(COLLECTION_UTILS, TANGLED.formatted("countBetween"));
+                },
+                () -> {
+                    addMethod(ITERATOR_UTILS, LAST_MATCHING);
+                    addMethod(COLLECTION_UTILS, TANGLED.formatted("countInside"));
+                },
                 () -> addMethod(ITERATOR_UTILS, TAKE_WHILE),
-                () -> removeMethod(ITERATOR_UTILS, "countDistinct"));
-        historyRuns(edits, 0, () -> {
-            final JTable table = selectColumn(classTab(), "WMC");
-            selectRowNamed(table, ITERATOR_UTILS);
-            dialog("history-evolution", wrapper("EvolutionDialog"), 0, 0, null,
-                    () -> ApplicationManager.getApplication().invokeLater(() -> {
-                        restoreCode();
-                        done.run();
-                    }, ModalityState.nonModal()));
-            later(0, () -> perform(columnMenuItem(table, "ShowEvolutionAction"), table, PLACE));
-        });
+                () -> {
+                    removeMethod(ITERATOR_UTILS, "countDistinct");
+                    removeMethod(COLLECTION_UTILS, "countBetween");
+                });
+        historyRuns(edits, 0, () -> poll("the hot spots of the last runs", WINDOW_TIMEOUT_MS, this::trendLink,
+                link -> summary("summary-trend", () -> popupOverToolWindow("compare-run",
+                        () -> performInToolbar("CompareWithRunAction"), () -> hotSpotsEvolution(link, done)))));
+    }
+
+    private void hotSpotsEvolution(@NotNull ActionLink link, @NotNull Runnable done) {
+        dialog("hot-spots-evolution", wrapper("EvolutionDialog"), 0, 0, null, () -> ApplicationManager.getApplication()
+                .invokeLater(() -> columnEvolution(done), ModalityState.nonModal()));
+        later(0, link::doClick);
+    }
+
+    /// The link of the line of the hot spots of the last runs in the Summary, null while they are being counted
+    private @Nullable ActionLink trendLink() {
+        final String name = MetroBundle.message("summary.trend.accessible.name", "");
+        return UIUtil.findComponentsOfType((JComponent) levelTabs().getComponentAt(0), ActionLink.class).stream()
+                .filter(link -> link.isShowing() && link.getAccessibleContext().getAccessibleName().startsWith(name))
+                .findFirst().orElse(null);
+    }
+
+    private void columnEvolution(@NotNull Runnable done) {
+        final JTable table = selectColumn(classTab(), "WMC");
+        selectRowNamed(table, ITERATOR_UTILS);
+        dialog("history-evolution", wrapper("EvolutionDialog"), 0, 0, null,
+                () -> ApplicationManager.getApplication().invokeLater(() -> {
+                    restoreCode();
+                    done.run();
+                }, ModalityState.nonModal()));
+        later(0, () -> perform(columnMenuItem(table, "ShowEvolutionAction"), table, PLACE));
     }
 
     /// A run saved in the history, then each edit followed by another run, the last one left in the tool window
     private void historyRuns(@NotNull List<Runnable> edits, int index, @NotNull Runnable then) {
-        toolWindow().getContentManager().removeAllContents(true);
+        closeResults();
         calculate(quickHealthCheck(), true, () -> {
             if (index >= edits.size()) {
                 then.run();
@@ -771,7 +1241,7 @@ final class ScreenshotSession {
     /// The IDE frame, 1200 x 780 without its native title bar, with ListUtils in the editor and the class tab of a
     /// quick health check below
     private void ideOverview(@NotNull Runnable done) {
-        toolWindow().getContentManager().removeAllContents(true);
+        closeResults();
         calculate(quickHealthCheck(), false, () -> {
             levelTabs().setSelectedIndex(classTab());
             final PsiClass lists = findClass("org.apache.commons.collections4.ListUtils");
@@ -822,8 +1292,60 @@ final class ScreenshotSession {
         });
     }
 
-    /// The help of a metric opened from the editor, with Ctrl+click on the first value of the hint (Cmd+click on
-    /// macOS), after following a link to another metric: Back is enabled
+    /// What adds up to the cognitive complexity of the hint, which counts the nesting, opened with a click on it
+    private void valueBreakdown(@NotNull Runnable done) {
+        flat3Map(editor -> openBreakdown(editor, true, links -> {
+            paintEditor(editor, "value-breakdown", Popups.over(frame()));
+            Popups.closeAll();
+            closeFile(editor);
+            done.run();
+        }));
+    }
+
+    /// The same parts written in the code with Show in the Code
+    private void valueInCode(@NotNull Runnable done) {
+        flat3Map(editor -> openBreakdown(editor, true, links -> {
+            links.getFirst().doClick();
+            later(SETTLE_MS, () -> {
+                HintManager.getInstance().hideAllHints();
+                paintEditor(editor, "value-in-code", List.of());
+                closeFile(editor);
+                done.run();
+            });
+        }));
+    }
+
+    /// Scrolls to toString(), clicks the first or the last value of its hint, and gives the links of the popup that it
+    /// opens: Show in the Code and Explain This Metric
+    private void openBreakdown(@NotNull Editor editor, boolean cognitive, @NotNull Consumer<List<ActionLink>> then) {
+        final int doc = method(findClass(FLAT_3_MAP), "toString").getTextRange().getStartOffset();
+        editor.getScrollingModel().scrollVertically(
+                editor.offsetToXY(doc).y - 2 * editor.getLineHeight());   // below the sticky line of the class
+        later(SETTLE_MS, () -> clickHint(editor, cognitive, then));
+    }
+
+    private void clickHint(@NotNull Editor editor, boolean cognitive, @NotNull Consumer<List<ActionLink>> then) {
+        final Point at = firstValueOfHint(editor);
+        if (cognitive) {
+            final Rectangle hint = Objects.requireNonNull(Objects.requireNonNull(
+                    editor.getInlayModel().getElementAt(at)).getBounds());
+            at.x = hint.x + hint.width / 2;   // the second of the three values
+        }
+        Popups.click(editor.getContentComponent(), at);
+        poll("what adds up to the value", WINDOW_TIMEOUT_MS, () -> {
+            for (Window popup : Popups.over(frame())) {
+                final List<ActionLink> links = UIUtil.findComponentsOfType(
+                        ((RootPaneContainer) popup).getRootPane(), ActionLink.class);
+                if (links.size() == 2) {
+                    return links;
+                }
+            }
+            return null;
+        }, links -> later(SETTLE_MS, () -> then.accept(links)));
+    }
+
+    /// The help of a metric opened from the editor, with Explain This Metric in what adds up to the first value of the
+    /// hint, after following a link to another metric: Back is enabled
     private void linkedMetricHelp(@NotNull Runnable done) {
         flat3Map(editor -> {
             dialog("linked-metric-help", wrapper("ExplanationDialog"), 0, 0, ScreenshotSession::followMetricLink,
@@ -831,7 +1353,7 @@ final class ScreenshotSession {
                         closeFile(editor);
                         done.run();
                     });
-            Popups.linkClick(editor.getContentComponent(), firstValueOfHint(editor));
+            openBreakdown(editor, false, links -> links.getLast().doClick());
         });
     }
 
@@ -937,6 +1459,7 @@ final class ScreenshotSession {
     private final Map<Document, String> originals = new LinkedHashMap<>();
     private static final String ITERATOR_UTILS = "org.apache.commons.collections4.IteratorUtils";
     private static final String COLLECTION_UTILS = "org.apache.commons.collections4.CollectionUtils";
+    private static final String LIST_UTILS = "org.apache.commons.collections4.ListUtils";
     private static final String FLAT_3_MAP = "org.apache.commons.collections4.map.Flat3Map";
 
     // Coupled to three more classes of the project, and without Javadoc
@@ -1004,6 +1527,53 @@ final class ScreenshotSession {
         DumbService.getInstance(project).smartInvokeLater(edit, ModalityState.nonModal());
         later(4000, () -> poll("the indexing", () -> DumbService.isDumb(project) ? null : Boolean.TRUE,
                 indexed -> then.run()));
+    }
+
+    // With many cases, so that it is beyond a threshold from the start
+    private static final String KIND_OF = """
+            public static String kindOf(final Object object) {
+                if (object == null) return "null";
+                if (object instanceof java.util.List) return "list";
+                if (object instanceof java.util.Set) return "set";
+                if (object instanceof java.util.Queue) return "queue";
+                if (object instanceof java.util.Collection) return "collection";
+                if (object instanceof java.util.Map) return "map";
+                if (object instanceof java.util.Iterator) return "iterator";
+                if (object instanceof java.util.Enumeration) return "enumeration";
+                if (object instanceof Iterable) return "iterable";
+                if (object instanceof Object[]) return "array";
+                return object.getClass().isArray() ? "primitives" : "other";
+            }""";
+
+    /// IteratorUtils.getIterator() gets one more case, ListUtils a method with many and Flat3Map.containsKey() loses one
+    private void changeSomeMethods() {
+        replace(ITERATOR_UTILS, "        if (obj instanceof Dictionary) {\n", """
+                        if (obj instanceof java.util.Optional) {
+                            return singletonIterator(((java.util.Optional<?>) obj).orElse(null));
+                        }
+                        if (obj instanceof Dictionary) {
+                """);
+        addMethod(LIST_UTILS, KIND_OF);
+        improveFlat3Map();
+    }
+
+    private void improveFlat3Map() {
+        replace(FLAT_3_MAP, """
+                        if (delegateMap != null) {
+                            return delegateMap.containsKey(key);
+                        }
+                """, "");
+    }
+
+    private void replace(@NotNull String className, @NotNull String text, @NotNull String with) {
+        final PsiClass changed = findClass(className);
+        final Document document = Objects.requireNonNull(
+                PsiDocumentManager.getInstance(project).getDocument(changed.getContainingFile()));
+        final int start = document.getText().indexOf(text);
+        if (start < 0) {
+            throw new IllegalStateException(className + " does not have: " + text);
+        }
+        edit(changed, () -> document.replaceString(start, start + text.length(), with));
     }
 
     private void addMethod(@NotNull String className, @NotNull String text) {
@@ -1160,11 +1730,19 @@ final class ScreenshotSession {
     private int classTab() {
         final JTabbedPane tabs = levelTabs();
         for (int i = 0; i < tabs.getTabCount(); i++) {
-            if (tabs.getTitleAt(i).startsWith(LevelNames.longName(MetricLevel.CLASS))) {
+            if (tabs.getTitleAt(i).equals(LevelNames.tabName(MetricLevel.CLASS))) {
                 return i;
             }
         }
         throw new IllegalStateException("No class tab in the results");
+    }
+
+    private int mapTab() {
+        final int tab = levelTabs().indexOfTab(MetroBundle.message("map.tab"));
+        if (tab < 0) {
+            throw new IllegalStateException("No map tab in the results");
+        }
+        return tab;
     }
 
     /// Paints the Summary once it shows the commits of the hot spots, which are counted after the results are shown
@@ -1234,6 +1812,9 @@ final class ScreenshotSession {
             if (dw != 0 || dh != 0) {
                 LOG.warn("Screenshots: the tool window is " + island.getWidth() + " x " + island.getHeight());
             }
+            // The header can still leave out a tab that had no room when the tool window was at the side
+            UIUtil.uiTraverser(island).forEach(Component::invalidate);
+            island.validate();
             later(SETTLE_MS, then);
             return;
         }

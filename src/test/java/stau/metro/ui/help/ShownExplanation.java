@@ -48,7 +48,6 @@ public record ShownExplanation(@NotNull String title, @NotNull String html, @Not
             protected void doIntercept(@NotNull ExplanationDialog dialog) {
                 reader.accept(dialog);
                 shown.set(read(dialog));
-                Disposer.dispose(dialog.getDisposable());
             }
         });
         try {
@@ -59,9 +58,12 @@ public record ShownExplanation(@NotNull String title, @NotNull String html, @Not
         return shown.get();
     }
 
-    static @NotNull ShownExplanation read(@NotNull ExplanationDialog dialog) {
+    /// Reads the dialog and disposes it.
+    public static @NotNull ShownExplanation read(@NotNull ExplanationDialog dialog) {
         final JEditorPane pane = dialog.descriptionPane();
-        return new ShownExplanation(dialog.getTitle(), pane.getText(), plainText(pane));
+        final ShownExplanation shown = new ShownExplanation(dialog.getTitle(), pane.getText(), plainText(pane));
+        Disposer.dispose(dialog.getDisposable());
+        return shown;
     }
 
     /// The text of a help pane without its markup.

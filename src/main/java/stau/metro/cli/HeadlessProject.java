@@ -47,6 +47,7 @@ import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.i18n.MetroBundle;
+import stau.metro.settings.ExcludedCode;
 
 import java.io.IOException;
 import java.io.PrintStream;
@@ -328,8 +329,9 @@ final class HeadlessProject {
     }
 
     /// A Java or Kotlin file of the scope that only a source root would get measured: any but the scripts, by its
-    /// extension, so that it is found with the Kotlin plugin disabled too. `null` if there is none. A project without
-    /// a build does not exclude the directories of [#NOT_LOADED], where Gradle and Node.js keep files of others.
+    /// extension, so that it is found with the Kotlin plugin disabled too; not one that the project excludes from the
+    /// metrics ([ExcludedCode]). `null` if there is none. A project without a build does not exclude the directories
+    /// of [#NOT_LOADED], where Gradle and Node.js keep files of others.
     ///
     /// @param root the project directory
     static @Nullable VirtualFile codeIn(@NotNull AnalysisScope scope, @NotNull VirtualFile root) {
@@ -338,7 +340,7 @@ final class HeadlessProject {
             ProgressManager.checkCanceled();
             final String extension = file.getExtension();
             if (!file.isDirectory() && extension != null && CODE_EXTENSIONS.contains(extension)
-                    && !isInNotLoaded(file, root)) {
+                    && !isInNotLoaded(file, root) && !ExcludedCode.contains(scope.getProject(), file)) {
                 code.set(file);
             }
             return code.get() == null;

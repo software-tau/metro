@@ -4,7 +4,8 @@ import org.jetbrains.annotations.NotNull;
 import stau.metro.core.MetricLevel;
 
 /// The names of the metric levels shown in the UI, from [MetroBundle] (so in the plugin language): the long name
-/// (for example "Class metrics"), the short one (for example "class") and the plural (for example "classes").
+/// (for example "Class metrics"), the one of the tab of its results (for example "Classes"), the short one (for example
+/// "class") and the plural (for example "classes").
 public final class LevelNames {
 
     private LevelNames() {
@@ -19,6 +20,19 @@ public final class LevelNames {
             case PACKAGE -> MetroBundle.message("ui.level.package-long");
             case FILE_TYPE -> MetroBundle.message("ui.level.file-type-long");
             case PROJECT -> MetroBundle.message("ui.level.project-long");
+        };
+    }
+
+    /// The name of the tab of the results of the level: short, as all of them are in one row.
+    public static String tabName(@NotNull MetricLevel level) {
+        return switch (level) {
+            case CLASS -> MetroBundle.message("ui.level.class-tab");
+            case INTERFACE -> MetroBundle.message("ui.level.interface-tab");
+            case METHOD -> MetroBundle.message("ui.level.method-tab");
+            case MODULE -> MetroBundle.message("ui.level.module-tab");
+            case PACKAGE -> MetroBundle.message("ui.level.package-tab");
+            case FILE_TYPE -> MetroBundle.message("ui.level.file-type-tab");
+            case PROJECT -> MetroBundle.message("ui.level.project-tab");
         };
     }
 

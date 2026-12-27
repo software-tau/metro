@@ -1,5 +1,6 @@
 package stau.metro.ui.results;
 
+import com.intellij.ide.TreeExpander;
 import com.intellij.ide.ui.UISettings;
 import com.intellij.ide.util.PsiNavigationSupport;
 import com.intellij.openapi.actionSystem.CommonDataKeys;
@@ -24,6 +25,7 @@ import org.jetbrains.annotations.Nullable;
 import stau.metro.core.MetricLevel;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.run.MetricsResult;
+import stau.metro.ui.ContextMenuKey;
 import stau.metro.ui.EmptyTexts;
 
 import javax.swing.KeyStroke;
@@ -49,6 +51,8 @@ import java.util.function.Supplier;
 abstract class NavigatableTable extends JBTable implements UiDataProvider {
 
     private static final int BALLOON_FADEOUT_MS = 3000;
+    private static final int MIN_ROW_HEIGHT = 22;
+    private static final int ROW_PADDING = 4;
 
     // Whether the selection is the one the table restored itself, after sorting or new rows, and not the user's
     private boolean selectionRestored = false;
@@ -57,6 +61,7 @@ abstract class NavigatableTable extends JBTable implements UiDataProvider {
 
     NavigatableTable() {
         EmptyTexts.install(this);
+        ContextMenuKey.install(this);
         getSelectionModel().addListSelectionListener(event -> selectionRestored = restoringSelection);
         // A click on a row that is already selected changes nothing, but it is the user's
         addMouseListener(new MouseAdapter() {
@@ -69,6 +74,16 @@ abstract class NavigatableTable extends JBTable implements UiDataProvider {
         final KeyStroke enter = KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0);
         final ActionListener tableAction = getActionForKeyStroke(enter);
         registerKeyboardAction(event -> openSelection(event, tableAction), enter, WHEN_FOCUSED);
+    }
+
+    /**
+     * The same in every table of the results, for the font of now: that of the icons and of a line of text, with some
+     * air. A JBTable takes it from its cells, which have different renderers in each one.
+     */
+    @Override
+    public final int getRowHeight() {
+        final int line = getFont() == null ? 0 : getFontMetrics(getFont()).getHeight();   // no font in the constructor
+        return Math.max(JBUI.scale(MIN_ROW_HEIGHT), line + JBUI.scale(ROW_PADDING));
     }
 
     private void openSelection(@NotNull ActionEvent event, @Nullable ActionListener tableAction) {
@@ -100,7 +115,7 @@ abstract class NavigatableTable extends JBTable implements UiDataProvider {
     static @Nullable @Nls String missingCode(@NotNull MetricLevel level, boolean measured) {
         return switch (level) {
             case METHOD, CLASS, INTERFACE, PACKAGE ->
-                    MetroBundle.message(measured ? "charts.map.code.missing" : "ui.code.only-compared");
+                    MetroBundle.message(measured ? "ui.code.missing" : "ui.code.only-compared");
             case MODULE, FILE_TYPE, PROJECT -> null;
         };
     }
@@ -182,6 +197,7 @@ abstract class NavigatableTable extends JBTable implements UiDataProvider {
     @Override
     public final void uiDataSnapshot(@NotNull DataSink sink) {
         sink.set(PlatformDataKeys.COPY_PROVIDER, copyProvider);
+        sink.set(PlatformDataKeys.TREE_EXPANDER, treeExpander());
         final List<Supplier<@Nullable Navigatable>> locators = selectedLocators();
         if (locators.isEmpty()) {
             return;
@@ -261,9 +277,19 @@ abstract class NavigatableTable extends JBTable implements UiDataProvider {
     /** Opens the element of the lead row when that row is selected: what autoscroll follows */
     final void openLeadRow(boolean requestFocus) {
         final int lead = getSelectionModel().getLeadSelectionIndex();
-        if (lead >= 0 && lead < getRowCount() && isRowSelected(lead)) {
+        if (lead >= 0 && lead < getRowCount() && isRowSelected(lead) && followsSelection(lead)) {
             open(lead, requestFocus);
         }
+    }
+
+    /** @return whether autoscroll opens the row when it is selected; those of a table that has only elements, all */
+    protected boolean followsSelection(int viewRow) {
+        return true;
+    }
+
+    /** @return what Expand All and Collapse All of the IDE do in the table; null when it has no rows inside others */
+    protected @Nullable TreeExpander treeExpander() {
+        return null;
     }
 
     /** @return a locator of a measured object of the results, safe in a background thread */

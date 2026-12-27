@@ -1,5 +1,6 @@
 package stau.metro.editor;
 
+import com.intellij.codeInsight.hints.declarative.DeclarativeInlayHintsSettings;
 import com.intellij.codeInsight.hints.declarative.impl.inlayRenderer.DeclarativeInlayRendererBase;
 import com.intellij.codeInsight.hints.declarative.impl.views.TextInlayPresentationEntry;
 import com.intellij.codeInsight.intention.IntentionAction;
@@ -7,18 +8,27 @@ import com.intellij.codeInspection.InspectionManager;
 import com.intellij.codeInspection.LocalQuickFix;
 import com.intellij.codeInspection.ProblemDescriptor;
 import com.intellij.codeInspection.ProblemHighlightType;
-import com.intellij.openapi.application.impl.NonBlockingReadActionImpl;
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.editor.Inlay;
+import com.intellij.openapi.editor.LogicalPosition;
+import com.intellij.openapi.editor.VisualPosition;
+import com.intellij.openapi.editor.event.EditorMouseEvent;
+import com.intellij.openapi.editor.event.EditorMouseEventArea;
 import com.intellij.openapi.editor.impl.EditorImpl;
+import com.intellij.openapi.util.Disposer;
+import com.intellij.openapi.util.Ref;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import com.intellij.testFramework.DumbModeTestUtils;
 import com.intellij.testFramework.fixtures.EditorMouseFixture;
+import com.intellij.ui.UiInterceptors;
+import com.intellij.ui.popup.AbstractPopup;
 import org.jdom.Element;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.baseline.Acceptance;
 import stau.metro.baseline.ProjectBaseline;
+import stau.metro.breakdown.ShownBreakdown;
 import stau.metro.catalog.MetricCatalog;
 import stau.metro.core.PrebuiltMetricProfile;
 import stau.metro.help.MetricHelpRenderer;
@@ -32,18 +42,23 @@ import stau.metro.profile.ThresholdSetting;
 import stau.metro.testutil.Languages;
 import stau.metro.testutil.MetricTestCase;
 import stau.metro.testutil.Profiles;
+import stau.metro.ui.help.ExplanationDialog;
 import stau.metro.ui.help.ShownExplanation;
 
+import java.awt.Cursor;
+import java.awt.Point;
 import java.awt.Rectangle;
+import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
 
-/// The help of a metric opened from the editor, with the element, its value and the thresholds of the profile of the
-/// inspection: with the quick fix of a problem ([ExplainMetricFix]) and with Ctrl+click on a value of a hint
-/// ([ExplainMetricHandler]).
+/// What explains a value, opened from the editor for its element: what adds up to it and the help of its metric, with the
+/// thresholds of the profile of the inspection. With the quick fixes of a problem ([ShowBreakdownFix],
+/// [ExplainMetricFix]), with a click on a value of a hint, plain ([HintMouseListener]) or with Ctrl
+/// ([ExplainMetricHandler]), and from the keyboard ([ShowBreakdownAction]).
 public class ExplainFromEditorTest extends MetricTestCase {
 
     private static final String JAVA = "package p;\n\npublic class Shop {\n"
@@ -53,6 +68,7 @@ public class ExplainFromEditorTest extends MetricTestCase {
             + "}\n";
 
     private static final String EXPLAIN = "Explain Cyclomatic Complexity";
+    private static final String SHOW = "Show What Adds Up to Cyclomatic Complexity";
 
     private MetricsProfile profile = null;
 
@@ -83,7 +99,7 @@ public class ExplainFromEditorTest extends MetricTestCase {
 
     private static void runAndFindElement(Runnable action) {
         action.run();
-        NonBlockingReadActionImpl.waitForAsyncTaskCompletion();
+        ShownBreakdown.waitForPopup();
     }
 
     // The line of the element: its name, its value and what the thresholds say of it
@@ -104,7 +120,8 @@ public class ExplainFromEditorTest extends MetricTestCase {
     private List<String> fixes(String name) {
         myFixture.getEditor().getCaretModel().moveToOffset(getFile().getText().indexOf(name) + 1);
         return myFixture.getAvailableIntentions().stream().map(IntentionAction::getText)
-                .filter(text -> text.startsWith("Explain ") || text.startsWith("Accept ")).toList();
+                .filter(text -> text.startsWith("Show What ") || text.startsWith("Explain ")
+                        || text.startsWith("Accept ")).toList();
     }
 
     private @Nullable ShownExplanation explain(String name, String fix) {
@@ -126,11 +143,18 @@ public class ExplainFromEditorTest extends MetricTestCase {
         myFixture.enableInspections(new ThresholdInspection());
         quick(() -> {
             myFixture.doHighlighting();
-            assertSameElements(fixes("tangled"), EXPLAIN, "Explain Cognitive Complexity",
+            assertSameElements(fixes("tangled"), SHOW, "Show What Adds Up to Cognitive Complexity",
+                    EXPLAIN, "Explain Cognitive Complexity",
                     "Accept Cyclomatic Complexity 22...", "Accept Cognitive Complexity 21...");
             final ShownExplanation explanation = explain("tangled", EXPLAIN);
             assertEquals(element + ": 22: beyond the error threshold (> 20)", rowOf(explanation));
             assertEquals("Cyclomatic Complexity", explanation.title());
+            final IntentionAction show = myFixture.findSingleIntention(SHOW);
+            final ShownBreakdown breakdown = ShownBreakdown.of(() -> myFixture.launchAction(show));
+            assertNotNull("no breakdown was opened", breakdown);
+            assertEquals("Cyclomatic Complexity 22", breakdown.title());
+            assertEquals(element, breakdown.element());
+            assertEquals("the start and each if", 22, breakdown.parts().size());
         });
         assertEquals("the code does not change", text, getFile().getText());
     }
@@ -149,6 +173,18 @@ public class ExplainFromEditorTest extends MetricTestCase {
         });
     }
 
+    // A metric that is not told in parts has only its help
+    public void testOnlyTheMetricsToldInPartsHaveTheFixThatShowsThem() {
+        myFixture.configureByText("Shop.java", "class Shop {\n    int straight(int a) {\n"
+                + "        a++;\n".repeat(30) + "        return a;\n    }\n}\n");
+        myFixture.enableInspections(new ThresholdInspection());
+        quick(() -> {
+            myFixture.doHighlighting();
+            assertEquals(List.of("Explain Source Lines of Code", "Accept Source Lines of Code 33..."),
+                    fixes("straight"));
+        });
+    }
+
     public void testAnAcceptedValueCanBeExplainedButNotAcceptedAgain() {
         myFixture.configureByText("Shop.java", JAVA);
         ProjectBaseline.getInstance(getProject()).accept(List.of(new Acceptance(
@@ -158,17 +194,17 @@ public class ExplainFromEditorTest extends MetricTestCase {
         myFixture.enableInspections(inspection);
         quick(() -> {
             myFixture.doHighlighting();
-            assertEquals(List.of(EXPLAIN), fixes("branchy"));
+            assertEquals(List.of(SHOW, EXPLAIN), fixes("branchy"));
         });
     }
 
     // What the tooltip of a problem offers with a link is its first fix
-    public void testReadingAboutTheMetricGoesBeforeAcceptingTheValue() {
+    public void testWhatAddsUpGoesBeforeTheHelpAndAcceptingTheValue() {
         myFixture.configureByText("Shop.java", JAVA);
         myFixture.enableInspections(new ThresholdInspection());
         quick(() -> {
             myFixture.doHighlighting();
-            assertEquals(List.of(EXPLAIN, "Accept Cyclomatic Complexity 12..."), fixes("branchy"));
+            assertEquals(List.of(SHOW, EXPLAIN, "Accept Cyclomatic Complexity 12..."), fixes("branchy"));
         });
     }
 
@@ -247,47 +283,136 @@ public class ExplainFromEditorTest extends MetricTestCase {
                 () -> new AssertionError(hints.stream().map(ExplainFromEditorTest::textOf).toList().toString()));
     }
 
-    // What the clicks along the hint open, from left to right: "<title> | <line of the element>", each once
+    // What the clicks along the hint open, from left to right, each once: "<metric and value> | <element>" for a
+    // breakdown and "<metric> | <line of the element>" for a help
     private List<String> clickAlong(Inlay<?> hint, boolean ctrl) {
         final Rectangle bounds = hint.getBounds();
         final List<String> opened = new ArrayList<>();
         for (int x = bounds.x; x < bounds.x + bounds.width; x += 5) {
-            final EditorMouseFixture mouse = new EditorMouseFixture((EditorImpl) myFixture.getEditor());
-            final int at = x;
-            final ShownExplanation explanation = shown(() ->
-                    (ctrl ? mouse.ctrl() : mouse).clickAtXY(at, bounds.y + bounds.height / 2));
-            if (explanation != null) {
-                final String shown = explanation.title() + " | " + rowOf(explanation);
-                if (opened.isEmpty() || !opened.getLast().equals(shown)) {
-                    opened.add(shown);
-                }
+            final String shown = clickAt(x, bounds.y + bounds.height / 2, ctrl);
+            if (shown != null && (opened.isEmpty() || !opened.getLast().equals(shown))) {
+                opened.add(shown);
             }
         }
         return opened;
     }
 
-    public void testCtrlClickOnAValueOfAJavaHint() {
+    private @Nullable String clickAt(int x, int y, boolean ctrl) {
+        final Ref<String> opened = new Ref<>();
+        final Disposable scope = Disposer.newDisposable();
+        UiInterceptors.registerPossible(scope, new UiInterceptors.UiInterceptor<>(Object.class) {
+            @Override
+            protected void doIntercept(@NotNull Object shown) {
+                if (shown instanceof ExplanationDialog dialog) {
+                    final ShownExplanation help = ShownExplanation.read(dialog);
+                    opened.set(help.title() + " | " + rowOf(help));
+                } else {
+                    final ShownBreakdown breakdown = ShownBreakdown.read((AbstractPopup) shown);
+                    opened.set(breakdown.title() + " | " + breakdown.element());
+                }
+            }
+        });
+        try {
+            final EditorMouseFixture mouse = new EditorMouseFixture((EditorImpl) myFixture.getEditor());
+            runAndFindElement(() -> (ctrl ? mouse.ctrl() : mouse).clickAtXY(x, y));
+        } finally {
+            Disposer.dispose(scope);
+        }
+        return opened.get();
+    }
+
+    public void testAClickOnAValueOfAJavaHint() {
         checkHint("Shop.java", JAVA, "p.Shop.branchy(int)");
     }
 
-    public void testCtrlClickOnAValueOfAKotlinHint() {
+    public void testAClickOnAValueOfAKotlinHint() {
         checkHint("Shop.kt", KOTLIN, "p.Shop.branchy(Int)");
     }
 
     private void checkHint(String fileName, String text, String element) {
         myFixture.configureByText(fileName, text);
         quick(() -> {
-            assertEquals(List.of("Cyclomatic Complexity | " + element + ": 12: beyond the warning threshold (> 10)",
-                    "Cognitive Complexity | " + element + ": 11: not beyond any threshold (warning > 15, error > 25)"),
-                    clickAlong(hint("v(G) 12 > warning 10 · CogC 11"), true));
-            assertEquals(List.of("Weighted Method Complexity | p.Shop: 34: beyond the warning threshold (> 31)"),
-                    clickAlong(hint("WMC 34 > warning 31"), true));
+            for (final boolean ctrl : new boolean[]{false, true}) {
+                assertEquals(List.of("Cyclomatic Complexity 12 | " + element, "Cognitive Complexity 11 | " + element),
+                        clickAlong(hint("▲ Cyclomatic 12 > 10 · Cognitive 11"), ctrl));
+                assertEquals(List.of("Weighted Method Complexity 34 | p.Shop"),
+                        clickAlong(hint("▲ Weighted complexity 34 > 31"), ctrl));
+            }
         });
     }
 
-    public void testAClickWithoutCtrlOpensNothing() {
+    // The plain click works out by itself where each value is; the platform knows it
+    public void testAPlainClickOpensTheSameAsOneWithCtrlAlongTheHint() {
         myFixture.configureByText("Shop.java", JAVA);
-        quick(() -> assertEquals(List.of(), clickAlong(hint("v(G) 12 > warning 10 · CogC 11"), false)));
+        quick(() -> {
+            final Rectangle bounds = hint("✖ Cyclomatic 22 > 20 · ▲ Cognitive 21 > 15").getBounds();
+            int values = 0;
+            for (int x = bounds.x; x < bounds.x + bounds.width; x += 3) {
+                final String withCtrl = clickAt(x, bounds.y + bounds.height / 2, true);
+                // nothing with Ctrl on the separator, where the plain click is of the value before it
+                if (withCtrl != null) {
+                    values++;
+                    assertEquals("at " + x + " of " + bounds, withCtrl, clickAt(x, bounds.y + bounds.height / 2, false));
+                }
+            }
+            assertTrue("clicks on a value: " + values, values > 20);
+        });
+    }
+
+    // Its thresholds are none: the catalog gives the lines of a class no reference
+    public void testAClickOnAMetricThatIsNotToldInPartsOpensItsHelp() {
+        myFixture.configureByText("Shop.java", JAVA);
+        final DeclarativeInlayHintsSettings settings = DeclarativeInlayHintsSettings.Companion.getInstance();
+        settings.setOptionEnabled(HintOption.CLASS_SOURCE_LINES.id(), "stau.metro.java", true);
+        try {
+            quick(() -> {
+                for (final boolean ctrl : new boolean[]{false, true}) {
+                    final List<String> opened = clickAlong(hint("▲ Weighted complexity 34 > 31 · Code lines 40"), ctrl);
+                    assertEquals(opened.toString(), 2, opened.size());
+                    assertEquals("Weighted Method Complexity 34 | p.Shop", opened.getFirst());
+                    assertTrue(opened.toString(), opened.getLast().startsWith("Source Lines of Code | "));
+                }
+            });
+        } finally {
+            settings.setOptionEnabled(HintOption.CLASS_SOURCE_LINES.id(), "stau.metro.java", false);
+        }
+    }
+
+    // Beside the hint, on its line, the click is of the editor
+    public void testAClickOutsideTheValuesOpensNothing() {
+        myFixture.configureByText("Shop.java", JAVA);
+        quick(() -> {
+            final Rectangle bounds = hint("▲ Cyclomatic 12 > 10 · Cognitive 11").getBounds();
+            final EditorMouseFixture mouse = new EditorMouseFixture((EditorImpl) myFixture.getEditor());
+            final int middle = bounds.y + bounds.height / 2;
+            assertNull(ShownBreakdown.of(() -> mouse.clickAtXY(bounds.x + 2, middle)));
+            assertNull(ShownBreakdown.of(() -> mouse.clickAtXY(bounds.x + bounds.width + 10, middle)));
+            assertNull(ShownBreakdown.of(() -> mouse.shift().clickAtXY(bounds.x + bounds.width / 2, middle)));
+        });
+    }
+
+    // What the click will do is seen before it
+    public void testTheMouseIsAHandOverTheValues() {
+        myFixture.configureByText("Shop.java", JAVA);
+        quick(() -> {
+            final Inlay<?> hint = hint("▲ Cyclomatic 12 > 10 · Cognitive 11");
+            final Rectangle bounds = hint.getBounds();
+            final Point middle = new Point(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+            assertEquals(Cursor.HAND_CURSOR, cursorAfterMoving(middle, hint));
+            assertFalse(Cursor.HAND_CURSOR == cursorAfterMoving(new Point(bounds.x + 2, middle.y), hint));
+            assertEquals(Cursor.HAND_CURSOR, cursorAfterMoving(middle, hint));
+            assertFalse(Cursor.HAND_CURSOR == cursorAfterMoving(new Point(middle.x, middle.y + 40), null));
+        });
+    }
+
+    // Without the listeners of the platform, which show the tooltip of the hint and need the editor to be on the screen
+    private int cursorAfterMoving(Point to, @Nullable Inlay<?> over) {
+        final EditorImpl editor = (EditorImpl) myFixture.getEditor();
+        new HintMouseListener().mouseMoved(new EditorMouseEvent(editor,
+                new MouseEvent(editor.getContentComponent(), MouseEvent.MOUSE_MOVED, 0, 0, to.x, to.y, 0, false),
+                EditorMouseEventArea.EDITING_AREA, 0, new LogicalPosition(0, 0), new VisualPosition(0, 0), false, null,
+                over, null));
+        return editor.getContentComponent().getCursor().getType();
     }
 
     // The platform draws in one line the hints of the declarations of a line: each value is of its own
@@ -296,12 +421,12 @@ public class ExplainFromEditorTest extends MetricTestCase {
                 + MetricHintsTest.javaBranches("one", 9).strip().replaceAll("\\s+", " ") + " "
                 + MetricHintsTest.javaBranches("two", 10).strip().replaceAll("\\s+", " ") + "\n}\n");
         quick(() -> {
-            final List<String> opened = hints().stream().filter(hint -> textOf(hint).contains("v(G)"))
-                    .flatMap(hint -> clickAlong(hint, true).stream())
-                    .filter(each -> each.startsWith("Cyclomatic")).toList();
-            assertEquals(List.of(
-                    "Cyclomatic Complexity | Shop.one(int): 10: not beyond any threshold (warning > 10, error > 20)",
-                    "Cyclomatic Complexity | Shop.two(int): 11: beyond the warning threshold (> 10)"), opened);
+            for (final boolean ctrl : new boolean[]{false, true}) {
+                final List<String> opened = hints().stream().filter(hint -> textOf(hint).contains("Cyclomatic"))
+                        .flatMap(hint -> clickAlong(hint, ctrl).stream()).toList();
+                assertEquals(List.of("Cyclomatic Complexity 10 | Shop.one(int)", "Cognitive Complexity 9 | Shop.one(int)",
+                        "Cyclomatic Complexity 11 | Shop.two(int)", "Cognitive Complexity 10 | Shop.two(int)"), opened);
+            }
         });
     }
 
@@ -309,12 +434,34 @@ public class ExplainFromEditorTest extends MetricTestCase {
     public void testAHintThatMovedWithItsLine() {
         myFixture.configureByText("Shop.java", JAVA);
         quick(() -> {
-            final Inlay<?> hint = hint("v(G) 12 > warning 10 · CogC 11");
+            final Inlay<?> hint = hint("▲ Cyclomatic 12 > 10 · Cognitive 11");
             myFixture.getEditor().getCaretModel().moveToOffset(JAVA.indexOf(';') + 1);
             myFixture.type("\n\n");
-            assertEquals("Cyclomatic Complexity | p.Shop.branchy(int): 12: beyond the warning threshold (> 10)",
-                    clickAlong(hint, true).getFirst());
+            for (final boolean ctrl : new boolean[]{false, true}) {
+                assertEquals("Cyclomatic Complexity 12 | p.Shop.branchy(int)", clickAlong(hint, ctrl).getFirst());
+            }
         });
+    }
+
+    // ---------- the keyboard
+
+    // The metrics of the innermost method or class around the caret that has some
+    public void testTheMetricsAtTheCaret() {
+        final PsiFile java = myFixture.configureByText("Shop.java", JAVA);
+        assertEquals(List.of("p.Shop.branchy(int) method.cc 12", "p.Shop.branchy(int) method.cognitive-complexity 11",
+                "p.Shop.branchy(int) method.nbd 1"), atCaret(java, JAVA.indexOf("a == 3")));
+        assertEquals(List.of("p.Shop class.wmc 34", "p.Shop class.cognitive-total 32"),
+                atCaret(java, JAVA.indexOf("Shop")));
+        assertEquals(List.of(), atCaret(java, 0));
+        final PsiFile kotlin = myFixture.configureByText("Shop.kt", KOTLIN);
+        assertEquals("p.Shop.branchy(Int) method.cc 12", atCaret(kotlin, KOTLIN.indexOf("b == 3")).getFirst());
+        assertEquals("not those of the initialization", "p.Shop class.wmc 34",
+                atCaret(kotlin, KOTLIN.indexOf("Shop")).getFirst());
+    }
+
+    private static List<String> atCaret(PsiFile file, int offset) {
+        return EditorTestSupport.inBackground(() -> ShowBreakdownAction.breakdownsAt(file, offset)).stream()
+                .map(each -> each.name() + " " + each.metric().getId() + " " + each.value()).toList();
     }
 
     // ---------- the thresholds
@@ -328,8 +475,10 @@ public class ExplainFromEditorTest extends MetricTestCase {
             final ShownExplanation explanation = explain("branchy", EXPLAIN);
             assertEquals(row, rowOf(explanation));
             assertTrue(explanation.text(), explanation.text().contains("Warning > 3 (custom threshold)"));
-            assertEquals("Cyclomatic Complexity | " + row,
-                    clickAlong(hint("v(G) 12 > warning 3 · CogC 11"), true).getFirst());
+            // also from what adds up to the value
+            final Rectangle bounds = hint("▲ Cyclomatic 12 > 3 · Cognitive 11").getBounds();
+            assertEquals(row, rowOf(ShownBreakdown.about(() -> new EditorMouseFixture(
+                    (EditorImpl) myFixture.getEditor()).clickAtXY(bounds.x + 60, bounds.y + bounds.height / 2))));
         });
     }
 

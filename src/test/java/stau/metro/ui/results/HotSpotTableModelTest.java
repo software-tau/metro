@@ -93,11 +93,11 @@ public class HotSpotTableModelTest extends BasePlatformTestCase {
             assertEquals(Severity.ERROR, model.getValueAt(1, HotSpotTableModel.SEVERITY_COLUMN));
             assertEquals(1.0, model.getValueAt(1, HotSpotTableModel.EXCESS_COLUMN));
             assertEquals(1, model.getValueAt(1, HotSpotTableModel.COUNT_COLUMN));
-            assertEquals("v(G) 40 > error 20 · methods beyond thresholds: 2",
+            assertEquals("Cyclomatic 40 > error 20 · methods beyond thresholds: 2",
                     model.getValueAt(1, HotSpotTableModel.EXPLANATION_COLUMN));
             final HotSpotTableModel alone = new HotSpotTableModel(HotSpotGroups.group(
                     List.of(type(MetricLevel.CLASS, "p.Big", 40)), HotSpotFixture.TYPES), false, Set.of());
-            assertEquals("v(G) 40 > error 20", alone.getValueAt(0, HotSpotTableModel.EXPLANATION_COLUMN));
+            assertEquals("Cyclomatic 40 > error 20", alone.getValueAt(0, HotSpotTableModel.EXPLANATION_COLUMN));
         });
     }
 

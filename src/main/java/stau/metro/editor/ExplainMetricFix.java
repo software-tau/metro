@@ -1,7 +1,6 @@
 package stau.metro.editor;
 
 import com.intellij.codeInsight.intention.preview.IntentionPreviewInfo;
-import com.intellij.codeInspection.LocalQuickFix;
 import com.intellij.codeInspection.ProblemDescriptor;
 import com.intellij.codeInspection.util.IntentionFamilyName;
 import com.intellij.codeInspection.util.IntentionName;
@@ -10,25 +9,17 @@ import com.intellij.openapi.util.text.HtmlChunk;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 import stau.metro.core.Metric;
 import stau.metro.i18n.MetroBundle;
 
-/// Opens the help of the metric of a problem of [ThresholdInspection], with the element of the problem and its value
-/// ([MetricExplanation]). It changes nothing, so it is offered in a read-only file too, and for a value that is
-/// accepted. In the results of Inspect Code, where a fix is applied to all the problems selected, it is not offered: it
-/// would open a window for each one.
-///
-/// It holds no PSI: the element is found again from the one that the problem marks.
-final class ExplainMetricFix implements LocalQuickFix {
+import java.util.function.Predicate;
 
-    private final Metric metric;
-    private final ProfileLimits limits;
+/// Opens the help of the metric of a problem, with the element of the problem and its value ([MetricExplanation]).
+final class ExplainMetricFix extends MetricFix {
 
     /// @param limits the thresholds that the problem was found with
     ExplainMetricFix(@NotNull Metric metric, @NotNull ProfileLimits limits) {
-        this.metric = metric;
-        this.limits = limits;
+        super(metric, limits);
     }
 
     /// Names the metric: the IDE shows as one the fixes of an element that have the same name.
@@ -42,21 +33,6 @@ final class ExplainMetricFix implements LocalQuickFix {
         return MetroBundle.message("ui.explanation.open-action");
     }
 
-    @Override
-    public boolean startInWriteAction() {
-        return false;
-    }
-
-    @Override
-    public @Nullable PsiElement getElementToMakeWritable(@NotNull PsiFile currentFile) {
-        return null;
-    }
-
-    @Override
-    public boolean availableInBatchMode() {
-        return false;
-    }
-
     /// What the metric measures, in one sentence; its name if the catalog does not have it.
     @Override
     public @NotNull IntentionPreviewInfo generatePreview(@NotNull Project project,
@@ -66,11 +42,7 @@ final class ExplainMetricFix implements LocalQuickFix {
     }
 
     @Override
-    public void applyFix(@NotNull Project project, @NotNull ProblemDescriptor descriptor) {
-        final PsiElement marked = descriptor.getPsiElement();
-        if (marked != null) {
-            MetricExplanation.open(project, marked.getContainingFile(), metric, limits,
-                    element -> EditorElements.anchor(element).equals(descriptor.getPsiElement()));
-        }
+    void open(@NotNull Project project, @NotNull PsiFile file, @NotNull Predicate<PsiElement> asked) {
+        MetricExplanation.open(project, file, metric, limits, asked);
     }
 }

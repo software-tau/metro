@@ -43,8 +43,8 @@ final class ProfileLimits {
     private static final @NonNls String PROJECT_PREFIX = "project:";
 
     private final @Nullable MetricsProfile profile;
-    // by metric id
-    private final Map<String, List<Limit>> limits = new ConcurrentHashMap<>();
+    // of the metrics that the profile has, on or off, by their ids
+    private final Map<String, List<Limit>> thresholds = new ConcurrentHashMap<>();
 
     private ProfileLimits(@Nullable MetricsProfile profile) {
         this.profile = profile;
@@ -126,9 +126,19 @@ final class ProfileLimits {
         return instance != null ? instance : new MetricInstance(metric);
     }
 
-    /// The effective limits of the metric in the profile; none if the profile does not have the metric.
+    /// The effective limits of the metric in the profile; none if the profile does not have the metric or has it switched
+    /// off: a run does not judge with it, and neither does the editor.
     @NotNull List<Limit> limits(@NotNull Metric metric) {
-        return limits.computeIfAbsent(metric.getId(), id -> {
+        return isEnabled(metric) ? thresholds(metric) : List.of();
+    }
+
+    private boolean isEnabled(Metric metric) {
+        final MetricInstance instance = profile == null ? null : profile.getMetricInstance(metric.getId());
+        return instance != null && instance.isEnabled();
+    }
+
+    private List<Limit> thresholds(Metric metric) {
+        return thresholds.computeIfAbsent(metric.getId(), id -> {
             final MetricInstance instance = profile == null ? null : profile.getMetricInstance(id);
             return instance == null ? List.of() : ThresholdResolver.effectiveLimits(instance);
         });
@@ -140,9 +150,10 @@ final class ProfileLimits {
     }
 
     /// Whether the value is far from every limit of the metric in the profile: under half of a limit above, over twice
-    /// a limit below. A value of a metric without limits is not: there is nothing to be far from.
+    /// a limit below. A value of a metric without limits is not: there is nothing to be far from. The limits of a metric
+    /// that the profile has switched off count here, as they still tell a trivial value from one that is not.
     boolean isFar(@NotNull Metric metric, double value) {
-        final List<Limit> of = limits(metric);
+        final List<Limit> of = thresholds(metric);
         return !of.isEmpty() && of.stream().allMatch(limit -> limit.side() == Side.ABOVE
                 ? value < limit.value() / 2 : value > limit.value() * 2);
     }

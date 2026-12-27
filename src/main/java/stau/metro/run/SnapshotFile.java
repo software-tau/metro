@@ -2,6 +2,8 @@ package stau.metro.run;
 
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.progress.ProgressManager;
+import com.intellij.openapi.util.text.StringUtil;
+import com.intellij.util.ThrowableConvertor;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -10,11 +12,14 @@ import stau.metro.core.MetricLevel;
 import stau.metro.profile.AtomicFileWrite;
 import stau.metro.profile.MetricRepository;
 import stau.metro.profile.MetricsProfileRepository;
+import stau.metro.settings.ExcludedCode;
+import stau.metro.settings.RunSettings;
 
 import javax.xml.stream.XMLInputFactory;
 import javax.xml.stream.XMLStreamConstants;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
+import java.io.BufferedInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -28,6 +33,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -40,20 +46,28 @@ import java.util.TreeSet;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import java.util.zip.GZIPInputStream;
+import java.util.zip.GZIPOutputStream;
 
 /// Writes a [MetricsRun] to a snapshot file (`.met`) and reads it back. The file is one `SNAPSHOT` element, with its
 /// `format` (an integer: [#FORMAT] in the files this version writes, and 1 in a file without it), the profile name,
 /// when known the key of the profile (`profile_key`, see [MetricsRun#profileKeyOf]; a file without it is told by the
 /// profile name), the time stamp, the plugin version and, when known, the project and the scope (`scope` is the name the IDE shows,
 /// in its language, and `scope_key` the identity of the scope, which does not depend on the language and is what a
-/// comparison goes by; a file without the key is compared by the name); it has a `FAILED_METRIC` element
+/// comparison goes by; a file without the key is compared by the name). A run that left code of the project out
+/// ([MetricsRun#getExcludedCode]) has its list in `excluded`, a pattern per line, and in `excluded_files` how many files
+/// of the scope that was; a file without them left none out. The measurement options that were on in the run
+/// ([MetricsRun#getOptions]) are in `options`, by their names ([RunSettings.Option#id]), with a space between them: the
+/// attribute is empty when none was, and a file without it does not say. The element has a `FAILED_METRIC` element
 /// per metric that failed in the run ([MetricsRun#getFailedMetrics]), a `PARTIAL_METRIC` per metric whose values may
 /// be partial ([MetricsRun#getPartialMetrics]), and a `METRIC` element per metric with a value, which has a
 /// `VALUE` per measured object, in the order of their keys (`measured`; a reading does not need that order, but
 /// [#readColumn] keeps nothing of the values with it). The names of the elements and of the attributes are a
 /// format: files of earlier versions must keep reading, and earlier versions skip the elements they do not know. A
 /// change that an earlier version would misread raises the format, and a file of a format above [#FORMAT] is not
-/// read.
+/// read. The files of the history ([RunHistory]) are the same document, compressed with GZIP.
 public final class SnapshotFile {
 
     /// The format of the snapshots this version writes, and the highest it reads.
@@ -64,6 +78,9 @@ public final class SnapshotFile {
     // How much of the document is built before it is written out
     private static final int CHUNK = 1 << 16;
 
+    // What a compressed file starts with, which no text does
+    private static final byte[] GZIP_MAGIC = {0x1f, (byte) 0x8b};
+
     // Every how many elements within those of the root, mostly values, a reading checks whether it was cancelled
     private static final int CANCELLATION_CHECK = 1024;
 
@@ -73,13 +90,38 @@ public final class SnapshotFile {
     }
 
     public static void write(@NotNull MetricsRun run, @NotNull String fileName) throws IOException {
+        write(run, Path.of(fileName), Files::newOutputStream);
+    }
+
+    /// Writes the snapshot compressed, for the runs that the plugin keeps for itself: some 17 times smaller, and read
+    /// back as any other. The snapshots of the users stay as text, which Git and an editor understand.
+    static void writeCompressed(@NotNull MetricsRun run, @NotNull Path file) throws IOException {
+        write(run, file, temp -> new GZIPOutputStream(Files.newOutputStream(temp), CHUNK));
+    }
+
+    private static void write(MetricsRun run, Path file,
+                              ThrowableConvertor<Path, OutputStream, IOException> opener) throws IOException {
         // Into a temporary file that takes the place of the snapshot only once complete: a failure halfway leaves the
         // previous snapshot in place
-        AtomicFileWrite.writeAtomically(Path.of(fileName).toAbsolutePath(), temp -> {
-            try (OutputStream out = Files.newOutputStream(temp)) {
+        AtomicFileWrite.writeAtomically(file.toAbsolutePath(), temp -> {
+            try (OutputStream out = opener.convert(temp)) {
                 write(run, out);
             }
         });
+    }
+
+    // The text of the snapshot, whether it is compressed (GZIP) or not
+    private static @NotNull InputStream open(@NotNull Path file) throws IOException {
+        final InputStream in = new BufferedInputStream(Files.newInputStream(file));
+        try {
+            in.mark(GZIP_MAGIC.length);
+            final boolean compressed = Arrays.equals(GZIP_MAGIC, in.readNBytes(GZIP_MAGIC.length));
+            in.reset();
+            return compressed ? new GZIPInputStream(in, CHUNK) : in;
+        } catch (IOException e) {
+            in.close();
+            throw e;
+        }
     }
 
     static void write(@NotNull MetricsRun run, @NotNull OutputStream out) throws IOException {
@@ -112,6 +154,15 @@ public final class SnapshotFile {
         final String scopeKey = run.getScopeKey();
         if (scopeKey != null) {
             attribute(xml, "scope_key", scopeKey);
+        }
+        if (!run.getExcludedCode().isEmpty()) {
+            attribute(xml, "excluded", String.join("\n", run.getExcludedCode().patterns()));
+            attribute(xml, "excluded_files", String.valueOf(run.getExcludedFiles()));
+        }
+        final Set<RunSettings.Option> options = run.getOptions();
+        if (options != null) {
+            attribute(xml, "options", options.stream().map(RunSettings.Option::id).sorted()
+                    .collect(Collectors.joining(" ")));
         }
         xml.append(">\n");
         metricIds(xml, "FAILED_METRIC", run.getFailedMetrics());
@@ -193,9 +244,10 @@ public final class SnapshotFile {
     /// ([MetricsResult#getTotalForMetric], [MetricsResult#getAverageForMetric]), and the value of one element.
     ///
     /// @param timestamp the time stamp of the snapshot
+    /// @param whole     whether the metric has all its values: it did not fail in the run, nor on some file of it
     /// @param value     the value of the element asked for; `null` if none was asked for or the snapshot has none
-    public record Column(@NotNull TimeStamp timestamp, @Nullable Double total, @Nullable Double average,
-                         @Nullable Double value) {
+    public record Column(@NotNull TimeStamp timestamp, boolean whole, @Nullable Double total,
+                         @Nullable Double average, @Nullable Double value) {
     }
 
     /// Reads one column of the snapshot in the file, with the values that [#read] would give for it, without
@@ -220,7 +272,7 @@ public final class SnapshotFile {
         return column.failure != null ? null : column.column();
     }
 
-    // The profile, the scope and the version of the plugin the root element names
+    // The profile, the scope, the version of the plugin, the code left out and the options that the root element names
     @SuppressWarnings("HardCodedStringLiteral")
     private static void origin(MetricsRun run, UnaryOperator<String> attributes) {
         final String profile = attributes.apply("profile");
@@ -230,6 +282,18 @@ public final class SnapshotFile {
         run.setScopeName(attributes.apply("scope"));
         run.setScopeKey(attributes.apply("scope_key"));
         run.setPluginVersion(attributes.apply("version"));
+        final String excluded = attributes.apply("excluded");
+        if (excluded != null) {
+            run.setExcluded(ExcludedCode.of(excluded.lines().toList()),
+                    StringUtil.parseInt(attributes.apply("excluded_files"), 0));
+        }
+        final String options = attributes.apply("options");
+        if (options != null) {
+            // one that this version does not know is of a run of another version, which says so already
+            final Set<String> ids = Set.copyOf(StringUtil.split(options, " "));
+            run.setOptions(Stream.of(RunSettings.Option.values()).filter(option -> ids.contains(option.id()))
+                    .collect(Collectors.toSet()));
+        }
     }
 
     /// Reads only the root element of the snapshot in the file, not its values: a run with the time stamp, the
@@ -239,7 +303,7 @@ public final class SnapshotFile {
     /// @return `null` if the file cannot be read, is not a snapshot, or is of a format this version does not read
     @SuppressWarnings("HardCodedStringLiteral")
     public static @Nullable MetricsRun readHeader(@NotNull Path file) {
-        try (InputStream in = Files.newInputStream(file)) {
+        try (InputStream in = open(file)) {
             final XMLStreamReader reader = inputFactory().createXMLStreamReader(in);
             try {
                 int event = reader.getEventType();
@@ -325,7 +389,7 @@ public final class SnapshotFile {
     private static <C extends Content> @NotNull C parse(@NotNull Path file, @NotNull Supplier<C> contents) {
         final C content = contents.get();
         // decoded as UTF-8 whatever the XML declaration says, and a byte sequence that is not UTF-8 fails the reading
-        try (Reader in = new InputStreamReader(Files.newInputStream(file), StandardCharsets.UTF_8.newDecoder())) {
+        try (Reader in = new InputStreamReader(open(file), StandardCharsets.UTF_8.newDecoder())) {
             parse(in, content, file);
             return content;
         } catch (XMLStreamException e) {
@@ -338,8 +402,8 @@ public final class SnapshotFile {
         }
         // Only then is the file held whole: repairing works on the text
         final String text;
-        try {
-            text = Files.readString(file, StandardCharsets.UTF_8);
+        try (Reader in = new InputStreamReader(open(file), StandardCharsets.UTF_8.newDecoder())) {
+            text = in.readAllAsString();
         } catch (IOException e) {
             return unreadable(contents.get(), file, e);
         }
@@ -597,6 +661,7 @@ public final class SnapshotFile {
         private int found;
         private final @Nullable MetricsResult exact;
         private @Nullable TimeStamp timestamp = null;
+        private boolean whole = true;
         /// Whether the values of the metric came, so far, in one element and in the order of their keys
         boolean ordered = true;
         private boolean seen = false;
@@ -623,6 +688,7 @@ public final class SnapshotFile {
 
         @Override
         void listedMetric(@NotNull String element, @Nullable String metricId) {
+            whole &= !metric.getId().equals(metricId);
         }
 
         @Override
@@ -668,12 +734,13 @@ public final class SnapshotFile {
 
         @Override
         void droppedValue() {
+            whole = false;
         }
 
         @NotNull Column column() {
             final TimeStamp read = Objects.requireNonNull(timestamp);
             if (exact != null) {
-                return new Column(read, exact.getTotalForMetric(metric), exact.getAverageForMetric(metric),
+                return new Column(read, whole, exact.getTotalForMetric(metric), exact.getAverageForMetric(metric),
                         keys.stream().map(key -> exact.getFractionForMetric(metric, key)).filter(Objects::nonNull)
                                 .findFirst().map(MetricsResult.Fraction::value).orElse(null));
             }
@@ -683,7 +750,7 @@ public final class SnapshotFile {
                 case RATIO -> denominators == 0.0 ? null : numerators / denominators;
                 case SUM, AVERAGE -> count == 0 ? null : sum.value() / count;
             };
-            return new Column(read, total, average, value);
+            return new Column(read, whole, total, average, value);
         }
     }
 

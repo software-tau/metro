@@ -4,10 +4,8 @@ import com.intellij.analysis.AnalysisScope;
 import com.intellij.openapi.actionSystem.ActionGroup;
 import com.intellij.openapi.actionSystem.ActionManager;
 import com.intellij.openapi.actionSystem.AnAction;
-import com.intellij.openapi.actionSystem.ActionToolbar;
 import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.actionSystem.DataContext;
-import com.intellij.openapi.actionSystem.DefaultActionGroup;
 import com.intellij.openapi.actionSystem.KeyboardShortcut;
 import com.intellij.openapi.actionSystem.Shortcut;
 import com.intellij.openapi.actionSystem.impl.SimpleDataContext;
@@ -17,7 +15,6 @@ import com.intellij.openapi.wm.ToolWindowManager;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.TestActionEvent;
 import com.intellij.ui.content.Content;
-import com.intellij.util.ui.UIUtil;
 import stau.metro.i18n.StauLocale;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.profile.MetricsProfileRepository;
@@ -366,17 +363,6 @@ public class RepeatLastCalculationActionTest extends MetricTestCase {
             assertEquals("Repeat Last Calculation", event.getPresentation().getText());
             return null;
         });
-    }
-
-    public void testTheResultsToolbarOffersIt() {
-        analyze(new AnalysisScope(getProject()));
-
-        final ActionToolbar toolbar = UIUtil.uiTraverser(content(0).getComponent()).filter(ActionToolbar.class).first();
-        assertNotNull(toolbar);
-        final AnAction action = ActionManager.getInstance().getAction(ACTION_ID);
-
-        assertTrue("Not in the toolbar of the results",
-                List.of(((DefaultActionGroup) toolbar.getActionGroup()).getChildActionsOrStubs()).contains(action));
     }
 
     // MTR-167: Calculate Metrics tells its run once the tab shows it, and not a run without results

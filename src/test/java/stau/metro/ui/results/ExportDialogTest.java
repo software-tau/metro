@@ -68,7 +68,7 @@ public class ExportDialogTest extends BasePlatformTestCase {
             final ExportDialog shown = new ExportDialog(getProject(), format, CsvOptions.DEFAULT, false);
             try {
                 assertEquals(format.name(), ExportContent.ALL, shown.content(format));
-                for (ExportContent content : ExportContent.values()) {
+                for (ExportContent content : ExportContent.offered()) {
                     assertNotNull(format + " " + content, shown.contentButton(content));
                 }
                 shown.contentButton(ExportContent.SHOWN_ROWS).doClick();
@@ -87,7 +87,7 @@ public class ExportDialogTest extends BasePlatformTestCase {
     public void testTheFormatsOfIssuesAskForNoContent() {
         dialog = new ExportDialog(getProject(), ExportFormat.SARIF, CsvOptions.DEFAULT, false);
 
-        for (ExportContent content : ExportContent.values()) {
+        for (ExportContent content : ExportContent.offered()) {
             assertFalse(content.name(), isShown(dialog, dialog.contentButton(content)));
         }
         assertEquals(ExportContent.SUMMARY, dialog.content(dialog.format()));
@@ -123,12 +123,12 @@ public class ExportDialogTest extends BasePlatformTestCase {
     }
 
     public void testTheListHasEveryFormatWithWhatItIsForInBothLanguages() {
-        assertEquals(List.of("CSV  For a spreadsheet", "HTML report  To read or share", "JSON  For scripts",
+        assertEquals(List.of("HTML report  To read or share", "CSV  For a spreadsheet", "JSON  For scripts",
                         "XML  For other tools", "SARIF  Hot spots, for GitHub code scanning",
                         "SonarQube external issues  Hot spots, for a SonarQube analysis",
                         "GitLab Code Quality report  Hot spots, for GitLab merge requests"),
                 formatLabels(Locale.ENGLISH));
-        assertEquals(List.of("CSV  Para una hoja de cálculo", "Informe HTML  Para leer o compartir",
+        assertEquals(List.of("Informe HTML  Para leer o compartir", "CSV  Para una hoja de cálculo",
                         "JSON  Para scripts", "XML  Para otras herramientas",
                         "SARIF  Puntos calientes, para GitHub code scanning",
                         "Incidencias externas de SonarQube  Puntos calientes, para un análisis de SonarQube",
@@ -166,6 +166,17 @@ public class ExportDialogTest extends BasePlatformTestCase {
                 Disposer.dispose(shown.getDisposable());
             }
         }
+    }
+
+    // The rows shown are those of the Summary while its filters hide some, and the note says which ones they are
+    public void testTheNoteOfTheRowsShownSaysWhoseTheyAre() {
+        dialog = new ExportDialog(getProject(), ExportFormat.HTML, CsvOptions.DEFAULT, false);
+        assertTrue(isShown(dialog, dialog.shownRowsNote()));
+        assertFalse(isShown(dialog, dialog.summaryRowsNote()));
+
+        dialog.setRowsOfSummary();
+        assertFalse(isShown(dialog, dialog.shownRowsNote()));
+        assertTrue(isShown(dialog, dialog.summaryRowsNote()));
     }
 
     // The notes of about 200 characters were labels of one line and made the dialog as wide as the longest one
@@ -281,7 +292,7 @@ public class ExportDialogTest extends BasePlatformTestCase {
             final ExportDialog shown = new ExportDialog(getProject(), ExportFormat.JSON, CsvOptions.DEFAULT, false);
             try {
                 final List<String> labels = new ArrayList<>();
-                for (ExportContent content : ExportContent.values()) {
+                for (ExportContent content : ExportContent.offered()) {
                     labels.add(shown.contentButton(content).getText());
                 }
                 return labels;

@@ -5,17 +5,23 @@ import com.intellij.ide.ui.LafManagerListener;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.intellij.util.ui.UIUtil;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.catalog.Direction;
 import stau.metro.core.Metric;
 import stau.metro.i18n.StauLocale;
 import stau.metro.metrics.methods.MethodMetrics;
 import stau.metro.metrics.packages.PackageMetrics;
+import stau.metro.profile.Side;
+import stau.metro.profile.ThresholdLevel;
+import stau.metro.thresholds.Limit;
 import stau.metro.thresholds.Severity;
+import stau.metro.thresholds.Source;
 import stau.metro.ui.results.ChartData;
 import stau.metro.ui.results.ChartElement;
 import stau.metro.ui.results.ChartSource;
 
+import javax.accessibility.AccessibleRole;
 import javax.swing.*;
 import java.time.LocalTime;
 import java.util.ArrayList;
@@ -30,14 +36,14 @@ public class ChartsDialogTest extends BasePlatformTestCase {
     }
 
     private ChartsDialog open(ChartData data) {
-        return StauLocale.withOverride(Locale.ENGLISH, () -> new ChartsDialog(getProject(), data, name -> true, name -> null));
+        return StauLocale.withOverride(Locale.ENGLISH, () -> new ChartsDialog(getProject(), data, name -> true));
     }
 
     public void testCountMetricWithoutSnapshot() {
         final ChartsDialog dialog = open(new ChartData(MethodMetrics.CYCLOMATIC_COMPLEXITY, Direction.HIGHER_IS_WORSE,
                 List.of(), false, List.of(element("a", 1.0, null), element("b", null, null))));
         try {
-            assertEquals(List.of("Distribution", "Cumulative", "Concentration", "Map"), dialog.tabTitles());
+            assertEquals(List.of("Distribution", "Cumulative", "Concentration"), dialog.tabTitles());
             assertEquals(0, dialog.selectedTab());
             assertEquals("Elements in the table: 2 · without value: 1",
                     StauLocale.withOverride(Locale.ENGLISH, dialog::contextLine));
@@ -58,8 +64,8 @@ public class ChartsDialogTest extends BasePlatformTestCase {
             }
             assertEquals(List.of("How are the values spread, and how many are beyond a threshold?",
                     "What share of the elements is at or below a value?",
-                    "Which elements add up to most of the total?", "What changed since the earlier results?",
-                    "Where is the code, and how is the metric there?"), tooltips);
+                    "Which elements add up to most of the total?", "What changed since the earlier results?"),
+                    tooltips);
         } finally {
             Disposer.dispose(dialog.getDisposable());
         }
@@ -70,9 +76,47 @@ public class ChartsDialogTest extends BasePlatformTestCase {
         final ChartData data = new ChartData(MethodMetrics.CYCLOMATIC_COMPLEXITY, Direction.HIGHER_IS_WORSE,
                 List.of(), false, List.of(element("a", 1.0, null)));
         final ChartsDialog dialog = StauLocale.withOverride(Locale.ENGLISH,
-                () -> new ChartsDialog(getProject(), data, name -> true, name -> null, LocalTime.of(14, 32)));
+                () -> new ChartsDialog(getProject(), data, name -> true, LocalTime.of(14, 32)));
         try {
             assertEquals("Charts: Cyclomatic Complexity (method) · 14:32", dialog.getTitle());
+        } finally {
+            Disposer.dispose(dialog.getDisposable());
+        }
+    }
+
+    // "Classes: 492" and, below, "Elements in the table: 492"
+    public void testTheCountOfTheTableIsNotRepeatedWhereTheTabSaysIt() {
+        final ChartsDialog dialog = open(new ChartData(MethodMetrics.CYCLOMATIC_COMPLEXITY, Direction.HIGHER_IS_WORSE,
+                List.of(), false, List.of(element("a", 1.0, null), element("b", 2.0, null))));
+        try {
+            assertEquals("", dialog.contextLine().strip());
+            StauLocale.withOverride(Locale.ENGLISH, () -> {
+                dialog.selectTab(1);
+                return null;
+            });
+            assertEquals("Cumulative", dialog.tabTitles().get(1));
+            assertEquals("Elements in the table: 2", dialog.contextLine());
+            dialog.selectTab(0);
+            assertEquals("", dialog.contextLine().strip());
+        } finally {
+            Disposer.dispose(dialog.getDisposable());
+        }
+    }
+
+    // A drawing says nothing to a screen reader
+    public void testTheChartHasItsTextForAScreenReader() {
+        final ChartsDialog dialog = open(new ChartData(MethodMetrics.CYCLOMATIC_COMPLEXITY, Direction.HIGHER_IS_WORSE,
+                List.of(new Limit(Side.ABOVE, ThresholdLevel.ERROR, 20, Source.REFERENCE)), false,
+                List.of(element("a", 1.0, null), element("b", 2.0, null), element("c", 30.0, null))));
+        try {
+            final DescribedChart chart = UIUtil.findComponentOfType(dialog.tabContent(0), DescribedChart.class);
+            assertNotNull(chart);
+            assertEquals("Distribution: Cyclomatic Complexity (v(G))",
+                    chart.getAccessibleContext().getAccessibleName());
+            final String text = chart.getAccessibleContext().getAccessibleDescription();
+            assertTrue(text, text.startsWith("Error > 20 (reference). "));
+            assertTrue(text, text.contains(": 1"));
+            assertEquals(AccessibleRole.ICON, chart.getAccessibleContext().getAccessibleRole());
         } finally {
             Disposer.dispose(dialog.getDisposable());
         }
@@ -94,7 +138,7 @@ public class ChartsDialogTest extends BasePlatformTestCase {
         final ChartsDialog dialog = open(new ChartData(MethodMetrics.CYCLOMATIC_COMPLEXITY, Direction.HIGHER_IS_WORSE,
                 List.of(), true, List.of(element("a", 3.0, 1.0))));
         try {
-            assertEquals(List.of("Distribution", "Cumulative", "Concentration", "Changes", "Map"), dialog.tabTitles());
+            assertEquals(List.of("Distribution", "Cumulative", "Concentration", "Changes"), dialog.tabTitles());
             assertEquals(3, dialog.selectedTab());
         } finally {
             Disposer.dispose(dialog.getDisposable());
@@ -111,7 +155,7 @@ public class ChartsDialogTest extends BasePlatformTestCase {
                     .lookAndFeelChanged(LafManager.getInstance());
 
             assertNotSame(before, dialog.tabContent(0));
-            assertEquals(4, dialog.tabTitles().size());
+            assertEquals(3, dialog.tabTitles().size());
         } finally {
             Disposer.dispose(dialog.getDisposable());
         }
@@ -123,12 +167,11 @@ public class ChartsDialogTest extends BasePlatformTestCase {
         try {
             assertTrue(dialog.isBuilt(0));
             assertFalse(dialog.isBuilt(1));
-            assertFalse(dialog.isBuilt(3));
+            assertFalse(dialog.isBuilt(2));
 
             dialog.select(1);
             assertTrue(dialog.isBuilt(1));
             assertFalse(dialog.isBuilt(2));
-            assertFalse(dialog.isBuilt(3));
 
             final JComponent cumulative = dialog.tabContent(1);
             dialog.select(0);
@@ -148,7 +191,6 @@ public class ChartsDialogTest extends BasePlatformTestCase {
             final List<String> titles = dialog.tabTitles();
             for (int i = 0; i < titles.size(); i++) {
                 dialog.selectTab(i);
-                // the map has no code to draw here: the pointers find nothing
                 final boolean chart = List.of("Distribution", "Cumulative").contains(titles.get(i));
                 assertEquals(titles.get(i), chart, dialog.canExport());
                 // a disabled button says why
@@ -195,7 +237,7 @@ public class ChartsDialogTest extends BasePlatformTestCase {
         return new ChartData(MethodMetrics.LINES_OF_CODE, Direction.HIGHER_IS_WORSE, List.of(), false, elements);
     }
 
-    // The logarithmic scale redraws the tabs that have a value axis, and only those: the map keeps what it counted
+    // The logarithmic scale redraws the tabs that have a value axis, and only those
     public void testTheLogScaleRedrawsTheTabsWithAValueAxis() {
         final ChartsDialog dialog = open(counts(0.0, 3.0, 40.0, 900.0));
         try {
@@ -203,7 +245,6 @@ public class ChartsDialogTest extends BasePlatformTestCase {
             final int distributionTab = titles.indexOf("Distribution");
             final int cumulativeTab = titles.indexOf("Cumulative");
             final int concentrationTab = titles.indexOf("Concentration");
-            final int mapTab = titles.indexOf("Map");
             // the tabs are built when selected
             for (int i = 0; i < titles.size(); i++) {
                 dialog.select(i);
@@ -212,7 +253,6 @@ public class ChartsDialogTest extends BasePlatformTestCase {
             final JComponent distribution = dialog.tabContent(distributionTab);
             final JComponent cumulative = dialog.tabContent(cumulativeTab);
             final JComponent concentration = dialog.tabContent(concentrationTab);
-            final JComponent map = dialog.tabContent(mapTab);
             assertFalse(dialog.isLogScale());
 
             dialog.setLogScale(true);
@@ -222,11 +262,9 @@ public class ChartsDialogTest extends BasePlatformTestCase {
             // the tabs with a value axis that are not shown are built again when selected
             assertFalse(dialog.isBuilt(cumulativeTab));
             assertTrue(dialog.isBuilt(concentrationTab));
-            assertTrue(dialog.isBuilt(mapTab));
             dialog.select(cumulativeTab);
             assertNotSame(cumulative, dialog.tabContent(cumulativeTab));
             assertSame(concentration, dialog.tabContent(concentrationTab));
-            assertSame(map, dialog.tabContent(mapTab));
 
             dialog.setLogScale(false);
 
@@ -304,7 +342,7 @@ public class ChartsDialogTest extends BasePlatformTestCase {
 
     private ChartsDialog open(ChartSource source) {
         return StauLocale.withOverride(Locale.ENGLISH,
-                () -> new ChartsDialog(getProject(), source, name -> true, name -> null, LocalTime.of(14, 32)));
+                () -> new ChartsDialog(getProject(), source, name -> true, LocalTime.of(14, 32)));
     }
 
     public void testTheSelectorOffersTheMetricsOfTheTableAndStartsOnTheInitialOne() {
@@ -324,14 +362,14 @@ public class ChartsDialogTest extends BasePlatformTestCase {
     public void testSwitchingMetricRebuildsTabsTitleAndContext() {
         final ChartsDialog dialog = open(new TwoMetrics());
         try {
-            assertEquals(List.of("Distribution", "Cumulative", "Concentration", "Map"), dialog.tabTitles());
+            assertEquals(List.of("Distribution", "Cumulative", "Concentration"), dialog.tabTitles());
             assertEquals("Charts: Cyclomatic Complexity (method) · 14:32", dialog.getTitle());
 
             dialog.selectMetric(MethodMetrics.LINES_OF_CODE);
 
             assertEquals(MethodMetrics.LINES_OF_CODE, dialog.currentMetric());
             // the second metric has a snapshot, which adds Changes, and opens on it
-            assertEquals(List.of("Distribution", "Cumulative", "Concentration", "Changes", "Map"), dialog.tabTitles());
+            assertEquals(List.of("Distribution", "Cumulative", "Concentration", "Changes"), dialog.tabTitles());
             assertEquals("Charts: Lines of Code (method) · 14:32", dialog.getTitle());
             assertEquals("Elements in the table: 3 · without value: 1",
                     StauLocale.withOverride(Locale.ENGLISH, dialog::contextLine));
@@ -397,7 +435,7 @@ public class ChartsDialogTest extends BasePlatformTestCase {
                     .lookAndFeelChanged(LafManager.getInstance());
 
             assertNotSame(before, dialog.tabContent(0));
-            assertEquals(5, dialog.tabTitles().size());
+            assertEquals(4, dialog.tabTitles().size());
             assertEquals(MethodMetrics.LINES_OF_CODE, dialog.currentMetric());
         } finally {
             Disposer.dispose(dialog.getDisposable());

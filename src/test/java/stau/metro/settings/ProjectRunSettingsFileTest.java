@@ -13,6 +13,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import static stau.metro.testutil.LoggedErrors.loggedErrors;
@@ -61,6 +62,27 @@ public class ProjectRunSettingsFileTest extends HeavyPlatformTestCase {
         store.setShared(null);
         PlatformTestUtil.saveProject(getProject(), true);
 
+        assertFalse(Files.exists(file));
+    }
+
+    // The list of excluded code alone: the file shares no options
+    public void testTheListOfExcludedCodeIsSavedWithoutSharingTheOptions() throws Exception {
+        final ProjectRunSettings store = ProjectRunSettings.getInstance(getProject());
+        final Path file = settingsFile();
+
+        store.setExcluded(ExcludedCode.of(List.of("src/legacy", "**/generated")));
+        PlatformTestUtil.saveProject(getProject(), true);
+
+        final String text = Files.readString(file).replace("\r\n", "\n");
+        assertTrue(text, text.contains("""
+                  <component name="StauMetroRun">
+                    <exclude pattern="**/generated" />
+                    <exclude pattern="src/legacy" />
+                  </component>
+                """));
+
+        store.setExcluded(ExcludedCode.NONE);
+        PlatformTestUtil.saveProject(getProject(), true);
         assertFalse(Files.exists(file));
     }
 

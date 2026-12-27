@@ -19,12 +19,18 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.PropertyKey;
 import org.jetbrains.annotations.TestOnly;
+import stau.metro.ai.AssistantTools;
+import stau.metro.changes.LocalChangesProvider;
 import stau.metro.editor.EditorRefresh;
+import stau.metro.editor.HintSettings;
 import stau.metro.frequency.CommitCountProvider;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.i18n.PluginLanguage;
+import stau.metro.newcode.NewCode;
 import stau.metro.projectview.HotSpotMarks;
+import stau.metro.run.RunHistory;
 import stau.metro.ui.UserHelp;
+import stau.metro.ui.results.MetricsView;
 
 import javax.swing.*;
 import javax.swing.event.HyperlinkEvent;
@@ -36,8 +42,12 @@ import java.awt.BorderLayout;
  */
 public final class StauMetroConfigurable implements SearchableConfigurable {
 
-    // The characters of a line of a note, as many as in a comment of the platform
-    private static final int NOTE_LINE_LENGTH = 70;
+    // The characters of a line of a note: the longest ones have two lines, and no line is too long to read
+    private static final int NOTE_LINE_LENGTH = 100;
+    // What a line can have over that, not to leave a word alone in the next one
+    private static final int NOTE_LINE_SLACK = 15;
+    // Over what comes after a note, so that the note goes with the option above it
+    private static final int GAP = 8;
     // The ids of the pages of the platform with the options of the hints and of the inspections
     @NonNls
     static final String HINTS_PAGE = "inlay.hints";
@@ -46,6 +56,9 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
 
     private @Nullable ComboBox<PluginLanguage> languageCombo;
     private @Nullable JBCheckBox includeGeneratedCodeBox;
+    private @Nullable JBCheckBox onlyNewCodeBox;
+    // Null without a version control system that tells its changes: there would be no commit to check
+    private @Nullable JBCheckBox beforeCommitBox;
     private @Nullable JBCheckBox saveHistoryBox;
     private @Nullable JBIntSpinner historyLimitSpinner;
     private @Nullable JBCheckBox projectViewHotSpotsBox;
@@ -83,6 +96,7 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
             }
         });
         includeGeneratedCodeBox = new JBCheckBox(MetroBundle.message("settings.include.generated.code"));
+        onlyNewCodeBox = new JBCheckBox(MetroBundle.message("settings.editor.new.code"));
         saveHistoryBox = new JBCheckBox(MetroBundle.message("settings.history.save"));
         historyLimitSpinner = new JBIntSpinner(StauMetroConfig.DEFAULT_HISTORY_LIMIT,
                 StauMetroConfig.MIN_HISTORY_LIMIT, StauMetroConfig.MAX_HISTORY_LIMIT);
@@ -100,32 +114,48 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
         final FormBuilder form = FormBuilder.createFormBuilder()
                 .addLabeledComponent(MetroBundle.message("settings.language"), languageCombo)
                 .addComponentToRightColumn(note("settings.language.note"))
-                .addComponent(note("settings.next.run.note"))
                 // the four options that a project can share, together as on its page
                 .addComponent(new TitledSeparator(MetroBundle.message("settings.measured")))
+                .addComponent(note("settings.measured.note"))
                 .addComponent(includeGeneratedCodeBox)
-                .addComponent(noteOf(includeGeneratedCodeBox, "settings.include.generated.code.note"))
-                .addComponent(kotlinScriptsBox)
+                .addComponent(noteOf(includeGeneratedCodeBox, "settings.include.generated.code.note"), 0)
+                .addComponent(kotlinScriptsBox, GAP)
                 .addComponent(under(scripts, gradle))
                 .addComponent(otherKotlinPlatformsBox)
-                .addComponent(noteOf(otherKotlinPlatformsBox, "settings.measure.kotlin.note"))
-                .addComponent(note("settings.measure.project.note", ProjectPageName.get()))
+                .addComponent(noteOf(otherKotlinPlatformsBox, "settings.measure.kotlin.note"), 0)
+                // of the four options, not of the last one
+                .addComponent(note("settings.measure.project.note", ProjectPageName.get()), GAP)
                 // high in the page, as it is looked for here and is on other pages
                 .addComponent(new TitledSeparator(MetroBundle.message("settings.editor")))
-                .addComponent(new SettingsPageLink(MetroBundle.message("settings.editor.hints"), HINTS_PAGE))
+                .addComponent(new SettingsPageLink(MetroBundle.message("settings.editor.hints"), HINTS_PAGE,
+                        HintSettings::selectIn))
                 .addComponent(new SettingsPageLink(MetroBundle.message("settings.editor.inspection"), INSPECTIONS_PAGE))
                 .addComponent(note("settings.editor.note"))
-                .addComponent(new TitledSeparator(MetroBundle.message("settings.history")))
+                .addComponent(onlyNewCodeBox, GAP)
+                .addComponent(noteOf(onlyNewCodeBox, "settings.editor.new.code.note"), 0);
+        if (!LocalChangesProvider.EP_NAME.getExtensionList().isEmpty()) {
+            beforeCommitBox = new JBCheckBox(MetroBundle.message("commit.option"));
+            form.addComponent(beforeCommitBox, GAP)
+                    .addComponent(noteOf(beforeCommitBox, "settings.editor.commit.note"), 0);
+        }
+        form.addComponent(new TitledSeparator(MetroBundle.message("settings.history")))
                 .addComponent(saveHistoryBox)
                 .addComponent(under(saveHistoryBox, FormBuilder.createFormBuilder()
                         .addLabeledComponent(MetroBundle.message("settings.history.limit"), historyLimitSpinner)
                         .getPanel()))
-                .addComponent(noteOf(saveHistoryBox, "settings.history.note"))
+                .addComponent(noteOf(saveHistoryBox, "settings.history.note",
+                        RunHistory.MAX_DAYS, RunHistory.MAX_DAILY), 0)
                 .addComponent(new TitledSeparator(MetroBundle.message("settings.hot.spots")))
                 .addComponent(projectViewHotSpotsBox)
-                .addComponent(noteOf(projectViewHotSpotsBox, "settings.project.view.hot.spots.note"));
+                .addComponent(noteOf(projectViewHotSpotsBox, "settings.project.view.hot.spots.note"), 0);
         if (!CommitCountProvider.EP_NAME.getExtensionList().isEmpty()) {
             addCommitOptions(form);
+        }
+        if (AssistantTools.areLoaded()) {
+            form.addComponent(new TitledSeparator(MetroBundle.message("settings.assistants")))
+                    .addComponent(new SettingsPageLink(MetroBundle.message("settings.assistants.server"),
+                            AssistantTools.SETTINGS_PAGE))
+                    .addComponent(note("settings.assistants.note"), 0);
         }
         return form.addComponentFillVertically(new JPanel(), 0).getPanel();
     }
@@ -135,10 +165,10 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
         final JBIntSpinner months = new JBIntSpinner(StauMetroConfig.DEFAULT_COMMIT_MONTHS,
                 StauMetroConfig.MIN_COMMIT_MONTHS, StauMetroConfig.MAX_COMMIT_MONTHS);
         count.addItemListener(event -> months.setEnabled(count.isSelected()));
-        form.addComponent(count)
+        form.addComponent(count, GAP)
                 .addComponent(under(count, FormBuilder.createFormBuilder()
                         .addLabeledComponent(MetroBundle.message("settings.commits.months"), months).getPanel()))
-                .addComponent(noteOf(count, "settings.commits.note"));
+                .addComponent(noteOf(count, "settings.commits.note"), 0);
         countCommitsBox = count;
         commitMonthsSpinner = months;
     }
@@ -172,13 +202,21 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
     // than the page, which then had a horizontal scroll bar that hid their end (MTR-108). A label wraps its text only
     // as HTML of a given width, here the one of the first characters of the note
     public static JComponent note(@PropertyKey(resourceBundle = MetroBundle.BUNDLE) String key, Object... params) {
-        final String text = MetroBundle.message(key, params);
-        final JBLabel label = new JBLabel(text, UIUtil.ComponentStyle.SMALL, UIUtil.FontColor.BRIGHTER);
-        if (text.length() > NOTE_LINE_LENGTH) {
+        final JBLabel label = new JBLabel("", UIUtil.ComponentStyle.SMALL);
+        // BRIGHTER is almost the color of the options in a light theme, and the page read as a document
+        label.setForeground(UIUtil.getContextHelpForeground());
+        setWrapped(label, MetroBundle.message(key, params));
+        return label;
+    }
+
+    // Shows a text in as many lines as a note has
+    static void setWrapped(@NotNull JBLabel label, @NotNull @Nls String text) {
+        if (text.length() > NOTE_LINE_LENGTH + NOTE_LINE_SLACK) {
             final int width = label.getFontMetrics(label.getFont()).stringWidth(text.substring(0, NOTE_LINE_LENGTH));
             label.setText(HtmlChunk.div().attr("width", width).addText(text).wrapWith(HtmlChunk.html()).toString());
+        } else {
+            label.setText(text);
         }
-        return label;
     }
 
     private static @Nls String label(PluginLanguage language) {
@@ -195,6 +233,8 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
         return (languageCombo != null && languageCombo.getItem() != config.getLanguage())
                 || (includeGeneratedCodeBox != null
                 && includeGeneratedCodeBox.isSelected() != config.isIncludeGeneratedCode())
+                || (onlyNewCodeBox != null && onlyNewCodeBox.isSelected() != NewCode.isOn())
+                || (beforeCommitBox != null && beforeCommitBox.isSelected() != config.isCheckBeforeCommit())
                 || (saveHistoryBox != null && saveHistoryBox.isSelected() != config.isSaveHistory())
                 || (historyLimitSpinner != null && historyLimitSpinner.getNumber() != config.getHistoryLimit())
                 || (projectViewHotSpotsBox != null
@@ -217,6 +257,12 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
         if (includeGeneratedCodeBox != null) {
             config.setIncludeGeneratedCode(includeGeneratedCodeBox.isSelected());
         }
+        if (onlyNewCodeBox != null) {
+            NewCode.setOn(onlyNewCodeBox.isSelected());
+        }
+        if (beforeCommitBox != null) {
+            config.setCheckBeforeCommit(beforeCommitBox.isSelected());
+        }
         if (saveHistoryBox != null) {
             config.setSaveHistory(saveHistoryBox.isSelected());
         }
@@ -226,8 +272,8 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
         if (projectViewHotSpotsBox != null
                 && projectViewHotSpotsBox.isSelected() != config.isMarkHotSpotsInProjectView()) {
             config.setMarkHotSpotsInProjectView(projectViewHotSpotsBox.isSelected());
-            // off, the marks go from the Project view at once; on, the next run brings them
-            HotSpotMarks.optionChangedInOpenProjects();
+            // off, the marks go from the Project view at once; on, they are those of the newest results shown
+            HotSpotMarks.optionChangedInOpenProjects(MetricsView::newestRunIn);
         }
         if (countCommitsBox != null) {
             config.setCountCommits(countCommitsBox.isSelected());
@@ -269,6 +315,12 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
         if (includeGeneratedCodeBox != null) {
             includeGeneratedCodeBox.setSelected(config.isIncludeGeneratedCode());
         }
+        if (onlyNewCodeBox != null) {
+            onlyNewCodeBox.setSelected(NewCode.isOn());
+        }
+        if (beforeCommitBox != null) {
+            beforeCommitBox.setSelected(config.isCheckBeforeCommit());
+        }
         if (saveHistoryBox != null) {
             saveHistoryBox.setSelected(config.isSaveHistory());
         }
@@ -302,6 +354,8 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
     public void disposeUIResources() {
         languageCombo = null;
         includeGeneratedCodeBox = null;
+        onlyNewCodeBox = null;
+        beforeCommitBox = null;
         saveHistoryBox = null;
         historyLimitSpinner = null;
         projectViewHotSpotsBox = null;

@@ -18,7 +18,7 @@ class Inventory {
         return reserved
     }
 
-    /*<# block [v(G) 11 > warning 10] #>*/
+    /*<# block [▲ Cyclomatic 11 > 10] #>*/
     fun shelf(item: String, weight: Int, cold: Boolean, fragile: Boolean): String {
         if (item.isEmpty() || weight <= 0) {
             return "none"

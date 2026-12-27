@@ -4,14 +4,13 @@ import com.intellij.openapi.Disposable;
 import com.intellij.openapi.extensions.ExtensionPointName;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.DialogWrapper;
-import com.intellij.psi.SmartPsiElementPointer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.core.Metric;
+import stau.metro.hotspots.HotSpotTrend;
 
 import javax.swing.*;
 import java.util.List;
-import java.util.function.Function;
 import java.util.function.Predicate;
 
 /**
@@ -43,12 +42,10 @@ public interface ChartsProvider {
     /**
      * @param source    the columns of the results table, which the dialog lets the user switch between
      * @param navigator selects an element in the results table; false when the table no longer has it
-     * @param pointers  what finds the code of an element, for the map
      * @return the non-modal dialog with the charts of the column, not shown yet
      */
     @NotNull DialogWrapper createDialog(@NotNull Project project, @NotNull ChartSource source,
-                                        @NotNull Predicate<String> navigator,
-                                        @NotNull Function<String, @Nullable SmartPsiElementPointer<?>> pointers);
+                                        @NotNull Predicate<String> navigator);
 
     /**
      * @param data   the values of the whole run of a metric, with the limits to draw (see {@link ChartData#ofValues})
@@ -65,11 +62,16 @@ public interface ChartsProvider {
     @NotNull DialogWrapper createEvolutionDialog(@NotNull Project project, @NotNull EvolutionData data);
 
     /**
+     * @param trend the hot spots of the last runs of the results shown, all judged in the same way
+     * @return the non-modal dialog with their evolution, not shown yet
+     */
+    @NotNull DialogWrapper createHotSpotEvolutionDialog(@NotNull Project project, @NotNull HotSpotTrend trend);
+
+    /**
      * @return the dialog with the charts of one metric, without others to switch to
      */
     default @NotNull DialogWrapper createDialog(@NotNull Project project, @NotNull ChartData data,
-                                                @NotNull Predicate<String> navigator,
-                                                @NotNull Function<String, @Nullable SmartPsiElementPointer<?>> pointers) {
-        return createDialog(project, ChartSource.of(data), navigator, pointers);
+                                                @NotNull Predicate<String> navigator) {
+        return createDialog(project, ChartSource.of(data), navigator);
     }
 }

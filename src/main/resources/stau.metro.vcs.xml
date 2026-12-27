@@ -1,0 +1,24 @@
+<!-- What needs the version control support of the IDE: what changed since the last commit, the check of a commit and the
+     code that is new. A content module of plugin.xml, optional: without that support it does not load, and the rest of
+     the plugin works. It is a part of the platform in 2026.2, and a plugin from 2026.3 on, with the same module. -->
+<idea-plugin package="stau.metro.vcs">
+    <dependencies>
+        <module name="intellij.platform.vcs.impl"/>
+    </dependencies>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <!-- After those that change the code, as the one that formats it -->
+        <checkinHandlerFactory implementation="stau.metro.vcs.CommitCheckFactory" order="last"/>
+    </extensions>
+
+    <extensions defaultExtensionNs="stau.metro">
+        <localChangesProvider implementation="stau.metro.vcs.VcsLocalChanges"/>
+        <!-- After those that also know the branches -->
+        <baseVersionProvider implementation="stau.metro.vcs.VcsBaseVersions" order="last"/>
+    </extensions>
+
+    <projectListeners>
+        <listener class="stau.metro.vcs.ChangeListRefresh"
+                  topic="com.intellij.openapi.vcs.changes.ChangeListListener"/>
+    </projectListeners>
+</idea-plugin>

@@ -9,7 +9,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /// Where a directory is in its Git repository, for the exports whose readers look for the files from the root of the
-/// repository: the links of the summary in Markdown ([FileLinks]) and the report of GitLab Code Quality.
+/// repository: the links of the summary in Markdown ([FileLinks]), the SARIF log and the
+/// report of GitLab Code Quality.
 final class RepositoryPath {
 
     @NonNls

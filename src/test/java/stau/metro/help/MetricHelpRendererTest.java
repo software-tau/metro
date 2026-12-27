@@ -198,7 +198,7 @@ public class MetricHelpRendererTest extends BasePlatformTestCase {
         final String html =
                 english(() -> MetricHelpRenderer.explanation(instance, RowContext.of(instance, "p.C", 9)));
         assertInOrder(html, "<p>class</p>", "<p>No description available for this metric.</p>",
-                "<b>p.C</b><br>9: beyond the warning threshold (&gt; 7)</p>",
+                "<b>p.C</b><br><b>9</b>: beyond the warning threshold (&gt; 7)</p>",
                 "<h3>How to read it</h3><p>Warning &gt; 7 (custom threshold)</p>", "<h3>Details</h3>");
         assertWellFormed(html);
     }
@@ -419,7 +419,7 @@ public class MetricHelpRendererTest extends BasePlatformTestCase {
 
         final String english =
                 english(() -> MetricHelpRenderer.explanation(instance, RowContext.of(instance, "p.C", 25)));
-        assertTrue(english, english.contains("<b>p.C</b><br>25: beyond the warning threshold (&gt; 10)</p>"));
+        assertTrue(english, english.contains("<b>p.C</b><br><b>25</b>: beyond the warning threshold (&gt; 10)</p>"));
         assertTrue(english, english.contains("<h3>How to read it</h3><p>Warning &gt; 10 (custom threshold)</p>"));
         assertFalse(english, english.contains("Informative"));
         final String header = english(() -> MetricHelpRenderer.headerTooltip(instance));
@@ -428,7 +428,7 @@ public class MetricHelpRendererTest extends BasePlatformTestCase {
 
         final String spanish =
                 spanish(() -> MetricHelpRenderer.explanation(instance, RowContext.of(instance, "p.C", 25)));
-        assertTrue(spanish, spanish.contains("<b>p.C</b><br>25: rebasa el umbral de aviso (&gt; 10)</p>"));
+        assertTrue(spanish, spanish.contains("<b>p.C</b><br><b>25</b>: rebasa el umbral de aviso (&gt; 10)</p>"));
         assertTrue(spanish, spanish.contains("<h3>Cómo leerla</h3><p>Aviso &gt; 10 (umbral propio)</p>"));
         assertFalse(spanish, spanish.contains("Informativa"));
     }
@@ -444,12 +444,12 @@ public class MetricHelpRendererTest extends BasePlatformTestCase {
                     RowContext.of(instance, "p.Parser.<init>(List<String>)", 25));
             assertTrue(error, error.contains("</h2><p>Complexity · method</p>"
                     + "<p>" + summary + "</p>"
-                    + "<p style=\"margin-top: 8px\"><b>p.Parser.&lt;init&gt;(List&lt;String&gt;)</b><br>25: beyond the error threshold (&gt; 20)</p>"
+                    + "<p style=\"margin-top: 8px\"><b>p.Parser.&lt;init&gt;(List&lt;String&gt;)</b><br><b>25</b>: beyond the error threshold (&gt; 20)</p>"
                     + "<h3>How to read it</h3>"));
             assertWellFormed(error);
 
             final String ok = MetricHelpRenderer.explanation(instance, RowContext.of(instance, "p.C.m()", 4));
-            assertTrue(ok, ok.contains("<b>p.C.m()</b><br>4: not beyond any threshold (warning &gt; 10, "
+            assertTrue(ok, ok.contains("<b>p.C.m()</b><br><b>4</b>: not beyond any threshold (warning &gt; 10, "
                     + "error &gt; 20)</p>"));
 
             final String none = MetricHelpRenderer.explanation(instance, null);
@@ -459,13 +459,13 @@ public class MetricHelpRendererTest extends BasePlatformTestCase {
         instance.setThreshold(Side.ABOVE, ThresholdLevel.WARNING, new ThresholdSetting.Custom(11));
         final String spanish = spanish(
                 () -> MetricHelpRenderer.explanation(instance, RowContext.of(instance, "p.C.m()", 12)));
-        assertTrue(spanish, spanish.contains("<b>p.C.m()</b><br>12: rebasa el umbral de aviso (&gt; 11)</p>"));
+        assertTrue(spanish, spanish.contains("<b>p.C.m()</b><br><b>12</b>: rebasa el umbral de aviso (&gt; 11)</p>"));
 
         // a metric without thresholds: the value alone
         final MetricInstance lines = new MetricInstance(MethodMetrics.LINES_OF_CODE);
         final String plain = english(
                 () -> MetricHelpRenderer.explanation(lines, RowContext.of(lines, "p.C.m()", 1500)));
-        assertTrue(plain, plain.contains("<b>p.C.m()</b><br>1,500</p>"));
+        assertTrue(plain, plain.contains("<b>p.C.m()</b><br><b>1,500</b></p>"));
     }
 
     // The results call the metric by its abbreviation, which some names have already: not "NPath Complexity (NPath)"

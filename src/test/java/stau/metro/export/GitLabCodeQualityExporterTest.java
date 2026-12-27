@@ -189,18 +189,7 @@ public class GitLabCodeQualityExporterTest extends BasePlatformTestCase {
     // The issues of the sample run in a project of that directory of the repository
     private static List<JsonObject> issuesIn(String directory) {
         return issues(SarifExporterTest.sampleRun(), SarifExporterTest.profile(), Acceptances.NONE,
-                new SourceLocator() {
-                    @Override
-                    public SourceLocation locate(MetricLevel level, String element) {
-                        return level == MetricLevel.PACKAGE ? null
-                                : new SourceLocation("src/my dir/\u00d1and\u00fa \"1\".kt", 1, 2);
-                    }
-
-                    @Override
-                    public String directoryInRepository() {
-                        return directory;
-                    }
-                });
+                SarifExporterTest.locatorIn(directory));
     }
 
     // The path is the one in the repository, as it is: GitLab encodes it when it makes the link

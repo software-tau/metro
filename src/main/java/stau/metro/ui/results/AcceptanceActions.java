@@ -28,6 +28,7 @@ import stau.metro.profile.MetricInstance;
 import stau.metro.run.MetricsResult;
 import stau.metro.run.MetricsRun;
 import stau.metro.run.ProjectRowKeys;
+import stau.metro.sharing.SharedFilesCheck;
 import stau.metro.thresholds.Assessment;
 import stau.metro.thresholds.Limit;
 import stau.metro.thresholds.ThresholdResolver;
@@ -297,6 +298,7 @@ final class AcceptanceActions {
                 }
             }
             ProjectBaseline.getInstance(project).accept(accepted, replaced);
+            SharedFilesCheck.getInstance(project).written(ProjectBaseline.FILE_NAME);
         }
 
         // The key of the acceptance that the value has, or its own if it has none

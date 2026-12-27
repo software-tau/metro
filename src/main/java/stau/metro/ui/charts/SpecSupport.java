@@ -3,6 +3,7 @@ package stau.metro.ui.charts;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.thresholds.Limit;
+import stau.metro.ui.ChartColors;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -20,8 +21,9 @@ import java.util.function.ToDoubleFunction;
  */
 final class SpecSupport {
 
-    static final int COUNT_TEXT_SIZE = 7;
-    static final int LIMIT_TEXT_SIZE = 8;
+    // In the units of lets-plot, some 2.2 pixels each: the size of the text of the axes
+    static final double COUNT_TEXT_SIZE = 5.5;
+    static final double LIMIT_TEXT_SIZE = 5.5;
     private static final int Y_TICKS = 5;
     private static final double RIGHT_SIDE = 0.7;
     private static final double LABEL_GAP = 0.01;
@@ -106,7 +108,8 @@ final class SpecSupport {
             final String text = beyondRight ? MetroBundle.message("charts.limit.beyond.right", label.apply(limit))
                     : beyondLeft ? MetroBundle.message("charts.limit.beyond.left", label.apply(limit))
                     : label.apply(limit);
-            labels.add(new LimitLabel(x, text, ChartTheme.hex(ChartTheme.limitColor(limit)), !beyondRight && !beyondLeft,
+            labels.add(new LimitLabel(x, text, ChartColors.hex(ChartColors.limit(limit)),
+                    !beyondRight && !beyondLeft,
                     x <= xMin + RIGHT_SIDE * range, x >= xMax - RIGHT_SIDE * range,
                     gap + text.length() * CHARACTER_SHARE * range));
         }

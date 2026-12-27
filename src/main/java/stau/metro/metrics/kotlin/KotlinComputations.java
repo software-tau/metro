@@ -16,6 +16,7 @@ import org.jetbrains.kotlin.psi.KtClassOrObject;
 import org.jetbrains.kotlin.psi.KtContinueExpression;
 import org.jetbrains.kotlin.psi.KtDeclaration;
 import org.jetbrains.kotlin.psi.KtEnumEntry;
+import org.jetbrains.kotlin.psi.KtElement;
 import org.jetbrains.kotlin.psi.KtFile;
 import org.jetbrains.kotlin.psi.KtIfExpression;
 import org.jetbrains.kotlin.psi.KtLambdaExpression;
@@ -34,6 +35,8 @@ import stau.metro.core.Measurement;
 import stau.metro.core.Metric;
 import stau.metro.core.MethodMeasure;
 import stau.metro.core.MetricLevel;
+import stau.metro.core.PartCollector;
+import stau.metro.core.PartKind;
 import stau.metro.core.RunContext;
 import stau.metro.core.RunInput;
 import stau.metro.metrics.classes.ClassMetrics;
@@ -159,14 +162,14 @@ final class KotlinComputations {
                     KotlinComputations::controlDensityMeasure),
             Map.entry(ClassMetrics.WEIGHTED_METHOD_COMPLEXITY.getId(),
                     () -> classMeasure(KotlinComputations::isMeasuredClass,
-                            aClass -> weightedComplexity(aClass, KotlinCyclomaticComplexity::calculateBranches))),
+                            aClass -> totalComplexity(aClass, KotlinCyclomaticComplexity::calculateBranches, null))),
             Map.entry(ClassMetrics.AVERAGE_OPERATION_COMPLEXITY.getId(),
                     () -> operationComplexityMeasure(true, KotlinCyclomaticComplexity::calculateBranches)),
             Map.entry(ClassMetrics.MAXIMUM_OPERATION_COMPLEXITY.getId(),
                     () -> operationComplexityMeasure(false, KotlinCyclomaticComplexity::calculateBranches)),
             Map.entry(ClassMetrics.TOTAL_COGNITIVE_COMPLEXITY.getId(),
                     () -> classMeasure(KotlinComputations::isMeasuredClass,
-                            aClass -> weightedComplexity(aClass, KotlinCognitiveComplexity::calculate))),
+                            aClass -> totalComplexity(aClass, KotlinCognitiveComplexity::calculate, null))),
             Map.entry(ClassMetrics.AVERAGE_COGNITIVE_COMPLEXITY.getId(),
                     () -> operationComplexityMeasure(true, KotlinCognitiveComplexity::calculate)),
             Map.entry(ClassMetrics.MAXIMUM_COGNITIVE_COMPLEXITY.getId(),
@@ -373,8 +376,7 @@ final class KotlinComputations {
     /// empty: it has no supertypes, no instances and no declaration of its own.
     private static final Map<String, FileClassValue> FILE_CLASS_MEASURES = Map.ofEntries(
             Map.entry(ClassMetrics.WEIGHTED_METHOD_COMPLEXITY.getId(), (file, context, key, out) ->
-                    out.value(key, file, weightedComplexity(KotlinRows.fileClassMethodsOf(file),
-                            KotlinCyclomaticComplexity::calculateBranches))),
+                    out.value(key, file, totalComplexity(file, KotlinCyclomaticComplexity::calculateBranches, null))),
             Map.entry(ClassMetrics.AVERAGE_OPERATION_COMPLEXITY.getId(), (file, context, key, out) ->
                     operationComplexity(KotlinRows.fileClassMethodsOf(file), key, file, true,
                             KotlinCyclomaticComplexity::calculateBranches, out)),
@@ -382,8 +384,7 @@ final class KotlinComputations {
                     operationComplexity(KotlinRows.fileClassMethodsOf(file), key, file, false,
                             KotlinCyclomaticComplexity::calculateBranches, out)),
             Map.entry(ClassMetrics.TOTAL_COGNITIVE_COMPLEXITY.getId(), (file, context, key, out) ->
-                    out.value(key, file, weightedComplexity(KotlinRows.fileClassMethodsOf(file),
-                            KotlinCognitiveComplexity::calculate))),
+                    out.value(key, file, totalComplexity(file, KotlinCognitiveComplexity::calculate, null))),
             Map.entry(ClassMetrics.AVERAGE_COGNITIVE_COMPLEXITY.getId(), (file, context, key, out) ->
                     operationComplexity(KotlinRows.fileClassMethodsOf(file), key, file, true,
                             KotlinCognitiveComplexity::calculate, out)),
@@ -938,24 +939,26 @@ final class KotlinComputations {
         return assertions;
     }
 
-    // As WeightedMethodComplexityCalculator does for Java (`class.wmc`, with the branches of the method, and
-    // `class.cognitive-total`, with its cognitive complexity): the sum of the complexity of the methods of the class
-    // that are not abstract, its `<init>` and the members of the object expressions of its initialization code
-    // included
-    private static double weightedComplexity(KtClassOrObject aClass, ToIntFunction<KtDeclaration> complexityOf) {
-        return weightedComplexity(KotlinRows.methodsOf(aClass), complexityOf);
-    }
-
-    // The same over the methods of a class or of the file class
-    private static double weightedComplexity(List<KtDeclaration> methods,
-                                             ToIntFunction<KtDeclaration> complexityOf) {
-        int complexity = 0;
-        for (final KtDeclaration method : methods) {
+    /// As `ClassTotals` does for Java (`class.wmc`, with the branches of the method, and `class.cognitive-total`, with
+    /// its cognitive complexity): the sum of the complexity of the methods of the class that are not abstract, its
+    /// `<init>` and the members of the object expressions of its initialization code included.
+    ///
+    /// @param row   the class, or the file for its file class
+    /// @param parts is told the value of each method, if there is one
+    static int totalComplexity(@NotNull KtElement row, @NotNull ToIntFunction<KtDeclaration> complexityOf,
+                               @Nullable PartCollector parts) {
+        int total = 0;
+        for (final KtDeclaration method : row instanceof KtFile file
+                ? KotlinRows.fileClassMethodsOf(file) : KotlinRows.methodsOf((KtClassOrObject) row)) {
             if (!isAbstract(method)) {
-                complexity += complexityOf.applyAsInt(method);
+                final int value = complexityOf.applyAsInt(method);
+                total += value;
+                if (parts != null) {
+                    parts.add(method, PartKind.METHOD, value, 0);
+                }
             }
         }
-        return complexity;
+        return total;
     }
 
     /// `class.ocavg` (`average`) or `class.ocmax`, as `AverageOperationComplexityCalculator` and

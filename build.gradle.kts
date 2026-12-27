@@ -68,6 +68,12 @@ java {
     }
 }
 
+// The MCP server takes the names of the arguments of a tool from those of the parameters of its method (stau.metro.mcp),
+// which are only in the class files with this option
+tasks.compileJava {
+    options.compilerArgs.add("-parameters")
+}
+
 dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.opentest4j:opentest4j:1.3.0")
@@ -80,6 +86,8 @@ dependencies {
         bundledPlugin("com.intellij.java")
         bundledPlugin("org.jetbrains.kotlin")
         bundledPlugin("Git4Idea")
+        // The MCP server, to compile and test the tools that the plugin adds to it (stau.metro.mcp.xml)
+        bundledPlugin("com.intellij.mcpServer")
         // The charts module, to compile and test the charts: a platform module in 2026.2, a plugin from 2026.3 on
         if (platformLine == "262") {
             bundledModule("intellij.charts")
@@ -179,6 +187,9 @@ tasks.test {
     // where the project is checked out
     workingDir = layout.projectDirectory.asFile
     systemProperty("stau.plugin.version", version.toString())
+    // Read by the tests that keep what the plugin says and writes in step with them (CiJobTest, ValueChangesTest)
+    inputs.files("README.md", "CHANGELOG.md", "docs/issues-export.md").withPropertyName("documents")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
     // -PregenerateMetricReference=true rewrites src/test/resources/metric-metadata-reference.txt instead of comparing
     systemProperty("stau.metrics.reference.source", "src/test/resources/metric-metadata-reference.txt")
     systemProperty("stau.metrics.reference.regenerate", regenerateMetricReference.toString())
@@ -335,6 +346,9 @@ val screenshotsProject = tasks.register<Sync>("screenshotsProject") {
         // init -b main would need Git 2.28
         git(0, "init", "-q")
         git(0, "symbolic-ref", "HEAD", "refs/heads/main")
+        // The IDE asks who commits before it runs the check that a shot is of
+        git(0, "config", "user.name", "Test")
+        git(0, "config", "user.email", "test@example.com")
         // What the IDE writes is not of the repository, so it does not offer to add it
         repository.resolve("info").mkdirs()
         repository.resolve("info/exclude").writeText("/.idea/\n/*.iml\n")
@@ -354,9 +368,14 @@ val screenshotsLanguage = providers.gradleProperty("screenshotsLanguage").orElse
     require(it == "en" || it == "es") { "screenshotsLanguage must be en or es, not $it" }
     it
 }
-// The published images are those in English
-val screenshotsOut = layout.buildDirectory.dir(screenshotsLanguage.map {
-    if (it == "en") "screenshots" else "screenshots/$it"
+val screenshotsTheme = providers.gradleProperty("screenshotsTheme").orElse("light").map {
+    require(it == "light" || it == "dark") { "screenshotsTheme must be light or dark, not $it" }
+    it
+}
+// The published images are those in the light theme: the English ones in the directory itself
+val screenshotsOut = layout.buildDirectory.dir(screenshotsLanguage.zip(screenshotsTheme) { language, theme ->
+    (listOf("screenshots") + listOfNotNull(language.takeIf { it != "en" }, theme.takeIf { it != "light" })
+        .joinToString("-")).filter { it.isNotEmpty() }.joinToString("/")
 })
 intellijPlatformTesting {
     runIde {
@@ -373,12 +392,14 @@ intellijPlatformTesting {
                 val outDir = screenshotsOut.map { it.asFile.absolutePath }
                 val only = screenshotsOnly
                 val language = screenshotsLanguage
+                val theme = screenshotsTheme
                 argumentProviders.add(CommandLineArgumentProvider { listOf(projectDir.get()) })
                 jvmArgumentProviders.add(CommandLineArgumentProvider {
                     listOf(
                         "-Dstau.metro.screenshots.out=${outDir.get()}",
                         "-Dstau.metro.screenshots.only=${only.get()}",
                         "-Dstau.metro.screenshots.language=${language.get()}",
+                        "-Dstau.metro.screenshots.theme=${theme.get()}",
                         // No Trust Project dialog, and an English IDE whatever the system language
                         "-Didea.trust.all.projects=true",
                         "-Duser.language=en",

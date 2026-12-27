@@ -9,6 +9,7 @@ import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
+import java.util.Comparator;
 import java.util.Locale;
 
 /// The moment a run was made. [#toString()] is the form kept in snapshot files, always in English; [#toDisplayString()]
@@ -24,6 +25,13 @@ public class TimeStamp {
     /// The form of the files: the offset and the id of the zone, which a short name such as CET or PST does not tell.
     @NonNls
     private static final String FILE_PATTERN = "EEE, d MMM yyyy HH:mm:ss xxx '['VV']'";
+
+    /// The day alone, with the year only when it is another.
+    @NonNls
+    private static final String DAY_PATTERN = "d MMM";
+
+    @NonNls
+    private static final String DAY_PATTERN_WITH_YEAR = "d MMM yyyy";
 
     /// The form of a title: the day and the time, which tell two runs apart, and the year only when it is another.
     @NonNls
@@ -46,6 +54,10 @@ public class TimeStamp {
 
     private static final DateTimeFormatter OLD_FILE_FORMAT =
             DateTimeFormatter.ofPattern(TIMESTAMP_FORMAT, Locale.ENGLISH);
+
+    /// The earlier one first, whatever their zones are.
+    public static final Comparator<TimeStamp> EARLIER_FIRST =
+            Comparator.comparing(timestamp -> timestamp.moment.toInstant());
 
     private final ZonedDateTime moment;
 
@@ -109,8 +121,23 @@ public class TimeStamp {
 
     /// The short form after that of an earlier run, "24 Dec 10:15 → 10:42": only the time when it is of the same day.
     public String toShortDisplayStringAfter(@NotNull TimeStamp earlier) {
-        return moment.toLocalDate().equals(earlier.moment.toLocalDate())
-                ? format(isSameMinute(earlier) ? TIME_PATTERN + SECONDS : TIME_PATTERN) : toShortDisplayString();
+        return isSameDayAs(earlier) ? toTimeString(earlier) : toShortDisplayString();
+    }
+
+    /// The time, with the seconds when to the minute it is that of the other run of the same day.
+    public String toTimeString(@NotNull TimeStamp beside) {
+        return format(isSameMinute(beside) ? TIME_PATTERN + SECONDS : TIME_PATTERN);
+    }
+
+    /// Whether both are of the same day, each in its own zone.
+    public boolean isSameDayAs(@NotNull TimeStamp other) {
+        return moment.toLocalDate().equals(other.moment.toLocalDate());
+    }
+
+    /// The day in the language of the plugin, such as `24 Dec`, with the year if it is not that of the later run it is
+    /// told beside.
+    public String toShortDayString(@NotNull TimeStamp later) {
+        return format(moment.getYear() == later.moment.getYear() ? DAY_PATTERN : DAY_PATTERN_WITH_YEAR);
     }
 
     // for the tests

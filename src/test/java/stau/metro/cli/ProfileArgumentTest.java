@@ -1,5 +1,6 @@
 package stau.metro.cli;
 
+import com.intellij.openapi.util.JDOMUtil;
 import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 import stau.metro.metrics.methods.MethodMetrics;
@@ -152,6 +153,25 @@ public class ProfileArgumentTest extends BasePlatformTestCase {
         assertFails("no such profile", "Team gate", projectProfiles);
         assertFails("no such profile", ProjectProfiles.FILE_NAME, projectProfiles);
         assertFails("no such profile", CommandOptions.DEFAULT_PROFILE, projectProfiles);
+    }
+
+    // A file written by hand: the name is there, so "no profile is named so" would not help
+    public void testAProjectProfileLeftOutForItsNameSaysSo() throws Exception {
+        final ProjectProfiles projectProfiles = ProjectProfiles.getInstance(getProject());
+        projectProfiles.loadState(JDOMUtil.load("""
+                <component name="StauMetroProfiles" formatVersion="1">
+                  <METRICS_PROFILE name="Team &quot;strict&quot;">
+                    <METRIC metricId="method.cc" enabled="true" />
+                  </METRICS_PROFILE>
+                </component>"""));
+        try {
+            assertFails("Team \"strict\"", "cannot be used because of its name", projectProfiles);
+            assertFails("Team \"strict\"", ProjectProfiles.FILE_NAME, projectProfiles);
+            // another name that is not valid is not in the file
+            assertFails("Team \"loose\"", "No profile is named", projectProfiles);
+        } finally {
+            projectProfiles.noStateLoaded();
+        }
     }
 
     private void assertFails(String argument, String expectedInMessage) {

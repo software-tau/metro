@@ -9,6 +9,8 @@ import stau.metro.run.PluginVersion;
 import stau.metro.run.SnapshotFile;
 import stau.metro.scope.ChangedFilesScope;
 import stau.metro.scope.ScopeKey;
+import stau.metro.settings.ExcludedCode;
+import stau.metro.settings.RunSettings;
 import stau.metro.testutil.ShownNotices;
 
 import javax.swing.*;
@@ -16,6 +18,7 @@ import javax.swing.*;
 import java.io.File;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 
 import static stau.metro.testutil.Languages.english;
 import static stau.metro.testutil.Languages.spanish;
@@ -142,9 +145,8 @@ public class SnapshotComparisonTest extends MetricsViewTestCase {
             final MetricsView view = show(sampleRun());
             view.reloadAsDiff(old);
             ResultsUpdates.waitForShown();
-            assertCoverageNotice(view, "The results compared with were measured with Stau Metro 0.0.1, and these with "
-                    + "Stau Metro " + PluginVersion.get() + ". Some values can differ although the code has not "
-                    + "changed.");
+            assertCoverageNotice(view, "The results compared with were measured with Stau Metro 0.0.1 (these, with "
+                    + PluginVersion.get() + "). Some values can differ although the code has not changed.");
 
             view.removeDiffOverlay();
             ResultsUpdates.waitForShown();
@@ -154,9 +156,29 @@ public class SnapshotComparisonTest extends MetricsViewTestCase {
             final MetricsView view = show(sampleRun());
             view.reloadAsDiff(old);
             ResultsUpdates.waitForShown();
-            assertCoverageNotice(view, "Los resultados con los que se compara se midieron con Stau Metro 0.0.1, y "
-                    + "estos, con Stau Metro " + PluginVersion.get() + ". Algunos valores pueden ser distintos aunque "
-                    + "el código no haya cambiado.");
+            assertCoverageNotice(view, "Los resultados con los que se compara se midieron con Stau Metro 0.0.1 "
+                    + "(estos, con " + PluginVersion.get() + "). Algunos valores pueden ser distintos aunque el código "
+                    + "no haya cambiado.");
+        });
+    }
+
+    // One message for all that was measured in another way, and that elements may be missing when the files are others
+    public void testTheViewSaysInOneMessageAllThatWasMeasuredInAnotherWay() {
+        final MetricsRun old = sampleRun();
+        old.setPluginVersion("0.0.1");
+        old.setExcluded(ExcludedCode.of(List.of("src/legacy")), 3);
+        old.setOptions(Set.of(RunSettings.Option.GENERATED_CODE));
+        final MetricsRun current = sampleRun();
+        current.setExcluded(ExcludedCode.of(List.of()), 0);
+        current.setOptions(Set.of(RunSettings.Option.KOTLIN_SCRIPTS));
+        english(() -> {
+            final MetricsView view = show(current);
+            view.reloadAsDiff(old);
+            ResultsUpdates.waitForShown();
+            assertCoverageNotice(view, "The results compared with were measured with Stau Metro 0.0.1 (these, with "
+                    + PluginVersion.get() + "), another list of excluded code and other measurement options (generated "
+                    + "code, Kotlin scripts). Some values can differ, and some elements can be on only one side, "
+                    + "although the code has not changed.");
         });
     }
 

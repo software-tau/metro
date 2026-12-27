@@ -41,9 +41,9 @@ public class ChartDataCollectorTest extends BasePlatformTestCase {
 
     private static JTable onlyTable(MetricsDisplay display) {
         final JTabbedPane tabs = display.getTabbedPane();
-        assertEquals(2, tabs.getTabCount());   // Summary and the only level with results
+        assertEquals(3, tabs.getTabCount());   // Summary, Map and the only level with results
         for (MetricLevel level : MetricLevel.values()) {
-            if (display.tabOf(level) == tabs.getComponentAt(1)) {
+            if (display.tabOf(level) == tabs.getComponentAt(2)) {
                 return display.getTable(level);
             }
         }

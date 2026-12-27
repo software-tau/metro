@@ -41,8 +41,15 @@ public class ArchitectureTest extends PlainTestCase {
     // One for each place the charts module of the IDE has been: a platform module, then a module of a plugin
     private static final Set<String> CHARTS_MODULES = Set.of("stau.metro.charts.platform", "stau.metro.charts.plugin");
     private static final String GIT_MODULE = "stau.metro.git";
+    private static final String VCS_MODULE = "stau.metro.vcs";
     private static final Path GIT_XML = RESOURCES.resolve(GIT_MODULE + ".xml");
+    private static final Path VCS_XML = RESOURCES.resolve(VCS_MODULE + ".xml");
     private static final String GIT_PACKAGE_DIR = "stau/metro/git/";
+    private static final String MCP_MODULE = "stau.metro.mcp";
+    private static final Path MCP_XML = RESOURCES.resolve(MCP_MODULE + ".xml");
+    private static final String MCP_PACKAGE_DIR = "stau/metro/mcp/";
+    private static final String VCS_PACKAGE_DIR = "stau/metro/vcs/";
+    private static final Pattern VCS_CLASS = Pattern.compile("\\bcom\\.intellij\\.(?:openapi\\.vcs|dvcs|vcsUtil)\\.");
     private static final String CLI_PACKAGE_DIR = "stau/metro/cli/";
     private static final String EXPORT_PACKAGE_DIR = "stau/metro/export/";
     private static final Pattern DESCRIPTOR_CLASS = Pattern.compile(
@@ -106,7 +113,7 @@ public class ArchitectureTest extends PlainTestCase {
         for (final Element content : children(plugin, "content")) {
             for (final Element module : children(content, "module")) {
                 final String name = module.getAttribute("name");
-                if (name.equals(GIT_MODULE)) continue;
+                if (List.of(GIT_MODULE, VCS_MODULE, MCP_MODULE).contains(name)) continue;
                 modules.add(name);
                 final String loading = module.getAttribute("loading");
                 if (!loading.isEmpty() && !loading.equals("optional")) {
@@ -174,37 +181,80 @@ public class ArchitectureTest extends PlainTestCase {
         assertTrue("Only stau.metro.git may use the Git plugin: " + offenders, offenders.isEmpty());
     }
 
+    // From 2026.3 on the version control support is a plugin that can be disabled, as the Git one
+    public void testOnlyTheVersionControlPackagesTouchIt() throws IOException {
+        final List<String> offenders = new ArrayList<>();
+        for (final Path file : files(MAIN_JAVA, ".java")) {
+            final String path = MAIN_JAVA.relativize(file).toString().replace('\\', '/');
+            if (path.startsWith(GIT_PACKAGE_DIR) || path.startsWith(VCS_PACKAGE_DIR)) continue;
+            final String text = Files.readString(file, StandardCharsets.UTF_8);
+            if (VCS_CLASS.matcher(text).find() || text.contains(VCS_MODULE)) {
+                offenders.add(path);
+            }
+        }
+        assertTrue("Only stau.metro.vcs and stau.metro.git may use the version control support: " + offenders,
+                offenders.isEmpty());
+    }
+
     // An optional <depends> on the Git plugin is not enough: from 2026.3 on the IDE leaves the whole plugin out when the
     // Git plugin is disabled. A content module is left out on its own
     public void testTheGitPartIsAnOptionalContentModule() throws Exception {
         final Element plugin = parse(PLUGIN_XML);
         final List<String> depends = children(plugin, "depends").stream().map(Element::getTextContent).toList();
         assertEquals(List.of("com.intellij.java", "org.jetbrains.kotlin", "com.intellij.platform.vcs"), depends);
+        assertOptionalContentModule(GIT_MODULE, GIT_XML, "Git4Idea");
+    }
+
+    public void testTheVersionControlPartIsAnOptionalContentModule() throws Exception {
+        assertOptionalContentModule(VCS_MODULE, VCS_XML, "intellij.platform.vcs.impl");
+    }
+
+    // The MCP Server plugin is an optional dependency too: with it disabled, the package that uses it does not load
+    public void testOnlyMcpPackageTouchesTheMcpServer() throws IOException {
+        final List<String> offenders = new ArrayList<>();
+        for (final Path file : files(MAIN_JAVA, ".java")) {
+            final String path = MAIN_JAVA.relativize(file).toString().replace('\\', '/');
+            final String text = Files.readString(file, StandardCharsets.UTF_8);
+            if (!path.startsWith(MCP_PACKAGE_DIR)
+                    && (text.contains("import com.intellij.mcpserver") || text.contains("import stau.metro.mcp"))) {
+                offenders.add(path);
+            }
+        }
+        assertTrue("Only stau.metro.mcp may use the MCP server: " + offenders, offenders.isEmpty());
+    }
+
+    public void testTheMcpPartIsAnOptionalContentModule() throws Exception {
+        assertOptionalContentModule(MCP_MODULE, MCP_XML, "com.intellij.mcpServer");
+    }
+
+    // Declared once in plugin.xml, which names none of its classes, and with a single dependency
+    private static void assertOptionalContentModule(final String name, final Path descriptor, final String dependency)
+            throws Exception {
         final List<String> loading = new ArrayList<>();
-        for (final Element content : children(plugin, "content")) {
+        for (final Element content : children(parse(PLUGIN_XML), "content")) {
             for (final Element module : children(content, "module")) {
-                if (module.getAttribute("name").equals(GIT_MODULE)) loading.add(module.getAttribute("loading"));
+                if (module.getAttribute("name").equals(name)) loading.add(module.getAttribute("loading"));
             }
         }
         assertTrue("Declared once, and optional: " + loading,
                 loading.equals(List.of("")) || loading.equals(List.of("optional")));
-        assertFalse("The main descriptor must not name Git classes",
-                Files.readString(PLUGIN_XML).contains("=\"" + GIT_MODULE + "."));
+        assertFalse("The main descriptor must not name classes of " + name,
+                Files.readString(PLUGIN_XML).contains("=\"" + name + "."));
 
-        final Element module = parse(GIT_XML);
-        assertEquals(GIT_MODULE, module.getAttribute("package"));
+        final Element module = parse(descriptor);
+        assertEquals(name, module.getAttribute("package"));
         final List<String> dependencies = new ArrayList<>();
         for (final Element element : children(module, "dependencies")) {
-            for (final Element dependency : children(element, "plugin")) dependencies.add(dependency.getAttribute("id"));
-            for (final Element dependency : children(element, "module")) dependencies.add(dependency.getAttribute("name"));
+            for (final Element each : children(element, "plugin")) dependencies.add(each.getAttribute("id"));
+            for (final Element each : children(element, "module")) dependencies.add(each.getAttribute("name"));
         }
-        assertEquals(List.of("Git4Idea"), dependencies);
+        assertEquals(List.of(dependency), dependencies);
         final List<String> classes = new ArrayList<>();
-        final Matcher matcher = DESCRIPTOR_CLASS.matcher(Files.readString(GIT_XML));
+        final Matcher matcher = DESCRIPTOR_CLASS.matcher(Files.readString(descriptor));
         while (matcher.find()) classes.add(matcher.group(1));
-        assertFalse("No class in " + GIT_XML, classes.isEmpty());
+        assertFalse("No class in " + descriptor, classes.isEmpty());
         assertTrue("Only classes of its package: " + classes,
-                classes.stream().allMatch(name -> name.startsWith(GIT_MODULE + ".")));
+                classes.stream().allMatch(each -> each.startsWith(name + ".")));
     }
 
     // The headless command runs without a user interface: it reuses the runner, the exports and the snapshots, never
@@ -238,7 +288,8 @@ public class ArchitectureTest extends PlainTestCase {
     public void testDescriptorClassesExist() throws Exception {
         final List<String> missing = new ArrayList<>();
         int found = 0;
-        final List<Path> descriptors = new ArrayList<>(List.of(PLUGIN_XML, KOTLIN_XML, GIT_XML));
+        final List<Path> descriptors =
+                new ArrayList<>(List.of(PLUGIN_XML, KOTLIN_XML, GIT_XML, VCS_XML, MCP_XML));
         for (final String module : CHARTS_MODULES) {
             descriptors.add(RESOURCES.resolve(module + ".xml"));
         }

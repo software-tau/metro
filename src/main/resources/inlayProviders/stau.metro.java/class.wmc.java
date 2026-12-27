@@ -1,4 +1,4 @@
-/*<# block [WMC 4] #>*/
+/*<# block [Weighted complexity 4] #>*/
 class Inventory {
   private final java.util.Map<String, Integer> stock = new java.util.HashMap<>();
 

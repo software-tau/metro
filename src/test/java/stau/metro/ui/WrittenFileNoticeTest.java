@@ -41,9 +41,9 @@ public class WrittenFileNoticeTest extends BasePlatformTestCase {
                 english(() -> WrittenFileNotice.html("export.done", file)));
         assertEquals("Exportado a " + path + ". <a href=\"open\">Abrir en el navegador</a>",
                 spanish(() -> WrittenFileNotice.html("export.done", file)));
-        assertEquals("Chart exported to " + FileUtil.toSystemDependentName("/reports/cc.png")
+        assertEquals("Image exported to " + FileUtil.toSystemDependentName("/reports/cc.png")
                         + ". <a href=\"open\">Open</a>",
-                english(() -> WrittenFileNotice.html("charts.export.done", Path.of("/reports/cc.png"))));
+                english(() -> WrittenFileNotice.html("image.export.done", Path.of("/reports/cc.png"))));
         assertTrue(english(() -> WrittenFileNotice.html("snapshot.saved", Path.of("/reports/shop.met")))
                 .startsWith("Snapshot saved in " + FileUtil.toSystemDependentName("/reports/shop.met") + ". <a"));
     }
@@ -60,11 +60,11 @@ public class WrittenFileNoticeTest extends BasePlatformTestCase {
     public void testWithoutTheDialogTheNoticeGoesOverTheToolWindow() {
         final ShownBalloons balloons = ShownBalloons.of(getProject(), getTestRootDisposable());
 
-        english(() -> WrittenFileNotice.showOver(new JPanel(), getProject(), "Metrics", "charts.export.done",
+        english(() -> WrittenFileNotice.showOver(new JPanel(), getProject(), "Metrics", "image.export.done",
                 Path.of("/reports/cc.svg")));
 
         assertEquals(List.of("Metrics"), balloons.toolWindows());
-        assertTrue(balloons.texts().get(0), balloons.texts().get(0).startsWith("Chart exported to "));
+        assertTrue(balloons.texts().get(0), balloons.texts().get(0).startsWith("Image exported to "));
     }
 
     public void testTheLinkOfAPictureOpensItInTheEditor() throws IOException {

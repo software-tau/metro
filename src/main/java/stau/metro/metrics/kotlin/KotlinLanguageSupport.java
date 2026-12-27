@@ -27,6 +27,7 @@ import stau.metro.core.LanguageMeasure;
 import stau.metro.core.LanguageSupport;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
+import stau.metro.core.PartCollector;
 import stau.metro.core.RowContribution;
 import stau.metro.i18n.MetricHelpBundle;
 import stau.metro.settings.RunSettings;
@@ -99,6 +100,13 @@ public final class KotlinLanguageSupport implements LanguageSupport {
             keys.put(kotlinFile, KotlinKeys.ofFileClass(kotlinFile));
         }
         return keys;
+    }
+
+    /// The parts of the metrics that count the decisions, the nesting or the methods of the element ([KotlinParts]).
+    @Override
+    public @Nullable Integer collectParts(@NotNull Metric metric, @NotNull PsiElement element,
+                                          @NotNull PartCollector parts) {
+        return KotlinParts.collect(metric, element, parts);
     }
 
     /// A file without the classes that Java sees has no node, so nothing to collect: its references are not resolved.

@@ -27,6 +27,7 @@ import stau.metro.settings.StauMetroConfigurable;
 import stau.metro.ui.UserHelp;
 
 import javax.swing.*;
+import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.util.EnumMap;
 import java.util.Map;
@@ -39,17 +40,22 @@ import java.util.Map;
 /// export; the content always starts as everything.
 final class ExportDialog extends DialogWrapper {
 
-    // The formats in the order of the list: those of the results, then those of issues
-    private static final ExportFormat[] FORMATS = {ExportFormat.CSV, ExportFormat.HTML, ExportFormat.JSON,
+    // The formats in the order of the list: that to read, the other ones of the results, then those of issues
+    private static final ExportFormat[] FORMATS = {ExportFormat.HTML, ExportFormat.CSV, ExportFormat.JSON,
             ExportFormat.XML, ExportFormat.SARIF, ExportFormat.SONAR, ExportFormat.CODE_QUALITY};
 
-    private static final int NOTE_INDENT = 26;
+    private static final int NOTE_INDENT = 28;
+    // Over the option after a note, so that each note goes with the option above it
+    private static final int AFTER_NOTE = 8;
 
     private final ComboBox<ExportFormat> formatCombo = new ComboBox<>(FORMATS);
     private final Map<ExportContent, JBRadioButton> contentButtons = new EnumMap<>(ExportContent.class);
     // "Everything" is only the tables for the formats that have no place for the Summary next to them
     private final JComponent allTablesNote = noteOfButton("export.content.all.note.tables");
     private final JComponent allNote = noteOfButton("export.content.all.note.summary");
+    // The rows shown are those of the tables or, while its filters hide some, those of the Summary
+    private final JComponent shownRowsNote = noteOfButton("export.content.shown-rows.note");
+    private final JComponent summaryRowsNote = noteOfButton("export.content.shown-rows.note.summary");
     private final JComponent issuesNote = StauMetroConfigurable.note("export.issues.note");
     private final JComponent sonarNote = StauMetroConfigurable.note("export.issues.sonar.note");
     private final JComponent codeQualityNote = StauMetroConfigurable.note("export.issues.codequality.note");
@@ -70,8 +76,9 @@ final class ExportDialog extends DialogWrapper {
         formatCombo.setItem(format);
         formatCombo.addActionListener(event -> formatChanged());
         comparisonNote.setVisible(comparing);
+        summaryRowsNote.setVisible(false);
         final ButtonGroup group = new ButtonGroup();
-        for (ExportContent content : ExportContent.values()) {
+        for (ExportContent content : ExportContent.offered()) {
             final JBRadioButton button = new JBRadioButton(label(content), content == ExportContent.ALL);
             button.addActionListener(event -> contentChanged());
             group.add(button);
@@ -117,23 +124,27 @@ final class ExportDialog extends DialogWrapper {
         contentPanel = FormBuilder.createFormBuilder()
                 .addComponent(new JBLabel(MetroBundle.message("export.content")))
                 .addComponent(contentButtons.get(ExportContent.ALL))
-                .addComponent(allTablesNote)
-                .addComponent(allNote)
-                .addComponent(contentButtons.get(ExportContent.SHOWN_ROWS))
-                .addComponent(noteOfButton("export.content.shown-rows.note"))
-                .addComponent(contentButtons.get(ExportContent.SUMMARY))
-                .addComponent(noteOfButton("export.content.summary.note"))
+                .addComponent(allTablesNote, 0)
+                .addComponent(allNote, 0)
+                .addComponent(contentButtons.get(ExportContent.SHOWN_ROWS), AFTER_NOTE)
+                .addComponent(shownRowsNote, 0)
+                .addComponent(summaryRowsNote, 0)
+                .addComponent(contentButtons.get(ExportContent.SUMMARY), AFTER_NOTE)
+                .addComponent(noteOfButton("export.content.summary.note"), 0)
                 .getPanel();
         csvPanel = FormBuilder.createFormBuilder()
                 .addVerticalGap(UIUtil.DEFAULT_VGAP)
                 .addLabeledComponent(separatorLabel, separatorCombo)
                 .addComponent(bomCheck)
-                .addComponent(noteOfButton("export.csv.bom.note"))
-                .addComponent(idsCheck)
-                .addComponent(noteOfButton("export.csv.ids.note"))
+                .addComponent(noteOfButton("export.csv.bom.note"), 0)
+                .addComponent(idsCheck, AFTER_NOTE)
+                .addComponent(noteOfButton("export.csv.ids.note"), 0)
                 .getPanel();
+        // As wide as the notes: a list by itself keeps the width of its texts
+        final JPanel formats = new JPanel(new BorderLayout());
+        formats.add(formatCombo, BorderLayout.CENTER);
         panel = FormBuilder.createFormBuilder()
-                .addLabeledComponent(formatLabel, formatCombo)
+                .addLabeledComponent(formatLabel, formats)
                 .addVerticalGap(UIUtil.DEFAULT_VGAP)
                 .addComponent(contentPanel)
                 .addComponent(issuesNote)
@@ -203,7 +214,7 @@ final class ExportDialog extends DialogWrapper {
     private static @Nls String label(ExportContent content) {
         return switch (content) {
             case ALL -> MetroBundle.message("export.content.all");
-            case SHOWN_ROWS -> MetroBundle.message("export.content.shown-rows");
+            case SHOWN_ROWS, SHOWN_HOT_SPOTS -> MetroBundle.message("export.content.shown-rows");
             case SUMMARY -> MetroBundle.message("export.content.summary");
         };
     }
@@ -224,6 +235,13 @@ final class ExportDialog extends DialogWrapper {
     @Override
     public @Nullable JComponent getPreferredFocusedComponent() {
         return formatCombo;
+    }
+
+    /// Says that the rows shown are those of the hot spots that the filters of the Summary leave, not those of the
+    /// tables. Before the dialog is shown.
+    void setRowsOfSummary() {
+        shownRowsNote.setVisible(false);
+        summaryRowsNote.setVisible(true);
     }
 
     /// The format chosen.
@@ -263,6 +281,16 @@ final class ExportDialog extends DialogWrapper {
     @TestOnly
     ComboBox<ExportFormat> formatCombo() {
         return formatCombo;
+    }
+
+    @TestOnly
+    JComponent shownRowsNote() {
+        return shownRowsNote;
+    }
+
+    @TestOnly
+    JComponent summaryRowsNote() {
+        return summaryRowsNote;
     }
 
     @TestOnly

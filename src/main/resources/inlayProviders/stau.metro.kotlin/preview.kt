@@ -3,7 +3,7 @@ class Inventory {
 
     fun size(): Int = stock.size
 
-    /*<# block [v(G) 5 · CogC 5] #>*/
+    /*<# block [Cyclomatic 5 · Cognitive 5] #>*/
     fun reserve(item: String, quantity: Int, partial: Boolean): Int {
         val available = stock[item]
         if (available == null || quantity <= 0) {
@@ -20,7 +20,7 @@ class Inventory {
         return reserved
     }
 
-    /*<# block [v(G) 11 > warning 10 · CogC 11] #>*/
+    /*<# block [▲ Cyclomatic 11 > 10 · Cognitive 11] #>*/
     fun shelf(item: String, weight: Int, cold: Boolean, fragile: Boolean): String {
         if (item.isEmpty() || weight <= 0) {
             return "none"

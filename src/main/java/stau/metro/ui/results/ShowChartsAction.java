@@ -8,7 +8,6 @@ import com.intellij.openapi.ui.DialogWrapper;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.wm.ToolWindow;
 import com.intellij.openapi.wm.ToolWindowManager;
-import com.intellij.psi.SmartPsiElementPointer;
 import com.intellij.ui.content.Content;
 import com.intellij.ui.content.ContentManager;
 import com.intellij.ui.content.ContentManagerEvent;
@@ -17,10 +16,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.core.Metric;
 import stau.metro.i18n.MetroBundle;
-import stau.metro.run.MetricsResult;
 
 import javax.swing.*;
-import java.util.function.Function;
 
 /**
  * Opens the charts of a column, through the {@link ChartsProvider} of the IDE. Nothing once the table no longer has the
@@ -93,18 +90,9 @@ class ShowChartsAction extends DumbAwareAction {
             return;
         }
         final ChartSource source = new TableChartSource(model, modelColumn, charts::hasCharts);
-        final DialogWrapper dialog = charts.createDialog(project, source, element -> navigate(project, table, element),
-                pointersOf(model));
+        final DialogWrapper dialog = charts.createDialog(project, source, element -> navigate(project, table, element));
         closeWithResultsTab(project, table, dialog);
         dialog.show();
-    }
-
-    /**
-     * @return what finds the code of an element in the results the table shows now, whatever it shows later
-     */
-    static @NotNull Function<String, @Nullable SmartPsiElementPointer<?>> pointersOf(@NotNull MetricTableModel model) {
-        final MetricsResult results = model.getResults();
-        return results::getElementPointerForMeasuredObject;
     }
 
     /**

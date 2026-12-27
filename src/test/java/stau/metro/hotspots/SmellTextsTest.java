@@ -29,14 +29,14 @@ public class SmellTextsTest extends BasePlatformTestCase {
 
     public void testTheExplanationHasTheValuesOfTheElement() {
         final HotSpot big = hotSpot("p.Big");
-        assertEquals(List.of("God Class: ATFD 12 > 5, WMC 61 ≥ 47, TCC 18.00% < 33.00%"),
+        assertEquals(List.of("God Class: ATFD 12 > 5, WMC 61 ≥ 47, TCC 18% < 33%"),
                 english(() -> SmellTexts.explanations(big.smells())));
-        assertEquals(List.of("Clase dios: ATFD 12 > 5, WMC 61 ≥ 47, TCC 18,00\u00A0% < 33,00\u00A0%"),
+        assertEquals(List.of("Clase dios: ATFD 12 > 5, WMC 61 ≥ 47, TCC 18\u00A0% < 33\u00A0%"),
                 spanish(() -> SmellTexts.explanations(big.smells())));
     }
 
     public void testTheRuleHasItsTwoParts() {
-        assertEquals("Intensive Coupling: CINT > 7, CDISP < 50.00%, NBD > 1, or CINT > 5, CDISP < 25.00%, NBD > 1",
+        assertEquals("Intensive Coupling: CINT > 7, CDISP < 50%, NBD > 1, or CINT > 5, CDISP < 25%, NBD > 1",
                 english(() -> SmellTexts.rule(DesignSmell.INTENSIVE_COUPLING)));
     }
 

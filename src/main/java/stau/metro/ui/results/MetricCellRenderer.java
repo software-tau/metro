@@ -1,9 +1,6 @@
 package stau.metro.ui.results;
 
 import com.intellij.icons.AllIcons;
-import com.intellij.openapi.editor.colors.ColorKey;
-import com.intellij.openapi.editor.colors.EditorColors;
-import com.intellij.openapi.editor.colors.EditorColorsManager;
 import com.intellij.openapi.util.Pair;
 import com.intellij.ui.ColoredTableCellRenderer;
 import com.intellij.ui.SimpleTextAttributes;
@@ -20,6 +17,7 @@ import stau.metro.i18n.MetricValueFormat;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.i18n.NumberTexts;
 import stau.metro.ui.LiteralText;
+import stau.metro.ui.results.ChangeColors.Turn;
 
 import javax.accessibility.AccessibleContext;
 import javax.swing.*;
@@ -38,6 +36,11 @@ class MetricCellRenderer extends ColoredTableCellRenderer {
     private static final String NEW_MARK = "+";
     private static final String REMOVED_MARK = "\u2212";
     private static final String CHANGE_ARROW = " \u2192 ";
+    // In a cell, whether the value went up or down, when one of them is worse
+    private static final String UP_ARROW = " \u2197 ";
+    private static final String DOWN_ARROW = " \u2198 ";
+    /** The arrow whose width counts for that of a column: up and down are as wide, one being the other turned */
+    static final String WIDEST_CHANGE_ARROW = UP_ARROW;
     // Stands for the earlier value in a cell without room for both
     private static final String LEFT_OUT = "\u2026";
 
@@ -52,6 +55,9 @@ class MetricCellRenderer extends ColoredTableCellRenderer {
     // The padding of a cell, and how much of it the cell in progress adds at the left to keep its icon by its number
     private final Insets padding = getIpad();
     private int iconShift = 0;
+    // What the cell in progress has behind its value, and where it starts: after the place of the icons
+    private @Nullable Color fill = null;
+    private int fillStart = 0;
 
     MetricCellRenderer(MetricInstance metricInstance) {
         this.metricInstance = metricInstance;
@@ -67,6 +73,7 @@ class MetricCellRenderer extends ColoredTableCellRenderer {
         describedTable = null;
         cellName = null;
         iconShift = 0;
+        fill = null;
         setIpad(padding);
         LiteralText.setToolTip(this, List.of());
         customize(table, value, selected, row, column);
@@ -211,22 +218,52 @@ class MetricCellRenderer extends ColoredTableCellRenderer {
         } else if (value instanceof Pair<?, ?> pair) {
             customizeComparison(table, model, pair, selected, row, column);
         }
-        keepIconByNumber(table, column);
+        placeIcon(table, column);
     }
 
     // The number is at the right of its cell and the platform paints the icon at the left, where it looks like that of
-    // the column before: what is left of the width goes before the icon. A cell without room for both is as it was,
-    // with the icon whole and the text cut.
-    private void keepIconByNumber(JTable table, int column) {
-        if (getIcon() == null) {
+    // the column before. It goes before the widest value of the column, near its number and under the icons of the other
+    // rows, so that the column can be looked down for them. A cell without room for both has the icon whole and the text
+    // cut.
+    private void placeIcon(JTable table, int column) {
+        if (getIcon() == null && fill == null) {
             return;
         }
         setFont(table.getFont());   // the text is measured with it
-        final int room = cellWidth(table, column) - super.getPreferredSize().width;
-        if (room > 0) {
+        // The Total of a column can be wider than its values
+        final int widest = Math.max(widestText(table, column),
+                super.getPreferredSize().width + textWidth(0, getIcon()));
+        final int width = cellWidth(table, column);
+        fillStart = Math.max(0, width - widest + textWidth(0, null) + padding.left);
+        final int room = width - widest + textWidth(0, getIcon());
+        if (getIcon() != null && room > 0) {
             iconShift = room;
             setIpad(new Insets(padding.top, padding.left + room, padding.bottom, padding.right));
         }
+    }
+
+    // The width of the widest value of the column; 0 in a table that does not know it
+    private static int widestText(JTable table, int column) {
+        final ResultsTable results = table instanceof ResultsTable own ? own
+                : table instanceof ResultsFooter footer ? footer.table() : null;
+        return results == null ? 0 : results.valueWidths().of(table.convertColumnIndexToModel(column)).text();
+    }
+
+    // The fill is that of the value: the icon stays on the background of the table, where it is seen best
+    @Override
+    protected boolean shouldDrawBackground() {
+        return fill != null;
+    }
+
+    @Override
+    protected void paintBackground(Graphics2D graphics, int x, int width, int height) {
+        if (fill == null) {
+            super.paintBackground(graphics, x, width, height);
+            return;
+        }
+        final int start = getIcon() == null ? Math.min(fillStart, getWidth()) : x;
+        graphics.setColor(fill);
+        graphics.fillRect(start, 0, getWidth() - start, height);
     }
 
     // What the cell needs, for who fits the width of the column to its cells: not what it takes to fill it
@@ -277,15 +314,9 @@ class MetricCellRenderer extends ColoredTableCellRenderer {
         return pair.getFirst() != null && pair.getSecond() != null && !pair.getFirst().equals(pair.getSecond());
     }
 
-    /** @return the width of a cell, without the spacing between cells, that shows both values of a comparison whole */
-    int comparisonWidth(@NotNull JTable table, @NotNull Pair<?, ?> pair, boolean total, boolean average) {
-        final Icon icon = total || average || !(pair.getFirst() instanceof Double current) ? null : severityIcon(
-                ThresholdResolver.assess(metricInstance, current));
-        final String text = valueText(metricInstance.getMetric(), pair, average);
-        // what got worse is in bold, which in some fonts is the narrower one
-        final int width = Math.max(table.getFontMetrics(table.getFont()).stringWidth(text),
-                table.getFontMetrics(table.getFont().deriveFont(Font.BOLD)).stringWidth(text));
-        return width - textWidth(0, icon);
+    /** @return the width of a cell, without the spacing between cells, that shows a text of that width whole */
+    int widthFor(int textWidth, boolean icon) {
+        return textWidth - textWidth(0, icon ? AllIcons.General.Error : null);
     }
 
     // The width left for the text in a cell: what SimpleColoredComponent adds to the text for its preferred width
@@ -312,8 +343,9 @@ class MetricCellRenderer extends ColoredTableCellRenderer {
                 attributes, selected, this);
     }
 
-    // The previous value and the current one, or the only one when they are equal. The colour is the change and, for a
-    // new or removed element, so is the marker; a value that got worse is in bold, as the notice of the comparison says
+    // The previous value and the current one, or the only one when they are equal. The fill marks a change and, for a new
+    // or removed element, so does the marker. The arrow says whether the value went up or down, and the current one is in
+    // the color of worse or better, and in bold when it got worse, as the notice of the comparison says
     private void customizeComparison(JTable table, MetricRows model, Pair<?, ?> pair, boolean selected,
                                      int row, int column) {
         final Double current = pair.getFirst() instanceof Double d ? d : null;
@@ -321,77 +353,49 @@ class MetricCellRenderer extends ColoredTableCellRenderer {
         if (!model.isSummaryRow(row)) {
             showSeverity(current);
         }
-        final ColorKey changeColor = changeColor(current, previous);
-        final Color background = changeColor == null ? null
-                : EditorColorsManager.getInstance().getGlobalScheme().getColor(changeColor);
-        final boolean bold = model.isTotalRow(row) || isWorse(current, previous);
-        final int style = bold ? SimpleTextAttributes.STYLE_BOLD : -1;
-        final String text = fittingComparison(table, current, previous, model.isAverageRow(row), bold, column);
         // A selected cell keeps the colours of the selection
-        final Color shown = selected ? null : background;
-        final SimpleTextAttributes attributes =
-                SimpleTextAttributes.REGULAR_ATTRIBUTES.derive(style,
-                        shown == null ? null : readableOn(shown), shown, null);
-        // The background of the whole cell: the renderer is not opaque, and SimpleColoredComponent paints the
-        // background of a fragment only for an opaque one
-        if (shown != null) {
-            setBackground(shown);
+        fill = selected ? null : ChangeColors.fill(current, previous);
+        final boolean total = model.isTotalRow(row);
+        final boolean average = model.isAverageRow(row);
+        final SimpleTextAttributes usual = total
+                ? SimpleTextAttributes.REGULAR_BOLD_ATTRIBUTES : SimpleTextAttributes.REGULAR_ATTRIBUTES;
+        final Metric metric = metricInstance.getMetric();
+        if (!hasBothValues(pair)) {
+            appendFragmentsForSpeedSearch(table, comparisonText(metric, current, previous, average), usual, selected,
+                    this);
+            return;
         }
-        appendFragmentsForSpeedSearch(table, text, attributes, selected, this);
+        // A total also grows with the code: its change is neither worse nor better
+        final Turn turn = total ? Turn.NEUTRAL : turnOf(current, previous);
+        final SimpleTextAttributes ofCurrent = usual.derive(
+                total || turn == Turn.WORSE ? SimpleTextAttributes.STYLE_BOLD : -1, ChangeColors.text(turn), null, null);
+        final String arrow = turn == Turn.NEUTRAL ? CHANGE_ARROW : current > previous ? UP_ARROW : DOWN_ARROW;
+        final String before = MetricValueFormat.format(metric, previous, average);
+        final String now = MetricValueFormat.format(metric, current, average);
+        final Font font = table.getFont();
+        final FontMetrics plain = table.getFontMetrics(total ? font.deriveFont(Font.BOLD) : font);
+        final FontMetrics own = table.getFontMetrics(
+                total || turn == Turn.WORSE ? font.deriveFont(Font.BOLD) : font);
+        final int room = table instanceof ResultsTable results && results.isFittingColumn() ? Integer.MAX_VALUE
+                : textWidth(cellWidth(table, column), getIcon()) - own.stringWidth(arrow + now);
+        // A number cut by the edge of its cell reads as another number: without room for both values the current one
+        // stays whole, with an ellipsis in place of the previous one or, in an even narrower column, alone. The tooltip
+        // has both.
+        final String shown = plain.stringWidth(before) <= room ? before
+                : plain.stringWidth(LEFT_OUT) <= room ? LEFT_OUT : null;
+        if (shown != null) {
+            append(shown, usual);
+        }
+        append(shown == null ? now : arrow + now, ofCurrent);
     }
 
-    private boolean isWorse(@Nullable Double current, @Nullable Double previous) {
-        if (current == null || previous == null) {
-            return false;
-        }
+    private Turn turnOf(double current, double previous) {
         return switch (ThresholdResolver.direction(metricInstance.getMetric(),
                 ThresholdResolver.effectiveLimits(metricInstance))) {
-            case HIGHER_IS_WORSE -> current > previous;
-            case HIGHER_IS_BETTER -> current < previous;
-            case NEUTRAL -> false;
+            case HIGHER_IS_WORSE -> current > previous ? Turn.WORSE : Turn.BETTER;
+            case HIGHER_IS_BETTER -> current < previous ? Turn.WORSE : Turn.BETTER;
+            case NEUTRAL -> Turn.NEUTRAL;
         };
-    }
-
-    // A number cut by the edge of its cell reads as another number: without room for both values the current one stays
-    // whole, with an ellipsis in place of the previous one or, in an even narrower column, alone. The tooltip has both.
-    private @NotNull String fittingComparison(JTable table, @Nullable Double current, @Nullable Double previous,
-                                              boolean average, boolean bold, int column) {
-        final Metric metric = metricInstance.getMetric();
-        final String whole = comparisonText(metric, current, previous, average);
-        if (current == null || previous == null || current.equals(previous)
-                || table instanceof ResultsTable results && results.isFittingColumn()) {
-            return whole;
-        }
-        final Font font = table.getFont();
-        final FontMetrics metrics = table.getFontMetrics(bold ? font.deriveFont(Font.BOLD) : font);
-        final int width = textWidth(cellWidth(table, column), getIcon());
-        final String now = MetricValueFormat.format(metric, current, average);
-        final String shortened = LEFT_OUT + CHANGE_ARROW + now;
-        return metrics.stringWidth(whole) <= width ? whole : metrics.stringWidth(shortened) <= width ? shortened : now;
-    }
-
-    /**
-     * @return black or white, whichever has more contrast on the background, which comes from the editor colour
-     * scheme and may be any colour in a custom one
-     */
-    static @NotNull Color readableOn(@NotNull Color background) {
-        return contrast(Color.BLACK, background) >= contrast(Color.WHITE, background) ? Color.BLACK : Color.WHITE;
-    }
-
-    // The WCAG contrast ratio, from 1 to 21
-    static double contrast(@NotNull Color first, @NotNull Color second) {
-        final double a = luminance(first);
-        final double b = luminance(second);
-        return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-    }
-
-    private static double luminance(Color color) {
-        return 0.2126 * linear(color.getRed()) + 0.7152 * linear(color.getGreen()) + 0.0722 * linear(color.getBlue());
-    }
-
-    private static double linear(int channel) {
-        final double c = channel / 255.0;
-        return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
     }
 
     /** @return the previous value and the current one, as "5 → 23", or the only one when they are equal */
@@ -417,16 +421,6 @@ class MetricCellRenderer extends ColoredTableCellRenderer {
                     pair.getSecond() instanceof Double d ? d : null, average);
         }
         return value instanceof Double current ? MetricValueFormat.format(metric, current, average) : "";
-    }
-
-    private static @Nullable ColorKey changeColor(@Nullable Double current, @Nullable Double previous) {
-        if (Objects.equals(current, previous)) {
-            return null;
-        }
-        if (previous == null) {
-            return EditorColors.ADDED_LINES_COLOR;
-        }
-        return current == null ? EditorColors.DELETED_LINES_COLOR : EditorColors.MODIFIED_LINES_COLOR;
     }
 
     private void showSeverity(@Nullable Double value) {

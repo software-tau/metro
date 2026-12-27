@@ -27,7 +27,10 @@ and dependencies, and every package, module and project metric.</p>
 platforms other than the JVM are checked only if the measurement options of Stau Metro include them.</p>
 <p>A problem is suppressed in the usual way, for example with <code>@SuppressWarnings("StauMetroThreshold")</code> in
 Java or <code>@Suppress("StauMetroThreshold")</code> in Kotlin.</p>
-<p>In the editor, the quick fix <b>Explain …</b> of a problem names its metric, as in <b>Explain Cyclomatic
+<p>In the editor, the quick fix <b>Show What Adds Up to …</b> of a problem lists the code that adds up to the value,
+with how much each part adds and why. Cyclomatic Complexity, Cognitive Complexity, Nested Block Depth and Weighted Method
+Complexity have it.</p>
+<p>The quick fix <b>Explain …</b> of a problem names its metric, as in <b>Explain Cyclomatic
 Complexity</b>. It opens the help of that metric: what it measures, how to read it and what to do about it.</p>
 <p>A value that the project accepts, in <code>.idea/stau-metro-baseline.xml</code>, is not reported until it gets
 worse. Then the problem says at which value it was accepted. The quick fix <b>Accept …</b> of a problem names the metric

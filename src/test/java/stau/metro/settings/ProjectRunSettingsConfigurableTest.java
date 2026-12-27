@@ -2,15 +2,22 @@ package stau.metro.settings;
 
 import com.intellij.openapi.options.Configurable;
 import com.intellij.openapi.options.ConfigurableEP;
+import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.JDOMUtil;
+import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.intellij.ui.SimpleColoredComponent;
 import com.intellij.ui.components.JBLabel;
 import com.intellij.util.ui.UIUtil;
 import stau.metro.i18n.PluginLanguage;
 import stau.metro.testutil.SharedRunSettings;
 
 import javax.swing.*;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 /// Settings | Tools | Stau Metro | Project (MTR-164): the measurement options that the project shares, on a page of
 /// their own under that of the IDE, whose options it never changes.
@@ -43,7 +50,7 @@ public class ProjectRunSettingsConfigurableTest extends BasePlatformTestCase {
             panel = null;
             setIde(savedIde);
             config.setLanguage(savedLanguage);
-            // a file read as not exact in a test must not stay so for the next one
+            // a file read as not exact in a test must not stay so for the next one, nor a list
             store.noStateLoaded();
         } catch (Throwable t) {
             addSuppressedException(t);
@@ -195,6 +202,106 @@ public class ProjectRunSettingsConfigurableTest extends BasePlatformTestCase {
 
         assertTrue(generated.isSelected());
         assertFalse(configurable.isModified());
+    }
+
+    // The list is of the project whether it shares the options or not
+    public void testTheListOfExcludedCodeIsApartFromTheOptions() {
+        final JCheckBox share = box("Share the measurement options with the project");
+        configurable.reset();
+        final ExcludedCodePanel excluded = Objects.requireNonNull(configurable.getExcludedPanel());
+        assertTrue(excluded.getTable().isEnabled());
+        assertFalse(configurable.isModified());
+
+        excluded.replace(null, "src/legacy");
+        excluded.replace(null, "**/generated");
+        assertTrue(configurable.isModified());
+        configurable.apply();
+        assertEquals(ExcludedCode.of(List.of("**/generated", "src/legacy")), store.getExcluded());
+        assertNull("not shared", store.getShared());
+        assertFalse(configurable.isModified());
+
+        share.setSelected(true);
+        excluded.replace("src/legacy", "src/old");
+        configurable.apply();
+        assertNotNull(store.getShared());
+        assertEquals(List.of("**/generated", "src/old"), store.getExcluded().patterns());
+
+        excluded.getTable().setRowSelectionInterval(0, 1);
+        excluded.removeSelected();
+        assertTrue(configurable.isModified());
+        configurable.reset();
+        assertEquals("not applied", store.getExcluded(), excluded.list());
+    }
+
+    // After Exclude from Metrics in the Project view, with the settings open, or a pull
+    public void testTheListFollowsAChangeMadeElsewhereWhileThePageIsUnchanged() {
+        box("Share the measurement options with the project");
+        configurable.reset();
+        final ExcludedCodePanel excluded = Objects.requireNonNull(configurable.getExcludedPanel());
+
+        store.setExcluded(ExcludedCode.of(List.of("a")));
+        configurable.resetIfUnchanged();
+        assertEquals(List.of("a"), excluded.list().patterns());
+
+        excluded.replace(null, "mine");
+        store.setExcluded(ExcludedCode.of(List.of("b")));
+        configurable.resetIfUnchanged();
+        assertEquals(List.of("a", "mine"), excluded.list().patterns());
+    }
+
+    // Each entry says what it does: how many files, none, as after a rename, or why it is not a path
+    public void testEachEntrySaysHowManyFilesItCovers() {
+        final VirtualFile legacy = myFixture.addFileToProject("legacy/A.java", "class A {}").getVirtualFile()
+                .getParent();
+        myFixture.addFileToProject("legacy/B.kt", "class B");
+        myFixture.addFileToProject("legacy/notes.md", "# Notes");
+        final String directory = Objects.requireNonNull(ExcludedCode.entryFor(getProject(), legacy));
+        store.setExcluded(ExcludedCode.of(List.of(directory, "gone/away", "/opt/old")));
+        box("Share the measurement options with the project");
+        configurable.reset();
+        final JTable table = Objects.requireNonNull(configurable.getExcludedPanel()).getTable();
+
+        PlatformTestUtil.waitWithEventsDispatching("not counted", () -> !texts(table).containsValue("Counting..."), 20);
+
+        final Map<String, String> texts = texts(table);
+        assertEquals("2", texts.get(directory));
+        assertEquals("None", texts.get("gone/away"));
+        assertEquals(ExcludedCode.problemOf("/opt/old"), texts.get("/opt/old"));
+        for (int row = 0; row < table.getRowCount(); row++) {
+            final SimpleColoredComponent cell = (SimpleColoredComponent) table.prepareRenderer(
+                    table.getCellRenderer(row, ExcludedCodePanel.FILES_COLUMN), row, ExcludedCodePanel.FILES_COLUMN);
+            assertEquals("an icon beside what is wrong", directory.equals(table.getValueAt(row, 0)),
+                    cell.getIcon() == null);
+        }
+    }
+
+    private static Map<String, String> texts(JTable table) {
+        final Map<String, String> texts = new HashMap<>();
+        for (int row = 0; row < table.getRowCount(); row++) {
+            texts.put((String) table.getValueAt(row, ExcludedCodePanel.PATH_COLUMN),
+                    (String) table.getValueAt(row, ExcludedCodePanel.FILES_COLUMN));
+        }
+        return texts;
+    }
+
+    public void testTheDialogDoesNotAcceptATextThatIsNotAPath() {
+        final ExcludedCodeDialog dialog = new ExcludedCodeDialog(getProject(), new JPanel(), null);
+        try {
+            assertEquals("Exclude Code from the Metrics", dialog.getTitle());
+            assertEquals("blank: OK is off, without an error", "",
+                    Objects.requireNonNull(dialog.doValidate()).message);
+            dialog.setEntry("/opt/legacy");
+            assertEquals(ExcludedCode.problemOf("/opt/legacy"),
+                    Objects.requireNonNull(dialog.doValidate()).message);
+            // as Windows copies it
+            dialog.setEntry(" src\\legacy\\ ");
+            assertNull(dialog.doValidate());
+            assertEquals("src/legacy", dialog.entry());
+            dialog.setEntry("**/*Dto.kt");
+            assertNull(dialog.doValidate());
+        } finally {
+            Disposer.dispose(dialog.getDisposable());
+        }
     }
 
     // The platform puts the page under that of the IDE, for each project but the default one, and gives it the project

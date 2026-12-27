@@ -1,6 +1,7 @@
 package stau.metro.screenshots;
 
 import com.intellij.codeInsight.hint.HintManager;
+import com.intellij.ide.ActivityTracker;
 import com.intellij.ide.IdeEventQueue;
 import com.intellij.openapi.ui.DialogWrapperDialog;
 import org.jetbrains.annotations.NotNull;
@@ -11,7 +12,6 @@ import javax.swing.MenuSelectionManager;
 import java.awt.Component;
 import java.awt.Frame;
 import java.awt.Point;
-import java.awt.Toolkit;
 import java.awt.Window;
 import java.awt.event.InputEvent;
 import java.awt.event.MouseEvent;
@@ -84,25 +84,16 @@ final class Popups {
 
     /// A click on that point of the component.
     static void click(@NotNull Component component, @NotNull Point at) {
-        click(component, at, 0);
-    }
-
-    /// A click with the key that follows links pressed: Cmd on macOS and Ctrl on the other systems.
-    static void linkClick(@NotNull Component component, @NotNull Point at) {
-        final int modifiers = Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
-        send(component, MouseEvent.MOUSE_MOVED, at, modifiers, MouseEvent.NOBUTTON, false);
-        click(component, at, modifiers);
-    }
-
-    private static void click(@NotNull Component component, @NotNull Point at, int modifiers) {
-        send(component, MouseEvent.MOUSE_PRESSED, at, modifiers | InputEvent.BUTTON1_DOWN_MASK, MouseEvent.BUTTON1,
-                false);
-        send(component, MouseEvent.MOUSE_RELEASED, at, modifiers, MouseEvent.BUTTON1, false);
-        send(component, MouseEvent.MOUSE_CLICKED, at, modifiers, MouseEvent.BUTTON1, false);
+        send(component, MouseEvent.MOUSE_PRESSED, at, InputEvent.BUTTON1_DOWN_MASK, MouseEvent.BUTTON1, false);
+        send(component, MouseEvent.MOUSE_RELEASED, at, 0, MouseEvent.BUTTON1, false);
+        send(component, MouseEvent.MOUSE_CLICKED, at, 0, MouseEvent.BUTTON1, false);
     }
 
     /// The click that opens the menu of that point of the component.
     static void menuClick(@NotNull Component component, @NotNull Point at) {
+        // As a click of the user does in the event queue, which this one does not go through: until then the platform
+        // keeps the data that it read from the component, with the rows that were selected before
+        ActivityTracker.getInstance().inc();
         send(component, MouseEvent.MOUSE_PRESSED, at, InputEvent.BUTTON3_DOWN_MASK, MouseEvent.BUTTON3, true);
     }
 

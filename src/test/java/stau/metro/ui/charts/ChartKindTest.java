@@ -19,10 +19,6 @@ public class ChartKindTest extends BasePlatformTestCase {
         return recursive ? definition.recursive() : definition;
     }
 
-    private static Metric metric(MetricLevel level, Aggregation aggregation) {
-        return MetricDefinition.define("Id", level, aggregation, m -> null);
-    }
-
     public void testTabsByAggregationWithoutSnapshot() {
         assertEquals(List.of(DISTRIBUTION, CUMULATIVE, CONCENTRATION),
                 ChartKind.available(metric(Aggregation.SUM, false), false));
@@ -59,28 +55,5 @@ public class ChartKindTest extends BasePlatformTestCase {
         assertEquals("Distribution", StauLocale.withOverride(Locale.ENGLISH, DISTRIBUTION::title));
         assertEquals("Distribución", StauLocale.withOverride(StauLocale.SPANISH, DISTRIBUTION::title));
         assertEquals("Cambios", StauLocale.withOverride(StauLocale.SPANISH, CHANGES::title));
-        assertEquals("Map", StauLocale.withOverride(Locale.ENGLISH, MAP::title));
-        assertEquals("Mapa", StauLocale.withOverride(StauLocale.SPANISH, MAP::title));
-    }
-
-    public void testTheMapIsForTheLevelsWithCode() {
-        for (MetricLevel level : List.of(MetricLevel.METHOD, MetricLevel.CLASS, MetricLevel.INTERFACE)) {
-            assertEquals(List.of(DISTRIBUTION, CUMULATIVE, CONCENTRATION, MAP),
-                    ChartKind.available(metric(level, Aggregation.SUM), false));
-            assertEquals(List.of(DISTRIBUTION, CUMULATIVE, MAP),
-                    ChartKind.available(metric(level, Aggregation.RATIO), false));
-        }
-        for (MetricLevel level : List.of(MetricLevel.PACKAGE, MetricLevel.MODULE, MetricLevel.FILE_TYPE,
-                MetricLevel.PROJECT)) {
-            assertFalse(ChartKind.available(metric(level, Aggregation.SUM), true).contains(MAP));
-        }
-    }
-
-    public void testTheMapIsLastAndNeverTheInitialTab() {
-        final List<ChartKind> plain = ChartKind.available(metric(MetricLevel.METHOD, Aggregation.SUM), false);
-        final List<ChartKind> snapshot = ChartKind.available(metric(MetricLevel.METHOD, Aggregation.SUM), true);
-        assertEquals(List.of(DISTRIBUTION, CUMULATIVE, CONCENTRATION, CHANGES, MAP), snapshot);
-        assertEquals(DISTRIBUTION, ChartKind.initial(plain));
-        assertEquals(CHANGES, ChartKind.initial(snapshot));
     }
 }

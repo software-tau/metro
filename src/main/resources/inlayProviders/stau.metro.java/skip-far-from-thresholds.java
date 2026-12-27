@@ -6,7 +6,7 @@ class Inventory {
     return stock.size();
   }
 
-  /*<# block [v(G) 5 · CogC 5] #>*/
+  /*<# block [Cyclomatic 5 · Cognitive 5] #>*/
   int reserve(String item, int quantity, boolean partial) {
     Integer available = stock.get(item);
     if (available == null || quantity <= 0) {

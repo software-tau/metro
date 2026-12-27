@@ -2,6 +2,7 @@ package stau.metro.ui.charts;
 
 import com.intellij.util.ui.JBUI;
 import stau.metro.thresholds.Severity;
+import stau.metro.ui.ChartColors;
 
 import javax.accessibility.AccessibleContext;
 import javax.accessibility.AccessibleRole;
@@ -16,7 +17,7 @@ final class BarCellRenderer extends JComponent implements TableCellRenderer {
 
     private final double scale;
     private double fraction;
-    private Color bar = ChartTheme.color(Severity.OK);
+    private Color bar = ChartColors.zone(Severity.OK);
     private String zoneText = "";
 
     BarCellRenderer(double scale) {
@@ -29,7 +30,7 @@ final class BarCellRenderer extends JComponent implements TableCellRenderer {
                                                    int row, int column) {
         final RankingRow ranking = (RankingRow) value;
         fraction = scale > 0 ? Math.min(1, Math.abs(ranking.bar()) / scale) : 0;
-        bar = ChartTheme.color(ranking.zone());
+        bar = ChartColors.zone(ranking.zone());
         // The zone as text, for what the colour of the bar says
         zoneText = ChartTexts.zone(ranking.zone());
         setBorder(hasFocus ? UIManager.getBorder("Table.focusCellHighlightBorder") : null);

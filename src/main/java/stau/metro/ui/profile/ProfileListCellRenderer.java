@@ -16,6 +16,18 @@ import javax.swing.*;
 /// profile and a project profile of the same name are told apart.
 public class ProfileListCellRenderer extends ColoredListCellRenderer<MetricsProfile> {
 
+    private final boolean questionWhenClosed;
+
+    public ProfileListCellRenderer() {
+        this(true);
+    }
+
+    /// @param questionWhenClosed whether a closed combo box shows the question of a prebuilt profile too, as its list
+    ///                           does; one without room for both shows only the name, which the files and the results use
+    public ProfileListCellRenderer(boolean questionWhenClosed) {
+        this.questionWhenClosed = questionWhenClosed;
+    }
+
     /// The name of a profile followed by "(IDE)" or "(project)", for a title: an IDE profile and a project profile can
     /// have the same name. A prebuilt one is only its name.
     public static @Nls String nameAndKind(@NotNull final MetricsProfile profile) {
@@ -33,7 +45,9 @@ public class ProfileListCellRenderer extends ColoredListCellRenderer<MetricsProf
         if (profile == null) {
             return;
         }
-        if (profile.isPrebuilt()) {
+        if (profile.isPrebuilt() && index < 0 && !questionWhenClosed) {
+            append(profile.getName());
+        } else if (profile.isPrebuilt()) {
             final String question = MetricHelpBundle.find("profile." + profile.getPrebuiltId() + ".question");
             if (question == null) {
                 append(profile.getName());

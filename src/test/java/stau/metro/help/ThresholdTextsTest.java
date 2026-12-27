@@ -28,11 +28,11 @@ public class ThresholdTextsTest extends BasePlatformTestCase {
         instance.setThreshold(Side.BELOW, ThresholdLevel.ERROR, new ThresholdSetting.Custom(10));
         final String line = english(() -> ThresholdTexts.effectiveThresholds(instance));
         assertNotNull(line);
-        assertTrue(line, line.contains("Warning < " + english(() -> MetricValueFormat.format(ratio, 0.2))));
-        assertTrue(line, line.contains("Error < " + english(() -> MetricValueFormat.format(ratio, 0.1))));
-        assertTrue(line, MetricValueFormat.format(ratio, 0.2).endsWith("%"));
+        assertTrue(line, line.contains("Warning < " + english(() -> MetricValueFormat.formatInText(ratio, 0.2))));
+        assertTrue(line, line.contains("Error < " + english(() -> MetricValueFormat.formatInText(ratio, 0.1))));
+        assertTrue(line, MetricValueFormat.formatInText(ratio, 0.2).endsWith("%"));
         // the reference thresholds of a ratio, which the catalog has as fractions
-        assertEquals("Higher is better · Warning < 33.00%", english(
+        assertEquals("Higher is better · Warning < 33%", english(
                 () -> ThresholdTexts.effectiveThresholds(new MetricInstance(ClassMetrics.TIGHT_CLASS_COHESION))));
     }
 
@@ -100,7 +100,7 @@ public class ThresholdTextsTest extends BasePlatformTestCase {
                     ThresholdResolver.assess(new MetricInstance(MethodMetrics.LINES_OF_CODE), 500.0)));
         });
         final Metric ratio = ClassMetrics.TIGHT_CLASS_COHESION;
-        assertEquals("18,00\u00A0%: rebasa el umbral de aviso (< 33,00\u00A0%)",
+        assertEquals("18\u00A0%: rebasa el umbral de aviso (< 33\u00A0%)",
                 spanish(() -> ThresholdTexts.valueSentence(ratio, 0.18,
                         ThresholdResolver.assess(new MetricInstance(ratio), 0.18))));
     }
@@ -120,7 +120,7 @@ public class ThresholdTextsTest extends BasePlatformTestCase {
                     ThresholdResolver.assess(new MetricInstance(MethodMetrics.LINES_OF_CODE), 500.0)));
         });
         final Metric ratio = ClassMetrics.TIGHT_CLASS_COHESION;
-        assertEquals("18,00\u00A0% < aviso 33,00\u00A0% · umbral de referencia",
+        assertEquals("18\u00A0% < aviso 33\u00A0% · umbral de referencia",
                 spanish(() -> ThresholdTexts.valueLine(ratio, 0.18,
                         ThresholdResolver.assess(new MetricInstance(ratio), 0.18))));
     }

@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /// Why some values are accepted, as the user is asked for it, whether they accept them in the results or in the
 /// editor. The question names what is accepted, where it is saved and until when it is not reported.
@@ -28,9 +29,9 @@ public final class AcceptanceReason {
     private AcceptanceReason() {
     }
 
-    /// A value as the question names it: "WMC 120".
+    /// A value as the question names it: "Weighted Method Complexity 120", as the panels of the editor do.
     public static @NotNull String nameOf(@NotNull Metric metric, double value) {
-        return metric.getAbbreviation() + ' ' + MetricValueFormat.format(metric, value);
+        return metric.getDisplayName() + ' ' + MetricValueFormat.formatInText(metric, value);
     }
 
     /// Asks for the reason of accepting values of an element, with a dialog. In the EDT.
@@ -64,8 +65,12 @@ public final class AcceptanceReason {
             accepted.add(MetroBundle.message("baseline.accept.values.of-methods",
                     NumberTexts.formatCount(methodValues), methodValues, NumberTexts.formatCount(methods.size())));
         }
-        return show(project, name + '\n' + question(project, enumerated(accepted), values.size() + methodValues),
-                current);
+        // One is in the sentence; several, each in its line, as their names are long
+        return show(project, name + '\n' + (accepted.size() == 1
+                ? question(project, accepted.getFirst(), values.size() + methodValues)
+                : accepted.stream().map(value -> "\u2022 " + value + '\n').collect(Collectors.joining()) + '\n'
+                        + question(project, MetroBundle.message("baseline.accept.values.these"),
+                                values.size() + methodValues)), current);
     }
 
     // The first values and, of too many, how many more there are
@@ -84,13 +89,6 @@ public final class AcceptanceReason {
     public static @Nullable String askForSeveral(@NotNull Project project, int values, @Nullable String current) {
         return show(project, question(project, MetroBundle.message("baseline.accept.values",
                 NumberTexts.formatCount(values), values), values), current);
-    }
-
-    // "CBO 55, WMC 120 and 2 more"
-    private static String enumerated(List<String> parts) {
-        final String last = parts.getLast();
-        return parts.size() == 1 ? last : MetroBundle.message("baseline.accept.values.and",
-                String.join(", ", parts.subList(0, parts.size() - 1)), last);
     }
 
     private static @Nls String question(Project project, String accepted, int count) {

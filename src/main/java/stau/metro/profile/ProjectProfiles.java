@@ -14,7 +14,9 @@ import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.i18n.MetroBundle;
+import stau.metro.settings.SharedFile;
 import stau.metro.settings.SharedFiles;
+import stau.metro.sharing.SharedFilesCheck;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -36,18 +38,22 @@ import java.util.concurrent.ConcurrentHashMap;
 ///
 /// Nothing in the file is lost when it is written: until a profile is saved or deleted here, the platform gets back
 /// what it read; then, what was not read as a profile, such as one whose name is not valid, goes after the profiles as it
-/// was. A file in a format this version does not know is never written ([#checkWritable]).
+/// was. A file in a format this version does not know is never written ([#checkWritable]). Nor is one that cannot be
+/// read, as with a merge conflict, which is not taken for a missing one ([SharedFile]): the profiles that it had before
+/// stay.
 ///
 /// What the platform saves is the state of each profile when it was last saved ([#save]), not the live profile: the
 /// profile dialog edits profiles in place until Apply, and a background save must not write edits that Cancel undoes.
 ///
 /// The profiles are changed in the EDT; [#getProfile] may be called from any thread, as the editor does.
 @Service(Service.Level.PROJECT)
-@State(name = "StauMetroProfiles", storages = @Storage(ProjectProfiles.FILE_NAME))
+@State(name = ProjectProfiles.COMPONENT_NAME, storages = @Storage(ProjectProfiles.FILE_NAME))
 public final class ProjectProfiles implements PersistentStateComponent<Element>, Disposable {
 
     /// The file in `.idea/` that holds the project profiles.
     public static final @NonNls String FILE_NAME = "stau-metro-profiles.xml";
+    /// The name of the component in the file.
+    public static final @NonNls String COMPONENT_NAME = "StauMetroProfiles";
 
     /// The version of the format of the file, and of the export files ([ProfileTransfer]).
     public static final int FORMAT_VERSION = 1;
@@ -57,6 +63,7 @@ public final class ProjectProfiles implements PersistentStateComponent<Element>,
     private static final Logger LOG = Logger.getInstance(ProjectProfiles.class);
 
     private final Project project;
+    private final SharedFile file;
     private final Object lock = new Object();
     // The elements of the profiles as last saved, by name: what getState writes. Guarded by the lock
     private final Map<String, Element> saved = new TreeMap<>();
@@ -72,6 +79,18 @@ public final class ProjectProfiles implements PersistentStateComponent<Element>,
 
     public ProjectProfiles(@NotNull Project project) {
         this.project = project;
+        file = new SharedFile(project, FILE_NAME, COMPONENT_NAME, "shared.file.without.profiles",
+                new SharedFile.Store() {
+                    @Override
+                    public void loadState(@NotNull Element state) {
+                        ProjectProfiles.this.loadState(state);
+                    }
+
+                    @Override
+                    public void readabilityChanged() {
+                        // the profiles stay as they are, and a change of one asks whether it can be saved
+                    }
+                }, this);
     }
 
     public static @NotNull ProjectProfiles getInstance(@NotNull Project project) {
@@ -99,6 +118,18 @@ public final class ProjectProfiles implements PersistentStateComponent<Element>,
         return profiles().get(name);
     }
 
+    /// Whether the file has a profile with this name that was left out because the name is not valid
+    /// ([ProfileNames#isValid]). The IDE does not give such a name, but a file written by hand can have it.
+    public boolean leftOutForItsName(@NotNull String name) {
+        if (ProfileNames.isValid(name)) {
+            return false;
+        }
+        synchronized (lock) {
+            return unread.stream().anyMatch(element -> MetricsProfileXml.ROOT_ELEMENT.equals(element.getName())
+                    && name.equals(element.getAttributeValue("name")));
+        }
+    }
+
     /// Whether a profile of the project has this name, ignoring case, as for the IDE profiles: the two kinds share the
     /// rules of names, so that a profile can be copied from one to the other.
     public boolean profileExists(@NotNull String name) {
@@ -112,6 +143,10 @@ public final class ProjectProfiles implements PersistentStateComponent<Element>,
 
     @Override
     public @NotNull Element getState() {
+        return file.toSave(state());
+    }
+
+    private Element state() {
         synchronized (lock) {
             if (loaded != null) {
                 return loaded.clone();
@@ -128,9 +163,13 @@ public final class ProjectProfiles implements PersistentStateComponent<Element>,
     }
 
     /// Takes the profiles of the file. When the profiles were already in use (the file changed on disk), they are
-    /// built again, and the listeners of [MetricsProfileRepository#PROFILE_CHANGED] told.
+    /// built again, and the listeners of [MetricsProfileRepository#PROFILE_CHANGED] told. While the file cannot be
+    /// read, those of before stay.
     @Override
     public void loadState(@NotNull Element state) {
+        if (!file.accepts(state)) {
+            return;
+        }
         final String version = state.getAttributeValue(FORMAT_VERSION_ATTRIBUTE);
         final boolean unknownFormat = version != null && ProfileTransfer.parseVersion(version) != FORMAT_VERSION;
         if (unknownFormat) {
@@ -180,6 +219,11 @@ public final class ProjectProfiles implements PersistentStateComponent<Element>,
     }
 
     @Override
+    public void noStateLoaded() {
+        loadState(new Element("state"));
+    }
+
+    @Override
     public void dispose() {
         final MetricsProfileRepository repository =
                 ApplicationManager.getApplication().getServiceIfCreated(MetricsProfileRepository.class);
@@ -194,11 +238,20 @@ public final class ProjectProfiles implements PersistentStateComponent<Element>,
         return current == null ? List.of() : new ArrayList<>(current.values());
     }
 
-    /// Checks that the profiles of the project can be changed here: the file is not in a format that this version does
-    /// not know, which writing it would lose.
+    /// The file, which tells whether it can be read.
+    public @NotNull SharedFile getFile() {
+        return file;
+    }
+
+    /// Checks that the profiles of the project can be changed here: the file can be read, and is not in a format that
+    /// this version does not know, which writing it would lose.
     ///
     /// @throws IOException if they cannot, with the reason in the language of the plugin
     private void checkWritable() throws IOException {
+        final String problem = file.checkReadable() ? null : file.problem();
+        if (problem != null) {
+            throw new IOException(problem);
+        }
         synchronized (lock) {
             if (readOnly) {
                 throw new IOException(MetroBundle.message("project.file.unknown-format",
@@ -218,7 +271,8 @@ public final class ProjectProfiles implements PersistentStateComponent<Element>,
         save(profile);
     }
 
-    /// Makes the profile, as it is now, what the platform saves, and asks the platform to save the project soon.
+    /// Makes the profile, as it is now, what the platform saves, and asks the platform to save the project soon. Tells
+    /// the user if Git ignores the file, as the team would not get the profile.
     void save(@NotNull MetricsProfile profile) throws IOException {
         checkWritable();
         final Element element = MetricsProfileXml.compactElement(profile, profile.storedName());
@@ -227,6 +281,7 @@ public final class ProjectProfiles implements PersistentStateComponent<Element>,
             loaded = null;
         }
         scheduleSave();
+        SharedFilesCheck.getInstance(project).written(FILE_NAME);
     }
 
     void delete(@NotNull MetricsProfile profile) throws IOException {

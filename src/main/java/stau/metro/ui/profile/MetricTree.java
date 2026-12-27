@@ -57,7 +57,7 @@ final class MetricTree extends Tree {
         this.profile = profile;
         this.listener = listener;
         EmptyTexts.install(this);
-        rebuild("", null);
+        rebuild("", false, null);
         setCellRenderer(new ProfileTreeCellRenderer());
         setRootVisible(false);
         setShowsRootHandles(true);
@@ -96,13 +96,16 @@ final class MetricTree extends Tree {
     /**
      * Builds the tree again from the profile shown, with the metrics that match the filter.
      *
+     * @param onlyEnabled whether it leaves out those that the profile has disabled now; one disabled later stays until
+     *                    the tree is built again, to be enabled back
      * @param keepSelected the metric to select again if it is still in the tree: replacing the model
      *                     clears the selection, so the caller passes the one it had
      */
-    void rebuild(String filter, @Nullable MetricInstance keepSelected) {
+    void rebuild(String filter, boolean onlyEnabled, @Nullable MetricInstance keepSelected) {
         final MetricsProfile shown = profile.get();
         final MetricTreeNode root = MetricTreeBuilder.build(
-                shown == null ? List.of() : shown.getMetricInstances(),
+                shown == null ? List.of() : shown.getMetricInstances().stream()
+                        .filter(instance -> !onlyEnabled || instance.isEnabled()).toList(),
                 StauMetroConfig.getInstance().isGroupMetricsByAspect(),
                 MetricFilter.matching(filter));
         setModel(new DefaultTreeModel(root));

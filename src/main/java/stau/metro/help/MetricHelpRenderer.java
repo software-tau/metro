@@ -15,6 +15,7 @@ import stau.metro.core.LanguageSupport;
 import stau.metro.core.Metric;
 import stau.metro.i18n.LevelNames;
 import stau.metro.i18n.MetricHelpBundle;
+import stau.metro.i18n.MetricValueFormat;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.profile.MetricInstance;
 import stau.metro.profile.MetricsProfile;
@@ -130,7 +131,7 @@ public final class MetricHelpRenderer {
             // After what the metric counts, which the value means nothing without, and apart from it: the paragraphs of
             // the pane have no margins
             html.append("<p style=\"margin-top: 8px\"><b>").append(escape(row.element())).append("</b><br>")
-                    .append(escape(ThresholdTexts.valueSentence(metric, row.value(), row.assessment())))
+                    .append(valueSentence(metric, row))
                     .append("</p>");
         }
 
@@ -341,6 +342,13 @@ public final class MetricHelpRenderer {
                 .sorted()
                 .map(LevelNames::shortName)
                 .toList();
+    }
+
+    // "184: beyond the error threshold (> 47)", with the value in bold: it is what the help was opened for
+    private static String valueSentence(Metric metric, RowContext row) {
+        final String sentence = escape(ThresholdTexts.valueSentence(metric, row.value(), row.assessment()));
+        final String value = escape(MetricValueFormat.formatInText(metric, row.value()));
+        return sentence.startsWith(value) ? "<b>" + value + "</b>" + sentence.substring(value.length()) : sentence;
     }
 
     private static void appendLine(StringBuilder html, @Nullable String bundleText) {

@@ -10,18 +10,19 @@ import com.intellij.openapi.options.SearchableConfigurable;
 import com.intellij.openapi.options.ex.Settings;
 import com.intellij.openapi.project.ProjectManager;
 import com.intellij.openapi.ui.ComboBox;
+import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 import com.intellij.ui.JBIntSpinner;
 import com.intellij.ui.TitledSeparator;
 import com.intellij.ui.components.JBLabel;
-import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 import com.intellij.util.ui.EmptyIcon;
 import com.intellij.util.ui.UIUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.concurrency.Promise;
 import org.jetbrains.concurrency.Promises;
+import stau.metro.ai.AssistantTools;
+import stau.metro.core.PrebuiltMetricProfile;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.i18n.PluginLanguage;
-import stau.metro.core.PrebuiltMetricProfile;
 import stau.metro.testutil.FakeCommitCountProvider;
 import stau.metro.ui.UserHelp;
 
@@ -97,6 +98,32 @@ public class StauMetroConfigurableTest extends BasePlatformTestCase {
         } finally {
             configurable.disposeUIResources();
             config.setIncludeGeneratedCode(savedGenerated);
+        }
+    }
+
+    // The same option as in the commit window and in the tab of the changes
+    public void testTheCheckOfTheCommitsIsApplied() {
+        final boolean savedCheck = config.isCheckBeforeCommit();
+        config.setLanguage(PluginLanguage.EN);
+        final StauMetroConfigurable configurable = new StauMetroConfigurable();
+        try {
+            config.setCheckBeforeCommit(false);
+            final JCheckBox box = UIUtil.uiTraverser(configurable.createComponent()).filter(JCheckBox.class)
+                    .filter(each -> "Check metrics before each commit".equals(each.getText())).single();
+            assertNotNull(box);
+            configurable.reset();
+            assertFalse(box.isSelected());
+            assertFalse(configurable.isModified());
+
+            box.setSelected(true);
+            assertTrue(configurable.isModified());
+            configurable.apply();
+
+            assertTrue(config.isCheckBeforeCommit());
+            assertFalse(configurable.isModified());
+        } finally {
+            configurable.disposeUIResources();
+            config.setCheckBeforeCommit(savedCheck);
         }
     }
 
@@ -341,8 +368,9 @@ public class StauMetroConfigurableTest extends BasePlatformTestCase {
         assertEquals(UserHelp.SETTINGS, new ProjectRunSettingsConfigurable(getProject()).getHelpTopic());
     }
 
-    // The hints and the inspection have their options in the pages of the platform: these are their ids in it
-    public void testThePageLinksToThoseOfTheMetricsInTheEditor() {
+    // The hints and the inspection have their options in the pages of the platform, and the server that offers the
+    // tools for an assistant has its own: these are their ids
+    public void testThePageLinksToThoseOfTheMetricsInTheEditorAndOfTheServer() {
         final Set<String> pages = Stream.concat(
                         Configurable.APPLICATION_CONFIGURABLE.getExtensionList().stream(),
                         Configurable.PROJECT_CONFIGURABLE.getExtensions(getProject()).stream())
@@ -351,7 +379,8 @@ public class StauMetroConfigurableTest extends BasePlatformTestCase {
         try {
             final List<String> linked = UIUtil.findComponentsOfType(configurable.createComponent(),
                     SettingsPageLink.class).stream().map(SettingsPageLink::pageId).toList();
-            assertEquals(List.of(StauMetroConfigurable.HINTS_PAGE, StauMetroConfigurable.INSPECTIONS_PAGE), linked);
+            assertEquals(List.of(StauMetroConfigurable.HINTS_PAGE, StauMetroConfigurable.INSPECTIONS_PAGE,
+                    AssistantTools.SETTINGS_PAGE), linked);
             assertTrue(pages.toString(), pages.containsAll(linked));
         } finally {
             configurable.disposeUIResources();
@@ -457,9 +486,11 @@ public class StauMetroConfigurableTest extends BasePlatformTestCase {
             assertEquals(List.of("== Measurement options", "Measure generated code", "Measure Kotlin scripts (.kts)",
                     "Include Gradle scripts (.gradle.kts)",
                     "Measure Kotlin of other platforms (common, JS, Wasm, native)", "== Metrics in the editor",
+                    "Only new code: show only the classes and methods that you have changed",
+                    "Check metrics before each commit",
                     "== History of runs", "Save every run in the history of the project", "== Hot spots",
                     "Mark hot spots in the Project view",
-                    "Count the commits that changed the files of the hot spots"), texts);
+                    "Count the commits that changed the files of the hot spots", "== AI assistants"), texts);
             final long next = UIUtil.findComponentsOfType(panel, JBLabel.class).stream()
                     .filter(label -> label.getText().contains("next metrics run")).count();
             assertEquals(1, next);

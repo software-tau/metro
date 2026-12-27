@@ -8,14 +8,18 @@ import com.intellij.ui.DocumentAdapter;
 import com.intellij.ui.ScrollPaneFactory;
 import com.intellij.ui.SearchTextField;
 import com.intellij.ui.TableUtil;
+import com.intellij.ui.components.JBLabel;
 import com.intellij.ui.table.JBTable;
 import com.intellij.util.ui.JBUI;
+import com.intellij.util.ui.UIUtil;
 import com.intellij.util.ui.update.UiNotifyConnector;
+import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.TestOnly;
 import stau.metro.core.Metric;
+import stau.metro.i18n.LevelNames;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.profile.MetricInstance;
 import stau.metro.run.MetricsResult;
@@ -107,7 +111,15 @@ public final class ThresholdDialog extends DialogWrapper {
             }
         });
         final JPanel list = new JPanel(new BorderLayout(0, JBUI.scale(4)));
-        list.add(filter, BorderLayout.NORTH);
+        final JPanel top = new JPanel(new BorderLayout(0, JBUI.scale(4)));
+        top.add(filter, BorderLayout.CENTER);
+        final String levels = levelNote();
+        if (levels != null) {
+            final JBLabel note = new JBLabel(levels, UIUtil.ComponentStyle.SMALL);
+            note.setForeground(UIUtil.getContextHelpForeground());
+            top.add(note, BorderLayout.SOUTH);
+        }
+        list.add(top, BorderLayout.NORTH);
         list.add(ScrollPaneFactory.createScrollPane(table), BorderLayout.CENTER);
         final JPanel panel = new JPanel(new BorderLayout(0, JBUI.scale(8)));
         panel.add(list, BorderLayout.CENTER);
@@ -122,11 +134,28 @@ public final class ThresholdDialog extends DialogWrapper {
         return panel;
     }
 
+    // Who looks for a metric of the other levels does not find it, as the table has those of one tab of the results
+    @Nullable @Nls String levelNote() {
+        final boolean oneLevel = metrics.stream().map(instance -> instance.getMetric().getLevel()).distinct().count() == 1;
+        return !oneLevel || others.isEmpty() ? null : MetroBundle.message("thresholds.level",
+                LevelNames.tabName(metrics.getFirst().getMetric().getLevel()));
+    }
+
     // The names and the thresholds are read whole: their columns ask for the width of their longest text, and the
     // others for that of their header. The values are not measured: it would look for those of every metric before any
     // is shown
     private int fitColumns() {
-        final DefaultTableCellRenderer numbers = new DefaultTableCellRenderer();
+        final DefaultTableCellRenderer numbers = new DefaultTableCellRenderer() {
+            // Apart from the thresholds, which start where the highest value ends
+            @Override
+            public Component getTableCellRendererComponent(final JTable shown, final Object value,
+                                                           final boolean selected, final boolean focused,
+                                                           final int row, final int column) {
+                super.getTableCellRendererComponent(shown, value, selected, focused, row, column);
+                setBorder(JBUI.Borders.empty(0, 2, 0, 12));
+                return this;
+            }
+        };
         numbers.setHorizontalAlignment(SwingConstants.RIGHT);
         int total = 0;
         for (int index = 0; index < table.getColumnCount(); index++) {

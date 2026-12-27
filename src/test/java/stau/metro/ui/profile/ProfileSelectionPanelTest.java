@@ -6,6 +6,7 @@ import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 import com.intellij.ui.components.JBScrollPane;
 import com.intellij.util.ui.JBUI;
 import com.intellij.util.ui.UIUtil;
+import stau.metro.editor.ThresholdInspection;
 import stau.metro.help.MetricHelpRenderer;
 import stau.metro.i18n.StauLocale;
 import stau.metro.profile.MetricsProfile;
@@ -179,6 +180,7 @@ public class ProfileSelectionPanelTest extends BasePlatformTestCase {
                 inTheWidthShown < inTheFixedWidth);
         final JEditorPane text = new JEditorPane();
         HelpPane.configure(text);
+        text.setFont(description.getFont());
         text.setText(MetricHelpRenderer.profileDescription(longest));
         text.setSize(shown, Short.MAX_VALUE);
         assertEquals(text.getPreferredSize().height, inTheWidthShown);
@@ -215,5 +217,27 @@ public class ProfileSelectionPanelTest extends BasePlatformTestCase {
             assertNotSame(user, panel.profilesCombo().getItemAt(i));
         }
         assertEquals(repository.getProfiles().length, panel.profilesCombo().getItemCount());
+    }
+
+    // Looking at another profile once changes what the editor and the commit check report: it says so before, but not of
+    // the one they use already, nor of one without anything for the editor, nor when the inspection has its own
+    public void testItSaysWhenTheEditorWillUseTheProfileToo() {
+        repository.setSelectedProfile(Profiles.prebuilt("quick-health-check"));
+        final String said = "The editor and the check of your changes will also use the thresholds of this profile.";
+        final ThresholdInspection inspection = new ThresholdInspection();
+        myFixture.enableInspections(inspection);
+        StauLocale.withOverride(Locale.ENGLISH, () -> {
+            final ProfileSelectionPanel panel = new ProfileSelectionPanel(getProject());
+            assertFalse(ShownExplanation.plainText(panel.descriptionPane()).contains(said));
+            panel.profilesCombo().setSelectedItem(Profiles.prebuilt("design-smells"));
+            assertTrue(ShownExplanation.plainText(panel.descriptionPane()).contains(said));
+            panel.profilesCombo().setSelectedItem(Profiles.prebuilt("dependencies"));
+            assertFalse(ShownExplanation.plainText(panel.descriptionPane()).contains(said));
+
+            inspection.profile = "prebuilt:complexity";
+            panel.profilesCombo().setSelectedItem(Profiles.prebuilt("design-smells"));
+            assertFalse(ShownExplanation.plainText(panel.descriptionPane()).contains(said));
+            return null;
+        });
     }
 }

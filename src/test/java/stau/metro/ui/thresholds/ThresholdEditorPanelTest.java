@@ -165,14 +165,14 @@ public class ThresholdEditorPanelTest extends BasePlatformTestCase {
             editor.modeBox(Side.ABOVE, ThresholdLevel.WARNING).setSelectedItem(ThresholdEditorPanel.Mode.CUSTOM);
             assertNull(editor.discardedText());
             editor.valueField(Side.ABOVE, ThresholdLevel.WARNING).setText("50");
-            assertEquals("The reference error limit (20) is not applied, because it contradicts your warning limit."
-                    + " This metric has no error limit now.", editor.discardedText());
+            assertEquals("The reference error threshold (20) is not applied, because it contradicts your warning "
+                    + "threshold. This metric has no error threshold now.", editor.discardedText());
             assertNull("it blocks nothing", editor.validateThresholds());
 
-            // An error of its own on the other side: the metric does have an error limit
+            // An error of its own on the other side: the metric does have an error threshold
             editor.modeBox(Side.BELOW, ThresholdLevel.ERROR).setSelectedItem(ThresholdEditorPanel.Mode.CUSTOM);
-            assertEquals("The reference error limit (20) is not applied, because it contradicts your warning limit.",
-                    editor.discardedText());
+            assertEquals("The reference error threshold (20) is not applied, because it contradicts your warning "
+                    + "threshold.", editor.discardedText());
 
             editor.modeBox(Side.ABOVE, ThresholdLevel.WARNING).setSelectedItem(ThresholdEditorPanel.Mode.REFERENCE);
             assertNull(editor.discardedText());
@@ -182,8 +182,8 @@ public class ThresholdEditorPanelTest extends BasePlatformTestCase {
             final ThresholdEditorPanel editor = editor(cyclomatic());
             editor.modeBox(Side.ABOVE, ThresholdLevel.ERROR).setSelectedItem(ThresholdEditorPanel.Mode.CUSTOM);
             editor.valueField(Side.ABOVE, ThresholdLevel.ERROR).setText("5");
-            assertEquals("El límite de aviso de referencia (10) no se aplica, porque contradice tu límite de error."
-                    + " La métrica queda sin límite de aviso.", editor.discardedText());
+            assertEquals("El umbral de aviso de referencia (10) no se aplica, porque contradice tu umbral de error."
+                    + " La métrica queda sin umbral de aviso.", editor.discardedText());
             return null;
         });
     }
@@ -203,16 +203,16 @@ public class ThresholdEditorPanelTest extends BasePlatformTestCase {
         assertNull(editor.discardedText());
     }
 
-    public void testTheModesSayWhatTheyAreAndADashSaysHowToSetALimit() {
+    public void testTheModesSayWhatTheyAreAndADashSaysHowToSetAThreshold() {
         StauLocale.withOverride(Locale.ENGLISH, () -> {
             final ThresholdEditorPanel editor = editor(cyclomatic());
             for (Side side : Side.values()) {
                 for (ThresholdLevel level : ThresholdLevel.values()) {
-                    assertEquals("Reference: the limit Stau Metro recommends. Custom: your own. Off: no limit.",
-                            editor.modeBox(side, level).getToolTipText());
+                    assertEquals("Reference: the threshold that Stau Metro recommends. Custom: your own. Off: no "
+                            + "threshold.", editor.modeBox(side, level).getToolTipText());
                 }
             }
-            assertEquals("This metric has no reference limit here. Choose Custom to set one.",
+            assertEquals("This metric has no reference threshold here. Choose Custom to set one.",
                     editor.valueField(Side.BELOW, ThresholdLevel.WARNING).getToolTipText());
 
             editor.setMetricInstance(cyclomatic(), false);

@@ -6,6 +6,7 @@ import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ModalityState;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.ui.DialogWrapper;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.wm.IdeFocusManager;
 import com.intellij.pom.Navigatable;
@@ -18,14 +19,18 @@ import com.intellij.util.concurrency.ThreadingAssertions;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.concurrency.CancellablePromise;
+import stau.metro.baseline.ProjectBaseline;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
 import stau.metro.frequency.ChangeFrequency;
 import stau.metro.frequency.ChangeFrequencyCounter;
 import stau.metro.help.RowContext;
 import stau.metro.hotspots.Crossing;
+import stau.metro.hotspots.DesignSmell;
 import stau.metro.hotspots.HotSpot;
+import stau.metro.hotspots.HotSpotHistory;
 import stau.metro.hotspots.HotSpotReport;
+import stau.metro.hotspots.HotSpotTrend;
 import stau.metro.i18n.LevelNames;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.profile.MetricInstance;
@@ -35,6 +40,9 @@ import stau.metro.settings.MetricDisplaySpecification;
 import stau.metro.settings.MetricTableSpecification;
 import stau.metro.settings.StauMetroConfig;
 import stau.metro.ui.help.ExplanationDialog;
+import stau.metro.ui.map.MapElement;
+import stau.metro.ui.map.MapHost;
+import stau.metro.ui.map.MapPanel;
 
 import javax.swing.*;
 import javax.swing.event.DocumentEvent;
@@ -42,6 +50,8 @@ import javax.swing.table.*;
 import java.awt.*;
 import java.time.LocalDate;
 import java.util.*;
+import java.util.Arrays;
+import java.util.Collection;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CancellationException;
@@ -51,7 +61,7 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
-/// The tabs of the results: the Summary and a table for each level.
+/// The tabs of the results: the Summary, the map and a table for each level.
 ///
 /// What they show is worked out off the EDT ([ResultsComputation]): the rows kept by "only warnings", their sort and
 /// the hot spots. The methods that change the results change the state of the display at once, in the EDT, and ask
@@ -66,7 +76,7 @@ public final class MetricsDisplay {
 
     private static final Logger LOG = Logger.getInstance(MetricsDisplay.class);
     // How long the filter of a large table waits for the next key typed in its field
-    private static final int FILTER_DELAY_MILLIS = 250;
+    static final int FILTER_DELAY_MILLIS = 250;
     // How long work off the EDT lasts before the loading state shows
     private static final int VEIL_DELAY_MILLIS = 150;
 
@@ -93,13 +103,13 @@ public final class MetricsDisplay {
     private final Map<MetricLevel, JComponent> tabs = new EnumMap<>(MetricLevel.class);
     // The scroll pane of the table of each level, what the loading state veils while its rows are worked out
     private final Map<MetricLevel, JScrollPane> scrollPanes = new EnumMap<>(MetricLevel.class);
-    // One row of tabs, scrolled when they do not fit, so that a narrow window does not take a row from the table
-    private final JTabbedPane tabbedPane = new JTabbedPane(SwingConstants.TOP, JTabbedPane.SCROLL_TAB_LAYOUT);
+    private final JTabbedPane tabbedPane = new ResultsTabs();
     private final UpdatingLayer updatingLayer = new UpdatingLayer();
     private final JLayer<JComponent> layer = new JLayer<>(tabbedPane, updatingLayer);
     // Accept... and Remove Acceptance of the Summary and of the cells
     private final AcceptanceActions acceptanceActions;
     private final SummaryPanel summaryPanel;
+    private final MapPanel mapPanel;
     private final ResultsAutoscroll autoscroll = new ResultsAutoscroll();
     // "Only warnings": the tables show the rows with a warning; the runs kept here, and the Summary, are whole
     private boolean showOnlyWarnings = false;
@@ -121,8 +131,13 @@ public final class MetricsDisplay {
     private @Nullable CancellablePromise<ResultsComputation.Output> pending = null;
     // The commits of the hot spots shown, being counted off the EDT; null when none are
     private @Nullable CancellablePromise<ChangeFrequency> pendingFrequency = null;
+    private @Nullable CancellablePromise<HotSpotTrend> pendingTrend = null;
     // Whether some value of the update shown last is another one in the snapshot; false without a comparison
     private boolean comparisonChanged = false;
+    // What the Summary offers to do with results that do not have the design smells, or whose baseline is of another
+    // version of the plugin; null for nothing
+    private @Nullable Runnable findSmells = null;
+    private @Nullable Runnable updateBaseline = null;
     // Runs in the EDT after an update is shown and after "only changed rows" is turned on or off
     private @Nullable Runnable shownListener = null;
     // The number of updates asked for: only the last one is shown
@@ -145,6 +160,11 @@ public final class MetricsDisplay {
         RESET
     }
 
+    // The tabs before those of the levels
+    private static final int SUMMARY_TAB = 0;
+    private static final int MAP_TAB = 1;
+    private static final int FIRST_LEVEL_TAB = 2;
+
     // The order the tabs have until the first results arrive; setMetricsResults then puts them in that of MetricLevel
     private static final List<MetricLevel> INITIAL_TABS = List.of(MetricLevel.PROJECT, MetricLevel.FILE_TYPE,
             MetricLevel.MODULE, MetricLevel.PACKAGE, MetricLevel.CLASS, MetricLevel.INTERFACE, MetricLevel.METHOD);
@@ -154,19 +174,30 @@ public final class MetricsDisplay {
         acceptanceActions = new AcceptanceActions(project, () -> currentRun);
         summaryPanel = new SummaryPanel(this::locate, this::showInTable, acceptanceActions, this::explain);
         summaryPanel.setMetricItems(this::chartItems);
+        summaryPanel.setPromptItems(hotSpot -> currentRun == null || profile == null ? List.of()
+                : CopyPromptAction.of(project, currentRun, profile, hotSpot));
+        summaryPanel.setElementItems((level, element) -> currentRun == null ? List.of()
+                : ExcludePackageAction.of(project, level, currentRun.getResults(level), element));
         summaryPanel.setShowAccepted(show -> {
             setShowAccepted(show);
             baselineChanged();
         });
+        summaryPanel.setShowUnchanged(() -> setShowOnlyChanged(false));
         final StauMetroConfig config = StauMetroConfig.getInstance();
+        summaryPanel.setGroupByPackage(config.isGroupByPackage());
         summaryPanel.rememberSort(config.getSummarySort(), config::setSummarySort);
+        mapPanel = new MapPanel(project, MetricsView.TOOL_WINDOW_ID, new Host());
         tabbedPane.add(MetroBundle.message("summary.tab"), summaryPanel.getComponent());
+        tabbedPane.add(MetroBundle.message("map.tab"), mapPanel.getComponent());
         for (MetricLevel level : INITIAL_TABS) {
             final ResultsTable table = new ResultsTable();
             tables.put(level, table);
             setupTable(table, project);
             table.setRunSource(() -> currentRun);
             table.setAcceptances(acceptanceActions);
+            if (ResultsMap.LEVELS.contains(level)) {
+                table.setShowOnMap(this::showOnMap);
+            }
             final JScrollPane scrollPane = ScrollPaneFactory.createScrollPane(table, true);
             scrollPanes.put(level, scrollPane);
             final ResultsFooter footer = new ResultsFooter(table);
@@ -174,15 +205,16 @@ public final class MetricsDisplay {
             footer.follow(scrollPane);
             final HiddenRowsNotice hiddenRowsNotice = new HiddenRowsNotice(table, () -> showAllRows(level));
             hiddenRowsNotices.put(level, hiddenRowsNotice);
-            final JPanel filters = new JPanel(new BorderLayout());
-            filters.add(createFilterField(level), BorderLayout.CENTER);
-            filters.add(hiddenRowsNotice.getComponent(), BorderLayout.EAST);
+            final WrappingRow filters = new WrappingRow();
+            filters.setBorder(SummaryFilterBar.border());
+            filters.addField(createFilterField(level));
+            filters.add(hiddenRowsNotice.getComponent());
             final JPanel tab = new JPanel(new BorderLayout());
             tab.add(filters, BorderLayout.NORTH);
             tab.add(scrollPane, BorderLayout.CENTER);
             tab.add(footer.getPane(), BorderLayout.SOUTH);
             tabs.put(level, tab);
-            tabbedPane.add(LevelNames.longName(level), tab);
+            tabbedPane.add(LevelNames.tabName(level), tab);
             final TableColumnLayout layout = new TableColumnLayout(table);
             layouts.put(level, layout);
             // The table recreates its columns with default renderers whenever the model's structure changes
@@ -268,6 +300,7 @@ public final class MetricsDisplay {
         filterAlarm = alarm;
         veilAlarm = new Alarm(Alarm.ThreadToUse.SWING_THREAD, lifetime);
         viewLifetime = lifetime;
+        summaryPanel.filters().setViewLifetime(lifetime);
         Disposer.register(lifetime, () -> {
             if (filterAlarm == alarm) {
                 filterAlarm = null;
@@ -373,7 +406,8 @@ public final class MetricsDisplay {
     /// @param profile a copy of the profile the rows were worked out with
     /// @param rows    the elements each table shows, which filters of the tables ("only warnings", accepted hot spots,
     ///                name, "only changed rows") have left; while a table works out the rows of another sort or filter
-    ///                off the EDT, those it shows until they are ready
+    ///                off the EDT, those it shows until they are ready. While the Summary is the selected tab and its
+    ///                filters hide some hot spots, the elements of those it shows
     /// @param frequency the commits of the hot spots that the Summary shows, none until they are counted
     record Shown(@NotNull MetricsRun run, @NotNull MetricsProfile profile,
                  @NotNull Map<MetricLevel, List<String>> rows, @NotNull ChangeFrequency frequency) {
@@ -387,11 +421,18 @@ public final class MetricsDisplay {
         if (input == null) {
             return null;
         }
+        final Map<MetricLevel, List<String>> ofSummary =
+                isSummarySelected() ? summaryPanel.filteredElements() : null;
         final Map<MetricLevel, List<String>> rows = new EnumMap<>(MetricLevel.class);
         for (MetricLevel level : MetricLevel.values()) {
-            rows.put(level, modelOf(level).rowsNow());
+            rows.put(level, ofSummary == null ? modelOf(level).rowsNow() : ofSummary.get(level));
         }
         return new Shown(input.run(), new MetricsProfile(input.profile()), rows, summaryPanel.frequency());
+    }
+
+    /// Whether the rows of [#shown] are those of the hot spots that the filters of the Summary leave.
+    boolean showsFilteredSummary() {
+        return isSummarySelected() && summaryPanel.filteredElements() != null;
     }
 
     /// @return whether the tables show the rows of an update, which they do not before the first one is shown
@@ -501,7 +542,8 @@ public final class MetricsDisplay {
             }
         }
         tabChange = TabChange.NONE;
-        tabbedPane.setTitleAt(0, MetroBundle.message("summary.tab"));
+        tabbedPane.setTitleAt(SUMMARY_TAB, MetroBundle.message("summary.tab"));
+        tabbedPane.setTitleAt(MAP_TAB, MetroBundle.message("map.tab"));
         if (!tabTitles().equals(titlesBefore)) {
             // The tab UI of the IDE (DarculaTabbedPaneUI) keeps the bounds of the selected tab from one layout to the
             // next, so after other titles, as in another language, or other tabs it would overlap its neighbours
@@ -509,15 +551,116 @@ public final class MetricsDisplay {
             tabbedPane.updateUI();
         }
         summaryReport = output.report();
+        summaryPanel.filters().setFindSmells(measuresSmells(input.run()) ? null : findSmells);
+        summaryPanel.setBaselineUpdate(output.staleBaseline() && !input.run().isPartial()
+                && ProjectBaseline.isWritable(project) ? updateBaseline : null);
         summaryPanel.show(output.report(), output.grouped(), output.notices(), output.changedElements(),
-                showOnlyChanged);
+                showOnlyChanged, output.places());
         comparisonChanged = output.changed();
         if (selectInitialTab) {
             selectInitialTab = false;
             selectInitialTab();
         }
         tellShown();
-        countCommits(input.run(), output.report());
+        countCommits(input, output);
+        showMap(input, output, summaryPanel.frequency());
+        showTrend(input, output.report());
+    }
+
+    // Whether the run has all that tells the design smells. What a run does not know that it calculated, it has or not
+    private static boolean measuresSmells(@NotNull MetricsRun run) {
+        final Set<Metric> calculated = run.getCalculatedMetrics();
+        final Collection<Metric> metrics = calculated == null ? run.getMetrics() : calculated;
+        return Arrays.stream(DesignSmell.values()).allMatch(smell -> metrics.containsAll(smell.metrics()));
+    }
+
+    /// @param find calculates the design smells of the scope of the results, which the Summary offers when they do not
+    ///             have them
+    void setFindSmells(@NotNull Runnable find) {
+        findSmells = find;
+    }
+
+    /// @param update updates the baseline of the project with the results, which the Summary offers when another version
+    ///               of the plugin updated it
+    void setUpdateBaseline(@NotNull Runnable update) {
+        updateBaseline = update;
+    }
+
+    // The hot spots of the last runs are counted once the results are shown, off the EDT: it reads whole snapshots. The
+    // line of before stays meanwhile only if it ends at the same counts
+    private void showTrend(@NotNull ResultsComputation.Input input, @NotNull HotSpotReport report) {
+        if (pendingTrend != null) {
+            pendingTrend.cancel();
+        }
+        final HotSpotTrendLine line = summaryPanel.trendLine();
+        final HotSpotTrend.Point last = line.shown() == null ? null : line.shown().current();
+        if (last == null || last.timestamp() != input.run().getTimestamp()
+                || last.total() != report.hotSpots().size() || last.errors() != report.errorCount()) {
+            line.show(null, null);
+        }
+        final CancellablePromise<HotSpotTrend> counting = BackgroundWork.submit(project, viewLifetime,
+                ModalityState.defaultModalityState(), () -> HotSpotHistory.getInstance(project)
+                        .trend(input.run(), report, input.profile(), input.acceptances()),
+                trend -> line.show(trend, ChartsProvider.getInstance() == null ? null : this::showEvolution));
+        counting.onError(error -> {
+            if (!MetricTableModel.isCancellation(error)) {
+                LOG.error("Stau Metro could not count the hot spots of the runs of the history", error);
+            }
+        });
+        pendingTrend = counting;
+    }
+
+    // The charts are asked for at each click: their plugin may have been turned off with the results open
+    private void showEvolution(@NotNull HotSpotTrend trend) {
+        final ChartsProvider charts = ChartsProvider.getInstance();
+        if (charts == null) {
+            return;
+        }
+        final DialogWrapper dialog = charts.createHotSpotEvolutionDialog(project, trend);
+        final Disposable lifetime = viewLifetime;
+        if (lifetime != null) {
+            // The dialog goes with the results tab
+            final Disposable closing = () -> dialog.close(DialogWrapper.CLOSE_EXIT_CODE);
+            Disposer.register(lifetime, closing);
+            Disposer.register(dialog.getDisposable(), () -> Disposer.dispose(closing));
+        }
+        dialog.show();
+    }
+
+    // The map follows the update shown, with the commits known until now
+    private void showMap(@NotNull ResultsComputation.Input input, @NotNull ResultsComputation.Output output,
+                         @NotNull ChangeFrequency frequency) {
+        final LocalDate since = isCountingCommits() ? commitsSince() : null;
+        mapPanel.show(new ResultsMap(project, input.run(), input.profile(), output.report(), output.grouped(),
+                input.acceptances(), frequency, since));
+    }
+
+    private boolean isCountingCommits() {
+        return StauMetroConfig.getInstance().isCountCommits() && ChangeFrequencyCounter.isAvailable(project);
+    }
+
+    private static LocalDate commitsSince() {
+        return LocalDate.now().minusMonths(StauMetroConfig.getInstance().getCommitMonths());
+    }
+
+    /// What the map needs of these results
+    private final class Host implements MapHost {
+
+        @Override
+        public <T> @NotNull CancellablePromise<T> compute(@NotNull Callable<T> work, @NotNull Consumer<T> shown) {
+            return BackgroundWork.submit(project, viewLifetime, ModalityState.defaultModalityState(), work, shown);
+        }
+
+        @Override
+        public boolean showInTable(@NotNull MapElement element) {
+            return MetricsDisplay.this.showInTable(element.level(), element.name());
+        }
+    }
+
+    // Show on Map in the menu of a metric column
+    private void showOnMap(@NotNull Metric metric) {
+        mapPanel.colorBy(metric.getId());
+        tabbedPane.setSelectedComponent(mapPanel.getComponent());
     }
 
     /// @param listener runs in the EDT after an update is shown, and after "only changed rows" is turned on or off
@@ -539,24 +682,27 @@ public final class MetricsDisplay {
     // How often the hot spots shown change is counted only now, off the EDT, and shown when it is ready: reading the
     // history of a large repository takes a while, and the results do not wait for it. The Summary keeps the counts it
     // had meanwhile.
-    private void countCommits(@NotNull MetricsRun run, @NotNull HotSpotReport report) {
+    private void countCommits(@NotNull ResultsComputation.Input input, @NotNull ResultsComputation.Output output) {
+        final HotSpotReport report = output.report();
         if (pendingFrequency != null) {
             pendingFrequency.cancel();
             pendingFrequency = null;
         }
-        final StauMetroConfig config = StauMetroConfig.getInstance();
-        if (!config.isCountCommits() || !ChangeFrequencyCounter.isAvailable(project)) {
+        if (!isCountingCommits()) {
             summaryPanel.showFrequency(ChangeFrequency.NONE);
             return;
         }
         if (report.hotSpots().isEmpty()) {
             return;
         }
-        final LocalDate since = LocalDate.now().minusMonths(config.getCommitMonths());
+        final LocalDate since = commitsSince();
         final CancellablePromise<ChangeFrequency> counting = BackgroundWork.submit(project, viewLifetime,
                 ModalityState.defaultModalityState(),
-                () -> ChangeFrequencyCounter.count(project, run, report.hotSpots(), since),
-                summaryPanel::showFrequency);
+                () -> ChangeFrequencyCounter.count(project, input.run(), report.hotSpots(), since),
+                frequency -> {
+                    summaryPanel.showFrequency(frequency);
+                    showMap(input, output, frequency);
+                });
         counting.onError(error -> {
             if (!MetricTableModel.isCancellation(error)) {
                 LOG.error("Stau Metro could not count the commits of the hot spots", error);
@@ -691,15 +837,15 @@ public final class MetricsDisplay {
         int levelTabs = 0;
         for (MetricLevel level : MetricLevel.values()) {
             final Container tab = tabOf(level);
-            final String longName = LevelNames.longName(level);
+            final String name = LevelNames.tabName(level);
             final int tabIndex = tabbedPane.indexOfComponent(tab);
             if (tabIndex != -1) {
-                tabbedPane.setTitleAt(tabIndex, longName);
+                tabbedPane.setTitleAt(tabIndex, name);
                 levelTabs++;
             } else if (modelOf(level).hasRows()) {
-                // A level that had no rows before: its tab goes where setMetricsResults puts it, after the Summary
+                // A level that had no rows before: its tab goes where setMetricsResults puts it, after the map
                 // and the tabs of the levels before it. A tab left empty is kept.
-                tabbedPane.insertTab(longName, null, tab, null, 1 + levelTabs);
+                tabbedPane.insertTab(name, null, tab, null, FIRST_LEVEL_TAB + levelTabs);
                 levelTabs++;
             }
         }
@@ -750,6 +896,15 @@ public final class MetricsDisplay {
         return showAccepted;
     }
 
+    /** Whether the Summary groups its hot spots by package; takes effect at once. */
+    void setGroupByPackage(boolean groupByPackage) {
+        summaryPanel.setGroupByPackage(groupByPackage);
+    }
+
+    boolean isGroupByPackage() {
+        return summaryPanel.isGroupByPackage();
+    }
+
     /** The acceptances of the project changed: the Summary and "only warnings" follow them */
     void baselineChanged() {
         if (currentRun != null) {
@@ -772,7 +927,7 @@ public final class MetricsDisplay {
         newModels = true;
     }
 
-    // Gives the level tabs with rows the place and long name of setMetricsResults (after the Summary, in the order
+    // Gives the level tabs with rows the place and name of setMetricsResults (after the map, in the order
     // of MetricLevel) and removes the others. Adding a tab that is already there moves it, which resets the
     // selection.
     private void showLevelsWithRows() {
@@ -781,7 +936,7 @@ public final class MetricsDisplay {
             if (!modelOf(level).hasRows()) {
                 tabbedPane.remove(tab);
             } else {
-                tabbedPane.add(tab, LevelNames.longName(level));
+                tabbedPane.add(tab, LevelNames.tabName(level));
             }
         }
     }
@@ -847,7 +1002,7 @@ public final class MetricsDisplay {
         return snapshotRun != null;
     }
 
-    // Null when the Summary is selected
+    // Null when the Summary or the map is selected
     public @Nullable MetricLevel getSelectedLevel() {
         final Component selected = tabbedPane.getSelectedComponent();
         for (MetricLevel level : MetricLevel.values()) {
@@ -868,11 +1023,29 @@ public final class MetricsDisplay {
             return;
         }
         final boolean problems = summaryReport != null && !summaryReport.hotSpots().isEmpty();
-        tabbedPane.setSelectedIndex(problems || tabbedPane.getTabCount() == 1 ? 0 : 1);
+        tabbedPane.setSelectedIndex(problems || tabbedPane.getTabCount() <= FIRST_LEVEL_TAB
+                ? SUMMARY_TAB : FIRST_LEVEL_TAB);
     }
 
     boolean isSummarySelected() {
         return tabbedPane.getSelectedComponent() == summaryPanel.getComponent();
+    }
+
+    /// What takes the keyboard when the results come to the sight: the rows of the selected tab, or its map. Not the first
+    /// component there is, which can be a link of a notice that Enter would follow.
+    @NotNull JComponent getPreferredFocus() {
+        final MetricLevel level = getSelectedLevel();
+        return isMapSelected() ? mapPanel.getPreferredFocus()
+                : level == null ? summaryPanel.getPreferredFocus() : tables.get(level);
+    }
+
+    boolean isMapSelected() {
+        return tabbedPane.getSelectedComponent() == mapPanel.getComponent();
+    }
+
+    // For tests
+    @NotNull MapPanel getMapPanel() {
+        return mapPanel;
     }
 
     // For tests
@@ -916,7 +1089,8 @@ public final class MetricsDisplay {
     }
 
     /// What the toolbar shows the charts of. In the tab of a level, its selected column or the first one with charts
-    /// ([ShowChartsAction#columnWithCharts]); in the Summary, the metric of the selected hot spot.
+    /// ([ShowChartsAction#columnWithCharts]); in the map, the metric that colors it; in the Summary, the metric of the
+    /// selected hot spot.
     ///
     /// @return null when there is nothing to show the charts of
     @Nullable ChartedColumn columnToChart(@NotNull ChartsProvider charts) {
@@ -925,9 +1099,25 @@ public final class MetricsDisplay {
             final String column = ShowChartsAction.columnWithCharts(charts, tables.get(level));
             return column == null ? null : new ChartedColumn(tables.get(level), column);
         }
+        if (isMapSelected()) {
+            return columnOfMap(charts);
+        }
         final HotSpot hotSpot = summaryPanel.selectedHotSpot();
         return hotSpot == null ? null : chartedColumn(hotSpot,
                 (model, column) -> ShowChartsAction.isAvailable(charts, model, column));
+    }
+
+    private @Nullable ChartedColumn columnOfMap(ChartsProvider charts) {
+        final String id = mapPanel.colorId();
+        for (MetricLevel level : ResultsMap.LEVELS) {
+            if (id != null && tables.get(level).getModel() instanceof MetricTableModel model) {
+                final int column = model.columnOf(id);
+                if (column >= 0 && ShowChartsAction.isAvailable(charts, model, column)) {
+                    return new ChartedColumn(tables.get(level), id);
+                }
+            }
+        }
+        return null;
     }
 
     // The column of the worst metric of the hot spot, in the table of its level; when it is hidden there, or cannot be

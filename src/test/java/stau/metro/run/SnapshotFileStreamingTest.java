@@ -302,6 +302,20 @@ public class SnapshotFileStreamingTest extends BasePlatformTestCase {
         assertNotNull(column);
         assertEquals(8.0, column.total());
         assertEquals(5.0, column.value());
+        assertFalse("a value was dropped", column.whole());
+    }
+
+    // A total without the values of some files is not one to join with those that have them all
+    public void testTheColumnSaysWhetherTheMetricHasAllItsValues() throws IOException {
+        final Metric lines = registered(MethodMetrics.LINES_OF_CODE.getId());
+        for (String root : List.of("", "<PARTIAL_METRIC metric_id=\"" + lines.getId() + "\"/>\n",
+                "<FAILED_METRIC metric_id=\"" + lines.getId() + "\"/>\n")) {
+            Files.writeString(file, "<SNAPSHOT profile=\"p\" timestamp=\"" + new TimeStamp() + "\">\n" + root
+                    + "<METRIC metric_id=\"" + lines.getId() + "\">\n"
+                    + "<VALUE measured=\"a\" numerator=\"3\" denominator=\"1\"/>\n"
+                    + "</METRIC>\n</SNAPSHOT>\n");
+            assertEquals(root, root.isEmpty(), SnapshotFile.readColumn(file, lines, null).whole());
+        }
     }
 
     public void testNoColumnIsReadFromAFileThatGivesNoRun() throws IOException {

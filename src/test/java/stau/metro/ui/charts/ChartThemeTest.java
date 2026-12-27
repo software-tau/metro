@@ -7,21 +7,12 @@ import stau.metro.profile.ThresholdLevel;
 import stau.metro.thresholds.Limit;
 import stau.metro.thresholds.Severity;
 import stau.metro.thresholds.Source;
+import stau.metro.ui.ChartColors;
 
 import java.awt.*;
 import java.util.Map;
 
 public class ChartThemeTest extends BasePlatformTestCase {
-
-    public void testHex() {
-        assertEquals("#0A0B0C", ChartTheme.hex(new Color(10, 11, 12)));
-    }
-
-    public void testZoneColoursAreThemeAware() {
-        assertTrue(ChartTheme.color(Severity.WARNING) instanceof JBColor);
-        assertEquals(ChartTheme.color(Severity.OK), ChartTheme.color(Severity.NONE));
-        assertNotSame(ChartTheme.color(Severity.WARNING), ChartTheme.color(Severity.ERROR));
-    }
 
     @SuppressWarnings("unchecked")
     public void testLetsPlotThemeUsesTheIdeColoursAndFont() {
@@ -56,77 +47,18 @@ public class ChartThemeTest extends BasePlatformTestCase {
         try {
             JBColor.setDark(false);
             for (int background : new int[]{0xFFFFFF, 0xF7F8FA}) {
-                final double contrast = contrast(ChartTheme.limitColor(warning), background);
+                final double contrast = contrast(ChartColors.limit(warning), background);
                 assertTrue(Integer.toHexString(background) + ": " + contrast, contrast >= 4.5);
             }
             JBColor.setDark(true);
-            assertEquals(0xE0A030, ChartTheme.limitColor(warning).getRGB() & 0xFFFFFF);
-            assertEquals(0xE0A030, ChartTheme.color(Severity.WARNING).getRGB() & 0xFFFFFF);
+            assertEquals(0xE0A030, ChartColors.limit(warning).getRGB() & 0xFFFFFF);
+            assertEquals(0xE0A030, ChartColors.zone(Severity.WARNING).getRGB() & 0xFFFFFF);
         } finally {
             JBColor.setDark(!bright);
         }
     }
-
-    public void testTheZonesOfTheMapAreTheColoursOfTheOtherCharts() {
-        assertEquals(ChartTheme.color(Severity.OK), ChartTheme.color(MapFill.INSIDE));
-        assertEquals(ChartTheme.color(Severity.WARNING), ChartTheme.color(MapFill.WARNING));
-        assertEquals(ChartTheme.color(Severity.ERROR), ChartTheme.color(MapFill.ERROR));
-    }
-
-    private static final MapFill[] TONES = {MapFill.Q1, MapFill.Q2, MapFill.Q3, MapFill.Q4, MapFill.Q5};
 
     private static int rgb(Color color) {
         return color.getRGB() & 0xFFFFFF;
-    }
-
-    public void testTheTonesOfTheMapGrowWithTheValue() {
-        final boolean bright = JBColor.isBright();
-        try {
-            JBColor.setDark(false);
-            for (int i = 1; i < TONES.length; i++) {
-                assertTrue(TONES[i] + " is darker", luminance(rgb(ChartTheme.color(TONES[i])))
-                        < luminance(rgb(ChartTheme.color(TONES[i - 1]))));
-            }
-            JBColor.setDark(true);
-            for (int i = 1; i < TONES.length; i++) {
-                assertTrue(TONES[i] + " is lighter", luminance(rgb(ChartTheme.color(TONES[i])))
-                        > luminance(rgb(ChartTheme.color(TONES[i - 1]))));
-            }
-        } finally {
-            JBColor.setDark(!bright);
-        }
-    }
-
-    public void testTheFillsOfTheMapAreAllDifferent() {
-        final boolean bright = JBColor.isBright();
-        try {
-            for (boolean dark : new boolean[]{false, true}) {
-                JBColor.setDark(dark);
-                final java.util.Set<Integer> colours = new java.util.HashSet<>();
-                for (MapFill fill : MapFill.values()) {
-                    colours.add(rgb(ChartTheme.color(fill)));
-                }
-                assertEquals("dark " + dark, MapFill.values().length, colours.size());
-            }
-        } finally {
-            JBColor.setDark(!bright);
-        }
-    }
-
-    public void testTextOnAFillIsReadable() {
-        final boolean bright = JBColor.isBright();
-        try {
-            for (boolean dark : new boolean[]{false, true}) {
-                JBColor.setDark(dark);
-                for (MapFill fill : MapFill.values()) {
-                    final Color colour = ChartTheme.color(fill);
-                    final double ratio = contrast(ChartTheme.textOn(colour), rgb(colour));
-                    final double contrast = Math.max(ratio, 1 / ratio);
-                    assertTrue(fill + " dark " + dark + ": " + contrast, contrast >= 4.5);
-                }
-            }
-        } finally {
-            JBColor.setDark(!bright);
-        }
     }
 }

@@ -11,6 +11,7 @@ import stau.metro.core.Metric;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.i18n.NumberTexts;
 import stau.metro.thresholds.Severity;
+import stau.metro.ui.ImageExport;
 import stau.metro.ui.results.ChartData;
 
 import javax.swing.*;
@@ -51,7 +52,8 @@ final class ChangesTab implements ChartTab {
             return ChartTab.withSummary(summary(), ranking);
         }
         final OnePixelSplitter splitter = new OnePixelSplitter(true, 0.45f);
-        splitter.setFirstComponent(PlotRenderer.render(ZoneChangeSpec.build(data, summary), parent));
+        splitter.setFirstComponent(
+                ChartTab.chart(kind(), data.metric(), ZoneChangeSpec.build(data, summary), parent));
         splitter.setSecondComponent(ranking);
         return ChartTab.withSummary(summary(), splitter);
     }
@@ -66,8 +68,8 @@ final class ChangesTab implements ChartTab {
      * the ranking is not an image
      */
     @Override
-    public @Nullable ChartExport export() {
-        return exportable() ? ChartExport.plot(ZoneChangeSpec.build(data, summary)) : null;
+    public @Nullable ImageExport export() {
+        return exportable() ? new PlotExport(ZoneChangeSpec.build(data, summary)) : null;
     }
 
     @NotNull List<String> summary() {
@@ -119,7 +121,7 @@ final class ChangesTab implements ChartTab {
     private JComponent ranking() {
         final JBLabel title = new JBLabel(MetroBundle.message(summary.neutral()
                 ? "charts.changes.changed" : "charts.changes.worse"));
-        title.setBorder(JBUI.Borders.empty(4, 8));
+        title.setBorder(JBUI.Borders.empty(4, 0));
         final JPanel panel = new JPanel(new BorderLayout());
         panel.add(title, BorderLayout.NORTH);
         if (summary.ranking().isEmpty()) {

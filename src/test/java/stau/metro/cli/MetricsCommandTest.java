@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
@@ -169,8 +170,8 @@ public class MetricsCommandTest extends BasePlatformTestCase {
     }
 
     // MTR-197: the same warning in the report of GitLab, with the file relative to the root of the repository, which is
-    // above the project; the SARIF log and the SonarQube issues of the same run stay relative to the project
-    public void testWritesTheHotSpotsForGitLabFromTheRootOfTheRepository() throws IOException {
+    // above the project, as in the SARIF log; the SonarQube issues of the same run are relative to the project
+    public void testWritesTheHotSpotsForGitLabAndGitHubFromTheRootOfTheRepository() throws IOException {
         Files.createDirectory(workDir.resolve(".git"));
         final Path out = workDir.resolve("reports");
         final Result result = command(project.toString(), "--profile", profile(),
@@ -197,7 +198,7 @@ public class MetricsCommandTest extends BasePlatformTestCase {
         final JsonObject sarif = JsonParser.parseString(Files.readString(out.resolve("metrics.sarif")))
                 .getAsJsonObject().getAsJsonArray("runs").get(0).getAsJsonObject().getAsJsonArray("results").get(0)
                 .getAsJsonObject();
-        assertEquals("app/src/demo/app/Branchy.java",
+        assertEquals("sample/app/src/demo/app/Branchy.java",
                 sarif.getAsJsonArray("locations").get(0).getAsJsonObject().getAsJsonObject("physicalLocation")
                         .getAsJsonObject("artifactLocation").get("uri").getAsString());
     }
@@ -396,8 +397,8 @@ public class MetricsCommandTest extends BasePlatformTestCase {
         final Path summary = workDir.resolve("summary.md");
         final Result same = command(project.toString(), "--profile", profile(), "--compare-with", snapshot.toString(),
                 "--output", summary.toString());
-        assertFalse(same.err(), same.err().contains("The snapshot was written with"));
-        assertFalse(Files.readString(summary), Files.readString(summary).contains("The snapshot was written with"));
+        assertFalse(same.err(), same.err().contains("The snapshot was measured with"));
+        assertFalse(Files.readString(summary), Files.readString(summary).contains("The snapshot was measured with"));
 
         Files.writeString(snapshot, Files.readString(snapshot)
                 .replace(" version=\"" + PluginVersion.get() + "\"", " version=\"0.0.1\""));
@@ -405,10 +406,11 @@ public class MetricsCommandTest extends BasePlatformTestCase {
                 "--output", summary.toString());
 
         assertEquals(other.toString(), ExitCode.OK, other.exitCode());
-        assertTrue(other.err(), other.err().contains("The snapshot was written with Stau Metro 0.0.1, and this run "
-                + "uses Stau Metro " + PluginVersion.get() + ". "));
+        assertTrue(other.err(), other.err().contains("The snapshot was measured with Stau Metro 0.0.1 (this run, "
+                + "with " + PluginVersion.get() + "). Some values can differ although the code has not changed. To "
+                + "compare only the code, write the snapshot again on the main branch, measured as this run."));
         assertTrue(Files.readString(summary), Files.readString(summary)
-                .contains("\n\nThe snapshot was written with Stau Metro 0.0.1. "));
+                .contains("\n\nThe snapshot was measured with Stau Metro 0.0.1 (this run, with "));
     }
 
     // The same of the baseline of the project, only when a value fails, as what it accepts still passes; updating the
@@ -1174,6 +1176,21 @@ public class MetricsCommandTest extends BasePlatformTestCase {
         public String toString() {
             return exitCode + "\n--- out\n" + out + "--- err\n" + err;
         }
+    }
+
+    // On a clean machine the IDE reads the JDK as the project opens, and tells its progress to the same indicator
+    public void testTheProgressIsOfTheCalculationAndNotOfTheOpening() {
+        final Result result = commandIn(name -> null, line -> {
+            if (line.startsWith("Opening the project")) {
+                ProgressManager.getGlobalProgressIndicator().setFraction(1);
+            }
+        }, project.toString(), "--profile", profile());
+
+        final int start = result.err().indexOf("Calculating 2 metrics over");
+        assertTrue(result.toString(), start > 0);
+        assertFalse(result.toString(), result.err().substring(0, start).contains("Calculating: "));
+        assertTrue(result.toString(), result.err().substring(start).contains("Calculating: 0%"));
+        assertTrue(result.toString(), result.err().substring(start).contains("Calculating: 100%"));
     }
 
     // An output that replaced the baseline would make the next run pass; nothing is written

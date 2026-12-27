@@ -201,11 +201,12 @@ public class AcceptedInEditorTest extends MetricTestCase {
         final PsiFile file = myFixture.configureByText("Shop.java", JAVA);
         accept(complexity("p.Shop.branchy(int)", 12, null), complexity("p.Shop.tangled(int)", 21, null));
         final EnumSet<HintOption> options = EnumSet.of(HintOption.CYCLOMATIC_COMPLEXITY);
-        assertEquals(List.of("v(G) 12 > warning 10", "v(G) 22 > error 20"), hints(file, options));
+        assertEquals(List.of("▲ Cyclomatic 12 > 10", "✖ Cyclomatic 22 > 20 · ▲ Cognitive 21 > 15"),
+                hints(file, options));
         options.add(HintOption.ONLY_BEYOND_THRESHOLDS);
-        assertEquals(List.of("v(G) 22 > error 20"), hints(file, options));
+        assertEquals(List.of("✖ Cyclomatic 22 > 20 · ▲ Cognitive 21 > 15"), hints(file, options));
         accept(complexity("p.Shop.tangled(int)", 22, null));
-        assertEquals(List.of(), hints(file, options));
+        assertEquals(List.of("▲ Cognitive 21 > 15"), hints(file, options));
     }
 
     private static List<String> hints(PsiFile file, EnumSet<HintOption> options) {
@@ -249,8 +250,9 @@ public class AcceptedInEditorTest extends MetricTestCase {
         quick(() -> launch(fix));
         assertEquals(key + """
 
-                Accept v(G) 22 as it is.
+                Accept Cyclomatic Complexity 22 as it is.
                 It is saved in %s and is not reported again until it gets worse.
+
                 Reason (optional):""".formatted(file()), prompt);
         assertTrue("cancelled", baseline().getAcceptances().isEmpty());
 
@@ -323,6 +325,7 @@ public class AcceptedInEditorTest extends MetricTestCase {
         assertEquals("""
                 Accept 5 values as they are.
                 They are saved in %s and are not reported again until they get worse.
+
                 Reason (optional):""".formatted(file()), prompt);
         assertTrue(baseline().getAcceptances().isEmpty());
         assertEquals("cancelled: the results stay", 0, refreshed.get());

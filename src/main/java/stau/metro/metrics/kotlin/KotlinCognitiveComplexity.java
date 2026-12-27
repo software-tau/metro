@@ -4,6 +4,7 @@ import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiRecursiveElementWalkingVisitor;
 import com.intellij.psi.tree.IElementType;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.kotlin.psi.KtBinaryExpression;
 import org.jetbrains.kotlin.psi.KtBreakExpression;
 import org.jetbrains.kotlin.psi.KtCallExpression;
@@ -24,6 +25,8 @@ import org.jetbrains.kotlin.psi.KtQualifiedExpression;
 import org.jetbrains.kotlin.psi.KtSecondaryConstructor;
 import org.jetbrains.kotlin.psi.KtThisExpression;
 import org.jetbrains.kotlin.psi.KtWhenExpression;
+import stau.metro.core.PartCollector;
+import stau.metro.core.PartKind;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -66,24 +69,39 @@ final class KotlinCognitiveComplexity {
 
     /// The cognitive complexity of the declaration; a declaration without a body gives 0.
     static int calculate(@NotNull KtDeclaration declaration) {
+        return calculate(declaration, null);
+    }
+
+    /// The same value, telling the collector, if there is one, each part of it as it is counted.
+    static int calculate(@NotNull KtDeclaration declaration, @Nullable PartCollector parts) {
         final KotlinCode code = KotlinCode.of(declaration);
-        final ComplexityVisitor visitor = new ComplexityVisitor(code);
+        final ComplexityVisitor visitor = new ComplexityVisitor(code, parts);
         code.accept(visitor);
-        return visitor.complexity + (declaration instanceof KtNamedFunction function && isRecursive(function) ? 1 : 0);
+        final KtCallExpression recursion = declaration instanceof KtNamedFunction function
+                ? callToItself(function) : null;
+        if (recursion != null) {
+            visitor.add(recursion, PartKind.RECURSION, 0);
+        }
+        return visitor.complexity;
     }
 
     private static final class ComplexityVisitor extends PsiRecursiveElementWalkingVisitor {
 
         private final KotlinCode code;
+        private final @Nullable PartCollector parts;
         private int complexity = 0;
 
-        ComplexityVisitor(KotlinCode code) {
+        ComplexityVisitor(KotlinCode code, @Nullable PartCollector parts) {
             this.code = code;
+            this.parts = parts;
         }
 
-        // 1 plus the nesting level
-        private void structure(PsiElement element) {
-            complexity += 1 + nesting(element);
+        // The only place that counts, so that the parts told are the value
+        private void add(PsiElement element, PartKind kind, int levels) {
+            complexity += 1 + levels;
+            if (parts != null) {
+                parts.add(element, kind, 1 + levels, levels);
+            }
         }
 
         // How many structures, lambdas and functions enclose the element inside the code; an `else if` is at
@@ -123,21 +141,25 @@ final class KotlinCognitiveComplexity {
             switch (element) {
                 case KtIfExpression expression -> {
                     // an else if adds 1, and its branches are at the level of the first if of the chain
-                    complexity += KotlinControlFlow.isElseIf(expression) ? 1 : 1 + nesting(expression);
+                    if (KotlinControlFlow.isElseIf(expression)) {
+                        add(expression, PartKind.ELSE_IF, 0);
+                    } else {
+                        add(expression, PartKind.IF, nesting(expression));
+                    }
                     final KtExpression elseBranch = expression.getElse();
                     if (elseBranch != null && !(elseBranch instanceof KtIfExpression)) {
-                        complexity++;
+                        add(parts == null ? elseBranch : elseOf(expression, elseBranch), PartKind.ELSE, 0);
                     }
                 }
-                case KtLoopExpression loop -> structure(loop);
-                case KtWhenExpression expression -> structure(expression);
-                case KtCatchClause clause -> structure(clause);
-                case KtBreakExpression jump -> complexity += jump.getLabelName() != null ? 1 : 0;
-                case KtContinueExpression jump -> complexity += jump.getLabelName() != null ? 1 : 0;
+                case KtLoopExpression loop -> add(loop, PartKind.LOOP, nesting(loop));
+                case KtWhenExpression expression -> add(expression, PartKind.SWITCH, nesting(expression));
+                case KtCatchClause clause -> add(clause, PartKind.CATCH, nesting(clause));
+                case KtBreakExpression jump -> addJump(jump, jump.getLabelName());
+                case KtContinueExpression jump -> addJump(jump, jump.getLabelName());
                 case KtBinaryExpression expression -> {
                     if (isLogical(expression) && !(expression.getParent() instanceof KtBinaryExpression parent
                             && isLogical(parent))) {
-                        complexity += sequences(expression);
+                        addSequences(expression);
                     }
                 }
                 default -> {
@@ -145,42 +167,54 @@ final class KotlinCognitiveComplexity {
             }
             super.visitElement(element);
         }
+
+        private void addJump(PsiElement jump, @Nullable String label) {
+            if (label != null) {
+                add(jump, PartKind.LABELED_JUMP, 0);
+            }
+        }
+
+        // The operators of the chain in reading order, operands that are chains without parentheses included: 1 for
+        // each that differs from the one before
+        private void addSequences(KtBinaryExpression top) {
+            final Deque<KtBinaryExpression> pending = new ArrayDeque<>();
+            IElementType previous = null;
+            KtExpression current = top;
+            while (true) {
+                while (current instanceof KtBinaryExpression binary && isLogical(binary)) {
+                    pending.push(binary);
+                    current = binary.getLeft();
+                }
+                if (pending.isEmpty()) {
+                    return;
+                }
+                final KtBinaryExpression binary = pending.pop();
+                if (binary.getOperationToken() != previous) {
+                    previous = binary.getOperationToken();
+                    add(parts == null ? binary : binary.getOperationReference(), PartKind.OPERATOR_SERIES, 0);
+                }
+                current = binary.getRight();
+            }
+        }
+    }
+
+    // The keyword, where the else is in the code
+    private static PsiElement elseOf(KtIfExpression expression, KtExpression elseBranch) {
+        final PsiElement keyword = expression.getElseKeyword();
+        return keyword == null ? elseBranch : keyword;
     }
 
     private static boolean isLogical(KtBinaryExpression expression) {
         return KotlinCyclomaticComplexity.isLogical(expression);
     }
 
-    // The operators of the chain in reading order, operands that are chains without parentheses included: 1 for each
-    // that differs from the one before
-    private static int sequences(KtBinaryExpression top) {
-        final Deque<KtBinaryExpression> pending = new ArrayDeque<>();
-        int sequences = 0;
-        IElementType previous = null;
-        KtExpression current = top;
-        while (true) {
-            while (current instanceof KtBinaryExpression binary && isLogical(binary)) {
-                pending.push(binary);
-                current = binary.getLeft();
-            }
-            if (pending.isEmpty()) {
-                return sequences;
-            }
-            final KtBinaryExpression binary = pending.pop();
-            if (binary.getOperationToken() != previous) {
-                sequences++;
-                previous = binary.getOperationToken();
-            }
-            current = binary.getRight();
-        }
-    }
-
-    private static boolean isRecursive(KtNamedFunction function) {
+    // The first call of the function to itself, if it is recursive
+    private static @Nullable KtCallExpression callToItself(KtNamedFunction function) {
         final String name = function.getName();
         if (name == null) {
-            return false;
+            return null;
         }
-        final boolean[] found = {false};
+        final KtCallExpression[] found = {null};
         function.accept(new PsiRecursiveElementWalkingVisitor() {
             @Override
             public void visitElement(@NotNull PsiElement element) {
@@ -188,7 +222,7 @@ final class KotlinCognitiveComplexity {
                     return;
                 }
                 if (element instanceof KtCallExpression call && isCallToItself(call, function, name)) {
-                    found[0] = true;
+                    found[0] = call;
                     stopWalking();
                     return;
                 }

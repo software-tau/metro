@@ -21,11 +21,13 @@ import org.jetbrains.annotations.Nullable;
 import stau.metro.baseline.Acceptance;
 import stau.metro.baseline.Acceptances;
 import stau.metro.baseline.ProjectBaseline;
+import stau.metro.breakdown.MetricBreakdown;
 import stau.metro.core.LanguageSupport;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.i18n.StauLocale;
+import stau.metro.newcode.NewCode;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.profile.MetricsProfileRepository;
 import stau.metro.profile.ProjectProfiles;
@@ -49,7 +51,8 @@ import java.util.Map;
 ///
 /// A value that the project accepted ([EditorAcceptances]) is not reported, unless the options ask for it, until it
 /// gets worse than accepted; the others can be accepted with a quick fix ([AcceptValueFix]). In the editor another one
-/// opens the help of the metric ([ExplainMetricFix]).
+/// opens the help of the metric ([ExplainMetricFix]) and, for a metric that is told in parts, the first one shows what
+/// adds up to the value ([ShowBreakdownFix]). The last one copies a prompt for an AI assistant ([CopyPromptFix]).
 ///
 /// Registered once, without a language: it is available for any file the editor measures
 /// ([EditorElements#measures]), Kotlin included when its support is loaded. A problem is suppressed with the mechanism
@@ -127,19 +130,25 @@ public final class ThresholdInspection extends LocalInspectionTool {
                     problems = problems(file, metrics, limits, errorsOnly, acceptances, acceptedToo);
                 }
                 final List<Problem> found = problems.get(element);
-                if (found != null) {
+                if (found != null && (!isOnTheFly || NewCode.shows(element))) {
                     for (final Problem problem : found) {
-                        final LocalQuickFix explain =
-                                isOnTheFly ? new ExplainMetricFix(problem.metric(), limits) : null;
-                        final LocalQuickFix accept = canAccept && !problem.accepted()
-                                ? new AcceptValueFix(problem.metric(), limits, problem.value()) : null;
                         holder.registerProblem(element, problem.description(), problem.severity() == Severity.ERROR
                                 ? ProblemHighlightType.GENERIC_ERROR_OR_WARNING : warningType,
-                                LocalQuickFix.notNullElements(explain, accept));
+                                fixes(problem, limits, isOnTheFly, canAccept));
                     }
                 }
             }
         };
+    }
+
+    // The tooltip of the problem offers the first one with a link
+    private static LocalQuickFix[] fixes(Problem problem, ProfileLimits limits, boolean isOnTheFly, boolean canAccept) {
+        final Metric metric = problem.metric();
+        return LocalQuickFix.notNullElements(
+                isOnTheFly && MetricBreakdown.supports(metric) ? new ShowBreakdownFix(metric, limits) : null,
+                isOnTheFly ? new ExplainMetricFix(metric, limits) : null,
+                canAccept && !problem.accepted() ? new AcceptValueFix(metric, limits, problem.value()) : null,
+                isOnTheFly ? new CopyPromptFix(metric.getLevel()) : null);
     }
 
     // Whether the acceptances of the project can change; while its file is not read, as if they could: the fix asks
@@ -173,6 +182,9 @@ public final class ThresholdInspection extends LocalInspectionTool {
         for (final Metric metric : metrics) {
             for (final Map.Entry<PsiElement, Double> value : values.get(metric).entrySet()) {
                 ProgressManager.checkCanceled();
+                if (!FileValues.isDeclared(value.getKey())) {
+                    continue;
+                }
                 final Assessment assessment = limits.assess(metric, value.getValue());
                 final Severity severity = assessment.severity();
                 if (assessment.crossed() != null

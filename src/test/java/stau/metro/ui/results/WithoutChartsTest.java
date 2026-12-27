@@ -76,9 +76,13 @@ public class WithoutChartsTest extends BasePlatformTestCase {
         final MetricTableModel model = (MetricTableModel) table.getModel();
         final int column = model.getElementColumn() == 0 ? 1 : 0;
         assertEquals(Pair.create(2.0, 2.0), model.getValueAt(0, column));
-        assertEquals(List.of("Explain This Metric", "Sort Ascending", "Sort Descending", "Sort by Change",
+        assertEquals(List.of("Show on Map", "Explain This Metric", "Sort Ascending", "Sort Descending", "Sort by Change",
                 "Sort by Relative Change", "Worst First", "Hide Column", "Columns", "Reset Layout"),
                 texts(ColumnMenu.create(getProject(), table, table.convertColumnIndexToView(column))));
+        // The map is of the plugin itself
+        final JTabbedPane tabs = display.getTabbedPane();
+        assertSame(display.getMapPanel().getComponent(), tabs.getComponentAt(1));
+        assertEquals("hot-spots", display.getMapPanel().colorId());
     }
 
     private static List<String> texts(DefaultActionGroup menu) {

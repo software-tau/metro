@@ -17,7 +17,7 @@ class Inventory {
     return quantity;
   }
 
-  /*<# block [v(G) 11 > warning 10] #>*/
+  /*<# block [▲ Cyclomatic 11 > 10] #>*/
   String shelf(String item, int weight, boolean cold, boolean fragile) {
     if (item.isEmpty() || weight <= 0) {
       return "none";

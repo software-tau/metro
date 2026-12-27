@@ -81,6 +81,22 @@ public class SarifExporterTest extends BasePlatformTestCase {
         return (level, element) -> level == MetricLevel.PACKAGE ? null : places.get(element);
     }
 
+    // The same place for every element, in a project of that directory of the repository
+    static SourceLocator locatorIn(String directory) {
+        return new SourceLocator() {
+            @Override
+            public SourceLocation locate(MetricLevel level, String element) {
+                return level == MetricLevel.PACKAGE ? null
+                        : new SourceLocation("src/my dir/\u00d1and\u00fa \"1\".kt", 1, 2);
+            }
+
+            @Override
+            public String directoryInRepository() {
+                return directory;
+            }
+        };
+    }
+
     private static String text(MetricsRun run, MetricsProfile profile, SourceLocator locator) {
         return text(run, profile, Acceptances.NONE, locator);
     }
@@ -100,6 +116,20 @@ public class SarifExporterTest extends BasePlatformTestCase {
 
     private static JsonObject log() {
         return JsonParser.parseString(text(sampleRun(), profile(), locator())).getAsJsonObject();
+    }
+
+    // GitHub looks for the files from the root of the repository, and the upload has no option for another one
+    public void testThePathIsTheOneOfTheRepository() {
+        final String file = "src/my%20dir/%C3%91and%C3%BA%20%221%22.kt";
+        for (Map.Entry<String, String> each : Map.of("", file, "back end/shop", "back%20end/shop/" + file).entrySet()) {
+            final List<JsonObject> results = results(JsonParser.parseString(
+                    text(sampleRun(), profile(), locatorIn(each.getKey()))).getAsJsonObject());
+            assertEquals(3, results.size());
+            for (JsonObject result : results) {
+                assertEquals(each.getValue(),
+                        physical(result).getAsJsonObject("artifactLocation").get("uri").getAsString());
+            }
+        }
     }
 
     private static JsonObject theRun(JsonObject log) {

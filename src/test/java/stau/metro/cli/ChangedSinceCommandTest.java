@@ -676,7 +676,7 @@ public class ChangedSinceCommandTest extends BasePlatformTestCase {
     }
 
     // Git with no configuration of the machine, as GitChangedFilesProviderTest runs it
-    private static void git(Path directory, String... arguments) throws Exception {
+    static void git(Path directory, String... arguments) throws Exception {
         final List<String> command = new ArrayList<>(List.of("git", "-c", "user.name=Test", "-c",
                 "user.email=test@example.com", "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false"));
         command.addAll(List.of(arguments));

@@ -461,7 +461,8 @@ public final class Acceptances {
     ///
     /// The run decides what is measured, so an element that its measurement settings leave out (generated code, the
     /// scripts, the Kotlin of other platforms) counts as missing: the CI command prunes only with settings the project
-    /// shares, and the IDE says so when they are not.
+    /// shares, and the IDE says so when they are not. So does an element of the code that the project excludes from the
+    /// metrics ([MetricsRun#getExcludedCode]), which both say.
     public @NotNull List<Acceptance> missingIn(@NotNull MetricsRun run) {
         if (byKey.isEmpty() || !findsMissingElements(run)) {
             return List.of();

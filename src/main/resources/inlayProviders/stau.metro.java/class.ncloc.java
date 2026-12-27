@@ -1,4 +1,4 @@
-/*<# block [NCLOC 17] #>*/
+/*<# block [Code lines 17] #>*/
 class Inventory {
   private final java.util.Map<String, Integer> stock = new java.util.HashMap<>();
 

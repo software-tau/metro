@@ -9,6 +9,7 @@ import stau.metro.core.Metric;
 import stau.metro.metrics.classes.ClassMetrics;
 import stau.metro.metrics.methods.MethodMetrics;
 import stau.metro.metrics.kotlin.KotlinFixtures;
+import stau.metro.testutil.ExcludedPaths;
 import stau.metro.testutil.MetricTestCase;
 
 import java.util.List;
@@ -50,6 +51,20 @@ public class EditorElementsTest extends MetricTestCase {
         assertFalse(EditorElements.measures(myFixture.configureByText("a.txt", "class A {}")));
         assertFalse("a compiled class", EditorElements.measures(
                 myFixture.getJavaFacade().findClass("java.lang.String").getContainingFile()));
+    }
+
+    // No hints and no problems: a run does not measure it either
+    public void testAFileThatTheProjectExcludesFromTheMetricsIsNotMeasured() {
+        final PsiFile java = myFixture.addFileToProject("legacy/A.java", "package legacy; class A {}");
+        final PsiFile kotlin = myFixture.addFileToProject("legacy/B.kt", "package legacy\nclass B");
+        final PsiFile other = myFixture.addFileToProject("other/C.java", "package other; class C {}");
+        assertTrue(EditorElements.measures(java));
+
+        ExcludedPaths.set(getProject(), getTestRootDisposable(), java.getVirtualFile().getParent());
+
+        assertFalse(EditorElements.measures(java));
+        assertFalse(EditorElements.measures(kotlin));
+        assertTrue(EditorElements.measures(other));
     }
 
     // The decompiled file of a Kotlin library class is a KtFile that is not a PsiCompiledElement: its support must not

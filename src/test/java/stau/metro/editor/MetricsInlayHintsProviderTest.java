@@ -59,16 +59,16 @@ public class MetricsInlayHintsProviderTest extends DeclarativeInlayHintsProvider
     // v(G) 5 is half of the lowest threshold, 10; v(G) 1 and 2 and WMC 18 of 31 tell which declarations are skipped
     public void testByDefaultTheDeclarationsFarFromTheirThresholdsHaveNoHint() {
         doTest("A.java", """
-                /*<# block [WMC 18] #>*/
+                /*<# block [Weighted complexity 18] #>*/
                 class A {
                     int simple() { return 1; }
 
                     int twice(int x) { return x > 0 ? 2 : 0; }
 
-                    /*<# block [v(G) 5 · CogC 4] #>*/
+                    /*<# block [Cyclomatic 5 · Cognitive 4] #>*/
                 """ + MetricHintsTest.javaBranches("half", 4) + """
 
-                    /*<# block [v(G) 10 · CogC 9] #>*/
+                    /*<# block [Cyclomatic 10 · Cognitive 9] #>*/
                 """ + MetricHintsTest.javaBranches("near", 9) + """
                 }
                 """, defaults());
@@ -76,7 +76,7 @@ public class MetricsInlayHintsProviderTest extends DeclarativeInlayHintsProvider
                 class A {
                     fun simple() = 1
 
-                    /*<# block [v(G) 12 > warning 10 · CogC 11] #>*/
+                    /*<# block [▲ Cyclomatic 12 > 10 · Cognitive 11] #>*/
                 """ + MetricHintsTest.kotlinBranches("branchy", 11) + """
                 }
                 """, defaults());
@@ -84,13 +84,13 @@ public class MetricsInlayHintsProviderTest extends DeclarativeInlayHintsProvider
 
     public void testJavaHintsAboveTheDeclarations() {
         doTest("A.java", """
-                /*<# block [WMC 13] #>*/
+                /*<# block [Weighted complexity 13] #>*/
                 class A {
                     /** Simple. */
-                    /*<# block [v(G) 1 · CogC 0] #>*/
+                    /*<# block [Cyclomatic 1 · Cognitive 0] #>*/
                     int simple() { return 1; }
 
-                    /*<# block [v(G) 12 > warning 10 · CogC 11] #>*/
+                    /*<# block [▲ Cyclomatic 12 > 10 · Cognitive 11] #>*/
                 """ + MetricHintsTest.javaBranches("branchy", 11) + """
                 }
                 """, ofEveryDeclaration());
@@ -98,13 +98,13 @@ public class MetricsInlayHintsProviderTest extends DeclarativeInlayHintsProvider
 
     public void testKotlinHintsAboveTheDeclarations() {
         doTest("A.kt", """
-                /*<# block [WMC 13] #>*/
+                /*<# block [Weighted complexity 13] #>*/
                 class A {
                     /** Simple. */
-                    /*<# block [v(G) 1 · CogC 0] #>*/
+                    /*<# block [Cyclomatic 1 · Cognitive 0] #>*/
                     fun simple() = 1
 
-                    /*<# block [v(G) 12 > warning 10 · CogC 11] #>*/
+                    /*<# block [▲ Cyclomatic 12 > 10 · Cognitive 11] #>*/
                 """ + MetricHintsTest.kotlinBranches("branchy", 11) + """
                 }
                 """, ofEveryDeclaration());
@@ -115,10 +115,10 @@ public class MetricsInlayHintsProviderTest extends DeclarativeInlayHintsProvider
         doTest("Utils.kt", """
                 package p
 
-                /*<# block [v(G) 1 · CogC 0] #>*/
+                /*<# block [Cyclomatic 1 · Cognitive 0] #>*/
                 fun simple() = 1
 
-                /*<# block [v(G) 2 · CogC 2] #>*/
+                /*<# block [Cyclomatic 2 · Cognitive 2] #>*/
                 fun twice(x: Int) = if (x > 0) 2 else 0
                 """, ofEveryDeclaration());
     }
@@ -126,10 +126,10 @@ public class MetricsInlayHintsProviderTest extends DeclarativeInlayHintsProvider
     // What a click on each value opens (ExplainMetricHandler): its metric, for the declaration at that column
     public void testEachValueHasItsActionAndTheSeparatorNone() {
         doTest("A.java", """
-                /*<# block [[class.wmc:0:stau.metro.explain]WMC 12] #>*/
+                /*<# block [[class.wmc:0:stau.metro.explain]Weighted complexity 12] #>*/
                 class A {
-                    /*<# block [[method.cc:4:stau.metro.explain]v(G) 12 > warning 10| · |\
-                [method.cognitive-complexity:4:stau.metro.explain]CogC 11] #>*/
+                    /*<# block [[method.cc:4:stau.metro.explain]▲ Cyclomatic 12 > 10| · |\
+                [method.cognitive-complexity:4:stau.metro.explain]Cognitive 11] #>*/
                 """ + MetricHintsTest.javaBranches("branchy", 11) + """
                 }
                 """, ofEveryDeclaration(), ProviderTestMode.DETAILED);
@@ -141,9 +141,9 @@ public class MetricsInlayHintsProviderTest extends DeclarativeInlayHintsProvider
         options.put(HintOption.NESTED_BLOCK_DEPTH.id(), true);
         options.put(HintOption.CLASS_SOURCE_LINES.id(), true);
         doTest("A.java", """
-                /*<# block [NCLOC 3] #>*/
+                /*<# block [Code lines 3] #>*/
                 class A {
-                    /*<# block [NBD 0] #>*/
+                    /*<# block [Nesting 0] #>*/
                     int simple() { return 1; }
                 }
                 """, options);
@@ -167,9 +167,9 @@ public class MetricsInlayHintsProviderTest extends DeclarativeInlayHintsProvider
             Languages.english(() -> Profiles.withSelected(profile, () -> {
                 final String shown = Tooltips.shown(UsefulTestCase.assertOneElement(tooltips(file)));
                 final List<String> lines = shown.lines().toList();
-                assertEquals("Cyclomatic Complexity (v(G)) 1: beyond the warning threshold (< 5)", lines.getFirst());
-                assertEquals("Thresholds of the profile 'R &amp; D' · Stau Metro", lines.get(3));
-                assertEquals("the value, what it measures, an empty line, the profile and the click", 5, lines.size());
+                assertEquals("▲ Cyclomatic Complexity (v(G)) 1: beyond the warning threshold (< 5)", lines.getFirst());
+                assertEquals("Thresholds of the profile 'R &amp; D' · Stau Metro", lines.get(2));
+                assertEquals("the value, what it measures, the profile and the click", 4, lines.size());
             }));
         } finally {
             repository.deleteProfile(profile);
@@ -189,7 +189,7 @@ public class MetricsInlayHintsProviderTest extends DeclarativeInlayHintsProvider
             // with the Quick health check, the last used profile, it has none
             doTest("A.java", """
                     class A {
-                        /*<# block [v(G) 4 > warning 3] #>*/
+                        /*<# block [▲ Cyclomatic 4 > 3] #>*/
                     """ + MetricHintsTest.javaBranches("some", 3) + """
                     }
                     """, onlyOf(HintOption.CYCLOMATIC_COMPLEXITY, HintOption.ONLY_BEYOND_THRESHOLDS));
@@ -259,8 +259,10 @@ public class MetricsInlayHintsProviderTest extends DeclarativeInlayHintsProvider
     }
 
     public void testTheSettingsDrawTheHintsOfThePreviews() {
-        assertDrawn("JAVA", "stau.metro.java", List.of("v(G) 5 · CogC 5", "v(G) 11 > warning 10 · CogC 10"));
-        assertDrawn("kotlin", "stau.metro.kotlin", List.of("v(G) 5 · CogC 5", "v(G) 11 > warning 10 · CogC 11"));
+        assertDrawn("JAVA", "stau.metro.java", List.of("Cyclomatic 5 · Cognitive 5",
+                "▲ Cyclomatic 11 > 10 · Cognitive 10"));
+        assertDrawn("kotlin", "stau.metro.kotlin", List.of("Cyclomatic 5 · Cognitive 5",
+                "▲ Cyclomatic 11 > 10 · Cognitive 11"));
     }
 
     // Through the model of the settings page: every preview has hints, struck out when the option of their metric is

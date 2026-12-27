@@ -6,6 +6,7 @@ import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 import kotlin.Unit;
 import stau.metro.frequency.CommitCountProvider;
 import stau.metro.scope.ChangedFilesProvider;
+import stau.metro.sharing.RepositoryProvider;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -18,6 +19,8 @@ public class GitModuleTest extends BasePlatformTestCase {
                 registered(ChangedFilesProvider.EP_NAME));
         assertEquals(List.of("stau.metro.git.xml: " + GitCommitCountProvider.class.getName()),
                 registered(CommitCountProvider.EP_NAME));
+        assertEquals(List.of("stau.metro.git.xml: " + GitRepositoryProvider.class.getName()),
+                registered(RepositoryProvider.EP_NAME));
     }
 
     private static <T> List<String> registered(ExtensionPointName<T> point) {

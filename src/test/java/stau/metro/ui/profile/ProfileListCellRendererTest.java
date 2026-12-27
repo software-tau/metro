@@ -27,6 +27,21 @@ public class ProfileListCellRendererTest extends BasePlatformTestCase {
         assertFalse(text, text.contains("(built-in)"));
     }
 
+    // The closed combo box of a narrow dialog cut the name, which was at the end
+    public void testWithoutRoomForTheQuestionTheClosedComboBoxHasOnlyTheName() {
+        final MetricsProfile complexity = new MetricsProfile("complexity", List.of());
+        complexity.setPrebuiltId("complexity");
+        final ProfileListCellRenderer renderer = new ProfileListCellRenderer(false);
+        StauLocale.withOverride(Locale.ENGLISH, () -> {
+            renderer.getListCellRendererComponent(new JBList<>(), complexity, -1, false, false);
+            assertEquals("Complexity metrics", renderer.getCharSequence(false).toString());
+            renderer.getListCellRendererComponent(new JBList<>(), complexity, 0, false, false);
+            assertEquals("Which code is hardest to understand and test?  Complexity metrics",
+                    renderer.getCharSequence(false).toString());
+            return null;
+        });
+    }
+
     public void testUserProfileShowsItsName() {
         final String text = StauLocale.withOverride(Locale.ENGLISH,
                 () -> render(new MetricsProfile("mine", List.of())));

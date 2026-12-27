@@ -112,7 +112,8 @@ class RemoveMissingAcceptancesAction extends DumbAwareAction implements TooltipD
                 });
     }
 
-    // How many, the first of them by metric and element, and, without shared settings, that those of the IDE decided.
+    // How many, the first of them by metric and element, and why an element that exists may be among them: the settings
+    // that decided what was measured, and the code that the project excludes from the metrics.
     // The dialog reads HTML, and the elements are those written in the baseline file, which may come from anyone
     private @NotNull @Nls String question(@NotNull MetricsRun run, @NotNull List<Acceptance> missing) {
         final List<String> lines = new ArrayList<>();
@@ -130,6 +131,10 @@ class RemoveMissingAcceptancesAction extends DumbAwareAction implements TooltipD
         lines.add(MetroBundle.message(run.getSettingsSource() == MetricsRun.SettingsSource.SHARED
                 ? "baseline.prune.settings.shared" : "baseline.prune.settings.not-shared",
                 SharedFiles.pathOf(project, ProjectRunSettings.FILE_NAME)));
+        if (run.getExcludedFiles() > 0) {
+            lines.add(MetroBundle.message("baseline.prune.excluded",
+                    NumberTexts.formatCount(run.getExcludedFiles())));
+        }
         return LiteralText.html(lines);
     }
 

@@ -1,0 +1,133 @@
+#if !warnings
+# Measures the code with Stau Metro. The job fails when a value is beyond an error threshold
+# and the project does not accept it.
+#end
+#if warnings
+# Measures the code with Stau Metro. The job fails when a value is beyond a threshold, also a
+# warning one, and the project does not accept it.
+#end
+# How it works and how to change it: https://metro.stau.me/en/guide/gitlab/
+@JOB@:
+  image: eclipse-temurin:21-jdk   # The JDK that the Gradle or Maven import uses
+  # Above the 30 minutes of --timeout, as the job also installs the IDE
+  timeout: 60 minutes
+#if stage
+  stage: @STAGE@
+#end
+  rules:
+#if branches
+    # In the pipelines of the branches, as the other jobs, which have no rules
+    - if: $CI_COMMIT_BRANCH
+#end
+#if !branches
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+#end
+  variables:
+    IDEA_VERSION: "@IDE_VERSION@"
+    # Update it here and in the IDE at the same time: another version can give other values
+    STAU_METRO_ZIP: "https://plugins.jetbrains.com/plugin/download?pluginId=stau.metro&version=@PLUGIN_VERSION@"
+    IDEA_PROPERTIES: /opt/ide/idea.properties
+    JAVA_TOOL_OPTIONS: -Djava.awt.headless=true@JVM_OPTIONS@
+#if changed
+    # The whole history, so that Git finds where the branch started
+    GIT_DEPTH: "0"
+#end
+  before_script:
+#if changed
+    - apt-get update && apt-get install -y curl git unzip
+#end
+#if !changed
+    - apt-get update && apt-get install -y curl unzip
+#end
+    - mkdir -p /opt/idea /opt/ide/plugins
+    # On an ARM runner, download idea-${IDEA_VERSION}-aarch64.tar.gz instead
+    - curl -fsSL -o /tmp/idea.tar.gz "https://download.jetbrains.com/idea/idea-${IDEA_VERSION}.tar.gz"
+    - tar -xzf /tmp/idea.tar.gz -C /opt/idea --strip-components=1
+    - curl -fsSL -o /tmp/stau-metro.zip "$STAU_METRO_ZIP"
+    - unzip -q /tmp/stau-metro.zip -d /opt/ide/plugins
+    - |
+      {
+        echo "idea.config.path=/opt/ide/config"
+        echo "idea.system.path=/opt/ide/system"
+        echo "idea.plugins.path=/opt/ide/plugins"
+        echo "idea.log.path=/opt/ide/log"
+      } > "$IDEA_PROPERTIES"
+  script:
+#if !changed
+    - |
+      /opt/idea/bin/idea.sh stau-metro "$CI_PROJECT_DIR@DIRECTORY@" \
+#if profile
+        --profile "@PROFILE@" \
+#end
+#if warnings
+        --fail-on-warnings \
+#end
+#if publish
+        --output "$CI_PROJECT_DIR/build/metrics/metrics.codequality.json" \
+#end
+        --output "$CI_PROJECT_DIR/build/metrics/metrics.html"
+#end
+#if changed
+#if publish
+    # GitLab compares the reports of whole projects, so this one has all the files.
+    # In @REVIEW@ it does not decide whether the job fails:
+    # exit code 1, a value beyond a threshold, lets the job go on
+    - |
+      /opt/idea/bin/idea.sh stau-metro "$CI_PROJECT_DIR@DIRECTORY@" \
+#if profile
+        --profile "@PROFILE@" \
+#end
+#if warnings
+        --fail-on-warnings \
+#end
+        --output "$CI_PROJECT_DIR/build/metrics/metrics.codequality.json" \
+        --output "$CI_PROJECT_DIR/build/metrics/metrics.html" \
+        || { code=$?; @IN_REVIEW@ && [ "$code" -eq 1 ] || exit "$code"; }
+    # There, only the files that the branch changes decide it
+    - |
+      if @IN_REVIEW@; then
+        /opt/idea/bin/idea.sh stau-metro "$CI_PROJECT_DIR@DIRECTORY@" \
+#if profile
+          --profile "@PROFILE@" \
+#end
+#if warnings
+          --fail-on-warnings \
+#end
+          --changed-since "origin/@TARGET_BRANCH@" \
+          --output "$CI_PROJECT_DIR/build/metrics/changed-files.html"
+      fi
+#end
+#if !publish
+    # In @REVIEW@, only what the branch changes is measured
+    - |
+      if @IN_REVIEW@; then
+        /opt/idea/bin/idea.sh stau-metro "$CI_PROJECT_DIR@DIRECTORY@" \
+#if profile
+          --profile "@PROFILE@" \
+#end
+#if warnings
+          --fail-on-warnings \
+#end
+          --changed-since "origin/@TARGET_BRANCH@" \
+          --output "$CI_PROJECT_DIR/build/metrics/metrics.html"
+      else
+        /opt/idea/bin/idea.sh stau-metro "$CI_PROJECT_DIR@DIRECTORY@" \
+#if profile
+          --profile "@PROFILE@" \
+#end
+#if warnings
+          --fail-on-warnings \
+#end
+          --output "$CI_PROJECT_DIR/build/metrics/metrics.html"
+      fi
+#end
+#end
+  artifacts:
+    when: always
+    paths:
+      - build/metrics/
+#if publish
+    reports:
+      codequality: build/metrics/metrics.codequality.json
+#end

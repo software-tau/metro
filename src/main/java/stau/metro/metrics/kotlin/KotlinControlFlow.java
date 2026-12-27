@@ -40,7 +40,10 @@ import org.jetbrains.kotlin.psi.KtValueArgument;
 import org.jetbrains.kotlin.psi.KtValueArgumentList;
 import org.jetbrains.kotlin.psi.KtWhenEntry;
 import org.jetbrains.kotlin.psi.KtWhenExpression;
+import stau.metro.core.PartCollector;
+import stau.metro.core.PartKind;
 
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 /// The control flow of a piece of Kotlin code that the nesting and density metrics ask, the twin of `ControlFlow`,
@@ -68,7 +71,14 @@ final class KotlinControlFlow {
     /// none. A function without a body has depth 0.
     static int nestingDepth(@NotNull KtDeclaration declaration) {
         final KotlinCode code = KotlinCode.of(declaration);
-        return maxDepth(code, element -> isLevel(element, code, true));
+        return maxDepth(code, element -> isLevel(element, code, true), null);
+    }
+
+    /// The same depth, telling the collector the blocks that add up to it: those of the first of the deepest places,
+    /// the innermost first, each worth 1.
+    static int nestingDepth(@NotNull KtDeclaration declaration, @NotNull PartCollector parts) {
+        final KotlinCode code = KotlinCode.of(declaration);
+        return maxDepth(code, element -> isLevel(element, code, true), level -> addLevel(level, parts));
     }
 
     /// The nesting depth that the quality criteria profiles use, as `NestingDepthCalculator.depthOf(method, false)`
@@ -76,18 +86,18 @@ final class KotlinControlFlow {
     /// class or object expression and of its `init` blocks; the levels inside them still count.
     static int nestingDepthWithoutNestedCode(@NotNull KtDeclaration declaration) {
         final KotlinCode code = KotlinCode.of(declaration);
-        return maxDepth(code, element -> isLevel(element, code, false));
+        return maxDepth(code, element -> isLevel(element, code, false), null);
     }
 
     /// The deepest chain of `if` expressions, one inside the other; an `else if` stays at the level of its chain.
     static int conditionalNestingDepth(@NotNull KtDeclaration declaration) {
         return maxDepth(KotlinCode.of(declaration),
-                element -> element instanceof KtIfExpression expression && !isElseIf(expression));
+                element -> element instanceof KtIfExpression expression && !isElseIf(expression), null);
     }
 
     /// The deepest chain of loops, one inside the other.
     static int loopNestingDepth(@NotNull KtDeclaration declaration) {
-        return maxDepth(KotlinCode.of(declaration), element -> element instanceof KtLoopExpression);
+        return maxDepth(KotlinCode.of(declaration), element -> element instanceof KtLoopExpression, null);
     }
 
     /// The control statements of a declaration and the statements they are measured against.
@@ -137,9 +147,11 @@ final class KotlinControlFlow {
         return new Counts(visitor.statements, visitor.controls, visitor.outside);
     }
 
-    // The deepest nesting of the elements that the predicate accepts, each counted with those that enclose it
-    private static int maxDepth(KotlinCode code, Predicate<PsiElement> counts) {
+    // The deepest nesting of the elements that the predicate accepts, each counted with those that enclose it. The
+    // consumer, if there is one, gets the first of the deepest ones and those that enclose it, the innermost first
+    private static int maxDepth(KotlinCode code, Predicate<PsiElement> counts, @Nullable Consumer<PsiElement> chain) {
         final int[] max = {0};
+        final PsiElement[] innermost = {null};
         code.accept(new PsiRecursiveElementWalkingVisitor() {
             @Override
             public void visitElement(@NotNull PsiElement element) {
@@ -154,12 +166,53 @@ final class KotlinControlFlow {
                             depth++;
                         }
                     }
-                    max[0] = Math.max(max[0], depth);
+                    if (depth > max[0]) {
+                        max[0] = depth;
+                        innermost[0] = element;
+                    }
                 }
                 super.visitElement(element);
             }
         });
+        if (chain != null) {
+            for (PsiElement element = innermost[0]; element != null && !code.isBoundary(element);
+                 element = element.getParent()) {
+                if (counts.test(element)) {
+                    chain.accept(element);
+                }
+            }
+        }
         return max[0];
+    }
+
+    // The part for a level of `isLevel`: the statement whose body it is, or the element itself
+    private static void addLevel(PsiElement level, PartCollector parts) {
+        switch (level) {
+            case KtWhenExpression ignored -> parts.add(level, PartKind.SWITCH, 1, 0);
+            case KtLambdaExpression ignored -> parts.add(level, PartKind.LAMBDA, 1, 0);
+            case KtClassOrObject ignored -> parts.add(level, PartKind.LOCAL_CLASS, 1, 0);
+            case KtNamedFunction ignored -> parts.add(level, PartKind.LOCAL_FUNCTION, 1, 0);
+            default -> addBody(level, parts);
+        }
+    }
+
+    private static void addBody(PsiElement body, PartCollector parts) {
+        final PsiElement parent = body.getParent();
+        final PsiElement owner = parent instanceof KtContainerNodeForControlStructureBody ? parent.getParent() : parent;
+        switch (owner) {
+            case KtIfExpression expression when body == expression.getElse() -> {
+                final PsiElement keyword = expression.getElseKeyword();
+                parts.add(keyword == null ? body : keyword, PartKind.ELSE, 1, 0);
+            }
+            case KtIfExpression expression ->
+                    parts.add(expression, isElseIf(expression) ? PartKind.ELSE_IF : PartKind.IF, 1, 0);
+            case KtLoopExpression loop -> parts.add(loop, PartKind.LOOP, 1, 0);
+            case KtTryExpression expression -> parts.add(expression, PartKind.TRY, 1, 0);
+            case KtCatchClause clause -> parts.add(clause, PartKind.CATCH, 1, 0);
+            case KtFinallySection section -> parts.add(section, PartKind.FINALLY, 1, 0);
+            case KtClassInitializer initializer -> parts.add(initializer, PartKind.INITIALIZER, 1, 0);
+            case null, default -> parts.add(body, PartKind.BLOCK, 1, 0);
+        }
     }
 
     // `nestedCode`: whether a lambda, a local or anonymous function, a local class or object expression and its `init`

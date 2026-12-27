@@ -30,7 +30,9 @@ import stau.metro.profile.MetricsProfile;
 import stau.metro.scope.ChangedFilesException;
 import stau.metro.scope.ChangedFilesScope;
 import stau.metro.scope.ScopeKey;
+import stau.metro.settings.ExcludedCode;
 import stau.metro.settings.ProjectRunSettings;
+import stau.metro.settings.RunSettings;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -275,6 +277,7 @@ public class MetricsRunner {
         run.setStartedAt(System.nanoTime());
         // the settings TraversedFiles reads as it lists the files, below
         run.setSettingsSource(settingsSourceOf(project));
+        run.setOptions(RunSettings.effective(project).measured());
         // new for each run: the inputs the computations share live as long as it
         final RunContext context = new SimpleRunContext(project, scope);
         if (!isScopeValid()) {
@@ -285,7 +288,9 @@ public class MetricsRunner {
         }
         // The scope keeps the files it found the first time: an update must see the files created since then
         scope.invalidate();
+        final ExcludedCode excluded = ExcludedCode.of(project);
         final List<VirtualFile> files = listFiles(context, indicator);
+        run.setExcluded(excluded, TraversedFiles.countExcluded(scope));
         indicator.setText(MetroBundle.message("ui.progress.preparing"));
         final List<MetricPass> prepared = preparePasses(metrics, context, indicator);
         final List<Steps> passes = beginPasses(prepared, run, context, indicator);

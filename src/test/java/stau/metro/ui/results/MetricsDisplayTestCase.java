@@ -119,7 +119,7 @@ public abstract class MetricsDisplayTestCase extends BasePlatformTestCase {
 
     static JTable methodTable(MetricsDisplay display) {
         final JTabbedPane tabs = display.getTabbedPane();
-        assertEquals(2, tabs.getTabCount());   // Summary and Method metrics
+        assertEquals(3, tabs.getTabCount());   // Summary, Map and Methods
         return display.getTable(MetricLevel.METHOD);
     }
 

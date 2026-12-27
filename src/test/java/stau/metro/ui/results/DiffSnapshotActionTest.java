@@ -110,7 +110,7 @@ public class DiffSnapshotActionTest extends TestCase {
         assertTrue(unreadable, unreadable.contains("/x/a <b>&amp;</b>.met"));
     }
 
-    // The user chose the snapshot, so another one will do; the previous run is one of the history, which nobody chose
+    // The user chose the snapshot, so another one will do; a run of the history is a file that nobody chose
     public void testTheMessageOfAnUnreadableFileNamesItAndSaysWhatToDo() {
         final SnapshotReading reading = new SnapshotReading(null, SnapshotReading.Failure.UNREADABLE, null, List.of(), 0,
                 Map.of());
@@ -118,8 +118,8 @@ public class DiffSnapshotActionTest extends TestCase {
             assertEquals("Could not read the snapshot /x/a.met. Choose a .met file written with Save Snapshot... or "
                             + "by the CI command.",
                     DiffSnapshotAction.failureMessage(reading, "/x/a.met", "snapshot.read.failed"));
-            assertEquals("Could not read the previous run, saved in /x/a.met. To compare with the results you see now, "
-                            + "use Recalculate and Compare.",
+            assertEquals("Could not read the run saved in /x/a.met. To compare with the results you see now, use "
+                            + "Recalculate and Compare.",
                     DiffSnapshotAction.failureMessage(reading, "/x/a.met", "history.read.failed"));
             return null;
         });

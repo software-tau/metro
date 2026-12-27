@@ -1,6 +1,7 @@
 package stau.metro.ui.results;
 
 import com.intellij.analysis.AnalysisScope;
+import com.intellij.notification.Notification;
 import com.intellij.openapi.Disposable;
 import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.actionSystem.AnActionEvent;
@@ -10,8 +11,10 @@ import com.intellij.openapi.ui.Messages;
 import com.intellij.openapi.ui.TestDialogManager;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.JDOMUtil;
+import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.testFramework.DumbModeTestUtils;
 import com.intellij.testFramework.TestActionEvent;
+import com.intellij.ui.components.ActionLink;
 import org.jdom.Element;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -21,6 +24,8 @@ import stau.metro.baseline.Acceptances;
 import stau.metro.baseline.BaselineListener;
 import stau.metro.baseline.BaselineXml;
 import stau.metro.baseline.ProjectBaseline;
+import stau.metro.changes.ChangedText;
+import stau.metro.changes.FakeChanges;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
 import stau.metro.i18n.MetroBundle;
@@ -33,11 +38,10 @@ import stau.metro.run.MetricsRun;
 import stau.metro.run.TimeStamp;
 import stau.metro.settings.SharedFiles;
 import stau.metro.testutil.ShownBalloons;
+import stau.metro.testutil.ShownNotifications;
 import stau.metro.testutil.Tooltips;
 
 import javax.swing.*;
-import javax.swing.event.HyperlinkEvent;
-import javax.swing.event.HyperlinkListener;
 import java.awt.Point;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -49,16 +53,20 @@ import java.util.function.Supplier;
 
 import static stau.metro.testutil.Languages.english;
 import static stau.metro.testutil.Languages.spanish;
+import static stau.metro.testutil.ShownNotifications.actionsOf;
+import static stau.metro.testutil.ShownNotifications.textOf;
 
 /// MTR-89: accepting hot spots from the results, the Summary and "only warnings" hiding them, the toggle that shows
 /// them, a value that gets worse coming back, and a baseline created from a run.
 public class MetricsViewBaselineTest extends MetricsViewTestCase {
 
     private Metric cyclomatic;
+    private ShownNotifications notifications;
 
     @Override
     protected void setUp() throws Exception {
         super.setUp();
+        notifications = ShownNotifications.of(getProject(), getTestRootDisposable());
         final MetricInstance instance = enabledCyclomatic(profile);
         cyclomatic = instance.getMetric();
     }
@@ -266,27 +274,15 @@ public class MetricsViewBaselineTest extends MetricsViewTestCase {
         });
     }
 
-    // Create Baseline from This Run, with the balloon it would show and the click on its Undo link
-    private final class RecordedCreate extends CreateBaselineAction {
+    // Create Baseline from This Run, and the notification it shows
+    private Notification createBaseline(MetricsView view) {
+        perform(new CreateBaselineAction(view, getProject()));
+        return notifications.next();
+    }
 
-        private String notice = null;
-        private HyperlinkListener undo = null;
-
-        RecordedCreate(MetricsView view) {
-            super(view, getProject());
-        }
-
-        @Override
-        void showNotice(@NotNull String notice, @NotNull HyperlinkListener undo) {
-            this.notice = notice;
-            this.undo = undo;
-        }
-
-        void clickUndo() {
-            assertTrue(notice, notice.endsWith("<a href=\"undo\">Undo</a>"));
-            undo.hyperlinkUpdate(new HyperlinkEvent(this, HyperlinkEvent.EventType.ACTIVATED, null, "undo"));
-            ResultsUpdates.waitForShown();
-        }
+    private static void undo(Notification notification) {
+        ShownNotifications.press(notification, "Undo");
+        ResultsUpdates.waitForShown();
     }
 
     // Where the acceptances of the project of the test are: its .ipr file, as it is not stored in .idea
@@ -320,16 +316,16 @@ public class MetricsViewBaselineTest extends MetricsViewTestCase {
         english(() -> {
             final MetricsView view = show(run(Map.of("A.bad()", 25.0, "A.warn()", 12.0, "A.ok()", 1.0)), false);
             final List<String> asked = answer(Messages.CANCEL);
-            final RecordedCreate create = new RecordedCreate(view);
 
-            perform(create);
+            final Notification notification = createBaseline(view);
 
             assertEquals(List.of(), asked);
             assertEquals(2, accepted().size());
-            assertEquals("Baseline created: 2 values beyond a threshold accepted in " + file() + ".<br>"
-                    + "Commit the file to share it with the team and the CI. <a href=\"undo\">Undo</a>", create.notice);
+            assertEquals("Baseline created\n2 values accepted in " + file()
+                    + ". Commit it to share it with the team and the CI.", textOf(notification));
+            assertEquals(List.of("Undo", "Set Up Continuous Integration..."), actionsOf(notification));
 
-            create.clickUndo();
+            undo(notification);
             assertEquals(List.of(), accepted());
             assertEquals(List.of("A.bad()", "A.warn()"), hotSpots(view));
         });
@@ -345,30 +341,150 @@ public class MetricsViewBaselineTest extends MetricsViewTestCase {
             final MetricsView view = show(run(Map.of("A.bad()", 25.0, "A.better()", 22.0, "A.fixed()", 3.0,
                     "A.new()", 12.0)), false);
             assertEquals(List.of("A.bad()", "A.new()"), hotSpots(view));
-            final RecordedCreate create = new RecordedCreate(view);
 
             List<String> asked = answer(Messages.CANCEL);
-            perform(create);
+            perform(new CreateBaselineAction(view, getProject()));
             assertEquals(List.of("Updating the baseline accepts every value of this run beyond a threshold: 3.\n"
                     + "Values that got worse since they were accepted: 1. The Summary, the editor and the CI command "
                     + "stop reporting them until they get worse again."), asked);
-            assertNull(create.notice);
+            assertEquals(List.of(), notifications.pending());
             assertEquals(before, accepted());
 
             asked = answer(Messages.OK);
-            perform(create);
+            final Notification notification = createBaseline(view);
             assertEquals(1, asked.size());
-            assertEquals("Baseline updated: 3 values beyond a threshold accepted in " + file() + ".<br>"
-                    + "New or at another value: 3. Acceptances removed: 1.<br>Commit the file to share it with the "
-                    + "team and the CI. <a href=\"undo\">Undo</a>", create.notice);
+            assertEquals("Baseline updated\n3 values accepted in " + file()
+                    + ". Commit it to share it with the team and the CI.\n"
+                    + "New or at another value: 3. Acceptances removed: 1.", textOf(notification));
+            // continuous integration is offered with the first baseline only
+            assertEquals(List.of("Undo"), actionsOf(notification));
             assertEquals(List.of(new Acceptance(cyclomatic, "A.bad()", 25, "Legacy parser"),
                     new Acceptance(cyclomatic, "A.better()", 22, null),
                     new Acceptance(cyclomatic, "A.new()", 12, null)), accepted());
 
             // the acceptances replaced, changed and removed are back
-            create.clickUndo();
+            undo(notification);
             assertEquals(before, accepted());
             assertEquals(List.of("A.bad()", "A.new()"), hotSpots(view));
+        });
+    }
+
+    // Files by name, with the methods declared in each, as a run over the project keeps them
+    private MetricsRun runOfFiles(Map<String, Double> values) {
+        final MetricsRun run = run(values);
+        values.keySet().forEach(method -> run.getResults(MetricLevel.METHOD).setElementForMeasuredObject(method,
+                myFixture.addFileToProject(method.substring(0, method.indexOf('.')) + ".java", "class X { }")));
+        return run;
+    }
+
+    private static ChangedText changed(MetricsRun run, String method) {
+        final VirtualFile file = Objects.requireNonNull(run.getResults(MetricLevel.METHOD)
+                .getElementPointerForMeasuredObject(method)).getVirtualFile();
+        return new ChangedText(file, file.getName(), "", null);
+    }
+
+    // The values of a work in course would be accepted without a word, and nothing would tell them from then on
+    public void testABaselineAsksBeforeAcceptingFilesNotCommitted() {
+        final FakeChanges changes = FakeChanges.install(getTestRootDisposable());
+        final MetricsRun run = runOfFiles(Map.of("A.bad()", 25.0, "B.bad()", 26.0, "C.ok()", 2.0, "D.bad()", 27.0));
+        english(() -> {
+            final MetricsView view = show(run, false);
+            // C has nothing to accept
+            changes.are(() -> List.of(changed(run, "A.bad()"), changed(run, "C.ok()")));
+            List<String> asked = answer(Messages.CANCEL);
+            perform(new CreateBaselineAction(view, getProject()));
+            assertEquals(List.of("The baseline accepts every value of this run beyond a threshold: 3.\n"
+                    + "1 file has changes that are not committed. Its values are accepted too."), asked);
+            assertEquals(List.of(), accepted());
+
+            changes.are(() -> List.of(changed(run, "A.bad()"), changed(run, "B.bad()")));
+            asked = answer(Messages.OK);
+            createBaseline(view);
+            assertEquals(1, asked.size());
+            assertTrue(asked.getFirst(), asked.getFirst().endsWith(
+                    "2 files have changes that are not committed. Their values are accepted too."));
+            assertEquals(3, accepted().size());
+
+            // They are accepted already: nothing of those files changes in the baseline
+            asked = answer(Messages.CANCEL);
+            createBaseline(view);
+            assertEquals(List.of(), asked);
+        });
+        spanish(() -> {
+            ProjectBaseline.getInstance(getProject()).loadState(new Element("state"));
+            final MetricsView view = show(run, false);
+            final List<String> asked = answer(Messages.CANCEL);
+            perform(new CreateBaselineAction(view, getProject()));
+            assertTrue(asked.getFirst(), asked.getFirst().endsWith(
+                    "Hay 2 ficheros con cambios sin confirmar. Sus valores también se aceptan."));
+        });
+    }
+
+    public void testABaselineAsksOnceWhenValuesGotWorseInFilesNotCommitted() {
+        final FakeChanges changes = FakeChanges.install(getTestRootDisposable());
+        final MetricsRun run = runOfFiles(Map.of("A.bad()", 25.0, "B.bad()", 26.0));
+        changes.are(() -> List.of(changed(run, "A.bad()")));
+        english(() -> {
+            accept(new Acceptance(cyclomatic, "A.bad()", 21, null), new Acceptance(cyclomatic, "B.bad()", 26, null));
+            final MetricsView view = show(run, false);
+            final List<String> asked = answer(Messages.OK);
+            createBaseline(view);
+            assertEquals(List.of("Updating the baseline accepts every value of this run beyond a threshold: 2.\n"
+                    + "Values that got worse since they were accepted: 1. The Summary, the editor and the CI command "
+                    + "stop reporting them until they get worse again.\n"
+                    + "1 file has changes that are not committed. Its values are accepted too."), asked);
+        });
+    }
+
+    // As without the version control of the IDE, or in a project that has none
+    public void testWithoutVersionControlABaselineDoesNotAskForTheFiles() {
+        FakeChanges.install(getTestRootDisposable());
+        final MetricsView view = show(runOfFiles(Map.of("A.bad()", 25.0)), false);
+        english(() -> {
+            final List<String> asked = answer(Messages.CANCEL);
+            createBaseline(view);
+            assertEquals(List.of(), asked);
+            assertEquals(1, accepted().size());
+        });
+    }
+
+    // Once the project accepts something the action does not create: it updates
+    public void testTheActionSaysWhetherItCreatesOrUpdates() {
+        english(() -> {
+            final MetricsView view = show(run(Map.of("A.bad()", 25.0)), false);
+            final CreateBaselineAction action = new CreateBaselineAction(view, getProject());
+            assertEquals("Create Baseline from This Run", textAfterUpdate(action));
+            accept(new Acceptance(cyclomatic, "A.bad()", 25, null));
+            assertEquals("Update Baseline with This Run", textAfterUpdate(action));
+        });
+        spanish(() -> assertEquals("Actualizar la línea base con esta ejecución",
+                textAfterUpdate(new CreateBaselineAction(show(run(Map.of("A.bad()", 25.0)), false), getProject()))));
+    }
+
+    private static String textAfterUpdate(AnAction action) {
+        final AnActionEvent event = TestActionEvent.createTestEvent(action);
+        action.update(event);
+        return event.getPresentation().getText();
+    }
+
+    // The notice that a baseline is of another version has the link that updates it
+    public void testTheNoticeOfAnotherVersionUpdatesTheBaseline() {
+        english(() -> {
+            ProjectBaseline.getInstance(getProject()).loadState(BaselineXml.write(Acceptances.of(
+                    List.of(new Acceptance(cyclomatic, "A.bad()", 25, null)), "0.0.1")));
+            final MetricsView view = show(run(Map.of("A.bad()", 25.0, "A.new()", 12.0)), false);
+            final NoticeStrip notice = summary(view).noticeStrips().getFirst();
+            assertTrue(notice.lines().toString(), notice.lines().getFirst().endsWith(
+                    "choose Update Baseline with This Run."));
+            final ActionLink update = notice.links().getFirst();
+            assertTrue(update.isVisible());
+            assertEquals("Update Baseline with This Run", update.getText());
+
+            update.doClick();
+            notifications.next();
+            ResultsUpdates.waitForShown();
+            assertEquals(2, accepted().size());
+            assertFalse(notice.lines().toString(), notice.hasToSay());
         });
     }
 
@@ -378,15 +494,14 @@ public class MetricsViewBaselineTest extends MetricsViewTestCase {
             accept(new Acceptance(cyclomatic, "A.bad()", 25, "Known"));
             final MetricsView view = show(run(Map.of("A.bad()", 25.0, "A.new()", 12.0, "A.warn()", 14.0)), false);
             final List<String> asked = answer(Messages.CANCEL);
-            final RecordedCreate create = new RecordedCreate(view);
-            perform(create);
+            final Notification notification = createBaseline(view);
             assertEquals(List.of(), asked);
             assertEquals(3, accepted().size());
 
             final Acceptance reasoned = new Acceptance(cyclomatic, "A.warn()", 14, "A reason given since");
             final Acceptance other = new Acceptance(cyclomatic, "B.other()", 40, null);
             accept(reasoned, other);
-            create.clickUndo();
+            undo(notification);
 
             assertEquals(List.of(new Acceptance(cyclomatic, "A.bad()", 25, "Known"), reasoned, other), accepted());
         });
@@ -396,24 +511,24 @@ public class MetricsViewBaselineTest extends MetricsViewTestCase {
     public void testTheNoticesOfABaselineThatAcceptsNothingNew() {
         english(() -> {
             final MetricsView healthy = show(run(Map.of("A.ok()", 1.0)), false);
-            RecordedCreate create = new RecordedCreate(healthy);
-            perform(create);
-            assertEquals("No value of this run is beyond a threshold. There is nothing to accept.", create.notice);
+            Notification notification = createBaseline(healthy);
+            assertEquals("There is nothing to accept\nNo value of this run is beyond a threshold.",
+                    textOf(notification));
+            assertEquals(List.of(), actionsOf(notification));
 
             final Acceptance known = new Acceptance(cyclomatic, "A.ok()", 12, "Known");
             accept(known);
-            create = new RecordedCreate(show(run(Map.of("A.ok()", 12.0)), false));
-            perform(create);
-            assertEquals("The baseline was already up to date. Values of this run beyond a threshold, accepted in "
-                    + file() + ": 1.", create.notice);
+            notification = createBaseline(show(run(Map.of("A.ok()", 12.0)), false));
+            assertEquals("The baseline was already up to date\nValues of this run beyond a threshold, accepted in "
+                    + file() + ": 1.", textOf(notification));
+            assertEquals(List.of(), actionsOf(notification));
 
-            create = new RecordedCreate(healthy);
-            perform(create);
+            notification = createBaseline(healthy);
             assertEquals(List.of(), accepted());
-            assertEquals("Baseline updated: no value of this run is beyond a threshold, and the project has no accepted "
-                    + "values left.<br>Commit the change in " + file() + " to share it with the team "
-                    + "and the CI. <a href=\"undo\">Undo</a>", create.notice);
-            create.clickUndo();
+            assertEquals("Baseline updated\nNo value of this run is beyond a threshold, and the project has no accepted "
+                    + "values left.\nCommit the change in " + file() + " to share it with the team "
+                    + "and the CI.", textOf(notification));
+            undo(notification);
             assertEquals(List.of(known), accepted());
         });
     }
@@ -424,50 +539,48 @@ public class MetricsViewBaselineTest extends MetricsViewTestCase {
         final Element file = BaselineXml.write(Acceptances.of(List.of(new Acceptance(cyclomatic, "A.ok()", 12, null))));
         file.addContent(new Element("accepted").setAttribute("element", "A.damaged()"));
         baseline.loadState(file);
-        final RecordedCreate create = new RecordedCreate(show(run(Map.of("A.ok()", 1.0)), false));
+        final MetricsView view = show(run(Map.of("A.ok()", 1.0)), false);
 
-        english(() -> perform(create));
+        final String[] text = new String[1];
+        english(() -> text[0] = textOf(createBaseline(view)));
 
         assertEquals(List.of(), accepted());
         assertEquals(1, baseline.getState().getChildren().size());
-        assertFalse(create.notice, create.notice.contains("deleted"));
+        assertFalse(text[0], text[0].contains("deleted"));
     }
 
     public void testTheNoticeOfABaselineAgreesWithItsNumberOfValues() {
         final Acceptances one = Acceptances.of(List.of(new Acceptance(cyclomatic, "A.bad()", 25, null)));
-        final String undo = "<a href=\"undo\">";
         english(() -> {
-            final String next = "<br>Commit the file to share it with the team and the CI. " + undo + "Undo</a>";
-            assertEquals("Baseline created: 1 value beyond a threshold accepted in .idea/stau-metro-baseline.xml."
-                    + next, notice(Acceptances.NONE, one, 1));
+            assertEquals("Baseline created: 1 value accepted in .idea/stau-metro-baseline.xml.",
+                    notice(Acceptances.NONE, one, 1));
             assertEquals("Baseline created: " + NumberTexts.formatCount(12345)
-                    + " values beyond a threshold accepted in .idea/stau-metro-baseline.xml." + next,
+                    + " values accepted in .idea/stau-metro-baseline.xml.",
                     notice(Acceptances.NONE, one, 12345));
         });
         spanish(() -> {
-            final String next = "<br>Sube el fichero al control de versiones para compartirla con el equipo y el CI. "
-                    + undo + "Deshacer</a>";
-            assertEquals("Línea base creada: 1 valor fuera de umbral aceptado en .idea/stau-metro-baseline.xml."
-                    + next, notice(Acceptances.NONE, one, 1));
+            assertEquals("Línea base creada: 1 valor aceptado en .idea/stau-metro-baseline.xml.",
+                    notice(Acceptances.NONE, one, 1));
             assertEquals("Línea base actualizada: " + NumberTexts.formatCount(12345)
-                    + " valores fuera de umbral aceptados en .idea/stau-metro-baseline.xml.<br>Nuevos o con otro "
-                    + "valor: 2. Aceptaciones quitadas: 4." + next,
+                    + " valores aceptados en .idea/stau-metro-baseline.xml.<br>Nuevos o con otro "
+                    + "valor: 2. Aceptaciones quitadas: 4.",
                     notice(Acceptances.of(List.of(new Acceptance(cyclomatic, "A.old()", 25, null))), one, 12345));
         });
     }
 
     private static String notice(Acceptances before, Acceptances after, int accepted) {
-        return CreateBaselineAction.noticeOf(".idea/" + ProjectBaseline.FILE_NAME, before,
-                new Acceptances.Baseline(after, accepted, 2, 0, 4));
+        final BaselineFromRun.Notice notice = BaselineFromRun.noticeOf(
+                ".idea/" + ProjectBaseline.FILE_NAME, before, new Acceptances.Baseline(after, accepted, 2, 0, 4));
+        return notice.title() + ": " + notice.text() + (notice.detail().isEmpty() ? "" : "<br>" + notice.detail());
     }
 
-    // The balloon reads HTML, and the name of a project stored in a file is that of its .ipr file
+    // The notification reads HTML, and the name of a project stored in a file is that of its .ipr file
     public void testTheNoticeOfABaselineShowsTheNameOfTheFileAsItIs() {
         final Acceptances one = Acceptances.of(List.of(new Acceptance(cyclomatic, "A.bad()", 25, null)));
         english(() -> {
-            final String notice = CreateBaselineAction.noticeOf("R&D <old>.ipr", Acceptances.NONE,
-                    new Acceptances.Baseline(one, 1, 1, 0, 0));
-            assertTrue(notice, notice.contains(" accepted in R&amp;D &lt;old&gt;.ipr.<br>"));
+            final String notice = BaselineFromRun.noticeOf("R&D <old>.ipr", Acceptances.NONE,
+                    new Acceptances.Baseline(one, 1, 1, 0, 0)).text();
+            assertTrue(notice, notice.endsWith(" accepted in R&amp;D &lt;old&gt;.ipr."));
         });
     }
 
@@ -528,12 +641,17 @@ public class MetricsViewBaselineTest extends MetricsViewTestCase {
 
             assertEquals(List.of("""
                     p.Shop
-                    Accept WMC 120 and CBO 15 as they are.
+                    • Weighted Method Complexity 120
+                    • Coupling Between Objects 15
+
+                    Accept these values as they are.
                     They are saved in %s and are not reported again until they get worse.
+
                     Reason (optional):""".formatted(file()), """
                     p.Shop
-                    Accept CBO 15 as it is.
+                    Accept Coupling Between Objects 15 as it is.
                     It is saved in %s and is not reported again until it gets worse.
+
                     Reason (optional):""".formatted(file())), asked);
             assertEquals(List.of(), accepted());
         });
@@ -542,8 +660,9 @@ public class MetricsViewBaselineTest extends MetricsViewTestCase {
             perform(item(summaryMenu(show(run(Map.of("A.bad()", 25.0)), false), 0), "Aceptar..."));
             assertEquals(List.of("""
                     A.bad()
-                    Aceptar v(G) 25 tal como está.
+                    Aceptar Complejidad ciclomática 25 tal como está.
                     Se guarda en %s y no se vuelve a avisar de él hasta que empeore.
+
                     Motivo (opcional):""".formatted(file())), asked);
         });
     }
@@ -554,26 +673,59 @@ public class MetricsViewBaselineTest extends MetricsViewTestCase {
         final List<String> values = List.of("CBO 55", "WMC 120", "RFC 90", "NOM 41", "DIT 7", "NOC 12", "LCOM 9");
         final Map<String, List<String>> methods =
                 Map.of("buy()", List.of("v(G) 12", "CogC 30"), "sell()", List.of("v(G) 25"));
-        final Function<Runnable, String> secondLine = ask -> {
+        final Function<Runnable, String> accepted = ask -> {
             final List<String> asked = reason("");
             ask.run();
-            return asked.getFirst().split("\n")[1];
+            // between the name of the class and where the values are saved
+            final List<String> lines = List.of(asked.getFirst().split("\n"));
+            return String.join("\n", lines.subList(1, lines.size() - 3));
         };
         english(() -> {
-            assertEquals("Accept CBO 55, WMC 120, RFC 90, NOM 41, DIT 7 and NOC 12 as they are.", secondLine.apply(
+            assertEquals("""
+                    • CBO 55
+                    • WMC 120
+                    • RFC 90
+                    • NOM 41
+                    • DIT 7
+                    • NOC 12
+
+                    Accept these values as they are.""", accepted.apply(
                     () -> AcceptanceReason.ask(getProject(), "p.Shop", values.subList(0, 6), null)));
-            assertEquals("Accept CBO 55, WMC 120, RFC 90, NOM 41, DIT 7 and 2 more as they are.", secondLine.apply(
+            assertEquals("""
+                    • CBO 55
+                    • WMC 120
+                    • RFC 90
+                    • NOM 41
+                    • DIT 7
+                    • 2 more
+
+                    Accept these values as they are.""", accepted.apply(
                     () -> AcceptanceReason.ask(getProject(), "p.Shop", values, null)));
-            assertEquals("Accept CBO 55, WMC 120 and 3 values of 2 methods as they are.", secondLine.apply(
+            assertEquals("""
+                    • CBO 55
+                    • WMC 120
+                    • 3 values of 2 methods
+
+                    Accept these values as they are.""", accepted.apply(
                     () -> AcceptanceReason.askWithMethods(getProject(), "p.Shop", values.subList(0, 2), methods, null)));
-            assertEquals("Accept CBO 55, v(G) 12 of buy() and CogC 30 of buy() as they are.", secondLine.apply(
+            assertEquals("""
+                    • CBO 55
+                    • v(G) 12 of buy()
+                    • CogC 30 of buy()
+
+                    Accept these values as they are.""", accepted.apply(
                     () -> AcceptanceReason.askWithMethods(getProject(), "p.Shop", values.subList(0, 1),
                             Map.of("buy()", methods.get("buy()")), null)));
         });
         spanish(() -> {
-            assertEquals("Aceptar CBO 55, WMC 120 y 3 valores de 2 métodos tal como están.", secondLine.apply(
+            assertEquals("""
+                    • CBO 55
+                    • WMC 120
+                    • 3 valores de 2 métodos
+
+                    Aceptar estos valores tal como están.""", accepted.apply(
                     () -> AcceptanceReason.askWithMethods(getProject(), "p.Shop", values.subList(0, 2), methods, null)));
-            assertEquals("Aceptar v(G) 25 de sell() tal como está.", secondLine.apply(
+            assertEquals("Aceptar v(G) 25 de sell() tal como está.", accepted.apply(
                     () -> AcceptanceReason.askWithMethods(getProject(), "p.Shop", List.of(),
                             Map.of("sell()", methods.get("sell()")), null)));
         });
@@ -599,8 +751,13 @@ public class MetricsViewBaselineTest extends MetricsViewTestCase {
 
             assertEquals(List.of("""
                     p.Shop
-                    Accept WMC 120, CBO 15 and 2 values of 2 methods as they are.
+                    • Weighted Method Complexity 120
+                    • Coupling Between Objects 15
+                    • 2 values of 2 methods
+
+                    Accept these values as they are.
                     They are saved in %s and are not reported again until they get worse.
+
                     Reason (optional):""".formatted(file())), asked);
             assertEquals(1, changes[0]);
             assertEquals(List.of(new Acceptance(ClassMetrics.COUPLING_BETWEEN_OBJECTS, "p.Shop", 15, "Legacy"),
@@ -621,7 +778,7 @@ public class MetricsViewBaselineTest extends MetricsViewTestCase {
             final List<String> asked = reason("");
             perform(item(menu, "Accept with Its Methods..."));
 
-            assertTrue(asked.toString(), asked.getFirst().startsWith("p.Util\nAccept v(G) 30 of sign() as it is.\n"));
+            assertTrue(asked.toString(), asked.getFirst().startsWith("p.Util\nAccept Cyclomatic Complexity 30 of sign() as it is.\n"));
             assertEquals(List.of(new Acceptance(cyclomatic, "p.Util.sign()", 30, null)), accepted());
             assertEquals(List.of("p.Shop"), hotSpots(view));
         });
@@ -641,7 +798,8 @@ public class MetricsViewBaselineTest extends MetricsViewTestCase {
             perform(item(menuOf(view, "p.Shop"), "Accept with Its Methods..."));
 
             assertTrue(asked.toString(),
-                    asked.getFirst().startsWith("p.Shop\nAccept CBO 15 and v(G) 12 of buy() as they are.\n"));
+                    asked.getFirst().startsWith("p.Shop\n• Coupling Between Objects 15\n"
+                            + "• Cyclomatic Complexity 12 of buy()\n\nAccept these values as they are.\n"));
             assertEquals(List.of(new Acceptance(ClassMetrics.COUPLING_BETWEEN_OBJECTS, "p.Shop", 15, "Legacy"), better,
                     new Acceptance(cyclomatic, "p.Shop.buy()", 12, "Legacy"), known), accepted());
             assertFalse("nothing left to accept",

@@ -19,9 +19,11 @@ import com.intellij.util.Processor;
 import com.intellij.util.containers.ContainerUtil;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.core.LanguageSupport;
+import stau.metro.settings.ExcludedCode;
 import stau.metro.settings.RunSettings;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -38,6 +40,9 @@ import java.util.Set;
 /// a language support may still measure some of them ([LanguageSupport#measuresUnanalysed]: a Kotlin script without
 /// a script configuration, when the settings measure scripts), which [#list] adds
 /// ([LanguageSupport#unanalysedFiles]).
+///
+/// The code that the project does not measure ([ExcludedCode]) is left out too, wherever a file comes from;
+/// [#countExcluded] tells how much of a scope that is.
 public final class TraversedFiles {
 
     private TraversedFiles() {
@@ -106,6 +111,38 @@ public final class TraversedFiles {
         return file != null && isSource(file) && isTraversable(file);
     }
 
+    /// How many source files ([#isSource]) a run over the scope leaves out only because they are of the code that the
+    /// project does not measure ([ExcludedCode]): without the list, [#list] would have them. As [#list], it takes its
+    /// own read actions, so it must not be called inside one, and it checks for cancellation at each file. Only the
+    /// files that the list covers are looked at, so it costs little for a project without one.
+    ///
+    /// @param scope the scope of the run
+    public static int countExcluded(@NotNull AnalysisScope scope) {
+        final Project project = scope.getProject();
+        if (ExcludedCode.of(project).isEmpty()) {
+            return 0;
+        }
+        final Set<VirtualFile> files = new HashSet<>();
+        final Processor<VirtualFile> count = file -> {
+            ProgressManager.checkCanceled();
+            if (!file.isDirectory() && ExcludedCode.contains(project, file)
+                    && SmartReadAction.compute(project, () -> isExcludedSource(project, file))) {
+                files.add(file);
+            }
+            return true;
+        };
+        scope.accept(count);
+        SmartReadAction.compute(project, () -> generatedFilesLeftOutByTheScope(scope)).forEach(count::process);
+        SmartReadAction.compute(project, () -> unanalysedFiles(scope)).forEach(count::process);
+        return files.size();
+    }
+
+    // Of a file that the list covers: whether it would be measured without it
+    private static boolean isExcludedSource(@NotNull Project project, @NotNull VirtualFile virtualFile) {
+        final PsiFile file = virtualFile.isValid() ? PsiManager.getInstance(project).findFile(virtualFile) : null;
+        return file != null && isSource(file) && isMeasurable(file);
+    }
+
     /// Whether the file is of a language that the metrics of methods and classes measure: Java, or one that a language
     /// support handles. A run that visited none has no results ([MetricsRun#hasResults]).
     static boolean isSource(@NotNull PsiFile file) {
@@ -131,11 +168,17 @@ public final class TraversedFiles {
     /// not binary), in the content of the project and not excluded, accepted by [ProblemHighlightFilter] (so not a
     /// Java file outside the Java source roots, such as one under a resource root) or measured by a language support
     /// although the IDE does not analyse it ([LanguageSupport#measuresUnanalysed]), and not generated code
-    /// ([GeneratedCode#isGenerated]) unless the settings include it. A file without a virtual file (an in-memory one)
-    /// is not traversable.
+    /// ([GeneratedCode#isGenerated]) unless the settings include it, nor of the code that the project does not measure
+    /// ([ExcludedCode]). A file without a virtual file (an in-memory one) is not traversable.
     ///
     /// @param file the file to ask about; never `null`
     public static boolean isTraversable(@NotNull PsiFile file) {
+        final VirtualFile virtualFile = file.getVirtualFile();
+        return virtualFile != null && !ExcludedCode.contains(file.getProject(), virtualFile) && isMeasurable(file);
+    }
+
+    // As isTraversable, for a project that measures all its code
+    private static boolean isMeasurable(@NotNull PsiFile file) {
         if (file instanceof PsiCompiledElement || file.getFileType().isBinary()) {
             return false;
         }

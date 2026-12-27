@@ -5,9 +5,9 @@ import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.settings.RunSettingsListener;
 
-/// Highlights the open files of a project again when the measurement settings it shares change: the Kotlin files that
-/// the editor measures follow them. Only that project: the others do not use its settings. Registered in `plugin.xml`
-/// as a listener of [RunSettingsListener#TOPIC] of each project.
+/// Highlights the open files of a project again when the measurement settings it shares, or its list of code that is
+/// not measured, change: the files that the editor measures follow them. Only that project: the others do not use its
+/// settings. Registered in `plugin.xml` as a listener of [RunSettingsListener#TOPIC] of each project.
 public final class RunSettingsRefresh implements RunSettingsListener {
 
     private static final @NonNls String REASON = "Stau Metro measurement settings of the project changed";

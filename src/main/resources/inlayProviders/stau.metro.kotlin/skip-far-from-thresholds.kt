@@ -4,7 +4,7 @@ class Inventory {
 
     fun size(): Int = stock.size
 
-    /*<# block [v(G) 5 · CogC 5] #>*/
+    /*<# block [Cyclomatic 5 · Cognitive 5] #>*/
     fun reserve(item: String, quantity: Int, partial: Boolean): Int {
         val available = stock[item]
         if (available == null || quantity <= 0) {

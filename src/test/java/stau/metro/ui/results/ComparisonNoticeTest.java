@@ -1,11 +1,17 @@
 package stau.metro.ui.results;
 
 import com.intellij.analysis.AnalysisScope;
+import com.intellij.ui.components.ActionLink;
+import com.intellij.ui.content.Content;
+import com.intellij.util.ui.UIUtil;
 import stau.metro.core.MetricLevel;
 import stau.metro.metrics.methods.MethodMetrics;
 import stau.metro.run.MetricsRun;
 import stau.metro.run.TimeStamp;
 import stau.metro.ui.results.ComparisonNotice.Origin;
+
+import javax.swing.JComponent;
+import javax.swing.SwingUtilities;
 
 import static stau.metro.testutil.Languages.english;
 import static stau.metro.testutil.Languages.spanish;
@@ -39,8 +45,7 @@ public class ComparisonNoticeTest extends MetricsViewTestCase {
     }
 
     private static String textOf(MetricsView view) {
-        final ComparisonNotice notice = view.getComparisonNotice();
-        return notice.getComponent().isVisible() ? notice.getText().getText() : null;
+        return view.getComparisonNotice().text();
     }
 
     public void testItNamesWhatTheResultsAreComparedWithInBothLanguages() {
@@ -54,6 +59,8 @@ public class ComparisonNoticeTest extends MetricsViewTestCase {
                     compare(view, before, Origin.snapshot("release-1.met")));
             assertEquals("Compared with the previous run (" + moment + "). " + IN_BOLD,
                     compare(view, before, Origin.PREVIOUS_RUN));
+            assertEquals("Compared with an earlier run (" + moment + "). " + IN_BOLD,
+                    compare(view, before, Origin.EARLIER_RUN));
         });
         spanish(() -> {
             final MetricsView view = show();
@@ -63,6 +70,8 @@ public class ComparisonNoticeTest extends MetricsViewTestCase {
                     compare(view, before, Origin.snapshot("release-1.met")));
             assertEquals("Comparado con la ejecución anterior (" + moment + "). " + inBold,
                     compare(view, before, Origin.PREVIOUS_RUN));
+            assertEquals("Comparado con una ejecución anterior (" + moment + "). " + inBold,
+                    compare(view, before, Origin.EARLIER_RUN));
         });
     }
 
@@ -81,7 +90,7 @@ public class ComparisonNoticeTest extends MetricsViewTestCase {
             final TimeStamp before = view.getCurrentRun().getTimestamp();
             view.updateWithDiff(run(5.0));
             ResultsUpdates.waitForShown();
-            assertEquals("Comparado con antes de recalcular ("
+            assertEquals("Comparado con los resultados de antes de recalcular ("
                     + before.toShortDisplayString(view.getCurrentRun().getTimestamp())
                     + "). En negrita, lo que empeora.", textOf(view));
         });
@@ -100,6 +109,24 @@ public class ComparisonNoticeTest extends MetricsViewTestCase {
             ResultsUpdates.waitForShown();
             assertFalse(view.hasDiffOverlay());
             assertNull(textOf(view));
+        });
+    }
+
+    // Its links are the first ones that the keyboard finds: Enter would follow one as soon as the results are shown
+    public void testTheRowsTakeTheKeyboardAndNotItsLinks() {
+        english(() -> {
+            final MetricsView view = show();
+            assertNotNull(compare(view, run(2.0), Origin.PREVIOUS_RUN));
+            final MetricsDisplay display = view.getMetricsDisplay();
+            final Content content = contentManager().getSelectedContent();
+            for (int tab = 0; tab < display.getTabbedPane().getTabCount(); tab++) {
+                display.getTabbedPane().setSelectedIndex(tab);
+                final JComponent focused = content.getPreferredFocusableComponent();
+                assertTrue("tab " + tab, SwingUtilities.isDescendingFrom(focused,
+                        display.getTabbedPane().getComponentAt(tab)));
+                assertTrue("tab " + tab, focused.isFocusable());
+                assertFalse("tab " + tab, focused instanceof ActionLink);
+            }
         });
     }
 
@@ -142,7 +169,9 @@ public class ComparisonNoticeTest extends MetricsViewTestCase {
             undated.setTimestamp(null);
             assertEquals("Compared with the snapshot <html><b>x.met. " + IN_BOLD,
                     compare(view, undated, Origin.snapshot("<html><b>x.met")));
-            assertNull(view.getComparisonNotice().getText().getClientProperty("html"));
+            final String shown = UIUtil.findComponentsOfType(view.getComparisonNotice().getComponent(),
+                    WrappingText.class).getFirst().getText();
+            assertTrue(shown, shown.contains("&lt;html&gt;&lt;b&gt;x.met"));
         });
     }
 }

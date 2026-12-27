@@ -13,16 +13,17 @@ import com.intellij.psi.PsiFile;
 import kotlin.Unit;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import stau.metro.ui.LiteralText;
+import stau.metro.newcode.NewCode;
 
 import java.util.EnumSet;
 import java.util.Set;
 
 /// The metric hints of Java and Kotlin: above each method, class and interface, the values of the metrics that the
 /// options ([HintOption]) switch on, with the threshold that a value goes beyond, of the profile that the inspection
-/// checks the file with ([MetricHints], [ProfileLimits#ofInspection]). Ctrl+click on a value opens the help of its
-/// metric ([ExplainMetricHandler]). Registered once per language, as `stau.metro.java` in `plugin.xml` and as
-/// `stau.metro.kotlin` in the Kotlin descriptor, with the same options; the class itself uses no Kotlin class.
+/// checks the file with ([MetricHints], [ProfileLimits#ofInspection]). A click on a value opens what adds up to it, or
+/// the help of its metric ([HintMouseListener], [ExplainMetricHandler]). Registered once per language, as
+/// `stau.metro.java` in `plugin.xml` and as `stau.metro.kotlin` in the Kotlin descriptor, with the same options; the class
+/// itself uses no Kotlin class.
 public final class MetricsInlayHintsProvider implements InlayHintsProvider {
 
     @Override
@@ -49,15 +50,16 @@ public final class MetricsInlayHintsProvider implements InlayHintsProvider {
             }
             final ProfileLimits limits = ProfileLimits.ofInspection(file);
             for (final MetricHints.Hint hint : MetricHints.collect(file, enabled, limits)) {
-                sink.addPresentation(new AboveLineIndentedPosition(hint.offset(), 0, 0), null,
-                        LiteralText.html(hint.tooltip()), HintFormat.Companion.getDefault(), builder -> {
+                if (!NewCode.shows(hint.element())) continue;
+                sink.addPresentation(new AboveLineIndentedPosition(hint.offset(), HintMouseListener.PRIORITY, 0), null,
+                        hint.tooltip(), HintFormat.Companion.getDefault(), builder -> {
                             addValues(builder, hint);
                             return Unit.INSTANCE;
                         });
             }
         }
 
-        // Each value by itself, for a click on it to open the help of its metric
+        // Each value by itself, for Ctrl+click on it to open what explains it
         private void addValues(PresentationTreeBuilder builder, MetricHints.Hint hint) {
             String separator = null;
             for (final MetricHints.Value value : hint.values()) {

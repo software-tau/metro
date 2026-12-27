@@ -21,6 +21,7 @@ import stau.metro.profile.Side;
 import stau.metro.profile.ThresholdLevel;
 import stau.metro.profile.ThresholdSetting;
 import stau.metro.settings.StauMetroConfig;
+import stau.metro.testutil.Profiles;
 import stau.metro.ui.UserHelp;
 import stau.metro.ui.WrappingLabel;
 import stau.metro.ui.thresholds.ThresholdEditorAccess;
@@ -37,6 +38,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Enumeration;
 import java.util.List;
 import java.util.Locale;
@@ -345,13 +347,13 @@ public class MetricsConfigurationDialogTest extends ConfigurationDialogTestCase 
         selectMetric(CYCLOMATIC);
         final long enabled = copy.getMetricInstances().stream().filter(MetricInstance::isEnabled).count();
         final int total = copy.getMetricInstances().size();
-        assertEquals(MetroBundle.message("profile.tree.enabled", enabled, total), dialog.enabledMetricsText());
+        assertEquals(MetroBundle.message("profile.tree.enabled", enabled, total), dialog.onlyEnabledBox().getText());
 
         dialog.metricsTree().toggleSelectedNodes();
-        assertEquals(MetroBundle.message("profile.tree.enabled", enabled - 1, total), dialog.enabledMetricsText());
+        assertEquals(MetroBundle.message("profile.tree.enabled", enabled - 1, total), dialog.onlyEnabledBox().getText());
 
         dialog.filterTree("cyclomatic");
-        assertEquals(MetroBundle.message("profile.tree.enabled", enabled - 1, total), dialog.enabledMetricsText());
+        assertEquals(MetroBundle.message("profile.tree.enabled", enabled - 1, total), dialog.onlyEnabledBox().getText());
     }
 
     // A value that is not a number is neither in the profile nor in a copy of it: it is corrected first, and the reason
@@ -777,5 +779,41 @@ public class MetricsConfigurationDialogTest extends ConfigurationDialogTestCase 
                 layOut(child);
             }
         }
+    }
+
+    // A profile enables a few of the hundreds of metrics. One that is switched off stays in sight, to switch it on again
+    public void testTheTreeCanShowOnlyTheEnabledMetrics() {
+        dialog.profilesDropdown().setSelectedItem(copy);
+        assertEquals(copy.getMetricInstances(), metricsInTheTree());
+
+        dialog.onlyEnabledBox().doClick();
+        final List<MetricInstance> enabled = copy.getMetricInstances().stream().filter(MetricInstance::isEnabled).toList();
+        assertEquals(enabled, metricsInTheTree());
+        selectMetric(CYCLOMATIC);
+        dialog.metricsTree().toggleSelectedNodes();
+        assertEquals(enabled, metricsInTheTree());
+
+        // Another profile enables others
+        final MetricsProfile design = Profiles.prebuilt("design-smells");
+        dialog.profilesDropdown().setSelectedItem(design);
+        assertEquals(design.getMetricInstances().stream().filter(MetricInstance::isEnabled).toList(), metricsInTheTree());
+
+        dialog.onlyEnabledBox().doClick();
+        assertEquals(design.getMetricInstances(), metricsInTheTree());
+    }
+
+    // In the order of the profile, whatever the groups
+    private List<MetricInstance> metricsInTheTree() {
+        final List<MetricInstance> shown = new ArrayList<>();
+        final Enumeration<?> nodes =
+                ((DefaultMutableTreeNode) dialog.metricsTree().getModel().getRoot()).preorderEnumeration();
+        while (nodes.hasMoreElements()) {
+            if (((DefaultMutableTreeNode) nodes.nextElement()).getUserObject() instanceof MetricInstance instance) {
+                shown.add(instance);
+            }
+        }
+        final MetricsProfile profile = (MetricsProfile) dialog.profilesDropdown().getSelectedItem();
+        shown.sort(Comparator.comparingInt(profile.getMetricInstances()::indexOf));
+        return shown;
     }
 }

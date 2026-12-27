@@ -52,6 +52,13 @@ public final class SmellTexts {
         return own.isEmpty() ? methods : MetroBundle.message("summary.joined", own, methods);
     }
 
+    /// The cell of a package or a module, which have no smells of their own: how many there are inside. Empty without
+    /// any.
+    public static @NotNull @Nls String names(@NotNull HotSpotSection section) {
+        final int inside = countIn(section.inside());
+        return inside == 0 ? "" : MetroBundle.message("summary.smells.inside", NumberTexts.formatCount(inside));
+    }
+
     /// "God Class: ATFD 12 > 5, WMC 61 ≥ 47, TCC 18.00% < 33.00%"
     public static @NotNull @Nls String explanation(@NotNull DetectedSmell smell) {
         return MetroBundle.message("smell.explanation", name(smell.smell()), smell.evidence().stream()
@@ -71,11 +78,23 @@ public final class SmellTexts {
     public static @NotNull List<String> explanations(@NotNull HotSpotGroup group) {
         final List<String> lines = new ArrayList<>(explanations(smellsOf(group)));
         if (countInMethods(group) > 0) {
-            lines.add(MetroBundle.message("smell.methods.explanation", count(group.methods()).entrySet().stream()
-                    .map(entry -> name(entry.getKey()) + ' ' + NumberTexts.formatCount(entry.getValue()))
-                    .collect(Collectors.joining(", "))));
+            lines.add(MetroBundle.message("smell.methods.explanation", counts(group.methods())));
         }
         return lines;
+    }
+
+    /// The line that counts by name the smells inside a package or a module; empty when there are none.
+    public static @NotNull List<String> explanations(@NotNull HotSpotSection section) {
+        final List<HotSpot> inside = section.inside();
+        return countIn(inside) == 0 ? List.of()
+                : List.of(MetroBundle.message("smell.inside.explanation", counts(inside)));
+    }
+
+    // "Feature Envy 2, Brain Method 1"
+    private static @Nls String counts(List<HotSpot> hotSpots) {
+        return count(hotSpots).entrySet().stream()
+                .map(entry -> name(entry.getKey()) + ' ' + NumberTexts.formatCount(entry.getValue()))
+                .collect(Collectors.joining(", "));
     }
 
     /// The rule of the smell: "Dispersed Coupling: CINT > 7, CDISP ≥ 50.00%, NBD > 1".
@@ -95,9 +114,9 @@ public final class SmellTexts {
         return counts;
     }
 
-    /// How many smells the row of a group has, those of its methods included.
-    public static int count(@NotNull HotSpotGroup group) {
-        return smellsOf(group).size() + countInMethods(group);
+    /// How many smells a row has, those of what it has inside included.
+    public static int count(@NotNull HotSpotEntry entry) {
+        return (entry.hotSpot() == null ? 0 : entry.hotSpot().smells().size()) + countIn(entry.inside());
     }
 
     private static List<DetectedSmell> smellsOf(HotSpotGroup group) {
@@ -105,7 +124,11 @@ public final class SmellTexts {
     }
 
     private static int countInMethods(HotSpotGroup group) {
-        return group.methods().stream().mapToInt(method -> method.smells().size()).sum();
+        return countIn(group.methods());
+    }
+
+    private static int countIn(List<HotSpot> hotSpots) {
+        return hotSpots.stream().mapToInt(hotSpot -> hotSpot.smells().size()).sum();
     }
 
     // "≥ 47", "< 33.00%"

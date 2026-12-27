@@ -19,6 +19,7 @@ import stau.metro.settings.MetricTableSpecification;
 
 import javax.swing.*;
 import javax.swing.table.TableColumn;
+import java.awt.Component;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -110,7 +111,7 @@ public class TableColumnLayoutTest extends BasePlatformTestCase {
         assertTrue(errors.toString(), errors.isEmpty());
         assertEquals(DEFAULT_ORDER, shown());
         for (String id : shown().subList(1, 5)) {
-            assertEquals(id, JBUI.scale(100), column(id).getPreferredWidth());
+            assertEquals(id, valuesWidth(id), column(id).getPreferredWidth());
         }
         final MetricTableModel model = (MetricTableModel) table.getModel();
         assertEquals(MetricTableModel.NO_SORT_COLUMN, model.getSortColumn());
@@ -135,8 +136,69 @@ public class TableColumnLayoutTest extends BasePlatformTestCase {
 
         assertEquals(61, column("method.cc").getPreferredWidth());
         for (String id : List.of("method.loc", "method.ncloc", "method.nbd")) {
-            assertEquals(id, JBUI.scale(100), column(id).getPreferredWidth());
+            assertEquals(id, valuesWidth(id), column(id).getPreferredWidth());
         }
+    }
+
+    // The width that a column gets by itself: that of its header or of its values, the wider one, and not less than 56
+    private int valuesWidth(String id) {
+        final TableColumn column = column(id);
+        return Math.max(JBUI.scale(56), Math.max(((ResultsTable) table).valuesWidth(column),
+                ((HeaderRenderer) column.getHeaderRenderer()).fullWidth(table, column)));
+    }
+
+    // Three digits do not need the width of ten: more columns are in sight, and the layouts saved with the width that
+    // every column started with, 100, get it too
+    public void testAColumnIsAsWideAsItsHeaderAndItsValues() {
+        table.setSize(table.getPreferredSize());
+        table.doLayout();
+        column("method.ncloc").setWidth(90);   // the layout is saved from the first change on
+        PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+        final int narrow = column("method.nbd").getPreferredWidth();
+        assertTrue("" + narrow, narrow >= JBUI.scale(56) && narrow < JBUI.scale(90));
+        assertEquals("what is saved says that it follows its values", JBUI.scale(100), savedWidth("method.nbd"));
+
+        final MetricsRun wide = newRun();
+        wide.getResults(MetricLevel.METHOD).postValue(MethodMetrics.NESTING_DEPTH, "A.m()", 1234567890.0);
+        display.updateMetricsResults(wide);
+        ResultsUpdates.waitForShown();
+        PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+        assertTrue(column("method.nbd").getPreferredWidth() > narrow);
+        assertEquals(JBUI.scale(100), savedWidth("method.nbd"));
+
+        final List<String> order = List.of("@element", "method.nbd", "method.loc", "method.ncloc", "method.cc");
+        final MetricDisplaySpecification stored = new MetricDisplaySpecification();
+        stored.getSpecification(MetricLevel.METHOD).setColumns(order, List.of(300, 100, 130, 100, 100), 1f);
+        show(stored);
+        assertEquals(valuesWidth("method.nbd"), column("method.nbd").getPreferredWidth());
+        assertEquals("the one the user chose", JBUI.scale(130), column("method.loc").getPreferredWidth());
+    }
+
+    // A number cut by the edge of its cell reads as another number: the column has room for each value, whatever the
+    // digits, also for one that the name filter hides now
+    public void testEveryValueFitsInItsColumn() {
+        final MetricsRun run = new MetricsRun();
+        final MetricsResult methods = run.getResults(MetricLevel.METHOD);
+        final double[] values = {0, 7, -40, 88, 99.999, 444, 1111, 8888, 12345.678, 1e6, 999999};
+        for (int i = 0; i < values.length; i++) {
+            methods.postValue(MethodMetrics.NESTING_DEPTH, "A.m" + i + "()", values[i]);
+        }
+        display.setMetricsResults(new MetricDisplaySpecification(), run, selectedProfile());
+        ResultsUpdates.waitForShown();
+        table = display.getTable(MetricLevel.METHOD);
+        table.setSize(table.getPreferredSize());
+        table.doLayout();
+        final int column = shown().indexOf("method.nbd");
+        final int room = MetricCellRenderer.cellWidth(table, column);
+        assertEquals(values.length, table.getRowCount());
+        for (int row = 0; row < table.getRowCount(); row++) {
+            final Component cell = table.prepareRenderer(table.getCellRenderer(row, column), row, column);
+            assertTrue(cell + " in " + room, cell.getPreferredSize().width <= room);
+        }
+
+        final int before = column("method.nbd").getPreferredWidth();
+        ((MetricTableModel) table.getModel()).setNameFilter("A.m1()");
+        assertEquals(before, valuesWidth("method.nbd"));
     }
 
     // A file type whose description is the text its row shows

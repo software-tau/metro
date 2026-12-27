@@ -34,6 +34,9 @@ import java.util.List;
 /// says why instead. Cancelling the dialog leaves the selected profile, which the editor may judge with, as it was.
 public class ProjectMetricsAction extends BaseAnalysisAction {
 
+    // Between the questions of the dialog
+    private static final int GAP = 8;
+
     // The row "only files changed since" of the dialog being shown; its state is read when the dialog is accepted.
     // The action is one instance for the whole IDE and the row reaches the project through its panel, so the field
     // is emptied as soon as the dialog is over, accepted ([#analyze]) or not ([#canceled]).
@@ -152,8 +155,9 @@ public class ProjectMetricsAction extends BaseAnalysisAction {
         return changedFilesChoice != null || choicesBefore != null;
     }
 
-    // The profile, with its description and the button of the profiles dialog, the files changed since a branch or a
-    // commit (in a project that uses Git) and the filter of the results go in the dialog of the scope
+    // In the dialog of the scope, in the order of its questions: which part of that scope, only the files changed since a
+    // branch or a commit (in a project that uses Git), then what to measure, the profile with its description and the button
+    // of the profiles dialog, and last what to show of the results
     @Override
     @Nullable
     protected JComponent getAdditionalActionSettings(@NotNull Project project, BaseAnalysisActionDialog dialog) {
@@ -164,10 +168,11 @@ public class ProjectMetricsAction extends BaseAnalysisAction {
         onlyWarnings.addActionListener(event ->
                 StauMetroConfig.getInstance().setShowOnlyWarnings(onlyWarnings.isSelected()));
         changedFilesChoice = ChangedFilesChoice.create(project);
-        final FormBuilder form = FormBuilder.createFormBuilder().addComponent(new ProfileSelectionPanel(project));
+        final FormBuilder form = FormBuilder.createFormBuilder();
         if (changedFilesChoice != null) {
-            form.addComponent(changedFilesChoice.getComponent());
+            form.addComponent(changedFilesChoice.getComponent()).addVerticalGap(GAP);
         }
-        return form.addComponent(onlyWarnings).getPanel();
+        return form.addComponent(new ProfileSelectionPanel(project)).addVerticalGap(GAP).addComponent(onlyWarnings)
+                .getPanel();
     }
 }

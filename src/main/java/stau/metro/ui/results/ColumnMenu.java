@@ -26,7 +26,9 @@ import java.util.function.IntConsumer;
  * The menu of a column of a results table, from the header or a cell, with the mouse or with Show Context Menu on the
  * lead cell. Hide Column, the Columns submenu and Reset Layout change the layout of the table, which is saved.
  * Evolution... and Explain This Metric need a metric column, and Charts... and Evolution... an IDE with
- * charts ({@link ChartsProvider}), Evolution... also a run with a total, a mean or a selected row to follow; the sort items, and Worst First, are on every column, so that the keyboard can sort too.
+ * charts ({@link ChartsProvider}), Evolution... also a run with a total, a mean or a selected row to follow; Show on
+ * Map, a level whose elements have code. The sort items, and Worst First, are on every column, so that the keyboard can
+ * sort too.
  * On the name column, Charts... opens those of the first metric column that has them.
  * In a comparison a metric column also offers Sort by Change and Sort by Relative Change.
  */
@@ -66,6 +68,11 @@ final class ColumnMenu {
             if (charts != null && table instanceof ResultsTable results
                     && ShowEvolutionAction.isAvailable(results, modelColumn)) {
                 menu.add(new ShowEvolutionAction(project, results, id, charts));
+            }
+            if (table instanceof ResultsTable results && results.showOnMap() != null) {
+                final Metric metric = model.getMetricForColumn(modelColumn).getMetric();
+                menu.add(DumbAwareAction.create(MetroBundle.message("map.show"),
+                        event -> results.showOnMap().accept(metric)));
             }
             menu.add(new ShowExplanationAction(project, table, id, element));
             if (menu.getChildrenCount() > 0) {

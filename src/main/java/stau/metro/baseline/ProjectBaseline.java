@@ -1,6 +1,7 @@
 package stau.metro.baseline;
 
 import com.intellij.ide.SaveAndSyncHandler;
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.components.PersistentStateComponent;
 import com.intellij.openapi.components.Service;
@@ -18,6 +19,7 @@ import stau.metro.core.MetricLevel;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.run.MetricsRun;
+import stau.metro.settings.SharedFile;
 import stau.metro.settings.SharedFiles;
 
 import java.util.Collection;
@@ -35,14 +37,16 @@ import java.util.concurrent.ConcurrentHashMap;
 ///
 /// Nothing in the file is lost when it is written: until the acceptances change here, the platform gets back what it
 /// read; then, the entries that could not be read go after the acceptances as they were. A file in a format this
-/// version does not know is never written: its acceptances apply, but they do not change here ([#isReadOnly]).
+/// version does not know is never written: its acceptances apply, but they do not change here ([#isReadOnly]). Nor is
+/// one that cannot be read, as with a merge conflict, which is not taken for a missing one ([SharedFile]): the
+/// acceptances that it had before go on applying.
 ///
 /// When an acceptance is added or changed, here or in the file on disk after it was first read, is kept in memory
 /// (not in the file), so that a run that began before then never takes it as of a missing element ([#missingIn]): it
 /// may be of an element created since, which that run did not see.
 @Service(Service.Level.PROJECT)
 @State(name = ProjectBaseline.COMPONENT_NAME, storages = @Storage(ProjectBaseline.FILE_NAME))
-public final class ProjectBaseline implements PersistentStateComponent<Element> {
+public final class ProjectBaseline implements PersistentStateComponent<Element>, Disposable {
 
     /// The file in `.idea/` that holds the acceptances.
     public static final @NonNls String FILE_NAME = "stau-metro-baseline.xml";
@@ -52,6 +56,7 @@ public final class ProjectBaseline implements PersistentStateComponent<Element> 
     private static final Logger LOG = Logger.getInstance(ProjectBaseline.class);
 
     private final Project project;
+    private final SharedFile file;
     private volatile Acceptances acceptances = Acceptances.NONE;
     // what else the file has; changed with the acceptances, in the EDT or by the platform when it reads the file
     private volatile FileContent content = FileContent.NONE;
@@ -73,6 +78,23 @@ public final class ProjectBaseline implements PersistentStateComponent<Element> 
 
     public ProjectBaseline(@NotNull Project project) {
         this.project = project;
+        file = new SharedFile(project, FILE_NAME, COMPONENT_NAME, "shared.file.without.baseline",
+                new SharedFile.Store() {
+                    @Override
+                    public void loadState(@NotNull Element state) {
+                        ProjectBaseline.this.loadState(state);
+                    }
+
+                    @Override
+                    public void readabilityChanged() {
+                        publish();
+                    }
+                }, this);
+    }
+
+    @Override
+    public void dispose() {
+        // only the parent of what follows the file
     }
 
     public static @NotNull ProjectBaseline getInstance(@NotNull Project project) {
@@ -101,15 +123,23 @@ public final class ProjectBaseline implements PersistentStateComponent<Element> 
         return isAvailable(project) && !getInstance(project).isReadOnly();
     }
 
-    /// Whether the file has a format this version does not know: writing it could lose something, so every change of
-    /// the acceptances is ignored. The callers ask first, to say why ([#readOnlyText]).
+    /// Whether the file has a format this version does not know, or cannot be read ([SharedFile#isDamaged]): writing it
+    /// could lose something, so every change of the acceptances is ignored. The callers ask first, to say why
+    /// ([#readOnlyText]).
     public boolean isReadOnly() {
-        return content.readOnly();
+        return file.isDamaged() || content.readOnly();
+    }
+
+    /// The file, which tells whether it can be read.
+    public @NotNull SharedFile getFile() {
+        return file;
     }
 
     /// Why the acceptances of a project that [#isReadOnly] do not change, in the language of the plugin.
     public static @NotNull @Nls String readOnlyText(@NotNull Project project) {
-        return MetroBundle.message("project.file.unknown-format", SharedFiles.pathOf(project, FILE_NAME));
+        final String problem = getInstance(project).file.problem();
+        return problem != null ? problem
+                : MetroBundle.message("project.file.unknown-format", SharedFiles.pathOf(project, FILE_NAME));
     }
 
     public @NotNull Acceptances getAcceptances() {
@@ -181,11 +211,12 @@ public final class ProjectBaseline implements PersistentStateComponent<Element> 
     /// Removes the acceptances of the elements that a run of the whole project no longer finds ([#missingIn]);
     /// nothing for any other run.
     ///
-    /// @return the acceptances removed, by element and then by metric id
+    /// @return the acceptances removed, by element and then by metric id; none if the file cannot change
     public @NotNull List<Acceptance> removeMissing(@NotNull MetricsRun run) {
         final List<Acceptance> missing = missingIn(run);
-        change(acceptances.without(missing.stream().map(Acceptance::key).toList()));
-        return missing;
+        final Acceptances pruned = acceptances.without(missing.stream().map(Acceptance::key).toList());
+        change(pruned);
+        return acceptances.equals(pruned) ? missing : List.of();
     }
 
     /// Gives back acceptances removed before, but for those of a metric and element accepted again since then, which
@@ -198,6 +229,10 @@ public final class ProjectBaseline implements PersistentStateComponent<Element> 
     private void change(@NotNull Acceptances changed) {
         ThreadingAssertions.assertEventDispatchThread();
         if (changed.equals(acceptances)) {
+            return;
+        }
+        if (!file.checkReadable()) {
+            LOG.warn("The acceptances of " + project + " are not changed: " + FILE_NAME + " cannot be read");
             return;
         }
         if (isReadOnly()) {
@@ -218,18 +253,22 @@ public final class ProjectBaseline implements PersistentStateComponent<Element> 
     @Override
     public @NotNull Element getState() {
         final FileContent current = content;
-        return current.loaded() != null ? current.loaded().clone()
-                : BaselineXml.write(acceptances, current.unread());
+        return file.toSave(current.loaded() != null ? current.loaded().clone()
+                : BaselineXml.write(acceptances, current.unread()));
     }
 
     /// Takes the acceptances of the file; when they differ from those in use after the first reading (the file changed
-    /// on disk), the listeners are told, in the EDT.
+    /// on disk), the listeners are told, in the EDT. While the file cannot be read, those of before stay.
     ///
     /// The first reading tells nobody: the platform does it while it creates the service, which nobody has yet, so
     /// there is nothing to bring up to date, and a listener told then, in the EDT, would ask for the service inside its
     /// own creation and wait for itself forever.
     @Override
     public void loadState(@NotNull Element state) {
+        if (!file.accepts(state)) {
+            loaded = true;
+            return;
+        }
         final BaselineXml.Reading reading = BaselineXml.reading(state, project.toString());
         final Acceptances read = reading.acceptances();
         content = new FileContent(state.getChildren().isEmpty() && !reading.unknownFormat() ? null : state.clone(),

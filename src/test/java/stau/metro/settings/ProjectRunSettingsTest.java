@@ -89,25 +89,25 @@ public class ProjectRunSettingsTest extends BasePlatformTestCase {
                   <option name="measureKotlinScripts" value="true" />
                   <option name="measureOtherKotlinPlatforms" value="false" />
                 </state>""",
-                JDOMUtil.writeElement(ProjectRunSettings.write(new RunSettings(true, true, false, false))));
+                JDOMUtil.writeElement(written(new RunSettings(true, true, false, false))));
     }
 
     public void testWithoutSharingTheStateIsEmptySoThatThePlatformDeletesTheFile() {
-        final Element state = ProjectRunSettings.write(null);
+        final Element state = written(null);
         assertTrue(JDOMUtil.isEmpty(state));
-        assertEquals(new ProjectRunSettings.Reading(null, true), ProjectRunSettings.read(state, "test"));
+        assertEquals(exactly(null), ProjectRunSettings.read(state, "test"));
     }
 
     public void testEverySettingReadsBackTheSame() {
         for (int bits = 0; bits < 16; bits++) {
             final RunSettings settings = new RunSettings((bits & 1) != 0, (bits & 2) != 0, (bits & 4) != 0,
                     (bits & 8) != 0);
-            final Element written = ProjectRunSettings.write(settings);
+            final Element written = written(settings);
             final ProjectRunSettings.Reading reading = ProjectRunSettings.read(written, "test");
-            assertEquals(new ProjectRunSettings.Reading(settings, true), reading);
+            assertEquals(exactly(settings), reading);
             // the same text each time, so that saving again changes nothing
             assertEquals(JDOMUtil.writeElement(written),
-                    JDOMUtil.writeElement(ProjectRunSettings.write(reading.settings())));
+                    JDOMUtil.writeElement(ProjectRunSettings.write(reading.settings(), reading.excluded())));
         }
     }
 
@@ -136,17 +136,29 @@ public class ProjectRunSettingsTest extends BasePlatformTestCase {
         }, warnings);
 
         assertEmpty(errors);
-        assertEquals(new ProjectRunSettings.Reading(new RunSettings(false, true, false, false), true), read.get(0));
-        assertEquals(new ProjectRunSettings.Reading(new RunSettings(false, false, false, true), false), read.get(1));
+        assertEquals(exactly(new RunSettings(false, true, false, false)), read.get(0));
+        assertEquals(inexactly(new RunSettings(false, false, false, true)), read.get(1));
         // a file with no option shares every option off
-        assertEquals(new ProjectRunSettings.Reading(RunSettings.DEFAULT, true), read.get(2));
+        assertEquals(exactly(RunSettings.DEFAULT), read.get(2));
         // content that is not options shares none, but is no empty state either
-        assertEquals(new ProjectRunSettings.Reading(null, false), read.get(3));
+        assertEquals(inexactly(null), read.get(3));
         assertEquals(warnings.toString(), 4, warnings.size());
         assertTrue(warnings.toString(), warnings.stream().anyMatch(warning -> warning.contains("format version 2")));
         assertTrue(warnings.toString(), warnings.stream().anyMatch(warning -> warning.contains("yes")));
         assertTrue(warnings.toString(), warnings.stream().anyMatch(warning -> warning.contains("measureEverything")));
         assertTrue(warnings.toString(), warnings.stream().anyMatch(warning -> warning.contains("neither options")));
+    }
+
+    private static Element written(RunSettings settings) {
+        return ProjectRunSettings.write(settings, ExcludedCode.NONE);
+    }
+
+    private static ProjectRunSettings.Reading exactly(RunSettings settings) {
+        return new ProjectRunSettings.Reading(settings, ExcludedCode.NONE, true);
+    }
+
+    private static ProjectRunSettings.Reading inexactly(RunSettings settings) {
+        return new ProjectRunSettings.Reading(settings, ExcludedCode.NONE, false);
     }
 
     private static ProjectRunSettings.Reading reading(String xml) {
@@ -176,7 +188,7 @@ public class ProjectRunSettingsTest extends BasePlatformTestCase {
         assertEquals(JDOMUtil.writeElement(file), JDOMUtil.writeElement(store.getState()));
 
         store.setShared(new RunSettings(true, true, false, false));
-        assertEquals(JDOMUtil.writeElement(ProjectRunSettings.write(new RunSettings(true, true, false, false))),
+        assertEquals(JDOMUtil.writeElement(written(new RunSettings(true, true, false, false))),
                 JDOMUtil.writeElement(store.getState()));
 
         store.noStateLoaded();
@@ -278,13 +290,108 @@ public class ProjectRunSettingsTest extends BasePlatformTestCase {
         }, warnings);
 
         assertEmpty(errors);
-        assertEquals(new ProjectRunSettings.Reading(new RunSettings(false, false, false, false), false), read.get(0));
-        assertEquals(new ProjectRunSettings.Reading(new RunSettings(false, true, false, false), false), read.get(1));
-        assertEquals(new ProjectRunSettings.Reading(new RunSettings(false, true, false, false), false), read.get(2));
-        assertEquals(new ProjectRunSettings.Reading(new RunSettings(false, true, false, false), true), read.get(3));
+        assertEquals(inexactly(new RunSettings(false, false, false, false)), read.get(0));
+        assertEquals(inexactly(new RunSettings(false, true, false, false)), read.get(1));
+        assertEquals(inexactly(new RunSettings(false, true, false, false)), read.get(2));
+        assertEquals(exactly(new RunSettings(false, true, false, false)), read.get(3));
         assertEquals(warnings.toString(), 3, warnings.size());
         assertTrue(warnings.toString(), warnings.get(0).contains("more than once"));
         assertTrue(warnings.toString(), warnings.get(1).contains("attribute scope"));
         assertTrue(warnings.toString(), warnings.get(2).contains("attribute since"));
+    }
+
+    private static final String LIST_AND_OPTIONS = """
+            <state formatVersion="1">
+              <exclude pattern="**/generated" />
+              <exclude pattern="src/legacy" />
+              <option name="includeGeneratedCode" value="false" />
+              <option name="measureGradleScripts" value="false" />
+              <option name="measureKotlinScripts" value="true" />
+              <option name="measureOtherKotlinPlatforms" value="false" />
+            </state>""";
+
+    // Without the format version of the options: the versions before the list take a file that has it as one that shares
+    // the four options off, and one with neither as a file that shares none, which they keep and warn of
+    private static final String ONLY_THE_LIST = """
+            <state>
+              <exclude pattern="**/generated" />
+              <exclude pattern="src/legacy" />
+            </state>""";
+
+    public void testTheListIsWrittenSortedWithTheOptionsOrAlone() {
+        final ExcludedCode list = ExcludedCode.of(List.of("src/legacy", "**/generated", "src/legacy"));
+
+        final RunSettings settings = new RunSettings(false, true, false, false);
+        assertEquals(LIST_AND_OPTIONS, JDOMUtil.writeElement(ProjectRunSettings.write(settings, list)));
+        assertEquals(new ProjectRunSettings.Reading(settings, list, true), reading(LIST_AND_OPTIONS));
+        assertEquals(ONLY_THE_LIST, JDOMUtil.writeElement(ProjectRunSettings.write(null, list)));
+        assertEquals(new ProjectRunSettings.Reading(null, list, true), reading(ONLY_THE_LIST));
+    }
+
+    // What is not known beside the list keeps the file as it is, and the list still applies
+    public void testTheListOfAFileNotReadExactly() {
+        final List<String> warnings = new ArrayList<>();
+        final List<ProjectRunSettings.Reading> read = new ArrayList<>();
+        final List<String> errors = loggedErrors(() -> {
+            read.add(reading("""
+                    <component name="StauMetroRun">
+                      <exclude pattern="src/legacy" />
+                      <include pattern="src/legacy/core" />
+                    </component>"""));
+            read.add(reading("""
+                    <component name="StauMetroRun">
+                      <exclude pattern="src/legacy" metrics="CBO" />
+                      <exclude />
+                    </component>"""));
+        }, warnings);
+
+        assertEmpty(errors);
+        final ProjectRunSettings.Reading legacy =
+                new ProjectRunSettings.Reading(null, ExcludedCode.of(List.of("src/legacy")), false);
+        assertEquals(List.of(legacy, legacy), read);
+        assertTrue(warnings.toString(), warnings.get(0).contains("elements other than options and excluded paths"));
+        assertTrue(warnings.toString(), warnings.get(1).contains("attribute metrics"));
+        assertTrue(warnings.toString(), warnings.get(2).contains("without a pattern"));
+    }
+
+    // A pattern that is wrong is the user's to correct: the file is read, keeps it and can be changed
+    public void testAWrongPatternStaysInTheList() {
+        final ProjectRunSettings.Reading reading = reading("""
+                <component name="StauMetroRun">
+                  <exclude pattern="/src/legacy" />
+                  <exclude pattern="src/old" />
+                </component>""");
+
+        assertTrue(reading.exact());
+        assertEquals(List.of("/src/legacy", "src/old"), reading.excluded().patterns());
+        assertEquals(List.of("/src/legacy"), reading.excluded().invalid());
+        assertTrue(reading.excluded().covers("src/old/A.java"));
+    }
+
+    // The options and the list change apart, and each change of the list is told
+    public void testTheListChangesWithoutTheOptions() {
+        final ProjectRunSettings store = new ProjectRunSettings(getProject());
+        final List<String> told = new ArrayList<>();
+        getProject().getMessageBus().connect(getTestRootDisposable())
+                .subscribe(RunSettingsListener.TOPIC, () -> told.add("changed"));
+        final ExcludedCode list = ExcludedCode.of(List.of("src/legacy", "**/generated"));
+        store.noStateLoaded();
+
+        store.setExcluded(list);
+        assertNull("the options are not shared by excluding code", store.getShared());
+        assertEquals(ONLY_THE_LIST, JDOMUtil.writeElement(store.getState()));
+        assertEquals(1, told.size());
+
+        store.setShared(new RunSettings(false, true, false, false));
+        assertEquals(LIST_AND_OPTIONS, JDOMUtil.writeElement(store.getState()));
+        assertEquals(2, told.size());
+        store.setExcluded(ExcludedCode.of(List.of("**/generated", "src/legacy")));
+        assertEquals("the same list", 2, told.size());
+
+        store.setShared(null);
+        assertEquals(ONLY_THE_LIST, JDOMUtil.writeElement(store.getState()));
+        store.setExcluded(ExcludedCode.NONE);
+        assertEquals(4, told.size());
+        assertTrue("without either, the platform deletes the file", JDOMUtil.isEmpty(store.getState()));
     }
 }

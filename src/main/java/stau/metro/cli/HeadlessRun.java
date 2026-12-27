@@ -9,7 +9,6 @@ import com.intellij.openapi.diagnostic.ControlFlowException;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.module.Module;
 import com.intellij.openapi.module.ModuleManager;
-import com.intellij.openapi.progress.ProgressIndicator;
 import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.roots.ModuleRootManager;
@@ -44,6 +43,8 @@ import stau.metro.profile.MetricsProfileRepository;
 import stau.metro.profile.ProfileProblem;
 import stau.metro.profile.ProjectProfiles;
 import stau.metro.run.ElementNames;
+import stau.metro.run.ExcludedTexts;
+import stau.metro.run.MeasurementTexts;
 import stau.metro.run.MetricsRun;
 import stau.metro.run.MetricsRunner;
 import stau.metro.run.PluginVersion;
@@ -55,8 +56,10 @@ import stau.metro.run.UnmeasuredLanguages;
 import stau.metro.scope.ChangedFilesException;
 import stau.metro.scope.ChangedFilesScope;
 import stau.metro.scope.ScopeName;
+import stau.metro.settings.ExcludedCode;
 import stau.metro.settings.ProjectRunSettings;
 import stau.metro.settings.RunSettings;
+import stau.metro.settings.SharedFile;
 import stau.metro.settings.SharedFiles;
 
 import java.io.IOException;
@@ -71,8 +74,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
@@ -106,9 +111,13 @@ import java.util.stream.Collectors;
 /// one and, when a value fails, says that the baseline of the project was last updated with one.
 ///
 /// The files measured follow the measurement settings that the project shares ([ProjectRunSettings]), or else those of
-/// the IDE ([RunSettings#effective]), as in the IDE; the command says which. With `--fail-on-incomplete`, a
-/// metric that failed or is partial ends the command with [ExitCode#INCOMPLETE], unless an error or a failing value
-/// gives another code ([#exitCodeOf]).
+/// the IDE ([RunSettings#effective]), as in the IDE; the command says which. The code that the project excludes from
+/// the metrics ([ExcludedCode]) is left out, and the command says which and how many files that is: a scope with
+/// nothing else is an error, as one without any file to measure, and changes of only that code pass, as those without
+/// any. An entry of the list that is not a path is an error too, as the run would measure what it was meant to
+/// exclude. So is a file that the project shares and that cannot be read, as with the markers of a merge conflict
+/// ([SharedFile]), before the project opens. With `--fail-on-incomplete`, a metric that failed or is partial ends the
+/// command with [ExitCode#INCOMPLETE], unless an error or a failing value gives another code ([#exitCodeOf]).
 ///
 /// With `--update-baseline`, the values of the run beyond a threshold are accepted in `.idea/stau-metro-baseline.xml`
 /// as **Create Baseline from This Run** accepts them in the IDE ([BaselineUpdate]), instead of being judged: the command
@@ -147,6 +156,7 @@ public final class HeadlessRun {
     private final PrintStream out;
     private final PrintStream err;
     private final UnaryOperator<String> environment;
+    private final ConsoleProgress progress;
 
     /// @param out the report
     /// @param err progress, warnings and errors
@@ -161,6 +171,7 @@ public final class HeadlessRun {
         this.out = out;
         this.err = err;
         this.environment = environment;
+        progress = new ConsoleProgress(err);
     }
 
     /// Runs the command.
@@ -223,6 +234,7 @@ public final class HeadlessRun {
                     : MetroBundle.message("cli.error.not-a-directory", directory));
         }
         // What can fail without the project is checked before opening it, which takes long
+        checkSharedFiles(name -> directory.resolve(Project.DIRECTORY_STORE_FOLDER).resolve(name));
         checkOutputs(options);
         final MetricsRun baseline = options.baseline() == null ? null
                 : readBaseline(path(options.baseline()), options.baselineOption());
@@ -235,12 +247,13 @@ public final class HeadlessRun {
                 directory.resolve(Project.DIRECTORY_STORE_FOLDER).resolve(ProjectProfiles.FILE_NAME));
         final Profile early = profile(() -> ProfileArgument.beforeOpening(options.profile(),
                 MetricsProfileRepository.getInstance(), withProjectProfiles));
-        final ProgressIndicator indicator = new ConsoleProgress(err);
         return ProgressManager.getInstance().runProcess(() -> {
             err.println(MetroBundle.message("cli.progress.opening", directory));
-            final Project project = HeadlessProject.open(directory, err, indicator,
+            final Project project = HeadlessProject.open(directory, err, progress,
                     Duration.ofMinutes(options.timeoutMinutes()));
             try {
+                // one stored in a file is known only now
+                checkSharedFiles(name -> SharedFiles.fileOf(project, name));
                 final Profile profile = early != null ? early
                         : Objects.requireNonNull(profile(() -> ProfileArgument.resolve(options.profile(),
                         MetricsProfileRepository.getInstance(),
@@ -249,7 +262,25 @@ public final class HeadlessRun {
             } finally {
                 HeadlessProject.close(project);
             }
-        }, indicator);
+        }, progress);
+    }
+
+    /// Checks that the files that the project shares can be read, if they are there: with a merge conflict in one, say,
+    /// the run would measure the excluded code, count the accepted values as failing or take another profile.
+    ///
+    /// @param place where each file is, by its name in `.idea`
+    /// @throws CommandException if one cannot, which names it
+    private static void checkSharedFiles(@NotNull Function<@NonNls String, @Nullable Path> place) {
+        final Map<String, String> components = new TreeMap<>(Map.of(
+                ProjectRunSettings.FILE_NAME, ProjectRunSettings.COMPONENT_NAME,
+                ProjectBaseline.FILE_NAME, ProjectBaseline.COMPONENT_NAME,
+                ProjectProfiles.FILE_NAME, ProjectProfiles.COMPONENT_NAME));
+        components.forEach((name, component) -> {
+            final String problem = SharedFile.problemOf(place.apply(name), component);
+            if (problem != null) {
+                throw new CommandException(MetroBundle.message("cli.error.shared-file", problem));
+            }
+        });
     }
 
     private @NotNull ExitCode measure(@NotNull Project project, @NotNull Path directory,
@@ -269,12 +300,18 @@ public final class HeadlessRun {
             // a file of a newer version, or one that holds no options it can read: the line above is not all of it
             err.println(MetroBundle.message("cli.warning.run-settings.inexact", logFile()));
         }
+        final ExcludedCode excluded = ExcludedCode.of(project);
+        checkPatterns(project, excluded);
+        if (!excluded.isEmpty()) {
+            err.println(MetroBundle.message("cli.progress.excluded", idList(excluded.patterns())));
+        }
         err.println(MetroBundle.message("cli.progress.calculating", metrics.size(),
                 ScopeName.of(scope)));
         if (options.pruneBaseline() && ProjectBaseline.isAvailable(project)) {
             // the file read before the run: its acceptances are older than the run, which may then prune them
             ProjectBaseline.getInstance(project);
         }
+        progress.calculationStarts();
         try {
             new MetricsRunner(project, scope).calculateMetrics(metrics, run);
         } catch (ChangedFilesException e) {
@@ -297,15 +334,18 @@ public final class HeadlessRun {
             err.println(MetroBundle.message("cli.warning.baseline-partial",
                     Objects.toString(baseline.getChangedSince(), "?")));
         }
-        if (baseline != null && run.hasOtherVersionThan(baseline)) {
-            err.println(MetroBundle.message("cli.warning.snapshot-other-version", baseline.getPluginVersion(),
-                    run.getPluginVersion()));
+        final String measurement = baseline == null ? null : MeasurementTexts.ofSnapshot(run, baseline);
+        if (measurement != null) {
+            err.println(measurement);
         }
         // the failed and partial metrics, as the Summary lists them
         HotSpotTexts.incompleteMetrics(run, baseline).forEach(err::println);
         if (reference != null && run.getSourceFiles() == 0) {
             checkHasSource(project, directory, within, options.scope());
-            return nothingChanged(project, run, profile, baseline, directory, options, reference);
+            return nothingChanged(project, run, profile, baseline, directory, options, scope);
+        }
+        if (run.getSourceFiles() == 0 && run.getExcludedFiles() > 0) {
+            throw allExcluded(project, within, run.getExcludedFiles());
         }
         if (!run.hasResults()) {
             throw nothingToMeasure(project, directory, within, MetroBundle.message("profile.metrics.got.no.values.hint",
@@ -332,6 +372,7 @@ public final class HeadlessRun {
         printHeading(run, profile);
         out.println(MetroBundle.message("cli.report.measured", NumberTexts.formatCount(report.elementCount()),
                 NumberTexts.formatCount(Objects.requireNonNullElse(run.getCalculatedMetrics(), Set.of()).size())));
+        printExcluded(project, run);
         out.println(report.hasThresholds() && !report.hotSpots().isEmpty()
                 ? HotSpotTexts.globalLine(report) : HotSpotTexts.emptySummary(report));
 
@@ -343,6 +384,10 @@ public final class HeadlessRun {
                 out.println(baselineLine(updated));
                 if (pruned) {
                     printRemoved(updated.removed());
+                    if (!updated.removed().isEmpty() && run.getExcludedFiles() > 0) {
+                        out.println(MetroBundle.message("baseline.prune.excluded",
+                                NumberTexts.formatCount(run.getExcludedFiles())));
+                    }
                 }
             }
             final ExitCode exitCode = exitCodeOf(written, ExitCode.OK, incomplete, options.failOnIncomplete());
@@ -411,6 +456,31 @@ public final class HeadlessRun {
             out.println(INDENT + MetroBundle.message("cli.report.failures.more",
                     NumberTexts.formatCount(removed.size() - MAX_LISTED)));
         }
+    }
+
+    // How many files the project excludes from the metrics; nothing when it excludes none of the scope
+    private void printExcluded(@NotNull Project project, @NotNull MetricsRun run) {
+        if (run.getExcludedFiles() > 0) {
+            out.println(MetroBundle.message("cli.report.excluded", NumberTexts.formatCount(run.getExcludedFiles()),
+                    SharedFiles.pathOf(project, ProjectRunSettings.FILE_NAME)));
+        }
+    }
+
+    // An entry that is not a path excludes nothing: the run would measure code that the project meant to exclude
+    private static void checkPatterns(@NotNull Project project, @NotNull ExcludedCode excluded) {
+        if (!excluded.invalid().isEmpty()) {
+            final String entry = excluded.invalid().getFirst();
+            throw new CommandException(MetroBundle.message("cli.error.excluded.invalid",
+                    SharedFiles.pathOf(project, ProjectRunSettings.FILE_NAME), entry,
+                    Objects.requireNonNull(ExcludedCode.problemOf(entry))));
+        }
+    }
+
+    // A scope where the project excludes everything: a gate over it would pass without checking anything
+    private static @NotNull CommandException allExcluded(@NotNull Project project, @NotNull AnalysisScope scope,
+                                                         int files) {
+        return new CommandException(MetroBundle.message("cli.error.excluded", ExcludedTexts.nothingLeft(scope, files),
+                SharedFiles.pathOf(project, ProjectRunSettings.FILE_NAME)));
     }
 
     /// The exit code of a run that was judged, the first that applies: [ExitCode#ERROR] if an output was not written,
@@ -493,6 +563,10 @@ public final class HeadlessRun {
         if (TraversedFiles.hasSource(within)) {
             return;
         }
+        final int excluded = TraversedFiles.countExcluded(within);
+        if (excluded > 0) {
+            throw allExcluded(project, within, excluded);
+        }
         final Module module = within.getModule();
         final String inside = module == null ? "" : modulesInside(project, module).stream()
                 .filter(other -> TraversedFiles.hasSource(new AnalysisScope(other)))
@@ -553,10 +627,12 @@ public final class HeadlessRun {
     private @NotNull ExitCode nothingChanged(@NotNull Project project, @NotNull MetricsRun run,
                                              @NotNull MetricsProfile profile, @Nullable MetricsRun baseline,
                                              @NotNull Path directory, @NotNull CommandOptions options,
-                                             @NotNull String reference) {
+                                             @NotNull AnalysisScope scope) {
         printHeading(run, profile);
-        out.println(MetroBundle.message(UnmeasuredLanguages.mayLackKotlin(run)
-                ? "scope.changed-files.nothing.without-kotlin" : "scope.changed-files.nothing", reference));
+        out.println(run.getExcludedFiles() > 0 ? ExcludedTexts.nothingLeft(scope, run.getExcludedFiles())
+                : MetroBundle.message(UnmeasuredLanguages.mayLackKotlin(run)
+                ? "scope.changed-files.nothing.without-kotlin" : "scope.changed-files.nothing",
+                options.changedSince()));
         final boolean written = writeOutputs(judge(project, run, profile, baseline, options),
                 locator(run, directory), links(options, directory), options.outputs());
         final ExitCode exitCode = exitCodeOf(written, ExitCode.OK, isIncomplete(run), options.failOnIncomplete());
