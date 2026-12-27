@@ -22,6 +22,9 @@ import java.util.stream.Collectors;
 /// The texts of what the changes did to the metrics, the same in the tab My Changes and in the check of a commit.
 public final class ChangesTexts {
 
+    // What the commit window shows in its usual width without cutting the link that follows the text
+    private static final int COMMIT_WINDOW_CHARS = 45;
+
     private ChangesTexts() {
     }
 
@@ -44,12 +47,14 @@ public final class ChangesTexts {
 
     /// What got worse in a report with something, in the width of the commit window, where a link follows it: "2 methods
     /// got worse", "2 new classes beyond a threshold" or, with both, "2 got worse · 1 new beyond a threshold". A single
-    /// element is named: "sell got worse: Cyclomatic Complexity 6 → 13".
+    /// element is named, "sell: Cyclomatic Complexity 6 → 13", unless its name and the one of the metric are too long to
+    /// leave the link in sight: "1 method got worse".
     public static @NotNull @Nls String inShort(@NotNull ChangesReport report) {
         final int worse = report.of(Kind.WORSE).size();
         final int added = report.of(Kind.NEW).size();
         if (worse + added == 1) {
-            return ofOne(report.elements().getFirst());
+            final String one = ofOne(report.elements().getFirst());
+            return one.length() <= COMMIT_WINDOW_CHARS ? one : worse(report);
         }
         return worse == 0 || added == 0 ? worse(report)
                 : MetroBundle.message("commit.worse-and-new", NumberTexts.formatCount(worse),

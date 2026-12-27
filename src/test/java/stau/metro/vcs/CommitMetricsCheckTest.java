@@ -83,8 +83,8 @@ public class CommitMetricsCheckTest extends GitProjectTestCase {
     public void testItSaysWhatGotWorseAndOffersToReviewIt() {
         final CommitProblem problem = problemOf(worse());
         assertInstanceOf(problem, CommitProblemWithDetails.class);
-        assertEquals("sell got worse: Cyclomatic Complexity 3 → 13", problem.getText());
-        assertEquals("sell ha empeorado: Complejidad ciclomática 3 → 13", Languages.spanish(problem::getText));
+        assertEquals("sell: Cyclomatic Complexity 3 → 13", problem.getText());
+        assertEquals("sell: Complejidad ciclomática 3 → 13", Languages.spanish(problem::getText));
         assertEquals("Review", ((CommitProblemWithDetails) problem).getShowDetailsLink());
         assertEquals("Review", ((CommitProblemWithDetails) problem).getShowDetailsAction());
     }
@@ -92,8 +92,21 @@ public class CommitMetricsCheckTest extends GitProjectTestCase {
     public void testANewElementIsNamedToo() {
         final CommitProblem problem =
                 problemOf(change("p/Shop.java", null, PACKAGE + type("Shop", method("sell", 12, "x"))));
-        assertEquals("sell is beyond a threshold: Cyclomatic Complexity 13 > 10", problem.getText());
-        assertEquals("sell rebasa un umbral: Complejidad ciclomática 13 > 10", Languages.spanish(problem::getText));
+        assertEquals("sell: Cyclomatic Complexity 13 > 10", problem.getText());
+        assertEquals("sell: Complejidad ciclomática 13 > 10", Languages.spanish(problem::getText));
+    }
+
+    // The commit window cuts the link that goes after a long text, and the link is what tells the rest
+    public void testAnElementWithALongNameIsCounted() {
+        final String name = "sellEverythingLeftInTheShop";
+        final String after = PACKAGE + type("Shop", method(name, 12, "x"));
+        final CommitProblem worse =
+                problemOf(change("p/Shop.java", PACKAGE + type("Shop", method(name, 2, "x")), after));
+        assertEquals("1 method got worse", worse.getText());
+        assertEquals("1 método ha empeorado", Languages.spanish(worse::getText));
+        final CommitProblem added = problemOf(change("p/Other.java", null, after.replace("Shop {", "Other {")));
+        assertEquals("1 new method beyond a threshold", added.getText());
+        assertEquals("1 método nuevo fuera de umbral", Languages.spanish(added::getText));
     }
 
     public void testSeveralElementsAreCounted() {
@@ -183,7 +196,7 @@ public class CommitMetricsCheckTest extends GitProjectTestCase {
     public void testThePlatformRunsIt() throws Exception {
         final Change change = worse();
         final CommitMetricsCheck check = new CommitMetricsCheck(getProject());
-        assertEquals("sell got worse: Cyclomatic Complexity 3 → 13", run(check, commit(true, change)).getText());
+        assertEquals("sell: Cyclomatic Complexity 3 → 13", run(check, commit(true, change)).getText());
         assertNull("not a commit of the version control system", run(check, commit(false, change)));
         assertFalse("while the IDE indexes the platform leaves it out", DumbService.isDumbAware(check));
     }

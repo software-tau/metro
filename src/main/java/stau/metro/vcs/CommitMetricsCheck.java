@@ -116,13 +116,22 @@ final class CommitMetricsCheck extends CheckinHandler implements CommitCheck {
                                   @NotNull Duration limit) {
         final EmptyProgressIndicator progress = new EmptyProgressIndicator();
         final long end = System.nanoTime() + limit.toNanos();
-        final ScheduledFuture<?> watch = AppExecutorUtil.getAppScheduledExecutorService().scheduleWithFixedDelay(() -> {
+        final Runnable look = () -> {
             if (commit.isCanceled() || System.nanoTime() >= end) {
                 progress.cancel();
             }
-        }, 0, LOOK_AGAIN_MS, TimeUnit.MILLISECONDS);
+        };
+        final ScheduledFuture<?> watch = AppExecutorUtil.getAppScheduledExecutorService()
+                .scheduleWithFixedDelay(look, LOOK_AGAIN_MS, LOOK_AGAIN_MS, TimeUnit.MILLISECONDS);
         try {
-            return ProgressManager.getInstance().runProcess(() -> compare(changes), progress);
+            final CommitProblem problem = ProgressManager.getInstance().runProcess(() -> {
+                // here and not only in the other thread, which a short check does not wait for
+                look.run();
+                progress.checkCanceled();
+                return compare(changes);
+            }, progress);
+            commit.checkCanceled();
+            return problem;
         } catch (ProcessCanceledException e) {
             commit.checkCanceled();
             if (project.isDisposed()) {

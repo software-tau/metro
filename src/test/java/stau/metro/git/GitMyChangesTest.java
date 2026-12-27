@@ -133,7 +133,7 @@ public class GitMyChangesTest extends GitProjectTestCase {
         // as the box of the file in the commit window does: that window may have left out a file that nobody has chosen
         lines.setExcludedFromCommit(false);
         assertFalse(lines.hasPartialChangesToCommit());
-        assertEquals("buy got worse: Cyclomatic Complexity 3 → 13", problem(file));
+        assertEquals("buy: Cyclomatic Complexity 3 → 13", problem(file));
 
         lines.getRanges().stream().filter(range -> range.getLine2() - range.getLine1() > 5)
                 .forEach(range -> lines.setExcludedFromCommit(range, true));
