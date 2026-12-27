@@ -26,17 +26,21 @@ import java.util.Locale;
 /// closes as fixed the alert of a value accepted since the last upload. A value worse than the one accepted is a
 /// result.
 ///
-/// The files are relative to the root of the project, through the base `%SRCROOT%`; the log does not say where that
-/// root is on the machine that wrote it. Hot spots that have no file of their own (packages, modules, file types, the
-/// project) are left out, and counted in the `hotSpotsWithoutLocation` property of the run. Nothing in the log depends on
-/// the language of the IDE. The layout is described in `docs/issues-export.md`.
+/// The files are relative to the root of the repository ([SourceLocator#directoryInRepository]), or to that of the
+/// project if it is in none, through the base `%SRCROOT%`; the log does not say where that root is on the machine that
+/// wrote it. GitHub code scanning takes a relative path from the root of the repository, whatever the base is: the
+/// `checkout_path` of its upload is only for the absolute ones.
+///
+/// Hot spots that have no file of their own (packages, modules, file types, the project) are left out, and counted in
+/// the `hotSpotsWithoutLocation` property of the run. Nothing in the log depends on the language of the IDE. The layout
+/// is described in `docs/issues-export.md`.
 public class SarifExporter implements Exporter {
 
     @NonNls
     static final String SCHEMA = "https://json.schemastore.org/sarif-2.1.0.json";
     @NonNls
     static final String VERSION = "2.1.0";
-    /// The base of the paths of the files: the root of the project.
+    /// The base of the paths of the files: the root of the repository, or that of a project in none.
     @NonNls
     public static final String SOURCE_ROOT = "%SRCROOT%";
     // The key of the fingerprint that identifies a result across runs: the metric and the element, not the lines
@@ -86,13 +90,14 @@ public class SarifExporter implements Exporter {
         tool(json, issues);
         json.name("originalUriBaseIds").beginObject();
         json.name(SOURCE_ROOT).beginObject();
-        json.name("description").beginObject(true).name("text").value("The root directory of the project.")
-                .endObject();
+        json.name("description").beginObject(true).name("text")
+                .value("The root directory of the repository, or of the project if it is in none.").endObject();
         json.endObject();
         json.endObject();
+        final String directory = locator.directoryInRepository();
         json.name("results").beginArray();
         for (HotSpotIssues.Issue issue : issues.issues()) {
-            result(json, issues, issue);
+            result(json, issues, issue, SourceLocator.pathInRepository(directory, issue.location()));
         }
         json.endArray();
         properties(json, issues);
@@ -128,7 +133,7 @@ public class SarifExporter implements Exporter {
         json.endObject();
     }
 
-    private static void result(JsonWriter json, HotSpotIssues issues, HotSpotIssues.Issue issue) {
+    private static void result(JsonWriter json, HotSpotIssues issues, HotSpotIssues.Issue issue, String path) {
         final HotSpotIssues.Rule rule = issues.ruleOf(issue);
         final Crossing crossing = issue.crossing();
         final SourceLocation location = issue.location();
@@ -141,7 +146,7 @@ public class SarifExporter implements Exporter {
         json.beginObject();
         json.name("physicalLocation").beginObject();
         json.name("artifactLocation").beginObject(true)
-                .name("uri").value(uri(location.path()))
+                .name("uri").value(uri(path))
                 .name("uriBaseId").value(SOURCE_ROOT)
                 .endObject();
         json.name("region").beginObject(true)

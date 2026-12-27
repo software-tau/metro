@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
@@ -169,8 +170,8 @@ public class MetricsCommandTest extends BasePlatformTestCase {
     }
 
     // MTR-197: the same warning in the report of GitLab, with the file relative to the root of the repository, which is
-    // above the project; the SARIF log and the SonarQube issues of the same run stay relative to the project
-    public void testWritesTheHotSpotsForGitLabFromTheRootOfTheRepository() throws IOException {
+    // above the project, as in the SARIF log; the SonarQube issues of the same run are relative to the project
+    public void testWritesTheHotSpotsForGitLabAndGitHubFromTheRootOfTheRepository() throws IOException {
         Files.createDirectory(workDir.resolve(".git"));
         final Path out = workDir.resolve("reports");
         final Result result = command(project.toString(), "--profile", profile(),
@@ -197,7 +198,7 @@ public class MetricsCommandTest extends BasePlatformTestCase {
         final JsonObject sarif = JsonParser.parseString(Files.readString(out.resolve("metrics.sarif")))
                 .getAsJsonObject().getAsJsonArray("runs").get(0).getAsJsonObject().getAsJsonArray("results").get(0)
                 .getAsJsonObject();
-        assertEquals("app/src/demo/app/Branchy.java",
+        assertEquals("sample/app/src/demo/app/Branchy.java",
                 sarif.getAsJsonArray("locations").get(0).getAsJsonObject().getAsJsonObject("physicalLocation")
                         .getAsJsonObject("artifactLocation").get("uri").getAsString());
     }
@@ -1175,6 +1176,21 @@ public class MetricsCommandTest extends BasePlatformTestCase {
         public String toString() {
             return exitCode + "\n--- out\n" + out + "--- err\n" + err;
         }
+    }
+
+    // On a clean machine the IDE reads the JDK as the project opens, and tells its progress to the same indicator
+    public void testTheProgressIsOfTheCalculationAndNotOfTheOpening() {
+        final Result result = commandIn(name -> null, line -> {
+            if (line.startsWith("Opening the project")) {
+                ProgressManager.getGlobalProgressIndicator().setFraction(1);
+            }
+        }, project.toString(), "--profile", profile());
+
+        final int start = result.err().indexOf("Calculating 2 metrics over");
+        assertTrue(result.toString(), start > 0);
+        assertFalse(result.toString(), result.err().substring(0, start).contains("Calculating: "));
+        assertTrue(result.toString(), result.err().substring(start).contains("Calculating: 0%"));
+        assertTrue(result.toString(), result.err().substring(start).contains("Calculating: 100%"));
     }
 
     // An output that replaced the baseline would make the next run pass; nothing is written

@@ -20,9 +20,17 @@ public interface SourceLocator {
 
     /// The directory that the paths of the locations are relative to, from the root of its Git repository, with `/`
     /// between the directories: `services/shop` for a project in that subdirectory. For the readers that look for the
-    /// files from the root of the repository and take no other base (GitLab). Empty when the directory is the root of a
-    /// repository or is in none, and here.
+    /// files from the root of the repository and take no other base (GitHub and GitLab). Empty when the directory is the
+    /// root of a repository or is in none, and here. It can look for the repository on disk each time.
     default @NonNls @NotNull String directoryInRepository() {
         return "";
+    }
+
+    /// The path of a location from the root of the repository.
+    ///
+    /// @param directoryInRepository what [#directoryInRepository] gives; empty for the path as it is
+    static @NonNls @NotNull String pathInRepository(@NotNull @NonNls String directoryInRepository,
+                                                    @NotNull SourceLocation location) {
+        return directoryInRepository.isEmpty() ? location.path() : directoryInRepository + "/" + location.path();
     }
 }

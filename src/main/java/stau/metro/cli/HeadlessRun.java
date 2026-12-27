@@ -9,7 +9,6 @@ import com.intellij.openapi.diagnostic.ControlFlowException;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.module.Module;
 import com.intellij.openapi.module.ModuleManager;
-import com.intellij.openapi.progress.ProgressIndicator;
 import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.roots.ModuleRootManager;
@@ -157,6 +156,7 @@ public final class HeadlessRun {
     private final PrintStream out;
     private final PrintStream err;
     private final UnaryOperator<String> environment;
+    private final ConsoleProgress progress;
 
     /// @param out the report
     /// @param err progress, warnings and errors
@@ -171,6 +171,7 @@ public final class HeadlessRun {
         this.out = out;
         this.err = err;
         this.environment = environment;
+        progress = new ConsoleProgress(err);
     }
 
     /// Runs the command.
@@ -246,10 +247,9 @@ public final class HeadlessRun {
                 directory.resolve(Project.DIRECTORY_STORE_FOLDER).resolve(ProjectProfiles.FILE_NAME));
         final Profile early = profile(() -> ProfileArgument.beforeOpening(options.profile(),
                 MetricsProfileRepository.getInstance(), withProjectProfiles));
-        final ProgressIndicator indicator = new ConsoleProgress(err);
         return ProgressManager.getInstance().runProcess(() -> {
             err.println(MetroBundle.message("cli.progress.opening", directory));
-            final Project project = HeadlessProject.open(directory, err, indicator,
+            final Project project = HeadlessProject.open(directory, err, progress,
                     Duration.ofMinutes(options.timeoutMinutes()));
             try {
                 // one stored in a file is known only now
@@ -262,7 +262,7 @@ public final class HeadlessRun {
             } finally {
                 HeadlessProject.close(project);
             }
-        }, indicator);
+        }, progress);
     }
 
     /// Checks that the files that the project shares can be read, if they are there: with a merge conflict in one, say,
@@ -311,6 +311,7 @@ public final class HeadlessRun {
             // the file read before the run: its acceptances are older than the run, which may then prune them
             ProjectBaseline.getInstance(project);
         }
+        progress.calculationStarts();
         try {
             new MetricsRunner(project, scope).calculateMetrics(metrics, run);
         } catch (ChangedFilesException e) {

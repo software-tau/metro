@@ -123,6 +123,7 @@ jobs:
           java-version: 21
 
       - name: Install IntelliJ IDEA and Stau Metro
+        # On an ARM runner, download idea-${IDEA_VERSION}-aarch64.tar.gz instead
         run: |
           curl -fsSL -o "$RUNNER_TEMP/idea.tar.gz" "https://download.jetbrains.com/idea/idea-${IDEA_VERSION}.tar.gz"
           mkdir -p "$RUNNER_TEMP/idea" "$RUNNER_TEMP/ide/plugins"

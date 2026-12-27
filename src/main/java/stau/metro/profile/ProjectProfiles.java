@@ -118,6 +118,18 @@ public final class ProjectProfiles implements PersistentStateComponent<Element>,
         return profiles().get(name);
     }
 
+    /// Whether the file has a profile with this name that was left out because the name is not valid
+    /// ([ProfileNames#isValid]). The IDE does not give such a name, but a file written by hand can have it.
+    public boolean leftOutForItsName(@NotNull String name) {
+        if (ProfileNames.isValid(name)) {
+            return false;
+        }
+        synchronized (lock) {
+            return unread.stream().anyMatch(element -> MetricsProfileXml.ROOT_ELEMENT.equals(element.getName())
+                    && name.equals(element.getAttributeValue("name")));
+        }
+    }
+
     /// Whether a profile of the project has this name, ignoring case, as for the IDE profiles: the two kinds share the
     /// rules of names, so that a profile can be copied from one to the other.
     public boolean profileExists(@NotNull String name) {

@@ -289,7 +289,8 @@ public class CiJobTest extends PlainTestCase {
         final Map<String, Object> file = parse(github.text(null));
         assertEquals("Code metrics of back-end-shop", file.get("name"));
         final Map<String, Object> with = map(named(steps(file), "Upload the hot spots to code scanning"), "with");
-        assertEquals("${{ github.workspace }}/back end/shop", with.get("checkout_path"));
+        // the paths of the report start at the root of the repository, which is where GitHub looks for them
+        assertFalse(with.containsKey("checkout_path"));
         assertEquals("${{ github.event_name == 'pull_request' && 'stau-metro-back-end-shop-changed-files' "
                 + "|| 'stau-metro-back-end-shop' }}", with.get("category"));
         assertEquals("-Djava.awt.headless=true -Dproject.open.type=Gradle",

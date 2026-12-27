@@ -41,7 +41,9 @@ same fingerprint, in one report or in several, it keeps one.
   and the exporter puts it before the path of each place. `PsiSourceLocator` finds it: the search for the repository
   moves out of `FileLinks` into `RepositoryPath`, and both use it. Without a repository above the project the path is
   the one from the project, as in the other formats. The paths of SARIF and SonarQube do not change: their readers have
-  an option for the base directory (`checkout_path`, `sonar.projectBaseDir`), and GitLab has none.
+  an option for the base directory (`checkout_path`, `sonar.projectBaseDir`), and GitLab has none. (Later: those of
+  SARIF did change. `checkout_path` is only for absolute paths, so GitHub looked for the files of a project in a
+  subdirectory at the root of the repository.)
 - **Command**: `--format codequality` and the extension `.codequality.json`, which goes before `.json` as the longest
   one. `gl-code-quality-report.json`, the name in the examples of GitLab, still is the plain JSON export: guessing the
   format from a whole name would surprise whoever uses it for something else. It needs `--format codequality`, which

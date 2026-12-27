@@ -84,6 +84,10 @@ final class ProfileArgument {
         if (named != null) {
             return named;
         }
+        if (projectProfiles != null && projectProfiles.leftOutForItsName(argument)) {
+            throw new CommandException(MetroBundle.message("cli.error.unknown-profile.invalid-name", argument,
+                    ProjectProfiles.FILE_NAME));
+        }
         final String ids = Arrays.stream(repository.getProfiles())
                 .map(MetricsProfile::getPrebuiltId)
                 .filter(Objects::nonNull)

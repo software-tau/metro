@@ -67,23 +67,19 @@ which threshold it is beyond.
 
 ### Places
 
-In SARIF and SonarQube the file of an issue is relative to the root of the project, the directory that the IDE opened,
-or the one given to the headless command, with `/` between directories:
+GitHub and GitLab look for the files from the root of the repository only. So in SARIF and in the report of GitLab the
+path of an issue starts at **the root of the Git repository** that the project is in, the nearest directory with a `.git`
+from that of the project up: `services/shop/src/main/java/shop/Cart.java` for a project in `services/shop`. If the
+project is in no Git repository, as in a copy of the sources without `.git`, the path starts at the root of the project:
+the directory that the IDE opened, or the one given to the headless command.
 
-- In SARIF the path is a relative URI (`src/main/java/shop/Cart.java`, with spaces and other characters
-  percent-encoded) against the base `%SRCROOT%`. The run declares the base in `originalUriBaseIds`, but does not say
-  where it is on the machine that wrote the file, so that the file can be shared. GitHub code scanning resolves it
-  against the checkout of the repository.
-- In SonarQube the path is relative to the project base directory of the analysis (`sonar.projectBaseDir`).
+- In SARIF the path is a relative URI, with spaces and other characters percent-encoded, against the base `%SRCROOT%`.
+  The run declares the base in `originalUriBaseIds`, but does not say where it is on the machine that wrote the file, so
+  that the file can be shared. The upload to GitHub needs no `checkout_path`, which is only for absolute paths.
+- In the report of GitLab the path is written as it is.
 
-So the project should be opened at the root of the repository (or of the SonarQube project). If it is opened in a
-subdirectory, the paths are relative to that subdirectory, and the readers will not find the files: point
-`checkout_path` of the GitHub upload, or `sonar.projectBaseDir`, at that subdirectory.
-
-GitLab has no such option: it looks for the files from the root of the repository only. So in its report the path starts
-at **the root of the Git repository** that the project is in, the nearest directory with a `.git` from that of the
-project up: `services/shop/src/main/java/shop/Cart.java` for a project in `services/shop`. If the project is in no Git
-repository, as in a copy of the sources without `.git`, the path is relative to the project, as in the other formats.
+SonarQube takes the paths from the base directory of the analysis (`sonar.projectBaseDir`), so in its file they start at
+the root of the project. If that is not the base directory of your analysis, point `sonar.projectBaseDir` at it.
 
 The lines go from the start of the declaration of the element (its annotations and modifiers, not the comment that
 documents it) to its end: the whole method, the whole class. The report of GitLab has the first one only. A Kotlin
@@ -142,7 +138,7 @@ SonarQube and GitLab. A hot spot without a file whose every value is accepted is
       },
       "originalUriBaseIds": {
         "%SRCROOT%": {
-          "description": {"text": "The root directory of the project."}
+          "description": {"text": "The root directory of the repository, or of the project if it is in none."}
         }
       },
       "results": [

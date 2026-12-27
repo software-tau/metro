@@ -41,6 +41,7 @@
     - apt-get update && apt-get install -y curl unzip
 #end
     - mkdir -p /opt/idea /opt/ide/plugins
+    # On an ARM runner, download idea-${IDEA_VERSION}-aarch64.tar.gz instead
     - curl -fsSL -o /tmp/idea.tar.gz "https://download.jetbrains.com/idea/idea-${IDEA_VERSION}.tar.gz"
     - tar -xzf /tmp/idea.tar.gz -C /opt/idea --strip-components=1
     - curl -fsSL -o /tmp/stau-metro.zip "$STAU_METRO_ZIP"

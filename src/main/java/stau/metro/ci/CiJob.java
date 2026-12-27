@@ -94,7 +94,6 @@ public record CiJob(@NotNull CiProvider provider, @Nullable String profile, bool
                 Map.entry("PROFILE", profile == null ? "" : inShellQuotes(profile)),
                 Map.entry("JVM_OPTIONS", buildTool == null ? "" : " -Dproject.open.type=" + buildTool),
                 Map.entry("DIRECTORY", inShellQuotes(path)),
-                Map.entry("DIRECTORY_IN_YAML", path.replace("\\", "\\\\").replace("\"", "\\\"")),
                 Map.entry("SUFFIX", suffix),
                 Map.entry("JOB", joins == null ? job : joins.freeNameFor(job)),
                 Map.entry("OF_DIRECTORY", suffix.isEmpty() ? "" : " of " + suffix.substring(1)),

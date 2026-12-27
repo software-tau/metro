@@ -23,7 +23,7 @@ import java.io.PrintWriter;
 /// root, as the projects of one repository can have elements of the same name.
 ///
 /// The files are relative to the root of the repository ([SourceLocator#directoryInRepository]), the only place where
-/// GitLab looks for them, and not to that of the project, as in the other formats of issues. Hot spots that have no file of
+/// GitLab looks for them, as in SARIF and not to that of the project, as for SonarQube. Hot spots that have no file of
 /// their own (packages, modules, file types, the project) are left out, and so are the values that an acceptance of the
 /// project covers (the baseline, `.idea/stau-metro-baseline.xml`), as the Summary leaves them out; a value worse than the
 /// one accepted is an issue. Nothing depends on the language of the IDE. The layout is described in
@@ -60,8 +60,7 @@ public class GitLabCodeQualityExporter implements Exporter {
             json.name("fingerprint").value(fingerprint(issue, directory));
             json.name("severity").value(severity(issue.severity()));
             json.name("location").beginObject();
-            json.name("path").value(directory.isEmpty() ? issue.location().path()
-                    : directory + "/" + issue.location().path());
+            json.name("path").value(SourceLocator.pathInRepository(directory, issue.location()));
             json.name("lines").beginObject(true).name("begin").value(issue.location().startLine()).endObject();
             json.endObject();
             json.endObject();

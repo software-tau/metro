@@ -215,6 +215,13 @@ Baseline with This Run**, or `--update-baseline` in the CI command) and write th
   second run did not import the Gradle build and ended with exit code 3.
 - The CI command ends with exit code 3 when the project has no source roots on disk and the scope has Java or Kotlin
   code other than scripts. Before, it could pass with only the scripts measured.
+- In a project that is in a subdirectory of its repository, the SARIF paths start at the root of the repository, which is
+  where GitHub looks for the files. Before, its alerts pointed at files that are not there. The upload does not need
+  `checkout_path`.
+- On a clean machine, the CI command shows the progress of the calculation. Before, it went from 0% to 100% while the
+  project was opening, and said nothing while the metrics were calculated.
+- When the CI command cannot use a project profile because of a character in its name, it says so. Before, it said that
+  no profile had that name.
 - SonarQube 10.3 to 10.7 import the `.sonar.json` export, whose rules lacked the `cleanCodeAttribute` that they require.
 - **Export Results...** writes the SARIF and SonarQube issues with the same paths as the CI command, also when a module
   is outside the directory of the project.
