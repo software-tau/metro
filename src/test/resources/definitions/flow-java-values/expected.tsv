@@ -1,0 +1,194 @@
+# assigns: the {...} of an array initializer is not an expression, with new or without it; its elements are
+# receiver: the name of the parameter "Exprs this" is not an expression
+method.expressions	p.Exprs.access(Exprs, Entry<String, Integer>)	25
+method.expressions	p.Exprs.assigns(int)	31
+method.expressions	p.Exprs.constants(int)	7
+method.expressions	p.Exprs.getName()	1
+method.expressions	p.Exprs.receiver(int)	10
+method.expressions	p.Exprs.refs(Object)	21
+method.expressions	p.Exprs.setName(String)	4
+method.expressions	p.Rets.Rets()	8
+method.expressions	p.Rets.Rets(int)	4
+method.expressions	p.Rets.both(boolean)	3
+method.expressions	p.Rets.find(List<String>, String)	26
+method.expressions	p.Rets.forever()	4
+method.expressions	p.Rets.foreverBreak()	4
+method.expressions	p.Rets.foreverConst()	2
+method.expressions	p.Rets.id()	3
+method.expressions	p.Rets.recursive(Rets, int)	16
+method.expressions	p.Rets.switchAll(int)	4
+method.expressions	p.Rets.thrower()	1
+method.expressions	p.Rets.tryReturn(Callable<String>)	5
+method.method-calls	p.Exprs.access(Exprs, Entry<String, Integer>)	7
+method.method-calls	p.Exprs.assigns(int)	1
+method.method-calls	p.Exprs.constants(int)	0
+method.method-calls	p.Exprs.getName()	0
+method.method-calls	p.Exprs.receiver(int)	2
+method.method-calls	p.Exprs.refs(Object)	3
+method.method-calls	p.Exprs.setName(String)	0
+method.method-calls	p.Rets.Rets()	2
+method.method-calls	p.Rets.Rets(int)	0
+method.method-calls	p.Rets.both(boolean)	1
+method.method-calls	p.Rets.find(List<String>, String)	2
+method.method-calls	p.Rets.forever()	0
+method.method-calls	p.Rets.foreverBreak()	0
+method.method-calls	p.Rets.foreverConst()	1
+method.method-calls	p.Rets.id()	0
+method.method-calls	p.Rets.recursive(Rets, int)	2
+method.method-calls	p.Rets.switchAll(int)	1
+method.method-calls	p.Rets.thrower()	1
+method.method-calls	p.Rets.tryReturn(Callable<String>)	2
+method.noav	p.Exprs.access(Exprs, Entry<String, Integer>)	8
+method.noav	p.Exprs.assigns(int)	6
+method.noav	p.Exprs.constants(int)	3
+method.noav	p.Exprs.getName()	1
+method.noav	p.Exprs.receiver(int)	1
+method.noav	p.Exprs.refs(Object)	4
+method.noav	p.Exprs.setName(String)	2
+method.noav	p.Rets.Rets()	1
+method.noav	p.Rets.Rets(int)	2
+method.noav	p.Rets.both(boolean)	1
+method.noav	p.Rets.find(List<String>, String)	3
+method.noav	p.Rets.forever()	1
+method.noav	p.Rets.foreverBreak()	1
+method.noav	p.Rets.foreverConst()	0
+method.noav	p.Rets.id()	1
+method.noav	p.Rets.recursive(Rets, int)	2
+method.noav	p.Rets.switchAll(int)	1
+method.noav	p.Rets.thrower()	0
+method.noav	p.Rets.tryReturn(Callable<String>)	1
+method.parameters	p.Exprs.access(Exprs, Entry<String, Integer>)	2
+method.parameters	p.Exprs.assigns(int)	1
+method.parameters	p.Exprs.constants(int)	1
+method.parameters	p.Exprs.getName()	0
+method.parameters	p.Exprs.receiver(int)	1
+method.parameters	p.Exprs.refs(Object)	1
+method.parameters	p.Exprs.setName(String)	1
+method.parameters	p.Rets.Rets()	0
+method.parameters	p.Rets.Rets(int)	1
+method.parameters	p.Rets.both(boolean)	1
+method.parameters	p.Rets.find(List<String>, String)	2
+method.parameters	p.Rets.forever()	0
+method.parameters	p.Rets.foreverBreak()	0
+method.parameters	p.Rets.foreverConst()	0
+method.parameters	p.Rets.id()	0
+method.parameters	p.Rets.none(int, String...)	2
+method.parameters	p.Rets.recursive(Rets, int)	2
+method.parameters	p.Rets.switchAll(int)	1
+method.parameters	p.Rets.thrower()	0
+method.parameters	p.Rets.tryReturn(Callable<String>)	1
+method.exceptions-thrown	p.Exprs.access(Exprs, Entry<String, Integer>)	0
+method.exceptions-thrown	p.Exprs.assigns(int)	0
+method.exceptions-thrown	p.Exprs.constants(int)	0
+method.exceptions-thrown	p.Exprs.getName()	0
+method.exceptions-thrown	p.Exprs.receiver(int)	0
+method.exceptions-thrown	p.Exprs.refs(Object)	0
+method.exceptions-thrown	p.Exprs.setName(String)	0
+method.exceptions-thrown	p.Rets.Rets()	0
+method.exceptions-thrown	p.Rets.Rets(int)	0
+method.exceptions-thrown	p.Rets.both(boolean)	0
+method.exceptions-thrown	p.Rets.find(List<String>, String)	0
+method.exceptions-thrown	p.Rets.forever()	0
+method.exceptions-thrown	p.Rets.foreverBreak()	0
+method.exceptions-thrown	p.Rets.foreverConst()	0
+method.exceptions-thrown	p.Rets.id()	0
+method.exceptions-thrown	p.Rets.none(int, String...)	1
+method.exceptions-thrown	p.Rets.recursive(Rets, int)	0
+method.exceptions-thrown	p.Rets.switchAll(int)	0
+method.exceptions-thrown	p.Rets.thrower()	2
+method.exceptions-thrown	p.Rets.tryReturn(Callable<String>)	1
+method.exceptions-caught	p.Exprs.access(Exprs, Entry<String, Integer>)	1
+method.exceptions-caught	p.Exprs.assigns(int)	0
+method.exceptions-caught	p.Exprs.constants(int)	0
+method.exceptions-caught	p.Exprs.getName()	0
+method.exceptions-caught	p.Exprs.receiver(int)	0
+method.exceptions-caught	p.Exprs.refs(Object)	0
+method.exceptions-caught	p.Exprs.setName(String)	0
+method.exceptions-caught	p.Rets.Rets()	0
+method.exceptions-caught	p.Rets.Rets(int)	0
+method.exceptions-caught	p.Rets.both(boolean)	0
+method.exceptions-caught	p.Rets.find(List<String>, String)	0
+method.exceptions-caught	p.Rets.forever()	0
+method.exceptions-caught	p.Rets.foreverBreak()	0
+method.exceptions-caught	p.Rets.foreverConst()	0
+method.exceptions-caught	p.Rets.id()	0
+method.exceptions-caught	p.Rets.recursive(Rets, int)	0
+method.exceptions-caught	p.Rets.switchAll(int)	0
+method.exceptions-caught	p.Rets.thrower()	0
+method.exceptions-caught	p.Rets.tryReturn(Callable<String>)	2
+method.return-points	p.Exprs.access(Exprs, Entry<String, Integer>)	1
+method.return-points	p.Exprs.assigns(int)	1
+method.return-points	p.Exprs.constants(int)	1
+method.return-points	p.Exprs.getName()	1
+method.return-points	p.Exprs.receiver(int)	1
+method.return-points	p.Exprs.refs(Object)	1
+method.return-points	p.Exprs.setName(String)	1
+method.return-points	p.Rets.Rets()	2
+method.return-points	p.Rets.Rets(int)	1
+method.return-points	p.Rets.both(boolean)	1
+method.return-points	p.Rets.find(List<String>, String)	3
+method.return-points	p.Rets.forever()	1
+method.return-points	p.Rets.foreverBreak()	1
+method.return-points	p.Rets.foreverConst()	0
+method.return-points	p.Rets.id()	1
+method.return-points	p.Rets.recursive(Rets, int)	1
+method.return-points	p.Rets.switchAll(int)	1
+method.return-points	p.Rets.thrower()	0
+method.return-points	p.Rets.tryReturn(Callable<String>)	2
+method.null-checks	p.Exprs.access(Exprs, Entry<String, Integer>)	0
+method.null-checks	p.Exprs.assigns(int)	0
+method.null-checks	p.Exprs.constants(int)	0
+method.null-checks	p.Exprs.getName()	0
+method.null-checks	p.Exprs.receiver(int)	0
+method.null-checks	p.Exprs.refs(Object)	0
+method.null-checks	p.Exprs.setName(String)	0
+method.null-checks	p.Rets.Rets()	0
+method.null-checks	p.Rets.Rets(int)	0
+method.null-checks	p.Rets.both(boolean)	0
+method.null-checks	p.Rets.find(List<String>, String)	4
+method.null-checks	p.Rets.forever()	0
+method.null-checks	p.Rets.foreverBreak()	0
+method.null-checks	p.Rets.foreverConst()	0
+method.null-checks	p.Rets.id()	0
+method.null-checks	p.Rets.recursive(Rets, int)	0
+method.null-checks	p.Rets.switchAll(int)	0
+method.null-checks	p.Rets.thrower()	0
+method.null-checks	p.Rets.tryReturn(Callable<String>)	0
+method.type-casts	p.Exprs.access(Exprs, Entry<String, Integer>)	0
+method.type-casts	p.Exprs.assigns(int)	0
+method.type-casts	p.Exprs.constants(int)	0
+method.type-casts	p.Exprs.getName()	0
+method.type-casts	p.Exprs.receiver(int)	1
+method.type-casts	p.Exprs.refs(Object)	3
+method.type-casts	p.Exprs.setName(String)	0
+method.type-casts	p.Rets.Rets()	0
+method.type-casts	p.Rets.Rets(int)	0
+method.type-casts	p.Rets.both(boolean)	0
+method.type-casts	p.Rets.find(List<String>, String)	0
+method.type-casts	p.Rets.forever()	0
+method.type-casts	p.Rets.foreverBreak()	0
+method.type-casts	p.Rets.foreverConst()	0
+method.type-casts	p.Rets.id()	0
+method.type-casts	p.Rets.recursive(Rets, int)	0
+method.type-casts	p.Rets.switchAll(int)	0
+method.type-casts	p.Rets.thrower()	0
+method.type-casts	p.Rets.tryReturn(Callable<String>)	0
+method.assert-statements	p.Exprs.access(Exprs, Entry<String, Integer>)	0
+method.assert-statements	p.Exprs.assigns(int)	0
+method.assert-statements	p.Exprs.constants(int)	0
+method.assert-statements	p.Exprs.getName()	0
+method.assert-statements	p.Exprs.receiver(int)	0
+method.assert-statements	p.Exprs.refs(Object)	0
+method.assert-statements	p.Exprs.setName(String)	0
+method.assert-statements	p.Rets.Rets()	0
+method.assert-statements	p.Rets.Rets(int)	0
+method.assert-statements	p.Rets.both(boolean)	0
+method.assert-statements	p.Rets.find(List<String>, String)	2
+method.assert-statements	p.Rets.forever()	0
+method.assert-statements	p.Rets.foreverBreak()	0
+method.assert-statements	p.Rets.foreverConst()	0
+method.assert-statements	p.Rets.id()	0
+method.assert-statements	p.Rets.recursive(Rets, int)	0
+method.assert-statements	p.Rets.switchAll(int)	0
+method.assert-statements	p.Rets.thrower()	0
+method.assert-statements	p.Rets.tryReturn(Callable<String>)	0

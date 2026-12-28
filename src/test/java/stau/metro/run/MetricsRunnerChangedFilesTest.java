@@ -3,10 +3,16 @@ package stau.metro.run;
 import com.intellij.analysis.AnalysisScope;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.application.WriteAction;
+import com.intellij.openapi.roots.ModuleRootManager;
+import com.intellij.openapi.vfs.VfsUtil;
+import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiDirectory;
 import com.intellij.psi.PsiFile;
+import com.intellij.psi.PsiManager;
 import com.intellij.testFramework.PsiTestUtil;
 import com.intellij.util.ExceptionUtil;
+import org.jetbrains.jps.model.java.JavaSourceRootType;
+import org.jetbrains.jps.model.java.JpsJavaExtensionService;
 import stau.metro.core.MetricLevel;
 import stau.metro.core.MetricDefinition;
 import stau.metro.i18n.StauLocale;
@@ -15,7 +21,9 @@ import stau.metro.metrics.filetypes.FileTypeMetrics;
 import stau.metro.metrics.project.ProjectMetrics;
 import stau.metro.scope.ChangedFilesException;
 import stau.metro.scope.ChangedFilesScope;
+import stau.metro.settings.RunSettings;
 import stau.metro.testutil.FakeChangedFilesProvider;
+import stau.metro.testutil.SharedRunSettings;
 
 import java.util.List;
 import java.util.Locale;
@@ -168,6 +176,50 @@ public class MetricsRunnerChangedFilesTest extends MetricsRunnerTestCase {
         provider.files = List.of(a.getVirtualFile(), created.getVirtualFile());
 
         assertEquals(Set.of(a.getVirtualFile(), created.getVirtualFile()), scope.resolve().getFiles());
+    }
+
+    // The scope of a module or a directory does not have the generated sources once it has listed its files, but a run
+    // over it measures them with that option, and so does one of what changed in it
+    public void testAChangedGeneratedFileIsMeasuredWithinAModuleAndADirectory() throws Exception {
+        installProvider();
+        final VirtualFile src = ModuleRootManager.getInstance(getModule()).getSourceRoots()[0];
+        final VirtualFile generated = WriteAction.computeAndWait(() -> src.createChildDirectory(this, "generated"));
+        PsiTestUtil.addSourceRoot(getModule(), generated, JavaSourceRootType.SOURCE,
+                JpsJavaExtensionService.getInstance().createSourceRootProperties("", true));
+        try {
+            final VirtualFile file = WriteAction.computeAndWait(() -> {
+                final VirtualFile created = generated.createChildData(this, "G.java");
+                VfsUtil.saveText(created, "public class G {}");
+                return created;
+            });
+            provider.files = List.of(a.getVirtualFile(), file);
+            final PsiDirectory directory = PsiManager.getInstance(getProject()).findDirectory(src);
+            assertNotNull(directory);
+
+            for (AnalysisScope within : List.of(new AnalysisScope(getProject()), new AnalysisScope(getModule()),
+                    new AnalysisScope(directory))) {
+                final ChangedFilesScope scope = new ChangedFilesScope(getProject(), "main", within);
+                SharedRunSettings.share(getProject(), new RunSettings(true, false, false, false),
+                        getTestRootDisposable());
+                assertNotNull(scope.getDisplayName(), linesOfG(scope));
+                SharedRunSettings.share(getProject(), RunSettings.DEFAULT, getTestRootDisposable());
+                assertNull(scope.getDisplayName(), linesOfG(scope));
+            }
+            // what changed out of the directory is still left out
+            SharedRunSettings.share(getProject(), new RunSettings(true, false, false, false),
+                    getTestRootDisposable());
+            final ChangedFilesScope other = new ChangedFilesScope(getProject(), "main",
+                    new AnalysisScope(a.getContainingDirectory()));
+            assertEquals(Set.of(a.getVirtualFile()), other.resolve().getFiles());
+        } finally {
+            PsiTestUtil.removeSourceRoot(getModule(), generated);
+            WriteAction.runAndWait(() -> generated.delete(this));
+        }
+    }
+
+    private Double linesOfG(AnalysisScope scope) {
+        return value(calculateInBackground(profile(ClassMetrics.LINES_OF_CODE), scope), MetricLevel.CLASS,
+                ClassMetrics.LINES_OF_CODE, "G");
     }
 
     // The scope is gone with the directory it is within, as that directory's own scope is

@@ -1,9 +1,11 @@
 package stau.metro.ui.results;
 
 import com.intellij.ide.highlighter.JavaFileType;
+import com.intellij.openapi.Disposable;
+import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.fileTypes.FileType;
+import com.intellij.openapi.util.Disposer;
 import com.intellij.testFramework.PlatformTestUtil;
-import com.intellij.ui.scale.JBUIScale;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 import com.intellij.util.ui.JBUI;
 import org.jetbrains.annotations.NotNull;
@@ -459,17 +461,6 @@ public class TableColumnLayoutTest extends BasePlatformTestCase {
         assertEquals(140, column("method.nbd").getPreferredWidth());
     }
 
-    // Runs the action with the UI scale of the IDE set, and puts the scale back whatever happens
-    private static void withScale(float scale, Runnable action) {
-        final float before = JBUIScale.scale(1f);
-        JBUIScale.setUserScaleFactorForTest(scale);
-        try {
-            action.run();
-        } finally {
-            JBUIScale.setUserScaleFactorForTest(before);
-        }
-    }
-
     private void show(MetricDisplaySpecification shown) {
         display.setMetricsResults(shown, newRun(), selectedProfile());
         ResultsUpdates.waitForShown();
@@ -480,7 +471,7 @@ public class TableColumnLayoutTest extends BasePlatformTestCase {
     // MTR-159: a width saved at one scale is the same logical size at another
     public void testASavedWidthFollowsAChangeOfTheScale() {
         final MetricDisplaySpecification stored = new MetricDisplaySpecification();
-        withScale(1f, () -> {
+        IdeLook.withScale(1f, () -> {
             show(stored);
             column("method.nbd").setWidth(123);
             PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
@@ -489,7 +480,7 @@ public class TableColumnLayoutTest extends BasePlatformTestCase {
         assertEquals(123, method.getColumnWidths().get(method.getColumnOrder().indexOf("method.nbd")).intValue());
         assertEquals(1f, method.getColumnWidthScale());
 
-        withScale(2f, () -> {
+        IdeLook.withScale(2f, () -> {
             show(stored);
             assertEquals(246, column("method.nbd").getPreferredWidth());
             // Showing it at another scale does not change what was saved until the user does
@@ -500,7 +491,7 @@ public class TableColumnLayoutTest extends BasePlatformTestCase {
             assertEquals(300, method.getColumnWidths().get(method.getColumnOrder().indexOf("method.loc")).intValue());
         });
 
-        withScale(1f, () -> {
+        IdeLook.withScale(1f, () -> {
             show(stored);
             assertEquals(150, column("method.loc").getPreferredWidth());
         });
@@ -509,13 +500,13 @@ public class TableColumnLayoutTest extends BasePlatformTestCase {
     // MTR-159: the widths of the columns a table lacks are brought to the scale the layout is saved at
     public void testTheWidthsOfAbsentColumnsAreSavedAtTheNewScale() {
         final MetricTableSpecification method = saved();
-        withScale(1f, () -> {
+        IdeLook.withScale(1f, () -> {
             column("method.nbd").setWidth(140);
             PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
             assertEquals(1f, method.getColumnWidthScale());
         });
 
-        withScale(2f, () -> {
+        IdeLook.withScale(2f, () -> {
             display.setShowOnlyWarnings(true);
             ResultsUpdates.waitForShown();
             display.updateMetricsResults(newRun());
@@ -533,7 +524,7 @@ public class TableColumnLayoutTest extends BasePlatformTestCase {
 
     public void testASavedWidthDoesNotChangeAtTheSameScale() {
         final MetricDisplaySpecification stored = new MetricDisplaySpecification();
-        withScale(1.5f, () -> {
+        IdeLook.withScale(1.5f, () -> {
             show(stored);
             column("method.nbd").setWidth(123);
             PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
@@ -551,7 +542,7 @@ public class TableColumnLayoutTest extends BasePlatformTestCase {
                 List.of(300, 61, 62, 63, 64));
         assertEquals(0f, method.getColumnWidthScale());
 
-        withScale(2f, () -> {
+        IdeLook.withScale(2f, () -> {
             show(legacy);
             assertEquals(300, column("@element").getPreferredWidth());
             assertEquals(62, column("method.nbd").getPreferredWidth());
@@ -560,6 +551,156 @@ public class TableColumnLayoutTest extends BasePlatformTestCase {
             PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
             assertEquals(2f, method.getColumnWidthScale());
             assertEquals(80, method.getColumnWidths().get(method.getColumnOrder().indexOf("method.cc")).intValue());
+        });
+    }
+
+    // The results in a scroll pane, whose table is as wide as its columns ask for
+    private void layOut() {
+        table.setSize(table.getPreferredSize());
+        table.doLayout();
+        PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+    }
+
+    private List<Integer> widths() {
+        return shown().stream().map(id -> column(id).getPreferredWidth()).toList();
+    }
+
+    // With NBD as wide as the user chose, the others as their values, and all of it saved
+    private void showWithAChosenWidth() {
+        show(specification);
+        layOut();
+        column("method.nbd").setPreferredWidth(140);
+        layOut();
+        assertEquals(List.of(1f, 140, 100), List.of(saved().getColumnWidthScale(), savedWidth("method.nbd"),
+                savedWidth("method.loc")));
+    }
+
+    // The layouts that the tables save while the action runs
+    private int savesDuring(Runnable action) {
+        final int[] saves = {0};
+        final Disposable listening = Disposer.newDisposable();
+        ApplicationManager.getApplication().getMessageBus().connect(listening)
+                .subscribe(TableLayoutListener.TOPIC, (layout, source) -> saves[0]++);
+        try {
+            action.run();
+        } finally {
+            Disposer.dispose(listening);
+        }
+        return saves[0];
+    }
+
+    // A number cut by a zoom reads as another one
+    public void testAZoomWithTheResultsOpenKeepsTheWidthsInProportionAndSavesNothing() {
+        display.setViewLifetime(getTestRootDisposable());
+        IdeLook.withScale(1f, () -> {
+            showWithAChosenWidth();
+            final List<Integer> before = widths();
+            assertEquals(0, savesDuring(() -> {
+                IdeLook.change(1.5f, 1.5f, display.getComponent(), () -> {
+                    layOut();
+                    assertEquals(210, column("method.nbd").getWidth());
+                    assertEquals(valuesWidth("method.loc"), column("method.loc").getWidth());
+                    assertTrue(column("method.loc").getWidth() > before.get(shown().indexOf("method.loc")));
+                    assertEquals(Math.round(before.getFirst() * 1.5f), column("@element").getWidth());
+                });
+                IdeLook.follow(display.getComponent());
+                layOut();
+            }));
+            assertEquals("zoomed back", before, widths());
+            assertEquals(1f, saved().getColumnWidthScale());
+            assertEquals(140, savedWidth("method.nbd"));
+        });
+    }
+
+    // The columns that the user does not touch go on being as wide as their values, and the one with a chosen width keeps
+    // its size on the screen
+    public void testAColumnMovedAfterAZoomSavesTheWidthsAtTheNewScale() {
+        display.setViewLifetime(getTestRootDisposable());
+        IdeLook.withScale(1f, () -> {
+            showWithAChosenWidth();
+            IdeLook.change(1.5f, 1.5f, display.getComponent(), () -> {
+                layOut();
+                table.moveColumn(1, 2);
+                PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue();
+                assertEquals(1.5f, saved().getColumnWidthScale());
+                assertEquals(210, savedWidth("method.nbd"));
+                assertEquals("that of its values", 150, savedWidth("method.loc"));
+                show(specification);
+                assertEquals(valuesWidth("method.loc"), column("method.loc").getPreferredWidth());
+            });
+        });
+    }
+
+    public void testAWidthChosenJustBeforeAZoomIsSavedAtTheScaleItWasChosenAt() {
+        display.setViewLifetime(getTestRootDisposable());
+        IdeLook.withScale(1f, () -> {
+            showWithAChosenWidth();
+            column("method.ncloc").setWidth(120);   // the zoom comes before it is saved
+            IdeLook.change(1.5f, 1.5f, display.getComponent(), () -> {
+                assertEquals(1f, saved().getColumnWidthScale());
+                assertEquals(120, savedWidth("method.ncloc"));
+                assertEquals(180, column("method.ncloc").getPreferredWidth());
+            });
+        });
+    }
+
+    // The look of the IDE also changes with the theme, with the same scale and the same font
+    public void testAnotherThemeLeavesTheTableAsItIs() {
+        display.setViewLifetime(getTestRootDisposable());
+        IdeLook.withScale(1f, () -> {
+            showWithAChosenWidth();
+            table.setRowSelectionInterval(0, 0);
+            table.setColumnSelectionInterval(2, 2);
+            final TableColumn selected = table.getColumnModel().getColumn(2);
+            final List<Integer> before = widths();
+            assertEquals(0, savesDuring(() -> IdeLook.change(1f, 1f, display.getComponent(), this::layOut)));
+            assertEquals(before, widths());
+            assertSame("the columns are the same ones", selected, table.getColumnModel().getColumn(2));
+            assertEquals(2, table.getSelectedColumn());
+            assertEquals(0, table.getSelectedRow());
+        });
+    }
+
+    // A larger font with the same scale, as with a zoom of 110%
+    public void testAnotherFontOnlyMovesTheColumnsAsWideAsTheirValues() {
+        display.setViewLifetime(getTestRootDisposable());
+        IdeLook.withScale(1f, () -> {
+            showWithAChosenWidth();
+            final int element = column("@element").getPreferredWidth();
+            assertEquals(0, savesDuring(() -> IdeLook.change(1f, 1.5f, display.getComponent(), () -> {
+                layOut();
+                assertEquals(140, column("method.nbd").getWidth());
+                assertEquals(element, column("@element").getWidth());
+                assertEquals(valuesWidth("method.loc"), column("method.loc").getWidth());
+            })));
+        });
+    }
+
+    public void testTheTablesOfAClosedViewDoNotFollowTheLook() {
+        final Disposable view = Disposer.newDisposable();
+        display.setViewLifetime(view);
+        IdeLook.withScale(1f, () -> {
+            showWithAChosenWidth();
+            final List<Integer> before = widths();
+            Disposer.dispose(view);
+            IdeLook.change(1.5f, 1.5f, display.getComponent(), () -> assertEquals(before, widths()));
+        });
+    }
+
+    // The Summary has columns of its own, which nothing saves
+    public void testTheSummaryFollowsAZoomToo() {
+        display.setViewLifetime(getTestRootDisposable());
+        final MetricsRun run = newRun();
+        run.getResults(MetricLevel.METHOD).postValue(MethodMetrics.CYCLOMATIC_COMPLEXITY, "A.bad()", 90.0);
+        IdeLook.withScale(1f, () -> {
+            display.setMetricsResults(specification, run, selectedProfile());
+            ResultsUpdates.waitForShown();
+            final HotSpotTable hotSpots = display.getSummaryPanel().hotSpotTable();
+            final TableColumn category = hotSpots.getColumnModel()
+                    .getColumn(hotSpots.convertColumnIndexToView(HotSpotTableModel.LEVEL_COLUMN));
+            final int before = ((HideableColumn) category).widthWhenShown();
+            IdeLook.change(1.5f, 1.5f, display.getComponent(), () -> assertEquals(Math.round(before * 1.5f),
+                    ((HideableColumn) category).widthWhenShown(), 1));
         });
     }
 }

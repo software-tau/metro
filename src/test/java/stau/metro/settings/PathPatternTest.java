@@ -143,4 +143,11 @@ public class PathPatternTest {
             fail("10,000 files took " + time);
         }
     }
+
+    // The file of the project cannot be saved with it
+    @Test
+    public void aCharacterThatXmlDoesNotAllowIsNotOfAPath() {
+        assertEquals(PathPattern.Problem.CHARACTER, PathPattern.problemOf("src/le\u000Bgacy"));
+        assertNull(PathPattern.problemOf("src/a\uD83D\uDE00/\u00F1"));
+    }
 }

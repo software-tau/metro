@@ -4,6 +4,7 @@ import com.intellij.psi.CommonClassNames;
 import com.intellij.psi.PsiAssignmentExpression;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiCodeBlock;
+import com.intellij.psi.PsiDeconstructionPattern;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiExpression;
 import com.intellij.psi.PsiExpressionStatement;
@@ -11,13 +12,16 @@ import com.intellij.psi.PsiField;
 import com.intellij.psi.PsiMethod;
 import com.intellij.psi.PsiModifier;
 import com.intellij.psi.PsiParameter;
+import com.intellij.psi.PsiPattern;
 import com.intellij.psi.PsiRecordComponent;
 import com.intellij.psi.PsiReferenceExpression;
 import com.intellij.psi.PsiReturnStatement;
 import com.intellij.psi.PsiStatement;
 import com.intellij.psi.PsiThisExpression;
 import com.intellij.psi.PsiType;
+import com.intellij.psi.PsiTypeTestPattern;
 import com.intellij.psi.PsiTypes;
+import com.intellij.psi.PsiUnnamedPattern;
 import com.intellij.psi.JavaTokenType;
 import com.intellij.psi.util.InheritanceUtil;
 import com.intellij.psi.util.JavaPsiRecordUtil;
@@ -25,6 +29,7 @@ import com.intellij.psi.util.PsiUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /// The getters and setters of a Java class that the metrics of Lanza and Marinescu (`method.atfd`, `class.atfd`,
@@ -86,6 +91,48 @@ public final class Accessors {
         return getter ? returnedField(owner, body) : assignedField(owner, method, body);
     }
 
+    /// The accessors that a record pattern calls to match the components (`o instanceof Point(int x, int y)`, JLS
+    /// 14.30.2): each one is a use of its component, although the code does not name it. Not that of a component that
+    /// the pattern leaves out (`_`).
+    public static @NotNull List<PsiMethod> calledBy(@NotNull PsiDeconstructionPattern pattern) {
+        final PsiClass record = PsiUtil.resolveClassInClassTypeOnly(pattern.getTypeElement().getType());
+        final PsiRecordComponent[] components = record == null ? PsiRecordComponent.EMPTY_ARRAY
+                : record.getRecordComponents();
+        final PsiPattern[] patterns = pattern.getDeconstructionList().getDeconstructionComponents();
+        final List<PsiMethod> called = new ArrayList<>();
+        for (int i = 0; i < Math.min(components.length, patterns.length); i++) {
+            final PsiMethod accessor = isUnnamed(patterns[i]) ? null
+                    : JavaPsiRecordUtil.getAccessorForRecordComponent(components[i]);
+            if (accessor != null) {
+                called.add(accessor);
+            }
+        }
+        return called;
+    }
+
+    // `_`, `var _` or `int _`
+    private static boolean isUnnamed(PsiPattern pattern) {
+        return pattern instanceof PsiUnnamedPattern || pattern instanceof PsiTypeTestPattern test
+                && (test.getPatternVariable() == null || test.getPatternVariable().isUnnamed());
+    }
+
+    /// Whether the method is a getter or a setter that nobody wrote, which Lombok generates for a field of its class:
+    /// it is one whatever its name, its body and what it returns (`fluent`, `chain`, `prefix`, `lazy`). The `withX` of
+    /// `@With`, which gives another object, is not.
+    public static boolean isGenerated(@NotNull PsiMethod method) {
+        final PsiClass owner = method.getContainingClass();
+        if (method.isPhysical() || method.isConstructor() || owner == null
+                || !(method.getNavigationElement() instanceof PsiField field) || !field.isPhysical()
+                || !owner.equals(field.getContainingClass())) {
+            return false;
+        }
+        return switch (method.getParameterList().getParametersCount()) {
+            case 0 -> true;
+            case 1 -> !isProperty(method.getName(), "with") || method.getName().equals(field.getName());
+            default -> false;
+        };
+    }
+
     private static boolean isGetterSignature(PsiMethod method, String name) {
         if (!method.getParameterList().isEmpty()) {
             return false;
@@ -119,14 +166,15 @@ public final class Accessors {
         return Character.toLowerCase(property.charAt(0)) + property.substring(1);
     }
 
-    // The field of the property of a compiled Kotlin class with an accessor of that name: `size`, `Size` or `isSize`. It
-    // is of the class, static in an object and in the companion of an interface; that of the companion of a class is a
-    // static one of the class that contains it
+    // The field of the property of a compiled Kotlin class with an accessor of that name: `size`, `Size`, or `isSize`,
+    // whose accessors are `isSize` and `setSize`, never `getSize`. It is of the class, static in an object and in the
+    // companion of an interface; that of the companion of a class is a static one of the class that contains it
     private static @Nullable PsiField fieldOfCompiledKotlin(PsiClass owner, String accessor) {
         final String property = accessor.substring(accessor.startsWith("is") ? 2 : 3);
         final PsiClass outer = ForeignData.designClassOf(owner);
-        for (final String name : List.of(Character.toLowerCase(property.charAt(0)) + property.substring(1), property,
-                "is" + property)) {
+        final String decapitalized = Character.toLowerCase(property.charAt(0)) + property.substring(1);
+        for (final String name : accessor.startsWith("get") ? List.of(decapitalized, property)
+                : List.of(decapitalized, property, "is" + property)) {
             final PsiField field = owner.findFieldByName(name, false);
             if (field != null) {
                 return field;

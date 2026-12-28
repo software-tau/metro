@@ -21,14 +21,18 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /// What the tools keep of a run: its hot spots, accepted or not, with what it takes to say where they are. The run
 /// itself, which has the values of every element, is not kept: it goes when its tab is closed. Immutable.
 ///
 /// @param measuredAt when it was measured, as ISO 8601
 /// @param limits     the thresholds of the metrics of the hot spots
+/// @param failed     the metrics without values, as they failed ([MetricsRun#getFailedMetrics])
+/// @param partial    those that lack the values of some elements ([MetricsRun#getPartialMetrics])
 record RunHotSpots(@NonNls @NotNull String measuredAt, @Nullable String scope, @Nullable String profile,
-                   @NotNull RunStart start, @NotNull List<Place> places, @NotNull Map<Metric, List<Limit>> limits) {
+                   @NotNull RunStart start, @NotNull List<Place> places, @NotNull Map<Metric, List<Limit>> limits,
+                   @NotNull Set<Metric> failed, @NotNull Set<Metric> partial) {
 
     /// A hot spot and where it is.
     ///
@@ -57,7 +61,7 @@ record RunHotSpots(@NonNls @NotNull String measuredAt, @Nullable String scope, @
         places.forEach(place -> place.hotSpot().crossings().forEach(crossing -> limits.computeIfAbsent(
                 crossing.metric(), metric -> ThresholdResolver.warningLimits(profile.getMetricInstance(metric)))));
         return new RunHotSpots(run.getTimestamp().toIsoString(), run.getScopeName(), run.getProfileName(),
-                RunStart.of(run), places, limits);
+                RunStart.of(run), places, limits, run.getFailedMetrics(), run.getPartialMetrics());
     }
 
     private static boolean isDeclaration(MetricLevel level) {

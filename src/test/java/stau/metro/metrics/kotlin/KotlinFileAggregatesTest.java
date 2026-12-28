@@ -16,7 +16,7 @@ import java.util.List;
 public class KotlinFileAggregatesTest extends MetricTestCase {
 
     private static final String MODULE = "light_idea_test_case";
-    private static final double RATIO = 19.0 / 27.0;
+    private static final double RATIO = 18.0 / 27.0;
     private static final double TRUE_RATIO = 11.0 / 16.0;
 
     private List<PsiFile> files() {
@@ -25,11 +25,11 @@ public class KotlinFileAggregatesTest extends MetricTestCase {
 
     public void testCommentLinesOfEveryLevel() {
         final List<PsiFile> files = files();
-        assertEquals(19.0, calculate(PackageMetrics.COMMENT_LINES_OF_CODE, files).get("p"));
-        assertEquals(19.0, calculate(PackageMetrics.COMMENT_LINES_OF_CODE_RECURSIVE, files).get("p"));
-        assertEquals(19.0, calculate(ModuleMetrics.COMMENT_LINES_OF_CODE, files).get(MODULE));
-        assertEquals(19.0, calculate(ProjectMetrics.COMMENT_LINES_OF_CODE, files).get("project"));
-        assertEquals(19.0, calculate(FileTypeMetrics.COMMENT_LINES_OF_CODE, files).get("Kotlin"));
+        assertEquals(18.0, calculate(PackageMetrics.COMMENT_LINES_OF_CODE, files).get("p"));
+        assertEquals(18.0, calculate(PackageMetrics.COMMENT_LINES_OF_CODE_RECURSIVE, files).get("p"));
+        assertEquals(18.0, calculate(ModuleMetrics.COMMENT_LINES_OF_CODE, files).get(MODULE));
+        assertEquals(18.0, calculate(ProjectMetrics.COMMENT_LINES_OF_CODE, files).get("project"));
+        assertEquals(18.0, calculate(FileTypeMetrics.COMMENT_LINES_OF_CODE, files).get("Kotlin"));
     }
 
     public void testCommentRatioOfEveryLevel() {
@@ -58,7 +58,7 @@ public class KotlinFileAggregatesTest extends MetricTestCase {
     public void testKotlinOfAnotherPlatformStillCountsItsComments() {
         final List<PsiFile> files = files();
         KotlinPlatforms.declareJs(getModule());
-        assertEquals(19.0, calculate(PackageMetrics.COMMENT_LINES_OF_CODE, files).get("p"));
+        assertEquals(18.0, calculate(PackageMetrics.COMMENT_LINES_OF_CODE, files).get("p"));
     }
 
     public void testTheLinesOfAKotlinFileUnderATestRootCountAsTestLines() {

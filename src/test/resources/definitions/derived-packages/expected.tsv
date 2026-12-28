@@ -1,0 +1,33 @@
+# p.Plain: Plain() 2, outside 1 (native), both 3, anonymous 3 with the code of inside, which is not one more method, nothing 1; p.Shape: big 2; p.Square: area 1. The abstract ones, the initializers and the constructor of the record that nobody writes do not count
+# cognitive: 1, 0, 2, 5 (the code of an anonymous class is one level deeper), 0, 1, 0
+# p.sub is not part of p; q: pick, with its default value, <init> and twice.get, but not the value of first; r has no method with code
+package.cc-total	p	13
+package.cc-avg	p	13/7
+package.cognitive-total	p	9
+package.cognitive-avg	p	9/7
+package.cognitive-max	p	5
+package.cc-total	p.sub	4
+package.cc-avg	p.sub	4/1
+package.cognitive-total	p.sub	6
+package.cognitive-avg	p.sub	6/1
+package.cognitive-max	p.sub	6
+package.cc-total	q	6
+package.cc-avg	q	6/3
+package.cognitive-total	q	5
+package.cognitive-avg	q	5/3
+package.cognitive-max	q	3
+package.cc-total	r	-
+package.cc-avg	r	-
+package.cognitive-total	r	-
+package.cognitive-avg	r	-
+package.cognitive-max	r	-
+module.cc-total	light_idea_test_case	23
+module.cc-avg	light_idea_test_case	23/11
+module.cognitive-total	light_idea_test_case	20
+module.cognitive-avg	light_idea_test_case	20/11
+module.cognitive-max	light_idea_test_case	6
+project.cc-total	project	23
+project.cc-avg	project	23/11
+project.cognitive-total	project	20
+project.cognitive-avg	project	20/11
+project.cognitive-max	project	6

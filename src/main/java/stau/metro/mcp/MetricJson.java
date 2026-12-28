@@ -17,6 +17,7 @@ import java.math.RoundingMode;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -49,6 +50,22 @@ final class MetricJson {
             json.endObject();
         }
         json.endArray();
+    }
+
+    /// The members `failedMetrics` and `partialMetrics`, with the ids of the metrics without values and of those that
+    /// may lack some: without them, an answer with no value beyond a threshold would say that there is none. Nothing
+    /// for a set that is empty.
+    static void incomplete(@NotNull JsonWriter json, @NotNull Set<Metric> failed, @NotNull Set<Metric> partial) {
+        ids(json, "failedMetrics", failed);
+        ids(json, "partialMetrics", partial);
+    }
+
+    private static void ids(JsonWriter json, @NonNls String name, Set<Metric> metrics) {
+        if (!metrics.isEmpty()) {
+            json.name(name).beginArray(true);
+            metrics.stream().map(Metric::getId).sorted().forEach(json::value);
+            json.endArray();
+        }
     }
 
     /// The member `thresholds`, a text for each one: `warning > 10`.

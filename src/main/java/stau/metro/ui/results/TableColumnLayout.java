@@ -52,6 +52,10 @@ final class TableColumnLayout implements TableColumnModelListener, PropertyChang
     // The columns with another width than the saved one, by id: those as wide as their values, and those that a comparison
     // made wider
     private final Map<String, Fitted> fitted = new HashMap<>();
+    // The scale of the IDE and the font of the table that the widths of the columns are for: when they change, the
+    // columns keep theirs until followLook
+    private float widthsScale = JBUIScale.scale(1f);
+    private @Nullable Font widthsFont = null;
 
     /**
      * A column as wide as its values.
@@ -85,6 +89,19 @@ final class TableColumnLayout implements TableColumnModelListener, PropertyChang
         applyWidths();
     }
 
+    /**
+     * The scale or the font of the IDE may have changed: the columns take from the saved layout the widths for those of
+     * now. With the same ones, as after a change of theme, every column stays as it is. Nothing is saved: the layout is
+     * the same one.
+     */
+    void followLook() {
+        if (specification == null || widthsScale == JBUIScale.scale(1f) && table.getFont().equals(widthsFont)) {
+            return;
+        }
+        flushSave();   // a width that the user has just chosen, before it is replaced
+        applyWidths();
+    }
+
     private void scheduleSave() {
         if (specification == null || savePending) {
             return;
@@ -113,18 +130,18 @@ final class TableColumnLayout implements TableColumnModelListener, PropertyChang
         }
         // The table has columns only for the metrics with values: what is saved about the others stays
         final MetricTableModel model = model();
-        final float scale = JBUIScale.scale(1f);
-        // The widths of the columns that are not shown are at the scale they were saved at; the layout is saved at the
-        // current one
+        // The widths of the columns that are not shown are at the scale they were saved at; the layout is saved at that
+        // of the columns shown
+        final List<Integer> savedWidths = widthsAt(widthsScale);
         final ColumnOrder.Layout layout = ColumnOrder.merge(specification.getColumnOrder(),
-                widthsAt(scale), shown, shownWidths, model::isKnownColumn, JBUI.scale(AUTOMATIC_WIDTH));
-        if (layout.order().equals(specification.getColumnOrder())
-                && layout.widths().equals(specification.getColumnWidths())
-                && scale == specification.getColumnWidthScale()) {
-            // Nothing changed: the views of the profile already show it, and telling them would make them save again
+                savedWidths, shown, shownWidths, model::isKnownColumn, automaticWidth());
+        if (layout.order().equals(specification.getColumnOrder()) && layout.widths().equals(savedWidths)
+                && specification.getColumnWidthScale() > 0f) {
+            // Nothing changed, but perhaps the scale: the views of the profile already show it, and telling them would
+            // make them save again
             return;
         }
-        specification.setColumns(layout.order(), layout.widths(), scale);
+        specification.setColumns(layout.order(), layout.widths(), widthsScale);
         MetricTableModel.publishLayoutChange(specification, model);
     }
 
@@ -154,7 +171,7 @@ final class TableColumnLayout implements TableColumnModelListener, PropertyChang
 
     private Map<String, Integer> savedWidths() {
         final List<String> order = specification.getColumnOrder();
-        final List<Integer> widths = widthsAt(JBUIScale.scale(1f));
+        final List<Integer> widths = widthsAt(widthsScale);
         final Map<String, Integer> byId = new HashMap<>();
         for (int i = 0; i < Math.min(order.size(), widths.size()); i++) {
             byId.put(order.get(i), widths.get(i));
@@ -162,7 +179,14 @@ final class TableColumnLayout implements TableColumnModelListener, PropertyChang
         return byId;
     }
 
+    // AUTOMATIC_WIDTH at the scale of the widths of the columns
+    private int automaticWidth() {
+        return Math.round(AUTOMATIC_WIDTH * widthsScale);
+    }
+
     private void applyWidths() {
+        widthsScale = JBUIScale.scale(1f);
+        widthsFont = table.getFont();
         final Map<String, Integer> saved = savedWidths();
         final MetricTableModel model = model();
         final int elementColumn = model.getElementColumn();
@@ -176,7 +200,7 @@ final class TableColumnLayout implements TableColumnModelListener, PropertyChang
                 column.setPreferredWidth(saved.getOrDefault(entry.getKey(), elementWidth));
                 continue;
             }
-            final int savedWidth = saved.getOrDefault(entry.getKey(), JBUI.scale(AUTOMATIC_WIDTH));
+            final int savedWidth = saved.getOrDefault(entry.getKey(), automaticWidth());
             final int width = widthOf(column, savedWidth, model.hasSnapshot());
             if (width != savedWidth) {
                 fitted.put(entry.getKey(), new Fitted(savedWidth, width));
@@ -188,7 +212,7 @@ final class TableColumnLayout implements TableColumnModelListener, PropertyChang
     // That of its header and its values, unless the user chose one: a comparison only makes that one wider, as it says
     // little without both values
     private int widthOf(TableColumn column, int savedWidth, boolean comparison) {
-        if (savedWidth != JBUI.scale(AUTOMATIC_WIDTH)) {
+        if (savedWidth != automaticWidth()) {
             return comparison ? Math.max(savedWidth, table.valuesWidth(column)) : savedWidth;
         }
         final int header = ((HeaderRenderer) column.getHeaderRenderer()).fullWidth(table, column);

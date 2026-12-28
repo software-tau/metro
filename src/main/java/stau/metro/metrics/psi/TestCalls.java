@@ -24,8 +24,8 @@ import java.util.Set;
 ///   package as they are many. The matchers that `should` takes (`beEmpty()`, `containExactly(...)`) do not start
 ///   with `should`, so they do not count again.
 ///
-/// Only the call that starts a chain counts: `assertThat(x).isNotNull().hasSize(2)` is one assertion, and
-/// `verify(mock, times(2)).run()` is one. Each Kotest assertion counts, chained ones too, as each checks something.
+/// Each call of a chain is judged by itself: `assertThat(x).isNotNull().hasSize(2)` is one assertion, as is
+/// `verify(mock, times(2)).run()`, and `page.assertTitle("a").assertEmpty()` is two.
 public final class TestCalls {
 
     /// The methods recognised as assertions by qualified name, as `class.method`, with the functions of Kotlin as

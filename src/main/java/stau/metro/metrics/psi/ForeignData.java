@@ -2,6 +2,7 @@ package stau.metro.metrics.psi;
 
 import com.intellij.lang.java.JavaLanguage;
 import com.intellij.psi.PsiClass;
+import com.intellij.psi.PsiDeconstructionPattern;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiEnumConstant;
 import com.intellij.psi.PsiField;
@@ -32,10 +33,11 @@ import java.util.Set;
 /// Marinescu): a reference, in the code measured, to an attribute of a class that is foreign to the class measured.
 ///
 /// - An **attribute** is a field that is not a constant (an enum constant, or a `static final` field with a constant
-///   value), read or written directly or through one of its accessors ([Accessors]). A field and its accessors are
-///   one attribute. Of a class of another language that Java sees (Kotlin), its getter and setter are its attribute
-///   ([LanguageSupport#attributes]), those that `@JvmStatic` adds to the class for an attribute of its companion too,
-///   and the field through which Java names an object of that language (`Companion`, `INSTANCE`) is none.
+///   value), read or written directly or through one of its accessors ([Accessors]), which a record pattern calls too
+///   ([Accessors#calledBy]). A field and its accessors are one attribute. Of a class of another language that Java
+///   sees (Kotlin), its getter and setter are its attribute ([LanguageSupport#attributes]), those that `@JvmStatic`
+///   adds to the class for an attribute of its companion too, and the field through which Java names an object of that
+///   language (`Companion`, `INSTANCE`) is none.
 /// - The class of an attribute is **foreign** to the class measured unless it is that class, one of its superclasses or
 ///   interfaces, or an anonymous or local class inside it. Nested and enclosing classes are foreign, but the companion
 ///   object of a Kotlin class is that class ([#designClassOf]). The classes of the standard library (`java.*`,
@@ -177,17 +179,20 @@ public final class ForeignData {
 
     /// What stands for a method among the operations that some code calls: the method itself, or, for a method that
     /// Java sees of another language (Kotlin), its declaration, which is the same however many times it is resolved,
-    /// with its name and its number of parameters, since one declaration gives several methods (the getter and the
-    /// setter of a property, the overloads of `@JvmOverloads`).
+    /// with its name, since one declaration gives several methods (the getter and the setter of a property). The
+    /// overloads that Java sees of one function (`@JvmOverloads`) are one operation. The methods that Lombok generates
+    /// for a field can share their name (`fluent`), so those of Java are told apart by their number of parameters too.
     public static @NotNull Object operationKey(@NotNull PsiMethod method) {
         final PsiElement declaration = method.getNavigationElement();
         if (method.isPhysical() || declaration == null || declaration == method) {
             return method;
         }
-        return new SeenMethod(declaration, method.getName(), method.getParameterList().getParametersCount());
+        final boolean java = declaration.getLanguage() == JavaLanguage.INSTANCE;
+        return new SeenMethod(declaration, method.getName(),
+                java ? method.getParameterList().getParametersCount() : 0);
     }
 
-    // A method that Java sees of the declaration of another language
+    // A method that Java sees of the declaration of another language, or that Lombok generates for one of Java
     private record SeenMethod(PsiElement declaration, String name, int parameters) {
     }
 
@@ -218,8 +223,18 @@ public final class ForeignData {
                 final PsiElement target = expression.resolve();
                 if (target instanceof PsiLocalVariable || target instanceof PsiParameter) {
                     locals.add(target);
-                    return;
+                } else {
+                    add(target);
                 }
+            }
+
+            @Override
+            public void visitDeconstructionPattern(@NotNull PsiDeconstructionPattern pattern) {
+                super.visitDeconstructionPattern(pattern);
+                Accessors.calledBy(pattern).forEach(this::add);
+            }
+
+            private void add(@Nullable PsiElement target) {
                 final Attribute attribute = target == null ? null : attributeOf(target);
                 if (attribute == null) {
                     return;
@@ -242,18 +257,22 @@ public final class ForeignData {
             @Override
             public void visitReferenceExpression(@NotNull PsiReferenceExpression expression) {
                 super.visitReferenceExpression(expression);
-                add(expression, aClass, keys);
+                add(expression.resolve(), aClass, keys);
+            }
+
+            @Override
+            public void visitDeconstructionPattern(@NotNull PsiDeconstructionPattern pattern) {
+                super.visitDeconstructionPattern(pattern);
+                for (final PsiMethod accessor : Accessors.calledBy(pattern)) {
+                    add(accessor, aClass, keys);
+                }
             }
         });
         return keys.size();
     }
 
-    private static void add(PsiReferenceExpression expression, @Nullable PsiClass measured, Set<PsiElement> keys) {
-        final PsiElement target = expression.resolve();
-        if (target == null) {
-            return;
-        }
-        final Attribute attribute = attributeOf(target);
+    private static void add(@Nullable PsiElement target, @Nullable PsiClass measured, Set<PsiElement> keys) {
+        final Attribute attribute = target == null ? null : attributeOf(target);
         if (attribute != null && isForeign(attribute.owner(), measured)) {
             keys.add(attribute.key());
         }

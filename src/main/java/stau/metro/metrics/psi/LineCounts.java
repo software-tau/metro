@@ -132,15 +132,13 @@ public final class LineCounts {
         return line;
     }
 
-    /// The lines of the text of the comments of the element, including those that also hold code: each comment adds
-    /// its own non-blank lines, so two comments on one line count twice. Unlike [#countCommentOnlyLines(PsiElement)],
-    /// which counts the lines that hold nothing but comments.
+    /// The lines of the element with text of a comment, including those that also hold code; a line with several
+    /// comments counts once ([CommentLineCounter]). Unlike [#countCommentOnlyLines(PsiElement)], which counts the lines
+    /// that hold nothing but comments.
     public static int countCommentLines(PsiElement element) {
-        int count = 0;
-        for (PsiComment comment : PsiTreeUtil.findChildrenOfType(element, PsiComment.class)) {
-            count += countLines(comment);
-        }
-        return count;
+        final CommentLineCounter counter = new CommentLineCounter(element);
+        PsiTreeUtil.findChildrenOfType(element, PsiComment.class).forEach(counter::add);
+        return counter.lines();
     }
 
     /// The lines of a class that are its own: those of [#countLinesOutside] with its inner classes as the nested
@@ -230,29 +228,30 @@ public final class LineCounts {
     }
 
     /// The lines of the comments of the code that belongs to the row of a class (see [OwnCodeVisitor]), doc comments
-    /// included. Those of a nested annotation type count for no class, as its lines do.
+    /// included, each line once ([CommentLineCounter]). Those of a nested annotation type count for no class, as its
+    /// lines do.
     public static int countOwnCommentLines(PsiClass aClass) {
-        final int[] lines = {0};
+        final CommentLineCounter counter = new CommentLineCounter(aClass);
         aClass.accept(new OwnCodeVisitor() {
             @Override
             public void visitComment(@NotNull PsiComment comment) {
                 super.visitComment(comment);
-                lines[0] += countLines(comment);
+                counter.add(comment);
             }
         });
-        return lines[0];
+        return counter.lines();
     }
 
     /// Like [#countOwnCommentLines], but only the doc comments.
     public static int countOwnJavadocLines(PsiClass aClass) {
-        final int[] lines = {0};
+        final CommentLineCounter counter = new CommentLineCounter(aClass);
         aClass.accept(new OwnCodeVisitor() {
             @Override
             public void visitDocComment(@NotNull PsiDocComment comment) {
                 super.visitDocComment(comment);
-                lines[0] += countLines(comment);
+                counter.add(comment);
             }
         });
-        return lines[0];
+        return counter.lines();
     }
 }

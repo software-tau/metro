@@ -94,9 +94,9 @@ class AttributeInheritanceFactorProjectCalculator extends VisitingAccumulator {
     }
 
     private void count(PsiClass aClass) {
-        available.add(aClass.getFields().length);
+        available.add(ClassMembers.declaredFields(aClass).length);
         final List<Attribute> attributes = new ArrayList<>();
-        for (final PsiField field : aClass.getFields()) {
+        for (final PsiField field : ClassMembers.declaredFields(aClass)) {
             attributes.add(new Attribute(field.getName(), field, aClass));
         }
         countInherited(aClass, attributes);
@@ -113,7 +113,7 @@ class AttributeInheritanceFactorProjectCalculator extends VisitingAccumulator {
                 continue;
             }
             final List<PsiMember> given = supportAttributes(ancestor);
-            for (final PsiMember member : given != null ? given : List.of(ancestor.getFields())) {
+            for (final PsiMember member : given != null ? given : List.of(ClassMembers.declaredFields(ancestor))) {
                 attributes.add(new Attribute(nameOf(member), member, ancestor));
             }
         }
@@ -146,8 +146,7 @@ class AttributeInheritanceFactorProjectCalculator extends VisitingAccumulator {
         if (heir.equals(owner)) {
             return true;
         }
-        if (!visited.add(heir) || owners.contains(heir)
-                || getter != null && MethodSignatureUtil.findMethodBySignature(heir, getter, false) != null) {
+        if (!visited.add(heir) || owners.contains(heir) || getter != null && declares(heir, getter)) {
             return false;
         }
         for (final PsiClass parent : heir.getSupers()) {
@@ -156,6 +155,14 @@ class AttributeInheritanceFactorProjectCalculator extends VisitingAccumulator {
             }
         }
         return false;
+    }
+
+    // Whether the class has a getter like that one, of a property that overrides its own: one that Java sees, or one
+    // that it does not, which has the name of the property
+    private static boolean declares(PsiClass aClass, PsiMethod getter) {
+        return MethodSignatureUtil.findMethodBySignature(aClass, getter, false) != null
+                || ClassMembers.hiddenMethods(aClass).stream()
+                .anyMatch(hidden -> hidden.getName().equals(getter.getName()));
     }
 
     @Override

@@ -3,8 +3,6 @@ package stau.metro.ui.results;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.catalog.Direction;
-import stau.metro.catalog.MetricCatalog;
-import stau.metro.catalog.MetricConcept;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
 import stau.metro.profile.MetricInstance;
@@ -44,9 +42,8 @@ final class ChartDataCollector {
                                       @Nullable MetricsResult snapshotResults, @NotNull Set<String> notCompared,
                                       @NotNull MetricLevel level, @NotNull MetricInstance instance) {
         final Metric metric = instance.getMetric();
-        final MetricConcept concept = MetricCatalog.getInstance().conceptFor(metric);
-        final Direction direction = concept == null ? Direction.NEUTRAL : concept.direction();
         final List<Limit> limits = ThresholdResolver.effectiveLimits(instance);
+        final Direction direction = ThresholdResolver.direction(metric, limits);
         final List<ChartElement> elements = new ArrayList<>(rows.size());
         int outOfScale = 0;
         for (String name : rows) {

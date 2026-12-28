@@ -146,14 +146,14 @@ final class KotlinCode {
         return only.cardinality();
     }
 
-    /// The lines of the comments of the code, as [LineCounts#countCommentLines(PsiElement)]: each comment adds its own.
+    /// The lines of the code with a comment, each one once, as [LineCounts#countCommentLines(PsiElement)].
     int commentLines() {
-        return pieces ? lineMarks().commentLines : LineCounts.countCommentLines(row);
+        return pieces ? lineMarks().comments.cardinality() : LineCounts.countCommentLines(row);
     }
 
-    /// The lines of the KDoc comments of the code, as [KotlinComments#docLines].
+    /// The lines of the code with a KDoc comment, each one once, as [KotlinComments#docLines].
     int docLines() {
-        return pieces ? lineMarks().docLines : KotlinComments.docLines(row);
+        return pieces ? lineMarks().docs.cardinality() : KotlinComments.docLines(row);
     }
 
     /// The TODO items of the code.
@@ -178,18 +178,17 @@ final class KotlinCode {
         return count[0];
     }
 
-    // The lines of the roots with code and with comments, numbered from the line of the first root, and the lines of
-    // the comments and of the KDoc comments, each comment counted whole
-    private record Lines(BitSet code, BitSet comments, int commentLines, int docLines) {
+    // The lines of the roots with code, with comments and with KDoc comments (which are among the comments too),
+    // numbered from the line of the first root
+    private record Lines(BitSet code, BitSet comments, BitSet docs) {
     }
 
     private Lines lineMarks() {
         final BitSet code = new BitSet();
         final BitSet comments = new BitSet();
-        final int[] commentLines = {0};
-        final int[] docLines = {0};
+        final BitSet docs = new BitSet();
         if (roots.isEmpty()) {
-            return new Lines(code, comments, 0, 0);
+            return new Lines(code, comments, docs);
         }
         final Cursor cursor = new Cursor(row.getContainingFile().getViewProvider().getContents(),
                 roots.getFirst().getTextRange().getStartOffset());
@@ -201,14 +200,9 @@ final class KotlinCode {
                         return;
                     }
                     final TextRange range = element.getTextRange();
-                    if (element instanceof PsiComment comment) {
+                    if (element instanceof PsiComment) {
                         // a comment is counted whole, with what it holds (a KDoc has its sections and tags inside)
-                        cursor.mark(range, comments);
-                        final int lines = LineCounts.countLines(comment);
-                        commentLines[0] += lines;
-                        if (comment instanceof KDoc) {
-                            docLines[0] += lines;
-                        }
+                        cursor.mark(range, element instanceof KDoc ? docs : comments);
                     } else if (element.getFirstChild() == null) {
                         cursor.mark(range, element instanceof PsiWhiteSpace ? null : code);
                     } else {
@@ -217,7 +211,8 @@ final class KotlinCode {
                 }
             });
         }
-        return new Lines(code, comments, commentLines[0], docLines[0]);
+        comments.or(docs);
+        return new Lines(code, comments, docs);
     }
 
     // Goes through the text of the file, counting the line breaks ('\n', as in the PSI text) from where it started

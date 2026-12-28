@@ -7,8 +7,7 @@ import stau.metro.testutil.MetricTestCase;
 
 import java.util.List;
 
-/// `project.packages` counts the packages of the Kotlin files as well as those of the Java ones, as many as the rows
-/// of the package table.
+/// `project.packages` counts the packages with classes of the Kotlin files as well as those of the Java ones.
 public class KotlinPackagesCountTest extends MetricTestCase {
 
     private double packages(List<PsiFile> files) {
@@ -41,6 +40,15 @@ public class KotlinPackagesCountTest extends MetricTestCase {
                 myFixture.addFileToProject("a/A.java", "package a;\npublic class A {}\n"),
                 myFixture.addFileToProject("b/B.java", "package b;\npublic class B {}\n"));
         assertEquals(2.0, packages(files));
+        assertEquals(2, packageRows(files));
+    }
+
+    // it has a row with its lines, but no class to count
+    public void testAPackageWithOnlyTypeAliasesDoesNotCount() {
+        final List<PsiFile> files = List.of(
+                myFixture.addFileToProject("a/A.kt", "package a\nclass A\n"),
+                myFixture.addFileToProject("t/T.kt", "package t\ntypealias Names = List<String>\n"));
+        assertEquals(1.0, packages(files));
         assertEquals(2, packageRows(files));
     }
 

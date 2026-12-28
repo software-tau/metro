@@ -54,6 +54,7 @@ final class ProfileStorage {
         final File source = profile.getStoredFile();
         final File file = fileToWrite(directory, profile);
         MetricsProfileXml.write(profile, file);
+        profile.written();
         // On a file system that ignores case, x.xml is X.xml: the file just written
         if (source != null && source.exists() && !holdsOther(source, profile)
                 && !Files.isSameFile(source.toPath(), file.toPath())) {

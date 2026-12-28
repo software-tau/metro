@@ -1,0 +1,38 @@
+# the size() and put() that @Delegate generates use impl: impl in total fill raw, n in fill cnt
+class.tcc	lom.Del	2/3
+class.lcc	lom.Del	1
+class.lcom	lom.Del	1
+class.lcom-hs	lom.Del	1/2
+class.tcc	lom.Del.Impl	1
+class.lcc	lom.Del.Impl	1
+class.lcom	lom.Del.Impl	1
+class.lcom-hs	lom.Del.Impl	0
+# toString() is boilerplate whoever wrote it, so all() uses nothing: a in justA, b in viaGetter justB
+class.tcc	lom.All	1/6
+class.lcc	lom.All	1/6
+class.lcom	lom.All	3
+class.lcom-hs	lom.All	5/6
+class.tcc	lom.Chained	1
+class.lcc	lom.Chained	1
+class.lcom	lom.Chained	1
+class.lcom-hs	lom.Chained	1/2
+class.tcc	lom.Fluent	1
+class.lcc	lom.Fluent	1
+class.lcom	lom.Fluent	1
+class.lcom-hs	lom.Fluent	1/2
+class.lcom	lom.Prefixed	1
+class.lcom	lom.Base	0
+class.lcom	lom.Sub	2
+# the methods that @Delegate generates are neither getters nor setters
+class.woc	lom.Del	1
+class.woc	lom.Del.Impl	1
+# the getters and setters of Lombok are data whatever their name and what they return: 4 of them and the written ones
+class.woc	lom.All	4/8
+class.woc	lom.Chained	2/6
+class.woc	lom.Fluent	1/5
+# getCount getBig getTotal and sum
+class.woc	lom.Prefixed	1/4
+class.woc	lom.Base	0
+class.woc	lom.Sub	1
+# getA getB m n can be overridden once each; the toString of Sub overrides that of Object, as the generated one does
+project.pf	project	3/4

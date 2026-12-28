@@ -31,6 +31,12 @@ public class KotlinOperationsTest extends MetricTestCase {
 
     private PsiFile hFile;
 
+    // Off the EDT, where the compiler can be asked what a member overrides
+    @Override
+    protected Map<String, Double> calculate(Metric metric, List<PsiFile> files) {
+        return KotlinFixtures.inBackground(() -> super.calculate(metric, files));
+    }
+
     private List<PsiFile> hierarchy(String extraKotlin) {
         final List<PsiFile> files = new ArrayList<>();
         files.add(myFixture.addFileToProject("h/JRoot.java", """
@@ -78,13 +84,14 @@ public class KotlinOperationsTest extends MetricTestCase {
     private static final String[] OTHER_CLASSES = {"h.Plain", "h.Sealed", "h.Sealed.One", "h.Sealed.Two"};
 
     // The values of Java are those after this task. Before, a Java class that inherits from a Kotlin one counted as
-    // operations the accessors that nobody wrote: h.JSub had cso 25 and noic 22; o.JFar, 32 and 29. The function twice
-    // of the value class h.V, which Java does not see, counts in its cso and noac (KotlinHiddenFunctionsTest). The
+    // operations the accessors that nobody wrote: h.JSub had cso 25 and noic 22; o.JFar, 32 and 29. Java
+    // does not see the constructor nor the function twice of the value class h.V: both count in its cso, and twice in
+    // its noac (KotlinHiddenFunctionsTest). The
     // file class h.HKt has the top-level functions top and topPrivate as operations, all added, and nothing inherited
     private void assertHierarchyValues(List<PsiFile> files) {
         assertValues(ClassMetrics.CLASS_SIZE_OPERATIONS, files, of(
                 "h.Base", 16, "h.Mid", 18, "h.Leaf", 17, "h.Base.Companion", 2, "h.Deleg", 1, "h.E", 2, "h.KImpl", 2,
-                "h.KSubOfJava", 1, "h.Over", 2, "h.Single", 3, "h.V", 2,
+                "h.KSubOfJava", 1, "h.Over", 2, "h.Single", 3, "h.V", 3,
                 "h.JRoot", 2, "h.JShape", 6, "h.JSub", 14, "o.JFar", 18, "h.HKt", 2), OTHER_CLASSES);
         assertValues(ClassMetrics.NUM_OPERATIONS_ADDED, files, of(
                 "h.Base", 12, "h.Base.Companion", 2, "h.Leaf", 2, "h.E", 1, "h.KImpl", 1, "h.Over", 1, "h.Single", 1,

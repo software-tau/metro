@@ -82,6 +82,13 @@ final class KotlinGraph {
                 PsiModificationTracker.MODIFICATION_COUNT));
     }
 
+    /// The class that Java sees for a class of a source file, with a node or without it ([#unnamedClasses]), or for the
+    /// file, its file class; `null` without one.
+    static @Nullable PsiClass classOf(@NotNull KtElement declaration) {
+        final PsiClass node = nodes(declaration.getContainingKtFile()).get(declaration);
+        return node != null ? node : unnamed(declaration.getContainingKtFile()).get(declaration);
+    }
+
     /// The classes and interfaces that one of the [#unnamedClasses] extends, directly or not, as Java sees them. Java
     /// is asked, or the compiler if the class that Java sees leaves some supertype out ([#hasEverySupertype]).
     static @NotNull List<PsiClass> superclassesOf(@NotNull PsiClass unnamed) {
@@ -105,6 +112,19 @@ final class KotlinGraph {
             }
         }
         return superclasses;
+    }
+
+    /// The class that Java sees for the class whose member the declaration is, or for the class itself, with a node
+    /// ([#nodes]) or without a name ([#unnamedClasses]); `null` for a top-level declaration and for one of a compiled
+    /// file or of a script.
+    static @Nullable PsiClass classSeenOf(@NotNull KtDeclaration declaration) {
+        final KtClassOrObject aClass = PsiTreeUtil.getParentOfType(declaration, KtClassOrObject.class, false);
+        if (aClass == null || !(declaration.getContainingFile() instanceof KtFile file) || file.isCompiled()
+                || file.isScript()) {
+            return null;
+        }
+        final PsiClass node = nodes(file).get(aClass);
+        return node != null ? node : unnamed(file).get(aClass);
     }
 
     /// Whether the class that Java sees of an object expression or of a local class has every supertype written in its

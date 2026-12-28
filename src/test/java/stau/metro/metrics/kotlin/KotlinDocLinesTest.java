@@ -96,7 +96,8 @@ public class KotlinDocLinesTest extends MetricTestCase {
                 package p
                 enum class En(val x: Int) { /** a */ A(1) { /** b */ override fun f() = 2 }; open fun f() = 0 }
                 """));
-        assertEquals(2.0, calculate(ClassMetrics.JAVADOC_LINES_OF_CODE, files).get("p.En"));
+        // both KDoc comments are on the same line
+        assertEquals(1.0, calculate(ClassMetrics.JAVADOC_LINES_OF_CODE, files).get("p.En"));
     }
 
     public void testKotlinOfAnotherPlatformGivesNoRow() {

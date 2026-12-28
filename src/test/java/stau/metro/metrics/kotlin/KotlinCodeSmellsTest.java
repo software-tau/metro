@@ -138,6 +138,37 @@ public class KotlinCodeSmellsTest extends MetricTestCase {
         assertValue(1, MethodMetrics.TYPE_DISPATCH, "e.AliasKt.alias(Any)", files);
     }
 
+    // The nested classes that the code of a class names without a qualifier: its own, those of its companion object
+    // and those of its superclasses, not those of an interface
+    public void testANestedClassOfASuperclassOrOfTheCompanionObjectIsFound() {
+        final List<PsiFile> files = kotlin("""
+                sealed class State
+                interface Marks { class Mark : State() }
+                open class Base { class Done : State(); class Plain }
+                open class Middle : Base()
+                class Child : Middle(), Marks {
+                    companion object { class Own : State() }
+                    fun inherited(x: Any) = x is Done || x is Own
+                    fun plain(x: Any) = x is Plain
+                    fun ofTheInterface(x: Any) = x is Mark
+                    class Nested { fun outer(x: Any) = x is Done }
+                }
+                class Outer {
+                    open class In { class Deep : State() }
+                    class Uses : In() { fun deep(x: Any) = x is Deep }
+                }
+                fun expression() = object : Base() { fun f(x: Any) = x is Done }
+                fun local() { class L : Base() { fun f(x: Any) = x is Done } }
+                """);
+        assertValue(0, MethodMetrics.TYPE_DISPATCH, "p.Child.inherited(Any)", files);
+        assertValue(1, MethodMetrics.TYPE_DISPATCH, "p.Child.plain(Any)", files);
+        assertValue(1, MethodMetrics.TYPE_DISPATCH, "p.Child.ofTheInterface(Any)", files);
+        assertValue(0, MethodMetrics.TYPE_DISPATCH, "p.Child.Nested.outer(Any)", files);
+        assertValue(0, MethodMetrics.TYPE_DISPATCH, "p.Outer.Uses.deep(Any)", files);
+        assertValue(0, MethodMetrics.TYPE_DISPATCH, "p.K0Kt.expression()", files);
+        assertValue(0, MethodMetrics.TYPE_DISPATCH, "p.K0Kt.local()", files);
+    }
+
     public void testIsInEqualsDoesNotCount() {
         final List<PsiFile> files = kotlin("""
                 class Money(val cents: Int) {
@@ -279,6 +310,22 @@ public class KotlinCodeSmellsTest extends MetricTestCase {
         assertValue(3, MethodMetrics.LOG_ONLY_CATCHES, "p.Catches.m()", files);
         assertValue(2, ClassMetrics.EMPTY_CATCHES, "p.Catches", files);
         assertValue(3, ClassMetrics.LOG_ONLY_CATCHES, "p.Catches", files);
+    }
+
+    public void testALoggerWithANotNullAssertionIsALogger() {
+        final List<PsiFile> files = kotlin("""
+                class Logger { fun warn(message: String) { } }
+                class C(private val log: Logger?, private val audit: Logger?) {
+                    fun run() { }
+                    fun m() {
+                        try { run() } catch (e: Exception) { log!!.warn("failed") }
+                        try { run() } catch (e: Exception) { (this.log!!).warn("failed") }
+                        try { run() } catch (e: Exception) { e!!.printStackTrace() }
+                        try { run() } catch (e: Exception) { audit!!.warn("failed") }
+                    }
+                }
+                """);
+        assertValue(3, MethodMetrics.LOG_ONLY_CATCHES, "p.C.m()", files);
     }
 
     public void testARethrowThatKeepsOrLosesTheCause() {
@@ -453,6 +500,24 @@ public class KotlinCodeSmellsTest extends MetricTestCase {
         assertValue(3, MethodMetrics.RETHROWS_WITHOUT_CAUSE, "p.K0Kt.failing()", files);
         // a function of the project named error, and a call of error on a logger
         assertValue(0, MethodMetrics.RETHROWS_WITHOUT_CAUSE, "p.Own.f()", files);
+    }
+
+    public void testErrorIsKnownByItsQualifiedNameAndByAnAlias() {
+        KotlinFixtures.addStdlib(getModule(), getTestRootDisposable());
+        final List<PsiFile> files = kotlin("""
+                import kotlin.error as boom
+                import kotlin.let as lett
+                fun run() { }
+                fun qualified() { try { run() } catch (e: Exception) { kotlin.error("failed: $e") } }
+                fun thrown() { try { run() } catch (e: Exception) { throw kotlin.error(e) } }
+                fun alias() { try { run() } catch (e: Exception) { boom("failed") } }
+                fun kept() { try { run() } catch (e: Exception) { e.lett { throw IllegalStateException(it) } } }
+                """);
+        assertValue(1, MethodMetrics.RETHROWS_WITHOUT_CAUSE, "p.K0Kt.qualified()", files);
+        assertValue(1, MethodMetrics.RETHROWS_WITHOUT_CAUSE, "p.K0Kt.thrown()", files);
+        assertValue(1, MethodMetrics.RETHROWS_WITHOUT_CAUSE, "p.K0Kt.alias()", files);
+        // the parameter of let is the exception
+        assertValue(0, MethodMetrics.RETHROWS_WITHOUT_CAUSE, "p.K0Kt.kept()", files);
     }
 
     // error takes a message, never a cause, whatever its argument is

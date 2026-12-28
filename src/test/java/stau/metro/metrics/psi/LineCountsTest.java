@@ -32,6 +32,28 @@ public class LineCountsTest extends MetricTestCase {
         assertEquals(3.0, calculate(ClassMetrics.SOURCE_LINES_OF_CODE, List.of(file)).get("A"), 1e-9);
     }
 
+    public void testEachLineCountsOnceInTheCommentLinesHoweverManyCommentsItHas() {
+        final PsiFile file = myFixture.addClass("""
+                class A { // of A
+                    /* a
+
+                       b */ /* c */ /** d
+                     */ int x; /* e */ // f
+                    static class B { /* of B */ } /* g */ int y; /* h */
+                    int z; /*
+                    */
+                }
+                """).getContainingFile();
+        final PsiClass a = ((PsiJavaFile) file).getClasses()[0];
+
+        // all but the blank line and the one of the closing brace
+        assertEquals(7, LineCounts.countCommentLines(file));
+        // the comments g and h share their line with the one of B
+        assertEquals(7, LineCounts.countOwnCommentLines(a));
+        assertEquals(2, LineCounts.countOwnJavadocLines(a));
+        assertEquals(1, LineCounts.countOwnCommentLines(a.getInnerClasses()[0]));
+    }
+
     public void testCommentBetweenCodeOnTheSameLineIsNotCommentOnly() {
         final PsiFile file = myFixture.addClass("class A {\n    int a; /* c */ int b;\n}\n").getContainingFile();
 

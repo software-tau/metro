@@ -13,10 +13,11 @@ public class KotlinClassCallsTest extends MetricTestCase {
 
     private int files;
 
-    // the code goes in a file K.kt of package p, in a directory of its own for each call
+    // the code goes in a file K.kt of package p, in a directory of its own for each call; off the EDT, where the
+    // Analysis API, which tells the constructor of a type alias and an inherited invoke, refuses to answer
     private Map<String, Double> values(Metric metric, String code) {
         final PsiFile file = myFixture.addFileToProject("d" + (++files) + "/p/K.kt", "package p\n" + code + "\n");
-        return calculate(metric, List.of(file));
+        return KotlinFixtures.inBackground(() -> calculate(metric, List.of(file)));
     }
 
     private void assertMessages(double expected, String key, String code) {
@@ -152,10 +153,10 @@ public class KotlinClassCallsTest extends MetricTestCase {
         assertResponse(2, "p.C", "open class A(x: Int)\nclass C { fun m(): Any = object : A(1) {} }");
     }
 
-    public void testTheArgumentsOfAnObjectExpressionAreLeftOut() {
-        // as Java does with new A(F.foo()) { }: C is m and the constructor of A
-        assertResponse(2, "p.C",
-                "open class A(x: Int)\nfun foo() = 1\nclass C { fun m(): Any = object : A(foo()) {} }");
+    public void testTheArgumentsOfAnObjectExpressionAreCallsOfTheClass() {
+        // as Java does with new A(F.foo()) { }: C is m, the constructor of A and foo; not the calls of its body
+        assertResponse(3, "p.C", "open class A(x: Int)\nfun foo() = 1\nfun bar() = 1\n"
+                + "class C { fun m(): Any = object : A(foo()) { val b = bar() } }");
     }
 
     public void testAnObjectExpressionOfABaseWithoutAConstructorAddsTheBase() {

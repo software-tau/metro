@@ -1,0 +1,93 @@
+class.test-methods	t.Prod	1
+# a to d, two in f1, f2, inClasses, testWithoutAnnotation and the two of the @Nested classes
+class.test-methods	t.FiveTest	11
+class.test-methods	t.FiveTest.In	2
+# a @Nested class is no test case of its own, so testDeep needs the annotation
+class.test-methods	t.FiveTest.In.Deep	1
+class.test-methods	t.FiveTest.Holder	0
+class.test-methods	t.FiveTest.StaticTest	1
+class.test-methods	t.AbstractBase	2
+class.test-methods	t.InheritsTest	0
+class.test-methods	t.InheritsAndAdds	2
+class.test-methods	t.ContractImpl	0
+class.test-methods	t.Plain	0
+class.test-methods	t.old.FourTest	3
+class.test-methods	t.old.ThreeTest	2
+class.test-methods	t.old.NoTestsYet	0
+class.test-methods	t.libs.LibsTest	4
+class.test-methods	t.libs.LibsTest.Page	0
+# a, b, inLambda, inClasses, chain, two in f, testWithoutAnnotation, testInternal and the one of In
+class.test-methods	u.KtTest	10
+class.test-methods	u.KtTest.In	1
+class.test-methods	u.KBase	1
+class.test-methods	u.KInherits	0
+class.test-methods	u.KPlain	0
+class.test-methods	u.Page	0
+class.test-assertions	t.Prod	1
+# a 2, b 3, c 1, f1 2, inClasses 2, testWithoutAnnotation 1 and the two of the @Nested classes
+class.test-assertions	t.FiveTest	13
+class.test-assertions	t.FiveTest.In	2
+class.test-assertions	t.FiveTest.In.Deep	1
+class.test-assertions	t.FiveTest.Holder	0
+class.test-assertions	t.FiveTest.StaticTest	1
+class.test-assertions	t.AbstractBase	1
+class.test-assertions	t.InheritsTest	0
+class.test-assertions	t.InheritsAndAdds	1
+class.test-assertions	t.ContractImpl	0
+class.test-assertions	t.Plain	0
+class.test-assertions	t.old.FourTest	4
+class.test-assertions	t.old.ThreeTest	2
+class.test-assertions	t.old.NoTestsYet	0
+# assertj 3, mockito 5, bdd 2 and own 3: each call of a chain whose name starts with assert
+class.test-assertions	t.libs.LibsTest	13
+class.test-assertions	t.libs.LibsTest.Page	0
+# a 2 (assert is a call), b 1, inLambda 1, inClasses 2, chain 2, f 1, the two without annotation and In
+class.test-assertions	u.KtTest	12
+class.test-assertions	u.KtTest.In	1
+class.test-assertions	u.KBase	1
+class.test-assertions	u.KInherits	0
+class.test-assertions	u.KPlain	0
+class.test-assertions	u.Page	0
+# the classes, but the @Nested ones once, and the method of the interface
+package.test-methods	t	18
+package.test-methods	t.old	5
+package.test-methods	t.libs	4
+package.test-methods	u	11
+package.test-assertions	t	18
+package.test-assertions	t.old	6
+package.test-assertions	t.libs	13
+package.test-assertions	u	13
+# Prod, FiveTest, StaticTest, AbstractBase and the two that inherit from it; not an interface nor its class
+package.test-cases	t	6
+package.test-cases	t.old	3
+package.test-cases	t.libs	1
+package.test-cases	u	3
+# the types of the test files, with the anonymous and the local class of FiveTest
+package.test-classes	t	13
+package.test-classes	t.old	3
+package.test-classes	t.libs	2
+package.test-classes	u	8
+package-recursive.test-methods	t	27
+package-recursive.test-methods	t.old	5
+package-recursive.test-methods	t.libs	4
+package-recursive.test-methods	u	11
+package-recursive.test-assertions	t	37
+package-recursive.test-assertions	t.old	6
+package-recursive.test-assertions	t.libs	13
+package-recursive.test-assertions	u	13
+package-recursive.test-cases	t	10
+package-recursive.test-cases	t.old	3
+package-recursive.test-cases	t.libs	1
+package-recursive.test-cases	u	3
+package-recursive.test-classes	t	18
+package-recursive.test-classes	t.old	3
+package-recursive.test-classes	t.libs	2
+package-recursive.test-classes	u	8
+module.test-methods	light_idea_test_case	38
+module.test-assertions	light_idea_test_case	50
+module.test-cases	light_idea_test_case	13
+module.test-classes	light_idea_test_case	26
+project.test-methods	project	38
+project.test-assertions	project	50
+project.test-cases	project	13
+project.test-classes	project	26

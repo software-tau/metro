@@ -1,0 +1,121 @@
+# elseIfGuard: "else if g ->" is the else, which adds nothing, with a guard, which adds 1
+method.cc	p.Circle.<init>(Double)	1
+method.cc	p.Jumps.inside(Boolean, List<Int>)	4
+method.cc	p.Jumps.outside(Boolean, List<Int>)	4
+method.cc	p.Square.<init>(Double, String?)	1
+method.cc	p.Tree.<init>(Tree?, Tree?)	1
+method.cc	p.Tree.hashCode()	1
+method.cc	p.Tree.joins(Tree)	2
+method.cc	p.Tree.later(Int)	1
+method.cc	p.Tree.nodes()	3
+method.cc	p.Tree.text(Number)	1
+method.cc	p.Tree.text(String)	1
+method.cc	p.Tree.walk(Tree)	1
+method.cc	p.Whens.<init>(Int)	1
+method.cc	p.Whens.elseIfGuard(Shape)	4
+method.cc	p.Whens.exhaustiveBoolean(Boolean)	2
+method.cc	p.Whens.exhaustiveEnum(Color)	3
+method.cc	p.Whens.exhaustiveSealed(Shape)	3
+method.cc	p.Whens.loopElvis(List<String?>)	5
+method.cc	p.Whens.noSubject(Int, Boolean)	7
+method.cc	p.Whens.notExhaustive(Int)	3
+method.cc	p.Whens.partSealed(Shape?)	8
+method.cc	p.Whens.subject(Int)	4
+method.cc	p.Whens.subjectVal(Any)	6
+# inside: the break leaves a loop of the lambda, which goes on, so that it is no jump of the if around the lambda
+# outside: the continue goes on with the loop around the lambda, so that it is a jump of the three decisions
+method.ev	p.Circle.<init>(Double)	1
+method.ev	p.Jumps.inside(Boolean, List<Int>)	3
+method.ev	p.Jumps.outside(Boolean, List<Int>)	4
+method.ev	p.Square.<init>(Double, String?)	1
+method.ev	p.Tree.<init>(Tree?, Tree?)	1
+method.ev	p.Tree.hashCode()	1
+method.ev	p.Tree.joins(Tree)	1
+method.ev	p.Tree.later(Int)	1
+method.ev	p.Tree.nodes()	1
+method.ev	p.Tree.text(Number)	1
+method.ev	p.Tree.text(String)	1
+method.ev	p.Tree.walk(Tree)	1
+method.ev	p.Whens.<init>(Int)	1
+method.ev	p.Whens.elseIfGuard(Shape)	1
+method.ev	p.Whens.exhaustiveBoolean(Boolean)	1
+method.ev	p.Whens.exhaustiveEnum(Color)	1
+method.ev	p.Whens.exhaustiveSealed(Shape)	1
+method.ev	p.Whens.loopElvis(List<String?>)	5
+method.ev	p.Whens.noSubject(Int, Boolean)	4
+method.ev	p.Whens.notExhaustive(Int)	1
+method.ev	p.Whens.partSealed(Shape?)	1
+method.ev	p.Whens.subject(Int)	1
+method.ev	p.Whens.subjectVal(Any)	5
+method.iv	p.Circle.<init>(Double)	1
+method.iv	p.Jumps.inside(Boolean, List<Int>)	2
+method.iv	p.Jumps.outside(Boolean, List<Int>)	3
+method.iv	p.Square.<init>(Double, String?)	1
+method.iv	p.Tree.<init>(Tree?, Tree?)	1
+method.iv	p.Tree.hashCode()	1
+method.iv	p.Tree.joins(Tree)	2
+method.iv	p.Tree.later(Int)	1
+method.iv	p.Tree.nodes()	1
+method.iv	p.Tree.text(Number)	1
+method.iv	p.Tree.text(String)	1
+method.iv	p.Tree.walk(Tree)	1
+method.iv	p.Whens.<init>(Int)	1
+method.iv	p.Whens.elseIfGuard(Shape)	1
+method.iv	p.Whens.exhaustiveBoolean(Boolean)	1
+method.iv	p.Whens.exhaustiveEnum(Color)	1
+method.iv	p.Whens.exhaustiveSealed(Shape)	1
+method.iv	p.Whens.loopElvis(List<String?>)	2
+method.iv	p.Whens.noSubject(Int, Boolean)	2
+method.iv	p.Whens.notExhaustive(Int)	1
+method.iv	p.Whens.partSealed(Shape?)	1
+method.iv	p.Whens.subject(Int)	1
+method.iv	p.Whens.subjectVal(Any)	1
+# recursion: a call of the function itself, whatever its receiver, infix or not; not one of an overload or of the function
+# that it overrides, nor one from a function of an object expression
+method.cognitive-complexity	p.Circle.<init>(Double)	0
+method.cognitive-complexity	p.Jumps.inside(Boolean, List<Int>)	8
+method.cognitive-complexity	p.Jumps.outside(Boolean, List<Int>)	7
+method.cognitive-complexity	p.Square.<init>(Double, String?)	0
+method.cognitive-complexity	p.Tree.<init>(Tree?, Tree?)	0
+method.cognitive-complexity	p.Tree.hashCode()	0
+method.cognitive-complexity	p.Tree.joins(Tree)	2
+method.cognitive-complexity	p.Tree.later(Int)	0
+method.cognitive-complexity	p.Tree.nodes()	1
+method.cognitive-complexity	p.Tree.text(Number)	0
+method.cognitive-complexity	p.Tree.text(String)	0
+method.cognitive-complexity	p.Tree.walk(Tree)	1
+method.cognitive-complexity	p.Whens.<init>(Int)	0
+method.cognitive-complexity	p.Whens.elseIfGuard(Shape)	2
+method.cognitive-complexity	p.Whens.exhaustiveBoolean(Boolean)	1
+method.cognitive-complexity	p.Whens.exhaustiveEnum(Color)	1
+method.cognitive-complexity	p.Whens.exhaustiveSealed(Shape)	1
+method.cognitive-complexity	p.Whens.loopElvis(List<String?>)	4
+method.cognitive-complexity	p.Whens.noSubject(Int, Boolean)	5
+method.cognitive-complexity	p.Whens.notExhaustive(Int)	1
+method.cognitive-complexity	p.Whens.partSealed(Shape?)	2
+method.cognitive-complexity	p.Whens.subject(Int)	1
+method.cognitive-complexity	p.Whens.subjectVal(Any)	10
+# nodes: 2 paths of "left?.nodes()" and 1 of "0", twice
+method.npath	p.Circle.<init>(Double)	1
+method.npath	p.Jumps.inside(Boolean, List<Int>)	4
+method.npath	p.Jumps.outside(Boolean, List<Int>)	4
+method.npath	p.Square.<init>(Double, String?)	1
+method.npath	p.Tree.<init>(Tree?, Tree?)	1
+method.npath	p.Tree.hashCode()	1
+method.npath	p.Tree.joins(Tree)	2
+method.npath	p.Tree.later(Int)	1
+method.npath	p.Tree.nodes()	9
+method.npath	p.Tree.text(Number)	1
+method.npath	p.Tree.text(String)	1
+method.npath	p.Tree.walk(Tree)	1
+method.npath	p.Whens.<init>(Int)	1
+method.npath	p.Whens.elseIfGuard(Shape)	5
+method.npath	p.Whens.exhaustiveBoolean(Boolean)	2
+method.npath	p.Whens.exhaustiveEnum(Color)	3
+method.npath	p.Whens.exhaustiveSealed(Shape)	3
+method.npath	p.Whens.loopElvis(List<String?>)	9
+method.npath	p.Whens.noSubject(Int, Boolean)	7
+method.npath	p.Whens.notExhaustive(Int)	3
+method.npath	p.Whens.partSealed(Shape?)	8
+method.npath	p.Whens.subject(Int)	4
+method.npath	p.Whens.subjectVal(Any)	6

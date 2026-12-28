@@ -1,0 +1,71 @@
+class.dependencies	q.Plain	0
+class.dependencies	q.Made	1
+class.dependencies	q.Far	0
+class.dependencies	q.Maker	1
+class.dependencies	q.Sub	1
+class.dependencies	q.Taker	1
+class.dependencies	q.Color	0
+class.dependencies	q.Fault	0
+# the companion is part of its class, and its row shows the value of the class
+class.dependencies	q.Named	1
+class.dependencies	q.Named.Factory	1
+class.dependencies	q.Num	0
+class.dependencies	q.Numbers	1
+# the class of the file, with the function extended on Plain
+class.dependencies	q.TypesKt	1
+class.dependencies	q.Written	3
+# Plain, Mark, Made and Far
+class.dependencies	q.Signature	4
+# Maker: the type of the property is not written
+class.dependencies	q.Inferred	1
+# Maker and Made, which declares far
+class.dependencies	q.Chain	2
+class.dependencies	q.Checks	4
+# Taker, Maker, Made and Plain: Action, the type of a lambda that is passed, does not count
+class.dependencies	q.Lambdas	4
+# Sub, and Plain, which declares run and size
+class.dependencies	q.Inherited	2
+class.dependencies	q.Annotated	3
+class.dependencies	q.Companions	1
+class.dependencies	q.SharedUser	1
+# Numbers, and Num, which declares the function of the operator
+class.dependencies	q.Operators	2
+class.dependencies	q.Destructured	2
+class.dependencies	q.Delegated	1
+class.dependencies	q.Delegating	1
+class.dependencies	q.TopLevel	1
+class.dependencies	q.Extension	2
+class.dependencies	q.Aliased	1
+# Mark, Far and Plain: the code of the object expression and of the local class is of Unnamed
+class.dependencies	q.Unnamed	3
+class.dependencies	q.Outer	0
+class.dependencies	q.Outer.Inner	1
+class.dependencies	q.Documented	0
+# the companion of an interface has no value of a class
+class.dependencies	q.Shared.Companion	-
+interface.dependencies	q.Mark	0
+interface.dependencies	q.Action	0
+interface.dependencies	q.Shared	1
+interface.dependencies	q.Shared.Companion	-
+# Taker; a lambda that is passed to take does not name it
+interface.dependents	q.Action	1
+interface.dependents	q.Mark	4
+interface.dependents	q.Shared	1
+interface.dependents	q.Shared.Companion	-
+# Companions
+class.dependents	q.Named	1
+class.dependents	q.Named.Factory	1
+# Numbers, Operators, Destructured and Delegated
+class.dependents	q.Num	4
+# TopLevel and Extension
+class.dependents	q.TypesKt	2
+# Made, Named, Written, Signature, Checks, Annotated and Unnamed
+class.dependents	q.Far	7
+class.dependents	q.Shared.Companion	-
+class.dependents	...
+# Num 4 and none of its own; Named 1 and Far
+class.cbo	q.Num	4
+class.cbo	q.Named	2
+class.cbo	q.Named.Factory	2
+class.cbo	q.Shared.Companion	-
+class.cbo	...

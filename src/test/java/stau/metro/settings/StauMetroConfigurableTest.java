@@ -21,8 +21,10 @@ import org.jetbrains.concurrency.Promise;
 import org.jetbrains.concurrency.Promises;
 import stau.metro.ai.AssistantTools;
 import stau.metro.core.PrebuiltMetricProfile;
+import stau.metro.editor.FileMetricsListener;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.i18n.PluginLanguage;
+import stau.metro.newcode.NewCode;
 import stau.metro.testutil.FakeCommitCountProvider;
 import stau.metro.ui.UserHelp;
 
@@ -31,6 +33,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -98,6 +102,106 @@ public class StauMetroConfigurableTest extends BasePlatformTestCase {
         } finally {
             configurable.disposeUIResources();
             config.setIncludeGeneratedCode(savedGenerated);
+        }
+    }
+
+    // An option of the page with its control, and how it changes outside the page
+    private record Elsewhere(Supplier<Object> control, Supplier<Object> stored, Runnable change) {
+
+        static Elsewhere of(JCheckBox box, Supplier<Boolean> stored, Consumer<Boolean> store) {
+            return new Elsewhere(box::isSelected, stored::get, () -> store.accept(!stored.get()));
+        }
+
+        static Elsewhere of(JBIntSpinner spinner, Supplier<Integer> stored, Consumer<Integer> store) {
+            return new Elsewhere(spinner::getNumber, stored::get, () -> store.accept(stored.get() + 1));
+        }
+    }
+
+    /// The window of the settings is not modal: with a change of the page not applied yet, the commit window, the tab of
+    /// the changes or another window of the settings may change any other option, which Apply does not undo
+    public void testApplyKeepsWhatChangedElsewhere() {
+        new FakeCommitCountProvider(Map.of()).install(getTestRootDisposable());
+        final StauMetroConfig before = config.getState();
+        config.setLanguage(PluginLanguage.EN);
+        final StauMetroConfigurable configurable = new StauMetroConfigurable();
+        try {
+            final JComponent panel = configurable.createComponent();
+            final List<JCheckBox> boxes = UIUtil.findComponentsOfType(panel, JCheckBox.class);
+            final List<JBIntSpinner> spinners = UIUtil.findComponentsOfType(panel, JBIntSpinner.class);
+            final ComboBox<?> language = UIUtil.findComponentOfType(panel, ComboBox.class);
+            final JCheckBox generated = box(boxes, "Measure generated code");
+            final JCheckBox marks = box(boxes, "Mark hot spots in the Project view");
+            final List<Elsewhere> others = List.of(
+                    new Elsewhere(language::getItem, config::getLanguage, () -> config.setLanguage(PluginLanguage.ES)),
+                    Elsewhere.of(box(boxes, "Measure Kotlin scripts (.kts)"), config::isMeasureKotlinScripts,
+                            config::setMeasureKotlinScripts),
+                    Elsewhere.of(box(boxes, "Include Gradle scripts (.gradle.kts)"), config::isMeasureGradleScripts,
+                            config::setMeasureGradleScripts),
+                    Elsewhere.of(box(boxes, "Measure Kotlin of other platforms (common, JS, Wasm, native)"),
+                            config::isMeasureOtherKotlinPlatforms, config::setMeasureOtherKotlinPlatforms),
+                    Elsewhere.of(box(boxes, "Only new code: show only the classes and methods that you have changed"),
+                            NewCode::isOn, NewCode::setOn),
+                    Elsewhere.of(box(boxes, "Check metrics before each commit"), config::isCheckBeforeCommit,
+                            config::setCheckBeforeCommit),
+                    Elsewhere.of(box(boxes, "Save every run in the history of the project"), config::isSaveHistory,
+                            config::setSaveHistory),
+                    Elsewhere.of(spinners.get(0), config::getHistoryLimit, config::setHistoryLimit),
+                    Elsewhere.of(marks, config::isMarkHotSpotsInProjectView, config::setMarkHotSpotsInProjectView),
+                    Elsewhere.of(box(boxes, "Count the commits that changed the files of the hot spots"),
+                            config::isCountCommits, config::setCountCommits),
+                    Elsewhere.of(spinners.get(1), config::getCommitMonths, config::setCommitMonths));
+            assertEquals("every other control of the page", boxes.size() + spinners.size(), others.size());
+
+            // the page is behind for every option but one
+            configurable.reset();
+            final boolean measured = config.isIncludeGeneratedCode();
+            generated.setSelected(!measured);
+            others.forEach(option -> option.change().run());
+            final List<Object> expected = others.stream().map(option -> option.stored().get()).toList();
+            configurable.apply();
+
+            assertEquals(!measured, config.isIncludeGeneratedCode());
+            assertEquals(expected, others.stream().map(option -> option.stored().get()).toList());
+            assertEquals("the page shows them", expected, others.stream().map(option -> option.control().get()).toList());
+            assertFalse(configurable.isModified());
+
+            // and for that one, with a change of another
+            marks.setSelected(!marks.isSelected());
+            config.setIncludeGeneratedCode(measured);
+            configurable.apply();
+            assertEquals(marks.isSelected(), config.isMarkHotSpotsInProjectView());
+            assertEquals(measured, config.isIncludeGeneratedCode());
+            assertEquals(measured, generated.isSelected());
+            assertFalse(configurable.isModified());
+        } finally {
+            configurable.disposeUIResources();
+            config.loadState(before);
+        }
+    }
+
+    /// Changed on the page and elsewhere, the page wins: what it has is what the user sees when it is applied
+    public void testApplyWritesWhatThePageHasOfAnOptionThatChangedInBoth() {
+        final int savedLimit = config.getHistoryLimit();
+        final StauMetroConfigurable configurable = new StauMetroConfigurable();
+        try {
+            config.setHistoryLimit(20);
+            final JBIntSpinner spinner =
+                    UIUtil.findComponentOfType(configurable.createComponent(), JBIntSpinner.class);
+            configurable.reset();
+            spinner.setNumber(7);
+            config.setHistoryLimit(50);
+            configurable.apply();
+            assertEquals(7, config.getHistoryLimit());
+
+            // left as it was, the page says that it is behind: the platform resets it when its window gets the focus
+            config.setHistoryLimit(30);
+            assertTrue(configurable.isModified());
+            configurable.reset();
+            assertEquals(30, spinner.getNumber());
+            assertFalse(configurable.isModified());
+        } finally {
+            configurable.disposeUIResources();
+            config.setHistoryLimit(savedLimit);
         }
     }
 
@@ -517,6 +621,33 @@ public class StauMetroConfigurableTest extends BasePlatformTestCase {
             assertEquals("Métricas de complejidad", PrebuiltMetricProfile.nameFor("complexity"));
             assertEquals("Todas las métricas", MetroBundle.message("ui.tree.root"));
         } finally {
+            configurable.disposeUIResources();
+        }
+    }
+
+    // The tab of the current file says whether a run measures a generated one
+    public void testTheOptionOfTheGeneratedCodeRefreshesTheEditor() {
+        final boolean before = config.isIncludeGeneratedCode();
+        final int[] refreshes = new int[1];
+        getProject().getMessageBus().connect(getTestRootDisposable())
+                .subscribe(FileMetricsListener.TOPIC, () -> refreshes[0]++);
+        config.setLanguage(PluginLanguage.EN);
+        final StauMetroConfigurable configurable = new StauMetroConfigurable();
+        try {
+            final JCheckBox box = UIUtil.findComponentsOfType(configurable.createComponent(), JCheckBox.class).stream()
+                    .filter(each -> each.getText().contains("generated")).findFirst().orElseThrow();
+            configurable.reset();
+            configurable.apply();
+            UIUtil.dispatchAllInvocationEvents();
+            assertEquals("nothing changed", 0, refreshes[0]);
+
+            box.setSelected(!before);
+            configurable.apply();
+            UIUtil.dispatchAllInvocationEvents();
+            assertEquals(!before, config.isIncludeGeneratedCode());
+            assertTrue(refreshes[0] > 0);
+        } finally {
+            config.setIncludeGeneratedCode(before);
             configurable.disposeUIResources();
         }
     }

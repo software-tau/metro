@@ -725,7 +725,7 @@ final class HotSpotTableModel extends AbstractTableModel {
     private @Nullable Object value(Node node, int column) {
         final HotSpot hotSpot = node.hotSpot;
         return switch (column) {
-            case ELEMENT_COLUMN -> name(node.id);
+            case ELEMENT_COLUMN -> name(node.id.level(), node.id.element());
             case LEVEL_COLUMN -> HotSpotTexts.level(node.id.level());
             case EXPLANATION_COLUMN -> node.explanation.text();
             case SMELLS_COLUMN -> node.smells;
@@ -741,13 +741,15 @@ final class HotSpotTableModel extends AbstractTableModel {
         };
     }
 
-    // The project row in the plugin language, as MetricTableModel#getElementText shows it, and a name for the default
-    // package, which has none
-    private static String name(RowId id) {
-        if (id.level() == MetricLevel.PROJECT) {
+    /**
+     * @return the name that an element has in the Element column: its key, but for the project, which is in the plugin
+     * language as {@link MetricTableModel#getElementText} shows it, and for the default package, whose key is empty
+     */
+    static @NotNull String name(@NotNull MetricLevel level, @NotNull String element) {
+        if (level == MetricLevel.PROJECT) {
             return MetroBundle.message("ui.element.project");
         }
-        return id.level() == MetricLevel.PACKAGE && id.element().isEmpty()
-                ? MetroBundle.message("map.default.package") : id.element();
+        return level == MetricLevel.PACKAGE && element.isEmpty()
+                ? MetroBundle.message("map.default.package") : element;
     }
 }

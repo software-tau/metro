@@ -47,8 +47,8 @@ public final class MetricsToolset implements McpToolset {
             in the hot spots of a run.
             Returns JSON: 'metrics' has the id, name and thresholds of each metric; 'elements' has each class and \
             method, the worst first, with its lines, its 'values' by metric id and, in 'beyondThresholds', the \
-            metrics to improve. Those in 'acceptedByTheProject' are known and left as they are. A ratio is a \
-            fraction: 0.25 is 25 %.""")
+            metrics to improve. Those in 'acceptedByTheProject' are known and left as they are. 'failedMetrics', if \
+            there is any, has the metrics that could not be calculated. A ratio is a fraction: 0.25 is 25 %.""")
     public @NotNull McpToolCallResult getFileCodeMetrics(
             @McpDescription(description = "The file, " + PATH_FORM + ": src/main/java/com/acme/Shop.java")
             @NotNull String filePath) {
@@ -66,8 +66,9 @@ public final class MetricsToolset implements McpToolset {
             'measuredAt' and 'scope' say when and what was measured, and 'changedSinceRun' marks the code that has \
             changed after that.
             Returns JSON: 'metrics' has the id, name and thresholds of each metric, as they were in that calculation; \
-            'hotSpots' has each element with its file, its lines and its values beyond a threshold. A ratio is a \
-            fraction: 0.25 is 25 %.""")
+            'hotSpots' has each element with its file, its lines and its values beyond a threshold. \
+            'failedMetrics' and 'partialMetrics', if there is any, have the metrics that could not be calculated, or \
+            not for every file: there may be more hot spots of them. A ratio is a fraction: 0.25 is 25 %.""")
     public @NotNull McpToolCallResult listCodeMetricHotSpots(
             @McpDescription(description = "Only those inside this file or directory, " + PATH_FORM
                     + "; '.' for the whole project, packages and modules included")

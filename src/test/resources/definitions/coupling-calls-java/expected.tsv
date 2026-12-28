@@ -1,0 +1,167 @@
+method.times-called	c.Svc.Svc()	1
+method.times-called-product	c.Svc.Svc()	1
+method.times-called-test	c.Svc.Svc()	0
+method.times-called	c.Svc.Svc(int)	5
+method.times-called-product	c.Svc.Svc(int)	4
+method.times-called-test	c.Svc.Svc(int)	1
+method.times-called	c.Svc.a()	4
+method.times-called-product	c.Svc.a()	3
+method.times-called-test	c.Svc.a()	1
+method.times-called	c.Svc.a(int)	1
+method.times-called-product	c.Svc.a(int)	1
+method.times-called-test	c.Svc.a(int)	0
+method.times-called	c.Svc.getCount()	1
+method.times-called-product	c.Svc.getCount()	1
+method.times-called-test	c.Svc.getCount()	0
+method.times-called	c.Svc.of()	2
+method.times-called-product	c.Svc.of()	2
+method.times-called-test	c.Svc.of()	0
+method.times-called	c.Svc.sm()	6
+method.times-called-product	c.Svc.sm()	4
+method.times-called-test	c.Svc.sm()	2
+method.times-called	c.Svc.rec(int)	2
+method.times-called-product	c.Svc.rec(int)	2
+method.times-called-test	c.Svc.rec(int)	0
+# the link of the comment is no call
+method.times-called	c.Svc.priv()	3
+method.times-called-product	c.Svc.priv()	3
+method.times-called-test	c.Svc.priv()	0
+method.times-called	c.Svc.callPriv()	0
+method.times-called-product	c.Svc.callPriv()	0
+method.times-called-test	c.Svc.callPriv()	0
+method.times-called	c.SvcSub.SvcSub()	1
+method.times-called-product	c.SvcSub.SvcSub()	1
+method.times-called-test	c.SvcSub.SvcSub()	0
+method.times-called	c.SvcSub.n()	0
+method.times-called-product	c.SvcSub.n()	0
+method.times-called-test	c.SvcSub.n()	0
+# super() in Explicit, new Base() and Base::new: the super() that NoConstructor and EmptyConstructor do not write is none
+method.times-called	c.Base.Base()	3
+method.times-called-product	c.Base.Base()	3
+method.times-called-test	c.Base.Base()	0
+method.times-called	c.Base.Base(int)	3
+method.times-called-product	c.Base.Base(int)	3
+method.times-called-test	c.Base.Base(int)	0
+method.times-called	c.Base.Base(String, int...)	1
+method.times-called-product	c.Base.Base(String, int...)	1
+method.times-called-test	c.Base.Base(String, int...)	0
+method.times-called	c.EmptyConstructor.EmptyConstructor()	0
+method.times-called-product	c.EmptyConstructor.EmptyConstructor()	0
+method.times-called-test	c.EmptyConstructor.EmptyConstructor()	0
+method.times-called	c.Explicit.Explicit()	0
+method.times-called-product	c.Explicit.Explicit()	0
+method.times-called-test	c.Explicit.Explicit()	0
+method.times-called	c.Explicit.Explicit(int)	0
+method.times-called-product	c.Explicit.Explicit(int)	0
+method.times-called-test	c.Explicit.Explicit(int)	0
+method.times-called	c.Creator.m()	0
+method.times-called-product	c.Creator.m()	0
+method.times-called-test	c.Creator.m()	0
+method.times-called	c.Level.Level()	1
+method.times-called-product	c.Level.Level()	1
+method.times-called-test	c.Level.Level()	0
+method.times-called	c.Level.Level(int)	2
+method.times-called-product	c.Level.Level(int)	2
+method.times-called-test	c.Level.Level(int)	0
+method.times-called	c.Root.r()	3
+method.times-called-product	c.Root.r()	2
+method.times-called-test	c.Root.r()	1
+method.times-called	c.Left.r()	5
+method.times-called-product	c.Left.r()	4
+method.times-called-test	c.Left.r()	1
+method.times-called	c.Right.r()	4
+method.times-called-product	c.Right.r()	3
+method.times-called-test	c.Right.r()	1
+# b.r(), super.r() and super::r, and those of Left, Right and Root, each once
+method.times-called	c.Both.r()	9
+method.times-called-product	c.Both.r()	8
+method.times-called-test	c.Both.r()	1
+method.times-called	c.Below.r()	10
+method.times-called-product	c.Below.r()	9
+method.times-called-test	c.Below.r()	1
+method.times-called	c.OverridesUser.m(Root, Left, Right, Both, Below)	0
+method.times-called-product	c.OverridesUser.m(Root, Left, Right, Both, Below)	0
+method.times-called-test	c.OverridesUser.m(Root, Left, Right, Both, Below)	0
+method.times-called	c.Calls.m(List<String>)	0
+method.times-called-product	c.Calls.m(List<String>)	0
+method.times-called-test	c.Calls.m(List<String>)	0
+method.times-called	c.Calls.vs(int...)	3
+method.times-called-product	c.Calls.vs(int...)	3
+method.times-called-test	c.Calls.vs(int...)	0
+method.times-called	c.Calls.In.w()	0
+method.times-called-product	c.Calls.In.w()	0
+method.times-called-test	c.Calls.In.w()	0
+# Calls$1.r() is of an anonymous class declared inside a method: part of that method, without a row
+method.times-called	c.Sized.Sized(int)	2
+method.times-called-product	c.Sized.Sized(int)	2
+method.times-called-test	c.Sized.Sized(int)	0
+method.times-called	c.Sized.one()	1
+method.times-called-product	c.Sized.one()	1
+method.times-called-test	c.Sized.one()	0
+method.times-called	c.Sized.two()	1
+method.times-called-product	c.Sized.two()	1
+method.times-called-test	c.Sized.two()	0
+method.times-called	c.Anonymous$1.z()	0
+method.times-called-product	c.Anonymous$1.z()	0
+method.times-called-test	c.Anonymous$1.z()	0
+method.times-called	c.Anonymous$2.run()	0
+method.times-called-product	c.Anonymous$2.run()	0
+method.times-called-test	c.Anonymous$2.run()	0
+# a.n(): the values of an annotation call nothing
+method.times-called	c.Note.n()	1
+method.times-called-product	c.Note.n()	1
+method.times-called-test	c.Note.n()	0
+method.times-called	c.Note.value()	0
+method.times-called-product	c.Note.value()	0
+method.times-called-test	c.Note.value()	0
+method.times-called	c.Values.m(Note)	0
+method.times-called-product	c.Values.m(Note)	0
+method.times-called-test	c.Values.m(Note)	0
+# the name of a method in a string is no call
+method.times-called	c.Values.byName()	0
+method.times-called-product	c.Values.byName()	0
+method.times-called-test	c.Values.byName()	0
+method.times-called	c.SvcTest.t(Root)	0
+method.times-called-product	c.SvcTest.t(Root)	0
+method.times-called-test	c.SvcTest.t(Root)	0
+method.times-called	c.SvcTest.help()	1
+method.times-called-product	c.SvcTest.help()	0
+method.times-called-test	c.SvcTest.help()	1
+class.mpc	c.Svc	5
+class.mpc	c.SvcSub	3
+class.mpc	c.Base	1
+class.mpc	c.NoConstructor	0
+class.mpc	c.EmptyConstructor	0
+class.mpc	c.Explicit	2
+class.mpc	c.Creator	0
+class.mpc	c.Level	0
+class.mpc	c.Both	0
+class.mpc	c.Below	1
+class.mpc	c.OverridesUser	6
+# 4 in the fields and initializers, 4 in m, 2 in its anonymous class and its lambda, 3 in vs
+class.mpc	c.Calls	13
+class.mpc	c.Calls.In	1
+class.mpc	c.Sized	0
+class.mpc	c.Anonymous	3
+class.mpc	c.Values	2
+class.mpc	c.SvcTest	5
+class.rfc	c.Svc	10
+class.rfc	c.SvcSub	4
+class.rfc	c.Base	3
+class.rfc	c.NoConstructor	0
+class.rfc	c.EmptyConstructor	1
+class.rfc	c.Explicit	4
+# m and the three constructors of Base; Base::new does not count
+class.rfc	c.Creator	4
+class.rfc	c.Level	2
+class.rfc	c.Both	1
+class.rfc	c.Below	2
+class.rfc	c.OverridesUser	6
+# m, vs, of, getCount, sm, Sized(int), size, the two add, Svc(int) and a(int)
+class.rfc	c.Calls	11
+class.rfc	c.Calls.In	3
+class.rfc	c.Sized	3
+# Sized(int) and its argument one(), and NoConstructor; the interface Runnable has no constructor
+class.rfc	c.Anonymous	3
+class.rfc	c.Values	4
+class.rfc	c.SvcTest	6

@@ -1,0 +1,65 @@
+# the receiver of an extension is a variable when its code uses it: "this", or a name without a qualifier that is a member of its type or an extension
+# puppy, born and isRed: a constructor, a static field and an enum entry of the type of the receiver take no instance of it
+# than: "age" is that of the receiver of the lambda
+method.noav	p.Box.<init>(Int)	1
+method.noav	p.Dog.Dog(int)	2
+method.noav	p.Labels.<init>(Int)	1
+method.noav	p.Labels.String.boxed.get()	2
+method.noav	p.Labels.String.of(vararg Int, Int)	2
+method.noav	p.Labels.String.padded.get()	2
+method.noav	p.ReceiversKt.(() -> Int).twice(Int)	2
+method.noav	p.ReceiversKt.(() -> T).later()	1
+method.noav	p.ReceiversKt.Box.twice.get()	2
+method.noav	p.ReceiversKt.Box.twice.set()	3
+method.noav	p.ReceiversKt.Crate.open()	2
+method.noav	p.ReceiversKt.Dog.born()	1
+method.noav	p.ReceiversKt.Dog.older()	2
+method.noav	p.ReceiversKt.Dog.puppy()	0
+method.noav	p.ReceiversKt.Dog.than(Dog)	2
+method.noav	p.ReceiversKt.Exception.text()	1
+method.noav	p.ReceiversKt.Hue.isRed(Hue)	1
+method.noav	p.ReceiversKt.List<Int>.second()	1
+method.noav	p.ReceiversKt.Shape.direct()	1
+method.noav	p.ReceiversKt.Shape?.nullable()	1
+method.noav	p.ReceiversKt.Shapes.many()	1
+method.noav	p.ReceiversKt.StringBuilder.comma()	1
+method.noav	p.ReceiversKt.StringBuilder.commaThis()	1
+method.noav	p.ReceiversKt.StringBuilder.last.get()	1
+method.noav	p.ReceiversKt.T.bounded()	1
+method.noav	p.ReceiversKt.T.free()	1
+method.noav	p.ReceiversKt.T.half.get()	1
+method.noav	p.ReceiversKt.Throwable.top()	1
+method.noav	p.Shape.draw()	-
+# the receiver and the context parameter of a property are parameters of its accessors
+method.parameters	p.Box.<init>(Int)	1
+method.parameters	p.Dog.Dog(int)	1
+method.parameters	p.Labels.<init>(Int)	1
+method.parameters	p.Labels.String.boxed.get()	2
+method.parameters	p.Labels.String.of(vararg Int, Int)	3
+method.parameters	p.Labels.String.padded.get()	1
+method.parameters	p.ReceiversKt.(() -> Int).twice(Int)	2
+method.parameters	p.ReceiversKt.(() -> T).later()	1
+method.parameters	p.ReceiversKt.Box.twice.get()	1
+method.parameters	p.ReceiversKt.Box.twice.set()	2
+method.parameters	p.ReceiversKt.Crate.open()	1
+method.parameters	p.ReceiversKt.Dog.born()	1
+method.parameters	p.ReceiversKt.Dog.older()	1
+method.parameters	p.ReceiversKt.Dog.puppy()	1
+method.parameters	p.ReceiversKt.Dog.than(Dog)	2
+method.parameters	p.ReceiversKt.Exception.text()	1
+method.parameters	p.ReceiversKt.Hue.isRed(Hue)	2
+method.parameters	p.ReceiversKt.List<Int>.second()	1
+method.parameters	p.ReceiversKt.Shape.direct()	1
+method.parameters	p.ReceiversKt.Shape?.nullable()	1
+method.parameters	p.ReceiversKt.Shapes.many()	1
+method.parameters	p.ReceiversKt.StringBuilder.comma()	1
+method.parameters	p.ReceiversKt.StringBuilder.commaThis()	1
+method.parameters	p.ReceiversKt.StringBuilder.last.get()	1
+method.parameters	p.ReceiversKt.T.bounded()	1
+method.parameters	p.ReceiversKt.T.free()	1
+method.parameters	p.ReceiversKt.T.half.get()	1
+method.parameters	p.ReceiversKt.Throwable.top()	1
+method.parameters	p.Shape.draw()	0
+# Labels: 1 of the constructor, 1 of padded, 2 of boxed and 3 of the function
+class.opavg	p.Labels	7/4
+class.opavg	...

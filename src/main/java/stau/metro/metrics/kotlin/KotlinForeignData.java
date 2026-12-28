@@ -15,6 +15,7 @@ import org.jetbrains.kotlin.name.FqName;
 import org.jetbrains.kotlin.psi.KtAnnotationEntry;
 import org.jetbrains.kotlin.psi.KtClassOrObject;
 import org.jetbrains.kotlin.psi.KtDeclaration;
+import org.jetbrains.kotlin.psi.KtDestructuringDeclarationEntry;
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression;
 import org.jetbrains.kotlin.psi.KtObjectDeclaration;
 import org.jetbrains.kotlin.psi.KtParameter;
@@ -37,7 +38,8 @@ import java.util.function.Predicate;
 ///
 /// - An **attribute** of Kotlin is a property with state ([KotlinMembers#isStored]: not a computed, abstract or
 ///   extension property), a member or a top-level one, or a `val` or `var` parameter of a primary constructor; a
-///   `const val` is a constant and is not one. Reading or writing it is accessing it, as is a reference `Point::x`.
+///   `const val` is a constant and is not one. Reading or writing it is accessing it, as is a reference `Point::x` or
+///   an entry of a destructuring declaration that reads it ([#readsAComponent]).
 ///   An attribute of Java is a field or an accessor of one, as for Java; through its synthetic property too
 ///   (`person.name` for `getName()`).
 /// - The class of a member is that of the node it belongs to ([KotlinGraph#nodeOf]): an object expression, a local
@@ -108,8 +110,9 @@ final class KotlinForeignData {
                 if (skipped.test(element) || isNeverAUse(element)) {
                     return;
                 }
-                if (element instanceof KtNameReferenceExpression name && !KotlinCohesion.isLocal(name)) {
-                    for (final PsiElement target : KotlinTargets.of(name)) {
+                if (element instanceof KtNameReferenceExpression name && !KotlinCohesion.isLocal(name)
+                        || readsAComponent(element)) {
+                    for (final PsiElement target : KotlinTargets.of(element)) {
                         addAttribute(target, measured, foreign, own);
                     }
                 }
@@ -127,6 +130,13 @@ final class KotlinForeignData {
     static boolean isNeverAUse(@NotNull PsiElement element) {
         return element instanceof KtTypeReference || element instanceof KtAnnotationEntry || element instanceof KDoc
                 || element instanceof KtValueArgumentName;
+    }
+
+    /// Whether the element is an entry of a destructuring declaration (`val (x, y) = point`, in a loop or a lambda
+    /// too), which reads a component of the value: the property of a data class, which is what the entry resolves to,
+    /// or what a `componentN` that somebody wrote returns. Not `_`, which reads nothing.
+    static boolean readsAComponent(@NotNull PsiElement element) {
+        return element instanceof KtDestructuringDeclarationEntry entry && !"_".equals(entry.getName());
     }
 
     /// Adds the target to the foreign or the own attributes, if it is an attribute of a class foreign or own to

@@ -1,0 +1,188 @@
+# Entries: "Hue.entries" is a value and "Hue" in it is not, nor is the T of "T::class"
+# Header.<init>: "Base(a + 1, c.toString())" is an expression, as the super(...) of a constructor of Java
+method.expressions	p.Base.<init>(Int, String)	1
+method.expressions	p.EntriesKt.all()	1
+method.expressions	p.EntriesKt.first()	2
+method.expressions	p.EntriesKt.hue()	2
+method.expressions	p.EntriesKt.java()	2
+method.expressions	p.EntriesKt.labels()	5
+method.expressions	p.EntriesKt.size()	2
+method.expressions	p.EntriesKt.type()	1
+method.expressions	p.Flow.<init>()	1
+method.expressions	p.Flow.bool(Boolean, Boolean, Boolean, Boolean)	19
+method.expressions	p.Flow.casts(Any)	13
+method.expressions	p.Flow.computed.get()	1
+method.expressions	p.Flow.elvisReturn(String?)	4
+method.expressions	p.Flow.lambdas(List<Int?>)	44
+method.expressions	p.Flow.safe(String?, Flow?)	29
+method.expressions	p.Flow.thrower(Any?)	5
+method.expressions	p.Flow.unitType()	10
+method.expressions	p.Header$1.run()	5
+method.expressions	p.Header.<init>(Int, Int, Named)	40
+method.expressions	p.Header.Companion.<init>()	4
+method.expressions	p.Header.calc.get()	3
+method.expressions	p.Header.constructor(String)	11
+method.expressions	p.NamedBy.<init>(String)	0
+method.expressions	p.OnlyFields.<init>()	4
+method.expressions	p.Plain.<init>(Int)	0
+method.expressions	p.Secondary.constructor()	3
+method.expressions	p.Secondary.constructor(Int)	4
+method.expressions	p.Single.<init>()	1
+method.expressions	p.Single.put(String, Int)	7
+method.expressions	p.ValuesKt.Int.plusOne(Int)	4
+method.expressions	p.ValuesKt.exprs(Int, IntArray, MutableMap<String, Int>)	59
+method.method-calls	p.Base.<init>(Int, String)	0
+method.method-calls	p.EntriesKt.all()	0
+method.method-calls	p.EntriesKt.first()	0
+method.method-calls	p.EntriesKt.hue()	0
+method.method-calls	p.EntriesKt.java()	0
+method.method-calls	p.EntriesKt.labels()	1
+method.method-calls	p.EntriesKt.size()	0
+method.method-calls	p.EntriesKt.type()	0
+method.method-calls	p.Flow.<init>()	0
+method.method-calls	p.Flow.bool(Boolean, Boolean, Boolean, Boolean)	0
+method.method-calls	p.Flow.casts(Any)	0
+method.method-calls	p.Flow.computed.get()	0
+method.method-calls	p.Flow.elvisReturn(String?)	1
+method.method-calls	p.Flow.lambdas(List<Int?>)	5
+method.method-calls	p.Flow.safe(String?, Flow?)	5
+method.method-calls	p.Flow.thrower(Any?)	1
+method.method-calls	p.Flow.unitType()	2
+method.method-calls	p.Header$1.run()	1
+method.method-calls	p.Header.<init>(Int, Int, Named)	5
+method.method-calls	p.Header.Companion.<init>()	2
+method.method-calls	p.Header.calc.get()	0
+method.method-calls	p.Header.constructor(String)	3
+method.method-calls	p.NamedBy.<init>(String)	0
+method.method-calls	p.OnlyFields.<init>()	0
+method.method-calls	p.Plain.<init>(Int)	0
+method.method-calls	p.Secondary.constructor()	0
+method.method-calls	p.Secondary.constructor(Int)	1
+method.method-calls	p.Single.<init>()	1
+method.method-calls	p.Single.put(String, Int)	0
+method.method-calls	p.ValuesKt.Int.plusOne(Int)	0
+method.method-calls	p.ValuesKt.exprs(Int, IntArray, MutableMap<String, Int>)	4
+method.null-checks	p.Base.<init>(Int, String)	0
+method.null-checks	p.EntriesKt.all()	0
+method.null-checks	p.EntriesKt.first()	0
+method.null-checks	p.EntriesKt.hue()	0
+method.null-checks	p.EntriesKt.java()	0
+method.null-checks	p.EntriesKt.labels()	0
+method.null-checks	p.EntriesKt.size()	0
+method.null-checks	p.EntriesKt.type()	0
+method.null-checks	p.Flow.<init>()	0
+method.null-checks	p.Flow.bool(Boolean, Boolean, Boolean, Boolean)	0
+method.null-checks	p.Flow.casts(Any)	0
+method.null-checks	p.Flow.computed.get()	0
+method.null-checks	p.Flow.elvisReturn(String?)	0
+method.null-checks	p.Flow.lambdas(List<Int?>)	4
+method.null-checks	p.Flow.safe(String?, Flow?)	0
+method.null-checks	p.Flow.thrower(Any?)	0
+method.null-checks	p.Flow.unitType()	0
+method.null-checks	p.Header$1.run()	0
+method.null-checks	p.Header.<init>(Int, Int, Named)	0
+method.null-checks	p.Header.Companion.<init>()	0
+method.null-checks	p.Header.calc.get()	0
+method.null-checks	p.Header.constructor(String)	0
+method.null-checks	p.NamedBy.<init>(String)	0
+method.null-checks	p.OnlyFields.<init>()	0
+method.null-checks	p.Plain.<init>(Int)	0
+method.null-checks	p.Secondary.constructor()	0
+method.null-checks	p.Secondary.constructor(Int)	0
+method.null-checks	p.Single.<init>()	0
+method.null-checks	p.Single.put(String, Int)	0
+method.null-checks	p.ValuesKt.Int.plusOne(Int)	0
+method.null-checks	p.ValuesKt.exprs(Int, IntArray, MutableMap<String, Int>)	0
+method.type-casts	p.Base.<init>(Int, String)	0
+method.type-casts	p.EntriesKt.all()	0
+method.type-casts	p.EntriesKt.first()	0
+method.type-casts	p.EntriesKt.hue()	0
+method.type-casts	p.EntriesKt.java()	0
+method.type-casts	p.EntriesKt.labels()	0
+method.type-casts	p.EntriesKt.size()	0
+method.type-casts	p.EntriesKt.type()	0
+method.type-casts	p.Flow.<init>()	0
+method.type-casts	p.Flow.bool(Boolean, Boolean, Boolean, Boolean)	0
+method.type-casts	p.Flow.casts(Any)	4
+method.type-casts	p.Flow.computed.get()	0
+method.type-casts	p.Flow.elvisReturn(String?)	0
+method.type-casts	p.Flow.lambdas(List<Int?>)	0
+method.type-casts	p.Flow.safe(String?, Flow?)	0
+method.type-casts	p.Flow.thrower(Any?)	1
+method.type-casts	p.Flow.unitType()	0
+method.type-casts	p.Header$1.run()	0
+method.type-casts	p.Header.<init>(Int, Int, Named)	0
+method.type-casts	p.Header.Companion.<init>()	0
+method.type-casts	p.Header.calc.get()	0
+method.type-casts	p.Header.constructor(String)	0
+method.type-casts	p.NamedBy.<init>(String)	0
+method.type-casts	p.OnlyFields.<init>()	0
+method.type-casts	p.Plain.<init>(Int)	0
+method.type-casts	p.Secondary.constructor()	0
+method.type-casts	p.Secondary.constructor(Int)	0
+method.type-casts	p.Single.<init>()	0
+method.type-casts	p.Single.put(String, Int)	0
+method.type-casts	p.ValuesKt.Int.plusOne(Int)	0
+method.type-casts	p.ValuesKt.exprs(Int, IntArray, MutableMap<String, Int>)	1
+method.assert-statements	p.Base.<init>(Int, String)	0
+method.assert-statements	p.EntriesKt.all()	0
+method.assert-statements	p.EntriesKt.first()	0
+method.assert-statements	p.EntriesKt.hue()	0
+method.assert-statements	p.EntriesKt.java()	0
+method.assert-statements	p.EntriesKt.labels()	0
+method.assert-statements	p.EntriesKt.size()	0
+method.assert-statements	p.EntriesKt.type()	0
+method.assert-statements	p.Flow.<init>()	0
+method.assert-statements	p.Flow.bool(Boolean, Boolean, Boolean, Boolean)	0
+method.assert-statements	p.Flow.casts(Any)	0
+method.assert-statements	p.Flow.computed.get()	0
+method.assert-statements	p.Flow.elvisReturn(String?)	0
+method.assert-statements	p.Flow.lambdas(List<Int?>)	0
+method.assert-statements	p.Flow.safe(String?, Flow?)	0
+method.assert-statements	p.Flow.thrower(Any?)	0
+method.assert-statements	p.Flow.unitType()	2
+method.assert-statements	p.Header$1.run()	0
+method.assert-statements	p.Header.<init>(Int, Int, Named)	0
+method.assert-statements	p.Header.Companion.<init>()	0
+method.assert-statements	p.Header.calc.get()	0
+method.assert-statements	p.Header.constructor(String)	0
+method.assert-statements	p.NamedBy.<init>(String)	0
+method.assert-statements	p.OnlyFields.<init>()	0
+method.assert-statements	p.Plain.<init>(Int)	0
+method.assert-statements	p.Secondary.constructor()	0
+method.assert-statements	p.Secondary.constructor(Int)	0
+method.assert-statements	p.Single.<init>()	0
+method.assert-statements	p.Single.put(String, Int)	0
+method.assert-statements	p.ValuesKt.Int.plusOne(Int)	0
+method.assert-statements	p.ValuesKt.exprs(Int, IntArray, MutableMap<String, Int>)	0
+method.exceptions-thrown	p.Base.<init>(Int, String)	0
+method.exceptions-thrown	p.EntriesKt.all()	0
+method.exceptions-thrown	p.EntriesKt.first()	0
+method.exceptions-thrown	p.EntriesKt.hue()	0
+method.exceptions-thrown	p.EntriesKt.java()	0
+method.exceptions-thrown	p.EntriesKt.labels()	0
+method.exceptions-thrown	p.EntriesKt.size()	0
+method.exceptions-thrown	p.EntriesKt.type()	0
+method.exceptions-thrown	p.Flow.<init>()	0
+method.exceptions-thrown	p.Flow.bool(Boolean, Boolean, Boolean, Boolean)	0
+method.exceptions-thrown	p.Flow.casts(Any)	0
+method.exceptions-thrown	p.Flow.computed.get()	0
+method.exceptions-thrown	p.Flow.elvisReturn(String?)	1
+method.exceptions-thrown	p.Flow.lambdas(List<Int?>)	0
+method.exceptions-thrown	p.Flow.safe(String?, Flow?)	0
+method.exceptions-thrown	p.Flow.thrower(Any?)	2
+method.exceptions-thrown	p.Flow.unitType()	0
+method.exceptions-thrown	p.Header$1.run()	0
+method.exceptions-thrown	p.Header.<init>(Int, Int, Named)	0
+method.exceptions-thrown	p.Header.Companion.<init>()	0
+method.exceptions-thrown	p.Header.calc.get()	0
+method.exceptions-thrown	p.Header.constructor(String)	0
+method.exceptions-thrown	p.NamedBy.<init>(String)	0
+method.exceptions-thrown	p.OnlyFields.<init>()	0
+method.exceptions-thrown	p.Plain.<init>(Int)	0
+method.exceptions-thrown	p.Secondary.constructor()	0
+method.exceptions-thrown	p.Secondary.constructor(Int)	0
+method.exceptions-thrown	p.Single.<init>()	0
+method.exceptions-thrown	p.Single.put(String, Int)	0
+method.exceptions-thrown	p.ValuesKt.Int.plusOne(Int)	0
+method.exceptions-thrown	p.ValuesKt.exprs(Int, IntArray, MutableMap<String, Int>)	0

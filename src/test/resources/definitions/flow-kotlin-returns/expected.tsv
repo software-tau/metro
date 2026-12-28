@@ -1,0 +1,16 @@
+# a call whose type is Nothing never returns, so that the end of the function is not reached after it
+method.return-points	p.Never.<init>()	0
+method.return-points	p.Once.<init>()	1
+method.return-points	p.Returns.<init>(Boolean)	1
+method.return-points	p.Returns.branches(Int)	2
+method.return-points	p.Returns.caught()	1
+method.return-points	p.Returns.constructor(Int)	1
+method.return-points	p.Returns.either()	1
+method.return-points	p.Returns.expression()	1
+method.return-points	p.Returns.fail(String)	1
+method.return-points	p.Returns.mayBeNull(Returns?)	1
+method.return-points	p.Returns.maybe()	1
+method.return-points	p.Returns.stops()	0
+method.return-points	p.Returns.value(List<Int>)	3
+method.return-points	p.Returns.written.get()	1
+method.return-points	p.Returns.written.set()	2

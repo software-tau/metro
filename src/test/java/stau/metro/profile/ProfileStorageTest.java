@@ -162,4 +162,22 @@ public class ProfileStorageTest extends BasePlatformTestCase {
         ProfileStorage.delete(directory.toFile(), profile);
         assertEquals(List.of("X.xml"), fileNames());
     }
+
+    // What was not read is not in the file any more, but for a metric that is not known, which is written as it was
+    public void testASavedProfileHasOnlyTheProblemsThatItsFileHas() throws IOException {
+        Files.writeString(directory.resolve("A.xml"), "<METRICS_PROFILE name=\"A\"><METRIC metricId=\"method.cc\" "
+                + "enabled=\"true\" warnAbove=\"1O\" /><METRIC metricId=\"zz.unknown\" /></METRICS_PROFILE>");
+        final MetricRepository metrics = MetricsProfileRepository.getInstance();
+        final MetricsProfile profile = ProfileStorage.loadAll(directory.toFile(), metrics).getFirst();
+        assertEquals(List.of(ProfileProblem.Kind.INVALID_VALUE, ProfileProblem.Kind.UNKNOWN_METRIC), kinds(profile));
+
+        ProfileStorage.save(directory.toFile(), profile);
+
+        assertEquals(List.of(ProfileProblem.Kind.UNKNOWN_METRIC), kinds(profile));
+        assertEquals(kinds(profile), kinds(ProfileStorage.loadAll(directory.toFile(), metrics).getFirst()));
+    }
+
+    private static List<ProfileProblem.Kind> kinds(MetricsProfile profile) {
+        return profile.getProblems().stream().map(ProfileProblem::kind).toList();
+    }
 }

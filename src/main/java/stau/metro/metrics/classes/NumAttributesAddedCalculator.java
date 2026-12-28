@@ -1,11 +1,11 @@
 package stau.metro.metrics.classes;
 
 import com.intellij.psi.PsiClass;
-import com.intellij.psi.PsiField;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.core.ClassMeasure;
 import stau.metro.core.Measurement;
 import stau.metro.core.RunContext;
+import stau.metro.metrics.psi.ClassMembers;
 import stau.metro.metrics.psi.ClassTraits;
 
 class NumAttributesAddedCalculator implements ClassMeasure {
@@ -15,7 +15,6 @@ class NumAttributesAddedCalculator implements ClassMeasure {
         if (!ClassTraits.isMeasuredClass(aClass)) {
             return;
         }
-        final PsiField[] fields = aClass.getFields();
-        out.value(fields.length);
+        out.value(ClassMembers.declaredFields(aClass).length);
     }
 }

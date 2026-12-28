@@ -37,18 +37,24 @@ public final class JUnitElements {
 
     /// A call, inside a test method ([#isTestMethod]), that is an assertion ([TestCalls]): its name starts with
     /// `assert` or is `fail`, which is enough and the called method is not resolved; or it resolves to a method
-    /// recognised by its qualified name, as Mockito's `verify`. A call in a lambda counts for the method that holds
-    /// the lambda.
+    /// recognised by its qualified name, as Mockito's `verify`. A call in a lambda, an anonymous class or a local class
+    /// counts for the test method that holds it.
     public static boolean isAssertCall(PsiMethodCallExpression call) {
         final String name = call.getMethodExpression().getReferenceName();
         if (name == null || !TestCalls.mayBeAssertion(name)) {
             return false;
         }
-        final PsiMethod method = PsiTreeUtil.getParentOfType(call, PsiMethod.class, true, PsiClass.class);
-        if (method == null || !isTestMethod(method)) {
-            return false;
+        return isInTestMethod(call) && (TestCalls.isAssertionName(name)
+                || TestCalls.isAssertionMethod(TestCalls.qualifiedName(call.resolveMethod())));
+    }
+
+    // Whether one of the methods around the element, those of the classes around it included, is a test method
+    private static boolean isInTestMethod(PsiElement element) {
+        PsiMethod method = PsiTreeUtil.getParentOfType(element, PsiMethod.class);
+        while (method != null && !isTestMethod(method)) {
+            method = PsiTreeUtil.getParentOfType(method, PsiMethod.class);
         }
-        return TestCalls.isAssertionName(name) || TestCalls.isAssertionMethod(TestCalls.qualifiedName(call.resolveMethod()));
+        return method != null;
     }
 
     /// A class that declares a test method annotated with a test annotation, or inherits one from a superclass, or

@@ -13,8 +13,10 @@ import stau.metro.metrics.VisitingAccumulator;
 import stau.metro.metrics.dependency.InheritorMap;
 import stau.metro.metrics.psi.ClassMembers;
 import stau.metro.metrics.psi.JavaWalkingVisitor;
+import stau.metro.metrics.psi.SuperMethods;
 import stau.metro.run.TraversedFiles;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -28,6 +30,11 @@ import java.util.Map;
 /// ([LanguageSupport#unnamedClasses]) take part as Java classes do. The view that Java has of the latter may leave
 /// supertypes out, so the support says what they extend ([LanguageSupport#superclassesOf]) and what their methods
 /// override ([LanguageSupport#unseenSuperMethods]): each is counted from its side, as a subclass of its superclasses.
+///
+/// The methods are those that somebody wrote, those that Java does not see too ([ClassMembers#writtenMethods]), and the
+/// accessors that nobody wrote ([ClassMembers#isGeneratedAccessor]), as a computed property overrides a stored one, and
+/// a method the getter that Lombok generates. Whatever else is generated (`equals` of `@Data`) is none: what overrides
+/// it overrides what it does. So each override has its possible one, and the factor cannot go above 1.
 class PolymorphismFactorProjectCalculator extends VisitingAccumulator {
 
     private final StagedCount overrides = staging.count();
@@ -93,7 +100,7 @@ class PolymorphismFactorProjectCalculator extends VisitingAccumulator {
     private Methods methodsOf(PsiClass aClass, @Nullable LanguageSupport unnamedOf) {
         int overriding = 0;
         int overridable = 0;
-        for (final PsiMethod method : ClassMembers.declaredMethods(aClass)) {
+        for (final PsiMethod method : methodsOf(aClass)) {
             if (method.isConstructor() || method.hasModifierProperty(PsiModifier.STATIC)
                     || method.hasModifierProperty(PsiModifier.PRIVATE)) {
                 continue;
@@ -108,13 +115,34 @@ class PolymorphismFactorProjectCalculator extends VisitingAccumulator {
         return new Methods(overriding, overridable);
     }
 
+    private static List<PsiMethod> methodsOf(PsiClass aClass) {
+        final List<PsiMethod> methods = new ArrayList<>(ClassMembers.writtenMethods(aClass));
+        for (final PsiMethod method : aClass.getMethods()) {
+            if (ClassMembers.isGeneratedAccessor(method)) {
+                methods.add(method);
+            }
+        }
+        for (final PsiMethod method : ClassMembers.hiddenMethods(aClass)) {
+            if (ClassMembers.isGeneratedAccessor(method)) {
+                methods.add(method);
+            }
+        }
+        return methods;
+    }
+
     private boolean overridesInScope(PsiMethod method) {
-        for (final PsiMethod superMethod : method.findSuperMethods()) {
-            if (isInScope(superMethod.getContainingClass())) {
+        for (final PsiMethod superMethod : SuperMethods.of(method)) {
+            if (isInScope(superMethod.getContainingClass())
+                    && (isCounted(superMethod) || overridesInScope(superMethod))) {
                 return true;
             }
         }
         return false;
+    }
+
+    // Whether the method is one of the methodsOf its class
+    private static boolean isCounted(PsiMethod method) {
+        return ClassMembers.isWritten(method) || ClassMembers.isGeneratedAccessor(method);
     }
 
     private boolean isInScope(@Nullable PsiClass aClass) {

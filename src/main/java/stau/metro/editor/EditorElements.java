@@ -1,5 +1,6 @@
 package stau.metro.editor;
 
+import com.intellij.lang.injection.InjectedLanguageManager;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiComment;
@@ -28,9 +29,11 @@ final class EditorElements {
     /// class. The latter is a `KtFile` that is not a [PsiCompiledElement], so it is told by the type of the file it is
     /// read from, a binary one (a class file, a `.kotlin_builtins` file), as the library classes are told elsewhere
     /// ([stau.metro.metrics.psi.ClassTraits#isCompiled]); the editor package does not use Kotlin classes. Nor is a file
-    /// of the code that the project does not measure ([ExcludedCode]).
+    /// of the code that the project does not measure ([ExcludedCode]), nor the code in a string of another file, which
+    /// is a text there and no class of the project.
     static boolean measures(@NotNull PsiFile file) {
-        if (file instanceof PsiCompiledElement) {
+        if (file instanceof PsiCompiledElement
+                || InjectedLanguageManager.getInstance(file.getProject()).isInjectedFragment(file)) {
             return false;
         }
         // the type of the virtual file: the file itself says Kotlin for the decompiled view of a class file

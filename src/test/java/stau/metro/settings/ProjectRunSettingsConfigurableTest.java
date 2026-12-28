@@ -249,6 +249,73 @@ public class ProjectRunSettingsConfigurableTest extends BasePlatformTestCase {
         assertEquals(List.of("a", "mine"), excluded.list().patterns());
     }
 
+    // Exclude from Metrics in the Project view, with a change of the list not applied yet: the window is not modal
+    public void testApplyKeepsWhatWasExcludedElsewhere() {
+        store.setExcluded(ExcludedCode.of(List.of("src/legacy", "src/old", "src/gone")));
+        box("Share the measurement options with the project");
+        configurable.reset();
+        final ExcludedCodePanel excluded = Objects.requireNonNull(configurable.getExcludedPanel());
+        excluded.replace(null, "src/generated");
+        excluded.replace("src/old", "src/older");
+        store.setExcluded(ExcludedCode.of(List.of("src/legacy", "src/old", "src/samples")));
+
+        configurable.apply();
+
+        assertEquals(List.of("src/generated", "src/legacy", "src/older", "src/samples"),
+                store.getExcluded().patterns());
+        assertEquals("the page shows them", store.getExcluded(), excluded.list());
+        assertFalse(configurable.isModified());
+    }
+
+    // After Apply the dialog stays open
+    public void testApplyKeepsTheSelectionOfTheList() {
+        box("Share the measurement options with the project");
+        configurable.reset();
+        final ExcludedCodePanel excluded = Objects.requireNonNull(configurable.getExcludedPanel());
+        excluded.replace(null, "src/legacy");
+        excluded.replace(null, "src/old");
+        assertEquals(1, excluded.getTable().getSelectedRow());
+
+        configurable.apply();
+
+        assertEquals(1, excluded.getTable().getSelectedRow());
+    }
+
+    // Each of the options by itself, and none when only the list was changed on the page
+    public void testApplyKeepsTheSharedOptionsThatChangedElsewhere() {
+        store.setShared(new RunSettings(false, true, false, false));
+        final JCheckBox share = box("Share the measurement options with the project");
+        final JCheckBox generated = box("Measure generated code");
+        configurable.reset();
+        box("Measure Kotlin scripts (.kts)").setSelected(false);
+        store.setShared(new RunSettings(true, true, true, true));
+        configurable.apply();
+        assertEquals(new RunSettings(true, false, true, true), store.getShared());
+        assertTrue("the page shows it", generated.isSelected());
+        assertFalse(configurable.isModified());
+
+        Objects.requireNonNull(configurable.getExcludedPanel()).replace(null, "src/legacy");
+        store.setShared(null);
+        configurable.apply();
+        assertNull(store.getShared());
+        assertFalse(share.isSelected());
+        assertEquals(List.of("src/legacy"), store.getExcluded().patterns());
+
+        // shared in both: here with the options of the IDE, of which one was changed
+        share.setSelected(true);
+        generated.setSelected(true);
+        store.setShared(new RunSettings(false, true, false, false));
+        configurable.apply();
+        assertEquals(new RunSettings(true, true, false, false), store.getShared());
+
+        // not shared any more on the page, whatever changed in the options elsewhere
+        share.setSelected(false);
+        store.setShared(RunSettings.DEFAULT);
+        configurable.apply();
+        assertNull(store.getShared());
+        assertFalse(configurable.isModified());
+    }
+
     // Each entry says what it does: how many files, none, as after a rename, or why it is not a path
     public void testEachEntrySaysHowManyFilesItCovers() {
         final VirtualFile legacy = myFixture.addFileToProject("legacy/A.java", "class A {}").getVirtualFile()

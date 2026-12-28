@@ -246,7 +246,8 @@ public class KotlinInitializersTest extends MetricTestCase {
                 class Q { init { println() } }
                 fun make() = P(1).x + Q().hashCode()
                 """);
-        final Map<String, Double> values = calculate(MethodMetrics.NUM_TIMES_CALLED, List.of(file));
+        final Map<String, Double> values =
+                KotlinFixtures.inBackground(() -> calculate(MethodMetrics.NUM_TIMES_CALLED, List.of(file)));
         assertEquals(values.toString(), 1.0, values.get("p.P.<init>(Int)"));
         assertEquals(values.toString(), 1.0, values.get("p.Q.<init>()"));
     }

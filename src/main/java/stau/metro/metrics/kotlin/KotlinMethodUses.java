@@ -69,7 +69,7 @@ record KotlinMethodUses(@NotNull ForeignData.Accesses accesses, @NotNull Map<Obj
                     return;
                 }
                 if (KotlinCalls.isCall(element) && !KotlinCalls.isOfObjectExpression(element)) {
-                    for (final PsiElement target : KotlinTargets.called(element, resolve)) {
+                    for (final KotlinTargets.Called target : KotlinTargets.called(element, resolve)) {
                         KotlinCoupling.addCalled(target, measured, operations);
                     }
                 }
@@ -79,6 +79,10 @@ record KotlinMethodUses(@NotNull ForeignData.Accesses accesses, @NotNull Map<Obj
                         locals.add(local);
                     } else {
                         addUses(name, resolve.apply(name));
+                    }
+                } else if (KotlinForeignData.readsAComponent(element)) {
+                    for (final PsiElement target : resolve.apply(element)) {
+                        KotlinForeignData.addAttribute(target, measured, foreign, own);
                     }
                 }
                 super.visitElement(element);
@@ -98,9 +102,9 @@ record KotlinMethodUses(@NotNull ForeignData.Accesses accesses, @NotNull Map<Obj
                         KotlinCoupling.addProperty(target, measured, access != Access.WRITE,
                                 access != Access.READ, operations);
                     }
-                    if (receiver != null && !locals.contains(receiver.key()) && receiver.isUsedBy(name, target)) {
-                        locals.add(receiver.key());
-                    }
+                }
+                if (receiver != null && !locals.contains(receiver.key()) && receiver.isUsedBy(name, resolved)) {
+                    locals.add(receiver.key());
                 }
             }
         });
@@ -144,9 +148,10 @@ record KotlinMethodUses(@NotNull ForeignData.Accesses accesses, @NotNull Map<Obj
 
     /// How a name of a property uses it: reads it, writes it (the left of `=`), or both (the left of `+=` and the
     /// other compound assignments, the operand of `++` and `--`).
-    private enum Access { READ, WRITE, BOTH }
+    enum Access { READ, WRITE, BOTH }
 
-    private static Access accessOf(KtNameReferenceExpression name) {
+    /// How the name uses the property that it names; `READ` for a name that is called or referred to.
+    static @NotNull Access accessOf(@NotNull KtNameReferenceExpression name) {
         PsiElement expression = name.getParent() instanceof KtQualifiedExpression qualified
                 && qualified.getSelectorExpression() == name ? qualified : name;
         while (expression.getParent() instanceof KtParenthesizedExpression parenthesized) {

@@ -421,6 +421,10 @@ public final class SetUpCiDialog extends DialogWrapper {
     protected @Nullable ValidationInfo doValidate() {
         final MetricsProfile profile = profile();
         final String copyName = copyName(profile);
+        final String problem = copyName == null ? null : ProjectProfiles.getInstance(project).problem();
+        if (problem != null) {
+            return new ValidationInfo(MetroBundle.message("ci.profile.not.copied", problem), profiles);
+        }
         return profile.isPrebuilt() || CiJob.canName(copyName != null ? copyName : profile.getName()) ? null
                 : new ValidationInfo(MetroBundle.message("ci.profile.unusable"), profiles);
     }

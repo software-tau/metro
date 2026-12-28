@@ -22,11 +22,11 @@ import java.util.function.Predicate;
 /// McCabe's cyclomatic complexity of a piece of Kotlin code, counted on the syntax tree, the twin of
 /// `CyclomaticComplexity` for Java: 1 plus 1 for each decision point. The decisions are the `if` expressions, the
 /// loops (`for`, `while`, `do`), each `?:`, each entry of a `when` that is not the `else` one (whatever its number of
-/// conditions), each guard of a `when` entry, each `catch` and each operand after the first of a chain of `&&` or of
-/// `||`. `?.`, `!!`, `finally` and calls such as `forEach { }` are not decisions. Everything inside the element
-/// counts, the code of lambdas, local functions and object expressions included. The element is a method row, whose
-/// code is that of [KotlinCode] (the initialization of the class, for an `<init>` row), or any other piece of code.
-/// The walk uses no recursion.
+/// conditions), each guard of a `when` entry (that of `else if g ->` too), each `catch` and each operand after the
+/// first of a chain of `&&` or of `||`. `?.`, `!!`, `finally` and calls such as `forEach { }` are not decisions.
+/// Everything inside the element counts, the code of lambdas, local functions and object expressions included. The
+/// element is a method row, whose code is that of [KotlinCode] (the initialization of the class, for an `<init>` row),
+/// or any other piece of code. The walk uses no recursion.
 ///
 /// An exhaustive `when` without `else` (over an `enum`, a sealed type or a `Boolean`, with a branch for each) does
 /// not decide its last entry: nothing else can happen there, so that entry is the `else`, and the `when` counts as
@@ -157,7 +157,7 @@ final class KotlinCyclomaticComplexity {
                     }
                 }
                 case KtWhenEntry entry -> {
-                    decide(entry, PartKind.CASE, entry.isElse() || isImplicitElse(entry) ? 0 : 1);
+                    decide(entry, PartKind.CASE, entry.getElseKeyword() != null || isImplicitElse(entry) ? 0 : 1);
                     decide(entry, PartKind.GUARD, entry.getGuard() != null ? 1 : 0);
                 }
                 case KtBinaryExpression expression -> {

@@ -7,6 +7,10 @@ import stau.metro.core.Measurement;
 import stau.metro.core.RunContext;
 import stau.metro.metrics.psi.ClassTraits;
 
+import java.util.Arrays;
+
+/// The classes, interfaces, enums and annotation types written in the body of the class; not those that nobody wrote,
+/// such as the builder that Lombok generates.
 class NumInnerClassesCalculator implements ClassMeasure {
 
     @Override
@@ -14,7 +18,6 @@ class NumInnerClassesCalculator implements ClassMeasure {
         if (!ClassTraits.isMeasuredClass(aClass)) {
             return;
         }
-        final PsiClass[] innerClasses = aClass.getInnerClasses();
-        out.value(innerClasses.length);
+        out.value(Arrays.stream(aClass.getInnerClasses()).filter(PsiClass::isPhysical).count());
     }
 }

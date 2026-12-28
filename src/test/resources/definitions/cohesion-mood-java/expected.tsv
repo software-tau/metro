@@ -1,0 +1,14 @@
+# 11 classes: ma Animal Dog Holder Priv Pub Inner Speaker; mb Cat Lion Zoo Big
+# Animal id 1, pkg 4/10, prot 2/10, pub 0; Dog bark 4/10, id 4/10; Priv.x 1; Pub.y 4/10; CONST 4/10;
+# Cat.lives, Lion.pub, Lion.r, Zoo.size 7/10: 7 over 13 fields
+project.ahf	project	7/13
+# declared 13; inherited Dog 3 (pkg prot pub), Cat 2 (prot pub), Lion 2 (lives prot), Big 1
+project.aif	project	8/21
+# Animal 1.8 of 10, Dog 1.6 of 4, Priv.m 1, Pub.n .4, Inner.z .4, Speaker 1 of 4,
+# Cat 1.4 of 3, Lion 1.4 of 2, Zoo .7 of 2: 9.7 over 28
+project.mhf	project	97/280
+# inherited Dog 4 (eat pk fin over), Cat 6 (name stat fin over over loud),
+# Lion 7 (eat Cat.pk name stat fin over over), Big 2; declared 28
+project.mif	project	19/47
+# overrides Dog 2, Cat 2, Lion 2, anonymous 1; possible Animal 5 x 4, Speaker 2 x 2, Cat.pk 1, Zoo 2 x 1
+project.pf	project	7/27

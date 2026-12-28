@@ -314,7 +314,10 @@ public final class MetricsView {
         display.baselineChanged();
     }
 
+    /// Shows a new run in place of the one shown until now. A comparison stays, with the same results: they are not the
+    /// previous run, nor those of before recalculating, any more.
     public void update(@NotNull final MetricsRun results) {
+        comparisonOrigin = comparisonOrigin.afterAnotherRun();
         currentRun = results;
         display.updateMetricsResults(results);
         refreshTitle();

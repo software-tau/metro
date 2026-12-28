@@ -22,6 +22,7 @@ import stau.metro.thresholds.Limit;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /// The metrics of the classes and methods of a file as its code is now ([FileMetrics]): the values that the editor and
 /// the Current File tab show, with the same thresholds and accepted values.
@@ -71,6 +72,7 @@ final class FileMetricsTool {
             if (worst.size() < elements.size()) {
                 json.name("elementsLeftOut").value(elements.size() - worst.size());
             }
+            MetricJson.incomplete(json, metrics.failedMetrics(), Set.of());
             final Map<Metric, List<Limit>> limits = limitsIn(worst);
             MetricJson.metrics(json, limits.keySet(), limits::get);
             json.name("elements").beginArray();

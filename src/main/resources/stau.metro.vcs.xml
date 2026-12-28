@@ -1,6 +1,7 @@
 <!-- What needs the version control support of the IDE: what changed since the last commit, the check of a commit and the
-     code that is new. A content module of plugin.xml, optional: without that support it does not load, and the rest of
-     the plugin works. It is a part of the platform in 2026.2, and a plugin from 2026.3 on, with the same module. -->
+     code that is new. A content module of plugin.xml, optional, so that nothing else depends on that support. It is a
+     part of the platform in 2026.2, and a plugin from 2026.3 on, with the same module. There the platform itself needs
+     that plugin to load any other that is not of JetBrains, so that without it Stau Metro does not load. -->
 <idea-plugin package="stau.metro.vcs">
     <dependencies>
         <module name="intellij.platform.vcs.impl"/>

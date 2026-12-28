@@ -1,0 +1,23 @@
+# a, b (`@param` after a tag that opens a section) and e, not c nor f; d is no property
+class.javadoc-field-coverage	k.AfterProperty	3/5
+class.javadoc-method-coverage	k.AfterProperty	-
+# a, not b; one and the secondary constructor, not two, whose KDoc is inside its body
+class.javadoc-field-coverage	k.AfterConstructor	1/2
+class.javadoc-method-coverage	k.AfterConstructor	2/3
+class.javadoc-field-coverage	k.AfterConstructor.Companion	1/1
+class.javadoc-method-coverage	k.AfterConstructor.Companion	-
+interface.javadoc-field-coverage	k.Face	1/1
+interface.javadoc-method-coverage	k.Face	1/2
+# the companion object is a class without KDoc; prop and top count, undocumented has its KDoc in its body
+package.javadoc-class-coverage	k	3/4
+package.javadoc-field-coverage	k	7/10
+package.javadoc-method-coverage	k	4/7
+package-recursive.javadoc-class-coverage	k	3/4
+package-recursive.javadoc-field-coverage	k	7/10
+package-recursive.javadoc-method-coverage	k	4/7
+module.javadoc-class-coverage	light_idea_test_case	3/4
+module.javadoc-field-coverage	light_idea_test_case	7/10
+module.javadoc-method-coverage	light_idea_test_case	4/7
+project.javadoc-class-coverage	project	3/4
+project.javadoc-field-coverage	project	7/10
+project.javadoc-method-coverage	project	4/7

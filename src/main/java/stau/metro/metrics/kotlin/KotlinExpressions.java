@@ -4,13 +4,16 @@ import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiField;
+import com.intellij.psi.PsiNamedElement;
 import com.intellij.psi.PsiPackage;
 import com.intellij.psi.PsiRecursiveElementWalkingVisitor;
+import com.intellij.psi.tree.TokenSet;
 import com.intellij.psi.util.CachedValueProvider;
 import com.intellij.psi.util.CachedValuesManager;
 import com.intellij.psi.util.PsiModificationTracker;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.kotlin.KtNodeTypes;
 import org.jetbrains.kotlin.lexer.KtTokens;
 import org.jetbrains.kotlin.psi.KtAnnotationEntry;
 import org.jetbrains.kotlin.psi.KtAnnotatedExpression;
@@ -23,6 +26,7 @@ import org.jetbrains.kotlin.psi.KtBlockStringTemplateEntry;
 import org.jetbrains.kotlin.psi.KtCallExpression;
 import org.jetbrains.kotlin.psi.KtCallableReferenceExpression;
 import org.jetbrains.kotlin.psi.KtCatchClause;
+import org.jetbrains.kotlin.psi.KtClass;
 import org.jetbrains.kotlin.psi.KtClassOrObject;
 import org.jetbrains.kotlin.psi.KtCollectionLiteralExpression;
 import org.jetbrains.kotlin.psi.KtConstantExpression;
@@ -57,9 +61,11 @@ import org.jetbrains.kotlin.psi.KtStringTemplateEntry;
 import org.jetbrains.kotlin.psi.KtStringTemplateExpression;
 import org.jetbrains.kotlin.psi.KtThisExpression;
 import org.jetbrains.kotlin.psi.KtSuperExpression;
+import org.jetbrains.kotlin.psi.KtSuperTypeCallEntry;
 import org.jetbrains.kotlin.psi.KtTryExpression;
 import org.jetbrains.kotlin.psi.KtTypeAlias;
 import org.jetbrains.kotlin.psi.KtTypeConstraintList;
+import org.jetbrains.kotlin.psi.KtTypeParameter;
 import org.jetbrains.kotlin.psi.KtTypeReference;
 import org.jetbrains.kotlin.psi.KtValueArgumentName;
 import org.jetbrains.kotlin.psi.KtWhenEntry;
@@ -75,7 +81,8 @@ import java.util.Map;
 
 /// `method.expressions` for Kotlin: the table "Expresiones" of the design, twin of `NumExpressionsCalculator`. Every
 /// expression counts with its sub-expressions; a compile-time constant counts once and is not looked into; the name
-/// of a called function, a class or package used as a qualifier and the annotations do not count. The walk uses no
+/// of a called function, a class or package used as a qualifier and the annotations do not count. The supertype call
+/// with arguments of a class header counts, as the `super(...)` that a constructor of Java writes. The walk uses no
 /// recursion, nor does the check of a constant.
 final class KotlinExpressions {
 
@@ -89,6 +96,14 @@ final class KotlinExpressions {
         final Counter counter = new Counter(code);
         code.accept(counter);
         return counter.expressions;
+    }
+
+    /// Whether the name, which resolves to the target, is the `entries` of an enum: a property that is not written
+    /// anywhere, so what its reference gives is the enum.
+    static boolean isEntriesOfEnum(@NotNull KtNameReferenceExpression name, @NotNull PsiElement target) {
+        return "entries".equals(name.getReferencedName())
+                && (target instanceof KtClass kotlin && kotlin.isEnum()
+                || target instanceof PsiClass java && java.isEnum());
     }
 
     private static final class Counter extends PsiRecursiveElementWalkingVisitor {
@@ -125,7 +140,10 @@ final class KotlinExpressions {
                 case KtQualifiedExpression qualified -> !namesAClass(qualified);
                 case KtCallExpression call -> !isSelector(call);
                 case KtConstructorDelegationCall delegation -> !delegation.isImplicit();
-                case KtBinaryExpression binary -> !isInnerOfAChain(binary);
+                case KtSuperTypeCallEntry entry ->
+                        KotlinCalls.isCall(entry) && !KotlinCalls.isOfObjectExpression(entry);
+                // the constant that a chain starts with counts, although it is one of the inner ones
+                case KtBinaryExpression binary -> !isInnerOfAChain(binary) || constants.isConstant(binary);
                 case KtPrefixExpression ignored -> true;
                 case KtPostfixExpression ignored -> true;
                 case KtIsExpression ignored -> true;
@@ -169,21 +187,23 @@ final class KotlinExpressions {
                     && reference.getReceiverExpression() == expression;
         }
 
-        // whether a receiver names a class, an object or a package: its last name resolves to one
+        // whether a receiver names a class, an object, a type parameter (`T::class`) or a package: its last name
+        // resolves to one
         private static boolean namesAClass(KtExpression expression) {
             if (!isReceiver(expression)) {
                 return false;
             }
             final KtExpression name = expression instanceof KtQualifiedExpression qualified
                     ? qualified.getSelectorExpression() : expression;
-            if (!(name instanceof KtNameReferenceExpression)) {
+            if (!(name instanceof KtNameReferenceExpression reference)) {
                 return false;
             }
-            for (final PsiElement target : KotlinTargets.of(name)) {
-                if (target instanceof KtEnumEntry) {
+            for (final PsiElement target : KotlinTargets.of(reference)) {
+                if (target instanceof KtEnumEntry || isEntriesOfEnum(reference, target)) {
                     continue;
                 }
-                if (target instanceof KtClassOrObject || target instanceof KtTypeAlias || target instanceof PsiClass
+                if (target instanceof KtClassOrObject || target instanceof KtTypeAlias
+                        || target instanceof KtTypeParameter || target instanceof PsiClass
                         || target instanceof PsiPackage) {
                     return true;
                 }
@@ -205,7 +225,8 @@ final class KotlinExpressions {
         }
 
         // `if`, `when` and `try` are an expression only when their value is used. The walk climbs through what passes
-        // the value on (the last statement of a block, a branch) up to what uses it or what discards it.
+        // the value on (the last statement of a block, a branch) up to what uses it or what discards it. A lambda that
+        // returns `Unit` discards its last statement; its type is asked only here, for the few that end in one of them.
         private static boolean isUsedAsValue(PsiElement start) {
             PsiElement current = start;
             while (true) {
@@ -216,8 +237,8 @@ final class KotlinExpressions {
                             return false;
                         }
                         final PsiElement owner = block.getParent();
-                        if (owner instanceof KtFunctionLiteral) {
-                            return true;
+                        if (owner instanceof KtFunctionLiteral lambda) {
+                            return !KotlinTypes.returnsUnit(lambda);
                         }
                         if (owner instanceof KtNamedFunction || owner instanceof KtAnonymousInitializer
                                 || owner instanceof KtDeclaration && !(owner instanceof KtClassOrObject)
@@ -257,11 +278,16 @@ final class KotlinExpressions {
         }
     }
 
-    /// Whether expressions are compile-time constants, by the definition of `method.expressions`: a literal, a
-    /// template without interpolation, a parenthesis, a prefix or a binary operation (not a named infix nor an
-    /// assignment) of constants, or a reference to a `const val` or a constant field of Java. The check uses no
-    /// recursion; an instance remembers each expression it decides, so that it is for one walk.
+    /// Whether expressions are compile-time constants, by the definition of `method.expressions`: a literal other than
+    /// `null`, a template without interpolation, a parenthesis, a prefix or a binary operation of constants that the
+    /// compiler evaluates ([#EVALUATED]), or a reference to a `const val` or a constant field of Java. The check uses
+    /// no recursion; an instance remembers each expression it decides, so that it is for one walk.
     static final class Constants {
+
+        // the binary operations that can be the value of a `const val`: not a range (`1..9`), `in`, `===` nor `?:`
+        private static final TokenSet EVALUATED = TokenSet.create(KtTokens.PLUS, KtTokens.MINUS, KtTokens.MUL,
+                KtTokens.DIV, KtTokens.PERC, KtTokens.LT, KtTokens.GT, KtTokens.LTEQ, KtTokens.GTEQ, KtTokens.EQEQ,
+                KtTokens.EXCLEQ, KtTokens.ANDAND, KtTokens.OROR);
 
         // whether each expression asked about is a compile-time constant
         private final Map<PsiElement, Boolean> constants = new IdentityHashMap<>();
@@ -276,14 +302,12 @@ final class KotlinExpressions {
             return expression instanceof KtConstantExpression || expression instanceof KtStringTemplateExpression
                     || expression instanceof KtParenthesizedExpression || expression instanceof KtPrefixExpression
                     || expression instanceof KtBinaryExpression binary
-                    && binary.getOperationToken() != KtTokens.IDENTIFIER
+                    && EVALUATED.contains(binary.getOperationToken())
                     || expression instanceof KtNameReferenceExpression
                     || expression instanceof KtQualifiedExpression;
         }
 
-        // Whether the expression is a compile-time constant: a literal, a template without interpolation, a
-        // parenthesis, a prefix or a binary operation (not a named infix) of constants, or a reference to a `const
-        // val` or a constant field of Java. Iterative; each expression is decided once.
+        // Whether the expression is a compile-time constant. Iterative; each expression is decided once.
         private boolean decide(KtExpression root) {
             final Boolean known = constants.get(root);
             if (known != null) {
@@ -334,7 +358,8 @@ final class KotlinExpressions {
         private static List<PsiElement> operandsOf(PsiElement element) {
             final List<PsiElement> none = List.of();
             return switch (element) {
-                case KtConstantExpression ignored -> none;
+                case KtConstantExpression literal ->
+                        literal.getNode().getElementType() == KtNodeTypes.NULL ? null : none;
                 case KtStringTemplateExpression template -> {
                     for (final KtStringTemplateEntry entry : template.getEntries()) {
                         if (entry.getExpression() != null || entry instanceof KtBlockStringTemplateEntry) {
@@ -346,9 +371,8 @@ final class KotlinExpressions {
                 case KtParenthesizedExpression parenthesized -> operandList(parenthesized.getExpression());
                 case KtPrefixExpression prefix -> isArithmetic(prefix.getOperationToken())
                         ? operandList(prefix.getBaseExpression()) : null;
-                case KtBinaryExpression binary -> binary.getOperationToken() == KtTokens.IDENTIFIER
-                        || KtTokens.ALL_ASSIGNMENTS.contains(binary.getOperationToken())
-                        ? null : operandList(binary.getLeft(), binary.getRight());
+                case KtBinaryExpression binary -> EVALUATED.contains(binary.getOperationToken())
+                        ? operandList(binary.getLeft(), binary.getRight()) : null;
                 case KtNameReferenceExpression name -> !isLocal(name) && isConstantReference(name) ? none : null;
                 case KtQualifiedExpression qualified -> qualified.getSelectorExpression()
                         instanceof KtNameReferenceExpression name && isConstantReference(name)

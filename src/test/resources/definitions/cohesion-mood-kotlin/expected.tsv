@@ -1,0 +1,10 @@
+# H.s is seen by G I1 K1 K2 K3 of the 6 others; the other four fields by all
+project.ahf	project	1/30
+# declared H 3, I1 1, K1 1; K1 and K2 inherit s q, K3 d s q
+project.aif	project	7/12
+# H.p 1/6, H.r 1, K1.p (protected as what it overrides) 2/3, of 11
+project.mhf	project	1/6
+# declared 11; K2 and K3 inherit f p
+project.mif	project	4/15
+# possible d f p x 3, u g x 1; overrides K1 3, K2 1, I1 2
+project.pf	project	6/11

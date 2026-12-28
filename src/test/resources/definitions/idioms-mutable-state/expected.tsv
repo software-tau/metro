@@ -1,0 +1,57 @@
+class.public-mutable-state	m.Abs	1
+class.public-mutable-state	m.Ann.Companion	1
+# the seventeen of the first block: the types of the list, nullable, qualified, in parentheses or under an alias
+class.public-mutable-state	m.Colls	17
+class.public-mutable-state	m.Dat	2
+class.public-mutable-state	m.Dob	1
+class.public-mutable-state	m.En	3
+class.public-mutable-state	m.En.Companion	0
+class.public-mutable-state	m.Generic	1
+class.public-mutable-state	m.If.Companion	2
+class.public-mutable-state	m.Impl	3
+# the twenty-four of the first block; the functions of m.own have the same names, but are not those of the library
+class.public-mutable-state	m.Inferred	24
+# nothing inside an internal class is public
+class.public-mutable-state	m.Inter	0
+class.public-mutable-state	m.Inter.Companion	0
+class.public-mutable-state	m.Inter.Pub	0
+# v22 counts as a mutable collection, whatever its setter; a var with vararg counts too
+class.public-mutable-state	m.M	16
+class.public-mutable-state	m.MTest	2
+class.public-mutable-state	m.MTestKt	1
+class.public-mutable-state	m.Named	2
+class.public-mutable-state	m.Named.Nm	0
+class.public-mutable-state	m.Nice	2
+class.public-mutable-state	m.Obj	2
+class.public-mutable-state	m.Obj.InObj	1
+# one of its own and three of its companion object, whose row has 0
+class.public-mutable-state	m.Outer	4
+class.public-mutable-state	m.Outer.Companion	0
+class.public-mutable-state	m.Outer.Inn	1
+class.public-mutable-state	m.Outer.Nested	2
+class.public-mutable-state	m.Outer.Nested.Deep	2
+class.public-mutable-state	m.Outer.Ob	0
+class.public-mutable-state	m.Outer.Ob2	2
+class.public-mutable-state	m.Outer.Pri	0
+class.public-mutable-state	m.Outer.Prot	0
+class.public-mutable-state	m.Outer.Prot.InProt	0
+class.public-mutable-state	m.Priv	0
+class.public-mutable-state	m.PrivComp	1
+class.public-mutable-state	m.PrivComp.Companion	0
+class.public-mutable-state	m.PrivCons	1
+class.public-mutable-state	m.Sea	1
+class.public-mutable-state	m.Sea.One	1
+class.public-mutable-state	m.Star	4
+class.public-mutable-state	m.Sub	3
+class.public-mutable-state	m.TopsKt	5
+class.public-mutable-state	m.Val	1
+class.public-mutable-state	m.own.ArrayList	0
+class.public-mutable-state	m.own.OwnKt	0
+class.public-mutable-state	m.own.TreeSet	0
+# the types and functions behind import aliases; the last two properties are read-only lists
+class.public-mutable-state	m.Renamed	4
+# the sum of its classes
+package.public-mutable-state	m	113
+package.public-mutable-state	m.own	0
+module.public-mutable-state	light_idea_test_case	113
+project.public-mutable-state	project	113

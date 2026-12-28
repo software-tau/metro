@@ -1,0 +1,398 @@
+# Operators: each keyword and modifier, each written operator, the = of a value and of an expression body, each call; the creations are one operator (NEW). a?.b is one name and the operator ?.
+# Operands: the literals and templates, the names of values and the names declared with one
+# The code of <init>: the primary constructor, the init blocks and the initializers and delegates, not the name nor the = of their properties
+# f(t) calls a parameter: the name and the call; a range is not a constant
+method.halstead-length	k.K1Kt.counter.get()	5
+method.halstead-vocabulary	k.K1Kt.counter.get()	5
+method.halstead-volume	k.K1Kt.counter.get()	11.6096404744
+method.halstead-difficulty	k.K1Kt.counter.get()	1.5
+method.halstead-effort	k.K1Kt.counter.get()	17.4144607117
+method.halstead-bugs	k.K1Kt.counter.get()	0.0022395053
+method.mi	k.K1Kt.counter.get()	92.4096220425
+method.halstead-length	k.K1Kt.counter.set()	8
+method.halstead-vocabulary	k.K1Kt.counter.set()	7
+method.halstead-volume	k.K1Kt.counter.set()	22.4588393765
+method.halstead-difficulty	k.K1Kt.counter.set()	2.6666666667
+method.halstead-effort	k.K1Kt.counter.set()	59.8902383372
+method.halstead-bugs	k.K1Kt.counter.set()	0.0051024972
+method.mi	k.K1Kt.counter.set()	90.2685624452
+method.qcp-correctness	k.K1Kt.counter.set()	8.6666666667
+method.qcp-maintainability	k.K1Kt.counter.set()	31
+method.qcp-reliability	k.K1Kt.counter.set()	18
+method.halstead-length	k.K1Kt.gen(T, (T) -> R)	5
+method.halstead-vocabulary	k.K1Kt.gen(T, (T) -> R)	5
+method.halstead-volume	k.K1Kt.gen(T, (T) -> R)	11.6096404744
+method.halstead-difficulty	k.K1Kt.gen(T, (T) -> R)	1.5
+method.halstead-effort	k.K1Kt.gen(T, (T) -> R)	17.4144607117
+method.halstead-bugs	k.K1Kt.gen(T, (T) -> R)	0.0022395053
+method.mi	k.K1Kt.gen(T, (T) -> R)	92.4096220425
+method.qcp-correctness	k.K1Kt.gen(T, (T) -> R)	4.5
+method.qcp-maintainability	k.K1Kt.gen(T, (T) -> R)	18
+method.qcp-reliability	k.K1Kt.gen(T, (T) -> R)	9
+method.halstead-length	k.K1Kt.Any.ext(vararg Int)	14
+method.halstead-vocabulary	k.K1Kt.Any.ext(vararg Int)	14
+method.halstead-volume	k.K1Kt.Any.ext(vararg Int)	53.3029689088
+method.halstead-difficulty	k.K1Kt.Any.ext(vararg Int)	5.5
+method.halstead-effort	k.K1Kt.Any.ext(vararg Int)	293.1663289984
+method.halstead-bugs	k.K1Kt.Any.ext(vararg Int)	0.014710298
+method.mi	k.K1Kt.Any.ext(vararg Int)	87.6402581499
+method.halstead-length	k.P1.<init>(Int, Int)	19
+method.halstead-vocabulary	k.P1.<init>(Int, Int)	16
+method.halstead-volume	k.P1.<init>(Int, Int)	76.0
+method.halstead-difficulty	k.P1.<init>(Int, Int)	7.5
+method.halstead-effort	k.P1.<init>(Int, Int)	570.0
+method.halstead-bugs	k.P1.<init>(Int, Int)	0.0229154637
+method.mi	k.P1.<init>(Int, Int)	73.4281976493
+method.halstead-length	k.P1.constructor(String)	4
+method.halstead-vocabulary	k.P1.constructor(String)	4
+method.halstead-volume	k.P1.constructor(String)	8.0
+method.halstead-difficulty	k.P1.constructor(String)	1.5
+method.halstead-effort	k.P1.constructor(String)	12.0
+method.halstead-bugs	k.P1.constructor(String)	0.0017471609
+method.mi	k.P1.constructor(String)	93.542049113
+method.halstead-length	k.P1.consts()	15
+method.halstead-vocabulary	k.P1.consts()	10
+method.halstead-volume	k.P1.consts()	49.8289214233
+method.halstead-difficulty	k.P1.consts()	5.25
+method.halstead-effort	k.P1.consts()	261.6018374724
+method.halstead-bugs	k.P1.consts()	0.0136345018
+method.mi	k.P1.consts()	72.7324028483
+method.qcp-correctness	k.P1.consts()	10.25
+method.qcp-maintainability	k.P1.consts()	50
+method.qcp-reliability	k.P1.consts()	21
+method.halstead-length	k.P1.names(P1)	8
+method.halstead-vocabulary	k.P1.names(P1)	7
+method.halstead-volume	k.P1.names(P1)	22.4588393765
+method.halstead-difficulty	k.P1.names(P1)	2.0
+method.halstead-effort	k.P1.names(P1)	44.9176787529
+method.halstead-bugs	k.P1.names(P1)	0.0042120186
+method.mi	k.P1.names(P1)	90.4030653691
+method.halstead-length	k.P1.next.get()	3
+method.halstead-vocabulary	k.P1.next.get()	3
+method.halstead-volume	k.P1.next.get()	4.7548875022
+method.halstead-difficulty	k.P1.next.get()	0
+method.halstead-effort	k.P1.next.get()	0.0
+method.halstead-bugs	k.P1.next.get()	0.0
+method.mi	k.P1.next.get()	95.1241521686
+class.halstead-length	k.P1	57
+class.halstead-vocabulary	k.P1	35
+class.halstead-volume	k.P1	292.3691319659
+class.halstead-difficulty	k.P1	15.75
+class.halstead-effort	k.P1	4604.8138284623
+class.halstead-bugs	k.P1	0.0922614189
+class.mi-avg	k.P1	85.0459734297
+class.mi-min	k.P1	72.7324028483
+method.halstead-length	k.K2.<init>(MutableList<Int>)	2
+method.halstead-vocabulary	k.K2.<init>(MutableList<Int>)	2
+method.halstead-volume	k.K2.<init>(MutableList<Int>)	2.0
+method.halstead-difficulty	k.K2.<init>(MutableList<Int>)	0
+method.halstead-effort	k.K2.<init>(MutableList<Int>)	0.0
+method.halstead-bugs	k.K2.<init>(MutableList<Int>)	0.0
+method.mi	k.K2.<init>(MutableList<Int>)	97.7576810884
+method.qcp-correctness	k.K2.<init>(MutableList<Int>)	2
+method.qcp-maintainability	k.K2.<init>(MutableList<Int>)	8
+method.qcp-reliability	k.K2.<init>(MutableList<Int>)	5
+method.halstead-length	k.K2.safe(String?)	7
+method.halstead-vocabulary	k.K2.safe(String?)	7
+method.halstead-volume	k.K2.safe(String?)	19.6514844544
+method.halstead-difficulty	k.K2.safe(String?)	2.5
+method.halstead-effort	k.K2.safe(String?)	49.128711136
+method.halstead-bugs	k.K2.safe(String?)	0.004471319
+method.mi	k.K2.safe(String?)	90.6746228204
+method.halstead-length	k.K2.whens(Any?, E)	31
+method.halstead-vocabulary	k.K2.whens(Any?, E)	25
+method.halstead-volume	k.K2.whens(Any?, E)	143.959541883
+method.halstead-difficulty	k.K2.whens(Any?, E)	9.2083333333
+method.halstead-effort	k.K2.whens(Any?, E)	1325.6274481728
+method.halstead-bugs	k.K2.whens(Any?, E)	0.0402247238
+method.mi	k.K2.whens(Any?, E)	66.9718880898
+method.halstead-length	k.K2.loops(Int)	29
+method.halstead-vocabulary	k.K2.loops(Int)	22
+method.halstead-volume	k.K2.loops(Int)	129.3235169405
+method.halstead-difficulty	k.K2.loops(Int)	11.7857142857
+method.halstead-effort	k.K2.loops(Int)	1524.1700210842
+method.halstead-bugs	k.K2.loops(Int)	0.0441469823
+method.mi	k.K2.loops(Int)	65.9720505351
+method.qcp-correctness	k.K2.loops(Int)	33.7857142857
+method.qcp-maintainability	k.K2.loops(Int)	114
+method.qcp-reliability	k.K2.loops(Int)	65
+method.halstead-length	k.K2.tries(Array<String>)	19
+method.halstead-vocabulary	k.K2.tries(Array<String>)	18
+method.halstead-volume	k.K2.tries(Array<String>)	79.2285750274
+method.halstead-difficulty	k.K2.tries(Array<String>)	8.75
+method.halstead-effort	k.K2.tries(Array<String>)	693.2500314898
+method.halstead-bugs	k.K2.tries(Array<String>)	0.0261099081
+method.mi	k.K2.tries(Array<String>)	65.6191867213
+method.qcp-correctness	k.K2.tries(Array<String>)	14.75
+method.qcp-maintainability	k.K2.tries(Array<String>)	64
+method.qcp-reliability	k.K2.tries(Array<String>)	28
+method.halstead-length	k.K2.create()	34
+method.halstead-vocabulary	k.K2.create()	20
+method.halstead-volume	k.K2.create()	146.9455552262
+method.halstead-difficulty	k.K2.create()	12.0714285714
+method.halstead-effort	k.K2.create()	1773.8427738016
+method.halstead-bugs	k.K2.create()	0.0488452302
+method.mi	k.K2.create()	67.4474698489
+class.halstead-length	k.K2	123
+class.halstead-vocabulary	k.K2	72
+class.halstead-volume	k.K2	758.9007751774
+class.halstead-difficulty	k.K2	37.7142857143
+class.halstead-effort	k.K2	28621.4006638335
+class.halstead-bugs	k.K2	0.3118932679
+class.mi-avg	k.K2	75.740483184
+class.mi-min	k.K2	65.6191867213
+method.halstead-length	k.Single.<init>()	1
+method.halstead-vocabulary	k.Single.<init>()	1
+method.halstead-volume	k.Single.<init>()	0.0
+method.halstead-difficulty	k.Single.<init>()	0.0
+method.halstead-effort	k.Single.<init>()	0.0
+method.halstead-bugs	k.Single.<init>()	0.0
+method.mi	k.Single.<init>()	99.865497076
+method.qcp-correctness	k.Single.<init>()	2.0
+method.qcp-maintainability	k.Single.<init>()	5
+method.qcp-reliability	k.Single.<init>()	4
+class.halstead-length	k.Single	5
+class.halstead-vocabulary	k.Single	5
+class.halstead-volume	k.Single	11.6096404744
+class.halstead-difficulty	k.Single	1.5
+class.halstead-effort	k.Single	17.4144607117
+class.halstead-bugs	k.Single	0.0022395053
+class.mi-avg	k.Single	99.865497076
+class.mi-min	k.Single	99.865497076
+class.halstead-length	k.E	2
+class.halstead-vocabulary	k.E	2
+class.halstead-volume	k.E	2.0
+class.halstead-difficulty	k.E	0
+class.halstead-effort	k.E	0.0
+class.halstead-bugs	k.E	0.0
+class.mi-avg	k.E	-
+class.mi-min	k.E	-
+# entries is a property of the enum; path and isReal read the getter of a Java class that KSub overrides; o.two(1) names o.two and calls it, o.g(2) calls g with o
+method.halstead-length	s.Color.Companion.first()	4
+method.halstead-vocabulary	s.Color.Companion.first()	4
+method.halstead-volume	s.Color.Companion.first()	8.0
+method.halstead-difficulty	s.Color.Companion.first()	1.0
+method.halstead-effort	s.Color.Companion.first()	8.0
+method.halstead-bugs	s.Color.Companion.first()	0.0013333333
+method.mi	s.Color.Companion.first()	93.542049113
+method.qcp-correctness	s.Color.Companion.first()	4.0
+method.qcp-maintainability	s.Color.Companion.first()	15
+method.qcp-reliability	s.Color.Companion.first()	8
+method.halstead-length	s.Color.Companion.count()	3
+method.halstead-vocabulary	s.Color.Companion.count()	3
+method.halstead-volume	s.Color.Companion.count()	4.7548875022
+method.halstead-difficulty	s.Color.Companion.count()	1.0
+method.halstead-effort	s.Color.Companion.count()	4.7548875022
+method.halstead-bugs	s.Color.Companion.count()	0.0009425526
+method.mi	s.Color.Companion.count()	95.1241521686
+method.qcp-correctness	s.Color.Companion.count()	4.0
+method.qcp-maintainability	s.Color.Companion.count()	12
+method.qcp-reliability	s.Color.Companion.count()	7
+class.halstead-length	s.Color.Companion	9
+class.halstead-vocabulary	s.Color.Companion	7
+class.halstead-volume	s.Color.Companion	25.2661942985
+class.halstead-difficulty	s.Color.Companion	2.0
+class.halstead-effort	s.Color.Companion	50.532388597
+class.halstead-bugs	s.Color.Companion	0.0045560865
+class.mi-avg	s.Color.Companion	94.3331006408
+class.mi-min	s.Color.Companion	93.542049113
+class.halstead-length	s.Color	2
+class.halstead-vocabulary	s.Color	2
+class.halstead-volume	s.Color	2.0
+class.halstead-difficulty	s.Color	0
+class.halstead-effort	s.Color	0.0
+class.halstead-bugs	s.Color	0.0
+class.mi-avg	s.Color	-
+class.mi-min	s.Color	-
+method.halstead-length	s.KSub.getPath()	4
+method.halstead-vocabulary	s.KSub.getPath()	4
+method.halstead-volume	s.KSub.getPath()	8.0
+method.halstead-difficulty	s.KSub.getPath()	1.5
+method.halstead-effort	s.KSub.getPath()	12.0
+method.halstead-bugs	s.KSub.getPath()	0.0017471609
+method.mi	s.KSub.getPath()	93.542049113
+method.qcp-correctness	s.KSub.getPath()	4.5
+method.qcp-maintainability	s.KSub.getPath()	15
+method.qcp-reliability	s.KSub.getPath()	8
+method.halstead-length	s.KSub.isReal()	4
+method.halstead-vocabulary	s.KSub.isReal()	4
+method.halstead-volume	s.KSub.isReal()	8.0
+method.halstead-difficulty	s.KSub.isReal()	1.5
+method.halstead-effort	s.KSub.isReal()	12.0
+method.halstead-bugs	s.KSub.isReal()	0.0017471609
+method.mi	s.KSub.isReal()	93.542049113
+method.qcp-correctness	s.KSub.isReal()	4.5
+method.qcp-maintainability	s.KSub.isReal()	15
+method.qcp-reliability	s.KSub.isReal()	8
+method.halstead-length	s.KSub.samePath(KSub)	5
+method.halstead-vocabulary	s.KSub.samePath(KSub)	5
+method.halstead-volume	s.KSub.samePath(KSub)	11.6096404744
+method.halstead-difficulty	s.KSub.samePath(KSub)	1.5
+method.halstead-effort	s.KSub.samePath(KSub)	17.4144607117
+method.halstead-bugs	s.KSub.samePath(KSub)	0.0022395053
+method.mi	s.KSub.samePath(KSub)	92.4096220425
+method.qcp-correctness	s.KSub.samePath(KSub)	4.5
+method.qcp-maintainability	s.KSub.samePath(KSub)	18
+method.qcp-reliability	s.KSub.samePath(KSub)	9
+method.halstead-length	s.KSub.sameName(KSub)	5
+method.halstead-vocabulary	s.KSub.sameName(KSub)	5
+method.halstead-volume	s.KSub.sameName(KSub)	11.6096404744
+method.halstead-difficulty	s.KSub.sameName(KSub)	1.5
+method.halstead-effort	s.KSub.sameName(KSub)	17.4144607117
+method.halstead-bugs	s.KSub.sameName(KSub)	0.0022395053
+method.mi	s.KSub.sameName(KSub)	92.4096220425
+method.qcp-correctness	s.KSub.sameName(KSub)	4.5
+method.qcp-maintainability	s.KSub.sameName(KSub)	18
+method.qcp-reliability	s.KSub.sameName(KSub)	9
+method.halstead-length	s.KSub.real(KSub)	5
+method.halstead-vocabulary	s.KSub.real(KSub)	5
+method.halstead-volume	s.KSub.real(KSub)	11.6096404744
+method.halstead-difficulty	s.KSub.real(KSub)	1.5
+method.halstead-effort	s.KSub.real(KSub)	17.4144607117
+method.halstead-bugs	s.KSub.real(KSub)	0.0022395053
+method.mi	s.KSub.real(KSub)	92.2751191185
+method.qcp-correctness	s.KSub.real(KSub)	4.5
+method.qcp-maintainability	s.KSub.real(KSub)	18
+method.qcp-reliability	s.KSub.real(KSub)	9
+method.halstead-length	s.Held.direct()	4
+method.halstead-vocabulary	s.Held.direct()	4
+method.halstead-volume	s.Held.direct()	8.0
+method.halstead-difficulty	s.Held.direct()	1.5
+method.halstead-effort	s.Held.direct()	12.0
+method.halstead-bugs	s.Held.direct()	0.0017471609
+method.mi	s.Held.direct()	93.542049113
+method.qcp-correctness	s.Held.direct()	4.5
+method.qcp-maintainability	s.Held.direct()	15
+method.qcp-reliability	s.Held.direct()	8
+method.halstead-length	s.Held.both()	9
+method.halstead-vocabulary	s.Held.both()	7
+method.halstead-volume	s.Held.both()	25.2661942985
+method.halstead-difficulty	s.Held.both()	2.6666666667
+method.halstead-effort	s.Held.both()	67.3765181294
+method.halstead-bugs	s.Held.both()	0.0055193058
+method.mi	s.Held.both()	90.0448947344
+method.qcp-correctness	s.Held.both()	5.6666666667
+method.qcp-maintainability	s.Held.both()	30
+method.qcp-reliability	s.Held.both()	13
+method.halstead-length	s.Held.written()	5
+method.halstead-vocabulary	s.Held.written()	5
+method.halstead-volume	s.Held.written()	11.6096404744
+method.halstead-difficulty	s.Held.written()	1.5
+method.halstead-effort	s.Held.written()	17.4144607117
+method.halstead-bugs	s.Held.written()	0.0022395053
+method.mi	s.Held.written()	92.4096220425
+method.qcp-correctness	s.Held.written()	4.5
+method.qcp-maintainability	s.Held.written()	18
+method.qcp-reliability	s.Held.written()	9
+method.halstead-length	s.Held.other(Held)	9
+method.halstead-vocabulary	s.Held.other(Held)	7
+method.halstead-volume	s.Held.other(Held)	25.2661942985
+method.halstead-difficulty	s.Held.other(Held)	2.6666666667
+method.halstead-effort	s.Held.other(Held)	67.3765181294
+method.halstead-bugs	s.Held.other(Held)	0.0055193058
+method.mi	s.Held.other(Held)	90.0448947344
+method.qcp-correctness	s.Held.other(Held)	5.6666666667
+method.qcp-maintainability	s.Held.other(Held)	30
+method.qcp-reliability	s.Held.other(Held)	13
+method.halstead-length	s.Held.given(Held, (Int) -> Int, Held.(Int) -> Int)	10
+method.halstead-vocabulary	s.Held.given(Held, (Int) -> Int, Held.(Int) -> Int)	10
+method.halstead-volume	s.Held.given(Held, (Int) -> Int, Held.(Int) -> Int)	33.2192809489
+method.halstead-difficulty	s.Held.given(Held, (Int) -> Int, Held.(Int) -> Int)	2.5
+method.halstead-effort	s.Held.given(Held, (Int) -> Int, Held.(Int) -> Int)	83.0482023722
+method.halstead-bugs	s.Held.given(Held, (Int) -> Int, Held.(Int) -> Int)	0.0063450089
+method.mi	s.Held.given(Held, (Int) -> Int, Held.(Int) -> Int)	89.2127026983
+method.qcp-correctness	s.Held.given(Held, (Int) -> Int, Held.(Int) -> Int)	5.5
+method.qcp-maintainability	s.Held.given(Held, (Int) -> Int, Held.(Int) -> Int)	33
+method.qcp-reliability	s.Held.given(Held, (Int) -> Int, Held.(Int) -> Int)	14
+method.halstead-length	s.Held.each(List<(Int) -> Int>)	6
+method.halstead-vocabulary	s.Held.each(List<(Int) -> Int>)	6
+method.halstead-volume	s.Held.each(List<(Int) -> Int>)	15.5097750043
+method.halstead-difficulty	s.Held.each(List<(Int) -> Int>)	1.5
+method.halstead-effort	s.Held.each(List<(Int) -> Int>)	23.2646625065
+method.halstead-bugs	s.Held.each(List<(Int) -> Int>)	0.0027165013
+method.mi	s.Held.each(List<(Int) -> Int>)	91.5288617269
+# "a" + "b" and 60 * 1000 are constants; "a" + null is not, nor is 1..9
+method.halstead-length	s.Constants.fold(String)	5
+method.halstead-vocabulary	s.Constants.fold(String)	5
+method.halstead-volume	s.Constants.fold(String)	11.6096404744
+method.halstead-difficulty	s.Constants.fold(String)	1.5
+method.halstead-effort	s.Constants.fold(String)	17.4144607117
+method.halstead-bugs	s.Constants.fold(String)	0.0022395053
+method.mi	s.Constants.fold(String)	92.4096220425
+method.qcp-correctness	s.Constants.fold(String)	4.5
+method.qcp-maintainability	s.Constants.fold(String)	18
+method.qcp-reliability	s.Constants.fold(String)	9
+method.halstead-length	s.Constants.millis(Long)	5
+method.halstead-vocabulary	s.Constants.millis(Long)	5
+method.halstead-volume	s.Constants.millis(Long)	11.6096404744
+method.halstead-difficulty	s.Constants.millis(Long)	1.5
+method.halstead-effort	s.Constants.millis(Long)	17.4144607117
+method.halstead-bugs	s.Constants.millis(Long)	0.0022395053
+method.mi	s.Constants.millis(Long)	92.4096220425
+method.qcp-correctness	s.Constants.millis(Long)	4.5
+method.qcp-maintainability	s.Constants.millis(Long)	18
+method.qcp-reliability	s.Constants.millis(Long)	9
+method.halstead-length	s.Constants.nothing(String)	7
+method.halstead-vocabulary	s.Constants.nothing(String)	6
+method.halstead-volume	s.Constants.nothing(String)	18.094737505
+method.halstead-difficulty	s.Constants.nothing(String)	1.5
+method.halstead-effort	s.Constants.nothing(String)	27.1421062576
+method.halstead-bugs	s.Constants.nothing(String)	0.0030105172
+method.mi	s.Constants.nothing(String)	91.0600994256
+method.qcp-correctness	s.Constants.nothing(String)	4.5
+method.qcp-maintainability	s.Constants.nothing(String)	24
+method.qcp-reliability	s.Constants.nothing(String)	11
+method.halstead-length	s.Constants.range(Int)	7
+method.halstead-vocabulary	s.Constants.range(Int)	7
+method.halstead-volume	s.Constants.range(Int)	19.6514844544
+method.halstead-difficulty	s.Constants.range(Int)	2.0
+method.halstead-effort	s.Constants.range(Int)	39.3029689088
+method.halstead-bugs	s.Constants.range(Int)	0.0038532659
+method.mi	s.Constants.range(Int)	90.8091257444
+method.qcp-correctness	s.Constants.range(Int)	5.0
+method.qcp-maintainability	s.Constants.range(Int)	24
+method.qcp-reliability	s.Constants.range(Int)	11
+method.halstead-length	s.Constants.size(StringBuilder)	6
+method.halstead-vocabulary	s.Constants.size(StringBuilder)	6
+method.halstead-volume	s.Constants.size(StringBuilder)	15.5097750043
+method.halstead-difficulty	s.Constants.size(StringBuilder)	1.5
+method.halstead-effort	s.Constants.size(StringBuilder)	23.2646625065
+method.halstead-bugs	s.Constants.size(StringBuilder)	0.0027165013
+method.mi	s.Constants.size(StringBuilder)	91.5288617269
+method.qcp-correctness	s.Constants.size(StringBuilder)	4.5
+method.qcp-maintainability	s.Constants.size(StringBuilder)	21
+method.qcp-reliability	s.Constants.size(StringBuilder)	10
+class.halstead-length	s.Constants	31
+class.halstead-vocabulary	s.Constants	19
+class.halstead-volume	s.Constants	131.6857529168
+class.halstead-difficulty	s.Constants	4.7272727273
+class.halstead-effort	s.Constants	622.5144683337
+class.halstead-bugs	s.Constants	0.0243021695
+class.mi-avg	s.Constants	91.6434661964
+class.mi-min	s.Constants	90.8091257444
+method.expressions	s.Color.Companion.first()	3
+method.expressions	s.Color.Companion.count()	2
+method.expressions	s.Constants.fold(String)	3
+method.expressions	s.Constants.millis(Long)	3
+method.expressions	s.Constants.nothing(String)	6
+method.expressions	s.Constants.range(Int)	5
+method.expressions	s.KSub.samePath(KSub)	4
+method.expressions	...
+method.qcp-correctness	...
+method.qcp-maintainability	...
+method.qcp-reliability	...
+class.mi-avg	...
+class.mi-min	...
+method.halstead-length	...
+method.halstead-vocabulary	...
+method.halstead-volume	...
+method.halstead-difficulty	...
+method.halstead-effort	...
+method.halstead-bugs	...
+class.halstead-length	...
+class.halstead-vocabulary	...
+class.halstead-volume	...
+class.halstead-difficulty	...
+class.halstead-effort	...
+class.halstead-bugs	...
+method.mi	...

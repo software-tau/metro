@@ -149,7 +149,7 @@ public class KotlinRowsAgainstAggregatesTest extends MetricTestCase {
             assertEquals(calculate(ClassMetrics.NUM_TEST_ASSERTS, tests).values().stream()
                     .mapToDouble(Double::doubleValue).sum(), calculate(PackageMetrics.NUM_TEST_ASSERTS, tests).get("t"));
             assertEquals(5.0, calculate(PackageMetrics.NUM_TEST_METHODS, tests).get("t"));
-            assertEquals(4.0, calculate(PackageMetrics.NUM_TEST_ASSERTS, tests).get("t"));
+            assertEquals(5.0, calculate(PackageMetrics.NUM_TEST_ASSERTS, tests).get("t"));
         });
     }
 }

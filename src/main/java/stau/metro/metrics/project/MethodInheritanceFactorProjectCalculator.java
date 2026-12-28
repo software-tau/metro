@@ -20,11 +20,12 @@ import stau.metro.metrics.VisitingAccumulator;
 import stau.metro.metrics.psi.ClassMembers;
 import stau.metro.metrics.psi.ClassTraits;
 import stau.metro.metrics.psi.JavaWalkingVisitor;
+import stau.metro.metrics.psi.SuperMethods;
 
 /// The method inheritance factor (MOOD): the methods that the named classes inherit, over the methods they declare
 /// plus those they inherit, by the rules of JLS 8.4.8. Only methods of ancestors whose source is in the project are
-/// inherited. The classes of the graph of a file of a language support count too; the methods that their language
-/// generated are not inherited.
+/// inherited. The classes of the graph of a file of a language support count too, with the methods that Java does not
+/// see ([LanguageSupport#hiddenMethods]); the methods that their language generated are not inherited.
 class MethodInheritanceFactorProjectCalculator extends VisitingAccumulator {
 
     private final StagedCount inherited = staging.count();
@@ -56,12 +57,15 @@ class MethodInheritanceFactorProjectCalculator extends VisitingAccumulator {
         for (final PsiClass aClass : support.graphClasses(file)) {
             if (countedSupportClasses.add(aClass)) {
                 count(aClass);
+                final int hidden = support.countHiddenInherited(aClass);
+                inherited.add(hidden);
+                available.add(hidden);
             }
         }
     }
 
     private void count(PsiClass aClass) {
-        available.add(ClassMembers.declaredMethods(aClass).length);
+        available.add(ClassMembers.writtenMethods(aClass).size());
         for (final PsiMethod method : mostDerivedInherited(aClass)) {
             if (!ClassTraits.isCompiled(method.getContainingClass())) {
                 inherited.increment();
@@ -79,11 +83,12 @@ class MethodInheritanceFactorProjectCalculator extends VisitingAccumulator {
     // An inherited one that its language generated is left out after the most-derived are chosen
     private static List<PsiMethod> mostDerivedInherited(PsiClass aClass) {
         final Set<MethodSignature> ownSignatures = ClassMembers.ownSignatures(aClass);
+        final Set<PsiMethod> overridden = SuperMethods.unseenOverridden(aClass);
         final Map<MethodSignature, Set<PsiMethod>> bySignature = MethodSignatureUtil.createErasedMethodSignatureMap();
         for (final Pair<PsiMethod, PsiSubstitutor> pair : aClass.getAllMethodsAndTheirSubstitutors()) {
             final PsiMethod method = pair.getFirst();
             final PsiClass owner = method.getContainingClass();
-            if (owner == null || owner.equals(aClass) || method.isConstructor()
+            if (owner == null || owner.equals(aClass) || method.isConstructor() || overridden.contains(method)
                     || !ClassMembers.isInherited(method, aClass)
                     || method.hasModifierProperty(PsiModifier.STATIC)) {
                 continue;

@@ -49,7 +49,7 @@ final class EcdfSpec {
             final double value = valueScale.value(point.value());
             // a whole value comes back from its position with floating point noise
             final String pointTip = MetroBundle.message("charts.cumulative.tip",
-                    NumberTexts.format(point.percent() / 100, true),
+                    share(point.percent()),
                     ChartTexts.value(data.metric(), integral ? Math.rint(value) : value));
             if (first) {
                 // A single starting point at 0% so the step rises from 0 instead of a zero-length path.
@@ -97,10 +97,17 @@ final class EcdfSpec {
     // the share is counted on the positions, with the limit at its own, and the value is the limit's
     private static String label(Ecdf ecdf, Limit positioned, Limit limit, boolean percent) {
         final String level = ChartTexts.level(limit);
-        final String share = NumberTexts.format(ecdf.percentLeftOf(positioned) / 100, true);
-        final String value = NumberTexts.format(limit.value(), percent);
+        final String share = share(ecdf.percentLeftOf(positioned));
+        final String value = NumberTexts.format(limit.value(), percent, limit.value());
         return limit.side() == Side.ABOVE
                 ? MetroBundle.message("charts.cumulative.limit.above", level, share, value)
                 : MetroBundle.message("charts.cumulative.limit.below", level, share, value);
+    }
+
+    // A percentage of the elements that is not all of them, nor none, does not read as if it were: 99.96 is 99.9%, and
+    // 0.04 is 0.1%
+    private static String share(double percent) {
+        final double shown = percent > 0 && percent < 100 ? Math.clamp(percent, 0.1, 99.9) : percent;
+        return NumberTexts.format(shown / 100, true);
     }
 }

@@ -519,6 +519,17 @@ public class PackageMetricValuesTest extends MetricTestCase {
         assertEquals(4.0, flat);
     }
 
+    // As in the source lines of code: a package with nothing else has no row
+    public void testPlainTextIsNoCodeOfTheTrueCommentRatio() {
+        final List<PsiFile> files = addClasses("package p;\n// a\npublic class A {}\n");
+        files.add(myFixture.addFileToProject("p/notes.txt", "one\ntwo\n"));
+        files.add(myFixture.addFileToProject("q/notes.txt", "one\ntwo\n"));
+
+        assertEquals(Map.of("p", 0.5), calculate(PackageMetrics.TRUE_COMMENT_RATIO, files));
+        assertEquals(0.5, calculate(ModuleMetrics.TRUE_COMMENT_RATIO, files).get(getModule().getName()));
+        assertEquals(Set.of("p"), calculate(PackageMetrics.SOURCE_LINES_OF_CODE, files).keySet());
+    }
+
     public void testJavadocLinesCountAsCommentLinesInThePackage() {
         final List<PsiFile> files = addClasses("package p;\n/** a\n b */\npublic class A {}\n");
 

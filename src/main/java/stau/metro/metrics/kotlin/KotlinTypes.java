@@ -2,18 +2,24 @@ package stau.metro.metrics.kotlin;
 
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiReference;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.kotlin.analysis.api.components.KaSubtypingErrorTypePolicy;
 import org.jetbrains.kotlin.analysis.api.session.AnalyzeKt;
+import org.jetbrains.kotlin.analysis.api.symbols.KaCallableSymbol;
 import org.jetbrains.kotlin.analysis.api.symbols.KaClassSymbol;
+import org.jetbrains.kotlin.analysis.api.symbols.KaSymbol;
+import org.jetbrains.kotlin.analysis.api.symbols.KaVariableSymbol;
 import org.jetbrains.kotlin.analysis.api.types.KaClassType;
 import org.jetbrains.kotlin.analysis.api.types.KaDefinitelyNotNullType;
 import org.jetbrains.kotlin.analysis.api.types.KaFlexibleType;
 import org.jetbrains.kotlin.analysis.api.types.KaType;
+import org.jetbrains.kotlin.idea.references.KtReference;
 import org.jetbrains.kotlin.name.ClassId;
 import org.jetbrains.kotlin.name.FqName;
 import org.jetbrains.kotlin.psi.KtClassOrObject;
+import org.jetbrains.kotlin.psi.KtElement;
 import org.jetbrains.kotlin.psi.KtExpression;
 import org.jetbrains.kotlin.psi.KtFunctionLiteral;
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression;
@@ -23,6 +29,7 @@ import org.jetbrains.kotlin.psi.KtTypeReference;
 import org.jetbrains.kotlin.psi.KtWhenEntry;
 import org.jetbrains.kotlin.psi.KtWhenExpression;
 
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -30,6 +37,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 /// The only questions of types, and of the implicit receiver of a name, that the Kotlin metrics ask, through the
 /// Analysis API. Everything else is read from the tree, or resolved by [KotlinTargets].
@@ -50,6 +58,8 @@ final class KotlinTypes {
             KotlinTypes::compilerSubjectClass;
     // set once the compiler's answer to the subject failed to link: from then on the rule of the cases answers
     private static final AtomicBoolean subjectRuleUnavailable = new AtomicBoolean();
+    // set once a question of KotlinCallees failed to link: from then on none is asked
+    private static final AtomicBoolean calleesUnavailable = new AtomicBoolean();
     // the compiler's answer to whether a name takes the receiver of an extension; the tests replace it
     // ([#replaceReceiverRule]). A lambda, so that KotlinReceivers is linked when it is asked, inside the `try`
     private static volatile BiFunction<KtNameReferenceExpression, KtTypeReference, Boolean> receiverRule =
@@ -74,6 +84,15 @@ final class KotlinTypes {
     /// when the type cannot be inferred.
     static boolean returnsUnit(@NotNull KtFunctionLiteral lambda) {
         return AnalyzeKt.analyze(lambda, session -> session.isUnitType(session.getReturnType(lambda)));
+    }
+
+    /// Whether the call never returns: its type is `Nothing` (`error("x")`, `TODO()`, `exitProcess(1)`, a function of
+    /// the project declared so); `false` for `Nothing?` and when the type cannot be inferred.
+    static boolean neverReturns(@NotNull KtExpression call) {
+        return AnalyzeKt.analyze(call, session -> {
+            final KaType type = session.getExpressionType(call);
+            return type != null && session.isNothingType(type) && !session.isMarkedNullable(type);
+        });
     }
 
     /// Whether the type of the expression, nullable or not, is that of an exception; `false` when it cannot be inferred.
@@ -113,6 +132,58 @@ final class KotlinTypes {
             }
             return declarations;
         });
+    }
+
+    /// The declarations that the references of the element resolve to when it is a member that a type takes from
+    /// another and has no declaration of its own, as the `invoke` of a type that extends a function type
+    /// (`interface Lazily<T> : () -> T`) or of a reference to a function (`::f`): the member of the type that declares
+    /// it. Empty if nothing resolves, and for a type without a declaration (a `suspend` function type).
+    static @NotNull List<PsiElement> originals(@NotNull KtElement element) {
+        return AnalyzeKt.analyze(element, session -> {
+            final List<PsiElement> originals = new ArrayList<>();
+            for (final PsiReference reference : element.getReferences()) {
+                if (reference instanceof KtReference kotlin) {
+                    for (final KaSymbol symbol : session.resolveToSymbols(kotlin)) {
+                        final PsiElement declaration = symbol instanceof KaCallableSymbol callable
+                                ? session.getFakeOverrideOriginal(callable).getPsi() : null;
+                        if (declaration != null) {
+                            originals.add(declaration);
+                        }
+                    }
+                }
+            }
+            return originals;
+        });
+    }
+
+    /// The constructor that a call written with the name of a type alias calls (`typealias Bar = Foo`, `Bar(1)`), or a
+    /// reference to it (`::Bar`), of Kotlin or of Java, or the class if nobody wrote its constructor; `null` when the
+    /// compiler does not tell.
+    static @Nullable PsiElement aliasedConstructor(@NotNull KtElement call) {
+        return answerOfCallees(() -> KotlinCallees.aliasedConstructor(call));
+    }
+
+    /// The function `set` that writes the element in the compound assignment or the increment of an element
+    /// (`x[1] += 3`, `x[2]++`); `null` when there is none (an array, a `plusAssign` of the element) or the compiler
+    /// does not tell.
+    static @Nullable PsiElement compoundSetter(@NotNull KtExpression operation) {
+        return answerOfCallees(() -> KotlinCallees.compoundSetter(operation));
+    }
+
+    // As for #isExhaustive, the compiler's answer is an API without a promise of compatibility: if a call no longer
+    // links, the failure is logged once and the answer is `null` for the rest of the session
+    private static @Nullable PsiElement answerOfCallees(Supplier<PsiElement> question) {
+        if (!calleesUnavailable.get()) {
+            try {
+                return question.get();
+            } catch (LinkageError error) {
+                if (calleesUnavailable.compareAndSet(false, true)) {
+                    LOG.warn("The Kotlin plugin does not answer what a call calls as expected; "
+                            + "Stau Metro takes it from the names from now on", error);
+                }
+            }
+        }
+        return null;
     }
 
     private static void addClass(KaType type, Set<PsiElement> declarations) {
@@ -218,11 +289,25 @@ final class KotlinTypes {
             } catch (LinkageError error) {
                 if (receiverRuleUnavailable.compareAndSet(false, true)) {
                     LOG.warn("The Kotlin plugin does not answer which receiver a name takes as expected; "
-                            + "Stau Metro takes that of the extension from now on", error);
+                            + "Stau Metro decides it from the headers of the classes from now on", error);
                 }
             }
         }
         return null;
+    }
+
+    /// Whether the name resolves to a variable or a property, even if [KotlinTargets#of] gives no declaration of it: a
+    /// property that a class takes from two of its supertypes has none (`length` of a `StringBuilder`).
+    static boolean isVariable(@NotNull KtNameReferenceExpression name) {
+        return AnalyzeKt.analyze(name, session -> {
+            for (final PsiReference reference : name.getReferences()) {
+                if (reference instanceof KtReference kotlin
+                        && session.resolveToSymbols(kotlin).stream().anyMatch(KaVariableSymbol.class::isInstance)) {
+                    return true;
+                }
+            }
+            return false;
+        });
     }
 
     private static boolean hasNoMissingCases(KtWhenExpression expression) {

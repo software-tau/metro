@@ -1,0 +1,74 @@
+# What Lombok generates does not count, neither in its class nor inherited: Person has getName, getAge, setAge, equals,
+# a constructor and a builder; Service has getPort, setPort, getHost and the field log; Point has getX, getY, equals...
+class.naac	l.Person	2
+class.naac	l.Service	2
+class.naac	l.WebService	1
+class.naac	l.Point	3
+class.naic	l.Person	0
+class.naic	l.Service	0
+class.naic	l.WebService	2
+class.naic	l.Point	0
+class.csa	l.Person	2
+class.csa	l.Service	2
+class.csa	l.WebService	3
+class.csa	l.Point	3
+# older and greet
+class.cso	l.Person	2
+class.cso	l.Service	2
+# its own three and stop
+class.cso	l.WebService	4
+class.cso	l.Point	1
+class.csoa	l.Person	4
+class.csoa	l.Service	4
+class.csoa	l.WebService	7
+class.csoa	l.Point	4
+class.noac	l.Person	1
+class.noac	l.Service	2
+class.noac	l.WebService	1
+class.noac	l.Point	1
+class.nooc	l.Person	0
+class.nooc	l.Service	0
+# start, and setPort, which overrides the setter of Lombok
+class.nooc	l.WebService	2
+class.nooc	l.Point	0
+class.noic	l.Person	1
+class.noic	l.Service	0
+class.noic	l.WebService	1
+class.noic	l.Point	0
+class.commands	l.Person	1
+class.commands	l.Service	2
+class.commands	l.WebService	2
+class.commands	l.Point	0
+class.queries	l.Person	0
+class.queries	l.Service	0
+class.queries	l.WebService	1
+class.queries	l.Point	1
+class.constructors	l.Person	0
+class.constructors	l.Service	0
+class.constructors	l.WebService	0
+class.constructors	l.Point	0
+class.inner-classes	l.Person	0
+class.inner-classes	l.Service	0
+class.inner-classes	l.WebService	0
+class.inner-classes	l.Point	0
+class.interfaces-implemented	l.Person	1
+class.interfaces-implemented	l.Service	0
+class.interfaces-implemented	l.WebService	0
+class.interfaces-implemented	l.Point	1
+interface.iso	l.Named	4
+interface.commands	l.Named	2
+interface.queries	l.Named	2
+# getName of Person
+method.implementations	l.Named.getName()	1
+# getAge and setAge of Person
+method.overrides	l.Named.getAge()	1
+method.overrides	l.Named.setAge(int)	1
+method.overrides	l.Named.greet()	0
+method.overrides	l.Person.older()	0
+method.overrides	l.Service.start()	1
+method.overrides	l.Service.stop()	0
+method.overrides	l.WebService.setPort(int)	0
+method.overrides	l.WebService.start()	0
+method.overrides	l.WebService.open()	0
+package.classes	l	5
+package.methods	l	11

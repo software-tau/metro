@@ -10,6 +10,7 @@ import com.intellij.openapi.components.Storage;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.project.Project;
 import org.jdom.Element;
+import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -243,20 +244,30 @@ public final class ProjectProfiles implements PersistentStateComponent<Element>,
         return file;
     }
 
-    /// Checks that the profiles of the project can be changed here: the file can be read, and is not in a format that
-    /// this version does not know, which writing it would lose.
+    /// Why the profiles of the project cannot be changed here, in the language of the plugin: the file cannot be read,
+    /// or is in a format that this version does not know, which writing it would lose. It does not read the file,
+    /// unlike [#checkWritable].
     ///
-    /// @throws IOException if they cannot, with the reason in the language of the plugin
-    private void checkWritable() throws IOException {
-        final String problem = file.checkReadable() ? null : file.problem();
-        if (problem != null) {
-            throw new IOException(problem);
+    /// @return `null` if they can
+    public @Nullable @Nls String problem() {
+        final String damage = file.problem();
+        if (damage != null) {
+            return damage;
         }
         synchronized (lock) {
-            if (readOnly) {
-                throw new IOException(MetroBundle.message("project.file.unknown-format",
-                        SharedFiles.pathOf(project, FILE_NAME)));
-            }
+            return readOnly ? MetroBundle.message("project.file.unknown-format",
+                    SharedFiles.pathOf(project, FILE_NAME)) : null;
+        }
+    }
+
+    /// Checks that the profiles of the project can be changed here ([#problem]), looking at the file as it is now.
+    ///
+    /// @throws IOException if they cannot, with the reason in the language of the plugin
+    public void checkWritable() throws IOException {
+        file.checkReadable();
+        final String problem = problem();
+        if (problem != null) {
+            throw new IOException(problem);
         }
     }
 
@@ -280,6 +291,7 @@ public final class ProjectProfiles implements PersistentStateComponent<Element>,
             saved.put(profile.getName(), element);
             loaded = null;
         }
+        profile.written();
         scheduleSave();
         SharedFilesCheck.getInstance(project).written(FILE_NAME);
     }

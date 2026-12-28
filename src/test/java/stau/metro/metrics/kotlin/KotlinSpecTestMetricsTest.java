@@ -163,17 +163,17 @@ public class KotlinSpecTestMetricsTest extends MetricTestCase {
                     Map.entry("ks.ProjectSpec", 0.0), Map.entry("ks.ViaBase", 1.0), Map.entry("ks.Empty", 0.0),
                     Map.entry("ks.Outside", 1.0), Map.entry("ks.Ann", 1.0)),
                     calculate(ClassMetrics.NUM_TEST_METHODS, files));
-            // an assertion outside a leaf, in an object expression or in a helper is not counted
+            // an assertion outside a leaf or in a helper is not counted; one in an object expression of a leaf is
             assertEquals(Map.ofEntries(Map.entry("ks.MathSpec", 1.0), Map.entry("ks.StringConfig", 3.0),
                     Map.entry("ks.Fun", 3.0), Map.entry("ks.Describe", 1.0), Map.entry("ks.Behavior", 1.0),
                     Map.entry("ks.Should", 1.0), Map.entry("ks.Free", 1.0), Map.entry("ks.Word", 1.0),
                     Map.entry("ks.Feat", 1.0), Map.entry("ks.Expect", 1.0), Map.entry("ks.InInit", 1.0),
                     Map.entry("ks.ProjectSpec", 0.0), Map.entry("ks.ViaBase", 0.0), Map.entry("ks.Empty", 0.0),
-                    Map.entry("ks.Outside", 0.0), Map.entry("ks.Ann", 1.0)),
+                    Map.entry("ks.Outside", 1.0), Map.entry("ks.Ann", 1.0)),
                     calculate(ClassMetrics.NUM_TEST_ASSERTS, files));
             assertAllLevels(24.0, files, PackageMetrics.NUM_TEST_METHODS, PackageMetrics.NUM_TEST_METHODS_RECURSIVE,
                     ModuleMetrics.NUM_TEST_METHODS, ProjectMetrics.NUM_TEST_METHODS, "ks");
-            assertAllLevels(16.0, files, PackageMetrics.NUM_TEST_ASSERTS, PackageMetrics.NUM_TEST_ASSERTS_RECURSIVE,
+            assertAllLevels(17.0, files, PackageMetrics.NUM_TEST_ASSERTS, PackageMetrics.NUM_TEST_ASSERTS_RECURSIVE,
                     ModuleMetrics.NUM_TEST_ASSERTS, ProjectMetrics.NUM_TEST_ASSERTS, "ks");
             // every class but ProjectSpec and Empty, which have no tests
             assertAllLevels(14.0, files, PackageMetrics.NUM_TEST_CASES, PackageMetrics.NUM_TEST_CASES_RECURSIVE,

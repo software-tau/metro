@@ -1,5 +1,6 @@
 package stau.metro.ui.results;
 
+import com.intellij.ide.ui.LafManagerListener;
 import com.intellij.openapi.Disposable;
 import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.application.ApplicationManager;
@@ -293,14 +294,22 @@ public final class MetricsDisplay {
 
     /// The lifetime of the view of the display, its tab. While it lasts the name filter of a large table waits for the
     /// typing in its field to pause, and the loading state for the work to last a moment (without one they filter as
-    /// each key is typed and show at once). When it ends, the update and the rows of a table being worked out off the
-    /// EDT are cancelled and not shown: give it before the first results.
+    /// each key is typed and show at once), and the columns follow the scale and the font of the IDE. When it ends, the
+    /// update and the rows of a table being worked out off the EDT are cancelled and not shown: give it before the first
+    /// results.
     void setViewLifetime(@NotNull Disposable lifetime) {
         final Alarm alarm = new Alarm(Alarm.ThreadToUse.SWING_THREAD, lifetime);
         filterAlarm = alarm;
         veilAlarm = new Alarm(Alarm.ThreadToUse.SWING_THREAD, lifetime);
         viewLifetime = lifetime;
         summaryPanel.filters().setViewLifetime(lifetime);
+        // Told before the components take the fonts that the widths are measured with, which they do in the same event
+        ApplicationManager.getApplication().getMessageBus().connect(lifetime)
+                .subscribe(LafManagerListener.TOPIC, lookAndFeel -> SwingUtilities.invokeLater(() -> {
+                    if (viewLifetime == lifetime) {
+                        followLook();
+                    }
+                }));
         Disposer.register(lifetime, () -> {
             if (filterAlarm == alarm) {
                 filterAlarm = null;
@@ -308,6 +317,11 @@ public final class MetricsDisplay {
                 viewLifetime = null;
             }
         });
+    }
+
+    private void followLook() {
+        layouts.values().forEach(TableColumnLayout::followLook);
+        summaryPanel.hotSpotTable().followLook();
     }
 
     // For tests: what waits for the typing to pause, null without a view

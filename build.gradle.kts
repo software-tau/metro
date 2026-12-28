@@ -86,6 +86,8 @@ dependencies {
         bundledPlugin("com.intellij.java")
         bundledPlugin("org.jetbrains.kotlin")
         bundledPlugin("Git4Idea")
+        // Lombok, only for the tests: the metrics of the members that it generates
+        testBundledPlugin("Lombook Plugin")
         // The MCP server, to compile and test the tools that the plugin adds to it (stau.metro.mcp.xml)
         bundledPlugin("com.intellij.mcpServer")
         // The charts module, to compile and test the charts: a platform module in 2026.2, a plugin from 2026.3 on

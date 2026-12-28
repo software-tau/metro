@@ -4,6 +4,7 @@ import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.core.Metric;
+import stau.metro.core.XmlText;
 
 /// One metric of one element accepted beyond its thresholds at a value: "this method is complex and we know it".
 ///
@@ -11,12 +12,17 @@ import stau.metro.core.Metric;
 /// @param element  the key of the row of the element, qualified as [stau.metro.run.RowKeys] qualifies it when
 ///                 elements of several origins share a name
 /// @param value    the value accepted, in the units of the computed values (a fraction for ratios)
-/// @param reason   why it is accepted, or `null`; never blank
+/// @param reason   why it is accepted, or `null`; never blank, nor with a character that XML does not allow, which a
+///                 pasted text can have and would keep the file of the acceptances from being saved
 public record Acceptance(@NonNls @NotNull String metricId, @NotNull String element, double value,
                          @Nullable String reason) {
 
     public Acceptance {
-        reason = reason == null || reason.isBlank() ? null : reason.strip();
+        element = XmlText.of(element);
+        reason = reason == null ? null : XmlText.spaced(reason).strip();
+        if (reason != null && reason.isEmpty()) {
+            reason = null;
+        }
     }
 
     public Acceptance(@NotNull Metric metric, @NotNull String element, double value, @Nullable String reason) {

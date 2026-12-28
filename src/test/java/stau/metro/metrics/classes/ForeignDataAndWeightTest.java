@@ -2,6 +2,7 @@ package stau.metro.metrics.classes;
 
 import com.intellij.psi.PsiFile;
 import stau.metro.metrics.methods.MethodMetrics;
+import stau.metro.testutil.GeneratedMembers;
 import stau.metro.testutil.MetricTestCase;
 
 import java.util.List;
@@ -184,6 +185,18 @@ public class ForeignDataAndWeightTest extends MetricTestCase {
         final Map<String, Double> values = calculate(ClassMetrics.WEIGHT_OF_CLASS,
                 "public record P(int x, int y) { public int sum() { return x + y; } }");
         assertEquals(values.toString(), 1.0 / 3, values.get("P"), 1e-9);
+    }
+
+    public void testTheAccessorsThatNobodyWroteAreDataAndTheOtherMethodsThatNobodyWroteDoNotCount() {
+        for (final String name : List.of("Value", "Data")) {
+            GeneratedMembers.addMethods(getTestRootDisposable(), name, "public int getA() { return this.a; }",
+                    "public int getB() { return this.b; }", "public String toString() { return \"\" + this.a; }");
+        }
+        final Map<String, Double> values = calculate(ClassMetrics.WEIGHT_OF_CLASS,
+                "public class Value { private int a; private int b; public int sum() { return a + b; } }",
+                "public class Data { private int a; private int b; }");
+        assertEquals(values.toString(), 1.0 / 3, values.get("Value"), 1e-9);
+        assertEquals(values.toString(), 0.0, values.get("Data"));
     }
 
     public void testEnumConstantsAreNotMembers() {

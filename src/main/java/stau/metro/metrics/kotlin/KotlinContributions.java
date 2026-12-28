@@ -21,7 +21,7 @@ import stau.metro.core.RunContext;
 import stau.metro.metrics.dependency.ClassReferenceCache;
 import stau.metro.metrics.modules.ModuleMetrics;
 import stau.metro.metrics.packages.PackageMetrics;
-import stau.metro.metrics.psi.LineCounts;
+import stau.metro.metrics.psi.CommentLineCounter;
 import stau.metro.metrics.project.ProjectMetrics;
 import stau.metro.metrics.psi.TestSources;
 
@@ -144,15 +144,16 @@ final class KotlinContributions {
         });
     };
 
-    // As JavadocLinesCalculator: every Kotlin file gives its package, module or project a row, and every KDoc of the
-    // file adds its lines, wherever it is
+    // As JavadocLinesCalculator: every Kotlin file gives its package, module or project a row, and every line of the
+    // file with a KDoc counts once, wherever it is
     private static final RowContribution DOC_LINES = (file, context, tally) -> {
         tally.addRows(file);
+        final CommentLineCounter docLines = new CommentLineCounter(file);
         file.accept(new PsiRecursiveElementWalkingVisitor() {
             @Override
             public void visitElement(@NotNull PsiElement element) {
                 if (element instanceof KDoc doc) {
-                    tally.add(doc, LineCounts.countLines(doc));
+                    tally.add(doc, docLines.add(doc));
                 } else {
                     super.visitElement(element);
                 }

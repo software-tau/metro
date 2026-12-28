@@ -1,0 +1,72 @@
+# lines 3-9 11-14 16 18-22 24 26-29 35; comments on 3-7 9 12 16 19-21 24 26-28, each line once however many it has;
+# only comments on 3-5 12 19 20 27
+class.loc	k.Border	23
+class.ncloc	k.Border	16
+class.cloc	k.Border	15
+class.jloc	k.Border	5
+class.comment-ratio	k.Border	15/23
+class.true-comment-ratio	k.Border	7/16
+class.todo-comments	k.Border	2
+# the row of the top-level function: lines and no comments
+class.loc	k.BorderKt	2
+class.ncloc	k.BorderKt	1
+interface.loc	k.Border.Shape	4
+interface.ncloc	k.Border.Shape	3
+interface.cloc	k.Border.Shape	3
+interface.jloc	k.Border.Shape	1
+interface.comment-ratio	k.Border.Shape	3/4
+interface.true-comment-ratio	k.Border.Shape	1/3
+interface.todo-comments	k.Border.Shape	1
+# the constructor (6-8), the initializers (9) and the init block (18-22); the comments of 9 are of the property s, not
+# of its initializer
+method.loc	k.Border.<init>(Int)	9
+method.ncloc	k.Border.<init>(Int)	7
+method.cloc	k.Border.<init>(Int)	5
+method.jloc	k.Border.<init>(Int)	1
+method.comment-ratio	k.Border.<init>(Int)	5/9
+method.true-comment-ratio	k.Border.<init>(Int)	2/7
+method.todo-comments	k.Border.<init>(Int)	1
+# the blank line of the text does not count
+method.loc	k.Border.t.get()	4
+method.ncloc	k.Border.t.get()	3
+method.cloc	k.Border.t.get()	2
+method.jloc	k.Border.t.get()	0
+method.comment-ratio	k.Border.t.get()	2/4
+method.true-comment-ratio	k.Border.t.get()	1/3
+method.todo-comments	k.Border.t.get()	0
+method.loc	k.Border.a()	1
+method.ncloc	k.Border.a()	1
+method.cloc	k.Border.a()	0
+method.jloc	k.Border.a()	0
+method.comment-ratio	k.Border.a()	0/1
+method.true-comment-ratio	k.Border.a()	0/1
+method.todo-comments	k.Border.a()	0
+method.loc	k.Border.b()	1
+method.ncloc	k.Border.b()	1
+method.cloc	k.Border.b()	1
+method.jloc	k.Border.b()	0
+method.comment-ratio	k.Border.b()	1/1
+method.true-comment-ratio	k.Border.b()	0/1
+method.todo-comments	k.Border.b()	0
+# two KDoc comments on its first line
+method.loc	k.Border.c(Int)	4
+method.ncloc	k.Border.c(Int)	3
+method.cloc	k.Border.c(Int)	3
+method.jloc	k.Border.c(Int)	1
+method.comment-ratio	k.Border.c(Int)	3/4
+method.true-comment-ratio	k.Border.c(Int)	1/3
+method.todo-comments	k.Border.c(Int)	1
+method.loc	k.Border.Shape.area()	2
+method.ncloc	k.Border.Shape.area()	1
+method.cloc	k.Border.Shape.area()	2
+method.jloc	k.Border.Shape.area()	1
+method.comment-ratio	k.Border.Shape.area()	2/2
+method.true-comment-ratio	k.Border.Shape.area()	1/1
+method.todo-comments	k.Border.Shape.area()	0
+method.loc	k.BorderKt.top()	2
+method.ncloc	k.BorderKt.top()	1
+method.cloc	k.BorderKt.top()	2
+method.jloc	k.BorderKt.top()	0
+method.comment-ratio	k.BorderKt.top()	2/2
+method.true-comment-ratio	k.BorderKt.top()	1/1
+method.todo-comments	k.BorderKt.top()	0

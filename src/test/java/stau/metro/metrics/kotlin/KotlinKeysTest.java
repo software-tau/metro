@@ -59,6 +59,16 @@ public class KotlinKeysTest extends MetricTestCase {
         assertEquals(List.of("p.My_utilsKt.f()"), keys("p/my-utils.kt", "package p\nfun f() {}\n"));
     }
 
+    // the compiler puts `_` before a first character that cannot begin an identifier, and changes `$` too
+    public void testFileClassHasTheNameThatTheCompilerGivesIt() {
+        for (final String name : List.of("2fa.kt", "my-utils.kt", "a$b.kt", "_a.kt", "ñu.kt")) {
+            final KtFile file = (KtFile) myFixture.addFileToProject("p/" + name, "package p\nfun f() {}\n");
+            assertEquals(List.of(file.getClasses()[0].getQualifiedName() + ".f()"),
+                    List.copyOf(KotlinKeys.ofMethods(file).values()));
+        }
+        assertEquals(List.of("q._2faKt.f()"), keys("q/2fa.kt", "package q\nfun f() {}\n"));
+    }
+
     public void testNoPackageNoLeadingDot() {
         assertEquals(List.of("KKt.f()"), keys("K.kt", "fun f() {}\n"));
     }
@@ -204,5 +214,10 @@ public class KotlinKeysTest extends MetricTestCase {
 
     public void testAnnotationsOfTheTypeEnterTheKeyAndThoseOfTheParameterDoNot() {
         assertEquals(List.of("p.KKt.f(Int, @Ann Int)"), keysOf("fun f(@Ann a: Int, b: @Ann Int) {}"));
+    }
+
+    // XML does not allow it, not even escaped, and the snapshots and the baseline are XML
+    public void testAControlCharacterOfANameIsReplaced() {
+        assertEquals(List.of("p.KKt.a\uFFFDb(`c\uFFFD`)"), keysOf("fun `a\u0001b`(x: `c\u0002`) {}"));
     }
 }

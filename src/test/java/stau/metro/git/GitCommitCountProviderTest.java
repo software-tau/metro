@@ -326,6 +326,18 @@ public class GitCommitCountProviderTest extends BasePlatformTestCase {
         assertEquals(before + 3, cache.logsRead());
     }
 
+    // The content of the project by its real path, and its repository by a symbolic link
+    public void testTheCommitsOfTheFilesOfARepositoryThroughALink() throws Exception {
+        repository();
+        final Path link = Files.createSymbolicLink(dir.toPath().resolveSibling(dir.getName() + "-link"), dir.toPath());
+        try {
+            final VirtualFile a = file(new File(dir, "src/A.java"));
+            assertEquals(Map.of(a, 3), count(List.of(file(link.toFile())), List.of(a)).commits());
+        } finally {
+            Files.delete(link);
+        }
+    }
+
     // The optional descriptor of the Git plugin registers the provider, in both platform lines
     public void testTheGitPluginRegistersTheProvider() {
         assertTrue(CommitCountProvider.EP_NAME.getExtensionList().stream()

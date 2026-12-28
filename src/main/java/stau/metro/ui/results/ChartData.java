@@ -2,8 +2,6 @@ package stau.metro.ui.results;
 
 import org.jetbrains.annotations.NotNull;
 import stau.metro.catalog.Direction;
-import stau.metro.catalog.MetricCatalog;
-import stau.metro.catalog.MetricConcept;
 import stau.metro.core.Aggregation;
 import stau.metro.core.Metric;
 import stau.metro.thresholds.Limit;
@@ -39,7 +37,6 @@ public record ChartData(@NotNull Metric metric, @NotNull Direction direction, @N
      */
     public static @NotNull ChartData ofValues(@NotNull Metric metric, @NotNull List<Limit> limits,
                                               @NotNull Map<String, Double> values) {
-        final MetricConcept concept = MetricCatalog.getInstance().conceptFor(metric);
         final List<ChartElement> elements = new ArrayList<>(values.size());
         int outOfScale = 0;
         for (Map.Entry<String, Double> entry : values.entrySet()) {
@@ -52,8 +49,8 @@ public record ChartData(@NotNull Metric metric, @NotNull Direction direction, @N
             elements.add(new ChartElement(entry.getKey(), current,
                     null, ThresholdResolver.assess(limits, current).severity(), Severity.NONE));
         }
-        return new ChartData(metric, concept == null ? Direction.NEUTRAL : concept.direction(), limits, false,
-                List.copyOf(elements), outOfScale);
+        return new ChartData(metric, ThresholdResolver.direction(metric, limits), limits, false, List.copyOf(elements),
+                outOfScale);
     }
 
     public boolean isRatio() {

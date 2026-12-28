@@ -1,9 +1,19 @@
 package stau.metro.editor;
 
+import com.intellij.lang.injection.InjectedLanguageManager;
+import com.intellij.lang.injection.MultiHostInjector;
+import com.intellij.lang.injection.MultiHostRegistrar;
+import com.intellij.lang.java.JavaLanguage;
+import com.intellij.openapi.Disposable;
+import com.intellij.openapi.util.Disposer;
+import com.intellij.openapi.util.TextRange;
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
+import com.intellij.psi.PsiLanguageInjectionHost;
+import com.intellij.psi.PsiLiteralExpression;
 import com.intellij.psi.search.GlobalSearchScope;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.kotlin.psi.KtFile;
 import stau.metro.core.Metric;
 import stau.metro.metrics.classes.ClassMetrics;
@@ -99,5 +109,38 @@ public class EditorElementsTest extends MetricTestCase {
                     })
                     .toList();
         });
+    }
+
+    // A class in a string is a text of the class that has it: no run has a row for it
+    public void testTheCodeInAStringIsNotMeasured() {
+        final Disposable injection = Disposer.newDisposable();
+        try {
+            InjectedLanguageManager.getInstance(getProject()).registerMultiHostInjector(new MultiHostInjector() {
+                @Override
+                public void getLanguagesToInject(@NotNull MultiHostRegistrar registrar, @NotNull PsiElement context) {
+                    if (context.getText().startsWith("\"class")) {
+                        registrar.startInjecting(JavaLanguage.INSTANCE).addPlace(null, null,
+                                (PsiLanguageInjectionHost) context,
+                                new TextRange(1, context.getTextLength() - 1)).doneInjecting();
+                    }
+                }
+
+                @Override
+                public @NotNull List<? extends Class<? extends PsiElement>> elementsToInjectIn() {
+                    return List.of(PsiLiteralExpression.class);
+                }
+            }, injection);
+            final PsiFile file = myFixture.configureByText("Host.java",
+                    "class Host { String s = \"class Inside { int a() { return 1; } }\"; }");
+            final PsiElement inside = InjectedLanguageManager.getInstance(getProject())
+                    .findInjectedElementAt(file, file.getText().indexOf("Inside"));
+            assertNotNull("the string is code", inside);
+            assertEquals(JavaLanguage.INSTANCE, inside.getContainingFile().getLanguage());
+
+            assertTrue(EditorElements.measures(file));
+            assertFalse(EditorElements.measures(inside.getContainingFile()));
+        } finally {
+            Disposer.dispose(injection);
+        }
     }
 }

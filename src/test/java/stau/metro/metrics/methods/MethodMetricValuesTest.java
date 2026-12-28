@@ -184,6 +184,24 @@ public class MethodMetricValuesTest extends MetricTestCase {
         assertEquals(1.0, values.get("A.n"));
     }
 
+    public void testAConstructorReferenceIsAnExpressionWhateverItResolvesTo() {
+        // a class without a written constructor, one with it, a qualified name and an array
+        final Map<String, Double> values = calculate(MethodMetrics.NUM_EXPRESSIONS,
+                "class Implicit { }",
+                "class Written { Written() { } }",
+                """
+                class Refs {
+                    java.util.function.Supplier<Object> implicit() { return Implicit::new; }
+                    java.util.function.Supplier<Object> written() { return Written::new; }
+                    java.util.function.Supplier<Object> qualified() { return java.lang.Object::new; }
+                    java.util.function.IntFunction<int[]> array() { return int[]::new; }
+                }
+                """);
+        for (final String method : List.of("implicit", "written", "qualified", "array")) {
+            assertEquals(method, 1.0, values.get("Refs." + method));
+        }
+    }
+
     public void testHalsteadCountsTheInitializerOfADeclaration() {
         // operators: void, int, int, =   operands: x, a
         final Map<String, Double> values = calculate(MethodMetrics.HALSTEAD_LENGTH,
@@ -197,14 +215,30 @@ public class MethodMetricValuesTest extends MetricTestCase {
         assertEquals(6.0, values.get("A.assigned"));
     }
 
-    public void testHalsteadCountsCallsOfOverloadsThatDifferOnlyInThePackageOfATypeAsOneOperator() {
+    public void testNumExpressionsCountsTheConstantThatAChainStartsWithOnce() {
+        final Map<String, Double> values = calculate(MethodMetrics.NUM_EXPRESSIONS,
+                """
+                class A {
+                    long before(long a) { return 60 * 1000 * a; }
+                    long after(long a) { return a * 60 * 1000; }
+                    String cast() { return (String) null; }
+                }
+                """);
+        // the product, 60 * 1000 and a: the product is (60 * 1000) * a
+        assertEquals(3.0, values.get("A.before"));
+        // the product, a, 60 and 1000: it is (a * 60) * 1000
+        assertEquals(4.0, values.get("A.after"));
+        // the cast and null, which is not a constant
+        assertEquals(2.0, values.get("A.cast"));
+    }
+
+    public void testHalsteadCountsCallsOfOverloadsThatDifferOnlyInThePackageOfATypeAsTwoOperators() {
         final Map<String, Double> values = calculate(MethodMetrics.HALSTEAD_VOCABULARY,
                 "package a; public class X {}",
                 "package b; public class X {}",
                 "class A { void m(a.X x) {} void m(b.X x) {} void n(a.X p, b.X q) { m(p); m(q); } }");
-        // operators: void and the call of m, with short parameter types (as before the row keys qualified them)
-        // operands: p, q
-        assertEquals(4.0, values.get("A.n"));
+        // operators: void and the calls of the two m   operands: p, q
+        assertEquals(5.0, values.get("A.n"));
     }
 
     public void testCyclicConstantsAreNotCompileTimeConstants() {
@@ -1258,8 +1292,11 @@ public class MethodMetricValuesTest extends MetricTestCase {
         final Map<String, Double> withContinue = calculate(MethodMetrics.QCP_RELIABILITY, addClasses(
                 "class C { void m(int k, boolean a) { sw: switch (k) { case 1: while (a) { continue; } } } }"));
         assertEquals(withContinue.get("C.m"), withLabel.get("B.m"));
-        // leaving a switch, with a label or without, keeps the control flow structured
-        assertEquals(1.0, calculate(MethodMetrics.ESSENTIAL_CYCLOMATIC_COMPLEXITY, files).get("A.labelled"));
+        // the one that also leaves a loop of the switch is a jump, of the case and of the loop; one that only leaves
+        // the switch, with a label or without, keeps the control flow structured
+        assertEquals(3.0, calculate(MethodMetrics.ESSENTIAL_CYCLOMATIC_COMPLEXITY, files).get("A.labelled"));
+        assertEquals(Map.of("D.m", 1.0), calculate(MethodMetrics.ESSENTIAL_CYCLOMATIC_COMPLEXITY, addClasses(
+                "class D { void m(int k, boolean a) { sw: switch (k) { case 1: if (a) { break sw; } } } }")));
     }
 
     public void testANullInTheMiddleOfAChainOfComparisonsIsOneNullCheck() {

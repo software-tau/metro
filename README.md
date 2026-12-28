@@ -435,8 +435,8 @@ the values that fail are in files that it did not measure.
 **Exit code 3** means one of these:
 
 - A wrong argument, no project directory (as an unset variable leaves it), or two options that do not go together.
-- An `--output` that is also the file of `--compare-with`, of `--profile` or of another `--output`. The command ends
-  before it opens the project.
+- An `--output` that is also the file of `--compare-with`, of `--profile` or of another `--output`, or one of the files
+  that the project shares in `.idea`. The command ends before it measures anything.
 - A project, profile, module, directory or snapshot that cannot be found or read.
 - A profile without enabled metrics, or with a value that cannot be read.
 - A file of Stau Metro in `.idea` that is there and cannot be read, as with a merge conflict that is not resolved.
@@ -545,8 +545,9 @@ With other options:
   file is written from the values there are. The acceptances of an element that a partial metric has no value for stay
   as they were.
 - **`--scope`** decides what the values of the packages, the modules and the project cover. With `--scope module:app`,
-  the value of the project covers only that module, and is accepted as the value of the project. So do not write the
-  file from runs of different scopes. The names of the classes and their members are the same in every scope.
+  the value of the project covers only that module. If the project already accepts that value or a worse one, what it
+  accepts stays. If not, the value of the module is accepted as the value of the project. So start the file from a run
+  of the whole project. The names of the classes and their members are the same in every scope.
 
 #### Removing the acceptances of missing elements
 
@@ -742,6 +743,18 @@ each platform line:
 3. Calculate the metrics, open the Summary and the charts, accept a hot spot, and edit a threshold of the profile.
 4. Check the IDE error log (the red icon in the status bar, or **Help | Show Log**). It must show no exception from
    Stau Metro, in particular none that says a call was made outside the EDT.
+
+Then, in the commit of the version:
+
+1. Write the version in `baseVersion`, in `build.gradle.kts`.
+2. Run `./gradlew patchChangelog`, which gives the **Unreleased** section of the changelog the version and the date.
+   The tag of a version without a section fails.
+3. Write the version in the examples of `docs/json-export.md`, `docs/issues-export.md` and
+   `.github/ISSUE_TEMPLATE/bug_report.md`.
+
+Publish the pages of the [user help](https://metro.stau.me) before the plugin: the notes of the version, the update
+notification and the CI jobs that the assistant writes link to them. Once JetBrains Marketplace has the version, change
+the one that [Use in CI](#use-in-ci) installs, and remove the differences with it.
 
 If a change gives a metric another value, add the version to `ValueChanges.VERSIONS`, and the paragraph **Some values
 change although your code does not** to its section of the changelog. The notification of an update reads that list, and

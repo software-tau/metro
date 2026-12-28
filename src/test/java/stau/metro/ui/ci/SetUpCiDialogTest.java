@@ -9,6 +9,7 @@ import stau.metro.ci.CiProvider;
 import stau.metro.metrics.methods.MethodMetrics;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.profile.MetricsProfileRepository;
+import stau.metro.profile.ProjectProfiles;
 import stau.metro.run.PluginVersion;
 import stau.metro.settings.SharedFiles;
 import stau.metro.sharing.IgnoreRule;
@@ -149,6 +150,27 @@ public class SetUpCiDialogTest extends BasePlatformTestCase {
             assertNull(dialog.validation());
         } finally {
             repository.deleteProfile(file);
+        }
+    }
+
+    // The job could not find the copy. A profile that the job sees already needs none
+    public void testAProfileThatCannotBeCopiedToTheProjectIsRefused() throws Exception {
+        final MetricsProfile mine = repository.createEmptyProfile("ci dialog test");
+        final ProjectProfiles profiles = ProjectProfiles.getInstance(getProject());
+        try {
+            profiles.loadState(new Element("state").setAttribute("formatVersion", "99"));
+            open(GITHUB, Map.of(), List.of());
+            assertEquals(mine, dialog.profilesCombo().getItem());
+
+            assertEquals("A copy of this profile cannot be saved in the project. " + SharedFiles.pathOf(getProject(),
+                            ProjectProfiles.FILE_NAME) + " has a format that this version of Stau Metro does not know, "
+                            + "so the file is not changed. Update the plugin to change it.",
+                    Objects.requireNonNull(dialog.validation()).message);
+            dialog.profilesCombo().setItem(prebuilt("complexity"));
+            assertNull(dialog.validation());
+        } finally {
+            profiles.noStateLoaded();
+            repository.deleteProfile(mine);
         }
     }
 

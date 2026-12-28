@@ -1,0 +1,180 @@
+# Java sees most of these overrides with other parameters than the function that they override: int and Integer,
+# List<Number> and List<? extends Number>, put-hash(int)...
+class.cso	k.Numbers	2
+class.cso	k.Lengths	2
+class.cso	k.Nothings	2
+class.cso	k.Actions	2
+class.cso	k.Under	2
+# its constructor, not the members that the compiler delegates
+class.cso	k.Both	1
+class.cso	k.Meters	1
+class.cso	k.Loader	4
+# rest is inherited
+class.cso	k.Files	4
+class.cso	k.News	3
+class.cso	k.Press	1
+# get, fold, minusKey and plus; key is a property with the default accessor
+class.cso	k.Tag	4
+class.cso	k.Tag.Key	0
+# its own two, and get, minusKey and plus
+class.cso	k.Mark	5
+# Names and Few inherit from the JDK
+class.cso	...
+class.noac	k.Numbers	1
+class.noac	k.Lengths	1
+class.noac	k.Nothings	1
+class.noac	k.Actions	1
+class.noac	k.Both	0
+class.noac	k.Meters	0
+# take too, because Lower makes it abstract
+class.noac	k.Under	2
+class.noac	k.Loader	3
+class.noac	k.Files	1
+class.noac	k.News	1
+class.noac	k.Names	0
+class.noac	k.Few	1
+class.noac	k.Press	1
+class.noac	k.Tag	0
+class.noac	k.Tag.Key	0
+class.noac	k.Mark	1
+class.nooc	k.Numbers	1
+class.nooc	k.Lengths	1
+class.nooc	k.Nothings	1
+class.nooc	k.Actions	1
+class.nooc	k.Both	0
+class.nooc	k.Meters	0
+class.nooc	k.Under	0
+class.nooc	k.Loader	0
+# load and clear
+class.nooc	k.Files	2
+class.nooc	k.News	1
+class.nooc	k.Names	1
+class.nooc	k.Few	0
+class.nooc	k.Press	0
+class.nooc	k.Tag	0
+class.nooc	k.Tag.Key	0
+class.nooc	k.Mark	1
+class.noic	k.Numbers	0
+class.noic	k.Lengths	0
+class.noic	k.Nothings	0
+class.noic	k.Actions	0
+class.noic	k.Both	0
+class.noic	k.Meters	0
+class.noic	k.Under	0
+class.noic	k.Loader	0
+class.noic	k.Files	1
+class.noic	k.News	1
+class.noic	k.Press	0
+class.noic	k.Tag	4
+class.noic	k.Tag.Key	0
+class.noic	k.Mark	3
+class.noic	...
+class.naac	k.Numbers	0
+class.naac	k.Lengths	0
+class.naac	k.Nothings	0
+class.naac	k.Actions	0
+class.naac	k.Both	0
+class.naac	k.Meters	1
+class.naac	k.Under	0
+class.naac	k.Loader	0
+class.naac	k.Files	0
+class.naac	k.News	0
+class.naac	k.Names	0
+class.naac	k.Few	0
+class.naac	k.Press	0
+class.naac	k.Tag	0
+class.naac	k.Tag.Key	0
+class.naac	k.Mark	0
+# the property key of AbstractCoroutineContextElement
+class.naic	k.Tag	1
+class.naic	k.Files	0
+class.naic	k.Mark	0
+class.naic	...
+class.commands	k.Numbers	2
+class.commands	k.Lengths	2
+class.commands	k.Nothings	2
+class.commands	k.Actions	2
+class.commands	k.Both	0
+class.commands	k.Meters	0
+class.commands	k.Under	2
+class.commands	k.Loader	2
+class.commands	k.Files	1
+class.commands	k.News	2
+class.commands	k.Names	0
+class.commands	k.Few	0
+class.commands	k.Press	1
+class.commands	k.Tag	0
+class.commands	k.Tag.Key	0
+class.commands	k.Mark	0
+class.queries	k.Numbers	0
+class.queries	k.Lengths	0
+class.queries	k.Nothings	0
+class.queries	k.Actions	0
+class.queries	k.Both	0
+class.queries	k.Meters	0
+class.queries	k.Under	0
+class.queries	k.Loader	2
+class.queries	k.Files	2
+class.queries	k.News	0
+class.queries	k.Names	1
+class.queries	k.Few	1
+class.queries	k.Press	0
+class.queries	k.Tag	0
+class.queries	k.Tag.Key	0
+class.queries	k.Mark	2
+class.interfaces-implemented	k.Numbers	1
+class.interfaces-implemented	k.Lengths	1
+class.interfaces-implemented	k.Nothings	1
+class.interfaces-implemented	k.Actions	1
+class.interfaces-implemented	k.Both	1
+class.interfaces-implemented	k.Meters	0
+class.interfaces-implemented	k.Under	2
+class.interfaces-implemented	k.Loader	0
+class.interfaces-implemented	k.Files	0
+class.interfaces-implemented	k.News	1
+# the marker that the compiler adds, KMappedMarker, is not written in the code
+class.interfaces-implemented	k.Few	1
+# Function1 and Function
+class.interfaces-implemented	k.Press	2
+class.interfaces-implemented	k.Tag	2
+class.interfaces-implemented	k.Tag.Key	1
+class.interfaces-implemented	k.Mark	2
+# Names implements those of ArrayList, which depend on the JDK
+class.interfaces-implemented	...
+class.dit	k.Numbers	1
+class.dit	k.Lengths	1
+class.dit	k.Nothings	1
+class.dit	k.Actions	1
+class.dit	k.Both	1
+class.dit	k.Meters	1
+class.dit	k.Under	1
+class.dit	k.Loader	1
+class.dit	k.Files	2
+class.dit	k.News	1
+class.dit	k.Names	4
+class.dit	k.Few	1
+class.dit	k.Press	1
+class.dit	k.Tag	2
+class.dit	k.Tag.Key	1
+class.dit	k.Mark	1
+interface.iso	k.Sink	2
+interface.iso	k.Lower	2
+interface.iso	k.Feed	3
+interface.implementations	k.Sink	6
+interface.implementations	k.Lower	1
+interface.implementations	k.Feed	1
+interface.subinterfaces	k.Sink	1
+interface.subinterfaces	k.Lower	0
+interface.subinterfaces	k.Feed	0
+# the delegated member of Both too
+method.implementations	k.Sink.put(T)	6
+method.implementations	k.Lower.take(Int)	1
+method.implementations	k.Loader.all(List<L>)	1
+method.implementations	k.Feed.raw(List)	1
+# the abstract one of Lower and the delegated one of Both too
+method.overrides	k.Sink.take(T)	7
+method.overrides	k.Loader.load()	1
+method.overrides	k.Loader.clear()	1
+method.overrides	k.Loader.rest()	0
+method.overrides	k.Feed.map(Map)	1
+method.overrides	k.Feed.count()	0

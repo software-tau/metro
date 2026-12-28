@@ -2,9 +2,11 @@ package stau.metro.metrics.methods;
 
 import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiEnumConstantInitializer;
 import com.intellij.psi.PsiMethod;
 import com.intellij.psi.PsiMethodCallExpression;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import stau.metro.core.Measurement;
 import stau.metro.core.RunContext;
 import stau.metro.metrics.psi.CurrentFileCache;
@@ -59,7 +61,7 @@ record ForeignOperations(@NotNull Map<Object, PsiElement> byOperation) {
             @Override
             public void visitMethodCallExpression(@NotNull PsiMethodCallExpression expression) {
                 super.visitMethodCallExpression(expression);
-                final PsiMethod called = expression.resolveMethod();
+                final PsiMethod called = declared(expression.resolveMethod());
                 if (called == null || called.isConstructor() || ForeignData.attributeOf(called) != null) {
                     return;
                 }
@@ -73,4 +75,13 @@ record ForeignOperations(@NotNull Map<Object, PsiElement> byOperation) {
         return operations;
     }
 
+    // `Opt.X.matches(s)` resolves to the method of the body of the constant, but what the code calls is that of the
+    // enum, the type of the constant, which the body overrides
+    private static @Nullable PsiMethod declared(@Nullable PsiMethod called) {
+        if (called == null || !(called.getContainingClass() instanceof PsiEnumConstantInitializer)) {
+            return called;
+        }
+        final PsiMethod[] overridden = called.findSuperMethods();
+        return overridden.length == 0 ? called : overridden[0];
+    }
 }

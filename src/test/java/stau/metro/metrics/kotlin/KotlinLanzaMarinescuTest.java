@@ -2,6 +2,7 @@ package stau.metro.metrics.kotlin;
 
 import com.intellij.analysis.AnalysisScope;
 import com.intellij.openapi.application.PathManager;
+import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.ClassFileViewProvider;
 import com.intellij.psi.JavaPsiFacade;
@@ -14,6 +15,7 @@ import com.intellij.psi.search.GlobalSearchScope;
 import com.intellij.testFramework.PsiTestUtil;
 import com.intellij.util.cls.ClsFormatException;
 import kotlinx.coroutines.flow.SharingStarted;
+import org.jetbrains.kotlin.psi.KtCommonFile;
 import org.jetbrains.kotlin.psi.KtDeclaration;
 import stau.metro.core.Metric;
 import stau.metro.core.RunContext;
@@ -24,12 +26,15 @@ import stau.metro.metrics.psi.ForeignData;
 import stau.metro.testutil.MetricTestCase;
 
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 /// `method.cint`, `method.cdisp`, `method.noav`, `method.laa` and `method.fdp` of the Kotlin rows (Lanza and
 /// Marinescu), with values computed by hand.
@@ -292,6 +297,43 @@ public class KotlinLanzaMarinescuTest extends MetricTestCase {
         assertValue(4, MethodMetrics.NUM_ACCESSED_VARIABLES, m, files);
     }
 
+    public void testAFunctionThatTheCompilerGeneratesIsAnOperationOfItsClass() {
+        final List<PsiFile> files = kotlin("""
+                data class Point(val x: Int, val y: Int)
+                enum class Color { RED }
+                """, """
+                class Client {
+                    fun m(p: Point) {
+                        p.copy(x = 1); p.copy(y = 2)
+                        p.component1()
+                        Color.values()
+                        Point(1, 2)
+                    }
+                }
+                """);
+        // copy, once, and values: component1 reads x, which is data, and Point(1, 2) creates an object
+        assertValue(2, MethodMetrics.COUPLING_INTENSITY, "p.Client.m(Point)", files);
+        assertValue(1, MethodMetrics.COUPLING_DISPERSION, "p.Client.m(Point)", files);
+    }
+
+    // Java sees a method for each number of parameters of a function with @JvmOverloads
+    public void testTheOverloadsThatJavaSeesOfAFunctionAreOneOperation() {
+        final List<PsiFile> files = new ArrayList<>(kotlin("""
+                class Service { @JvmOverloads fun run(times: Int = 1, name: String = "") {} }
+                """));
+        files.add(myFixture.addFileToProject("d" + dirs + "/p/JClient.java", """
+                package p;
+                public class JClient {
+                    public void m(Service s) {
+                        s.run();
+                        s.run(1);
+                        s.run(1, "a");
+                    }
+                }
+                """));
+        assertValue(1, MethodMetrics.COUPLING_INTENSITY, "p.JClient.m", files);
+    }
+
     public void testJavaCallingKotlinCountsItsFunctionsAndComputedPropertiesNotItsGetters() {
         final List<PsiFile> files = new ArrayList<>(kotlin("""
                 class Account(val owner: String) {
@@ -531,6 +573,21 @@ public class KotlinLanzaMarinescuTest extends MetricTestCase {
         final PsiClass dispatchers = classFile("kotlinx.coroutines.Dispatchers");
         assertNull(ForeignData.attributeOf(dispatchers.findFieldByName("INSTANCE", false)));
         assertNotNull(ForeignData.attributeOf(dispatchers.findMethodsByName("getDefault", false)[0]));
+    }
+
+    // `isScript` stores a value, and `script` finds one: getScript() is not the getter of the field isScript
+    public void testTheGetterOfAnotherPropertyIsNotThatOfTheFieldNamedWithIs() throws IOException {
+        final File jar = FileUtil.createTempFile("file", ".jar");
+        final String name = KtCommonFile.class.getName();
+        try (InputStream code = KtCommonFile.class.getResourceAsStream("KtCommonFile.class");
+             ZipOutputStream out = new ZipOutputStream(new FileOutputStream(jar))) {
+            out.putNextEntry(new ZipEntry(name.replace('.', '/') + ".class"));
+            code.transferTo(out);
+        }
+        PsiTestUtil.addLibrary(getTestRootDisposable(), getModule(), "file", jar.getParent(), jar.getName());
+        final PsiClass file = classFile(name);
+        assertNotNull(ForeignData.attributeOf(file.findMethodsByName("isScript", false)[0]));
+        assertNull(ForeignData.attributeOf(file.findMethodsByName("getScript", false)[0]));
     }
 
     // The jar of kotlinx.coroutines that the IDE itself runs on, and the standard library

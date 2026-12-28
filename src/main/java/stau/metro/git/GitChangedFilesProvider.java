@@ -1,6 +1,8 @@
 package stau.metro.git;
 
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.roots.ProjectFileIndex;
 import com.intellij.openapi.vfs.LocalFileSystem;
 import com.intellij.openapi.vfs.VirtualFile;
 import git4idea.GitLocalBranch;
@@ -90,7 +92,7 @@ public final class GitChangedFilesProvider implements ChangedFilesProvider {
                 GitChangedFiles.requireCommonHistory(project, root, reference, base);
             }
             for (String relative : GitChangedFiles.changedPaths(project, root, base)) {
-                final VirtualFile file = find(root, relative);
+                final VirtualFile file = find(project, root, relative);
                 if (file != null && !file.isDirectory()) {
                     files.add(file);
                 }
@@ -107,6 +109,23 @@ public final class GitChangedFilesProvider implements ChangedFilesProvider {
             throw new ChangedFilesException(MetroBundle.message("scope.changed-files.unknown-reference", reference));
         }
         return new ArrayList<>(files);
+    }
+
+    // Build tools give the modules by their real path, and the repository may have a symbolic link in its own, as the
+    // project was opened by it: the file is then the one that a module has
+    private static @Nullable VirtualFile find(Project project, VirtualFile root, String relative) {
+        final VirtualFile file = find(root, relative);
+        final VirtualFile realRoot = root.getCanonicalFile();
+        if (file == null || realRoot == null || realRoot.equals(root) || isInModule(project, file)) {
+            return file;
+        }
+        final VirtualFile real = find(realRoot, relative);
+        return real != null && isInModule(project, real) ? real : file;
+    }
+
+    // Not whether it is in the content of the project, as everything under the directory that it was opened by is
+    private static boolean isInModule(Project project, VirtualFile file) {
+        return ReadAction.computeBlocking(() -> ProjectFileIndex.getInstance(project).getModuleForFile(file) != null);
     }
 
     // The file may have been created since the file system was last refreshed

@@ -6,6 +6,7 @@ import com.intellij.psi.PsiMethod;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.kotlin.lexer.KtTokens;
+import org.jetbrains.kotlin.psi.KtDeclaration;
 import org.jetbrains.kotlin.psi.KtNamedFunction;
 import org.jetbrains.kotlin.psi.KtProperty;
 import stau.metro.metrics.psi.ForeignData;
@@ -38,10 +39,17 @@ final class KotlinCoupling {
     private KotlinCoupling() {
     }
 
-    /// Adds a target of a call, if it is an operation foreign to `measured`, with the key of its class.
-    static void addCalled(@NotNull PsiElement target, @Nullable PsiClass measured,
+    /// Adds what a call calls, if it is an operation foreign to `measured`, with the key of its class. A function that
+    /// the compiler generates (`copy`, `values`) is one of its class, but for a `componentN`, which reads a property.
+    static void addCalled(@NotNull KotlinTargets.Called called, @Nullable PsiClass measured,
                           @NotNull Map<Object, PsiElement> operations) {
-        if (target instanceof KtNamedFunction function) {
+        final PsiElement target = called.declaration();
+        if (called.generated() != null) {
+            if (!called.isComponent()) {
+                add(called, target instanceof PsiClass aClass ? KotlinForeignData.placeOf(aClass, measured)
+                        : KotlinForeignData.placeOf((KtDeclaration) target, measured), operations);
+            }
+        } else if (target instanceof KtNamedFunction function) {
             add(function, KotlinForeignData.placeOf(function, measured), operations);
         } else if (target instanceof PsiMethod method) {
             addJava(method, measured, operations);

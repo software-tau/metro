@@ -120,8 +120,9 @@ public class KotlinHiddenFunctionsTest extends MetricTestCase {
     public void testTheOperationsCountTheFunctionsThatJavaDoesNotSee() {
         final List<PsiFile> files = files(HIERARCHY);
         // Base: seen, go, quiet, make, secret; Mid: go, and quiet, make and seen inherited; Leaf: go, quiet, and
-        // make and seen inherited; Wall: tick and seen; Meters: twice; the file class: use
-        assertEquals(of("h.Base", 5, "h.Mid", 4, "h.Leaf", 4, "h.Wall", 2, "h.Meters", 1, "h.KKt", 1),
+        // make and seen inherited; Wall: tick and seen; Meters: twice and its constructor, which Java does not see
+        // either and nobody added; the file class: use
+        assertEquals(of("h.Base", 5, "h.Mid", 4, "h.Leaf", 4, "h.Wall", 2, "h.Meters", 2, "h.KKt", 1),
                 values(ClassMetrics.CLASS_SIZE_OPERATIONS, files));
         assertEquals(of("h.Base", 5, "h.Mid", 0, "h.Leaf", 0, "h.Wall", 2, "h.Meters", 1, "h.KKt", 1),
                 values(ClassMetrics.NUM_OPERATIONS_ADDED, files));

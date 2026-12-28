@@ -23,7 +23,7 @@ The export dialog asks, under **Content:**, for every format (CSV, XML, HTML and
 | Choice | What the file has |
 | --- | --- |
 | Everything (`all`) | The tables of every level, with every row. JSON and HTML also have the Summary. CSV and XML, as always, only the tables. |
-| Only the rows shown (`shown-rows`) | The rows each table shows now. With **Show Only Rows Beyond a Threshold** on, only the rows that have a warning or an error (when the results are compared with a snapshot, also those that had one in it), leaving out those whose warnings are all accepted in the baseline unless **Show Accepted Hot Spots** is on; and, in a tab with text in its **Filter by name** field, only the rows that match it. Without filters, every row. No Summary. |
+| Only the rows shown (`shown-rows`) | The rows each table shows now. From a Summary with filters, only the rows of the hot spots that it shows, in the tables of their levels. With **Show Only Changed Rows** on, only the rows that changed. With **Show Only Rows Beyond a Threshold** on, only the rows that have a warning or an error (when the results are compared with a snapshot, also those that had one in it), leaving out those whose warnings are all accepted in the baseline unless **Show Accepted Hot Spots** is on; and, in a tab with text in its **Filter by name** field, only the rows that match it. Without filters, every row. No Summary. |
 | Only the Summary (`summary`) | The hot spots, the elements beyond a threshold, worst first, and no tables. |
 
 The export writes the results the tables show. While they wait for an update, after a new calculation or a change of

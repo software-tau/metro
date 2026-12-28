@@ -1,0 +1,31 @@
+# useA useAB useB useC viaHidden are linked by a and b, and by c through hidden(); nothing() uses no
+# field, and empty() is left out
+class.tcc	coh.Basic	1/5
+class.lcc	coh.Basic	4/15
+class.lcom	coh.Basic	3
+class.lcom-hs	coh.Basic	7/9
+# text() calls toString(), which adds nothing, and the constructor is left out: only init and readA use a field
+class.tcc	coh.Boiler	0
+class.lcc	coh.Boiler	0
+class.lcom	coh.Boiler	4
+class.lcom-hs	coh.Boiler	1
+# a: one two three six even odd, through the calls; s: four five even odd; K: five eight; arr: seven
+class.tcc	coh.Chain	3/7
+class.lcc	coh.Chain	3/4
+class.lcom	coh.Chain	2
+class.lcom-hs	coh.Chain	3/4
+# x: x() in sum, px, diff and the reference of viaRef; y: y, sum, diff; z: name; made: m
+class.tcc	coh.Rec	8/21
+class.lcc	coh.Rec	10/21
+class.lcom	coh.Rec	3
+class.lcom-hs	coh.Rec	19/24
+# a record pattern calls the accessors of its components, but for `_`: a in ra sum left typed, b in rb sum
+class.tcc	coh.Pair	7/10
+class.lcc	coh.Pair	1
+class.lcom	coh.Pair	1
+class.lcom-hs	coh.Pair	1/2
+# ga and byRef share a
+class.tcc	coh.Refs	1/3
+class.lcc	coh.Refs	1/3
+class.lcom	coh.Refs	2
+class.lcom-hs	coh.Refs	3/4

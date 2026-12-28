@@ -6,6 +6,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
+import stau.metro.core.XmlText;
 import stau.metro.hotspots.Crossing;
 import stau.metro.hotspots.HotSpot;
 import stau.metro.baseline.Acceptances;
@@ -20,7 +21,6 @@ import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.Locale;
 import java.util.Objects;
-import java.util.regex.Pattern;
 
 /// Writes a run as XML, after the XML declaration (UTF-8): a `METRICS` element with the profile, the time stamp, the
 /// plugin version and, when known, the project and the scope, and a `METRIC` element for each metric with a value,
@@ -37,11 +37,6 @@ import java.util.regex.Pattern;
 /// `excess` over it, written as the `value` of a `VALUE` is. The values that an acceptance of the project covers are
 /// left out of the hot spots, as the Summary leaves them out by default.
 public class XMLExporter implements Exporter {
-
-    // What is not a Char of XML 1.0: the control characters but tab and line ends, a surrogate without its pair, and
-    // U+FFFE and U+FFFF
-    private static final Pattern NOT_IN_XML =
-            Pattern.compile("[^\\t\\n\\r\\x{20}-\\x{D7FF}\\x{E000}-\\x{FFFD}\\x{10000}-\\x{10FFFF}]");
 
     private final MetricsRun run;
     private final ExportContent content;
@@ -150,6 +145,6 @@ public class XMLExporter implements Exporter {
     // A name between backticks in Kotlin can have a character that XML 1.0 does not allow, not even escaped, such as a
     // control one: it becomes the replacement character, so that the file can be read
     private static String escape(final String s) {
-        return StringUtil.escapeXmlEntities(NOT_IN_XML.matcher(s).replaceAll("\uFFFD"));
+        return StringUtil.escapeXmlEntities(XmlText.of(s));
     }
 }

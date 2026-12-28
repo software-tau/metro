@@ -250,9 +250,11 @@ public final class TraversedFiles {
         return virtualFile != null && isInScope(scope, virtualFile) && isTraversable(file);
     }
 
-    // AnalysisScope#contains leaves out the generated sources once the scope has listed its files (its count, say),
-    // so with generated code included they are looked up in the search scope of the scope
-    private static boolean isInScope(@NotNull AnalysisScope scope, @NotNull VirtualFile file) {
+    /// Whether the file is of the scope, a generated source too when the settings include generated code.
+    /// [AnalysisScope#contains] leaves those out once the scope has listed its files (its count, say), so they are
+    /// looked up in the search scope of the scope. A module and a directory list their files the first time they are
+    /// asked.
+    public static boolean isInScope(@NotNull AnalysisScope scope, @NotNull VirtualFile file) {
         return scope.contains(file) || (includesGeneratedCode(scope.getProject())
                 && GeneratedSourcesFilter.isGeneratedSourceByAnyFilter(file, scope.getProject())
                 && searchScopeOf(scope).contains(file));

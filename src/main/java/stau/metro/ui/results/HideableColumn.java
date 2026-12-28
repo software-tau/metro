@@ -9,6 +9,7 @@ import java.beans.PropertyChangeListener;
 final class HideableColumn extends TableColumn {
 
     private boolean hidden = false;
+    private boolean widthChosen = false;
 
     HideableColumn(int modelIndex) {
         super(modelIndex);
@@ -17,6 +18,17 @@ final class HideableColumn extends TableColumn {
     /// @return whether it has no width now
     boolean isHidden() {
         return hidden;
+    }
+
+    /// @return whether the user gave it its width
+    boolean isWidthChosen() {
+        return widthChosen;
+    }
+
+    /// The user gave it its width, by dragging its edge or with a double click on it: from then on it is not made
+    /// wider for what it shows.
+    void setWidthChosen() {
+        widthChosen = true;
     }
 
     /// @return the width that it prefers, or would prefer if it were shown

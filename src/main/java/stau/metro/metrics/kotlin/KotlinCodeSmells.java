@@ -17,6 +17,7 @@ import org.jetbrains.kotlin.psi.KtBinaryExpressionWithTypeRHS;
 import org.jetbrains.kotlin.psi.KtBlockExpression;
 import org.jetbrains.kotlin.psi.KtCallExpression;
 import org.jetbrains.kotlin.psi.KtCatchClause;
+import org.jetbrains.kotlin.psi.KtClass;
 import org.jetbrains.kotlin.psi.KtClassOrObject;
 import org.jetbrains.kotlin.psi.KtDeclaration;
 import org.jetbrains.kotlin.psi.KtElement;
@@ -35,9 +36,11 @@ import org.jetbrains.kotlin.psi.KtObjectDeclaration;
 import org.jetbrains.kotlin.psi.KtParameter;
 import org.jetbrains.kotlin.psi.KtParameterList;
 import org.jetbrains.kotlin.psi.KtParenthesizedExpression;
+import org.jetbrains.kotlin.psi.KtPostfixExpression;
 import org.jetbrains.kotlin.psi.KtProperty;
 import org.jetbrains.kotlin.psi.KtQualifiedExpression;
 import org.jetbrains.kotlin.psi.KtStringTemplateExpression;
+import org.jetbrains.kotlin.psi.KtSuperTypeListEntry;
 import org.jetbrains.kotlin.psi.KtThrowExpression;
 import org.jetbrains.kotlin.psi.KtTypeElement;
 import org.jetbrains.kotlin.psi.KtTypeReference;
@@ -53,6 +56,7 @@ import stau.metro.metrics.psi.CodeSmells;
 import stau.metro.metrics.psi.FileInProgress;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -70,8 +74,9 @@ import java.util.function.ToIntFunction;
 /// - **Empty catch**, **log-only catch** and **rethrow without cause**: the rules of [CodeSmells], read from the tree;
 ///   the parameter of a `catch` is found by [KotlinExpressions.Constants#localDeclarationOf], which never resolves. In
 ///   Kotlin a constructor call cannot be told from a function call without resolving it: any call counts, as a method
-///   call does for Java. A call of `error(...)` of the standard library in a catch block, thrown or not, is one rethrow
-///   without cause, since its message cannot carry one: it is found by its name and only that callee is resolved.
+///   call does for Java. A call of `error(...)` or `kotlin.error(...)` of the standard library in a catch block, thrown
+///   or not, is one rethrow without cause, since its message cannot carry one: it is found by its name and only that
+///   callee is resolved.
 /// - **Mutable fields**: the instance attributes of a class ([KotlinMembers#attributes] without its enum entries) and
 ///   the `var` ones among them; an `object` declaration or a companion object has none, its stored `var` properties are
 ///   mutable static fields, those of the companion object of a class on the row of that class
@@ -360,9 +365,8 @@ final class KotlinCodeSmells {
 
         private void countThrow(KtThrowExpression statement) {
             final KtExpression thrown = strip(statement.getThrownExpression());
-            if (!(thrown instanceof KtCallExpression
-                    || thrown instanceof KtQualifiedExpression qualified
-                    && qualified.getSelectorExpression() instanceof KtCallExpression)) {
+            if (!((thrown instanceof KtQualifiedExpression qualified ? qualified.getSelectorExpression() : thrown)
+                    instanceof KtCallExpression call)) {
                 return;
             }
             final Set<PsiElement> caught = caughtAround(statement);
@@ -371,8 +375,7 @@ final class KotlinCodeSmells {
             }
             final KotlinQuestions compiler = questionsAbout(statement);
             // the walk visits the call of `error` too, which counts it
-            if (!(thrown instanceof KtCallExpression call && callsStandardError(call, compiler))
-                    && !passesCause(thrown, caught, compiler)) {
+            if (!callsStandardError(call, compiler) && !passesCause(thrown, caught, compiler)) {
                 rethrowsWithoutCause++;
             }
         }
@@ -400,12 +403,13 @@ final class KotlinCodeSmells {
         }
     }
 
-    // Whether the call is of `error` without a receiver, read from the tree
+    // Whether the call is of `error` without a receiver or of `kotlin.error`, read from the tree
     private static boolean isNamedError(KtCallExpression call) {
         return call.getCalleeExpression() instanceof KtNameReferenceExpression callee
-                && "error".equals(callee.getReferencedName())
+                && KotlinImports.namesOf(callee).contains("error")
                 && !(call.getParent() instanceof KtQualifiedExpression qualified
-                && qualified.getSelectorExpression() == call);
+                && qualified.getSelectorExpression() == call
+                && !"kotlin".equals(qualified.getReceiverExpression().getText()));
     }
 
     // Whether the call is of the `error` of the standard library: found by its name in the tree, and only then its
@@ -434,16 +438,22 @@ final class KotlinCodeSmells {
     /// The classes of the project, Kotlin or Java, that the type of a type test may name, found by the name written
     /// in the indexes of short names and never resolved: resolving a reference makes the compiler build the whole
     /// body of the function, which overflows the stack on a huge expression. A class is one when its qualified name is
-    /// the name written (`p.Shape`), or that name in the package of the file, in a class around the test, after an
-    /// explicit import of its first part (`import p.Result` for `Result.Ok`, `import p.Result.Ok as Success` for
-    /// `Success`) or in a package imported with `*`. Every class that one of those rules finds is taken, whatever the
-    /// priority of the rules for the compiler. A type alias is not followed, and a class of a library is never one.
+    /// the name written (`p.Shape`), or that name in the package of the file, in a class around the test, the
+    /// companion object or a superclass of one ([#nestedClassOwnersOf]), after an explicit import of its first part
+    /// (`import p.Result` for `Result.Ok`, `import p.Result.Ok as Success` for `Success`) or in a package imported with
+    /// `*`. Every class that one of those rules finds is taken, whatever the priority of the rules for the
+    /// compiler. A type alias is not followed, and a class of a library is never one.
     static @NotNull List<PsiClass> projectClassesOf(@Nullable KtTypeReference type) {
+        return projectClassesOf(type, PsiTreeUtil.getParentOfType(type, KtClassOrObject.class));
+    }
+
+    // Those of a type written inside the class `around`, or outside any class
+    private static List<PsiClass> projectClassesOf(@Nullable KtTypeReference type, @Nullable KtClassOrObject around) {
         final List<String> path = pathOf(type);
         if (path.isEmpty()) {
             return List.of();
         }
-        final Set<String> names = qualifiedNamesOf(type, String.join(".", path), path.getFirst());
+        final Set<String> names = qualifiedNamesOf(type, around, String.join(".", path), path.getFirst());
         // the short names to look up: the last one written, or that of the class an import alias stands for
         final Set<String> shortNames = new HashSet<>();
         for (final String name : names) {
@@ -480,17 +490,18 @@ final class KotlinCodeSmells {
         return path;
     }
 
-    // The qualified names that the written name may stand for, by the tree of the file
-    private static Set<String> qualifiedNamesOf(KtTypeReference type, String written, String first) {
+    // The qualified names that the name written inside the class `around` may stand for, by the tree of the file
+    private static Set<String> qualifiedNamesOf(KtTypeReference type, @Nullable KtClassOrObject around, String written,
+                                                String first) {
         final Set<String> names = new HashSet<>();
         names.add(written);
         final KtFile file = (KtFile) type.getContainingFile();
         final String filePackage = file.getPackageFqName().asString();
         names.add(filePackage.isEmpty() ? written : filePackage + "." + written);
-        for (KtClassOrObject around = PsiTreeUtil.getParentOfType(type, KtClassOrObject.class); around != null;
-             around = PsiTreeUtil.getParentOfType(around, KtClassOrObject.class)) {
-            if (around.getFqName() != null) {
-                names.add(around.getFqName().asString() + "." + written);
+        for (KtClassOrObject aClass = around; aClass != null;
+             aClass = PsiTreeUtil.getParentOfType(aClass, KtClassOrObject.class)) {
+            for (final String owner : nestedClassOwnersOf(aClass)) {
+                names.add(owner + "." + written);
             }
         }
         for (final KtImportDirective directive : file.getImportDirectives()) {
@@ -508,9 +519,44 @@ final class KotlinCodeSmells {
         return names;
     }
 
+    // The qualified names of the classes whose nested classes the code of the class names without a qualifier: the
+    // class, its companion object and its superclasses, not its interfaces
+    private static Set<String> nestedClassOwnersOf(KtClassOrObject aClass) {
+        final Set<String> owners = new HashSet<>();
+        addQualifiedName(aClass, owners);
+        if (aClass instanceof KtClass withCompanion) {
+            withCompanion.getCompanionObjects().forEach(companion -> addQualifiedName(companion, owners));
+        }
+        PsiClass superclass = superclassOf(aClass);
+        while (superclass != null && owners.add(superclass.getQualifiedName())) {
+            superclass = superclass.getSuperClass();
+        }
+        return owners;
+    }
+
+    private static void addQualifiedName(KtClassOrObject aClass, Set<String> names) {
+        if (aClass.getFqName() != null) {
+            names.add(aClass.getFqName().asString());
+        }
+    }
+
+    // The superclass of the class if it is one of the project, found as the type of a test is: by the name written in
+    // the header, which is read outside the class
+    private static @Nullable PsiClass superclassOf(KtClassOrObject aClass) {
+        final KtClassOrObject outer = PsiTreeUtil.getParentOfType(aClass, KtClassOrObject.class);
+        for (final KtSuperTypeListEntry entry : aClass.getSuperTypeListEntries()) {
+            for (final PsiClass supertype : projectClassesOf(entry.getTypeReference(), outer)) {
+                if (!supertype.isInterface()) {
+                    return supertype;
+                }
+            }
+        }
+        return null;
+    }
+
     // A call of a logging method on a logger, or of printStackTrace on the caught exception
     private static boolean isLogging(KtExpression statement, @Nullable KtParameter caught) {
-        if (!(statement instanceof KtQualifiedExpression qualified)
+        if (!(strip(statement) instanceof KtQualifiedExpression qualified)
                 || !(qualified.getSelectorExpression() instanceof KtCallExpression call)
                 || !(call.getCalleeExpression() instanceof KtNameReferenceExpression callee)) {
             return false;
@@ -622,7 +668,7 @@ final class KotlinCodeSmells {
         }
         if (!(argument != null && argument.getParent() instanceof KtCallExpression call)
                 || !(call.getCalleeExpression() instanceof KtNameReferenceExpression callee)
-                || !SCOPE_FUNCTIONS.contains(callee.getReferencedName())
+                || Collections.disjoint(SCOPE_FUNCTIONS, KotlinImports.namesOf(callee))
                 || !(call.getParent() instanceof KtQualifiedExpression qualified)
                 || qualified.getSelectorExpression() != call) {
             return null;
@@ -696,7 +742,7 @@ final class KotlinCodeSmells {
         return selector instanceof KtNameReferenceExpression name ? name.getReferencedName() : null;
     }
 
-    // The expression without parentheses and `as` casts
+    // The expression without parentheses, `as` casts and `!!`
     private static @Nullable KtExpression strip(@Nullable KtExpression expression) {
         KtExpression stripped = expression;
         while (true) {
@@ -704,6 +750,9 @@ final class KotlinCodeSmells {
                 stripped = parenthesized.getExpression();
             } else if (stripped instanceof KtBinaryExpressionWithTypeRHS cast) {
                 stripped = cast.getLeft();
+            } else if (stripped instanceof KtPostfixExpression postfix
+                    && postfix.getOperationToken() == KtTokens.EXCLEXCL) {
+                stripped = postfix.getBaseExpression();
             } else {
                 return stripped;
             }

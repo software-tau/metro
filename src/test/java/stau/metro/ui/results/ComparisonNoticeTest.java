@@ -112,6 +112,24 @@ public class ComparisonNoticeTest extends MetricsViewTestCase {
         });
     }
 
+    // Recalculate keeps the comparison, and what it is with is no longer the run before the one shown
+    public void testAfterRecalculatingItIsAnEarlierRun() {
+        english(() -> {
+            final MetricsView view = show();
+            assertTrue(compare(view, run(2.0), Origin.PREVIOUS_RUN).startsWith("Compared with the previous run ("));
+            view.update(run(4.0));
+            ResultsUpdates.waitForShown();
+            assertTrue(textOf(view), textOf(view).startsWith("Compared with an earlier run ("));
+
+            view.updateWithDiff(run(5.0));
+            ResultsUpdates.waitForShown();
+            assertTrue(textOf(view).startsWith("Compared with the results before recalculating ("));
+            view.update(run(6.0));
+            ResultsUpdates.waitForShown();
+            assertTrue(textOf(view), textOf(view).startsWith("Compared with an earlier run ("));
+        });
+    }
+
     // Its links are the first ones that the keyboard finds: Enter would follow one as soon as the results are shown
     public void testTheRowsTakeTheKeyboardAndNotItsLinks() {
         english(() -> {

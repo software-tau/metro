@@ -17,11 +17,11 @@ class MethodHidingFactorProjectCalculator extends AbstractHidingFactorProjectCal
         super(metric);
     }
 
-    /// The operations: the methods that somebody wrote.
+    /// The operations: the methods that somebody wrote, those that Java does not see too.
     @Override
     protected @NotNull List<? extends PsiMember> supportMembers(@NotNull PsiClass aClass,
                                                               @NotNull LanguageSupport support) {
-        return List.of(ClassMembers.declaredMethods(aClass));
+        return ClassMembers.writtenMethods(aClass);
     }
 
     @Override

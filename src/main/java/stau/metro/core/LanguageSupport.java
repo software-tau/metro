@@ -10,7 +10,10 @@ import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiJavaFile;
 import com.intellij.psi.PsiMember;
 import com.intellij.psi.PsiMethod;
+import com.intellij.psi.PsiReference;
+import com.intellij.psi.search.GlobalSearchScope;
 import com.intellij.psi.search.SearchScope;
+import com.intellij.util.Processor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -122,6 +125,22 @@ public interface LanguageSupport {
         return List.of();
     }
 
+    /// For a class that Java sees of a class of a source file of this language: its members that override methods of
+    /// its supertypes without Java telling it, because their signatures are not the same for Java or it does not see
+    /// the member; none by default. Asked only of a class that is not physical.
+    default @NotNull List<UnseenOverride> unseenOverrides(@NotNull PsiClass aClass) {
+        return List.of();
+    }
+
+    /// A member of a class that overrides methods without Java telling it ([#unseenOverrides]).
+    ///
+    /// @param method     the method that Java sees of the member, of the class or of the superclass that it is
+    ///                   inherited from; `null` if Java does not see it
+    /// @param isAbstract whether the member is abstract
+    /// @param overridden the methods that it overrides directly, as Java sees them, also those that Java can tell
+    record UnseenOverride(@Nullable PsiMethod method, boolean isAbstract, @NotNull List<PsiMethod> overridden) {
+    }
+
     /// Whether the element is the declaration of a class of this language, whatever the metrics that give it a row: a
     /// class has rows for the metrics of its level and, in a language whose classes have initialization code, also for
     /// the metrics of a method (the `<init>` row of a Kotlin class is the class itself). A `PsiClass` by default.
@@ -135,11 +154,47 @@ public interface LanguageSupport {
         return false;
     }
 
-    /// For a method that Java sees of a class of a source file of this language: whether somebody wrote it (`true`)
-    /// or the language adds it to the class (`false`); `null` (the default) for a method of any other class. Asked
-    /// only of a method that is not physical.
+    /// Hands over the calls of a method (a `PsiMethod`, or its declaration in this language) that code of this language
+    /// writes in the scope and the searches of the platform do not give, such as those of a constructor with the name
+    /// of a type alias; none by default. Called inside a read action, off the EDT; the processor can be called from
+    /// several threads, and it may get a call that those searches gave.
+    default void processMissedCalls(@NotNull PsiElement method, @NotNull GlobalSearchScope scope,
+                                    @NotNull Processor<? super PsiReference> processor) {
+    }
+
+    /// For a method that Java sees of a class of this language, of a source file or of a library: whether somebody
+    /// wrote it (`true`) or the language adds it to the class (`false`); `null` (the default) for a method of any other
+    /// class. Asked only of a method that is not physical.
     default @Nullable Boolean isWritten(@NotNull PsiMethod method) {
         return null;
+    }
+
+    /// For a class that Java sees of a source file of this language: its methods that Java does not see (a Kotlin
+    /// function with a value class in its signature) or sees as private when they are not (a constructor with one),
+    /// those that somebody wrote ([#isWritten]) and the accessors of its properties ([#isPropertyAccessor]); none by
+    /// default. Each one is a light method with the modifiers of its declaration, which is its navigation element, and
+    /// with what it overrides. The factors of MOOD count them. Asked only of a class that is not physical.
+    default @NotNull List<PsiMethod> hiddenMethods(@NotNull PsiClass aClass) {
+        return List.of();
+    }
+
+    /// How many of the [#hiddenMethods] that somebody wrote in its supertypes a class of a source file of this language
+    /// inherits; none by default. Asked only of a class that is not physical.
+    default int countHiddenInherited(@NotNull PsiClass aClass) {
+        return 0;
+    }
+
+    /// For a method of a class of a source file of this language, that Java sees or not ([#hiddenMethods]): whether it
+    /// is the accessor, written or not, of a property that the class declares; `false` by default. Asked only of a
+    /// method that is not physical.
+    default boolean isPropertyAccessor(@NotNull PsiMethod method) {
+        return false;
+    }
+
+    /// Whether a method that Java sees as abstract has a body in this language: one of an interface of a library whose
+    /// compiler left the bodies out of the interface; `false` by default. Asked only of a method that is not physical.
+    default boolean hasUnseenBody(@NotNull PsiMethod method) {
+        return false;
     }
 
     /// For a class that Java sees of a source file of this language: whether it is declared `sealed`, which its Java
@@ -150,7 +205,8 @@ public interface LanguageSupport {
     }
 
     /// The attributes of a class of this language that Java sees, each as the member that carries its visibility:
-    /// its getter, or its field if it has no getter; `null` (the default) for a class of any other language.
+    /// its getter, which may be one of the [#hiddenMethods], or its field if it has no getter; `null` (the default) for
+    /// a class of any other language.
     default @Nullable List<PsiMember> attributes(@NotNull PsiClass aClass) {
         return null;
     }

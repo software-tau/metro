@@ -348,6 +348,102 @@ public class ChangedSinceCommandTest extends BasePlatformTestCase {
         assertTrue(result.err(), result.err().contains("has no source roots, so its code, such as "));
     }
 
+    // The project is given by a symbolic link, and its modules have the real path of their directories, as those of a
+    // build tool: the same is measured, and has the same place in the reports, by either path
+    public void testAProjectGivenByALinkIsMeasuredAsByItsRealPath() throws Exception {
+        final Path real = project.toRealPath();
+        for (String module : List.of("app", "core")) {
+            final Path file = project.resolve(module).resolve(module + ".iml");
+            Files.writeString(file, Files.readString(file).replace("$MODULE_DIR$",
+                    FileUtil.toSystemIndependentName(real.resolve(module).toString())));
+        }
+        commit("app/src/demo/app/Tangled.java", TANGLED);
+        final Path link = Files.createSymbolicLink(workDir.resolve("link"), project);
+
+        final List<String> places = List.of(placesOf(real), placesOf(link));
+        assertTrue(places.getFirst(), places.getFirst().contains("app/src/demo/app/Tangled.java"));
+        assertEquals(places.getFirst(), places.getLast());
+
+        for (String scope : List.of("project", "module:app", "directory:app", "directory:" + link.resolve("app"),
+                "directory:" + real.resolve("app"))) {
+            final Result changed = command(link.toString(), "--profile", profile(), "--changed-since", "main",
+                    "--scope", scope);
+            assertEquals(scope + changed, ExitCode.THRESHOLD_EXCEEDED, changed.exitCode());
+            assertTrue(scope + changed, changed.out().contains("knot"));
+        }
+        // the real one, given through another path of the same directory
+        final Result byReal = command(real.toString(), "--profile", link.resolve("gate-profile.xml").toString(),
+                "--scope", "directory:" + link.resolve("app"));
+        assertEquals(byReal.toString(), ExitCode.THRESHOLD_EXCEEDED, byReal.exitCode());
+    }
+
+    // The lines of the reports of the whole project that say where an element is
+    private String placesOf(Path directory) throws IOException {
+        final StringBuilder places = new StringBuilder();
+        final List<String> files = List.of("metrics.sarif", "metrics.codequality.json", "metrics.sonar.json",
+                "summary.md");
+        final List<String> args = new ArrayList<>(List.of(directory.toString(), "--profile", profile(),
+                "--link-base", LINK_BASE));
+        for (String file : files) {
+            args.add("--output");
+            args.add(workDir.resolve(file).toString());
+        }
+        final Result result = command(args.toArray(String[]::new));
+        assertEquals(result.toString(), ExitCode.THRESHOLD_EXCEEDED, result.exitCode());
+        for (String file : files) {
+            final List<String> lines = Files.readAllLines(workDir.resolve(file)).stream()
+                    .filter(line -> line.contains(".java")).toList();
+            assertFalse(file, lines.isEmpty());
+            places.append(file).append(lines);
+        }
+        return places.toString();
+    }
+
+    // A directory of the project that is a link to another place is one more of its directories
+    public void testALinkInsideTheProjectIsADirectoryOfTheProject() throws Exception {
+        final Path elsewhere = Files.createDirectories(workDir.resolve("elsewhere"));
+        Files.move(project.resolve("app/src/demo"), elsewhere.resolve("demo"));
+        Files.writeString(elsewhere.resolve("demo/app/Tangled.java"), TANGLED);
+        Files.delete(project.resolve("app/src"));
+        Files.createSymbolicLink(project.resolve("app/src"), elsewhere);
+        final Path link = Files.createSymbolicLink(workDir.resolve("link"), project);
+
+        for (Path directory : List.of(project, link)) {
+            for (String scope : List.of("project", "directory:app/src", "directory:" + directory.resolve("app/src"))) {
+                final Path sarif = workDir.resolve("inside.sarif");
+                final Result result = command(directory.toString(), "--profile", profile(), "--scope", scope,
+                        "--output", sarif.toString());
+                assertEquals(scope + result, ExitCode.THRESHOLD_EXCEEDED, result.exitCode());
+                assertTrue(scope + result, result.out().contains("knot"));
+                assertTrue(scope, Files.readString(sarif).contains("\"app/src/demo/app/Tangled.java\""));
+            }
+        }
+    }
+
+    // A gate that leaves out by mistake the code that changed must not look as one with no change. A script is not
+    // code that is left out by mistake: the options of the run do not measure them
+    public void testTheCodeThatChangedAndIsNotMeasuredIsTold() throws Exception {
+        commit("README.md", "The sample, changed.\n");
+        commit("app/release.kts", "fun name(): String = \"sample\"\n");
+        final Result none = command(project.toString(), "--profile", profile(), "--changed-since", "main");
+        assertEquals(none.toString(), ExitCode.OK, none.exitCode());
+        assertFalse(none.toString(), none.err().contains(NOT_MEASURED));
+
+        commit("app/src/demo/app/Tangled.java", TANGLED);
+        final Result otherModule = changedIn("module:core");
+        assertEquals(otherModule.toString(), ExitCode.OK, otherModule.exitCode());
+        assertTrue(otherModule.toString(), otherModule.err().contains(NOT_MEASURED + "1, such as "));
+        assertTrue(otherModule.toString(), otherModule.err().contains("Tangled.java. They are outside the scope"));
+
+        git(project, "rm", "-q", "app/src/demo/app/Tangled.java");
+        commit("tools/Tool.java", "class Tool {}\n");
+        final Result noModule = command(project.toString(), "--profile", profile(), "--changed-since", "main");
+        assertEquals(noModule.toString(), ExitCode.OK, noModule.exitCode());
+        assertTrue(noModule.toString(), noModule.err().contains("Tool.java. They are outside the scope"));
+    }
+
+    private static final String NOT_MEASURED = "Java or Kotlin files that changed and this run does not measure: ";
+
     private Result changedIn(String scope) {
         return command(project.toString(), "--profile", profile(), "--changed-since", "main", "--scope", scope);
     }

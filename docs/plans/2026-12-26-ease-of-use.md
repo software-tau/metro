@@ -184,6 +184,47 @@ the texts. What came out of them:
 - **What adds up to a value** opens from any value with parts, also in **Current File** and in the changes.
 - **The dialogs** say what each option does under it, in the small gray text of the IDE.
 
+## Review before the release
+
+A second review read the whole plugin, not only what is new, in eight parts: the metrics of Java and of Kotlin, the run with
+its command and Git, the files that it writes, the editor, the results, the dialogs with the charts and the map, and the
+release. Each finding was reproduced before it was corrected, and has a test. The changelog lists them. What they have in
+common:
+
+- **What nobody wrote.** Some metrics of cohesion and size did not follow the accessors of the records and of Lombok, nor
+  the Kotlin members that Java does not see. They count now like those that are written.
+- **What the user wrote elsewhere.** The settings pages write only what was changed in them, a baseline updated from a
+  module keeps what the project accepts, and an output cannot replace a file that the project shares.
+- **A pass that measured nothing.** The command follows the symbolic links, and says when files changed and none of them
+  is measured.
+- **What cannot be read.** The columns follow the zoom of the IDE, and a profile written by hand says which part of it has
+  no effect.
+
+Left as it was: in an IDE project opened through a symbolic link, **Only new code** depends on what the Git integration of
+the IDE gives.
+
+## Audit of the metrics
+
+The review found wrong values that were as old as the plugin, because its checks compared the values with those of
+before, and not with the definition of the metric. An audit then took the 195 metrics one by one, in seven families. The
+expected values came from the text of the help, by hand or with a calculator of their own over real code, and never from
+the plugin.
+
+- **Java** without Lombok was almost right. Most of the faults were in Kotlin, in Lombok, and in the metrics that search
+  the whole project, such as **Times Called**.
+- **The faults had few causes.** Java does not see a part of Kotlin (value classes, type aliases, overrides with other
+  types), a name was compared with a name instead of asking the compiler, and some code is read without a call in the
+  text, as in a destructuring declaration or a record pattern.
+- **The command measured wrong values** on a machine that keeps the directories of the IDE: the files of a new directory
+  were not in the index.
+- **The cases stay.** Each directory of `src/test/resources/definitions` has code and the values that the definition
+  gives, and `MetricDefinitionsTest` compares them with those of the plugin. A new metric, or a change in what one
+  counts, needs its case there.
+
+Left as they were, because they need a decision or are rare: `1 shl 3` and `"a$M"` count as constants in Kotlin, a Kotlin
+iterator inherits `remove()`, a type `T.N` depends on `T` and on `N`, and a project that also has its own classes in a
+library may take those of the library.
+
 ## Out of scope
 
 A grade from A to F or a debt in money, a query language, and refactoring by an AI of the plugin.

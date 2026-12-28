@@ -7,15 +7,21 @@ import org.jetbrains.annotations.Nullable;
 import stau.metro.i18n.MetricHelpBundle;
 
 /// A note that the help of several concepts shows, written once in [MetricHelpBundle]: a concept asks for it in the
-/// `notes` attribute of the catalog instead of repeating it in its own texts. Both notes are about Kotlin code, so the
-/// help shows them with what the concept says of Kotlin.
+/// `notes` attribute of the catalog instead of repeating it in its own texts. All the notes are about Kotlin code, so
+/// the help shows them with what the concept says of Kotlin.
 public enum SharedNote {
 
     /// What the initialization of a Kotlin class (`<init>`) is made of.
     KOTLIN_INIT("kotlin-init", "help.kotlin.init"),
 
     /// The class row of the top-level functions and properties of a Kotlin file.
-    KOTLIN_FILE_CLASS("kotlin-file-class", "help.kotlin.file-class");
+    KOTLIN_FILE_CLASS("kotlin-file-class", "help.kotlin.file-class"),
+
+    /// That class row has no value for the metric.
+    KOTLIN_NO_FILE_CLASS("kotlin-no-file-class", "help.kotlin.no-file-class"),
+
+    /// The options that make the Kotlin scripts count.
+    KOTLIN_SCRIPTS("kotlin-scripts", "help.kotlin.scripts");
 
     private final @NonNls String id;
     private final @NonNls String textKey;

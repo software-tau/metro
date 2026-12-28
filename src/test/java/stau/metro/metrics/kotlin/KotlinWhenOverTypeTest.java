@@ -6,6 +6,7 @@ import stau.metro.core.Metric;
 import stau.metro.testutil.LoggedErrors;
 import stau.metro.testutil.MetricTestCase;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -95,6 +96,27 @@ public class KotlinWhenOverTypeTest extends MetricTestCase {
                 fun make(): Shape = Empty
                 """));
         assertEquals(Map.of("p.Shape", 3.0), values(KotlinMetrics.CLASS_WHEN_OVER_TYPE, files));
+    }
+
+    // An entry without its condition yet, while the code is written: the others of the file go on counting
+    public void testAWhenHalfWrittenLeavesTheOthersCounting() {
+        final List<PsiFile> files = new ArrayList<>(List.of(kotlin("Shapes", SHAPES)));
+        for (final String broken : List.of("-> 1", "val -> 1", "Empty, -> 1", "?: -> 1")) {
+            final int number = files.size();
+            files.add(kotlin("K" + number, """
+                    fun empty%d(s: Shape): Boolean = when (s) { Empty -> true; else -> false }
+                    fun half%d(x: Any): Int = when (x) { %s }
+                    """.formatted(number, number, broken)));
+        }
+        assertEquals(Map.of("p.Shape", 4.0), values(KotlinMetrics.CLASS_WHEN_OVER_TYPE, files));
+        // the rule of the cases reads the same code when the compiler does not answer, and a subject without its value
+        files.add(kotlin("K" + files.size(), "fun noValue(): Int = when (val s) { is Circle -> 1; else -> 0 }"));
+        final Runnable restore = KotlinTypes.replaceSubjectRule(KotlinWhenCases::subjectClass);
+        try {
+            assertEquals(Map.of("p.Shape", 5.0), values(KotlinMetrics.CLASS_WHEN_OVER_TYPE, files));
+        } finally {
+            restore.run();
+        }
     }
 
     public void testOnlyTheWhenOfTheFilesOfTheScopeCount() {

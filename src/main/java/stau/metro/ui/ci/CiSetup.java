@@ -56,7 +56,8 @@ public final class CiSetup {
         this.choices = choices;
     }
 
-    /// The file goes first: if it cannot be written, nothing else changes. From the EDT.
+    /// The file goes first: if it cannot be written, nothing else changes. Nor is it written for a profile that the
+    /// project cannot have, as the job would not find it. From the EDT.
     ///
     /// @param createBaseline measures the project with the profile given and creates its baseline; called only if the
     ///                       user wants one
@@ -64,6 +65,9 @@ public final class CiSetup {
         final VirtualFile file;
         final MetricsProfile profile;
         try {
+            if (choices.copyName() != null) {
+                ProjectProfiles.getInstance(project).checkWritable();
+            }
             file = write();
             profile = choices.copyName() == null ? choices.profile() : MetricsProfileRepository.getInstance()
                     .duplicateProfile(choices.profile(), choices.copyName(), project);
