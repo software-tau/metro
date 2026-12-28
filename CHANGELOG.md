@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-28
+
 It is easier to start, and to see why a value is what it is. A click on a value shows what adds up to it, the tab
 **Current File** measures the open file while you edit it, and the Summary says which hot spots change most often. The
 editor accepts values, the results have a map, and the hot spots can go to GitLab.
@@ -828,7 +830,8 @@ Baseline with This Run**, or `--update-baseline` in the CI command) and write th
 - Export of the results to CSV and XML.
 - Help texts for every metric, in English and Spanish.
 
-[Unreleased]: https://github.com/software-tau/metro/compare/release/0.1.6...HEAD
+[Unreleased]: https://github.com/software-tau/metro/compare/release/0.2.0...HEAD
+[0.2.0]: https://github.com/software-tau/metro/compare/release/0.1.6...release/0.2.0
 [0.1.6]: https://github.com/software-tau/metro/compare/release/0.1.5...release/0.1.6
 [0.1.5]: https://github.com/software-tau/metro/compare/release/0.1.4...release/0.1.5
 [0.1.4]: https://github.com/software-tau/metro/compare/release/0.1.3...release/0.1.4
