@@ -189,7 +189,13 @@ final class KotlinCognitiveComplexity {
                 final KtBinaryExpression binary = pending.pop();
                 if (binary.getOperationToken() != previous) {
                     previous = binary.getOperationToken();
-                    add(parts == null ? binary : binary.getOperationReference(), PartKind.OPERATOR_SERIES, 0);
+                    // Not one call with a conditional: the class that both elements extend in 2026.2 is not the one
+                    // they do in 2026.3, which would not load the compiled method (./gradlew verifyClasses)
+                    if (parts == null) {
+                        add(binary, PartKind.OPERATOR_SERIES, 0);
+                    } else {
+                        add(binary.getOperationReference(), PartKind.OPERATOR_SERIES, 0);
+                    }
                 }
                 current = binary.getRight();
             }

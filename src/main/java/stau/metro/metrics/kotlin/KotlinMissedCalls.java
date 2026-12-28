@@ -252,12 +252,16 @@ final class KotlinMissedCalls {
         while (operation instanceof KtParenthesizedExpression) {
             operation = operation.getParent();
         }
-        return switch (operation) {
-            case KtBinaryExpression binary when PsiTreeUtil.isAncestor(binary.getLeft(), access, false)
-                    && KtTokens.AUGMENTED_ASSIGNMENTS.contains(binary.getOperationToken()) -> binary;
-            case KtUnaryExpression unary when KtTokens.INCREMENT_AND_DECREMENT.contains(unary.getOperationToken()) ->
-                    unary;
-            case null, default -> null;
-        };
+        // A return for each, not a switch with a value: the class that both expressions extend in 2026.2 is not the one
+        // they do in 2026.3, which would not load the compiled method (./gradlew verifyClasses)
+        if (operation instanceof KtBinaryExpression binary && PsiTreeUtil.isAncestor(binary.getLeft(), access, false)
+                && KtTokens.AUGMENTED_ASSIGNMENTS.contains(binary.getOperationToken())) {
+            return binary;
+        }
+        if (operation instanceof KtUnaryExpression unary
+                && KtTokens.INCREMENT_AND_DECREMENT.contains(unary.getOperationToken())) {
+            return unary;
+        }
+        return null;
     }
 }

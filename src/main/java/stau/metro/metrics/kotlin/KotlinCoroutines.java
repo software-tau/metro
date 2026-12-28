@@ -327,27 +327,38 @@ final class KotlinCoroutines {
                 // a branch without braces, or an operand
                 owner = parent;
             }
-            if (owner instanceof KtContainerNodeForControlStructureBody body) {
-                if (body.getParent() instanceof KtLoopExpression) {
-                    return true;
-                }
-                if (!(body.getParent() instanceof KtIfExpression ifExpression)) {
-                    return false;
-                }
-                value = ifExpression;
-            } else if (owner instanceof KtWhenEntry entry && entry.getParent() instanceof KtWhenExpression when) {
-                value = when;
-            } else if (owner instanceof KtTryExpression tryExpression && parent instanceof KtBlockExpression) {
-                value = tryExpression;
-            } else if (owner instanceof KtCatchClause clause
-                    && clause.getParent() instanceof KtTryExpression tryExpression) {
-                value = tryExpression;
-            } else if (owner instanceof KtBinaryExpression elvis && KotlinCyclomaticComplexity.isElvis(elvis)) {
-                value = elvis;
-            } else {
+            if (owner instanceof KtContainerNodeForControlStructureBody body
+                    && body.getParent() instanceof KtLoopExpression) {
+                return true;
+            }
+            value = branched(owner, parent instanceof KtBlockExpression);
+            if (value == null) {
                 return false;
             }
         }
+    }
+
+    // The `if`, `when`, `try` or `?:` that has the value of a branch of `owner`, with braces or not; `null` if there is
+    // none. A method with a return for each, not a variable that takes one or another: the class that they all extend
+    // in 2026.2 is not the one they do in 2026.3, which would not load the compiled method (./gradlew verifyClasses)
+    private static @Nullable KtExpression branched(PsiElement owner, boolean braces) {
+        if (owner instanceof KtContainerNodeForControlStructureBody body
+                && body.getParent() instanceof KtIfExpression ifExpression) {
+            return ifExpression;
+        }
+        if (owner instanceof KtWhenEntry entry && entry.getParent() instanceof KtWhenExpression when) {
+            return when;
+        }
+        if (braces && owner instanceof KtTryExpression tryExpression) {
+            return tryExpression;
+        }
+        if (owner instanceof KtCatchClause clause && clause.getParent() instanceof KtTryExpression tryExpression) {
+            return tryExpression;
+        }
+        if (owner instanceof KtBinaryExpression elvis && KotlinCyclomaticComplexity.isElvis(elvis)) {
+            return elvis;
+        }
+        return null;
     }
 
     // The expression with what is around it and has its value: parentheses, an annotation, a label or a cast

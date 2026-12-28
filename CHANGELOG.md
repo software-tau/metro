@@ -248,8 +248,8 @@ Baseline with This Run**, or `--update-baseline` in the CI command) and write th
     - True Comment Ratio of a package, a module or the project leaves out the plain text files.
     - The metrics of statements no longer count a block with an annotation as one more statement.
     - Packages leaves out a package that has only Kotlin type aliases.
-    - Parameters and Average Operation Parameters count the receiver and the context parameters of a Kotlin property in
-      its accessors.
+    - Parameters and Average Method Parameters count the receiver and the context parameters of a Kotlin property in its
+      accessors.
     - Expressions counts in Java every constructor reference, such as `Foo::new` or `int[]::new`, and leaves out the
       braces of an array and a receiver parameter. In Kotlin it counts the `super` call of a class header and the
       `entries` of an `enum`, and leaves out the `T` of `T::class` and the `if`, `when` or `try` that ends a lambda that
@@ -258,9 +258,9 @@ Baseline with This Run**, or `--update-baseline` in the CI command) and write th
     - Cognitive Complexity counts as recursion, in Kotlin, a call to the function itself, also through another object,
       and no longer one to an overload.
     - Cyclomatic Complexity, and what is based on it, no longer counts twice an `else if` inside a Kotlin `when`.
-    - Essential Complexity ignores a Kotlin `break` or `continue` of a loop that is inside a lambda. In Java it counts a
-      `break` that leaves a loop and its `switch`. It goes up, as Return Points does, with a Kotlin `return` that leaves
-      the function from inside a lambda with the label of the function.
+    - Essential Cyclomatic Complexity ignores a Kotlin `break` or `continue` of a loop that is inside a lambda. In Java
+      it counts a `break` that leaves a loop and its `switch`. It goes up, as Return Points does, with a Kotlin `return`
+      that leaves the function from inside a lambda with the label of the function.
     - Return Points goes down in the Kotlin functions that end in a call that never returns, such as `error()`.
     - Maximum Cognitive Complexity has no value in a project without any method, instead of 0.
   - Halstead metrics, and with them the Maintainability Index and the QCP metrics:
@@ -283,7 +283,7 @@ Baseline with This Run**, or `--update-baseline` in the CI command) and write th
       count destructuring and record patterns.
     - Number of Accessed Variables goes down in the Kotlin extensions that name a member of another receiver inside a
       lambda or an object. It goes up in those whose receiver is a type alias, a type parameter or a function type.
-    - Weight of a Class counts the getters and setters that Lombok generates: it goes down, or has a value where it had
+    - Weight of Class counts the getters and setters that Lombok generates: it goes down, or has a value where it had
       none.
   - Calls and coupling:
     - Times Called goes up in Kotlin. It counts the uses of a Java getter or setter as a property, the calls to a
@@ -375,6 +375,7 @@ Baseline with This Run**, or `--update-baseline` in the CI command) and write th
   - The help of Cognitive Complexity says how its values differ from those of SonarQube, and that of Cyclomatic
     Complexity what its number of tests covers.
   - Two buttons of the toolbar no longer have the icon of the one next to them.
+  - The icon of the tool window is white while the window is the active one. It was dark on blue, hard to see.
   - **Distribution**, in the charts, and the dialog of the thresholds draw the bars of one or two elements, which were too
     low to be seen.
   - The charts have a text for the screen readers.

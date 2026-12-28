@@ -692,6 +692,7 @@ You need JDK 25. Gradle downloads it through the foojay resolver when no local J
 ./gradlew test                        # unit and platform tests
 ./gradlew cliRefreshTest              # the CI command in three starts of an IDE: sources changed between them, --changed-since
 ./gradlew verifyPlugin                # Plugin Verifier on IntelliJ IDEA and Android Studio from 2026.2.1 on
+./gradlew verifyClasses               # the JVM verifies the classes of the plugin with those IDEs (verifyPlugin runs it)
 ./gradlew runIde                      # sandbox IDE with the plugin installed
 ./gradlew runIdeScreenshots           # takes the screenshots of the user help in a sandbox IDE (tools/screenshots/README.md)
 ```
@@ -699,6 +700,11 @@ You need JDK 25. Gradle downloads it through the foojay resolver when no local J
 `./gradlew verifyPlugin` checks the plugin against IntelliJ IDEA 2026.2.1, the first build it declares (`sinceBuild`
 262.9437). It also checks it against the latest IntelliJ IDEA and the latest Android Studio of each platform line from
 2026.2 on. It downloads them all.
+
+It runs `./gradlew verifyClasses` first, which makes the JVM verify every class of the plugin with the classes of those
+IDEs (`tools/class-check`). The published ZIP is compiled against 2026.2 and also runs in 2026.3, where a class of the
+platform may extend another one, and then the JVM can reject a class of the plugin that uses it. The tests with
+`-PplatformLine=263` do not see it, because they compile the plugin against 2026.3.
 
 The plugin declares no `until-build`, so JetBrains Marketplace offers it to every later IDE without an update per line.
 To know in advance whether the next line breaks it, the workflow `Next EAP` (`.github/workflows/next-eap.yml`) runs
@@ -737,7 +743,8 @@ The tests and the Plugin Verifier do not catch everything that JetBrains Marketp
 reaches the plugin on a background thread and touches the UI only fails in a real IDE. Before tagging a release, for
 each platform line:
 
-1. Start the sandbox IDE: `./gradlew runIde`, then `./gradlew runIde -PplatformLine=263`.
+1. Start the sandbox IDE: `./gradlew runIde`, then `./gradlew runIde -PplatformLine=263`. In 2026.3, also install the
+   ZIP compiled against 2026.2, which is the one that is published: `runIde` compiles the plugin again.
 2. Open (import) a Gradle project with Java or Kotlin sources that the sandbox has not seen, and wait for the import
    and the indexing to end. The Stau Metro tool window appears.
 3. Calculate the metrics, open the Summary and the charts, accept a hot spot, and edit a threshold of the profile.
