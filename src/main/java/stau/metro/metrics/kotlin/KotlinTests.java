@@ -208,8 +208,9 @@ final class KotlinTests {
 
     /// The assertion calls of a piece of code: the `KtCallExpression`s whose callee is a simple name that starts with
     /// `assert` or is `fail`, or that call a method recognised by its qualified name or package ([TestCalls]), and
-    /// the infix calls (`x shouldBe 2`) recognised the same way; those of its lambdas and local functions included,
-    /// not those inside an object expression or a local class.
+    /// the infix calls (`x shouldBe 2`) recognised the same way; those of its lambdas, local functions, object
+    /// expressions and local classes included. The function `assertEquals` that an import calls `eq` has both names
+    /// ([KotlinImports#namesOf]).
     static int assertionsIn(@NotNull PsiElement code) {
         return countCalls(code::accept, KotlinTests::isAssertion);
     }
@@ -220,10 +221,6 @@ final class KotlinTests {
         code.accept(new PsiRecursiveElementWalkingVisitor() {
             @Override
             public void visitElement(@NotNull PsiElement element) {
-                if (element instanceof KtClassOrObject) {
-                    // a local class or an object expression: its code is not that of the method
-                    return;
-                }
                 if (element instanceof KtExpression expression && counted.test(expression)) {
                     count[0]++;
                 }
@@ -244,21 +241,23 @@ final class KotlinTests {
         if (callee == null) {
             return false;
         }
-        final String name = callee.getReferencedName();
-        return TestCalls.isAssertionName(name)
-                || TestCalls.mayBeAssertion(name) && calls(expression, TestCalls::isAssertionMethod);
+        final Set<String> names = KotlinImports.namesOf(callee);
+        return names.stream().anyMatch(TestCalls::isAssertionName)
+                || names.stream().anyMatch(TestCalls::mayBeAssertion)
+                && calls(expression, TestCalls::isAssertionMethod);
     }
 
     private static boolean isDynamicTest(KtExpression expression) {
         return expression instanceof KtCallExpression call
                 && call.getCalleeExpression() instanceof KtSimpleNameExpression callee
-                && TestCalls.mayBeDynamicTest(callee.getReferencedName()) && calls(call, TestCalls::isDynamicTestMethod);
+                && KotlinImports.namesOf(callee).stream().anyMatch(TestCalls::mayBeDynamicTest)
+                && calls(call, TestCalls::isDynamicTestMethod);
     }
 
     // Whether one of the functions that the call calls has a qualified name that `accepted` accepts
     private static boolean calls(KtExpression call, Predicate<String> accepted) {
-        for (final PsiElement target : KotlinTargets.called(call)) {
-            final String name = switch (target) {
+        for (final KotlinTargets.Called target : KotlinTargets.called(call)) {
+            final String name = switch (target.declaration()) {
                 case PsiMethod method -> TestCalls.qualifiedName(method);
                 case KtNamedFunction function -> fqName(function);
                 default -> null;

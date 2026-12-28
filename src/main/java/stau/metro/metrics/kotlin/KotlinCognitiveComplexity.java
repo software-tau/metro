@@ -5,6 +5,7 @@ import com.intellij.psi.PsiRecursiveElementWalkingVisitor;
 import com.intellij.psi.tree.IElementType;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.kotlin.lexer.KtTokens;
 import org.jetbrains.kotlin.psi.KtBinaryExpression;
 import org.jetbrains.kotlin.psi.KtBreakExpression;
 import org.jetbrains.kotlin.psi.KtCallExpression;
@@ -12,24 +13,23 @@ import org.jetbrains.kotlin.psi.KtCatchClause;
 import org.jetbrains.kotlin.psi.KtClassBody;
 import org.jetbrains.kotlin.psi.KtContinueExpression;
 import org.jetbrains.kotlin.psi.KtDeclaration;
-import org.jetbrains.kotlin.psi.KtDotQualifiedExpression;
 import org.jetbrains.kotlin.psi.KtExpression;
 import org.jetbrains.kotlin.psi.KtIfExpression;
 import org.jetbrains.kotlin.psi.KtLambdaExpression;
 import org.jetbrains.kotlin.psi.KtLoopExpression;
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression;
 import org.jetbrains.kotlin.psi.KtNamedFunction;
-import org.jetbrains.kotlin.psi.KtParameter;
 import org.jetbrains.kotlin.psi.KtPropertyAccessor;
 import org.jetbrains.kotlin.psi.KtQualifiedExpression;
 import org.jetbrains.kotlin.psi.KtSecondaryConstructor;
-import org.jetbrains.kotlin.psi.KtThisExpression;
+import org.jetbrains.kotlin.psi.KtSimpleNameExpression;
 import org.jetbrains.kotlin.psi.KtWhenExpression;
 import stau.metro.core.PartCollector;
 import stau.metro.core.PartKind;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.List;
 
 /// SonarSource's cognitive complexity of a Kotlin declaration, the twin of `CognitiveComplexity` for Java. It starts
 /// at 0:
@@ -52,16 +52,14 @@ import java.util.Deque;
 ///
 /// The whole declaration is measured, the default values of its parameters included; the declaration itself does not
 /// nest. The code of an `<init>` row is the initialization of its class ([KotlinCode]), whose pieces do not nest
-/// either. Nothing is resolved and the walks use no recursion.
+/// either. The walks use no recursion.
 ///
-/// **Recursion** is what is written as a call to the function itself, not a resolved one: a call expression whose
-/// callee is a simple name equal to the name of the function, with no receiver or with `this.` (not `super.`, a safe
-/// call or another receiver), and with a number of arguments that the function admits: at least its parameters
-/// without a default value (a `vararg` is not required), at most all of them, no limit with a `vararg`; a trailing
-/// lambda is an argument. It counts from a lambda and from a local or anonymous function, and not from a function of a
-/// local class or of an object expression, as in Java. Only named functions have recursion. Accepted errors: the
-/// recursion through another receiver (`child.walk()`) is not seen, a call to an overload with a compatible number of
-/// arguments is counted, and a shadowing local function is not noticed.
+/// **Recursion** is a call that resolves to the function itself, whatever its receiver (`fib(n - 1)`,
+/// `child.walk()`), as in Java; not one to an overload or to the function that this one overrides. A named infix call
+/// is a call. Only the calls written with the name of the function are resolved, so that a call through an alias of an
+/// import is not seen. A call that does not resolve is none; where the compiler cannot resolve ([KotlinQuestions]), one
+/// without a receiver is. It counts from a lambda and from a local or anonymous function, and not from a function of a
+/// local class or of an object expression, as in Java. Only named functions have recursion.
 final class KotlinCognitiveComplexity {
 
     private KotlinCognitiveComplexity() {
@@ -77,7 +75,7 @@ final class KotlinCognitiveComplexity {
         final KotlinCode code = KotlinCode.of(declaration);
         final ComplexityVisitor visitor = new ComplexityVisitor(code, parts);
         code.accept(visitor);
-        final KtCallExpression recursion = declaration instanceof KtNamedFunction function
+        final PsiElement recursion = declaration instanceof KtNamedFunction function
                 ? callToItself(function) : null;
         if (recursion != null) {
             visitor.add(recursion, PartKind.RECURSION, 0);
@@ -191,7 +189,13 @@ final class KotlinCognitiveComplexity {
                 final KtBinaryExpression binary = pending.pop();
                 if (binary.getOperationToken() != previous) {
                     previous = binary.getOperationToken();
-                    add(parts == null ? binary : binary.getOperationReference(), PartKind.OPERATOR_SERIES, 0);
+                    // Not one call with a conditional: the class that both elements extend in 2026.2 is not the one
+                    // they do in 2026.3, which would not load the compiled method (./gradlew verifyClasses)
+                    if (parts == null) {
+                        add(binary, PartKind.OPERATOR_SERIES, 0);
+                    } else {
+                        add(binary.getOperationReference(), PartKind.OPERATOR_SERIES, 0);
+                    }
                 }
                 current = binary.getRight();
             }
@@ -209,20 +213,24 @@ final class KotlinCognitiveComplexity {
     }
 
     // The first call of the function to itself, if it is recursive
-    private static @Nullable KtCallExpression callToItself(KtNamedFunction function) {
+    private static @Nullable PsiElement callToItself(KtNamedFunction function) {
         final String name = function.getName();
         if (name == null) {
             return null;
         }
-        final KtCallExpression[] found = {null};
+        final KotlinQuestions compiler = new KotlinQuestions(function);
+        final PsiElement[] found = {null};
         function.accept(new PsiRecursiveElementWalkingVisitor() {
             @Override
             public void visitElement(@NotNull PsiElement element) {
                 if (element != function && isFunctionOfAClass(element)) {
                     return;
                 }
-                if (element instanceof KtCallExpression call && isCallToItself(call, function, name)) {
-                    found[0] = call;
+                final KtSimpleNameExpression called = calledName(element);
+                if (called != null && name.equals(called.getReferencedName())
+                        && compiler.ask(() -> KotlinTargets.of(called), byItsName(element, function))
+                        .contains(function)) {
+                    found[0] = element;
                     stopWalking();
                     return;
                 }
@@ -232,39 +240,27 @@ final class KotlinCognitiveComplexity {
         return found[0];
     }
 
+    // What the element calls when the compiler overflows the stack on it, which it does or not from one run to the next:
+    // a call without a receiver is one of the function that has its name, so that the value is always the same
+    private static List<PsiElement> byItsName(PsiElement call, KtNamedFunction function) {
+        return call instanceof KtCallExpression && !(call.getParent() instanceof KtQualifiedExpression)
+                ? List.of(function) : List.of();
+    }
+
     // A function of a local class or of an object expression is another function, which is not recursion of ours
     private static boolean isFunctionOfAClass(PsiElement element) {
         return element instanceof KtSecondaryConstructor || element instanceof KtPropertyAccessor
                 || element instanceof KtNamedFunction && element.getParent() instanceof KtClassBody;
     }
 
-    private static boolean isCallToItself(KtCallExpression call, KtNamedFunction function, String name) {
-        if (!(call.getCalleeExpression() instanceof KtNameReferenceExpression callee)
-                || !name.equals(callee.getReferencedName())) {
-            return false;
-        }
-        if (call.getParent() instanceof KtQualifiedExpression qualified && qualified.getSelectorExpression() == call
-                && !(qualified instanceof KtDotQualifiedExpression
-                && qualified.getReceiverExpression() instanceof KtThisExpression self && self.getLabelName() == null)) {
-            return false;
-        }
-        return acceptsArguments(function, call.getValueArguments().size());
-    }
-
-    // Whether the function takes that number of arguments: at least its parameters without a default value, at most
-    // all of them, with no upper limit with a vararg (the parameters after it are needed too, by name)
-    private static boolean acceptsArguments(KtNamedFunction function, int arguments) {
-        int required = 0;
-        int all = 0;
-        boolean vararg = false;
-        for (final KtParameter parameter : function.getValueParameters()) {
-            all++;
-            if (parameter.isVarArg()) {
-                vararg = true;
-            } else if (!parameter.hasDefaultValue()) {
-                required++;
-            }
-        }
-        return arguments >= required && (vararg || arguments <= all);
+    // The name of the function that the element calls, if it is a call by a name: `f(1)` or a named infix call, `a f 1`
+    private static @Nullable KtSimpleNameExpression calledName(PsiElement element) {
+        return switch (element) {
+            case KtCallExpression call ->
+                    call.getCalleeExpression() instanceof KtNameReferenceExpression name ? name : null;
+            case KtBinaryExpression infix when infix.getOperationToken() == KtTokens.IDENTIFIER ->
+                    infix.getOperationReference();
+            default -> null;
+        };
     }
 }

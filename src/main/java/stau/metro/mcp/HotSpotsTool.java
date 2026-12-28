@@ -115,6 +115,7 @@ final class HotSpotsTool {
             if (page.size() < matching) {
                 json.name("hotSpotsLeftOut").value(matching - page.size());
             }
+            MetricJson.incomplete(json, run.failed(), run.partial());
             if (page.stream().anyMatch(place -> hasChanged(run, place))) {
                 json.name("note").value("The code of the hot spots with changedSinceRun has changed after the run. "
                         + "Call " + AssistantTools.FILE_METRICS + " for the values that it has now.");

@@ -1,0 +1,52 @@
+# six of its own, and those of the objects and of the local class that its properties create; not those of b()
+class.suspend-functions	s.C	9
+class.suspend-functions	s.C.Companion	1
+class.suspend-functions	s.C.Nested	1
+class.suspend-functions	s.C.Nested.In2	1
+class.suspend-functions	s.Sus.Companion	1
+class.suspend-functions	s.AbsSus	2
+class.suspend-functions	s.Single	1
+# the functions of the entries count for the package only
+class.suspend-functions	s.Col	1
+class.suspend-functions	s.Sl.One	0
+class.suspend-functions	s.Gen	0
+class.suspend-functions	s.Gen.I	0
+class.suspend-functions	s.WithDefault	1
+# three functions, two of topObject and one of topLazy
+class.suspend-functions	s.CKt	6
+class.suspend-functions	s.ExtensionsKt	1
+class.suspend-functions	s.sub.Other	2
+class.suspend-functions	s.sub.Point	0
+class.suspend-functions	s.sub.OtherKt	1
+class.suspend-functions	s.TestCls	1
+class.suspend-functions	s.InTestKt	1
+# four in C and Nested, Sus, topObject, five of Extensions.kt, two of the other package and one of the tests
+class.extensions-received	s.C	14
+class.extensions-received	s.C.Companion	2
+class.extensions-received	s.C.Nested	0
+class.extensions-received	s.C.Nested.In2	1
+class.extensions-received	s.Sus.Companion	0
+class.extensions-received	s.AbsSus	0
+class.extensions-received	s.Single	2
+class.extensions-received	s.Col	1
+class.extensions-received	s.Sl.One	1
+class.extensions-received	s.Gen	1
+class.extensions-received	s.Gen.I	1
+class.extensions-received	s.WithDefault	0
+class.extensions-received	s.Rec	1
+class.extensions-received	s.sub.Other	0
+class.extensions-received	s.sub.Point	2
+class.extensions-received	s.TestCls	0
+interface.suspend-functions	s.Sus	2
+interface.suspend-functions	s.Sl	0
+interface.extensions-received	s.Sus	1
+interface.extensions-received	s.Sl	0
+interface.extensions-received	s.Rec.Deep	1
+# the classes, four of the enum and its entries, and the files
+package.suspend-functions	s	32
+package.suspend-functions	s.sub	3
+# twenty of Extensions.kt, eight in the bodies of classes and objects, and one of the tests
+package.extension-functions	s	29
+package.extension-functions	s.sub	3
+module.suspend-functions	light_idea_test_case	35
+module.extension-functions	light_idea_test_case	32

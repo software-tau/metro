@@ -1731,7 +1731,7 @@ Class	class.mi-avg	com.acme.core.ShapesKt	288.0059854255421	3.0
 Class	class.mi-avg	com.acme.doc.Documented	267.02910057261727	3.0
 Class	class.mi-avg	com.acme.doc.DocumentedKt	84.2424682443331	1.0
 Class	class.mi-avg	com.acme.doc.DocumentedTest	193.40754618904379	2.0
-Class	class.mi-avg	com.acme.idioms.DesignKt	273.84741456131616	3.0
+Class	class.mi-avg	com.acme.idioms.DesignKt	272.2653115057434	3.0
 Class	class.mi-avg	com.acme.idioms.IdiomsKt	190.24830433718637	2.0
 Class	class.mi-avg	com.acme.idioms.Reader	188.94369685036077	2.0
 Class	class.mi-avg	com.acme.idioms.Stop	99.86549707602339	1.0
@@ -5212,7 +5212,7 @@ Method	method.expressions	com.acme.tree.Sprout.visit()	0.0	1.0
 Method	method.expressions	com.acme.tree.Stump.Stump()	2.0	1.0
 Method	method.expressions	com.acme.tree.Stump.size()	1.0	1.0
 Method	method.expressions	com.acme.tree.TreeKt.plant(Node)	2.0	1.0
-Method	method.expressions	com.acme.tree.Twig.<init>()	1.0	1.0
+Method	method.expressions	com.acme.tree.Twig.<init>()	2.0	1.0
 Method	method.expressions	com.acme.tree.Twig.size()	1.0	1.0
 Method	method.expressions	com.acme.tree.Twig.visit()	0.0	1.0
 Method	method.fdp	Main.main(String[])	0.0	1.0
@@ -5386,7 +5386,7 @@ Method	method.halstead-bugs	com.acme.doc.Documented.twice(Int)	0.015680629605321
 Method	method.halstead-bugs	com.acme.doc.DocumentedKt.documentedTop()	0.0038532659414573967	1.0
 Method	method.halstead-bugs	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	0.0	1.0
 Method	method.halstead-bugs	com.acme.doc.DocumentedTest.doubles()	0.0013333333333333333	1.0
-Method	method.halstead-bugs	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	0.0	1.0
+Method	method.halstead-bugs	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	0.0017471609294725976	1.0
 Method	method.halstead-bugs	com.acme.idioms.DesignKt.describe(Event)	0.0038532659414573967	1.0
 Method	method.halstead-bugs	com.acme.idioms.DesignKt.nested(Reader)	0.008979349893105186	1.0
 Method	method.halstead-bugs	com.acme.idioms.IdiomsKt.Reader.size()	9.425525573729414E-4	1.0
@@ -5468,7 +5468,7 @@ Method	method.halstead-difficulty	com.acme.doc.Documented.twice(Int)	6.0	1.0
 Method	method.halstead-difficulty	com.acme.doc.DocumentedKt.documentedTop()	2.0	1.0
 Method	method.halstead-difficulty	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	0.0	1.0
 Method	method.halstead-difficulty	com.acme.doc.DocumentedTest.doubles()	1.0	1.0
-Method	method.halstead-difficulty	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	0.0	1.0
+Method	method.halstead-difficulty	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	1.5	1.0
 Method	method.halstead-difficulty	com.acme.idioms.DesignKt.describe(Event)	2.0	1.0
 Method	method.halstead-difficulty	com.acme.idioms.DesignKt.nested(Reader)	3.0	1.0
 Method	method.halstead-difficulty	com.acme.idioms.IdiomsKt.Reader.size()	1.0	1.0
@@ -5550,7 +5550,7 @@ Method	method.halstead-effort	com.acme.doc.Documented.twice(Int)	322.64662506490
 Method	method.halstead-effort	com.acme.doc.DocumentedKt.documentedTop()	39.302968908806456	1.0
 Method	method.halstead-effort	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	0.0	1.0
 Method	method.halstead-effort	com.acme.doc.DocumentedTest.doubles()	8.0	1.0
-Method	method.halstead-effort	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	0.0	1.0
+Method	method.halstead-effort	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	12.0	1.0
 Method	method.halstead-effort	com.acme.idioms.DesignKt.describe(Event)	39.302968908806456	1.0
 Method	method.halstead-effort	com.acme.idioms.DesignKt.nested(Reader)	139.8135375281251	1.0
 Method	method.halstead-effort	com.acme.idioms.IdiomsKt.Reader.size()	4.754887502163468	1.0
@@ -5632,7 +5632,7 @@ Method	method.halstead-length	com.acme.doc.Documented.twice(Int)	15.0	1.0
 Method	method.halstead-length	com.acme.doc.DocumentedKt.documentedTop()	7.0	1.0
 Method	method.halstead-length	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	1.0	1.0
 Method	method.halstead-length	com.acme.doc.DocumentedTest.doubles()	4.0	1.0
-Method	method.halstead-length	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	3.0	1.0
+Method	method.halstead-length	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	4.0	1.0
 Method	method.halstead-length	com.acme.idioms.DesignKt.describe(Event)	7.0	1.0
 Method	method.halstead-length	com.acme.idioms.DesignKt.nested(Reader)	13.0	1.0
 Method	method.halstead-length	com.acme.idioms.IdiomsKt.Reader.size()	3.0	1.0
@@ -5714,7 +5714,7 @@ Method	method.halstead-vocabulary	com.acme.doc.Documented.twice(Int)	12.0	1.0
 Method	method.halstead-vocabulary	com.acme.doc.DocumentedKt.documentedTop()	7.0	1.0
 Method	method.halstead-vocabulary	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	1.0	1.0
 Method	method.halstead-vocabulary	com.acme.doc.DocumentedTest.doubles()	4.0	1.0
-Method	method.halstead-vocabulary	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	3.0	1.0
+Method	method.halstead-vocabulary	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	4.0	1.0
 Method	method.halstead-vocabulary	com.acme.idioms.DesignKt.describe(Event)	7.0	1.0
 Method	method.halstead-vocabulary	com.acme.idioms.DesignKt.nested(Reader)	12.0	1.0
 Method	method.halstead-vocabulary	com.acme.idioms.IdiomsKt.Reader.size()	3.0	1.0
@@ -5796,7 +5796,7 @@ Method	method.halstead-volume	com.acme.doc.Documented.twice(Int)	53.774437510817
 Method	method.halstead-volume	com.acme.doc.DocumentedKt.documentedTop()	19.651484454403228	1.0
 Method	method.halstead-volume	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	0.0	1.0
 Method	method.halstead-volume	com.acme.doc.DocumentedTest.doubles()	8.0	1.0
-Method	method.halstead-volume	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	4.754887502163468	1.0
+Method	method.halstead-volume	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	8.0	1.0
 Method	method.halstead-volume	com.acme.idioms.DesignKt.describe(Event)	19.651484454403228	1.0
 Method	method.halstead-volume	com.acme.idioms.DesignKt.nested(Reader)	46.604512509375034	1.0
 Method	method.halstead-volume	com.acme.idioms.IdiomsKt.Reader.size()	4.754887502163468	1.0
@@ -6627,7 +6627,7 @@ Method	method.mi	com.acme.doc.Documented.twice(Int)	77.20557321948583	1.0
 Method	method.mi	com.acme.doc.DocumentedKt.documentedTop()	84.2424682443331	1.0
 Method	method.mi	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	99.86549707602339	1.0
 Method	method.mi	com.acme.doc.DocumentedTest.doubles()	93.54204911302038	1.0
-Method	method.mi	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	95.12415216859318	1.0
+Method	method.mi	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	93.54204911302038	1.0
 Method	method.mi	com.acme.idioms.DesignKt.describe(Event)	90.67462282039806	1.0
 Method	method.mi	com.acme.idioms.DesignKt.nested(Reader)	88.04863957232494	1.0
 Method	method.mi	com.acme.idioms.IdiomsKt.Reader.size()	95.12415216859318	1.0
@@ -7408,7 +7408,7 @@ Method	method.qcp-correctness	com.acme.doc.Documented.twice(Int)	15.0	1.0
 Method	method.qcp-correctness	com.acme.doc.DocumentedKt.documentedTop()	5.0	1.0
 Method	method.qcp-correctness	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	2.0	1.0
 Method	method.qcp-correctness	com.acme.doc.DocumentedTest.doubles()	4.0	1.0
-Method	method.qcp-correctness	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	3.0	1.0
+Method	method.qcp-correctness	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	4.5	1.0
 Method	method.qcp-correctness	com.acme.idioms.DesignKt.describe(Event)	12.0	1.0
 Method	method.qcp-correctness	com.acme.idioms.DesignKt.nested(Reader)	12.0	1.0
 Method	method.qcp-correctness	com.acme.idioms.IdiomsKt.Reader.size()	4.0	1.0
@@ -7490,7 +7490,7 @@ Method	method.qcp-maintainability	com.acme.doc.Documented.twice(Int)	55.0	1.0
 Method	method.qcp-maintainability	com.acme.doc.DocumentedKt.documentedTop()	24.0	1.0
 Method	method.qcp-maintainability	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	5.0	1.0
 Method	method.qcp-maintainability	com.acme.doc.DocumentedTest.doubles()	15.0	1.0
-Method	method.qcp-maintainability	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	12.0	1.0
+Method	method.qcp-maintainability	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	15.0	1.0
 Method	method.qcp-maintainability	com.acme.idioms.DesignKt.describe(Event)	32.0	1.0
 Method	method.qcp-maintainability	com.acme.idioms.DesignKt.nested(Reader)	49.0	1.0
 Method	method.qcp-maintainability	com.acme.idioms.IdiomsKt.Reader.size()	12.0	1.0
@@ -7572,7 +7572,7 @@ Method	method.qcp-reliability	com.acme.doc.Documented.twice(Int)	28.0	1.0
 Method	method.qcp-reliability	com.acme.doc.DocumentedKt.documentedTop()	11.0	1.0
 Method	method.qcp-reliability	com.acme.doc.DocumentedTest.assertEquals(Int, Int)	4.0	1.0
 Method	method.qcp-reliability	com.acme.doc.DocumentedTest.doubles()	8.0	1.0
-Method	method.qcp-reliability	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	7.0	1.0
+Method	method.qcp-reliability	com.acme.idioms.DesignKt.T.apply2((T) -> Int)	8.0	1.0
 Method	method.qcp-reliability	com.acme.idioms.DesignKt.describe(Event)	21.0	1.0
 Method	method.qcp-reliability	com.acme.idioms.DesignKt.nested(Reader)	26.0	1.0
 Method	method.qcp-reliability	com.acme.idioms.IdiomsKt.Reader.size()	7.0	1.0
@@ -8103,7 +8103,7 @@ Method	method.times-called	com.acme.core.Animal.legs()	0.0	1.0
 Method	method.times-called	com.acme.core.Animal.sound()	0.0	1.0
 Method	method.times-called	com.acme.core.Box.get()	0.0	1.0
 Method	method.times-called	com.acme.core.Box.set(T)	0.0	1.0
-Method	method.times-called	com.acme.core.C.<init>(Int)	0.0	1.0
+Method	method.times-called	com.acme.core.C.<init>(Int)	1.0	1.0
 Method	method.times-called	com.acme.core.C.Companion.make()	0.0	1.0
 Method	method.times-called	com.acme.core.C.constructor()	2.0	1.0
 Method	method.times-called	com.acme.core.C.m()	1.0	1.0
@@ -8158,7 +8158,6 @@ Method	method.times-called	com.acme.lib.Util.register(Plugin)	0.0	1.0
 Method	method.times-called	com.acme.lib.UtilTest.assertClamped(double)	1.0	1.0
 Method	method.times-called	com.acme.lib.UtilTest.clamps()	0.0	1.0
 Method	method.times-called	com.acme.smells.Guard.<init>(Int)	0.0	1.0
-Method	method.times-called	com.acme.smells.Guard.Companion.<init>()	0.0	1.0
 Method	method.times-called	com.acme.smells.Guard.accept(Any)	0.0	1.0
 Method	method.times-called	com.acme.smells.Guard.check(Int)	2.0	1.0
 Method	method.times-called	com.acme.smells.Smells.handle(Object)	0.0	1.0
@@ -8178,12 +8177,11 @@ Method	method.times-called	com.acme.tree.Fruit.<init>(String, Boolean)	0.0	1.0
 Method	method.times-called	com.acme.tree.Fruit.size()	1.0	1.0
 Method	method.times-called	com.acme.tree.Node.describe()	0.0	1.0
 Method	method.times-called	com.acme.tree.Node.size()	1.0	1.0
-Method	method.times-called	com.acme.tree.Orchard.<init>()	0.0	1.0
 Method	method.times-called	com.acme.tree.Orchard.count()	0.0	1.0
-Method	method.times-called	com.acme.tree.Season.<init>(Boolean)	0.0	1.0
+Method	method.times-called	com.acme.tree.Season.<init>(Boolean)	2.0	1.0
 Method	method.times-called	com.acme.tree.Season.rain()	0.0	1.0
 Method	method.times-called	com.acme.tree.Sprout.visit()	0.0	1.0
-Method	method.times-called	com.acme.tree.Stump.Stump()	0.0	1.0
+Method	method.times-called	com.acme.tree.Stump.Stump()	1.0	1.0
 Method	method.times-called	com.acme.tree.Stump.size()	1.0	1.0
 Method	method.times-called	com.acme.tree.TreeKt.plant(Node)	0.0	1.0
 Method	method.times-called	com.acme.tree.Twig.<init>()	1.0	1.0
@@ -8198,7 +8196,7 @@ Method	method.times-called-product	com.acme.core.Animal.legs()	0.0	1.0
 Method	method.times-called-product	com.acme.core.Animal.sound()	0.0	1.0
 Method	method.times-called-product	com.acme.core.Box.get()	0.0	1.0
 Method	method.times-called-product	com.acme.core.Box.set(T)	0.0	1.0
-Method	method.times-called-product	com.acme.core.C.<init>(Int)	0.0	1.0
+Method	method.times-called-product	com.acme.core.C.<init>(Int)	1.0	1.0
 Method	method.times-called-product	com.acme.core.C.Companion.make()	0.0	1.0
 Method	method.times-called-product	com.acme.core.C.constructor()	2.0	1.0
 Method	method.times-called-product	com.acme.core.C.m()	1.0	1.0
@@ -8253,7 +8251,6 @@ Method	method.times-called-product	com.acme.lib.Util.register(Plugin)	0.0	1.0
 Method	method.times-called-product	com.acme.lib.UtilTest.assertClamped(double)	0.0	1.0
 Method	method.times-called-product	com.acme.lib.UtilTest.clamps()	0.0	1.0
 Method	method.times-called-product	com.acme.smells.Guard.<init>(Int)	0.0	1.0
-Method	method.times-called-product	com.acme.smells.Guard.Companion.<init>()	0.0	1.0
 Method	method.times-called-product	com.acme.smells.Guard.accept(Any)	0.0	1.0
 Method	method.times-called-product	com.acme.smells.Guard.check(Int)	2.0	1.0
 Method	method.times-called-product	com.acme.smells.Smells.handle(Object)	0.0	1.0
@@ -8273,12 +8270,11 @@ Method	method.times-called-product	com.acme.tree.Fruit.<init>(String, Boolean)	0
 Method	method.times-called-product	com.acme.tree.Fruit.size()	1.0	1.0
 Method	method.times-called-product	com.acme.tree.Node.describe()	0.0	1.0
 Method	method.times-called-product	com.acme.tree.Node.size()	1.0	1.0
-Method	method.times-called-product	com.acme.tree.Orchard.<init>()	0.0	1.0
 Method	method.times-called-product	com.acme.tree.Orchard.count()	0.0	1.0
-Method	method.times-called-product	com.acme.tree.Season.<init>(Boolean)	0.0	1.0
+Method	method.times-called-product	com.acme.tree.Season.<init>(Boolean)	2.0	1.0
 Method	method.times-called-product	com.acme.tree.Season.rain()	0.0	1.0
 Method	method.times-called-product	com.acme.tree.Sprout.visit()	0.0	1.0
-Method	method.times-called-product	com.acme.tree.Stump.Stump()	0.0	1.0
+Method	method.times-called-product	com.acme.tree.Stump.Stump()	1.0	1.0
 Method	method.times-called-product	com.acme.tree.Stump.size()	1.0	1.0
 Method	method.times-called-product	com.acme.tree.TreeKt.plant(Node)	0.0	1.0
 Method	method.times-called-product	com.acme.tree.Twig.<init>()	1.0	1.0
@@ -8348,7 +8344,6 @@ Method	method.times-called-test	com.acme.lib.Util.register(Plugin)	0.0	1.0
 Method	method.times-called-test	com.acme.lib.UtilTest.assertClamped(double)	1.0	1.0
 Method	method.times-called-test	com.acme.lib.UtilTest.clamps()	0.0	1.0
 Method	method.times-called-test	com.acme.smells.Guard.<init>(Int)	0.0	1.0
-Method	method.times-called-test	com.acme.smells.Guard.Companion.<init>()	0.0	1.0
 Method	method.times-called-test	com.acme.smells.Guard.accept(Any)	0.0	1.0
 Method	method.times-called-test	com.acme.smells.Guard.check(Int)	0.0	1.0
 Method	method.times-called-test	com.acme.smells.Smells.handle(Object)	0.0	1.0
@@ -8368,7 +8363,6 @@ Method	method.times-called-test	com.acme.tree.Fruit.<init>(String, Boolean)	0.0	
 Method	method.times-called-test	com.acme.tree.Fruit.size()	0.0	1.0
 Method	method.times-called-test	com.acme.tree.Node.describe()	0.0	1.0
 Method	method.times-called-test	com.acme.tree.Node.size()	0.0	1.0
-Method	method.times-called-test	com.acme.tree.Orchard.<init>()	0.0	1.0
 Method	method.times-called-test	com.acme.tree.Orchard.count()	0.0	1.0
 Method	method.times-called-test	com.acme.tree.Season.<init>(Boolean)	0.0	1.0
 Method	method.times-called-test	com.acme.tree.Season.rain()	0.0	1.0
@@ -8951,9 +8945,9 @@ Module	module.top-level-classes	lib	2.0	1.0
 Module	module.top-level-classes	light_idea_test_case	32.0	1.0
 Module	module.top-level-interfaces	lib	2.0	1.0
 Module	module.top-level-interfaces	light_idea_test_case	11.0	1.0
-Module	module.true-comment-ratio	docs	2.0	6.0
+Module	module.true-comment-ratio	docs	2.0	3.0
 Module	module.true-comment-ratio	lib	1.0	15.0
-Module	module.true-comment-ratio	light_idea_test_case	24.0	233.0
+Module	module.true-comment-ratio	light_idea_test_case	24.0	229.0
 Module	module.xml-files	docs	1.0	1.0
 Module	module.xml-files	lib	0.0	1.0
 Module	module.xml-files	light_idea_test_case	2.0	1.0
@@ -9493,10 +9487,10 @@ Package	package-recursive.top-level-interfaces	org	2.0	1.0
 Package	package-recursive.top-level-interfaces	org.junit	2.0	1.0
 Package	package-recursive.top-level-interfaces	org.junit.jupiter	1.0	1.0
 Package	package-recursive.top-level-interfaces	org.junit.jupiter.api	1.0	1.0
-Package	package-recursive.true-comment-ratio		2.0	11.0
-Package	package-recursive.true-comment-ratio	a	0.0	16.0
-Package	package-recursive.true-comment-ratio	a.b	0.0	9.0
-Package	package-recursive.true-comment-ratio	a.b.c	0.0	4.0
+Package	package-recursive.true-comment-ratio		2.0	8.0
+Package	package-recursive.true-comment-ratio	a	0.0	14.0
+Package	package-recursive.true-comment-ratio	a.b	0.0	7.0
+Package	package-recursive.true-comment-ratio	a.b.c	0.0	2.0
 Package	package-recursive.true-comment-ratio	cfg	1.0	3.0
 Package	package-recursive.true-comment-ratio	com	22.0	212.0
 Package	package-recursive.true-comment-ratio	com.acme	22.0	212.0
@@ -9508,7 +9502,6 @@ Package	package-recursive.true-comment-ratio	com.acme.smells	0.0	26.0
 Package	package-recursive.true-comment-ratio	com.acme.spec	0.0	4.0
 Package	package-recursive.true-comment-ratio	com.acme.sub	0.0	8.0
 Package	package-recursive.true-comment-ratio	com.acme.tree	0.0	19.0
-Package	package-recursive.true-comment-ratio	notes	0.0	2.0
 Package	package-recursive.true-comment-ratio	org	0.0	4.0
 Package	package-recursive.true-comment-ratio	org.junit	0.0	4.0
 Package	package-recursive.true-comment-ratio	org.junit.jupiter	0.0	2.0
@@ -10234,10 +10227,10 @@ Package	package.transitive-package-dependencies	com.acme.sub	1.0	1.0
 Package	package.transitive-package-dependencies	com.acme.tree	0.0	1.0
 Package	package.transitive-package-dependencies	org.junit	0.0	1.0
 Package	package.transitive-package-dependencies	org.junit.jupiter.api	0.0	1.0
-Package	package.true-comment-ratio		2.0	11.0
+Package	package.true-comment-ratio		2.0	8.0
 Package	package.true-comment-ratio	a	0.0	7.0
 Package	package.true-comment-ratio	a.b	0.0	5.0
-Package	package.true-comment-ratio	a.b.c	0.0	4.0
+Package	package.true-comment-ratio	a.b.c	0.0	2.0
 Package	package.true-comment-ratio	cfg	1.0	3.0
 Package	package.true-comment-ratio	com.acme.core	14.0	113.0
 Package	package.true-comment-ratio	com.acme.doc	7.0	15.0
@@ -10247,7 +10240,6 @@ Package	package.true-comment-ratio	com.acme.smells	0.0	26.0
 Package	package.true-comment-ratio	com.acme.spec	0.0	4.0
 Package	package.true-comment-ratio	com.acme.sub	0.0	8.0
 Package	package.true-comment-ratio	com.acme.tree	0.0	19.0
-Package	package.true-comment-ratio	notes	0.0	2.0
 Package	package.true-comment-ratio	org.junit	0.0	2.0
 Package	package.true-comment-ratio	org.junit.jupiter.api	0.0	2.0
 Package	package.true-comment-ratio	web	0.0	3.0
@@ -10306,6 +10298,6 @@ Project	project.test-ratio	project	24.0	276.0
 Project	project.todo-comments	project	4.0	1.0
 Project	project.top-level-classes	project	34.0	1.0
 Project	project.top-level-interfaces	project	13.0	1.0
-Project	project.true-comment-ratio	project	27.0	254.0
+Project	project.true-comment-ratio	project	27.0	247.0
 Project	project.xml-files	project	3.0	1.0
 Project	project.xml-lines	project	11.0	1.0

@@ -22,12 +22,6 @@ class NumImplementationsMethodCalculator implements MethodMeasure {
         if (containingClass == null || ClassTraits.isAnonymousOrLocal(containingClass)) {
             return;
         }
-        int implementations = 0;
-        for (final PsiMethod overriding : context.get(InheritorMap.INPUT).getOverridingMethods(method)) {
-            if (!MethodTraits.isAbstract(overriding)) {
-                implementations++;
-            }
-        }
-        out.value(implementations);
+        out.value(context.get(InheritorMap.INPUT).countOverriding(method).concrete());
     }
 }

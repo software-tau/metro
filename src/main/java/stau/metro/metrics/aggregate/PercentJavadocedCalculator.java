@@ -8,6 +8,7 @@ import com.intellij.psi.PsiJavaFile;
 import com.intellij.psi.PsiMethod;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.core.Metric;
+import stau.metro.metrics.psi.ClassMembers;
 import stau.metro.metrics.psi.ClassTraits;
 import stau.metro.metrics.psi.JavaWalkingVisitor;
 
@@ -32,11 +33,11 @@ public final class PercentJavadocedCalculator extends RowRatioAccumulator {
         return new Visitor();
     }
 
-    private void count(PsiDocCommentOwner element) {
+    private void count(PsiDocCommentOwner element, boolean documented) {
         if (rows == Rows.PER_COUNTED_ELEMENT) {
             ratios.addRows(element);
         }
-        if (element.getDocComment() != null) {
+        if (documented) {
             ratios.addNumerator(element, 1);
         }
         ratios.addDenominator(element, 1);
@@ -61,7 +62,7 @@ public final class PercentJavadocedCalculator extends RowRatioAccumulator {
         public void visitClass(@NotNull PsiClass aClass) {
             super.visitClass(aClass);
             if (target == JavadocTarget.CLASSES && !ClassTraits.isAnonymousOrLocal(aClass)) {
-                count(aClass);
+                count(aClass, aClass.getDocComment() != null);
             }
         }
 
@@ -69,7 +70,7 @@ public final class PercentJavadocedCalculator extends RowRatioAccumulator {
         public void visitField(@NotNull PsiField field) {
             super.visitField(field);
             if (target == JavadocTarget.FIELDS && isInCountedClass(field)) {
-                count(field);
+                count(field, ClassMembers.isDocumented(field));
             }
         }
 
@@ -77,7 +78,7 @@ public final class PercentJavadocedCalculator extends RowRatioAccumulator {
         public void visitMethod(@NotNull PsiMethod method) {
             super.visitMethod(method);
             if (target == JavadocTarget.METHODS && isInCountedClass(method)) {
-                count(method);
+                count(method, method.getDocComment() != null);
             }
         }
     }

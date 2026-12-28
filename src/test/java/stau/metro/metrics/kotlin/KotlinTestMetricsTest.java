@@ -74,11 +74,11 @@ public class KotlinTestMetricsTest extends MetricTestCase {
     private void assertFixtureValues(List<PsiFile> files) {
         assertEquals(Map.of("t.K1", 1.0, "t.K2", 0.0, "t.K3", 1.0, "t.K7", 0.0, "t.K8", 1.0, "t.O", 1.0,
                 "t.JBase", 1.0), calculate(ClassMetrics.NUM_TEST_METHODS, files));
-        assertEquals(Map.of("t.K1", 3.0, "t.K2", 0.0, "t.K3", 1.0, "t.K7", 0.0, "t.K8", 0.0, "t.O", 0.0,
+        assertEquals(Map.of("t.K1", 3.0, "t.K2", 0.0, "t.K3", 1.0, "t.K7", 0.0, "t.K8", 1.0, "t.O", 0.0,
                 "t.JBase", 0.0), calculate(ClassMetrics.NUM_TEST_ASSERTS, files));
         assertAllLevels(6.0, files, PackageMetrics.NUM_TEST_METHODS, PackageMetrics.NUM_TEST_METHODS_RECURSIVE,
                 ModuleMetrics.NUM_TEST_METHODS, ProjectMetrics.NUM_TEST_METHODS);
-        assertAllLevels(5.0, files, PackageMetrics.NUM_TEST_ASSERTS, PackageMetrics.NUM_TEST_ASSERTS_RECURSIVE,
+        assertAllLevels(6.0, files, PackageMetrics.NUM_TEST_ASSERTS, PackageMetrics.NUM_TEST_ASSERTS_RECURSIVE,
                 ModuleMetrics.NUM_TEST_ASSERTS, ProjectMetrics.NUM_TEST_ASSERTS);
         // K1, K2, K3, K7, K8, O and JBase
         assertAllLevels(7.0, files, PackageMetrics.NUM_TEST_CASES, PackageMetrics.NUM_TEST_CASES_RECURSIVE,
@@ -170,7 +170,8 @@ public class KotlinTestMetricsTest extends MetricTestCase {
                             package g;
                             class GJ { @org.junit.Test void a() { fail(); Runnable o = new Runnable() { public void run() { fail(); } }; Runnable r = () -> fail(); } static void fail() {} }
                             """));
-            assertEquals(Map.of("g.GK", 2.0, "g.GJ", 2.0), calculate(ClassMetrics.NUM_TEST_ASSERTS, files));
+            // the one of run() is written inside the test too
+            assertEquals(Map.of("g.GK", 3.0, "g.GJ", 3.0), calculate(ClassMetrics.NUM_TEST_ASSERTS, files));
             assertEquals(Map.of("g.GK", 1.0, "g.GJ", 1.0), calculate(ClassMetrics.NUM_TEST_METHODS, files));
         });
     }
@@ -321,6 +322,54 @@ public class KotlinTestMetricsTest extends MetricTestCase {
                     }"""));
             assertEquals(3.0, calculate(ClassMetrics.NUM_TEST_ASSERTS, files).get("kn.BddK"));
             assertAllLevels(3.0, files, PackageMetrics.NUM_TEST_ASSERTS, PackageMetrics.NUM_TEST_ASSERTS_RECURSIVE,
+                    ModuleMetrics.NUM_TEST_ASSERTS, ProjectMetrics.NUM_TEST_ASSERTS, "kn");
+        });
+    }
+
+    public void testAnAssertionOrADynamicTestUnderAnImportAliasCounts() {
+        underTestRoot(() -> {
+            addModernStubs();
+            final List<PsiFile> files = List.of(myFixture.addFileToProject("tests/kn/K.kt", """
+                    package kn
+                    import org.assertj.core.api.Assertions.assertThat as expect
+                    import org.junit.jupiter.api.DynamicTest
+                    import org.junit.jupiter.api.DynamicTest.dynamicTest as case
+                    import org.junit.jupiter.api.Test
+                    import org.junit.jupiter.api.TestFactory
+                    import org.mockito.Mockito.verify as called
+                    class AliasK {
+                        @Test fun a() { expect(1).isNotNull(); called("x").length }
+                        @TestFactory fun f(): List<DynamicTest> = listOf(case("x") {}, case("y") {})
+                    }
+                    """));
+            assertEquals(Map.of("kn.AliasK", 2.0), calculate(ClassMetrics.NUM_TEST_ASSERTS, files));
+            assertEquals(Map.of("kn.AliasK", 3.0), calculate(ClassMetrics.NUM_TEST_METHODS, files));
+        });
+    }
+
+    // A test method inside the code of another one is part of it, in Kotlin and in Java
+    public void testAnAssertionInATestMethodInsideAnotherCountsOnce() {
+        underTestRoot(() -> {
+            addModernStubs();
+            final List<PsiFile> files = List.of(myFixture.addFileToProject("tests/kn/K.kt", """
+                    package kn
+                    import org.junit.jupiter.api.Test
+                    fun fail() {}
+                    class InK { @Test fun a() { class L { @Test fun b() { fail() }; fun c() { fail() } }; L().b() } }
+                    """), myFixture.addFileToProject("tests/kn/InJ.java", """
+                    package kn;
+                    import org.junit.jupiter.api.Test;
+                    class InJ {
+                        @Test void a() {
+                            class L { @Test void b() { fail(); } class M { boolean x = fail(); } }
+                            new L().b();
+                        }
+                        void helper() { new Object() { void d() { fail(); } }.d(); }
+                        static boolean fail() { return true; }
+                    }
+                    """));
+            assertEquals(Map.of("kn.InK", 2.0, "kn.InJ", 2.0), calculate(ClassMetrics.NUM_TEST_ASSERTS, files));
+            assertAllLevels(4.0, files, PackageMetrics.NUM_TEST_ASSERTS, PackageMetrics.NUM_TEST_ASSERTS_RECURSIVE,
                     ModuleMetrics.NUM_TEST_ASSERTS, ProjectMetrics.NUM_TEST_ASSERTS, "kn");
         });
     }

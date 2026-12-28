@@ -118,11 +118,17 @@ public final class MetricsProfile {
     }
 
     /// What the XML that the profile was read from has and the profile does not follow, such as a threshold that is not a
-    /// number, in the order of the XML; empty for a profile made otherwise, a copy too. A metric whose provider came
-    /// later is no longer unknown.
+    /// number, in the order of the XML, until the profile is saved; empty for a profile made otherwise, a copy too. A
+    /// metric whose provider came later is no longer unknown.
     public @NotNull List<ProfileProblem> getProblems() {
         return problems.stream().filter(problem -> problem.kind() != ProfileProblem.Kind.UNKNOWN_METRIC
                 || !instances.containsKey(problem.metricId())).toList();
+    }
+
+    /// The profile was saved, so its XML no longer has what was not read, but for the metrics that are not known, which
+    /// are written as they were.
+    void written() {
+        problems.removeIf(problem -> problem.kind() != ProfileProblem.Kind.UNKNOWN_METRIC);
     }
 
     public boolean isPrebuilt() {

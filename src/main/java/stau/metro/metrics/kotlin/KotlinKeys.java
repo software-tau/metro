@@ -1,6 +1,5 @@
 package stau.metro.metrics.kotlin;
 
-import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.psi.PsiComment;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiRecursiveElementWalkingVisitor;
@@ -8,6 +7,7 @@ import com.intellij.psi.PsiWhiteSpace;
 import com.intellij.psi.util.PsiTreeUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.kotlin.fileClasses.JvmFileClassUtil;
+import org.jetbrains.kotlin.load.kotlin.PackagePartClassUtils;
 import org.jetbrains.kotlin.psi.KtCallableDeclaration;
 import org.jetbrains.kotlin.psi.KtClassBody;
 import org.jetbrains.kotlin.psi.KtClassOrObject;
@@ -23,6 +23,7 @@ import org.jetbrains.kotlin.psi.KtPropertyAccessor;
 import org.jetbrains.kotlin.psi.KtScript;
 import org.jetbrains.kotlin.psi.KtStringTemplateExpression;
 import org.jetbrains.kotlin.psi.KtTypeReference;
+import stau.metro.core.XmlText;
 
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -48,8 +49,9 @@ import java.util.StringJoiner;
 ///
 /// For a method, `@file:JvmName`, `suspend`, `@JvmName`, `@JvmOverloads` and `@JvmStatic` change nothing: the
 /// functions of `p/Utils.kt` are `p.UtilsKt.f()` even if its file class row is `p.Strings`, so that the files of a
-/// multifile class keep their own keys. Names lose their backticks. Two method rows of a file with the same key get
-/// `#2`, `#3`... in document order.
+/// multifile class keep their own keys. Names lose their backticks, and a character between them that XML does not
+/// allow becomes U+FFFD, so that the snapshots and the baseline can hold the key. Two method rows of a file with the
+/// same key get `#2`, `#3`... in document order.
 ///
 /// A script (`.kts`) has the keys of the class that Java sees for it, named after the file (`KtScript.getFqName()`:
 /// `Build_gradle` for `build.gradle.kts`, `p.Tool` for `p/tool.kts`): its file class row is `p.Tool`, its functions
@@ -76,9 +78,9 @@ final class KotlinKeys {
             parent = owner.getParent();
         }
         if (parent != null && parent.getParent() instanceof KtScript script && KotlinRows.isTopLevelContainer(parent)) {
-            return script.getFqName().asString() + '.' + key;
+            return XmlText.of(script.getFqName().asString() + '.' + key);
         }
-        return qualified(aClass.getContainingKtFile(), key.toString());
+        return XmlText.of(qualified(aClass.getContainingKtFile(), key.toString()));
     }
 
     /// The key of each class row of the file, nested classes first, interfaces and annotation classes included.
@@ -107,7 +109,7 @@ final class KotlinKeys {
         final Map<String, Integer> seen = new HashMap<>();
         final KotlinRows.MethodRows rows = KotlinRows.methodRows(file);
         for (final KtDeclaration method : rows.methods()) {
-            final String key = ofMethod(method, rows.unnamed());
+            final String key = XmlText.of(ofMethod(method, rows.unnamed()));
             final int count = seen.merge(key, 1, Integer::sum);
             keys.put(method, count == 1 ? key : key + '#' + count);
         }
@@ -255,16 +257,9 @@ final class KotlinKeys {
         return script != null ? script.getFqName().asString() : qualified(file, fileClass(file));
     }
 
-    // `p/my-utils.kt` gives `My_utilsKt`: without `.kt`, the first letter in upper case, every character that is not
-    // valid in a Java identifier changed to `_`, and `Kt` at the end
+    // The name that the compiler gives it: `p/my-utils.kt` gives `My_utilsKt`, and `p/2fa.kt`, `_2faKt`
     private static String fileClass(KtFile file) {
-        final String name = StringUtil.trimEnd(file.getName(), ".kt");
-        final StringBuilder fileClass = new StringBuilder(name.length() + 2);
-        for (int i = 0; i < name.length(); i++) {
-            final char aChar = name.charAt(i);
-            fileClass.append(Character.isJavaIdentifierPart(aChar) ? aChar : '_');
-        }
-        return StringUtil.capitalize(fileClass.toString()) + "Kt";
+        return PackagePartClassUtils.getFilePartShortName(file.getName());
     }
 
     private static String qualified(KtFile file, String name) {

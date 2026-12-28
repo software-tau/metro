@@ -669,10 +669,10 @@ final class SummaryPanel {
             return;
         }
         this.frequency = frequency;
-        if (scrollPane.getParent() != root) {
-            return;   // no hot spots: the next ones take it
-        }
         showNotice();
+        if (scrollPane.getParent() != root) {
+            return;   // no hot spots, or none that the filters leave: the next ones shown take it
+        }
         hotSpotTable.showFrequency(shownEntries(shownGroups()), snapshot, smells, frequency);
     }
 
@@ -926,12 +926,17 @@ final class SummaryPanel {
         return wholeGlobalLine;
     }
 
-    /** What Copy as Markdown puts above the rows: the global line and, when filters hide some, which ones */
+    /**
+     * What Copy as Markdown puts above the rows: the global line and, when something hides hot spots (a filter, the
+     * category chosen or "only changed rows"), how many are left and what hides the others
+     */
     @NotNull String markdownHeading() {
-        return !filters.filter().isActive() ? wholeGlobalLine
+        final int count = shownHotSpots().size();
+        final int all = report == null ? 0 : report.hotSpots().size();
+        return count == all ? wholeGlobalLine
                 : MetroBundle.message("summary.joined", wholeGlobalLine, MetroBundle.message("summary.joined",
-                MetroBundle.message("summary.filter.shown", NumberTexts.formatCount(shownHotSpots().size()),
-                        NumberTexts.formatCount(report == null ? 0 : report.hotSpots().size())), whatHides()));
+                MetroBundle.message("summary.filter.shown", NumberTexts.formatCount(count),
+                        NumberTexts.formatCount(all)), whatHides()));
     }
 
     /** The line of the filters above the hot spots */

@@ -181,7 +181,7 @@ public class ArchitectureTest extends PlainTestCase {
         assertTrue("Only stau.metro.git may use the Git plugin: " + offenders, offenders.isEmpty());
     }
 
-    // From 2026.3 on the version control support is a plugin that can be disabled, as the Git one
+    // The version control support is optional for this plugin, as Git is. From 2026.3 on it is a plugin of its own
     public void testOnlyTheVersionControlPackagesTouchIt() throws IOException {
         final List<String> offenders = new ArrayList<>();
         for (final Path file : files(MAIN_JAVA, ".java")) {

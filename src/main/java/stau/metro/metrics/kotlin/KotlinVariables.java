@@ -4,10 +4,12 @@ import com.intellij.psi.PsiClass;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiMember;
 import com.intellij.psi.PsiMethod;
+import com.intellij.psi.PsiModifier;
 import com.intellij.psi.util.InheritanceUtil;
 import com.intellij.psi.util.PsiTreeUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.kotlin.lexer.KtTokens;
 import org.jetbrains.kotlin.psi.KtCallExpression;
 import org.jetbrains.kotlin.psi.KtCallableDeclaration;
 import org.jetbrains.kotlin.psi.KtCallableReferenceExpression;
@@ -49,10 +51,11 @@ import java.util.Set;
 ///   the compiler recurse as deep as the expression. The rest (`it`) is resolved ([#localOf]).
 /// - The receiver of an extension, which is the parameter that Java sees for it (`static d(Customer c)`): named by
 ///   `this` (or `this@d`), or used without a qualifier through a member of its type, of one of its supertypes or of
-///   `Any`, or through an extension of one of them (`fun String.shout() = uppercase()`) ([Receiver]). Inside a lambda,
-///   a class or a local extension such a name may take another implicit receiver (`with(other) { name }`,
-///   `with(dog) { age }` inside an extension of `Animal`), and then does not use that of the extension: only there the
-///   compiler is asked which one it takes ([KotlinTypes#takesTheReceiverOf]).
+///   `Any`, or through an extension of one of them (`fun String.shout() = uppercase()`) ([Receiver]). The tree and the
+///   headers of the classes tell most of them. The compiler is asked for the rest ([KotlinTypes#takesTheReceiverOf]):
+///   inside a lambda, a class or a local extension, where the name may take another implicit receiver
+///   (`with(other) { name }`, `with(dog) { age }` inside an extension of `Animal`), and when the headers do not show
+///   the member (a type alias, a type parameter, a function type, a class that Kotlin maps to one of Java).
 /// - An attribute by the rules of `method.atfd` ([KotlinForeignData#addAttribute]), own or foreign: not one of the
 ///   standard library that is not own. A `const val`, a Java constant and a computed property are not variables. In
 ///   an `<init>` row, each attribute that the initialization gives a value (a property with an initializer or a
@@ -90,7 +93,7 @@ final class KotlinVariables {
     static final class Receiver {
 
         private final KtTypeReference key;
-        // the declaration of the class of the receiver type (Kotlin or Java), a type parameter, or null if not found
+        // the declaration of the class of the receiver type (Kotlin or Java), a type parameter, or null for another
         private final @Nullable PsiElement type;
         private final Map<PsiElement, Boolean> uses = new HashMap<>();
 
@@ -114,12 +117,13 @@ final class KotlinVariables {
             return key;
         }
 
-        /// Whether the name, resolving to the target, uses the receiver without a qualifier: it is not the selector
-        /// of a qualified expression nor a callable reference, the target is a member of the type of the receiver, of
-        /// one of its supertypes (`Any` included), or an extension of one of them, and no other implicit receiver
-        /// around the name is the one it takes.
-        boolean isUsedBy(@NotNull KtNameReferenceExpression name, @NotNull PsiElement target) {
-            if (type == null || name.getParent() instanceof KtCallableReferenceExpression) {
+        /// Whether the name, resolving to the targets, uses the receiver without a qualifier: it is not the selector
+        /// of a qualified expression nor a callable reference, it names a member of the type of the receiver, of one
+        /// of its supertypes (`Any` included), or an extension of one of them, and no other implicit receiver around
+        /// the name is the one it takes. A name without targets may be a member that is not declared anywhere: the
+        /// `invoke` of a function type.
+        boolean isUsedBy(@NotNull KtNameReferenceExpression name, @NotNull List<PsiElement> targets) {
+            if (name.getParent() instanceof KtCallableReferenceExpression) {
                 return false;
             }
             final PsiElement expression = name.getParent() instanceof KtCallExpression call
@@ -128,8 +132,19 @@ final class KotlinVariables {
                     && qualified.getSelectorExpression() == expression) {
                 return false;
             }
-            return uses.computeIfAbsent(target, this::isOfTheType) && (!mayTakeAnother(name)
-                    || !Boolean.FALSE.equals(KotlinTypes.takesTheReceiverOf(name, key)));
+            boolean takesOne = targets.isEmpty();
+            boolean ofTheType = false;
+            for (final PsiElement target : targets) {
+                if (isExtension(target) || ownerOf(target) != null) {
+                    takesOne = true;
+                    ofTheType |= uses.computeIfAbsent(target, this::isOfTheType);
+                }
+            }
+            if (!takesOne || ofTheType && !mayTakeAnother(name)) {
+                return ofTheType;
+            }
+            final Boolean takesThis = KotlinTypes.takesTheReceiverOf(name, key);
+            return takesThis == null ? ofTheType : takesThis;
         }
 
         // Whether something between the name and the extension may give it another implicit receiver: a lambda (the
@@ -145,13 +160,14 @@ final class KotlinVariables {
             return false;
         }
 
-        // Whether the target is a member of the type of the receiver or of a supertype, or an extension of one
+        // Whether the headers of the classes show that the target is a member of the type of the receiver or of a
+        // supertype, or an extension of one
         private boolean isOfTheType(PsiElement target) {
-            if (type instanceof KtTypeParameter) {
+            if (type == null || type instanceof KtTypeParameter) {
                 return false;
             }
-            if (target instanceof KtCallableDeclaration extension && extension.getReceiverTypeReference() != null) {
-                final PsiElement extended = declarationOf(extension.getReceiverTypeReference());
+            if (isExtension(target)) {
+                final PsiElement extended = declarationOf(((KtCallableDeclaration) target).getReceiverTypeReference());
                 return extended instanceof KtTypeParameter || extended != null && isSubtype(type, extended);
             }
             final PsiElement owner = ownerOf(target);
@@ -159,15 +175,26 @@ final class KotlinVariables {
         }
     }
 
-    // The class that declares the member, its declaration of Kotlin or its class of Java; `null` for anything else
+    private static boolean isExtension(PsiElement target) {
+        return target instanceof KtCallableDeclaration callable && callable.getReceiverTypeReference() != null;
+    }
+
+    // The class that declares the member, its declaration of Kotlin or its class of Java; `null` for anything else and
+    // for a member that takes no instance of it: a static one, an enum entry, or a nested class that is not inner
     private static @Nullable PsiElement ownerOf(PsiElement target) {
-        if (target instanceof PsiMember member && !(target instanceof KtDeclaration)) {
-            return member.getContainingClass();
+        final PsiElement named = switch (target) {
+            case KtConstructor<?> constructor -> constructor.getContainingClassOrObject();
+            case PsiMethod method when method.isConstructor() -> method.getContainingClass();
+            default -> target;
+        };
+        if (named instanceof PsiMember member && !(named instanceof KtDeclaration)) {
+            return member.hasModifierProperty(PsiModifier.STATIC) ? null : member.getContainingClass();
         }
-        final boolean member = target instanceof KtDeclaration declaration
+        final boolean member = named instanceof KtDeclaration declaration
                 && (declaration.getParent() instanceof KtClassBody
+                && (!(declaration instanceof KtClassOrObject) || declaration.hasModifier(KtTokens.INNER_KEYWORD))
                 || declaration instanceof KtParameter parameter && KotlinForeignData.isKotlinAttribute(parameter));
-        return member ? PsiTreeUtil.getParentOfType(target, KtClassOrObject.class) : null;
+        return member ? PsiTreeUtil.getParentOfType(named, KtClassOrObject.class) : null;
     }
 
     // The declaration that a type names, through a `?`: a class of Kotlin or of Java, or a type parameter

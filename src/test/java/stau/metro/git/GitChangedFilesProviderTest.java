@@ -7,6 +7,7 @@ import com.intellij.openapi.vcs.VcsDirectoryMapping;
 import com.intellij.openapi.vfs.LocalFileSystem;
 import com.intellij.openapi.vfs.VfsUtilCore;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.testFramework.PsiTestUtil;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 import stau.metro.i18n.StauLocale;
 import stau.metro.scope.ChangedFilesException;
@@ -371,6 +372,32 @@ public class GitChangedFilesProviderTest extends BasePlatformTestCase {
         files.forEach(file -> names.add(file.getName()));
         assertEquals(new TreeSet<>(List.of("A.java", "B.java", "D.java", "E.java", "G.java", "my file.java",
                 "señal.java")), names);
+    }
+
+    // The content roots that a build tool gives have no symbolic link; the repository may, as the project was opened
+    // by one
+    public void testTheFilesOfARepositoryThroughALinkAreThoseOfTheContentOfTheProject() throws Exception {
+        repositoryWithAFeatureBranch();
+        final Path link = Files.createSymbolicLink(dir.toPath().resolveSibling(dir.getName() + "-link"), dir.toPath());
+        try {
+            final VirtualFile linked = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(link);
+            assertNotNull(linked);
+            final Callable<List<VirtualFile>> changed =
+                    () -> GitChangedFilesProvider.changedFiles(getProject(), List.of(linked), "main");
+            // neither path is in the project: as Git has them
+            assertTrue(inBackground(changed).stream().allMatch(file -> VfsUtilCore.isAncestor(linked, file, true)));
+
+            PsiTestUtil.addContentRoot(getModule(), root);
+            try {
+                final List<VirtualFile> files = inBackground(changed);
+                assertEquals(7, files.size());
+                assertTrue(files.toString(), files.stream().allMatch(file -> VfsUtilCore.isAncestor(root, file, true)));
+            } finally {
+                PsiTestUtil.removeContentEntry(getModule(), root);
+            }
+        } finally {
+            Files.delete(link);
+        }
     }
 
     public void testADirectoryOutsideAnyRepositoryOffersNothing() throws Exception {

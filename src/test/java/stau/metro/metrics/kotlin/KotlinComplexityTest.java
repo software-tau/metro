@@ -286,37 +286,47 @@ public class KotlinComplexityTest extends MetricTestCase {
         assertEquals(3.0, values.get("p.KKt.chain(Color)"));
     }
 
-    public void testTheRecursionRuleDoesNotResolve() {
-        // the overload is another function: 2 arguments, f(a) takes 1
-        final Map<String, Double> overload = calculate(MethodMetrics.COGNITIVE_COMPLEXITY,
-                "fun f(a: Int): Int = f(a, 0)\nfun f(a: Int, b: Int) = a");
-        assertEquals(0.0, overload.get("p.KKt.f(Int)"));
-        assertEquals(0.0, overload.get("p.KKt.f(Int, Int)"));
-        // a default value: f(a - 1) is accepted; if +1, else +1, recursion +1
-        assertEquals(3.0, cognitive("fun f(a: Int, b: Int = 0): Int = if (a > 0) f(a - 1) else b"));
-        // another receiver
-        assertEquals(0.0, cognitive("fun f(a: Int): Int = other.f(a)"));
-        assertEquals(1.0, cognitive("fun f(a: Int): Int = this.f(a - 1)"));
-        assertEquals(0.0, cognitive("fun close() = super.close()"));
-        assertEquals(0.0, cognitive("fun f(a: Int): Int = this?.f(a - 1)"));
+    public void testRecursionIsACallThatResolvesToTheFunction() {
+        // the overload is another function, also when it takes the same number of arguments
+        assertEquals(Map.of("p.KKt.f(Int)", 0.0, "p.KKt.f(Int, Int)", 0.0),
+                calculate(MethodMetrics.COGNITIVE_COMPLEXITY,
+                        "fun f(a: Int): Int = f(a, 0)\nfun f(a: Int, b: Int) = a"));
+        assertEquals(Map.of("p.KKt.f(Long)", 0.0, "p.KKt.f(String)", 0.0),
+                calculate(MethodMetrics.COGNITIVE_COMPLEXITY,
+                        "fun f(a: Long): String = f(\"\")\nfun f(a: String) = a"));
+        // a default value: if +1, else +1, recursion +1
+        assertEquals(3.0, cognitive("fun g(a: Int, b: Int = 0): Int = if (a > 0) g(a - 1) else b"));
+        // whatever the receiver, a function of the superclass aside
+        final Map<String, Double> receivers = calculate(MethodMetrics.COGNITIVE_COMPLEXITY, """
+                open class Base { open fun up() {} }
+                class A(val next: A?) : Base() {
+                    fun own() { this.own() }
+                    fun safe() { next?.safe() }
+                    fun parameter(a: A) { a.parameter(this) }
+                    override fun up() { super.up() }
+                    infix fun infix(a: A): Boolean = a infix this
+                    fun other(b: B) { b.other() }
+                }
+                class B { fun other() {} }""");
+        assertEquals(1.0, receivers.get("p.A.own()"));
+        assertEquals(1.0, receivers.get("p.A.safe()"));
+        assertEquals(1.0, receivers.get("p.A.parameter(A)"));
+        assertEquals(0.0, receivers.get("p.A.up()"));
+        assertEquals(1.0, receivers.get("p.A.infix(A)"));
+        assertEquals(0.0, receivers.get("p.A.other(B)"));
+        // a call that does not resolve is not recursion
+        assertEquals(0.0, cognitive("fun h(a: Int): Int = other.h(a)"));
     }
 
     public void testRecursionCountsOnceAndAcceptsVarargsAndATrailingLambda() {
         assertEquals(1.0, cognitive("fun f(vararg a: Int): Int = f(1, 2, 3) + f()"));
-        assertEquals(0.0, cognitive("fun f(a: Int, b: Int) = f(1)"));
-        assertEquals(0.0, cognitive("fun f(a: Int, b: Int) = f(1, 2, 3)"));
+        assertEquals(1.0, cognitive("fun f(vararg xs: Int, level: Int) { f(1, 2, 3, level = 4) }"));
         assertEquals(1.0, cognitive("fun f(a: Int, g: () -> Int): Int = f(a) { 1 }"));
         assertEquals(1.0, cognitive("fun f(a: Int) { fun g() { f(a) } }"));
-    }
-
-    // The parameters after a vararg are named in the call, and those without a default value are needed too
-    public void testAParameterAfterAVarargIsNeededForRecursion() {
-        final Map<String, Double> values = calculate(MethodMetrics.COGNITIVE_COMPLEXITY,
-                "fun log(vararg xs: Any, level: Int) { log() }\nfun log() {}");
-        assertEquals(Map.of("p.KKt.log(vararg Any, Int)", 0.0, "p.KKt.log()", 0.0), values);
-        assertEquals(1.0, cognitive("fun f(vararg xs: Int, level: Int) { f(1, 2, 3, level = 4) }"));
-        assertEquals(1.0, cognitive("fun f(vararg xs: Int, level: Int = 0) { f() }"));
-        assertEquals(0.0, cognitive("fun f(a: Int, vararg xs: Int, level: Int) { f(1) }"));
+        // log() is the other function, not the one with a parameter that has to be named
+        assertEquals(Map.of("p.KKt.log(vararg Any, Int)", 0.0, "p.KKt.log()", 0.0),
+                calculate(MethodMetrics.COGNITIVE_COMPLEXITY,
+                        "fun log(vararg xs: Any, level: Int) { log() }\nfun log() {}"));
     }
 
     public void testAnExternalFunctionIsWorthWhatANativeMethodIs() {
@@ -548,6 +558,10 @@ public class KotlinComplexityTest extends MetricTestCase {
         final String code = "fun f(a: Boolean) = " + "a || ".repeat(2000) + "a";
         assertEquals(1.0, cognitive(code));
         assertEquals(0.0, density(code));
+        // a call written with the name of the function is resolved; if the compiler overflows, the name is enough
+        assertEquals(Map.of("p.KKt.f(Boolean)", 2.0, "p.KKt.g(Int)", 1.0),
+                calculate(MethodMetrics.COGNITIVE_COMPLEXITY,
+                        "fun f(a: Boolean): Boolean = f(" + "a || ".repeat(2000) + "a)\nfun g(n: Int) { g(n - 1) }"));
     }
 
     public void testAWhileTrueLoopIsAControlStatementAndAStatement() {

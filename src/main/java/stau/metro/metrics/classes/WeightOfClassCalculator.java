@@ -5,7 +5,6 @@ import com.intellij.psi.PsiEnumConstant;
 import com.intellij.psi.PsiField;
 import com.intellij.psi.PsiMethod;
 import com.intellij.psi.PsiModifier;
-import com.intellij.psi.util.JavaPsiRecordUtil;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.core.ClassMeasure;
 import stau.metro.core.Measurement;
@@ -18,8 +17,9 @@ import stau.metro.metrics.psi.ClassTraits;
 ///
 /// The public members are the public fields and methods that the class declares, not those it inherits; neither its
 /// constructors (which are not members, JLS 8.2) nor its enum constants. The methods are those written in the source
-/// and the implicit accessors of a record. A method is functional unless it is a getter or a setter ([Accessors]);
-/// an abstract method is functional. 0 over 0 for a class without public members.
+/// and the accessors that nobody wrote: the implicit ones of a record and those that Lombok generates, whatever name
+/// and shape it gives them ([Accessors#isGenerated]). A method is functional unless it is a getter or a setter
+/// ([Accessors]); an abstract method is functional. 0 over 0 for a class without public members.
 class WeightOfClassCalculator implements ClassMeasure {
 
     @Override
@@ -35,12 +35,13 @@ class WeightOfClassCalculator implements ClassMeasure {
             }
         }
         for (final PsiMethod method : aClass.getMethods()) {
-            if (method.isConstructor() || !method.hasModifierProperty(PsiModifier.PUBLIC)
-                    || !method.isPhysical() && JavaPsiRecordUtil.getRecordComponentForAccessor(method) == null) {
+            if (method.isConstructor() || !method.hasModifierProperty(PsiModifier.PUBLIC)) {
                 continue;
             }
-            members++;
-            if (!Accessors.isAccessor(method)) {
+            if (Accessors.isAccessor(method) || Accessors.isGenerated(method)) {
+                members++;
+            } else if (method.isPhysical()) {
+                members++;
                 functional++;
             }
         }

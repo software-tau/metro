@@ -16,7 +16,6 @@ import org.jetbrains.kotlin.analysis.api.session.AnalyzeKt;
 import org.jetbrains.kotlin.analysis.api.symbols.KaCallableSymbol;
 import org.jetbrains.kotlin.analysis.api.symbols.KaClassSymbol;
 import org.jetbrains.kotlin.analysis.api.symbols.KaNamedFunctionSymbol;
-import org.jetbrains.kotlin.analysis.api.symbols.KaSymbolModality;
 import org.jetbrains.kotlin.analysis.api.symbols.KaVariableSymbol;
 import org.jetbrains.kotlin.lexer.KtTokens;
 import org.jetbrains.kotlin.psi.KtClassBody;
@@ -28,6 +27,7 @@ import org.jetbrains.kotlin.psi.KtNamedFunction;
 import org.jetbrains.kotlin.psi.KtProperty;
 import org.jetbrains.kotlin.psi.KtPropertyAccessor;
 import stau.metro.metrics.dependency.InheritorMap;
+import stau.metro.metrics.psi.SuperMethods;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -48,11 +48,6 @@ import java.util.Set;
 /// Analysis API, asked only when the tree shows that there is something to ask (an `override` function, a supertype
 /// with such functions, an inheritor with an `override` of the same name): never on the EDT ([KotlinTypes]).
 final class KotlinHiddenFunctions {
-
-    /// A function that a function overrides directly: a `KtNamedFunction` (that Java sees or not) or a `PsiMethod`
-    /// of Java, and whether it is abstract.
-    record Super(@NotNull PsiElement declaration, boolean isAbstract) {
-    }
 
     private KotlinHiddenFunctions() {
     }
@@ -126,21 +121,20 @@ final class KotlinHiddenFunctions {
         return function.hasModifier(KtTokens.PRIVATE_KEYWORD);
     }
 
-    /// The functions that the function overrides directly, as `PsiMethod#findSuperMethods` gives them for Java;
-    /// empty for a function without `override`, which overrides nothing. Through the Analysis API.
-    static @NotNull List<Super> supers(@NotNull KtNamedFunction function) {
+    // The functions that the function overrides directly, each a `KtNamedFunction` (that Java sees or not) or a
+    // `PsiMethod` of Java; empty for a function without `override`, which overrides nothing. Through the Analysis API
+    private static List<PsiElement> supers(KtNamedFunction function) {
         if (!function.hasModifier(KtTokens.OVERRIDE_KEYWORD)) {
             return List.of();
         }
         return AnalyzeKt.analyze(function, session -> {
-            final List<Super> supers = new ArrayList<>();
+            final List<PsiElement> supers = new ArrayList<>();
             final Iterator<KaCallableSymbol> overridden =
                     session.getDirectlyOverriddenSymbols(session.getSymbol(function)).iterator();
             while (overridden.hasNext()) {
-                final KaCallableSymbol original = session.getFakeOverrideOriginal(overridden.next());
-                final PsiElement declaration = original.getPsi();
+                final PsiElement declaration = session.getFakeOverrideOriginal(overridden.next()).getPsi();
                 if (declaration != null) {
-                    supers.add(new Super(declaration, original.getModality() == KaSymbolModality.ABSTRACT));
+                    supers.add(declaration);
                 }
             }
             return supers;
@@ -149,8 +143,8 @@ final class KotlinHiddenFunctions {
 
     /// The declarations that a method that Java sees of a class without a node overrides directly, when Java may not
     /// see them all ([KotlinGraph#hasEverySupertype]). Empty for a method without `override`, and for one whose
-    /// overridden methods Java gives. The accessors of a property override those that the property it overrides has, and
-    /// a function that Java does not see ([#isHidden]) is none. Through the Analysis API.
+    /// overridden methods Java gives. The accessors of a property override those that the property it overrides has.
+    /// Through the Analysis API.
     static @NotNull List<PsiElement> unseenSupers(@NotNull PsiMethod method) {
         final KtDeclaration member = switch (method.getNavigationElement()) {
             case KtPropertyAccessor accessor -> accessor.getProperty();
@@ -160,7 +154,7 @@ final class KotlinHiddenFunctions {
         final KtClassOrObject owner = member == null ? null : PsiTreeUtil.getParentOfType(member, KtClassOrObject.class);
         if (owner == null || !member.hasModifier(KtTokens.OVERRIDE_KEYWORD) || method.getContainingClass() == null
                 || KotlinGraph.hasEverySupertype(method.getContainingClass(), owner)
-                && method.findSuperMethods().length > 0) {
+                && !SuperMethods.of(method).isEmpty()) {
             return List.of();
         }
         final boolean setter = member instanceof KtProperty && PsiTypes.voidType().equals(method.getReturnType());
@@ -173,24 +167,12 @@ final class KotlinHiddenFunctions {
             while (overridden.hasNext()) {
                 final KaCallableSymbol original = session.getFakeOverrideOriginal(overridden.next());
                 if (original.getPsi() != null
-                        && !(setter && original instanceof KaVariableSymbol property && property.isVal())
-                        && !(original.getPsi() instanceof KtNamedFunction function && isHidden(function))) {
+                        && !(setter && original instanceof KaVariableSymbol property && property.isVal())) {
                     supers.add(original.getPsi());
                 }
             }
             return supers;
         });
-    }
-
-    /// Whether one of the functions that the function overrides directly is not abstract, as
-    /// `MethodTraits.hasConcreteSuperMethod` for Java.
-    static boolean hasConcreteSuper(@NotNull KtNamedFunction function) {
-        for (final Super overridden : supers(function)) {
-            if (!overridden.isAbstract()) {
-                return true;
-            }
-        }
-        return false;
     }
 
     /// What `MethodCallMap` asks of a function that Java does not see: the declarations that it overrides directly,
@@ -200,8 +182,8 @@ final class KotlinHiddenFunctions {
             return List.of();
         }
         final List<PsiElement> supers = new ArrayList<>();
-        for (final Super overridden : supers(function)) {
-            switch (overridden.declaration()) {
+        for (final PsiElement overridden : supers(function)) {
+            switch (overridden) {
                 case PsiMethod method -> supers.add(method);
                 case KtNamedFunction kotlin -> {
                     final PsiMethod method = KotlinGraph.methodOf(kotlin);
@@ -281,7 +263,7 @@ final class KotlinHiddenFunctions {
     }
 
     /// The functions that override the function, directly or not, in the classes that `InheritorMap` counts as
-    /// inheritors of its node, as `InheritorMap.getOverridingMethods` does for a method: an `override` function of
+    /// inheritors of its node, as `InheritorMap.countOverriding` does for a method: an `override` function of
     /// the same name in a Kotlin inheritor that, for the Analysis API, overrides it. A Java class cannot override
     /// it, as it does not see it.
     static @NotNull List<KtNamedFunction> overriding(@NotNull KtNamedFunction function,

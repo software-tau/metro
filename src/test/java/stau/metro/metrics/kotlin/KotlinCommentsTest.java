@@ -110,7 +110,8 @@ public class KotlinCommentsTest extends MetricTestCase {
     }
 
     public void testClassCommentLines() {
-        assertEquals(Map.of("p.C", 9.0, "p.C.N", 1.0, "p.D", 4.0, "p.E", 2.0, "p.O", 0.0),
+        // the line of x in C has two comments and counts once
+        assertEquals(Map.of("p.C", 8.0, "p.C.N", 1.0, "p.D", 4.0, "p.E", 2.0, "p.O", 0.0),
                 calculate(ClassMetrics.COMMENT_LINES_OF_CODE, documentation()));
     }
 
@@ -120,7 +121,7 @@ public class KotlinCommentsTest extends MetricTestCase {
 
     public void testClassCommentRatio() {
         final Map<String, Double> values = calculate(ClassMetrics.COMMENT_RATIO, documentation());
-        assertEquals(Map.of("p.C", 9.0 / 12.0, "p.C.N", 1.0, "p.D", 4.0 / 5.0, "p.E", 1.0, "p.O", 0.0), values);
+        assertEquals(Map.of("p.C", 8.0 / 12.0, "p.C.N", 1.0, "p.D", 4.0 / 5.0, "p.E", 1.0, "p.O", 0.0), values);
     }
 
     public void testClassTrueCommentRatio() {
@@ -157,9 +158,9 @@ public class KotlinCommentsTest extends MetricTestCase {
             assertEquals(metric.getId(), values.get("pj.C"), values.get("pk.C"));
             assertEquals(metric.getId(), values.get("pj.C.N"), values.get("pk.C.N"));
         }
-        assertEquals(7.0, calculate(ClassMetrics.COMMENT_LINES_OF_CODE, files).get("pk.C"));
+        assertEquals(6.0, calculate(ClassMetrics.COMMENT_LINES_OF_CODE, files).get("pk.C"));
         assertEquals(1.0, calculate(ClassMetrics.COMMENT_LINES_OF_CODE, files).get("pk.C.N"));
-        assertEquals(0.875, calculate(ClassMetrics.COMMENT_RATIO, files).get("pk.C"), 1e-9);
+        assertEquals(0.75, calculate(ClassMetrics.COMMENT_RATIO, files).get("pk.C"), 1e-9);
         assertEquals(1.0, calculate(ClassMetrics.COMMENT_RATIO, files).get("pk.C.N"), 1e-9);
         assertEquals(1.0, calculate(ClassMetrics.TRUE_COMMENT_RATIO, files).get("pk.C"), 1e-9);
         assertEquals(0.0, calculate(ClassMetrics.TRUE_COMMENT_RATIO, files).get("pk.C.N"), 1e-9);
@@ -194,7 +195,8 @@ public class KotlinCommentsTest extends MetricTestCase {
                 package p
                 enum class En(val x: Int) { A(1) { /* a */ override fun f() = 2 }; /* b */ open fun f() = 0 }
                 """));
-        assertEquals(2.0, calculate(ClassMetrics.COMMENT_LINES_OF_CODE, files).get("p.En"));
+        // both comments are on the same line
+        assertEquals(1.0, calculate(ClassMetrics.COMMENT_LINES_OF_CODE, files).get("p.En"));
     }
 
     public void testAnAbstractFunctionHasAValue() {

@@ -32,11 +32,16 @@ class LackOfCohesionOfMethodsClassCalculator implements ClassMeasure {
         final List<PsiMethod> methods = new ArrayList<>();
         for (final PsiMethod method : ClassMembers.declaredMethods(aClass)) {
             final PsiCodeBlock body = method.getBody();
-            if (!method.isConstructor() && !BOILERPLATE.contains(method.getName())
+            if (!method.isConstructor() && !isBoilerplate(method)
                     && body != null && body.getStatementCount() > 0) {
                 methods.add(method);
             }
         }
         return methods;
+    }
+
+    /// Whether the method has the name of one of the boilerplate ones, which the cohesion metrics leave out.
+    static boolean isBoilerplate(@NotNull PsiMethod method) {
+        return BOILERPLATE.contains(method.getName());
     }
 }

@@ -1,0 +1,342 @@
+method.scope-function-depth	sco.AbsS.lam(() -> Unit)	1
+method.scope-function-depth	sco.AbsS.x()	-
+# let and run are called through import aliases
+method.scope-function-depth	sco.AliasKt.alias(String)	3
+method.scope-function-depth	sco.IfS.x()	-
+method.scope-function-depth	sco.IfS.y()	1
+method.scope-function-depth	sco.Its.<init>(List<Order>, Any)	0
+method.scope-function-depth	sco.Its.acc.get()	0
+method.scope-function-depth	sco.Its.anonBetween(List<Order>)	0
+method.scope-function-depth	sco.Its.explicitIt(List<Order>)	0
+method.scope-function-depth	sco.Its.gap(List<Order>)	0
+method.scope-function-depth	sco.Its.gapUnused(List<Order>)	0
+method.scope-function-depth	sco.Its.help(List<Order>)	0
+method.scope-function-depth	sco.Its.inObj(List<Order>)	0
+method.scope-function-depth	sco.Its.innerExplicitIt(List<Order>)	0
+method.scope-function-depth	sco.Its.innerNamed(List<Order>)	0
+method.scope-function-depth	sco.Its.innerUnused(List<Order>)	0
+method.scope-function-depth	sco.Its.localFun(List<Order>)	0
+method.scope-function-depth	sco.Its.localVarIt(List<Order>)	0
+method.scope-function-depth	sco.Its.outerAfter(List<Order>)	0
+method.scope-function-depth	sco.Its.outerNamed(List<Order>)	0
+method.scope-function-depth	sco.Its.outerUnused(List<Order>)	0
+method.scope-function-depth	sco.Its.paramIt(List<Order>)	0
+method.scope-function-depth	sco.Its.runBetween(Order?)	2
+method.scope-function-depth	sco.Its.runNoParam(Order?)	2
+method.scope-function-depth	sco.Its.runOnly(Order?)	2
+method.scope-function-depth	sco.Its.runUsesOuterOnly(Order?)	2
+method.scope-function-depth	sco.Its.sam(List<Int>)	0
+method.scope-function-depth	sco.Its.sel(List<Order>)	2
+method.scope-function-depth	sco.Its.shadowRead(List<Order>)	2
+method.scope-function-depth	sco.Its.siblings(List<Order>)	0
+method.scope-function-depth	sco.Its.template(List<Order>)	0
+method.scope-function-depth	sco.Its.three(List<Order>)	0
+method.scope-function-depth	sco.Its.two(List<Order>)	0
+method.scope-function-depth	sco.Its.viaLocalNamedIt(List<Order>)	0
+method.scope-function-depth	sco.ItsKt.topIt(List<Order>)	0
+method.scope-function-depth	sco.LamAbs.<init>()	0
+method.scope-function-depth	sco.LamAbs.q((Int) -> Int)	-
+method.scope-function-depth	sco.LambdasKt.tf(List<Int>)	1
+method.scope-function-depth	sco.Lams$1.go(Int)	0
+method.scope-function-depth	sco.Lams.<init>((Int) -> Int, () -> Unit)	0
+method.scope-function-depth	sco.Lams.acc.get()	0
+method.scope-function-depth	sco.Lams.anonIn()	0
+method.scope-function-depth	sco.Lams.blockNotLambda(Boolean)	0
+method.scope-function-depth	sco.Lams.count(List<Int>)	0
+method.scope-function-depth	sco.Lams.def(() -> Int)	0
+method.scope-function-depth	sco.Lams.ext()	0
+method.scope-function-depth	sco.Lams.gen(T, vararg (T) -> Int)	0
+method.scope-function-depth	sco.Lams.id(Int)	0
+method.scope-function-depth	sco.Lams.nested(List<List<Int>>)	0
+method.scope-function-depth	sco.Lams.refsOnly(List<Int>)	0
+method.scope-function-depth	sco.Lams.sam()	0
+method.scope-function-depth	sco.Lams.str()	0
+method.scope-function-depth	sco.Lams.viaLocal()	0
+method.scope-function-depth	sco.Lams.wh(Any)	0
+method.scope-function-depth	sco.Line.<init>(Int, List<String>)	0
+method.scope-function-depth	sco.Op.go(Int)	-
+method.scope-function-depth	sco.Order.<init>(List<Line>)	0
+method.scope-function-depth	sco.Scopes.<init>(String?, Int)	3
+method.scope-function-depth	sco.Scopes.acc.get()	2
+# let takes an anonymous function, not a lambda
+method.scope-function-depth	sco.Scopes.anon(String)	1
+method.scope-function-depth	sco.Scopes.argument(String)	1
+method.scope-function-depth	sco.Scopes.between(List<String>)	2
+method.scope-function-depth	sco.Scopes.chained(String)	1
+method.scope-function-depth	sco.Scopes.constructor(Int)	3
+method.scope-function-depth	sco.Scopes.deep(String?)	4
+method.scope-function-depth	sco.Scopes.defs(String)	2
+method.scope-function-depth	sco.Scopes.label(String)	2
+method.scope-function-depth	sco.Scopes.local(String)	2
+method.scope-function-depth	sco.Scopes.mixed(Box, String)	2
+method.scope-function-depth	sco.Scopes.named(String)	2
+method.scope-function-depth	sco.Scopes.none(String)	0
+method.scope-function-depth	sco.Scopes.obj(String)	3
+method.scope-function-depth	sco.Scopes.own(Box)	0
+method.scope-function-depth	sco.Scopes.parens(String)	2
+method.scope-function-depth	sco.Scopes.receiver(String)	3
+method.scope-function-depth	sco.Scopes.refs(String)	0
+method.scope-function-depth	sco.Scopes.repeated(String)	2
+method.scope-function-depth	sco.Scopes.template(String)	2
+method.scope-function-depth	sco.Scopes.three(String)	3
+method.scope-function-depth	sco.Scopes.variable(String, (Int) -> Int, (String) -> Int)	0
+method.scope-function-depth	sco.ScopesKt.String.top()	2
+method.scope-function-depth	sco.ScopesKt.plain()	0
+method.scope-function-depth	sco.own.Box.also((Box) -> Unit)	0
+method.scope-function-depth	sco.own.Box.run(() -> Unit)	0
+method.scope-function-depth	sco.own.OwnKt.T.let((T) -> R)	0
+method.lambdas	sco.AbsS.lam(() -> Unit)	2
+method.lambdas	sco.AbsS.x()	-
+method.lambdas	sco.AliasKt.alias(String)	3
+method.lambdas	sco.IfS.x()	-
+method.lambdas	sco.IfS.y()	1
+method.lambdas	sco.Its.<init>(List<Order>, Any)	4
+method.lambdas	sco.Its.acc.get()	2
+method.lambdas	sco.Its.anonBetween(List<Order>)	3
+method.lambdas	sco.Its.explicitIt(List<Order>)	2
+method.lambdas	sco.Its.gap(List<Order>)	3
+method.lambdas	sco.Its.gapUnused(List<Order>)	3
+method.lambdas	sco.Its.help(List<Order>)	2
+method.lambdas	sco.Its.inObj(List<Order>)	2
+method.lambdas	sco.Its.innerExplicitIt(List<Order>)	2
+method.lambdas	sco.Its.innerNamed(List<Order>)	2
+method.lambdas	sco.Its.innerUnused(List<Order>)	2
+method.lambdas	sco.Its.localFun(List<Order>)	2
+method.lambdas	sco.Its.localVarIt(List<Order>)	1
+method.lambdas	sco.Its.outerAfter(List<Order>)	2
+method.lambdas	sco.Its.outerNamed(List<Order>)	2
+method.lambdas	sco.Its.outerUnused(List<Order>)	2
+method.lambdas	sco.Its.paramIt(List<Order>)	1
+method.lambdas	sco.Its.runBetween(Order?)	3
+method.lambdas	sco.Its.runNoParam(Order?)	2
+method.lambdas	sco.Its.runOnly(Order?)	3
+method.lambdas	sco.Its.runUsesOuterOnly(Order?)	3
+method.lambdas	sco.Its.sam(List<Int>)	2
+method.lambdas	sco.Its.sel(List<Order>)	3
+method.lambdas	sco.Its.shadowRead(List<Order>)	4
+method.lambdas	sco.Its.siblings(List<Order>)	2
+method.lambdas	sco.Its.template(List<Order>)	2
+method.lambdas	sco.Its.three(List<Order>)	3
+method.lambdas	sco.Its.two(List<Order>)	3
+method.lambdas	sco.Its.viaLocalNamedIt(List<Order>)	2
+method.lambdas	sco.ItsKt.topIt(List<Order>)	2
+method.lambdas	sco.LamAbs.<init>()	1
+method.lambdas	sco.LamAbs.q((Int) -> Int)	-
+method.lambdas	sco.LambdasKt.tf(List<Int>)	2
+method.lambdas	sco.Lams$1.go(Int)	3
+method.lambdas	sco.Lams.<init>((Int) -> Int, () -> Unit)	7
+method.lambdas	sco.Lams.acc.get()	3
+method.lambdas	sco.Lams.anonIn()	3
+method.lambdas	sco.Lams.blockNotLambda(Boolean)	0
+method.lambdas	sco.Lams.count(List<Int>)	3
+method.lambdas	sco.Lams.def(() -> Int)	1
+method.lambdas	sco.Lams.ext()	1
+method.lambdas	sco.Lams.gen(T, vararg (T) -> Int)	1
+method.lambdas	sco.Lams.id(Int)	0
+method.lambdas	sco.Lams.nested(List<List<Int>>)	3
+method.lambdas	sco.Lams.refsOnly(List<Int>)	0
+method.lambdas	sco.Lams.sam()	2
+method.lambdas	sco.Lams.str()	2
+method.lambdas	sco.Lams.viaLocal()	7
+method.lambdas	sco.Lams.wh(Any)	2
+method.lambdas	sco.Line.<init>(Int, List<String>)	0
+method.lambdas	sco.Op.go(Int)	-
+method.lambdas	sco.Order.<init>(List<Line>)	0
+method.lambdas	sco.Scopes.<init>(String?, Int)	8
+method.lambdas	sco.Scopes.acc.get()	2
+method.lambdas	sco.Scopes.anon(String)	2
+method.lambdas	sco.Scopes.argument(String)	2
+method.lambdas	sco.Scopes.between(List<String>)	3
+method.lambdas	sco.Scopes.chained(String)	3
+method.lambdas	sco.Scopes.constructor(Int)	4
+method.lambdas	sco.Scopes.deep(String?)	5
+method.lambdas	sco.Scopes.defs(String)	2
+method.lambdas	sco.Scopes.label(String)	2
+method.lambdas	sco.Scopes.local(String)	3
+method.lambdas	sco.Scopes.mixed(Box, String)	3
+method.lambdas	sco.Scopes.named(String)	2
+method.lambdas	sco.Scopes.none(String)	2
+method.lambdas	sco.Scopes.obj(String)	4
+method.lambdas	sco.Scopes.own(Box)	3
+method.lambdas	sco.Scopes.parens(String)	2
+method.lambdas	sco.Scopes.receiver(String)	4
+method.lambdas	sco.Scopes.refs(String)	0
+method.lambdas	sco.Scopes.repeated(String)	4
+method.lambdas	sco.Scopes.template(String)	2
+method.lambdas	sco.Scopes.three(String)	3
+method.lambdas	sco.Scopes.variable(String, (Int) -> Int, (String) -> Int)	0
+method.lambdas	sco.ScopesKt.String.top()	2
+method.lambdas	sco.ScopesKt.plain()	0
+method.lambdas	sco.own.Box.also((Box) -> Unit)	0
+method.lambdas	sco.own.Box.run(() -> Unit)	0
+method.lambdas	sco.own.OwnKt.T.let((T) -> R)	0
+method.lambda-depth	sco.AbsS.lam(() -> Unit)	2
+method.lambda-depth	sco.AbsS.x()	-
+method.lambda-depth	sco.AliasKt.alias(String)	3
+method.lambda-depth	sco.IfS.x()	-
+method.lambda-depth	sco.IfS.y()	1
+method.lambda-depth	sco.Its.<init>(List<Order>, Any)	2
+method.lambda-depth	sco.Its.acc.get()	2
+method.lambda-depth	sco.Its.anonBetween(List<Order>)	3
+method.lambda-depth	sco.Its.explicitIt(List<Order>)	2
+method.lambda-depth	sco.Its.gap(List<Order>)	3
+method.lambda-depth	sco.Its.gapUnused(List<Order>)	3
+method.lambda-depth	sco.Its.help(List<Order>)	2
+method.lambda-depth	sco.Its.inObj(List<Order>)	2
+method.lambda-depth	sco.Its.innerExplicitIt(List<Order>)	2
+method.lambda-depth	sco.Its.innerNamed(List<Order>)	2
+method.lambda-depth	sco.Its.innerUnused(List<Order>)	2
+method.lambda-depth	sco.Its.localFun(List<Order>)	2
+method.lambda-depth	sco.Its.localVarIt(List<Order>)	1
+method.lambda-depth	sco.Its.outerAfter(List<Order>)	2
+method.lambda-depth	sco.Its.outerNamed(List<Order>)	2
+method.lambda-depth	sco.Its.outerUnused(List<Order>)	2
+method.lambda-depth	sco.Its.paramIt(List<Order>)	1
+method.lambda-depth	sco.Its.runBetween(Order?)	3
+method.lambda-depth	sco.Its.runNoParam(Order?)	2
+method.lambda-depth	sco.Its.runOnly(Order?)	3
+method.lambda-depth	sco.Its.runUsesOuterOnly(Order?)	3
+method.lambda-depth	sco.Its.sam(List<Int>)	2
+method.lambda-depth	sco.Its.sel(List<Order>)	3
+method.lambda-depth	sco.Its.shadowRead(List<Order>)	3
+method.lambda-depth	sco.Its.siblings(List<Order>)	1
+method.lambda-depth	sco.Its.template(List<Order>)	2
+method.lambda-depth	sco.Its.three(List<Order>)	3
+method.lambda-depth	sco.Its.two(List<Order>)	2
+method.lambda-depth	sco.Its.viaLocalNamedIt(List<Order>)	2
+method.lambda-depth	sco.ItsKt.topIt(List<Order>)	2
+method.lambda-depth	sco.LamAbs.<init>()	1
+method.lambda-depth	sco.LamAbs.q((Int) -> Int)	-
+method.lambda-depth	sco.LambdasKt.tf(List<Int>)	2
+method.lambda-depth	sco.Lams$1.go(Int)	2
+method.lambda-depth	sco.Lams.<init>((Int) -> Int, () -> Unit)	2
+method.lambda-depth	sco.Lams.acc.get()	3
+method.lambda-depth	sco.Lams.anonIn()	3
+method.lambda-depth	sco.Lams.blockNotLambda(Boolean)	0
+method.lambda-depth	sco.Lams.count(List<Int>)	1
+method.lambda-depth	sco.Lams.def(() -> Int)	1
+method.lambda-depth	sco.Lams.ext()	1
+method.lambda-depth	sco.Lams.gen(T, vararg (T) -> Int)	1
+method.lambda-depth	sco.Lams.id(Int)	0
+method.lambda-depth	sco.Lams.nested(List<List<Int>>)	3
+method.lambda-depth	sco.Lams.refsOnly(List<Int>)	0
+method.lambda-depth	sco.Lams.sam()	2
+method.lambda-depth	sco.Lams.str()	2
+method.lambda-depth	sco.Lams.viaLocal()	2
+method.lambda-depth	sco.Lams.wh(Any)	1
+method.lambda-depth	sco.Line.<init>(Int, List<String>)	0
+method.lambda-depth	sco.Op.go(Int)	-
+method.lambda-depth	sco.Order.<init>(List<Line>)	0
+method.lambda-depth	sco.Scopes.<init>(String?, Int)	3
+method.lambda-depth	sco.Scopes.acc.get()	2
+method.lambda-depth	sco.Scopes.anon(String)	2
+method.lambda-depth	sco.Scopes.argument(String)	1
+method.lambda-depth	sco.Scopes.between(List<String>)	3
+method.lambda-depth	sco.Scopes.chained(String)	1
+method.lambda-depth	sco.Scopes.constructor(Int)	3
+method.lambda-depth	sco.Scopes.deep(String?)	4
+method.lambda-depth	sco.Scopes.defs(String)	2
+method.lambda-depth	sco.Scopes.label(String)	2
+method.lambda-depth	sco.Scopes.local(String)	2
+method.lambda-depth	sco.Scopes.mixed(Box, String)	3
+method.lambda-depth	sco.Scopes.named(String)	2
+method.lambda-depth	sco.Scopes.none(String)	1
+method.lambda-depth	sco.Scopes.obj(String)	3
+method.lambda-depth	sco.Scopes.own(Box)	3
+method.lambda-depth	sco.Scopes.parens(String)	2
+method.lambda-depth	sco.Scopes.receiver(String)	3
+method.lambda-depth	sco.Scopes.refs(String)	0
+method.lambda-depth	sco.Scopes.repeated(String)	4
+method.lambda-depth	sco.Scopes.template(String)	2
+method.lambda-depth	sco.Scopes.three(String)	3
+method.lambda-depth	sco.Scopes.variable(String, (Int) -> Int, (String) -> Int)	0
+method.lambda-depth	sco.ScopesKt.String.top()	2
+method.lambda-depth	sco.ScopesKt.plain()	0
+method.lambda-depth	sco.own.Box.also((Box) -> Unit)	0
+method.lambda-depth	sco.own.Box.run(() -> Unit)	0
+method.lambda-depth	sco.own.OwnKt.T.let((T) -> R)	0
+method.nested-implicit-it	sco.AbsS.lam(() -> Unit)	0
+method.nested-implicit-it	sco.AbsS.x()	-
+method.nested-implicit-it	sco.AliasKt.alias(String)	0
+method.nested-implicit-it	sco.IfS.x()	-
+method.nested-implicit-it	sco.IfS.y()	0
+method.nested-implicit-it	sco.Its.<init>(List<Order>, Any)	2
+method.nested-implicit-it	sco.Its.acc.get()	1
+method.nested-implicit-it	sco.Its.anonBetween(List<Order>)	1
+method.nested-implicit-it	sco.Its.explicitIt(List<Order>)	0
+method.nested-implicit-it	sco.Its.gap(List<Order>)	1
+method.nested-implicit-it	sco.Its.gapUnused(List<Order>)	1
+method.nested-implicit-it	sco.Its.help(List<Order>)	1
+method.nested-implicit-it	sco.Its.inObj(List<Order>)	1
+method.nested-implicit-it	sco.Its.innerExplicitIt(List<Order>)	0
+method.nested-implicit-it	sco.Its.innerNamed(List<Order>)	0
+method.nested-implicit-it	sco.Its.innerUnused(List<Order>)	0
+method.nested-implicit-it	sco.Its.localFun(List<Order>)	1
+method.nested-implicit-it	sco.Its.localVarIt(List<Order>)	0
+method.nested-implicit-it	sco.Its.outerAfter(List<Order>)	1
+method.nested-implicit-it	sco.Its.outerNamed(List<Order>)	0
+method.nested-implicit-it	sco.Its.outerUnused(List<Order>)	0
+method.nested-implicit-it	sco.Its.paramIt(List<Order>)	0
+method.nested-implicit-it	sco.Its.runBetween(Order?)	1
+method.nested-implicit-it	sco.Its.runNoParam(Order?)	0
+method.nested-implicit-it	sco.Its.runOnly(Order?)	0
+method.nested-implicit-it	sco.Its.runUsesOuterOnly(Order?)	0
+method.nested-implicit-it	sco.Its.sam(List<Int>)	1
+method.nested-implicit-it	sco.Its.sel(List<Order>)	2
+method.nested-implicit-it	sco.Its.shadowRead(List<Order>)	2
+method.nested-implicit-it	sco.Its.siblings(List<Order>)	0
+method.nested-implicit-it	sco.Its.template(List<Order>)	1
+method.nested-implicit-it	sco.Its.three(List<Order>)	2
+method.nested-implicit-it	sco.Its.two(List<Order>)	2
+method.nested-implicit-it	sco.Its.viaLocalNamedIt(List<Order>)	0
+method.nested-implicit-it	sco.ItsKt.topIt(List<Order>)	1
+method.nested-implicit-it	sco.LamAbs.<init>()	0
+method.nested-implicit-it	sco.LamAbs.q((Int) -> Int)	-
+method.nested-implicit-it	sco.LambdasKt.tf(List<Int>)	0
+method.nested-implicit-it	sco.Lams$1.go(Int)	0
+method.nested-implicit-it	sco.Lams.<init>((Int) -> Int, () -> Unit)	0
+method.nested-implicit-it	sco.Lams.acc.get()	0
+method.nested-implicit-it	sco.Lams.anonIn()	0
+method.nested-implicit-it	sco.Lams.blockNotLambda(Boolean)	0
+method.nested-implicit-it	sco.Lams.count(List<Int>)	0
+method.nested-implicit-it	sco.Lams.def(() -> Int)	0
+method.nested-implicit-it	sco.Lams.ext()	0
+method.nested-implicit-it	sco.Lams.gen(T, vararg (T) -> Int)	0
+method.nested-implicit-it	sco.Lams.id(Int)	0
+method.nested-implicit-it	sco.Lams.nested(List<List<Int>>)	0
+method.nested-implicit-it	sco.Lams.refsOnly(List<Int>)	0
+method.nested-implicit-it	sco.Lams.sam()	0
+method.nested-implicit-it	sco.Lams.str()	0
+method.nested-implicit-it	sco.Lams.viaLocal()	0
+method.nested-implicit-it	sco.Lams.wh(Any)	0
+method.nested-implicit-it	sco.Line.<init>(Int, List<String>)	0
+method.nested-implicit-it	sco.Op.go(Int)	-
+method.nested-implicit-it	sco.Order.<init>(List<Line>)	0
+method.nested-implicit-it	sco.Scopes.<init>(String?, Int)	1
+method.nested-implicit-it	sco.Scopes.acc.get()	0
+method.nested-implicit-it	sco.Scopes.anon(String)	0
+method.nested-implicit-it	sco.Scopes.argument(String)	0
+method.nested-implicit-it	sco.Scopes.between(List<String>)	0
+method.nested-implicit-it	sco.Scopes.chained(String)	0
+method.nested-implicit-it	sco.Scopes.constructor(Int)	0
+method.nested-implicit-it	sco.Scopes.deep(String?)	3
+method.nested-implicit-it	sco.Scopes.defs(String)	0
+method.nested-implicit-it	sco.Scopes.label(String)	0
+method.nested-implicit-it	sco.Scopes.local(String)	0
+method.nested-implicit-it	sco.Scopes.mixed(Box, String)	0
+method.nested-implicit-it	sco.Scopes.named(String)	0
+method.nested-implicit-it	sco.Scopes.none(String)	0
+method.nested-implicit-it	sco.Scopes.obj(String)	0
+method.nested-implicit-it	sco.Scopes.own(Box)	0
+method.nested-implicit-it	sco.Scopes.parens(String)	0
+method.nested-implicit-it	sco.Scopes.receiver(String)	0
+method.nested-implicit-it	sco.Scopes.refs(String)	0
+method.nested-implicit-it	sco.Scopes.repeated(String)	0
+method.nested-implicit-it	sco.Scopes.template(String)	0
+method.nested-implicit-it	sco.Scopes.three(String)	0
+method.nested-implicit-it	sco.Scopes.variable(String, (Int) -> Int, (String) -> Int)	0
+method.nested-implicit-it	sco.ScopesKt.String.top()	0
+method.nested-implicit-it	sco.ScopesKt.plain()	0
+method.nested-implicit-it	sco.own.Box.also((Box) -> Unit)	0
+method.nested-implicit-it	sco.own.Box.run(() -> Unit)	0
+method.nested-implicit-it	sco.own.OwnKt.T.let((T) -> R)	0

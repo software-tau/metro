@@ -6,26 +6,21 @@ import org.jetbrains.annotations.NotNull;
 import stau.metro.core.Measurement;
 import stau.metro.core.MethodMeasure;
 import stau.metro.core.RunContext;
+import stau.metro.metrics.psi.CommentLineCounter;
 import stau.metro.metrics.psi.JavaWalkingVisitor;
-import stau.metro.metrics.psi.LineCounts;
 
 class JavadocLinesOfCodeMethodCalculator implements MethodMeasure {
 
     @Override
     public void measure(@NotNull PsiMethod method, @NotNull RunContext context, @NotNull Measurement out) {
-        final Visitor visitor = new Visitor();
-        method.accept(visitor);
-        out.value(visitor.javadocLines);
-    }
-
-    private static class Visitor extends JavaWalkingVisitor {
-
-        private int javadocLines = 0;
-
-        @Override
-        public void visitDocComment(@NotNull PsiDocComment comment) {
-            super.visitDocComment(comment);
-            javadocLines += LineCounts.countLines(comment);
-        }
+        final CommentLineCounter counter = new CommentLineCounter(method);
+        method.accept(new JavaWalkingVisitor() {
+            @Override
+            public void visitDocComment(@NotNull PsiDocComment comment) {
+                super.visitDocComment(comment);
+                counter.add(comment);
+            }
+        });
+        out.value(counter.lines());
     }
 }

@@ -9,6 +9,7 @@ import com.intellij.psi.search.ScopeOptimizer;
 import com.intellij.psi.search.SearchScope;
 import com.intellij.testFramework.ExtensionTestUtil;
 import stau.metro.metrics.kotlin.KotlinFixtures;
+import stau.metro.metrics.kotlin.KotlinFixtures;
 import stau.metro.testutil.MetricTestCase;
 
 import java.util.ArrayList;
@@ -224,8 +225,8 @@ public class NumTimesCalledTest extends MetricTestCase {
                 "class Y extends X { Y() { } }",
                 "class Z extends X { Z() { super(); } }",
                 "class U { void u() { new X(); new X() { }; java.util.function.Supplier<X> s = X::new; new W(1); } }");
-        // X(): new X(), the anonymous class, X::new, the implicit super() of Y and the explicit one of Z
-        assertEquals(5.0, values.get("X.X"));
+        // X(): new X(), the anonymous class, X::new and the super() of Z; Y writes none
+        assertEquals(4.0, values.get("X.X"));
         assertEquals(2.0, values.get("W.W"));   // W(int), the last of the two constructors: new W(1) and this(1)
     }
 
@@ -246,11 +247,32 @@ public class NumTimesCalledTest extends MetricTestCase {
         assertEquals(3.0, values.get("B.m"));
     }
 
-    public void testAnnotationValueUsedAsAttribute() {
+    // a class or a constructor that does not write super() does not call the constructor of its superclass
+    public void testTheSuperCallThatNobodyWritesIsNoCall() {
         final Map<String, Double> values = calculate(MethodMetrics.NUM_TIMES_CALLED,
-                "@interface A { int value(); }",
-                "@A(1) class U { }");
+                "class X { X() {} }",
+                "class Y extends X { }",
+                "class Z extends X { Z() { } Z(int i) { this(); } }");
+        assertEquals(0.0, values.get("X.X"));
+    }
+
+    // the values of an annotation, with their name or without it, call no method of it, in Java or in Kotlin
+    public void testTheValueOfAnAnnotationIsNoCall() {
+        final List<PsiFile> files = new ArrayList<>(addClasses(
+                "public @interface A { int value() default 0; int n() default 0; }",
+                "@A(1) class U { @A(value = 2, n = 3) int f; int m(A a) { return a.value(); } }"));
+        files.add(myFixture.addFileToProject("K.kt", "@A(1) class K { @A(value = 2, n = 3) fun f() {} }\n"));
+        final Map<String, Double> values = calculate(MethodMetrics.NUM_TIMES_CALLED, files);
         assertEquals(1.0, values.get("A.value"));
+        assertEquals(0.0, values.get("A.n"));
+    }
+
+    // a string with the name of a method, which the reflection of the platform resolves
+    public void testTheNameOfAMethodInAStringIsNoCall() {
+        final Map<String, Double> values = calculate(MethodMetrics.NUM_TIMES_CALLED,
+                "public class A { public void byName() {} }",
+                "class U { Object u() throws Exception { return A.class.getMethod(\"byName\"); } }");
+        assertEquals(0.0, values.get("A.byName"));
     }
 
     // a private method (local scope) and a package-private one called from another package through a subclass
@@ -353,7 +375,9 @@ public class NumTimesCalledTest extends MetricTestCase {
                 fun field(f: F) = f.x
                 fun call(a: A) = a.getaway()
                 """));
-        final Map<String, Double> values = calculate(MethodMetrics.NUM_TIMES_CALLED, files);
+        // off the EDT: the search of the calls of a constructor of Kotlin asks the Analysis API
+        final Map<String, Double> values =
+                KotlinFixtures.inBackground(() -> calculate(MethodMetrics.NUM_TIMES_CALLED, files));
         assertEquals(values.toString(), 0.0, values.get("A.getX"));
         assertEquals(values.toString(), 0.0, values.get("A.getY"));
         assertEquals(values.toString(), 0.0, values.get("A.getZ"));
@@ -428,7 +452,9 @@ public class NumTimesCalledTest extends MetricTestCase {
         files.add(myFixture.addFileToProject("H.kt", "class Own(val x: Boolean)\nfun huge(o: Own) = o.x"
                 + " || o.x".repeat(1_999) + "\nfun same(a: A) = a.x\n"));
         files.add(myFixture.addFileToProject("K.kt", "fun f(a: A) = a.x\n"));
-        assertEquals(3.0, calculate(MethodMetrics.NUM_TIMES_CALLED, files).get("A.getX"));
+        final Map<String, Double> values =
+                KotlinFixtures.inBackground(() -> calculate(MethodMetrics.NUM_TIMES_CALLED, files));
+        assertEquals(3.0, values.get("A.getX"));
     }
 
     // a code usage scope optimizer (the compiler reference index of Java or Kotlin, in the IDE) restricts the search of

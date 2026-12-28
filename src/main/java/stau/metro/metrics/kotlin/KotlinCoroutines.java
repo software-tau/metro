@@ -10,8 +10,10 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.kotlin.lexer.KtTokens;
 import org.jetbrains.kotlin.name.FqName;
+import org.jetbrains.kotlin.psi.KtAnnotatedExpression;
 import org.jetbrains.kotlin.psi.KtAnonymousInitializer;
 import org.jetbrains.kotlin.psi.KtBinaryExpression;
+import org.jetbrains.kotlin.psi.KtBinaryExpressionWithTypeRHS;
 import org.jetbrains.kotlin.psi.KtBlockExpression;
 import org.jetbrains.kotlin.psi.KtCallExpression;
 import org.jetbrains.kotlin.psi.KtCatchClause;
@@ -23,7 +25,7 @@ import org.jetbrains.kotlin.psi.KtFile;
 import org.jetbrains.kotlin.psi.KtFinallySection;
 import org.jetbrains.kotlin.psi.KtFunctionLiteral;
 import org.jetbrains.kotlin.psi.KtIfExpression;
-import org.jetbrains.kotlin.psi.KtImportDirective;
+import org.jetbrains.kotlin.psi.KtLabeledExpression;
 import org.jetbrains.kotlin.psi.KtLoopExpression;
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression;
 import org.jetbrains.kotlin.psi.KtNamedFunction;
@@ -32,6 +34,7 @@ import org.jetbrains.kotlin.psi.KtParameter;
 import org.jetbrains.kotlin.psi.KtParenthesizedExpression;
 import org.jetbrains.kotlin.psi.KtProperty;
 import org.jetbrains.kotlin.psi.KtPropertyAccessor;
+import org.jetbrains.kotlin.psi.KtPsiUtil;
 import org.jetbrains.kotlin.psi.KtQualifiedExpression;
 import org.jetbrains.kotlin.psi.KtSecondaryConstructor;
 import org.jetbrains.kotlin.psi.KtTryExpression;
@@ -177,7 +180,7 @@ final class KotlinCoroutines {
 
     /// The simple names of the callees that may be one of the functions of the risks, each with the names of the
     /// functions it may be, in a stable order: the name itself, if it is one of them, and the functions that the
-    /// imports of the file give an alias of that name (`import kotlinx.coroutines.async as go`), read from the tree.
+    /// imports of the file give an alias of that name (`import kotlinx.coroutines.async as go`, [KotlinImports]).
     /// An alias may reuse the name of another function (`import kotlinx.coroutines.async as launch`), so a name can
     /// be several functions, and the call tells which by what it resolves to.
     private static Map<String, Set<String>> candidateNames(KtFile file) {
@@ -185,13 +188,13 @@ final class KotlinCoroutines {
         for (final String name : CANDIDATES) {
             names.computeIfAbsent(name, k -> new LinkedHashSet<>()).add(name);
         }
-        for (final KtImportDirective directive : file.getImportDirectives()) {
-            final FqName imported = directive.getImportedFqName();
-            final String alias = directive.getAliasName();
-            if (imported != null && alias != null && CANDIDATES.contains(imported.shortName().asString())) {
-                names.computeIfAbsent(alias, k -> new LinkedHashSet<>()).add(imported.shortName().asString());
+        KotlinImports.aliases(file).forEach((alias, functions) -> {
+            for (final String name : functions) {
+                if (CANDIDATES.contains(name)) {
+                    names.computeIfAbsent(alias, k -> new LinkedHashSet<>()).add(name);
+                }
             }
-        }
+        });
         return names;
     }
 
@@ -218,13 +221,13 @@ final class KotlinCoroutines {
     }
 
     /// Whether the call is the selector of a qualified expression whose receiver is written as a name, simple or
-    /// qualified, that resolves to the object `kotlinx.coroutines.GlobalScope`: `GlobalScope.launch { }`. An
-    /// implicit receiver (`with(GlobalScope) { launch { } }`) or a variable is not.
+    /// qualified, in parentheses or not, that resolves to the object `kotlinx.coroutines.GlobalScope`:
+    /// `GlobalScope.launch { }`. An implicit receiver (`with(GlobalScope) { launch { } }`) or a variable is not.
     private static boolean hasGlobalScopeReceiver(KtCallExpression call) {
         if (!(call.getParent() instanceof KtQualifiedExpression qualified) || qualified.getSelectorExpression() != call) {
             return false;
         }
-        KtExpression receiver = qualified.getReceiverExpression();
+        KtExpression receiver = KtPsiUtil.safeDeparenthesize(qualified.getReceiverExpression());
         if (receiver instanceof KtQualifiedExpression qualifiedReceiver) {
             receiver = qualifiedReceiver.getSelectorExpression();
         }
@@ -278,39 +281,33 @@ final class KotlinCoroutines {
         return type == null ? "" : type.getText().replaceAll("\\s", "").replace("kotlin.", "");
     }
 
-    /// Whether the `Deferred` of a call of `async` is left unawaited by the function, as far as the function shows
-    /// it: it is kept in a local variable that the function never awaits nor hands on ([#isAwaitedOrHandedOn]), or
-    /// its value is discarded ([#isDiscarded]). A value that goes anywhere else (chained with a call that takes it,
-    /// returned, passed as an argument, stored in a property, the value of a lambda that does not return `Unit`) is not
-    /// followed.
+    /// Whether the `Deferred` of a call of `async` is left unawaited by the function, as far as the function shows it:
+    /// it is kept in a local variable that the function never awaits nor hands on ([#isAwaitedOrHandedOn]), or nobody
+    /// takes its value. That is the case of the receiver of a member that leaves its result in it ([#leavesTheResult]:
+    /// `async { }.join()`); of a statement of a block that is not the last one; of the last statement of the block body
+    /// of a function, an accessor, a secondary constructor, an `init` block, a loop or a `finally`; of the last
+    /// statement of a lambda whose return type is `Unit` ([KotlinTypes#returnsUnit(KtFunctionLiteral)], asked only
+    /// here); and of the body of a loop without braces.
+    ///
+    /// What gives its value to a larger expression follows the same rules with that expression, so the walk climbs from
+    /// one to the other without recursion: the last value of a branch of an `if`, a `when`, a `try` or a `catch`, an
+    /// operand of `?:`, and what a cast, parentheses, an annotation or a label wrap ([#wrapped]). A value that goes
+    /// anywhere else (chained with a call that takes it, returned, passed as an argument, stored in a property, the
+    /// value of a lambda that does not return `Unit`) is not followed.
     private static boolean isUnawaited(KtCallExpression call) {
         KtExpression value = call;
         if (call.getParent() instanceof KtQualifiedExpression qualified && qualified.getSelectorExpression() == call) {
             value = qualified;
         }
-        value = outermostParenthesis(value);
-        if (value.getParent() instanceof KtProperty property && property.isLocal()
-                && property.getInitializer() == value) {
-            return !isAwaitedOrHandedOn(property);
-        }
-        return isDiscarded(value);
-    }
-
-    /// Whether nobody takes the value of the expression. It is the receiver of a member that leaves its result in it
-    /// ([#leavesTheResult]: `async { }.join()`); a statement of a block that is not the last one; the last statement of
-    /// the block body of a function, an accessor, a secondary constructor, an `init` block, a loop or a `finally`; the
-    /// last statement of a lambda whose return type is `Unit` ([KotlinTypes#returnsUnit(KtFunctionLiteral)], asked only
-    /// here); or the body of a loop without braces. The last value of a branch of an `if`, a `when`, a `try` or a
-    /// `catch` is discarded when the value of that `if`, `when` or `try` is, by the same rules, so the walk climbs from
-    /// branch to expression without recursion.
-    private static boolean isDiscarded(KtExpression expression) {
-        KtExpression value = expression;
         while (true) {
-            value = outermostParenthesis(value);
+            value = wrapped(value);
             if (leavesTheResult(value)) {
                 return true;
             }
             final PsiElement parent = value.getParent();
+            if (parent instanceof KtProperty property && property.isLocal() && property.getInitializer() == value) {
+                return !isAwaitedOrHandedOn(property);
+            }
             final PsiElement owner;
             if (parent instanceof KtBlockExpression block) {
                 final List<KtExpression> statements = block.getStatements();
@@ -327,35 +324,51 @@ final class KotlinCoroutines {
                     return true;
                 }
             } else {
-                // a branch without braces
+                // a branch without braces, or an operand
                 owner = parent;
             }
-            if (owner instanceof KtContainerNodeForControlStructureBody body) {
-                if (body.getParent() instanceof KtLoopExpression) {
-                    return true;
-                }
-                if (!(body.getParent() instanceof KtIfExpression ifExpression)) {
-                    return false;
-                }
-                value = ifExpression;
-            } else if (owner instanceof KtWhenEntry entry && entry.getParent() instanceof KtWhenExpression when) {
-                value = when;
-            } else if (owner instanceof KtTryExpression tryExpression && parent instanceof KtBlockExpression) {
-                value = tryExpression;
-            } else if (owner instanceof KtCatchClause clause
-                    && clause.getParent() instanceof KtTryExpression tryExpression) {
-                value = tryExpression;
-            } else {
+            if (owner instanceof KtContainerNodeForControlStructureBody body
+                    && body.getParent() instanceof KtLoopExpression) {
+                return true;
+            }
+            value = branched(owner, parent instanceof KtBlockExpression);
+            if (value == null) {
                 return false;
             }
         }
     }
 
-    // The expression with the parentheses around it
-    private static KtExpression outermostParenthesis(KtExpression expression) {
+    // The `if`, `when`, `try` or `?:` that has the value of a branch of `owner`, with braces or not; `null` if there is
+    // none. A method with a return for each, not a variable that takes one or another: the class that they all extend
+    // in 2026.2 is not the one they do in 2026.3, which would not load the compiled method (./gradlew verifyClasses)
+    private static @Nullable KtExpression branched(PsiElement owner, boolean braces) {
+        if (owner instanceof KtContainerNodeForControlStructureBody body
+                && body.getParent() instanceof KtIfExpression ifExpression) {
+            return ifExpression;
+        }
+        if (owner instanceof KtWhenEntry entry && entry.getParent() instanceof KtWhenExpression when) {
+            return when;
+        }
+        if (braces && owner instanceof KtTryExpression tryExpression) {
+            return tryExpression;
+        }
+        if (owner instanceof KtCatchClause clause && clause.getParent() instanceof KtTryExpression tryExpression) {
+            return tryExpression;
+        }
+        if (owner instanceof KtBinaryExpression elvis && KotlinCyclomaticComplexity.isElvis(elvis)) {
+            return elvis;
+        }
+        return null;
+    }
+
+    // The expression with what is around it and has its value: parentheses, an annotation, a label or a cast
+    private static KtExpression wrapped(KtExpression expression) {
         KtExpression value = expression;
-        while (value.getParent() instanceof KtParenthesizedExpression parenthesized) {
-            value = parenthesized;
+        while (value.getParent() instanceof KtParenthesizedExpression
+                || value.getParent() instanceof KtAnnotatedExpression
+                || value.getParent() instanceof KtLabeledExpression
+                || value.getParent() instanceof KtBinaryExpressionWithTypeRHS) {
+            value = (KtExpression) value.getParent();
         }
         return value;
     }
@@ -398,9 +411,10 @@ final class KotlinCoroutines {
     // receiver of anything else (`await()`, `let`, `also`, `onAwait`) the Deferred goes where the metric does not
     // follow it
     private static boolean handles(KtNameReferenceExpression reference) {
-        return !leavesTheResult(reference)
-                && !(reference.getParent() instanceof KtBinaryExpression assignment
-                && assignment.getOperationToken() == KtTokens.EQ && assignment.getLeft() == reference);
+        final KtExpression value = wrapped(reference);
+        return !leavesTheResult(value)
+                && !(value.getParent() instanceof KtBinaryExpression assignment
+                && assignment.getOperationToken() == KtTokens.EQ && assignment.getLeft() == value);
     }
 
     // Whether the expression, a Deferred, is the receiver of a member that does not consume its result

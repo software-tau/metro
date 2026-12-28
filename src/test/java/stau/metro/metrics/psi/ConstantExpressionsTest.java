@@ -62,6 +62,20 @@ public class ConstantExpressionsTest extends LightJavaCodeInsightFixtureTestCase
                         """, new ConstantExpressions()));
     }
 
+    public void testNullIsNotAConstant() {
+        // JLS 15.29
+        assertEquals(Map.of("refNull", false, "refCast", false, "refSum", false, "refFinal", false),
+                answersOf("""
+                        class C {
+                            static final String NONE = null;
+                            String refNull = null;
+                            String refCast = (String) null;
+                            String refSum = "a" + null;
+                            String refFinal = NONE;
+                        }
+                        """, new ConstantExpressions()));
+    }
+
     // Each constant is followed once, without recursion: the chain is long enough to overflow the stack of a thread
     // that recursed
     public void testAChainOfThousandsOfConstantsIsAConstant() {

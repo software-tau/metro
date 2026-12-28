@@ -136,8 +136,12 @@ final class KotlinWhenCases {
         return cases.subject();
     }
 
-    // The written type of what the expression names: a property, a parameter or a function; `null` if none
+    // The written type of what the expression names: a property, a parameter or a function; `null` if none, or if there
+    // is no expression yet (`when (val c) { }`)
     private static @Nullable KtTypeReference writtenTypeOf(@Nullable KtExpression expression) {
+        if (expression == null) {
+            return null;
+        }
         KtExpression named = KtPsiUtil.safeDeparenthesize(expression);
         if (named instanceof KtQualifiedExpression qualified) {
             named = qualified.getSelectorExpression();
@@ -232,7 +236,8 @@ final class KotlinWhenCases {
                     named.addAll(classesOf(type));
                     nullValue |= type.getTypeElement() instanceof KtNullableType;
                 }
-            } else if (condition instanceof KtWhenConditionWithExpression withExpression) {
+            } else if (condition instanceof KtWhenConditionWithExpression withExpression
+                    && withExpression.getExpression() != null) {
                 KtExpression value = KtPsiUtil.safeDeparenthesize(withExpression.getExpression());
                 if (value instanceof KtConstantExpression constant) {
                     switch (constant.getText()) {

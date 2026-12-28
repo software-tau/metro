@@ -1,0 +1,204 @@
+# The classes of Members.kt, and the row of the file Shelf.kt, which has no value for most metrics.
+# the constants of a companion object are its own
+class.naac	m.Titled.Companion	1
+# title, rank, last, discount, owner and the delegate of lines
+class.naac	m.Item	6
+class.naac	m.Item.Companion	2
+class.naac	m.Item.Slot	1
+# title again, pages and note
+class.naac	m.Book	3
+class.naac	m.Size	4
+class.naac	m.Shape	0
+class.naac	m.Shape.Dot	1
+class.naac	m.Shape.Ring	1
+class.naac	m.Keeper	1
+class.naac	m.Shelf	-
+class.naic	m.Titled.Companion	0
+class.naic	m.Item	0
+class.naic	m.Item.Companion	0
+class.naic	m.Item.Slot	0
+class.naic	m.Book	6
+class.naic	m.Size	0
+class.naic	m.Shape	0
+class.naic	m.Shape.Dot	0
+class.naic	m.Shape.Ring	0
+class.naic	m.Keeper	0
+class.csa	m.Titled.Companion	1
+class.csa	m.Item	6
+class.csa	m.Item.Companion	2
+class.csa	m.Item.Slot	1
+class.csa	m.Book	9
+class.csa	m.Size	4
+class.csa	m.Shape	0
+class.csa	m.Shape.Dot	1
+class.csa	m.Shape.Ring	1
+class.csa	m.Keeper	1
+class.cso	m.Titled.Companion	0
+# two constructors, the accessors of price and cheap, the setter of discount, changed, reset and show;
+# and the getter of short, the accessors of note, and hide
+class.cso	m.Item	12
+class.cso	m.Item.Companion	1
+class.cso	m.Item.Slot	1
+# its constructor, the getters of price and note, reset, hide, toString and read, not what a data class generates;
+# and the getters of cheap and short, the setter of discount, and show
+class.cso	m.Book	11
+class.cso	m.Size	2
+class.cso	m.Shape	2
+class.cso	m.Shape.Dot	1
+class.cso	m.Shape.Ring	3
+class.cso	m.Keeper	0
+class.cso	m.Shelf	4
+class.csoa	m.Titled.Companion	1
+class.csoa	m.Item	18
+class.csoa	m.Item.Companion	3
+class.csoa	m.Item.Slot	2
+class.csoa	m.Book	20
+class.csoa	m.Size	6
+class.csoa	m.Shape	2
+class.csoa	m.Shape.Dot	2
+class.csoa	m.Shape.Ring	4
+class.csoa	m.Keeper	1
+class.noac	m.Titled.Companion	0
+class.noac	m.Item	5
+class.noac	m.Item.Companion	1
+class.noac	m.Item.Slot	0
+# the getters of price and note, and read
+class.noac	m.Book	3
+class.noac	m.Size	1
+class.noac	m.Shape	1
+class.noac	m.Shape.Dot	0
+class.noac	m.Shape.Ring	1
+class.noac	m.Keeper	0
+class.noac	m.Shelf	4
+class.nooc	m.Titled.Companion	0
+class.nooc	m.Item	0
+class.nooc	m.Item.Companion	0
+class.nooc	m.Item.Slot	0
+# reset, hide and toString
+class.nooc	m.Book	3
+class.nooc	m.Size	0
+class.nooc	m.Shape	0
+class.nooc	m.Shape.Dot	0
+class.nooc	m.Shape.Ring	1
+class.nooc	m.Keeper	0
+# the getter of short and hide, not the private log
+class.noic	m.Item	2
+class.noic	m.Titled.Companion	0
+class.noic	m.Item.Companion	0
+class.noic	m.Item.Slot	0
+class.noic	m.Book	4
+class.noic	m.Size	0
+class.noic	m.Shape	0
+class.noic	m.Shape.Dot	1
+class.noic	m.Shape.Ring	0
+class.noic	m.Keeper	0
+# the setter of discount, changed, reset and show
+class.commands	m.Item	4
+class.commands	m.Titled.Companion	0
+class.commands	m.Item.Companion	0
+class.commands	m.Item.Slot	0
+class.commands	m.Book	2
+class.commands	m.Size	0
+class.commands	m.Shape	0
+class.commands	m.Shape.Dot	0
+class.commands	m.Shape.Ring	0
+class.commands	m.Keeper	0
+class.queries	m.Titled.Companion	0
+class.queries	m.Item	1
+class.queries	m.Item.Companion	1
+class.queries	m.Item.Slot	0
+class.queries	m.Book	4
+class.queries	m.Size	1
+class.queries	m.Shape	1
+class.queries	m.Shape.Dot	0
+class.queries	m.Shape.Ring	2
+class.queries	m.Keeper	0
+class.constructors	m.Titled.Companion	0
+class.constructors	m.Item	2
+class.constructors	m.Item.Companion	0
+class.constructors	m.Item.Slot	1
+class.constructors	m.Book	1
+class.constructors	m.Size	1
+class.constructors	m.Shape	0
+class.constructors	m.Shape.Dot	0
+class.constructors	m.Shape.Ring	1
+class.constructors	m.Keeper	0
+# the companion object and Slot
+class.inner-classes	m.Item	2
+class.inner-classes	m.Titled.Companion	0
+class.inner-classes	m.Item.Companion	0
+class.inner-classes	m.Item.Slot	0
+class.inner-classes	m.Book	0
+class.inner-classes	m.Size	0
+class.inner-classes	m.Shape	2
+class.inner-classes	m.Shape.Dot	0
+class.inner-classes	m.Shape.Ring	0
+class.inner-classes	m.Keeper	0
+# Size has those of an enum, which depend on the JDK
+class.interfaces-implemented	...
+class.interfaces-implemented	m.Titled.Companion	0
+class.interfaces-implemented	m.Item	1
+class.interfaces-implemented	m.Item.Companion	0
+class.interfaces-implemented	m.Item.Slot	0
+class.interfaces-implemented	m.Book	1
+class.interfaces-implemented	m.Shape	0
+class.interfaces-implemented	m.Shape.Dot	0
+class.interfaces-implemented	m.Shape.Ring	0
+class.interfaces-implemented	m.Keeper	0
+class.interfaces-implemented	m.Shelf	-
+class.dit	m.Titled.Companion	1
+class.dit	m.Item	1
+class.dit	m.Item.Companion	1
+class.dit	m.Item.Slot	1
+class.dit	m.Book	2
+class.dit	m.Size	-
+class.dit	m.Shape	1
+class.dit	m.Shape.Dot	2
+class.dit	m.Shape.Ring	2
+class.dit	m.Keeper	1
+class.dit	m.Shelf	-
+class.noc	m.Titled.Companion	0
+class.noc	m.Item	1
+class.noc	m.Item.Companion	0
+class.noc	m.Item.Slot	0
+class.noc	m.Book	0
+class.noc	m.Size	-
+class.noc	m.Shape	2
+class.noc	m.Shape.Dot	0
+class.noc	m.Shape.Ring	0
+class.noc	m.Keeper	0
+class.noc	m.Shelf	-
+class.subclasses	m.Titled.Companion	0
+class.subclasses	m.Item	1
+class.subclasses	m.Item.Companion	0
+class.subclasses	m.Item.Slot	0
+class.subclasses	m.Book	0
+class.subclasses	m.Size	-
+class.subclasses	m.Shape	2
+class.subclasses	m.Shape.Dot	0
+class.subclasses	m.Shape.Ring	0
+class.subclasses	m.Keeper	0
+class.subclasses	m.Shelf	-
+# LIMIT is of the companion object
+interface.isa	m.Titled	0
+# the accessors of title, short and note, show, hide and log
+interface.iso	m.Titled	7
+interface.isoa	m.Titled	7
+interface.commands	m.Titled	3
+interface.queries	m.Titled	1
+interface.implementations	m.Titled	2
+method.implementations	m.Titled.show()	1
+method.overrides	m.Titled.short.get()	0
+method.overrides	m.Titled.hide()	1
+method.overrides	m.Item.discount.set()	0
+method.overrides	m.Item.reset()	1
+method.overrides	m.Item.show()	0
+# not that of the body of SMALL
+method.overrides	m.Size.fits(Int)	0
+method.overrides	m.Shape.name()	1
+# 4 of Titled, 7 of Item, create and the initialization of made, 1 of Slot, 7 of Book, 2 of Size, fits of SMALL, 1 of
+# Shape, 1 of Dot, 3 of Ring and 4 of Shelf.kt: an annotation class, an object expression in a function and a class with
+# only `const val` have no initialization
+package.methods	m	33
+package.lambdas	m	3
+package.anonymous-classes	m	1

@@ -6,6 +6,7 @@ import org.jetbrains.annotations.NotNull;
 import stau.metro.core.ClassMeasure;
 import stau.metro.core.Measurement;
 import stau.metro.core.RunContext;
+import stau.metro.metrics.psi.ClassMembers;
 import stau.metro.metrics.psi.ClassTraits;
 
 /// Fields with a Javadoc comment over the fields written in the class's source (the implicit fields of a record's
@@ -24,7 +25,7 @@ class PercentFieldsJavadocedClassCalculator implements ClassMeasure {
                 continue;
             }
             total++;
-            if (field.getDocComment() != null) {
+            if (ClassMembers.isDocumented(field)) {
                 documented++;
             }
         }

@@ -23,6 +23,12 @@ public class KotlinAttributesTest extends MetricTestCase {
 
     private static final String BROKEN = "\nclass Broken : Base(, Missing { fun m() { missing(; K(\n";
 
+    // Off the EDT, where the compiler can be asked what a member overrides
+    @Override
+    protected Map<String, Double> calculate(Metric metric, List<PsiFile> files) {
+        return KotlinFixtures.inBackground(() -> super.calculate(metric, files));
+    }
+
     private List<PsiFile> hierarchy(String extraKotlin) {
         final List<PsiFile> files = new ArrayList<>();
         files.add(myFixture.addFileToProject("h/JRoot.java", """
@@ -80,10 +86,10 @@ public class KotlinAttributesTest extends MetricTestCase {
                 "h.Leaf", 19, "h.Mid", 16, "h.Base", 12, "h.Single", 4, "h.E", 3, "h.Base.Companion", 2,
                 "h.KSubOfJava", 2, "h.Over", 2, "h.V", 1, "h.JRoot", 3, "h.JSub", 12, "o.JFar", 16),
                 "h.Deleg", "h.KImpl", "h.Plain", "h.Sealed", "h.Sealed.One", "h.Sealed.Two", "h.JShape");
-        // h.V: its attribute and two operations, getName and twice, which Java does not see
+        // h.V: its attribute and three operations, getName, and its constructor and twice, which Java does not see
         assertValues(ClassMetrics.CLASS_SIZE_OPERATIONS_ATTRIBUTES, files, of(
                 "h.Leaf", 36, "h.Mid", 34, "h.Base", 28, "h.Single", 7, "h.E", 5, "h.Base.Companion", 4,
-                "h.Over", 4, "h.KSubOfJava", 3, "h.KImpl", 2, "h.V", 3, "h.Deleg", 1, "h.JRoot", 5, "h.JShape", 6,
+                "h.Over", 4, "h.KSubOfJava", 3, "h.KImpl", 2, "h.V", 4, "h.Deleg", 1, "h.JRoot", 5, "h.JShape", 6,
                 "h.JSub", 26, "o.JFar", 34),
                 "h.Plain", "h.Sealed", "h.Sealed.One", "h.Sealed.Two");
         assertValues(InterfaceMetrics.INTERFACE_SIZE_ATTRIBUTES, files, of("h.JIface", 1), "h.Shape", "h.Named");

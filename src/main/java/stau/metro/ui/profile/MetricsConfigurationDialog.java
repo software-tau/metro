@@ -34,6 +34,7 @@ import com.intellij.ui.components.JBCheckBox;
 import com.intellij.ui.components.JBLabel;
 import com.intellij.util.ui.JBUI;
 import com.intellij.util.ui.UIUtil;
+import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -47,6 +48,7 @@ import stau.metro.profile.MetricInstance;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.profile.MetricsProfileRepository;
 import stau.metro.profile.ProfileOrigin;
+import stau.metro.profile.ProfileProblem;
 import stau.metro.profile.ProfileTransfer;
 import stau.metro.profile.ProjectProfiles;
 import stau.metro.settings.SharedFiles;
@@ -90,6 +92,8 @@ public final class MetricsConfigurationDialog extends DialogWrapper {
     private static final String DIMENSION_KEY = "StauMetro.MetricsConfigurationDialog";
     @NonNls
     private static final String PROFILE_EXTENSION = "xml";
+    // The mistakes of a file that a note names; the rest are counted
+    private static final int MAX_NAMED = 3;
 
     private final @Nullable Project project;
     private final MetricsProfileRepository repository;
@@ -121,9 +125,10 @@ public final class MetricsConfigurationDialog extends DialogWrapper {
         }
     };
     private ComboBox<MetricsProfile> profiles;
-    // Under the list of profiles, what the kind of the profile shown means
-    private final JPanel originNote = new JPanel(new BorderLayout(JBUI.scale(6), 0));
+    // Under the list of profiles, what the kind of the profile shown means and the mistakes of its file
+    private final JPanel originNote = new JPanel(new BorderLayout(JBUI.scale(6), JBUI.scale(4)));
     private @Nullable ProfileOrigin originNoted;
+    private @Nullable String mistakesNoted;
     // Under the tree, cut rather than setting how narrow the tree can be. A profile enables a few of the hundreds of
     // metrics, and without it they are to be looked for in every group
     private final JBCheckBox onlyEnabled = new JBCheckBox() {
@@ -263,13 +268,16 @@ public final class MetricsConfigurationDialog extends DialogWrapper {
         return row;
     }
 
-    // Why nothing of a prebuilt profile can be changed, with the way out, or where one of the user is and who sees it
+    // Why nothing of a prebuilt profile can be changed, with the way out, or where one of the user is and who sees it,
+    // and then what its file has and is not read
     private void showOriginNote(final @Nullable MetricsProfile profile) {
         final ProfileOrigin origin = profile == null ? null : profile.getOrigin();
-        if (origin == originNoted) {
+        final String mistakes = profile == null ? null : mistakesIn(profile);
+        if (origin == originNoted && Objects.equals(mistakes, mistakesNoted)) {
             return;
         }
         originNoted = origin;
+        mistakesNoted = mistakes;
         originNote.removeAll();
         if (origin == ProfileOrigin.PREBUILT) {
             final JBLabel readOnly = new JBLabel(MetroBundle.message("profile.note.prebuilt"));
@@ -284,8 +292,33 @@ public final class MetricsConfigurationDialog extends DialogWrapper {
             note.setForeground(UIUtil.getContextHelpForeground());
             originNote.add(note, BorderLayout.CENTER);
         }
+        if (mistakes != null) {
+            final JBLabel icon = new JBLabel(AllIcons.General.Warning);
+            icon.setVerticalAlignment(SwingConstants.TOP);
+            final JPanel warning = new JPanel(new BorderLayout(JBUI.scale(4), 0));
+            warning.add(icon, BorderLayout.WEST);
+            warning.add(new WrappingLabel(MetroBundle.message("profile.note.mistakes", mistakes), false),
+                    BorderLayout.CENTER);
+            originNote.add(warning, BorderLayout.SOUTH);
+        }
         originNote.revalidate();
         originNote.repaint();
+    }
+
+    // What the file of the profile has and is not read, as a threshold that is not a number, which the CI command
+    // refuses; null if there is none. Not a metric that is not known, which a profile written by the IDE has while a
+    // plugin is not loaded, nor one without the attribute that enables it, which the tree shows: it is not checked
+    private static @Nullable @Nls String mistakesIn(final MetricsProfile profile) {
+        final List<String> mistakes = profile.getProblems().stream()
+                .filter(problem -> problem.kind() == ProfileProblem.Kind.INVALID_VALUE
+                        || problem.kind() == ProfileProblem.Kind.UNKNOWN_ATTRIBUTE)
+                .map(ProfileProblem::text).toList();
+        if (mistakes.isEmpty()) {
+            return null;
+        }
+        final String named = String.join("; ", mistakes.subList(0, Math.min(mistakes.size(), MAX_NAMED)));
+        return mistakes.size() <= MAX_NAMED ? named
+                : named + MetroBundle.message("snapshot.reading.and-more", mistakes.size() - MAX_NAMED);
     }
 
     private String originText(final boolean inProject) {
@@ -562,7 +595,8 @@ public final class MetricsConfigurationDialog extends DialogWrapper {
             return;
         }
         final String name = askName(copy ? repository.generateCopyName(source.getName(), target)
-                : repository.generateNewProfileName(MetroBundle.message("ui.profile.suggested-name"), target), target);
+                : repository.generateNewProfileName(MetroBundle.message("ui.profile.suggested-name"), target), target,
+                null);
         if (name == null) {
             return;
         }
@@ -575,9 +609,11 @@ public final class MetricsConfigurationDialog extends DialogWrapper {
         }
     }
 
-    private @Nullable String askName(final String suggested, final @Nullable Project target) {
-        return Messages.showInputDialog(project,
-                originText(target != null) + "\n\n" + MetroBundle.message("ui.profile.create-dialog-prompt"),
+    // The notice, if there is one, goes before the rest
+    private @Nullable String askName(final String suggested, final @Nullable Project target,
+                                     final @Nullable @Nls String notice) {
+        return Messages.showInputDialog(project, (notice == null ? "" : notice + "\n\n")
+                        + originText(target != null) + "\n\n" + MetroBundle.message("ui.profile.create-dialog-prompt"),
                 MetroBundle.message("ui.profile.create-dialog-title"), Messages.getQuestionIcon(),
                 suggested, new ProfileNameValidator(repository, target));
     }
@@ -608,7 +644,10 @@ public final class MetricsConfigurationDialog extends DialogWrapper {
                     MetroBundle.message("ui.profile.import.title"));
             return;
         }
-        final String name = askName(repository.generateNewProfileName(read.getName(), target), target);
+        // the copy that is saved does not have them
+        final String mistakes = mistakesIn(read);
+        final String name = askName(repository.generateNewProfileName(read.getName(), target), target,
+                mistakes == null ? null : MetroBundle.message("profile.import.mistakes", mistakes));
         if (name == null) {
             return;
         }

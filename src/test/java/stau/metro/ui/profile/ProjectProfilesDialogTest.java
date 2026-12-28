@@ -3,7 +3,10 @@ package stau.metro.ui.profile;
 import com.intellij.openapi.ui.Messages;
 import com.intellij.openapi.ui.TestDialogManager;
 import com.intellij.openapi.util.Disposer;
+import com.intellij.openapi.util.JDOMUtil;
 import com.intellij.openapi.util.io.FileUtil;
+import com.intellij.util.ui.UIUtil;
+import org.jdom.Element;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.profile.MetricInstance;
 import stau.metro.profile.MetricsProfile;
@@ -15,6 +18,7 @@ import stau.metro.profile.ThresholdLevel;
 import stau.metro.profile.ThresholdSetting;
 import stau.metro.settings.SharedFiles;
 import stau.metro.ui.WrappingLabel;
+import stau.metro.ui.thresholds.ThresholdEditorAccess;
 
 import javax.swing.*;
 import java.io.IOException;
@@ -144,6 +148,88 @@ public class ProjectProfilesDialogTest extends ConfigurationDialogTestCase {
         final String note = ((WrappingLabel) dialog.originNote().getComponent(0)).getPlainText();
         assertTrue(asked.get(0), asked.get(0).startsWith(note + "\n"));
         assertTrue(note, note.contains(SharedFiles.pathOf(getProject(), ProjectProfiles.FILE_NAME)));
+    }
+
+    private static final String WITH_MISTAKES = """
+            <METRICS_PROFILE name="dialog test by hand">
+              <METRIC metricId="method.cc" enabled="true" warnAbove="1O" errorabove="20" />
+              <METRIC metricId="class.loc" warnAbove="300" />
+              <METRIC metricId="zz.unknown-metric" enabled="true" warnAbove="3.0" />
+            </METRICS_PROFILE>""";
+
+    // Neither the metric that is not known, as without the plugin that offers it, nor the one that is only not enabled
+    private static String mistakes() {
+        return "method.cc: warnAbove=\"1O\"; "
+                + MetroBundle.message("profile.problem.unknown-attribute", "method.cc", "errorabove");
+    }
+
+    private List<String> notes() {
+        return UIUtil.findComponentsOfType(dialog.originNote(), WrappingLabel.class).stream()
+                .map(WrappingLabel::getPlainText).toList();
+    }
+
+    // The CI command refuses such a profile, which in the IDE has the threshold of the catalog
+    public void testTheMistakesOfTheFileAreSaidUntilTheProfileIsSaved() throws Exception {
+        final ProjectProfiles store = ProjectProfiles.getInstance(getProject());
+        store.loadState(new Element("state").setAttribute("formatVersion", "1")
+                .addContent(JDOMUtil.load(WITH_MISTAKES)));
+        Disposer.dispose(dialog.getDisposable());
+        dialog = new MetricsConfigurationDialog(getProject(), repository);
+        final MetricsProfile byHand = store.getProfile("dialog test by hand");
+        final String origin = MetroBundle.message("profile.note.project",
+                SharedFiles.pathOf(getProject(), ProjectProfiles.FILE_NAME));
+        final String warning = MetroBundle.message("profile.note.mistakes", mistakes());
+
+        dialog.profilesDropdown().setSelectedItem(byHand);
+        assertEquals(List.of(origin, warning), notes());
+        assertFalse(dialog.isApplyEnabled());
+        dialog.profilesDropdown().setSelectedItem(copy);
+        assertEquals(List.of(MetroBundle.message("profile.note.ide")), notes());
+        dialog.profilesDropdown().setSelectedItem(byHand);
+
+        selectMetric(CYCLOMATIC);
+        ThresholdEditorAccess.selectMode(dialog.thresholdEditor(), Side.ABOVE, ThresholdLevel.ERROR, "OFF");
+        assertEquals("not saved yet", List.of(origin, warning), notes());
+        dialog.clickApply();
+        assertEquals(List.of(origin), notes());
+    }
+
+    // A few are named, as the note is short
+    public void testTheMistakesThatDoNotFitAreCounted() throws Exception {
+        final Path file = directory.resolve("many.xml");
+        Files.writeString(file, "<METRICS_PROFILE name=\"dialog test many\"><METRIC metricId=\"method.cc\" enabled=\"yes\" "
+                + "warnAbove=\"a\" errorAbove=\"b\" warnBelow=\"c\" errorBelow=\"d\" /></METRICS_PROFILE>");
+        final List<String> asked = new ArrayList<>();
+        TestDialogManager.setTestInputDialog(message -> {
+            asked.add(message);
+            return null;
+        });
+
+        dialog.importProfile(file, null);
+
+        assertTrue(asked.getFirst(), asked.getFirst().startsWith(MetroBundle.message("profile.import.mistakes",
+                "method.cc: enabled=\"yes\"; method.cc: warnAbove=\"a\"; method.cc: errorAbove=\"b\""
+                        + MetroBundle.message("snapshot.reading.and-more", 2)) + "\n\n"));
+    }
+
+    // Said before the profile is imported, without them
+    public void testTheMistakesOfAnImportedFileAreSaid() throws IOException {
+        final Path file = directory.resolve("by-hand.xml");
+        Files.writeString(file, WITH_MISTAKES);
+        final List<String> asked = new ArrayList<>();
+        TestDialogManager.setTestInputDialog(message -> {
+            asked.add(message);
+            return "dialog test imported";
+        });
+
+        dialog.importProfile(file, getProject());
+
+        final String origin = MetroBundle.message("profile.note.project",
+                SharedFiles.pathOf(getProject(), ProjectProfiles.FILE_NAME));
+        assertEquals(1, asked.size());
+        assertTrue(asked.getFirst(), asked.getFirst().startsWith(
+                MetroBundle.message("profile.import.mistakes", mistakes()) + "\n\n" + origin + "\n\n"));
+        assertEquals("the copy has no mistakes", List.of(origin), notes());
     }
 
     public void testAFileOfANewerFormatIsNotImported() throws IOException {

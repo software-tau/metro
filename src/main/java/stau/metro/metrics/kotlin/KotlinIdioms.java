@@ -170,17 +170,16 @@ final class KotlinIdioms {
     }
 
     /// Whether the call is that of a scope function of the standard library: its callee is one of the simple names of
-    /// [#SCOPE_FUNCTIONS] and it resolves to the function of that name of the package `kotlin` (`kotlin.let`...), not
-    /// to a function of the project or of another library with the same name. Only a call with one of those names is
-    /// resolved.
+    /// [#SCOPE_FUNCTIONS], or an alias that an import gives to one ([KotlinImports#namesOf]), and it resolves to the
+    /// function of that name of the package `kotlin` (`kotlin.let`...), not to a function of the project or of another
+    /// library with the same name. Only a call with one of those names is resolved.
     static boolean isScopeFunctionCall(@NotNull KtCallExpression call) {
-        if (!(call.getCalleeExpression() instanceof KtNameReferenceExpression callee)
-                || !SCOPE_FUNCTIONS.contains(callee.getReferencedName())) {
+        if (!(call.getCalleeExpression() instanceof KtNameReferenceExpression callee)) {
             return false;
         }
-        final String name = callee.getReferencedName();
-        for (final PsiElement target : KotlinTargets.of(callee)) {
-            if (isStandardFunction(target, name)) {
+        for (final String name : KotlinImports.namesOf(callee)) {
+            if (SCOPE_FUNCTIONS.contains(name)
+                    && KotlinTargets.of(callee).stream().anyMatch(target -> isStandardFunction(target, name))) {
                 return true;
             }
         }

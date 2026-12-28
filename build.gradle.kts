@@ -25,7 +25,7 @@ require(platformLine == "262" || platformLine == "263") { "platformLine must be 
 val verifyNextEap = providers.gradleProperty("verifyNextEap").map(String::toBoolean).getOrElse(false)
 
 group = "stau.metro"
-val baseVersion = "0.1.6"
+val baseVersion = "0.2.0"
 version = baseVersion
 
 repositories {
@@ -86,6 +86,8 @@ dependencies {
         bundledPlugin("com.intellij.java")
         bundledPlugin("org.jetbrains.kotlin")
         bundledPlugin("Git4Idea")
+        // Lombok, only for the tests: the metrics of the members that it generates
+        testBundledPlugin("Lombook Plugin")
         // The MCP server, to compile and test the tools that the plugin adds to it (stau.metro.mcp.xml)
         bundledPlugin("com.intellij.mcpServer")
         // The charts module, to compile and test the charts: a platform module in 2026.2, a plugin from 2026.3 on
@@ -577,6 +579,32 @@ tasks.register("cliRefreshTest") {
             "The summary does not list the failing method at its place, linked to the commit:\n$summary"
         }
     }
+}
+
+// ./gradlew verifyClasses makes the JVM verify every class of the plugin with the classes of each IDE that verifyPlugin
+// checks: the ZIP compiled against 2026.2 also runs in 2026.3, whose tests compile the plugin again and so do not see a
+// class that only the published one has wrong. verifyPlugin runs it too, so the CI does. See ClassCheck.
+val classCheck: SourceSet = sourceSets.create("classCheck") {
+    java.setSrcDirs(listOf("tools/class-check/src/main/java"))
+    resources.setSrcDirs(emptyList<Any>())
+}
+val verifyClasses = tasks.register<JavaExec>("verifyClasses") {
+    group = "verification"
+    description = "Makes the JVM verify the classes of the plugin with those of every IDE that verifyPlugin checks."
+    classpath(classCheck.output.classesDirs)
+    mainClass = "stau.metro.classcheck.ClassCheck"
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    // Locals, so that the arguments do not capture the build script (configuration cache)
+    val plugin = files(tasks.composedJar)
+    val ides = files(tasks.verifyPlugin.map { it.ides })
+    inputs.files(plugin).withPropertyName("plugin")
+    argumentProviders.add(CommandLineArgumentProvider {
+        listOf(plugin.singleFile.absolutePath) + ides.map { it.absolutePath }
+    })
+}
+if (platformLine == "262") {
+    // Only the ZIP of this line is published. The one compiled against 2026.3 may have the same fault in 2026.2
+    tasks.verifyPlugin { dependsOn(verifyClasses) }
 }
 
 tasks.withType<JavaCompile> {

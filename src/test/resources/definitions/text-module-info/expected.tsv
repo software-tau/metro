@@ -1,0 +1,10 @@
+module.open	light_idea_test_case	0
+module.requires	light_idea_test_case	3
+module.requires-transitive	light_idea_test_case	2
+module.exported-packages	light_idea_test_case	2
+# of p, p.q and p.r, which is exported only in a comment
+module.exported-packages-ratio	light_idea_test_case	2/3
+module.opened-packages	light_idea_test_case	1
+# one directive, whatever the classes that provide the service
+module.services-provided	light_idea_test_case	1
+module.services-used	light_idea_test_case	2

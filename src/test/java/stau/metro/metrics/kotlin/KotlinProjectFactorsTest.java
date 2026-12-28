@@ -92,8 +92,8 @@ public class KotlinProjectFactorsTest extends MetricTestCase {
     }
 
     private void assertFactors(String mif, String pf, List<PsiFile> files) {
-        assertEquals(mif, factor(ProjectMetrics.METHOD_INHERITANCE_FACTOR, files));
-        assertEquals(pf, factor(ProjectMetrics.POLYMORPHISM_FACTOR, files));
+        assertEquals(mif, KotlinFixtures.inBackground(() -> factor(ProjectMetrics.METHOD_INHERITANCE_FACTOR, files)));
+        assertEquals(pf, polymorphism(files));
     }
 
     private void assertHidingAndAttributeFactors(String mhf, String ahf, String aif, List<PsiFile> files) {
@@ -111,12 +111,15 @@ public class KotlinProjectFactorsTest extends MetricTestCase {
         assertHidingAndAttributeFactors("6/126", "6/42", "2/9", kotlin);
         assertHidingAndAttributeFactors("6/126", "6/42", "2/9", java);
         final List<PsiFile> hierarchy = hierarchy();
-        // the object expression and the local class of top() are subclasses of Base, and the body of E.B is one of E
-        assertFactors("63/122", "23/78", hierarchy);
+        // the object expression and the local class of top() are subclasses of Base, and the body of E.B is one of E.
+        // The constructor and twice() of V are two of the 61 written methods. In the polymorphism, the accessors of the
+        // properties that only store a value are 9 overrides (overridable, guarded, sides and tag of Mid, pending of
+        // Leaf, sides and tag of Single) and 12 possible ones (overridable and guarded of Base)
+        assertFactors("63/124", "32/90", hierarchy);
         // Mid overrides two attributes of Base, overridable and guarded, which neither it nor Leaf inherits. JSub, of Java,
         // inherits the nine attributes of Base that are not private, and JFar seven of them and four of Mid; both, the
         // two of JRoot
-        assertHidingAndAttributeFactors("70/1357", "46/782", "51/85", hierarchy);
+        assertHidingAndAttributeFactors("70/1403", "46/782", "51/85", hierarchy);
     }
 
     public void testTheFactorsOfTheTwinAndTheHierarchy() {
@@ -128,7 +131,8 @@ public class KotlinProjectFactorsTest extends MetricTestCase {
         assertTableValues();
     }
 
-    // The file class of a multifile class counts once; the private function of such a file has no method Java sees
+    // The file class of a multifile class counts once, with the private function of such a file, which Java does not
+    // see
     public void testAMultifileClassCountsOnce() {
         KotlinFixtures.addStdlib(getModule(), getTestRootDisposable());
         final List<PsiFile> files = List.of(
@@ -136,9 +140,9 @@ public class KotlinProjectFactorsTest extends MetricTestCase {
                         + "fun a() {}\nval pa = 1\nprivate fun hidden() {}"),
                 myFixture.addFileToProject("mf/B.kt", "@file:JvmMultifileClass\n@file:JvmName(\"Multi\")\npackage mf\n"
                         + "fun b() {}\nval pb = 2\nclass Real { fun r() {} }"));
-        assertFactors("0/3", "0/0", files);
+        assertFactors("0/4", "0/0", files);
         // the top-level attributes of both files, once each
-        assertHidingAndAttributeFactors("0/3", "0/2", "0/2", files);
+        assertHidingAndAttributeFactors("1/4", "0/2", "0/2", files);
     }
 
     // The parameters of an annotation class are methods, as the members of a Java annotation (I1 of the review)
@@ -247,8 +251,8 @@ public class KotlinProjectFactorsTest extends MetricTestCase {
                 val stored = object : Named { override val name = "s"; override fun hi() {} }
                 val computed = object : Named { override val name get() = "c"; override fun hi() {} }
                 """));
-        // Named.getName and Named.hi in the four classes; hi in Real, stored and computed, and the getter of computed
-        assertEquals("4/8", factor(ProjectMetrics.POLYMORPHISM_FACTOR, files));
+        // Named.getName and Named.hi in the four classes; both in Real, stored and computed, and neither in delegated
+        assertEquals("6/8", factor(ProjectMetrics.POLYMORPHISM_FACTOR, files));
     }
 
     // Java sees a local class that extends another local class as one without a superclass: what it extends and what it
@@ -361,9 +365,9 @@ public class KotlinProjectFactorsTest extends MetricTestCase {
                     override var d = 1
                 }
                 """));
-        // Base.a in one; b, getC, getD and setD of Task in both; what nobody wrote in two overrides nothing
-        assertEquals("6/9", polymorphism(named));
-        assertEquals("6/9", polymorphism(objects));
+        // Base.a in one; b, getC, getD and setD of Task in both, where two only stores the values of c and d
+        assertEquals("9/9", polymorphism(named));
+        assertEquals("9/9", polymorphism(objects));
     }
 
     // The search of Java finds an object expression as a subclass of a Java interface only if it is written first; each
@@ -424,10 +428,10 @@ public class KotlinProjectFactorsTest extends MetricTestCase {
                         }
                         """));
         // b and name of JT in JSub, KB, E, X, one, two, L and three, but not in the interface: 7 classes; c of JSub in KB,
-        // two, L and three; a and toString of JB in the same four; k of KI in one, two, L and three
+        // two, L and three; a and toString of JB in the same four; k and unseen of KI in one, two, L and three
         // overrides: a in KB; b in E, X, one, two and L; k in one, two and L; a, c and toString in two; c in L and in three;
-        // name in three. Java does not see the function with a value class, which counts nowhere
-        assertEquals("15/30", polymorphism(files));
+        // name in three; unseen, which Java does not see for its value class, in one
+        assertEquals("16/34", polymorphism(files));
     }
 
     private PsiFile java(String in, String name, String code) {
@@ -546,10 +550,10 @@ public class KotlinProjectFactorsTest extends MetricTestCase {
         final Map<String, Map<String, Double>> first = new LinkedHashMap<>();
         final Map<String, Map<String, Double>> second = new LinkedHashMap<>();
         for (final Metric metric : metrics) {
-            first.put(metric.getId(), calculate(metric, files));
+            first.put(metric.getId(), KotlinFixtures.inBackground(() -> calculate(metric, files)));
         }
         for (final Metric metric : metrics) {
-            second.put(metric.getId(), calculate(metric, files));
+            second.put(metric.getId(), KotlinFixtures.inBackground(() -> calculate(metric, files)));
         }
         assertEquals(first, second);
     }
@@ -670,6 +674,59 @@ public class KotlinProjectFactorsTest extends MetricTestCase {
                 """);
         assertEquals(Map.of("d.JU", 0.0), calculate(ClassMetrics.NUM_DEPENDENCIES, List.of(java)));
         assertEquals(Map.of("d.KU", 0.0), calculate(ClassMetrics.NUM_DEPENDENCIES, List.of(kotlin)));
+    }
+
+    // The accessors of a property take part in the polymorphism, those that nobody wrote too: an override that only
+    // stores a value and one with code are the same override
+    public void testAPropertyThatOverridesAnotherIsAnOverrideWithCodeOrWithout() {
+        final String[][] cases = {
+                {"open class P { open val s = 2; open fun m() = 1 }\n"
+                        + "class C : P() { override val s: Int get() = 4; override fun m() = 2 }", "2/2"},
+                {"interface P { val key: String }\nclass A(override val key: String) : P\n"
+                        + "class B : P { override val key = \"b\" }\n"
+                        + "class C : P { override val key get() = \"c\" }", "3/3"},
+                // the getters of s and t and the setter of t, for each of the two subclasses; u is final
+                {"open class P { open val s = 2; open var t = 3; val u = 1 }\n"
+                        + "class C : P() { override val s: Int get() = 4; override var t = 5 }\nclass D : P()", "3/6"},
+        };
+        int i = 0;
+        for (final String[] c : cases) {
+            final String in = "po" + i++;
+            final PsiFile file = myFixture.addFileToProject(in + "/K.kt", "package " + in + "\n" + c[0] + "\n");
+            assertEquals(c[0], c[1], factor(ProjectMetrics.POLYMORPHISM_FACTOR, List.of(file)));
+        }
+    }
+
+    // A value class in the signature, `reified` or `@JvmSynthetic` leave a function out of what Java sees, but somebody
+    // wrote it
+    public void testTheFunctionsAndTheConstructorsThatJavaDoesNotSeeCount() {
+        KotlinFixtures.addStdlib(getModule(), getTestRootDisposable());
+        final List<PsiFile> files = List.of(myFixture.addFileToProject("jh/K.kt", """
+                package jh
+                open class K {
+                    inline fun <reified T> re(x: Any) = x is T
+                    fun vc(m: Cents) = m
+                    suspend fun su() { }
+                    @JvmName("other") fun nm() { }
+                    @JvmSynthetic fun sy() { }
+                    @JvmOverloads fun ov(a: Int = 1, b: Int = 2) = a + b
+                    private fun pr() { }
+                    companion object {
+                        @JvmStatic fun st() { }
+                        private fun cp() { }
+                    }
+                }
+                @JvmInline
+                value class Cents(val v: Long) {
+                    fun f() = v
+                }
+                class Other : K()
+                """));
+        // 11 written methods, the constructor of Cents among them, and the six of K that Other inherits
+        assertEquals("6/17",
+                KotlinFixtures.inBackground(() -> factor(ProjectMetrics.METHOD_INHERITANCE_FACTOR, files)));
+        // pr and cp are hidden to the three other classes
+        assertEquals("6/33", factor(ProjectMetrics.METHOD_HIDING_FACTOR, files));
     }
 
     public void testAhfTakesTheVisibilityOfTheClassOfTheGraph() {

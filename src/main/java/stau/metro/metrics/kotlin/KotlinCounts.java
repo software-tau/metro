@@ -135,15 +135,16 @@ final class KotlinCounts {
     }
 
     /// The calls of `kotlin.assert`, qualified or not, of the function; those of its lambdas, local functions and
-    /// object expressions included. Only the calls written with the name `assert` are resolved: one of another
-    /// function or of a variable does not count, and one that does not resolve (a module without the standard library, or
-    /// a function that the compiler cannot, [KotlinQuestions]) counts if it is written as that of `kotlin.assert`: not
-    /// qualified and with one or two arguments.
+    /// object expressions included. Only the calls written with the name `assert`, or with an alias that an import
+    /// gives it ([KotlinImports#namesOf]), are resolved: one of another function or of a variable does not count, and
+    /// one that does not resolve (a module without the standard library, or a function that the compiler cannot,
+    /// [KotlinQuestions]) counts if it is written as that of `kotlin.assert`: not qualified and with one or two
+    /// arguments.
     static int asserts(@NotNull KtDeclaration method) {
         final KotlinQuestions compiler = new KotlinQuestions(method);
         return count(method, element -> element instanceof KtCallExpression call
                 && call.getCalleeExpression() instanceof KtNameReferenceExpression name
-                && name.getReferencedName().equals("assert")
+                && KotlinImports.namesOf(name).contains("assert")
                 && isStandardAssert(call, compiler.ask(() -> KotlinTargets.of(name), List.of())));
     }
 
@@ -157,9 +158,9 @@ final class KotlinCounts {
                 && qualified.getSelectorExpression() == call);
     }
 
-    /// The class literals (`X::class`) written in the arguments of the `@Throws` annotations of the declaration,
-    /// whatever the way the annotation is named (`Throws`, `kotlin.jvm.Throws`); for an `<init>` row, those of its
-    /// primary constructor.
+    /// The class literals (`X::class`) written in the arguments of the `@Throws` annotations of the declaration, by any
+    /// name that the code gives the annotation (`Throws`, `kotlin.jvm.Throws`, an alias); for an `<init>` row, those of
+    /// its primary constructor.
     static int exceptionsThrown(@NotNull KtDeclaration method) {
         final KtDeclaration annotated = method instanceof KtClassOrObject aClass ? aClass.getPrimaryConstructor() : method;
         if (annotated == null) {
@@ -167,7 +168,7 @@ final class KotlinCounts {
         }
         final int[] count = {0};
         for (final KtAnnotationEntry entry : annotated.getAnnotationEntries()) {
-            if (!"Throws".equals(entry.getShortName() == null ? null : entry.getShortName().asString())) {
+            if (!KotlinImports.isNamed(entry, "Throws")) {
                 continue;
             }
             entry.accept(new PsiRecursiveElementWalkingVisitor() {
@@ -183,19 +184,18 @@ final class KotlinCounts {
         return count[0];
     }
 
-    /// The value parameters of the function, plus the receiver of an extension and each context parameter (or
-    /// unnamed context receiver) of its `context(...)` list, which are arguments of every call too. Those of the
-    /// primary constructor for an `<init>` row.
+    /// The value parameters of the function or the accessor, plus the receiver of an extension and each context
+    /// parameter (or unnamed context receiver) of its `context(...)` list, which are arguments of every call too: for
+    /// an accessor, those of its property. Those of the primary constructor for an `<init>` row.
     static int parameters(@NotNull KtDeclaration method) {
         if (method instanceof KtClassOrObject aClass) {
             return aClass.getPrimaryConstructorParameters().size();
         }
         final int values = ((KtDeclarationWithBody) method).getValueParameters().size();
-        if (!(method instanceof KtCallableDeclaration function)) {
-            return values; // an accessor: the setter has its value parameter and no more
-        }
-        return values + (function.getReceiverTypeReference() == null ? 0 : 1)
-                + function.getContextParameters().size() + function.getContextReceivers().size();
+        final KtCallableDeclaration callable = method instanceof KtPropertyAccessor accessor ? accessor.getProperty()
+                : (KtCallableDeclaration) method;
+        return values + (callable.getReceiverTypeReference() == null ? 0 : 1)
+                + callable.getContextParameters().size() + callable.getContextReceivers().size();
     }
 
     /// The type parameters written in the function's list; only a function can have them.
@@ -225,7 +225,7 @@ final class KotlinCounts {
             points += returns(method, body);
         }
         if (hasNoValue(method) && (body == null || body instanceof KtBlockExpression block
-                && KotlinControlFlow.blockMayCompleteNormally(block))) {
+                && KotlinControlFlow.mayCompleteNormally(block, new KotlinQuestions(method)))) {
             points++;
         }
         return points;
@@ -234,13 +234,13 @@ final class KotlinCounts {
     // An `<init>` row has no value, as a constructor: the `return` of its code by the rule of its lambdas (an `init` block
     // cannot return, but a lambda in it can), plus its end if every `init` block can complete
     private static int initializationReturnPoints(KtClassOrObject aClass) {
+        final KotlinQuestions compiler = new KotlinQuestions(aClass);
         int points = 0;
         boolean completes = true;
         for (final PsiElement root : KotlinCode.of(aClass).roots()) {
             points += returns(aClass, root);
-            if (root instanceof KtAnonymousInitializer initializer
-                    && initializer.getBody() instanceof KtBlockExpression block) {
-                completes &= KotlinControlFlow.blockMayCompleteNormally(block);
+            if (root instanceof KtAnonymousInitializer initializer) {
+                completes = completes && KotlinControlFlow.mayCompleteNormally(initializer.getBody(), compiler);
             }
         }
         return completes ? points + 1 : points;

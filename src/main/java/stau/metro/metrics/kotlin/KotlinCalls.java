@@ -129,7 +129,7 @@ final class KotlinCalls {
     /// not; an interface it implements (no call) adds nothing. An interface is never in the response: a SAM
     /// constructor (`Runnable { }`) is a call, but it adds nothing, as a lambda of Java.
     static int responseOf(@NotNull KtClassOrObject aClass) {
-        final Set<PsiElement> response = new HashSet<>();
+        final Set<Object> response = new HashSet<>();
         for (final KtDeclaration method : KotlinRows.declaredMethodsOf(aClass)) {
             // what a call of the constructor resolves to, so that it is not counted twice
             final KtPrimaryConstructor primary = aClass.getPrimaryConstructor();
@@ -144,7 +144,7 @@ final class KotlinCalls {
     /// functions and properties, by the rules of [#responseOf(KtClassOrObject)]: not the code of the classes of the
     /// file, nor that of the local classes and object expressions of the top-level code.
     static int responseOf(@NotNull KtFile file) {
-        final Set<PsiElement> response = new HashSet<>(KotlinRows.declaredFileClassMethodsOf(file));
+        final Set<Object> response = new HashSet<>(KotlinRows.declaredFileClassMethodsOf(file));
         for (final KtDeclaration code : KotlinRows.topLevelCode(file)) {
             addResponse(response, code, null);
         }
@@ -153,15 +153,19 @@ final class KotlinCalls {
 
     // Adds the targets of the calls of the code to the response; `aClass`, the class whose code it is, if any, is
     // walked and its enum entries' arguments too, but no other class
-    private static void addResponse(Set<PsiElement> response, PsiElement code, @Nullable KtClassOrObject aClass) {
+    private static void addResponse(Set<Object> response, PsiElement code, @Nullable KtClassOrObject aClass) {
         code.accept(new PsiRecursiveElementWalkingVisitor() {
             @Override
             public void visitElement(@NotNull PsiElement element) {
                 if (element instanceof KtObjectLiteralExpression object) {
-                    // the `new A(1) { }` of Java: only the supertype call of its header, with arguments or not
+                    // the `new A(1) { }` of Java: only the supertype call of its header, with arguments or not, and
+                    // the calls in those arguments and in what it delegates to
                     for (final KtSuperTypeListEntry entry : object.getObjectDeclaration().getSuperTypeListEntries()) {
                         if (entry instanceof KtSuperTypeCallEntry call) {
                             addResponse(response, KotlinTargets.called(call));
+                        }
+                        for (final PsiElement part : entry.getChildren()) {
+                            addResponse(response, part, null);
                         }
                     }
                     return;
@@ -182,11 +186,13 @@ final class KotlinCalls {
     }
 
     // The targets that are not an interface, as Java never adds one (that of a SAM constructor, `Runnable { }`)
-    private static void addResponse(Set<PsiElement> response, List<PsiElement> targets) {
-        for (final PsiElement target : targets) {
-            if (!(target instanceof PsiClass psiClass && psiClass.isInterface()
-                    || target instanceof KtClass ktClass && ktClass.isInterface())) {
+    private static void addResponse(Set<Object> response, List<KotlinTargets.Called> targets) {
+        for (final KotlinTargets.Called target : targets) {
+            if (target.generated() != null) {
                 response.add(target);
+            } else if (!(target.declaration() instanceof PsiClass psiClass && psiClass.isInterface()
+                    || target.declaration() instanceof KtClass ktClass && ktClass.isInterface())) {
+                response.add(target.declaration());
             }
         }
     }

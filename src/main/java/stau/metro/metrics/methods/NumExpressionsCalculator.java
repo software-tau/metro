@@ -11,9 +11,14 @@ import stau.metro.metrics.psi.CurrentFileCache;
 import stau.metro.metrics.psi.JavaWalkingVisitor;
 import stau.metro.metrics.psi.MethodTraits;
 
+import java.util.HashSet;
+import java.util.Set;
+
 /// The expressions of the method, sub-expressions, lambdas and local and anonymous classes included. An expression
-/// that is a compile-time constant counts once, whatever it is made of. The name of a called method, a reference to a
-/// class or package (a qualifier) and the arguments of annotations do not count.
+/// that is a compile-time constant counts once, whatever it is made of, and so does the constant that a longer one
+/// starts with (`60 * 1000` in `60 * 1000 * minutes`). The name of a called method, a reference to a class or package
+/// (a qualifier), the braces of an array initializer (`{1, n}`, whose elements do count), the `this` of a receiver
+/// parameter and the arguments of annotations do not count.
 class NumExpressionsCalculator implements MethodMeasure {
 
     @Override
@@ -30,6 +35,8 @@ class NumExpressionsCalculator implements MethodMeasure {
     private static final class Visitor extends JavaWalkingVisitor {
 
         private final ConstantExpressions constants;
+        // the parts of the constants that a longer expression starts with, which count as one expression
+        private final Set<PsiExpression> partsOfConstants = new HashSet<>();
         private int expressions = 0;
 
         Visitor(ConstantExpressions constants) {
@@ -42,21 +49,39 @@ class NumExpressionsCalculator implements MethodMeasure {
         }
 
         @Override
+        public void visitReceiverParameter(@NotNull PsiReceiverParameter parameter) {
+            // its `this` is the name of the parameter
+        }
+
+        @Override
         public void visitExpression(@NotNull PsiExpression expression) {
             ProgressManager.checkCanceled();
+            if (partsOfConstants.contains(expression)) {
+                return;
+            }
             if (isNotValue(expression)) {
                 super.visitExpression(expression);
                 return;
             }
             expressions++;
-            if (!constants.isConstant(expression)) {
-                super.visitExpression(expression);
+            if (constants.isConstant(expression)) {
+                return;
             }
+            if (expression instanceof PsiPolyadicExpression polyadicExpression
+                    && partsOfConstants.addAll(constants.constantStart(polyadicExpression))) {
+                expressions++;
+            }
+            super.visitExpression(expression);
         }
 
-        // the name of a called method, or a class or package named as a qualifier
+        // the name of a called method, a class or package named as a qualifier, or the braces of an array initializer
         private static boolean isNotValue(@NotNull PsiExpression expression) {
-            if (!(expression instanceof PsiReferenceExpression reference)) {
+            if (expression instanceof PsiArrayInitializerExpression) {
+                return true;
+            }
+            // a method reference is a value: `Foo::new` resolves to the class when that has no written constructor
+            if (!(expression instanceof PsiReferenceExpression reference)
+                    || expression instanceof PsiMethodReferenceExpression) {
                 return false;
             }
             if (reference.getParent() instanceof PsiMethodCallExpression call

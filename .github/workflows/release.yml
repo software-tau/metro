@@ -37,6 +37,11 @@ jobs:
             echo "::error::Tag ${TAG} does not match the version ${declared} in build.gradle.kts"
             exit 1
           fi
+          # Without its section the notes would be empty: ./gradlew patchChangelog writes it
+          if ! grep -qF "## [${version}]" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no section for the version ${version}"
+            exit 1
+          fi
 
   build:
     name: Build, test and verify (${{ matrix.platformLine }})

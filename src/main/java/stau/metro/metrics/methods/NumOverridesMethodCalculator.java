@@ -26,6 +26,6 @@ class NumOverridesMethodCalculator implements MethodMeasure {
                 || containingClass.hasModifierProperty(PsiModifier.FINAL)) {
             return;
         }
-        out.value(context.get(InheritorMap.INPUT).getOverridingMethods(method).size());
+        out.value(context.get(InheritorMap.INPUT).countOverriding(method).all());
     }
 }

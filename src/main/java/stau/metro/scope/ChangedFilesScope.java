@@ -8,6 +8,7 @@ import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.i18n.MetroBundle;
+import stau.metro.run.TraversedFiles;
 
 import java.util.Collection;
 import java.util.List;
@@ -63,24 +64,42 @@ public final class ChangedFilesScope extends AnalysisScope {
     /// @throws ChangedFilesException if there is no provider, or the reference does not exist
     public @NotNull ChangedFilesScope resolve() {
         final Project project = getProject();
-        final ChangedFilesProvider provider =
-                directory == null ? providerFor(project) : providerFor(project, directory);
-        if (provider == null) {
-            throw new ChangedFilesException(MetroBundle.message("scope.changed-files.no-vcs"));
-        }
+        final ChangedFilesProvider provider = provider();
         if (within != null && !ReadAction.computeBlocking(within::isValid)) {
             // the module or the directory is gone: the run finds this scope invalid too and measures nothing
             return new ChangedFilesScope(project, reference, within, directory, List.of());
         }
-        final List<VirtualFile> changed = directory == null ? provider.changedFiles(project, reference)
-                : provider.changedFiles(project, reference, directory);
+        final List<VirtualFile> changed = changedFiles(provider);
         if (within == null) {
             return new ChangedFilesScope(project, reference, null, directory, changed);
         }
         listFilesOf(within);
         final List<VirtualFile> files =
-                ReadAction.computeBlocking(() -> changed.stream().filter(within::contains).toList());
+                ReadAction.computeBlocking(() -> changed.stream()
+                        .filter(file -> TraversedFiles.isInScope(within, file)).toList());
         return new ChangedFilesScope(project, reference, within, directory, files);
+    }
+
+    /// The files that changed now, whether they belong to the scope it is within or not. Runs the version control
+    /// system, so not in the EDT.
+    ///
+    /// @throws ChangedFilesException if there is no provider, or the reference does not exist
+    public @NotNull List<VirtualFile> changedFiles() {
+        return changedFiles(provider());
+    }
+
+    private List<VirtualFile> changedFiles(ChangedFilesProvider provider) {
+        return directory == null ? provider.changedFiles(getProject(), reference)
+                : provider.changedFiles(getProject(), reference, directory);
+    }
+
+    private ChangedFilesProvider provider() {
+        final ChangedFilesProvider provider =
+                directory == null ? providerFor(getProject()) : providerFor(getProject(), directory);
+        if (provider == null) {
+            throw new ChangedFilesException(MetroBundle.message("scope.changed-files.no-vcs"));
+        }
+        return provider;
     }
 
     // A module or a directory lists its files the first time it is asked whether it contains one, and keeps them

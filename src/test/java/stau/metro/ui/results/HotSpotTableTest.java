@@ -58,6 +58,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
+import java.util.stream.IntStream;
 
 import static stau.metro.testutil.Languages.english;
 import static stau.metro.testutil.Languages.spanish;
@@ -1505,5 +1506,174 @@ public class HotSpotTableTest extends BasePlatformTestCase {
         table.show(groups(), false);
 
         assertEquals(position, ((JViewport) table.getParent()).getViewPosition());
+    }
+
+    // An error of v(G) over a threshold of 0, whose Excess is said in words
+    private static List<HotSpotGroup> overZero(double value) {
+        return HotSpotGroups.group(List.of(new HotSpot(MetricLevel.METHOD, "p.A.m()",
+                List.of(new Crossing(MethodMetrics.CYCLOMATIC_COMPLEXITY, value,
+                        new Limit(Side.ABOVE, ThresholdLevel.ERROR, 0, Source.REFERENCE), Severity.ERROR, value)),
+                Change.NONE)), Map.of());
+    }
+
+    private static HideableColumn column(HotSpotTable table, int number) {
+        return (HideableColumn) table.getColumnModel().getColumn(table.convertColumnIndexToView(number));
+    }
+
+    private static boolean isWhole(HotSpotTable table, int number) {
+        final int column = table.convertColumnIndexToView(number);
+        return IntStream.range(0, table.getRowCount()).allMatch(row -> table.getCellRect(row, column, false).width
+                >= cell(table, row, column).getPreferredSize().width);
+    }
+
+    private static void drag(HotSpotTable table, int number, int width) {
+        table.getTableHeader().setResizingColumn(column(table, number));
+        column(table, number).setWidth(width);
+        table.doLayout();
+        table.getTableHeader().setResizingColumn(null);
+        table.doLayout();
+    }
+
+    // The first results have only percentages, and the next ones, or the accepted ones, a threshold of 0
+    public void testTheLongerExcessOfLaterResultsIsWhole() {
+        final Runnable check = () -> {
+            for (int width = 500; width <= 1200; width += 100) {
+                final HotSpotTable table = nested(false);
+                layOut(table, width);
+                table.show(overZero(123_456), false);
+                layOut(table, width);
+                assertTrue("at " + width, isWhole(table, HotSpotTableModel.EXCESS_COLUMN));
+            }
+        };
+        english(check::run);
+        spanish(check::run);
+    }
+
+    public void testTheLongerSmellsOfLaterResultsHaveTheWidthOfANewTable() {
+        english(() -> {
+            final List<HotSpotGroup> longer = HotSpotGroups.group(List.of(HotSpotFixture.smelling(
+                    HotSpotFixture.smelly().getFirst(), DesignSmell.DISPERSED_COUPLING, 9, 0.5, 2)), Map.of());
+            final HotSpotTable fresh = table();
+            fresh.show(longer, false);
+            final HotSpotTable table = table();
+            table.show(HotSpotGroups.group(HotSpotFixture.smelly().subList(4, 5), Map.of()), false);
+            final int before = column(table, HotSpotTableModel.SMELLS_COLUMN).widthWhenShown();
+            table.show(longer, false);
+            final int after = column(table, HotSpotTableModel.SMELLS_COLUMN).widthWhenShown();
+            assertTrue(after + " > " + before, after > before);
+            assertEquals(column(fresh, HotSpotTableModel.SMELLS_COLUMN).widthWhenShown(), after);
+        });
+    }
+
+    public void testAWidthThatTheUserGaveStaysWithLongerTexts() {
+        english(() -> {
+            for (int chosen : new int[]{40, 90}) {
+                final HotSpotTable table = nested(false);
+                drag(table, HotSpotTableModel.EXCESS_COLUMN, chosen);
+                assertEquals(chosen, column(table, HotSpotTableModel.EXCESS_COLUMN).getWidth());
+                table.show(overZero(1_234_567), false);
+                table.doLayout();
+                assertEquals(chosen, column(table, HotSpotTableModel.EXCESS_COLUMN).widthWhenShown());
+            }
+        });
+    }
+
+    private static List<Integer> preferredWidths(HotSpotTable table) {
+        return Collections.list(table.getColumnModel().getColumns()).stream()
+                .map(column -> ((HideableColumn) column).widthWhenShown()).toList();
+    }
+
+    // As the display does once the components have the fonts of the new look
+    private static void withLook(HotSpotTable table, float scale, float fontRatio, Runnable action) {
+        IdeLook.change(scale, fontRatio, table, () -> {
+            table.followLook();
+            action.run();
+        });
+    }
+
+    public void testAZoomCutsNoNumber() {
+        english(() -> IdeLook.withScale(1f, () -> {
+            final HotSpotTable table = table();
+            table.show(overZero(123_456), false);
+            layOut(table, 700);
+            assertTrue(isWhole(table, HotSpotTableModel.EXCESS_COLUMN));
+            withLook(table, 1.5f, 1.5f, () -> {
+                layOut(table, 1050);
+                assertTrue(isWhole(table, HotSpotTableModel.EXCESS_COLUMN));
+                assertEquals(36, column(table, HotSpotTableModel.SEVERITY_COLUMN).widthWhenShown());
+            });
+        }));
+    }
+
+    // Also those that the user gave a width, and the hidden ones; zoomed back, all are as they were
+    public void testAZoomKeepsTheSizeOfTheColumnsOnTheScreen() {
+        english(() -> IdeLook.withScale(1f, () -> {
+            final HotSpotTable table = withEveryColumn(1200);
+            drag(table, HotSpotTableModel.LEVEL_COLUMN, 120);
+            drag(table, HotSpotTableModel.EXCESS_COLUMN, 40);
+            layOut(table, 400);
+            assertTrue(column(table, HotSpotTableModel.LEVEL_COLUMN).isHidden());
+            final List<Integer> before = preferredWidths(table);
+            withLook(table, 1.5f, 1.5f, () -> {
+                assertEquals(180, column(table, HotSpotTableModel.LEVEL_COLUMN).widthWhenShown());
+                assertEquals(60, column(table, HotSpotTableModel.EXCESS_COLUMN).widthWhenShown());
+            });
+            withLook(table, 1f, 1f, () -> assertEquals(before, preferredWidths(table)));
+        }));
+    }
+
+    // The width of a text does not grow in proportion to its font, above all on Linux, and a column that had to be a
+    // little wider for its texts stayed so after the zoom. With several sizes it happens with any font
+    public void testAZoomAndBackLeavesEveryColumnAsItWas() {
+        english(() -> {
+            for (float size : new float[]{11, 12, 13, 14}) {
+                IdeLook.change(1f, size / UIManager.getFont("Table.font").getSize2D(), new JPanel(), () -> {
+                    for (float zoom : new float[]{0.8f, 1.25f, 1.5f, 2f}) {
+                        final HotSpotTable table = withEveryColumn(1200);
+                        final List<Integer> before = preferredWidths(table);
+                        for (int time = 0; time < 2; time++) {
+                            withLook(table, zoom, zoom, () -> { });
+                            withLook(table, 1f, 1f, () ->
+                                    assertEquals(size + " px, zoom " + zoom, before, preferredWidths(table)));
+                        }
+                    }
+                });
+            }
+        });
+    }
+
+    // A column a little narrower than its texts, because the user made another one wider, can show them whole during the
+    // zoom, when they grow less than the column. That is not a reason to make it wider when the zoom ends
+    public void testAZoomAndBackLeavesAColumnThatCutsItsTextsAsItWas() {
+        english(() -> {
+            for (float size : new float[]{11, 12, 13, 14}) {
+                IdeLook.change(1f, size / UIManager.getFont("Table.font").getSize2D(), new JPanel(), () -> {
+                    for (int missing = 1; missing <= 12; missing++) {
+                        for (float zoom : new float[]{0.8f, 1.25f, 1.5f, 2f}) {
+                            final HotSpotTable table = withEveryColumn(1200);
+                            for (int number : new int[]{HotSpotTableModel.EXCESS_COLUMN,
+                                    HotSpotTableModel.SMELLS_COLUMN}) {
+                                final HideableColumn column = column(table, number);
+                                column.setPreferredWidth(column.widthWhenShown() - missing);
+                            }
+                            final List<Integer> before = preferredWidths(table);
+                            withLook(table, zoom, zoom, () -> { });
+                            withLook(table, 1f, 1f, () -> assertEquals(size + " px, zoom " + zoom,
+                                    before, preferredWidths(table)));
+                        }
+                    }
+                });
+            }
+        });
+    }
+
+    public void testAnotherThemeLeavesTheColumnsOfTheSummaryAsTheyAre() {
+        IdeLook.withScale(1f, () -> {
+            final HotSpotTable table = nested(false);
+            table.getRowSorter().toggleSortOrder(HotSpotTableModel.EXCESS_COLUMN);
+            drag(table, HotSpotTableModel.EXCESS_COLUMN, 45);
+            final List<Integer> before = preferredWidths(table);
+            withLook(table, 1f, 1f, () -> assertEquals(before, preferredWidths(table)));
+        });
     }
 }

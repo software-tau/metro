@@ -1,0 +1,195 @@
+# Point(1) and Point(5): copy creates no point where it is called
+method.times-called	k.Point.<init>(Int, Int)	2
+method.times-called-product	k.Point.<init>(Int, Int)	1
+method.times-called-test	k.Point.<init>(Int, Int)	1
+method.times-called	k.Point.self()	0
+method.times-called-product	k.Point.self()	0
+method.times-called-test	k.Point.self()	0
+method.times-called	k.CopyUser.m(Point)	0
+method.times-called-product	k.CopyUser.m(Point)	0
+method.times-called-test	k.CopyUser.m(Point)	0
+method.times-called	k.ComponentUser.m(Point)	0
+method.times-called-product	k.ComponentUser.m(Point)	0
+method.times-called-test	k.ComponentUser.m(Point)	0
+method.times-called	k.EnumUser.m()	0
+method.times-called-product	k.EnumUser.m()	0
+method.times-called-test	k.EnumUser.m()	0
+method.times-called	k.AnyUser.m(Point)	0
+method.times-called-product	k.AnyUser.m(Point)	0
+method.times-called-test	k.AnyUser.m(Point)	0
+method.times-called	k.NewUser.m()	0
+method.times-called-product	k.NewUser.m()	0
+method.times-called-test	k.NewUser.m()	0
+# this(s.length), Amount(1) and Amount(2)
+method.times-called	k.Amount.<init>(Int)	3
+method.times-called-product	k.Amount.<init>(Int)	3
+method.times-called-test	k.Amount.<init>(Int)	0
+method.times-called	k.Amount.constructor(String)	1
+method.times-called-product	k.Amount.constructor(String)	1
+method.times-called-test	k.Amount.constructor(String)	0
+method.times-called	k.AmountUser.m()	0
+method.times-called-product	k.AmountUser.m()	0
+method.times-called-test	k.AmountUser.m()	0
+method.times-called	k.AmountUser.priced()	0
+method.times-called-product	k.AmountUser.priced()	0
+method.times-called-test	k.AmountUser.priced()	0
+method.times-called	k.Priced.<init>(Amount)	1
+method.times-called-product	k.Priced.<init>(Amount)	1
+method.times-called-test	k.Priced.<init>(Amount)	0
+# this(0), Alias(3) and Base(one()): Alias is a typealias of Base
+method.times-called	k.Base.<init>(Int)	3
+method.times-called-product	k.Base.<init>(Int)	3
+method.times-called-test	k.Base.<init>(Int)	0
+method.times-called	k.Base.constructor()	1
+method.times-called-product	k.Base.constructor()	1
+method.times-called-test	k.Base.constructor()	0
+method.times-called	k.Sub.<init>()	0
+method.times-called-product	k.Sub.<init>()	0
+method.times-called-test	k.Sub.<init>()	0
+method.times-called	k.ConstructorsKt.make()	0
+method.times-called-product	k.ConstructorsKt.make()	0
+method.times-called-test	k.ConstructorsKt.make()	0
+method.times-called	k.Imported.<init>(Int)	1
+method.times-called-product	k.Imported.<init>(Int)	1
+method.times-called-test	k.Imported.<init>(Int)	0
+method.times-called	k.RenamedUser.m()	0
+method.times-called-product	k.RenamedUser.m()	0
+method.times-called-test	k.RenamedUser.m()	0
+method.times-called	k.Argument.<init>()	0
+method.times-called-product	k.Argument.<init>()	0
+method.times-called-test	k.Argument.<init>()	0
+# named() in Kotlin and other(), its name for Java
+method.times-called	k.ConstructorsKt.named()	2
+method.times-called-product	k.ConstructorsKt.named()	2
+method.times-called-test	k.ConstructorsKt.named()	0
+method.times-called	k.ConstructorsKt.callNamed()	0
+method.times-called-product	k.ConstructorsKt.callNamed()	0
+method.times-called-test	k.ConstructorsKt.callNamed()	0
+method.times-called	k.Root.r()	2
+method.times-called-product	k.Root.r()	1
+method.times-called-test	k.Root.r()	1
+# b.r(), super.r() and b::r, and those of Root
+method.times-called	k.Middle.r()	5
+method.times-called-product	k.Middle.r()	4
+method.times-called-test	k.Middle.r()	1
+method.times-called	k.Last.r()	6
+method.times-called-product	k.Last.r()	5
+method.times-called-test	k.Last.r()	1
+method.times-called	k.RootUser.m(Root, Middle)	0
+method.times-called-product	k.RootUser.m(Root, Middle)	0
+method.times-called-test	k.RootUser.m(Root, Middle)	0
+method.times-called	k.Invoker.m(() -> Int, Later<Int>)	0
+method.times-called-product	k.Invoker.m(() -> Int, Later<Int>)	0
+method.times-called-test	k.Invoker.m(() -> Int, Later<Int>)	0
+method.times-called	k.FunctionsKt.one()	4
+method.times-called-product	k.FunctionsKt.one()	3
+method.times-called-test	k.FunctionsKt.one()	1
+method.times-called	k.FunctionsKt.root()	1
+method.times-called-product	k.FunctionsKt.root()	1
+method.times-called-test	k.FunctionsKt.root()	0
+method.times-called	k.Overloads.def(Int, Int)	3
+method.times-called-product	k.Overloads.def(Int, Int)	3
+method.times-called-test	k.Overloads.def(Int, Int)	0
+method.times-called	k.Overloads.Companion.of()	2
+method.times-called-product	k.Overloads.Companion.of()	2
+method.times-called-test	k.Overloads.Companion.of()	0
+# x[1] += 3 and x[2]++ read and write
+method.times-called	k.Cells.get(Int)	3
+method.times-called-product	k.Cells.get(Int)	3
+method.times-called-test	k.Cells.get(Int)	0
+method.times-called	k.Cells.set(Int, Int)	3
+method.times-called-product	k.Cells.set(Int, Int)	3
+method.times-called-test	k.Cells.set(Int, Int)	0
+method.times-called	k.Cells.plus(Cells)	1
+method.times-called-product	k.Cells.plus(Cells)	1
+method.times-called-test	k.Cells.plus(Cells)	0
+method.times-called	k.Cells.invoke(Int)	1
+method.times-called-product	k.Cells.invoke(Int)	1
+method.times-called-test	k.Cells.invoke(Int)	0
+method.times-called	k.CellsUser.m(Cells)	0
+method.times-called-product	k.CellsUser.m(Cells)	0
+method.times-called-test	k.CellsUser.m(Cells)	0
+# the values of an annotation call nothing
+method.times-called	k.Note.n()	0
+method.times-called-product	k.Note.n()	0
+method.times-called-test	k.Note.n()	0
+method.times-called	k.Note.value()	0
+method.times-called-product	k.Note.value()	0
+method.times-called-test	k.Note.value()	0
+method.times-called	k.FromJava.overloads(Overloads)	0
+method.times-called-product	k.FromJava.overloads(Overloads)	0
+method.times-called-test	k.FromJava.overloads(Overloads)	0
+method.times-called	k.FromJava.companion()	0
+method.times-called-product	k.FromJava.companion()	0
+method.times-called-test	k.FromJava.companion()	0
+method.times-called	k.FromJava.names(Point)	0
+method.times-called-product	k.FromJava.names(Point)	0
+method.times-called-test	k.FromJava.names(Point)	0
+method.times-called	k.RootTest.t(Root)	0
+method.times-called-product	k.RootTest.t(Root)	0
+method.times-called-test	k.RootTest.t(Root)	0
+class.mpc	k.Point	1
+class.mpc	k.Color	0
+class.mpc	k.CopyUser	2
+class.mpc	k.ComponentUser	2
+class.mpc	k.EnumUser	2
+class.mpc	k.AnyUser	3
+class.mpc	k.NewUser	0
+# this(s.length) and one()
+class.mpc	k.Amount	2
+class.mpc	k.AmountUser	0
+class.mpc	k.Priced	0
+class.mpc	k.Base	1
+class.mpc	k.Sub	1
+class.mpc	k.ConstructorsKt	1
+class.mpc	k.Imported	0
+class.mpc	k.RenamedUser	0
+class.mpc	k.Argument	2
+class.mpc	k.Middle	0
+class.mpc	k.Last	1
+class.mpc	k.RootUser	4
+class.mpc	k.Invoker	3
+class.mpc	k.FunctionsKt	0
+class.mpc	k.Overloads	0
+class.mpc	k.Overloads.Companion	0
+class.mpc	k.Cells	0
+class.mpc	k.CellsUser	1
+class.mpc	k.Annotated	0
+class.mpc	k.FromJava	8
+class.mpc	k.RootTest	2
+# the constructor, self and copy
+class.rfc	k.Point	3
+class.rfc	k.Color	0
+# the two calls of copy are to one method
+class.rfc	k.CopyUser	2
+class.rfc	k.ComponentUser	3
+class.rfc	k.EnumUser	3
+class.rfc	k.AnyUser	4
+class.rfc	k.NewUser	2
+class.rfc	k.Amount	3
+# m, priced, the two constructors of Amount and that of Priced
+class.rfc	k.AmountUser	5
+class.rfc	k.Priced	1
+class.rfc	k.Base	2
+class.rfc	k.Sub	2
+# make, named, callNamed and Base()
+class.rfc	k.ConstructorsKt	4
+class.rfc	k.Imported	1
+class.rfc	k.RenamedUser	2
+# the initialization, Base(Int), one and root
+class.rfc	k.Argument	4
+class.rfc	k.Middle	1
+class.rfc	k.Last	2
+class.rfc	k.RootUser	5
+# m and the invoke of () -> T, which Later does not declare
+class.rfc	k.Invoker	2
+# one, root and the class Middle, which has no constructor written
+class.rfc	k.FunctionsKt	3
+class.rfc	k.Overloads	1
+class.rfc	k.Overloads.Companion	1
+class.rfc	k.Cells	4
+class.rfc	k.CellsUser	2
+class.rfc	k.Annotated	0
+# its 3 methods, def, of, other, copy and getA: the overloads of def are one function
+class.rfc	k.FromJava	8
+class.rfc	k.RootTest	4

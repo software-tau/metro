@@ -4,12 +4,14 @@ import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.*;
+import com.intellij.psi.impl.light.LightMemberReference;
 import com.intellij.psi.search.GlobalSearchScope;
 import com.intellij.psi.search.PsiShortNamesCache;
 import com.intellij.psi.search.searches.ReferencesSearch;
 import com.intellij.psi.util.PsiTreeUtil;
 import stau.metro.core.LanguageSupport;
 import stau.metro.core.RunInput;
+import stau.metro.metrics.psi.SuperMethods;
 import stau.metro.metrics.psi.TestSources;
 
 import com.intellij.util.Processor;
@@ -191,11 +193,13 @@ public class MethodCallMap {
     }
 
     /// The distinct calls to a declaration of another language that Java does not see as a method (no `PsiMethod`
-    /// stands for it: a Kotlin function that the light classes leave out), directly or through the declarations it
-    /// overrides, as [#countCalls(PsiMethod)] does for a method. `supers` gives the declarations that one overrides
-    /// directly: a `PsiMethod`, whose calls are those of [#countCalls(PsiMethod)], or another declaration of the kind,
-    /// which is asked in turn; those outside the project are left out. The direct calls are the references that
-    /// `ReferencesSearch` finds for the declaration in the project.
+    /// stands for it: a Kotlin function or constructor that the light classes leave out), or that it sees with a name
+    /// that its own language does not use (`@JvmName`), directly or through the declarations it overrides, as
+    /// [#countCalls(PsiMethod)] does for a method. `supers` gives the declarations that one overrides directly: a
+    /// `PsiMethod`, whose calls are those of [#countCalls(PsiMethod)], or another declaration of the kind, which is
+    /// asked in turn; those outside the project are left out. The direct calls are the references that
+    /// `ReferencesSearch` finds for the declaration in the project and those that its language knows that it does not
+    /// ([LanguageSupport#processMissedCalls]).
     public int countCalls(@NotNull PsiElement declaration,
                           @NotNull Function<PsiElement, List<? extends PsiElement>> supers) {
         return callsOf(declaration, supers).countAll();
@@ -257,12 +261,15 @@ public class MethodCallMap {
         final Set<Long> all = ConcurrentHashMap.newKeySet();
         final Set<Long> test = ConcurrentHashMap.newKeySet();
         final Set<Long> product = ConcurrentHashMap.newKeySet();
-        ReferencesSearch.search(declaration, GlobalSearchScope.projectScope(declaration.getProject())).forEach(
-                reference -> {
-                    ProgressManager.checkCanceled();
-                    countCall(reference, all, test, product);
-                    return true;
-                });
+        final GlobalSearchScope scope = GlobalSearchScope.projectScope(declaration.getProject());
+        final Processor<PsiReference> consumer = reference -> {
+            ProgressManager.checkCanceled();
+            countCall(reference, all, test, product);
+            return true;
+        };
+        ReferencesSearch.search(declaration, scope).forEach(consumer);
+        LanguageSupport.EXTENSION_POINT_NAME.getExtensionList()
+                .forEach(support -> support.processMissedCalls(declaration, scope, consumer));
         return new Calls(all, test, product);
     }
 
@@ -294,7 +301,7 @@ public class MethodCallMap {
     private Calls calculateCalls(final PsiMethod method, final Set<PsiElement> visiting) {
         final Calls direct = directCalls(method);
         final List<Calls> ancestors = new ArrayList<>();
-        for (PsiMethod ancestorMethod : method.findSuperMethods()) {
+        for (final PsiMethod ancestorMethod : SuperMethods.of(method)) {
             if (!method.getManager().isInProject(ancestorMethod)) {
                 // calls to JDK or library methods (Object.toString(), Runnable.run()...) say nothing about this one
                 continue;
@@ -358,6 +365,14 @@ public class MethodCallMap {
     private void countCall(PsiReference reference, Set<Long> allCalls, Set<Long> testCalls, Set<Long> productCalls) {
         final PsiElement element = reference.getElement();
 
+        // the super() that a constructor or a class does not write: in Kotlin, an element without text
+        if (element.getTextLength() == 0 || reference instanceof LightMemberReference) {
+            return;
+        }
+        // a name in the text of a literal (getMethod("name")), or the value of an annotation (@A(1), @A(name = 1))
+        if (element instanceof PsiLanguageInjectionHost || element instanceof PsiNameValuePair) {
+            return;
+        }
         if (PsiTreeUtil.getParentOfType(element, PsiDocCommentBase.class, PsiImportStatementBase.class) != null) {
             return; // {@link}, @see, KDoc, a static import...: they name the method, they do not call it
         }

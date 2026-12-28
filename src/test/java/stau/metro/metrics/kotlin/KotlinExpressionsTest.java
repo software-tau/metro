@@ -159,6 +159,28 @@ public class KotlinExpressionsTest extends MetricTestCase {
                 + "fun m(a: Int) = A.twice(a) + A.x + A.twice(a)");
     }
 
+    // a constant is what can be the value of a `const val`
+    public void testWhatTheCompilerDoesNotEvaluateIsNotAConstant() {
+        assertExpressions(1, "fun m() = !true || 1 < 2");
+        assertExpressions(3, "fun m() = 1..9");
+        assertExpressions(3, "fun m() = 1..<9");
+        assertExpressions(5, "fun m() = 3 in 1..9");
+        assertExpressions(3, "fun m() = \"a\" + null");
+        assertExpressions(3, "fun m() = null ?: 1");
+        assertExpressions(3, "fun m() = 1 === 1");
+    }
+
+    // 60 * 1000 * a is (60 * 1000) * a, but a * 60 * 1000 is (a * 60) * 1000
+    public void testTheConstantThatAChainStartsWithIsAnExpression() {
+        assertExpressions(3, "fun m(a: Int) = 60 * 1000 * a");
+        assertExpressions(4, "fun m(a: Int) = a * 60 * 1000");
+    }
+
+    // `C.entries.size` and `C.entries`; C names a class
+    public void testTheEntriesOfAnEnumAreAnExpression() {
+        assertExpressions(2, "enum class C { A }\nfun m() = C.entries.size");
+    }
+
     public void testAConstValIsAConstant() {
         assertExpressions(1, "const val MAX = 3\nfun m() = MAX + 1");
     }
@@ -175,6 +197,30 @@ public class KotlinExpressionsTest extends MetricTestCase {
 
     public void testAWhenUsedAsAValue() {
         assertExpressions(5, "fun m(x: Int) = when (x) { 1 -> \"a\"; else -> \"b\" }");
+    }
+
+    // Nobody takes the value of the last statement of a lambda that returns Unit. The type of the lambda comes from the
+    // Analysis API, which refuses the EDT
+    public void testTheLastStatementOfALambdaIsAValueIfTheLambdaReturnsIt() {
+        KotlinFixtures.addStdlib(getModule(), getTestRootDisposable());
+        final PsiFile file = myFixture.addFileToProject("p/K.kt", """
+                package p
+                fun call() {}
+                fun discarded(l: List<Int>) { l.forEach { if (it > 1) call() else call() } }
+                fun statement(l: List<Int>) { for (i in l) { if (i > 1) call() else call() } }
+                fun ofUnit(l: List<Int>) { l.forEach { try { call() } finally { } } }
+                fun nested(l: List<Int>) { l.forEach { if (it > 1) { when (it) { 2 -> call(); else -> call() } } } }
+                fun value(l: List<Int>) { l.map { if (it > 1) call() else 2 } }
+                """);
+        final Map<String, Double> values =
+                KotlinFixtures.inBackground(() -> calculate(MethodMetrics.NUM_EXPRESSIONS, List.of(file)));
+        // as `statement`, with the call of forEach, its receiver and the lambda, but not the `if`, the `try` nor the
+        // `when`; that of map is the value of each element
+        assertEquals(6.0, values.get("p.KKt.statement(List<Int>)"));
+        assertEquals(8.0, values.get("p.KKt.discarded(List<Int>)"));
+        assertEquals(4.0, values.get("p.KKt.ofUnit(List<Int>)"));
+        assertEquals(10.0, values.get("p.KKt.nested(List<Int>)"));
+        assertEquals(9.0, values.get("p.KKt.value(List<Int>)"));
     }
 
     public void testTheArgumentsOfAnAnnotationDoNotCount() {

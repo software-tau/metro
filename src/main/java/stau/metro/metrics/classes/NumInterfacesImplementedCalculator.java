@@ -28,11 +28,18 @@ class NumInterfacesImplementedCalculator implements ClassMeasure {
     private static void collect(final PsiClass aClass, final Set<PsiClass> visited, final Set<PsiClass> interfaces) {
         for (final PsiClass superType : aClass.getSupers()) {
             if (visited.add(superType)) {
-                if (superType.isInterface()) {
+                if (superType.isInterface() && !isMarkerOfTheCompiler(superType)) {
                     interfaces.add(superType);
                 }
                 collect(superType, visited, interfaces);
             }
         }
+    }
+
+    // The Kotlin compiler adds an interface without members, such as `KMappedMarker`, to a class that implements a
+    // collection or a function type
+    private static boolean isMarkerOfTheCompiler(final PsiClass anInterface) {
+        final String name = anInterface.getQualifiedName();
+        return name != null && name.startsWith("kotlin.jvm.internal.markers.");
     }
 }

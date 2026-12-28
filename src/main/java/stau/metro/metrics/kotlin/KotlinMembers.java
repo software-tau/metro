@@ -6,6 +6,7 @@ import com.intellij.psi.PsiEnumConstantInitializer;
 import com.intellij.psi.PsiField;
 import com.intellij.psi.PsiMember;
 import com.intellij.psi.PsiMethod;
+import com.intellij.psi.PsiModifier;
 import com.intellij.psi.PsiTypes;
 import com.intellij.psi.PsiRecursiveElementWalkingVisitor;
 import com.intellij.psi.util.PsiTreeUtil;
@@ -29,6 +30,7 @@ import org.jetbrains.kotlin.psi.KtProperty;
 import org.jetbrains.kotlin.psi.KtQualifiedExpression;
 import org.jetbrains.kotlin.psi.KtPropertyAccessor;
 import org.jetbrains.kotlin.psi.KtSecondaryConstructor;
+import stau.metro.metrics.psi.ClassTraits;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -180,9 +182,9 @@ final class KotlinMembers {
                 && !declaration.hasModifier(KtTokens.INTERNAL_KEYWORD);
     }
 
-    private static boolean isJvmField(KtAnnotated declaration) {
+    static boolean isJvmField(KtAnnotated declaration) {
         for (final KtAnnotationEntry annotation : declaration.getAnnotationEntries()) {
-            if (annotation.getShortName() != null && "JvmField".equals(annotation.getShortName().asString())) {
+            if (KotlinImports.isNamed(annotation, "JvmField")) {
                 return true;
             }
         }
@@ -195,19 +197,22 @@ final class KotlinMembers {
                 ? body.getEnumConstant().getNavigationElement() : aClass.getNavigationElement();
     }
 
-    /// For a method that Java sees of a class of a Kotlin source file, whether it is an operation, by the table
-    /// "Operaciones" of the design; `null` for any other method (a physical one, one whose navigation element is
-    /// itself or is not of a Kotlin source file).
+    /// For a method that Java sees of a Kotlin class, whether it is an operation, by the table "Operaciones" of the
+    /// design; `null` for any other method (a physical one, one of a class of a source file whose navigation element is
+    /// itself or is not of Kotlin). One of a library without a declaration is written: the compiler puts it in the
+    /// class for a body of an interface that it inherits. Not one that it adds for Java ([KotlinOverrides#isForJava]).
     static @Nullable Boolean isWritten(@NotNull PsiMethod method) {
         if (method.isPhysical()) {
             return null;
         }
         final PsiElement declaration = method.getNavigationElement();
-        if (declaration == method || !(declaration instanceof KtElement)
-                || !(declaration.getContainingFile() instanceof KtFile file) || file.isCompiled()) {
-            return null;
-        }
         final PsiClass owner = method.getContainingClass();
+        if (declaration == method || !(declaration instanceof KtElement)
+                || !(declaration.getContainingFile() instanceof KtFile)) {
+            return owner != null && ClassTraits.isCompiled(owner)
+                    && owner.getNavigationElement() instanceof KtClassOrObject
+                    ? (Boolean) !KotlinOverrides.isForJava(method) : null;
+        }
         if (owner == null) {
             return false;
         }
@@ -219,10 +224,12 @@ final class KotlinMembers {
             case KtPropertyAccessor accessor -> accessor.hasBody();
             case KtProperty property -> {
                 if (isAbstractProperty(property)) {
-                    yield true;
+                    // not the `size()` that a collection of a library has besides its abstract `getSize()`
+                    yield method.hasModifierProperty(PsiModifier.ABSTRACT);
                 }
                 final KtPropertyAccessor accessor = isSetter(method) ? property.getSetter() : property.getGetter();
-                yield accessor != null && accessor.hasBody();
+                yield accessor != null && accessor.hasBody()
+                        || property.getContainingKtFile().isCompiled() && !hasAccessor(property, isSetter(method));
             }
             // a parameter of an annotation class: a method, as the member of a Java annotation
             case KtParameter parameter when owner.isAnnotationType() -> parameter.hasValOrVar();
@@ -230,11 +237,11 @@ final class KotlinMembers {
             // (its default accessors, `componentN`)
             default -> false;
         };
-        // a declaration of another class: the static copy of `@JvmStatic`, the methods of a delegation `by`. A class
-        // without a node (an object expression, a local class, an enum entry) is known by its declaration
-        if (!written || !owner.equals(KotlinGraph.nodeOf(declaration))
-                && declarationOf(owner) != PsiTreeUtil.getParentOfType(declaration, KtClassOrObject.class)) {
+        if (!written || !isDeclaredIn(owner, declaration)) {
             return false;
+        }
+        if (KotlinHiddenMethods.isHidden(method)) {
+            return true;
         }
         // of the methods of `@JvmOverloads`, which share the declaration, the first one
         for (final PsiMethod other : owner.getMethods()) {
@@ -246,10 +253,72 @@ final class KotlinMembers {
         return true;
     }
 
+    // Whether the class declares it: not the static copy of `@JvmStatic` nor the methods of a delegation `by`, whose
+    // declaration is of another class. A class without a node (an object expression, a local class, an enum entry) is
+    // known by its declaration
+    private static boolean isDeclaredIn(PsiClass owner, PsiElement declaration) {
+        return owner.equals(KotlinGraph.nodeOf(declaration))
+                || declarationOf(owner) == PsiTreeUtil.getParentOfType(declaration, KtClassOrObject.class);
+    }
+
+    /// Whether a method that Java sees of a class of a Kotlin source file, or one of the [KotlinHiddenMethods], is the
+    /// getter or the setter, written or not, of a property that the class declares.
+    static boolean isPropertyAccessor(@NotNull PsiMethod method) {
+        final PsiElement property = propertyOf(method);
+        return property != null && property.getContainingFile() instanceof KtFile file && !file.isCompiled()
+                && method.getContainingClass() != null && isDeclaredIn(method.getContainingClass(), property);
+    }
+
+    /// The property whose getter or setter the method is, or the `val` or `var` parameter of the primary constructor;
+    /// `null` for any other method.
+    static @Nullable PsiElement propertyOf(@NotNull PsiMethod method) {
+        if (method.isConstructor()) {
+            return null;
+        }
+        return switch (method.getNavigationElement()) {
+            case KtPropertyAccessor accessor -> accessor.getProperty();
+            case KtProperty property -> property;
+            case KtParameter parameter when parameter.hasValOrVar()
+                    && !COMPONENT.matcher(method.getName()).matches() -> parameter;
+            case null, default -> null;
+        };
+    }
+
+    // Whether the class file has the getter or the setter that the compiler makes for the property. In a library, where
+    // the platform finds the declaration of a method by its name, a method over a property without one is a function:
+    // `getState()` in a class with a private property `state`
+    private static boolean hasAccessor(KtProperty property, boolean isSetter) {
+        if (property.hasModifier(KtTokens.PRIVATE_KEYWORD) || isJvmField(property)) {
+            return false;
+        }
+        final KtPropertyAccessor setter = property.getSetter();
+        return !isSetter || property.isVar() && (setter == null || !setter.hasModifier(KtTokens.PRIVATE_KEYWORD));
+    }
+
+    /// Whether the method, which Java sees as abstract, has a body in the interface of a library: the compiler leaves
+    /// the bodies in the class `DefaultImpls` of the interface unless it is told to make them methods `default` of
+    /// Java.
+    static boolean hasUnseenBody(@NotNull PsiMethod method) {
+        final PsiClass owner = method.getContainingClass();
+        if (owner == null || !owner.isInterface() || !ClassTraits.isCompiled(owner)) {
+            return false;
+        }
+        return switch (method.getNavigationElement()) {
+            case KtNamedFunction function -> function.hasBody();
+            case KtPropertyAccessor accessor -> accessor.hasBody();
+            case KtProperty property -> {
+                final KtPropertyAccessor accessor = isSetter(method) ? property.getSetter() : property.getGetter();
+                yield accessor != null && accessor.hasBody();
+            }
+            default -> false;
+        };
+    }
+
     /// The attributes of the node ([#attributes] of its class; the stored top-level properties, for a file class),
     /// each as the method of the node whose navigation element is the attribute and that is its getter (not a
-    /// constructor, not a setter, not a `componentN`), else the field with that navigation element, looked for in
-    /// the node and in the classes that contain it; `null` if the class is not a node of a Kotlin source file.
+    /// constructor, not a setter, not a `componentN`), that Java sees or not ([KotlinHiddenMethods]), else the field
+    /// with that navigation element, looked for in the node and in the classes that contain it; `null` if the class is
+    /// not a node of a Kotlin source file.
     static @Nullable List<PsiMember> attributeMembers(@NotNull PsiClass node) {
         if (node.isPhysical()) {
             return null;
@@ -281,7 +350,7 @@ final class KotlinMembers {
 
     // The files of a file class: that of its declaration and those of the declarations of its members, since the
     // file class of `@JvmMultifileClass` has the members of all its files and the declaration of only one of them
-    private static Set<KtFile> filesOf(PsiClass fileClass, KtFile declaration) {
+    static Set<KtFile> filesOf(PsiClass fileClass, KtFile declaration) {
         final Set<KtFile> files = new LinkedHashSet<>();
         files.add(declaration);
         final List<PsiMember> members = new ArrayList<>(List.of(fileClass.getMethods()));
@@ -302,6 +371,11 @@ final class KotlinMembers {
                 return method;
             }
         }
+        for (final PsiMethod method : KotlinHiddenMethods.of(node)) {
+            if (method.getNavigationElement() == attribute && !isSetter(method)) {
+                return method;
+            }
+        }
         for (PsiClass aClass = node; aClass != null; aClass = aClass.getContainingClass()) {
             for (final PsiField field : aClass.getFields()) {
                 if (field.getNavigationElement() == attribute) {
@@ -313,7 +387,7 @@ final class KotlinMembers {
     }
 
     // The getter and the setter of a property share the declaration: the setter returns void
-    private static boolean isSetter(PsiMethod method) {
+    static boolean isSetter(PsiMethod method) {
         return PsiTypes.voidType().equals(method.getReturnType());
     }
 }

@@ -13,6 +13,7 @@ import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.roots.ModuleRootManager;
 import com.intellij.openapi.roots.ProjectFileIndex;
+import com.intellij.openapi.util.SystemInfoRt;
 import com.intellij.openapi.vfs.LocalFileSystem;
 import com.intellij.openapi.vfs.VfsUtilCore;
 import com.intellij.openapi.vfs.VirtualFile;
@@ -27,6 +28,7 @@ import org.jetbrains.annotations.PropertyKey;
 import stau.metro.baseline.Acceptances;
 import stau.metro.baseline.Acceptance;
 import stau.metro.baseline.ProjectBaseline;
+import stau.metro.changes.SourceNames;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
 import stau.metro.export.FileLinks;
@@ -142,6 +144,11 @@ public final class HeadlessRun {
     // The column where the description of an option starts in the usage: two spaces after the widest one,
     // "--compare-with <fichero.met>"
     private static final int OPTION_WIDTH = 30;
+    // The files that a project shares, with the component that each one has
+    private static final Map<@NonNls String, @NonNls String> SHARED_FILES = new TreeMap<>(Map.of(
+            ProjectRunSettings.FILE_NAME, ProjectRunSettings.COMPONENT_NAME,
+            ProjectBaseline.FILE_NAME, ProjectBaseline.COMPONENT_NAME,
+            ProjectProfiles.FILE_NAME, ProjectProfiles.COMPONENT_NAME));
     // The launcher of the IDE, as the usage and its examples name it
     @NonNls
     private static final String LAUNCHER = "idea.sh";
@@ -225,17 +232,20 @@ public final class HeadlessRun {
     }
 
     private @NotNull ExitCode execute(@NotNull CommandOptions options) {
-        final Path directory = Path.of(options.project()).toAbsolutePath().normalize();
-        if (!Files.isDirectory(directory)) {
+        final Path given = Path.of(options.project()).toAbsolutePath().normalize();
+        if (!Files.isDirectory(given)) {
             // "--update-baseline baseline.xml" without a project directory: the file was read as the project
-            throw new CommandException(options.updateBaseline() && Files.isRegularFile(directory)
+            throw new CommandException(options.updateBaseline() && Files.isRegularFile(given)
                     && CommandOptions.isSnapshotOrXmlName(options.project())
                     ? CommandOptions.fileGivenToUpdateBaseline(options.project(), CommandOptions.COMPARE_WITH)
-                    : MetroBundle.message("cli.error.not-a-directory", directory));
+                    : MetroBundle.message("cli.error.not-a-directory", given));
         }
+        final Path directory = realPath(given);
         // What can fail without the project is checked before opening it, which takes long
-        checkSharedFiles(name -> directory.resolve(Project.DIRECTORY_STORE_FOLDER).resolve(name));
-        checkOutputs(options);
+        final Function<@NonNls String, @Nullable Path> inIdea =
+                name -> directory.resolve(Project.DIRECTORY_STORE_FOLDER).resolve(name);
+        checkSharedFiles(inIdea);
+        checkOutputs(options, inIdea);
         final MetricsRun baseline = options.baseline() == null ? null
                 : readBaseline(path(options.baseline()), options.baselineOption());
         if (options.updateBaseline()) {
@@ -254,6 +264,7 @@ public final class HeadlessRun {
             try {
                 // one stored in a file is known only now
                 checkSharedFiles(name -> SharedFiles.fileOf(project, name));
+                checkOutputs(options, name -> SharedFiles.fileOf(project, name));
                 final Profile profile = early != null ? early
                         : Objects.requireNonNull(profile(() -> ProfileArgument.resolve(options.profile(),
                         MetricsProfileRepository.getInstance(),
@@ -265,17 +276,24 @@ public final class HeadlessRun {
         }, progress);
     }
 
+    // Build tools give the modules by their real path: from a directory with a symbolic link in its path, no file that
+    // Git lists would be in the project, and no element would have a path in it
+    private static @NotNull Path realPath(@NotNull Path directory) {
+        try {
+            return directory.toRealPath();
+        } catch (IOException e) {
+            LOG.warn("The project directory is used as given, without its real path: " + directory, e);
+            return directory;
+        }
+    }
+
     /// Checks that the files that the project shares can be read, if they are there: with a merge conflict in one, say,
     /// the run would measure the excluded code, count the accepted values as failing or take another profile.
     ///
     /// @param place where each file is, by its name in `.idea`
     /// @throws CommandException if one cannot, which names it
     private static void checkSharedFiles(@NotNull Function<@NonNls String, @Nullable Path> place) {
-        final Map<String, String> components = new TreeMap<>(Map.of(
-                ProjectRunSettings.FILE_NAME, ProjectRunSettings.COMPONENT_NAME,
-                ProjectBaseline.FILE_NAME, ProjectBaseline.COMPONENT_NAME,
-                ProjectProfiles.FILE_NAME, ProjectProfiles.COMPONENT_NAME));
-        components.forEach((name, component) -> {
+        SHARED_FILES.forEach((name, component) -> {
             final String problem = SharedFile.problemOf(place.apply(name), component);
             if (problem != null) {
                 throw new CommandException(MetroBundle.message("cli.error.shared-file", problem));
@@ -292,8 +310,9 @@ public final class HeadlessRun {
         final AnalysisScope within = scope(project, directory, options.scope());
         checkMeasuresItsCode(project, directory, within);
         final String reference = options.changedSince();
-        final AnalysisScope scope = reference == null ? within : new ChangedFilesScope(project, reference, within,
+        final ChangedFilesScope changed = reference == null ? null : new ChangedFilesScope(project, reference, within,
                 LocalFileSystem.getInstance().refreshAndFindFileByNioFile(directory));
+        final AnalysisScope scope = changed == null ? within : changed;
         final MetricsRun run = new MetricsRun();
         err.println(runSettingsLine(ProjectRunSettings.sharedOf(project)));
         if (ProjectRunSettings.isAvailable(project) && ProjectRunSettings.getInstance(project).isReadOnly()) {
@@ -340,9 +359,9 @@ public final class HeadlessRun {
         }
         // the failed and partial metrics, as the Summary lists them
         HotSpotTexts.incompleteMetrics(run, baseline).forEach(err::println);
-        if (reference != null && run.getSourceFiles() == 0) {
+        if (changed != null && run.getSourceFiles() == 0) {
             checkHasSource(project, directory, within, options.scope());
-            return nothingChanged(project, run, profile, baseline, directory, options, scope);
+            return nothingChanged(project, run, profile, baseline, directory, options, changed);
         }
         if (run.getSourceFiles() == 0 && run.getExcludedFiles() > 0) {
             throw allExcluded(project, within, run.getExcludedFiles());
@@ -623,21 +642,36 @@ public final class HeadlessRun {
 
     // With --changed-since and no Java or Kotlin file among the changes: nothing to judge, which is no failure. The
     // outputs are written all the same, with no hot spots, so that a step that uploads them finds them. Measuring
-    // nothing is not a failed metric either: only one that failed even so makes the run incomplete
+    // nothing is not a failed metric either: only one that failed even so makes the run incomplete. If some of those
+    // files did change, a warning says so: a gate that leaves them out by mistake would look like one with no change
     private @NotNull ExitCode nothingChanged(@NotNull Project project, @NotNull MetricsRun run,
                                              @NotNull MetricsProfile profile, @Nullable MetricsRun baseline,
                                              @NotNull Path directory, @NotNull CommandOptions options,
-                                             @NotNull AnalysisScope scope) {
+                                             @NotNull ChangedFilesScope scope) {
         printHeading(run, profile);
         out.println(run.getExcludedFiles() > 0 ? ExcludedTexts.nothingLeft(scope, run.getExcludedFiles())
                 : MetroBundle.message(UnmeasuredLanguages.mayLackKotlin(run)
                 ? "scope.changed-files.nothing.without-kotlin" : "scope.changed-files.nothing",
                 options.changedSince()));
+        final List<VirtualFile> leftOut = run.getExcludedFiles() > 0 ? List.of() : changedSources(project, run, scope);
+        if (!leftOut.isEmpty()) {
+            err.println(MetroBundle.message("cli.warning.changed-not-measured",
+                    NumberTexts.formatCount(leftOut.size()), leftOut.getFirst().getPresentableUrl()));
+        }
         final boolean written = writeOutputs(judge(project, run, profile, baseline, options),
                 locator(run, directory), links(options, directory), options.outputs());
         final ExitCode exitCode = exitCodeOf(written, ExitCode.OK, isIncomplete(run), options.failOnIncomplete());
         out.println(result(exitCode));
         return exitCode;
+    }
+
+    // The files that changed, in the scope or not, that a run could measure by their names
+    private static @NotNull List<VirtualFile> changedSources(@NotNull Project project, @NotNull MetricsRun run,
+                                                             @NotNull ChangedFilesScope scope) {
+        final RunSettings settings = RunSettings.effective(project);
+        final boolean kotlin = !UnmeasuredLanguages.mayLackKotlin(run);
+        return scope.changedFiles().stream().filter(file -> SourceNames.contains(file.getName())
+                && settings.measures(file.getName()) && (kotlin || !SourceNames.isKotlin(file.getName()))).toList();
     }
 
     // What was measured, how and where
@@ -695,7 +729,8 @@ public final class HeadlessRun {
             }
             case DIRECTORY -> {
                 final Path path = directory.resolve(Objects.requireNonNull(scope.value())).normalize();
-                final VirtualFile file = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(path);
+                final VirtualFile file =
+                        LocalFileSystem.getInstance().refreshAndFindFileByNioFile(fromProject(path, directory));
                 final PsiDirectory psiDirectory = file == null || !file.isDirectory() ? null
                         : ReadAction.computeBlocking(() -> ProjectFileIndex.getInstance(project).isInContent(file)
                         ? PsiManager.getInstance(project).findDirectory(file) : null);
@@ -705,6 +740,20 @@ public final class HeadlessRun {
                 yield new AnalysisScope(psiDirectory);
             }
         };
+    }
+
+    // The path by the real one of the project directory, if it goes through it by another, as a link that the project
+    // was given by. What follows is kept as it is: a link inside the project is a directory of the project
+    private static @NotNull Path fromProject(@NotNull Path path, @NotNull Path directory) {
+        if (path.startsWith(directory)) {
+            return path;
+        }
+        for (Path parent = path; parent != null; parent = parent.getParent()) {
+            if (isSameFile(parent, directory)) {
+                return directory.resolve(parent.relativize(path));
+            }
+        }
+        return path;
     }
 
     // The snapshot to compare with, and a warning for each kind of entry left out of it, as the compare action gives.
@@ -735,11 +784,14 @@ public final class HeadlessRun {
         return baseline;
     }
 
-    /// Checks that no output would replace a file that the command reads, the baseline or the profile, or another
-    /// output: a baseline replaced by the run it was compared with accepts in the next run what fails in this one.
+    /// Checks that no output would replace a file that the command reads, the baseline, the profile or one that the
+    /// project shares, or another output: a baseline replaced by the run it was compared with accepts in the next run
+    /// what fails in this one, and the acceptances of the project would be lost.
     ///
+    /// @param place where each file that the project shares is, by its name in `.idea`
     /// @throws CommandException if one would
-    private static void checkOutputs(@NotNull CommandOptions options) {
+    private static void checkOutputs(@NotNull CommandOptions options,
+                                     @NotNull Function<@NonNls String, @Nullable Path> place) {
         final Map<Path, String> taken = new LinkedHashMap<>();
         if (options.baseline() != null) {
             taken.put(path(options.baseline()), options.baselineOption());
@@ -754,17 +806,40 @@ public final class HeadlessRun {
                     throw new CommandException(MetroBundle.message("cli.error.output-taken", file, option));
                 }
             });
+            if (SHARED_FILES.keySet().stream().map(place)
+                    .anyMatch(shared -> shared != null && isSameFile(file, shared))) {
+                throw new CommandException(MetroBundle.message("cli.error.output-shared", file));
+            }
             taken.put(file, "--output");
         }
     }
 
-    // Also by another name: a link, or another case where the file system ignores it
+    // Also by another name: a link, or another case where the file system ignores it. Two that are not there yet are
+    // the same if they have the same name in the same directory
     private static boolean isSameFile(@NotNull Path file, @NotNull Path other) {
-        try {
-            return file.equals(other) || Files.exists(file) && Files.exists(other) && Files.isSameFile(file, other);
-        } catch (IOException e) {
+        if (file.equals(other)) {
+            return true;
+        }
+        final boolean exists = Files.exists(file);
+        if (exists != Files.exists(other)) {
             return false;
         }
+        if (exists) {
+            try {
+                return Files.isSameFile(file, other);
+            } catch (IOException e) {
+                return false;
+            }
+        }
+        final Path parent = file.getParent();
+        final Path otherParent = other.getParent();
+        if (parent == null || otherParent == null) {
+            return false;
+        }
+        final String name = file.getFileName().toString();
+        final String otherName = other.getFileName().toString();
+        return (SystemInfoRt.isFileSystemCaseSensitive ? name.equals(otherName) : name.equalsIgnoreCase(otherName))
+                && isSameFile(parent, otherParent);
     }
 
     // The first few, then how many more

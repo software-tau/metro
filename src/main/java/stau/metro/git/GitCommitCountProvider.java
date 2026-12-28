@@ -44,13 +44,14 @@ public final class GitCommitCountProvider implements CommitCountProvider {
     /// The commits that changed the files in the repositories at `roots`.
     static @NotNull CommitCounts count(@NotNull Project project, @NotNull List<VirtualFile> roots,
                                        @NotNull Collection<VirtualFile> files, @NotNull LocalDate since) {
-        final Set<VirtualFile> known = new HashSet<>(roots);
+        final Map<VirtualFile, VirtualFile> known = rootsByDirectory(roots);
         final Set<String> extensions = new HashSet<>(EXTENSIONS);
-        final Map<VirtualFile, List<VirtualFile>> byRoot = new LinkedHashMap<>();
+        // the files of each root, with the directory that each one is under
+        final Map<VirtualFile, Map<VirtualFile, VirtualFile>> byRoot = new LinkedHashMap<>();
         for (VirtualFile file : files) {
-            final VirtualFile root = rootOf(file, known);
-            if (root != null) {
-                byRoot.computeIfAbsent(root, key -> new ArrayList<>()).add(file);
+            final VirtualFile directory = rootOf(file, known.keySet());
+            if (directory != null) {
+                byRoot.computeIfAbsent(known.get(directory), key -> new LinkedHashMap<>()).put(file, directory);
                 if (file.getExtension() != null) {
                     extensions.add(file.getExtension());
                 }
@@ -70,11 +71,24 @@ public final class GitCommitCountProvider implements CommitCountProvider {
                 problems.add(e.getMessage());
                 return;
             }
-            for (VirtualFile file : ofRoot) {
-                commits.put(file, byPath.getOrDefault(VfsUtilCore.getRelativePath(file, root, '/'), 0));
-            }
+            ofRoot.forEach((file, directory) ->
+                    commits.put(file, byPath.getOrDefault(VfsUtilCore.getRelativePath(file, directory, '/'), 0)));
         });
         return new CommitCounts(commits, problems);
+    }
+
+    // The roots by the directories that their files can be under: themselves and, as build tools give the content of
+    // the project by its real path, their own without symbolic links
+    private static Map<VirtualFile, VirtualFile> rootsByDirectory(List<VirtualFile> roots) {
+        final Map<VirtualFile, VirtualFile> byDirectory = new HashMap<>();
+        roots.forEach(root -> byDirectory.put(root, root));
+        for (VirtualFile root : roots) {
+            final VirtualFile real = root.getCanonicalFile();
+            if (real != null) {
+                byDirectory.putIfAbsent(real, root);
+            }
+        }
+        return byDirectory;
     }
 
     // The innermost repository that holds the file: a submodule, or a repository inside another

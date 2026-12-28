@@ -14,8 +14,11 @@ import stau.metro.ui.results.ChartData;
 import stau.metro.ui.results.ChartElement;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static stau.metro.testutil.Languages.english;
 import static stau.metro.ui.charts.SpecLookup.scale;
@@ -133,6 +136,37 @@ public class EcdfSpecTest extends BasePlatformTestCase {
         assertEquals(7.0, layer(english(() -> build(data)), "segment").get("x"));
         assertTrue(labels(english(() -> build(data))).contains("Warning: 70% ≤ 7"));
         assertTrue(labels(StauLocale.withOverride(StauLocale.SPANISH, () -> build(data))).contains("Aviso: el 70\u00A0% ≤ 7"));
+    }
+
+    // As the other charts give it: the default digits would round it
+    public void testALimitLabelHasEveryDigitOfTheLimit() {
+        final Limit ratio = new Limit(Side.ABOVE, ThresholdLevel.WARNING, 0.1225, Source.PROFILE);
+        final Limit number = new Limit(Side.ABOVE, ThresholdLevel.WARNING, 2.125, Source.PROFILE);
+
+        assertTrue(labels(english(() -> build(data(ClassMetrics.PERCENT_METHODS_JAVADOCED, List.of(ratio),
+                0.1, 0.2)))).contains("Warning: 50% ≤ 12.25%"));
+        assertTrue(labels(english(() -> build(data(MethodMetrics.CYCLOMATIC_COMPLEXITY, List.of(number),
+                1, 5)))).contains("Warning: 50% ≤ 2.125"));
+    }
+
+    // 2499 of 2500 are 99.96%, and 1 is 0.04%: neither all nor none
+    public void testAShareIsAllOrNoneOnlyWhenItIs() {
+        final double[] values = new double[2500];
+        Arrays.fill(values, 5);
+        values[0] = 1;
+        values[2499] = 30;
+        final ChartData data = data(MethodMetrics.CYCLOMATIC_COMPLEXITY, List.of(
+                new Limit(Side.ABOVE, ThresholdLevel.WARNING, 10, Source.REFERENCE),
+                new Limit(Side.ABOVE, ThresholdLevel.ERROR, 30, Source.REFERENCE),
+                new Limit(Side.BELOW, ThresholdLevel.WARNING, 2, Source.PROFILE),
+                new Limit(Side.BELOW, ThresholdLevel.ERROR, 1, Source.PROFILE)), values);
+
+        final Map<String, Object> spec = english(() -> build(data));
+
+        assertEquals(Set.of("Warning: 99.9% ≤ 10", "Error: 100% ≤ 30", "Warning: 0.1% < 2", "Error: 0% < 1"),
+                new HashSet<>(labels(spec)));
+        assertEquals(List.of("0.1% have ≤ 1", "0.1% have ≤ 1", "99.9% have ≤ 5", "100% have ≤ 30"),
+                ((Map<String, Object>) layer(spec, "step").get("data")).get("tip"));
     }
 
     // G-11: with four limits the labels stay inside the scale (0 to 100) and apart from each other

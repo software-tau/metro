@@ -395,6 +395,25 @@ public class KotlinCountsTest extends MetricTestCase {
         assertEquals(1.0, returnPoints("fun f(a: Int) { if (a > 0) return else throw IllegalStateException() }"));
     }
 
+    // `Nothing` is the type of a call that never returns. One through `?.` may not be made
+    public void testTheEndAfterACallThatNeverReturnsIsNotReached() {
+        KotlinFixtures.addStdlib(getModule(), getTestRootDisposable());
+        assertEquals(0.0, returnPoints("fun f() { error(\"x\") }"));
+        assertEquals(0.0, returnPoints("fun f() { kotlin.error(\"x\"); println() }"));
+        assertEquals(0.0, returnPoints("fun f(a: Int) { when { a > 0 -> TODO(); else -> { error(\"x\") } } }"));
+        assertEquals(1.0, returnPoints("fun f(a: Int) { if (a > 0) return else error(\"x\") }"));
+        assertEquals(1.0, returnPoints("fun f() { try { error(\"x\") } catch (e: Exception) { } }"));
+        assertEquals(1.0, returnPoints("fun f() { println(\"x\") }"));
+        assertEquals(1.0, returnPoints("fun f() { missing(\"x\") }"));
+        assertEquals(Map.of("p.A.fail()", 1.0, "p.A.f(A?)", 1.0, "p.A.g()", 0.0), calculate(
+                MethodMetrics.NUM_RETURN_POINTS, """
+                        class A {
+                            fun fail(): Nothing = throw IllegalStateException()
+                            fun f(a: A?) { a?.fail() }
+                            fun g() { this.fail() }
+                        }"""));
+    }
+
     // As `fun f(v: Int) = update(v)`: the end of the setter is the return point of its expression body
     public void testASetterWithAnExpressionBodyHasOneReturnPoint() {
         final Map<String, Double> values = calculate(MethodMetrics.NUM_RETURN_POINTS, """
@@ -808,6 +827,8 @@ public class KotlinCountsTest extends MetricTestCase {
         assertEquals(Map.of("p.KKt.m(Int)", 2.0),
                 asserts("fun m(x: Int) { assert(x > 0); assert(x < 9) { \"big\" } }"));
         assertEquals(Map.of("p.KKt.m(Int)", 1.0), asserts("fun m(x: Int) { kotlin.assert(x > 0) }"));
+        assertEquals(Map.of("p.KKt.m(Int)", 1.0),
+                asserts("import kotlin.assert as holds\nfun m(x: Int) { holds(x > 0) }"));
     }
 
     // What is called is not that of the standard library, with it in the module and without it
@@ -853,6 +874,11 @@ public class KotlinCountsTest extends MetricTestCase {
                         + big.formatted(twice) + "fun m() { " + twice + " }"));
         assertContainsElements(List.of(1.0, 2.0), caught.remove("p.KKt.big(Int)"));
         assertEquals(Map.of("p.KKt.m()", 1.0), caught);
+        // a call that never returns, which does if big is not resolved
+        final Map<String, Double> points = new TreeMap<>(calculate(MethodMetrics.NUM_RETURN_POINTS,
+                "fun big(a: Int) { error(a" + " + a".repeat(1_999) + ") }\nfun m() { error(1) }"));
+        assertContainsElements(List.of(0.0, 1.0), points.remove("p.KKt.big(Int)"));
+        assertEquals(Map.of("p.KKt.m()", 0.0), points);
     }
 
     public void testAssertCallsAreCountedWithOrWithoutAMessage() {
@@ -901,6 +927,8 @@ public class KotlinCountsTest extends MetricTestCase {
     public void testThrowsCountsWhateverTheWayItIsNamed() {
         assertEquals(Map.of("p.KKt.m()", 1.0),
                 thrown("@kotlin.jvm.Throws(exceptionClasses = [java.io.IOException::class]) fun m() {}"));
+        assertEquals(Map.of("p.KKt.m()", 1.0),
+                thrown("import kotlin.jvm.Throws as Raises\n@Raises(java.io.IOException::class) fun m() {}"));
     }
 
     public void testThrowsOfConstructorsAccessorsAndAbstractFunctionsCounts() {

@@ -6,6 +6,7 @@ import com.intellij.ide.CommandLineInspectionProjectConfigurator;
 import com.intellij.ide.environment.EnvironmentKey;
 import com.intellij.ide.environment.EnvironmentService;
 import com.intellij.ide.impl.ProjectUtil;
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ModalityState;
 import com.intellij.openapi.application.ReadAction;
@@ -31,7 +32,9 @@ import com.intellij.openapi.project.Project;
 import com.intellij.openapi.project.ProjectManager;
 import com.intellij.openapi.roots.ModuleRootManager;
 import com.intellij.openapi.startup.StartupManager;
+import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.JDOMUtil;
+import com.intellij.openapi.util.registry.Registry;
 import com.intellij.openapi.vfs.LocalFileSystem;
 import com.intellij.openapi.vfs.VfsUtil;
 import com.intellij.openapi.vfs.VfsUtilCore;
@@ -99,6 +102,9 @@ final class HeadlessProject {
     // -Dproject.open.type=Gradle does. Its own constant is internal
     private static final EnvironmentKey BUILD_TOOL = EnvironmentKey.create("project.open.type");
 
+    // The key of the registry of the IDE that lets the opening of a project skip the scan of all its files
+    static final @NonNls String SKIPS_FULL_SCAN = "full.scanning.on.startup.can.be.skipped";
+
     private HeadlessProject() {
     }
 
@@ -111,7 +117,22 @@ final class HeadlessProject {
     static @NotNull Project open(@NotNull Path directory, @NotNull PrintStream log,
                                  @NotNull ProgressIndicator indicator, @NotNull Duration timeLimit) {
         final StartupTimeout timeout = new StartupTimeout(timeLimit, indicator, log);
-        return timeout.run(() -> openAndWait(directory, log, indicator, timeout));
+        final Disposable opening = Disposer.newDisposable("Stau Metro: opening of a project");
+        try {
+            scanAllFiles(opening);
+            return timeout.run(() -> openAndWait(directory, log, indicator, timeout));
+        } finally {
+            Disposer.dispose(opening);
+        }
+    }
+
+    /// Makes the IDE scan all the files of the projects that it opens before the end of the disposable, to index those
+    /// that changed. With the directories of an earlier start, it scans only the files that it was told changed, and it
+    /// is not told of those of a directory created since: the refresh finds the directory before the project opens,
+    /// when it is of no project. They would be measured without being in the indexes, so nothing else would find their
+    /// classes, their subclasses or their calls.
+    static void scanAllFiles(@NotNull Disposable opening) {
+        Registry.get(SKIPS_FULL_SCAN).setValue(false, opening);
     }
 
     private static @NotNull Project openAndWait(@NotNull Path directory, @NotNull PrintStream log,

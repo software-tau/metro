@@ -1,0 +1,108 @@
+method.conditional-nesting-depth	p.Nest.anon(List<String>)	1
+method.conditional-nesting-depth	p.Nest.blocks(int)	1
+method.conditional-nesting-depth	p.Nest.cases(int)	1
+method.conditional-nesting-depth	p.Nest.elseIf(int)	2
+method.conditional-nesting-depth	p.Nest.loops(int[][])	1
+method.conditional-nesting-depth	p.Nest.tries(Object)	1
+method.conditional-nesting-depth	p.Owner$1.run()	0
+method.conditional-nesting-depth	p.Owner.Nested.nested()	0
+method.conditional-nesting-depth	p.Owner.Op$1.apply(int, int)	0
+method.conditional-nesting-depth	p.Owner.Op$2.apply(int, int)	0
+method.loop-nesting-depth	p.Nest.anon(List<String>)	1
+method.loop-nesting-depth	p.Nest.blocks(int)	0
+method.loop-nesting-depth	p.Nest.cases(int)	1
+method.loop-nesting-depth	p.Nest.elseIf(int)	1
+method.loop-nesting-depth	p.Nest.loops(int[][])	3
+method.loop-nesting-depth	p.Nest.tries(Object)	1
+method.loop-nesting-depth	p.Owner$1.run()	0
+method.loop-nesting-depth	p.Owner.Nested.nested()	0
+method.loop-nesting-depth	p.Owner.Op$1.apply(int, int)	0
+method.loop-nesting-depth	p.Owner.Op$2.apply(int, int)	0
+method.nbd	p.Nest.anon(List<String>)	4
+method.nbd	p.Nest.blocks(int)	2
+method.nbd	p.Nest.cases(int)	2
+method.nbd	p.Nest.elseIf(int)	3
+method.nbd	p.Nest.loops(int[][])	4
+method.nbd	p.Nest.tries(Object)	3
+method.nbd	p.Owner$1.run()	0
+method.nbd	p.Owner.Nested.nested()	0
+method.nbd	p.Owner.Op$1.apply(int, int)	0
+method.nbd	p.Owner.Op$2.apply(int, int)	0
+# the control statements over the statements, a switch expression being one more of both
+method.control-density	p.Nest.anon(List<String>)	3/12
+method.control-density	p.Nest.blocks(int)	2/5
+method.control-density	p.Nest.cases(int)	13/18
+method.control-density	p.Nest.elseIf(int)	5/10
+method.control-density	p.Nest.loops(int[][])	14/18
+method.control-density	p.Nest.tries(Object)	6/11
+method.control-density	p.Owner$1.run()	0
+method.control-density	p.Owner.Nested.nested()	0/1
+method.control-density	p.Owner.Op$1.apply(int, int)	0
+method.control-density	p.Owner.Op$2.apply(int, int)	0
+method.branch-statements	p.Nest.anon(List<String>)	0
+method.branch-statements	p.Nest.blocks(int)	1
+method.branch-statements	p.Nest.cases(int)	0
+method.branch-statements	p.Nest.elseIf(int)	0
+method.branch-statements	p.Nest.loops(int[][])	4
+method.branch-statements	p.Nest.tries(Object)	1
+method.branch-statements	p.Owner$1.run()	0
+method.branch-statements	p.Owner.Nested.nested()	0
+method.branch-statements	p.Owner.Op$1.apply(int, int)	0
+method.branch-statements	p.Owner.Op$2.apply(int, int)	0
+method.control-statements	p.Nest.anon(List<String>)	3
+method.control-statements	p.Nest.blocks(int)	2
+method.control-statements	p.Nest.cases(int)	13
+method.control-statements	p.Nest.elseIf(int)	5
+method.control-statements	p.Nest.loops(int[][])	14
+method.control-statements	p.Nest.tries(Object)	6
+method.control-statements	p.Owner$1.run()	0
+method.control-statements	p.Owner.Nested.nested()	0
+method.control-statements	p.Owner.Op$1.apply(int, int)	0
+method.control-statements	p.Owner.Op$2.apply(int, int)	0
+method.executable-statements	p.Nest.anon(List<String>)	9
+method.executable-statements	p.Nest.blocks(int)	2
+method.executable-statements	p.Nest.cases(int)	5
+method.executable-statements	p.Nest.elseIf(int)	5
+method.executable-statements	p.Nest.loops(int[][])	3
+method.executable-statements	p.Nest.tries(Object)	5
+method.executable-statements	p.Owner$1.run()	1
+method.executable-statements	p.Owner.Nested.nested()	1
+method.executable-statements	p.Owner.Op$1.apply(int, int)	1
+method.executable-statements	p.Owner.Op$2.apply(int, int)	2
+# each label or rule of a switch is a statement, and so are the initialization and the update of a for
+method.statements	p.Nest.anon(List<String>)	12
+method.statements	p.Nest.blocks(int)	5
+method.statements	p.Nest.cases(int)	17
+method.statements	p.Nest.elseIf(int)	10
+method.statements	p.Nest.loops(int[][])	18
+method.statements	p.Nest.tries(Object)	11
+method.statements	p.Owner$1.run()	1
+method.statements	p.Owner.Nested.nested()	1
+method.statements	p.Owner.Op$1.apply(int, int)	1
+method.statements	p.Owner.Op$2.apply(int, int)	2
+method.loop-statements	p.Nest.anon(List<String>)	1
+method.loop-statements	p.Nest.blocks(int)	0
+method.loop-statements	p.Nest.cases(int)	1
+method.loop-statements	p.Nest.elseIf(int)	1
+method.loop-statements	p.Nest.loops(int[][])	3
+method.loop-statements	p.Nest.tries(Object)	1
+method.loop-statements	p.Owner$1.run()	0
+method.loop-statements	p.Owner.Nested.nested()	0
+method.loop-statements	p.Owner.Op$1.apply(int, int)	0
+method.loop-statements	p.Owner.Op$2.apply(int, int)	0
+method.exceptions-caught	p.Nest.anon(List<String>)	0
+method.exceptions-caught	p.Nest.blocks(int)	0
+method.exceptions-caught	p.Nest.cases(int)	0
+method.exceptions-caught	p.Nest.elseIf(int)	0
+method.exceptions-caught	p.Nest.loops(int[][])	0
+method.exceptions-caught	p.Nest.tries(Object)	4
+method.exceptions-caught	p.Owner$1.run()	0
+method.exceptions-caught	p.Owner.Nested.nested()	0
+method.exceptions-caught	p.Owner.Op$1.apply(int, int)	0
+method.exceptions-caught	p.Owner.Op$2.apply(int, int)	0
+# the code of the class itself: Nest, its methods; Owner, the lambda of a field (2), the anonymous class (1), the static block (4) and
+# the other one (1)
+class.statements	p.Nest	73
+class.statements	p.Owner	8
+class.statements	p.Owner.Nested	1
+class.statements	p.Owner.Op	3

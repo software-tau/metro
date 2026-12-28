@@ -109,4 +109,17 @@ public class BaselineXmlTest extends PlainTestCase {
                         </state>""",
                 JDOMUtil.write(BaselineXml.write(BaselineXml.read(state, ORIGIN))));
     }
+
+    // One such character would keep the platform from saving the file, with everything accepted since then
+    public void testATextWithCharactersThatXmlDoesNotAllowIsWritten() {
+        final Acceptance pasted = new Acceptance("method.cc", "p.KKt.a\u0001b()", 23,
+                "\u000BGenerated\u000Bgrammar \uD83D\uDE00");
+        assertEquals("Generated grammar \uD83D\uDE00", pasted.reason());
+        assertNull("nothing is left", new Acceptance("method.cc", "A.m()", 23, "\u0001 ").reason());
+
+        final Acceptances acceptances = Acceptances.of(List.of(pasted));
+        final Element state = BaselineXml.write(acceptances);
+        assertEquals(acceptances, BaselineXml.read(state, ORIGIN));
+        assertTrue(JDOMUtil.write(state).contains("p.KKt.a\uFFFDb()"));
+    }
 }

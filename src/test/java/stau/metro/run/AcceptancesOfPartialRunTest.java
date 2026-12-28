@@ -5,6 +5,7 @@ import stau.metro.baseline.Acceptances;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
 import stau.metro.metrics.methods.MethodMetrics;
+import stau.metro.metrics.packages.PackageMetrics;
 import stau.metro.profile.MetricInstance;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.profile.Side;
@@ -95,5 +96,35 @@ public class AcceptancesOfPartialRunTest extends PlainTestCase {
         assertEquals(List.of("A.m() [lib]", "B.m()"),
                 baseline.acceptances().withBaselineOf(runOfApp(5), profile).acceptances().all().stream()
                         .map(Acceptance::element).toList());
+    }
+
+    // A module has only some of the classes of the package, so its value of the package says nothing of the rest
+    public void testABaselineOfARunOfAModuleKeepsWhatTheProjectAcceptsOfAPackage() {
+        final Metric cycles = PackageMetrics.NUM_CYCLIC_DEPENDENCIES;
+        final MetricsProfile profile = new MetricsProfile("p", List.of(new MetricInstance(cycles)));
+        final Acceptances before = accepted(new Acceptance(cycles, "healthy", 3, "known"),
+                new Acceptance(cycles, "better", 5, null), new Acceptance(cycles, "worse", 1, "old"));
+        final MetricsRun run = new MetricsRun();
+        run.setScopeKey("module:app");
+        final MetricsResult packages = run.getResults(MetricLevel.PACKAGE);
+        packages.postValue(cycles, "healthy", 0);
+        packages.postValue(cycles, "better", 2);
+        packages.postValue(cycles, "worse", 4);
+        packages.postValue(cycles, "new", 1);
+
+        final Acceptances.Baseline ofModule = before.withBaselineOf(run, profile);
+
+        assertEquals(List.of(new Acceptance(cycles, "better", 5, null), new Acceptance(cycles, "healthy", 3, "known"),
+                new Acceptance(cycles, "new", 1, null), new Acceptance(cycles, "worse", 4, "old")),
+                ofModule.acceptances().all());
+        assertEquals("accepted", 3, ofModule.accepted());
+        assertEquals("changed", 2, ofModule.changed());
+        assertEquals("removed", 0, ofModule.removed());
+
+        run.setScopeKey("project");
+        assertEquals("a run of the project has their whole values",
+                List.of(new Acceptance(cycles, "better", 2, null), new Acceptance(cycles, "new", 1, null),
+                        new Acceptance(cycles, "worse", 4, "old")),
+                before.withBaselineOf(run, profile).acceptances().all());
     }
 }

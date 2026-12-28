@@ -1,0 +1,30 @@
+# a and b share their Javadoc, d has its own; the constructor and one, not two nor anon
+class.javadoc-field-coverage	c.Cov	3/4
+class.javadoc-method-coverage	c.Cov	2/4
+# the three constants of one declaration; the component x is no field of the source
+class.javadoc-field-coverage	c.Cov.Rec	3/3
+class.javadoc-method-coverage	c.Cov.Rec	0/1
+# RED; the method in the body of GREEN does not count
+class.javadoc-field-coverage	c.Cov.Color	1/2
+class.javadoc-method-coverage	c.Cov.Color	-
+interface.javadoc-field-coverage	c.face.Face	2/3
+interface.javadoc-method-coverage	c.face.Face	1/3
+# Cov (a Markdown comment) and Color, not Rec; the anonymous class and what it declares do not count
+package.javadoc-class-coverage	c	2/3
+package.javadoc-field-coverage	c	7/9
+package.javadoc-method-coverage	c	2/5
+package.javadoc-class-coverage	c.face	1/1
+package.javadoc-field-coverage	c.face	2/3
+package.javadoc-method-coverage	c.face	1/3
+package-recursive.javadoc-class-coverage	c	3/4
+package-recursive.javadoc-field-coverage	c	9/12
+package-recursive.javadoc-method-coverage	c	3/8
+package-recursive.javadoc-class-coverage	c.face	1/1
+package-recursive.javadoc-field-coverage	c.face	2/3
+package-recursive.javadoc-method-coverage	c.face	1/3
+module.javadoc-class-coverage	light_idea_test_case	3/4
+module.javadoc-field-coverage	light_idea_test_case	9/12
+module.javadoc-method-coverage	light_idea_test_case	3/8
+project.javadoc-class-coverage	project	3/4
+project.javadoc-field-coverage	project	9/12
+project.javadoc-method-coverage	project	3/8

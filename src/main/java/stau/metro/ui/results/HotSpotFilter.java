@@ -70,7 +70,13 @@ record HotSpotFilter(@NotNull String name, @NotNull SeverityChoice severity, @Nu
                 && (metricId == null || hotSpot.crossings().stream()
                 .anyMatch(crossing -> crossing.metric().getId().equals(metricId)))
                 && (smell == null || hotSpot.smells().stream().anyMatch(detected -> detected.smell() == smell))
-                && matchesName.test(hotSpot.element());
+                && isNamed(hotSpot, matchesName);
+    }
+
+    // By the name that its row shows or by its key, which is another one for the project and for the default package
+    private static boolean isNamed(HotSpot hotSpot, Predicate<String> matchesName) {
+        final String shown = HotSpotTableModel.name(hotSpot.level(), hotSpot.element());
+        return matchesName.test(shown) || !shown.equals(hotSpot.element()) && matchesName.test(hotSpot.element());
     }
 
     /// @param hotSpots worst first

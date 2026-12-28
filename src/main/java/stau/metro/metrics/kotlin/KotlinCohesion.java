@@ -3,6 +3,7 @@ package stau.metro.metrics.kotlin;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiRecursiveElementWalkingVisitor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.kotlin.lexer.KtTokens;
 import org.jetbrains.kotlin.psi.KtBinaryExpression;
 import org.jetbrains.kotlin.psi.KtBlockExpression;
@@ -16,6 +17,8 @@ import org.jetbrains.kotlin.psi.KtNameReferenceExpression;
 import org.jetbrains.kotlin.psi.KtNamedFunction;
 import org.jetbrains.kotlin.psi.KtObjectDeclaration;
 import org.jetbrains.kotlin.psi.KtOperationReferenceExpression;
+import org.jetbrains.kotlin.psi.KtParameter;
+import org.jetbrains.kotlin.psi.KtProperty;
 import org.jetbrains.kotlin.psi.KtPropertyAccessor;
 import org.jetbrains.kotlin.psi.KtQualifiedExpression;
 import stau.metro.metrics.classes.AttributeUses;
@@ -32,9 +35,11 @@ import java.util.Set;
 /// are local; the walk uses no recursion. The functions, accessors and stored properties of the companion object are
 /// those of the class, as the static members of a Java class are ([KotlinGraph#ownerOf]).
 ///
-/// @param uses what the methods access and call: a stored property is an attribute, and naming it accesses it; naming a
-///             property whose accessors have code calls them too, as `getFull()` does in Java, except for the `field`
-///             of an accessor, which is only its backing field. A method is visible when neither it nor, for an
+/// @param uses what the methods access and call: a stored property is an attribute, and naming it accesses it, as an
+///             entry of a destructuring declaration that reads it does; reading a property whose getter has code calls
+///             it too, as `getFull()` does in Java, writing one calls its setter and a compound assignment both, except
+///             for the `field` of an accessor, which is only its backing field. A named argument (`Point(x = 1)`,
+///             `copy(x = 1)`) names a parameter, not a property. A method is visible when neither it nor, for an
 ///             accessor, its property is `private`
 /// @param lcom the number of groups that the methods form, 0 without methods; for it, the `field` of an accessor links
 ///             the accessors of the property
@@ -55,11 +60,9 @@ record KotlinCohesion(@NotNull AttributeUses uses, int lcom) {
         for (int i = 0; i < attributes.size(); i++) {
             attributeIndices.put(attributes.get(i), i);
         }
-        final Map<PsiElement, List<Integer>> methodIndices = new HashMap<>();
+        final Map<PsiElement, Integer> methodIndices = new HashMap<>();
         for (int i = 0; i < methods.size(); i++) {
-            final PsiElement called = methods.get(i) instanceof KtPropertyAccessor accessor
-                    ? accessor.getProperty() : methods.get(i);
-            methodIndices.computeIfAbsent(called, key -> new ArrayList<>()).add(i);
+            methodIndices.put(methods.get(i), i);
         }
         final AttributeUses uses = new AttributeUses(methods.size(), attributes.size());
         // as `uses`, with the accessors that `field` links
@@ -77,6 +80,9 @@ record KotlinCohesion(@NotNull AttributeUses uses, int lcom) {
             body.accept(new PsiRecursiveElementWalkingVisitor() {
                 @Override
                 public void visitElement(@NotNull PsiElement element) {
+                    if (KotlinForeignData.isNeverAUse(element)) {
+                        return;
+                    }
                     if (namesAMember(element)) {
                         addUses(element);
                     }
@@ -84,20 +90,36 @@ record KotlinCohesion(@NotNull AttributeUses uses, int lcom) {
                 }
 
                 private void addUses(PsiElement element) {
+                    final KotlinMethodUses.Access access = element instanceof KtNameReferenceExpression name
+                            ? KotlinMethodUses.accessOf(name) : KotlinMethodUses.Access.READ;
                     final boolean backingField = method instanceof KtPropertyAccessor
                             && element instanceof KtNameReferenceExpression name
                             && KotlinMembers.isBackingField(name);
-                    for (final PsiElement target : KotlinTargets.of(element)) {
+                    for (final PsiElement target : targetsOf(element)) {
                         final Integer attribute = attributeIndices.get(target);
                         if (attribute != null) {
                             uses.access(index, attribute);
                             links.access(index, attribute);
                         }
-                        for (final int callee : methodIndices.getOrDefault(target, List.of())) {
-                            links.call(index, callee);
-                            if (!backingField) {
-                                uses.call(index, callee);
-                            }
+                        if (!(target instanceof KtProperty property)) {
+                            call(target, backingField);
+                            continue;
+                        }
+                        if (backingField || access != KotlinMethodUses.Access.WRITE) {
+                            call(property.getGetter(), backingField);
+                        }
+                        if (backingField || access != KotlinMethodUses.Access.READ) {
+                            call(property.getSetter(), backingField);
+                        }
+                    }
+                }
+
+                private void call(@Nullable PsiElement called, boolean backingField) {
+                    final Integer callee = methodIndices.get(called);
+                    if (callee != null) {
+                        links.call(index, callee);
+                        if (!backingField) {
+                            uses.call(index, callee);
                         }
                     }
                 }
@@ -134,15 +156,29 @@ record KotlinCohesion(@NotNull AttributeUses uses, int lcom) {
         return body != null && !(body instanceof KtBlockExpression block && block.getStatements().isEmpty());
     }
 
-    // Whether the element may name a member, so that it is resolved: a name that is not of a local, or the function of
-    // an infix call (`this plus 2`). An unqualified name of a parameter or a local in scope is not resolved: it cannot
-    // be a field, and resolving inside an expression of thousands of operands makes the compiler recurse as deep as the
+    // Whether the element may name a member, so that it is resolved: a name that is not of a local, the function of an
+    // infix call (`this plus 2`), an entry of a destructuring declaration, or the call of what has no name (`this()`),
+    // which calls its `invoke`. An unqualified name of a parameter or a local in scope is not resolved: it cannot be
+    // a field, and resolving inside an expression of thousands of operands makes the compiler recurse as deep as the
     // expression. Nor are the other operators: an expression may have thousands
     private static boolean namesAMember(PsiElement element) {
         return element instanceof KtNameReferenceExpression name && !isLocal(name)
                 || element instanceof KtOperationReferenceExpression operation
                 && operation.getParent() instanceof KtBinaryExpression binary
-                && binary.getOperationToken() == KtTokens.IDENTIFIER;
+                && binary.getOperationToken() == KtTokens.IDENTIFIER
+                || KotlinForeignData.readsAComponent(element)
+                || element instanceof KtCallExpression call
+                && !(call.getCalleeExpression() instanceof KtNameReferenceExpression);
+    }
+
+    // What the element names; for the name of a variable that is called (`rule()`), the `invoke` that the call runs too
+    private static List<PsiElement> targetsOf(PsiElement element) {
+        final List<PsiElement> targets = KotlinTargets.of(element);
+        if (element.getParent() instanceof KtCallExpression call && call.getCalleeExpression() == element
+                && targets.stream().anyMatch(target -> target instanceof KtProperty || target instanceof KtParameter)) {
+            targets.addAll(KotlinTargets.of(call));
+        }
+        return targets;
     }
 
     /// Whether the name is that of a parameter or a local variable in scope, read from the tree.

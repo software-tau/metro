@@ -1,0 +1,385 @@
+# Operators: each keyword (this of this.item too), each written operator, each call. Operands: names of variables, literals, constants.
+# super(...) and this(...) are the keyword and a call; a declaration without a value (a parameter, the variable of a for-each) adds no operand
+method.halstead-length	j.H1.H1(int)	8
+method.halstead-vocabulary	j.H1.H1(int)	8
+method.halstead-volume	j.H1.H1(int)	24.0
+method.halstead-difficulty	j.H1.H1(int)	3.0
+method.halstead-effort	j.H1.H1(int)	72.0
+method.halstead-bugs	j.H1.H1(int)	0.0057689983
+method.mi	j.H1.H1(int)	77.0679248141
+method.qcp-correctness	j.H1.H1(int)	7.0
+method.qcp-maintainability	j.H1.H1(int)	28
+method.qcp-reliability	j.H1.H1(int)	13
+method.halstead-length	j.H1.consts()	15
+method.halstead-vocabulary	j.H1.consts()	9
+method.halstead-volume	j.H1.consts()	47.5488750216
+method.halstead-difficulty	j.H1.consts()	4.375
+method.halstead-effort	j.H1.consts()	208.0263282197
+method.halstead-bugs	j.H1.consts()	0.0117028314
+method.mi	j.H1.consts()	72.8748324815
+method.qcp-correctness	j.H1.consts()	9.375
+method.qcp-maintainability	j.H1.consts()	50
+method.qcp-reliability	j.H1.consts()	21
+method.halstead-length	j.H1.names(H1)	15
+method.halstead-vocabulary	j.H1.names(H1)	13
+method.halstead-volume	j.H1.names(H1)	55.5065957721
+method.halstead-difficulty	j.H1.names(H1)	4.0833333333
+method.halstead-effort	j.H1.names(H1)	226.6519327361
+method.halstead-bugs	j.H1.names(H1)	0.0123913426
+method.mi	j.H1.names(H1)	70.6770099094
+method.qcp-correctness	j.H1.names(H1)	10.0833333333
+method.qcp-maintainability	j.H1.names(H1)	51
+method.qcp-reliability	j.H1.names(H1)	22
+method.halstead-length	j.H1.next()	2
+method.halstead-vocabulary	j.H1.next()	2
+method.halstead-volume	j.H1.next()	2.0
+method.halstead-difficulty	j.H1.next()	0
+method.halstead-effort	j.H1.next()	0.0
+method.halstead-bugs	j.H1.next()	0.0
+method.mi	j.H1.next()	87.3497751957
+method.qcp-correctness	j.H1.next()	3
+method.qcp-maintainability	j.H1.next()	9
+method.qcp-reliability	j.H1.next()	6
+method.halstead-length	j.H1.logic(boolean, boolean)	19
+method.halstead-vocabulary	j.H1.logic(boolean, boolean)	12
+method.halstead-volume	j.H1.logic(boolean, boolean)	68.1142875137
+method.halstead-difficulty	j.H1.logic(boolean, boolean)	8.0
+method.halstead-effort	j.H1.logic(boolean, boolean)	544.9143001096
+method.halstead-bugs	j.H1.logic(boolean, boolean)	0.0222380933
+method.mi	j.H1.logic(boolean, boolean)	76.0832213798
+method.qcp-correctness	j.H1.logic(boolean, boolean)	13.0
+method.qcp-maintainability	j.H1.logic(boolean, boolean)	62
+method.qcp-reliability	j.H1.logic(boolean, boolean)	26
+method.halstead-length	j.H1.gen(T, int...)	21
+method.halstead-vocabulary	j.H1.gen(T, int...)	18
+method.halstead-volume	j.H1.gen(T, int...)	87.5684250303
+method.halstead-difficulty	j.H1.gen(T, int...)	8.75
+method.halstead-effort	j.H1.gen(T, int...)	766.223719015
+method.halstead-bugs	j.H1.gen(T, int...)	0.0279114548
+method.mi	j.H1.gen(T, int...)	69.0215848306
+method.qcp-correctness	j.H1.gen(T, int...)	15.75
+method.qcp-maintainability	j.H1.gen(T, int...)	71
+method.qcp-reliability	j.H1.gen(T, int...)	32
+method.halstead-length	j.H1.nat(long)	4
+method.halstead-vocabulary	j.H1.nat(long)	4
+method.halstead-volume	j.H1.nat(long)	8.0
+method.halstead-difficulty	j.H1.nat(long)	0
+method.halstead-effort	j.H1.nat(long)	0.0
+method.halstead-bugs	j.H1.nat(long)	0.0
+method.mi	j.H1.nat(long)	93.542049113
+method.qcp-correctness	j.H1.nat(long)	2
+method.qcp-maintainability	j.H1.nat(long)	14
+method.qcp-reliability	j.H1.nat(long)	7
+class.halstead-length	j.H1	98
+class.halstead-vocabulary	j.H1	55
+class.halstead-volume	j.H1	566.5732519254
+class.halstead-difficulty	j.H1	26.7142857143
+class.halstead-effort	j.H1	15135.5997300076
+class.halstead-bugs	j.H1	0.2039600773
+class.mi-avg	j.H1	75.5123914352
+class.mi-min	j.H1	69.0215848306
+method.halstead-length	j.H3.none(int)	-
+method.halstead-vocabulary	j.H3.none(int)	-
+method.halstead-volume	j.H3.none(int)	-
+method.halstead-difficulty	j.H3.none(int)	-
+method.halstead-effort	j.H3.none(int)	-
+method.halstead-bugs	j.H3.none(int)	-
+method.mi	j.H3.none(int)	-
+method.qcp-correctness	j.H3.none(int)	-
+method.qcp-maintainability	j.H3.none(int)	-
+method.qcp-reliability	j.H3.none(int)	-
+method.halstead-length	j.H3.anon(int)	16
+method.halstead-vocabulary	j.H3.anon(int)	13
+method.halstead-volume	j.H3.anon(int)	59.2070354903
+method.halstead-difficulty	j.H3.anon(int)	8.3333333333
+method.halstead-effort	j.H3.anon(int)	493.3919624188
+method.halstead-bugs	j.H3.anon(int)	0.0208132608
+method.mi	j.H3.anon(int)	67.4863374628
+method.qcp-correctness	j.H3.anon(int)	18.3333333333
+method.qcp-maintainability	j.H3.anon(int)	60
+method.qcp-reliability	j.H3.anon(int)	33
+method.halstead-length	j.H3.local(int)	33
+method.halstead-vocabulary	j.H3.local(int)	17
+method.halstead-volume	j.H3.local(int)	134.8862737613
+method.halstead-difficulty	j.H3.local(int)	15.6
+method.halstead-effort	j.H3.local(int)	2104.2258706757
+method.halstead-bugs	j.H3.local(int)	0.0547360746
+method.mi	j.H3.local(int)	67.7078655924
+method.qcp-correctness	j.H3.local(int)	29.6
+method.qcp-maintainability	j.H3.local(int)	114
+method.qcp-reliability	j.H3.local(int)	52
+class.halstead-length	j.H3	69
+class.halstead-vocabulary	j.H3	34
+class.halstead-volume	j.H3	351.0349360463
+class.halstead-difficulty	j.H3	22.0
+class.halstead-effort	j.H3	7722.768593018
+class.halstead-bugs	j.H3	0.1302349137
+class.mi-avg	j.H3	67.5971015276
+class.mi-min	j.H3	67.4863374628
+method.halstead-length	j.H4.H4()	3
+method.halstead-vocabulary	j.H4.H4()	3
+method.halstead-volume	j.H4.H4()	4.7548875022
+method.halstead-difficulty	j.H4.H4()	1.0
+method.halstead-effort	j.H4.H4()	4.7548875022
+method.halstead-bugs	j.H4.H4()	0.0009425526
+method.mi	j.H4.H4()	95.1241521686
+method.qcp-correctness	j.H4.H4()	4.0
+method.qcp-maintainability	j.H4.H4()	12
+method.qcp-reliability	j.H4.H4()	7
+method.halstead-length	j.H4.H4(int)	5
+method.halstead-vocabulary	j.H4.H4(int)	5
+method.halstead-volume	j.H4.H4(int)	11.6096404744
+method.halstead-difficulty	j.H4.H4(int)	1.5
+method.halstead-effort	j.H4.H4(int)	17.4144607117
+method.halstead-bugs	j.H4.H4(int)	0.0022395053
+method.mi	j.H4.H4(int)	92.4096220425
+method.qcp-correctness	j.H4.H4(int)	4.5
+method.qcp-maintainability	j.H4.H4(int)	18
+method.qcp-reliability	j.H4.H4(int)	9
+method.halstead-length	j.H4.f(int)	4
+method.halstead-vocabulary	j.H4.f(int)	3
+method.halstead-volume	j.H4.f(int)	6.3398500029
+method.halstead-difficulty	j.H4.f(int)	1.0
+method.halstead-effort	j.H4.f(int)	6.3398500029
+method.halstead-bugs	j.H4.f(int)	0.0011418211
+method.mi	j.H4.f(int)	94.2493294921
+method.qcp-correctness	j.H4.f(int)	4.0
+method.qcp-maintainability	j.H4.f(int)	15
+method.qcp-reliability	j.H4.f(int)	8
+method.halstead-length	j.H4.f(long)	5
+method.halstead-vocabulary	j.H4.f(long)	4
+method.halstead-volume	j.H4.f(long)	10.0
+method.halstead-difficulty	j.H4.f(long)	1.5
+method.halstead-effort	j.H4.f(long)	15.0
+method.halstead-bugs	j.H4.f(long)	0.0020274007
+method.mi	j.H4.f(long)	92.8634839277
+method.qcp-correctness	j.H4.f(long)	4.5
+method.qcp-maintainability	j.H4.f(long)	18
+method.qcp-reliability	j.H4.f(long)	9
+method.halstead-length	j.H4.calls()	20
+method.halstead-vocabulary	j.H4.calls()	13
+method.halstead-volume	j.H4.calls()	74.0087943628
+method.halstead-difficulty	j.H4.calls()	4.8
+method.halstead-effort	j.H4.calls()	355.2422129415
+method.halstead-bugs	j.H4.calls()	0.0167196991
+method.mi	j.H4.calls()	76.368844733
+method.qcp-correctness	j.H4.calls()	7.8
+method.qcp-maintainability	j.H4.calls()	63
+method.qcp-reliability	j.H4.calls()	24
+method.halstead-length	j.H4.arrays(int[])	20
+method.halstead-vocabulary	j.H4.arrays(int[])	12
+method.halstead-volume	j.H4.arrays(int[])	71.6992500144
+method.halstead-difficulty	j.H4.arrays(int[])	2.75
+method.halstead-effort	j.H4.arrays(int[])	197.1729375397
+method.halstead-bugs	j.H4.arrays(int[])	0.0112921581
+method.mi	j.H4.arrays(int[])	71.6258528208
+method.qcp-correctness	j.H4.arrays(int[])	7.75
+method.qcp-maintainability	j.H4.arrays(int[])	65
+method.qcp-reliability	j.H4.arrays(int[])	26
+method.halstead-length	j.H4.each(List<String>)	14
+method.halstead-vocabulary	j.H4.each(List<String>)	13
+method.halstead-volume	j.H4.each(List<String>)	51.806156054
+method.halstead-difficulty	j.H4.each(List<String>)	4.8
+method.halstead-effort	j.H4.each(List<String>)	248.6695490591
+method.halstead-bugs	j.H4.each(List<String>)	0.0131813679
+method.mi	j.H4.each(List<String>)	74.4590553381
+method.qcp-correctness	j.H4.each(List<String>)	13.8
+method.qcp-maintainability	j.H4.each(List<String>)	52
+method.qcp-reliability	j.H4.each(List<String>)	28
+class.halstead-length	j.H4	73
+class.halstead-vocabulary	j.H4	36
+class.halstead-volume	j.H4	377.4045251053
+class.halstead-difficulty	j.H4	17.5
+class.halstead-effort	j.H4	6604.5791893426
+class.halstead-bugs	j.H4	0.1173389452
+class.mi-avg	j.H4	85.3000486461
+class.mi-min	j.H4	71.6258528208
+method.halstead-length	j.H6$1.op(int)	10
+method.halstead-vocabulary	j.H6$1.op(int)	7
+method.halstead-volume	j.H6$1.op(int)	28.0735492206
+method.halstead-difficulty	j.H6$1.op(int)	5.0
+method.halstead-effort	j.H6$1.op(int)	140.3677461029
+method.halstead-bugs	j.H6$1.op(int)	0.0090030631
+method.mi	j.H6$1.op(int)	89.5899972599
+method.qcp-correctness	j.H6$1.op(int)	10.0
+method.qcp-maintainability	j.H6$1.op(int)	35
+method.qcp-reliability	j.H6$1.op(int)	17
+method.halstead-length	j.H6.H6(int)	5
+method.halstead-vocabulary	j.H6.H6(int)	5
+method.halstead-volume	j.H6.H6(int)	11.6096404744
+method.halstead-difficulty	j.H6.H6(int)	1.5
+method.halstead-effort	j.H6.H6(int)	17.4144607117
+method.halstead-bugs	j.H6.H6(int)	0.0022395053
+method.mi	j.H6.H6(int)	92.4096220425
+method.qcp-correctness	j.H6.H6(int)	4.5
+method.qcp-maintainability	j.H6.H6(int)	18
+method.qcp-reliability	j.H6.H6(int)	9
+method.halstead-length	j.H6.op(int)	6
+method.halstead-vocabulary	j.H6.op(int)	5
+method.halstead-volume	j.H6.op(int)	13.9315685693
+method.halstead-difficulty	j.H6.op(int)	1.5
+method.halstead-effort	j.H6.op(int)	20.897352854
+method.halstead-bugs	j.H6.op(int)	0.0025289462
+method.mi	j.H6.op(int)	91.8551939165
+method.qcp-correctness	j.H6.op(int)	4.5
+method.qcp-maintainability	j.H6.op(int)	21
+method.qcp-reliability	j.H6.op(int)	10
+# the constant bodies of an enum are anonymous classes: their code is code of the class for Halstead, but their methods are not methods of the class
+class.halstead-length	j.H6	27
+class.halstead-vocabulary	j.H6	17
+class.halstead-volume	j.H6	110.3614967138
+class.halstead-difficulty	j.H6	9.1666666667
+class.halstead-effort	j.H6	1011.6470532095
+class.halstead-bugs	j.H6	0.0335916569
+class.mi-avg	j.H6	92.1324079795
+class.mi-min	j.H6	91.8551939165
+# What the documentation says is no code: the int of {@link #plain(int, long)} is not an operator
+# "a" + "b" + x is ("a" + "b") + x, and 60 * 1000 * m is (60 * 1000) * m: they start with a constant
+# null is not a constant (JLS 15.29), so (String) null is not one
+# two overloads are two operators, however alike; hashCode() is the same method through this, super or nothing
+method.halstead-length	q.Doc.documented(int)	4
+method.halstead-vocabulary	q.Doc.documented(int)	3
+method.halstead-volume	q.Doc.documented(int)	6.3398500029
+method.halstead-difficulty	q.Doc.documented(int)	1.0
+method.halstead-effort	q.Doc.documented(int)	6.3398500029
+method.halstead-bugs	q.Doc.documented(int)	0.0011418211
+method.mi	q.Doc.documented(int)	77.2747660994
+method.qcp-correctness	q.Doc.documented(int)	4.0
+method.qcp-maintainability	q.Doc.documented(int)	15
+method.qcp-reliability	q.Doc.documented(int)	8
+method.halstead-length	q.Doc.plain(int, long)	5
+method.halstead-vocabulary	q.Doc.plain(int, long)	4
+method.halstead-volume	q.Doc.plain(int, long)	10.0
+method.halstead-difficulty	q.Doc.plain(int, long)	1.5
+method.halstead-effort	q.Doc.plain(int, long)	15.0
+method.halstead-bugs	q.Doc.plain(int, long)	0.0020274007
+method.mi	q.Doc.plain(int, long)	92.8634839277
+method.qcp-correctness	q.Doc.plain(int, long)	4.5
+method.qcp-maintainability	q.Doc.plain(int, long)	18
+method.qcp-reliability	q.Doc.plain(int, long)	9
+method.halstead-length	q.Doc.fold(String)	4
+method.halstead-vocabulary	q.Doc.fold(String)	4
+method.halstead-volume	q.Doc.fold(String)	8.0
+method.halstead-difficulty	q.Doc.fold(String)	1.0
+method.halstead-effort	q.Doc.fold(String)	8.0
+method.halstead-bugs	q.Doc.fold(String)	0.0013333333
+method.mi	q.Doc.fold(String)	93.542049113
+method.qcp-correctness	q.Doc.fold(String)	4.0
+method.qcp-maintainability	q.Doc.fold(String)	15
+method.qcp-reliability	q.Doc.fold(String)	8
+method.halstead-length	q.Doc.millis(long)	6
+method.halstead-vocabulary	q.Doc.millis(long)	5
+method.halstead-volume	q.Doc.millis(long)	13.9315685693
+method.halstead-difficulty	q.Doc.millis(long)	1.5
+method.halstead-effort	q.Doc.millis(long)	20.897352854
+method.halstead-bugs	q.Doc.millis(long)	0.0025289462
+method.mi	q.Doc.millis(long)	91.8551939165
+method.qcp-correctness	q.Doc.millis(long)	4.5
+method.qcp-maintainability	q.Doc.millis(long)	21
+method.qcp-reliability	q.Doc.millis(long)	10
+method.halstead-length	q.Doc.start(long)	10
+method.halstead-vocabulary	q.Doc.start(long)	7
+method.halstead-volume	q.Doc.start(long)	28.0735492206
+method.halstead-difficulty	q.Doc.start(long)	1.5
+method.halstead-effort	q.Doc.start(long)	42.1103238309
+method.halstead-bugs	q.Doc.start(long)	0.004034637
+method.mi	q.Doc.start(long)	89.7245001839
+method.qcp-correctness	q.Doc.start(long)	4.5
+method.qcp-maintainability	q.Doc.start(long)	33
+method.qcp-reliability	q.Doc.start(long)	14
+method.halstead-length	q.Doc.nul(String)	6
+method.halstead-vocabulary	q.Doc.nul(String)	4
+method.halstead-volume	q.Doc.nul(String)	12.0
+method.halstead-difficulty	q.Doc.nul(String)	1.5
+method.halstead-effort	q.Doc.nul(String)	18.0
+method.halstead-bugs	q.Doc.nul(String)	0.0022894285
+method.mi	q.Doc.nul(String)	92.3090558018
+method.qcp-correctness	q.Doc.nul(String)	4.5
+method.qcp-maintainability	q.Doc.nul(String)	21
+method.qcp-reliability	q.Doc.nul(String)	10
+method.halstead-length	q.Doc.wide(int, int, int, int, int, int, int, int)	9
+method.halstead-vocabulary	q.Doc.wide(int, int, int, int, int, int, int, int)	2
+method.halstead-volume	q.Doc.wide(int, int, int, int, int, int, int, int)	9.0
+method.halstead-difficulty	q.Doc.wide(int, int, int, int, int, int, int, int)	0
+method.halstead-effort	q.Doc.wide(int, int, int, int, int, int, int, int)	0.0
+method.halstead-bugs	q.Doc.wide(int, int, int, int, int, int, int, int)	0.0
+method.mi	q.Doc.wide(int, int, int, int, int, int, int, int)	93.1838784783
+method.qcp-correctness	q.Doc.wide(int, int, int, int, int, int, int, int)	2
+method.qcp-maintainability	q.Doc.wide(int, int, int, int, int, int, int, int)	29
+method.qcp-reliability	q.Doc.wide(int, int, int, int, int, int, int, int)	12
+method.halstead-length	q.Doc.wide(int, int, int, int, int, int, int, String)	8
+method.halstead-vocabulary	q.Doc.wide(int, int, int, int, int, int, int, String)	2
+method.halstead-volume	q.Doc.wide(int, int, int, int, int, int, int, String)	8.0
+method.halstead-difficulty	q.Doc.wide(int, int, int, int, int, int, int, String)	0
+method.halstead-effort	q.Doc.wide(int, int, int, int, int, int, int, String)	0.0
+method.halstead-bugs	q.Doc.wide(int, int, int, int, int, int, int, String)	0.0
+method.mi	q.Doc.wide(int, int, int, int, int, int, int, String)	93.542049113
+method.qcp-correctness	q.Doc.wide(int, int, int, int, int, int, int, String)	2
+method.qcp-maintainability	q.Doc.wide(int, int, int, int, int, int, int, String)	26
+method.qcp-reliability	q.Doc.wide(int, int, int, int, int, int, int, String)	11
+method.halstead-length	q.Doc.both()	19
+method.halstead-vocabulary	q.Doc.both()	5
+method.halstead-volume	q.Doc.both()	44.1166338029
+method.halstead-difficulty	q.Doc.both()	12.0
+method.halstead-effort	q.Doc.both()	529.3996056343
+method.halstead-bugs	q.Doc.both()	0.0218139588
+method.mi	q.Doc.both()	75.2166546757
+method.qcp-correctness	q.Doc.both()	16.0
+method.qcp-maintainability	q.Doc.both()	61
+method.qcp-reliability	q.Doc.both()	24
+method.halstead-length	q.Doc.same()	9
+method.halstead-vocabulary	q.Doc.same()	6
+method.halstead-volume	q.Doc.same()	23.2646625065
+method.halstead-difficulty	q.Doc.same()	0
+method.halstead-effort	q.Doc.same()	0.0
+method.halstead-bugs	q.Doc.same()	0.0
+method.mi	q.Doc.same()	90.2958684156
+method.qcp-correctness	q.Doc.same()	3
+method.qcp-maintainability	q.Doc.same()	30
+method.qcp-reliability	q.Doc.same()	13
+class.halstead-length	q.Doc	88
+class.halstead-vocabulary	q.Doc	29
+class.halstead-volume	q.Doc	427.5023275712
+class.halstead-difficulty	q.Doc	19.0769230769
+class.halstead-effort	q.Doc	8155.4290182819
+class.halstead-bugs	q.Doc	0.135054778
+class.mi-avg	q.Doc	88.9807499725
+class.mi-min	q.Doc	75.2166546757
+method.halstead-length	q.Mark.documented(int)	4
+method.halstead-vocabulary	q.Mark.documented(int)	3
+method.halstead-volume	q.Mark.documented(int)	6.3398500029
+method.halstead-difficulty	q.Mark.documented(int)	1.0
+method.halstead-effort	q.Mark.documented(int)	6.3398500029
+method.halstead-bugs	q.Mark.documented(int)	0.0011418211
+method.mi	q.Mark.documented(int)	87.6826719921
+method.qcp-correctness	q.Mark.documented(int)	4.0
+method.qcp-maintainability	q.Mark.documented(int)	15
+method.qcp-reliability	q.Mark.documented(int)	8
+method.halstead-length	q.Mark.plain(int, long)	5
+method.halstead-vocabulary	q.Mark.plain(int, long)	4
+method.halstead-volume	q.Mark.plain(int, long)	10.0
+method.halstead-difficulty	q.Mark.plain(int, long)	1.5
+method.halstead-effort	q.Mark.plain(int, long)	15.0
+method.halstead-bugs	q.Mark.plain(int, long)	0.0020274007
+method.mi	q.Mark.plain(int, long)	92.8634839277
+method.qcp-correctness	q.Mark.plain(int, long)	4.5
+method.qcp-maintainability	q.Mark.plain(int, long)	18
+method.qcp-reliability	q.Mark.plain(int, long)	9
+class.halstead-length	q.Mark	10
+class.halstead-vocabulary	q.Mark	5
+class.halstead-volume	q.Mark	23.2192809489
+class.halstead-difficulty	q.Mark	4.0
+class.halstead-effort	q.Mark	92.8771237955
+class.halstead-bugs	q.Mark	0.0068362497
+class.mi-avg	q.Mark	90.2730779599
+class.mi-min	q.Mark	87.6826719921
+# each expression and those inside it, a constant once
+method.expressions	q.Doc.documented(int)	1
+method.expressions	q.Doc.plain(int, long)	1
+method.expressions	q.Doc.fold(String)	3
+method.expressions	q.Doc.millis(long)	3
+method.expressions	q.Doc.start(long)	5
+method.expressions	q.Doc.nul(String)	5
+method.expressions	q.Doc.both()	18
+method.expressions	q.Doc.same()	6
+method.expressions	...

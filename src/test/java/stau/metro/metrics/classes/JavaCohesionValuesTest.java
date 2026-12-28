@@ -7,6 +7,7 @@ import stau.metro.core.RunContext;
 import stau.metro.core.SimpleRunContext;
 import stau.metro.run.FileElements;
 import stau.metro.run.MetricPass;
+import stau.metro.testutil.GeneratedMembers;
 import stau.metro.testutil.MetricTestCase;
 import stau.metro.testutil.RecordingResultSink;
 
@@ -87,6 +88,79 @@ public class JavaCohesionValuesTest extends MetricTestCase {
         assertEquals(1.0, values.get("Account.Inner"));
         // a and b call each other, c is alone
         assertEquals(2.0, values.get("NoFields"));
+    }
+
+    // The cohesion of the only class of the files with the name, in the order TCC, LCC, LCOM-HS and LCOM4
+    private List<Double> cohesionOf(String name, String... sources) {
+        final List<PsiFile> files = addClasses(sources);
+        return List.of(calculate(ClassMetrics.TIGHT_CLASS_COHESION, files).get(name),
+                calculate(ClassMetrics.LOOSE_CLASS_COHESION, files).get(name),
+                calculate(ClassMetrics.LACK_OF_COHESION_HENDERSON_SELLERS, files).get(name),
+                calculate(ClassMetrics.LACK_OF_COHESION_OF_METHODS, files).get(name));
+    }
+
+    // a and b use x, and nothing uses y: the only pair shares a field, (2 - 1) / 1 and one cluster. The same whether
+    // they name the component, call its accessor on this or on another record, or refer to it
+    public void testAnImplicitAccessorOfARecordUsesTheFieldOfItsComponent() {
+        final List<Double> expected = List.of(1.0, 1.0, 1.0, 1.0);
+        assertEquals(expected, cohesionOf("ByField",
+                "record ByField(int x, int y) { int a() { return x * 2; } int b() { return x + 1; } }"));
+        assertEquals(expected, cohesionOf("ByAccessor",
+                "record ByAccessor(int x, int y) { int a() { return x() * 2; } int b() { return this.x() + 1; } }"));
+        assertEquals(expected, cohesionOf("ByOther",
+                "record ByOther(int x, int y) { int a() { return x; } int b(ByOther o) { return o.x() + 1; } }"));
+        assertEquals(expected, cohesionOf("ByReference", """
+                record ByReference(int x, int y) {
+                    int a() { return x; }
+                    java.util.function.ToIntFunction<ByReference> b() { return ByReference::x; }
+                }
+                """));
+    }
+
+    public void testAccessorsOfDifferentComponentsLinkNothing() {
+        // each field is used by one method: (2 - 1) / 1
+        assertEquals(List.of(0.0, 0.0, 1.0, 2.0), cohesionOf("Apart",
+                "record Apart(int x, int y) { int a() { return x() * 2; } int b() { return y() + 1; } }"));
+    }
+
+    // a written accessor is one more method of the record, visible: x, a and b use x, 3 pairs of 3; y is used by none,
+    // (3 - 3 / 2) / 2
+    public void testAWrittenAccessorOfARecordIsOneOfItsMethods() {
+        assertEquals(List.of(1.0, 1.0, 0.75, 1.0), cohesionOf("Written", """
+                record Written(int x, int y) {
+                    public int x() { return x; }
+                    int a() { return x() * 2; }
+                    int b(Written o) { return o.x() + 1; }
+                }
+                """));
+    }
+
+    // Like the written ones, whatever their names, but they are none of the methods of the class: a, b and c use x, and
+    // d uses y. 3 pairs of 6, (4 - (3 + 1) / 2) / 3 and two clusters
+    public void testTheAccessorsThatNobodyWroteUseTheirField() {
+        GeneratedMembers.addMethods(getTestRootDisposable(), "Generated", "public int getX() { return this.x; }",
+                "public void setX(int x) { this.x = x; }", "public int x() { return this.x; }",
+                "public int getY() { return this.y; }");
+        assertEquals(List.of(0.5, 0.5, 2.0 / 3, 2.0), cohesionOf("Generated", """
+                class Generated {
+                    private int x;
+                    private int y;
+                    int a() { return getX() * 2; }
+                    void b(Generated o) { o.setX(1); }
+                    int c() { return x(); }
+                    int d() { return getY(); }
+                }
+                """));
+    }
+
+    // toString, written or not, is left out of what the methods use, and so is the accessor of another class
+    public void testTheBoilerplateThatNobodyWroteAndTheAccessorsOfOtherClassesLinkNothing() {
+        GeneratedMembers.addMethods(getTestRootDisposable(), "Data", "public int getX() { return this.x; }",
+                "public String toString() { return \"\" + this.x; }");
+        assertEquals(List.of(0.0, 0.0, 2.0, 2.0), cohesionOf("Data",
+                "class Data { private int x; String a() { return toString(); } String b() { return this.toString(); } }"));
+        assertEquals(List.of(0.0, 0.0, 2.0, 2.0), cohesionOf("User",
+                "class User { int x; int a(Data d) { return d.getX(); } int b(Data d) { return d.getX(); } }"));
     }
 
     // the metrics of a run share one context, and what they keep for the class in it: one pass per metric, all

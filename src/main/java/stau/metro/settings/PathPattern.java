@@ -2,6 +2,7 @@ package stau.metro.settings;
 
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import stau.metro.core.XmlText;
 import stau.metro.i18n.MetroBundle;
 
 import java.util.Arrays;
@@ -30,6 +31,7 @@ final class PathPattern {
         BLANK("settings.excluded.invalid.blank"),
         ABSOLUTE("settings.excluded.invalid.absolute"),
         BACKSLASH("settings.excluded.invalid.backslash"),
+        CHARACTER("settings.excluded.invalid.character"),
         NAME("settings.excluded.invalid.name"),
         ASTERISKS("settings.excluded.invalid.asterisks"),
         PROJECT("settings.excluded.invalid.project");
@@ -63,6 +65,10 @@ final class PathPattern {
         }
         if (path.contains("\\")) {
             return Problem.BACKSLASH;
+        }
+        // the file of the project could not be saved with it
+        if (!XmlText.isAllowed(path)) {
+            return Problem.CHARACTER;
         }
         boolean named = false;
         for (String name : split(path)) {

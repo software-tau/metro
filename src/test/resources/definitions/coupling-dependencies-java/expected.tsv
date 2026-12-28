@@ -1,0 +1,53 @@
+class.dependencies	d.Plain	0
+class.dependencies	d.Made	1
+class.dependencies	d.Far	0
+class.dependencies	d.Maker	1
+class.dependencies	d.Sub	1
+class.dependencies	d.Box	0
+class.dependencies	d.Box.In	0
+class.dependencies	d.Fault	0
+class.dependencies	d.Color	0
+class.dependencies	d.Pair	1
+# the annotation that asks for the builder, which has source here (lib)
+class.dependencies	d.Built	1
+class.dependencies	d.Fields	3
+# the bounds Plain and Mark, Made, Far and Fault
+class.dependencies	d.Signature	5
+# Pair and Made: the type of `var first` is not written
+class.dependencies	d.Pattern	2
+class.dependencies	d.Chain	3
+# Maker: the type of `var made` is not written
+class.dependencies	d.Inferred	1
+class.dependencies	d.Statics	1
+# Sub, and Plain, which declares run
+class.dependencies	d.Inherited	2
+class.dependencies	d.Annotated	2
+class.dependencies	d.Literals	2
+class.dependencies	d.Cases	1
+# Made and Plain: an array of Plain names it
+class.dependencies	d.References	2
+# Mark, Far and Plain: the code of the anonymous and the local class is of Unnamed
+class.dependencies	d.Unnamed	3
+# Box.In, and Plain in the type arguments of its qualifier
+class.dependencies	d.Arguments	2
+class.dependencies	d.Outer	0
+# Outer.this names Outer
+class.dependencies	d.Outer.Inner	1
+class.dependencies	d.Extended	1
+# Extended.super names Extended, and Plain declares run
+class.dependencies	d.Extended.Inner	2
+# the builder that Lombok generates is not a class of the source: only Built
+class.dependencies	d.Building	1
+class.dependencies	d.Builders	1
+class.dependencies	d.Documented	0
+# Sub, Pair, Fields, Signature, Statics, Inherited, Literals, References, Unnamed, Arguments, Extended, Extended.Inner
+class.dependents	d.Plain	12
+# Maker, Fields, Signature, Pattern, Chain, Literals, References
+class.dependents	d.Made	7
+# Made, Fields, Signature, Chain, Annotated, Unnamed; a comment does not count
+class.dependents	d.Far	6
+class.dependents	d.Built	2
+class.dependents	d.Outer	1
+class.dependents	d.Extended	1
+class.dependents	...
+interface.dependents	d.Mark	2

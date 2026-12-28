@@ -17,13 +17,17 @@ import org.jetbrains.kotlin.psi.KtContinueExpression;
 import org.jetbrains.kotlin.psi.KtDeclaration;
 import org.jetbrains.kotlin.psi.KtEnumEntry;
 import org.jetbrains.kotlin.psi.KtElement;
+import org.jetbrains.kotlin.psi.KtExpressionWithLabel;
 import org.jetbrains.kotlin.psi.KtFile;
 import org.jetbrains.kotlin.psi.KtIfExpression;
 import org.jetbrains.kotlin.psi.KtLambdaExpression;
 import org.jetbrains.kotlin.psi.KtLoopExpression;
 import org.jetbrains.kotlin.psi.KtNamedFunction;
+import org.jetbrains.kotlin.psi.KtObjectDeclaration;
 import org.jetbrains.kotlin.psi.KtObjectLiteralExpression;
+import org.jetbrains.kotlin.psi.KtPropertyAccessor;
 import org.jetbrains.kotlin.psi.KtReturnExpression;
+import org.jetbrains.kotlin.psi.KtSecondaryConstructor;
 import org.jetbrains.kotlin.psi.KtThrowExpression;
 import org.jetbrains.kotlin.psi.KtWhenEntry;
 import com.intellij.psi.PsiClass;
@@ -50,6 +54,7 @@ import stau.metro.metrics.psi.CodeSmells;
 import stau.metro.metrics.psi.CurrentFileCache;
 import stau.metro.metrics.psi.FileInProgress;
 import stau.metro.metrics.psi.LineCounts;
+import stau.metro.metrics.psi.TestSources;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -206,13 +211,14 @@ final class KotlinComputations {
             Map.entry(MethodMetrics.NUM_TYPE_PARAMETERS.getId(),
                     () -> methodMeasure(KotlinCounts::typeParameters)),
             Map.entry(MethodMetrics.NUM_TIMES_CALLED.getId(),
-                    () -> timesCalledMeasure(MethodCallMap::countCalls, MethodCallMap::countCalls)),
+                    () -> timesCalledMeasure(MethodCallMap::countCalls, MethodCallMap::countCalls,
+                            file -> true)),
             Map.entry(MethodMetrics.NUM_TIMES_CALLED_PRODUCT.getId(),
                     () -> timesCalledMeasure(MethodCallMap::countProductCalls,
-                            MethodCallMap::countProductCalls)),
+                            MethodCallMap::countProductCalls, TestSources::isProduction)),
             Map.entry(MethodMetrics.NUM_TIMES_CALLED_TEST.getId(),
                     () -> timesCalledMeasure(MethodCallMap::countTestCalls,
-                            MethodCallMap::countTestCalls)),
+                            MethodCallMap::countTestCalls, TestSources::isTest)),
             Map.entry(ClassMetrics.MESSAGE_PASSING_COUPLING.getId(),
                     () -> classMeasure(KotlinComputations::isMeasuredClass, KotlinCalls::messagesOf)),
             Map.entry(ClassMetrics.RESPONSE_FOR_CLASS.getId(),
@@ -353,8 +359,8 @@ final class KotlinComputations {
             InterfaceMetrics.NUM_SUBINTERFACES.getId());
 
     /// The metrics of the operations of a class or an interface, which count the methods that Java sees and somebody
-    /// wrote (`ClassMembers`): the Java computation applied to the node of each row, plus the functions that Java does
-    /// not see ([#operationMeasure]).
+    /// wrote (`ClassMembers`): the Java computation applied to the node of each row, plus those that Java does not see
+    /// ([#operationMeasure]).
     private static final Set<String> OPERATION_METRICS = Set.of(ClassMetrics.CLASS_SIZE_OPERATIONS.getId(),
             ClassMetrics.NUM_OPERATIONS_ADDED.getId(), ClassMetrics.NUM_OPERATIONS_INHERITED.getId(),
             ClassMetrics.NUM_OPERATIONS_OVERRIDDEN.getId(), InterfaceMetrics.INTERFACE_SIZE_OPERATIONS.getId());
@@ -364,8 +370,8 @@ final class KotlinComputations {
     private static final Set<String> ATTRIBUTE_METRICS = Set.of(ClassMetrics.NUM_ATTRIBUTES_INHERITED.getId());
 
     /// The metrics of the overriding of methods, which ask `InheritorMap`: the Java computation applied to the
-    /// method that Java sees for each method row, and the same rules applied to a function that Java does not see
-    /// ([#rowMethodMeasure]).
+    /// method that Java sees for each method row, and the same rules applied to a function or an accessor that Java
+    /// does not see ([#rowMethodMeasure]).
     private static final Set<String> OVERRIDING_METRICS = Set.of(MethodMetrics.NUM_OVERRIDES.getId(),
             MethodMetrics.NUM_IMPLEMENTATIONS.getId());
 
@@ -446,7 +452,7 @@ final class KotlinComputations {
     /// A new computation of the metric for one run: that of its id ([#measure(String)]), or, for a class or interface
     /// metric of the dependency map (it declares `DependencyMap.INPUT` and its computation is a `ClassMeasure`) or of
     /// the hierarchy ([#HIERARCHY_METRICS]) or of the operations ([#OPERATION_METRICS]), the Java computation applied
-    /// to the nodes of the class rows ([#graphMeasure]); for one of the operations, that computation plus the functions
+    /// to the nodes of the class rows ([#graphMeasure]); for one of the operations, that computation plus those
     /// that Java does not see ([#operationMeasure]); `null` if there is none. A companion object is part of its
     /// class in the dependency map, so its row takes the values of the map of its class. For a class metric that the
     /// file class row has ([#fileClassMeasure]), the measure gives that row its value too, after the class rows.
@@ -564,8 +570,8 @@ final class KotlinComputations {
 
     /// A measure that adds to the attributes of the tree of each class row the value that the Java computation of
     /// each of the `parts` gives for the node of the row ([KotlinGraph#nodes]), as the Java metric adds up its own
-    /// pieces, with the functions that Java does not see for a part of the operations ([#operations]); a row for which
-    /// a part has no value has none.
+    /// pieces, with those that Java does not see for a part of the operations ([#operations]); a row for which a part
+    /// has no value has none.
     private static @NotNull LanguageMeasure attributeSumMeasure(@NotNull Predicate<KtClassOrObject> measured,
                                                                 @NotNull Metric... parts) {
         return (file, context, out) -> {
@@ -597,19 +603,18 @@ final class KotlinComputations {
 
     /// A measure that applies the Java computation of a method metric of the overriding to the method that Java sees
     /// for each method row ([KotlinGraph#rowMethodOf]) and reports what it gives with the key and the declaration of
-    /// the row, as [#timesCalledMeasure]; a function that Java does not see gets the value of the same rules from the
-    /// Kotlin PSI ([#hiddenOverriding]); any other row without a method has no value.
+    /// the row, as [#timesCalledMeasure]; a function or an accessor that Java does not see gets the value of the same
+    /// rules from the Kotlin PSI ([#hiddenOverriding]); any other row without a method has no value.
     private static @NotNull LanguageMeasure rowMethodMeasure(@NotNull String metricId, @NotNull MethodMeasure java) {
         return (file, context, out) -> {
             for (final Map.Entry<KtDeclaration, String> row : FileRows.of(file, context).methods().entrySet()) {
                 final PsiMethod method = KotlinGraph.rowMethodOf(row.getKey());
-                if (method == null && KotlinHiddenFunctions.isHidden(row.getKey())) {
-                    final Integer value = hiddenOverriding(metricId, (KtNamedFunction) row.getKey(),
-                            context.get(InheritorMap.INPUT));
+                if (method == null) {
+                    final Integer value = hiddenOverriding(metricId, row.getKey(), context.get(InheritorMap.INPUT));
                     if (value != null) {
                         out.value(row.getValue(), row.getKey(), value);
                     }
-                } else if (method != null) {
+                } else {
                     java.measure(method, context, new Measurement() {
                         @Override
                         public void value(double value) {
@@ -626,13 +631,21 @@ final class KotlinComputations {
         };
     }
 
-    /// `method.overrides` or `method.implementations` of a function that Java does not see, by the rules of
-    /// `NumOverridesMethodCalculator` and `NumImplementationsMethodCalculator`: the functions that override it
+    /// `method.overrides` or `method.implementations` of a function or an accessor that Java does not see, by the rules
+    /// of `NumOverridesMethodCalculator` and `NumImplementationsMethodCalculator`: the functions that override it
     /// ([KotlinHiddenFunctions#overriding]) if it can be overridden and is not abstract, or those of them that are not
-    /// abstract if it is abstract; `null` if the metric has no value for it.
-    private static @Nullable Integer hiddenOverriding(@NotNull String metricId, @NotNull KtNamedFunction function,
+    /// abstract if it is abstract. The row of an accessor is never abstract, so it only has overrides
+    /// ([KotlinHiddenAccessors#overrides]). `null` if the metric has no value for the row.
+    private static @Nullable Integer hiddenOverriding(@NotNull String metricId, @NotNull KtDeclaration method,
                                                       @NotNull InheritorMap inheritors) {
-        if (metricId.equals(MethodMetrics.NUM_OVERRIDES.getId())) {
+        final boolean ofOverrides = metricId.equals(MethodMetrics.NUM_OVERRIDES.getId());
+        if (method instanceof KtPropertyAccessor accessor) {
+            return ofOverrides ? KotlinHiddenAccessors.overrides(accessor, inheritors) : null;
+        }
+        if (!(method instanceof KtNamedFunction function) || !KotlinHiddenFunctions.isHidden(function)) {
+            return null;
+        }
+        if (ofOverrides) {
             return isAbstract(function) || !KotlinHiddenFunctions.isOverridable(function) ? null
                     : KotlinHiddenFunctions.overriding(function, inheritors).size();
         }
@@ -666,11 +679,12 @@ final class KotlinComputations {
     }
 
     /// The value of a metric of the operations for a class row: what the Java computation gives for its node, plus
-    /// the functions that Java does not see ([KotlinHiddenFunctions]) that the rule of the metric takes: those that
-    /// the class declares and those it inherits for the size (`ClassMembers.memberMethods`); the declared ones that
-    /// are not abstract and are private or override no concrete function for the added; the inherited ones that are
-    /// not abstract for the inherited; the declared ones that are not abstract and override a concrete function for
-    /// the overridden. `null` if the Java computation gives no value (a class that is not measured).
+    /// the functions ([KotlinHiddenFunctions]) and accessors ([KotlinHiddenAccessors]) that Java does not see that the
+    /// rule of the metric takes: those that the class declares and those it inherits for the size
+    /// (`ClassMembers.memberMethods`), with the constructors that Java does not see ([#hiddenConstructors]); the
+    /// declared ones that are not abstract and are private or override no concrete one for the added; the inherited
+    /// ones that are not abstract for the inherited; the declared ones that are not abstract and override a concrete
+    /// one for the overridden. `null` if the Java computation gives no value (a class that is not measured).
     private static @Nullable Double operations(@NotNull String metricId, @NotNull ClassMeasure java,
                                                @NotNull KtClassOrObject aClass, @NotNull PsiClass node,
                                                @NotNull RunContext context) {
@@ -679,25 +693,50 @@ final class KotlinComputations {
             return null;
         }
         final List<KtNamedFunction> declared = KotlinHiddenFunctions.declaredIn(aClass);
+        final List<KotlinHiddenAccessors.Accessor> declaredAccessors = KotlinHiddenAccessors.declaredIn(aClass);
         int hidden = 0;
         if (metricId.equals(ClassMetrics.CLASS_SIZE_OPERATIONS.getId())
                 || metricId.equals(InterfaceMetrics.INTERFACE_SIZE_OPERATIONS.getId())) {
-            hidden = declared.size() + KotlinHiddenFunctions.inherited(aClass, node).size();
+            hidden = declared.size() + KotlinHiddenFunctions.inherited(aClass, node).size()
+                    + declaredAccessors.size() + KotlinHiddenAccessors.inherited(aClass, node).size()
+                    + hiddenConstructors(aClass);
         } else if (metricId.equals(ClassMetrics.NUM_OPERATIONS_INHERITED.getId())) {
             for (final KtNamedFunction function : KotlinHiddenFunctions.inherited(aClass, node)) {
                 hidden += isAbstract(function) ? 0 : 1;
+            }
+            for (final KotlinHiddenAccessors.Accessor accessor : KotlinHiddenAccessors.inherited(aClass, node)) {
+                hidden += accessor.isAbstract() ? 0 : 1;
             }
         } else {
             final boolean added = metricId.equals(ClassMetrics.NUM_OPERATIONS_ADDED.getId());
             for (final KtNamedFunction function : declared) {
                 if (!isAbstract(function) && (added
-                        ? KotlinHiddenFunctions.isPrivate(function) || !KotlinHiddenFunctions.hasConcreteSuper(function)
-                        : KotlinHiddenFunctions.hasConcreteSuper(function))) {
+                        ? KotlinHiddenFunctions.isPrivate(function)
+                                || !KotlinOverrides.hasConcreteSuper(function, false)
+                        : KotlinOverrides.hasConcreteSuper(function, false))) {
+                    hidden++;
+                }
+            }
+            for (final KotlinHiddenAccessors.Accessor accessor : declaredAccessors) {
+                if (!accessor.isAbstract() && (added
+                        ? accessor.isPrivate()
+                                || !KotlinOverrides.hasConcreteSuper(accessor.property(), accessor.isSetter())
+                        : KotlinOverrides.hasConcreteSuper(accessor.property(), accessor.isSetter()))) {
                     hidden++;
                 }
             }
         }
         return value + hidden;
+    }
+
+    /// The constructors that the class writes and that Java does not see, for which its node has no constructor: those
+    /// of a `value class`, or with `@JvmSynthetic`.
+    private static int hiddenConstructors(@NotNull KtClassOrObject aClass) {
+        int hidden = aClass.getPrimaryConstructor() != null && KotlinGraph.methodOf(aClass) == null ? 1 : 0;
+        for (final KtSecondaryConstructor constructor : aClass.getSecondaryConstructors()) {
+            hidden += KotlinGraph.methodOf(constructor) == null ? 1 : 0;
+        }
+        return hidden;
     }
 
     /// The value that the Java computation gives for the node, or `null` if it gives none.
@@ -746,23 +785,52 @@ final class KotlinComputations {
     }
 
     /// `method.times-called`, `-product` or `-test`, as the Java calculators do: what the `MethodCallMap` of the run
-    /// counts for the method that Java sees ([KotlinGraph#methodOf]), or, for a function that Java does not see
-    /// ([KotlinHiddenFunctions]), for the function, with the functions it overrides; any other row without a method
-    /// has no value.
+    /// counts for the method that Java sees ([KotlinGraph#methodOf]) or, for a function or a constructor that Java does
+    /// not see, or sees with another name, for its declaration ([#searchedDeclaration]), with the functions it
+    /// overrides; and the entries of the enum that call it if it is a constructor ([KotlinEnumCalls]) and its file is
+    /// one of those that the metric counts. The initialization of an `object` or a companion, which nobody can call,
+    /// and any other row without a method have no value.
     private static @NotNull LanguageMeasure timesCalledMeasure(
-            @NotNull ToIntBiFunction<MethodCallMap, PsiMethod> count, @NotNull HiddenCount hiddenCount) {
+            @NotNull ToIntBiFunction<MethodCallMap, PsiMethod> count, @NotNull HiddenCount hiddenCount,
+            @NotNull Predicate<PsiFile> counted) {
         return (file, context, out) -> {
             for (final Map.Entry<KtDeclaration, String> row : FileRows.of(file, context).methods().entrySet()) {
-                final PsiMethod method = KotlinGraph.methodOf(row.getKey());
-                if (method != null) {
-                    out.value(row.getValue(), row.getKey(),
-                            count.applyAsInt(context.get(MethodCallMap.INPUT), method));
-                } else if (KotlinHiddenFunctions.isHidden(row.getKey())) {
-                    out.value(row.getValue(), row.getKey(), hiddenCount.of(context.get(MethodCallMap.INPUT),
-                            row.getKey(), KotlinHiddenFunctions::callSupers));
+                if (row.getKey() instanceof KtObjectDeclaration) {
+                    continue;
                 }
+                final PsiMethod method = KotlinGraph.methodOf(row.getKey());
+                final KtDeclaration declaration = searchedDeclaration(row.getKey(), method);
+                if (method == null && declaration == null) {
+                    continue;
+                }
+                final MethodCallMap calls = context.get(MethodCallMap.INPUT);
+                out.value(row.getValue(), row.getKey(), (declaration == null ? count.applyAsInt(calls, method)
+                        : hiddenCount.of(calls, declaration, KotlinHiddenFunctions::callSupers))
+                        + (counted.test(file) ? KotlinEnumCalls.of(row.getKey()) : 0));
             }
         };
+    }
+
+    // The declaration whose references are the calls of the method row, when those of the method that Java sees are
+    // not or there is none: a function that Java does not see (KotlinHiddenFunctions) or sees with the name of a
+    // `@JvmName`, which Kotlin code does not write; and a constructor that Java does not see, that of a value class or
+    // one with a value class in its parameters. `null` for any other row
+    private static @Nullable KtDeclaration searchedDeclaration(KtDeclaration row, @Nullable PsiMethod method) {
+        if (row instanceof KtNamedFunction function) {
+            final String name = function.getName();
+            // Java sees `name$module` for an `internal` function, which the search of the method takes into account
+            return method == null ? KotlinHiddenFunctions.isHidden(function) ? function : null
+                    : name == null || method.getName().equals(name) || method.getName().startsWith(name + "$") ? null
+                            : function;
+        }
+        final KtClassOrObject owner = row instanceof KtSecondaryConstructor constructor
+                ? constructor.getContainingClassOrObject() : row instanceof KtClassOrObject aClass ? aClass : null;
+        // the constructors of a class that Java does not see, as a local one, have no value
+        if (method != null || owner == null || !(owner.getContainingFile() instanceof KtFile file) || file.isCompiled()
+                || !KotlinGraph.nodes(file).containsKey(owner)) {
+            return null;
+        }
+        return owner == row ? owner.getPrimaryConstructor() : row;
     }
 
     /// A measure that gives the class rows of the file that the filter accepts their value.
@@ -1516,11 +1584,11 @@ final class KotlinComputations {
         /// For `ev`: the decision has no early exit inside, by the rule of the design ("Saltos y lambdas"). Outside a
         /// lambda every `return` (labelled or not), `throw`, `break` and `continue` is a jump (a `break` of Kotlin
         /// always leaves a loop, since a `when` has none). Inside a lambda, measured from the decision, an unlabelled
-        /// `return`, a `break` and a `continue` are jumps (they leave the function or the loop outside, from an
-        /// inline lambda), and so is a `return` with the label of the function or of a lambda around the decision; not
-        /// one with the label of a lambda inside the decision ([KotlinControlFlow#leaves]), nor a `throw`. Local and
-        /// anonymous functions, classes and object expressions are another function: nothing in them is a jump of the
-        /// decision.
+        /// `return` is a jump (it leaves the function, from an inline lambda), and so are a `break` and a `continue` of
+        /// a loop outside the lambda and a `return` with the label of the function or of a lambda around the decision;
+        /// not a `break` nor a `continue` of a loop of the lambda, a `return` with the label of a lambda inside the
+        /// decision ([KotlinControlFlow#leaves]), nor a `throw`. Local and anonymous functions, classes and object
+        /// expressions are another function: nothing in them is a jump of the decision.
         static boolean isEssentialReducible(@NotNull PsiElement decision) {
             return !jumps(decision);
         }
@@ -1561,8 +1629,8 @@ final class KotlinComputations {
                     final boolean jump = switch (element) {
                         case KtReturnExpression ret -> KotlinControlFlow.leaves(ret, decision);
                         case KtThrowExpression ignored -> !inLambda(element, decision);
-                        case KtBreakExpression ignored -> true;
-                        case KtContinueExpression ignored -> true;
+                        case KtBreakExpression breakLoop -> leavesTheLambdas(breakLoop, decision);
+                        case KtContinueExpression continueLoop -> leavesTheLambdas(continueLoop, decision);
                         default -> false;
                     };
                     if (jump) {
@@ -1574,6 +1642,12 @@ final class KotlinComputations {
                 }
             });
             return found[0];
+        }
+
+        // Whether the loop of a `break` or a `continue` is not one of a lambda inside the decision
+        private static boolean leavesTheLambdas(KtExpressionWithLabel jump, PsiElement decision) {
+            final KtLoopExpression loop = KotlinControlFlow.loopOf(jump);
+            return loop == null || !PsiTreeUtil.isAncestor(decision, loop, true) || !inLambda(loop, decision);
         }
 
         // Whether a lambda lies between the decision and the element inside it (no function or class can: the walk

@@ -2,6 +2,7 @@ package stau.metro.metrics.psi;
 
 import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.psi.*;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayDeque;
@@ -72,6 +73,20 @@ public final class ConstantExpressions {
         return true;
     }
 
+    /// The constant at the start of `a + b + c`: its first operands, two or more, when they are constants and the one
+    /// after them is not. Operators of the same precedence group from the left, so `"a" + "b" + name` is
+    /// `("a" + "b") + name`: the compiler evaluates its start, which the PSI does not give as an expression. Empty if
+    /// there is none, or if the whole expression is a constant.
+    public @NotNull List<PsiExpression> constantStart(@NotNull PsiPolyadicExpression expression) {
+        final PsiExpression[] operands = expression.getOperands();
+        int constants = 0;
+        while (constants < operands.length && isConstant(operands[constants])) {
+            constants++;
+        }
+        return constants < 2 || constants == operands.length ? List.of()
+                : Arrays.asList(operands).subList(0, constants);
+    }
+
     // As partsOf, but with no parts left to look at in an expression whose answer is known
     private @Nullable List<PsiExpression> remainingParts(PsiExpression expression) {
         final Boolean answer = answers.get(expression);
@@ -85,7 +100,8 @@ public final class ConstantExpressions {
     // is not a constant whatever its parts are
     private static @Nullable List<PsiExpression> partsOf(PsiExpression expression) {
         return switch (expression) {
-            case PsiLiteralExpression _ -> List.of();
+            // JLS 15.29: the literals of a primitive type and the strings, not `null`
+            case PsiLiteralExpression literal -> PsiTypes.nullType().equals(literal.getType()) ? null : List.of();
             case PsiPolyadicExpression polyadicExpression -> Arrays.asList(polyadicExpression.getOperands());
             case PsiPrefixExpression prefixExpression -> Collections.singletonList(prefixExpression.getOperand());
             case PsiReferenceExpression referenceExpression ->

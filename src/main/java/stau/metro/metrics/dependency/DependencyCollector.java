@@ -20,8 +20,8 @@ import java.util.Deque;
 ///   of a call or a method reference (`Range.<Cut<C>>all()`), each with its type arguments and array components,
 ///   every alternative of a multi-catch and every bound of an intersection;
 /// - the classes its code uses: of a `new`, of the method a call or a method reference resolves to, of the field a
-///   reference resolves to, of a class literal, an `instanceof`, a cast, an annotation or a record pattern, and the
-///   functional interface of a lambda or a method reference.
+///   reference resolves to, of a class literal, an `instanceof`, a cast, an annotation or a record pattern, of the
+///   qualifier of `Outer.this` or `Outer.super`, and the functional interface of a lambda or a method reference.
 ///
 /// Compiled classes, type parameters, anonymous and local classes, the classes inside them, the class of arrays (that
 /// of `array.length`, `array.clone()` and `int[]::new`) and the class itself are no dependencies
@@ -91,6 +91,34 @@ final class DependencyCollector extends JavaWalkingVisitor {
         super.visitReferenceExpression(expression);
     }
 
+    // the type arguments of a qualifier (`Outer<Item>.Inner`), which the type that the reference names does not have
+    @Override
+    public void visitReferenceElement(@NotNull PsiJavaCodeReferenceElement reference) {
+        if (reference.getParent() instanceof PsiJavaCodeReferenceElement) {
+            addTypes(reference.getTypeParameters());
+        }
+        super.visitReferenceElement(reference);
+    }
+
+    @Override
+    public void visitThisExpression(@NotNull PsiThisExpression expression) {
+        addQualifier(expression);
+        super.visitThisExpression(expression);
+    }
+
+    @Override
+    public void visitSuperExpression(@NotNull PsiSuperExpression expression) {
+        addQualifier(expression);
+        super.visitSuperExpression(expression);
+    }
+
+    // `Outer.this` and `Outer.super` name a class
+    private void addQualifier(PsiQualifiedExpression expression) {
+        if (expression.getQualifier() != null && expression.getQualifier().resolve() instanceof PsiClass aClass) {
+            addClass(aClass);
+        }
+    }
+
     @Override
     public void visitMethod(@NotNull PsiMethod method) {
         addTypeElement(method.getReturnTypeElement());
@@ -150,6 +178,8 @@ final class DependencyCollector extends JavaWalkingVisitor {
     @Override
     public void visitMethodReferenceExpression(@NotNull PsiMethodReferenceExpression expression) {
         addType(expression.getFunctionalInterfaceType());
+        // the type of `Item[]::new` and of `List<Item>::new`; a class that the qualifier only names is a reference
+        addTypeElement(expression.getQualifierType());
         // `int[]::new` resolves to the class of arrays itself, and the platform makes up a class around it too
         if (expression.resolve() instanceof PsiMember member && !PsiUtil.isArrayClass(member)) {
             addMemberClass(member);

@@ -1,0 +1,120 @@
+method.atfd	use.Client.Client(Person)	1
+method.fdp	use.Client.Client(Person)	1
+method.laa	use.Client.Client(Person)	1/2
+method.cint	use.Client.Client(Person)	0
+method.cdisp	use.Client.Client(Person)	-
+method.atfd	use.Client.direct()	2
+method.fdp	use.Client.direct()	1
+method.laa	use.Client.direct()	1/3
+method.cint	use.Client.direct()	0
+method.cdisp	use.Client.direct()	-
+# setName and getName are one attribute
+method.atfd	use.Client.write()	1
+method.fdp	use.Client.write()	1
+method.laa	use.Client.write()	1/2
+method.cint	use.Client.write()	0
+method.cdisp	use.Client.write()	-
+method.atfd	use.Client.functional()	0
+method.fdp	use.Client.functional()	0
+method.laa	use.Client.functional()	1
+method.cint	use.Client.functional()	1
+method.cdisp	use.Client.functional()	1
+method.atfd	use.Client.constants()	0
+method.fdp	use.Client.constants()	0
+method.laa	use.Client.constants()	-
+method.cint	use.Client.constants()	0
+method.cdisp	use.Client.constants()	-
+# a static final list is not a constant
+method.atfd	use.Client.statics()	1
+method.fdp	use.Client.statics()	1
+method.laa	use.Client.statics()	0
+method.cint	use.Client.statics()	0
+method.cdisp	use.Client.statics()	-
+# setAge returns this too, so it is not a setter
+method.atfd	use.Client.chained()	0
+method.fdp	use.Client.chained()	0
+method.laa	use.Client.chained()	1
+method.cint	use.Client.chained()	3
+method.cdisp	use.Client.chained()	1/3
+# a method reference reads name, and one to an operation is not a call
+method.atfd	use.Client.reference()	1
+method.fdp	use.Client.reference()	1
+method.laa	use.Client.reference()	1/2
+method.cint	use.Client.reference()	0
+method.cdisp	use.Client.reference()	-
+# pay is of Employee, age and name are of Person
+method.atfd	use.Client.inherited(Employee)	3
+method.fdp	use.Client.inherited(Employee)	2
+method.laa	use.Client.inherited(Employee)	0
+method.cint	use.Client.inherited(Employee)	0
+method.cdisp	use.Client.inherited(Employee)	-
+# work isAdult full width getTitle calc, of Employee Person and Named
+method.atfd	use.Client.operations(Employee, Named)	0
+method.fdp	use.Client.operations(Employee, Named)	0
+method.laa	use.Client.operations(Employee, Named)	-
+method.cint	use.Client.operations(Employee, Named)	6
+method.cdisp	use.Client.operations(Employee, Named)	1/2
+# z() does more than return its component
+method.atfd	use.Client.component(Point)	1
+method.fdp	use.Client.component(Point)	1
+method.laa	use.Client.component(Point)	0
+method.cint	use.Client.component(Point)	2
+method.cdisp	use.Client.component(Point)	1/2
+# a record pattern calls the accessors of x and y, and none for `_`
+method.atfd	use.Client.pattern(Object)	2
+method.fdp	use.Client.pattern(Object)	1
+method.laa	use.Client.pattern(Object)	0
+method.cint	use.Client.pattern(Object)	0
+method.cdisp	use.Client.pattern(Object)	-
+# the accessor of z is not data, and a pattern is not written as a call
+method.atfd	use.Client.computedPattern(Object)	0
+method.fdp	use.Client.computedPattern(Object)	0
+method.laa	use.Client.computedPattern(Object)	-
+method.cint	use.Client.computedPattern(Object)	0
+method.cdisp	use.Client.computedPattern(Object)	-
+# the apply of the body of a constant is the one of Op that it overrides
+method.atfd	use.Client.constantBody()	0
+method.fdp	use.Client.constantBody()	0
+method.laa	use.Client.constantBody()	-
+method.cint	use.Client.constantBody()	2
+method.cdisp	use.Client.constantBody()	1/2
+method.atfd	use.Client.lambda()	1
+method.fdp	use.Client.lambda()	1
+method.laa	use.Client.lambda()	1/2
+method.cint	use.Client.lambda()	0
+method.cdisp	use.Client.lambda()	-
+method.atfd	use.Client.nested(Nested)	1
+method.fdp	use.Client.nested(Nested)	1
+method.laa	use.Client.nested(Nested)	0
+method.cint	use.Client.nested(Nested)	0
+method.cdisp	use.Client.nested(Nested)	-
+method.atfd	use.Heir.own()	0
+method.fdp	use.Heir.own()	0
+method.laa	use.Heir.own()	1
+method.cint	use.Heir.own()	0
+method.cdisp	use.Heir.own()	-
+method.atfd	use.Heir.up()	0
+method.fdp	use.Heir.up()	0
+method.laa	use.Heir.up()	-
+method.cint	use.Heir.up()	0
+method.cdisp	use.Heir.up()	-
+method.atfd	use.Heir.mixed(Point)	1
+method.fdp	use.Heir.mixed(Point)	1
+method.laa	use.Heir.mixed(Point)	1/2
+method.cint	use.Heir.mixed(Point)	0
+method.cdisp	use.Heir.mixed(Point)	-
+# the methods of the data classes
+method.atfd	...
+method.fdp	...
+method.laa	...
+method.cint	...
+method.cdisp	...
+# name age ALL of Person, pay, x y of Point, and w of its own nested class, which is foreign too
+class.atfd	use.Client	7
+class.atfd	use.Client.Nested	0
+class.atfd	use.Heir	1
+class.atfd	data.Person	0
+class.atfd	data.Employee	0
+class.atfd	data.Point	0
+class.atfd	data.Op	0
+class.atfd	data.Named	-

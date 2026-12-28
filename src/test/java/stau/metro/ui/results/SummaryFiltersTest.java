@@ -357,6 +357,32 @@ public class SummaryFiltersTest extends BasePlatformTestCase {
         });
     }
 
+    // Pasted elsewhere, the rows would pass for all of them
+    public void testTheCopySaysWhateverHidesHotSpots() {
+        english(() -> {
+            final SummaryPanel panel = panel(HotSpotFixture.nested());
+            panel.levelLink(MetricLevel.CLASS).doClick();
+            assertEquals(List.of("p.Big"), rows(panel));
+            assertEquals("Hot spots: 6 of 850 elements · errors: 3 · Shown: 1 of 6 · Category: classes",
+                    firstLine(panel));
+
+            final List<HotSpot> hotSpots = HotSpotFixture.nested();
+            final SummaryPanel compared = panel();
+            compared.show(new HotSpotReport(hotSpots, 850, true, true, 0),
+                    HotSpotGroups.group(hotSpots, HotSpotFixture.TYPES), List.of(),
+                    Map.of(MetricLevel.METHOD, Set.of("p.Util.parse()", "p.Big.verify()")), true);
+            assertTrue(firstLine(compared), firstLine(compared).endsWith(
+                    " · Shown: 2 of 6 · Show Only Changed Rows"));
+
+            compared.setOnlyChanged(false);
+            assertFalse(firstLine(compared), firstLine(compared).contains("Shown"));
+        });
+    }
+
+    private static String firstLine(SummaryPanel panel) {
+        return panel.hotSpotTable().allAsMarkdown().lines().findFirst().orElseThrow();
+    }
+
     public void testTheElementsShownAreGivenToAnExportOnlyWhenSomeAreHidden() {
         final SummaryPanel panel = panel(HotSpotFixture.nested());
         assertNull(panel.filteredElements());
@@ -375,6 +401,17 @@ public class SummaryFiltersTest extends BasePlatformTestCase {
         panel.showFrequency(new ChangeFrequency(LocalDate.of(2025, 12, 22),
                 Map.of(MetricLevel.CLASS, Map.of("p.Big", 10)), List.of()));
         assertEquals(List.of("p.Big", "  verify()"), rows(panel));
+    }
+
+    // The filters may leave none when the commits come, and all of them again later
+    public void testWhyTheCommitsWereNotCountedIsSaidWithoutHotSpotsInSight() {
+        final SummaryPanel panel = panel(HotSpotFixture.nested());
+        panel.filters().nameField().setText("nothing");
+        assertEquals(List.of(), rows(panel));
+        panel.showFrequency(new ChangeFrequency(null, Map.of(), List.of("a shallow clone")));
+        panel.showAllHotSpots();
+        assertTrue(panel.noticeStrips().stream().filter(NoticeStrip::hasToSay)
+                .anyMatch(strip -> strip.lines().contains("a shallow clone")));
     }
 
     // In Spanish, the longest texts: at 900 pixels, one row without filters and another with all of them

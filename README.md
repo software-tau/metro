@@ -435,8 +435,8 @@ the values that fail are in files that it did not measure.
 **Exit code 3** means one of these:
 
 - A wrong argument, no project directory (as an unset variable leaves it), or two options that do not go together.
-- An `--output` that is also the file of `--compare-with`, of `--profile` or of another `--output`. The command ends
-  before it opens the project.
+- An `--output` that is also the file of `--compare-with`, of `--profile` or of another `--output`, or one of the files
+  that the project shares in `.idea`. The command ends before it measures anything.
 - A project, profile, module, directory or snapshot that cannot be found or read.
 - A profile without enabled metrics, or with a value that cannot be read.
 - A file of Stau Metro in `.idea` that is there and cannot be read, as with a merge conflict that is not resolved.
@@ -545,8 +545,9 @@ With other options:
   file is written from the values there are. The acceptances of an element that a partial metric has no value for stay
   as they were.
 - **`--scope`** decides what the values of the packages, the modules and the project cover. With `--scope module:app`,
-  the value of the project covers only that module, and is accepted as the value of the project. So do not write the
-  file from runs of different scopes. The names of the classes and their members are the same in every scope.
+  the value of the project covers only that module. If the project already accepts that value or a worse one, what it
+  accepts stays. If not, the value of the module is accepted as the value of the project. So start the file from a run
+  of the whole project. The names of the classes and their members are the same in every scope.
 
 #### Removing the acceptances of missing elements
 
@@ -691,6 +692,7 @@ You need JDK 25. Gradle downloads it through the foojay resolver when no local J
 ./gradlew test                        # unit and platform tests
 ./gradlew cliRefreshTest              # the CI command in three starts of an IDE: sources changed between them, --changed-since
 ./gradlew verifyPlugin                # Plugin Verifier on IntelliJ IDEA and Android Studio from 2026.2.1 on
+./gradlew verifyClasses               # the JVM verifies the classes of the plugin with those IDEs (verifyPlugin runs it)
 ./gradlew runIde                      # sandbox IDE with the plugin installed
 ./gradlew runIdeScreenshots           # takes the screenshots of the user help in a sandbox IDE (tools/screenshots/README.md)
 ```
@@ -698,6 +700,11 @@ You need JDK 25. Gradle downloads it through the foojay resolver when no local J
 `./gradlew verifyPlugin` checks the plugin against IntelliJ IDEA 2026.2.1, the first build it declares (`sinceBuild`
 262.9437). It also checks it against the latest IntelliJ IDEA and the latest Android Studio of each platform line from
 2026.2 on. It downloads them all.
+
+It runs `./gradlew verifyClasses` first, which makes the JVM verify every class of the plugin with the classes of those
+IDEs (`tools/class-check`). The published ZIP is compiled against 2026.2 and also runs in 2026.3, where a class of the
+platform may extend another one, and then the JVM can reject a class of the plugin that uses it. The tests with
+`-PplatformLine=263` do not see it, because they compile the plugin against 2026.3.
 
 The plugin declares no `until-build`, so JetBrains Marketplace offers it to every later IDE without an update per line.
 To know in advance whether the next line breaks it, the workflow `Next EAP` (`.github/workflows/next-eap.yml`) runs
@@ -736,12 +743,25 @@ The tests and the Plugin Verifier do not catch everything that JetBrains Marketp
 reaches the plugin on a background thread and touches the UI only fails in a real IDE. Before tagging a release, for
 each platform line:
 
-1. Start the sandbox IDE: `./gradlew runIde`, then `./gradlew runIde -PplatformLine=263`.
+1. Start the sandbox IDE: `./gradlew runIde`, then `./gradlew runIde -PplatformLine=263`. In 2026.3, also install the
+   ZIP compiled against 2026.2, which is the one that is published: `runIde` compiles the plugin again.
 2. Open (import) a Gradle project with Java or Kotlin sources that the sandbox has not seen, and wait for the import
    and the indexing to end. The Stau Metro tool window appears.
 3. Calculate the metrics, open the Summary and the charts, accept a hot spot, and edit a threshold of the profile.
 4. Check the IDE error log (the red icon in the status bar, or **Help | Show Log**). It must show no exception from
    Stau Metro, in particular none that says a call was made outside the EDT.
+
+Then, in the commit of the version:
+
+1. Write the version in `baseVersion`, in `build.gradle.kts`.
+2. Run `./gradlew patchChangelog`, which gives the **Unreleased** section of the changelog the version and the date.
+   The tag of a version without a section fails.
+3. Write the version in the examples of `docs/json-export.md`, `docs/issues-export.md` and
+   `.github/ISSUE_TEMPLATE/bug_report.md`.
+
+Publish the pages of the [user help](https://metro.stau.me) before the plugin: the notes of the version, the update
+notification and the CI jobs that the assistant writes link to them. Once JetBrains Marketplace has the version, change
+the one that [Use in CI](#use-in-ci) installs, and remove the differences with it.
 
 If a change gives a metric another value, add the version to `ValueChanges.VERSIONS`, and the paragraph **Some values
 change although your code does not** to its section of the changelog. The notification of an update reads that list, and

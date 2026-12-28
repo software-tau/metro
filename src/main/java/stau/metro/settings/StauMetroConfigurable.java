@@ -36,6 +36,10 @@ import javax.swing.*;
 import javax.swing.event.HyperlinkEvent;
 import javax.swing.event.HyperlinkListener;
 import java.awt.BorderLayout;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * Settings | Tools | Stau Metro.
@@ -54,20 +58,51 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
     @NonNls
     static final String INSPECTIONS_PAGE = "Errors";
 
+    // The options that the page has; none while it is not open
+    private final List<Option<?>> options = new ArrayList<>();
+    // Those of them that decide which files are measured
+    private final List<Option<?>> measuredOptions = new ArrayList<>();
+    private @Nullable Option<PluginLanguage> languageOption;
     private @Nullable ComboBox<PluginLanguage> languageCombo;
-    private @Nullable JBCheckBox includeGeneratedCodeBox;
-    private @Nullable JBCheckBox onlyNewCodeBox;
-    // Null without a version control system that tells its changes: there would be no commit to check
-    private @Nullable JBCheckBox beforeCommitBox;
-    private @Nullable JBCheckBox saveHistoryBox;
-    private @Nullable JBIntSpinner historyLimitSpinner;
-    private @Nullable JBCheckBox projectViewHotSpotsBox;
-    // Null without a version control system that counts commits: the options would do nothing
-    private @Nullable JBCheckBox countCommitsBox;
-    private @Nullable JBIntSpinner commitMonthsSpinner;
-    private @Nullable JBCheckBox kotlinScriptsBox;
-    private @Nullable JBCheckBox gradleScriptsBox;
-    private @Nullable JBCheckBox otherKotlinPlatformsBox;
+
+    /// An option with its control on the page. The window of the settings is not modal, so the option can change
+    /// elsewhere while the page is open, as in the commit window: Apply writes only what was changed on the page, which
+    /// is what differs from what the page showed of the option when it was last reset.
+    private static final class Option<T> {
+
+        private final Supplier<T> control;
+        private final Consumer<T> show;
+        private final Supplier<T> stored;
+        private final Consumer<T> store;
+        private @Nullable T shown;
+
+        Option(Supplier<T> control, Consumer<T> show, Supplier<T> stored, Consumer<T> store) {
+            this.control = control;
+            this.show = show;
+            this.stored = stored;
+            this.store = store;
+        }
+
+        // Also when only the option stored changed: that is how the platform knows that it has to reset a page left as
+        // it was once its window gets the focus back
+        boolean isModified() {
+            return !control.get().equals(stored.get());
+        }
+
+        // Whether the option stored changed
+        boolean apply() {
+            if (control.get().equals(shown) || !isModified()) {
+                return false;
+            }
+            store.accept(control.get());
+            return true;
+        }
+
+        void reset() {
+            shown = stored.get();
+            show.accept(shown);
+        }
+    }
 
     @Override
     public @NotNull @NonNls String getId() {
@@ -86,6 +121,8 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
 
     @Override
     public @NotNull JComponent createComponent() {
+        disposeUIResources();
+        final StauMetroConfig config = StauMetroConfig.getInstance();
         languageCombo = new ComboBox<>(PluginLanguage.values());
         // Both SimpleListCellRenderer.create variants are deprecated in recent IDE versions
         languageCombo.setRenderer(new SimpleListCellRenderer<PluginLanguage>() {
@@ -95,34 +132,45 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
                 setText(language == null ? "" : label(language));
             }
         });
-        includeGeneratedCodeBox = new JBCheckBox(MetroBundle.message("settings.include.generated.code"));
-        onlyNewCodeBox = new JBCheckBox(MetroBundle.message("settings.editor.new.code"));
-        saveHistoryBox = new JBCheckBox(MetroBundle.message("settings.history.save"));
-        historyLimitSpinner = new JBIntSpinner(StauMetroConfig.DEFAULT_HISTORY_LIMIT,
+        final JBCheckBox generated = new JBCheckBox(MetroBundle.message("settings.include.generated.code"));
+        final JBCheckBox onlyNewCode = new JBCheckBox(MetroBundle.message("settings.editor.new.code"));
+        final JBCheckBox saveHistory = new JBCheckBox(MetroBundle.message("settings.history.save"));
+        final JBIntSpinner historyLimit = new JBIntSpinner(StauMetroConfig.DEFAULT_HISTORY_LIMIT,
                 StauMetroConfig.MIN_HISTORY_LIMIT, StauMetroConfig.MAX_HISTORY_LIMIT);
-        final JBIntSpinner limit = historyLimitSpinner;
-        saveHistoryBox.addItemListener(event -> limit.setEnabled(((JBCheckBox) event.getItem()).isSelected()));
-        projectViewHotSpotsBox = new JBCheckBox(MetroBundle.message("settings.project.view.hot.spots"));
-        kotlinScriptsBox = new JBCheckBox(MetroBundle.message("settings.measure.kotlin.scripts"));
-        gradleScriptsBox = new JBCheckBox(MetroBundle.message("settings.measure.gradle.scripts"));
-        otherKotlinPlatformsBox = new JBCheckBox(MetroBundle.message("settings.measure.other.kotlin.platforms"));
+        enableWith(saveHistory, historyLimit);
+        final JBCheckBox projectViewHotSpots = new JBCheckBox(MetroBundle.message("settings.project.view.hot.spots"));
+        final JBCheckBox scripts = new JBCheckBox(MetroBundle.message("settings.measure.kotlin.scripts"));
+        final JBCheckBox gradle = new JBCheckBox(MetroBundle.message("settings.measure.gradle.scripts"));
+        final JBCheckBox platforms = new JBCheckBox(MetroBundle.message("settings.measure.other.kotlin.platforms"));
         // the Gradle scripts are scripts: without them, the option does nothing
-        final JBCheckBox scripts = kotlinScriptsBox;
-        final JBCheckBox gradle = gradleScriptsBox;
-        scripts.addItemListener(event -> gradle.setEnabled(scripts.isSelected()));
-        gradle.setEnabled(false);
+        enableWith(scripts, gradle);
+        languageOption = add(new Option<>(languageCombo::getItem, languageCombo::setItem, config::getLanguage,
+                config::setLanguage));
+        measuredOptions.addAll(List.of(
+                add(generated, config::isIncludeGeneratedCode, config::setIncludeGeneratedCode),
+                add(scripts, config::isMeasureKotlinScripts, config::setMeasureKotlinScripts),
+                add(gradle, config::isMeasureGradleScripts, config::setMeasureGradleScripts),
+                add(platforms, config::isMeasureOtherKotlinPlatforms, config::setMeasureOtherKotlinPlatforms)));
+        add(onlyNewCode, NewCode::isOn, NewCode::setOn);
+        add(saveHistory, config::isSaveHistory, config::setSaveHistory);
+        add(historyLimit, config::getHistoryLimit, config::setHistoryLimit);
+        add(projectViewHotSpots, config::isMarkHotSpotsInProjectView, on -> {
+            config.setMarkHotSpotsInProjectView(on);
+            // off, the marks go from the Project view at once; on, they are those of the newest results shown
+            HotSpotMarks.optionChangedInOpenProjects(MetricsView::newestRunIn);
+        });
         final FormBuilder form = FormBuilder.createFormBuilder()
                 .addLabeledComponent(MetroBundle.message("settings.language"), languageCombo)
                 .addComponentToRightColumn(note("settings.language.note"))
                 // the four options that a project can share, together as on its page
                 .addComponent(new TitledSeparator(MetroBundle.message("settings.measured")))
                 .addComponent(note("settings.measured.note"))
-                .addComponent(includeGeneratedCodeBox)
-                .addComponent(noteOf(includeGeneratedCodeBox, "settings.include.generated.code.note"), 0)
-                .addComponent(kotlinScriptsBox, GAP)
+                .addComponent(generated)
+                .addComponent(noteOf(generated, "settings.include.generated.code.note"), 0)
+                .addComponent(scripts, GAP)
                 .addComponent(under(scripts, gradle))
-                .addComponent(otherKotlinPlatformsBox)
-                .addComponent(noteOf(otherKotlinPlatformsBox, "settings.measure.kotlin.note"), 0)
+                .addComponent(platforms)
+                .addComponent(noteOf(platforms, "settings.measure.kotlin.note"), 0)
                 // of the four options, not of the last one
                 .addComponent(note("settings.measure.project.note", ProjectPageName.get()), GAP)
                 // high in the page, as it is looked for here and is on other pages
@@ -131,25 +179,28 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
                         HintSettings::selectIn))
                 .addComponent(new SettingsPageLink(MetroBundle.message("settings.editor.inspection"), INSPECTIONS_PAGE))
                 .addComponent(note("settings.editor.note"))
-                .addComponent(onlyNewCodeBox, GAP)
-                .addComponent(noteOf(onlyNewCodeBox, "settings.editor.new.code.note"), 0);
+                .addComponent(onlyNewCode, GAP)
+                .addComponent(noteOf(onlyNewCode, "settings.editor.new.code.note"), 0);
+        // without a version control system that tells its changes there would be no commit to check
         if (!LocalChangesProvider.EP_NAME.getExtensionList().isEmpty()) {
-            beforeCommitBox = new JBCheckBox(MetroBundle.message("commit.option"));
-            form.addComponent(beforeCommitBox, GAP)
-                    .addComponent(noteOf(beforeCommitBox, "settings.editor.commit.note"), 0);
+            final JBCheckBox beforeCommit = new JBCheckBox(MetroBundle.message("commit.option"));
+            add(beforeCommit, config::isCheckBeforeCommit, config::setCheckBeforeCommit);
+            form.addComponent(beforeCommit, GAP)
+                    .addComponent(noteOf(beforeCommit, "settings.editor.commit.note"), 0);
         }
         form.addComponent(new TitledSeparator(MetroBundle.message("settings.history")))
-                .addComponent(saveHistoryBox)
-                .addComponent(under(saveHistoryBox, FormBuilder.createFormBuilder()
-                        .addLabeledComponent(MetroBundle.message("settings.history.limit"), historyLimitSpinner)
+                .addComponent(saveHistory)
+                .addComponent(under(saveHistory, FormBuilder.createFormBuilder()
+                        .addLabeledComponent(MetroBundle.message("settings.history.limit"), historyLimit)
                         .getPanel()))
-                .addComponent(noteOf(saveHistoryBox, "settings.history.note",
+                .addComponent(noteOf(saveHistory, "settings.history.note",
                         RunHistory.MAX_DAYS, RunHistory.MAX_DAILY), 0)
                 .addComponent(new TitledSeparator(MetroBundle.message("settings.hot.spots")))
-                .addComponent(projectViewHotSpotsBox)
-                .addComponent(noteOf(projectViewHotSpotsBox, "settings.project.view.hot.spots.note"), 0);
+                .addComponent(projectViewHotSpots)
+                .addComponent(noteOf(projectViewHotSpots, "settings.project.view.hot.spots.note"), 0);
+        // without a version control system that counts commits the options would do nothing
         if (!CommitCountProvider.EP_NAME.getExtensionList().isEmpty()) {
-            addCommitOptions(form);
+            addCommitOptions(form, config);
         }
         if (AssistantTools.areLoaded()) {
             form.addComponent(new TitledSeparator(MetroBundle.message("settings.assistants")))
@@ -160,17 +211,36 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
         return form.addComponentFillVertically(new JPanel(), 0).getPanel();
     }
 
-    private void addCommitOptions(@NotNull FormBuilder form) {
+    private void addCommitOptions(@NotNull FormBuilder form, @NotNull StauMetroConfig config) {
         final JBCheckBox count = new JBCheckBox(MetroBundle.message("settings.commits.count"));
         final JBIntSpinner months = new JBIntSpinner(StauMetroConfig.DEFAULT_COMMIT_MONTHS,
                 StauMetroConfig.MIN_COMMIT_MONTHS, StauMetroConfig.MAX_COMMIT_MONTHS);
-        count.addItemListener(event -> months.setEnabled(count.isSelected()));
+        enableWith(count, months);
         form.addComponent(count, GAP)
                 .addComponent(under(count, FormBuilder.createFormBuilder()
                         .addLabeledComponent(MetroBundle.message("settings.commits.months"), months).getPanel()))
                 .addComponent(noteOf(count, "settings.commits.note"), 0);
-        countCommitsBox = count;
-        commitMonthsSpinner = months;
+        add(count, config::isCountCommits, config::setCountCommits);
+        add(months, config::getCommitMonths, config::setCommitMonths);
+    }
+
+    private <T> Option<T> add(Option<T> option) {
+        options.add(option);
+        return option;
+    }
+
+    private Option<Boolean> add(JCheckBox box, Supplier<Boolean> stored, Consumer<Boolean> store) {
+        return add(new Option<>(box::isSelected, box::setSelected, stored, store));
+    }
+
+    private Option<Integer> add(JBIntSpinner spinner, Supplier<Integer> stored, Consumer<Integer> store) {
+        return add(new Option<>(spinner::getNumber, spinner::setNumber, stored, store));
+    }
+
+    // The control of an option that does nothing without another, whose box is not checked yet
+    private static void enableWith(JCheckBox box, JComponent control) {
+        control.setEnabled(false);
+        box.addItemListener(event -> control.setEnabled(box.isSelected()));
     }
 
     /// Opens this page when a link of a message is clicked, whatever the link says: it is the only one of the message
@@ -229,141 +299,36 @@ public final class StauMetroConfigurable implements SearchableConfigurable {
 
     @Override
     public boolean isModified() {
-        final StauMetroConfig config = StauMetroConfig.getInstance();
-        return (languageCombo != null && languageCombo.getItem() != config.getLanguage())
-                || (includeGeneratedCodeBox != null
-                && includeGeneratedCodeBox.isSelected() != config.isIncludeGeneratedCode())
-                || (onlyNewCodeBox != null && onlyNewCodeBox.isSelected() != NewCode.isOn())
-                || (beforeCommitBox != null && beforeCommitBox.isSelected() != config.isCheckBeforeCommit())
-                || (saveHistoryBox != null && saveHistoryBox.isSelected() != config.isSaveHistory())
-                || (historyLimitSpinner != null && historyLimitSpinner.getNumber() != config.getHistoryLimit())
-                || (projectViewHotSpotsBox != null
-                && projectViewHotSpotsBox.isSelected() != config.isMarkHotSpotsInProjectView())
-                || (countCommitsBox != null && countCommitsBox.isSelected() != config.isCountCommits())
-                || (commitMonthsSpinner != null && commitMonthsSpinner.getNumber() != config.getCommitMonths())
-                || isKotlinModified(config);
+        return options.stream().anyMatch(Option::isModified);
     }
 
-    private boolean isKotlinModified(StauMetroConfig config) {
-        return kotlinScriptsBox != null && kotlinScriptsBox.isSelected() != config.isMeasureKotlinScripts()
-                || gradleScriptsBox != null && gradleScriptsBox.isSelected() != config.isMeasureGradleScripts()
-                || otherKotlinPlatformsBox != null
-                && otherKotlinPlatformsBox.isSelected() != config.isMeasureOtherKotlinPlatforms();
-    }
-
+    /// Writes the options changed on the page, and then shows those that changed elsewhere meanwhile.
     @Override
     public void apply() {
-        final StauMetroConfig config = StauMetroConfig.getInstance();
-        if (includeGeneratedCodeBox != null) {
-            config.setIncludeGeneratedCode(includeGeneratedCodeBox.isSelected());
-        }
-        if (onlyNewCodeBox != null) {
-            NewCode.setOn(onlyNewCodeBox.isSelected());
-        }
-        if (beforeCommitBox != null) {
-            config.setCheckBeforeCommit(beforeCommitBox.isSelected());
-        }
-        if (saveHistoryBox != null) {
-            config.setSaveHistory(saveHistoryBox.isSelected());
-        }
-        if (historyLimitSpinner != null) {
-            config.setHistoryLimit(historyLimitSpinner.getNumber());
-        }
-        if (projectViewHotSpotsBox != null
-                && projectViewHotSpotsBox.isSelected() != config.isMarkHotSpotsInProjectView()) {
-            config.setMarkHotSpotsInProjectView(projectViewHotSpotsBox.isSelected());
-            // off, the marks go from the Project view at once; on, they are those of the newest results shown
-            HotSpotMarks.optionChangedInOpenProjects(MetricsView::newestRunIn);
-        }
-        if (countCommitsBox != null) {
-            config.setCountCommits(countCommitsBox.isSelected());
-        }
-        if (commitMonthsSpinner != null) {
-            config.setCommitMonths(commitMonthsSpinner.getNumber());
-        }
-        final boolean kotlinChanged = isKotlinModified(config);
-        boolean languageChanged = false;
-        if (kotlinScriptsBox != null) {
-            config.setMeasureKotlinScripts(kotlinScriptsBox.isSelected());
-        }
-        if (gradleScriptsBox != null) {
-            config.setMeasureGradleScripts(gradleScriptsBox.isSelected());
-        }
-        if (otherKotlinPlatformsBox != null) {
-            config.setMeasureOtherKotlinPlatforms(otherKotlinPlatformsBox.isSelected());
-        }
-        if (languageCombo != null) {
+        final List<Option<?>> changed = options.stream().filter(Option::apply).toList();
+        reset();
+        if (changed.contains(languageOption)) {
             // the hints and the problems in the editor are texts of the plugin
-            languageChanged = languageCombo.getItem() != config.getLanguage();
-            config.setLanguage(languageCombo.getItem());
-        }
-        if (languageChanged) {
             EditorRefresh.restartHighlighting();
-        } else if (kotlinChanged) {
-            // the Kotlin files that the editor measures follow the options of Kotlin, but not in a project that shares
-            // its own (MTR-164)
+        } else if (changed.stream().anyMatch(measuredOptions::contains)) {
+            // the Kotlin files that the editor measures follow the options of Kotlin, and what the tab of the current
+            // file says of a generated one follows that of the generated code, but not in a project that shares its own
+            // (MTR-164)
             EditorRefresh.restartHighlighting(project -> ProjectRunSettings.sharedOf(project) == null);
         }
     }
 
     @Override
     public void reset() {
-        final StauMetroConfig config = StauMetroConfig.getInstance();
-        if (languageCombo != null) {
-            languageCombo.setItem(config.getLanguage());
-        }
-        if (includeGeneratedCodeBox != null) {
-            includeGeneratedCodeBox.setSelected(config.isIncludeGeneratedCode());
-        }
-        if (onlyNewCodeBox != null) {
-            onlyNewCodeBox.setSelected(NewCode.isOn());
-        }
-        if (beforeCommitBox != null) {
-            beforeCommitBox.setSelected(config.isCheckBeforeCommit());
-        }
-        if (saveHistoryBox != null) {
-            saveHistoryBox.setSelected(config.isSaveHistory());
-        }
-        if (historyLimitSpinner != null) {
-            historyLimitSpinner.setNumber(config.getHistoryLimit());
-            historyLimitSpinner.setEnabled(config.isSaveHistory());
-        }
-        if (projectViewHotSpotsBox != null) {
-            projectViewHotSpotsBox.setSelected(config.isMarkHotSpotsInProjectView());
-        }
-        if (countCommitsBox != null) {
-            countCommitsBox.setSelected(config.isCountCommits());
-        }
-        if (commitMonthsSpinner != null) {
-            commitMonthsSpinner.setNumber(config.getCommitMonths());
-            commitMonthsSpinner.setEnabled(config.isCountCommits());
-        }
-        if (kotlinScriptsBox != null) {
-            kotlinScriptsBox.setSelected(config.isMeasureKotlinScripts());
-        }
-        if (gradleScriptsBox != null) {
-            gradleScriptsBox.setSelected(config.isMeasureGradleScripts());
-            gradleScriptsBox.setEnabled(config.isMeasureKotlinScripts());
-        }
-        if (otherKotlinPlatformsBox != null) {
-            otherKotlinPlatformsBox.setSelected(config.isMeasureOtherKotlinPlatforms());
-        }
+        options.forEach(Option::reset);
     }
 
     @Override
     public void disposeUIResources() {
+        options.clear();
+        measuredOptions.clear();
+        languageOption = null;
         languageCombo = null;
-        includeGeneratedCodeBox = null;
-        onlyNewCodeBox = null;
-        beforeCommitBox = null;
-        saveHistoryBox = null;
-        historyLimitSpinner = null;
-        projectViewHotSpotsBox = null;
-        countCommitsBox = null;
-        commitMonthsSpinner = null;
-        kotlinScriptsBox = null;
-        gradleScriptsBox = null;
-        otherKotlinPlatformsBox = null;
     }
 
     @TestOnly

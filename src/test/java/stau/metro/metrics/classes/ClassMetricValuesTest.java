@@ -24,6 +24,7 @@ import stau.metro.metrics.methods.MethodMetrics;
 import stau.metro.metrics.project.ProjectMetrics;
 import stau.metro.metrics.psi.ClassMembers;
 import stau.metro.metrics.psi.ClassTraits;
+import stau.metro.testutil.GeneratedMembers;
 import stau.metro.testutil.MetricTestCase;
 import stau.metro.testutil.ModernFixture;
 
@@ -977,13 +978,14 @@ public class ClassMetricValuesTest extends MetricTestCase {
         assertEquals(values.toString(), 1.0, values.get("R"));
     }
 
-    public void testResponseForClassLeavesOutTheArgumentsOfAnAnonymousClass() {
-        // the arguments of new A(...) { } are inside the anonymous class, whose calls are left out: C is m and A(int)
+    public void testResponseForClassCountsTheArgumentsOfAnAnonymousClass() {
+        // the arguments of new A(...) { } are code of C and only the body is that of the anonymous class, whose calls
+        // are left out: C is m, A(int) and foo
         final Map<String, Double> values = calculate(ClassMetrics.RESPONSE_FOR_CLASS,
                 "class A { A(int x) { } }",
-                "class F { static int foo() { return 1; } }",
-                "class C { Object m() { return new A(F.foo()) { }; } }");
-        assertEquals(values.toString(), 2.0, values.get("C"));
+                "class F { static int foo() { return 1; } static int bar() { return 1; } }",
+                "class C { Object m() { return new A(F.foo()) { int b = F.bar(); }; } }");
+        assertEquals(values.toString(), 3.0, values.get("C"));
     }
 
     // The help counts the methods resolved from the method calls of the class. A method reference is no call (as
@@ -1200,6 +1202,13 @@ public class ClassMetricValuesTest extends MetricTestCase {
                 "JAVADOC_LINES_OF_CODE", Map.of("Outer", 2.0, "Outer.Inner", 2.0),
                 "COMMENT_RATIO", Map.of("Outer", 2.0 / 3.0, "Outer.Inner", 0.5),
                 "TRUE_COMMENT_RATIO", Map.of("Outer", 1.25, "Outer.Inner", 1.0)), actual);
+    }
+
+    public void testInnerClassesSkipTheOnesThatNobodyWrote() {
+        GeneratedMembers.addNestedClass(getTestRootDisposable(), "Built", "BuiltBuilder");
+        final List<PsiFile> files = addClasses("class Built { int a; interface Part { } }");
+        assertEquals(2, ((PsiJavaFile) files.get(0)).getClasses()[0].getInnerClasses().length);
+        assertEquals(1.0, calculate(ClassMetrics.NUM_INNER_CLASSES, files).get("Built"));
     }
 
     public void testCommandsAndOverriddenOperationsSkipGeneratedMethods() {

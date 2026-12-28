@@ -23,6 +23,21 @@ public final class CodeText {
             return text;
         }
         final StringBuilder compact = new StringBuilder(text.length());
+        append(element, compact);
+        return compact.toString();
+    }
+
+    /// The text without layout of the elements from the first to the last, two children of the same element: that of
+    /// `MAX + 1` in `MAX + 1 + size`.
+    public static @NotNull String withoutLayout(@NotNull PsiElement first, @NotNull PsiElement last) {
+        final StringBuilder compact = new StringBuilder();
+        for (PsiElement element = first; element != null; element = element == last ? null : element.getNextSibling()) {
+            append(element, compact);
+        }
+        return compact.toString();
+    }
+
+    private static void append(PsiElement element, StringBuilder compact) {
         element.accept(new PsiRecursiveElementWalkingVisitor() {
             @Override
             public void visitElement(@NotNull PsiElement child) {
@@ -42,7 +57,6 @@ public final class CodeText {
                 compact.append(token);
             }
         });
-        return compact.toString();
     }
 
     // whether the text may hold whitespace or a comment; most operands have neither and keep their text as it is

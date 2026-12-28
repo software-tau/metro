@@ -1,0 +1,45 @@
+# isBig and add, of those and MAX getSize setSize
+class.woc	shop.Cart	2/5
+# currency() does more than return its component, so it is behavior, as twice; amount() and last are data
+class.woc	shop.Money	2/4
+class.woc	shop.Level	1
+class.woc	shop.Report	1/2
+class.woc	shop.Report.Page	-
+class.woc	shop.Report.Format	-
+# label and sell, of those and code price(2) stock owner(2); hidden is internal and the setter of stock is private
+class.woc	stock.Item	2/8
+# make, of that and MAX made(2) last
+class.woc	stock.Item.Companion	1/5
+class.woc	stock.Priced	-
+class.woc	stock.Shelf	0
+class.woc	stock.ItemKt	-
+class.mutable-field-ratio	shop.Cart	2/3
+class.mutable-field-ratio	shop.Money	0
+class.mutable-field-ratio	shop.Level	1
+class.mutable-field-ratio	shop.Report	1/2
+class.mutable-field-ratio	shop.Report.Page	1
+# price hidden stock owner, of those and code cart
+class.mutable-field-ratio	stock.Item	4/6
+class.mutable-field-ratio	stock.Item.Companion	-
+class.mutable-field-ratio	stock.Shelf	1
+package.mutable-field-ratio	shop	5/9
+package.mutable-field-ratio	stock	5/7
+module.mutable-field-ratio	light_idea_test_case	10/16
+project.mutable-field-ratio	project	10/16
+class.mutable-static-fields	shop.Cart	1
+class.mutable-static-fields	shop.Money	1
+class.mutable-static-fields	shop.Level	0
+class.mutable-static-fields	shop.Report	0
+class.mutable-static-fields	shop.Report.Page	0
+class.mutable-static-fields	shop.Report.Format	-
+# those of the companion object are of its class
+class.mutable-static-fields	stock.Item	2
+class.mutable-static-fields	stock.Item.Companion	0
+class.mutable-static-fields	stock.Priced	-
+class.mutable-static-fields	stock.Shelf	0
+class.mutable-static-fields	stock.ItemKt	2
+# Money, Report, its Page and its Format: the other package uses Cart and Level
+package.encapsulation-ratio	shop	4/6
+# all but Item, which Report uses
+package.encapsulation-ratio	stock	3/4
+module.encapsulation-ratio	light_idea_test_case	1

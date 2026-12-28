@@ -1,0 +1,151 @@
+# Hierarchies with classes of Java and of Kotlin.
+class.csa	m.Base	3
+class.csa	m.Feed	3
+class.csa	m.Model	2
+class.csa	m.Titled	2
+class.csa	m.Deep	3
+class.csa	m.Row	1
+class.csa	m.Clock	0
+class.csa	n.Report	3
+class.csa	n.Special	3
+class.csa	n.Gauge	0
+class.csa	n.Cover	2
+class.naic	m.Base	0
+class.naic	m.Feed	2
+class.naic	m.Model	0
+class.naic	m.Titled	2
+class.naic	m.Deep	3
+class.naic	m.Row	0
+class.naic	m.Clock	0
+class.naic	n.Report	3
+class.naic	n.Special	3
+class.naic	n.Gauge	0
+class.naic	n.Cover	2
+class.cso	m.Base	7
+# its own five, and setVal, shielded, local and start: the default accessors of extra do not count
+class.cso	m.Feed	9
+class.cso	m.Model	0
+# getTitle, not the rest of what Lombok generates in Model
+class.cso	m.Titled	1
+# go and sort; getWeight and toString of Report; getVal, convert and getTitle of Feed; setVal, shielded and start.
+# Not local, because Report, between Base and Deep, is in another package
+class.cso	m.Deep	10
+# its constructor, convert, getTitle, toString and start
+class.cso	m.Row	5
+class.cso	m.Clock	3
+# its own two; go, getVal, convert and getTitle of Feed; setVal, shielded and start
+class.cso	n.Report	9
+# getExtra, and those of Report with the getter of weight
+class.cso	n.Special	9
+# its own four, and start and stop
+class.cso	n.Gauge	6
+class.cso	n.Cover	2
+class.noac	m.Base	7
+class.noac	m.Feed	3
+class.noac	m.Model	0
+class.noac	m.Titled	0
+class.noac	m.Deep	1
+class.noac	m.Clock	2
+class.noac	n.Report	0
+class.noac	n.Special	0
+class.noac	n.Gauge	3
+class.noac	n.Cover	0
+# toString too, which java.lang.Record declares abstract
+class.noac	m.Row	3
+class.nooc	m.Base	0
+class.nooc	m.Feed	2
+class.nooc	m.Model	0
+# the getter that Lombok generates
+class.nooc	m.Titled	1
+class.nooc	m.Deep	1
+class.nooc	m.Row	0
+class.nooc	m.Clock	0
+class.nooc	n.Report	2
+# getExtra, over the default accessor
+class.nooc	n.Special	1
+class.nooc	n.Gauge	1
+class.nooc	n.Cover	1
+class.noic	m.Base	0
+class.noic	m.Feed	4
+class.noic	m.Model	0
+class.noic	m.Titled	0
+class.noic	m.Deep	8
+class.noic	m.Row	1
+class.noic	m.Clock	1
+class.noic	n.Report	7
+class.noic	n.Special	8
+class.noic	n.Gauge	2
+class.noic	n.Cover	1
+class.interfaces-implemented	m.Base	0
+class.interfaces-implemented	m.Feed	1
+class.interfaces-implemented	m.Model	0
+class.interfaces-implemented	m.Titled	0
+class.interfaces-implemented	m.Deep	1
+class.interfaces-implemented	m.Row	1
+class.interfaces-implemented	m.Clock	1
+class.interfaces-implemented	n.Report	1
+class.interfaces-implemented	n.Special	1
+class.interfaces-implemented	n.Gauge	2
+class.interfaces-implemented	n.Cover	0
+class.dit	m.Base	1
+class.dit	m.Feed	2
+class.dit	m.Model	1
+class.dit	m.Titled	2
+class.dit	m.Deep	4
+class.dit	m.Row	-
+class.dit	m.Clock	1
+class.dit	n.Report	3
+class.dit	n.Special	3
+class.dit	n.Gauge	1
+class.dit	n.Cover	3
+class.noc	m.Base	1
+class.noc	m.Feed	2
+class.noc	m.Model	1
+class.noc	m.Titled	1
+class.noc	m.Deep	0
+class.noc	m.Row	0
+class.noc	m.Clock	0
+class.noc	n.Report	1
+class.noc	n.Special	0
+class.noc	n.Gauge	0
+class.noc	n.Cover	0
+class.subclasses	m.Base	4
+class.subclasses	m.Feed	3
+class.subclasses	m.Model	2
+class.subclasses	m.Titled	1
+class.subclasses	m.Deep	0
+class.subclasses	m.Row	0
+class.subclasses	m.Clock	0
+class.subclasses	n.Report	1
+class.subclasses	n.Special	0
+class.subclasses	n.Gauge	0
+class.subclasses	n.Cover	0
+interface.iso	m.Source	4
+# start, the accessors of unit and scale, stop, convert and getTitle
+interface.iso	m.Meter	6
+interface.implementations	m.Source	7
+interface.implementations	m.Meter	1
+interface.subinterfaces	m.Source	1
+interface.subinterfaces	m.Meter	0
+method.implementations	m.Source.convert(T)	4
+method.implementations	m.Source.getTitle()	4
+method.overrides	m.Base.go()	2
+method.overrides	m.Base.getVal()	1
+method.overrides	m.Base.setVal(int)	0
+method.overrides	m.Base.shielded()	0
+method.overrides	m.Base.local()	0
+method.overrides	m.Source.start()	1
+method.overrides	m.Feed.go()	1
+method.overrides	m.Feed.getVal()	0
+method.overrides	m.Feed.convert(String)	0
+method.overrides	m.Feed.getTitle()	0
+# getWeight of Report
+method.overrides	m.Feed.weight.get()	1
+method.overrides	m.Meter.start()	0
+method.overrides	m.Meter.scale.get()	1
+method.overrides	m.Meter.stop()	0
+method.overrides	m.Titled.getTitle()	0
+method.overrides	n.Report.getWeight()	0
+method.overrides	n.Report.toString()	0
+method.overrides	n.Special.getExtra()	0
+method.overrides	n.Cover.setSize(int)	0

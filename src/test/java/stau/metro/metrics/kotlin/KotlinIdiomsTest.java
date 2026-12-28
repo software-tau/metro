@@ -175,6 +175,16 @@ public class KotlinIdiomsTest extends MetricTestCase {
                 "fun g(x: StringBuilder) = with(x) { apply { append(1) } }"));
     }
 
+    public void testAnImportAliasOfAScopeFunctionIsALevel() {
+        KotlinFixtures.addStdlib(getModule(), getTestRootDisposable());
+        // `also` is the let of the library under the name of another scope function; `map` is no scope function
+        assertEquals(3.0, value(KotlinMetrics.METHOD_SCOPE_FUNCTION_DEPTH, "p.KKt.g(String)", """
+                import kotlin.collections.map as apply
+                import kotlin.let as also
+                import kotlin.run as runs
+                fun g(x: String) = x.also { it.runs { listOf(this).apply { y -> with(y) { length } } } }"""));
+    }
+
     public void testOtherLambdasDoNotAddALevelNorBreakTheChain() {
         KotlinFixtures.addStdlib(getModule(), getTestRootDisposable());
         assertEquals(2.0, value(KotlinMetrics.METHOD_SCOPE_FUNCTION_DEPTH, "p.KKt.g(List<String>)",

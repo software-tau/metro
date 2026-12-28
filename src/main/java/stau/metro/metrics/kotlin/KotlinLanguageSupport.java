@@ -7,11 +7,13 @@ import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiMember;
 import com.intellij.psi.PsiMethod;
+import com.intellij.psi.PsiReference;
 import com.intellij.psi.search.FilenameIndex;
 import com.intellij.psi.search.GlobalSearchScope;
 import com.intellij.psi.search.LocalSearchScope;
 import com.intellij.psi.search.SearchScope;
 import com.intellij.psi.util.PsiTreeUtil;
+import com.intellij.util.Processor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.kotlin.idea.KotlinFileType;
@@ -22,6 +24,8 @@ import org.jetbrains.kotlin.psi.KtElement;
 import org.jetbrains.kotlin.psi.KtFile;
 import org.jetbrains.kotlin.psi.KtImportDirective;
 import org.jetbrains.kotlin.psi.KtTypeAlias;
+import org.jetbrains.kotlin.psi.KtValueArgument;
+import org.jetbrains.kotlin.psi.KtValueArgumentName;
 import stau.metro.core.DependencySink;
 import stau.metro.core.LanguageMeasure;
 import stau.metro.core.LanguageSupport;
@@ -123,14 +127,11 @@ public final class KotlinLanguageSupport implements LanguageSupport {
         return KotlinFiles.hasJavaView(file);
     }
 
-    /// A file of the JVM declares the classes that Java sees in it: its classes, and the class of its top-level
-    /// functions and properties. Any other file (a script, a file of another platform) declares them as it would on
-    /// the JVM, read from its tree: a declaration that is not a type alias.
+    /// The classes of the file and the class of its top-level functions and properties, read from its tree: a
+    /// declaration that is not a type alias. The class that Java sees for a file with only type aliases is empty, and
+    /// has no row; a script and a file of another platform have none that Java sees, and declare them all the same.
     @Override
     public boolean declaresClasses(@NotNull PsiFile file) {
-        if (KotlinFiles.hasJavaView(file)) {
-            return LanguageSupport.super.declaresClasses(file);
-        }
         return file instanceof KtFile kotlinFile
                 && kotlinFile.getDeclarations().stream().anyMatch(declaration -> !(declaration instanceof KtTypeAlias));
     }
@@ -206,11 +207,42 @@ public final class KotlinLanguageSupport implements LanguageSupport {
         return KotlinHiddenFunctions.unseenSupers(method);
     }
 
-    /// Whether somebody wrote the method, for a method that Java sees of a class of a Kotlin source file
+    /// The members that override methods with another signature for Java, or that Java does not see
+    /// ([KotlinOverrides]).
+    @Override
+    public @NotNull List<UnseenOverride> unseenOverrides(@NotNull PsiClass aClass) {
+        return KotlinOverrides.unseenIn(aClass);
+    }
+
+    /// Whether the interface of a library declares the method with a body, which the compiler may have left in another
+    /// class ([KotlinMembers#hasUnseenBody]).
+    @Override
+    public boolean hasUnseenBody(@NotNull PsiMethod method) {
+        return KotlinMembers.hasUnseenBody(method);
+    }
+
+    /// Whether somebody wrote the method, for a method that Java sees of a class of Kotlin
     /// ([KotlinMembers#isWritten]).
     @Override
     public @Nullable Boolean isWritten(@NotNull PsiMethod method) {
         return KotlinMembers.isWritten(method);
+    }
+
+    /// The functions, constructors and accessors that Java does not see ([KotlinHiddenMethods]).
+    @Override
+    public @NotNull List<PsiMethod> hiddenMethods(@NotNull PsiClass aClass) {
+        return KotlinHiddenMethods.of(aClass);
+    }
+
+    @Override
+    public int countHiddenInherited(@NotNull PsiClass aClass) {
+        return KotlinHiddenMethods.countInherited(aClass);
+    }
+
+    /// Whether the method is the getter or the setter of a property of its class ([KotlinMembers#isPropertyAccessor]).
+    @Override
+    public boolean isPropertyAccessor(@NotNull PsiMethod method) {
+        return KotlinMembers.isPropertyAccessor(method);
     }
 
     /// Whether a class that Java sees of a Kotlin source file is declared `sealed`, read from its declaration.
@@ -226,12 +258,21 @@ public final class KotlinLanguageSupport implements LanguageSupport {
         return KotlinMembers.attributeMembers(aClass);
     }
 
+    /// Those of [KotlinMissedCalls], such as the calls of a constructor with the name of a `typealias`.
+    @Override
+    public void processMissedCalls(@NotNull PsiElement method, @NotNull GlobalSearchScope scope,
+                                   @NotNull Processor<? super PsiReference> processor) {
+        KotlinMissedCalls.process(method, scope, processor);
+    }
+
     /// An element inside a Kotlin `import`, which names the declaration and does not call it (decision 6 of the
-    /// design). The walk up stops at a declaration, since an import is never inside one, and an element of another
-    /// language is not walked at all.
+    /// design), or the argument of an annotation and its name (`@A(1)`, `@A(name = 1)`), which name a method of an
+    /// annotation of Java that they give a value. The walk up stops at a declaration, since an import is never inside
+    /// one, and an element of another language is not walked at all.
     @Override
     public boolean namesWithoutUsing(@NotNull PsiElement element) {
-        return element instanceof KtElement
+        return element instanceof KtValueArgument || element.getParent() instanceof KtValueArgumentName
+                || element instanceof KtElement
                 && PsiTreeUtil.getParentOfType(element, KtImportDirective.class, false, KtDeclaration.class) != null;
     }
 }

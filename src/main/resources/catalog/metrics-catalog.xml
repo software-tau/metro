@@ -6,8 +6,8 @@
   Thresholds: warn and/or error (either level may be missing); ratios as fractions (0.2 = 20 %).
   Optional attributes of a concept:
     language="kotlin": only Kotlin code has a value; the help says so in its header.
-    notes="kotlin-init kotlin-file-class": the shared notes its help shows (help.kotlin.init, help.kotlin.file-class),
-      separated by spaces.
+    notes="kotlin-init kotlin-file-class": the shared notes its help shows (help.kotlin.init, help.kotlin.file-class,
+      help.kotlin.no-file-class, help.kotlin.scripts), separated by spaces.
     page="metricas/<dir>/<slug>": its page at https://metrics.stau.me/, linked from the references of the help.
 -->
 <catalog>
@@ -51,7 +51,7 @@
     <metric id="interface.loc"/>
     <ref title="Wikipedia — Source lines of code" url="https://en.wikipedia.org/wiki/Source_lines_of_code"/>
   </concept>
-  <concept id="lines-of-code-aggregate" aspect="SIZE" direction="NEUTRAL" page="metricas/size/lines-of-code-aggregate">
+  <concept id="lines-of-code-aggregate" aspect="SIZE" direction="NEUTRAL" page="metricas/size/lines-of-code-aggregate" notes="kotlin-scripts">
     <metric id="package.loc"/>
     <metric id="package-recursive.loc"/>
     <metric id="module.loc"/>
@@ -135,7 +135,7 @@
   <concept id="num-expressions" aspect="SIZE" direction="NEUTRAL" page="metricas/size/num-expressions">
     <metric id="method.expressions"/>
   </concept>
-  <concept id="num-files" aspect="SIZE" direction="NEUTRAL" page="metricas/size/num-files">
+  <concept id="num-files" aspect="SIZE" direction="NEUTRAL" page="metricas/size/num-files" notes="kotlin-scripts">
     <metric id="module.files"/>
     <metric id="project.files"/>
     <metric id="filetype.files"/>
@@ -221,7 +221,7 @@
     <metric id="interface.ncloc"/>
     <ref title="Wikipedia — Source lines of code" url="https://en.wikipedia.org/wiki/Source_lines_of_code"/>
   </concept>
-  <concept id="source-lines-of-code-aggregate" aspect="SIZE" direction="NEUTRAL" page="metricas/size/source-lines-of-code-aggregate">
+  <concept id="source-lines-of-code-aggregate" aspect="SIZE" direction="NEUTRAL" page="metricas/size/source-lines-of-code-aggregate" notes="kotlin-scripts">
     <metric id="package.ncloc"/>
     <metric id="package-recursive.ncloc"/>
     <metric id="module.ncloc"/>
@@ -823,7 +823,7 @@
   </concept>
 
   <!-- DOCUMENTATION -->
-  <concept id="comment-lines-of-code" aspect="DOCUMENTATION" direction="NEUTRAL" page="metricas/documentation/comment-lines-of-code">
+  <concept id="comment-lines-of-code" aspect="DOCUMENTATION" direction="NEUTRAL" page="metricas/documentation/comment-lines-of-code" notes="kotlin-no-file-class kotlin-scripts">
     <metric id="method.cloc"/>
     <metric id="class.cloc"/>
     <metric id="interface.cloc"/>
@@ -833,7 +833,7 @@
     <metric id="project.cloc"/>
     <metric id="filetype.cloc"/>
   </concept>
-  <concept id="comment-ratio" aspect="DOCUMENTATION" direction="NEUTRAL" page="metricas/documentation/comment-ratio">
+  <concept id="comment-ratio" aspect="DOCUMENTATION" direction="NEUTRAL" page="metricas/documentation/comment-ratio" notes="kotlin-no-file-class kotlin-scripts">
     <metric id="method.comment-ratio"/>
     <metric id="class.comment-ratio"/>
     <metric id="interface.comment-ratio"/>
@@ -843,7 +843,7 @@
     <metric id="project.comment-ratio"/>
     <metric id="filetype.comment-ratio"/>
   </concept>
-  <concept id="javadoc-lines-of-code" aspect="DOCUMENTATION" direction="NEUTRAL" page="metricas/documentation/javadoc-lines-of-code">
+  <concept id="javadoc-lines-of-code" aspect="DOCUMENTATION" direction="NEUTRAL" page="metricas/documentation/javadoc-lines-of-code" notes="kotlin-no-file-class">
     <metric id="method.jloc"/>
     <metric id="class.jloc"/>
     <metric id="interface.jloc"/>
@@ -860,7 +860,7 @@
     <metric id="project.javadoc-class-coverage"/>
     <ref title="Wikipedia — Javadoc" url="https://en.wikipedia.org/wiki/Javadoc"/>
   </concept>
-  <concept id="percent-fields-javadoced" aspect="DOCUMENTATION" direction="HIGHER_IS_BETTER" page="metricas/documentation/percent-fields-javadoced">
+  <concept id="percent-fields-javadoced" aspect="DOCUMENTATION" direction="HIGHER_IS_BETTER" page="metricas/documentation/percent-fields-javadoced" notes="kotlin-no-file-class">
     <metric id="class.javadoc-field-coverage"/>
     <metric id="interface.javadoc-field-coverage"/>
     <metric id="package.javadoc-field-coverage"/>
@@ -869,7 +869,7 @@
     <metric id="project.javadoc-field-coverage"/>
     <ref title="Wikipedia — Javadoc" url="https://en.wikipedia.org/wiki/Javadoc"/>
   </concept>
-  <concept id="percent-methods-javadoced" aspect="DOCUMENTATION" direction="HIGHER_IS_BETTER" essential="true" page="metricas/documentation/percent-methods-javadoced">
+  <concept id="percent-methods-javadoced" aspect="DOCUMENTATION" direction="HIGHER_IS_BETTER" essential="true" page="metricas/documentation/percent-methods-javadoced" notes="kotlin-no-file-class">
     <metric id="class.javadoc-method-coverage"/>
     <metric id="interface.javadoc-method-coverage"/>
     <metric id="package.javadoc-method-coverage"/>
@@ -878,7 +878,7 @@
     <metric id="project.javadoc-method-coverage"/>
     <ref title="Wikipedia — Javadoc" url="https://en.wikipedia.org/wiki/Javadoc"/>
   </concept>
-  <concept id="todo-comment-count" aspect="DOCUMENTATION" direction="NEUTRAL" page="metricas/documentation/todo-comment-count">
+  <concept id="todo-comment-count" aspect="DOCUMENTATION" direction="NEUTRAL" page="metricas/documentation/todo-comment-count" notes="kotlin-no-file-class kotlin-scripts">
     <metric id="method.todo-comments"/>
     <metric id="class.todo-comments"/>
     <metric id="interface.todo-comments"/>
@@ -888,7 +888,7 @@
     <metric id="project.todo-comments"/>
     <metric id="filetype.todo-comments"/>
   </concept>
-  <concept id="true-comment-ratio" aspect="DOCUMENTATION" direction="NEUTRAL" page="metricas/documentation/true-comment-ratio">
+  <concept id="true-comment-ratio" aspect="DOCUMENTATION" direction="NEUTRAL" page="metricas/documentation/true-comment-ratio" notes="kotlin-no-file-class kotlin-scripts">
     <metric id="method.true-comment-ratio"/>
     <metric id="class.true-comment-ratio"/>
     <metric id="interface.true-comment-ratio"/>

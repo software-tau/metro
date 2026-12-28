@@ -61,6 +61,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.IntFunction;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import static stau.metro.ui.results.HotSpotTableModel.CHANGE_COLUMN;
@@ -134,6 +135,10 @@ final class HotSpotTable extends NavigatableTable {
     // name, Excess, Smells and Element, by the number of the column; worked out when the rows change
     private final Map<Integer, Integer> contentWidths = new HashMap<>();
     private ExplanationWidths explanationWidths = new ExplanationWidths(0, 0, 0, 0);
+    // The font that the widths of the columns are for, null before the first rows
+    private @Nullable Font widthsFont = null;
+    // The width that the last change of font gave each column, by its number
+    private final Map<Integer, FollowedWidth> followedWidths = new HashMap<>();
 
     /**
      * The widths of the Explanation that show it better or worse, worked out when the rows change
@@ -146,6 +151,16 @@ final class HotSpotTable extends NavigatableTable {
      * @param shortest   that shows the shortest text of every row, up to the same width
      */
     private record ExplanationWidths(int whole, int firstValue, int cut, int shortest) {
+    }
+
+    /**
+     * The width that a change of font gave a column
+     *
+     * @param inProportion the one it had, made larger or smaller as the font was
+     * @param width        the one it got, rounded and with what its texts needed besides
+     * @param whole        whether it has to show its texts whole: with this font, one that cut them may show them whole
+     */
+    private record FollowedWidth(float inProportion, int width, boolean whole) {
     }
 
     /** The position of a hot spot among those Next Hot Spot and Previous Hot Spot go through, counted from 0 */
@@ -409,23 +424,120 @@ final class HotSpotTable extends NavigatableTable {
 
     private void replaceRows(@NotNull List<? extends HotSpotEntry> entries, boolean snapshot, boolean smells,
                              @NotNull ChangeFrequency frequency) {
+        followLook();   // the columns that come have the widths for the font of now, as those that stay must
         final HotSpotTableModel previous = getModel() instanceof HotSpotTableModel model ? model : null;
         final RowExpansion expansion = previous == null ? new RowExpansion(Set.of()) : previous.expansion();
         expansion.setOpening(opening);
         if (previous != null && previous.hasColumnsOf(snapshot, smells, frequency)) {
             previous.setGroups(entries, frequency);
-            measureContents(previous);
+            fitToContents(previous);
         } else {
             final HotSpotTableModel model =
                     new HotSpotTableModel(entries, snapshot, smells, frequency, expansion);
             model.sort(chosenSort.stream().takeWhile(key -> model.hasColumn(key.getColumn())).toList());
-            measureContents(model);   // before its columns are made
+            followedWidths.clear();
+            fitToContents(model);   // before its columns are made
             setModel(model);
         }
         // in the language of the plugin, which may have changed
         getColumnModel().getColumns().asIterator().forEachRemaining(
                 column -> column.setHeaderValue(getModel().getColumnName(column.getModelIndex())));
         getTableHeader().repaint();
+    }
+
+    /**
+     * The font of the table may have changed, as with a zoom of the IDE. Every column keeps its size next to its texts,
+     * also one that the user gave its width, and those that showed their texts whole go on doing so. With the font of
+     * before, as after a zoom and back, the columns have the widths of before. With the same font, as after a change of
+     * theme, every column stays as it is.
+     */
+    void followLook() {
+        final Font before = widthsFont;
+        final Font font = getFont();
+        if (font.equals(before)) {
+            return;
+        }
+        widthsFont = font;
+        if (before == null || !(getModel() instanceof HotSpotTableModel model)) {
+            return;
+        }
+        final float ratio = font.getSize2D() / before.getSize2D();
+        final List<HideableColumn> whole = columnsToKeepWhole();
+        final Map<Integer, Float> inProportion = new HashMap<>();
+        for (HideableColumn column : columns()) {
+            if (column.getModelIndex() == SEVERITY_COLUMN) {
+                sizeSeverityColumn();
+            } else {
+                final float width = widthInProportion(column) * ratio;
+                inProportion.put(column.getModelIndex(), width);
+                column.setPreferredWidth(Math.round(width));
+            }
+        }
+        measureContents(model);
+        growToContents(whole);
+        followedWidths.clear();
+        for (HideableColumn column : columns()) {
+            final Float width = inProportion.get(column.getModelIndex());
+            if (width != null) {
+                followedWidths.put(column.getModelIndex(),
+                        new FollowedWidth(width, column.widthWhenShown(), whole.contains(column)));
+            }
+        }
+        revalidate();
+    }
+
+    // The width of the column without what the last change of font added to it: the rounding, and what its texts needed,
+    // as their width does not grow in proportion to the font. Its width of now if it has had another one since then
+    private float widthInProportion(@NotNull HideableColumn column) {
+        final FollowedWidth followed = followedWidth(column);
+        return followed == null ? column.widthWhenShown() : followed.inProportion();
+    }
+
+    // What the last change of font gave the column, null if it has had another width since then
+    private @Nullable FollowedWidth followedWidth(@NotNull HideableColumn column) {
+        final FollowedWidth followed = followedWidths.get(column.getModelIndex());
+        return followed != null && followed.width() == column.widthWhenShown() ? followed : null;
+    }
+
+    // The texts of other rows may be longer: the columns that showed whole those of the rows before show these too
+    private void fitToContents(@NotNull HotSpotTableModel model) {
+        final List<HideableColumn> whole = wholeColumns();
+        measureContents(model);
+        growToContents(whole);
+        // with other texts, a column that cut those of before may have room for all of these
+        final Set<Integer> wholeNow = wholeColumns().stream().map(TableColumn::getModelIndex)
+                .collect(Collectors.toSet());
+        followedWidths.replaceAll((number, followed) -> new FollowedWidth(
+                followed.inProportion(), followed.width(), followed.whole() || wholeNow.contains(number)));
+    }
+
+    // Those that showed their texts whole before the font changed, the last time and also now
+    private List<HideableColumn> columnsToKeepWhole() {
+        return wholeColumns().stream().filter(column -> {
+            final FollowedWidth followed = followedWidth(column);
+            return followed == null || followed.whole();
+        }).toList();
+    }
+
+    // Excess and Smells, when they have the width that their texts ask for: not when the user gave them one, nor when a
+    // column that the user made wider took it from them
+    private List<HideableColumn> wholeColumns() {
+        return columns().stream()
+                .filter(column -> column.getModelIndex() == EXCESS_COLUMN || column.getModelIndex() == SMELLS_COLUMN)
+                .filter(column -> !column.isWidthChosen()
+                        && column.widthWhenShown() >= contentWidth(column.getModelIndex()))
+                .toList();
+    }
+
+    private void growToContents(@NotNull List<HideableColumn> columns) {
+        columns.forEach(column -> column.setPreferredWidth(
+                Math.max(column.widthWhenShown(), contentWidth(column.getModelIndex()))));
+    }
+
+    // The width that Excess and Smells take for their longest text
+    private int contentWidth(int number) {
+        final int longest = contentWidths.getOrDefault(number, 0);
+        return number == SMELLS_COLUMN ? Math.min(JBUI.scale(MAX_SMELLS_WIDTH), longest) : longest;
     }
 
     // The longest texts of Excess, of Smells and of Element, among those of the rows but the methods inside a class
@@ -954,6 +1066,7 @@ final class HotSpotTable extends NavigatableTable {
             super.doLayout();
             // the widths that the user sees are the ones to keep: a table would keep them scaled to what it prefers
             shownColumns().forEach(column -> column.setPreferredWidth(column.getWidth()));
+            ((HideableColumn) getTableHeader().getResizingColumn()).setWidthChosen();
             return;
         }
         hideWhatDoesNotFit();
@@ -974,8 +1087,12 @@ final class HotSpotTable extends NavigatableTable {
     }
 
     private List<HideableColumn> shownColumns() {
-        return Collections.list(getColumnModel().getColumns()).stream().map(HideableColumn.class::cast)
-                .filter(column -> !column.isHidden()).toList();
+        return columns().stream().filter(column -> !column.isHidden()).toList();
+    }
+
+    // Those that the rows have, shown or not
+    private List<HideableColumn> columns() {
+        return Collections.list(getColumnModel().getColumns()).stream().map(HideableColumn.class::cast).toList();
     }
 
     // Leaves without width the first columns to go, as many as it takes for the others to have what they need, and
@@ -1149,9 +1266,13 @@ final class HotSpotTable extends NavigatableTable {
         return lines;
     }
 
-    private void configureSeverityColumn() {
+    private void sizeSeverityColumn() {
+        column(SEVERITY_COLUMN).setMaxWidth(JBUI.scale(28));   // the width it prefers is never above it
         column(SEVERITY_COLUMN).setPreferredWidth(JBUI.scale(24));
-        column(SEVERITY_COLUMN).setMaxWidth(JBUI.scale(28));
+    }
+
+    private void configureSeverityColumn() {
+        sizeSeverityColumn();
         column(SEVERITY_COLUMN).setCellRenderer(new DefaultTableCellRenderer() {
             @Override
             public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
@@ -1252,7 +1373,7 @@ final class HotSpotTable extends NavigatableTable {
 
     private void configureExcessColumn() {
         column(EXCESS_COLUMN).setPreferredWidth(
-                Math.max(JBUI.scale(80), contentWidths.getOrDefault(EXCESS_COLUMN, 0)));
+                Math.max(JBUI.scale(80), contentWidth(EXCESS_COLUMN)));
         // The excess of the worst metric, with the crossing that gives it in the tooltip
         column(EXCESS_COLUMN).setCellRenderer(new NumberCellRenderer() {
             @Override
@@ -1357,8 +1478,7 @@ final class HotSpotTable extends NavigatableTable {
 
     // The names of the smells, with the values that show each one in the tooltip, a line for each
     private void configureSmellsColumn() {
-        column(SMELLS_COLUMN).setPreferredWidth(Math.max(JBUI.scale(SMELLS_WIDTH),
-                Math.min(JBUI.scale(MAX_SMELLS_WIDTH), contentWidths.getOrDefault(SMELLS_COLUMN, 0))));
+        column(SMELLS_COLUMN).setPreferredWidth(Math.max(JBUI.scale(SMELLS_WIDTH), contentWidth(SMELLS_COLUMN)));
         column(SMELLS_COLUMN).setCellRenderer(new TextCellRenderer() {
             @Override
             @NotNull List<String> tooltip(int row) {

@@ -70,7 +70,7 @@ final class EvolutionSpec {
             x.add(position);
             y.add(value);
             tip.add(MetroBundle.message(point.current() ? "evolution.tip.current" : "evolution.tip",
-                    point.label(), NumberTexts.format(value, percent)));
+                    point.label(), ChartTexts.value(data.metric(), value)));
             integral &= Binning.isWhole(value);
             min = Math.min(min, value);
             max = Math.max(max, value);
@@ -195,8 +195,8 @@ final class EvolutionSpec {
 
     /**
      * @return the sentences under the chart: how many runs it has, the value of the run shown, which the chart rings,
-     * with what the thresholds say of it when it is of an element, the change from the first value to the last, and
-     * the runs that are not in the chart
+     * with what the thresholds say of it when it is of an element, the change from the first value to the last, whose
+     * difference is not known when the metric saturates at one of them, and the runs that are not in the chart
      */
     static @NotNull List<String> summary(@NotNull EvolutionData data, @NotNull EvolutionData.Series series) {
         final List<String> lines = new ArrayList<>(4);
@@ -207,11 +207,15 @@ final class EvolutionSpec {
         final EvolutionData.Point first = firstWithValue(data, series, false);
         final EvolutionData.Point last = firstWithValue(data, series, true);
         if (first != null && last != null && first != last) {
-            final boolean percent = data.isRatio();
+            final Metric metric = data.metric();
             final double from = first.of(series);
             final double to = last.of(series);
-            lines.add(MetroBundle.message("evolution.change", NumberTexts.format(from, percent), first.label(),
-                    NumberTexts.format(to, percent), last.label(), NumberTexts.formatDelta(to - from, percent)));
+            final String before = ChartTexts.value(metric, from);
+            final String after = ChartTexts.value(metric, to);
+            lines.add(ChartTexts.isSaturated(metric, from) || ChartTexts.isSaturated(metric, to)
+                    ? MetroBundle.message("evolution.change.unknown", before, first.label(), after, last.label())
+                    : MetroBundle.message("evolution.change", before, first.label(), after, last.label(),
+                            NumberTexts.formatDelta(to - from, data.isRatio())));
         } else if (data.points().size() < 2) {
             lines.add(MetroBundle.message("evolution.single"));
         }
@@ -226,7 +230,7 @@ final class EvolutionSpec {
     private static @Nls String currentValue(EvolutionData data, EvolutionData.Series series, double value) {
         return series == EvolutionData.Series.ELEMENT
                 ? ThresholdTexts.valueLine(data.metric(), value, ThresholdResolver.assess(data.limits(), value))
-                : NumberTexts.format(value, data.isRatio());
+                : ChartTexts.value(data.metric(), value);
     }
 
     private static @Nullable EvolutionData.Point firstWithValue(EvolutionData data, EvolutionData.Series series,

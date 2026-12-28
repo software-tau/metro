@@ -1,5 +1,6 @@
 package stau.metro.cli;
 
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.externalSystem.model.DataNode;
 import com.intellij.openapi.externalSystem.model.ExternalProjectInfo;
@@ -11,7 +12,9 @@ import com.intellij.openapi.progress.ProcessCanceledException;
 import com.intellij.openapi.progress.ProgressIndicator;
 import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.io.FileUtil;
+import com.intellij.openapi.util.registry.Registry;
 import com.intellij.openapi.vfs.LocalFileSystem;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.vfs.newvfs.ManagingFS;
@@ -284,6 +287,17 @@ public class HeadlessProjectTest extends BasePlatformTestCase {
         // never read: what is first read from disk cannot be out of date
         assertFalse(fs.wereChildrenAccessed(find(dir, "build/classes")));
         assertTrue(HeadlessProject.isSkipped(find(dir, "build/classes")));
+    }
+
+    // Fails if a version of the platform no longer has the key: the files of a directory created since the last start
+    // of the IDE would be measured without being indexed
+    public void testAllTheFilesAreScannedOnlyWhileTheProjectOpens() {
+        assertTrue(Registry.is(HeadlessProject.SKIPS_FULL_SCAN));
+        final Disposable opening = Disposer.newDisposable(getTestRootDisposable());
+        HeadlessProject.scanAllFiles(opening);
+        assertFalse(Registry.is(HeadlessProject.SKIPS_FULL_SCAN));
+        Disposer.dispose(opening);
+        assertTrue(Registry.is(HeadlessProject.SKIPS_FULL_SCAN));
     }
 
     private static VirtualFile find(VirtualFile root, String path) {

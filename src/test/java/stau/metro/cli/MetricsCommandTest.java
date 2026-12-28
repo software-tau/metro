@@ -6,6 +6,7 @@ import com.google.gson.JsonParser;
 import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.progress.ProgressManager;
+import com.intellij.openapi.util.SystemInfoRt;
 import com.intellij.openapi.util.io.FileUtil;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
@@ -1191,6 +1192,58 @@ public class MetricsCommandTest extends BasePlatformTestCase {
         assertFalse(result.toString(), result.err().substring(0, start).contains("Calculating: "));
         assertTrue(result.toString(), result.err().substring(start).contains("Calculating: 0%"));
         assertTrue(result.toString(), result.err().substring(start).contains("Calculating: 100%"));
+    }
+
+    // The acceptances, the profiles and the options of the project would be lost, whether the file is there or is
+    // about to be written, and by any of its names
+    public void testAnOutputOverAFileThatTheProjectSharesIsAnError() throws IOException {
+        final Path accepted = project.resolve(".idea/stau-metro-baseline.xml");
+        final Path link = Files.createSymbolicLink(workDir.resolve("link"), project);
+        final List<Path> outputs = new ArrayList<>(List.of(accepted, link.resolve(".idea/stau-metro-baseline.xml"),
+                project.resolve(".idea/stau-metro-profiles.xml"), project.resolve(".idea/stau-metro-run.xml")));
+        if (!SystemInfoRt.isFileSystemCaseSensitive) {
+            outputs.add(project.resolve(".idea/Stau-Metro-Baseline.XML"));
+        }
+
+        for (Path output : outputs) {
+            final Result missing = command(project.toString(), "--profile", profile(), "--update-baseline",
+                    "--output", output.toString());
+            assertReplacesAShared(missing, output);
+            assertFalse(Files.exists(output));
+        }
+
+        assertEquals(ExitCode.OK, command(project.toString(), "--profile", profile(), "--update-baseline").exitCode());
+        final String before = Files.readString(accepted);
+        assertReplacesAShared(command(project.toString(), "--profile", profile(), "--output", accepted.toString()),
+                accepted);
+        assertReplacesAShared(command(link.toString(), "--profile", profile(), "--output", accepted.toString()),
+                accepted);
+        assertEquals(before, Files.readString(accepted));
+        // another file of the same directory is not one of them
+        final Result other = command(project.toString(), "--profile", profile(), "--output",
+                project.resolve(".idea/metrics.xml").toString());
+        assertEquals(other.toString(), ExitCode.OK, other.exitCode());
+    }
+
+    // A project stored in a file has everything in it
+    public void testAnOutputOverTheFileOfAProjectIsAnError() throws IOException {
+        final Path file = project.resolve("sample.ipr");
+        Files.writeString(file, Files.readString(project.resolve(".idea/modules.xml")));
+        FileUtil.delete(project.resolve(".idea").toFile());
+        final String before = Files.readString(file);
+
+        final Result result = command(project.toString(), "--profile", profile(), "--output", file.toString(),
+                "--format", "xml");
+
+        assertReplacesAShared(result, file);
+        assertEquals(before, Files.readString(file));
+    }
+
+    private static void assertReplacesAShared(Result result, Path output) {
+        assertEquals(result.toString(), ExitCode.ERROR, result.exitCode());
+        assertTrue(result.toString(), result.err().contains("The output " + output + " is also a file that the "
+                + "project shares with the team, and would replace it. Give the output another file."));
+        assertFalse(result.toString(), result.err().contains("Calculating: "));
     }
 
     // An output that replaced the baseline would make the next run pass; nothing is written

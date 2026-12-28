@@ -5,6 +5,7 @@ import com.intellij.psi.PsiModifier;
 import com.intellij.psi.PsiNamedElement;
 import com.intellij.psi.PsiTypes;
 import org.jetbrains.annotations.NotNull;
+import stau.metro.metrics.psi.SuperMethods;
 
 import java.util.List;
 
@@ -46,7 +47,7 @@ final class AccessorProperties {
     // physical, only a function that overrides another. The accessor of a Kotlin property is left out, as
     // `ReferencesSearch` finds the uses of the property
     private static boolean mayOverrideJava(PsiMethod method) {
-        return method.isPhysical() || !isOfAProperty(method) && method.findSuperMethods().length > 0;
+        return method.isPhysical() || !isOfAProperty(method) && !SuperMethods.of(method).isEmpty();
     }
 
     /// Whether the method is what Java sees of a declaration with another name: the `getX` of a Kotlin `val x`, which

@@ -281,9 +281,10 @@ public final class Acceptances {
     /// The acceptances with a baseline taken from a run: every value of the run beyond a threshold of the profile is
     /// accepted at that value, keeping the reason of an acceptance it had; the acceptances of the elements the run
     /// measured with a metric of thresholds, and that are within them now, are removed. The acceptances of the
-    /// elements and metrics the run did not measure stay. When some value is accepted, the acceptances are from then on
-    /// of the version that measured the run ([#getPluginVersion]), also those that stay: nothing else would bring them
-    /// up to date.
+    /// elements and metrics the run did not measure stay. So do those of the packages, modules, file types and project
+    /// in a run of part of the project, whose values cover that part only, unless the value of the part is already worse
+    /// than the accepted one. When some value is accepted, the acceptances are from then on of the version that measured
+    /// the run ([#getPluginVersion]), also those that stay: nothing else would bring them up to date.
     public @NotNull Baseline withBaselineOf(@NotNull MetricsRun run, @NotNull MetricsProfile profile) {
         return withBaselineOf(run, profile, Map.of());
     }
@@ -307,6 +308,8 @@ public final class Acceptances {
             final MetricsResult results = run.getResults(level);
             final String[] elements = results.getMeasuredObjects();
             final Map<String, String> ofLevel = projectKeys.getOrDefault(level, Map.of());
+            // what the part of an element says cannot lower or remove what is accepted of all of it
+            final boolean ofPart = level.isAggregate() && !keysOfProject;
             // the same for every metric of the element
             final Map<String, List<String>> possible = new HashMap<>();
             for (Metric metric : results.getMetrics()) {
@@ -324,6 +327,13 @@ public final class Acceptances {
                     final List<String> keys = keysOfProject ? List.of(element)
                             : possible.computeIfAbsent(element, results::possibleKeys);
                     final Acceptance before = find(metric, keys, value, assessment.crossed());
+                    if (ofPart && before != null
+                            && (assessment.crossed() == null || covers(before, value, assessment.crossed()))) {
+                        if (assessment.severity().isProblem()) {
+                            accepted++;
+                        }
+                        continue;
+                    }
                     if (before != null) {
                         keys.forEach(key -> map.remove(Acceptance.Key.of(metric, key)));
                     }

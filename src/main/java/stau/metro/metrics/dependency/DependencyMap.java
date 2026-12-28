@@ -14,6 +14,7 @@ import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiJavaFile;
 import com.intellij.psi.PsiManager;
 import com.intellij.psi.PsiPackage;
+import com.intellij.psi.impl.light.LightElement;
 import com.intellij.psi.util.PsiUtil;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.core.DependencySink;
@@ -402,19 +403,31 @@ public class DependencyMap implements DependencySink {
     /// The single definition of what a use is: a class that is not compiled or unnamed (anonymous, local or declared
     /// inside one of those: [ClassTraits#isUnnamed]) nor the class of arrays, which the platform makes up, as if it had
     /// source code, for `array.length` and `array.clone()`, and whose node is not that of the dependent
-    /// ([LanguageSupport#dependencyNodeOf]). The dependency is between the nodes. For a Java class `equals` is
-    /// identity, as the check had been.
+    /// ([LanguageSupport#dependencyNodeOf]). The dependency is between the nodes. A class that nobody wrote counts as
+    /// the class that it is generated in. For a Java class `equals` is identity, as the check had been.
     @Override
     public void addUse(@NotNull PsiClass dependent, @NotNull PsiClass used) {
-        if (ClassTraits.isCompiled(used) || ClassTraits.isUnnamed(used) || PsiUtil.isArrayClass(used)) {
+        final PsiClass written = writtenClassOf(used);
+        if (ClassTraits.isCompiled(written) || ClassTraits.isUnnamed(written) || PsiUtil.isArrayClass(written)) {
             return;
         }
         final PsiClass dependentNode = nodeOf(dependent);
-        final PsiClass usedNode = nodeOf(used);
+        final PsiClass usedNode = nodeOf(written);
         if (usedNode.equals(dependentNode)) {
             return;
         }
         addDependency(dependentNode, usedNode);
+    }
+
+    // The class itself, or, for a class of Java that nobody wrote and so has no row (the builder that Lombok
+    // generates), the class that it is generated in
+    private static PsiClass writtenClassOf(PsiClass aClass) {
+        PsiClass written = aClass;
+        while (written instanceof LightElement && written.getLanguage().isKindOf(JavaLanguage.INSTANCE)
+                && written.getContainingClass() != null) {
+            written = written.getContainingClass();
+        }
+        return written;
     }
 
     // A Java class is its own node; any other asks the support of the file of its navigation element, once

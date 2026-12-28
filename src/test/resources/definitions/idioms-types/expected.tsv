@@ -1,0 +1,134 @@
+# e1 to e3, three in InCls and one in the tests; Color.DEFAULT is not an entry
+class.when-over-type	w.Color	7
+# l1 and l2; Load.X is a property, not an object
+class.when-over-type	w.Load	2
+class.when-over-type	w.Res	1
+class.when-over-type	w.Unused	0
+class.when-over-type	td.SameFile	0
+class.when-over-type	td.Holder.Part	0
+class.when-over-type	td.JD.Ec	0
+# s1 to s4 and s6; the subject of s5 is smart cast to Poly, and those of n1 and n5 are of other types
+interface.when-over-type	w.Shape	5
+interface.when-over-type	w.Shape.Poly	1
+interface.when-over-type	w.JS	1
+interface.when-over-type	other.Base	0
+interface.when-over-type	td.Holder.Companion.Light	0
+method.type-dispatch	td.JD.JD(Object)	1
+method.type-dispatch	td.JD.library(Object)	1
+# a record pattern is one test; Kid is in a sealed hierarchy
+method.type-dispatch	td.JD.records(Object)	1
+method.type-dispatch	td.JD.plain(Object)	2
+# an array of a sealed type is not a subtype of it
+method.type-dispatch	td.JD.arrays(Object)	2
+# only the method m of the anonymous class and the local class; the other equals is exempt too
+method.type-dispatch	td.JD.equals(Object)	2
+method.type-dispatch	td.JD.equals(Object, Object)	2
+# Integer, String, the instanceof of its guard, Free, Long and Double
+method.type-dispatch	td.JD.patterns(Object)	6
+method.type-dispatch	td.JD.sealedOnes(Object)	0
+method.type-dispatch	td.JD.constants(String)	0
+method.type-dispatch	td.JD.cast(Object)	0
+method.type-dispatch	td.JD.hashCode()	0
+method.type-dispatch	td.JD.Nested.n(Object)	1
+method.type-dispatch	td.JD.Ec$1.f(Object)	1
+method.type-dispatch	td.JD.Ec.f(Object)	1
+method.type-dispatch	td.JI.d(Object)	1
+method.type-dispatch	td.JI.a(Object)	-
+method.type-dispatch	td.KD.<init>(Any?, Boolean)	4
+method.type-dispatch	td.KD.conditions(Any)	3
+method.type-dispatch	td.KD.plain(Any)	2
+method.type-dispatch	td.KD.noSubject(Any)	2
+method.type-dispatch	td.KD.h.get()	1
+# a type alias is not followed
+method.type-dispatch	td.KD.alias(Any)	1
+# a type parameter counts whatever its bounds
+method.type-dispatch	td.KD.parameter(Any)	1
+method.type-dispatch	td.KD.local(Any)	1
+# only the local function
+method.type-dispatch	td.KD.equals(Any?)	1
+method.type-dispatch	td.KD.equals(KD, Any)	1
+method.type-dispatch	td.KD.sealedOnes(Any?)	0
+method.type-dispatch	td.KD.cast(Any)	0
+method.type-dispatch	td.KD.hashCode()	0
+method.type-dispatch	td.KD.Nested.n(Any)	1
+method.type-dispatch	td.KD.Companion.c(Any)	1
+method.type-dispatch	td.Heir.wheel(Any)	1
+method.type-dispatch	td.SameFile.inside(Any)	0
+method.type-dispatch	td.Holder.light(Any)	0
+# Part is sealed, and seen here because it is nested in the superclass
+method.type-dispatch	td.Heir.part(Any)	0
+method.type-dispatch	td.KDKt.onTop(Any)	2
+method.type-dispatch	w.JS.get()	0
+method.type-dispatch	w.JS.sw(JS)	0
+method.type-dispatch	w.Shape.Circle.<init>(Int)	0
+method.type-dispatch	w.Load.Done.<init>(Int)	0
+method.type-dispatch	w.Load.Companion.<init>()	0
+method.type-dispatch	w.Color.Companion.<init>()	0
+method.type-dispatch	w.Res.Ok.<init>(T)	0
+method.type-dispatch	w.WhensKt.s1(Shape)	0
+method.type-dispatch	w.WhensKt.s2(Shape)	0
+method.type-dispatch	w.WhensKt.s3(Shape?)	0
+method.type-dispatch	w.WhensKt.s4(Any)	0
+method.type-dispatch	w.WhensKt.s5(Shape)	0
+method.type-dispatch	w.WhensKt.s6(List<Shape>)	0
+method.type-dispatch	w.WhensKt.n1(Any)	0
+method.type-dispatch	w.WhensKt.n2(Shape)	0
+method.type-dispatch	w.WhensKt.n3(Shape)	0
+method.type-dispatch	w.WhensKt.n4(Shape, Shape)	0
+method.type-dispatch	w.WhensKt.n5(T)	0
+method.type-dispatch	w.WhensKt.e1(Color)	0
+method.type-dispatch	w.WhensKt.e2(Color?)	0
+method.type-dispatch	w.WhensKt.e3(Color)	0
+method.type-dispatch	w.WhensKt.e4(Color)	0
+method.type-dispatch	w.WhensKt.l1()	0
+method.type-dispatch	w.WhensKt.l2(Load)	0
+method.type-dispatch	w.WhensKt.l3(Load)	0
+method.type-dispatch	w.WhensKt.load()	0
+method.type-dispatch	w.WhensKt.j1()	0
+method.type-dispatch	w.WhensKt.r1(Res<Int>?)	0
+method.type-dispatch	w.WhensKt.p1(Plain)	1
+method.type-dispatch	w.InCls.<init>(Color)	0
+method.type-dispatch	w.InCls.text()	0
+method.type-dispatch	w.WhensTestKt.t(Color)	0
+# three in its initialization, one in the constructor and sixteen in its methods
+class.type-dispatch	td.JD	20
+class.type-dispatch	td.JD.Ec	2
+class.type-dispatch	td.JD.Nested	1
+class.type-dispatch	td.KD.Nested	1
+class.type-dispatch	td.KD.Companion	1
+class.type-dispatch	td.Heir	1
+class.type-dispatch	w.WhensKt	1
+# four in its initialization and thirteen in its functions and accessors
+class.type-dispatch	td.KD	17
+class.type-dispatch	td.KDKt	3
+class.type-dispatch	td.SameFile	0
+class.type-dispatch	td.SameFile.Leaf	0
+class.type-dispatch	td.Holder	0
+class.type-dispatch	td.Holder.Part	0
+class.type-dispatch	td.Holder.Part.Door	0
+class.type-dispatch	td.Holder.Wheel	0
+class.type-dispatch	td.Holder.Companion	0
+class.type-dispatch	other.Mid	0
+class.type-dispatch	other.Low	0
+class.type-dispatch	other.Kid	0
+class.type-dispatch	other.Free	0
+class.type-dispatch	w.JS.P	0
+class.type-dispatch	w.JS.Q	0
+class.type-dispatch	w.Shape.Circle	0
+class.type-dispatch	w.Shape.One	0
+class.type-dispatch	w.Shape.Poly.Sq	0
+class.type-dispatch	w.Shape.Poly.Tri	0
+class.type-dispatch	w.Load	0
+class.type-dispatch	w.Load.Loading	0
+class.type-dispatch	w.Load.Done	0
+class.type-dispatch	w.Load.Companion	0
+class.type-dispatch	w.Color	0
+class.type-dispatch	w.Color.Companion	0
+class.type-dispatch	w.Unused	0
+class.type-dispatch	w.Res	0
+class.type-dispatch	w.Res.Ok	0
+class.type-dispatch	w.Res.Err	0
+class.type-dispatch	w.Plain	0
+class.type-dispatch	w.Plain.Sub	0
+class.type-dispatch	w.InCls	0
+class.type-dispatch	w.WhensTestKt	0

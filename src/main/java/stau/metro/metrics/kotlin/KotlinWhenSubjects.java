@@ -218,9 +218,11 @@ final class KotlinWhenSubjects {
         return false;
     }
 
-    // The name that the condition is, simple or the last of a qualified name (`Color.RED`); null for any other
+    // The name that the condition is, simple or the last of a qualified name (`Color.RED`); null for any other, such as
+    // one without its expression in code being written (`when (color) { -> 1 }`)
     private static @Nullable KtNameReferenceExpression nameOf(KtWhenCondition condition) {
-        if (!(condition instanceof KtWhenConditionWithExpression withExpression)) {
+        if (!(condition instanceof KtWhenConditionWithExpression withExpression)
+                || withExpression.getExpression() == null) {
             return null;
         }
         KtExpression value = KtPsiUtil.safeDeparenthesize(withExpression.getExpression());

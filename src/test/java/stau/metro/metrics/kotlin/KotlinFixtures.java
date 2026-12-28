@@ -65,7 +65,7 @@ public final class KotlinFixtures {
 
     /// Computes the work in a thread of the pool, in a plain read action and with a progress indicator, off the EDT
     /// as a run of the plugin is, and waits for it on the EDT; what the work throws is thrown here.
-    static <T> T inBackground(@NotNull Supplier<T> work) {
+    public static <T> T inBackground(@NotNull Supplier<T> work) {
         return inBackground(() -> { }, work);
     }
 

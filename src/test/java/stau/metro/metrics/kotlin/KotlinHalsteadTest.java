@@ -16,6 +16,7 @@ import stau.metro.metrics.classes.ClassMetrics;
 import stau.metro.metrics.methods.MethodMetrics;
 import stau.metro.testutil.MetricTestCase;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -65,7 +66,7 @@ public class KotlinHalsteadTest extends MetricTestCase {
     }
 
     private double value(Metric metric, PsiFile file, String key) {
-        final Map<String, Double> values = calculate(metric, List.of(file));
+        final Map<String, Double> values = KotlinFixtures.inBackground(() -> calculate(metric, List.of(file)));
         final Double value = values.get(key);
         assertNotNull(metric.getId() + ": no row " + key + " in " + values, value);
         return value;
@@ -132,6 +133,46 @@ public class KotlinHalsteadTest extends MetricTestCase {
 
     public void testAPropertyOfAString() {
         assertMethod("fun m(s: String): Int { return s.length }", "h.HKt.m(String)", 3, 3, 1.0);
+    }
+
+    // by hand: in `o.f(1)` f is a property of o, and so is k in `o.k(o, 1)`; in `o.g(1)` g is a parameter
+    public void testACalledVariableIsAnOperandNextToItsCall() {
+        KotlinFixtures.addStdlib(getModule(), getTestRootDisposable());
+        final PsiFile file = add("""
+                class O { val f: (Int) -> Int = { it }; val k: O.(Int) -> Int = { it } }
+                fun m1(o: O): Int { return o.f(1) }
+                fun m2(o: O): Int { return o.k(o, 1) }
+                fun m3(o: O): Int { val k = o.k; return k(o, 1) }
+                fun m4(o: O, g: O.(Int) -> Int): Int { return o.g(1) }
+                fun m5(o: O): Int { return o.run { f(1) } }
+                """);
+        assertEquals(Map.of("h.HKt.m1(O)", 5.0, "h.HKt.m2(O)", 6.0, "h.HKt.m3(O)", 10.0,
+                "h.HKt.m4(O, O.(Int) -> Int)", 6.0, "h.HKt.m5(O)", 7.0),
+                methodsOfTheFile(MethodMetrics.HALSTEAD_LENGTH, file));
+        assertEquals(Map.of("h.HKt.m1(O)", 5.0, "h.HKt.m2(O)", 6.0, "h.HKt.m3(O)", 9.0,
+                "h.HKt.m4(O, O.(Int) -> Int)", 6.0, "h.HKt.m5(O)", 7.0),
+                methodsOfTheFile(MethodMetrics.HALSTEAD_VOCABULARY, file));
+    }
+
+    // the rows of the functions m1, m2... of the file
+    private Map<String, Double> methodsOfTheFile(Metric metric, PsiFile file) {
+        final Map<String, Double> values =
+                new HashMap<>(KotlinFixtures.inBackground(() -> calculate(metric, List.of(file))));
+        values.keySet().removeIf(key -> !key.startsWith("h.HKt.m"));
+        return values;
+    }
+
+    // by hand: a class that takes a property from two supertypes has no declaration of it
+    public void testAPropertyOfTwoSupertypesIsAnOperand() {
+        final PsiFile file = add("""
+                interface P1 { val size: Int }
+                interface P2 { val size: Int }
+                interface Both : P1, P2
+                fun m1(b: Both): Int { return b.size + b.size }
+                """);
+        // fun, return, +; b.size twice
+        assertEquals(Map.of("h.HKt.m1(Both)", 5.0), methodsOfTheFile(MethodMetrics.HALSTEAD_LENGTH, file));
+        assertEquals(Map.of("h.HKt.m1(Both)", 4.0), methodsOfTheFile(MethodMetrics.HALSTEAD_VOCABULARY, file));
     }
 
     public void testAnExpressionBody() {
@@ -203,6 +244,12 @@ public class KotlinHalsteadTest extends MetricTestCase {
         assertMethod("fun m(x: Int, xs: List<Int>) = x !in xs", "h.HKt.m(Int, List<Int>)", 5, 5);
     }
 
+    // `fun`, `=` and `Color.entries`, which resolves to the enum but is a value
+    public void testTheEntriesOfAnEnumAreAnOperand() {
+        KotlinFixtures.addStdlib(getModule(), getTestRootDisposable());
+        assertMethod("fun m() = Color.entries", "h.HKt.m()", 3, 3);
+    }
+
     public void testAHugeExpressionDoesNotOverflowTheStack() {
         assertMethod("fun m(a: Int) = a" + " + a".repeat(1999), "h.HKt.m(Int)", 4001, 4);
     }
@@ -216,13 +263,14 @@ public class KotlinHalsteadTest extends MetricTestCase {
         assertMethod("fun m() = 1 to 2", "h.HKt.m()", 5, 5);
     }
 
+    // fun, b and, if it resolves, the call
     public void testTheInvokeOfAVariableWithoutTheStandardLibrary() {
-        assertMethod("fun m(b: () -> Unit) { b() }", "h.HKt.m(() -> Unit)", 1, 1);
+        assertMethod("fun m(b: () -> Unit) { b() }", "h.HKt.m(() -> Unit)", 2, 2);
     }
 
     public void testTheInvokeOfAVariableWithTheStandardLibrary() {
         KotlinFixtures.addStdlib(getModule(), getTestRootDisposable());
-        assertMethod("fun m(b: () -> Unit) { b() }", "h.HKt.m(() -> Unit)", 2, 2);
+        assertMethod("fun m(b: () -> Unit) { b() }", "h.HKt.m(() -> Unit)", 3, 3);
     }
 
     // ---- the safe call and the spread operator, and the operand of a qualified expression (MTR-29; by hand) ----

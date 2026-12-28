@@ -1,0 +1,110 @@
+method.atfd	...
+method.fdp	...
+method.laa	...
+method.cint	...
+method.cdisp	...
+# item, n and first get their initial value
+method.atfd	use.Client.<init>(Item, Int)	1
+method.fdp	use.Client.<init>(Item, Int)	1
+method.laa	use.Client.<init>(Item, Int)	3/4
+method.cint	use.Client.<init>(Item, Int)	0
+method.cdisp	use.Client.<init>(Item, Int)	-
+method.atfd	use.Client.direct()	2
+method.fdp	use.Client.direct()	1
+method.laa	use.Client.direct()	1/3
+method.cint	use.Client.direct()	0
+method.cdisp	use.Client.direct()	-
+method.atfd	use.Client.write()	1
+method.fdp	use.Client.write()	1
+method.laa	use.Client.write()	1/2
+method.cint	use.Client.write()	0
+method.cdisp	use.Client.write()	-
+# extended and topLevel are of the class of the file
+method.atfd	use.Client.operations()	0
+method.fdp	use.Client.operations()	0
+method.laa	use.Client.operations()	1
+method.cint	use.Client.operations()	3
+method.cdisp	use.Client.operations()	2/3
+# label is computed: its getter is an operation
+method.atfd	use.Client.computed()	0
+method.fdp	use.Client.computed()	0
+method.laa	use.Client.computed()	1
+method.cint	use.Client.computed()	1
+method.cdisp	use.Client.computed()	1
+# level is data, LIMIT a constant and next an operation
+method.atfd	use.Client.top()	1
+method.fdp	use.Client.top()	1
+method.laa	use.Client.top()	0
+method.cint	use.Client.top()	1
+method.cdisp	use.Client.top()	1
+method.atfd	use.Client.ofCompanion()	2
+method.fdp	use.Client.ofCompanion()	1
+method.laa	use.Client.ofCompanion()	0
+method.cint	use.Client.ofCompanion()	1
+method.cdisp	use.Client.ofCompanion()	1
+method.atfd	use.Client.reference()	1
+method.fdp	use.Client.reference()	1
+method.laa	use.Client.reference()	0
+method.cint	use.Client.reference()	0
+method.cdisp	use.Client.reference()	-
+# getFullName and isAdult compute their value
+method.atfd	use.Client.java(Person)	1
+method.fdp	use.Client.java(Person)	1
+method.laa	use.Client.java(Person)	0
+method.cint	use.Client.java(Person)	2
+method.cdisp	use.Client.java(Person)	1/2
+# a destructuring declaration reads the components, but for `_`
+method.atfd	use.Client.destructured(Both)	2
+method.fdp	use.Client.destructured(Both)	1
+method.laa	use.Client.destructured(Both)	0
+method.cint	use.Client.destructured(Both)	0
+method.cdisp	use.Client.destructured(Both)	-
+method.atfd	use.Client.half(Both)	1
+method.fdp	use.Client.half(Both)	1
+method.laa	use.Client.half(Both)	0
+method.cint	use.Client.half(Both)	0
+method.cdisp	use.Client.half(Both)	-
+# the name of an argument is that of a parameter
+method.atfd	use.Client.named()	0
+method.fdp	use.Client.named()	0
+method.laa	use.Client.named()	-
+method.cint	use.Client.named()	0
+method.cdisp	use.Client.named()	-
+method.atfd	use.Client.invoked(Rule)	0
+method.fdp	use.Client.invoked(Rule)	0
+method.laa	use.Client.invoked(Rule)	-
+method.cint	use.Client.invoked(Rule)	1
+method.cdisp	use.Client.invoked(Rule)	1
+method.atfd	use.Client.lambda(List<Item>)	1
+method.fdp	use.Client.lambda(List<Item>)	1
+method.laa	use.Client.lambda(List<Item>)	0
+method.cint	use.Client.lambda(List<Item>)	0
+method.cdisp	use.Client.lambda(List<Item>)	-
+method.atfd	use.Client.own()	0
+method.fdp	use.Client.own()	0
+method.laa	use.Client.own()	1
+method.cint	use.Client.own()	0
+method.cdisp	use.Client.own()	-
+# copy is an operation of its class, and the name of its argument is that of a parameter
+method.atfd	use.Client.copied(Both)	0
+method.fdp	use.Client.copied(Both)	0
+method.laa	use.Client.copied(Both)	-
+method.cint	use.Client.copied(Both)	1
+method.cdisp	use.Client.copied(Both)	1
+# values and valueOf are operations of the enum; those of the standard library do not count
+method.atfd	use.Client.ofEnum()	0
+method.fdp	use.Client.ofEnum()	0
+method.laa	use.Client.ofEnum()	-
+method.cint	use.Client.ofEnum()	2
+method.cdisp	use.Client.ofEnum()	1/2
+# the methods of the data classes
+# name size made of Item, level, l r of Both, name of Person; limit is on the row of the companion object
+class.atfd	use.Client	7
+class.atfd	use.Client.Companion	1
+class.atfd	data.Item	0
+class.atfd	data.Item.Companion	0
+class.atfd	data.Both	0
+class.atfd	data.Rule	0
+class.atfd	data.Person	0
+class.atfd	data.Mode	0
+class.atfd	data.ItemKt	-

@@ -20,7 +20,10 @@ import stau.metro.ui.UserHelp;
 
 import javax.swing.*;
 import java.awt.event.HierarchyEvent;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 /// Settings | Tools | Stau Metro | Project: what `.idea/stau-metro-run.xml` has ([ProjectRunSettings]), the code that
 /// the project excludes from the metrics and the measurement options that it shares, which go before those of the IDE on
@@ -48,7 +51,7 @@ public final class ProjectRunSettingsConfigurable implements SearchableConfigura
     // Over the list, as nothing on the page is of the file
     private @Nullable JBLabel damagedNote;
     // What the page showed when it was last reset or applied: shown again, a page left as it was follows the file,
-    // which may have changed on disk meanwhile
+    // which may have changed on disk or outside the page meanwhile, and Apply writes only what differs from this
     private @Nullable RunSettings shownShared;
     private @NotNull ExcludedCode shownExcluded = ExcludedCode.NONE;
 
@@ -202,19 +205,52 @@ public final class ProjectRunSettingsConfigurable implements SearchableConfigura
                 || !excludedOnPage().equals(store.getExcluded()));
     }
 
-    /// Writes or deletes the file; the editor of the project follows ([RunSettingsListener]).
+    /// Writes or deletes the file; the editor of the project follows ([RunSettingsListener]). Only what was changed on
+    /// the page is written: the window of the settings is not modal, so the file may have changed meanwhile, as with
+    /// **Exclude from Metrics** in the Project view.
     @Override
     public void apply() {
         final ProjectRunSettings store = ProjectRunSettings.getInstance(project);
         if (shareBox != null && !store.isReadOnly()) {
-            store.change(onPage(), excludedOnPage());
+            store.change(sharedToWrite(store.getShared()), excludedToWrite(store.getExcluded()));
             // the platform does not reset the page after Apply, which leaves the dialog open
-            shownShared = onPage();
-            shownExcluded = excludedOnPage();
+            reset();
             if (shownShared != null || !shownExcluded.isEmpty()) {
                 SharedFilesCheck.getInstance(project).written(ProjectRunSettings.FILE_NAME);
             }
         }
+    }
+
+    // The options that the project shares now, with those that were changed on the page
+    private @Nullable RunSettings sharedToWrite(@Nullable RunSettings now) {
+        final RunSettings page = onPage();
+        if (Objects.equals(page, shownShared)) {
+            return now;
+        }
+        if (page == null || now == null) {
+            return page;
+        }
+        final RunSettings shown = shownShared != null ? shownShared : RunSettings.ide();
+        return new RunSettings(
+                optionToWrite(shown.includeGeneratedCode(), page.includeGeneratedCode(), now.includeGeneratedCode()),
+                optionToWrite(shown.measureKotlinScripts(), page.measureKotlinScripts(), now.measureKotlinScripts()),
+                optionToWrite(shown.measureGradleScripts(), page.measureGradleScripts(), now.measureGradleScripts()),
+                optionToWrite(shown.measureOtherKotlinPlatforms(), page.measureOtherKotlinPlatforms(),
+                        now.measureOtherKotlinPlatforms()));
+    }
+
+    private static boolean optionToWrite(boolean shown, boolean page, boolean now) {
+        return page != shown ? page : now;
+    }
+
+    // The list that the project has now, with what was added on the page and without what was removed there
+    private @NotNull ExcludedCode excludedToWrite(@NotNull ExcludedCode now) {
+        final List<String> page = excludedOnPage().patterns();
+        final List<String> shown = shownExcluded.patterns();
+        final Set<String> patterns = new HashSet<>(now.patterns());
+        shown.stream().filter(pattern -> !page.contains(pattern)).forEach(patterns::remove);
+        page.stream().filter(pattern -> !shown.contains(pattern)).forEach(patterns::add);
+        return ExcludedCode.of(patterns);
     }
 
     @Override
@@ -223,7 +259,8 @@ public final class ProjectRunSettingsConfigurable implements SearchableConfigura
         final RunSettings shared = store.getShared();
         shownShared = shared;
         shownExcluded = store.getExcluded();
-        if (excludedPanel != null) {
+        // after Apply it usually shows it already, with a row selected
+        if (excludedPanel != null && !excludedPanel.list().equals(shownExcluded)) {
             excludedPanel.show(shownExcluded);
         }
         if (shareBox != null) {

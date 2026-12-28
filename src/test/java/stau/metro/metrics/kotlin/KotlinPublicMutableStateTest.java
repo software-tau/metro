@@ -126,6 +126,28 @@ public class KotlinPublicMutableStateTest extends MetricTestCase {
         assertEquals(Map.of("p.S", 3.0), values(KotlinMetrics.CLASS_PUBLIC_MUTABLE_STATE, file));
     }
 
+    // With the standard library, and without it, where the name that the import tells decides
+    public void testAnImportAliasOfATypeOrOfAFunctionIsFollowed() {
+        assertAliases();
+        KotlinFixtures.addStdlib(getModule(), getTestRootDisposable());
+        assertAliases();
+    }
+
+    private void assertAliases() {
+        final List<PsiFile> file = List.of(kotlin("""
+                import kotlin.collections.List as Items
+                import kotlin.collections.MutableList as MList
+                import kotlin.collections.mutableSetOf as setOfMine
+                import java.util.TreeMap as Tree
+                class S {
+                    val declared: MList<Int>? = null
+                    val made = setOfMine<Int>()
+                    val constructed = Tree<Int, Int>()
+                    val readOnly: Items<Int>? = null
+                }"""));
+        assertEquals(Map.of("p.S", 3.0), values(KotlinMetrics.CLASS_PUBLIC_MUTABLE_STATE, file));
+    }
+
     public void testAClassOrFunctionOfTheProjectWithTheNameOfACollectionDoesNotCount() {
         KotlinFixtures.addStdlib(getModule(), getTestRootDisposable());
         final List<PsiFile> file = List.of(kotlin("""

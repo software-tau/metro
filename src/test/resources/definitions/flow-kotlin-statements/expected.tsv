@@ -1,0 +1,125 @@
+method.conditional-nesting-depth	p.Blocks.<init>()	0
+method.conditional-nesting-depth	p.Blocks.branch(Boolean)	1
+method.conditional-nesting-depth	p.Blocks.entry(Int)	0
+method.conditional-nesting-depth	p.BlocksKt.topLevel(Int)	0
+method.conditional-nesting-depth	p.Flow.<init>()	0
+method.conditional-nesting-depth	p.Flow.forever()	0
+method.conditional-nesting-depth	p.Flow.ifValue(Int, Int)	2
+method.conditional-nesting-depth	p.Flow.labels(List<List<Int>>)	1
+method.conditional-nesting-depth	p.Flow.lambdas(List<Int?>)	1
+method.conditional-nesting-depth	p.Flow.local(Int)	1
+method.conditional-nesting-depth	p.Flow.nested(Boolean, Boolean)	2
+method.conditional-nesting-depth	p.Flow.tryValue(String)	0
+method.loop-nesting-depth	p.Blocks.<init>()	0
+method.loop-nesting-depth	p.Blocks.branch(Boolean)	0
+method.loop-nesting-depth	p.Blocks.entry(Int)	0
+method.loop-nesting-depth	p.BlocksKt.topLevel(Int)	0
+method.loop-nesting-depth	p.Flow.<init>()	0
+method.loop-nesting-depth	p.Flow.forever()	1
+method.loop-nesting-depth	p.Flow.ifValue(Int, Int)	0
+method.loop-nesting-depth	p.Flow.labels(List<List<Int>>)	3
+method.loop-nesting-depth	p.Flow.lambdas(List<Int?>)	1
+method.loop-nesting-depth	p.Flow.local(Int)	0
+method.loop-nesting-depth	p.Flow.nested(Boolean, Boolean)	0
+method.loop-nesting-depth	p.Flow.tryValue(String)	0
+method.nbd	p.Blocks.<init>()	0
+method.nbd	p.Blocks.branch(Boolean)	1
+method.nbd	p.Blocks.entry(Int)	1
+method.nbd	p.BlocksKt.topLevel(Int)	0
+method.nbd	p.Flow.<init>()	0
+method.nbd	p.Flow.forever()	1
+method.nbd	p.Flow.ifValue(Int, Int)	2
+method.nbd	p.Flow.labels(List<List<Int>>)	3
+method.nbd	p.Flow.lambdas(List<Int?>)	3
+method.nbd	p.Flow.local(Int)	3
+method.nbd	p.Flow.nested(Boolean, Boolean)	4
+method.nbd	p.Flow.tryValue(String)	1
+method.control-density	p.Blocks.<init>()	0
+method.control-density	p.Blocks.branch(Boolean)	1/4
+method.control-density	p.Blocks.entry(Int)	4/6
+method.control-density	p.BlocksKt.topLevel(Int)	0/1
+method.control-density	p.Flow.<init>()	0
+method.control-density	p.Flow.forever()	1/2
+method.control-density	p.Flow.ifValue(Int, Int)	5/17
+method.control-density	p.Flow.labels(List<List<Int>>)	9/10
+method.control-density	p.Flow.lambdas(List<Int?>)	10/20
+method.control-density	p.Flow.local(Int)	3/14
+method.control-density	p.Flow.nested(Boolean, Boolean)	5/19
+method.control-density	p.Flow.tryValue(String)	1/8
+method.branch-statements	p.Blocks.<init>()	0
+method.branch-statements	p.Blocks.branch(Boolean)	0
+method.branch-statements	p.Blocks.entry(Int)	0
+method.branch-statements	p.BlocksKt.topLevel(Int)	0
+method.branch-statements	p.Flow.<init>()	0
+method.branch-statements	p.Flow.forever()	0
+method.branch-statements	p.Flow.ifValue(Int, Int)	0
+method.branch-statements	p.Flow.labels(List<List<Int>>)	3
+method.branch-statements	p.Flow.lambdas(List<Int?>)	2
+method.branch-statements	p.Flow.local(Int)	0
+method.branch-statements	p.Flow.nested(Boolean, Boolean)	0
+method.branch-statements	p.Flow.tryValue(String)	0
+method.control-statements	p.Blocks.<init>()	0
+method.control-statements	p.Blocks.branch(Boolean)	1
+method.control-statements	p.Blocks.entry(Int)	4
+method.control-statements	p.BlocksKt.topLevel(Int)	0
+method.control-statements	p.Flow.<init>()	0
+method.control-statements	p.Flow.forever()	1
+method.control-statements	p.Flow.ifValue(Int, Int)	5
+method.control-statements	p.Flow.labels(List<List<Int>>)	9
+method.control-statements	p.Flow.lambdas(List<Int?>)	10
+method.control-statements	p.Flow.local(Int)	3
+method.control-statements	p.Flow.nested(Boolean, Boolean)	5
+method.control-statements	p.Flow.tryValue(String)	1
+method.executable-statements	p.Blocks.<init>()	0
+method.executable-statements	p.Blocks.branch(Boolean)	3
+method.executable-statements	p.Blocks.entry(Int)	2
+method.executable-statements	p.BlocksKt.topLevel(Int)	1
+method.executable-statements	p.Flow.<init>()	0
+method.executable-statements	p.Flow.forever()	1
+method.executable-statements	p.Flow.ifValue(Int, Int)	12
+method.executable-statements	p.Flow.labels(List<List<Int>>)	1
+method.executable-statements	p.Flow.lambdas(List<Int?>)	10
+method.executable-statements	p.Flow.local(Int)	11
+method.executable-statements	p.Flow.nested(Boolean, Boolean)	14
+method.executable-statements	p.Flow.tryValue(String)	7
+# Blocks: a block with an annotation is a block, whose statements count, and not one more statement
+method.statements	p.Blocks.<init>()	0
+method.statements	p.Blocks.branch(Boolean)	4
+method.statements	p.Blocks.entry(Int)	6
+method.statements	p.BlocksKt.topLevel(Int)	1
+method.statements	p.Flow.<init>()	0
+method.statements	p.Flow.forever()	2
+method.statements	p.Flow.ifValue(Int, Int)	14
+method.statements	p.Flow.labels(List<List<Int>>)	10
+method.statements	p.Flow.lambdas(List<Int?>)	20
+method.statements	p.Flow.local(Int)	13
+method.statements	p.Flow.nested(Boolean, Boolean)	18
+method.statements	p.Flow.tryValue(String)	7
+method.loop-statements	p.Blocks.<init>()	0
+method.loop-statements	p.Blocks.branch(Boolean)	0
+method.loop-statements	p.Blocks.entry(Int)	0
+method.loop-statements	p.BlocksKt.topLevel(Int)	0
+method.loop-statements	p.Flow.<init>()	0
+method.loop-statements	p.Flow.forever()	1
+method.loop-statements	p.Flow.ifValue(Int, Int)	0
+method.loop-statements	p.Flow.labels(List<List<Int>>)	3
+method.loop-statements	p.Flow.lambdas(List<Int?>)	2
+method.loop-statements	p.Flow.local(Int)	0
+method.loop-statements	p.Flow.nested(Boolean, Boolean)	0
+method.loop-statements	p.Flow.tryValue(String)	0
+method.exceptions-caught	p.Blocks.<init>()	0
+method.exceptions-caught	p.Blocks.branch(Boolean)	0
+method.exceptions-caught	p.Blocks.entry(Int)	0
+method.exceptions-caught	p.BlocksKt.topLevel(Int)	0
+method.exceptions-caught	p.Flow.<init>()	0
+method.exceptions-caught	p.Flow.forever()	0
+method.exceptions-caught	p.Flow.ifValue(Int, Int)	0
+method.exceptions-caught	p.Flow.labels(List<List<Int>>)	0
+method.exceptions-caught	p.Flow.lambdas(List<Int?>)	0
+method.exceptions-caught	p.Flow.local(Int)	0
+method.exceptions-caught	p.Flow.nested(Boolean, Boolean)	0
+method.exceptions-caught	p.Flow.tryValue(String)	2
+# the row of the functions of a file has no value
+class.statements	p.Blocks	10
+class.statements	p.BlocksKt	-
+class.statements	p.Flow	84

@@ -1,0 +1,82 @@
+method.cc	p.Exprs.conditions(boolean, boolean, boolean, boolean)	11
+method.cc	p.Exprs.recursive(Exprs, int)	2
+method.cc	p.Exprs.ternaries(boolean, boolean, Object...)	9
+method.cc	p.Switches.Circle.Circle(double)	2
+method.cc	p.Switches.Pair.Pair(Shape)	1
+method.cc	p.Switches.Square.Square(double)	1
+method.cc	p.Switches.Square.s()	1
+method.cc	p.Switches.area(Shape)	8
+method.cc	p.Switches.enumArrow(Color)	3
+method.cc	p.Switches.enumExpr(Color)	3
+method.cc	p.Switches.enumStatement(Color)	4
+method.cc	p.Switches.labelled(int)	6
+method.cc	p.Switches.nullDefault(String)	2
+method.cc	p.Switches.sealedStatement(Shape)	3
+method.cc	p.Switches.unconditional(Object)	5
+method.cc	p.Switches.yields(int)	4
+# labelled: "break sw" is written in a loop of the switch and leaves that loop too, so that it is a jump, unlike "break" at the end of case 2
+method.ev	p.Exprs.conditions(boolean, boolean, boolean, boolean)	1
+method.ev	p.Exprs.recursive(Exprs, int)	1
+method.ev	p.Exprs.ternaries(boolean, boolean, Object...)	1
+method.ev	p.Switches.Circle.Circle(double)	2
+method.ev	p.Switches.Pair.Pair(Shape)	1
+method.ev	p.Switches.Square.Square(double)	1
+method.ev	p.Switches.Square.s()	1
+method.ev	p.Switches.area(Shape)	1
+method.ev	p.Switches.enumArrow(Color)	1
+method.ev	p.Switches.enumExpr(Color)	1
+method.ev	p.Switches.enumStatement(Color)	1
+method.ev	p.Switches.labelled(int)	5
+method.ev	p.Switches.nullDefault(String)	1
+method.ev	p.Switches.sealedStatement(Shape)	1
+method.ev	p.Switches.unconditional(Object)	5
+method.ev	p.Switches.yields(int)	1
+# area: the guard "when a.r() == 0" counts because the body of its case calls a method
+method.iv	p.Exprs.conditions(boolean, boolean, boolean, boolean)	1
+method.iv	p.Exprs.recursive(Exprs, int)	2
+method.iv	p.Exprs.ternaries(boolean, boolean, Object...)	1
+method.iv	p.Switches.Circle.Circle(double)	2
+method.iv	p.Switches.Pair.Pair(Shape)	1
+method.iv	p.Switches.Square.Square(double)	1
+method.iv	p.Switches.Square.s()	1
+method.iv	p.Switches.area(Shape)	5
+method.iv	p.Switches.enumArrow(Color)	1
+method.iv	p.Switches.enumExpr(Color)	1
+method.iv	p.Switches.enumStatement(Color)	1
+method.iv	p.Switches.labelled(int)	1
+method.iv	p.Switches.nullDefault(String)	1
+method.iv	p.Switches.sealedStatement(Shape)	2
+method.iv	p.Switches.unconditional(Object)	1
+method.iv	p.Switches.yields(int)	1
+method.cognitive-complexity	p.Exprs.conditions(boolean, boolean, boolean, boolean)	9
+method.cognitive-complexity	p.Exprs.recursive(Exprs, int)	2
+method.cognitive-complexity	p.Exprs.ternaries(boolean, boolean, Object...)	14
+method.cognitive-complexity	p.Switches.Circle.Circle(double)	1
+method.cognitive-complexity	p.Switches.Pair.Pair(Shape)	0
+method.cognitive-complexity	p.Switches.Square.Square(double)	0
+method.cognitive-complexity	p.Switches.Square.s()	0
+method.cognitive-complexity	p.Switches.area(Shape)	3
+method.cognitive-complexity	p.Switches.enumArrow(Color)	1
+method.cognitive-complexity	p.Switches.enumExpr(Color)	1
+method.cognitive-complexity	p.Switches.enumStatement(Color)	1
+method.cognitive-complexity	p.Switches.labelled(int)	10
+method.cognitive-complexity	p.Switches.nullDefault(String)	1
+method.cognitive-complexity	p.Switches.sealedStatement(Shape)	1
+method.cognitive-complexity	p.Switches.unconditional(Object)	1
+method.cognitive-complexity	p.Switches.yields(int)	3
+method.npath	p.Exprs.conditions(boolean, boolean, boolean, boolean)	144
+method.npath	p.Exprs.recursive(Exprs, int)	2
+method.npath	p.Exprs.ternaries(boolean, boolean, Object...)	60
+method.npath	p.Switches.Circle.Circle(double)	2
+method.npath	p.Switches.Pair.Pair(Shape)	1
+method.npath	p.Switches.Square.Square(double)	1
+method.npath	p.Switches.Square.s()	1
+method.npath	p.Switches.area(Shape)	8
+method.npath	p.Switches.enumArrow(Color)	3
+method.npath	p.Switches.enumExpr(Color)	3
+method.npath	p.Switches.enumStatement(Color)	4
+method.npath	p.Switches.labelled(int)	7
+method.npath	p.Switches.nullDefault(String)	2
+method.npath	p.Switches.sealedStatement(Shape)	3
+method.npath	p.Switches.unconditional(Object)	5
+method.npath	p.Switches.yields(int)	4

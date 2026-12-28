@@ -215,8 +215,8 @@ public class MetricHelpRendererTest extends BasePlatformTestCase {
             assertTrue(counted, counted.endsWith("<p><b>In Kotlin</b></p><p>" + kotlin + "</p><p>" + note + "</p>"));
             final String lines = MetricHelpRenderer.explanation(MethodMetrics.LINES_OF_CODE);
             assertFalse(lines, lines.contains(note));
-            final String comments = MetricHelpRenderer.explanation(MethodMetrics.TODO_COMMENT_COUNT);
-            assertFalse(comments, comments.contains("<b>In Kotlin</b>"));
+            final String statements = MetricHelpRenderer.explanation(MethodMetrics.NUM_EXECUTABLE_STATEMENTS);
+            assertFalse(statements, statements.contains("<b>In Kotlin</b>"));
             return null;
         });
         final String spanish = StauLocale.withOverride(StauLocale.SPANISH,
@@ -288,7 +288,8 @@ public class MetricHelpRendererTest extends BasePlatformTestCase {
         assertEquals("Encapsulation Kotlin only Lines of source text. High is long. Split it. Effort."
                         + " Counts lines. Blank ones do not count:"
                         + " empty spaces Not counted. See Source Lines of Code."
-                        + " For a package it also includes its subpackages. KDoc counts. "
+                        + " For a package it also includes its subpackages. A package without files of its own has a"
+                        + " value only with them. KDoc counts. "
                         + StringUtil.unescapeXmlEntities(StringUtil.stripHtml(note, false)),
                 english(() -> MetricHelpRenderer.searchableText(metric, concept, texts::get)));
     }
@@ -755,19 +756,24 @@ public class MetricHelpRendererTest extends BasePlatformTestCase {
         final Map<String, String> texts = Map.of("summary", "Summary.", "description", "Rule.",
                 "details", "<b>Not counted.</b> Blank lines.", "kotlin", "KDoc counts.");
         english(() -> {
+            // the note that the concept asks for in the catalog
+            final String scripts = "<p>" + SharedNote.KOTLIN_SCRIPTS.text() + "</p>";
             assertEquals("<p>Rule.</p><p><b>Not counted.</b> Blank lines.</p>"
-                            + "<p>For a package it also includes its subpackages.</p>"
-                            + "<p><b>In Kotlin</b></p><p>KDoc counts.</p>",
+                            + "<p>For a package it also includes its subpackages. A package without files of its own"
+                            + " has a value only with them.</p>"
+                            + "<p><b>In Kotlin</b></p><p>KDoc counts.</p>" + scripts,
                     section(explain(PackageMetrics.LINES_OF_CODE_RECURSIVE, concept, texts), "help.section.counted"));
             assertEquals("<p>Rule.</p><p><b>Not counted.</b> Blank lines.</p>"
-                            + "<p><b>In Kotlin</b></p><p>KDoc counts.</p>",
+                            + "<p><b>In Kotlin</b></p><p>KDoc counts.</p>" + scripts,
                     section(explain(PackageMetrics.LINES_OF_CODE, concept, texts), "help.section.counted"));
-            final String sentence = "<p>For a package it also includes its subpackages.</p>";
+            final String sentence = "<p>For a package it also includes its subpackages. A package without files of its"
+                    + " own has a value only with them.</p>";
             assertTrue(MetricHelpRenderer.explanation(PackageMetrics.LINES_OF_CODE_RECURSIVE).contains(sentence));
             assertFalse(MetricHelpRenderer.explanation(PackageMetrics.LINES_OF_CODE).contains(sentence));
         });
         final String spanish = spanish(() -> MetricHelpRenderer.explanation(PackageMetrics.LINES_OF_CODE_RECURSIVE));
-        assertTrue(spanish, spanish.contains("<p>En un paquete incluye también sus subpaquetes.</p>"));
+        assertTrue(spanish, spanish.contains("<p>En un paquete incluye también sus subpaquetes. Un paquete sin"
+                + " ficheros propios solo tiene valor con ellos.</p>"));
     }
 
     // What the Total and Average rows of the table show for the metric, which its kind decides

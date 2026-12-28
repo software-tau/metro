@@ -7,18 +7,24 @@ import stau.metro.core.MetricLevel;
 import stau.metro.core.MetricDefinition;
 import stau.metro.metrics.methods.MethodMetrics;
 import stau.metro.metrics.project.ProjectMetrics;
+import stau.metro.profile.MetricInstance;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.profile.MetricsProfileRepository;
+import stau.metro.profile.Side;
+import stau.metro.profile.ThresholdLevel;
+import stau.metro.profile.ThresholdSetting;
 import stau.metro.run.MetricsResult;
 import stau.metro.run.MetricsRun;
 import stau.metro.settings.MetricDisplaySpecification;
 import stau.metro.testutil.Profiles;
 import stau.metro.thresholds.Severity;
+import stau.metro.ui.charts.ChangeSummary;
 
 import javax.swing.*;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public class ChartDataCollectorTest extends BasePlatformTestCase {
 
@@ -178,6 +184,24 @@ public class ChartDataCollectorTest extends BasePlatformTestCase {
             assertFalse(onlyBefore.hasSnapshot());
             assertTrue(onlyBefore.valued().isEmpty());
         });
+    }
+
+    // As the table does: a metric that the catalog has as neither good nor bad gets worse towards a limit of the profile
+    public void testAMetricWithoutADirectionTakesTheOneOfItsLimits() {
+        final MetricInstance instance = new MetricInstance(MethodMetrics.FOREIGN_DATA_PROVIDERS);
+        final Metric metric = instance.getMetric();
+        final MetricsResult now = run(metric, "A.better()", 1.0, "A.worse()", 4.0).getResults(MetricLevel.METHOD);
+        final MetricsResult before = run(metric, "A.better()", 9.0, "A.worse()", 2.0).getResults(MetricLevel.METHOD);
+        final List<String> rows = List.of("A.better()", "A.worse()");
+        assertEquals(Direction.NEUTRAL, ChartDataCollector.collect(rows, now, before, Set.of(), MetricLevel.METHOD,
+                instance).direction());
+
+        instance.setThreshold(Side.ABOVE, ThresholdLevel.WARNING, new ThresholdSetting.Custom(3));
+        final ChartData data = ChartDataCollector.collect(rows, now, before, Set.of(), MetricLevel.METHOD, instance);
+
+        assertEquals(Direction.HIGHER_IS_WORSE, data.direction());
+        assertEquals(List.of("A.worse()"), ChangeSummary.of(data.elements(), data.direction()).ranking().stream()
+                .map(ChangeSummary.Row::name).toList());
     }
 
     public void testInfiniteValuesAreCountedApart() {

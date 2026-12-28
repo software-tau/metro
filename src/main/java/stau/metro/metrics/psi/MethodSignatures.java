@@ -18,7 +18,7 @@ import java.util.regex.Pattern;
 
 import static com.intellij.psi.util.PsiFormatUtilBase.*;
 
-/// The signature of a method as text: the key of its row in the results, and a short form for method calls.
+/// The signature of a method as text: the key of its row in the results.
 public final class MethodSignatures {
 
     /**
@@ -102,16 +102,6 @@ public final class MethodSignatures {
     public static String of(PsiMethod method) {
         final PsiClass containingClass = method.getContainingClass();
         return formatSignature(method, containingClass, parameterFormOf(method, containingClass));
-    }
-
-    /**
-     * The signature of {@link #of} with short parameter types always, cut after the seventh: it does not look at the
-     * other methods of the class, so it is cheap enough for every method call (Halstead operators), but two overloads
-     * that differ only in the package of a parameter type, only from the eighth parameter on, or only in the bound of a
-     * type parameter, share it.
-     */
-    public static String shortOf(PsiMethod method) {
-        return formatSignature(method, method.getContainingClass(), ParameterForm.SHORT);
     }
 
     private static String formatSignature(PsiMethod method, PsiClass containingClass, ParameterForm parameterForm) {

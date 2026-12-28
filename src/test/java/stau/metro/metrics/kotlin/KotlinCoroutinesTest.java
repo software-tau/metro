@@ -94,6 +94,12 @@ public class KotlinCoroutinesTest extends MetricTestCase {
         assertEquals(Map.of("q.AKt.f()", 1.0), values(KotlinMetrics.METHOD_GLOBAL_SCOPE_USES, List.of(file)));
     }
 
+    public void testGlobalScopeInParenthesesCounts() {
+        addCoroutines();
+        assertEquals(Map.of("p.KKt.f()", 2.0), values(KotlinMetrics.METHOD_GLOBAL_SCOPE_USES,
+                "fun f() { (GlobalScope).launch { }; (kotlinx.coroutines.GlobalScope).launch { } }"));
+    }
+
     public void testAFunctionOfTheProjectNamedLaunchDoesNotCount() {
         addCoroutines();
         assertEquals(Map.of("p.KKt.CoroutineScope.launch(() -> Unit)", 0.0, "p.KKt.f()", 0.0),
@@ -291,9 +297,11 @@ public class KotlinCoroutinesTest extends MetricTestCase {
                         fun consume(d: Deferred<Int>) {}"""));
     }
 
-    public void testTheLastValueOfABranchIsDiscardedWhenItsExpressionIs() {
+    // The value of each branch is that of its expression: discarded with it, or kept in a variable that nobody awaits
+    public void testTheLastValueOfABranchIsThatOfItsExpression() {
         addCoroutines();
-        assertEquals(Map.of("p.KKt.branches(CoroutineScope, Boolean, Int)", 5.0),
+        assertEquals(Map.of("p.KKt.branches(CoroutineScope, Boolean, Int)", 7.0,
+                        "p.KKt.awaited(CoroutineScope, Boolean)", 0.0),
                 values(KotlinMetrics.METHOD_ASYNC_WITHOUT_AWAIT, """
                         fun branches(scope: CoroutineScope, dirty: Boolean, n: Int) {
                             if (dirty) scope.async { 1 }
@@ -305,6 +313,39 @@ public class KotlinCoroutinesTest extends MetricTestCase {
                             try { } finally { scope.async { 5 } }
                             val x = if (dirty) scope.async { 6 } else null
                             val y = when (n) { 1 -> { scope.async { 7 } } else -> null }
+                        }
+                        suspend fun awaited(scope: CoroutineScope, dirty: Boolean): Any? {
+                            val x = if (dirty) scope.async { 1 } else scope.async { 2 }
+                            x.await()
+                            return try { scope.async { 3 } } catch (e: Exception) { null }
+                        }"""));
+    }
+
+    // What wraps an expression without changing its value does not take it: parentheses, an annotation, a label, a cast
+    // and the two sides of an elvis, around the call or around the variable that holds it
+    public void testWhatWrapsAnAsyncDoesNotTakeItsValue() {
+        addCoroutines();
+        assertEquals(Map.of("p.KKt.discarded(CoroutineScope, CoroutineScope?)", 6.0,
+                        "p.KKt.kept(CoroutineScope, CoroutineScope?)", 4.0,
+                        "p.KKt.awaited(CoroutineScope, CoroutineScope?)", 0.0),
+                values(KotlinMetrics.METHOD_ASYNC_WITHOUT_AWAIT, """
+                        fun discarded(scope: CoroutineScope, other: CoroutineScope?) {
+                            @Suppress("DeferredResultUnused") scope.async { 1 }
+                            label@ scope.async { 2 }
+                            scope.async { 3 } as Job
+                            other?.async { 4 } ?: scope.async { 5 }
+                            (scope.async { 6 } as Job).cancel()
+                        }
+                        suspend fun kept(scope: CoroutineScope, other: CoroutineScope?) {
+                            val a = scope.async { 1 } as Job
+                            val b = other?.async { 2 } ?: scope.async { 3 }
+                            (b as Job).join()
+                            val c = @Suppress("unused") scope.async { 4 }
+                            (c).cancel()
+                        }
+                        suspend fun awaited(scope: CoroutineScope, other: CoroutineScope?): Any {
+                            val a = other?.async { 1 } ?: return scope.async { 2 } as Job
+                            return (a).await()
                         }"""));
     }
 

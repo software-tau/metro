@@ -1,0 +1,142 @@
+# x: in A.java A, Nested, Kind, Mark, Act, Local and three anonymous classes, not the body of TWO; in B.kt B, its
+# companion object, Single, Shape, Dot, None, Base, Tag, the object expression and Here; in ATest.java ATest and Fake
+package.classes	x	21
+package.classes	x.sub	-
+package.classes	x.sub.deep	4
+package.classes	xy	1
+package-recursive.classes	x	25
+package-recursive.classes	x.sub	4
+package-recursive.classes	x.sub.deep	4
+package-recursive.classes	xy	1
+module.classes	light_idea_test_case	26
+project.classes	project	26
+# x: without those of ATest.java
+package.product-classes	x	19
+package.product-classes	x.sub	-
+package.product-classes	x.sub.deep	4
+package.product-classes	xy	1
+package-recursive.product-classes	x	23
+package-recursive.product-classes	x.sub	4
+package-recursive.product-classes	x.sub.deep	4
+package-recursive.product-classes	xy	1
+module.product-classes	light_idea_test_case	24
+project.product-classes	project	24
+# x: Mark, Act, Shape and Tag
+package.interfaces	x	4
+package.interfaces	x.sub	-
+package.interfaces	x.sub.deep	1
+package.interfaces	xy	1
+package-recursive.interfaces	x	5
+package-recursive.interfaces	x.sub	1
+package-recursive.interfaces	x.sub.deep	1
+package-recursive.interfaces	xy	1
+module.interfaces	light_idea_test_case	6
+project.interfaces	project	6
+# x: Mark and Tag
+package.annotation-interfaces	x	2
+package.annotation-interfaces	x.sub	-
+package.annotation-interfaces	x.sub.deep	0
+package.annotation-interfaces	xy	1
+package-recursive.annotation-interfaces	x	2
+package-recursive.annotation-interfaces	x.sub	0
+package-recursive.annotation-interfaces	x.sub.deep	0
+package-recursive.annotation-interfaces	xy	1
+module.annotation-interfaces	light_idea_test_case	3
+project.annotation-interfaces	project	3
+# x: Kind
+package.enum-classes	x	1
+package.enum-classes	x.sub	-
+package.enum-classes	x.sub.deep	1
+package.enum-classes	xy	0
+package-recursive.enum-classes	x	2
+package-recursive.enum-classes	x.sub	1
+package-recursive.enum-classes	x.sub.deep	1
+package-recursive.enum-classes	xy	0
+module.enum-classes	light_idea_test_case	2
+project.enum-classes	project	2
+# x: Base and Fake
+package.abstract-classes	x	2
+package.abstract-classes	x.sub	-
+package.abstract-classes	x.sub.deep	1
+package.abstract-classes	xy	0
+package-recursive.abstract-classes	x	3
+package-recursive.abstract-classes	x.sub	1
+package-recursive.abstract-classes	x.sub.deep	1
+package-recursive.abstract-classes	xy	0
+module.abstract-classes	light_idea_test_case	3
+project.abstract-classes	project	3
+# x: all but the four interfaces, Kind, Base and Fake
+package.concrete-classes	x	14
+package.concrete-classes	x.sub	-
+package.concrete-classes	x.sub.deep	1
+package.concrete-classes	xy	0
+package-recursive.concrete-classes	x	15
+package-recursive.concrete-classes	x.sub	1
+package-recursive.concrete-classes	x.sub.deep	1
+package-recursive.concrete-classes	xy	0
+module.concrete-classes	light_idea_test_case	15
+project.concrete-classes	project	15
+# x: all the classes that are not interfaces, except A and B. Only an object expression extends Base
+package.leaf-classes	x	15
+package.leaf-classes	x.sub	-
+package.leaf-classes	x.sub.deep	3
+package.leaf-classes	xy	0
+package-recursive.leaf-classes	x	18
+package-recursive.leaf-classes	x.sub	3
+package-recursive.leaf-classes	x.sub.deep	3
+package-recursive.leaf-classes	xy	0
+module.leaf-classes	light_idea_test_case	18
+project.leaf-classes	project	18
+# x: A, Kind, Local, two of the anonymous ones, the companion object, Dot, None, Base and Fake
+package.root-classes	x	10
+package.root-classes	x.sub	-
+package.root-classes	x.sub.deep	2
+package.root-classes	xy	0
+package-recursive.root-classes	x	12
+package-recursive.root-classes	x.sub	2
+package-recursive.root-classes	x.sub.deep	2
+package-recursive.root-classes	xy	0
+module.root-classes	light_idea_test_case	12
+project.root-classes	project	12
+# x: A, B, Single, Base and ATest
+package.top-level-classes	x	5
+package.top-level-classes	x.sub	-
+package.top-level-classes	x.sub.deep	1
+package.top-level-classes	xy	0
+package-recursive.top-level-classes	x	6
+package-recursive.top-level-classes	x.sub	1
+package-recursive.top-level-classes	x.sub.deep	1
+package-recursive.top-level-classes	xy	0
+module.top-level-classes	light_idea_test_case	6
+project.top-level-classes	project	6
+# x: Shape and Tag
+package.top-level-interfaces	x	2
+package.top-level-interfaces	x.sub	-
+package.top-level-interfaces	x.sub.deep	1
+package.top-level-interfaces	xy	1
+package-recursive.top-level-interfaces	x	3
+package-recursive.top-level-interfaces	x.sub	1
+package-recursive.top-level-interfaces	x.sub.deep	1
+package-recursive.top-level-interfaces	xy	1
+module.top-level-interfaces	light_idea_test_case	4
+project.top-level-interfaces	project	4
+# x: A(), go, run, size, list, the initialization of Dot, run of Base, top, local and starts. No class
+# with only `const val`, annotation class or class inside a function has an initialization that counts
+package.methods	x	10
+package.methods	x.sub	-
+package.methods	x.sub.deep	3
+package.methods	xy	0
+package-recursive.methods	x	13
+package-recursive.methods	x.sub	3
+package-recursive.methods	x.sub.deep	3
+package-recursive.methods	xy	0
+module.methods	light_idea_test_case	13
+project.methods	project	13
+package.anonymous-classes	x	4
+package.anonymous-classes	x.sub	-
+package.anonymous-classes	x.sub.deep	0
+package.anonymous-classes	xy	0
+package.lambdas	x	4
+package.lambdas	x.sub	-
+package.lambdas	x.sub.deep	0
+package.lambdas	xy	0

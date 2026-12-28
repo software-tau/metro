@@ -10,6 +10,7 @@ import org.jetbrains.kotlin.psi.KtBinaryExpression;
 import org.jetbrains.kotlin.psi.KtCallExpression;
 import org.jetbrains.kotlin.psi.KtConstantExpression;
 import org.jetbrains.kotlin.psi.KtDoWhileExpression;
+import org.jetbrains.kotlin.psi.KtDotQualifiedExpression;
 import org.jetbrains.kotlin.psi.KtExpressionWithLabel;
 import org.jetbrains.kotlin.psi.KtReturnExpression;
 import org.jetbrains.kotlin.psi.KtThrowExpression;
@@ -267,7 +268,7 @@ final class KotlinControlFlow {
         }
 
         private void unbraced(@Nullable KtExpression body) {
-            if (body != null && !(body instanceof KtBlockExpression)) {
+            if (body != null && !(unwrap(body) instanceof KtBlockExpression)) {
                 statements++;
             }
         }
@@ -316,13 +317,15 @@ final class KotlinControlFlow {
     /// `throw`, `break`, `continue`) cannot; a loop whose condition is the literal `true` only through a `break` that
     /// exits it; a block through its statements; an `if` with `else` through either branch; a `try` through its block
     /// or a catch, and only if its `finally` can; a `when` through an entry that can, or because no entry matches: it
-    /// has no `else` and is not exhaustive ([KotlinTypes#isExhaustiveWithoutElse], as a `when` over an enum, a sealed type or a
-    /// `Boolean` with a branch for each is). A label, an annotation and parentheses are what they wrap. `null`, for no
-    /// statement, completes. An `else if` chain is walked with a loop.
+    /// has no `else` and is not exhaustive ([KotlinTypes#isExhaustiveWithoutElse], as a `when` over an enum, a sealed
+    /// type or a `Boolean` with a branch for each is); a call whose type is `Nothing` (`error("x")`, `TODO()`) cannot,
+    /// as it never returns ([KotlinTypes#neverReturns]). A label, an annotation and parentheses are what they wrap.
+    /// `null`, for no statement, completes. An `else if` chain is walked with a loop.
     ///
     /// Whether a `when` is exhaustive is asked to the Analysis API, only when no entry of a `when` with a subject and
-    /// without `else` completes: never on the EDT (see [KotlinTypes]).
-    static boolean mayCompleteNormally(@Nullable KtExpression statement) {
+    /// without `else` completes, and so is the type of a call: never on the EDT (see [KotlinTypes]). A call returns if
+    /// the compiler cannot resolve the names of the declaration (`compiler`).
+    static boolean mayCompleteNormally(@Nullable KtExpression statement, @NotNull KotlinQuestions compiler) {
         KtExpression current = statement;
         while (true) {
             switch (current) {
@@ -345,10 +348,10 @@ final class KotlinControlFlow {
                     return false;
                 }
                 case KtBlockExpression block -> {
-                    return blockMayCompleteNormally(block);
+                    return blockMayCompleteNormally(block, compiler);
                 }
                 case KtIfExpression expression -> {
-                    if (expression.getElse() == null || mayCompleteNormally(expression.getThen())) {
+                    if (expression.getElse() == null || mayCompleteNormally(expression.getThen(), compiler)) {
                         return true;
                     }
                     current = expression.getElse();
@@ -357,13 +360,19 @@ final class KotlinControlFlow {
                     return !isConstantTrue(loop.getCondition()) || isExitedByBreak(loop);
                 }
                 case KtDoWhileExpression loop -> {
-                    return doWhileMayCompleteNormally(loop);
+                    return doWhileMayCompleteNormally(loop, compiler);
                 }
                 case KtTryExpression expression -> {
-                    return tryMayCompleteNormally(expression);
+                    return tryMayCompleteNormally(expression, compiler);
                 }
                 case KtWhenExpression expression -> {
-                    return whenMayCompleteNormally(expression);
+                    return whenMayCompleteNormally(expression, compiler);
+                }
+                case KtCallExpression call -> {
+                    return !compiler.ask(() -> KotlinTypes.neverReturns(call), false);
+                }
+                case KtDotQualifiedExpression call when call.getSelectorExpression() instanceof KtCallExpression -> {
+                    return !compiler.ask(() -> KotlinTypes.neverReturns(call), false);
                 }
                 default -> {
                     return true;
@@ -372,10 +381,10 @@ final class KotlinControlFlow {
         }
     }
 
-    /// Whether the statements of the block can all be completed.
-    static boolean blockMayCompleteNormally(@NotNull KtBlockExpression block) {
+    // Whether the statements of the block can all be completed
+    private static boolean blockMayCompleteNormally(KtBlockExpression block, KotlinQuestions compiler) {
         for (final KtExpression statement : block.getStatements()) {
-            if (!mayCompleteNormally(statement)) {
+            if (!mayCompleteNormally(statement, compiler)) {
                 return false;
             }
         }
@@ -383,22 +392,22 @@ final class KotlinControlFlow {
     }
 
     // The body completes, or a continue goes back to the condition; then the condition must be able to be false
-    private static boolean doWhileMayCompleteNormally(KtDoWhileExpression loop) {
+    private static boolean doWhileMayCompleteNormally(KtDoWhileExpression loop, KotlinQuestions compiler) {
         final KtExpression body = loop.getBody();
-        final boolean reachesCondition = mayCompleteNormally(body) || isContinued(loop);
+        final boolean reachesCondition = mayCompleteNormally(body, compiler) || isContinued(loop);
         return reachesCondition && !isConstantTrue(loop.getCondition()) || isExitedByBreak(loop);
     }
 
-    private static boolean tryMayCompleteNormally(KtTryExpression expression) {
+    private static boolean tryMayCompleteNormally(KtTryExpression expression, KotlinQuestions compiler) {
         final KtFinallySection finallySection = expression.getFinallyBlock();
-        if (finallySection != null && !mayCompleteNormally(finallySection.getFinalExpression())) {
+        if (finallySection != null && !mayCompleteNormally(finallySection.getFinalExpression(), compiler)) {
             return false;
         }
-        if (mayCompleteNormally(expression.getTryBlock())) {
+        if (mayCompleteNormally(expression.getTryBlock(), compiler)) {
             return true;
         }
         for (final KtCatchClause clause : expression.getCatchClauses()) {
-            if (mayCompleteNormally(clause.getCatchBody())) {
+            if (mayCompleteNormally(clause.getCatchBody(), compiler)) {
                 return true;
             }
         }
@@ -407,10 +416,10 @@ final class KotlinControlFlow {
 
     // An entry completes, or no entry matches: the when has no `else` and is not exhaustive. The compiler is asked
     // last, only when no entry completes
-    private static boolean whenMayCompleteNormally(KtWhenExpression expression) {
+    private static boolean whenMayCompleteNormally(KtWhenExpression expression, KotlinQuestions compiler) {
         boolean hasElse = false;
         for (final KtWhenEntry entry : expression.getEntries()) {
-            if (mayCompleteNormally(entry.getExpression())) {
+            if (mayCompleteNormally(entry.getExpression(), compiler)) {
                 return true;
             }
             hasElse |= entry.isElse();
@@ -447,7 +456,7 @@ final class KotlinControlFlow {
         loop.accept(new PsiRecursiveElementWalkingVisitor() {
             @Override
             public void visitElement(@NotNull PsiElement element) {
-                if (kind.isInstance(element) && jumpsTo((KtExpressionWithLabel) element, loop)) {
+                if (kind.isInstance(element) && loopOf((KtExpressionWithLabel) element) == loop) {
                     found[0] = true;
                     stopWalking();
                 } else if (!(element instanceof KtNamedFunction || element instanceof KtClassOrObject)) {
@@ -458,19 +467,20 @@ final class KotlinControlFlow {
         return found[0];
     }
 
-    // The loop that a break or a continue leaves or repeats: the closest one, or that of its label
-    private static boolean jumpsTo(KtExpressionWithLabel jump, KtLoopExpression loop) {
+    /// The loop that a `break` or a `continue` leaves or repeats: the closest one, or that of its label; `null` in code
+    /// that does not compile.
+    static @Nullable KtLoopExpression loopOf(@NotNull KtExpressionWithLabel jump) {
         final String label = jump.getLabelName();
         for (PsiElement parent = jump.getParent(); parent != null; parent = parent.getParent()) {
             if (label == null) {
                 if (parent instanceof KtLoopExpression closest) {
-                    return closest == loop;
+                    return closest;
                 }
             } else if (parent instanceof KtLabeledExpression labeled && label.equals(labeled.getLabelName())) {
-                return unwrap(labeled.getBaseExpression()) == loop;
+                return unwrap(labeled.getBaseExpression()) instanceof KtLoopExpression loop ? loop : null;
             }
         }
-        return false;
+        return null;
     }
 
     /// Whether the `return` leaves `outer`, the function or a piece of its code that holds it, and not only a lambda

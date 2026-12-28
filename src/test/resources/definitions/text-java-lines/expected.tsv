@@ -1,0 +1,62 @@
+# lines 3 4 6 7 8 9 11 13-16 18-22 32: those of Nested and Shape are theirs; comments on 3 4 6 7 8 9 11 13 14
+# 16 18 20 21, each line once however many it has; only comments on 3 4 6 7 13 16 18 21
+class.loc	p.Border	17
+class.ncloc	p.Border	9
+class.cloc	p.Border	13
+class.jloc	p.Border	5
+class.comment-ratio	p.Border	13/17
+class.true-comment-ratio	p.Border	8/9
+class.todo-comments	p.Border	2
+# the comment after a class on its last line belongs to it
+class.loc	p.Border.Nested	1
+class.ncloc	p.Border.Nested	1
+class.cloc	p.Border.Nested	1
+class.jloc	p.Border.Nested	0
+class.comment-ratio	p.Border.Nested	1/1
+class.true-comment-ratio	p.Border.Nested	0/1
+class.todo-comments	p.Border.Nested	0
+interface.loc	p.Border.Shape	6
+interface.ncloc	p.Border.Shape	4
+interface.cloc	p.Border.Shape	3
+interface.jloc	p.Border.Shape	3
+interface.comment-ratio	p.Border.Shape	3/6
+interface.true-comment-ratio	p.Border.Shape	2/4
+interface.todo-comments	p.Border.Shape	1
+# the comment at the end of the line is of two
+method.loc	p.Border.one()	1
+method.ncloc	p.Border.one()	1
+method.cloc	p.Border.one()	0
+method.jloc	p.Border.one()	0
+method.comment-ratio	p.Border.one()	0/1
+method.true-comment-ratio	p.Border.one()	0/1
+method.todo-comments	p.Border.one()	0
+method.loc	p.Border.two()	1
+method.ncloc	p.Border.two()	1
+method.cloc	p.Border.two()	1
+method.jloc	p.Border.two()	0
+method.comment-ratio	p.Border.two()	1/1
+method.true-comment-ratio	p.Border.two()	0/1
+method.todo-comments	p.Border.two()	0
+# comments on 13 14 16 18 20 21: the one of three lines and the next share line 18
+method.loc	p.Border.three(int, int)	9
+method.ncloc	p.Border.three(int, int)	5
+method.cloc	p.Border.three(int, int)	6
+method.jloc	p.Border.three(int, int)	1
+method.comment-ratio	p.Border.three(int, int)	6/9
+method.true-comment-ratio	p.Border.three(int, int)	4/5
+method.todo-comments	p.Border.three(int, int)	1
+# two Javadoc comments on its only line
+method.loc	p.Border.Shape.area(int)	1
+method.ncloc	p.Border.Shape.area(int)	1
+method.cloc	p.Border.Shape.area(int)	1
+method.jloc	p.Border.Shape.area(int)	1
+method.comment-ratio	p.Border.Shape.area(int)	1/1
+method.true-comment-ratio	p.Border.Shape.area(int)	0/1
+method.todo-comments	p.Border.Shape.area(int)	0
+method.loc	p.Border.Shape.side()	3
+method.ncloc	p.Border.Shape.side()	1
+method.cloc	p.Border.Shape.side()	2
+method.jloc	p.Border.Shape.side()	2
+method.comment-ratio	p.Border.Shape.side()	2/3
+method.true-comment-ratio	p.Border.Shape.side()	2/1
+method.todo-comments	p.Border.Shape.side()	1

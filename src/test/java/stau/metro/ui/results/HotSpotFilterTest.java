@@ -12,6 +12,9 @@ import stau.metro.ui.results.HotSpotFilter.SeverityChoice;
 import java.util.ArrayList;
 import java.util.List;
 
+import static stau.metro.testutil.Languages.english;
+import static stau.metro.testutil.Languages.spanish;
+
 /// Which hot spots each filter of the Summary leaves.
 public class HotSpotFilterTest extends BasePlatformTestCase {
 
@@ -32,6 +35,18 @@ public class HotSpotFilterTest extends BasePlatformTestCase {
         assertEquals(List.of("p.Util.format()"), left(HotSpotFilter.NONE.withName("format"), nested));
         assertEquals(List.of("p.KKt.top()"), left(HotSpotFilter.NONE.withName("KK"), nested));
         assertEquals(List.of(), left(HotSpotFilter.NONE.withName("nothing"), nested));
+    }
+
+    // The project is shown in the language of the plugin, and the default package has a name only there
+    public void testTheNameIsAlsoTheOneThatTheRowShows() {
+        final List<HotSpot> hotSpots = List.of(HotSpotFixture.type(MetricLevel.PROJECT, "project", 30),
+                HotSpotFixture.type(MetricLevel.PACKAGE, "", 30), HotSpotFixture.type(MetricLevel.PACKAGE, "p", 30));
+        spanish(() -> {
+            assertEquals(List.of("project"), left(HotSpotFilter.NONE.withName("proyecto"), hotSpots));
+            assertEquals("its key", List.of("project"), left(HotSpotFilter.NONE.withName("project"), hotSpots));
+            assertEquals(List.of(""), left(HotSpotFilter.NONE.withName("por defecto"), hotSpots));
+        });
+        english(() -> assertEquals(List.of(""), left(HotSpotFilter.NONE.withName("(default"), hotSpots)));
     }
 
     public void testTheSeverity() {

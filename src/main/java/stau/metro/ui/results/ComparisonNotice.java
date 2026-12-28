@@ -33,6 +33,14 @@ final class ComparisonNotice {
             return new Origin(Kind.SNAPSHOT, file);
         }
 
+        /// @return where they come from once the view shows a newer run than the one they were compared with first
+        @NotNull Origin afterAnotherRun() {
+            return switch (kind) {
+                case PREVIOUS_RUN, RECALCULATED -> EARLIER_RUN;
+                case EARLIER_RUN, SNAPSHOT, UNKNOWN -> this;
+            };
+        }
+
         private @Nls String text() {
             return switch (kind) {
                 case PREVIOUS_RUN -> MetroBundle.message("ui.compare.notice.previous-run");

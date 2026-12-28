@@ -71,6 +71,22 @@ public final class ControlFlow {
         return statement.findExitedStatement() instanceof PsiSwitchStatement;
     }
 
+    /// Whether the `break` leaves a `switch` statement ([#isSwitchBreak]) and no loop inside it: one with the label of
+    /// the `switch` that is written in a loop of the `switch` leaves that loop too.
+    public static boolean onlyLeavesASwitch(PsiBreakStatement statement) {
+        final PsiStatement exited = statement.findExitedStatement();
+        if (!(exited instanceof PsiSwitchStatement)) {
+            return false;
+        }
+        for (PsiElement parent = statement.getParent(); parent != null && parent != exited;
+             parent = parent.getParent()) {
+            if (parent instanceof PsiLoopStatement) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /// Whether the `break` counts as a branch statement: all do but an unlabelled one that only leaves a `switch`
     /// ([#isSwitchBreak]). One with a label counts even if the label is that of a `switch`.
     public static boolean isBranch(PsiBreakStatement statement) {

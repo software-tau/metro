@@ -1,0 +1,9 @@
+module.open	light_idea_test_case	1
+module.requires	light_idea_test_case	1
+module.requires-transitive	light_idea_test_case	0
+module.exported-packages	light_idea_test_case	1
+module.exported-packages-ratio	light_idea_test_case	1/2
+# all its packages are open, but none is listed
+module.opened-packages	light_idea_test_case	0
+module.services-provided	light_idea_test_case	0
+module.services-used	light_idea_test_case	0

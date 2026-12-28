@@ -290,8 +290,8 @@ final class KotlinDesignIdioms {
     /// Whether the property is of a mutable collection type: its declared type is one of [#MUTABLE_TYPES], nullable or
     /// not, or, without one, its initializer calls one of [#MUTABLE_FACTORIES] or a constructor of one of those types;
     /// `false` for one with neither.
-    /// Only a type or a call written with one of those names is resolved; when it resolves to nothing (no standard
-    /// library), the name as written decides.
+    /// Only a type or a call written with one of those names, or with an alias that an import gives to one
+    /// ([KotlinImports#namesOf]), is resolved; when it resolves to nothing (no standard library), the name decides.
     static boolean isMutableCollection(@Nullable KtTypeReference type, @Nullable KtExpression initializer) {
         if (type != null) {
             KtTypeElement element = type.getTypeElement();
@@ -301,8 +301,7 @@ final class KotlinDesignIdioms {
             if (!(element instanceof KtUserType user) || user.getReferenceExpression() == null) {
                 return false;
             }
-            final Set<String> accepted = MUTABLE_TYPES.get(user.getReferencedName());
-            return accepted != null && resolvesTo(user.getReferenceExpression(), accepted);
+            return isMutableType(user.getReferenceExpression());
         }
         if (initializer == null) {
             return false;   // `by lazy { }` or `get() = ...`
@@ -315,12 +314,23 @@ final class KotlinDesignIdioms {
                 || !(call.getCalleeExpression() instanceof KtNameReferenceExpression callee)) {
             return false;
         }
-        final String name = callee.getReferencedName();
-        if (MUTABLE_FACTORIES.contains(name)) {
-            return resolvesTo(callee, Set.of(COLLECTIONS + '.' + name, "kotlin.text." + name));
+        for (final String name : KotlinImports.namesOf(callee)) {
+            if (MUTABLE_FACTORIES.contains(name)) {
+                return resolvesTo(callee, Set.of(COLLECTIONS + '.' + name, "kotlin.text." + name));
+            }
         }
-        final Set<String> accepted = MUTABLE_TYPES.get(name);
-        return accepted != null && resolvesTo(callee, accepted);
+        return isMutableType(callee);
+    }
+
+    // Whether the name, of a type or of a constructor, is that of one of the mutable collection types
+    private static boolean isMutableType(KtSimpleNameExpression name) {
+        for (final String type : KotlinImports.namesOf(name)) {
+            final Set<String> accepted = MUTABLE_TYPES.get(type);
+            if (accepted != null && resolvesTo(name, accepted)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // Whether the name resolves to a declaration with one of the qualified names: a class, an interface or a type

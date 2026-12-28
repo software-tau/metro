@@ -144,6 +144,26 @@ public class HotSpotsToolTest extends ToolsFixture {
         }
     }
 
+    // Without them, an answer without hot spots would say that the project has none
+    public void testTheMetricsThatFailedOrArePartial() {
+        measure();
+        assertFalse(answer(".", "all", 20).has("failedMetrics"));
+        assertFalse(answer(".", "all", 20).has("partialMetrics"));
+
+        final MetricsProfile profile = Profiles.prebuilt(PrebuiltMetricProfile.QUICK_HEALTH_CHECK);
+        final MetricsRun run = new MetricsRun();
+        run.setOrigin(profile, new AnalysisScope(getProject()));
+        run.setFailedMetrics(List.of(MethodMetrics.CYCLOMATIC_COMPLEXITY, ClassMetrics.WEIGHTED_METHOD_COMPLEXITY));
+        run.setPartialMetrics(List.of(ClassMetrics.LINES_OF_CODE));
+        MetricsRunListener.publish(getProject(), run, profile);
+
+        final JsonObject answer = answer(".", "all", 20);
+        assertEquals(0, answer.get("hotSpotCount").getAsInt());
+        assertEquals("[\"" + ClassMetrics.WEIGHTED_METHOD_COMPLEXITY.getId() + "\",\"method.cc\"]",
+                answer.get("failedMetrics").toString());
+        assertEquals("[\"" + ClassMetrics.LINES_OF_CODE.getId() + "\"]", answer.get("partialMetrics").toString());
+    }
+
     public void testWhatIsAskedForWrong() {
         measure();
         assertTrue(error("nowhere", "all").startsWith("There is no 'nowhere' in the project."));

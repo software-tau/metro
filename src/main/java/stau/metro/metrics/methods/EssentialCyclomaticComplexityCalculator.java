@@ -5,7 +5,8 @@ import org.jetbrains.annotations.NotNull;
 import stau.metro.metrics.psi.ControlFlow;
 
 /// A decision is reducible when it has no early exit inside: no `return`, `throw` or `continue`, and no `break` other
-/// than the one that ends a `switch` group. The jumps of lambdas and local and anonymous classes are not its own.
+/// than the one that ends a `switch` group ([ControlFlow#onlyLeavesASwitch]). The jumps of lambdas and local and
+/// anonymous classes are not its own.
 class EssentialCyclomaticComplexityCalculator extends AbstractComplexityCalculator {
 
     @Override
@@ -18,7 +19,7 @@ class EssentialCyclomaticComplexityCalculator extends AbstractComplexityCalculat
     protected boolean keepsDecisions(final @NotNull PsiElement element) {
         return element instanceof PsiReturnStatement || element instanceof PsiThrowStatement
                 || element instanceof PsiContinueStatement
-                || element instanceof PsiBreakStatement statement && !ControlFlow.isSwitchBreak(statement);
+                || element instanceof PsiBreakStatement statement && !ControlFlow.onlyLeavesASwitch(statement);
     }
 
     @Override

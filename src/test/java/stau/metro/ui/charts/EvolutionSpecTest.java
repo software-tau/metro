@@ -119,6 +119,24 @@ public class EvolutionSpecTest extends BasePlatformTestCase {
                         data(MethodMetrics.LINES_OF_CODE, null, 30.0), EvolutionData.Series.TOTAL)));
     }
 
+    /// A saturated value stands for any greater one, so a difference from it is not known
+    public void testASaturatedValueIsMoreThanItAndHasNoDifference() {
+        StauLocale.withOverride(Locale.ENGLISH, () -> {
+            final EvolutionData up = data(MethodMetrics.NPATH_COMPLEXITY, "p.A.a()", 100.0, 1e9);
+            for (final EvolutionData.Series series : List.of(EvolutionData.Series.ELEMENT, EvolutionData.Series.TOTAL)) {
+                assertEquals("From 100 (run 1) to >10⁹ (run 2)", EvolutionSpec.summary(up, series).getLast());
+                assertEquals(List.of("run 1: 100", "run 2 (these results): >10⁹"),
+                        column(layers(EvolutionSpec.build(up, series)).get(1), "tip"));
+            }
+            assertEquals("These results (the point with a ring): >10⁹",
+                    EvolutionSpec.summary(up, EvolutionData.Series.TOTAL).get(1));
+            assertEquals("From >10⁹ (run 1) to 100 (run 2)",
+                    EvolutionSpec.summary(data(MethodMetrics.NPATH_COMPLEXITY, "p.A.a()", 1e9, 100.0),
+                            EvolutionData.Series.ELEMENT).getLast());
+            return null;
+        });
+    }
+
     /// The line would join values that are not of the same measurement, and without a word some would be missing
     public void testTheSummarySaysTheRunsLeftOut() {
         final EvolutionData values = data(MethodMetrics.LINES_OF_CODE, null, 30.0, 40.0);

@@ -20,9 +20,8 @@ public class RunStartTest extends BasePlatformTestCase {
     public void testTheStartIsBeforeTheEnd() {
         final long started = System.nanoTime() - TimeUnit.MINUTES.toNanos(5);
         final ZonedDateTime now = ZonedDateTime.now();
-        final long minutesAgo =
-                TimeUnit.MILLISECONDS.toMinutes(System.currentTimeMillis() - RunStart.of(run(now, started)).millis());
-        assertEquals(5, minutesAgo);
+        final long millisAgo = now.toInstant().toEpochMilli() - RunStart.of(run(now, started)).millis();
+        assertEquals(TimeUnit.MINUTES.toMillis(5), millisAgo, TimeUnit.SECONDS.toMillis(30));
         // the clock of the start stopped while the computer slept
         final ZonedDateTime yesterday = now.minusDays(1);
         assertEquals(yesterday.toInstant().toEpochMilli(), RunStart.of(run(yesterday, started)).millis());

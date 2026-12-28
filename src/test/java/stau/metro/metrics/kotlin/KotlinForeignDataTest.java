@@ -192,6 +192,12 @@ public class KotlinForeignDataTest extends MetricTestCase {
                 "class C(var a: Int) { var b = 0\n private set\n fun f() { b = a } }"));
     }
 
+    public void testAFieldThatAnyCodeSeesIsOneMemberWhateverTheNameOfItsAnnotation() {
+        // public: the field of a, f; functional: f
+        assertValue(1.0 / 2, "p.C", values(ClassMetrics.WEIGHT_OF_CLASS,
+                "import kotlin.jvm.JvmField as Exposed\nclass C(@Exposed var a: Int) { fun f() {} }"));
+    }
+
     public void testAComputedPropertyIsFunctional() {
         // public: getter of a, getter of double; functional: double
         assertValue(1.0 / 2, "p.C", values(ClassMetrics.WEIGHT_OF_CLASS,

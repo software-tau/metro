@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-28
+
 It is easier to start, and to see why a value is what it is. A click on a value shows what adds up to it, the tab
 **Current File** measures the open file while you edit it, and the Summary says which hot spots change most often. The
 editor accepts values, the results have a map, and the hot spots can go to GitLab.
@@ -213,8 +215,18 @@ Baseline with This Run**, or `--update-baseline` in the CI command) and write th
   of Stau Metro. Before, it ended with exit code 3.
 - The CI command can run again over a clean checkout on a machine that keeps the directories of the IDE. Before, the
   second run did not import the Gradle build and ended with exit code 3.
+- The CI command gives the right values to the files of a directory created since the last run, on a machine that keeps
+  the directories of the IDE. Before, their calls, their dependencies and their subclasses did not count, in their own
+  values nor in those of the rest of the project.
 - The CI command ends with exit code 3 when the project has no source roots on disk and the scope has Java or Kotlin
   code other than scripts. Before, it could pass with only the scripts measured.
+- The CI command measures a project given by a symbolic link as it does by its real path. Before, `--changed-since` said
+  that nothing had changed and passed, and the reports had no hot spots. It also warns when Java or Kotlin files changed
+  and none of them is measured.
+- An `--output` that is one of the files that the project shares in `.idea` ends with exit code 3. Before, it replaced
+  the project baseline and said that everything had gone well.
+- A run of the changed files of a module or a directory measures the generated ones too when **Measure generated code**
+  is on.
 - In a project that is in a subdirectory of its repository, the SARIF paths start at the root of the repository, which is
   where GitHub looks for the files. Before, its alerts pointed at files that are not there. The upload does not need
   `checkout_path`.
@@ -227,31 +239,116 @@ Baseline with This Run**, or `--update-baseline` in the CI command) and write th
   is outside the directory of the project.
 - Java overloads that differ only after the seventh parameter, or only in the bound of a type parameter, have a row
   each. Before, one replaced the other: accept their values again.
-- These metrics had a wrong value in some code:
-  - Access to Foreign Data, Coupling Between Objects, Dependencies and eight others change, most of them down, in the
-    Java code with `array.length`, `array.clone()` or `int[]::new`, which counted as the use of another class.
-  - Access to Foreign Data, Coupling Intensity and four others change in the Java methods that use a Kotlin companion
-    object, and in the code that uses the getters and setters of the objects of a Kotlin library.
-  - Return Points and Essential Cyclomatic Complexity go up with a Kotlin `return` that leaves the function from inside
-    a lambda, with the label of the function.
-  - Exceptions Caught goes down in Kotlin when a class is written in two ways. Assert Statements counts only the calls
-    of `kotlin.assert`, also when written `kotlin.assert(...)`.
-  - Number of Accessed Variables goes down in the Kotlin extensions that name a member of another receiver inside a
-    lambda or an object.
-  - Times Called goes up: it counts the uses of a Java getter or setter as a Kotlin property.
-  - Async Without Await goes up: it counts an `async` followed by `join()`, `cancel()` or another call that leaves its
-    result.
-  - Test Assertions goes up: it counts `then` of Mockito-Kotlin and `InOrder.verifyNoMoreInteractions`.
-  - Rethrows Without Cause counts more ways to lose the cause, and a thrown `error(...)` of Kotlin exactly once. It does
-    not count a call named `format`, `valueOf` or `formatted` that returns an exception.
-  - Method and Attribute Inheritance Factor go down: they leave out what a class hides or already has from its
-    superclass. The second one also counts the Kotlin properties that a Java class inherits, which can raise it.
-  - Method and Attribute Hiding Factor change in the projects with protected nested classes.
-  - Polymorphism Factor counts the object expressions, the local classes and the enum entries with a body of Kotlin.
-  - Class Size (Operations), Class Size (Operations and Attributes) and Operations Inherited go down in the records that
-    implement an interface.
-  - Public Mutable State failed in the files with a Kotlin `val` declared with `by` or `get()` and without a type.
-  - Maximum Cognitive Complexity has no value in a project without any method, instead of 0.
+- These metrics had a wrong value in some code, above all in Kotlin and in Java with Lombok or records. An accepted
+  value that goes up shows again as a hot spot: accept it again.
+  - Size and comments:
+    - Comment Lines of Code, Javadoc Lines of Code and Comment Ratio count a line once, however many comments it has.
+    - Javadoc Field Coverage takes the comment of `int a, b;` for all its fields, and counts the Kotlin properties that
+      `@property` or `@param` document. A KDoc inside the body of a function documents nothing.
+    - True Comment Ratio of a package, a module or the project leaves out the plain text files.
+    - The metrics of statements no longer count a block with an annotation as one more statement.
+    - Packages leaves out a package that has only Kotlin type aliases.
+    - Parameters and Average Method Parameters count the receiver and the context parameters of a Kotlin property in its
+      accessors.
+    - Expressions counts in Java every constructor reference, such as `Foo::new` or `int[]::new`, and leaves out the
+      braces of an array and a receiver parameter. In Kotlin it counts the `super` call of a class header and the
+      `entries` of an `enum`, and leaves out the `T` of `T::class` and the `if`, `when` or `try` that ends a lambda that
+      returns `Unit`.
+  - Complexity:
+    - Cognitive Complexity counts as recursion, in Kotlin, a call to the function itself, also through another object,
+      and no longer one to an overload.
+    - Cyclomatic Complexity, and what is based on it, no longer counts twice an `else if` inside a Kotlin `when`.
+    - Essential Cyclomatic Complexity ignores a Kotlin `break` or `continue` of a loop that is inside a lambda. In Java
+      it counts a `break` that leaves a loop and its `switch`. It goes up, as Return Points does, with a Kotlin `return`
+      that leaves the function from inside a lambda with the label of the function.
+    - Return Points goes down in the Kotlin functions that end in a call that never returns, such as `error()`.
+    - Maximum Cognitive Complexity has no value in a project without any method, instead of 0.
+  - Halstead metrics, and with them the Maintainability Index and the QCP metrics:
+    - They leave out the types that a documentation comment names in Java, as in `{@link #get(int)}`, and take two
+      overloads for two operators.
+    - In Kotlin they count as operands a called variable, as `f` in `f(1)`, the `entries` of an `enum`, and a Java
+      getter read as a property that a Kotlin class overrides.
+    - They count once the constant that a longer expression starts with, as in `60 * 1000 * minutes`, and so does
+      Expressions. In Kotlin, `null`, `1..9`, `in`, `===` and `?:` are no longer constants.
+  - Cohesion and encapsulation:
+    - Tight and Loose Class Cohesion go up, and both Lack of Cohesion of Methods metrics go down, in the records and the
+      Lombok classes whose methods call accessors that nobody wrote. They also count destructuring, record patterns and
+      the methods of `@Delegate`. A named argument of Kotlin is no longer a use of the property, and reading a property
+      no longer calls its setter.
+    - Access to Foreign Data, Coupling Between Objects, Dependencies and eight others change, most of them down, in the
+      Java code with `array.length`, `array.clone()` or `int[]::new`, which counted as the use of another class.
+    - Access to Foreign Data, Coupling Intensity and four others change in the Java methods that use a Kotlin companion
+      object, and in the code that uses the getters and setters of the objects of a Kotlin library.
+    - Access to Foreign Data, Foreign Data Providers, Locality of Attribute Accesses and Number of Accessed Variables
+      count destructuring and record patterns.
+    - Number of Accessed Variables goes down in the Kotlin extensions that name a member of another receiver inside a
+      lambda or an object. It goes up in those whose receiver is a type alias, a type parameter or a function type.
+    - Weight of Class counts the getters and setters that Lombok generates: it goes down, or has a value where it had
+      none.
+  - Calls and coupling:
+    - Times Called goes up in Kotlin. It counts the uses of a Java getter or setter as a property, the calls to a
+      constructor from the header of a class, `super(...)`, `this(...)`, an `object` expression and the entries of an
+      `enum`, the calls through a type alias or an import alias, those to the constructor of a `value class` or to a
+      `@JvmName` function, and the `set` of `x[i] += 1`. The initialization of an `object`, which nobody can call, has
+      no value.
+    - Times Called goes down in Java: it leaves out the `super()` that nobody writes, the names inside a string and the
+      values of an annotation.
+    - Response for Class, Message Passing Coupling, Coupling Intensity, Coupling Dispersion and the Halstead metrics
+      take `copy()`, `values()` and the other functions that the Kotlin compiler generates for calls, not for the
+      creation of an object.
+    - Response for Class counts the calls in the arguments of an anonymous class, and takes the overloads of a
+      `@JvmOverloads` function for one method.
+    - Coupling Dispersion takes the method that a constant of an `enum` overrides for one of its `enum`.
+    - Coupling Between Objects and Dependencies count `Outer.this`, the types of `Item[]::new` and of
+      `Outer<Item>.Inner`, and a Lombok builder as the class that it builds.
+  - Inheritance and size of the classes:
+    - Overriding Methods, Implementations, Operations Added and Operations Overridden count the Kotlin overrides whose
+      types Java sees in another way, such as an `Int` for a `T`. Times Called, Polymorphism Factor and Method
+      Inheritance Factor change with them.
+    - Class Size, Interface Size, Overriding Methods and the metrics of the operations added, inherited and overridden
+      count the Kotlin accessors that Java does not see, such as those of a `Duration` property. Class Size also counts
+      the constructor of a `value class`.
+    - Class Size and Operations Inherited leave out what Lombok or the Kotlin compiler generates in a superclass, and go
+      down in the classes that implement an interface that declares `equals`, `hashCode` or `toString` again, such as
+      `Comparator`. The attributes leave out the `log` field of Lombok.
+    - Operations Added, Inherited and Overridden change where a nearer type makes a method abstract again, and in the
+      records that write `equals`, `hashCode` or `toString`.
+    - Interfaces Implemented no longer counts the interfaces that the Kotlin compiler adds to iterators and collections.
+      Inner Classes leaves out the classes that Lombok generates, such as a builder.
+    - Method and Attribute Inheritance Factor go down: they leave out what a class hides or already has from its
+      superclass. The second one also counts the Kotlin properties that a Java class inherits, which can raise it.
+    - Method and Attribute Hiding Factor change in the projects with protected nested classes. These four factors count
+      the Kotlin members that Java does not see.
+    - Polymorphism Factor counts the object expressions, the local classes and the enum entries with a body of Kotlin,
+      the accessors of its properties and those that Lombok generates. Before, it could go over 100%.
+  - Tests, exceptions and Kotlin:
+    - Test Assertions goes up: it counts `then` of Mockito-Kotlin, `InOrder.verifyNoMoreInteractions` and the assertions
+      in the anonymous and local classes of a test method. Assert Statements counts only the calls of `kotlin.assert`,
+      also when written `kotlin.assert(...)`.
+    - Exceptions Caught goes down in Kotlin when a class is written in two ways. Rethrows Without Cause counts more ways
+      to lose the cause, and a thrown `error(...)` of Kotlin exactly once. It does not count a call named `format`,
+      `valueOf` or `formatted` that returns an exception. Log-Only Catch Blocks counts `log!!.warn(...)`.
+    - Async Without Await goes up: it counts an `async` followed by `join()`, `cancel()` or another call that leaves its
+      result, and one that ends a branch or is behind a cast, a label or an annotation.
+    - GlobalScope Uses counts `(GlobalScope).launch`. Manual Type Dispatch leaves out a sealed type nested in one of its
+      superclasses or in a companion object.
+    - Seven metrics that look for a Kotlin name, such as Scope Function Depth and Test Methods, recognize it when it is
+      imported with an alias.
+    - Public Mutable State failed in the files with a Kotlin `val` declared with `by` or `get()` and without a type, and
+      When Expressions Over Type with a `when` still being written.
+- The top-level functions of a Kotlin file whose name starts with a digit or has a `$` have the class name that the
+  compiler gives them, such as `_2faKt`: accept their values again.
+- A baseline updated with the results of a module or a directory keeps what the project accepts of a package, a module
+  or the whole project, which such a run measures only in part. Before, it could replace it with a lower value.
+- A name or a reason with a control character no longer leaves an export or the project baseline that cannot be read.
+- The columns of the results follow a zoom of the IDE while the results are open. Before, their numbers could be cut,
+  and moving a column then saved widths that were too narrow.
+- **Copy as Markdown** in the Summary says how many hot spots it leaves out when you choose a category. Before, the rows
+  looked like the whole list.
+- **OK** and **Apply** in the settings keep what changed elsewhere while they were open, such as a directory just
+  excluded from the Project view. Before, they could undo it.
+- **Metrics Profiles...** says which part of a profile written by hand is not read, such as a threshold that is not a
+  number. Before, only the CI command said so.
 - **Total**, **Average**, the HTML report and **Evolution...** do not add up the package metrics that include the
   subpackages, which counted the same code several times. Those cells are blank.
 - In a comparison, the **Average** row is not marked as changed when no value changed. The **Changes** tab of the charts
@@ -268,13 +365,21 @@ Baseline with This Run**, or `--update-baseline` in the CI command) and write th
     about it and why it matters.
   - While the IDE is indexing, the progress of a run says that it waits for it.
   - **Export...**, in the profiles, writes the file in the background. The IDE reported it as an error of the plugin.
+  - The editor does not show metrics of the Java or Kotlin code written inside a string.
+  - The tab **Current File** follows **Measure generated code** at once.
+  - The **Excess** column of the Summary no longer cuts a long value, such as one over a threshold of 0.
+  - The **Changes** tab of the charts orders by what got worse also when only the thresholds of the profile say which
+    direction is worse. **Evolution...** shows a value that is too large as `>10⁹`, without a false difference, and
+    **Cumulative** no longer rounds a threshold, nor 99.96% to 100%.
   - Tooltips and hints show whole the names with a `<`, such as `<init>`.
   - The help of Cognitive Complexity says how its values differ from those of SonarQube, and that of Cyclomatic
     Complexity what its number of tests covers.
   - Two buttons of the toolbar no longer have the icon of the one next to them.
+  - The icon of the tool window is white while the window is the active one. It was dark on blue, hard to see.
   - **Distribution**, in the charts, and the dialog of the thresholds draw the bars of one or two elements, which were too
     low to be seen.
   - The charts have a text for the screen readers.
+  - Times Called no longer takes minutes in a Kotlin file with an expression of thousands of operands.
   - A run without results says what to do next, and the dialog of the thresholds says when a threshold you cannot see is
     wrong.
 
@@ -726,7 +831,8 @@ Baseline with This Run**, or `--update-baseline` in the CI command) and write th
 - Export of the results to CSV and XML.
 - Help texts for every metric, in English and Spanish.
 
-[Unreleased]: https://github.com/software-tau/metro/compare/release/0.1.6...HEAD
+[Unreleased]: https://github.com/software-tau/metro/compare/release/0.2.0...HEAD
+[0.2.0]: https://github.com/software-tau/metro/compare/release/0.1.6...release/0.2.0
 [0.1.6]: https://github.com/software-tau/metro/compare/release/0.1.5...release/0.1.6
 [0.1.5]: https://github.com/software-tau/metro/compare/release/0.1.4...release/0.1.5
 [0.1.4]: https://github.com/software-tau/metro/compare/release/0.1.3...release/0.1.4

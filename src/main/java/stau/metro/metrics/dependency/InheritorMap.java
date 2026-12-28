@@ -15,18 +15,20 @@ import com.intellij.psi.search.searches.DirectClassInheritorsSearch;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.core.LanguageSupport;
+import stau.metro.core.LanguageSupport.UnseenOverride;
 import stau.metro.core.RunContext;
 import stau.metro.core.RunInput;
 import stau.metro.metrics.psi.ClassTraits;
 import stau.metro.metrics.psi.FileInProgress;
+import stau.metro.metrics.psi.MethodTraits;
+import stau.metro.metrics.psi.SuperMethods;
 import stau.metro.run.TraversedFiles;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 /// The inheritors of the classes of a metrics run, shared by its hierarchy metrics (number of children and of
 /// subclasses, overrides, leaf classes...), so each class is searched once however many metrics ask.
@@ -55,6 +57,8 @@ public final class InheritorMap {
     private final Map<PsiClass, List<PsiClass>> allInheritorsPerClass = new HashMap<>();
     // whether a class has a direct subclass, if it was searched for that alone
     private final Map<PsiClass, Boolean> directSubclassPerClass = new HashMap<>();
+    // the overrides of the inheritors of a class that Java does not tell, by each method that they override
+    private final Map<PsiClass, Map<PsiMethod, List<UnseenOverride>>> unseenOverridesPerClass = new HashMap<>();
     private final Map<VirtualFile, Boolean> traversedPerFile = new HashMap<>();
     // whether some metric of the run asks for the anonymous and local inheritors
     private boolean withAnonymousAndLocal = false;
@@ -107,6 +111,7 @@ public final class InheritorMap {
             inheritorsPerClass.clear();
             allInheritorsPerClass.clear();
             directSubclassPerClass.clear();
+            unseenOverridesPerClass.clear();
         }
     }
 
@@ -160,26 +165,83 @@ public final class InheritorMap {
         return found;
     }
 
-    /// The methods that override `method`, directly or not, as `OverridingMethodsSearch` finds them, but only those
-    /// declared in a class that [#getInheritors] would count (or in a superclass of one of them that implements an
-    /// interface method for it). Empty for a method without a containing class.
+    /// How many members override a method, directly or not.
     ///
-    /// @return a set the caller may not modify, in the order of the inheritors; never `null`
-    public @NotNull Set<PsiMethod> getOverridingMethods(@NotNull PsiMethod method) {
+    /// @param all      with the abstract ones
+    /// @param concrete those that are not abstract
+    public record Overriding(int all, int concrete) {
+    }
+
+    /// The members that override `method`, directly or not, as `OverridingMethodsSearch` finds them and as the language
+    /// of the inheritors tells ([LanguageSupport#unseenOverrides]), but only those declared in a class that
+    /// [#getInheritors] would count (or in a superclass of one of them that implements an interface method for it).
+    /// None for a method without a containing class.
+    public @NotNull Overriding countOverriding(@NotNull PsiMethod method) {
         final PsiClass containingClass = method.getContainingClass();
         if (containingClass == null) {
-            return Set.of();
+            return new Overriding(0, 0);
         }
-        final Set<PsiMethod> overridingMethods = new LinkedHashSet<>();
-        for (PsiClass inheritor : getInheritors(containingClass)) {
+        final List<PsiClass> inheritors = getInheritors(containingClass);
+        // each with whether it is abstract
+        final Map<PsiMethod, Boolean> overriding = new HashMap<>();
+        addOverriding(method, containingClass, inheritors, overriding);
+        // those of the members that Java does not see
+        int unseen = 0;
+        int concreteUnseen = 0;
+        for (final UnseenOverride override : unseenOverrides(containingClass, inheritors, method)) {
+            final PsiMethod member = override.method();
+            if (member == null) {
+                unseen++;
+                concreteUnseen += override.isAbstract() ? 0 : 1;
+            } else if (isCounted(member.getContainingClass())) {
+                overriding.put(member, override.isAbstract());
+                // a method that overrides the member has its signature, not that of the method
+                final PsiClass owner = member.getContainingClass();
+                addOverriding(member, owner, inheritors.stream()
+                        .filter(inheritor -> inheritor.isInheritor(owner, true)).toList(), overriding);
+            }
+        }
+        return new Overriding(overriding.size() + unseen,
+                Collections.frequency(overriding.values(), false) + concreteUnseen);
+    }
+
+    // Those of the inheritors of the class of the method that have its signature
+    private void addOverriding(PsiMethod method, PsiClass containingClass, List<PsiClass> inheritors,
+                               Map<PsiMethod, Boolean> overriding) {
+        for (final PsiClass inheritor : inheritors) {
             ProgressManager.checkCanceled();
             final PsiMethod found =
                     JavaOverridingMethodsSearcher.findOverridingMethod(inheritor, method, containingClass);
-            if (found != null && isCounted(found.getContainingClass())) {
-                overridingMethods.add(found);
+            if (found != null && isCounted(found.getContainingClass())
+                    && (inheritor.equals(found.getContainingClass()) || !hasUnseen(inheritor, method))) {
+                overriding.put(found, MethodTraits.isAbstract(found));
             }
         }
-        return overridingMethods;
+    }
+
+    // Whether the class overrides the method with a member of its own that Java does not see: then what it inherits
+    // from a superclass does not implement the method for it
+    private static boolean hasUnseen(PsiClass aClass, PsiMethod method) {
+        return SuperMethods.unseenOverrides(aClass).stream().anyMatch(override -> override.method() == null
+                && SuperMethods.withTheirs(override.overridden()).contains(method));
+    }
+
+    // Those of the inheritors of the class that override the method, directly or not
+    private List<UnseenOverride> unseenOverrides(PsiClass aClass, List<PsiClass> inheritors, PsiMethod method) {
+        Map<PsiMethod, List<UnseenOverride>> overrides = unseenOverridesPerClass.get(aClass);
+        if (overrides == null) {
+            overrides = new HashMap<>();
+            for (final PsiClass inheritor : inheritors) {
+                ProgressManager.checkCanceled();
+                for (final UnseenOverride override : SuperMethods.unseenOverrides(inheritor)) {
+                    for (final PsiMethod overridden : SuperMethods.withTheirs(override.overridden())) {
+                        overrides.computeIfAbsent(overridden, key -> new ArrayList<>()).add(override);
+                    }
+                }
+            }
+            unseenOverridesPerClass.put(aClass, overrides);
+        }
+        return overrides.getOrDefault(method, List.of());
     }
 
     /// The number of searches of inheritors that the map has done, for the tests.

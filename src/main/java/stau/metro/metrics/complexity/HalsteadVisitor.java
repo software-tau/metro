@@ -1,13 +1,14 @@
 package stau.metro.metrics.complexity;
 
 import com.intellij.psi.*;
+import com.intellij.psi.javadoc.PsiDocComment;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.metrics.psi.CodeText;
 import stau.metro.metrics.psi.ConstantExpressions;
 import stau.metro.metrics.psi.JavaWalkingVisitor;
-import stau.metro.metrics.psi.MethodSignatures;
 
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 /// Collects Halstead's operators and operands of the code it visits (a method or a class, with `accept`) and gives the
@@ -15,12 +16,13 @@ import java.util.Set;
 ///
 /// Operators: every keyword (`if`, `return`, `new`, modifiers, primitive types, `void`...), the symbol of each
 /// arithmetic, relational, logical, assignment and unary operation, `?:`, and each call of a method that resolves,
-/// told apart by the method it calls (with short parameter types). Operands: each reference that resolves to a
+/// told apart by the method it calls. Operands: each reference that resolves to a
 /// variable or field, by its text (so `this.item` and `item` are two operands), and each literal, `true`, `false`
 /// and `null` included, by its text. A qualified name that goes through variables, `a.b.c`, is one operand, the
 /// whole name: `a.b` and `a` are part of it and count for nothing. An expression the compiler evaluates as a
-/// constant is a single operand, by its text; a variable declared with an initializer adds the operator `=` and its
-/// name as an operand. The annotations, with their arguments, count for nothing.
+/// constant is a single operand, by its text, and so is `"a" + "b"` in `"a" + "b" + name`; a variable declared with an
+/// initializer adds the operator `=` and its name as an operand. The annotations, with their arguments, and the
+/// comments, those of the documentation with their references included, count for nothing.
 ///
 /// The text of an operand leaves out the layout of the code, its spaces, line breaks and comments
 /// ([CodeText#withoutLayout]), so that `MAX + 1` and `MAX+1` are the same operand and reformatting the code does not
@@ -31,8 +33,11 @@ import java.util.Set;
 public class HalsteadVisitor extends JavaWalkingVisitor {
 
     private final ConstantExpressions constants;
-    private final Set<String> operators = new HashSet<>();
+    // the text of each operator, and the method of each call
+    private final Set<Object> operators = new HashSet<>();
     private final Set<String> operands = new HashSet<>();
+    // the parts of the constants that a longer expression starts with, which count as one operand
+    private final Set<PsiExpression> partsOfConstants = new HashSet<>();
     private int operatorCount = 0;
     private int operandCount = 0;
 
@@ -46,7 +51,7 @@ public class HalsteadVisitor extends JavaWalkingVisitor {
         this.constants = constants;
     }
 
-    private void addOperator(final String operator) {
+    private void addOperator(final Object operator) {
         operatorCount++;
         operators.add(operator);
     }
@@ -58,6 +63,9 @@ public class HalsteadVisitor extends JavaWalkingVisitor {
 
     // A constant expression counts as one operand and its parts count for nothing
     private boolean addIfConstant(final PsiExpression expression) {
+        if (partsOfConstants.contains(expression)) {
+            return true;
+        }
         if (!constants.isConstant(expression)) {
             return false;
         }
@@ -67,6 +75,9 @@ public class HalsteadVisitor extends JavaWalkingVisitor {
 
     @Override
     public void visitReferenceExpression(@NotNull PsiReferenceExpression expression) {
+        if (partsOfConstants.contains(expression)) {
+            return;
+        }
         if (expression.resolve() instanceof PsiVariable && !isQualifierOfVariable(expression)) {
             addOperand(CodeText.withoutLayout(expression));
         }
@@ -92,7 +103,16 @@ public class HalsteadVisitor extends JavaWalkingVisitor {
     @Override
     public void visitLiteralExpression(@NotNull PsiLiteralExpression expression) {
         // not visited further: the keywords true, false and null are operands, not operators
-        addOperand(expression.getText());
+        if (!partsOfConstants.contains(expression)) {
+            addOperand(expression.getText());
+        }
+    }
+
+    @Override
+    public void visitParenthesizedExpression(@NotNull PsiParenthesizedExpression expression) {
+        if (!partsOfConstants.contains(expression)) {
+            super.visitParenthesizedExpression(expression);
+        }
     }
 
     @Override
@@ -100,12 +120,22 @@ public class HalsteadVisitor extends JavaWalkingVisitor {
     }
 
     @Override
+    public void visitDocComment(@NotNull PsiDocComment comment) {
+        // the parameter types of a reference such as {@link #get(int)} are keywords, but not of the code
+    }
+
+    @Override
     public void visitPolyadicExpression(@NotNull PsiPolyadicExpression expression) {
         if (addIfConstant(expression)) {
             return;
         }
+        final List<PsiExpression> constantStart = constants.constantStart(expression);
+        if (!constantStart.isEmpty()) {
+            addOperand(CodeText.withoutLayout(constantStart.getFirst(), constantStart.getLast()));
+            partsOfConstants.addAll(constantStart);
+        }
         final PsiExpression[] operands = expression.getOperands();
-        for (int i = 1; i < operands.length; i++) {
+        for (int i = Math.max(1, constantStart.size()); i < operands.length; i++) {
             final PsiJavaToken token = expression.getTokenBeforeOperand(operands[i]);
             if (token != null) {
                 addOperator(token.getText());
@@ -156,7 +186,7 @@ public class HalsteadVisitor extends JavaWalkingVisitor {
     public void visitMethodCallExpression(@NotNull PsiMethodCallExpression callExpression) {
         final PsiMethod method = callExpression.resolveMethod();
         if (method != null) {
-            addOperator(MethodSignatures.shortOf(method));
+            addOperator(method);
         }
         super.visitMethodCallExpression(callExpression);
     }
