@@ -85,9 +85,6 @@ The plugin adds a command, `stau-metro`, that the launcher of IntelliJ IDEA runs
 project, calculates the metrics of a profile, writes the reports you ask for and ends with an exit code. So a build can
 fail when the code goes beyond the thresholds.
 
-The quick start installs version 0.1.6. This section describes the code of this repository, and [a few things are
-different in 0.1.6](#differences-in-version-016).
-
 ### Quick start
 
 These steps go from measuring the project to a build that fails only with what is new.
@@ -112,7 +109,7 @@ jobs:
     env:
       IDEA_VERSION: "2026.2.6"
       # The plugin ZIP from JetBrains Marketplace, signed by it, the same for 2026.2 and later
-      STAU_METRO_ZIP: https://plugins.jetbrains.com/plugin/download?pluginId=stau.metro&version=0.1.6
+      STAU_METRO_ZIP: https://plugins.jetbrains.com/plugin/download?pluginId=stau.metro&version=0.2.0
     steps:
       - uses: actions/checkout@v7
 
@@ -667,20 +664,6 @@ those files. The reports have them, as in the IDE, and the scope says so: `Scope
 
 [docs/issues-export.md](docs/issues-export.md) describes the three formats of issues, and [File
 formats](https://metro.stau.me/en/reference/file-formats) describes the Markdown summary.
-
-### Differences in version 0.1.6
-
-- Write `--baseline` where this section says `--compare-with`.
-- There is no report for GitLab.
-- **Create Baseline from This Run** is a button of the toolbar of the results, which has no **Baseline** button.
-- **Set Up Continuous Integration...** and **Exclude from Metrics** do not exist, and the command measures the code that
-  the project excludes.
-- **Metrics Profiles...** opens from **Calculate Metrics...**, not from the **Code** menu.
-- Nothing says that a snapshot or the project baseline is from another version of the plugin.
-- `--changed-since` with a scope without any Java or Kotlin file ends with 0, not with 3.
-- A project without source roots can pass, if the run measures its Kotlin scripts.
-- A Gradle build with only the settings file in its root directory is not imported when `.idea` has only the files of
-  Stau Metro. Add an empty `build.gradle` next to the settings file and commit it too.
 
 ## Building and testing
 
