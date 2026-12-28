@@ -61,6 +61,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.IntFunction;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import static stau.metro.ui.results.HotSpotTableModel.CHANGE_COLUMN;
@@ -157,8 +158,9 @@ final class HotSpotTable extends NavigatableTable {
      *
      * @param inProportion the one it had, made larger or smaller as the font was
      * @param width        the one it got, rounded and with what its texts needed besides
+     * @param whole        whether it has to show its texts whole: with this font, one that cut them may show them whole
      */
-    private record FollowedWidth(float inProportion, int width) {
+    private record FollowedWidth(float inProportion, int width, boolean whole) {
     }
 
     /** The position of a hot spot among those Next Hot Spot and Previous Hot Spot go through, counted from 0 */
@@ -460,7 +462,7 @@ final class HotSpotTable extends NavigatableTable {
             return;
         }
         final float ratio = font.getSize2D() / before.getSize2D();
-        final List<HideableColumn> whole = wholeColumns();
+        final List<HideableColumn> whole = columnsToKeepWhole();
         final Map<Integer, Float> inProportion = new HashMap<>();
         for (HideableColumn column : columns()) {
             if (column.getModelIndex() == SEVERITY_COLUMN) {
@@ -477,7 +479,8 @@ final class HotSpotTable extends NavigatableTable {
         for (HideableColumn column : columns()) {
             final Float width = inProportion.get(column.getModelIndex());
             if (width != null) {
-                followedWidths.put(column.getModelIndex(), new FollowedWidth(width, column.widthWhenShown()));
+                followedWidths.put(column.getModelIndex(),
+                        new FollowedWidth(width, column.widthWhenShown(), whole.contains(column)));
             }
         }
         revalidate();
@@ -486,9 +489,14 @@ final class HotSpotTable extends NavigatableTable {
     // The width of the column without what the last change of font added to it: the rounding, and what its texts needed,
     // as their width does not grow in proportion to the font. Its width of now if it has had another one since then
     private float widthInProportion(@NotNull HideableColumn column) {
+        final FollowedWidth followed = followedWidth(column);
+        return followed == null ? column.widthWhenShown() : followed.inProportion();
+    }
+
+    // What the last change of font gave the column, null if it has had another width since then
+    private @Nullable FollowedWidth followedWidth(@NotNull HideableColumn column) {
         final FollowedWidth followed = followedWidths.get(column.getModelIndex());
-        return followed != null && followed.width() == column.widthWhenShown()
-                ? followed.inProportion() : column.widthWhenShown();
+        return followed != null && followed.width() == column.widthWhenShown() ? followed : null;
     }
 
     // The texts of other rows may be longer: the columns that showed whole those of the rows before show these too
@@ -496,6 +504,19 @@ final class HotSpotTable extends NavigatableTable {
         final List<HideableColumn> whole = wholeColumns();
         measureContents(model);
         growToContents(whole);
+        // with other texts, a column that cut those of before may have room for all of these
+        final Set<Integer> wholeNow = wholeColumns().stream().map(TableColumn::getModelIndex)
+                .collect(Collectors.toSet());
+        followedWidths.replaceAll((number, followed) -> new FollowedWidth(
+                followed.inProportion(), followed.width(), followed.whole() || wholeNow.contains(number)));
+    }
+
+    // Those that showed their texts whole before the font changed, the last time and also now
+    private List<HideableColumn> columnsToKeepWhole() {
+        return wholeColumns().stream().filter(column -> {
+            final FollowedWidth followed = followedWidth(column);
+            return followed == null || followed.whole();
+        }).toList();
     }
 
     // Excess and Smells, when they have the width that their texts ask for: not when the user gave them one, nor when a

@@ -1642,6 +1642,31 @@ public class HotSpotTableTest extends BasePlatformTestCase {
         });
     }
 
+    // A column a little narrower than its texts, because the user made another one wider, can show them whole during the
+    // zoom, when they grow less than the column. That is not a reason to make it wider when the zoom ends
+    public void testAZoomAndBackLeavesAColumnThatCutsItsTextsAsItWas() {
+        english(() -> {
+            for (float size : new float[]{11, 12, 13, 14}) {
+                IdeLook.change(1f, size / UIManager.getFont("Table.font").getSize2D(), new JPanel(), () -> {
+                    for (int missing = 1; missing <= 12; missing++) {
+                        for (float zoom : new float[]{0.8f, 1.25f, 1.5f, 2f}) {
+                            final HotSpotTable table = withEveryColumn(1200);
+                            for (int number : new int[]{HotSpotTableModel.EXCESS_COLUMN,
+                                    HotSpotTableModel.SMELLS_COLUMN}) {
+                                final HideableColumn column = column(table, number);
+                                column.setPreferredWidth(column.widthWhenShown() - missing);
+                            }
+                            final List<Integer> before = preferredWidths(table);
+                            withLook(table, zoom, zoom, () -> { });
+                            withLook(table, 1f, 1f, () -> assertEquals(size + " px, zoom " + zoom,
+                                    before, preferredWidths(table)));
+                        }
+                    }
+                });
+            }
+        });
+    }
+
     public void testAnotherThemeLeavesTheColumnsOfTheSummaryAsTheyAre() {
         IdeLook.withScale(1f, () -> {
             final HotSpotTable table = nested(false);
