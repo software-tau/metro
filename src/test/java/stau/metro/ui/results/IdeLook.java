@@ -9,6 +9,7 @@ import com.intellij.util.IJSwingUtilities;
 
 import javax.swing.JComponent;
 import javax.swing.UIManager;
+import javax.swing.plaf.FontUIResource;
 import java.awt.Font;
 
 /// Changes the scale and the font of the IDE while a component is shown, as Zoom IDE and Settings do.
@@ -39,7 +40,10 @@ final class IdeLook {
         withScale(scale, () -> {
             if (fontRatio != 1) {
                 final Font larger = UIManager.getFont(TABLE_FONT);
-                UIManager.getLookAndFeelDefaults().put(TABLE_FONT, larger.deriveFont(larger.getSize2D() * fontRatio));
+                // A font of the look, as the IDE puts: a component keeps any other one when the look changes again. The
+                // font of macOS gives one of the look when it is derived, that of Linux does not
+                UIManager.getLookAndFeelDefaults().put(TABLE_FONT,
+                        new FontUIResource(larger.deriveFont(larger.getSize2D() * fontRatio)));
             }
             try {
                 follow(shown);
