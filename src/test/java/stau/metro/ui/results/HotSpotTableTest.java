@@ -1622,6 +1622,26 @@ public class HotSpotTableTest extends BasePlatformTestCase {
         }));
     }
 
+    // The width of a text does not grow in proportion to its font, above all on Linux, and a column that had to be a
+    // little wider for its texts stayed so after the zoom. With several sizes it happens with any font
+    public void testAZoomAndBackLeavesEveryColumnAsItWas() {
+        english(() -> {
+            for (float size : new float[]{11, 12, 13, 14}) {
+                IdeLook.change(1f, size / UIManager.getFont("Table.font").getSize2D(), new JPanel(), () -> {
+                    for (float zoom : new float[]{0.8f, 1.25f, 1.5f, 2f}) {
+                        final HotSpotTable table = withEveryColumn(1200);
+                        final List<Integer> before = preferredWidths(table);
+                        for (int time = 0; time < 2; time++) {
+                            withLook(table, zoom, zoom, () -> { });
+                            withLook(table, 1f, 1f, () ->
+                                    assertEquals(size + " px, zoom " + zoom, before, preferredWidths(table)));
+                        }
+                    }
+                });
+            }
+        });
+    }
+
     public void testAnotherThemeLeavesTheColumnsOfTheSummaryAsTheyAre() {
         IdeLook.withScale(1f, () -> {
             final HotSpotTable table = nested(false);
