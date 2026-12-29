@@ -23,7 +23,7 @@ To take them with the plugin in Spanish, into `build/screenshots/es`:
 
 This sets the Language option of the plugin, not that of the IDE: the texts of the IDE, such as Cancel or Whole project,
 stay in English, and so do the names of the hints and of the inspection in the settings, which follow the language of
-the IDE. The pages of the help in Spanish show the images in Spanish, whose texts they quote.
+the IDE. These are to look at the interface: the published ones have the plugin in English.
 
 To take them in the dark theme of the IDE, into `build/screenshots/dark`, or `build/screenshots/es-dark` with the plugin
 in Spanish:
@@ -32,7 +32,7 @@ in Spanish:
 ./gradlew runIdeScreenshots -PscreenshotsTheme=dark
 ```
 
-These are to look at the interface: the published ones are those in the light theme.
+These are to look at the interface too: the published ones are those in the light theme.
 
 Shots, in the order they are taken:
 
@@ -49,6 +49,9 @@ Shots, in the order they are taken:
 - `filtered-table`: that tab filtered by the name Utils, with how many rows it shows and the Show All Rows link.
 - `dependency-cycle`: the package tab with the dependency cycle of its first package, opened with a click on the number
   of its Cyclic Dependencies.
+- `cohesion-groups`, `class-response`, `class-coupling`: the class tab with what the LCOM, the RFC and the CBO of
+  `AbstractLinkedList` count, opened with a click on each number and with one of their rows open: the groups of methods,
+  the methods that it calls and the coupled classes.
 - `view-options-menu`, `compare-menu`, `baseline-menu`: the popups of the buttons View Options, Compare and Baseline of
   the toolbar.
 - `baseline-created`: the IDE with the notification of Create Baseline from This Run, in a repository that ignores
@@ -121,6 +124,7 @@ Sizes, in points (an image has twice as many pixels):
 | --- | --- |
 | The tool window | 984 x 500 |
 | `hot-spot-menu`, `dependency-cycle` | 984 x 676, to hold the whole menu or cycle |
+| `cohesion-groups`, `class-response`, `class-coupling` | 984 x 676, to hold the whole window |
 | `empty-tool-window` | 984 x 300 |
 | `current-file`, `new-code`, `my-changes` | 984 x 320 |
 | `commit-check` | the one the IDE gives it |
@@ -149,8 +153,8 @@ of its shot.
 Keep the screen awake and do not touch the sandbox IDE while it runs (a few minutes: it indexes the project first). When
 the sandbox IDE is not the active application, as with the screen locked, the shots are taken all the same, but the tab
 of the run in the header of the tool window is gray instead of blue: take the images to publish with the screen
-unlocked. Once the images look right, copy to `docs-metro` those that some page uses: the English ones to `en/images`
-and the Spanish ones to `es/images`, with the same names. The others only serve to look at the interface.
+unlocked. Once the images look right, copy to `docs-metro` those that some page uses, with the same names: the English
+ones, to `en/images` and to `es/images`. The others only serve to look at the interface.
 
 ## The Git history of the project
 

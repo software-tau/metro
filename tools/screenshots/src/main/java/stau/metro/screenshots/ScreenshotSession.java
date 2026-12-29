@@ -70,6 +70,7 @@ import com.intellij.psi.PsiMethod;
 import com.intellij.psi.search.GlobalSearchScope;
 import com.intellij.ui.CheckboxTree;
 import com.intellij.ui.CommonActionsPanel;
+import com.intellij.ui.ScreenUtil;
 import com.intellij.ui.SearchTextField;
 import com.intellij.ui.components.ActionLink;
 import com.intellij.ui.components.DropDownLink;
@@ -193,6 +194,8 @@ final class ScreenshotSession {
     private static final int SIDE_SUMMARY_WIDTH = 480;
     // Room for the menu of a hot spot below its row
     private static final int MENU_TOOL_WINDOW_HEIGHT = 676;
+    // Between a popup at the edge of the screen and that of the image, with room for its shadow
+    private static final int POPUP_MARGIN = 24;
 
     private final Project project;
     private final Path out;
@@ -231,6 +234,12 @@ final class ScreenshotSession {
         steps.add(new Step("results-table", true, done -> toolWindowTab(classTab(), "results-table", done)));
         steps.add(new Step("filtered-table", true, this::filteredTable));
         steps.add(new Step("dependency-cycle", true, this::dependencyCycle));
+        // the second group of methods
+        steps.add(new Step("cohesion-groups", true, done -> classDetail("cohesion-groups", "LCOM", List.of(1), done)));
+        // the class with the most methods that it calls
+        steps.add(new Step("class-response", true, done -> classDetail("class-response", "RFC", List.of(1), done)));
+        // the first class that it uses
+        steps.add(new Step("class-coupling", true, done -> classDetail("class-coupling", "CBO", List.of(1), done)));
         steps.add(new Step("view-options-menu", true, done -> toolbarMenu("view-options-menu", "ViewOptionsGroup", done)));
         steps.add(new Step("compare-menu", true, done -> toolbarMenu("compare-menu", "CompareGroup", done)));
         steps.add(new Step("baseline-menu", true, this::baselineMenu));
@@ -628,7 +637,6 @@ final class ScreenshotSession {
         }));
     }
 
-    /// The menu of a hot spot of the Summary, a class with methods beyond a threshold
     /// The dependency cycle of the first package of its tab, opened with a click on its number
     private void dependencyCycle(@NotNull Runnable done) {
         showTab(tabOf(MetricLevel.PACKAGE), MENU_TOOL_WINDOW_HEIGHT, () -> {
@@ -640,6 +648,46 @@ final class ScreenshotSession {
         });
     }
 
+    /// What a value of a class counts, opened with a click on its number in the class tab
+    ///
+    /// @param header of the column of the value
+    /// @param opened the rows of the window to open, one after another
+    private void classDetail(@NotNull String name, @NotNull String header, @NotNull List<Integer> opened,
+                             @NotNull Runnable done) {
+        final JFrame frame = frame();
+        final Point before = frame.getLocation();
+        showTab(classTab(), MENU_TOOL_WINDOW_HEIGHT, () -> {
+            // The IDE moves to the left a popup that does not fit in the screen. With the tool window at the edge of
+            // the screen, the whole popup is over it, and so in the image
+            final Component island = ((ToolWindowEx) toolWindow()).getDecorator();
+            final Rectangle screen = ScreenUtil.getScreenRectangle(island);
+            final int right = island.getLocationOnScreen().x + island.getWidth() - POPUP_MARGIN;
+            frame.setLocation(before.x + screen.x + screen.width - right, before.y);
+            later(SETTLE_MS, () -> {
+                final JTable classes = selectColumn(classTab(), header);
+                final int column = classes.getSelectedColumn();
+                selectRowNamed(classes, LINKED_LIST);
+                final Rectangle cell = classes.getCellRect(classes.getSelectedRow(), column, false);
+                // The row goes near the top, so that the window fits below it
+                classes.scrollRectToVisible(new Rectangle(cell.x, cell.y - cell.height, cell.width,
+                        classes.getVisibleRect().height));
+                Popups.click(classes, new Point(cell.x + cell.width - 10, cell.y + cell.height / 2));
+                poll(name, WINDOW_TIMEOUT_MS, () -> Popups.over(frame).stream()
+                                .map(popup -> ((RootPaneContainer) popup).getRootPane())
+                                .map(root -> UIUtil.findComponentOfType(root, JTree.class))
+                                .filter(Objects::nonNull).findFirst().orElse(null),
+                        rows -> {
+                            opened.forEach(rows::expandRow);
+                            popupOverToolWindow(name, () -> { }, () -> {
+                                frame.setLocation(before);
+                                later(500, done);
+                            });
+                        });
+            });
+        });
+    }
+
+    /// The menu of a hot spot of the Summary, a class with methods beyond a threshold
     private void hotSpotMenu(@NotNull Runnable done) {
         showTab(0, MENU_TOOL_WINDOW_HEIGHT, () -> {
             final JTable hotSpots = hotSpotTable();
@@ -1471,6 +1519,8 @@ final class ScreenshotSession {
     private final Map<Document, String> originals = new LinkedHashMap<>();
     private static final String ITERATOR_UTILS = "org.apache.commons.collections4.IteratorUtils";
     private static final String COLLECTION_UTILS = "org.apache.commons.collections4.CollectionUtils";
+    /// A class with few groups of methods and few coupled classes, which use it, are used by it and both
+    private static final String LINKED_LIST = "org.apache.commons.collections4.list.AbstractLinkedList";
     private static final String LIST_UTILS = "org.apache.commons.collections4.ListUtils";
     private static final String FLAT_3_MAP = "org.apache.commons.collections4.map.Flat3Map";
 
