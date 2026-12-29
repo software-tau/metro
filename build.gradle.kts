@@ -25,7 +25,7 @@ require(platformLine == "262" || platformLine == "263") { "platformLine must be 
 val verifyNextEap = providers.gradleProperty("verifyNextEap").map(String::toBoolean).getOrElse(false)
 
 group = "stau.metro"
-val baseVersion = "0.2.0"
+val baseVersion = "0.2.1"
 version = baseVersion
 
 repositories {
