@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-29
+
 ### Added
 
 - **Lack of Cohesion of Methods** shows the groups of methods that share no field and do not call each other, with the
@@ -852,7 +854,8 @@ Baseline with This Run**, or `--update-baseline` in the CI command) and write th
 - Export of the results to CSV and XML.
 - Help texts for every metric, in English and Spanish.
 
-[Unreleased]: https://github.com/software-tau/metro/compare/release/0.2.0...HEAD
+[Unreleased]: https://github.com/software-tau/metro/compare/release/0.2.1...HEAD
+[0.2.1]: https://github.com/software-tau/metro/compare/release/0.2.0...release/0.2.1
 [0.2.0]: https://github.com/software-tau/metro/compare/release/0.1.6...release/0.2.0
 [0.1.6]: https://github.com/software-tau/metro/compare/release/0.1.5...release/0.1.6
 [0.1.5]: https://github.com/software-tau/metro/compare/release/0.1.4...release/0.1.5
