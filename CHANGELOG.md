@@ -2,6 +2,27 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Lack of Cohesion of Methods** shows the groups of methods that share no field and do not call each other, with the
+  fields that link each group: each one could be a class.
+- **Response for Class** shows the methods of the class and those that it calls, by class, with the lines of each call.
+- **Coupling Between Objects**, of a class or an interface, shows the classes that it uses, those that use it and those
+  of both, with the lines of code of each one.
+- In the tables of the results, a click on a number shows what adds up to it, for every metric that has it. Before, only
+  the menu did.
+- A click on the number of **Cyclic Dependencies**, of a class, an interface or a package, shows the shortest cycle that
+  it is in, such as `Order → Cart → Order`. Each step has the lines of code that make the dependency or, between
+  packages, the classes, and a click goes to the code. Below are the other elements of the group: choosing one shows how
+  the two depend on each other.
+- **Show Dependency Cycle** does the same from the menu of the tables and from that of the Summary, and the selected hot
+  spot of the Summary has it as a link. The results read from a snapshot do not have the cycles, only their number.
+
+### Changed
+
+- The menus of the results offer **Show What Adds Up** only for a value above 0 whose code is known: not for those read
+  from a snapshot, where it could only say that there was nothing to show.
+
 ## [0.2.0] - 2026-12-28
 
 It is easier to start, and to see why a value is what it is. A click on a value shows what adds up to it, the tab

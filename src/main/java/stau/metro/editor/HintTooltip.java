@@ -8,7 +8,7 @@ import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import stau.metro.breakdown.MetricBreakdown;
+import stau.metro.breakdown.ValueDetail;
 import stau.metro.core.Metric;
 import stau.metro.help.MetricHelpRenderer;
 import stau.metro.help.ThresholdTexts;
@@ -59,7 +59,7 @@ final class HintTooltip {
         }
         html.append(paragraph(quiet(profileName == null ? MetroBundle.message("editor.hint.tooltip.no-profile")
                 : MetroBundle.message("editor.hint.tooltip.profile", profileName))));
-        final boolean breakdown = parts.stream().anyMatch(part -> MetricBreakdown.supports(part.metric()));
+        final boolean breakdown = parts.stream().anyMatch(part -> ValueDetail.supports(part.metric()));
         html.append(HtmlChunk.div().child(quiet(MetroBundle.message(
                 breakdown ? "editor.hint.tooltip.breakdown" : "editor.hint.tooltip.explain"))));
         return html.wrapWith("html").toString();

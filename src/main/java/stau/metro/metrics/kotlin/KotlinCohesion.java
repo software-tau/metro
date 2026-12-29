@@ -21,6 +21,7 @@ import org.jetbrains.kotlin.psi.KtParameter;
 import org.jetbrains.kotlin.psi.KtProperty;
 import org.jetbrains.kotlin.psi.KtPropertyAccessor;
 import org.jetbrains.kotlin.psi.KtQualifiedExpression;
+import stau.metro.core.MethodGroup;
 import stau.metro.metrics.classes.AttributeUses;
 
 import java.util.ArrayList;
@@ -50,82 +51,99 @@ record KotlinCohesion(@NotNull AttributeUses uses, int lcom) {
 
     /// The cohesion of the class and of its companion object.
     static @NotNull KotlinCohesion of(@NotNull KtClassOrObject aClass) {
-        final List<KtDeclarationWithBody> methods = methods(aClass);
-        final List<KtDeclaration> attributes = new ArrayList<>(KotlinMembers.attributes(aClass));
-        for (final KtObjectDeclaration companion : aClass.getCompanionObjects()) {
-            methods.addAll(methods(companion));
-            attributes.addAll(KotlinMembers.attributes(companion));
-        }
-        final Map<PsiElement, Integer> attributeIndices = new HashMap<>();
-        for (int i = 0; i < attributes.size(); i++) {
-            attributeIndices.put(attributes.get(i), i);
-        }
-        final Map<PsiElement, Integer> methodIndices = new HashMap<>();
-        for (int i = 0; i < methods.size(); i++) {
-            methodIndices.put(methods.get(i), i);
-        }
-        final AttributeUses uses = new AttributeUses(methods.size(), attributes.size());
-        // as `uses`, with the accessors that `field` links
-        final AttributeUses links = new AttributeUses(methods.size(), attributes.size());
-        for (int i = 0; i < methods.size(); i++) {
-            final KtDeclarationWithBody method = methods.get(i);
-            if (isVisible(method)) {
-                uses.visible(i);
-            }
-            final KtExpression body = method.getBodyExpression();
-            if (body == null) {
-                continue;
-            }
-            final int index = i;
-            body.accept(new PsiRecursiveElementWalkingVisitor() {
-                @Override
-                public void visitElement(@NotNull PsiElement element) {
-                    if (KotlinForeignData.isNeverAUse(element)) {
-                        return;
-                    }
-                    if (namesAMember(element)) {
-                        addUses(element);
-                    }
-                    super.visitElement(element);
-                }
+        final Relations relations = Relations.of(aClass);
+        return new KotlinCohesion(relations.uses, relations.links.linkedClusters());
+    }
 
-                private void addUses(PsiElement element) {
-                    final KotlinMethodUses.Access access = element instanceof KtNameReferenceExpression name
-                            ? KotlinMethodUses.accessOf(name) : KotlinMethodUses.Access.READ;
-                    final boolean backingField = method instanceof KtPropertyAccessor
-                            && element instanceof KtNameReferenceExpression name
-                            && KotlinMembers.isBackingField(name);
-                    for (final PsiElement target : targetsOf(element)) {
-                        final Integer attribute = attributeIndices.get(target);
-                        if (attribute != null) {
-                            uses.access(index, attribute);
-                            links.access(index, attribute);
-                        }
-                        if (!(target instanceof KtProperty property)) {
-                            call(target, backingField);
-                            continue;
-                        }
-                        if (backingField || access != KotlinMethodUses.Access.WRITE) {
-                            call(property.getGetter(), backingField);
-                        }
-                        if (backingField || access != KotlinMethodUses.Access.READ) {
-                            call(property.getSetter(), backingField);
-                        }
-                    }
-                }
+    /// The groups of methods that `lcom` counts, found by the same walk.
+    static @NotNull List<MethodGroup> groups(@NotNull KtClassOrObject aClass) {
+        final Relations relations = Relations.of(aClass);
+        return relations.links.linkedGroups(relations.methods, relations.attributes);
+    }
 
-                private void call(@Nullable PsiElement called, boolean backingField) {
-                    final Integer callee = methodIndices.get(called);
-                    if (callee != null) {
-                        links.call(index, callee);
-                        if (!backingField) {
-                            uses.call(index, callee);
+    // What the walk finds.
+    //
+    // links: as `uses`, with the accessors that `field` links
+    private record Relations(List<KtDeclarationWithBody> methods, List<KtDeclaration> attributes, AttributeUses uses,
+                             AttributeUses links) {
+
+        static Relations of(KtClassOrObject aClass) {
+            final List<KtDeclarationWithBody> methods = KotlinCohesion.methods(aClass);
+            final List<KtDeclaration> attributes = new ArrayList<>(KotlinMembers.attributes(aClass));
+            for (final KtObjectDeclaration companion : aClass.getCompanionObjects()) {
+                methods.addAll(KotlinCohesion.methods(companion));
+                attributes.addAll(KotlinMembers.attributes(companion));
+            }
+            final Map<PsiElement, Integer> attributeIndices = new HashMap<>();
+            for (int i = 0; i < attributes.size(); i++) {
+                attributeIndices.put(attributes.get(i), i);
+            }
+            final Map<PsiElement, Integer> methodIndices = new HashMap<>();
+            for (int i = 0; i < methods.size(); i++) {
+                methodIndices.put(methods.get(i), i);
+            }
+            final AttributeUses uses = new AttributeUses(methods.size(), attributes.size());
+            final AttributeUses links = new AttributeUses(methods.size(), attributes.size());
+            for (int i = 0; i < methods.size(); i++) {
+                final KtDeclarationWithBody method = methods.get(i);
+                if (isVisible(method)) {
+                    uses.visible(i);
+                }
+                final KtExpression body = method.getBodyExpression();
+                if (body == null) {
+                    continue;
+                }
+                final int index = i;
+                body.accept(new PsiRecursiveElementWalkingVisitor() {
+                    @Override
+                    public void visitElement(@NotNull PsiElement element) {
+                        if (KotlinForeignData.isNeverAUse(element)) {
+                            return;
+                        }
+                        if (namesAMember(element)) {
+                            addUses(element);
+                        }
+                        super.visitElement(element);
+                    }
+
+                    private void addUses(PsiElement element) {
+                        final KotlinMethodUses.Access access = element instanceof KtNameReferenceExpression name
+                                ? KotlinMethodUses.accessOf(name) : KotlinMethodUses.Access.READ;
+                        final boolean backingField = method instanceof KtPropertyAccessor
+                                && element instanceof KtNameReferenceExpression name
+                                && KotlinMembers.isBackingField(name);
+                        for (final PsiElement target : targetsOf(element)) {
+                            final Integer attribute = attributeIndices.get(target);
+                            if (attribute != null) {
+                                uses.access(index, attribute);
+                                links.access(index, attribute);
+                            }
+                            if (!(target instanceof KtProperty property)) {
+                                call(target, backingField);
+                                continue;
+                            }
+                            if (backingField || access != KotlinMethodUses.Access.WRITE) {
+                                call(property.getGetter(), backingField);
+                            }
+                            if (backingField || access != KotlinMethodUses.Access.READ) {
+                                call(property.getSetter(), backingField);
+                            }
                         }
                     }
-                }
-            });
+
+                    private void call(@Nullable PsiElement called, boolean backingField) {
+                        final Integer callee = methodIndices.get(called);
+                        if (callee != null) {
+                            links.call(index, callee);
+                            if (!backingField) {
+                                uses.call(index, callee);
+                            }
+                        }
+                    }
+                });
+            }
+            return new Relations(methods, attributes, uses, links);
         }
-        return new KotlinCohesion(uses, links.linkedClusters());
     }
 
     // Not private, nor the accessor of a private property

@@ -15,15 +15,19 @@ import org.jetbrains.kotlin.psi.KtClassBody;
 import org.jetbrains.kotlin.psi.KtClassOrObject;
 import org.jetbrains.kotlin.psi.KtConstructorDelegationCall;
 import org.jetbrains.kotlin.psi.KtDeclaration;
+import org.jetbrains.kotlin.psi.KtElement;
 import org.jetbrains.kotlin.psi.KtEnumEntry;
 import org.jetbrains.kotlin.psi.KtFile;
 import org.jetbrains.kotlin.psi.KtObjectLiteralExpression;
 import org.jetbrains.kotlin.psi.KtPrimaryConstructor;
 import org.jetbrains.kotlin.psi.KtSuperTypeCallEntry;
 import org.jetbrains.kotlin.psi.KtSuperTypeListEntry;
+import stau.metro.core.ClassResponse;
 
-import java.util.HashSet;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
 
@@ -129,14 +133,23 @@ final class KotlinCalls {
     /// not; an interface it implements (no call) adds nothing. An interface is never in the response: a SAM
     /// constructor (`Runnable { }`) is a call, but it adds nothing, as a lambda of Java.
     static int responseOf(@NotNull KtClassOrObject aClass) {
-        final Set<Object> response = new HashSet<>();
+        return targetsOf(aClass).size();
+    }
+
+    private static Map<Object, List<PsiElement>> targetsOf(KtClassOrObject aClass) {
+        final Map<Object, List<PsiElement>> response = new LinkedHashMap<>();
         for (final KtDeclaration method : KotlinRows.declaredMethodsOf(aClass)) {
-            // what a call of the constructor resolves to, so that it is not counted twice
-            final KtPrimaryConstructor primary = aClass.getPrimaryConstructor();
-            response.add(KotlinRows.isInitRow(method) && primary != null ? primary : method);
+            response.put(targetOf(method), new ArrayList<>());
         }
         addResponse(response, aClass, aClass);
-        return response.size();
+        return response;
+    }
+
+    // What a call of the method resolves to, so that it is not counted twice
+    private static PsiElement targetOf(KtDeclaration method) {
+        final KtPrimaryConstructor primary = method instanceof KtClassOrObject aClass && KotlinRows.isInitRow(method)
+                ? aClass.getPrimaryConstructor() : null;
+        return primary != null ? primary : method;
     }
 
     /// `class.rfc` of the file class row ([KotlinRows#hasFileClassRow]): its method rows
@@ -144,16 +157,36 @@ final class KotlinCalls {
     /// functions and properties, by the rules of [#responseOf(KtClassOrObject)]: not the code of the classes of the
     /// file, nor that of the local classes and object expressions of the top-level code.
     static int responseOf(@NotNull KtFile file) {
-        final Set<Object> response = new HashSet<>(KotlinRows.declaredFileClassMethodsOf(file));
+        return targetsOf(file).size();
+    }
+
+    private static Map<Object, List<PsiElement>> targetsOf(KtFile file) {
+        final Map<Object, List<PsiElement>> response = new LinkedHashMap<>();
+        KotlinRows.declaredFileClassMethodsOf(file).forEach(method -> response.put(method, new ArrayList<>()));
         for (final KtDeclaration code : KotlinRows.topLevelCode(file)) {
             addResponse(response, code, null);
         }
-        return response.size();
+        return response;
     }
 
-    // Adds the targets of the calls of the code to the response; `aClass`, the class whose code it is, if any, is
-    // walked and its enum entries' arguments too, but no other class
-    private static void addResponse(Set<Object> response, PsiElement code, @Nullable KtClassOrObject aClass) {
+    /// What `class.rfc` counts for the declaration of a class row, or for the file for its file class row
+    /// ([#responseOf]), by the same walk.
+    static @NotNull ClassResponse response(@NotNull KtElement row) {
+        final List<KtDeclaration> declared = row instanceof KtClassOrObject aClass
+                ? KotlinRows.declaredMethodsOf(aClass) : KotlinRows.declaredFileClassMethodsOf((KtFile) row);
+        final Map<Object, List<PsiElement>> response = row instanceof KtClassOrObject aClass
+                ? targetsOf(aClass) : targetsOf((KtFile) row);
+        declared.forEach(method -> response.remove(targetOf(method)));
+        return new ClassResponse(List.copyOf(declared), response.entrySet().stream()
+                .map(entry -> KotlinCalledNames.called(entry.getKey() instanceof KotlinTargets.Called generated
+                        ? generated : new KotlinTargets.Called((PsiElement) entry.getKey(), null), entry.getValue()))
+                .toList());
+    }
+
+    // Adds the targets of the calls of the code to the response, each one with its calls; `aClass`, the class whose
+    // code it is, if any, is walked and its enum entries' arguments too, but no other class
+    private static void addResponse(Map<Object, List<PsiElement>> response, PsiElement code,
+                                    @Nullable KtClassOrObject aClass) {
         code.accept(new PsiRecursiveElementWalkingVisitor() {
             @Override
             public void visitElement(@NotNull PsiElement element) {
@@ -162,7 +195,7 @@ final class KotlinCalls {
                     // the calls in those arguments and in what it delegates to
                     for (final KtSuperTypeListEntry entry : object.getObjectDeclaration().getSuperTypeListEntries()) {
                         if (entry instanceof KtSuperTypeCallEntry call) {
-                            addResponse(response, KotlinTargets.called(call));
+                            addTargets(response, call);
                         }
                         for (final PsiElement part : entry.getChildren()) {
                             addResponse(response, part, null);
@@ -178,7 +211,7 @@ final class KotlinCalls {
                     return;
                 }
                 if (isCall(element)) {
-                    addResponse(response, KotlinTargets.called(element));
+                    addTargets(response, element);
                 }
                 super.visitElement(element);
             }
@@ -186,13 +219,13 @@ final class KotlinCalls {
     }
 
     // The targets that are not an interface, as Java never adds one (that of a SAM constructor, `Runnable { }`)
-    private static void addResponse(Set<Object> response, List<KotlinTargets.Called> targets) {
-        for (final KotlinTargets.Called target : targets) {
+    private static void addTargets(Map<Object, List<PsiElement>> response, PsiElement call) {
+        for (final KotlinTargets.Called target : KotlinTargets.called(call)) {
             if (target.generated() != null) {
-                response.add(target);
+                response.computeIfAbsent(target, added -> new ArrayList<>()).add(call);
             } else if (!(target.declaration() instanceof PsiClass psiClass && psiClass.isInterface()
                     || target.declaration() instanceof KtClass ktClass && ktClass.isInterface())) {
-                response.add(target.declaration());
+                response.computeIfAbsent(target.declaration(), added -> new ArrayList<>()).add(call);
             }
         }
     }

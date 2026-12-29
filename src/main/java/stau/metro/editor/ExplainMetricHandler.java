@@ -20,7 +20,7 @@ import java.awt.Point;
 import java.awt.Rectangle;
 
 /// What Ctrl+click (Cmd+click on macOS) on a value of a hint does, the same as a plain click ([HintMouseListener]): it
-/// opens what adds up to the value for the element below the hint, or the help of its metric if it is not told in parts
+/// opens what adds up to the value for the element below the hint, or the help of its metric if it has no detail
 /// ([MetricExplanation#openValue]). Registered in `plugin.xml` under [#ID].
 ///
 /// The action of a value says its metric and the column of the declaration, `method.cc:4`. The line is that of the

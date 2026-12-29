@@ -25,6 +25,9 @@ import stau.metro.core.Metric;
 import stau.metro.core.RunContext;
 import stau.metro.core.SimpleRunContext;
 import stau.metro.i18n.MetroBundle;
+import stau.metro.metrics.dependency.DependencyCouplings;
+import stau.metro.metrics.dependency.DependencyCycles;
+import stau.metro.metrics.dependency.DependencyMap;
 import stau.metro.profile.MetricInstance;
 import stau.metro.profile.MetricsProfile;
 import stau.metro.scope.ChangedFilesException;
@@ -300,6 +303,7 @@ public class MetricsRunner {
             indicator.setIndeterminate(true);
             indicator.setText(MetroBundle.message("ui.progress.collecting-results"));
             endPasses(passes, run, indicator);
+            keepDependencies(passes, run, context);
         }
         // what tells, at the end of the run, elements that exist but no run could measure
         run.setUnloadedModules(!ModuleManager.getInstance(project).getUnloadedModuleDescriptions().isEmpty());
@@ -441,6 +445,32 @@ public class MetricsRunner {
             if (!ended) {
                 run.discardValues(steps.pass.metric());
             }
+        }
+    }
+
+    // The dependency cycles and the couplings, which their metrics only count, for whoever looks at a value. Nothing else
+    // depends on them: without them the results are the same
+    private void keepDependencies(List<Steps> passes, MetricsRun run, RunContext context) {
+        // a metric that failed may have done so for want of the dependencies, which are not to be collected again
+        final List<Metric> metrics = passes.stream().map(steps -> steps.pass.metric())
+                .filter(metric -> !failedInRun.contains(metric)).toList();
+        final boolean ofClasses = metrics.stream().anyMatch(DependencyCycles::ofClasses);
+        final boolean ofPackages = metrics.stream().anyMatch(DependencyCycles::ofPackages);
+        final boolean couplings = metrics.stream().anyMatch(DependencyCouplings::areCountedBy);
+        if (!ofClasses && !ofPackages && !couplings) {
+            return;
+        }
+        final Throwable failure = attempt(() -> {
+            final DependencyMap map = context.get(DependencyMap.INPUT);
+            if (ofClasses || ofPackages) {
+                run.setDependencyCycles(SmartReadAction.compute(project, () -> map.cycles(ofClasses, ofPackages)));
+            }
+            if (couplings) {
+                run.setDependencyCouplings(SmartReadAction.compute(project, map::couplings));
+            }
+        });
+        if (failure != null) {
+            LOG.error("The dependencies of the run could not be kept", failure);
         }
     }
 

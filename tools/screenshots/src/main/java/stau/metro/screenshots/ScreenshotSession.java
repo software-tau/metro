@@ -230,6 +230,7 @@ final class ScreenshotSession {
         steps.add(new Step("accept-dialog", true, this::acceptDialog));
         steps.add(new Step("results-table", true, done -> toolWindowTab(classTab(), "results-table", done)));
         steps.add(new Step("filtered-table", true, this::filteredTable));
+        steps.add(new Step("dependency-cycle", true, this::dependencyCycle));
         steps.add(new Step("view-options-menu", true, done -> toolbarMenu("view-options-menu", "ViewOptionsGroup", done)));
         steps.add(new Step("compare-menu", true, done -> toolbarMenu("compare-menu", "CompareGroup", done)));
         steps.add(new Step("baseline-menu", true, this::baselineMenu));
@@ -628,6 +629,17 @@ final class ScreenshotSession {
     }
 
     /// The menu of a hot spot of the Summary, a class with methods beyond a threshold
+    /// The dependency cycle of the first package of its tab, opened with a click on its number
+    private void dependencyCycle(@NotNull Runnable done) {
+        showTab(tabOf(MetricLevel.PACKAGE), MENU_TOOL_WINDOW_HEIGHT, () -> {
+            final JTable packages = selectColumn(tabOf(MetricLevel.PACKAGE), "CycDeps");
+            final Rectangle cell = packages.getCellRect(0, packages.getSelectedColumn(), false);
+            packages.scrollRectToVisible(cell);
+            popupOverToolWindow("dependency-cycle", () -> Popups.click(packages,
+                    new Point(cell.x + cell.width - 10, cell.y + cell.height / 2)), done);
+        });
+    }
+
     private void hotSpotMenu(@NotNull Runnable done) {
         showTab(0, MENU_TOOL_WINDOW_HEIGHT, () -> {
             final JTable hotSpots = hotSpotTable();
@@ -1728,13 +1740,17 @@ final class ScreenshotSession {
     }
 
     private int classTab() {
+        return tabOf(MetricLevel.CLASS);
+    }
+
+    private int tabOf(@NotNull MetricLevel level) {
         final JTabbedPane tabs = levelTabs();
         for (int i = 0; i < tabs.getTabCount(); i++) {
-            if (tabs.getTitleAt(i).equals(LevelNames.tabName(MetricLevel.CLASS))) {
+            if (tabs.getTitleAt(i).equals(LevelNames.tabName(level))) {
                 return i;
             }
         }
-        throw new IllegalStateException("No class tab in the results");
+        throw new IllegalStateException("No tab " + level + " in the results");
     }
 
     private int mapTab() {

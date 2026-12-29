@@ -62,6 +62,7 @@ final class ResultsTable extends NavigatableTable {
 
     // Null while the JBTable constructor runs, as above
     private final ValueWidths valueWidths = new ValueWidths(this);
+    private final ValueLinks valueLinks = new ValueLinks(this);
 
     ResultsTable() {
         setShowGrid(false);
@@ -101,6 +102,10 @@ final class ResultsTable extends NavigatableTable {
      */
     @Nullable Consumer<@NotNull Metric> showOnMap() {
         return showOnMap;
+    }
+
+    @NotNull ValueLinks valueLinks() {
+        return valueLinks;
     }
 
     /**
@@ -407,8 +412,10 @@ final class ResultsTable extends NavigatableTable {
                 text = withAcceptance(text, element, crossing);
             }
         }
-        return List.of(name, MetricHelpBundle.message("threshold.cell.named", metric.getDisplayName(),
-                metric.getAbbreviation(), text));
+        final String ofValue = MetricHelpBundle.message("threshold.cell.named", metric.getDisplayName(),
+                metric.getAbbreviation(), text);
+        final String hint = valueLinks.hintOf(row, column);
+        return hint == null ? List.of(name, ofValue) : List.of(name, ofValue, hint);
     }
 
     private static List<Crossing> crossings(MetricTableModel model, String element, List<MetricInstance> instances) {

@@ -450,7 +450,8 @@ public class ExplainFromEditorTest extends MetricTestCase {
         final PsiFile java = myFixture.configureByText("Shop.java", JAVA);
         assertEquals(List.of("p.Shop.branchy(int) method.cc 12", "p.Shop.branchy(int) method.cognitive-complexity 11",
                 "p.Shop.branchy(int) method.nbd 1"), atCaret(java, JAVA.indexOf("a == 3")));
-        assertEquals(List.of("p.Shop class.wmc 34", "p.Shop class.cognitive-total 32"),
+        assertEquals(List.of("p.Shop class.wmc 34", "p.Shop class.cognitive-total 32",
+                "p.Shop class.lcom 2", "p.Shop class.rfc 2"),
                 atCaret(java, JAVA.indexOf("Shop")));
         assertEquals(List.of(), atCaret(java, 0));
         final PsiFile kotlin = myFixture.configureByText("Shop.kt", KOTLIN);

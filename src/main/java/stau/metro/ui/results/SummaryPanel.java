@@ -264,6 +264,16 @@ final class SummaryPanel {
         hotSpotTable.setMetricItems(items);
     }
 
+    /** @param items gives the item of the menu of a hot spot that shows what its values come from */
+    void setBreakdownItems(@NotNull Function<HotSpot, List<AnAction>> items) {
+        hotSpotTable.setBreakdownItems(items);
+    }
+
+    /** @param items gives the item of the menu of a hot spot that shows its dependency cycle */
+    void setCycleItems(@NotNull Function<HotSpot, List<AnAction>> items) {
+        hotSpotTable.setCycleItems(items);
+    }
+
     /** @param items gives the item of the menu of a hot spot that copies a prompt for an AI assistant */
     void setPromptItems(@NotNull Function<HotSpot, List<? extends AnAction>> items) {
         hotSpotTable.setPromptItems(items);

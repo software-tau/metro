@@ -15,6 +15,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.core.ClassMeasure;
 import stau.metro.core.Measurement;
+import stau.metro.core.MethodGroup;
 import stau.metro.core.RunContext;
 import stau.metro.metrics.psi.Accessors;
 import stau.metro.metrics.psi.ClassTraits;
@@ -54,8 +55,17 @@ class AttributeCohesionClassCalculator implements ClassMeasure {
     /// the accessors that a record pattern calls ([Accessors#calledBy]). A method of the class that nobody wrote, such
     /// as the implicit accessor of a record component or a getter that Lombok generates, is not one of the methods, but
     /// calling it accesses the fields that it uses.
-    static @NotNull AttributeUses uses(@NotNull PsiClass aClass) {
+    private static @NotNull AttributeUses uses(@NotNull PsiClass aClass) {
+        return uses(aClass, LackOfCohesionOfMethodsClassCalculator.methods(aClass));
+    }
+
+    /// The groups of linked methods of the class, those that LCOM counts.
+    static @NotNull List<MethodGroup> groups(@NotNull PsiClass aClass) {
         final List<PsiMethod> methods = LackOfCohesionOfMethodsClassCalculator.methods(aClass);
+        return uses(aClass, methods).linkedGroups(methods, List.of(aClass.getFields()));
+    }
+
+    private static AttributeUses uses(PsiClass aClass, List<PsiMethod> methods) {
         final PsiField[] fields = aClass.getFields();
         final Map<PsiElement, Integer> fieldIndices = new HashMap<>();
         for (int i = 0; i < fields.length; i++) {

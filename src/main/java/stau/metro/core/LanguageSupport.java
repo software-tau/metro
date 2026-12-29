@@ -80,6 +80,22 @@ public interface LanguageSupport {
         return null;
     }
 
+    /// The groups of linked methods that `class.lcom` counts for an element that has a class row of this language, found
+    /// by the walk that counts them. Called inside a read action, off the EDT.
+    ///
+    /// @return as many as the value says; `null` (the default) if the element has no value for the metric
+    default @Nullable List<MethodGroup> methodGroups(@NotNull PsiElement element) {
+        return null;
+    }
+
+    /// What `class.rfc` counts for an element that has a class row of this language, found by the walk that counts it.
+    /// Called inside a read action, off the EDT.
+    ///
+    /// @return `null` (the default) if the element has no value for the metric
+    default @Nullable ClassResponse response(@NotNull PsiElement element) {
+        return null;
+    }
+
     /// What the files of this language add to the rows of a package, module or project metric, for one run;
     /// `null` if the metric has no contribution, so that its accumulator visits the file as any other.
     @Nullable RowContribution rowContribution(@NotNull Metric metric);

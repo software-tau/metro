@@ -169,7 +169,7 @@ public class KotlinReferenceKindsTest extends MetricTestCase {
         }
 
         @Override
-        public void addUse(@NotNull PsiClass dependent, @NotNull PsiClass used) {
+        public void addUse(@NotNull PsiClass dependent, @NotNull PsiClass used, @NotNull PsiElement place) {
             uses.add(dependent.getQualifiedName() + " -> " + used.getQualifiedName());
         }
     }
@@ -194,7 +194,7 @@ public class KotlinReferenceKindsTest extends MetricTestCase {
                         if (dependent != null) {
                             for (final PsiElement target : targets) {
                                 for (final PsiClass used : KotlinGraph.classesOf(target)) {
-                                    sink.addUse(dependent, used);
+                                    sink.addUse(dependent, used, element);
                                 }
                             }
                         }

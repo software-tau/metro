@@ -67,7 +67,7 @@ public class BreakdownPopupTest extends MetricTestCase {
             }
             """;
 
-    private final List<MetricBreakdown> explained = new ArrayList<>();
+    private final List<ValueDetail> explained = new ArrayList<>();
 
     @Override
     protected void setUp() throws Exception {
@@ -79,7 +79,7 @@ public class BreakdownPopupTest extends MetricTestCase {
                                            Consumer<BreakdownPanel> reader) {
         final PsiElement element = MetricBreakdownTest.named(getFile(), name);
         return Languages.english(() -> ShownBreakdown.of(() -> BreakdownPopup.show(getProject(),
-                new BreakdownRequest(metric, () -> element, value, explained::add),
+                new BreakdownRequest(metric, () -> element, null, value, explained::add),
                 new RelativePoint(myFixture.getEditor().getContentComponent(), new Point())), reader));
     }
 
@@ -236,7 +236,7 @@ public class BreakdownPopupTest extends MetricTestCase {
 
     private @Nullable String problem(Metric metric, @Nullable PsiElement element) {
         return BreakdownTestSupport.inBackground(() -> BreakdownPopup.find(
-                new BreakdownRequest(metric, () -> element, null, explained::add))).problem();
+                new BreakdownRequest(metric, () -> element, null, null, explained::add))).problem();
     }
 
     // ---------- Show in the Code

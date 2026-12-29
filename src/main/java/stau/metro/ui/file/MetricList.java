@@ -7,7 +7,7 @@ import com.intellij.util.ui.JBUI;
 import com.intellij.util.ui.UIUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import stau.metro.breakdown.MetricBreakdown;
+import stau.metro.breakdown.ValueDetail;
 import stau.metro.editor.LiveValue;
 import stau.metro.i18n.MetroBundle;
 import stau.metro.thresholds.Severity;
@@ -39,7 +39,7 @@ import java.util.function.ToIntFunction;
 /// ([ThresholdBar]) and the threshold to look at. The columns are as wide as their longest text. Without room for them the
 /// bar goes on a second line. In My Changes the value goes with the one before.
 ///
-/// The value is a link to what adds up to it, where its metric is told in parts, as the one of a hint in the editor. The
+/// The value is a link to what adds up to it, where its metric has a detail, as the one of a hint in the editor. The
 /// name opens the help of the metric, and only looks as a link under the mouse: with all the names in blue it would not be
 /// seen which values have something behind.
 final class MetricList extends JBList<LiveValue> {
@@ -135,7 +135,7 @@ final class MetricList extends JBList<LiveValue> {
         final LiveValue value = model.getElementAt(index);
         final Places places = places(cell.width, cell.height, value);
         final Point inCell = new Point(point.x - cell.x, point.y - cell.y);
-        if (isToldInParts(value) && easyToHit(places.value()).contains(inCell)) {
+        if (hasDetail(value) && easyToHit(places.value()).contains(inCell)) {
             return new Target(index, Link.VALUE);
         }
         final Rectangle name = places.name();
@@ -149,9 +149,9 @@ final class MetricList extends JBList<LiveValue> {
         return new Rectangle(value.x - around, value.y, value.width + 2 * around, value.height);
     }
 
-    /// Whether the metric of the value is told in parts, and there are some.
-    static boolean isToldInParts(@NotNull LiveValue value) {
-        return MetricBreakdown.supports(value.metric()) && value.value() > 0;
+    /// Whether the value has a detail that says what adds up to it.
+    static boolean hasDetail(@NotNull LiveValue value) {
+        return ValueDetail.supports(value.metric()) && value.value() > 0;
     }
 
     int indexAt(@NotNull Point point) {
@@ -195,7 +195,7 @@ final class MetricList extends JBList<LiveValue> {
         if (value.summary() != null) {
             lines.add(value.summary());
         }
-        lines.add(MetroBundle.message(isToldInParts(value) ? "file.metrics.click.value" : "file.metrics.click.name"));
+        lines.add(MetroBundle.message(hasDetail(value) ? "file.metrics.click.value" : "file.metrics.click.name"));
         return LiteralText.html(lines);
     }
 
@@ -291,7 +291,7 @@ final class MetricList extends JBList<LiveValue> {
             before.setForeground(ElementRow.quiet(list, selected));
             value.setText(shown.shown());
             // on the selection of the list that has the focus the color of the links is not read well in every theme
-            final boolean link = isToldInParts(shown);
+            final boolean link = hasDetail(shown);
             final boolean plain = selected && active;
             value.setForeground(link && !plain ? JBUI.CurrentTheme.Link.Foreground.ENABLED : text);
             value.setFont(font(list, link && (plain || isUnderMouse(index, Link.VALUE))));

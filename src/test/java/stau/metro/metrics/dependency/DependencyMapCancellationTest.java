@@ -7,6 +7,7 @@ import com.intellij.openapi.progress.ProcessCanceledException;
 import com.intellij.openapi.progress.ProgressIndicator;
 import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.psi.PsiClass;
+import com.intellij.psi.PsiElement;
 import com.intellij.testFramework.PlatformTestUtil;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.core.RunContext;
@@ -30,10 +31,10 @@ public class DependencyMapCancellationTest extends MetricTestCase {
 
         final Throwable thrown = buildInBackground(context, indicator, () -> new DependencyMap() {
             @Override
-            public void addUse(@NotNull PsiClass dependent, @NotNull PsiClass used) {
+            public void addUse(@NotNull PsiClass dependent, @NotNull PsiClass used, @NotNull PsiElement place) {
                 uses.incrementAndGet();
                 indicator.cancel();
-                super.addUse(dependent, used);
+                super.addUse(dependent, used, place);
             }
         });
 

@@ -54,7 +54,7 @@ public class DependencyMapClassFactsTest extends MetricTestCase {
         final CountingMap map = new CountingMap();
 
         for (int i = 0; i < 50; i++) {
-            map.addUse(b, a);
+            map.addUse(b, a, b);
         }
 
         assertEquals(1, map.lookUpsOf(a));
@@ -72,9 +72,9 @@ public class DependencyMapClassFactsTest extends MetricTestCase {
         final CountingMap map = new CountingMap();
 
         for (int i = 0; i < 10; i++) {
-            map.addUse(c, a);
-            map.addUse(c, b);
-            map.addUse(b, a);
+            map.addUse(c, a, c);
+            map.addUse(c, b, c);
+            map.addUse(b, a, b);
         }
 
         assertEquals(1, map.lookUpsOf(a));
@@ -89,7 +89,7 @@ public class DependencyMapClassFactsTest extends MetricTestCase {
         final PsiClass a = myFixture.addClass("package p; public class A {}");
         final CountingMap map = new CountingMap();
 
-        map.addUse(a, a);
+        map.addUse(a, a, a);
 
         assertEquals(0, map.lookUpsOf(a));
     }
@@ -103,7 +103,7 @@ public class DependencyMapClassFactsTest extends MetricTestCase {
             final CountingMap map = new CountingMap();
 
             for (int i = 0; i < 20; i++) {
-                map.addUse(fooTest, foo);
+                map.addUse(fooTest, foo, fooTest);
             }
 
             assertEquals(1, map.lookUpsOf(foo));

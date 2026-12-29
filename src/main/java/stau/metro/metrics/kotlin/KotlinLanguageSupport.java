@@ -26,9 +26,11 @@ import org.jetbrains.kotlin.psi.KtImportDirective;
 import org.jetbrains.kotlin.psi.KtTypeAlias;
 import org.jetbrains.kotlin.psi.KtValueArgument;
 import org.jetbrains.kotlin.psi.KtValueArgumentName;
+import stau.metro.core.ClassResponse;
 import stau.metro.core.DependencySink;
 import stau.metro.core.LanguageMeasure;
 import stau.metro.core.LanguageSupport;
+import stau.metro.core.MethodGroup;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
 import stau.metro.core.PartCollector;
@@ -111,6 +113,20 @@ public final class KotlinLanguageSupport implements LanguageSupport {
     public @Nullable Integer collectParts(@NotNull Metric metric, @NotNull PsiElement element,
                                           @NotNull PartCollector parts) {
         return KotlinParts.collect(metric, element, parts);
+    }
+
+    /// The row of a companion object has the groups of its class, of which it is part.
+    @Override
+    public @Nullable List<MethodGroup> methodGroups(@NotNull PsiElement element) {
+        final KtClassOrObject owner = element instanceof KtClassOrObject aClass ? KotlinGraph.ownerOf(aClass) : null;
+        return owner != null && KotlinComputations.isMeasuredClass(owner) ? KotlinCohesion.groups(owner) : null;
+    }
+
+    @Override
+    public @Nullable ClassResponse response(@NotNull PsiElement element) {
+        return element instanceof KtFile file && KotlinRows.hasFileClassRow(file)
+                || element instanceof KtClassOrObject aClass && KotlinComputations.isMeasuredClass(aClass)
+                ? KotlinCalls.response((KtElement) element) : null;
     }
 
     /// A file without the classes that Java sees has no node, so nothing to collect: its references are not resolved.

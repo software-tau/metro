@@ -21,7 +21,7 @@ import org.jetbrains.annotations.Nullable;
 import stau.metro.baseline.Acceptance;
 import stau.metro.baseline.Acceptances;
 import stau.metro.baseline.ProjectBaseline;
-import stau.metro.breakdown.MetricBreakdown;
+import stau.metro.breakdown.ValueDetail;
 import stau.metro.core.LanguageSupport;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
@@ -51,7 +51,7 @@ import java.util.Map;
 ///
 /// A value that the project accepted ([EditorAcceptances]) is not reported, unless the options ask for it, until it
 /// gets worse than accepted; the others can be accepted with a quick fix ([AcceptValueFix]). In the editor another one
-/// opens the help of the metric ([ExplainMetricFix]) and, for a metric that is told in parts, the first one shows what
+/// opens the help of the metric ([ExplainMetricFix]) and, for a metric with a detail, the first one shows what
 /// adds up to the value ([ShowBreakdownFix]). The last one copies a prompt for an AI assistant ([CopyPromptFix]).
 ///
 /// Registered once, without a language: it is available for any file the editor measures
@@ -145,7 +145,7 @@ public final class ThresholdInspection extends LocalInspectionTool {
     private static LocalQuickFix[] fixes(Problem problem, ProfileLimits limits, boolean isOnTheFly, boolean canAccept) {
         final Metric metric = problem.metric();
         return LocalQuickFix.notNullElements(
-                isOnTheFly && MetricBreakdown.supports(metric) ? new ShowBreakdownFix(metric, limits) : null,
+                isOnTheFly && ValueDetail.supports(metric) ? new ShowBreakdownFix(metric, limits) : null,
                 isOnTheFly ? new ExplainMetricFix(metric, limits) : null,
                 canAccept && !problem.accepted() ? new AcceptValueFix(metric, limits, problem.value()) : null,
                 isOnTheFly ? new CopyPromptFix(metric.getLevel()) : null);

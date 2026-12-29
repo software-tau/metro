@@ -15,6 +15,8 @@ import stau.metro.baseline.Acceptances;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
 import stau.metro.core.ResultSink;
+import stau.metro.metrics.dependency.DependencyCouplings;
+import stau.metro.metrics.dependency.DependencyCycles;
 import stau.metro.metrics.psi.ElementLocation;
 import stau.metro.metrics.psi.MethodSignatures;
 import stau.metro.profile.MetricsProfile;
@@ -78,6 +80,9 @@ public class MetricsRun implements ResultSink {
     private Set<Metric> partialMetrics = Set.of();
     // the metrics that failed in a step of the whole run (prepare, begin or end), which have no values
     private Set<Metric> failedMetrics = Set.of();
+    // the groups that the metric Cyclic Dependencies counts; null when unknown (snapshot, hand-built run)
+    private @Nullable DependencyCycles dependencyCycles = null;
+    private @Nullable DependencyCouplings dependencyCouplings = null;
     // the signatures of the methods of the file in progress, computed once for all their metrics; only that file is kept
     private @Nullable PsiFile signatureFile = null;
     private final Map<PsiMethod, String> signatures = new HashMap<>();
@@ -350,6 +355,27 @@ public class MetricsRun implements ResultSink {
             }
         }
         return different;
+    }
+
+    /// The dependency cycles that the run found, whose sizes are the values of the metric Cyclic Dependencies; `null` when
+    /// they are not known: no metric of the run counts them, a snapshot, a run built by hand. Kept in memory only: a
+    /// snapshot file does not store them.
+    public @Nullable DependencyCycles getDependencyCycles() {
+        return dependencyCycles;
+    }
+
+    public void setDependencyCycles(@Nullable DependencyCycles dependencyCycles) {
+        this.dependencyCycles = dependencyCycles;
+    }
+
+    /// What each class of the run is coupled to, whose sizes are the values of the metric Coupling Between Objects; `null`
+    /// when it is not known, as [#getDependencyCycles].
+    public @Nullable DependencyCouplings getDependencyCouplings() {
+        return dependencyCouplings;
+    }
+
+    public void setDependencyCouplings(@Nullable DependencyCouplings dependencyCouplings) {
+        this.dependencyCouplings = dependencyCouplings;
     }
 
     /// Where the measurement settings of a run came from ([stau.metro.settings.RunSettings#effective]).
@@ -759,6 +785,8 @@ public class MetricsRun implements ResultSink {
         out.excludedCode = excludedCode;
         out.excludedFiles = excludedFiles;
         out.options = options;
+        out.dependencyCycles = dependencyCycles;
+        out.dependencyCouplings = dependencyCouplings;
         return out;
     }
 

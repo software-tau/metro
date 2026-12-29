@@ -146,7 +146,7 @@ public final class FileMetrics {
     }
 
     /// Opens, by the point, what adds up to the value that the element has now for the metric, and the help of a metric
-    /// that is not told in parts ([MetricExplanation]). What adds up says so when the value is no longer the one given,
+    /// without a detail ([MetricExplanation]). What adds up says so when the value is no longer the one given,
     /// that of the code when it was measured. In the EDT.
     public void openValue(@NotNull MeasuredElement element, @NotNull LiveValue value, @NotNull RelativePoint where) {
         final PsiFile current = file.getElement();

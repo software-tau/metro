@@ -19,7 +19,7 @@ import stau.metro.i18n.MetroBundle;
 import java.util.function.Predicate;
 
 /// Opens, at the caret, what adds up to the value of a problem ([stau.metro.breakdown.BreakdownPopup]). Only for a
-/// metric that is told in parts ([stau.metro.breakdown.MetricBreakdown#supports]).
+/// metric whose values have a detail ([stau.metro.breakdown.ValueDetail#supports]).
 ///
 /// It goes before the other fixes of the problem, so that it is also the one that the tooltip of the problem offers.
 final class ShowBreakdownFix extends MetricFix implements HighPriorityAction {
