@@ -61,7 +61,7 @@ final class KotlinDependencyCollector {
         }
         for (final PsiElement target : targets) {
             for (final PsiClass used : KotlinGraph.classesOf(target)) {
-                sink.addUse(dependent, used);
+                sink.addUse(dependent, used, element);
             }
         }
     }

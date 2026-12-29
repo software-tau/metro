@@ -49,8 +49,8 @@ public class DependencyMapWriteActionTest extends MetricTestCase {
 
         final DependencyMap withWrites = build(() -> new DependencyMap() {
             @Override
-            public void addUse(@NotNull PsiClass dependent, @NotNull PsiClass used) {
-                super.addUse(dependent, used);
+            public void addUse(@NotNull PsiClass dependent, @NotNull PsiClass used, @NotNull PsiElement place) {
+                super.addUse(dependent, used, place);
                 if (interruptedInTheMiddle.add(dependent.getNavigationElement().getContainingFile().getVirtualFile())) {
                     interrupt();
                 }

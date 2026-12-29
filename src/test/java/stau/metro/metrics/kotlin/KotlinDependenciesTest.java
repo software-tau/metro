@@ -6,6 +6,7 @@ import com.intellij.openapi.progress.ProcessCanceledException;
 import com.intellij.openapi.progress.ProgressIndicator;
 import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.psi.PsiClass;
+import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.kotlin.psi.KtFile;
@@ -442,10 +443,9 @@ public class KotlinDependenciesTest extends MetricTestCase {
             }
 
             @Override
-            public void addUse(@NotNull PsiClass dependent,
-                               @NotNull PsiClass used) {
+            public void addUse(@NotNull PsiClass dependent, @NotNull PsiClass used, @NotNull PsiElement place) {
                 uses.incrementAndGet();
-                super.addUse(dependent, used);
+                super.addUse(dependent, used, place);
             }
         };
 

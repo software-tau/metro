@@ -12,8 +12,9 @@ With it you can:
   metrics of size, complexity, coupling, cohesion, inheritance, documentation and more.
 - **See what to fix first.** The Summary lists the hot spots, the elements with a value beyond a threshold, worst first.
   In a project that uses Git, it also shows which ones change most often.
-- **Understand each number.** A click on a complexity value shows what adds up to it, line by line. Every metric has
-  help in English and Spanish: what it counts, whether a value is bad and what to do about it.
+- **Understand each number.** A click on a value of complexity, cohesion or coupling shows what adds up to it and where
+  it is in the code. Every metric has help in English and Spanish: what it counts, whether a value is bad and what to do
+  about it.
 - **Choose the metrics and their thresholds** in a profile, and share it with your team. Several built-in profiles come
   with the plugin.
 - **Accept what you will not fix now**, so that you see only what is new or got worse.

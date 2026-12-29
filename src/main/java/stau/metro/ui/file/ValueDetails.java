@@ -4,7 +4,7 @@ import com.intellij.openapi.actionSystem.DefaultActionGroup;
 import com.intellij.openapi.ui.popup.JBPopupFactory;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.ai.PromptCopy;
-import stau.metro.breakdown.MetricBreakdown;
+import stau.metro.breakdown.ValueDetail;
 import stau.metro.editor.FileMetrics;
 import stau.metro.editor.LiveValue;
 import stau.metro.editor.MeasuredElement;
@@ -36,7 +36,7 @@ final class ValueDetails {
         }
     }
 
-    /// Opens what adds up to the value or, if its metric is not told in parts, the help of the metric: what Enter on its
+    /// Opens what adds up to the value or, if its metric has no detail, the help of the metric: what Enter on its
     /// row does.
     ///
     /// @param where the list to open it by, under its selected row
@@ -45,11 +45,11 @@ final class ValueDetails {
         metrics.openValue(element, value, JBPopupFactory.getInstance().guessBestPopupLocation(where));
     }
 
-    /// Adds to a menu what adds up to the value, if its metric is told in parts, and the help of the metric.
+    /// Adds to a menu what adds up to the value, if its metric has a detail, and the help of the metric.
     static void addTo(@NotNull DefaultActionGroup menu, @NotNull FileMetrics metrics, @NotNull MeasuredElement element,
                       @NotNull LiveValue value, @NotNull JComponent where) {
         final String name = value.metric().getDisplayName();
-        if (MetricBreakdown.supports(value.metric())) {
+        if (ValueDetail.supports(value.metric())) {
             menu.add(new RowAction(MetroBundle.message("breakdown.action.metric", name), () -> true,
                     () -> open(metrics, element, value, where)));
         }

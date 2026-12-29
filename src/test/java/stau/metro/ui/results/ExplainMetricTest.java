@@ -4,6 +4,8 @@ import com.intellij.analysis.AnalysisScope;
 import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.actionSystem.DefaultActionGroup;
 import com.intellij.openapi.actionSystem.Separator;
+import com.intellij.psi.PsiJavaFile;
+import com.intellij.psi.PsiMethod;
 import com.intellij.testFramework.TestActionEvent;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
@@ -50,6 +52,12 @@ public class ExplainMetricTest extends MetricsViewTestCase {
         post(run, "A.warn()", 12.0, 9.0);
         post(run, "A.ok()", 1.0, 3.0);
         run.getResults(MetricLevel.METHOD).postValue(LINES, "A.half()", 4.0);
+        // what adds up to a value is only offered if its code is known
+        final PsiMethod[] methods = ((PsiJavaFile) myFixture.addFileToProject("A.java",
+                "class A { void bad() { } void warn() { } void half() { } }")).getClasses()[0].getMethods();
+        for (final PsiMethod method : methods) {
+            run.getResults(MetricLevel.METHOD).setElementForMeasuredObject("A." + method.getName() + "()", method);
+        }
         view = new MetricsView(getProject());
         view.show(run, profile, new AnalysisScope(getProject()), false);
         ResultsUpdates.waitForShown();
@@ -141,7 +149,7 @@ public class ExplainMetricTest extends MetricsViewTestCase {
         });
     }
 
-    // Only for a value of a metric that is told in parts, next to the help of the metric
+    // Only for a value that has a detail, next to the help of the metric
     public void testTheMenuOfACellShowsWhatAddsUpToItsValue() {
         english(() -> {
             final List<String> items = texts(cellMenu("A.bad()", CYCLOMATIC));
@@ -149,6 +157,7 @@ public class ExplainMetricTest extends MetricsViewTestCase {
             assertTrue(items.indexOf("Show What Adds Up") < items.indexOf("Explain This Metric"));
             assertFalse(texts(cellMenu("A.bad()", LINES)).contains("Show What Adds Up"));
             assertFalse("without a value", texts(cellMenu("A.half()", CYCLOMATIC)).contains("Show What Adds Up"));
+            assertFalse("without its code", texts(cellMenu("A.ok()", CYCLOMATIC)).contains("Show What Adds Up"));
         });
     }
 

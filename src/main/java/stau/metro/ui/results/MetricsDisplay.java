@@ -20,6 +20,10 @@ import com.intellij.util.concurrency.ThreadingAssertions;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.concurrency.CancellablePromise;
+import stau.metro.breakdown.BreakdownItems;
+import stau.metro.breakdown.BreakdownRequest;
+import stau.metro.breakdown.CycleItems;
+import stau.metro.breakdown.CycleRequest;
 import stau.metro.baseline.ProjectBaseline;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
@@ -175,6 +179,8 @@ public final class MetricsDisplay {
         acceptanceActions = new AcceptanceActions(project, () -> currentRun);
         summaryPanel = new SummaryPanel(this::locate, this::showInTable, acceptanceActions, this::explain);
         summaryPanel.setMetricItems(this::chartItems);
+        summaryPanel.setBreakdownItems(this::breakdownItems);
+        summaryPanel.setCycleItems(this::cycleItems);
         summaryPanel.setPromptItems(hotSpot -> currentRun == null || profile == null ? List.of()
                 : CopyPromptAction.of(project, currentRun, profile, hotSpot));
         summaryPanel.setElementItems((level, element) -> currentRun == null ? List.of()
@@ -1149,6 +1155,22 @@ public final class MetricsDisplay {
             }
         }
         return null;
+    }
+
+    // What the values of a hot spot that are beyond a threshold come from
+    private @NotNull List<AnAction> breakdownItems(@NotNull HotSpot hotSpot) {
+        final MetricsRun run = currentRun;
+        return run == null ? List.of() : BreakdownItems.ofHotSpot(hotSpot.crossings().stream()
+                .map(crossing -> BreakdownRequest.ofRow(run, crossing.metric(), hotSpot.element(),
+                        detail -> explain(hotSpot.element(), crossing)))
+                .filter(Objects::nonNull).toList());
+    }
+
+    // The cycle of a hot spot whose dependency cycles are beyond a threshold
+    private @NotNull List<AnAction> cycleItems(@NotNull HotSpot hotSpot) {
+        return hotSpot.crossings().stream().map(crossing -> CycleRequest.of(currentRun, crossing.metric(),
+                        hotSpot.element(), value -> explain(hotSpot.element(), crossing)))
+                .filter(Objects::nonNull).findFirst().map(CycleItems::of).orElse(List.of());
     }
 
     // Charts... and Evolution... in the menu of a hot spot of the Summary, of its worst metric; none in an IDE

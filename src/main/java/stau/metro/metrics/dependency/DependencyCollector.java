@@ -42,12 +42,12 @@ final class DependencyCollector extends JavaWalkingVisitor {
     @Override
     public void visitClass(@NotNull PsiClass aClass) {
         if (aClass instanceof PsiTypeParameter typeParameter) {
-            addTypes(typeParameter.getExtendsListTypes());
+            addReferences(typeParameter.getExtendsList());
             super.visitClass(aClass);
             return;
         }
         if (aClass instanceof PsiAnonymousClass anonymousClass) {
-            addType(anonymousClass.getBaseClassType());
+            addType(anonymousClass.getBaseClassType(), anonymousClass.getBaseClassReference());
             super.visitClass(aClass);
             return;
         }
@@ -56,9 +56,9 @@ final class DependencyCollector extends JavaWalkingVisitor {
             map.addNamedClass(aClass);
             namedClasses.push(aClass);
         }
-        addTypes(aClass.getExtendsListTypes());
-        addTypes(aClass.getImplementsListTypes());
-        addTypes(aClass.getPermitsListTypes());
+        addReferences(aClass.getExtendsList());
+        addReferences(aClass.getImplementsList());
+        addReferences(aClass.getPermitsList());
         super.visitClass(aClass);
     }
 
@@ -71,19 +71,19 @@ final class DependencyCollector extends JavaWalkingVisitor {
 
     @Override
     public void visitMethodCallExpression(@NotNull PsiMethodCallExpression expression) {
-        addMemberClass(expression.resolveMethod());
+        addMemberClass(expression.resolveMethod(), expression.getMethodExpression());
         super.visitMethodCallExpression(expression);
     }
 
     @Override
     public void visitReferenceExpression(@NotNull PsiReferenceExpression expression) {
-        addTypes(expression.getTypeParameters());
+        addTypes(expression.getTypeParameters(), expression);
         // the method of a call was resolved with the call
         if (!(expression.getParent() instanceof PsiMethodCallExpression call
                 && call.getMethodExpression() == expression)) {
             switch (expression.resolve()) {
-                case PsiClass aClass -> addClass(aClass);
-                case PsiField field -> addMemberClass(field);
+                case PsiClass aClass -> addClass(aClass, expression);
+                case PsiField field -> addMemberClass(field, expression);
                 case null, default -> {
                 }
             }
@@ -95,7 +95,7 @@ final class DependencyCollector extends JavaWalkingVisitor {
     @Override
     public void visitReferenceElement(@NotNull PsiJavaCodeReferenceElement reference) {
         if (reference.getParent() instanceof PsiJavaCodeReferenceElement) {
-            addTypes(reference.getTypeParameters());
+            addTypes(reference.getTypeParameters(), reference);
         }
         super.visitReferenceElement(reference);
     }
@@ -115,14 +115,14 @@ final class DependencyCollector extends JavaWalkingVisitor {
     // `Outer.this` and `Outer.super` name a class
     private void addQualifier(PsiQualifiedExpression expression) {
         if (expression.getQualifier() != null && expression.getQualifier().resolve() instanceof PsiClass aClass) {
-            addClass(aClass);
+            addClass(aClass, expression);
         }
     }
 
     @Override
     public void visitMethod(@NotNull PsiMethod method) {
         addTypeElement(method.getReturnTypeElement());
-        addTypes(method.getThrowsList().getReferencedTypes());
+        addReferences(method.getThrowsList());
         super.visitMethod(method);
     }
 
@@ -130,7 +130,7 @@ final class DependencyCollector extends JavaWalkingVisitor {
     public void visitNewExpression(@NotNull PsiNewExpression expression) {
         // the class of an anonymous class is visited with it
         if (expression.getAnonymousClass() == null) {
-            addType(expression.getType());
+            addType(expression.getType(), expression);
         }
         super.visitNewExpression(expression);
     }
@@ -164,7 +164,7 @@ final class DependencyCollector extends JavaWalkingVisitor {
     public void visitAnnotation(@NotNull PsiAnnotation annotation) {
         final PsiJavaCodeReferenceElement reference = annotation.getNameReferenceElement();
         if (reference != null && reference.resolve() instanceof PsiClass annotationType) {
-            addClass(annotationType);
+            addClass(annotationType, annotation);
         }
         super.visitAnnotation(annotation);
     }
@@ -177,62 +177,75 @@ final class DependencyCollector extends JavaWalkingVisitor {
 
     @Override
     public void visitMethodReferenceExpression(@NotNull PsiMethodReferenceExpression expression) {
-        addType(expression.getFunctionalInterfaceType());
+        addType(expression.getFunctionalInterfaceType(), expression);
         // the type of `Item[]::new` and of `List<Item>::new`; a class that the qualifier only names is a reference
         addTypeElement(expression.getQualifierType());
         // `int[]::new` resolves to the class of arrays itself, and the platform makes up a class around it too
         if (expression.resolve() instanceof PsiMember member && !PsiUtil.isArrayClass(member)) {
-            addMemberClass(member);
+            addMemberClass(member, expression);
         }
         super.visitMethodReferenceExpression(expression);
     }
 
     @Override
     public void visitLambdaExpression(@NotNull PsiLambdaExpression expression) {
-        addType(expression.getFunctionalInterfaceType());
+        addType(expression.getFunctionalInterfaceType(), expression);
         super.visitLambdaExpression(expression);
     }
 
-    private void addMemberClass(PsiMember member) {
+    private void addMemberClass(PsiMember member, PsiElement place) {
         if (member != null) {
-            addClass(member.getContainingClass());
+            addClass(member.getContainingClass(), place);
         }
     }
 
     private void addTypeElement(PsiTypeElement typeElement) {
         // an inferred type (var, an implicit lambda parameter) is named nowhere in the code
         if (typeElement != null && !typeElement.isInferredType()) {
-            addType(typeElement.getType());
+            addType(typeElement.getType(), typeElement);
         }
     }
 
-    private void addTypes(PsiType[] types) {
+    // The types that an extends, implements, permits or throws names, each where it is named
+    private void addReferences(PsiReferenceList list) {
+        if (list == null) {
+            return;
+        }
+        final PsiClassType[] types = list.getReferencedTypes();
+        final PsiJavaCodeReferenceElement[] references = list.getReferenceElements();
+        for (int i = 0; i < types.length; i++) {
+            addType(types[i], i < references.length ? references[i] : list);
+        }
+    }
+
+    private void addTypes(PsiType[] types, PsiElement place) {
         for (final PsiType type : types) {
-            addType(type);
+            addType(type, place);
         }
     }
 
     // The classes of the type: with its type arguments and array components, every alternative of a disjunction,
     // every bound of an intersection or a wildcard
-    private void addType(PsiType type) {
+    private void addType(PsiType type, PsiElement place) {
         switch (type) {
-            case PsiArrayType arrayType -> addType(arrayType.getDeepComponentType());
-            case PsiDisjunctionType disjunction -> disjunction.getDisjunctions().forEach(this::addType);
-            case PsiIntersectionType intersection -> addTypes(intersection.getConjuncts());
-            case PsiWildcardType wildcard -> addType(wildcard.getBound());
+            case PsiArrayType arrayType -> addType(arrayType.getDeepComponentType(), place);
+            case PsiDisjunctionType disjunction ->
+                    disjunction.getDisjunctions().forEach(alternative -> addType(alternative, place));
+            case PsiIntersectionType intersection -> addTypes(intersection.getConjuncts(), place);
+            case PsiWildcardType wildcard -> addType(wildcard.getBound(), place);
             case PsiClassType classType -> {
-                addClass(classType.resolve());
-                addTypes(classType.getParameters());
+                addClass(classType.resolve(), place);
+                addTypes(classType.getParameters(), place);
             }
             case null, default -> {
             }
         }
     }
 
-    private void addClass(PsiClass dependency) {
+    private void addClass(PsiClass dependency, PsiElement place) {
         final PsiClass dependent = namedClasses.peek();
         if (dependent != null && dependency != null) {
-            map.addUse(dependent, dependency);
+            map.addUse(dependent, dependency, place);
         }
     }
 }

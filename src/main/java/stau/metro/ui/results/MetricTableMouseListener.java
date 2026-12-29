@@ -6,6 +6,7 @@ import com.intellij.ui.PopupHandler;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.breakdown.BreakdownItems;
+import stau.metro.breakdown.CycleItems;
 import stau.metro.core.Metric;
 import stau.metro.hotspots.Crossing;
 import stau.metro.profile.MetricInstance;
@@ -15,9 +16,10 @@ import java.awt.event.MouseEvent;
 import java.util.Arrays;
 import java.util.List;
 
-/// The mouse on the cells of a results table: a double click opens the element of the row, and the popup menu offers
-/// the actions of the column under the mouse, and Accept... and Remove Acceptance for the value of the cell (or, on
-/// the name column, for every value of the row) beyond a threshold, and Exclude Package from Metrics.
+/// The mouse on the cells of a results table: a double click opens the element of the row, a click on a number that is a
+/// link shows what it comes from ([ValueLinks]), and the popup menu offers the actions of the column under the mouse, and
+/// Accept... and Remove Acceptance for the value of the cell (or, on the name column, for every value of the row) beyond
+/// a threshold, and Exclude Package from Metrics.
 class MetricTableMouseListener extends PopupHandler {
 
     private final Project project;
@@ -37,6 +39,10 @@ class MetricTableMouseListener extends PopupHandler {
 
     @Override
     public void mouseClicked(final MouseEvent e) {
+        // the second click of a double click too: the first one opened the popup, which this one closes
+        if (table.valueLinks().click(project, e)) {
+            return;
+        }
         if (e.getButton() != MouseEvent.BUTTON1 || e.getClickCount() != 2 || e.isPopupTrigger()) {
             return;
         }
@@ -76,19 +82,15 @@ class MetricTableMouseListener extends PopupHandler {
         if (element != null && table.getModel() instanceof MetricTableModel model) {
             menu.addAll(ExcludePackageAction.of(project, model.level(), model.getResults(), element));
         }
-        addBreakdown(menu, element, column);
+        addBreakdown(menu, row, column);
         menu.addAll(ColumnMenu.create(project, table, column, element).getChildActionsOrStubs());
         return menu;
     }
 
-    // What adds up to the value of the cell, above the help of its metric
-    private void addBreakdown(final DefaultActionGroup menu, final @Nullable String element, final int column) {
-        final int modelColumn = table.convertColumnIndexToModel(column);
-        if (element != null && table.getModel() instanceof MetricTableModel model
-                && !model.isElementColumn(modelColumn)) {
-            menu.addAll(BreakdownItems.ofCell(project, model.getResults(), element,
-                    model.getMetricForColumn(modelColumn).getMetric(), model::thresholdsOf));
-        }
+    // What adds up to the value of the cell, or the cycle that it counts, above the help of its metric
+    private void addBreakdown(final DefaultActionGroup menu, final int row, final int column) {
+        menu.addAll(BreakdownItems.ofCell(table.valueLinks().breakdownAt(project, row, column)));
+        menu.addAll(CycleItems.of(table.valueLinks().cycleAt(project, row, column)));
     }
 
     private void addAcceptanceItems(final DefaultActionGroup menu, final int row, final int column) {

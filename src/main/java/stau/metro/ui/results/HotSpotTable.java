@@ -21,7 +21,6 @@ import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import stau.metro.breakdown.BreakdownItems;
 import stau.metro.core.MetricLevel;
 import stau.metro.export.MarkdownTable;
 import stau.metro.frequency.ChangeFrequency;
@@ -114,6 +113,8 @@ final class HotSpotTable extends NavigatableTable {
     // What the menu of a hot spot offers of its metrics besides explaining them: Charts... and Evolution...
     private Function<HotSpot, List<AnAction>> metricItems = hotSpot -> List.of();
     // Copy as AI Prompt, in the menu of a hot spot
+    private Function<HotSpot, List<AnAction>> breakdownItems = hotSpot -> List.of();
+    private Function<HotSpot, List<AnAction>> cycleItems = hotSpot -> List.of();
     private Function<HotSpot, List<? extends AnAction>> promptItems = hotSpot -> List.of();
     // What the menu of a row offers of its element last: Exclude Package from Metrics
     private BiFunction<MetricLevel, String, List<? extends AnAction>> elementItems = (level, element) -> List.of();
@@ -739,7 +740,8 @@ final class HotSpotTable extends NavigatableTable {
         menu.addSeparator();
         if (hotSpot != null) {
             menu.addAll(metricItems.apply(hotSpot));
-            menu.addAll(breakdownItems(viewRow, hotSpot));
+            menu.addAll(breakdownItems.apply(hotSpot));
+            menu.addAll(cycleItems.apply(hotSpot));
         }
         if (explain != null && hotSpot != null) {
             addExplanations(menu, (String) model().getValueAt(viewRow, ELEMENT_COLUMN), hotSpot.crossings());
@@ -766,30 +768,23 @@ final class HotSpotTable extends NavigatableTable {
         return menu;
     }
 
-    // Where the values of the hot spot come from, for those that are told in parts
-    private @NotNull List<AnAction> breakdownItems(int viewRow, @NotNull HotSpot hotSpot) {
-        final String name = (String) model().getValueAt(viewRow, ELEMENT_COLUMN);
-        final Supplier<Navigatable> code = explain == null ? null : locate(viewRow);
-        return code == null ? List.of()
-                : BreakdownItems.ofHotSpot(hotSpot, code, crossing -> explain.accept(name, crossing));
-    }
-
     /** An item of the menu of a row that is a link above the rows too, while the row is the selected one. */
     record RowLink(@NotNull @Nls String text, @NotNull AnAction action) {
     }
 
     /** How many links a row has at most: see {@link #linksOf} */
-    static final int MAX_LINKS = 4;
+    static final int MAX_LINKS = 5;
 
     /**
      * The items of the menu of a row that are used most, in the order in which they matter: what adds up to its values,
-     * how they went in the last runs, accepting them and copying a prompt for an AI assistant.
+     * its dependency cycle, how they went in the last runs, accepting them and copying a prompt for an AI assistant.
      */
     @NotNull List<RowLink> linksOf(int viewRow) {
         final HotSpot hotSpot = hotSpotAt(viewRow);
         final List<RowLink> links = new ArrayList<>(MAX_LINKS);
         if (hotSpot != null) {
-            addLink(links, MetroBundle.message("summary.selection.breakdown"), breakdownItems(viewRow, hotSpot));
+            addLink(links, MetroBundle.message("summary.selection.breakdown"), breakdownItems.apply(hotSpot));
+            addLink(links, MetroBundle.message("summary.selection.cycle"), cycleItems.apply(hotSpot));
             addLink(links, MetroBundle.message("evolution.action"), metricItems.apply(hotSpot).stream()
                     .filter(ShowEvolutionAction.class::isInstance).toList());
         }
@@ -917,6 +912,16 @@ final class HotSpotTable extends NavigatableTable {
     /** @param items gives the items of the menu of a hot spot about its metrics: Charts... and Evolution... */
     void setMetricItems(@NotNull Function<HotSpot, List<AnAction>> items) {
         metricItems = items;
+    }
+
+    /** @param items gives the item of the menu of a hot spot that shows what its values come from */
+    void setBreakdownItems(@NotNull Function<HotSpot, List<AnAction>> items) {
+        breakdownItems = items;
+    }
+
+    /** @param items gives the item of the menu of a hot spot that shows its dependency cycle */
+    void setCycleItems(@NotNull Function<HotSpot, List<AnAction>> items) {
+        cycleItems = items;
     }
 
     /** @param items gives the item of the menu of a hot spot that copies a prompt for an AI assistant */

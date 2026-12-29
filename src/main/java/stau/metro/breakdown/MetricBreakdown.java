@@ -30,7 +30,7 @@ import java.util.stream.Collectors;
 /// nested block depth of a method, and the weighted method complexity and the total cognitive complexity of a class.
 ///
 /// Immutable, and safe to keep: it holds no PSI but smart pointers. [BreakdownPopup] shows it.
-public final class MetricBreakdown {
+public final class MetricBreakdown implements ValueDetail {
 
     /// The metrics whose values are told in parts: first those of a method and then those of a class.
     public static final List<Metric> METRICS = List.of(
@@ -92,21 +92,23 @@ public final class MetricBreakdown {
         return new MetricBreakdown(metric, element, key == null ? CodeExcerpt.of(element) : key, value, parts.sorted());
     }
 
+    @Override
     public @NotNull Metric metric() {
         return metric;
     }
 
-    /// The element whose value it is; it may be gone when the code changes.
+    @Override
     public @NotNull SmartPsiElementPointer<PsiElement> element() {
         return element;
     }
 
-    /// The name of the element, as the results show it: `p.Shop.total(int)`.
+    @Override
     public @NotNull String name() {
         return name;
     }
 
     /// The value of the metric: the sum of the amounts of the parts.
+    @Override
     public int value() {
         return value;
     }

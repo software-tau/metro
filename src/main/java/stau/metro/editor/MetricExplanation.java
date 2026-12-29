@@ -12,7 +12,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.breakdown.BreakdownPopup;
 import stau.metro.breakdown.BreakdownRequest;
-import stau.metro.breakdown.MetricBreakdown;
+import stau.metro.breakdown.ValueDetail;
 import stau.metro.core.Metric;
 import stau.metro.help.RowContext;
 import stau.metro.ui.help.ExplanationDialog;
@@ -37,7 +37,7 @@ final class MetricExplanation {
     }
 
     /// Opens, by the point, what adds up to the value of the metric for one element of the file, and the help of the
-    /// metric if it is not told in parts; to be called in the EDT.
+    /// metric if it has no detail; to be called in the EDT.
     ///
     /// @param limits the thresholds that the editor judges the file with
     /// @param asked  tells the element from among those with a value for the metric, as for [#open]
@@ -45,7 +45,7 @@ final class MetricExplanation {
     static void openValue(@NotNull Project project, @NotNull PsiFile file, @NotNull Metric metric,
                           @NotNull ProfileLimits limits, @NotNull Predicate<? super PsiElement> asked,
                           @Nullable Double shown, @NotNull RelativePoint where) {
-        if (!MetricBreakdown.supports(metric)) {
+        if (!ValueDetail.supports(metric)) {
             open(project, file, metric, limits, asked);
             return;
         }

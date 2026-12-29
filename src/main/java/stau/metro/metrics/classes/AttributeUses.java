@@ -1,12 +1,18 @@
 package stau.metro.metrics.classes;
 
+import com.intellij.psi.PsiElement;
 import org.jetbrains.annotations.NotNull;
 import stau.metro.core.Measurement;
+import stau.metro.core.MethodGroup;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
 import java.util.Deque;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 /// The methods of a class and the attributes each one uses, from which TCC, LCC and LCOM-HS are computed, the same
 /// for Java and Kotlin. The methods and the attributes are those of LCOM ([LackOfCohesionOfMethodsClassCalculator]),
@@ -121,39 +127,63 @@ public final class AttributeUses {
     /// by one calling the other directly (not through a chain of calls: the attributes a call reaches are not the ones
     /// the method accesses). A class without methods has none.
     public int linkedClusters() {
+        final int[] parent = links();
+        int clusters = 0;
+        for (int method = 0; method < parent.length; method++) {
+            if (parent[method] == method) {
+                clusters++;
+            }
+        }
+        return clusters;
+    }
+
+    /// The clusters that [#linkedClusters] counts, in the order of the first method of each, with what links their
+    /// methods.
+    ///
+    /// @param methods    the methods, by index
+    /// @param attributes the attributes, by index
+    public @NotNull List<MethodGroup> linkedGroups(@NotNull List<? extends PsiElement> methods,
+                                                   @NotNull List<? extends PsiElement> attributes) {
+        final int[] parent = links();
+        final Map<Integer, List<MethodGroup.Member>> groups = new LinkedHashMap<>();
+        for (int method = 0; method < parent.length; method++) {
+            groups.computeIfAbsent(find(parent, method), root -> new ArrayList<>()).add(new MethodGroup.Member(
+                    methods.get(method), elements(accessed[method], attributes), elements(calls[method], methods)));
+        }
+        return groups.values().stream().map(MethodGroup::new).toList();
+    }
+
+    private static List<PsiElement> elements(BitSet indices, List<? extends PsiElement> elements) {
+        return indices.stream().<PsiElement>mapToObj(elements::get).toList();
+    }
+
+    // The clusters of linked methods, each one a tree: the parent of each method, itself for the one that stands for
+    // its cluster
+    private int[] links() {
         final int[] parent = new int[visible.length];
         for (int i = 0; i < parent.length; i++) {
             parent[i] = i;
         }
         final int[] firstUser = new int[attributes];
         Arrays.fill(firstUser, -1);
-        int clusters = parent.length;
         for (int method = 0; method < parent.length; method++) {
             for (int attribute = accessed[method].nextSetBit(0); attribute >= 0;
                  attribute = accessed[method].nextSetBit(attribute + 1)) {
                 if (firstUser[attribute] < 0) {
                     firstUser[attribute] = method;
-                } else if (union(parent, method, firstUser[attribute])) {
-                    clusters--;
+                } else {
+                    union(parent, method, firstUser[attribute]);
                 }
             }
             for (int callee = calls[method].nextSetBit(0); callee >= 0; callee = calls[method].nextSetBit(callee + 1)) {
-                if (union(parent, method, callee)) {
-                    clusters--;
-                }
+                union(parent, method, callee);
             }
         }
-        return clusters;
+        return parent;
     }
 
-    private static boolean union(int[] parent, int a, int b) {
-        final int rootA = find(parent, a);
-        final int rootB = find(parent, b);
-        if (rootA == rootB) {
-            return false;
-        }
-        parent[rootA] = rootB;
-        return true;
+    private static void union(int[] parent, int a, int b) {
+        parent[find(parent, a)] = find(parent, b);
     }
 
     private int[] visibleMethods() {

@@ -17,11 +17,16 @@ import com.intellij.psi.PsiPackage;
 import com.intellij.psi.impl.light.LightElement;
 import com.intellij.psi.util.PsiUtil;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import stau.metro.core.DependencySink;
 import stau.metro.core.LanguageSupport;
 import stau.metro.core.RunContext;
 import stau.metro.core.RunInput;
 import stau.metro.i18n.MetroBundle;
+import stau.metro.metrics.dependency.DependencyCycles.ClassUse;
+import stau.metro.metrics.dependency.DependencyCycles.Dependency;
+import stau.metro.metrics.dependency.DependencyCycles.Group;
+import stau.metro.metrics.dependency.DependencyCycles.Node;
 import stau.metro.metrics.psi.ClassTraits;
 import stau.metro.metrics.psi.ElementLocation;
 import stau.metro.metrics.psi.TestSources;
@@ -30,6 +35,7 @@ import stau.metro.run.TraversedFiles;
 
 import java.util.*;
 import java.util.concurrent.CancellationException;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 /// Which classes (and packages) of the analysed scope depend on which, collected from the Java files by a
@@ -76,6 +82,8 @@ public class DependencyMap implements DependencySink {
     private final Map<PsiClass, Set<PsiClass>> dependencies = new HashMap<>();
     // Named classes by top-level class: a nested class counts as part of its top-level class in the cycles
     private final Map<PsiClass, Set<PsiClass>> classesByTopLevelClass = new HashMap<>();
+    // The files of each file class, which can be several (a multifile class of Kotlin); any other class has one
+    private final Map<PsiClass, Set<VirtualFile>> filesOfFileClasses = new HashMap<>();
     // The graphs only keep the successor function and only call it when queried, after construction
     @SuppressWarnings("this-escape")
     private final ComponentGraph<PsiClass> classComponents = new ComponentGraph<>(this::topLevelSuccessors);
@@ -186,7 +194,7 @@ public class DependencyMap implements DependencySink {
         // failure. The compiler of a language can overflow the stack on one file (an expression of thousands of
         // operands): for the file of a language support that is a failure of the file, and the map is kept.
         private void collectFile(VirtualFile virtualFile, boolean inLanguage, Runnable collection) {
-            final FileAttempt fileAttempt = dependencyMap.beginFile();
+            final FileAttempt fileAttempt = dependencyMap.beginFile(virtualFile);
             Throwable failure = null;
             try {
                 collection.run();
@@ -261,17 +269,22 @@ public class DependencyMap implements DependencySink {
 
     // The state of one attempt at a file: its insertions, and what it found out, kept apart like the insertions
     private static final class FileAttempt {
+        final VirtualFile file;
         final List<Runnable> insertions = new ArrayList<>();
         final Map<PsiClass, ClassFacts> facts = new HashMap<>();
         final Map<PsiClass, Set<PsiClass>> dependencies = new HashMap<>();
+
+        FileAttempt(VirtualFile file) {
+            this.file = file;
+        }
     }
 
     // What the project index says of a class: the package of its file (`null` for none) and whether it is test code
     record ClassFacts(PsiPackage aPackage, boolean isTest) {
     }
 
-    private FileAttempt beginFile() {
-        attempt = new FileAttempt();
+    private FileAttempt beginFile(VirtualFile file) {
+        attempt = new FileAttempt(file);
         return attempt;
     }
 
@@ -337,7 +350,7 @@ public class DependencyMap implements DependencySink {
         return successors;
     }
 
-    private static PsiClass topLevelOf(PsiClass aClass) {
+    static PsiClass topLevelOf(PsiClass aClass) {
         final PsiClass topLevelClass = PsiUtil.getTopLevelClass(aClass);
         return (topLevelClass == null) ? aClass : topLevelClass;
     }
@@ -379,6 +392,113 @@ public class DependencyMap implements DependencySink {
         return targetsOf(packageToPackageDependencies, aPackage);
     }
 
+    /// The dependency cycles of the map, to keep them once the run ends: they hold no PSI. Reads PSI, so it needs a read
+    /// action, and the map must not change any more.
+    ///
+    /// @param ofClasses  whether to have those of the classes; the groups have the members that
+    ///                   [#calculateStronglyConnectedComponents] gives
+    /// @param ofPackages whether to have those of the packages, as [#calculateStronglyConnectedPackageComponents]
+    public @NotNull DependencyCycles cycles(boolean ofClasses, boolean ofPackages) {
+        final Map<PsiClass, Node> nodes = new HashMap<>();
+        final List<Group> classes = !ofClasses ? List.of() : groups(classesByTopLevelClass.keySet(), classComponents,
+                this::topLevelSuccessors, aClass -> nodes.computeIfAbsent(aClass, this::classNode), null);
+        final List<Group> packages = !ofPackages ? List.of() : groups(packageToPackageDependencies.keySet(),
+                packageComponents, this::calculatePackageToPackageDependencies,
+                aPackage -> new Node(aPackage.getQualifiedName(), List.of()), usesBetweenPackages(nodes));
+        return new DependencyCycles(classes, packages);
+    }
+
+    /// What each class of the analysed files is coupled to, to keep it once the run ends: it holds no PSI. To be called as
+    /// [#cycles].
+    public @NotNull DependencyCouplings couplings() {
+        final Map<PsiClass, Node> nodes = new HashMap<>();
+        final List<DependencyCouplings.Dependencies> couplings = new ArrayList<>();
+        for (final Set<PsiClass> classes : classesByTopLevelClass.values()) {
+            for (final PsiClass aClass : classes) {
+                ProgressManager.checkCanceled();
+                couplings.add(new DependencyCouplings.Dependencies(nodes.computeIfAbsent(aClass, this::classNode),
+                        nodesOf(calculateDependencies(aClass), nodes), nodesOf(calculateDependents(aClass), nodes),
+                        nodesOf(calculateDependentsWithTests(aClass), nodes)));
+            }
+        }
+        return new DependencyCouplings(couplings);
+    }
+
+    private List<Node> nodesOf(Set<PsiClass> classes, Map<PsiClass, Node> nodes) {
+        return classes.stream().map(aClass -> nodes.computeIfAbsent(aClass, this::classNode)).toList();
+    }
+
+    // The groups of more than one element, with the dependencies between the elements of each
+    private static <T> List<Group> groups(Set<T> elements, ComponentGraph<T> graph, Function<T, Set<T>> successors,
+                                          Function<T, Node> nodeOf,
+                                          @Nullable Map<T, Map<T, Set<ClassUse>>> uses) {
+        final Set<T> seen = new HashSet<>();
+        final List<Group> groups = new ArrayList<>();
+        for (final T element : elements) {
+            ProgressManager.checkCanceled();
+            final Set<T> members = graph.component(element).members();
+            if (members.size() < 2 || !seen.add(element)) {
+                continue;
+            }
+            seen.addAll(members);
+            final Map<T, Node> nodes = new HashMap<>();
+            members.forEach(member -> nodes.put(member, nodeOf.apply(member)));
+            final List<Dependency> dependencies = new ArrayList<>();
+            for (final T member : members) {
+                for (final T successor : successors.apply(member)) {
+                    if (nodes.containsKey(successor)) {
+                        dependencies.add(new Dependency(nodes.get(member), nodes.get(successor), uses == null ? null
+                                : List.copyOf(uses.get(member).get(successor))));
+                    }
+                }
+            }
+            groups.add(new Group(nodes.values(), dependencies));
+        }
+        return groups;
+    }
+
+    // The uses of a class of another package that make a package depend on another of its group, by top-level class
+    private Map<PsiPackage, Map<PsiPackage, Set<ClassUse>>> usesBetweenPackages(Map<PsiClass, Node> nodes) {
+        final Map<PsiPackage, Map<PsiPackage, Set<ClassUse>>> uses = new HashMap<>();
+        for (final Map.Entry<PsiClass, Set<PsiClass>> entry : dependencies.entrySet()) {
+            ProgressManager.checkCanceled();
+            final PsiPackage from = classFacts.get(entry.getKey()).aPackage();
+            if (from == null || packageComponents.component(from).members().size() < 2) {
+                continue;
+            }
+            for (final PsiClass dependency : entry.getValue()) {
+                final PsiPackage to = classFacts.get(dependency).aPackage();
+                if (isBetweenPackages(classFacts.get(entry.getKey()), classFacts.get(dependency))
+                        && packageComponents.component(from).members().contains(to)) {
+                    uses.computeIfAbsent(from, key -> new HashMap<>()).computeIfAbsent(to, key -> new HashSet<>())
+                            .add(new ClassUse(nodes.computeIfAbsent(topLevelOf(entry.getKey()), this::classNode),
+                                    nodes.computeIfAbsent(topLevelOf(dependency), this::classNode)));
+                }
+            }
+        }
+        return uses;
+    }
+
+    // A dependency between classes of two packages that is one between the packages. src/main and src/test share
+    // packages: as in Ca and Ce, a test class adds no package to package dependency
+    private static boolean isBetweenPackages(ClassFacts dependent, ClassFacts dependency) {
+        return dependent.aPackage() != null && dependency.aPackage() != null
+                && !dependent.aPackage().equals(dependency.aPackage()) && !dependent.isTest() && !dependency.isTest();
+    }
+
+    private Node classNode(PsiClass aClass) {
+        final PsiFile file = aClass.getNavigationElement().getContainingFile();
+        final Set<VirtualFile> files = file == null || file.getVirtualFile() == null ? Set.of()
+                : filesOfFileClasses.getOrDefault(aClass, Set.of(file.getVirtualFile()));
+        return new Node(nameOf(aClass), files);
+    }
+
+    /// How a class of the map is named out of it.
+    static @NotNull String nameOf(@NotNull PsiClass aClass) {
+        final String name = aClass.getQualifiedName();
+        return name == null ? String.valueOf(aClass.getName()) : name;
+    }
+
     /// Whether the class is a named class of the files the map was built over (the analysed scope): of its Java files,
     /// or one that a [LanguageSupport] added.
     public boolean isAnalysed(PsiClass aClass) {
@@ -398,6 +518,10 @@ public class DependencyMap implements DependencySink {
         final PsiClass node = nodeOf(aClass);
         final PsiClass topLevelClass = topLevelOf(node);
         insert(() -> add(topLevelClass, node, classesByTopLevelClass));
+        if (attempt != null && node.getNavigationElement() instanceof PsiFile) {
+            final VirtualFile file = attempt.file;
+            insert(() -> add(node, file, filesOfFileClasses));
+        }
     }
 
     /// The single definition of what a use is: a class that is not compiled or unnamed (anonymous, local or declared
@@ -406,7 +530,7 @@ public class DependencyMap implements DependencySink {
     /// ([LanguageSupport#dependencyNodeOf]). The dependency is between the nodes. A class that nobody wrote counts as
     /// the class that it is generated in. For a Java class `equals` is identity, as the check had been.
     @Override
-    public void addUse(@NotNull PsiClass dependent, @NotNull PsiClass used) {
+    public void addUse(@NotNull PsiClass dependent, @NotNull PsiClass used, @NotNull PsiElement place) {
         final PsiClass written = writtenClassOf(used);
         if (ClassTraits.isCompiled(written) || ClassTraits.isUnnamed(written) || PsiUtil.isArrayClass(written)) {
             return;
@@ -416,7 +540,7 @@ public class DependencyMap implements DependencySink {
         if (usedNode.equals(dependentNode)) {
             return;
         }
-        addDependency(dependentNode, usedNode);
+        addDependency(dependentNode, usedNode, place);
     }
 
     // The class itself, or, for a class of Java that nobody wrote and so has no row (the builder that Lombok
@@ -447,7 +571,9 @@ public class DependencyMap implements DependencySink {
     // Works out, reading PSI, what the dependency adds to the maps, and adds it. What a pair adds depends on the
     // two classes alone, so a pair that is already registered, by an earlier reference of this file or by a file
     // collected before, adds nothing and is left before any look up.
-    private void addDependency(@NotNull PsiClass dependent, @NotNull PsiClass dependency) {
+    //
+    // Not private so that who looks for the places of a dependency gets those of the uses that count, and no other
+    void addDependency(@NotNull PsiClass dependent, @NotNull PsiClass dependency, @NotNull PsiElement place) {
         if (isRegistered(dependent, dependency)) {
             return;
         }
@@ -462,9 +588,7 @@ public class DependencyMap implements DependencySink {
         final boolean dependencyIsTest = dependencyFacts.isTest();
         // a use from test code is no dependent of production code: a well tested class is not more coupled
         final boolean isDependent = !dependentIsTest || dependencyIsTest;
-        // src/main and src/test share packages: as in Ca and Ce, a test class adds no package to package dependency
-        final boolean betweenPackages = isDependent && dependentPackage != null && dependencyPackage != null
-                && !dependentPackage.equals(dependencyPackage) && !dependentIsTest && !dependencyIsTest;
+        final boolean betweenPackages = isBetweenPackages(dependentFacts, dependencyFacts);
         insert(() -> {
             // every class keeps its own dependencies, a test class included
             add(dependent, dependency, dependencies);

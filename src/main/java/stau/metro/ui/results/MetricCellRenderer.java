@@ -214,7 +214,7 @@ class MetricCellRenderer extends ColoredTableCellRenderer {
         setIcon(null);
         setTextAlign(SwingConstants.RIGHT);
         if (value instanceof Double current) {
-            customizeValue(table, model, current, selected, row);
+            customizeValue(table, model, current, selected, row, column);
         } else if (value instanceof Pair<?, ?> pair) {
             customizeComparison(table, model, pair, selected, row, column);
         }
@@ -331,7 +331,7 @@ class MetricCellRenderer extends ColoredTableCellRenderer {
     }
 
     // The Total and Average rows have no severity
-    private void customizeValue(JTable table, MetricRows model, Double value, boolean selected, int row) {
+    private void customizeValue(JTable table, MetricRows model, Double value, boolean selected, int row, int column) {
         if (!model.isSummaryRow(row)) {
             showSeverity(value);
         }
@@ -340,7 +340,8 @@ class MetricCellRenderer extends ColoredTableCellRenderer {
                 : SimpleTextAttributes.REGULAR_ATTRIBUTES;
         appendFragmentsForSpeedSearch(table,
                 MetricValueFormat.format(metricInstance.getMetric(), value, model.isAverageRow(row)),
-                attributes, selected, this);
+                table instanceof ResultsTable results
+                        ? results.valueLinks().look(attributes, selected, row, column) : attributes, selected, this);
     }
 
     // The previous value and the current one, or the only one when they are equal. The fill marks a change and, for a new
@@ -361,8 +362,9 @@ class MetricCellRenderer extends ColoredTableCellRenderer {
                 ? SimpleTextAttributes.REGULAR_BOLD_ATTRIBUTES : SimpleTextAttributes.REGULAR_ATTRIBUTES;
         final Metric metric = metricInstance.getMetric();
         if (!hasBothValues(pair)) {
-            appendFragmentsForSpeedSearch(table, comparisonText(metric, current, previous, average), usual, selected,
-                    this);
+            appendFragmentsForSpeedSearch(table, comparisonText(metric, current, previous, average),
+                    table instanceof ResultsTable results
+                            ? results.valueLinks().look(usual, selected, row, column) : usual, selected, this);
             return;
         }
         // A total also grows with the code: its change is neither worse nor better
@@ -386,7 +388,9 @@ class MetricCellRenderer extends ColoredTableCellRenderer {
         if (shown != null) {
             append(shown, usual);
         }
-        append(shown == null ? now : arrow + now, ofCurrent);
+        // The color says worse or better, so a link is only underlined
+        append(shown == null ? now : arrow + now, table instanceof ResultsTable results
+                ? results.valueLinks().underlined(ofCurrent, row, column) : ofCurrent);
     }
 
     private Turn turnOf(double current, double previous) {

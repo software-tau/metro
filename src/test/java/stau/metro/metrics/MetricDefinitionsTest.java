@@ -11,12 +11,14 @@ import com.intellij.util.ThrowableRunnable;
 import junit.framework.Test;
 import junit.framework.TestSuite;
 import org.jetbrains.annotations.NotNull;
+import stau.metro.breakdown.KeptCouplings;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricProvider;
 import stau.metro.metrics.kotlin.KotlinFixtures;
 import stau.metro.run.MetricsResult;
 import stau.metro.run.MetricsRun;
 import stau.metro.testutil.BackgroundRun;
+import stau.metro.testutil.KeptCycles;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -133,6 +135,8 @@ public class MetricDefinitionsTest extends LightJavaCodeInsightFixtureTestCase {
             }
         }
         assertEquals("", String.join("\n", wrong));
+        KeptCycles.check(getProject(), scope);
+        KeptCouplings.check(getProject(), scope);
     }
 
     private Map<String, Map<String, String>> expected() throws IOException {

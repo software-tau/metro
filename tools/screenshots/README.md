@@ -47,6 +47,8 @@ Shots, in the order they are taken:
 - `accept-dialog`: Accept... on that class, with the option to accept its methods too.
 - `results-table`: the class tab of the same run.
 - `filtered-table`: that tab filtered by the name Utils, with how many rows it shows and the Show All Rows link.
+- `dependency-cycle`: the package tab with the dependency cycle of its first package, opened with a click on the number
+  of its Cyclic Dependencies.
 - `view-options-menu`, `compare-menu`, `baseline-menu`: the popups of the buttons View Options, Compare and Baseline of
   the toolbar.
 - `baseline-created`: the IDE with the notification of Create Baseline from This Run, in a repository that ignores
@@ -118,7 +120,7 @@ Sizes, in points (an image has twice as many pixels):
 | Shots | Size |
 | --- | --- |
 | The tool window | 984 x 500 |
-| `hot-spot-menu` | 984 x 676, to hold the whole menu |
+| `hot-spot-menu`, `dependency-cycle` | 984 x 676, to hold the whole menu or cycle |
 | `empty-tool-window` | 984 x 300 |
 | `current-file`, `new-code`, `my-changes` | 984 x 320 |
 | `commit-check` | the one the IDE gives it |

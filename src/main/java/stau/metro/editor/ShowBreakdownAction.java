@@ -24,7 +24,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.breakdown.BreakdownPopup;
 import stau.metro.breakdown.BreakdownRequest;
-import stau.metro.breakdown.MetricBreakdown;
+import stau.metro.breakdown.ValueDetail;
 import stau.metro.core.LanguageSupport;
 import stau.metro.core.Metric;
 import stau.metro.core.MetricLevel;
@@ -36,7 +36,7 @@ import java.util.List;
 
 /// Show What Adds Up: for the keyboard, what a click on a value of a hint does ([HintMouseListener]), also if the hints
 /// are off. It asks which metric of the method at the caret, or of the class if the caret is outside its methods, among
-/// those that are told in parts, with their values.
+/// those whose values have a detail, with them.
 public final class ShowBreakdownAction extends DumbAwareAction implements TooltipDescriptionProvider {
 
     public ShowBreakdownAction() {
@@ -83,8 +83,8 @@ public final class ShowBreakdownAction extends DumbAwareAction implements Toolti
     }
 
     /// The breakdowns of the values of the innermost method or class around the offset that has some.
-    static @NotNull List<MetricBreakdown> breakdownsAt(@NotNull PsiFile file, int offset) {
-        final List<MetricBreakdown> found = new ArrayList<>();
+    static @NotNull List<ValueDetail> breakdownsAt(@NotNull PsiFile file, int offset) {
+        final List<ValueDetail> found = new ArrayList<>();
         if (!file.isValid()) {
             return found;
         }
@@ -93,9 +93,9 @@ public final class ShowBreakdownAction extends DumbAwareAction implements Toolti
         while (element != null && !(element instanceof PsiFileSystemItem) && found.isEmpty()) {
             // a class can have values of a method too: those of its initialization, which are not what the caret is at
             final boolean aClass = EditorElements.isClass(element, support);
-            for (final Metric metric : MetricBreakdown.METRICS) {
-                final MetricBreakdown breakdown = aClass == (metric.getLevel() == MetricLevel.METHOD)
-                        ? null : MetricBreakdown.of(metric, element);
+            for (final Metric metric : ValueDetail.METRICS) {
+                final ValueDetail breakdown = aClass == (metric.getLevel() == MetricLevel.METHOD)
+                        ? null : ValueDetail.of(metric, element);
                 if (breakdown != null) {
                     found.add(breakdown);
                 }
@@ -105,13 +105,13 @@ public final class ShowBreakdownAction extends DumbAwareAction implements Toolti
         return found;
     }
 
-    private static void choose(Project project, Editor editor, List<MetricBreakdown> found, DataContext context) {
+    private static void choose(Project project, Editor editor, List<ValueDetail> found, DataContext context) {
         if (found.isEmpty()) {
             HintManager.getInstance().showErrorHint(editor, MetroBundle.message("breakdown.nothing-at-caret"));
             return;
         }
         final DefaultActionGroup metrics = new DefaultActionGroup();
-        for (final MetricBreakdown breakdown : found) {
+        for (final ValueDetail breakdown : found) {
             metrics.add(new Choice(project, editor, breakdown));
         }
         JBPopupFactory.getInstance().createActionGroupPopup(MetroBundle.message("breakdown.action"), metrics, context,
@@ -123,9 +123,9 @@ public final class ShowBreakdownAction extends DumbAwareAction implements Toolti
 
         private final Project project;
         private final Editor editor;
-        private final MetricBreakdown breakdown;
+        private final ValueDetail breakdown;
 
-        Choice(Project project, Editor editor, MetricBreakdown breakdown) {
+        Choice(Project project, Editor editor, ValueDetail breakdown) {
             super();
             this.project = project;
             this.editor = editor;
