@@ -2,6 +2,7 @@ package stau.metro.settings;
 
 import com.intellij.notification.Notification;
 import com.intellij.openapi.Disposable;
+import com.intellij.openapi.components.PersistentStateComponent;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.io.FileUtil;
@@ -13,6 +14,8 @@ import com.intellij.testFramework.HeavyPlatformTestCase;
 import com.intellij.testFramework.PlatformTestUtil;
 import com.intellij.ui.components.JBLabel;
 import com.intellij.util.ui.UIUtil;
+import org.jdom.Element;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import stau.metro.baseline.Acceptance;
 import stau.metro.baseline.BaselineListener;
@@ -27,9 +30,11 @@ import javax.swing.JCheckBox;
 import javax.swing.JComponent;
 import java.awt.Component;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static stau.metro.testutil.LoggedErrors.loggedErrors;
@@ -87,6 +92,11 @@ public class SharedFileTest extends HeavyPlatformTestCase {
             boolean isReadOnly(Project project) {
                 return ProjectRunSettings.getInstance(project).isReadOnly();
             }
+
+            @Override
+            PersistentStateComponent<Element> component(Project project) {
+                return ProjectRunSettings.getInstance(project);
+            }
         },
         BASELINE(ProjectBaseline.FILE_NAME, "StauMetroBaseline",
                 "    <accepted element=\"%s\" metric=\"method.cc\" value=\"23\" />\n", "no value counts as accepted") {
@@ -104,6 +114,11 @@ public class SharedFileTest extends HeavyPlatformTestCase {
             @Override
             boolean isReadOnly(Project project) {
                 return !ProjectBaseline.isWritable(project);
+            }
+
+            @Override
+            PersistentStateComponent<Element> component(Project project) {
+                return ProjectBaseline.getInstance(project);
             }
         },
         PROFILES(ProjectProfiles.FILE_NAME, "StauMetroProfiles", "    <METRICS_PROFILE name=\"%s\" />\n",
@@ -127,6 +142,11 @@ public class SharedFileTest extends HeavyPlatformTestCase {
             boolean isReadOnly(Project project) {
                 return ProjectProfiles.getInstance(project).getFile().isDamaged();
             }
+
+            @Override
+            PersistentStateComponent<Element> component(Project project) {
+                return ProjectProfiles.getInstance(project);
+            }
         };
 
         final String fileName;
@@ -146,6 +166,8 @@ public class SharedFileTest extends HeavyPlatformTestCase {
         abstract void add(Project project, String entry);
 
         abstract boolean isReadOnly(Project project);
+
+        abstract PersistentStateComponent<Element> component(Project project);
 
         private String component(String content) {
             return "  <component name=\"" + component + "\" formatVersion=\"1\">\n" + content + "  </component>\n";
@@ -383,6 +405,80 @@ public class SharedFileTest extends HeavyPlatformTestCase {
             assertEquals(List.of("three"), shared.entries(project));
             assertTrue(Files.readString(file).contains("\"three\""));
         }
+    }
+
+    // The state is taken in a background thread, so the user can change something at any moment of it
+    public void testAChangeMadeAsSoonAsADeletedFileCanBeWrittenIsKept() throws Exception {
+        final Path directory = directory();
+        final Project project = open(directory);
+        for (final Shared shared : Shared.values()) {
+            final Path file = fileOf(directory, shared);
+            change(file, shared.inConflict("one", "two"));
+            waitFor("broken", shared, project, true, List.of());
+            write(file, null);
+            final AtomicBoolean changed = new AtomicBoolean();
+            final Runnable change = () -> {
+                if (!shared.isReadOnly(project) && !changed.getAndSet(true)) {
+                    shared.add(project, "three");
+                }
+            };
+
+            shared.component(project).loadState(new Element("state") {
+                @Override
+                public List<Element> getChildren() {
+                    // the component is reading its new state
+                    change.run();
+                    return super.getChildren();
+                }
+            });
+            change.run();
+
+            assertTrue(shared + " can be changed", changed.get());
+            assertEquals(shared + " keeps the change", List.of("three"), shared.entries(project));
+            save(project);
+            assertTrue(Files.readString(file).contains("\"three\""));
+        }
+    }
+
+    public void testAFileThatBreaksAgainWhileItsStateIsTakenCannotBeWritten() throws Exception {
+        final Path directory = directory();
+        final Project project = open(directory);
+        final Path path = fileOf(directory, Shared.BASELINE);
+        final String conflict = Shared.BASELINE.inConflict("one", "two");
+        // it does not follow the file: only what the test gives it counts
+        final Disposable lifetime = Disposer.newDisposable();
+        final SharedFile file = new SharedFile(project, ProjectBaseline.FILE_NAME, ProjectBaseline.COMPONENT_NAME,
+                "shared.file.without.baseline", new SharedFile.Store() {
+            @Override
+            public void loadState(@NotNull Element state) {
+            }
+
+            @Override
+            public void readabilityChanged() {
+            }
+        }, lifetime);
+        Disposer.dispose(lifetime);
+        write(path, conflict);
+        assertFalse(file.accept(new Element("state"), () -> fail("the state of a broken file is not one")));
+        assertTrue(file.isDamaged());
+        write(path, null);
+
+        assertTrue(file.accept(new Element("state"), () -> {
+            assertFalse("not before the state is taken", file.checkReadable());
+            // the component still has what it had before the file broke
+            final Element before = new Element("state").addContent(new Element("accepted"));
+            assertTrue("a save does not write it", file.toSave(before).getChildren().isEmpty());
+            try {
+                write(path, conflict);
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        }));
+        assertTrue("broken again", file.isDamaged());
+
+        write(path, null);
+        assertTrue(file.accept(new Element("state"), () -> { }));
+        assertFalse(file.isDamaged());
     }
 
     public void testWhatTheFileHadGoesWithAFileThatIsDeletedAfterItBroke() throws Exception {

@@ -265,10 +265,12 @@ public final class ProjectBaseline implements PersistentStateComponent<Element>,
     /// own creation and wait for itself forever.
     @Override
     public void loadState(@NotNull Element state) {
-        if (!file.accepts(state)) {
+        if (!file.accept(state, () -> take(state))) {
             loaded = true;
-            return;
         }
+    }
+
+    private void take(@NotNull Element state) {
         final BaselineXml.Reading reading = BaselineXml.reading(state, project.toString());
         final Acceptances read = reading.acceptances();
         content = new FileContent(state.getChildren().isEmpty() && !reading.unknownFormat() ? null : state.clone(),

@@ -168,9 +168,10 @@ public final class ProjectProfiles implements PersistentStateComponent<Element>,
     /// read, those of before stay.
     @Override
     public void loadState(@NotNull Element state) {
-        if (!file.accepts(state)) {
-            return;
-        }
+        file.accept(state, () -> take(state));
+    }
+
+    private void take(@NotNull Element state) {
         final String version = state.getAttributeValue(FORMAT_VERSION_ATTRIBUTE);
         final boolean unknownFormat = version != null && ProfileTransfer.parseVersion(version) != FORMAT_VERSION;
         if (unknownFormat) {

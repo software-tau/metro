@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- A change made just as the plugin could read again a file of `.idea` that was broken, such as one with a merge conflict
+  that is then deleted, is no longer lost: an accepted value, a project profile or a measurement option.
+
 ## [0.2.1] - 2026-12-29
 
 ### Added

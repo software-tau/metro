@@ -112,9 +112,10 @@ final class HotSpotTable extends NavigatableTable {
     private final @Nullable BiConsumer<String, Crossing> explain;
     // What the menu of a hot spot offers of its metrics besides explaining them: Charts... and Evolution...
     private Function<HotSpot, List<AnAction>> metricItems = hotSpot -> List.of();
-    // Copy as AI Prompt, in the menu of a hot spot
+    // Show What Adds Up and Show Dependency Cycle, in the menu of a hot spot
     private Function<HotSpot, List<AnAction>> breakdownItems = hotSpot -> List.of();
     private Function<HotSpot, List<AnAction>> cycleItems = hotSpot -> List.of();
+    // Copy as AI Prompt, in the same menu
     private Function<HotSpot, List<? extends AnAction>> promptItems = hotSpot -> List.of();
     // What the menu of a row offers of its element last: Exclude Package from Metrics
     private BiFunction<MetricLevel, String, List<? extends AnAction>> elementItems = (level, element) -> List.of();

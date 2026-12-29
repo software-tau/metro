@@ -172,9 +172,15 @@ public final class SharedFile {
         }
     }
 
-    /// Whether the component is to take a state that the platform gives it: not the empty one of a file that cannot be
-    /// read. To be asked for every state, and for the lack of one.
-    public boolean accepts(@NotNull Element state) {
+    /// Has the component take a state that the platform gives it, but for the empty one of a file that cannot be read.
+    /// To be called for every state, and for the lack of one.
+    ///
+    /// A file that could not be read counts as one that can be only once the component has the state. A change made
+    /// here before that would be lost, as the state would replace it.
+    ///
+    /// @param take what makes the state that of the component, called at once if it is to be taken
+    /// @return whether the component took it
+    public boolean accept(@NotNull Element state, @NotNull Runnable take) {
         final boolean empty = isEmpty(state);
         final Content content = empty ? readFile() : Content.NOTHING;
         final boolean first;
@@ -186,11 +192,22 @@ public final class SharedFile {
                 hasContent = !empty;
             }
         }
-        settle(content.damage());
-        if (first && content.damage() != null) {
-            watch();
+        if (content.damage() != null) {
+            settle(content.damage());
+            if (first) {
+                watch();
+            }
+            return false;
         }
-        return content.damage() == null;
+        try {
+            take.run();
+        } finally {
+            if (damage != null) {
+                // as the file is now, since it may have been broken again meanwhile
+                settle(readFile().damage());
+            }
+        }
+        return true;
     }
 
     /// Whether the component can change: its file can be read, or is not there. It looks at the file as it is now, as

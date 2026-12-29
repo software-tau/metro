@@ -234,12 +234,14 @@ public final class ProjectRunSettings implements PersistentStateComponent<Elemen
     /// file cannot be read, those of before stay.
     @Override
     public void loadState(@NotNull Element state) {
-        if (!file.accepts(state)) {
+        if (!file.accept(state, () -> take(state))) {
             synchronized (lock) {
                 read = true;
             }
-            return;
         }
+    }
+
+    private void take(@NotNull Element state) {
         final Reading reading = read(state, project.toString());
         final boolean changed;
         synchronized (lock) {
